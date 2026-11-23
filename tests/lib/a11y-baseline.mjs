@@ -984,9 +984,20 @@ function escapeProperty(value) {
  * @returns {string|undefined} The markup.
  */
 export function restoreShortenedClass(html, className) {
-  if (html === undefined || className === null || !/\sclass="[^"]*\.\.\."/.test(html)) {
+  // Only the node's own start tag: the markup also holds its descendants, whose shortened classes are theirs.
+  const end = html === undefined ? -1 : html.indexOf('>');
+
+  if (end === -1 || className === null) {
     return html;
   }
 
-  return html.replace(/(\sclass=")[^"]*\.\.\."/, (_, start) => `${start}${className.replace(/"/g, '&quot;')}"`);
+  const startTag = html.slice(0, end);
+
+  if (!/\sclass="[^"]*\.\.\."/.test(startTag)) {
+    return html;
+  }
+
+  const restored = startTag.replace(/(\sclass=")[^"]*\.\.\."/, (_, start) => `${start}${className.replace(/"/g, '&quot;')}"`);
+
+  return `${restored}${html.slice(end)}`;
 }

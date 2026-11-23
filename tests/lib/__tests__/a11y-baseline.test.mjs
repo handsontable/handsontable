@@ -600,4 +600,7 @@ test('restoreShortenedClass puts back the class a long start tag lost, so the ke
     'a start tag axe did not shorten is kept');
   assert.equal(restoreShortenedClass(shortened, null), shortened, 'a node the page no longer holds is kept');
   assert.equal(restoreShortenedClass(undefined, 'x'), undefined);
+  assert.equal(restoreShortenedClass('<div class="grid" role="treegrid"><span class="htUIMultipleSelectHo..."></span>', 'grid'),
+    '<div class="grid" role="treegrid"><span class="htUIMultipleSelectHo..."></span>',
+    'a shortened class of a descendant is not the node\'s own, and stays as axe gave it');
 });
