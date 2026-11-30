@@ -350,14 +350,14 @@ describe('cli', () => {
     }
   });
 
-  it('prints no release candidate advice for the released 19.0 migration, and writes no 19.1 range', async() => {
+  it('prints no release candidate advice for the released 19.0 migration, and writes no 20.0 range', async() => {
     const dir = await makeProject(false);
     const input = '{ "dependencies": { "handsontable": "^18.1.0" } }\n';
 
     try {
       await writeFile(join(dir, 'package.json'), input);
 
-      // 19.0.0 is released and 19.1.0 is a draft with no rules yet. A default run ends at 19.0.0 with no flag, and the
+      // 19.0.0 is released and 20.0.0 is a draft with no rules yet. A default run ends at 19.0.0 with no flag, and the
       // flag changes nothing, because the empty draft is never the end of a run.
       for (const flags of [[], ['--include-draft']]) {
         await writeFile(join(dir, 'package.json'), input);
@@ -368,8 +368,8 @@ describe('cli', () => {
         assert.match(result.out, /^Next: install the new package ranges/m);
         assert.doesNotMatch(result.out, /matches no published version|@rc/);
         assert.match(await readFile(join(dir, 'package.json'), 'utf8'), /"handsontable": "\^19\.0\.0"/);
-        assert.doesNotMatch(await readFile(join(dir, 'package.json'), 'utf8'), /19\.1/);
-        assert.doesNotMatch(result.err, /19\.1\.0/);
+        assert.doesNotMatch(await readFile(join(dir, 'package.json'), 'utf8'), /20\.0/);
+        assert.doesNotMatch(result.err, /20\.0\.0/);
       }
 
       await writeFile(join(dir, 'package.json'), '{ "dependencies": { "handsontable": "^17.1.0" } }\n');
@@ -396,16 +396,16 @@ describe('cli', () => {
     };
 
     it('names the range of the unpublished draft that wrote it, and nothing for a run without one', () => {
-      assert.match(lines({ draftRangeVersion: '19.1.0' }),
-        /^Next: the range \^19\.1\.0 matches no published version yet.*npm install handsontable@rc$/m);
+      assert.match(lines({ draftRangeVersion: '20.0.0' }),
+        /^Next: the range \^20\.0\.0 matches no published version yet.*npm install handsontable@rc$/m);
       assert.doesNotMatch(lines({}), /matches no published version/);
-      assert.doesNotMatch(lines({ changedFiles: ['a.css'], draftRangeVersion: '19.1.0' }), /matches no published/);
+      assert.doesNotMatch(lines({ changedFiles: ['a.css'], draftRangeVersion: '20.0.0' }), /matches no published/);
     });
 
     it('is decided by the run: a draft with a bump that is not published, and only that one', async() => {
       for (const [published, rules, expected] of [
-        [false, [{ bump: { handsontable: '19.1.0' } }], '19.1.0'],
-        [true, [{ bump: { handsontable: '19.1.0' } }], null],
+        [false, [{ bump: { handsontable: '20.0.0' } }], '20.0.0'],
+        [true, [{ bump: { handsontable: '20.0.0' } }], null],
         [false, [{ reportMissing: [{ name: 'numbro' }] }], null],
         [false, [], null],
       ]) {
@@ -414,11 +414,11 @@ describe('cli', () => {
 
         try {
           await writeVersion(root, '18.1.0', { from: '18.0' });
-          await writeVersion(root, '19.1.0', {
+          await writeVersion(root, '20.0.0', {
             from: '18.1',
             status: 'draft',
             ...(published ? { published } : {}),
-            rules: rules.map((rule, index) => ({ id: `19.1.0/d${index}`, kind: 'dependency', safe: true, ...rule })),
+            rules: rules.map((rule, index) => ({ id: `20.0.0/d${index}`, kind: 'dependency', safe: true, ...rule })),
           });
           await writeFile(join(dir, 'package.json'), '{ "dependencies": { "handsontable": "^18.1.0" } }\n');
 

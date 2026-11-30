@@ -76,14 +76,14 @@ older version stops with exit code 2 and a message that names the earlier migrat
 `migration-from-16.2-to-17.0`. Follow those guides first. To run the covered migrations anyway, pass
 `--allow-uncovered`: the report then starts with the guides of the steps the tool does not cover.
 
-`--to` above the newest migration the tool knows (`--to 20`, `--to 19.2`) is not an error. The tool migrates up to
-the newest one, prints "No migration for 20 is known. Migrated up to 19.0.0.", and puts the same line at the top of
+`--to` above the newest migration the tool knows (`--to 21`, `--to 19.2`) is not an error. The tool migrates up to
+the newest one, prints "No migration for 21 is known. Migrated up to 19.0.0.", and puts the same line at the top of
 the report. The `handsontable` ranges in `package.json` go to that newest known version, never beyond it. When the
 line `--to` names holds only a draft migration and you did not pass `--include-draft`, the line says so instead
-("19.1 is a draft migration (19.1.0) and was skipped. The run stops at 19.0.0."). A draft with no rules (the
-release after 19.0) changes and reports nothing, so a run never ends at it: with `--include-draft` and no `--to` the run
+("20 is a draft migration (20.0.0) and was skipped. The run stops at 19.0.0."). A draft with no rules (the
+next release, 20.0) changes and reports nothing, so a run never ends at it: with `--include-draft` and no `--to` the run
 goes up to the newest migration that has rules, the report and the JSON `to` say that version, and "Nothing to migrate"
-lists the empty draft as `(draft, no rules yet)`. Only an explicit `--to 19.1 --include-draft` selects it, and the run
+lists the empty draft as `(draft, no rules yet)`. Only an explicit `--to 20 --include-draft` selects it, and the run
 says that it has no rules. A `--only` pattern that names a rule of a draft migration with rules, without the flag, is a
 usage error that names the draft and `--include-draft`.
 
@@ -330,11 +330,10 @@ A draft migration is one that is not final yet. It is not in the table above, a 
 `--to` defaults to the newest released migration, or to the newest draft that has rules with `--include-draft`. To run it, or to list
 its rules, pass `--include-draft`. The rules and messages of a draft can change before its release.
 
-One migration is a draft: the release after 19.0. It is held under `19.1.0` until the version number of that release
-is decided. It has no rules yet, so a run never ends at it, even with `--include-draft`: that run stops at the newest migration with rules. Only `--to 19.1 --include-draft` selects it, changes and reports nothing, and `--list` says so.
+One migration is a draft: the next release (20.0), held under `20.0.0`. It has no rules yet, so a run never ends at it, even with `--include-draft`: that run stops at the newest migration with rules. Only `--to 20 --include-draft` selects it, changes and reports nothing, and `--list` says so.
 
 ```bash
-handsontable-codemod migrate --from 19.0 --to 19.1 --include-draft --dry-run
+handsontable-codemod migrate --from 19.0 --to 20 --include-draft --dry-run
 ```
 
 A run that includes a draft whose packages are not on npm yet, and that rewrites a `package.json`, prints a note under its

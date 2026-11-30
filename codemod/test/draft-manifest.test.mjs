@@ -198,15 +198,15 @@ describe('a draft manifest', () => {
 });
 
 describe('a draft manifest with no guide yet', () => {
-  const rule = { id: '19.1.0/a', kind: 'optionRemove', name: 'a', safe: true };
+  const rule = { id: '20.0.0/a', kind: 'optionRemove', name: 'a', safe: true };
   const draft = { from: '19.0', status: 'draft', guide: undefined };
 
   it('loads as a draft with a null guide, no rules, and rules with no guide link', async() => {
     await withTempDir(async(root) => {
-      const empty = await loadManifest(await writeVersion(root, '19.1.0', draft));
-      const withRule = await loadManifest(await writeVersion(join(root, 'b'), '19.1.0', {
+      const empty = await loadManifest(await writeVersion(root, '20.0.0', draft));
+      const withRule = await loadManifest(await writeVersion(join(root, 'b'), '20.0.0', {
         ...draft,
-        rules: [rule, { ...rule, id: '19.1.0/b', inGuide: false }],
+        rules: [rule, { ...rule, id: '20.0.0/b', inGuide: false }],
         notAutomated: [{ title: 'A change the page will describe', reason: 'No pattern shows it.' }],
       }));
 
@@ -220,8 +220,8 @@ describe('a draft manifest with no guide yet', () => {
 
   it('is rejected as released, whether the guide is missing or null', async() => {
     await withTempDir(async(root) => {
-      const missing = await writeVersion(root, '19.1.0', { ...draft, status: 'released' });
-      const none = await writeVersion(join(root, 'b'), '19.1.0', { ...draft, status: 'released', guide: null });
+      const missing = await writeVersion(root, '20.0.0', { ...draft, status: 'released' });
+      const none = await writeVersion(join(root, 'b'), '20.0.0', { ...draft, status: 'released', guide: null });
 
       for (const dir of [missing, none]) {
         await assert.rejects(loadManifest(dir),
@@ -232,7 +232,7 @@ describe('a draft manifest with no guide yet', () => {
 
   it('is rejected when a draft names a guide that is not an object', async() => {
     await withTempDir(async(root) => {
-      const dir = await writeVersion(root, '19.1.0', { ...draft, guide: 'docs/guide.md' });
+      const dir = await writeVersion(root, '20.0.0', { ...draft, guide: 'docs/guide.md' });
 
       await assert.rejects(loadManifest(dir), /"guide" must be an object with string fields "url" and "source"$/m);
     });
@@ -240,14 +240,14 @@ describe('a draft manifest with no guide yet', () => {
 
   it('is rejected when a rule or a notAutomated item names an anchor, with a message that says why', async() => {
     await withTempDir(async(root) => {
-      const ruleDir = await writeVersion(root, '19.1.0', { ...draft, rules: [{ ...rule, guide: 'some-section' }] });
-      const itemDir = await writeVersion(join(root, 'b'), '19.1.0', {
+      const ruleDir = await writeVersion(root, '20.0.0', { ...draft, rules: [{ ...rule, guide: 'some-section' }] });
+      const itemDir = await writeVersion(join(root, 'b'), '20.0.0', {
         ...draft,
         notAutomated: [{ guide: 'some-section', reason: 'It is a behavior change.' }],
       });
 
       await assert.rejects(loadManifest(ruleDir),
-        /19\.1\.0\/a\): names the guide anchor "some-section", but the manifest has no "guide"/);
+        /20\.0\.0\/a\): names the guide anchor "some-section", but the manifest has no "guide"/);
       await assert.rejects(loadManifest(itemDir),
         /notAutomated\[0\]: names the guide anchor "some-section", but the manifest has no "guide"/);
     });
@@ -255,7 +255,7 @@ describe('a draft manifest with no guide yet', () => {
 
   it('takes the anchor once the manifest names a guide', async() => {
     await withTempDir(async(root) => {
-      const dir = await writeVersion(root, '19.1.0', {
+      const dir = await writeVersion(root, '20.0.0', {
         ...draft,
         guide: { url: 'https://example.com/guide', source: 'docs/guide.md' },
         rules: [{ ...rule, guide: 'some-section' }],
@@ -267,12 +267,12 @@ describe('a draft manifest with no guide yet', () => {
 
   it('accepts `published` on a draft only, and only as a boolean', async() => {
     await withTempDir(async(root) => {
-      assert.equal((await loadManifest(await writeVersion(root, '19.1.0', { ...draft, published: true }))).published,
+      assert.equal((await loadManifest(await writeVersion(root, '20.0.0', { ...draft, published: true }))).published,
         true);
-      assert.equal((await loadManifest(await writeVersion(join(root, 'b'), '19.1.0', draft))).published, false);
-      await assert.rejects(loadManifest(await writeVersion(join(root, 'c'), '19.1.0', { ...draft, published: 'yes' })),
+      assert.equal((await loadManifest(await writeVersion(join(root, 'b'), '20.0.0', draft))).published, false);
+      await assert.rejects(loadManifest(await writeVersion(join(root, 'c'), '20.0.0', { ...draft, published: 'yes' })),
         /"published" must be a boolean and belongs to a draft manifest only/);
-      await assert.rejects(loadManifest(await writeVersion(join(root, 'd'), '19.1.0', {
+      await assert.rejects(loadManifest(await writeVersion(join(root, 'd'), '20.0.0', {
         ...draft,
         status: 'released',
         published: true,
@@ -281,8 +281,8 @@ describe('a draft manifest with no guide yet', () => {
     });
   });
 
-  it('is what the shipped 19.1.0 manifest is: a draft from 19.0, with no guide and no rules', async() => {
-    const manifest = (await loadManifests()).find(item => item.version === '19.1.0');
+  it('is what the shipped 20.0.0 manifest is: a draft from 19.0, with no guide and no rules', async() => {
+    const manifest = (await loadManifests()).find(item => item.version === '20.0.0');
 
     assert.equal(manifest.status, 'draft');
     assert.equal(manifest.from, '19.0');
@@ -293,30 +293,36 @@ describe('a draft manifest with no guide yet', () => {
 
   it('stays out of a default run, and a draft with no rules is never the end of a run', async() => {
     const normal = await resolvePlan({ cwd: tmpdir(), from: '19.0' }).catch(error => error);
-    const upTo = await resolvePlan({ cwd: tmpdir(), from: '19.0', to: '19.1' }).catch(error => error);
+    const upTo = await resolvePlan({ cwd: tmpdir(), from: '19.0', to: '20' }).catch(error => error);
+    const noMigration = await resolvePlan({ cwd: tmpdir(), from: '19.0', to: '19.1', includeDraft: true })
+      .catch(error => error);
     const withDraft = await resolvePlan({ cwd: tmpdir(), from: '19.0', includeDraft: true }).catch(error => error);
 
     assert.ok(normal instanceof UsageError);
-    assert.match(normal.message, /Nothing to migrate from 19\.0 to 1[89]\.\d+\.0\./);
-    assert.match(normal.message, /Known migrations: .*19\.1\.0 \(draft, no rules yet\)/);
+    assert.match(normal.message, /Nothing to migrate from 19\.0 to 19\.0\.0\./);
+    assert.match(normal.message, /Known migrations: .*20\.0\.0 \(draft, no rules yet\)/);
     assert.ok(upTo instanceof UsageError);
     assert.match(upTo.message, /Only draft migrations are in range, add --include-draft to run them\./);
+    // 19.1 names no migration of its own, and the draft of 20.0.0 is above it, so the flag changes nothing.
+    assert.ok(noMigration instanceof UsageError);
+    assert.match(noMigration.message, /Nothing to migrate from 19\.0 to 19\.1\./);
+    assert.doesNotMatch(noMigration.message, /Only draft migrations/);
     // The default target of --include-draft skips the empty draft, so from 19.0 there is nothing in range.
     assert.ok(withDraft instanceof UsageError);
     assert.match(withDraft.message, /Nothing to migrate from 19\.0 to 19\.0\.0\./);
-    assert.doesNotMatch(withDraft.message, /to 19\.1\.0/);
+    assert.doesNotMatch(withDraft.message, /to 20\.0\.0/);
 
-    const listed = await cli(['migrate', '--list', '--from', '19.0', '--to', '19.1', '--include-draft']);
+    const listed = await cli(['migrate', '--list', '--from', '19.0', '--to', '20', '--include-draft']);
 
     assert.equal(listed.code, 0);
     assert.equal(listed.out, '0 rules: 0 rewrite, 0 report.\n');
-    assert.match(listed.err, /The draft migration 19\.1\.0 has no rules yet, so it changes and reports nothing\./);
+    assert.match(listed.err, /The draft migration 20\.0\.0 has no rules yet, so it changes and reports nothing\./);
   });
 
   it('ends a default --include-draft run at the newest migration that has rules', async() => {
     await withTempDir(async(root) => {
       await writeVersion(root, '18.1.0', { from: '18.0', rules: [{ ...rule, id: '18.1.0/a' }] });
-      await writeVersion(root, '19.1.0', { ...draft, from: '18.1' });
+      await writeVersion(root, '20.0.0', { ...draft, from: '18.1' });
 
       const plan = await resolvePlan({ cwd: root, from: '18.0', includeDraft: true, versionsDir: root });
 
@@ -326,18 +332,18 @@ describe('a draft manifest with no guide yet', () => {
       // An explicit --to may select the empty draft, and says it has no rules. The run still ends at the last
       // migration that does something.
       const explicit = await resolvePlan({
-        cwd: root, from: '18.0', to: '19.1', includeDraft: true, versionsDir: root,
+        cwd: root, from: '18.0', to: '20', includeDraft: true, versionsDir: root,
       });
 
-      assert.deepEqual(explicit.selected.map(manifest => manifest.version), ['18.1.0', '19.1.0']);
+      assert.deepEqual(explicit.selected.map(manifest => manifest.version), ['18.1.0', '20.0.0']);
       assert.equal(explicit.endsAt, '18.1.0');
-      assert.ok(explicit.notes.some(note => /19\.1\.0 has no rules yet/.test(note)));
+      assert.ok(explicit.notes.some(note => /20\.0\.0 has no rules yet/.test(note)));
 
-      const beyond = await resolvePlan({ cwd: root, from: '18.0', to: '20', includeDraft: true, versionsDir: root });
+      const beyond = await resolvePlan({ cwd: root, from: '18.0', to: '21', includeDraft: true, versionsDir: root });
 
       assert.equal(beyond.endsAt, '18.1.0');
       assert.ok(beyond.notes.some(note => /Migrated up to 18\.1\.0\./.test(note)), beyond.notes.join('\n'));
-      assert.ok(!beyond.notes.some(note => /Migrated up to 19\.1\.0/.test(note)));
+      assert.ok(!beyond.notes.some(note => /Migrated up to 20\.0\.0/.test(note)));
     });
   });
 
@@ -345,13 +351,22 @@ describe('a draft manifest with no guide yet', () => {
     await withTempDir(async(root) => {
       await writeFile(join(root, 'package.json'), '{ "dependencies": { "handsontable": "^18.1.0" } }\n');
 
-      const args = ['migrate', '--from', '18.1', '--to', '20', '--include-draft', '--dry-run', '--json'];
-      const run = await cli(args, root);
-      const document = JSON.parse(run.out);
+      // 21 is above every migration, 20 selects the empty draft: the run ends at 19.0.0 for both.
+      const above = JSON.parse((await cli(
+        ['migrate', '--from', '18.1', '--to', '21', '--include-draft', '--dry-run', '--json'], root,
+      )).out);
 
-      assert.equal(document.to, '19.0.0');
-      assert.match(document.notes.join('\n'), /Migrated up to 19\.0\.0\./);
-      assert.doesNotMatch(document.notes.join('\n'), /Migrated up to 19\.1\.0/);
+      assert.equal(above.to, '19.0.0');
+      assert.match(above.notes.join('\n'), /Migrated up to 19\.0\.0\./);
+      assert.doesNotMatch(above.notes.join('\n'), /Migrated up to 20\.0\.0/);
+
+      const explicit = JSON.parse((await cli(
+        ['migrate', '--from', '18.1', '--to', '20', '--include-draft', '--dry-run', '--json'], root,
+      )).out);
+
+      assert.equal(explicit.to, '19.0.0');
+      assert.match(explicit.notes.join('\n'), /20\.0\.0 has no rules yet/);
+      assert.doesNotMatch(explicit.notes.join('\n'), /Migrated up to 20\.0\.0/);
     });
   });
 });

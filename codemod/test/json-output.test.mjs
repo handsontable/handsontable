@@ -171,7 +171,7 @@ describe('--json on a run', () => {
 
   it('keeps notes on standard error, and lists them in the document too', async() => {
     await inPlainProject(PROJECT, async(dir) => {
-      const { stdout, stderr } = await migrate(dir, ['--from', '17.1', '--to', '19', '--json', '--dry-run']);
+      const { stdout, stderr } = await migrate(dir, ['--from', '17.1', '--to', '20', '--json', '--dry-run']);
       const document = documentOf(stdout);
 
       assert.ok(document.notes.length > 0);

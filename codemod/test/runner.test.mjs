@@ -583,12 +583,20 @@ describe('which versions a run covers', () => {
   });
 
   it('migrates up to the highest known version when --to is above every migration, and says so', async() => {
-    for (const to of ['20', '19.2']) {
+    for (const to of ['21', '20.1', '19.2']) {
       const { reportNotes, selected } = await resolvePlan({ cwd: tmpdir(), from: '17', to });
 
       assert.deepEqual(reportNotes, [`No migration for ${to} is known. Migrated up to 19.0.0.`], to);
       assert.equal(selected[selected.length - 1].version, '19.0.0');
     }
+
+    // 20 names the line of the empty draft (20.0.0), which a run without --include-draft leaves out.
+    const draftLine = await resolvePlan({ cwd: tmpdir(), from: '17', to: '20' });
+
+    assert.deepEqual(draftLine.reportNotes, [
+      '20 is a draft migration (20.0.0) and was skipped. The run stops at 19.0.0. Add --include-draft to run it.',
+    ]);
+    assert.equal(draftLine.selected[draftLine.selected.length - 1].version, '19.0.0');
 
     for (const to of ['18', '18.1', '18.1.5', '19', '19.0', '19.0.0']) {
       assert.deepEqual((await resolvePlan({ cwd: tmpdir(), from: '17', to })).reportNotes, [], to);

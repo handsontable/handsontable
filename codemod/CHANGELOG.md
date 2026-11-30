@@ -64,10 +64,10 @@ How versions are chosen:
   valid. A released manifest still needs `guide`, and a rule or a `notAutomated` item of a manifest with no `guide`
   cannot name a guide anchor (the loader says so). `--list` and a run say "has no rules yet" for a selected migration
   with no rule.
-- `versions/19.1.0/`, a draft migration from 19.0 with no rules and no guide. It is the place for the rules of changes
-  that ship after 19.0 and holds the name `19.1.0` until the version of that release is decided. A manifest with no
-  rules is never the end of a run: a default run ignores it, `--include-draft` stops at the newest migration with rules,
-  and only an explicit `--to 19.1 --include-draft` selects it, when it changes and reports nothing.
+- `versions/20.0.0/`, a draft migration from 19.0 with no rules and no guide. It is the place for the rules of changes
+  that ship in the next release (20.0). A manifest with no rules is never the end of a run: a default run ignores it,
+  `--include-draft` stops at the newest migration with rules, and only an explicit `--to 20 --include-draft` selects
+  it, when it changes and reports nothing.
 - A draft manifest may set `published: true` when its packages are on npm. The 19.0 manifest did until its release.
 - The package carries the repository's `LICENSE.txt`, and its `license` field points at it.
 - `detect` `call` matchers take `receiver: "grid"`: a confirmed grid instance, or a receiver the file does not show,
@@ -108,12 +108,12 @@ How versions are chosen:
 
 - The 19.0 migration is released: `versions/19.0.0/` has `status: "released"` and no `published` flag, its `guide`
   anchors and the snapshot of the guide headings were checked against the guide in the repository and the live page, and
-  `--to` defaults to 19.0.0 with no `--include-draft`. `19.1.0` stays the empty draft. The README lists 18.1 to 19.0 under
-  "Supported migrations", and its "Draft migrations" section names 19.1.0 only.
+  `--to` defaults to 19.0.0 with no `--include-draft`. `20.0.0` stays the empty draft. The README lists 18.1 to 19.0 under
+  "Supported migrations", and its "Draft migrations" section names 20.0.0 only.
 - A note for the whole run (`scope: "run"`, the note of a type rename) is counted as a note, not as a spot to review, in
   the summary line, the `Next:` lines, the Markdown report, and the `--json` counts. It stays under "Read once" and never
   causes exit code 3 with `--fail-on-manual`.
-- `--include-draft` without `--to` stops at the newest migration that has rules. The empty draft `19.1.0` is not the end
+- `--include-draft` without `--to` stops at the newest migration that has rules. The empty draft `20.0.0` is not the end
   of a run any more: the report title and the `to` of the document say `19.0.0`, "Migrated up to" names it, and "Nothing to
   migrate" lists the draft as `(draft, no rules yet)`.
 - `--only` with the pattern of a draft migration that has rules, with no `--include-draft`, names the draft and the
@@ -150,7 +150,7 @@ How versions are chosen:
   as in the diff against `19.0.0-rc1`.
 - The "Next:" note about release candidates is printed only for a draft whose packages are not on npm yet
   (`published` is not set) and whose rules bump or add a package, and it names the range of that draft. A run from 18.1
-  with `--include-draft` no longer says that `^19.0.0` or `^19.1.0` matches no published version.
+  with `--include-draft` no longer says that `^19.0.0` or `^20.0.0` matches no published version.
 - The 19.0 draft followed `19.0.0-rc1`. Its exports diff is made from `handsontable` 18.1.2 and `19.0.0-rc1` (the
   three wrappers too), where it compared 18.1.2 with the `experimental` build. The lists of removed exports and removed
   namespace members are the same, and the new type `AppliedCellChange` is the one added name. The `notAutomated` list
