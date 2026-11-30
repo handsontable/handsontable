@@ -313,6 +313,23 @@ function scanLine(comparison, growth, text) {
 }
 
 /**
+ * The line under the headline when a finding needs action: what the mode does with it. In block mode a run whose
+ * every such finding is on an accepted theme (`blocksRun()`) fails nothing, and the line says so.
+ *
+ * @param {object} comparison The comparison.
+ * @returns {string} Markdown.
+ */
+function modeLine(comparison) {
+  if (comparison.mode !== 'block') {
+    return 'Warn mode: these findings never block the merge. Fix them, or change the baseline as each remedy in the report says.';
+  }
+
+  return blockingCount(comparison) > 0
+    ? 'Block mode: these findings fail the job until the code or the baseline changes.'
+    : `Block mode: these findings fail nothing, because each is on an accepted theme (${Object.values(ACCEPTED_THEMES).join('; ')}).`;
+}
+
+/**
  * The comment's body, marker first.
  *
  * @param {object} comparison The reporter's comparison (a verdict with `problems`).
@@ -339,9 +356,7 @@ export function renderComment(comparison, { reportUrl, runUrl, checkUrl, growth:
   const lines = [COMMENT_MARKER, `### ♿ A11y / axe: ${mark} ${text(headline(comparison))}${tail}`, ''];
 
   if (counts.action > 0) {
-    lines.push(comparison.mode === 'block' && blockingCount(comparison) > 0
-      ? 'Block mode: these findings fail the job until the code or the baseline changes.'
-      : 'Warn mode: these findings never block the merge. Fix them, or change the baseline as each remedy in the report says.');
+    lines.push(modeLine(comparison));
   } else {
     lines.push('Nothing needs action: every finding is in the baseline with its recorded count.');
   }

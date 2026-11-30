@@ -19,6 +19,7 @@ import {
 } from '../a11y-check-run.mjs';
 import { AXE_SCAN_CHECK, DOCS_SCAN_CHECK, ISSUES_FILE, compileIssuesCatalog, trackedBy } from '../a11y-issues.mjs';
 import { auditLedgerOf, ledgerIndex, ledgerKey } from '../a11y-pr-ledger.mjs';
+import { renderComment } from '../a11y-pr-comment.mjs';
 import { DOCS_BASELINE_FILE, suiteFor } from '../a11y-suites.mjs';
 import { A11Y_PAGES } from '../../a11y/pages.mjs';
 import { DOCS_PAGES, EXTRA_PAGES } from '../../a11y/docs/pages.mjs';
@@ -242,6 +243,13 @@ test('in block mode a new or grown classic finding fails nothing, while one on m
   });
 
   assert.equal(stale.conclusion, 'failure', 'a stale classic entry still fails: the baseline stays true');
+
+  const comment = renderComment(comparison([...matchedAll, classic], { mode: 'block' }));
+
+  assert.match(comment, /Block mode: these findings fail nothing, because each is on an accepted theme \(the classic theme is accepted as legacy/);
+  assert.doesNotMatch(comment.split('\n')[1], /❌/);
+  assert.match(renderComment(comparison([...matchedAll, { ...classic, theme: 'main' }], { mode: 'block' })),
+    /Block mode: these findings fail the job until the code or the baseline changes\./, 'the positive control on main');
 });
 
 test('on an audit with the findings ledger a classic finding the ledger does not hold as open is a warning at most', () => {
