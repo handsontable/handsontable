@@ -373,7 +373,14 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   `/tests/fixtures/demo/test-license-key.js` before the grid and passes `licenseKey: window.htTestLicenseKey`,
   and so does a grid a spec builds in `page.evaluate`. Since 19.0 a grid without a valid key mounts behind
   the license lock: API reads pass while clicks, focus, screenshots and axe scans meet the lock. The `page`
-  fixture in `fixtures/test.ts` fails a test that passed with a `.ht-license-lock` on its page, in any frame.
+  fixture in `fixtures/test.ts` fails a test that passed after its page showed a `.ht-license-lock`, in any
+  frame (`fixtures/licenseLockGuard.ts`). An init script reports each lock as it mounts, so a lock counts
+  even when the test destroyed its grid, navigated the frame away, or closed the page, once the report has
+  reached Node. The guard's `page.close()` makes one round trip first, so a report in flight lands (WebKit
+  drops it otherwise); a report sent in the test's last step can still be in flight at teardown. A frame a script built with
+  `document.open()` is read at the end instead. An error reading a frame fails the test, unless the frame
+  went away. A test that failed gets the lock as a `license-lock` annotation, not a second failure. A lock
+  inside a shadow root is not seen.
   A page asks for a license state on purpose in one of two ways: it is one of the license pages
   (`license-branding`, `license-bar`, `license-capabilities`, `xlsx-license`), or it is opened with a
   `?license=` value other than `test` (`side-layout-slots.html?license=trial`,
@@ -508,18 +515,23 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   `?theme=`/`?bundle=`: `?engine=` (`native` or `exceljs`); an unknown value
   throws, like the other two.
 - **License specs name no real tier, and the plugin specs use made-up ones.** Which features
-  `standard` or `professional` include can change in any release, so no spec
-  writes a real tier's name or a list of what it holds. The xlsx license specs
+  a tier includes can change in any release, so no spec
+  writes a real tier's name or a list of what it holds. The one name a spec may write
+  is `standard`, the tier removed in DEV-4198: it stands for "a tier this build
+  does not list", whose key unlocks nothing. DataGrid has a single tier, `professional`, so
+  no real key can leave an xlsx feature out. The xlsx license specs
   still run on the build's real tiers, read from the manifest, because a fixture
-  cannot add a made-up tier to the bundle's XLSX tier table: each picks its tier by
-  the feature it needs off or on, and fails with the reason when a tier edit leaves
-  no tier that fits. That is a prompt to move the case to the unit suite. `fixtures/licenseTiers.ts` holds
+  cannot add a made-up tier to the bundle's XLSX tier table: the specs read the manifest only to
+  pick a tier that includes every xlsx feature they need on, and fail with the reason when no tier fits.
+  That is a prompt to move the case to the unit suite. Handsontable has one tier, so the partial-tier
+  gate cases (a feature left out, the console warning and the dropped entry) run in the unit suite only,
+  on the sources with the built-in engine; they have no run on the built bundles or on ExcelJS, and
+  those cases come back to the specs the day a second tier can leave an xlsx feature out. `fixtures/licenseTiers.ts` holds
   the presets (`LICENSE_PRESETS`: a made-up tier, the feature ids it includes,
   and the key flags), builds a preset's key (`presetKey()`, through
   `keyWithTier()`) and its query (`presetLicenseQuery()`, `presetQuery()`), and
   reads the build's real tiers from `handsontable/dist/manifest.json` only to
-  pick one with or without a feature (`requiredTierWithout()`,
-  `requiredTierWithEvery()`, `tiersLeavingOut()`), so rebuild the core before
+  pick one that includes every feature (`requiredTierWithEvery()`), so rebuild the core before
   you trust a run. `demo/license-capabilities.html` applies the made-up tiers of
   `?presets=` before the grid is built, by redefining each sold plugin's static
   `LICENSE` getter so its `tiers` also list the presets that include it. A case
@@ -710,7 +722,13 @@ constructed (`fixtures/demo/row-height-device-scale.html`). Chrome routes it thr
 effective-zoom machinery as browser page zoom, so a cell's 1px border is inflated exactly as it
 is under Ctrl+minus or Windows display scaling — `getComputedStyle` reads `1.111px` at 0.9
 either way. Assert that inflation as the test's own precondition; without it every geometry
-assertion passes on unfixed code. Above 100% the snapping goes the other way: at 1.25 the same
+assertion passes on unfixed code. **WebKit is different:** under CSS zoom it reads the border as
+`1px` at every level while the rows grow exactly as in Chromium, so a spec that runs on the engine
+legs guards on the row pitch (`RowHeightDeviceScalePage.rowPitch()`), not the border, and pins
+`deviceScaleFactor: 1` (`Desktop Safari` is 2, where a 90% border still spans a device pixel and
+nothing is inflated). WebKit does inflate the border under a context `deviceScaleFactor` below 1,
+which Chromium does not (`e2e/row-height-css-zoom-engines.spec.ts`).
+Above 100% the snapping goes the other way: at 1.25 the same
 1px border is computed as 0.8px (1.25 device pixels snapped down to one, measured on every
 theme in `overlay-alignment-css-zoom.spec.ts`), so the precondition there is a value away from
 1, not above it. `getBoundingClientRect()` is scaled by CSS zoom and `offsetWidth` is not, so
@@ -1743,15 +1761,18 @@ half judges it (`lib/aria-tree.mjs`, tested in `lib/__tests__/aria-tree.test.mjs
 - **Structure** (`structureFindings()`): the column headers read after the data rows
   (`headers-after-data`, 1.3.2), data rows without their row header while the row headers sit in rows of
   their own (`row-headers-apart`, 1.3.1), one row index exposed by several rows (`row-exposed-twice`,
-  1.3.1), cells or rows read out of their index order (1.3.2), a grid role with no row (1.3.1). Today the
-  first three show on every grid with headers: the overlay clones put the header row after the master
-  table and repeat each row in the row-header clone. They are one root cause, reported per page and
-  theme, because the evidence is per page. Each grid is judged on its own rows (a row belongs to its
-  nearest grid, treegrid or table ancestor). A list inside the page (the handsontable editor's list, the
-  filters' value list) therefore neither adds rows without a header to the grid nor shares its row
-  indexes. A grid after the first is named by its place among the grids with rows (`grid 2 in reading
-  order`). A row whose own rowgroup is a table head (`thead`) is never a data row: the corner clone
-  repeats the head row with its corner cell alone.
+  1.3.1), one row and column index exposed by several cells (`cell-exposed-twice`, 1.3.1, with the number of
+  such cells and the most copies of one), cells or rows read out of their index order (1.3.2), a grid role
+  with no row (1.3.1). Today the first three show on every grid with headers: the overlay clones put the
+  header row after the master table and repeat each row in the row-header clone. `cell-exposed-twice` shows
+  there too (the corner cell is drawn by the top clone and by the corner), and counts every cell a frozen
+  pane repeats; it is the number that stays meaningful once rows are joined and no row index repeats.
+  These findings share one root cause, reported per page and theme, because the evidence is per page.
+  Each grid is judged on its own rows (a row belongs to its nearest grid, treegrid or table ancestor). A
+  list inside the page (the handsontable editor's list, the filters' value list) therefore neither adds
+  rows without a header to the grid nor shares its row indexes. A grid after the first is named by its
+  place among the grids with rows (`grid 2 in reading order`). A row whose own rowgroup is a table head
+  (`thead`) is never a data row: the corner clone repeats the head row with its corner cell alone.
 - **Names and roles** (`nameFindings()`): a widget role with no name (`unnamed-control`), a column or row
   header with no name (`unnamed-header`), and a tab stop (any node the tree marks focusable, an editable
   region too) the tree gives no role (`focusable-without-role`). An empty grid cell needs no name; an
@@ -1920,7 +1941,8 @@ counts as lost content.
   dialogs, notifications, the bars and the overlays are measured for text a clipping container cuts off
   (`text-clipped`; `text-truncated`, moderate, when the container ends it with an ellipsis), surfaces the
   viewport cuts off, and controls drawn over each other (`controls-overlap`, judged on the part of each
-  box its clipping ancestors leave on screen, never between a control and one inside it, and only between
+  box its clipping ancestors leave on screen, more than a pixel deep on both axes, never between a control
+  and one inside it, and only between
   two controls on the same layer: the page outside every popup is one layer and each popup element is one
   of its own, because a popup lies over what is under it by design, the page or another popup (a submenu
   over its menu), and Escape closes it). The formula builder's suggestion list and function help count as popups and its formula bar as a
@@ -2289,7 +2311,8 @@ and of `.github/workflows/website-a11y.yml`.
 - **The website is opened as its scan opens it.** `WEBSITE_SITE.open()` is `openWebsitePage()` (the guard, the
   islands woken, `settleWebsite()`), at the desktop width unless the page is the phone's (the mobile menu). Its
   pages are one per address at rest: a tab a query or a hash selects is a state of its page, which the scan reads.
-  It has one color scheme and no search, so 2.4.5 rests on its navigation; a CSS module's class
+  It has one color scheme and no search, so 2.4.5 rests on its navigation, its site map (`/sitemap/`, linked from
+  the footer) and its collections' indexes (`COLLECTIONS`: a post is listed on a page of `/blog/`); a CSS module's class
   (`_input_4y8oc_15`) is read as the name its author wrote (`input`), because its hash changes with every build.
 - **The same pages, opened the same way, as the docs scan.** `SITE.open()` is `openDocsPage()`: the viewport, the
   blocked hosts, the color scheme before the first paint, the status, the password wall, the examples loaded and
@@ -2322,8 +2345,23 @@ and of `.github/workflows/website-a11y.yml`.
   accessibility tree exposes them (an element under `aria-hidden`, `inert` or `hidden`, or not rendered, is left
   out). 2.4.2's duplicates compare each title with every page's, read from the start of each page's HTML once
   per worker; the same address at another viewport is the same page. 2.4.5 counts the navigation that links the
-  page (a bare `#` or an empty href resolves to the page but goes nowhere, so it never counts) and the site's search, read once per worker from the page that holds it; a search that could not be read
-  is a problem of the reference page, and no page evaluates 2.4.5 that run. 3.2.3, 3.2.4 and 3.2.6 compare each
+  page, on the page or among the navigation landmarks of the reference page's header and footer, which every page
+  repeats (a link in the banner or the content info outside a navigation landmark does not count; a bare `#` or an empty
+  href resolves to the page but goes nowhere, so it never counts, and a link to a place on the page, such as the trial
+  form's own link to its form, does not reach it either), the site map (`SITE.siteMap`, a way only where the reference
+  page's navigation links it), the index of the collection the page belongs to (`SITE.collections`: the collection's
+  page and its numbered listing pages, followed through the pager one page at a time, from `/blog/2` to `/blog/3`
+  only, so a member whose address is a number, the demo `/datagrid/demos/2048/`, is never read as a listing page; at
+  most `INDEX_PAGES` of them), and the site's search. The search, the site map
+  and each index are read once per worker from their pages' HTML. A search that could not be read is a problem of the
+  reference page, and no page evaluates 2.4.5 that run; a site map that could not be read is a problem of the worker's
+  first page, and no page of that worker evaluates 2.4.5; an index that could not be read in full is a problem of the
+  page that needed it. A site map, or a collection's own index page, that is not there (404) is no way, not a
+  problem; a numbered listing page that is not there is an index read in part, a problem. A page whose
+  canonical names another page the run reads is that page under a second address, and 2.4.5 is judged on that page:
+  on the website, `/datagrid/demos/bulk-data-entry/` and `/hyperformula/demos/pricing-model/`, whose canonical is
+  their gallery. The canonical counts only on the page's own origin or the site's (`SITE.productionUrl`, which a
+  local preview's canonicals name), so a canonical on another site exempts nothing. 3.2.3, 3.2.4 and 3.2.6 compare each
   page with the site's reference page at the same viewport: the shared links of each header and footer
   navigation in the same order (a link added or left out keeps the order), one name per target within one
   landmark (the framework switcher's tab and the header's section link are two controls), and the help controls
@@ -2347,7 +2385,23 @@ and of `.github/workflows/website-a11y.yml`.
   points of each stop sampled with `elementFromPoint()`; a stop the keyboard check calls hidden is its finding,
   never sampled here. The indicator of the first stop of each shape is captured with nothing focused and again
   after a key press and the focus (what makes `:focus-visible` match), and judged by `focusFindings()` of
-  `lib/contrast.mjs`; a text field's or a select's boundary and fill against the page around it
+  `lib/contrast.mjs`. The capture covers what the focus paints (`focusExtent()` of `lib/site-visual.mjs`), not the
+  element's box alone: its own outline's or shadow's reach (a ring 4 px off and 2 px wide stands past the 4 px
+  margin), and each ring the focus drew on an ancestor or on the element's absolutely placed `::before` or `::after`
+  (a card ringed through `:has()`, a link's overlay stretched over its card). The walk up stops at `body`, a landmark
+  element, or a `main`, `banner`, `contentinfo`, `navigation`, `complementary`, `region` or `dialog` role. A capture of
+  the box alone read all three as `focus-not-visible`. Such a part counts only when it draws an outline or a shadow
+  with the focus that it does not draw at rest (`changedRings()`): a wrapper whose text color follows `:focus-within`
+  draws no ring. An ancestor may move or grow a few pixels (a card that lifts as it is ringed), but one that was not
+  drawn at rest, or that grows by more than 8 px on a side, opened with the focus and is a popup, not the indicator. A
+  pseudo-element drawn only with the focus is the ring itself, so it counts. The parts are read once the focus's
+  transitions ended and again once the blur's had, so a ring that fades in is not read at its start. An indicator
+  drawn wholly inside the element as a ring (a ring inset in a filled segment, a recolored border) is judged against
+  the unchanged pixels inside the element (`indicatorChange()` with the element's box), not against the page around
+  it: a white ring inset in a black fill read 1:1 against the white page. A change over half the box or more is a fill
+  (a background the focus recolors), whose unchanged pixels inside are its text, so it is judged against the page. The element's box is placed in the capture from
+  the whole pixel the capture starts at (`boxInCapture()`), or a field's 1 px edge is read a row off whenever its box
+  starts past half a pixel. A text field's or a select's boundary and fill against the page around it
   (`boundaryFindings()`, 1.4.11), for every stop `isFieldStop()` reads as a field: shaped like one in its own part
   (`isFieldShape()`), so a plain input named inside its ancestor (`label.option-label input`) is measured too, and given
   a field's role by the accessibility tree (a text box, search box, combo box, list box or spin button), so a toggle,
@@ -2362,13 +2416,19 @@ and of `.github/workflows/website-a11y.yml`.
   onto two lines has one box around both lines, so it is left out, and so is a control in a fixed layer outside
   the viewport), and a fixed layer whose text reaches past the viewport where scrolling cannot bring it: its
   text, not its box, since a column can be wider than what it holds, and text inside a scroll area is reachable
-  while the area shows.
+  while the area shows. Two controls overlap by the part of each box its clipping ancestors show
+  (`clipFromAncestors()`): a checkbox scrolled out of a list's view is not over the button under the list. Only
+  an ancestor on the control's containing-block chain clips it, so a `position: absolute` control escapes a
+  static scroll box between it and its containing block. The shared part must be more than a pixel on both
+  axes: boxes come back as 32-bit floats, which step by 1/32 px some 300,000 px down the API reference, so two
+  footer links that share an edge read as a 6 px² overlap.
 - **`<site>-forced-colors-motion`** (`forced-colors-motion.spec.ts`): each sample page at rest watched for five
   seconds without the reduced-motion preference (2.2.2, the product check's watch, `a11y/checks/animations.ts`),
   from two frames after load, never after `SITE.settle()`: a settle waits for finite animations to end, so it
   would wait out the ones the watch is for;
   each popup opened with the preference and without it (2.3.3; the run without it evaluates nothing); and, with
-  forced colors on, the indicator of each stop shape (`focus-lost-in-forced-colors`) and each element in a state
+  forced colors on, the indicator of each stop shape, captured as the focus-contrast check captures it (`indicator()`,
+  so a ring past the margin or on an ancestor counts: `focus-lost-in-forced-colors`), and each element in a state
   a style shows (`aria-current`, `aria-selected`, `aria-pressed`, `aria-checked`) against a sibling without it:
   a state whose computed style matches the sibling's in forced colors and differed without them is
   `state-lost-in-forced-colors` (1.4.1, moderate: the state still reaches a screen reader, and its place often

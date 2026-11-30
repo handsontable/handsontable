@@ -159,6 +159,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'بازنشانی فیلترها',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'در حال بارگذاری داده‌ها',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'لطفاً صبر کنید.',
+  [C.EMPTY_DATA_STATE_LOADED]: 'داده‌ها بارگذاری شد',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'بارگذاری داده‌ها ناموفق بود',
   [C.DATA_PROVIDER_ERRORS_CREATE]: 'ایجاد ردیف‌ها ناموفق بود',
@@ -181,6 +182,16 @@ const dictionary = {
   [C.FREEZE_BAR_ROWS_BOTTOM]: 'ردیف‌های ثابت در پایین',
   [C.FREEZE_BAR_COLUMNS_START]: 'ستون‌های ثابت در ابتدا',
   [C.FREEZE_BAR_COLUMNS_END]: 'ستون‌های ثابت در انتها',
+  [C.ARMED_PICK_STARTED]: 'برای پایان، روی مقصد کلیک یا ضربه بزنید. برای لغو، کلید Escape را فشار دهید.',
+  [C.ARMED_PICK_CANCELED]: 'لغو شد.',
+  [C.MANUAL_RESIZE_COLUMN_STARTED]:
+    'تغییر عرض ستون. با کلیدهای جهت چپ و راست عرض را تغییر دهید، با Enter اعمال کنید و با Escape لغو کنید.',
+  [C.MANUAL_RESIZE_ROW_STARTED]:
+    'تغییر ارتفاع ردیف. با کلیدهای جهت بالا و پایین ارتفاع را تغییر دهید، با Enter اعمال کنید و با Escape لغو کنید.',
+  [C.MANUAL_RESIZE_COMMENT_STARTED]:
+    'تغییر اندازه کادر نظر. با کلیدهای جهت اندازه را تغییر دهید، با Enter اعمال کنید و با Escape لغو کنید.',
+  [C.MANUAL_RESIZE_WIDTH]: 'عرض: [size] پیکسل',
+  [C.MANUAL_RESIZE_HEIGHT]: 'ارتفاع: [size] پیکسل',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'ردیف [label] باز شد، ردیف‌های بازشدهٔ نمایش داده‌شده: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'ردیف [label] بسته شد',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'سطح [level]، [position] از [setSize]',
@@ -196,6 +207,8 @@ const dictionary = {
   [C.COLUMN_SORTING_ANNOUNCEMENT_ASCENDING]: 'مرتب‌سازی بر اساس [label]، صعودی',
   [C.COLUMN_SORTING_ANNOUNCEMENT_DESCENDING]: 'مرتب‌سازی بر اساس [label]، نزولی',
   [C.COLUMN_SORTING_ANNOUNCEMENT_REMOVED]: 'مرتب‌سازی از [label] حذف شد',
+  [C.COLUMN_SORTING_ANNOUNCEMENT_ASCENDING_PRIORITY]: 'مرتب‌سازی بر اساس [label]، صعودی، اولویت مرتب‌سازی [order]',
+  [C.COLUMN_SORTING_ANNOUNCEMENT_DESCENDING_PRIORITY]: 'مرتب‌سازی بر اساس [label]، نزولی، اولویت مرتب‌سازی [order]',
   [C.SELECTION_ANNOUNCEMENT_RANGE]: 'انتخاب از ستون [startColumn]، ردیف [startRow] تا ستون [endColumn]، ردیف [endRow]',
   [C.SELECTION_ANNOUNCEMENT_ALL]: 'همه سلول ها انتخاب شد',
   [C.SELECTION_ANNOUNCEMENT_COLUMN]: 'ستون [column] انتخاب شد',

@@ -167,6 +167,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'Resetiraj filtre',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'Učitavanje podataka',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'Pričekajte.',
+  [C.EMPTY_DATA_STATE_LOADED]: 'Podaci su učitani',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'Nije moguće učitati podatke',
   [C.DATA_PROVIDER_ERRORS_CREATE]: 'Nije moguće stvoriti retke',
@@ -189,6 +190,16 @@ const dictionary = {
   [C.FREEZE_BAR_ROWS_BOTTOM]: 'Zamrznuti retci na dnu',
   [C.FREEZE_BAR_COLUMNS_START]: 'Zamrznuti stupci na početku',
   [C.FREEZE_BAR_COLUMNS_END]: 'Zamrznuti stupci na kraju',
+  [C.ARMED_PICK_STARTED]: 'Kliknite ili dodirnite cilj za dovršetak. Pritisnite Escape za otkazivanje.',
+  [C.ARMED_PICK_CANCELED]: 'Otkazano.',
+  [C.MANUAL_RESIZE_COLUMN_STARTED]:
+    'Promjena širine stupca. Strelicama lijevo i desno mijenjate širinu, Enter primjenjuje, Escape otkazuje.',
+  [C.MANUAL_RESIZE_ROW_STARTED]:
+    'Promjena visine retka. Strelicama gore i dolje mijenjate visinu, Enter primjenjuje, Escape otkazuje.',
+  [C.MANUAL_RESIZE_COMMENT_STARTED]:
+    'Promjena veličine okvira komentara. Strelicama mijenjate veličinu, Enter primjenjuje, Escape otkazuje.',
+  [C.MANUAL_RESIZE_WIDTH]: 'Širina: [size] piksela',
+  [C.MANUAL_RESIZE_HEIGHT]: 'Visina: [size] piksela',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Proširen redak [label], prikazani prošireni retci: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Sažet redak [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Razina [level], [position] od [setSize]',
@@ -204,6 +215,8 @@ const dictionary = {
   [C.COLUMN_SORTING_ANNOUNCEMENT_ASCENDING]: 'Sortirano po [label], uzlazno',
   [C.COLUMN_SORTING_ANNOUNCEMENT_DESCENDING]: 'Sortirano po [label], silazno',
   [C.COLUMN_SORTING_ANNOUNCEMENT_REMOVED]: 'Sortiranje uklonjeno za [label]',
+  [C.COLUMN_SORTING_ANNOUNCEMENT_ASCENDING_PRIORITY]: 'Sortirano po [label], uzlazno, prioritet sortiranja [order]',
+  [C.COLUMN_SORTING_ANNOUNCEMENT_DESCENDING_PRIORITY]: 'Sortirano po [label], silazno, prioritet sortiranja [order]',
   [C.SELECTION_ANNOUNCEMENT_RANGE]:
     'Odabir od stupca [startColumn], retka [startRow] do stupca [endColumn], retka [endRow]',
   [C.SELECTION_ANNOUNCEMENT_ALL]: 'Sve ćelije odabrane',
