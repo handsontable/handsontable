@@ -229,6 +229,17 @@ A cell that has several of these reads them in the order of the table, separated
 - A screen reader that already says `link` for an anchor in the cell says it twice.
 - Each phrase is translated with the grid [language](@/guides/internationalization/language/language.md). To change one, register a dictionary with the `CellDescription:readOnly`, `CellDescription:link`, or `CellDescription:merged` key. The `CellDescription:merged` phrase uses the `[row]` and `[column]` placeholders.
 
+## Work with many cells at once
+
+A user selects a range with <kbd>**Shift**</kbd> and the arrow keys, and a screen reader announces it, for example `Selection from column A, row 1 to column C, row 3`. Reading, comparing, or checking many values one cell at a time still takes a long time with a screen reader. For these tasks, let your users export the data to CSV. They can open the file in a tool they already use with their assistive technology, such as a spreadsheet application or a text editor.
+
+You can offer the export in two ways:
+
+- To export the whole grid, add a native `<button>` with a visible label, such as **Download CSV**, outside the grid, so users reach it with <kbd>**Tab**</kbd>. Its click handler calls the `downloadFile('csv', options)` method of the [`ExportFile`](@/api/exportFile.md) plugin. Do not read the selection in that handler: the grid clears it when the focus leaves the grid. See [Export to CSV](@/guides/accessories-and-menus/export-to-csv/export-to-csv.md) for examples and every option.
+- To export the selected cells, turn on the [context menu](@/guides/accessories-and-menus/context-menu/context-menu.md) and set `exportFile: true` to add the **Export** item. With a custom `contextMenu` item list, include `'export_file'`. A user selects a range, opens the context menu (see [Context menu keyboard shortcuts](@/guides/navigation/keyboard-shortcuts/keyboard-shortcuts.md#context-menu-keyboard-shortcuts)), and chooses **Export** > **To CSV**. The export covers the selected range, or the last one when there are several, or the whole grid when a single cell is selected. See [Export to Excel](@/guides/accessories-and-menus/export-to-excel/export-to-excel.md#context-menu). Some screen readers announce the context menu as a table (see [Known limitations](#known-limitations)), so offer the button as well.
+
+A spreadsheet application can run a value that starts with `=` as a formula. If the data comes from other people, see [Prevent CSV injection](@/guides/accessories-and-menus/export-to-csv/export-to-csv.md#3-prevent-csv-injection).
+
 ## Accessible data grid demo
 
 Check out the interactive demo below to see how various Handsontable settings impact its accessibility level and affect the user experience.
@@ -400,7 +411,7 @@ The {{$a11y.report.link}} lists the ones that carry a reference and a success cr
 
 ## Result
 
-Your grid now supports keyboard navigation and carries ARIA attributes on its interactive elements. Screen readers announce the focused cell, a sort that a user makes, and a range, whole columns or rows, or every cell that a user selects. Some screen readers announce the menus as a table (see [Known limitations](#known-limitations)).
+Your grid now supports keyboard navigation and carries ARIA attributes on its interactive elements. Screen readers announce the focused cell, a sort that a user makes, and a range, whole columns or rows, or every cell that a user selects. For tasks that span many cells, you can let your users export the data to CSV. Some screen readers announce the menus as a table (see [Known limitations](#known-limitations)).
 
 ## API reference
 
