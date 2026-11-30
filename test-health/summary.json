@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-30T09:43:55.946Z",
+  "generatedAt": "2026-11-30T10:56:22.811Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 477,
     "needsTicket": 4,
     "quarantined": 1,
-    "entries": 2389
+    "entries": 2390
   },
   "rows": [
     {
@@ -86,9 +86,9 @@
       "file": "e2e/filters-value-list-semantics.spec.ts",
       "line": 97,
       "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
-      "count7": 4,
-      "count30": 4,
-      "countAll": 4,
+      "count7": 5,
+      "count30": 5,
+      "countAll": 5,
       "runs30": 3,
       "flakyRuns30": 3,
       "branches30": 3,
@@ -104,8 +104,8 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-11-30T09:42:58Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46389452192",
+        "seenAt": "2026-11-30T10:55:28Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46389452192/attempts/2",
         "branch": "feature/DEV-3679_A11y-skill-defect-classes",
         "leg": "e2e-webkit",
         "status": "flaky",
@@ -154,7 +154,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 13,
+      "count7": 12,
       "count30": 25,
       "countAll": 25,
       "runs30": 18,
