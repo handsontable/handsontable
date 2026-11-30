@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test';
 import { DOCS_STATES, openDocsPage, settle as settleDocs } from '../docs/docs-site';
 import { DOCS_PAGES, DOCS_THEMES, docsBaseUrl, type DocsPage, type DocsState } from '../docs/pages.mjs';
-import { COLLECTIONS, WEBSITE_PAGES, websiteBaseUrl } from '../website/pages.mjs';
+import { COLLECTIONS, DEFAULT_WEBSITE_BASE_URL, WEBSITE_PAGES, websiteBaseUrl } from '../website/pages.mjs';
 import { WEBSITE_STATES, openWebsitePage, requestsOf, settleWebsite, type WebsiteState } from '../website/website-site';
 
 /**
@@ -78,6 +78,11 @@ export interface Site {
    * own page and its numbered listing pages (`/blog/2/`).
    */
   collections: readonly string[];
+  /**
+   * The site's production address. A run of a preview reads pages whose canonical names production, so a canonical
+   * on this origin is the site's own (2.4.5).
+   */
+  productionUrl: string;
   /**
    * The names of the help controls in the header and the footer (3.2.6).
    */
@@ -156,6 +161,7 @@ export const DOCS_SITE: Site = {
   search: { page: { ...byId('js-introduction'), baseUrl: DOCS_PRODUCTION_URL }, control: '.DocSearch-Button, button[data-open-modal]' },
   siteMap: null,
   collections: [],
+  productionUrl: DOCS_PRODUCTION_URL,
   help: /\b(support|help|contact|ask ai|assistant|forum|discussions?)\b/i,
   shortcutPages: ['js-introduction', 'production-introduction'],
   grid: '.ht-root-wrapper, .handsontable',
@@ -228,6 +234,7 @@ export const WEBSITE_SITE: Site = {
   search: null,
   siteMap: { page: websiteById('sitemap') },
   collections: COLLECTIONS,
+  productionUrl: DEFAULT_WEBSITE_BASE_URL,
   help: /\b(support|contact us|forum|ask ai|ai docs assistant|slack community|get in touch)\b/i,
   shortcutPages: ['home'],
   grid: '.ht-root-wrapper, .handsontable',

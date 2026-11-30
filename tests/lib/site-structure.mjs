@@ -396,6 +396,77 @@ export function isListingPage(key, root) {
 }
 
 /**
+ * The pages a page's main content links (`linksInMain()`), fetched. `false` for a page that is not there (404), `null`
+ * for one that could not be read: it did not answer, or answered with something other than the site (a challenge page,
+ * an interstitial: no title, or no word of the site's name).
+ *
+ * @param {string} url The page.
+ * @param {string} siteName The site's name (`Handsontable DataGrid`); its first word must be in the page.
+ * @param {typeof fetch} [fetchImpl] The fetch to use.
+ * @returns {Promise<Set<string>|false|null>} The links.
+ */
+export async function fetchMainLinks(url, siteName, fetchImpl = fetch) {
+  try {
+    const response = await fetchImpl(url, { redirect: 'follow' });
+
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+
+      return response.status === 404 ? false : null;
+    }
+
+    const html = await response.text();
+
+    if (!/<title[^>]*>/i.test(html) || !html.includes(siteName.split(' ')[0])) {
+      return null;
+    }
+
+    return linksInMain(html, response.url || url);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The pages a collection's index links: the collection's own page and its numbered listing pages, followed through
+ * the pager one page at a time (from `/blog/2` only `/blog/3`), so a member whose address is a number (the demo
+ * `/datagrid/demos/2048`) is listed but never read as a listing page. `false` for a collection with no index page
+ * (404); `null` when a page of the index could not be read, or the cap was reached with pages still to read, so a
+ * page it may list does not lose a way to a fetch that failed.
+ *
+ * @param {string} root The collection's index (`pathKey()`, `/blog`).
+ * @param {(key: string) => Promise<Set<string>|false|null>} read Reads one page's main links (`fetchMainLinks()`).
+ * @param {number} limit How many pages of the index to read at most.
+ * @returns {Promise<Set<string>|false|null>} The links.
+ */
+export async function indexLinks(root, read, limit) {
+  const links = new Set();
+  let next = root;
+
+  for (let number = 1; next !== null; number += 1) {
+    if (number > limit) {
+      return null;
+    }
+
+    const found = await read(next);
+
+    if (found === false && next === root) {
+      return false;
+    }
+    if (found === false || found === null) {
+      return null;
+    }
+
+    const following = `${root}/${number + 1}`;
+
+    next = found.has(following) ? following : null;
+    found.forEach(link => links.add(link));
+  }
+
+  return links;
+}
+
+/**
  * The pages the reference page's navigation landmarks in its header and footer link, on its own site. Those are on
  * every page of the site, so a page they link is reached through them from anywhere, even where its own copy of the
  * link is an anchor on the page (a trial form's link on the form). A link with a hash goes to a place on a page, and
@@ -421,14 +492,28 @@ export function navigationTargets(reference) {
 
 /**
  * The page a page stands for, when its canonical names another page the run reads: the same page under a second
- * address, whose ways are judged on that page (2.4.5). `null` for a page that is its own canonical.
+ * address, whose ways are judged on that page (2.4.5). `null` for a page that is its own canonical, and for a
+ * canonical on another site: only the page's own origin and the site's `origins` (its production address, which a
+ * local preview's canonicals name) count.
  *
  * @param {{url: string, canonical?: string|null}} page The page.
  * @param {Set<string>} pages The keys of the pages the run reads.
+ * @param {Iterable<string>} [origins] The site's other origins a canonical may name.
  * @returns {string|null} The canonical's key, or `null`.
  */
-export function aliasOf(page, pages) {
+export function aliasOf(page, pages, origins = []) {
   if (!page.canonical) {
+    return null;
+  }
+
+  let origin;
+
+  try {
+    origin = new URL(page.canonical, page.url).origin;
+  } catch {
+    return null;
+  }
+  if (origin !== new URL(page.url).origin && ![...origins].includes(origin)) {
     return null;
   }
 

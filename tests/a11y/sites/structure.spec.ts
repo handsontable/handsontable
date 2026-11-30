@@ -1,6 +1,6 @@
 import { test, type Browser } from '@playwright/test';
 import { SITE_CHECKS, siteCheckId, siteOf } from '../../lib/a11y-site-checks.mjs';
-import { aliasOf, consistencyFindings, duplicateTitleFindings, isListingPage, linksInMain, navigationTargets, pageFindings, pageKey,
+import { aliasOf, consistencyFindings, duplicateTitleFindings, fetchMainLinks, indexLinks, navigationTargets, pageFindings, pageKey,
   pathKey, waysFindings } from '../../lib/site-structure.mjs';
 import { attachEvidence, readEnvironment } from '../evidence';
 import { declareSiteTarget } from './harness';
@@ -37,8 +37,11 @@ const TITLE_BYTES = 64 * 1024;
 // How many listing pages of one collection's index a worker reads at most.
 const INDEX_PAGES = 100;
 // The address of every page the run reads, to tell a canonical that names one of them (`aliasOf()`).
-const PAGE_KEYS = new Set(SITE.pages.map(entry => pageKey(entry.path, entry.baseUrl ?? SITE.baseUrl)));
+const PAGE_KEYS = new Set(SITE.pages.map(entry => pageKey(entry.path, entry.baseUrl ?? SITE.baseUrl)).filter((key): key is string => key !== null));
 // The site map's own page, which the reference page's navigation must link for the site map to be a way.
+// The origins a canonical may name besides the page's own: the run's and production's (`aliasOf()`).
+const SITE_ORIGINS = new Set([SITE.baseUrl, SITE.productionUrl, ...SITE.pages.map(entry => entry.baseUrl ?? SITE.baseUrl)]
+  .map(url => new URL(url).origin));
 const SITE_MAP_PAGE = SITE.siteMap === null ? null : pageKey(SITE.siteMap.page.path, SITE.siteMap.page.baseUrl ?? SITE.baseUrl);
 
 let titles: Promise<Array<{ id: string; path: string; title: string }>> | null = null;
@@ -69,7 +72,7 @@ for (const entry of SITE.pages) {
     const listed = collection === undefined ? false : await indexLinksOf(collection);
     // The not-found page is reached by a wrong address, never from the navigation: 2.4.5 does not apply to it, nor to
     // a page that is another under a second address, nor to any page when a way could not be read.
-    const alias = aliasOf(read, PAGE_KEYS);
+    const alias = aliasOf(read, PAGE_KEYS, SITE_ORIGINS);
     const applies = (entry.status === undefined || entry.status === 200) && alias === null;
     const ways = !applies || hasSearch === null || mapped === null || listed === null ? null : {
       search: hasSearch,
@@ -228,37 +231,8 @@ async function siteSearch(): Promise<boolean | null> {
 }
 
 /**
- * The pages a page's main content links (`linksInMain()`), fetched. `false` for a page that is not there (404), `null`
- * for one that could not be read: it did not answer, or answered with something other than the site (a challenge
- * page, an interstitial), told the way `siteSearch()` tells it.
- *
- * @param url The page.
- * @returns The links.
- */
-async function mainLinks(url: string): Promise<Set<string> | false | null> {
-  try {
-    const response = await fetch(url, { redirect: 'follow' });
-
-    if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
-
-      return response.status === 404 ? false : null;
-    }
-
-    const html = await response.text();
-
-    if (!/<title[^>]*>/i.test(html) || !html.includes(SITE.name.split(' ')[0])) {
-      return null;
-    }
-
-    return linksInMain(html, response.url);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The pages the site map links; `false` for a site with no site map, or whose site map is not there (404).
+ * The pages the site map links (`fetchMainLinks()`); `false` for a site with no site map, or whose site map is not
+ * there (404).
  *
  * @returns The links.
  */
@@ -269,13 +243,11 @@ async function siteMapLinks(): Promise<Set<string> | false | null> {
 
   const entry = SITE.siteMap.page;
 
-  return mainLinks(`${(entry.baseUrl ?? SITE.baseUrl).replace(/\/+$/, '')}${entry.path}`);
+  return fetchMainLinks(`${(entry.baseUrl ?? SITE.baseUrl).replace(/\/+$/, '')}${entry.path}`, SITE.name);
 }
 
 /**
- * The pages a collection's index links, read once per worker: the collection's own page and every numbered listing
- * page (`/blog/2/`) reached from it. `false` for a collection with no index page (404); `null` when a page of the
- * index could not be read, so a page it may list does not lose a way to a fetch that failed.
+ * The pages a collection's index links (`indexLinks()`), read once per worker.
  *
  * @param prefix The collection (`/blog/`).
  * @returns The links.
@@ -287,40 +259,10 @@ function indexLinksOf(prefix: string): Promise<Set<string> | false | null> {
     return known;
   }
 
-  const read = (async() => {
-    const base = SITE.baseUrl.replace(/\/+$/, '');
-    const root = pageKey(prefix, SITE.baseUrl) ?? '';
-    const basePath = new URL(SITE.baseUrl).pathname.replace(/\/+$/, '');
-    const pending = [root];
-    const seen = new Set(pending);
-    const links = new Set<string>();
-
-    for (let reads = 0; pending.length > 0; reads += 1) {
-      // A cap reached with pages still to read is an index read in part: a page it would list loses a way to the cap.
-      if (reads === INDEX_PAGES) {
-        return null;
-      }
-
-      const page = pending.shift() as string;
-      const found = await mainLinks(`${base}${page.slice(basePath.length)}/`);
-
-      if (found === false && page === root) {
-        return false;
-      }
-      if (found === false || found === null) {
-        return null;
-      }
-      for (const link of found) {
-        links.add(link);
-        if (isListingPage(link, root) && !seen.has(link)) {
-          seen.add(link);
-          pending.push(link);
-        }
-      }
-    }
-
-    return links;
-  })();
+  const base = SITE.baseUrl.replace(/\/+$/, '');
+  const basePath = new URL(SITE.baseUrl).pathname.replace(/\/+$/, '');
+  const read = indexLinks(pageKey(prefix, SITE.baseUrl) ?? '',
+    page => fetchMainLinks(`${base}${page.slice(basePath.length)}/`, SITE.name), INDEX_PAGES);
 
   indexes.set(prefix, read);
 

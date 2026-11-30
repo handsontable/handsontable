@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aliasOf, consistencyFindings, duplicateTitleFindings, isListingPage, linksInMain, navigationTargets, pageFindings, pageKey,
-  pathKey, textKey, waysFindings } from '../site-structure.mjs';
+import { aliasOf, consistencyFindings, duplicateTitleFindings, fetchMainLinks, indexLinks, isListingPage, linksInMain, navigationTargets,
+  pageFindings, pageKey, pathKey, textKey, waysFindings } from '../site-structure.mjs';
 
 // tests/AGENTS.md ("A11y: the site checks beyond axe", page structure): the verdicts behind 1.3.1, 2.4.1, 2.4.2,
 // 2.4.4, 2.4.5, 2.4.6, 3.1.1, 3.2.3, 3.2.4 and 3.2.6 on a site's pages.
@@ -145,8 +145,17 @@ test('2.4.5: the reference page\'s navigation targets are its header\'s and foot
 test('2.4.5: a page whose canonical is another page the run reads is that page under a second address', () => {
   const pages = new Set(['/datagrid/demos', '/blog']);
 
+  const origins = ['https://handsontable.com'];
+
+  // A local preview reads production's canonicals: the site's production origin is the site's own.
   assert.equal(aliasOf({ url: 'http://localhost:4411/datagrid/demos/bulk-data-entry/',
-    canonical: 'https://handsontable.com/datagrid/demos/' }, pages), '/datagrid/demos');
+    canonical: 'https://handsontable.com/datagrid/demos/' }, pages, origins), '/datagrid/demos');
+  assert.equal(aliasOf({ url: 'https://handsontable.com/hyperformula/demos/pricing-model/',
+    canonical: '/datagrid/demos/' }, pages), '/datagrid/demos', 'a relative canonical is on the page\'s own origin');
+  // A canonical on another site names no page of this run, whatever its path.
+  assert.equal(aliasOf({ url: 'http://localhost:4411/datagrid/demos/bulk-data-entry/',
+    canonical: 'https://handsontable.com/datagrid/demos/' }, pages), null);
+  assert.equal(aliasOf({ url: 'https://handsontable.com/x/', canonical: 'https://elsewhere.test/blog/' }, pages, origins), null);
   assert.equal(aliasOf({ url: 'https://site.test/blog/', canonical: 'https://site.test/blog/' }, pages), null);
   assert.equal(aliasOf({ url: 'https://site.test/x/', canonical: 'https://site.test/elsewhere/' }, pages), null);
   assert.equal(aliasOf({ url: 'https://site.test/x/', canonical: null }, pages), null);
@@ -182,6 +191,63 @@ test('2.4.5: a collection\'s numbered listing pages are its index; its other pag
   assert.equal(isListingPage('/blog/category/datagrid', '/blog'), false);
   assert.equal(isListingPage('/blog/2/extra', '/blog'), false);
   assert.equal(isListingPage('/blogs/2', '/blog'), false);
+  assert.equal(isListingPage('/blog12', '/blog'), false);
+});
+
+test('2.4.5: an index is read through its pager, one listing page at a time', async() => {
+  const site = {
+    '/blog': new Set(['/blog/a', '/blog/2', '/blog/3']),
+    '/blog/2': new Set(['/blog/b', '/blog/3']),
+    '/blog/3': new Set(['/blog/c']),
+  };
+  const reads = [];
+  const read = async(key) => {
+    reads.push(key);
+
+    return site[key] ?? false;
+  };
+
+  assert.deepEqual([...await indexLinks('/blog', read, 10)].sort(), ['/blog/2', '/blog/3', '/blog/a', '/blog/b', '/blog/c']);
+  assert.deepEqual(reads, ['/blog', '/blog/2', '/blog/3'], '/blog/3 is read once, from /blog/2, never from the root');
+});
+
+test('2.4.5: a member whose address is a number is listed, never read as a listing page', async() => {
+  const reads = [];
+  const read = async(key) => {
+    reads.push(key);
+
+    return key === '/datagrid/demos' ? new Set(['/datagrid/demos/2048', '/datagrid/demos/grid']) : new Set(['/datagrid/demos/hidden']);
+  };
+  const links = await indexLinks('/datagrid/demos', read, 10);
+
+  assert.deepEqual(reads, ['/datagrid/demos']);
+  assert.deepEqual([...links].sort(), ['/datagrid/demos/2048', '/datagrid/demos/grid']);
+});
+
+test('2.4.5: an index with no page is no way, and one read in part is unknown', async() => {
+  assert.equal(await indexLinks('/blog', async() => false, 10), false, 'no index page (404)');
+  assert.equal(await indexLinks('/blog', async key => (key === '/blog' ? new Set(['/blog/2']) : null), 10), null, 'a listing page failed');
+  assert.equal(await indexLinks('/blog', async key => (key === '/blog' ? new Set(['/blog/2']) : false), 10), null, 'a listing page is gone');
+
+  const endless = async key => new Set([`/blog/${Number(key.split('/')[2] ?? 1) + 1}`]);
+
+  assert.equal(await indexLinks('/blog', endless, 3), null, 'the cap reached with pages still to read');
+});
+
+test('2.4.5: a fetched page\'s main links, and what counts as not there or not read', async() => {
+  const respond = (status, body = '', url = 'https://site.test/sitemap/') => async() => ({
+    ok: status >= 200 && status < 300, status, url, text: async() => body, body: { cancel: async() => undefined },
+  });
+  const page = '<title>Site map | Handsontable</title><main><a href="/pricing/">Pricing</a></main>';
+
+  assert.deepEqual([...await fetchMainLinks('https://site.test/sitemap/', 'Handsontable DataGrid', respond(200, page))], ['/pricing']);
+  assert.equal(await fetchMainLinks('https://site.test/sitemap/', 'Handsontable DataGrid', respond(404)), false);
+  assert.equal(await fetchMainLinks('https://site.test/sitemap/', 'Handsontable DataGrid', respond(503)), null);
+  assert.equal(await fetchMainLinks('https://site.test/sitemap/', 'Handsontable DataGrid',
+    respond(200, '<title>Just a moment...</title><main></main>')), null, 'a challenge page is not the site');
+  assert.equal(await fetchMainLinks('https://site.test/sitemap/', 'Handsontable DataGrid', async() => {
+    throw new Error('offline');
+  }), null);
 });
 
 const chrome = (fields = {}) => ({
