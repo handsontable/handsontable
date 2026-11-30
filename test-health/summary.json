@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-30T01:34:23.743Z",
+  "generatedAt": "2026-11-30T08:30:00.756Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -9,9 +9,9 @@
   "retentionDays": 90,
   "totals": {
     "tests": 477,
-    "needsTicket": 3,
+    "needsTicket": 4,
     "quarantined": 1,
-    "entries": 2386
+    "entries": 2387
   },
   "rows": [
     {
@@ -76,6 +76,39 @@
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
+      "key": "playwright|e2e/filters-value-list-semantics.spec.ts|filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
+      "tier": "playwright",
+      "file": "e2e/filters-value-list-semantics.spec.ts",
+      "line": 97,
+      "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
+      "count7": 2,
+      "count30": 2,
+      "countAll": 2,
+      "runs30": 2,
+      "flakyRuns30": 2,
+      "branches30": 2,
+      "nightlyRuns30": 0,
+      "openBranches30": 2,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-30T08:29:09Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46377435140",
+        "branch": "feature/DEV-4196_WebKit-zoom-auto-height",
+        "leg": "e2e-firefox",
+        "status": "flaky",
+        "error": "Error: expect(locator).toBeFocused() failed",
         "source": "ci"
       },
       "needsTicket": true
@@ -1084,39 +1117,6 @@
         "leg": "e2e-horizon",
         "status": "flaky",
         "error": "Error: top must be painted on the resting frame",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/filters-value-list-semantics.spec.ts|filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
-      "tier": "playwright",
-      "file": "e2e/filters-value-list-semantics.spec.ts",
-      "line": 97,
-      "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
-      "count7": 1,
-      "count30": 1,
-      "countAll": 1,
-      "runs30": 1,
-      "flakyRuns30": 1,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-firefox"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-27T15:58:34Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46023910584",
-        "branch": "develop",
-        "leg": "e2e-firefox",
-        "status": "flaky",
-        "error": "Error: expect(locator).toBeFocused() failed",
         "source": "ci"
       },
       "needsTicket": false

@@ -1,8 +1,29 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-27T15:59:36.572Z",
+  "updatedAt": "2026-11-30T08:30:00.756Z",
   "retentionDays": 90,
   "entries": [
+    {
+      "tier": "playwright",
+      "leg": "e2e-firefox",
+      "file": "e2e/filters-value-list-semantics.spec.ts",
+      "line": 97,
+      "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
+      "status": "flaky",
+      "attempts": 2,
+      "error": "Error: expect(locator).toBeFocused() failed",
+      "isolation": null,
+      "quarantine": null,
+      "source": "ci",
+      "runId": "46377435140",
+      "runAttempt": 1,
+      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46377435140",
+      "workflow": "Tests",
+      "branch": "feature/DEV-4196_WebKit-zoom-auto-height",
+      "headSha": "f0631d515a70f3196785174f94e6a30eaa51ee0c",
+      "event": "pull_request",
+      "seenAt": "2026-11-30T08:29:09Z"
+    },
     {
       "tier": "playwright",
       "leg": "e2e-firefox",
