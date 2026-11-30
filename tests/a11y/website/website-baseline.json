@@ -3,8 +3,7 @@
   "issues": [
     {"id":"grid-treegrid-children","title":"The Handsontable grid root has role treegrid but holds presentation children the role does not allow","tracker":"DEV-2964"},
     {"id":"grid-scroll-viewport-keyboard","title":"axe finds no tab stop in the demo grids' scroll viewport; Tab reaches the grid's cells, and moving between them scrolls it, so this is not a defect"},
-    {"id":"grid-editor-label","title":"The Handsontable cell editor (its textarea) has no accessible name","tracker":"DEV-3492"},
-    {"id":"clients-band-label-contrast","title":"The \"Trusted by\" label of the clients band falls below 4.5:1 contrast on the support call page at the phone width","tracker":"DEV-3979"}
+    {"id":"grid-editor-label","title":"The Handsontable cell editor (its textarea) has no accessible name","tracker":"DEV-3492"}
   ],
   "entries": [
     {"page":"about","theme":"desktop","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-treegrid-children"},
@@ -53,7 +52,6 @@
     {"page":"solutions-finance","theme":"desktop","rule":"scrollable-region-focusable","target":"div.wtHolder[role=\"presentation\"]","impact":"serious","nodes":6,"issue":"grid-scroll-viewport-keyboard"},
     {"page":"solutions-finance","theme":"phone","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":4,"issue":"grid-treegrid-children"},
     {"page":"solutions-finance","theme":"phone","rule":"scrollable-region-focusable","target":"div.wtHolder[role=\"presentation\"]","impact":"serious","nodes":6,"issue":"grid-scroll-viewport-keyboard"},
-    {"page":"support-call-details","theme":"phone","rule":"color-contrast","target":"p.clients-band-label","impact":"serious","nodes":1,"issue":"clients-band-label-contrast"},
     {"page":"theme-builder","theme":"desktop","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-treegrid-children"},
     {"page":"theme-builder","theme":"desktop","rule":"label","target":"textarea.handsontableInput","impact":"critical","nodes":1,"issue":"grid-editor-label"},
     {"page":"theme-builder","theme":"desktop","rule":"scrollable-region-focusable","target":"div.wtHolder[role=\"presentation\"]","impact":"serious","nodes":2,"issue":"grid-scroll-viewport-keyboard"}
