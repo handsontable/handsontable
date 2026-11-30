@@ -48,7 +48,7 @@ test('an entry on a page the base already scans is the pull request\'s own, what
 test('a new page is not a pass: the same issue on another element, theme or rule, or an issue the base lacks, is the pull request\'s own', () => {
   const cases = [
     [{ target: 'div.hfe-error__message', rule: 'color-contrast', issue: 'grid-roles' }, /no color-contrast on div\.hfe-error__message in main under "grid-roles"/],
-    [{ theme: 'classic' }, /no aria-required-children on div\.ht-wrapper\[role="treegrid"\] in classic under "grid-roles"/],
+    [{ theme: 'horizon' }, /no aria-required-children on div\.ht-wrapper\[role="treegrid"\] in horizon under "grid-roles"/],
     [{ issue: 'brand-new', rule: 'aria-valid-attr-value' }, /"new-page" is new, but the base baseline has no issue "brand-new"/],
   ];
 
@@ -68,6 +68,35 @@ test('a raised count is the pull request\'s own: the page is one the base scans'
   assert.equal(judged.kind, 'own');
   assert.equal(judged.change, 'raised');
   assert.match(judged.reason, /^it raises the count on "formula-builder", a page the base branch already scans, and the pull request has no a11y-exception-approved label$/);
+});
+
+test('an entry on an accepted theme (classic, a legacy theme) is accepted with no label, added or raised; the same entry on main is own', () => {
+  const added = entry({ page: 'grid', theme: 'classic', rule: 'color-contrast', target: 'a.ht-link', issue: 'untracked', impact: 'serious' });
+  const [accepted] = judge(growthOf(added), headWith(added));
+
+  assert.equal(accepted.kind, 'accepted');
+  assert.match(accepted.reason, /^the classic theme is accepted as legacy: /);
+
+  const raised = { ...CONTRAST, theme: 'classic', nodes: 5, baseNodes: 2 };
+  const [acceptedRaise] = judge({ added: [], raised: [raised] }, { ...BASE, entries: [GRID, { ...CONTRAST, theme: 'classic', nodes: 5 }] });
+
+  assert.equal(acceptedRaise.kind, 'accepted', 'a raised count on classic is accepted too');
+
+  const onMain = { ...added, theme: 'main' };
+
+  assert.equal(judge(growthOf(onMain), headWith(onMain))[0].kind, 'own', 'the positive control: the same entry on main is the pull request\'s own');
+});
+
+test('the check run stays green on an accepted entry and lists it with a notice', () => {
+  const accepted = entry({ page: 'grid', theme: 'classic', rule: 'color-contrast', target: 'a.ht-link', issue: 'untracked', impact: 'serious' });
+  const head = headWith(accepted);
+  const growth = growthOf(accepted);
+  const payload = checkRunOf(head.entries, { label: EXCEPTION_LABEL, growth, judged: judge(growth, head), approval: null });
+
+  assert.equal(payload.conclusion, 'success');
+  assert.match(payload.summary, /0 own, 0 approved exceptions, 1 accepted, 0 inherited\./);
+  assert.match(payload.summary, /\| ✔ Accepted theme \| grid \| classic \| color-contrast \|/);
+  assert.deepEqual(payload.annotations.map(item => [item.annotation_level, item.title]), [['notice', 'Accepted baseline entry: the classic theme is legacy']]);
 });
 
 test('an approved exception needs a tracker on its issue and the label covering the entry at its count', () => {
@@ -103,14 +132,15 @@ test('a raised count the label approved at that count is an exception, and one r
   assert.equal(judge({ added: [], raised: [raised] }, head, { approval: approval({ ...CONTRAST, nodes: 4 }) })[0].kind, 'own');
 });
 
-test('the judged entries list the own ones first, then the exceptions, then the inherited ones', () => {
+test('the judged entries list the own ones first, then the exceptions, the accepted ones, and the inherited ones', () => {
   const inherited = entry({ page: 'new-page' });
   const own = entry({ page: 'grid', theme: 'horizon' });
   const exception = entry({ page: 'formula-builder', rule: 'color-contrast', target: 'span.x', issue: 'formula-contrast' });
-  const judged = judge(growthOf(inherited, exception, own), headWith(inherited, exception, own), { approval: approval(exception) });
+  const accepted = entry({ page: 'grid', theme: 'classic', rule: 'color-contrast', target: 'a.ht-link', issue: 'untracked' });
+  const judged = judge(growthOf(inherited, accepted, exception, own), headWith(inherited, accepted, exception, own), { approval: approval(exception) });
 
-  assert.deepEqual(judged.map(item => item.kind), ['own', 'exception', 'inherited']);
-  assert.deepEqual(kindCounts(judged), { own: 1, exception: 1, inherited: 1 });
+  assert.deepEqual(judged.map(item => item.kind), ['own', 'exception', 'accepted', 'inherited']);
+  assert.deepEqual(kindCounts(judged), { own: 1, exception: 1, accepted: 1, inherited: 1 });
 });
 
 test('guardOf reads the base page list only when the baseline grew, and an unreadable input is an error, never a pass', () => {
@@ -330,7 +360,7 @@ test('the check run is red on an own entry whatever its severity, annotated on i
   assert.equal(payload.conclusion, 'failure');
   assert.match(payload.title, /^✖ Baseline growth: 1 entry is this pull request's own · ✔ Green: 0 critical/);
   assert.match(payload.summary, /^\*\*Baseline growth: red\.\*\*/);
-  assert.match(payload.summary, /#### What this pull request adds to the baseline\n\n1 own, 0 approved exceptions, 0 inherited\./);
+  assert.match(payload.summary, /#### What this pull request adds to the baseline\n\n1 own, 0 approved exceptions, 0 accepted, 0 inherited\./);
   assert.match(payload.summary, /An exception is approved by a person, never by an agent: the accessibility lead adds the `a11y-exception-approved` label by hand/);
   assert.match(payload.summary, /\| ✖ Own finding \| grid \| horizon \| aria-required-children \|/);
   assert.match(payload.summary, /This pull request has no `a11y-exception-approved` label\./);
@@ -347,7 +377,7 @@ test('an approved exception passes and is listed with who approved it; an inheri
   const payload = checkRunOf(head.entries, { label: EXCEPTION_LABEL, growth, judged, approval: approval(exception) });
 
   assert.equal(payload.conclusion, 'success');
-  assert.match(payload.summary, /0 own, 1 approved exception, 1 inherited\./);
+  assert.match(payload.summary, /0 own, 1 approved exception, 0 accepted, 1 inherited\./);
   assert.match(payload.summary, /\| ⚠ Approved exception \| formula-builder \| main \| color-contrast \| <code>span\.x<\/code> \| 1 \| Formula colors are below 4\.5:1 \(DEV‑3989\) \|/);
   assert.match(payload.summary, /\| ✔ Inherited \| new-page \|/);
   assert.match(payload.summary, /The label is on, added by <code>a-person<\/code> on 2026-11-20T10:00:00Z\./);
@@ -382,6 +412,21 @@ test('the comment labels each added entry with its kind, own first, and counts t
   assert.match(body, /\*\*1 entry is this pull request's own finding\*\*, so the `A11y \/ axe report` check run is red/);
   assert.match(body, /\| Kind \| Page \| Theme \| Rule \| Element \| Elements \| Known issue \|\n\|---\|---\|---\|---\|---\|---\|---\|\n\| ✖ Own finding \| grid \| horizon \|[^\n]*\n\| ✔ Inherited \| new-page \| main \|/);
   assert.match(renderComment(comparison, { guard: { error: 'boom' } }), /\*\*Baseline growth unknown:\*\* boom/);
+});
+
+test('the comment lists an accepted entry, and its headline is not red', () => {
+  const accepted = entry({ page: 'grid', theme: 'classic', rule: 'color-contrast', target: 'a.ht-link', issue: 'untracked', impact: 'serious' });
+  const head = headWith(accepted);
+  const growth = growthOf(accepted);
+  const guard = { label: EXCEPTION_LABEL, growth: { ...growth, moved: [] }, judged: judge(growth, head), approval: null };
+  const scanned = [{ page: 'grid', theme: 'main' }, { page: 'grid', theme: 'classic' }, { page: 'formula-builder', theme: 'horizon' }];
+  const violations = head.entries.map(item => ({ ...item, help: 'h', helpUrl: 'https://dequeuniversity.com/x' }));
+  const comparison = { ...compareViolations({ baseline: head.entries, issues: ISSUES, violations, scanned, mode: 'warn' }), problems: [] };
+  const body = renderComment(comparison, { guard });
+
+  assert.match(body, /\| ✔ Accepted theme \| grid \| classic \| color-contrast \|/);
+  assert.match(body, /Every entry here is one of the three\./);
+  assert.doesNotMatch(body.split('\n')[1], /❌/);
 });
 
 test('the comment\'s headline is red whenever the check run is red for the baseline', () => {

@@ -92,10 +92,12 @@ moves focus" is a decision; a missing line is not.
   also selects (a header click that sorts) needs no code to win. Do not announce a selection again in
   a plugin; a test that records the polite region sees this text after any keyboard or mouse selection.
 - **Colors and sizes come from theme tokens** (the `handsontable-css-dev` skill), and each pair
-  clears its ratio in `main`, `horizon` and `classic`, light and dark: text 4.5:1 (3:1 from 24px, or
+  clears its ratio in `main` and `horizon`, light and dark: text 4.5:1 (3:1 from 24px, or
   18.66px bold), icons, borders and focus rings 3:1 (1.4.11), pointer targets 24 by 24 CSS pixels
   (2.5.8). A focused element is never fully hidden by a sticky overlay (2.4.11). Keep the
-  `forced-colors` and `prefers-reduced-motion` blocks working.
+  `forced-colors` and `prefers-reduced-motion` blocks working. The legacy `classic` theme is accepted as
+  not fully accessible, so its findings are a warning at most (`tests/AGENTS.md`, the accepted-theme
+  bullet).
 
 ## Fixing a finding the scan reports
 

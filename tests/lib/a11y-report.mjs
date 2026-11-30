@@ -18,7 +18,7 @@
  * It is an accessibility report, so it is accessible itself: headings in order,
  * header cells, every status an icon and a word as well as a color.
  */
-import { entryKey, findingsByRule, headline, isSafeLink, selectorText, verdictCounts } from './a11y-baseline.mjs';
+import { blockingCount, entryKey, findingsByRule, headline, isSafeLink, selectorText, verdictCounts } from './a11y-baseline.mjs';
 import { FIXTURE_SERVER, PRODUCT_SUITE, withScannedUrls } from './a11y-suites.mjs';
 
 // The fixture server's default address, kept here for the callers that read it from the report.
@@ -190,7 +190,7 @@ ${renderAbout(run, verdict.mode, suite)}
  * @returns {string} HTML.
  */
 function renderHeader({ verdict, run, suite }, counts) {
-  const tone = counts.action === 0 ? 'ok' : (verdict.mode === 'block' ? 'fail' : 'warn');
+  const tone = counts.action === 0 ? 'ok' : (verdict.mode === 'block' && blockingCount(verdict) > 0 ? 'fail' : 'warn');
   const icon = { ok: '✔', warn: '⚠', fail: '✖' }[tone];
   const details = [
     `<span class="mode">${verdict.mode === 'block' ? 'Block mode: a finding that needs action fails the job' : 'Warn mode: findings never fail the job'}</span>`,

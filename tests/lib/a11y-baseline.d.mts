@@ -1,6 +1,8 @@
 export const A11Y_MODES: readonly ['warn', 'block'];
 export const A11Y_MODE: 'warn' | 'block';
 export const A11Y_THEMES: readonly ['main', 'horizon', 'classic'];
+export const ACCEPTED_THEMES: Readonly<{ classic: string }>;
+export function acceptedTheme(theme: string | null | undefined): boolean;
 export const BASELINE_FILE: string;
 export const ACTION_SETS: readonly ['newViolations', 'grown', 'improved', 'stale'];
 export const VOLATILE_CLASSES: ReadonlySet<string>;

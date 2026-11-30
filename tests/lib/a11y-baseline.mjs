@@ -44,9 +44,21 @@
 export const A11Y_MODES = ['warn', 'block'];
 export const A11Y_MODE = 'warn';
 export const A11Y_THEMES = ['main', 'horizon', 'classic'];
+/**
+ * The themes whose accessibility findings are accepted, each with why. The classic theme is a legacy theme that
+ * keeps the look of the old styles and is documented as not fully accessible, so its findings stay listed (the
+ * baseline, the reports, the findings ledger) and count as a warning at most: on a change run, on an audit, in the
+ * baseline guard and in block mode. A defect the classic theme does not cause shows on `main` and `horizon` too, and
+ * counts there (`tests/AGENTS.md`, "A11y: the verdict of a check run").
+ */
+export const ACCEPTED_THEMES = Object.freeze({
+  classic: 'the classic theme is accepted as legacy: it keeps the look of the old styles and is documented as not fully accessible',
+});
 export const BASELINE_FILE = 'a11y/axe-baseline.json';
 // The sets that need a change to the code or the baseline, and so fail a run in block mode.
 export const ACTION_SETS = ['newViolations', 'grown', 'improved', 'stale'];
+// The sets of findings the scan found more of than the baseline records.
+const GROWTH_SETS = ['newViolations', 'grown'];
 
 const TRACKER_ID = /^[A-Z][A-Z0-9]*-\d+$/;
 const ISSUE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -477,6 +489,38 @@ function validateEntries(entries, { pages, themes, pagesFile, issueIds, used, pr
 }
 
 /**
+ * Whether a theme's accessibility findings are accepted (`ACCEPTED_THEMES`).
+ *
+ * @param {string|null|undefined} theme The theme.
+ * @returns {boolean} `true` for an accepted theme.
+ */
+export function acceptedTheme(theme) {
+  return typeof theme === 'string' && Object.hasOwn(ACCEPTED_THEMES, theme);
+}
+
+/**
+ * Whether a finding that needs action fails a run in block mode. A new or grown finding on an accepted theme
+ * (`ACCEPTED_THEMES`) never does; its improved or stale entry does, so the baseline stays true.
+ *
+ * @param {string} set The set (`ACTION_SETS`).
+ * @param {object} item The finding.
+ * @returns {boolean} `true` when it fails a block-mode run.
+ */
+export function blocksRun(set, item) {
+  return ACTION_SETS.includes(set) && !(GROWTH_SETS.includes(set) && acceptedTheme(item.theme));
+}
+
+/**
+ * How many findings fail a run in block mode (`blocksRun()`).
+ *
+ * @param {object} sets A verdict, or its sets.
+ * @returns {number} The count.
+ */
+export function blockingCount(sets) {
+  return ACTION_SETS.reduce((sum, name) => sum + (sets[name] ?? []).filter(item => blocksRun(name, item)).length, 0);
+}
+
+/**
  * Sorts a run's findings against the baseline and decides the run's status in
  * the given mode.
  *
@@ -538,7 +582,7 @@ export function compareViolations({ baseline, issues = [], violations, scanned, 
     list.sort((a, b) => entryKey(a).localeCompare(entryKey(b)));
   }
 
-  const failing = mode === 'block' && ACTION_SETS.some(name => sets[name].length > 0);
+  const failing = mode === 'block' && blockingCount(sets) > 0;
 
   return { mode, status: failing ? 'failed' : 'passed', ...sets, issues: issueCounts(issues, sets) };
 }
@@ -716,7 +760,7 @@ export function renderSummary(verdict, { reportUrl, title = 'A11y / axe' } = {})
   const counts = verdictCounts(verdict);
   const titles = new Map(verdict.issues.map(issue => [issue.id, issue.title]));
   const issueCell = id => (id ? `${escapeMarkdownText(titles.get(id) ?? id)} (<code>${escapeMarkdownText(id)}</code>)` : '');
-  const mark = counts.action === 0 ? '✅' : (verdict.mode === 'block' ? '❌' : '⚠️');
+  const mark = counts.action === 0 ? '✅' : (verdict.mode === 'block' && blockingCount(verdict) > 0 ? '❌' : '⚠️');
   const lines = [
     `## ${escapeMarkdownText(title)}`,
     '',
@@ -775,23 +819,23 @@ export function renderSummary(verdict, { reportUrl, title = 'A11y / axe' } = {})
 
 /**
  * The GitHub Actions workflow commands for a verdict: one annotation per finding
- * that needs action, `::warning` in warn mode and `::error` in block mode.
+ * that needs action, `::warning` in warn mode and `::error` in block mode (`::warning` for one that does not
+ * fail the run, `blocksRun()`).
  *
  * @param {object} verdict What `compareViolations()` returned.
  * @param {{label?: string}} [context] The annotations' title prefix; the product scan's when absent.
  * @returns {string[]} One command per line.
  */
 export function renderAnnotations(verdict, { label = 'A11y axe' } = {}) {
-  const level = verdict.mode === 'block' ? 'error' : 'warning';
-  const command = (title, message) => workflowCommand(level, title, message);
+  const command = (set, item, title, message) => workflowCommand(verdict.mode === 'block' && blocksRun(set, item) ? 'error' : 'warning', title, message);
   const where = item => `${item.page} / ${item.theme}: ${item.rule} at ${item.target}`;
 
   return [
-    ...verdict.newViolations.map(item => command(`${label}: new finding`,
+    ...verdict.newViolations.map(item => command('newViolations', item, `${label}: new finding`,
       `${where(item)} — ${item.help ?? ''} (${item.nodes} node${item.nodes === 1 ? '' : 's'}; ${item.helpUrl ?? ''}). ${item.remedy}`)),
-    ...verdict.grown.map(item => command(`${label}: grown finding`, `${where(item)} (issue "${item.issue}"): ${item.remedy}`)),
-    ...verdict.improved.map(item => command(`${label}: improved finding`, `${where(item)} (issue "${item.issue}"): ${item.remedy}`)),
-    ...verdict.stale.map(item => command(`${label}: stale baseline entry`, `${where(item)} (issue "${item.issue}"). ${item.remedy}`)),
+    ...verdict.grown.map(item => command('grown', item, `${label}: grown finding`, `${where(item)} (issue "${item.issue}"): ${item.remedy}`)),
+    ...verdict.improved.map(item => command('improved', item, `${label}: improved finding`, `${where(item)} (issue "${item.issue}"): ${item.remedy}`)),
+    ...verdict.stale.map(item => command('stale', item, `${label}: stale baseline entry`, `${where(item)} (issue "${item.issue}"). ${item.remedy}`)),
   ];
 }
 
