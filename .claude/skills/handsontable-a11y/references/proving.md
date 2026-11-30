@@ -29,7 +29,8 @@ contract and the leg tags). The accessibility part of a spec:
   Assert the text the user hears, not that `announce()` was called. Core's selection announcer
   (`src/core/selectionAnnouncer/`) writes the polite region too, 200 ms after a keyboard or mouse
   selection of more than one cell, unless another announcement came for the same action: wait for
-  your own message, and never assert that the region holds nothing else.
+  your own message, and never assert that the region holds nothing else. Two calls into one region
+  less than 100 ms apart reach the reader as the second only, so assert the message the action ends on.
 - **Declare the legs.** A flow whose keys or focus an engine could get wrong carries
   `CROSS_BROWSER_TAG`; one whose result depends on the theme (a focus ring, a target size) carries
   `THEMES_TAG`.

@@ -61,7 +61,7 @@ Each rule ends with its defect classes (`references/classes.md`: criteria, check
   the copies assistive technology does not read, and a structural change updates the tree golden. [C01]
 - **A state a class draws is exposed too** (invalid, read only, commented, merged, a link in a cell), as
   an ARIA attribute or hidden text, or a screen reader reads a plain cell. A slider or splitter has
-  `aria-valuetext` in words, from an i18n phrase. [C13]
+  `aria-valuetext` that reads the value as drawn: digits, or an i18n phrase with its plural forms. [C13]
 - **Every pointer action has a keyboard path** (2.1.1), and a drag also has a single-pointer alternative
   that needs no dragging (2.5.7); a keyboard path alone does not meet 2.5.7. Keys register in a shortcut
   context (`hot.getShortcutManager().getContext('grid')`, or the surface's own), never as a raw `keydown`
