@@ -373,7 +373,14 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   `/tests/fixtures/demo/test-license-key.js` before the grid and passes `licenseKey: window.htTestLicenseKey`,
   and so does a grid a spec builds in `page.evaluate`. Since 19.0 a grid without a valid key mounts behind
   the license lock: API reads pass while clicks, focus, screenshots and axe scans meet the lock. The `page`
-  fixture in `fixtures/test.ts` fails a test that passed with a `.ht-license-lock` on its page, in any frame.
+  fixture in `fixtures/test.ts` fails a test that passed after its page showed a `.ht-license-lock`, in any
+  frame (`fixtures/licenseLockGuard.ts`). An init script reports each lock as it mounts, so a lock counts
+  even when the test destroyed its grid, navigated the frame away, or closed the page, once the report has
+  reached Node. The guard's `page.close()` makes one round trip first, so a report in flight lands (WebKit
+  drops it otherwise); a report sent in the test's last step can still be in flight at teardown. A frame a script built with
+  `document.open()` is read at the end instead. An error reading a frame fails the test, unless the frame
+  went away. A test that failed gets the lock as a `license-lock` annotation, not a second failure. A lock
+  inside a shadow root is not seen.
   A page asks for a license state on purpose in one of two ways: it is one of the license pages
   (`license-branding`, `license-bar`, `license-capabilities`, `xlsx-license`), or it is opened with a
   `?license=` value other than `test` (`side-layout-slots.html?license=trial`,
@@ -715,7 +722,13 @@ constructed (`fixtures/demo/row-height-device-scale.html`). Chrome routes it thr
 effective-zoom machinery as browser page zoom, so a cell's 1px border is inflated exactly as it
 is under Ctrl+minus or Windows display scaling — `getComputedStyle` reads `1.111px` at 0.9
 either way. Assert that inflation as the test's own precondition; without it every geometry
-assertion passes on unfixed code. Above 100% the snapping goes the other way: at 1.25 the same
+assertion passes on unfixed code. **WebKit is different:** under CSS zoom it reads the border as
+`1px` at every level while the rows grow exactly as in Chromium, so a spec that runs on the engine
+legs guards on the row pitch (`RowHeightDeviceScalePage.rowPitch()`), not the border, and pins
+`deviceScaleFactor: 1` (`Desktop Safari` is 2, where a 90% border still spans a device pixel and
+nothing is inflated). WebKit does inflate the border under a context `deviceScaleFactor` below 1,
+which Chromium does not (`e2e/row-height-css-zoom-engines.spec.ts`).
+Above 100% the snapping goes the other way: at 1.25 the same
 1px border is computed as 0.8px (1.25 device pixels snapped down to one, measured on every
 theme in `overlay-alignment-css-zoom.spec.ts`), so the precondition there is a value away from
 1, not above it. `getBoundingClientRect()` is scaled by CSS zoom and `offsetWidth` is not, so
@@ -2298,7 +2311,8 @@ and of `.github/workflows/website-a11y.yml`.
 - **The website is opened as its scan opens it.** `WEBSITE_SITE.open()` is `openWebsitePage()` (the guard, the
   islands woken, `settleWebsite()`), at the desktop width unless the page is the phone's (the mobile menu). Its
   pages are one per address at rest: a tab a query or a hash selects is a state of its page, which the scan reads.
-  It has one color scheme and no search, so 2.4.5 rests on its navigation; a CSS module's class
+  It has one color scheme and no search, so 2.4.5 rests on its navigation, its site map (`/sitemap/`, linked from
+  the footer) and its collections' indexes (`COLLECTIONS`: a post is listed on a page of `/blog/`); a CSS module's class
   (`_input_4y8oc_15`) is read as the name its author wrote (`input`), because its hash changes with every build.
 - **The same pages, opened the same way, as the docs scan.** `SITE.open()` is `openDocsPage()`: the viewport, the
   blocked hosts, the color scheme before the first paint, the status, the password wall, the examples loaded and
@@ -2331,8 +2345,23 @@ and of `.github/workflows/website-a11y.yml`.
   accessibility tree exposes them (an element under `aria-hidden`, `inert` or `hidden`, or not rendered, is left
   out). 2.4.2's duplicates compare each title with every page's, read from the start of each page's HTML once
   per worker; the same address at another viewport is the same page. 2.4.5 counts the navigation that links the
-  page (a bare `#` or an empty href resolves to the page but goes nowhere, so it never counts) and the site's search, read once per worker from the page that holds it; a search that could not be read
-  is a problem of the reference page, and no page evaluates 2.4.5 that run. 3.2.3, 3.2.4 and 3.2.6 compare each
+  page, on the page or among the navigation landmarks of the reference page's header and footer, which every page
+  repeats (a link in the banner or the content info outside a navigation landmark does not count; a bare `#` or an empty
+  href resolves to the page but goes nowhere, so it never counts, and a link to a place on the page, such as the trial
+  form's own link to its form, does not reach it either), the site map (`SITE.siteMap`, a way only where the reference
+  page's navigation links it), the index of the collection the page belongs to (`SITE.collections`: the collection's
+  page and its numbered listing pages, followed through the pager one page at a time, from `/blog/2` to `/blog/3`
+  only, so a member whose address is a number, the demo `/datagrid/demos/2048/`, is never read as a listing page; at
+  most `INDEX_PAGES` of them), and the site's search. The search, the site map
+  and each index are read once per worker from their pages' HTML. A search that could not be read is a problem of the
+  reference page, and no page evaluates 2.4.5 that run; a site map that could not be read is a problem of the worker's
+  first page, and no page of that worker evaluates 2.4.5; an index that could not be read in full is a problem of the
+  page that needed it. A site map, or a collection's own index page, that is not there (404) is no way, not a
+  problem; a numbered listing page that is not there is an index read in part, a problem. A page whose
+  canonical names another page the run reads is that page under a second address, and 2.4.5 is judged on that page:
+  on the website, `/datagrid/demos/bulk-data-entry/` and `/hyperformula/demos/pricing-model/`, whose canonical is
+  their gallery. The canonical counts only on the page's own origin or the site's (`SITE.productionUrl`, which a
+  local preview's canonicals name), so a canonical on another site exempts nothing. 3.2.3, 3.2.4 and 3.2.6 compare each
   page with the site's reference page at the same viewport: the shared links of each header and footer
   navigation in the same order (a link added or left out keeps the order), one name per target within one
   landmark (the framework switcher's tab and the header's section link are two controls), and the help controls
