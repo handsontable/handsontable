@@ -1,4 +1,5 @@
 import { expect, type BrowserContext, type Locator, type Page, type Request, type Response } from '@playwright/test';
+import { CALENDAR, supportCallCalendar } from './calendar.mjs';
 import { WEBSITE_VIEWPORTS, websiteUrl } from './pages.mjs';
 
 /**
@@ -19,6 +20,13 @@ import { WEBSITE_VIEWPORTS, websiteUrl } from './pages.mjs';
  * only), so a read the site redirects to another origin reaches it; a write never gets that far, since it is
  * answered or aborted at its first hop. The configs block service workers, whose requests no route sees.
  *
+ * **One read never reaches the site: the support call's calendar.** The booking widget reads its open times from the
+ * site's Worker, which passes on the host's own HubSpot calendar: a diary, with no open time while the host is away.
+ * A state that picks a time would pass or fail with it, and the page at rest would be a time picker one week and one
+ * sentence the next. So the guard answers every read of the calendar (`CALENDAR`) with the same three days of open
+ * times (`supportCallCalendar()` in `calendar.mjs`, the calendar the website's own browser tests answer with), records
+ * it (`calendar`), and `pickTime()` fails with the reason when the widget read its times anywhere else.
+ *
  * What makes two runs agree is the website's own recipe (`tests/browser/support/test.ts` there): every `client:visible`
  * island is woken on load (`wakeVisibleIslands()`), and a page is measured once every island hydrated, no request has
  * been in flight for half a second, the fonts are ready, the finite animations ended, and the DOM held still
@@ -38,12 +46,21 @@ export const BOOKING = /^\/api\/meetings\/[^/]+\/book\/?$/;
  * `MIN_FILL_MS`), and a test fills in milliseconds, so a test that submits moves the page's clock past it.
  */
 export const MIN_FILL_MS = 3000;
+/**
+ * How long `pickTime()` waits for the answered calendar and for its times to show. The page has settled by then
+ * (`openWebsitePage()`), so either is there at once or never.
+ */
+const PICK_TIME_MS = 15_000;
 
 export interface Guard {
   /**
    * The other origins a page asked for, all aborted.
    */
   blocked: Set<string>;
+  /**
+   * The reads of the support call's calendar, answered on the page and never sent.
+   */
+  calendar: string[];
   /**
    * The writes answered on the page: a HubSpot submit or a booking, never sent.
    */
@@ -57,8 +74,9 @@ export interface Guard {
 export const VISITOR = Object.freeze({ first: 'Ada', last: 'Lovelace', email: 'ada@example.com', company: 'Analytical Engines Ltd' });
 
 /**
- * Cuts a browser context off from everything but the site, lets the site's reads through, and answers or refuses
- * every write (see the module comment). Registered on the context, so a popup or an iframe of the site is guarded too.
+ * Cuts a browser context off from everything but the site, lets the site's reads through but the support call's
+ * calendar, which it answers, and answers or refuses every write (see the module comment). Registered on the context,
+ * so a popup or an iframe of the site is guarded too.
  *
  * @param context The browser context.
  * @param origin The site's origin.
@@ -68,7 +86,7 @@ export const VISITOR = Object.freeze({ first: 'Ada', last: 'Lovelace', email: 'a
  * @returns What the guard saw.
  */
 export async function guardSite(context: BrowserContext, origin: string, { submissions = false, booking = false } = {}): Promise<Guard> {
-  const guard: Guard = { blocked: new Set(), answered: [], refused: [] };
+  const guard: Guard = { blocked: new Set(), calendar: [], answered: [], refused: [] };
 
   await context.route('**/*', async(route) => {
     const request = route.request();
@@ -102,6 +120,13 @@ export async function guardSite(context: BrowserContext, origin: string, { submi
     if (!read) {
       guard.refused.push(`${request.method()} ${url.pathname}`);
       await route.abort('blockedbyclient');
+
+      return;
+    }
+    // The calendar is the host's diary, not the site: the page gets one that always has open times.
+    if (request.method() === 'GET' && CALENDAR.test(url.pathname)) {
+      guard.calendar.push(`${request.method()} ${url.pathname}${url.search}`);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(supportCallCalendar()) });
 
       return;
     }
@@ -323,6 +348,22 @@ export function requestsOf(page: Page): ReturnType<typeof watchRequests> {
 }
 
 /**
+ * The guard of a page `openWebsitePage()` opened: what it blocked, answered and refused since the page's first request.
+ *
+ * @param page The page.
+ * @returns The guard.
+ */
+export function guardOf(page: Page): Guard {
+  const prepared = PREPARED.get(page);
+
+  if (!prepared) {
+    throw new Error('guardOf(): the page was not opened by openWebsitePage(), so nothing guards its requests');
+  }
+
+  return prepared.guard;
+}
+
+/**
  * Opens a page of the site at a width and waits until it can be measured: the viewport, the guard and the islands'
  * wake-up are set before the first request; the page answers with the status the entry expects and is the site, not a
  * bot challenge; it settles; and a tab or radio the address selects is the one selected.
@@ -483,13 +524,21 @@ export async function fillForm(page: Page, form: Locator) {
 }
 
 /**
- * Picks the support call's first open time, which shows the details form. Nothing is booked.
+ * Picks the support call's first open time, which shows the details form. Nothing is booked. The times are the
+ * guard's (`supportCallCalendar()`), never the host's: both waits are bounded and say what broke, because a wait for a
+ * time the page never draws would otherwise end as a bare test timeout.
  *
  * @param page The page.
  */
 export async function pickTime(page: Page): Promise<void> {
+  const times = page.getByRole('group', { name: 'Time' });
+
+  await expect.poll(() => guardOf(page).calendar, { timeout: PICK_TIME_MS, message: 'the support call reads its calendar where the guard answers it '
+    + '(CALENDAR in a11y/website/calendar.mjs): read anywhere else, the page shows the host\'s own open times, and some weeks have none' })
+    .not.toEqual([]);
+  await expect(times, 'the support call draws the answered calendar\'s times in a group named "Time"').toBeVisible({ timeout: PICK_TIME_MS });
   await hydrated(page, '[role="group"][aria-label="Time"]');
-  await page.getByRole('group', { name: 'Time' }).getByRole('button').first().click();
+  await times.getByRole('button').first().click();
 }
 
 /**
