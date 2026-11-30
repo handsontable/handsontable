@@ -483,14 +483,15 @@ export class Pagination extends BasePlugin {
    * the grid: the rows a removed `dataProvider` fetched stay, but the server's row total no longer describes them,
    * and nothing else recomputes the pages when only `dataProvider` leaves the settings. A page past the last one
    * is put back on the last one. Updates the pager at once and leaves the rows to the next render. While core
-   * applies settings ahead of their data it does nothing: the load that follows recomputes the pages against the
-   * new rows, as `updateSettings()` with `data` does, so the page is not clamped against the rows being replaced.
-   * Does nothing while this plugin is disabled. Internal; not public API.
+   * applies settings ahead of a load that has not run yet it does nothing: the load recomputes the pages against
+   * the new rows, as `updateSettings()` with `data` does, so the page is not clamped against the rows being
+   * replaced. Does nothing while this plugin is disabled or before the grid is built (no rows to count yet).
+   * Internal; not public API.
    *
    * @private
    */
   _syncDataProviderRemoval(): void {
-    if (!this.enabled || this.isDataWorkDeferred()) {
+    if (!this.enabled || !this.hot.view || this.isDataLoadPending()) {
       return;
     }
 

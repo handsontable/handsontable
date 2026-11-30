@@ -147,6 +147,67 @@ describe('DataProvider removed through updateSettings()', () => {
 
     expect(hot.getPlugin('dataProvider').enabled).toBe(false);
     expect(sync).not.toHaveBeenCalled();
+    expect(pagination.getPaginationData().totalPages).toBe(5);
+  });
+
+  it('leaves a turned-off Pagination alone when the dataProvider is removed', async() => {
+    await createServerGrid();
+    hot.updateSettings({ pagination: false });
+
+    const beforeSuspendExecution = jest.fn();
+
+    hot.addHook('beforeSuspendExecution', beforeSuspendExecution);
+    hot.updateSettings({ dataProvider: null });
+
+    expect(hot.getPlugin('pagination').enabled).toBe(false);
+    expect(beforeSuspendExecution).not.toHaveBeenCalled();
+  });
+
+  it('does not throw when the dataProvider is turned off before the grid holds data', async() => {
+    expect(() => {
+      hot = new Handsontable(container, {
+        dataProvider: createProvider(),
+        pagination: { pageSize: 10 },
+        columns: [{ data: 'id' }],
+        licenseKey: LICENSE_KEY,
+        beforeInit() {
+          this.getPlugin('dataProvider').disablePlugin();
+        },
+      });
+    }).not.toThrow();
+    await flush();
+  });
+
+  it('counts the pages from the loaded rows when a listener removes the dataProvider after the load', async() => {
+    await createServerGrid();
+
+    const pagination = hot.getPlugin('pagination');
+
+    pagination.setPage(3);
+    await flush();
+
+    hot.addHookOnce('afterLoadData', () => {
+      hot.updateSettings({ dataProvider: null });
+    });
+    hot._applySettingsAndData({}, Array.from({ length: 10 }, (_, index) => ({ id: index + 21 })));
+
+    expect(hot.getPlugin('dataProvider').enabled).toBe(false);
+    expect(pagination.getPaginationData()).toEqual(expect.objectContaining({
+      currentPage: 1,
+      totalPages: 1,
+    }));
+  });
+
+  it('counts the pages from the rows the grid holds once an incomplete dataProvider replaces a complete one', async() => {
+    await createServerGrid();
+
+    const pagination = hot.getPlugin('pagination');
+
+    hot.updateSettings({ dataProvider: { rowId: 'id' } });
+
+    expect(hot.getPlugin('dataProvider').enabled).toBe(true);
+    expect(hot.runHooks('hasExternalDataSource')).toBe(false);
+    expect(pagination.getPaginationData().totalPages).toBe(1);
   });
 
   it('lands on the same page whether the settings go ahead of the new data or with it', async() => {

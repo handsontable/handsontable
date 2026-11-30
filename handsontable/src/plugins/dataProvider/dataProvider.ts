@@ -514,6 +514,7 @@ export class DataProvider extends BasePlugin {
 
     this.#disable(false);
     this.enablePlugin();
+    this.#syncPaginationIfLocal();
 
     // The ready step starts the fetch once the call returns. While core applies the settings ahead of their
     // data, `onDataReady()` starts it, on a grid already drawn; on one still being built the step does.
@@ -575,9 +576,10 @@ export class DataProvider extends BasePlugin {
    * Disables the plugin. A real disable syncs EmptyDataState's loading overlay after the abort, because an
    * aborted fetch fires no hook that would hide it, and makes Pagination count its pages from the rows the grid
    * holds, because the server's total no longer describes them. The disable and enable cycle of `updatePlugin()`
-   * skips both: its refetch takes the overlay over and brings a new total, and syncing in between would restore
-   * the selection and show the overlay again for the same fetch, and flash the local page count. A passive disable
-   * aborts nothing, and the owner's context change syncs the overlay and the total itself.
+   * skips both: its refetch takes the overlay over, and syncing the overlay in between would restore the selection
+   * and show it again for the same fetch; the cycle syncs Pagination after its enable, and only for an incomplete
+   * configuration, which brings no new total. A passive disable aborts nothing, and the owner's context change
+   * syncs the overlay and the total itself.
    *
    * @param {boolean} isRealDisable `true` for a real disable, `false` for the cycle of `updatePlugin()`.
    */
@@ -601,7 +603,19 @@ export class DataProvider extends BasePlugin {
     // After `super.disablePlugin()`: a direct call, or a conflict that turns the plugin off, leaves `dataProvider`
     // in the settings, so until `clearHooks()` removes the `hasExternalDataSource` listener Pagination still counts
     // the pages from the server total.
-    if (isRealDisable && !this.#isPassive) {
+    if (isRealDisable) {
+      this.#syncPaginationIfLocal();
+    }
+  }
+
+  /**
+   * Makes Pagination count its pages from the rows the grid holds when no complete `dataProvider` backs the grid
+   * any more: after a real disable, and after an update to an incomplete configuration, which fetches nothing that
+   * would bring a new total. A grid still backed by the server keeps the total until its refetch lands, so the
+   * pager does not flash the local count. A passive change leaves the total to the owner's context change.
+   */
+  #syncPaginationIfLocal(): void {
+    if (!this.#isPassive && this.hot.runHooks('hasExternalDataSource') !== true) {
       this.hot.getPlugin('pagination')?._syncDataProviderRemoval();
     }
   }
