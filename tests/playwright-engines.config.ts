@@ -40,7 +40,7 @@ export default defineConfig<TestOptions>({
   // Pinned by .github/scripts/__tests__/playwright-engines.test.mjs; a local run keeps Playwright's default.
   workers: process.env.CI ? 2 : undefined,
   projects: [
-    engine('e2e-firefox', 'Desktop Firefox'),
+    { ...engine('e2e-firefox', 'Desktop Firefox'), grep: /a scroll that redraws the list keeps the focus in it/, repeatEach: 20 },
     { ...engine('e2e-webkit', 'Desktop Safari'), grepInvert: new RegExp(CLIPBOARD_SHORTCUT_TAG) },
   ],
 });
