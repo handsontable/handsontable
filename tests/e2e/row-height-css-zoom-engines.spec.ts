@@ -27,9 +27,13 @@ async function expectRowsInflated(grid: RowHeightDeviceScalePage): Promise<void>
  *
  * `row-height-device-scale.spec.ts` covers the Chromium legs with guards that read the inflated border,
  * which are false on WebKit by design. These tests guard on the row pitch instead, which shows the
- * growth on every engine. 50% and below are not here: the fixture renders every row, and oversized-row
- * measurement already sizes rows a whole pixel taller, so the grid matched its rows there before the
- * fix too; the unit tests of `StylesHandler` pin those levels.
+ * growth on every engine.
+ *
+ * 62% and 40% cover Chromium: its border reads 1.61px and 2.5px there, and rounding counted 2px and 3px,
+ * so the grid declared every row taller than it renders and ended 21px below its rows at 40%. Whole-pixel
+ * levels (50%, 25%) are left to the unit tests of `StylesHandler`: the fixture renders every row, and
+ * oversized-row measurement sizes rows a whole pixel taller on its own, so the grid matched its rows there
+ * before the fix too.
  *
  * The device scale factor is pinned to 1: the WebKit leg emulates a high-density screen by default, and
  * at 1.8 device pixels per CSS pixel the border spans a device pixel and nothing is inflated, so the
@@ -38,7 +42,7 @@ async function expectRowsInflated(grid: RowHeightDeviceScalePage): Promise<void>
 test.describe('row height under CSS zoom on every engine', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
   test.use({ deviceScaleFactor: 1 });
 
-  for (const zoom of [0.9, 0.75]) {
+  for (const zoom of [0.9, 0.75, 0.62, 0.4]) {
     test.describe(`at ${zoom * 100}%`, () => {
       let grid: RowHeightDeviceScalePage;
 
