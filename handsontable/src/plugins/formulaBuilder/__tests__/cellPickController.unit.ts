@@ -113,6 +113,7 @@ function makeHarness(options: HarnessOptions = {}) {
   };
   const emitSwitchToInline = jest.fn();
   const deferTask = jest.fn<void, [() => void]>();
+  const announceRangeStart = jest.fn();
   const controller = new CellPickController({
     core,
     getAdapter: () => (hasAdapter ? (adapterStub as unknown as HandsontableAdapter) : null),
@@ -130,11 +131,13 @@ function makeHarness(options: HarnessOptions = {}) {
     firstVisibleRow: () => 0,
     firstVisibleCol: () => 0,
     deferTask,
+    announceRangeStart,
   });
 
   return {
     controller,
     adapterStub,
+    announceRangeStart,
     deferTask,
     emitSwitchToInline,
     holder,
@@ -1758,5 +1761,267 @@ describe('CellPickController Shift+press', () => {
     controller.onDocMouseUp();
 
     expect(adapterStub.emitCellPick).toHaveBeenLastCalledWith({ ref: { sheet: '', row: 2, col: 3 }, append: true });
+  });
+});
+
+describe('CellPickController double-click range', () => {
+  /**
+   * Presses a cell or header twice, the second press reporting a double-click, and releases each.
+   *
+   * @param {CellPickController} controller The controller under test.
+   * @param {GridCoords} coords The pressed coordinates.
+   */
+  function doubleClick(controller: CellPickController, coords: GridCoords) {
+    pressCell(controller, coords, { detail: 1 });
+    controller.onDocMouseUp();
+    pressCell(controller, coords, { detail: 2 });
+    controller.onDocMouseUp();
+  }
+
+  it('extends the double-clicked cell to a range on the next plain press, and announces the start once', () => {
+    const { controller, adapterStub, announceRangeStart } = makeHarness();
+
+    doubleClick(controller, { row: 0, col: 1 });
+
+    expect(announceRangeStart).toHaveBeenCalledTimes(1);
+
+    pressCell(controller, { row: 2, col: 3 }, { detail: 1 });
+    controller.onDocMouseUp();
+
+    expect(adapterStub.emitRangePick).toHaveBeenCalledWith({
+      ref: { start: { sheet: '', row: 0, col: 1 }, end: { sheet: '', row: 2, col: 3 } },
+      append: false,
+    });
+    expect(announceRangeStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends the range with the press that ends it: the press after that picks one cell', () => {
+    const { controller, adapterStub } = makeHarness();
+
+    doubleClick(controller, { row: 0, col: 1 });
+    pressCell(controller, { row: 2, col: 3 }, { detail: 1 });
+    controller.onDocMouseUp();
+    pressCell(controller, { row: 4, col: 4 }, { detail: 1 });
+    controller.onDocMouseUp();
+
+    expect(adapterStub.emitRangePick).toHaveBeenCalledTimes(1);
+    expect(adapterStub.emitCellPick).toHaveBeenLastCalledWith({ ref: { sheet: '', row: 4, col: 4 }, append: false });
+  });
+
+  it('does not start a range on a single click', () => {
+    const { controller, adapterStub, announceRangeStart } = makeHarness();
+
+    pressCell(controller, { row: 0, col: 1 }, { detail: 1 });
+    controller.onDocMouseUp();
+    pressCell(controller, { row: 2, col: 3 }, { detail: 1 });
+    controller.onDocMouseUp();
+
+    expect(adapterStub.emitRangePick).not.toHaveBeenCalled();
+    expect(announceRangeStart).not.toHaveBeenCalled();
+  });
+
+  it('does not start a range on a double-click with Shift held', () => {
+    const { controller, announceRangeStart } = makeHarness();
+
+    pressCell(controller, { row: 0, col: 1 }, { detail: 2, shiftKey: true });
+    controller.onDocMouseUp();
+
+    expect(announceRangeStart).not.toHaveBeenCalled();
+  });
+
+  it('does not start a range on a double-click with Ctrl/Cmd held', () => {
+    const { controller, announceRangeStart } = makeHarness();
+
+    pressCell(controller, { row: 0, col: 2 }, { detail: 2, ctrlKey: true });
+    controller.onDocMouseUp();
+
+    expect(announceRangeStart).not.toHaveBeenCalled();
+  });
+
+  it('does not start a range on a triple-click', () => {
+    const { controller, adapterStub, announceRangeStart } = makeHarness();
+
+    pressCell(controller, { row: 0, col: 1 }, { detail: 3 });
+    controller.onDocMouseUp();
+    pressCell(controller, { row: 2, col: 3 }, { detail: 1 });
+    controller.onDocMouseUp();
+
+    expect(announceRangeStart).not.toHaveBeenCalled();
+    expect(adapterStub.emitRangePick).not.toHaveBeenCalled();
+  });
+
+  it('keeps the range when the press that ends it is a double-click, and starts no new one', () => {
+    const { controller, adapterStub, announceRangeStart } = makeHarness();
+
+    doubleClick(controller, { row: 0, col: 1 });
+    doubleClick(controller, { row: 2, col: 3 });
+
+    expect(adapterStub.emitRangePick).toHaveBeenLastCalledWith({
+      ref: { start: { sheet: '', row: 0, col: 1 }, end: { sheet: '', row: 2, col: 3 } },
+      append: false,
+    });
+    expect(announceRangeStart).toHaveBeenCalledTimes(1);
+
+    pressCell(controller, { row: 4, col: 4 }, { detail: 1 });
+    controller.onDocMouseUp();
+
+    expect(adapterStub.emitCellPick).toHaveBeenLastCalledWith({ ref: { sheet: '', row: 4, col: 4 }, append: false });
+  });
+
+  it('keeps a header range when the press that ends it is a double-click', () => {
+    const { controller, adapterStub, announceRangeStart } = makeHarness();
+
+    doubleClick(controller, { row: -1, col: 1 });
+    doubleClick(controller, { row: -1, col: 3 });
+
+    expect(adapterStub.emitHeaderPick).toHaveBeenLastCalledWith({
+      axis: 'column',
+      sheet: '',
+      start: 1,
+      end: 3,
+      append: false,
+    });
+    expect(announceRangeStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('extends from the started range when the next press drags', () => {
+    const { controller, adapterStub } = makeHarness({ cellAtPoint: { row: 3, col: 4 } });
+
+    doubleClick(controller, { row: 0, col: 1 });
+    pressCell(controller, { row: 2, col: 3 }, { detail: 1 });
+    hoverCell(controller, { row: 3, col: 4 });
+    controller.onDocMouseUp();
+
+    expect(adapterStub.emitRangePick).toHaveBeenLastCalledWith({
+      ref: { start: { sheet: '', row: 0, col: 1 }, end: { sheet: '', row: 3, col: 4 } },
+      append: false,
+    });
+  });
+
+  it('picks one cell when the editor changed since the double-click', () => {
+    const { controller, adapterStub, editorState } = makeHarness();
+
+    doubleClick(controller, { row: 0, col: 1 });
+    editorState.text += '+';
+    editorState.caret += 1;
+    pressCell(controller, { row: 2, col: 3 }, { detail: 1 });
+    controller.onDocMouseUp();
+
+    expect(adapterStub.emitRangePick).not.toHaveBeenCalled();
+    expect(adapterStub.emitCellPick).toHaveBeenLastCalledWith({ ref: { sheet: '', row: 2, col: 3 }, append: false });
+  });
+
+  it('appends, without extending, when Ctrl/Cmd is held on the press after the double-click', () => {
+    const { controller, adapterStub } = makeHarness();
+
+    doubleClick(controller, { row: 0, col: 1 });
+    pressCell(controller, { row: 2, col: 3 }, { detail: 1, ctrlKey: true });
+    controller.onDocMouseUp();
+
+    expect(adapterStub.emitRangePick).not.toHaveBeenCalled();
+    expect(adapterStub.emitCellPick).toHaveBeenLastCalledWith({ ref: { sheet: '', row: 2, col: 3 }, append: true });
+  });
+
+  it('forgets the started range on reset (the edit closed)', () => {
+    const { controller, adapterStub } = makeHarness();
+
+    doubleClick(controller, { row: 0, col: 1 });
+    controller.reset();
+    pressCell(controller, { row: 2, col: 3 }, { detail: 1 });
+    controller.onDocMouseUp();
+
+    expect(adapterStub.emitRangePick).not.toHaveBeenCalled();
+  });
+
+  it('extends a double-clicked column header to a column range on the next header press', () => {
+    const { controller, adapterStub } = makeHarness();
+
+    doubleClick(controller, { row: -1, col: 1 });
+    pressCell(controller, { row: -1, col: 3 }, { detail: 1 });
+    controller.onDocMouseUp();
+
+    expect(adapterStub.emitHeaderPick).toHaveBeenLastCalledWith({
+      axis: 'column',
+      sheet: '',
+      start: 1,
+      end: 3,
+      append: false,
+    });
+  });
+
+  it('extends a double-clicked row header to a row range toward the start', () => {
+    const { controller, adapterStub } = makeHarness();
+
+    doubleClick(controller, { row: 4, col: -1 });
+    pressCell(controller, { row: 1, col: -1 }, { detail: 1 });
+    controller.onDocMouseUp();
+
+    expect(adapterStub.emitHeaderPick).toHaveBeenLastCalledWith({
+      axis: 'row',
+      sheet: '',
+      start: 1,
+      end: 4,
+      append: false,
+    });
+  });
+
+  it('keeps a whole nested-header group in the range, on either side', () => {
+    const { controller, adapterStub } = makeHarness({ headerSpans: { 3: { start: 3, end: 4 } } });
+
+    doubleClick(controller, { row: -1, col: 3 });
+    pressCell(controller, { row: -1, col: 1 }, { detail: 1 });
+    controller.onDocMouseUp();
+
+    expect(adapterStub.emitHeaderPick).toHaveBeenLastCalledWith({
+      axis: 'column',
+      sheet: '',
+      start: 1,
+      end: 4,
+      append: false,
+    });
+  });
+
+  it('picks one column when the next header press is on the other axis', () => {
+    const { controller, adapterStub } = makeHarness();
+
+    doubleClick(controller, { row: 2, col: -1 });
+    pressCell(controller, { row: -1, col: 3 }, { detail: 1 });
+    controller.onDocMouseUp();
+
+    expect(adapterStub.emitHeaderPick).toHaveBeenLastCalledWith({
+      axis: 'column',
+      sheet: '',
+      start: 3,
+      end: 3,
+      append: false,
+    });
+  });
+
+  it('picks one cell when the press after a header double-click is on a cell', () => {
+    const { controller, adapterStub } = makeHarness();
+
+    doubleClick(controller, { row: -1, col: 1 });
+    pressCell(controller, { row: 2, col: 3 }, { detail: 1 });
+    controller.onDocMouseUp();
+
+    expect(adapterStub.emitRangePick).not.toHaveBeenCalled();
+    expect(adapterStub.emitCellPick).toHaveBeenLastCalledWith({ ref: { sheet: '', row: 2, col: 3 }, append: false });
+  });
+
+  it('extends a picked column header with Shift+press, as it extends a cell', () => {
+    const { controller, adapterStub } = makeHarness();
+
+    pressCell(controller, { row: -1, col: 1 });
+    controller.onDocMouseUp();
+    pressCell(controller, { row: -1, col: 3 }, { shiftKey: true });
+    controller.onDocMouseUp();
+
+    expect(adapterStub.emitHeaderPick).toHaveBeenLastCalledWith({
+      axis: 'column',
+      sheet: '',
+      start: 1,
+      end: 3,
+      append: false,
+    });
   });
 });

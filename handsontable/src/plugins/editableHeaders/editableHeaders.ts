@@ -1021,6 +1021,13 @@ export class EditableHeaders extends BasePlugin {
    * @param {MouseEvent} event The `dblclick` event.
    */
   #onRootDoubleClick = (event: MouseEvent) => {
+    // A cell editor still open at a header double-click was not closed by the presses (a formula reference
+    // pick inserts the header there, or a validator has not answered yet); the input would take the focus
+    // from it.
+    if (this.hot.getActiveEditor()?.isOpened()) {
+      return;
+    }
+
     const target = eventTargetEl(event);
     const header = target?.closest('th') ?? null;
 

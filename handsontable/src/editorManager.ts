@@ -993,6 +993,14 @@ class EditorManager {
    * @param {object} coords The cell coordinates.
    */
   #onCellDblClick(event: MouseEvent, coords: { isCell: () => boolean } | null) {
+    // A double-click reaches a cell with the editor still open only when its presses did not close it (a
+    // formula reference pick, an edit a validator rejected or is still validating). Opening again would
+    // begin nothing, and the refused open of a range or a Ctrl/Cmd double-click would drop the open
+    // editor from the manager.
+    if (this.activeEditor?.isOpened()) {
+      return;
+    }
+
     if (coords?.isCell()) {
       if (this.hot.getShortcutManager().isCtrlPressed()) {
         this.clearActiveEditor();
