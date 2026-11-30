@@ -2008,6 +2008,23 @@ describe('CellPickController double-click range', () => {
     expect(adapterStub.emitCellPick).toHaveBeenLastCalledWith({ ref: { sheet: '', row: 2, col: 3 }, append: false });
   });
 
+  it('picks one column when the press after a cell double-click is on a header', () => {
+    const { controller, adapterStub } = makeHarness();
+
+    doubleClick(controller, { row: 0, col: 1 });
+    pressCell(controller, { row: -1, col: 3 }, { detail: 1 });
+    controller.onDocMouseUp();
+
+    expect(adapterStub.emitRangePick).not.toHaveBeenCalled();
+    expect(adapterStub.emitHeaderPick).toHaveBeenLastCalledWith({
+      axis: 'column',
+      sheet: '',
+      start: 3,
+      end: 3,
+      append: false,
+    });
+  });
+
   it('extends a picked column header with Shift+press, as it extends a cell', () => {
     const { controller, adapterStub } = makeHarness();
 

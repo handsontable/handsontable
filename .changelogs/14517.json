@@ -1,6 +1,6 @@
 {
   "issuesOrigin": "private",
-  "title": "Added a way to insert a range reference into a formula without dragging: double-click a cell or header in the formula builder, then click where the range ends. Shift+click now extends a header reference too, and a double-click no longer drops an open formula edit.",
+  "title": "Added a way to insert a range reference into a formula without dragging: double-click a cell or header in the formula builder, then click where the range ends. Shift+click now extends a header reference too. A double-click on a cell no longer reaches an editor that is already open, in any grid: it used to fire `beforeBeginEditing` again and could drop the open edit.",
   "type": "added",
   "issueOrPR": 14517,
   "breaking": false,

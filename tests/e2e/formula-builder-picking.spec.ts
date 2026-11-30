@@ -233,6 +233,14 @@ test.describe('formulaBuilder mouse reference picking', { tag: [THEMES_TAG, BUND
     await expect(grid.editorInput).toHaveValue('=B:C');
   });
 
+  test('a header click after a double-click on a cell picks the header alone', async() => {
+    await grid.cell(0, 1).dblclick();
+    await expect(grid.editorInput).toHaveValue('=B1');
+
+    await grid.columnHeader('C').click();
+    await expect(grid.editorInput).toHaveValue('=C:C');
+  });
+
   test('a cell click after a double-click on a header picks the cell alone', async() => {
     await grid.columnHeader('B').dblclick();
     await expect(grid.editorInput).toHaveValue('=B:B');
@@ -310,14 +318,13 @@ test.describe('formulaBuilder double-click range keeps the formula edit', { tag:
     await page.keyboard.press('=');
     await expect(grid.editorInput).toBeFocused();
 
+    // Each Ctrl/Cmd press appends, as two Ctrl/Cmd+clicks do, and the double-click starts no range.
     await grid.cell(0, 1).dblclick({ modifiers: ['ControlOrMeta'] });
-    await expect(grid.editorInput).not.toHaveValue('=');
+    await expect(grid.editorInput).toHaveValue('=B1,B1');
     expect(await grid.editorOpened()).toBe(true);
 
-    const formula = await grid.editorInput.inputValue();
-
     await page.keyboard.press('Enter');
-    await expect.poll(() => grid.sourceAt(3, 0)).toBe(formula);
+    await expect.poll(() => grid.sourceAt(3, 0)).toBe('=B1,B1');
     expect(await grid.editorOpened()).toBe(false);
   });
 
