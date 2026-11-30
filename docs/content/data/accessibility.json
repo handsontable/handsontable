@@ -129,7 +129,13 @@
     },
     {
       "id": "theme-contrast",
-      "text": "In the Horizon and Classic themes, some text colors are below a 4.5:1 contrast ratio. In every theme, some icons, checkbox edges, and focus rings are below 3:1.",
+      "text": "In the Horizon theme, some text colors are below a 4.5:1 contrast ratio. In the Main and Horizon themes, some icons, checkbox edges, and focus rings are below 3:1.",
+      "criteria": ["1.4.3", "1.4.11"],
+      "reportRef": null
+    },
+    {
+      "id": "classic-theme",
+      "text": "The Classic theme is a legacy theme that keeps the look of the old styles, and it is not fully accessible: some text colors are below a 4.5:1 contrast ratio, and some icons, checkbox edges, and focus rings are below 3:1. Handsontable keeps these colors as they are. Use the Main theme when your application targets WCAG 2.2 Level A and AA.",
       "criteria": ["1.4.3", "1.4.11"],
       "reportRef": null
     },
