@@ -1,8 +1,29 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-30T08:51:20.535Z",
+  "updatedAt": "2026-11-30T09:43:55.946Z",
   "retentionDays": 90,
   "entries": [
+    {
+      "tier": "playwright",
+      "leg": "e2e-webkit",
+      "file": "e2e/filters-value-list-semantics.spec.ts",
+      "line": 97,
+      "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
+      "status": "flaky",
+      "attempts": 2,
+      "error": "Error: expect(locator).toBeFocused() failed",
+      "isolation": null,
+      "quarantine": null,
+      "source": "ci",
+      "runId": "46389452192",
+      "runAttempt": 1,
+      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46389452192",
+      "workflow": "Tests",
+      "branch": "feature/DEV-3679_A11y-skill-defect-classes",
+      "headSha": "586ff2c1f044d226fe25ed567209c37dc1b2ab63",
+      "event": "pull_request",
+      "seenAt": "2026-11-30T09:42:58Z"
+    },
     {
       "tier": "playwright",
       "leg": "e2e-firefox",

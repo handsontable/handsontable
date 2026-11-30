@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-30T08:51:20.535Z",
+  "generatedAt": "2026-11-30T09:43:55.946Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 477,
     "needsTicket": 4,
     "quarantined": 1,
-    "entries": 2388
+    "entries": 2389
   },
   "rows": [
     {
@@ -86,16 +86,17 @@
       "file": "e2e/filters-value-list-semantics.spec.ts",
       "line": 97,
       "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
-      "count7": 3,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 2,
-      "flakyRuns30": 2,
-      "branches30": 2,
+      "count7": 4,
+      "count30": 4,
+      "countAll": 4,
+      "runs30": 3,
+      "flakyRuns30": 3,
+      "branches30": 3,
       "nightlyRuns30": 0,
-      "openBranches30": 2,
+      "openBranches30": 3,
       "legs": [
-        "e2e-firefox"
+        "e2e-firefox",
+        "e2e-webkit"
       ],
       "statuses": [
         "flaky"
@@ -103,10 +104,10 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-11-30T08:50:35Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46377435140/attempts/2",
-        "branch": "feature/DEV-4196_WebKit-zoom-auto-height",
-        "leg": "e2e-firefox",
+        "seenAt": "2026-11-30T09:42:58Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46389452192",
+        "branch": "feature/DEV-3679_A11y-skill-defect-classes",
+        "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(locator).toBeFocused() failed",
         "source": "ci"
