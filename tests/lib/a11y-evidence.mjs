@@ -21,7 +21,7 @@
  * and as a problem: flakiness is a finding against the check, not the product. The policy is
  * `tests/AGENTS.md`, "A11y: the checks beyond axe" and "A11y: the verdict of a check run". No I/O in here.
  */
-import { escapeMarkdownText as escape, isSafeLink } from './a11y-baseline.mjs';
+import { acceptedTheme, escapeMarkdownText as escape, isSafeLink } from './a11y-baseline.mjs';
 import { namedSubset } from './a11y-subset.mjs';
 import {
   AUDIT_LEDGER_COUNTING, AUDIT_WARNING_CLASSES, LEDGER_LABELS, annotationLevel, capAnnotations, ledgerCounts, ledgerLine, renderAuditLedger, renderVerdict,
@@ -827,7 +827,7 @@ export function buildEvidenceCheckRun({
     untouched,
     severity: finding.severity,
     warningOnly: finding.severity !== 'advisory'
-      && (!atTargetLevel(finding) || (scope === 'change' && Boolean(tracked(source, doc.check, finding))) || untouched
+      && (!atTargetLevel(finding) || acceptedTheme(finding.theme) || (scope === 'change' && Boolean(tracked(source, doc.check, finding))) || untouched
         || AUDIT_WARNING_CLASSES.includes(ledger)),
   }));
   const auditClassified = audit ? findings.filter(item => item.ledger !== undefined) : null;
@@ -851,6 +851,7 @@ export function buildEvidenceCheckRun({
     renderVerdict(verdict, {
       scope,
       listTooling: doc.problems.length === 0,
+      accepted: findings.some(({ finding }) => finding.severity !== 'advisory' && acceptedTheme(finding.theme)),
       ...(classified ? { counting: 'only a finding the findings ledger does not hold as open counts (a new one, or a regression)' } : {}),
       ...(audit ? { auditCounting: AUDIT_LEDGER_COUNTING } : {}),
     }),

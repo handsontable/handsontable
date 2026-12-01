@@ -1300,19 +1300,22 @@ deletes its entries and the issue; one that fixes some of an issue's nodes lower
 
 **On a pull request the check run judges every entry the pull request adds and every count it
 raises** (`lib/a11y-baseline-guard.mjs`, against the base commit's baseline and page list). Each is
-one of three kinds:
+one of four kinds:
 
 - **Inherited:** the entry's page is new in this pull request (not in the base commit's
   `a11y/pages.mjs`), and the base baseline has the same finding (the same issue, rule, target and
   theme) on another page. A new page shows what every grid has. Allowed.
+- **Accepted:** the entry's theme is an accepted theme (`ACCEPTED_THEMES` in `lib/a11y-baseline.mjs`: the
+  classic theme, a legacy theme the docs call not fully accessible). Allowed with no label, and listed with a
+  notice ("A11y: the verdict of a check run", the accepted-theme bullet).
 - **An approved exception:** the entry's issue names the task that owns the fix in `tracker`, and the
   `a11y-exception-approved` label covers the entry. Allowed, and listed as an exception.
 - **Own:** anything else, a raised count included. The `A11y / axe report` check run is red, whatever
   the finding's severity: a finding left out of the baseline is reported at its severity, and an entry
   must not turn it green.
 
-The match for inherited is strict because an issue alone is too wide: `classic-contrast` holds every
-text contrast failure of the classic theme, so a new page filing its own contrast failure under it
+The match for inherited is strict because an issue alone is too wide: `horizon-contrast` holds every
+text contrast failure of the horizon theme, so a new page filing its own contrast failure under it
 would pass. A new page that shows an old defect on an element no other page shows (a native time
 input the base never scanned) is therefore not inherited either: a person decides that it is old debt.
 
@@ -1381,7 +1384,7 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
   as clean. The check-run step and the comment step both read the baseline at the base commit
   through the REST API (`baseCommit()`, `readBaseBaseline()`), `baselineGrowth()` lists every entry
   the pull request adds and every count it raises, and `baselineGuard()` judges each as inherited,
-  an approved exception or the pull request's own ("Baselining a finding, and fixing one" above).
+  accepted, an approved exception or the pull request's own ("Baselining a finding, and fixing one" above).
   The check run is red on an own entry and annotates it on its baseline line; the comment's headline
   says how many, ❌ when one is the pull request's own (the check run is red then) and ⚠️ otherwise,
   and a section groups them by issue and spells out the first ten, own first, each with its kind. The base commit is the first parent of the
@@ -1393,7 +1396,7 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
   moves all its entries, adds no debt, and gets one line saying where they went. A base file that
   is missing or not JSON is a tooling failure of the check run and, in the comment, a ❌ headline
   and one line saying the growth is unknown, never a failed step. Approving the pull request accepts inherited
-  entries and approved exceptions only. Locally, read the base at the merge base, not at
+  entries, accepted entries and approved exceptions only. Locally, read the base at the merge base, not at
   `origin/develop`, or everything `develop` changed since the branch forked reads as this branch's:
   `git show "$(git merge-base origin/develop HEAD)":tests/a11y/axe-baseline.json > base.json` and
   the same for `tests/a11y/pages.mjs > base-pages.mjs`, then
@@ -1405,7 +1408,8 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
 - **The agent findings** (`a11y-findings.json`, `lib/a11y-findings.mjs`): the same run, concise and
   machine-readable, for an implementer agent. `needsAction` lists each finding that needs action
   with its page, theme, fixture URL, steps, rule, WCAG criteria, element, counts, remedy and up to
-  ten elements (selector, DOM path, box, markup, reason); `issues` lists every known issue with
+  ten elements (selector, DOM path, box, markup, reason), and `accepted`, true for a new or grown
+  finding on an accepted theme (listed, never to fix; "A11y: the verdict of a check run"); `issues` lists every known issue with
   every location, one locator each and the impact the scan gave it (the one the check run counts,
   which the findings ledger reads); `pages` says once how to reach each page's state;
   `reproduce` has the commands. `schema` (`FINDINGS_SCHEMA`) changes when a field is removed or
@@ -1415,9 +1419,10 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
   the visible verdict while the job stays green, by the severity rule ("A11y: the verdict of a
   check run"): on a pull request or a push a new or grown finding counts at its impact (a tracked
   one as a warning at most), on an audit every open finding is listed and one the findings ledger does
-  not hold as open counts (known debt is a warning at most); `failure` on a critical or
+  not hold as open counts (known debt is a warning at most), and one on an accepted theme is a warning at
+  most in both; `failure` on a critical or
   serious one or a tooling failure, `neutral` on a moderate or minor one, `success` otherwise, and
-  `failure` on any finding that needs action in block mode, and on a pull request `failure` on a
+  `failure` on any finding that fails the run in block mode (`blocksRun()`), and on a pull request `failure` on a
   baseline entry the pull request added as its own (the baseline guard above). The counts are in its
   title, the summary and the report link on its page, and an annotation per finding on the line to
   change (`pages.mjs` for new and grown, the baseline for known, improved and fixed, and for an own
@@ -1441,7 +1446,9 @@ to the config is pinned by `.github/scripts/__tests__/a11y-workflow.test.mjs`.
 In `warn` the run's status is Playwright's own and the check run follows the severity rule
 ("A11y: the verdict of a check run"). In `block`
 a new, grown, improved or stale finding fails the run and the check run: the ratchet then holds
-both ways, since a fixed finding whose entry was not updated is a red run too. An unverified
+both ways, since a fixed finding whose entry was not updated is a red run too. A new or grown finding on an
+accepted theme (`ACCEPTED_THEMES`, the classic theme) is the exception: it is reported and fails nothing,
+while its improved and stale entries still fail. An unverified
 entry never changes the status. The flip comes after a replay of the comparator over recent pull
 requests shows it reports what changed and nothing else (precise before blocking); it changes the
 constant, the pinned test and this section together. Both modes are covered by the tooling tests,
@@ -2567,6 +2574,27 @@ follows its worst check run.
   then means one thing on every check run, a pull request's included: a finding the ledger does not hold as
   open, or a run that did not measure, so the run verdict's table never shows a red check run under a run
   that passed.
+- **A finding on an accepted theme is a warning at most, in every scope.** `ACCEPTED_THEMES` in
+  `lib/a11y-baseline.mjs` lists the themes whose findings are accepted, each with why: today the classic theme,
+  a legacy theme kept for the look of the old styles, which the docs call not fully accessible (the themes
+  guide and the accessibility guide's known limitations, from `docs/content/data/accessibility.json`). Its findings stay listed everywhere (the baseline,
+  the reports, the annotations, the findings ledger, the conformance data) and never raise a check run past a
+  warning: on a change run, on an audit, in the baseline guard (the `accepted` kind) and in block mode
+  (`compareViolations()` lets a new or grown finding on an accepted theme pass; an improved or stale entry still
+  fails, so the baseline stays true). `acceptedTheme()` is the one test: `lib/a11y-check-run.mjs` and
+  `lib/a11y-evidence.mjs` OR it into `warningOnly`, and `blocksRun()` (`lib/a11y-baseline.mjs`) is what every
+  block-mode verdict reads (the status, the headline, the check run, its annotations, the workflow commands, the
+  summary, the comment and the HTML report), never the raw count of findings that need action; `a11y-findings.json`
+  marks such a finding `accepted: true`. In the cluster catalog the theme's contrast findings sit in their own
+  cluster, `classic-theme-contrast`, marked `notDefect: accepted-legacy-theme`, so they hold no fix task open and
+  the ledger counts them apart; the `main` and `horizon` contrast rules carry `themes` so no finding matches both.
+  In the axe baseline every classic `color-contrast` entry sits under `classic-contrast`, so no fix issue waits
+  on one. The split covers contrast only, on purpose: almost every other classic finding has the same shape on
+  `main` or `horizon`, is the same defect, and resolves with the same fix, so it stays in its fix cluster. Nothing is lost for a defect the theme
+  does not cause: the axe scan, the tree snapshots and focus-contrast run every page on `main` and `horizon`
+  too, and the keyboard walker runs on `main` alone, so such a defect counts there. The screen reader report
+  does not read the theme, and no scenario runs on classic today; a scenario that does gets the rule with it.
+  Never accept a theme to make a red run green: an entry here is a product decision the docs state publicly.
 - **Below the target level is a warning at most.** A finding of a check beyond axe that names no WCAG 2.2
   A or AA criterion (an AAA criterion alone, a best-practice record of the discovery run) is a warning
   whatever its severity, because the target is A and AA (root `AGENTS.md`). One that also names an A or AA

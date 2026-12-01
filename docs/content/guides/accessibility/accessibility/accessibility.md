@@ -398,7 +398,7 @@ The quality of custom Handsontable modifications can impact your application's a
 
 Handsontable keeps the grid accessible with the following measures:
 
-- An automated [axe-core](https://github.com/dequelabs/axe-core) scan with the WCAG 2.2 Level A and AA rule tags runs in CI on every change to the grid, on the three built-in themes, and reports every new finding.
+- An automated [axe-core](https://github.com/dequelabs/axe-core) scan with the WCAG 2.2 Level A and AA rule tags runs in CI on every change to the grid, on the three built-in themes, and reports every new finding. The `classic` theme is a legacy theme that is not fully accessible (see [Known limitations](#known-limitations)).
 - Keyboard-only end-to-end tests cover the keyboard path of the grid's controls, and every change to a control adds one that also checks its accessible name.
 - The {{$a11y.report.link}} states the result per success criterion. {{$a11y.report.next.sentence}}
 - Screen-reader testing with the matrix listed under [Support for screen readers](#support-for-screen-readers).

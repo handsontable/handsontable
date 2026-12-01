@@ -36,9 +36,10 @@ node count. "None known" means nobody has filed one, not that the code was audit
 - **A label that does not contain the visible text.** When `aria-label` differs from the text on
   screen, speech users cannot say what they see (`label-content-name-mismatch`, 2.5.3). Use the
   visible text as the name, or make it the start of the name.
-- **A theme color that passes on one theme.** Contrast and target size are theme results: classic
-  fails on its blues, horizon on its green accent. Check every token pair you touch in all three
-  themes, and add the theme to the PR's proof.
+- **A theme color that passes on one theme.** Contrast and target size are theme results: horizon
+  fails on its green accent, and classic on its blues (classic is a legacy theme whose findings are
+  accepted, so they never turn a check red). Check every token pair you touch in `main` and `horizon`,
+  and add the theme to the PR's proof.
 - **Positional selectors in a name.** Never build a name from DOM position or a random id; build
   it from the column header and the row, the way the cell itself is announced.
 
