@@ -248,6 +248,7 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Błąd w [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'Jeszcze [count] komórka zawiera teraz błąd.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'Liczba innych komórek z błędem: [count].',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Rozpoczęto zakres. Kliknij miejsce, w którym zakres się kończy.',
   [C.EDITOR_INPUT_LABEL]: '[column], wiersz [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Komentarz do [column], wiersz [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',

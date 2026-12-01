@@ -204,6 +204,8 @@ export const DRAG_OPERATIONS = [
     alternatives: [
       { input: 'single-pointer', covers: 'partial', how: 'A click on a cell inserts that one cell\'s reference, never a range',
         steps: [{ press: '+' }, { click: { cell: [3, 0] } }] },
+      { input: 'single-pointer', covers: 'full', how: 'A double-click on the first cell starts the range, and a click on the last cell ends it',
+        steps: [{ press: '+' }, { dblclick: { cell: [3, 0] } }, { click: { cell: [4, 1] } }] },
       { input: 'keyboard', covers: 'full', how: 'In point mode the arrow keys walk the reference cursor to the first cell, and Shift+arrows extend it into the range',
         steps: [{ press: '+' }, { press: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowLeft', 'Shift+ArrowDown', 'Shift+ArrowRight'] }] },
       { input: 'keyboard', covers: 'full', how: 'Typing the range reference at the caret inserts the same text',
@@ -217,6 +219,8 @@ export const DRAG_OPERATIONS = [
     alternatives: [
       { input: 'single-pointer', covers: 'partial', how: 'A click on a column header inserts that one column\'s reference, never a span of columns',
         steps: [{ press: '+' }, { click: { colHeader: 1 } }] },
+      { input: 'single-pointer', covers: 'full', how: 'A double-click on the first column header starts the range, and a click on the last one ends it',
+        steps: [{ press: '+' }, { dblclick: { colHeader: 1 } }, { click: { colHeader: 2 } }] },
       { input: 'keyboard', covers: 'full', how: 'Typing the column range at the caret inserts the same text; no point-mode key picks whole columns',
         steps: [{ press: '+' }, { press: ['B', ':', 'C'] }] },
     ],
@@ -228,6 +232,8 @@ export const DRAG_OPERATIONS = [
     alternatives: [
       { input: 'single-pointer', covers: 'partial', how: 'A click on a row header inserts that one row\'s reference, never a span of rows',
         steps: [{ press: '+' }, { click: { rowHeader: 3 } }] },
+      { input: 'single-pointer', covers: 'full', how: 'A double-click on the first row header starts the range, and a click on the last one ends it',
+        steps: [{ press: '+' }, { dblclick: { rowHeader: 3 } }, { click: { rowHeader: 4 } }] },
       { input: 'keyboard', covers: 'full', how: 'Typing the row range at the caret inserts the same text; no point-mode key picks whole rows',
         steps: [{ press: '+' }, { press: ['4', ':', '5'] }] },
     ],

@@ -249,6 +249,7 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Fout in [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'Nog [count] cel bevat nu een fout.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'Nog [count] cellen bevatten nu fouten.',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Bereik gestart. Klik waar het bereik eindigt.',
   [C.EDITOR_INPUT_LABEL]: '[column], rij [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Opmerking bij [column], rij [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
