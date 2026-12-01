@@ -115,11 +115,11 @@ describe('Core_view', () => {
     });
 
     const htCore = getHtCore();
-    const scrollTop = hot.rootElement.querySelector('.wtHolder').scrollTop;
+    const scrollTop = hot.rootElement.querySelector('.ht_master .wtHolder').scrollTop;
 
     expect(scrollTop).toBe(0);
     expect(spec().$container.height()).toEqual(60);
-    expect(spec().$container.find('.wtHolder .wtHider').height()).toBeGreaterThan(60);
+    expect(spec().$container.find('.ht_master .wtHolder .wtHider').height()).toBeGreaterThan(60);
 
     expect(htCore.find('tr:eq(0) td:eq(0)').html()).toEqual('A1');
     expect(htCore.find('tr:eq(1) td:eq(0)').html()).toEqual('A2');
@@ -127,7 +127,7 @@ describe('Core_view', () => {
 
     htCore.find('tr:eq(3) td:eq(0)').simulate('mousedown');
 
-    expect(hot.rootElement.querySelector('.wtHolder').scrollTop).toBeGreaterThan(scrollTop);
+    expect(hot.rootElement.querySelector('.ht_master .wtHolder').scrollTop).toBeGreaterThan(scrollTop);
     expect(getSelected()).toEqual([[3, 0, 3, 0]]);
   });
 
@@ -142,7 +142,7 @@ describe('Core_view', () => {
     });
 
     const htCore = getHtCore();
-    const scrollTop = hot.rootElement.querySelector('.wtHolder').scrollTop;
+    const scrollTop = hot.rootElement.querySelector('.ht_master .wtHolder').scrollTop;
 
     expect(scrollTop).toBe(0);
     expect(htCore.find('tr:eq(0) td:eq(0)').html()).toEqual('A1');
@@ -155,7 +155,7 @@ describe('Core_view', () => {
     await keyDownUp('arrowdown');
     await keyDownUp('arrowdown');
 
-    expect(hot.rootElement.querySelector('.wtHolder').scrollTop).toBeGreaterThan(scrollTop);
+    expect(hot.rootElement.querySelector('.ht_master .wtHolder').scrollTop).toBeGreaterThan(scrollTop);
   });
 
   it('should enable to change fixedRowsTop with updateSettings', async() => {
@@ -641,7 +641,7 @@ describe('Core_view', () => {
       height: 200,
     });
 
-    expect(tableView()._wt.wtOverlays.scrollableElement).toBe(hot.rootElement.querySelector('.wtHolder'));
+    expect(tableView()._wt.wtOverlays.scrollableElement).toBe(hot.rootElement.querySelector('.ht_master .wtHolder'));
   });
 
   describe('scroll', () => {

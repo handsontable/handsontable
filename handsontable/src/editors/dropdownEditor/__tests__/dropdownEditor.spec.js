@@ -505,9 +505,9 @@ describe('DropdownEditor', () => {
       const htContainer = editor.htContainer;
 
       await waitForNextAnimationFrames(2);
-      await simulateClick(htContainer.querySelector('.wtHolder'));
+      await simulateClick(htContainer.querySelector('.ht_master .wtHolder'));
 
-      htContainer.querySelector('.wtHolder').scrollTo(0, 40);
+      htContainer.querySelector('.ht_master .wtHolder').scrollTo(0, 40);
 
       await waitForNextAnimationFrames(2);
 
@@ -580,7 +580,7 @@ describe('DropdownEditor', () => {
 
       await waitForNextAnimationFrames(2);
 
-      spec().$container.find('tbody tr:eq(1) td:eq(2)').simulate('mousedown');
+      spec().$container.find('.ht_master tbody tr:eq(1) td:eq(2)').simulate('mousedown');
 
       expect(getDataAtCell(0, 0)).toEqual(null);
     });

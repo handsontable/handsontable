@@ -663,9 +663,9 @@ describe('AutocompleteEditor', () => {
       await waitForNextAnimationFrames(2);
 
       updateChoicesList.calls.reset();
-      $(editor.htContainer).find('.htCore tr:eq(0) td:eq(0)').mouseenter();
-      $(editor.htContainer).find('.htCore tr:eq(0) td:eq(0)').mouseleave();
-      $(editor.htContainer).find('.htCore tr:eq(0) td:eq(0)').mouseenter();
+      $(editor.htContainer).find('.ht_master .htCore tr:eq(0) td:eq(0)').mouseenter();
+      $(editor.htContainer).find('.ht_master .htCore tr:eq(0) td:eq(0)').mouseleave();
+      $(editor.htContainer).find('.ht_master .htCore tr:eq(0) td:eq(0)').mouseenter();
 
       await waitForNextAnimationFrames(2);
 
@@ -1736,7 +1736,7 @@ describe('AutocompleteEditor', () => {
       const editor = $('.handsontableInput');
 
       editor.val('foo');
-      spec().$container.find('tbody tr:eq(1) td:eq(0)').simulate('mousedown');
+      spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').simulate('mousedown');
 
       expect(getDataAtCell(0, 0)).toEqual('foo');
     });
@@ -1929,7 +1929,7 @@ describe('AutocompleteEditor', () => {
       await keyDownUp('e');
       await waitForNextAnimationFrames(2);
 
-      spec().$container.find('tbody tr:eq(1) td:eq(1)').simulate('mousedown');
+      spec().$container.find('.ht_master tbody tr:eq(1) td:eq(1)').simulate('mousedown');
 
       await waitForNextAnimationFrames(2);
 
@@ -3044,7 +3044,7 @@ describe('AutocompleteEditor', () => {
 
     await waitForNextAnimationFrames(2);
 
-    let dropdownList = $('.autocompleteEditor tbody').first();
+    let dropdownList = $('.autocompleteEditor .ht_master > .wtHolder tbody').first();
     let $trs = dropdownList.find('tr');
     let listLength = $trs.size();
 
@@ -3066,7 +3066,7 @@ describe('AutocompleteEditor', () => {
 
     await waitForNextAnimationFrames(2);
 
-    dropdownList = $('.autocompleteEditor tbody').first();
+    dropdownList = $('.autocompleteEditor .ht_master > .wtHolder tbody').first();
     $trs = dropdownList.find('tr');
     listLength = $trs.size();
 
@@ -3086,7 +3086,7 @@ describe('AutocompleteEditor', () => {
 
     await waitForNextAnimationFrames(2);
 
-    dropdownList = $('.autocompleteEditor tbody').first();
+    dropdownList = $('.autocompleteEditor .ht_master > .wtHolder tbody').first();
     $trs = dropdownList.find('tr');
     listLength = $trs.size();
 

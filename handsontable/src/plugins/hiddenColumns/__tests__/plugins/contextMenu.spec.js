@@ -307,8 +307,8 @@ describe('HiddenColumns', () => {
 
               getPlugin('contextMenu').executeCommand(CONTEXTMENU_ITEM_HIDE);
 
-              expect(spec().$container.find('tr:eq(0) th').length).toBe(3);
-              expect(spec().$container.find('tr:eq(1) td').length).toBe(3);
+              expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(3);
+              expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(3);
               expect(getCell(0, 0)).toBe(null);
               expect(getCell(0, 1)).toBe(null);
               expect(getCell(0, 2).innerText).toBe('C1');
@@ -328,8 +328,8 @@ describe('HiddenColumns', () => {
 
               getPlugin('contextMenu').executeCommand(CONTEXTMENU_ITEM_HIDE);
 
-              expect(spec().$container.find('tr:eq(0) th').length).toBe(3);
-              expect(spec().$container.find('tr:eq(1) td').length).toBe(3);
+              expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(3);
+              expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(3);
               expect(getCell(0, 0).innerText).toBe('A1');
               expect(getCell(0, 1).innerText).toBe('B1');
               expect(getCell(0, 2)).toBe(null);
@@ -349,8 +349,8 @@ describe('HiddenColumns', () => {
 
               getPlugin('contextMenu').executeCommand(CONTEXTMENU_ITEM_HIDE);
 
-              expect(spec().$container.find('tr:eq(0) th').length).toBe(3);
-              expect(spec().$container.find('tr:eq(1) td').length).toBe(3);
+              expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(3);
+              expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(3);
               expect(getCell(0, 0).innerText).toBe('A1');
               expect(getCell(0, 1).innerText).toBe('B1');
               expect(getCell(0, 2).innerText).toBe('C1');
@@ -370,8 +370,8 @@ describe('HiddenColumns', () => {
 
               getPlugin('contextMenu').executeCommand(CONTEXTMENU_ITEM_HIDE);
 
-              expect(spec().$container.find('tr:eq(0) th').length).toBe(0);
-              expect(spec().$container.find('tr:eq(1) td').length).toBe(0);
+              expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(0);
+              expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(0);
               expect(getCell(0, 0)).toBe(null);
               expect(getCell(0, 1)).toBe(null);
               expect(getCell(0, 2)).toBe(null);
@@ -393,8 +393,8 @@ describe('HiddenColumns', () => {
 
               getPlugin('contextMenu').executeCommand(CONTEXTMENU_ITEM_HIDE);
 
-              expect(spec().$container.find('tr:eq(0) th').length).toBe(3);
-              expect(spec().$container.find('tr:eq(1) td').length).toBe(3);
+              expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(3);
+              expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(3);
               expect(getCell(0, 0).innerText).toBe('A1');
               expect(getCell(0, 1).innerText).toBe('B1');
               expect(getCell(0, 2).innerText).toBe('C1');
@@ -414,8 +414,8 @@ describe('HiddenColumns', () => {
 
               getPlugin('contextMenu').executeCommand(CONTEXTMENU_ITEM_HIDE);
 
-              expect(spec().$container.find('tr:eq(0) th').length).toBe(3);
-              expect(spec().$container.find('tr:eq(1) td').length).toBe(3);
+              expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(3);
+              expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(3);
               expect(getCell(0, 0).innerText).toBe('A1');
               expect(getCell(0, 1).innerText).toBe('B1');
               expect(getCell(0, 2)).toBe(null);
@@ -435,8 +435,8 @@ describe('HiddenColumns', () => {
 
               getPlugin('contextMenu').executeCommand(CONTEXTMENU_ITEM_HIDE);
 
-              expect(spec().$container.find('tr:eq(0) th').length).toBe(3);
-              expect(spec().$container.find('tr:eq(1) td').length).toBe(3);
+              expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(3);
+              expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(3);
               expect(getCell(0, 0)).toBe(null);
               expect(getCell(0, 1)).toBe(null);
               expect(getCell(0, 2).innerText).toBe('C1');
@@ -456,8 +456,8 @@ describe('HiddenColumns', () => {
 
               getPlugin('contextMenu').executeCommand(CONTEXTMENU_ITEM_HIDE);
 
-              expect(spec().$container.find('tr:eq(0) th').length).toBe(0);
-              expect(spec().$container.find('tr:eq(1) td').length).toBe(0);
+              expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(0);
+              expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(0);
               expect(getCell(0, 0)).toBe(null);
               expect(getCell(0, 1)).toBe(null);
               expect(getCell(0, 2)).toBe(null);
@@ -626,8 +626,8 @@ describe('HiddenColumns', () => {
             },
           });
 
-          expect(spec().$container.find('tr:eq(0) th').length).toBe(4);
-          expect(spec().$container.find('tr:eq(1) td').length).toBe(3);
+          expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(4);
+          expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(3);
           expect(getCell(0, 0).innerText).toBe('A1');
           expect(getCell(0, 1)).toBe(null);
           expect(getCell(0, 2).innerText).toBe('C1');
@@ -639,8 +639,8 @@ describe('HiddenColumns', () => {
 
           getPlugin('contextMenu').executeCommand(CONTEXTMENU_ITEM_SHOW);
 
-          expect(spec().$container.find('tr:eq(0) th').length).toBe(6);
-          expect(spec().$container.find('tr:eq(1) td').length).toBe(5);
+          expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(6);
+          expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(5);
           expect(getCell(0, 0).innerText).toBe('A1');
           expect(getCell(0, 1).innerText).toBe('B1');
           expect(getCell(0, 2).innerText).toBe('C1');
@@ -672,8 +672,8 @@ describe('HiddenColumns', () => {
             },
           });
 
-          expect(spec().$container.find('tr:eq(0) th').length).toBe(4);
-          expect(spec().$container.find('tr:eq(1) td').length).toBe(3);
+          expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(4);
+          expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(3);
           expect(getCell(0, 0)).toBe(null);
           expect(getCell(0, 1)).toBe(null);
           expect(getCell(0, 2).innerText).toBe('C1');
@@ -685,8 +685,8 @@ describe('HiddenColumns', () => {
 
           getPlugin('contextMenu').executeCommand(CONTEXTMENU_ITEM_SHOW);
 
-          expect(spec().$container.find('tr:eq(0) th').length).toBe(6);
-          expect(spec().$container.find('tr:eq(1) td').length).toBe(5);
+          expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(6);
+          expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(5);
           expect(getCell(0, 0).innerText).toBe('A1');
           expect(getCell(0, 1).innerText).toBe('B1');
           expect(getCell(0, 2).innerText).toBe('C1');
@@ -718,8 +718,8 @@ describe('HiddenColumns', () => {
             },
           });
 
-          expect(spec().$container.find('tr:eq(0) th').length).toBe(5);
-          expect(spec().$container.find('tr:eq(1) td').length).toBe(4);
+          expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(5);
+          expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(4);
           expect(getCell(0, 0).innerText).toBe('A1');
           expect(getCell(0, 1).innerText).toBe('B1');
           expect(getCell(0, 2)).toBe(null);
@@ -731,8 +731,8 @@ describe('HiddenColumns', () => {
 
           getPlugin('contextMenu').executeCommand(CONTEXTMENU_ITEM_SHOW);
 
-          expect(spec().$container.find('tr:eq(0) th').length).toBe(6);
-          expect(spec().$container.find('tr:eq(1) td').length).toBe(5);
+          expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(6);
+          expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(5);
           expect(getCell(0, 0).innerText).toBe('A1');
           expect(getCell(0, 1).innerText).toBe('B1');
           expect(getCell(0, 2).innerText).toBe('C1');
@@ -789,8 +789,8 @@ describe('HiddenColumns', () => {
             },
           });
 
-          expect(spec().$container.find('tr:eq(0) th').length).toBe(4);
-          expect(spec().$container.find('tr:eq(1) td').length).toBe(3);
+          expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(4);
+          expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(3);
           expect(getCell(0, 0).innerText).toBe('A1');
           expect(getCell(0, 1).innerText).toBe('B1');
           expect(getCell(0, 2).innerText).toBe('C1');
@@ -802,8 +802,8 @@ describe('HiddenColumns', () => {
 
           getPlugin('contextMenu').executeCommand(CONTEXTMENU_ITEM_SHOW);
 
-          expect(spec().$container.find('tr:eq(0) th').length).toBe(6);
-          expect(spec().$container.find('tr:eq(1) td').length).toBe(5);
+          expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(6);
+          expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(5);
           expect(getCell(0, 0).innerText).toBe('A1');
           expect(getCell(0, 1).innerText).toBe('B1');
           expect(getCell(0, 2).innerText).toBe('C1');
@@ -835,8 +835,8 @@ describe('HiddenColumns', () => {
             },
           });
 
-          expect(spec().$container.find('tr:eq(0) th').length).toBe(1);
-          expect(spec().$container.find('tr:eq(1) td').length).toBe(0);
+          expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(1);
+          expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(0);
           expect(getCell(0, 0)).toBe(null);
           expect(getCell(0, 1)).toBe(null);
           expect(getCell(0, 2)).toBe(null);
@@ -853,8 +853,8 @@ describe('HiddenColumns', () => {
 
           getPlugin('contextMenu').executeCommand(CONTEXTMENU_ITEM_SHOW);
 
-          expect(spec().$container.find('tr:eq(0) th').length).toBe(6);
-          expect(spec().$container.find('tr:eq(1) td').length).toBe(5);
+          expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(6);
+          expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(5);
           expect(getCell(0, 0).innerText).toBe('A1');
           expect(getCell(0, 1).innerText).toBe('B1');
           expect(getCell(0, 2).innerText).toBe('C1');
@@ -893,8 +893,8 @@ describe('HiddenColumns', () => {
 
           await selectColumns(0, 2);
 
-          expect(spec().$container.find('tr:eq(0) th').length).toBe(11 - 1);
-          expect(spec().$container.find('tr:eq(1) td').length).toBe(10 - 1);
+          expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(11 - 1);
+          expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(10 - 1);
           expect(getCell(0, 0).innerText).toBe('A1');
           expect(getCell(0, 1)).toBe(null);
           expect(getCell(0, 2).innerText).toBe('C1');
@@ -922,8 +922,8 @@ describe('HiddenColumns', () => {
           await contextMenu();
           getPlugin('contextMenu').executeCommand(CONTEXTMENU_ITEM_SHOW);
 
-          expect(spec().$container.find('tr:eq(0) th').length).toBe(11);
-          expect(spec().$container.find('tr:eq(1) td').length).toBe(10);
+          expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(11);
+          expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(10);
           expect(getCell(0, 0).innerText).toBe('A1');
           expect(getCell(0, 1).innerText).toBe('B1');
           expect(getCell(0, 2).innerText).toBe('C1');

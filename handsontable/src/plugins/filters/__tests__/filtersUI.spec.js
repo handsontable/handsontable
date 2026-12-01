@@ -1035,8 +1035,8 @@ describe('Filters UI', () => {
         ['B2', 'C2'],
         ['B3', 'C3'],
       ]);
-      expect(spec().$container.find('th:eq(0)').hasClass('htFiltersActive')).toEqual(true);
-      expect(spec().$container.find('th:eq(1)').hasClass('htFiltersActive')).toEqual(false);
+      expect(spec().$container.find('.ht_master th:eq(0)').hasClass('htFiltersActive')).toEqual(true);
+      expect(spec().$container.find('.ht_master th:eq(1)').hasClass('htFiltersActive')).toEqual(false);
     });
 
     it('should update conditions properly - execution queue for conditions should not be lost after using ' +
@@ -2207,7 +2207,7 @@ describe('Filters UI', () => {
 
     await dropdownMenu(1);
 
-    const byValueScrollableElement = byValueBoxRootElement().querySelector('.ht_master .wtHolder');
+    const byValueScrollableElement = byValueBoxRootElement().querySelector('.ht_master > .wtHolder');
 
     byValueScrollableElement.scrollBy(100, 100);
 

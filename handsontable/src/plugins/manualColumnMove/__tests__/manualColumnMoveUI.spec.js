@@ -20,7 +20,7 @@ describe('manualColumnMove', () => {
         manualColumnMove: true
       });
 
-      const $headerTH = spec().$container.find('thead tr:eq(0) th:eq(0)');
+      const $headerTH = spec().$container.find('.ht_master thead tr:eq(0) th:eq(0)');
 
       $headerTH.simulate('mousedown');
       $headerTH.simulate('mouseup');
@@ -37,7 +37,7 @@ describe('manualColumnMove', () => {
         manualColumnMove: true
       });
 
-      const $headerTH = spec().$container.find('thead tr:eq(0) th:eq(0)');
+      const $headerTH = spec().$container.find('.ht_master thead tr:eq(0) th:eq(0)');
 
       $headerTH.simulate('mousedown');
       $headerTH.simulate('mouseup');
@@ -55,9 +55,9 @@ describe('manualColumnMove', () => {
       });
 
       const $headers = [
-        spec().$container.find('thead tr:eq(0) th:eq(0)'),
-        spec().$container.find('thead tr:eq(0) th:eq(1)'),
-        spec().$container.find('thead tr:eq(0) th:eq(2)'),
+        spec().$container.find('.ht_master thead tr:eq(0) th:eq(0)'),
+        spec().$container.find('.ht_master thead tr:eq(0) th:eq(1)'),
+        spec().$container.find('.ht_master thead tr:eq(0) th:eq(2)'),
       ];
 
       $headers[0].simulate('mousedown');
@@ -78,7 +78,7 @@ describe('manualColumnMove', () => {
         colHeaders: true,
       });
 
-      const header = spec().$container.find('thead tr:eq(0) th:eq(2)');
+      const header = spec().$container.find('.ht_master thead tr:eq(0) th:eq(2)');
 
       header.simulate('mousedown');
       header.simulate('mouseup');
@@ -96,7 +96,7 @@ describe('manualColumnMove', () => {
         columnSorting: true
       });
 
-      const $headerTH = spec().$container.find('thead tr:eq(0) th:eq(6)');
+      const $headerTH = spec().$container.find('.ht_master thead tr:eq(0) th:eq(6)');
       const $summaryElement = $headerTH.find('.columnSorting');
 
       $headerTH.simulate('mousedown');
@@ -125,7 +125,7 @@ describe('manualColumnMove', () => {
         }
       });
 
-      const $headerTH = spec().$container.find('thead tr:eq(0) th:eq(6)');
+      const $headerTH = spec().$container.find('.ht_master thead tr:eq(0) th:eq(6)');
       const $summaryElement = $headerTH.find('.columnSorting');
 
       $summaryElement.simulate('mousedown');

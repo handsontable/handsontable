@@ -47,12 +47,12 @@ describe('Filters UI Conditional component', () => {
       height: 300
     });
 
-    expect(document.querySelector('.htFiltersConditionsMenu.handsontable table')).toBeNull();
+    expect(document.querySelector('.htFiltersConditionsMenu.handsontable .ht_master > .wtHolder table')).toBeNull();
 
     await dropdownMenu(1);
     await openDropdownByConditionMenu();
 
-    expect(document.querySelector('.htFiltersConditionsMenu.handsontable table')).not.toBeNull();
+    expect(document.querySelector('.htFiltersConditionsMenu.handsontable .ht_master > .wtHolder table')).not.toBeNull();
   });
 
   it('should have no rendered overlays visible', async() => {
@@ -97,7 +97,7 @@ describe('Filters UI Conditional component', () => {
     $(uiSelect).simulate('click');
 
     const condMenuRect = document
-      .querySelector('.htFiltersConditionsMenu.handsontable table').getBoundingClientRect();
+      .querySelector('.htFiltersConditionsMenu.handsontable .ht_master > .wtHolder table').getBoundingClientRect();
 
     // The conditional menu should appear vertically aligned with the UISelect element
     expect(Math.abs(condMenuRect.top - uiSelectRect.top)).toBeLessThan(15);
@@ -118,7 +118,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(1);
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
+    const menuItems = $(conditionMenuRootElements().first).find('.ht_master .htCore tr').map(function() {
       return this.textContent;
     }).toArray();
 
@@ -152,7 +152,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(5);
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
+    const menuItems = $(conditionMenuRootElements().first).find('.ht_master .htCore tr').map(function() {
       return this.textContent;
     }).toArray();
 
@@ -187,7 +187,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(3);
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
+    const menuItems = $(conditionMenuRootElements().first).find('.ht_master .htCore tr').map(function() {
       return this.textContent;
     }).toArray();
 
@@ -230,7 +230,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(3);
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
+    const menuItems = $(conditionMenuRootElements().first).find('.ht_master .htCore tr').map(function() {
       return this.textContent;
     }).toArray();
 
@@ -268,7 +268,7 @@ describe('Filters UI Conditional component', () => {
     });
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
+    const menuItems = $(conditionMenuRootElements().first).find('.ht_master .htCore tr').map(function() {
       return this.textContent;
     }).toArray();
 
@@ -300,7 +300,7 @@ describe('Filters UI Conditional component', () => {
     });
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
+    const menuItems = $(conditionMenuRootElements().first).find('.ht_master .htCore tr').map(function() {
       return this.textContent;
     }).toArray();
 
@@ -370,7 +370,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(3);
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
+    const menuItems = $(conditionMenuRootElements().first).find('.ht_master .htCore tr').map(function() {
       return this.textContent;
     }).toArray();
 
@@ -408,7 +408,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(1);
     await openDropdownByConditionMenu();
 
-    expect(document.querySelector('.htFiltersConditionsMenu.handsontable table')).not.toBeNull();
+    expect(document.querySelector('.htFiltersConditionsMenu.handsontable .ht_master > .wtHolder table')).not.toBeNull();
 
     $(document.body).simulate('mousedown');
 
@@ -428,7 +428,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(1);
     await openDropdownByConditionMenu();
 
-    expect(document.querySelector('.htFiltersConditionsMenu.handsontable table')).not.toBeNull();
+    expect(document.querySelector('.htFiltersConditionsMenu.handsontable .ht_master > .wtHolder table')).not.toBeNull();
 
     $(document.querySelector('.htDropdownMenu.handsontable table tr td')).simulate('mousedown');
 
@@ -449,7 +449,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(1);
     await openDropdownByConditionMenu();
 
-    expect(document.querySelector('.htFiltersConditionsMenu.handsontable table')).not.toBeNull();
+    expect(document.querySelector('.htFiltersConditionsMenu.handsontable .ht_master > .wtHolder table')).not.toBeNull();
 
     await selectDropdownMenuOption('Clear column');
 
@@ -907,7 +907,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(0);
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
+    const menuItems = $(conditionMenuRootElements().first).find('.ht_master .htCore tr').map(function() {
       return this.textContent;
     }).toArray();
 

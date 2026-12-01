@@ -216,7 +216,7 @@ describe('MultiColumnSorting', () => {
     columnIndexMapper().moveIndexes([1], 0);
     await render();
 
-    const sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    const sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     const icon = getSortIndicatorIcon(sortedColumn);
 
     expect(icon).not.toBe(null);
@@ -248,7 +248,7 @@ describe('MultiColumnSorting', () => {
 
     await updateSettings({ multiColumnSorting: false });
 
-    const sortedColumn = spec().$container.find('th span')[0];
+    const sortedColumn = spec().$container.find('.ht_master th span')[0];
 
     expect(getSortIndicatorIcon(sortedColumn)).toBe(null);
   });
@@ -365,7 +365,7 @@ describe('MultiColumnSorting', () => {
     await spec().sortByClickOnColumnHeader(0);
     await spec().sortByClickOnColumnHeader(0);
 
-    expect(spec().$container.find('tr td').first().html()).toEqual('10');
+    expect(spec().$container.find('.ht_master tr td').first().html()).toEqual('10');
   });
 
   it('should place empty strings, null and undefined values at proper position (stability of default comparing function)', async() => {
@@ -1361,17 +1361,17 @@ describe('MultiColumnSorting', () => {
       multiColumnSorting: true
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
 
     await spec().sortByClickOnColumnHeader(0); // sort by first column
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('D');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('D');
 
     await spec().sortByClickOnColumnHeader(1); // sort by second column
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('A');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('A');
   });
 
   it('should allow to define sorting column and order during initialization', async() => {
@@ -1391,8 +1391,8 @@ describe('MultiColumnSorting', () => {
       }
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('D');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('D');
   });
 
   it('should allow to change sorting column with updateSettings', async() => {
@@ -1412,8 +1412,8 @@ describe('MultiColumnSorting', () => {
       }
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('D');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('D');
 
     await updateSettings({
       multiColumnSorting: {
@@ -1424,8 +1424,8 @@ describe('MultiColumnSorting', () => {
       }
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('3');
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('A');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('3');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('A');
   });
 
   it('should allow to change sort order with updateSettings', async() => {
@@ -1445,7 +1445,7 @@ describe('MultiColumnSorting', () => {
       }
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
 
     await updateSettings({
       multiColumnSorting: {
@@ -1456,7 +1456,7 @@ describe('MultiColumnSorting', () => {
       }
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('3');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('3');
   });
 
   it('should allow to change if sorting empty cells with updateSettings', async() => {
@@ -1595,13 +1595,13 @@ describe('MultiColumnSorting', () => {
       }
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
 
     await updateSettings({
       multiColumnSorting: undefined
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
   });
 
   it('should sort table using plugin API method', async() => {
@@ -1615,17 +1615,17 @@ describe('MultiColumnSorting', () => {
       multiColumnSorting: true
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
-    expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('0');
-    expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('3');
-    expect(spec().$container.find('tbody tr:eq(3) td:eq(0)').text()).toEqual('2');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
+    expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('0');
+    expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('3');
+    expect(spec().$container.find('.ht_master tbody tr:eq(3) td:eq(0)').text()).toEqual('2');
 
     getPlugin('multiColumnSorting').sort({ column: 0, sortOrder: 'asc' });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
-    expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('1');
-    expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('2');
-    expect(spec().$container.find('tbody tr:eq(3) td:eq(0)').text()).toEqual('3');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
+    expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('1');
+    expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('2');
+    expect(spec().$container.find('.ht_master tbody tr:eq(3) td:eq(0)').text()).toEqual('3');
   });
 
   it('should fire beforeColumnSort event before sorting data', async() => {
@@ -1670,10 +1670,10 @@ describe('MultiColumnSorting', () => {
 
     await waitForNextAnimationFrames(2);
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
-    expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('4');
-    expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
-    expect(spec().$container.find('tbody tr:eq(3) td:eq(0)').text()).toEqual('3');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
+    expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('4');
+    expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
+    expect(spec().$container.find('.ht_master tbody tr:eq(3) td:eq(0)').text()).toEqual('3');
   });
 
   it('should add beforeColumnSort event listener in constructor', async() => {
@@ -2029,32 +2029,32 @@ describe('MultiColumnSorting', () => {
 
     await spec().sortByClickOnColumnHeader(2);
 
-    let sortedColumn = spec().$container.find('th span.columnSorting')[2];
+    let sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[2];
 
     // not sorted
     expect(getSortIndicatorIcon(sortedColumn)).toBe(null);
 
     await spec().sortByClickOnColumnHeader(2);
 
-    sortedColumn = spec().$container.find('th span.columnSorting')[2];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[2];
     // not sorted
     expect(getSortIndicatorIcon(sortedColumn)).toBe(null);
 
     await spec().sortByClickOnColumnHeader(1);
 
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     // ascending
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     await spec().sortByClickOnColumnHeader(1);
 
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     // descending
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     await spec().sortByClickOnColumnHeader(1);
 
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     // not sorted
     expect(getSortIndicatorIcon(sortedColumn)).toBe(null);
   });
@@ -2077,38 +2077,38 @@ describe('MultiColumnSorting', () => {
     getPlugin('multiColumnSorting').sort({ column: 1, sortOrder: 'asc' });
 
     // ascending
-    let sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    let sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
 
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('multiColumnSorting').sort({ column: 2, sortOrder: 'asc' });
 
     // ascending
-    sortedColumn = spec().$container.find('th span.columnSorting')[2];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[2];
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('multiColumnSorting').sort({ column: 1, sortOrder: 'asc' });
 
     // ascending
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('multiColumnSorting').sort({ column: 2, sortOrder: 'desc' });
 
     // descending
-    sortedColumn = spec().$container.find('th span.columnSorting')[2];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[2];
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('multiColumnSorting').sort({ column: 2, sortOrder: 'desc' });
 
     // descending
-    sortedColumn = spec().$container.find('th span.columnSorting')[2];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[2];
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('multiColumnSorting').sort({ column: 2, sortOrder: 'asc' });
 
     // ascending
-    sortedColumn = spec().$container.find('th span.columnSorting')[2];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[2];
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
   });
 
@@ -2132,32 +2132,32 @@ describe('MultiColumnSorting', () => {
     });
 
     // descending
-    let sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    let sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
 
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('multiColumnSorting').sort();
 
     // default
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     expect(getSortIndicatorIcon(sortedColumn)).toBe(null);
 
     getPlugin('multiColumnSorting').sort({ column: 1, sortOrder: 'asc' });
 
     // ascending
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('multiColumnSorting').sort({ column: 1, sortOrder: 'desc' });
 
     // descending
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('multiColumnSorting').sort();
 
     // default
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     expect(getSortIndicatorIcon(sortedColumn)).toBe(null);
   });
 
@@ -2709,7 +2709,8 @@ describe('MultiColumnSorting', () => {
           }
         });
 
-        const computedStyle = window.getComputedStyle(spec().$container.find('th span.columnSorting')[0], ':after');
+        const sortedHeader = spec().$container.find('.ht_master th span.columnSorting')[0];
+        const computedStyle = window.getComputedStyle(sortedHeader, ':after');
 
         expect(parseInt(computedStyle.getPropertyValue('margin-top'), 10)).toBeGreaterThanOrEqual(0);
         expect(parseInt(computedStyle.getPropertyValue('top'), 10)).toBeGreaterThanOrEqual(0);
@@ -2766,23 +2767,23 @@ describe('MultiColumnSorting', () => {
           }
         });
 
-        expect(window.getComputedStyle(spec().$container.find('th span.columnSorting')[0], ':after')
+        expect(window.getComputedStyle(spec().$container.find('.ht_master th span.columnSorting')[0], ':after')
           .getPropertyValue('content')).toEqual('"2"');
-        expect(window.getComputedStyle(spec().$container.find('th span.columnSorting')[1], ':after')
+        expect(window.getComputedStyle(spec().$container.find('.ht_master th span.columnSorting')[1], ':after')
           .getPropertyValue('content')).toEqual('"1"');
-        expect(window.getComputedStyle(spec().$container.find('th span.columnSorting')[2], ':after')
+        expect(window.getComputedStyle(spec().$container.find('.ht_master th span.columnSorting')[2], ':after')
           .getPropertyValue('content')).toEqual('"3"');
-        expect(window.getComputedStyle(spec().$container.find('th span.columnSorting')[3], ':after')
+        expect(window.getComputedStyle(spec().$container.find('.ht_master th span.columnSorting')[3], ':after')
           .getPropertyValue('content')).toEqual('"4"');
-        expect(window.getComputedStyle(spec().$container.find('th span.columnSorting')[4], ':after')
+        expect(window.getComputedStyle(spec().$container.find('.ht_master th span.columnSorting')[4], ':after')
           .getPropertyValue('content')).toEqual('"5"');
-        expect(window.getComputedStyle(spec().$container.find('th span.columnSorting')[5], ':after')
+        expect(window.getComputedStyle(spec().$container.find('.ht_master th span.columnSorting')[5], ':after')
           .getPropertyValue('content')).toEqual('"6"');
-        expect(window.getComputedStyle(spec().$container.find('th span.columnSorting')[6], ':after')
+        expect(window.getComputedStyle(spec().$container.find('.ht_master th span.columnSorting')[6], ':after')
           .getPropertyValue('content')).toEqual('"7"');
-        expect(window.getComputedStyle(spec().$container.find('th span.columnSorting')[7], ':after')
+        expect(window.getComputedStyle(spec().$container.find('.ht_master th span.columnSorting')[7], ':after')
           .getPropertyValue('content')).toEqual('"+"');
-        expect(window.getComputedStyle(spec().$container.find('th span.columnSorting')[8], ':after')
+        expect(window.getComputedStyle(spec().$container.find('.ht_master th span.columnSorting')[8], ':after')
           .getPropertyValue('content')).toEqual('"+"');
       });
 
@@ -2803,16 +2804,16 @@ describe('MultiColumnSorting', () => {
           }
         });
 
-        expect(window.getComputedStyle(spec().$container.find('th span.columnSorting')[0], ':after')
+        expect(window.getComputedStyle(spec().$container.find('.ht_master th span.columnSorting')[0], ':after')
           .getPropertyValue('content')).toEqual('"2"');
-        expect(window.getComputedStyle(spec().$container.find('th span.columnSorting')[1], ':after')
+        expect(window.getComputedStyle(spec().$container.find('.ht_master th span.columnSorting')[1], ':after')
           .getPropertyValue('content')).toEqual('"1"');
 
         getPlugin('multiColumnSorting').sort({ column: 0, sortOrder: 'asc' });
 
-        expect(window.getComputedStyle(spec().$container.find('th span.columnSorting')[0], ':after')
+        expect(window.getComputedStyle(spec().$container.find('.ht_master th span.columnSorting')[0], ':after')
           .getPropertyValue('content')).toEqual('""');
-        expect(window.getComputedStyle(spec().$container.find('th span.columnSorting')[1], ':after')
+        expect(window.getComputedStyle(spec().$container.find('.ht_master th span.columnSorting')[1], ':after')
           .getPropertyValue('content')).toEqual('""');
       });
     });
@@ -3010,7 +3011,7 @@ describe('MultiColumnSorting', () => {
         }
       });
 
-      const $clickedHeader = spec().$container.find('th span.columnSorting:eq(0)');
+      const $clickedHeader = spec().$container.find('.ht_master th span.columnSorting:eq(0)');
 
       expect($clickedHeader.hasClass(HEADER_ACTION_CLASS)).toBeFalsy();
 
@@ -3052,13 +3053,13 @@ describe('MultiColumnSorting', () => {
         }
       });
 
-      let $clickedHeader = spec().$container.find('th span.columnSorting:eq(0)');
+      let $clickedHeader = spec().$container.find('.ht_master th span.columnSorting:eq(0)');
 
       expect($clickedHeader.hasClass(HEADER_ACTION_CLASS)).toBeFalsy();
 
       await updateSettings({ columns: () => ({ type: 'text' }) });
 
-      $clickedHeader = spec().$container.find('th span.columnSorting:eq(0)');
+      $clickedHeader = spec().$container.find('.ht_master th span.columnSorting:eq(0)');
 
       expect($clickedHeader.hasClass(HEADER_ACTION_CLASS)).toBeTruthy();
 
@@ -3081,13 +3082,13 @@ describe('MultiColumnSorting', () => {
         multiColumnSorting: true
       });
 
-      let $clickedHeader = spec().$container.find('th span.columnSorting:eq(0)');
+      let $clickedHeader = spec().$container.find('.ht_master th span.columnSorting:eq(0)');
 
       expect($clickedHeader.hasClass(HEADER_ACTION_CLASS)).toBeTruthy();
 
       await updateSettings({ multiColumnSorting: { headerAction: false } });
 
-      $clickedHeader = spec().$container.find('th span.columnSorting:eq(0)');
+      $clickedHeader = spec().$container.find('.ht_master th span.columnSorting:eq(0)');
 
       expect($clickedHeader.hasClass(HEADER_ACTION_CLASS)).toBeFalsy();
 
@@ -3103,23 +3104,23 @@ describe('MultiColumnSorting', () => {
         colHeaders: ['AAA<br>BB']
       });
 
-      const headerWidthAtStart = spec().$container.find('th').eq(0).width();
+      const headerWidthAtStart = spec().$container.find('.ht_master th').eq(0).width();
 
       await updateSettings({ multiColumnSorting: true });
 
-      let newHeaderWidth = spec().$container.find('th').eq(0).width();
+      let newHeaderWidth = spec().$container.find('.ht_master th').eq(0).width();
 
       expect(headerWidthAtStart).toBeLessThan(newHeaderWidth);
 
       await updateSettings({ multiColumnSorting: false });
 
-      newHeaderWidth = spec().$container.find('th').eq(0).width();
+      newHeaderWidth = spec().$container.find('.ht_master th').eq(0).width();
 
       expect(headerWidthAtStart).toBe(newHeaderWidth);
 
       await updateSettings({ multiColumnSorting: { initialConfig: { column: 0, sortOrder: 'asc' } } });
 
-      newHeaderWidth = spec().$container.find('th').eq(0).width();
+      newHeaderWidth = spec().$container.find('.ht_master th').eq(0).width();
 
       expect(headerWidthAtStart).toBeLessThan(newHeaderWidth);
     });
@@ -3133,13 +3134,13 @@ describe('MultiColumnSorting', () => {
       spec().$container[0].style.width = 'auto';
       spec().$container[0].style.height = 'auto';
 
-      const wtHiderWidthAtStart = spec().$container.find('.wtHider').eq(0).width();
-      const htCoreWidthAtStart = spec().$container.find('.htCore').eq(0).width();
+      const wtHiderWidthAtStart = spec().$container.find('.ht_master .wtHider').eq(0).width();
+      const htCoreWidthAtStart = spec().$container.find('.ht_master .htCore').eq(0).width();
 
       await updateSettings({ multiColumnSorting: true });
 
-      let newWtHiderWidth = spec().$container.find('.wtHider').eq(0).width();
-      let newHtCoreWidth = spec().$container.find('.htCore').eq(0).width();
+      let newWtHiderWidth = spec().$container.find('.ht_master .wtHider').eq(0).width();
+      let newHtCoreWidth = spec().$container.find('.ht_master .htCore').eq(0).width();
 
       expect(wtHiderWidthAtStart).toBeLessThan(newWtHiderWidth);
       expect(htCoreWidthAtStart).toBeLessThan(newHtCoreWidth);
@@ -3147,8 +3148,8 @@ describe('MultiColumnSorting', () => {
 
       await updateSettings({ multiColumnSorting: false });
 
-      newWtHiderWidth = spec().$container.find('.wtHider').eq(0).width();
-      newHtCoreWidth = spec().$container.find('.htCore').eq(0).width();
+      newWtHiderWidth = spec().$container.find('.ht_master .wtHider').eq(0).width();
+      newHtCoreWidth = spec().$container.find('.ht_master .htCore').eq(0).width();
 
       expect(wtHiderWidthAtStart).toBe(newWtHiderWidth);
       expect(htCoreWidthAtStart).toBe(newHtCoreWidth);
@@ -3156,8 +3157,8 @@ describe('MultiColumnSorting', () => {
 
       await updateSettings({ multiColumnSorting: { initialConfig: { column: 0, sortOrder: 'asc' } } });
 
-      newWtHiderWidth = spec().$container.find('.wtHider').eq(0).width();
-      newHtCoreWidth = spec().$container.find('.htCore').eq(0).width();
+      newWtHiderWidth = spec().$container.find('.ht_master .wtHider').eq(0).width();
+      newHtCoreWidth = spec().$container.find('.ht_master .htCore').eq(0).width();
 
       expect(wtHiderWidthAtStart).toBeLessThan(newWtHiderWidth);
       expect(htCoreWidthAtStart).toBeLessThan(newHtCoreWidth);
@@ -3169,17 +3170,17 @@ describe('MultiColumnSorting', () => {
         colHeaders: ['AAA<br>BB']
       });
 
-      const headerWidthAtStart = spec().$container.find('th').eq(0).width();
-      const wtHiderWidthAtStart = spec().$container.find('.wtHider').eq(0).width();
-      const htCoreWidthAtStart = spec().$container.find('.htCore').eq(0).width();
+      const headerWidthAtStart = spec().$container.find('.ht_master th').eq(0).width();
+      const wtHiderWidthAtStart = spec().$container.find('.ht_master .wtHider').eq(0).width();
+      const htCoreWidthAtStart = spec().$container.find('.ht_master .htCore').eq(0).width();
 
       await updateSettings({ multiColumnSorting: { indicator: false } });
 
       await waitForNextAnimationFrames(2);
 
-      let newHeaderWidth = spec().$container.find('th').eq(0).width();
-      let newWtHiderWidth = spec().$container.find('.wtHider').eq(0).width();
-      let newHtCoreWidth = spec().$container.find('.htCore').eq(0).width();
+      let newHeaderWidth = spec().$container.find('.ht_master th').eq(0).width();
+      let newWtHiderWidth = spec().$container.find('.ht_master .wtHider').eq(0).width();
+      let newHtCoreWidth = spec().$container.find('.ht_master .htCore').eq(0).width();
 
       expect(headerWidthAtStart).toBe(newHeaderWidth);
       expect(wtHiderWidthAtStart).toBe(newWtHiderWidth);
@@ -3189,9 +3190,9 @@ describe('MultiColumnSorting', () => {
 
       await waitForNextAnimationFrames(2);
 
-      newHeaderWidth = spec().$container.find('th').eq(0).width();
-      newWtHiderWidth = spec().$container.find('.wtHider').eq(0).width();
-      newHtCoreWidth = spec().$container.find('.htCore').eq(0).width();
+      newHeaderWidth = spec().$container.find('.ht_master th').eq(0).width();
+      newWtHiderWidth = spec().$container.find('.ht_master .wtHider').eq(0).width();
+      newHtCoreWidth = spec().$container.find('.ht_master .htCore').eq(0).width();
 
       expect(headerWidthAtStart).toBe(newHeaderWidth);
       expect(wtHiderWidthAtStart).toBe(newWtHiderWidth);
