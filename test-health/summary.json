@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-01T02:17:02.603Z",
+  "generatedAt": "2026-12-01T08:43:59.543Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 477,
     "needsTicket": 4,
     "quarantined": 1,
-    "entries": 2393
+    "entries": 2394
   },
   "rows": [
     {
@@ -53,11 +53,11 @@
       "file": "e2e/filters-value-list-semantics.spec.ts",
       "line": 97,
       "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
-      "count7": 8,
-      "count30": 8,
-      "countAll": 8,
-      "runs30": 5,
-      "flakyRuns30": 5,
+      "count7": 9,
+      "count30": 9,
+      "countAll": 9,
+      "runs30": 6,
+      "flakyRuns30": 6,
       "branches30": 4,
       "nightlyRuns30": 0,
       "openBranches30": 4,
@@ -71,9 +71,9 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-11-30T13:37:38Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46424385262/attempts/2",
-        "branch": "feature/DEV-3494_Accept-classic-theme-contrast",
+        "seenAt": "2026-12-01T08:43:03Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46603786717",
+        "branch": "develop",
         "leg": "e2e-firefox",
         "status": "flaky",
         "error": "Error: expect(locator).toBeFocused() failed",
