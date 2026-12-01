@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-30T14:16:48.383Z",
+  "generatedAt": "2026-12-01T02:17:02.603Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -154,7 +154,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 12,
+      "count7": 10,
       "count30": 25,
       "countAll": 25,
       "runs30": 18,
@@ -257,7 +257,7 @@
       "file": "e2e/selection-announcement.spec.ts",
       "line": 228,
       "title": "Selection announcements › a row header click on a nested row announces its level only",
-      "count7": 3,
+      "count7": 0,
       "count30": 3,
       "countAll": 3,
       "runs30": 1,
