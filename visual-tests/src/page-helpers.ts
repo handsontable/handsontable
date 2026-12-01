@@ -829,7 +829,7 @@ export async function waitForWheelScrollToSettle(
   offset: 'scrollTop' | 'scrollLeft',
   table = getDefaultTableInstance(),
 ) {
-  const holder = table.locator('.ht_master .wtHolder');
+  const holder = table.locator('.ht_master > .wtHolder');
 
   await expect.poll(async() => holder.evaluate((element, axis) => new Promise<number>((resolve) => {
     const before = [element.scrollTop, element.scrollLeft];

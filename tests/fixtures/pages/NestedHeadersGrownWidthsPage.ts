@@ -15,7 +15,7 @@ export class NestedHeadersGrownWidthsPage {
     this.page = page;
     this.theme = theme;
     this.bundle = bundle;
-    this.holder = page.locator('.ht_master .wtHolder');
+    this.holder = page.locator('.ht_master > .wtHolder');
   }
 
   /**
@@ -52,7 +52,7 @@ export class NestedHeadersGrownWidthsPage {
         return Infinity;
       }
 
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const box = cell.getBoundingClientRect();
       const view = holder.getBoundingClientRect();
 

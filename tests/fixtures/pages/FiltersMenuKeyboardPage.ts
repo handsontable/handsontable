@@ -195,7 +195,7 @@ export class FiltersMenuKeyboardPage extends FiltersValueListPage {
    * @returns {Promise<boolean>} True when the whole row is in view.
    */
   async listItemFullyInView(value: string): Promise<boolean> {
-    return this.menu.locator('.htUIMultipleSelect .ht_master .wtHolder').evaluate((holder, text) => {
+    return this.menu.locator('.htUIMultipleSelect .ht_master > .wtHolder').evaluate((holder, text) => {
       const view = holder.getBoundingClientRect();
       const viewBottom = view.top + holder.clientHeight;
       const row = Array.from(holder.querySelectorAll('tbody td'))

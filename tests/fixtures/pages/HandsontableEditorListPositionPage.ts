@@ -319,7 +319,7 @@ export class HandsontableEditorListPositionPage {
    */
   async openEditorAt(offsetX: number | 'center', offsetY: number | 'center'): Promise<{ row: number; col: number }> {
     const coords = await this.page.evaluate(([x, y, layout]) => {
-      const holder = document.querySelector('[data-testid="grid"] .ht_master .wtHolder');
+      const holder = document.querySelector('[data-testid="grid"] .ht_master > .wtHolder');
       const area = layout === 'window' || !holder
         ? { left: 0, top: 0, right: document.documentElement.clientWidth, bottom: document.documentElement.clientHeight }
         : holder.getBoundingClientRect();

@@ -431,14 +431,14 @@ export class MergeCellsSelectionHighlightPage {
    * The master overlay's vertical scroll offset.
    */
   async holderScrollTop(): Promise<number> {
-    return this.page.locator('.ht_master .wtHolder').evaluate(holder => holder.scrollTop);
+    return this.page.locator('.ht_master > .wtHolder').evaluate(holder => holder.scrollTop);
   }
 
   /**
    * Scrolls the master overlay and waits until the offset sticks.
    */
   async scrollHolderTo(top: number): Promise<void> {
-    await this.page.locator('.ht_master .wtHolder').evaluate((holder, value) => {
+    await this.page.locator('.ht_master > .wtHolder').evaluate((holder, value) => {
       holder.scrollTop = value;
     }, top);
     await expect.poll(async() => this.holderScrollTop()).toBe(top);

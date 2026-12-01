@@ -62,7 +62,7 @@ export class DropdownHeightPage {
    */
   dropdownHolder(gridTestId = 'grid'): Locator {
     return this.page.getByTestId(gridTestId)
-      .locator('.handsontableInputHolder .autocompleteEditor .ht_master .wtHolder');
+      .locator('.handsontableInputHolder .autocompleteEditor .ht_master > .wtHolder');
   }
 
   /**

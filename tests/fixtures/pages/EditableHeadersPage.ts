@@ -99,7 +99,7 @@ export class EditableHeadersPage {
    */
   async scrollGridBy(pixels: number): Promise<void> {
     const target = await this.page.evaluate((delta) => {
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement;
 
       holder.scrollLeft += delta;
 

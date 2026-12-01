@@ -110,14 +110,14 @@ export class MenuScrollPage {
 
   /** Scroll the grid's own viewport horizontally (the customer-reported case). */
   async scrollGridHorizontallyBy(px: number): Promise<void> {
-    await this.grid.locator('.ht_master .wtHolder').evaluate((el, delta) => {
+    await this.grid.locator('.ht_master > .wtHolder').evaluate((el, delta) => {
       el.scrollLeft += delta;
     }, px);
   }
 
   /** Scroll the grid's own viewport vertically. */
   async scrollGridVerticallyBy(px: number): Promise<void> {
-    await this.grid.locator('.ht_master .wtHolder').evaluate((el, delta) => {
+    await this.grid.locator('.ht_master > .wtHolder').evaluate((el, delta) => {
       el.scrollTop += delta;
     }, px);
   }
@@ -125,7 +125,7 @@ export class MenuScrollPage {
   /** Scroll the "filter by value" list INSIDE the open dropdown menu. */
   async scrollFilterValueListBy(px: number): Promise<void> {
     await this.dropdownMenu
-      .locator('.htUIMultipleSelectHot .ht_master .wtHolder')
+      .locator('.htUIMultipleSelectHot > .ht_master > .wtHolder')
       .evaluate((el, delta) => {
         el.scrollTop += delta;
       }, px);
@@ -157,9 +157,9 @@ export class MenuScrollPage {
       }).hot;
       const list = hot.getPlugin('filters').components.get('filter_by_value')!
         .getMultipleSelectElement().getItemsBox();
-      const holder = list.rootElement.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = list.rootElement.querySelector(':scope > .ht_master > .wtHolder') as HTMLElement;
       // The second row, not the first: a table's first `tr` carries an extra border-top.
-      const rows = list.rootElement.querySelectorAll('.ht_master tbody tr');
+      const rows = list.rootElement.querySelectorAll(':scope > .ht_master > .wtHolder tbody tr');
       const sampleRow = rows[1] ?? rows[0];
 
       return {

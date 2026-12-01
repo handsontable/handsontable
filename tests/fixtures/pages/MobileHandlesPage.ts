@@ -494,7 +494,7 @@ export class MobileHandlesPage {
     const paneInset = 8;
 
     await this.page.evaluate(({ targetCol, inset }) => {
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
       const cell = document.querySelector(`.ht_master [data-testid="cell-1-${targetCol}"]`);
       const pane = document.querySelector('.ht_clone_inline_start');
 

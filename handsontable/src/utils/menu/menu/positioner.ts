@@ -206,7 +206,7 @@ export class Positioner {
     if (this.#parentContainer) {
       const rootWindow = this.#parentContainer.ownerDocument.defaultView as Window;
       const borderRightWidth = Number.parseInt(rootWindow.getComputedStyle(this.#parentContainer
-        .querySelector('.htCore') as Element).borderRightWidth, 10);
+        .querySelector('.ht_master > .wtHolder .htCore') as Element).borderRightWidth, 10);
 
       left += this.#cursor!.cellWidth + borderRightWidth;
     } else {
@@ -225,7 +225,7 @@ export class Positioner {
     if (this.#parentContainer) {
       const rootWindow = this.#parentContainer.ownerDocument.defaultView as Window;
       const borderLeftWidth = Number.parseInt(rootWindow.getComputedStyle(this.#parentContainer
-        .querySelector('.htCore') as Element).borderLeftWidth, 10);
+        .querySelector('.ht_master > .wtHolder .htCore') as Element).borderLeftWidth, 10);
 
       left -= borderLeftWidth;
     }

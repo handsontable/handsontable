@@ -23,7 +23,7 @@ export class NestedHeadersAutosizeInitPage {
     this.page = page;
     this.theme = theme;
     this.bundle = bundle;
-    this.holder = page.locator('.ht_master .wtHolder');
+    this.holder = page.locator('.ht_master > .wtHolder');
   }
 
   /**

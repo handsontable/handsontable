@@ -339,7 +339,7 @@ export class FragmentSelectionPage {
    */
   scrollPosition(): Promise<{ left: number, top: number }> {
     return this.grid.evaluate((grid) => {
-      const holder = grid.querySelector('.ht_master .wtHolder')!;
+      const holder = grid.querySelector('.ht_master > .wtHolder')!;
 
       return { left: holder.scrollLeft, top: holder.scrollTop };
     });

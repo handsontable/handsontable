@@ -297,7 +297,7 @@ export class RowHeaderBorderOwnershipPage {
     const rowHeaderColWidth = await this.grid(testId)
       .locator('.ht_master table.htCore > colgroup > col.rowHeader')
       .evaluate(col => (col as HTMLElement).style.width);
-    const hiderWidth = await this.grid(testId).locator('.ht_master .wtHider')
+    const hiderWidth = await this.grid(testId).locator('.ht_master > .wtHolder > .wtHider')
       .evaluate(hider => (hider as HTMLElement).style.width);
 
     return { rowHeaderWidth, rowHeaderColWidth, hiderWidth };
@@ -326,7 +326,7 @@ export class RowHeaderBorderOwnershipPage {
       [name, column]
     );
 
-    await expect.poll(() => this.grid(testId).locator('.ht_master .wtHolder')
+    await expect.poll(() => this.grid(testId).locator('.ht_master > .wtHolder')
       .evaluate(holder => holder.scrollLeft)).not.toBe(0);
   }
 

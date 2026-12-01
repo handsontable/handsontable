@@ -243,7 +243,7 @@ export class PaginationPagerPage {
       const hot = (window as unknown as {
         hot: { view: { isVerticallyScrollableByWindow(): boolean } };
       }).hot;
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const headerRow = (document.querySelector('.ht_clone_top thead') as HTMLElement).getBoundingClientRect().height;
       const rowHeights = [...document.querySelectorAll('.ht_master tbody tr')]
         .map(row => row.getBoundingClientRect().height);

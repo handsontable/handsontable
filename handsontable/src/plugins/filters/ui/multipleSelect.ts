@@ -745,7 +745,7 @@ export class MultipleSelectUI extends BaseUI {
     }
 
     if (!itemsBox.getCell(highlight.row, highlight.col)) {
-      itemsBox.rootElement.querySelector<HTMLElement>('.ht_master .wtHolder')?.focus({ preventScroll: true });
+      itemsBox.rootElement.querySelector<HTMLElement>('.ht_master > .wtHolder')?.focus({ preventScroll: true });
     }
 
     itemsBox.getFocusManager().focusOnHighlightedCell();

@@ -88,7 +88,7 @@ export class RowHeaderWidthPerLevelPage {
    */
   async gapAfterLastColumn(): Promise<number> {
     return this.page.getByTestId('grid').evaluate((root) => {
-      const holder = root.querySelector('.ht_master .wtHolder')!;
+      const holder = root.querySelector('.ht_master > .wtHolder')!;
       const cell = root.querySelector('.ht_master [data-testid="cell-0-5"]')!.getBoundingClientRect();
       const holderBox = holder.getBoundingClientRect();
       const rtl = getComputedStyle(holder).direction === 'rtl';
@@ -105,7 +105,7 @@ export class RowHeaderWidthPerLevelPage {
    */
   async scrollToEnd(): Promise<void> {
     await this.page.getByTestId('grid').evaluate((root) => {
-      const holder = root.querySelector('.ht_master .wtHolder')!;
+      const holder = root.querySelector('.ht_master > .wtHolder')!;
       const rtl = getComputedStyle(holder).direction === 'rtl';
 
       holder.scrollLeft = rtl ? -holder.scrollWidth : holder.scrollWidth;

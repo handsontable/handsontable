@@ -130,7 +130,7 @@ export class NestedHeadersRowspanPage {
 
   /** Scroll a grid's body down with the mouse wheel, the way a user does, and wait for the draw. */
   async wheelBodyDown(gridId: string, deltaY: number): Promise<void> {
-    const holder = await this.page.getByTestId(gridId).locator('.ht_master .wtHolder').boundingBox();
+    const holder = await this.page.getByTestId(gridId).locator('.ht_master > .wtHolder').boundingBox();
 
     if (!holder) {
       throw new Error(`The body of "${gridId}" is not rendered`);

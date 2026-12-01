@@ -58,7 +58,7 @@ export class FiltersValueListPage {
     // closes. Leaving those containers out keeps `menu` one element while a submenu exists.
     this.menu = page.locator('.htDropdownMenu:not([class*="htDropdownMenuSub_"])');
     this.valueList = this.menu.locator('.htUIMultipleSelect .ht_master .htCore tbody tr');
-    this.valueListHolder = this.menu.locator('.htUIMultipleSelect .ht_master .wtHolder');
+    this.valueListHolder = this.menu.locator('.htUIMultipleSelect .ht_master > .wtHolder');
     this.valueLabels = this.menu.locator('.htUIMultipleSelect .ht_master .htCore tbody label');
     this.searchInput = this.menu.locator('.htUIMultipleSelectSearch input');
     // Each of the two condition selects owns a `.htFiltersConditionsMenu` container; only the
