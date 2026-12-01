@@ -135,13 +135,43 @@ test('RC runs of one release branch queue, and no other run shares their group',
 });
 
 test('the GitHub pre-release is found by its version, not by the previous RC number', () => {
-  const body = step('rc-build', 'Update GitHub release');
+  const body = step('rc-release', 'Update GitHub release');
 
-  assert.notEqual(body, '', 'rc-build lost its "Update GitHub release" step');
+  assert.notEqual(body, '', 'rc-release lost its "Update GitHub release" step');
   assert.match(body, /node \.github\/scripts\/rc-prerelease-tag\.mjs "\$\{VERSION\}"/,
     'the step must read the current tag with rc-prerelease-tag.mjs');
   assert.doesNotMatch(body, /RC_NUMBER - 1/,
     'the previous RC number is not where the release sits after a run that stopped between the tag and this step');
+});
+
+test('the GitHub pre-release moves in a job of its own, so a failure there never re-runs the version bump', () => {
+  const build = steps(job(publishYml, 'rc-build'));
+  const names = build.map(body => (body.match(/^(?:- | {2})name: (.+)$/m) ?? [])[1]).filter(Boolean);
+
+  assert.deepEqual(needsOf('rc-release'), ['rc-build'], 'rc-release must run right after rc-build');
+  assert.doesNotMatch(job(publishYml, 'rc-build'), /gh release edit/,
+    'rc-build must not edit the release: a re-run of rc-build finds the tag it just created and cuts the next number');
+  assert.deepEqual(names.slice(names.indexOf('Commit and push') + 1), ['Publication summary'],
+    'after "Commit and push" rc-build may only write its summary, or a late failure re-runs the bump');
+
+  for (const id of ['rc-publish', 'rc-publish-nuget']) {
+    assert.ok(needsOf(id).includes('rc-release'), `${id} must wait for rc-release`);
+    assert.match(job(publishYml, id), /^ {4}if: .*needs\.rc-release\.result == 'success'/m,
+      `${id} must not publish an RC whose GitHub pre-release did not move`);
+  }
+});
+
+test('rc-build refuses a branch that moved after the dispatch, before it writes anything', () => {
+  const build = steps(job(publishYml, 'rc-build'));
+  const guard = build.findIndex(body => body.includes('name: Verify the branch did not move since the dispatch\n'));
+  const checkout = build.findIndex(body => body.includes('uses: actions/checkout@'));
+  const firstWrite = build.findIndex(body => body.includes('name: Set version and release date\n'));
+
+  assert.ok(guard > -1, 'rc-build needs the guard: rc-test tests github.sha, and rc-build publishes the branch head');
+  assert.ok(checkout > -1 && checkout < guard, 'the guard reads the checked-out history');
+  assert.ok(firstWrite > -1 && guard < firstWrite, 'the guard must run before the version bump');
+  assert.ok(build[guard].includes('{{ github.sha }}..HEAD"'), 'the guard must compare the dispatched commit with the branch head');
+  assert.match(build[guard], /node \.github\/scripts\/rc-untested-commits\.mjs/, 'the guard must use rc-untested-commits.mjs');
 });
 
 test('the RC npm publish skips a package version that is already on npm', () => {

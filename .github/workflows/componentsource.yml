@@ -99,9 +99,9 @@ jobs:
             #     every release line, and can lag the publish that just happened.
             #   * the highest `<line>-rcN` git tag is written in `rc-build`,
             #     which is BEFORE the `approvers` environment gate on
-            #     `rc-publish`; publish.yml has no concurrency group, so a later
-            #     push can tag rcN+1 while rcN still awaits approval, and
-            #     "highest" would then name another run's candidate.
+            #     `rc-publish`; a run whose publish is rejected or fails leaves
+            #     its rcN tag behind, and "highest" would then name a candidate
+            #     that never reached npm.
             VERSIONS="$(gh api "repos/${GH_REPO}/actions/runs/${TRIGGER_RUN_ID}/artifacts" \
               --paginate --jq '.artifacts[].name' \
               | sed -n 's/^npm_packs_//p' | sort -u)"

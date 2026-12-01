@@ -53,7 +53,11 @@ permissions:
 # RC — it may have pushed the version bump without the tag. The `rc-` prefix
 # must not be `${{ github.workflow }}`: test.yml, called as rc-test, takes
 # `Publish-<ref>` as its own group, and a match deadlocks the run. Every other
-# run gets a group of its own and never queues.
+# run gets a group of its own and never queues. That includes the first RC,
+# which arrives as a `release` event on a tag: it is NOT serialized with these
+# dispatches, so do not dispatch an RC while `first-rc-publish` still waits for
+# its approval — that would cut rc2 and move the pre-release before rc1 is on
+# npm.
 concurrency:
   group: ${{ github.event_name == 'workflow_dispatch' && inputs.publish-rc && format('rc-{0}', github.ref_name) || format('publish-{0}', github.run_id) }}
   cancel-in-progress: false
@@ -718,6 +722,16 @@ jobs:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
 
+      # This job builds and publishes the branch head, while rc-test tests
+      # `github.sha`, the commit the dispatch was created at. A run that waited
+      # in the concurrency queue can start hours later, so a merge that landed
+      # meanwhile would ship without the RC test gate. Only the version bumps
+      # of earlier RC runs may sit on top of the dispatched commit.
+      - name: Verify the branch did not move since the dispatch
+        run: |
+          git log --format='%H%x09%an%x09%s' "${{ github.sha }}..HEAD" \
+            | node .github/scripts/rc-untested-commits.mjs '${{ steps.version.outputs.version }}'
+
       - uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
         name: Install pnpm
 
@@ -865,23 +879,6 @@ jobs:
             -f ref="refs/tags/${RC_VERSION}" \
             -f sha="$(git rev-parse HEAD)"
 
-      - name: Update GitHub release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          VERSION='${{ steps.version.outputs.version }}'
-          RC_VERSION='${{ steps.rc-version.outputs.rc-version }}'
-
-          # Read the tag the pre-release sits on; never derive it as rcN-1. A
-          # run that tags rcN and stops before this step leaves the release on
-          # rcN-1, and the next run, cutting rcN+1, would look for it on rcN.
-          CURRENT_TAG=$(gh release list --repo "${{ github.repository }}" --json tagName,isPrerelease --limit 100 \
-            | node .github/scripts/rc-prerelease-tag.mjs "${VERSION}")
-
-          node .github/scripts/release-notes.mjs "${RC_VERSION}" "${RC_VERSION}" > /tmp/release-notes.md
-          gh release edit "${CURRENT_TAG}" --tag "${RC_VERSION}" --repo "${{ github.repository }}" --notes-file /tmp/release-notes.md
-          echo "Updated release '${CURRENT_TAG}' to point to tag '${RC_VERSION}'"
-
       - name: Publication summary
         run: |
           RC_VERSION='${{ steps.rc-version.outputs.rc-version }}'
@@ -908,6 +905,42 @@ jobs:
           _Triggered by **${{ github.actor }}** on **${{ github.ref_name }}**_
           EOF
 
+  # The GitHub pre-release moves to the new tag in a job of its own. As a step
+  # of rc-build, a failure here made "Re-run failed jobs" start rc-build again
+  # from its checkout: it found the rcN tag it had just created and cut rcN+1.
+  # Here a failure re-runs this job alone. Nothing in rc-build after `Commit
+  # and push` may fail for the same reason.
+  rc-release:
+    name: Move GitHub pre-release (RC)
+    runs-on: ubuntu-26.04
+    needs: [rc-build]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # https://github.com/actions/checkout/releases/tag/v6.0.2
+        with:
+          ref: ${{ needs.rc-build.outputs.rc-version }}
+
+      - name: Use Node.js
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # https://github.com/actions/setup-node/releases/tag/v6.2.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Update GitHub release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RC_VERSION='${{ needs.rc-build.outputs.rc-version }}'
+          VERSION="${RC_VERSION%-rc*}"
+
+          # Read the tag the pre-release sits on; never derive it as rcN-1. A
+          # run that tags rcN and stops before this job leaves the release on
+          # rcN-1, and the next run, cutting rcN+1, would look for it on rcN.
+          CURRENT_TAG=$(gh release list --repo "${{ github.repository }}" --json tagName,isPrerelease --limit 100 \
+            | node .github/scripts/rc-prerelease-tag.mjs "${VERSION}")
+
+          node .github/scripts/release-notes.mjs "${RC_VERSION}" "${RC_VERSION}" > /tmp/release-notes.md
+          gh release edit "${CURRENT_TAG}" --tag "${RC_VERSION}" --repo "${{ github.repository }}" --notes-file /tmp/release-notes.md
+          echo "Updated release '${CURRENT_TAG}' to point to tag '${RC_VERSION}'"
+
   rc-test:
     name: Run tests (RC)
     needs: [rc-build]
@@ -928,8 +961,8 @@ jobs:
   rc-publish:
     name: Publish RC
     runs-on: ubuntu-26.04
-    if: ${{ !cancelled() && needs.rc-build.result == 'success' && needs.rc-test.result == 'success' }}
-    needs: [rc-build, rc-test]
+    if: ${{ !cancelled() && needs.rc-build.result == 'success' && needs.rc-release.result == 'success' && needs.rc-test.result == 'success' }}
+    needs: [rc-build, rc-release, rc-test]
     environment: approvers
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # https://github.com/actions/checkout/releases/tag/v6.0.2
@@ -1031,8 +1064,8 @@ jobs:
   rc-publish-nuget:
     name: Publish NuGet package (RC)
     runs-on: ubuntu-26.04
-    if: ${{ !cancelled() && needs.rc-build.result == 'success' && needs.rc-test.result == 'success' && needs.rc-build-nuget.result == 'success' }}
-    needs: [rc-build, rc-test, rc-build-nuget]
+    if: ${{ !cancelled() && needs.rc-build.result == 'success' && needs.rc-release.result == 'success' && needs.rc-test.result == 'success' && needs.rc-build-nuget.result == 'success' }}
+    needs: [rc-build, rc-release, rc-test, rc-build-nuget]
     environment: approvers
     steps:
       - name: Download NuGet package artifact
