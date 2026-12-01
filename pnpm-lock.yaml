@@ -8053,10 +8053,9 @@ packages:
     engines: {node: '>=10.14', npm: '>=6', yarn: '>=1'}
     hasBin: true
 
-  cross-spawn@6.0.9:
-    resolution: {integrity: sha512-wqnwcnl407AVut8VMfhcqqGPNHfyj2GC+ESjGrwUh1L14zFcd2ObL0g6tZslZpRj3N2nKz715xsZYPFKuBxYcQ==}
+  cross-spawn@6.0.10:
+    resolution: {integrity: sha512-mnRI2snHxN8nPvnqtsrVOngbIkcUnyary9aVcA7+tlvMDPRMo0Uo5zqrQl6AvuIdzlbiXGyOTvQ+meGTYaTi4A==}
     engines: {node: '>=4.8'}
-    deprecated: 'Same as 6.0.8, without the fix for #203. Please use 6.0.10.'
 
   cross-spawn@7.1.2:
     resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
@@ -22454,7 +22453,7 @@ snapshots:
     dependencies:
       cross-spawn: 7.1.2
 
-  cross-spawn@6.0.9:
+  cross-spawn@6.0.10:
     dependencies:
       nice-try: 1.0.5
       path-key: 2.0.1
@@ -22887,7 +22886,7 @@ snapshots:
   env-cmd@9.0.3:
     dependencies:
       commander: 2.20.3
-      cross-spawn: 6.0.9
+      cross-spawn: 6.0.10
 
   env-paths@2.2.1: {}
 
