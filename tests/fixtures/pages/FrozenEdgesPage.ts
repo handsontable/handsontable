@@ -132,26 +132,22 @@ export class FrozenEdgesPage {
   }
 
   /**
-   * The row groups the grid's root lists in `aria-owns`, in the listed order, each as `table section`
-   * (`top head`, `master body`) with the section's role and row count. An id that names no element reads
-   * as `missing`.
+   * The grid's row groups in DOM order, which is the order the accessibility tree keeps, each as
+   * `table section` (`top head`, `master body`) with the section's row count.
    *
-   * @returns The listed row groups.
+   * @returns The row groups.
    */
-  async ownedRowGroups(): Promise<Array<{ name: string, role: string | null, rows: number }>> {
+  async rowGroups(): Promise<Array<{ name: string, rows: number }>> {
     return this.page.evaluate(() => {
       const root = (window as unknown as { hot: { rootElement: HTMLElement } }).hot.rootElement;
-      const ids = (root.getAttribute('aria-owns') ?? '').split(' ').filter(Boolean);
 
-      return ids.map((id) => {
-        const section = root.ownerDocument.getElementById(id);
-        const holder = section?.closest('.ht_master, [class*="ht_clone_"]');
+      return Array.from(root.querySelectorAll('thead[role="rowgroup"], tbody[role="rowgroup"]'), (section) => {
+        const holder = section.closest('.ht_master, [class*="ht_clone_"]');
         const table = Array.from(holder?.classList ?? []).find(item => item === 'ht_master' || item.startsWith('ht_clone_'));
 
         return {
-          name: section && table ? `${table.replace(/^ht_(clone_)?/, '')} ${section.tagName === 'THEAD' ? 'head' : 'body'}` : 'missing',
-          role: section?.getAttribute('role') ?? null,
-          rows: section?.querySelectorAll(':scope > tr').length ?? 0,
+          name: `${(table ?? 'unknown').replace(/^ht_(clone_)?/, '')} ${section.tagName === 'THEAD' ? 'head' : 'body'}`,
+          rows: section.querySelectorAll(':scope > tr').length,
         };
       });
     });

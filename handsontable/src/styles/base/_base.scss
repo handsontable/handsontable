@@ -596,7 +596,13 @@
       .ht_master:not(.emptyColumns) ~ .handsontable:not(.htGhostTable),
       // A clone pinned while the window scrolls the grid sideways sits inside a rail, not beside the
       // master (`walkontable/src/overlay/overlayRail.ts`).
-      .ht_master:not(.emptyColumns) ~ .htOverlayRail > .handsontable:not(.htGhostTable) {
+      .ht_master:not(.emptyColumns) ~ .htOverlayRail > .handsontable:not(.htGhostTable),
+      // The clones of the top band stand before the master in the DOM, so the accessibility tree meets the
+      // column headers first. No sibling selector reaches them from the master, and they carry
+      // `emptyColumns` themselves (`TopOverlay#adjustHeaderBordersPosition`), in a rail or out of one.
+      .handsontable.ht_clone_top:not(.emptyColumns):not(.htGhostTable),
+      .handsontable.ht_clone_top_inline_start_corner:not(.emptyColumns):not(.htGhostTable),
+      .handsontable.ht_clone_top_inline_end_corner:not(.emptyColumns):not(.htGhostTable) {
         $seam-owner: ":not(.ht__active_highlight):not(.ht__active_highlight-prev)";
 
         :where(#{$grid-head-row}) > th.htLastRowHeaderColumn#{$seam-owner},

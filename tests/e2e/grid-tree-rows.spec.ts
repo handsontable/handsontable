@@ -10,10 +10,12 @@ import { FrozenEdgesPage, type FrozenEdges } from '../fixtures/pages/FrozenEdges
  */
 
 const EDGES: FrozenEdges[] = ['none', 'top-start', 'bottom-end', 'all'];
+// An empty corner is a plain cell with no name: its text is the non-breaking space the header renderer leaves.
+const CORNER = '\u00a0';
 const COLUMNS = ['A', 'B', 'C', 'D', 'E'];
 // The fixture's grid as a screen reader should meet it: the head row, then each row with its row header.
 const FULL_GRID = [
-  ['Select whole grid', ...COLUMNS],
+  [CORNER, ...COLUMNS],
   ...[1, 2, 3, 4, 5, 6].map(row => [String(row), ...COLUMNS.map(column => `${column}${row}`)]),
 ];
 
@@ -97,7 +99,7 @@ test.describe('the grid as one tree of rows', () => {
     expect(tree.orphanCells).toBe(0);
     expect(tree.findings).toEqual([]);
     // The head row: the corner, the frozen first column, the rendered columns, the frozen last column.
-    expect(head[0]).toBe('Select whole grid');
+    expect(head[0]).toBe(CORNER);
     expect(head[1]).toBe('A');
     expect(head.at(-1)).toBe('AD');
     // Every row is as long as the head row and holds its own row's cells under the head row's columns.
@@ -119,7 +121,7 @@ test.describe('the grid as one tree of rows', () => {
     });
 
     await expect.poll(async() => (await grid.accessibilityTree()).names).toEqual([
-      ['Select whole grid', ...COLUMNS],
+      [CORNER, ...COLUMNS],
       ['1', 'A1', 'C1', 'D1', 'E1'],
       ['2', 'C2', 'D2', 'E2'],
       ['3', 'A3', 'B3', 'C3', 'D3', 'E3'],

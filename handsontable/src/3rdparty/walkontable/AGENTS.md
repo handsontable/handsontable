@@ -2155,21 +2155,16 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
   nothing in them; both renderers therefore key the section's role and each row's `row` role and
   `aria-rowindex` (`dropRowRole`) on `columnsToRender + rowHeadersCount > 0`. Pinned by `test/unit/renderer/rowGroupRole.unit.ts` and
   `tests/e2e/rowgroup-roles.spec.ts`.
-- **The grid's root lists its row groups in reading order** (`aria-owns`, DEV-3652). The clones follow the
-  master table in the DOM, so a screen reader met the data before the column headers. After each draw that
-  rendered cells, `TableView#syncAriaRowGroupOrder` asks `stampRowGroupsInReadingOrder`
-  (`overlay/ariaTree.ts`) for the ids of the sections that are row groups in that draw, in the order headers,
-  frozen top rows, rows between, frozen bottom rows, and writes the list on the root when it changed. The
-  order is a fixed list of table and section, so the pass reads no row index and no layout. Three rules. The
-  head sections of the master and of the two side clones are left out, because the stylesheet hides them. A
-  grid built with `ariaTags: false` (every menu, and the handsontable editor's list) writes no list, and only
-  a list the method wrote is removed, so an `aria-owns` an application put on its own container stays. And
-  Playwright's
-  `ariaSnapshot()` does not apply `aria-owns`, so the tree goldens do not show the order; read it from
-  Chromium's tree (`FrozenEdgesPage#accessibilityTree`, the tree check's `headers-after-data` finding).
-  axe keeps reporting `aria-required-children` on the root: its reason is the holders' `tabindex`, which the
-  list does not change. A long `aria-owns` makes axe shorten the root's markup, so the scan keys the Filters
-  value list's root as `div[role="treegrid"]`. Pinned by `test/unit/overlay/ariaTree.unit.ts` and
+- **The clones of the top band stand before the master table in the DOM** (`Overlay#insertClone` in
+  `overlay/regions/_base.ts`, DEV-3652): start corner, top clone, end corner, master, then every other clone.
+  The accessibility tree follows the DOM order, so a screen reader meets the column headers and the frozen
+  top rows before the data. Nothing may reorder the tree from outside: an `aria-owns` on the grid's root that
+  lists the row groups makes WebKit 18.2 expose no rows at all, and a row group that owns rows loses them
+  there. Three rules. The paint order does not depend on the DOM order (each clone has its own `z-index`).
+  No selector may assume a clone follows the master: `_base.scss` reaches the top clones by their own class,
+  and they carry `emptyColumns` themselves (`TopOverlay#adjustHeaderBordersPosition`), also inside a rail.
+  And a clone pinned under a window scroll enters its rail at its own slot, so the rail keeps the order.
+  axe keeps reporting `aria-required-children` on the root: its reason is the holders' `tabindex`. Pinned by
   `tests/e2e/grid-tree-reading-order.spec.ts`.
 - **The grid is one tree of rows for assistive technology** (`overlay/ariaCells.ts`, DEV-3652). A cell can be
   drawn by up to four tables (the master and the clones over it), and a grid row is spread over up to three
@@ -2182,8 +2177,9 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     tables with row headers or frozen start columns, else the master/top/bottom tables, else the end tables).
     `render/rows.ts` and `render/columnHeaderRows.ts` give only that row the `row` role and its index, and
     only a section that holds such a row is a `rowgroup`. That row takes the cells the other tables own
-    (`aria-owns`, in column order; the browser appends owned children after the natural ones, which is why
-    the LEADING table has to be the owner).
+    (`aria-owns`). A row that takes cells lists every exposed cell of the grid row in column order, its own
+    first: WebKit 18.2 drops the natural children of a row that owns others, and a list without them read 10
+    of 13 cells there. A row that takes none has no list, and its cells get no id.
   Rules that come with it:
   - **`reconcileAriaTree` is the only writer of `aria-hidden` and of a row's `aria-owns`, and it runs after
     every table rendered** (`table/drawCycle.ts`, before `onDraw`), for every rendered row whatever the cell
@@ -2204,7 +2200,7 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     together keep their pairing, so a vertical scroll rewrites no list.
   - **A draw that changed nothing costs a compare per row.** Each row keeps the cells it was given and the ids
     they were listed under (`ownedByRow`), so the pass compares elements and ids and builds a list only on a
-    mismatch; the leading table's own cells are never collected, and a cell's `style` is read only when it has
+    mismatch; and a cell's `style` is read only when it has
     a `style` attribute (reading `style` on a pooled cell creates a declaration that lives with it). The layout
     (`readAriaTreeLayout`, which runs hooks and walks the index mappers in core) is read once per master draw
     that renders cells, into `Overlays#ariaTreeLayout`, and the master's and the clones' row renderers and the
@@ -2222,8 +2218,9 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     own row headers (`visibility: hidden`) are left alone.
   - **No instance id, no single tree**: `readAriaTreeLayout` answers `null` without `ariaTags` or without the
     `guid` setting (a Walkontable used on its own), and every table then keeps its own rows as before.
-  - Proven in Chromium's tree only (`aria-owns` across tables): WebKit does not reorder its tree for
-    `aria-owns` (WebKit bug 223798), so VoiceOver with Safari is the screen reader lanes' to judge.
+  - Read in the trees of Chromium 131, Firefox 132 and WebKit 18.2 (rows whole, headers first). WebKit's tree
+    API gives no cell names, so the order of the cells in a row there, and what VoiceOver says, is the screen
+    reader lanes' to judge. Firefox still exposes the rows of the tables that do not lead as empty rows.
   Pinned by `test/unit/overlay/ariaCells.unit.ts`, `tests/e2e/grid-tree-rows.spec.ts` (the tree read through
   CDP: every row whole, every cell once, no cell outside a row, the keyboard never on a hidden copy) and the
   legacy `src/__tests__/a11y/rows.spec.js`.

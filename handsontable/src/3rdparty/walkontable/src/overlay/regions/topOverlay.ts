@@ -511,11 +511,26 @@ export class TopOverlay extends Overlay {
     const masterParent = this.deps.getWtTable().holder.parentNode as HTMLElement;
     const totalColumns: number = wtSettings.getSetting('totalColumns') ?? 0;
 
-    if (totalColumns) {
-      removeClass(masterParent, 'emptyColumns');
-    } else {
-      addClass(masterParent, 'emptyColumns');
+    // The clones of the top band stand before the master in the DOM (`Overlay#insertClone`), where no
+    // sibling selector that starts at the master reaches them, so they carry the class themselves. A clone
+    // pinned under a window scroll sits inside its rail.
+    const stamped: Element[] = [masterParent];
+
+    for (let slot = masterParent.previousElementSibling; slot; slot = slot.previousElementSibling) {
+      const clone = slot.classList.contains('htOverlayRail') ? slot.firstElementChild : slot;
+
+      if (clone?.classList.contains('handsontable')) {
+        stamped.push(clone);
+      }
     }
+
+    stamped.forEach((element) => {
+      if (totalColumns) {
+        removeClass(element as HTMLElement, 'emptyColumns');
+      } else {
+        addClass(element as HTMLElement, 'emptyColumns');
+      }
+    });
 
     if (wtSettings.getSetting('preventOverflow') === 'horizontal') {
       return;
