@@ -67,8 +67,6 @@ const hiddenCells = new WeakSet<Element>();
 // The cells each row was last given (`aria-owns`) with the ids they were listed under, so an unchanged list
 // costs no id lookup, no string and no DOM write.
 const ownedByRow = new WeakMap<Element, OwnedCells>();
-// A row slice of a table whose cells no row lists (the leading table's own cells) shares one empty list.
-const NO_CELLS: Element[] = [];
 // The ids this module gave to cells, per element: a cell keeps its id while its element lives.
 const cellIds = new WeakMap<Element, string>();
 let cellIdSequence = 0;
@@ -384,13 +382,10 @@ function isCoveredCopy(tableName: string, gridRow: number, gridColumn: number, c
  * @param {HTMLElement} section The THEAD or TBODY element.
  * @param {ReconcileContext} context The layout, the block resolver, and what each table drew.
  * @param {Function} toGridRow Maps a row's index in the section to the grid row index.
- * @param {boolean} listsCells Whether a row of another table lists this table's cells. The leading table's
- * cells are its rows' own children, so nothing collects them.
  * @returns {Map<number, RowSlice>}
  */
 function reconcileSection(
   table: AriaCellsTable, section: HTMLElement, context: ReconcileContext, toGridRow: (index: number) => number,
-  listsCells: boolean,
 ): Map<number, RowSlice> {
   const { layout } = context;
   const slices = new Map<number, RowSlice>();
@@ -403,7 +398,7 @@ function reconcileSection(
     const gridRow = toGridRow(rowIndex);
     const cells = row.children;
     const headers = hasRowHeaders ? Math.min(rowHeadersCount, cells.length) : 0;
-    const ownCells: Element[] = listsCells ? [] : NO_CELLS;
+    const ownCells: Element[] = [];
 
     for (let cellIndex = 0; cellIndex < cells.length; cellIndex++) {
       const cell = cells[cellIndex] as HTMLTableCellElement;
@@ -421,7 +416,7 @@ function reconcileSection(
         // A cell a block covers is not displayed (`display: none`), so no row lists it. Only such a cell
         // carries an inline style here, and reading `style` on a cell without one makes the browser create
         // a style declaration that lives as long as the pooled element.
-        if (listsCells && !isCovered && (!cell.hasAttribute('style') || cell.style.display !== 'none')) {
+        if (!isCovered && (!cell.hasAttribute('style') || cell.style.display !== 'none')) {
           ownCells.push(cell);
         }
       }
@@ -451,18 +446,26 @@ function joinBandRows(tables: Array<Map<number, RowSlice> | undefined>, leading:
   });
 
   leadingRows?.forEach((slice, gridRow) => {
-    const others: Element[][] = [];
+    const lists: Element[][] = [];
+    let takesCells = false;
 
+    // The leading table is the first one of the band that holds cells, so the tables' order is the column
+    // order. The row's own cells are listed too: WebKit drops the natural children of a row that owns
+    // others (measured in WebKit 18.2), and a full list reads the same in Chromium and Firefox.
     for (let index = 0; index < tables.length; index++) {
-      const other = index === leading ? undefined : tables[index]?.get(gridRow);
+      const cells = tables[index]?.get(gridRow)?.ownCells;
 
-      if (other && other.ownCells.length > 0) {
-        others.push(other.ownCells);
+      if (cells && cells.length > 0) {
+        lists.push(cells);
+        takesCells = takesCells || index !== leading;
       }
     }
 
-    if (!isOwnedListCurrent(slice.row, others)) {
-      writeOwned(slice.row, others, guid);
+    // A row that takes no cell from another table needs no list.
+    const owned = takesCells ? lists : [];
+
+    if (!isOwnedListCurrent(slice.row, owned)) {
+      writeOwned(slice.row, owned, guid);
     }
   });
 }
@@ -573,17 +576,15 @@ export function reconcileAriaCells(
     const heads: Array<Map<number, RowSlice> | undefined> = [];
     const bodies: Array<Map<number, RowSlice> | undefined> = [];
 
-    BAND_TABLES[band].forEach((tableName, tableIndex) => {
+    BAND_TABLES[band].forEach((tableName) => {
       const table = byName.get(tableName);
       const isDrawn = table !== undefined && table.columnFilter !== null && table.rowFilter !== null;
-      const listsCells = tableIndex !== leading;
 
       heads.push(isDrawn && table.THEAD && !HIDDEN_HEADS.has(tableName)
-        ? reconcileSection(table, table.THEAD, context, index => index - columnHeadersCount, listsCells)
+        ? reconcileSection(table, table.THEAD, context, index => index - columnHeadersCount)
         : undefined);
       bodies.push(isDrawn && table.TBODY
-        ? reconcileSection(
-          table, table.TBODY, context, index => table.rowFilter!.renderedToSource(index), listsCells)
+        ? reconcileSection(table, table.TBODY, context, index => table.rowFilter!.renderedToSource(index))
         : undefined);
     });
 
