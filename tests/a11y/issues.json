@@ -904,7 +904,7 @@
     },
     {
       "id": "website-single-way",
-      "title": "Most pages of handsontable.com are reached by its navigation only: the site has no search and no site map page",
+      "title": "A page of handsontable.com is reached one way only: the site has no search, and its navigation, its site map and its collection's index do not give the page two ways",
       "tracker": "DEV-4079",
       "match": [
         { "source": "website-checks", "kinds": ["single-way"] }
@@ -920,10 +920,11 @@
     },
     {
       "id": "website-title-differs-from-heading",
-      "title": "Page titles of handsontable.com differ from the page's main heading",
-      "tracker": "DEV-4079",
+      "title": "Page titles of handsontable.com differ from the page's main heading on the 24 pages reviewed one by one: each title names its page (the product, the listing, the form) where the heading is a marketing line, so not a defect; a page outside the list is triaged again",
+      "notDefect": "title-names-page",
       "match": [
-        { "source": "website-checks", "kinds": ["page-title-differs-from-heading"] }
+        { "source": "website-checks", "kinds": ["page-title-differs-from-heading"],
+          "pages": ["blog-2", "blog", "career", "contact", "customers-2", "customers", "datagrid-demos", "datagrid-features", "datagrid", "demos", "evaluation", "home", "hyperformula-demos", "hyperformula-features", "hyperformula", "knowledge-base", "not-found", "pricing", "solutions-design-systems", "solutions-finance", "solutions-salesforce", "spreadsheet-viewer", "support-call", "support"] }
       ]
     },
     {

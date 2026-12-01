@@ -679,6 +679,8 @@ Since version 18.0.0, a frozen row holds its position no matter which column you
 
 Both sorting plugins behave this way: [`ColumnSorting`](@/api/columnSorting.md) and [`MultiColumnSorting`](@/api/multiColumnSorting.md).
 
+Filtering behaves differently. By default, frozen rows are filtered like any other row, because the `filterFixedRows` option is `true`. To keep them out of filtering, set `filters: { filterFixedRows: false }`. For details, see [Exclude rows from filtering](@/guides/columns/column-filter/column-filter.md#exclude-rows-from-filtering).
+
 Formulas from the [`Formulas`](@/api/formulas.md) plugin (HyperFormula) in the sortable body are a different case. Sorting a column of those formula cells can produce `#REF!`. Further sorts do not recover the original references. Handsontable does not rewrite formula references to follow sorted rows.
 
 Keep aggregate HyperFormula formulas on a [`fixedRowsBottom`](@/api/options.md#fixedrowsbottom) row so they stay out of the sortable body. That is the supported workaround ([#12627](https://github.com/handsontable/handsontable/pull/12627)). A hook that pins a non-frozen totals row does not protect other formula cells in the body. See [Sorting formula cells](@/guides/formulas/formula-calculation/formula-calculation.md#sorting-formula-cells).

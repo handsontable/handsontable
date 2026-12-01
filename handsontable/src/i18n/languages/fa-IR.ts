@@ -242,6 +242,7 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'خطا در [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: '[count] سلول دیگر اکنون خطا دارد.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: '[count] سلول دیگر اکنون خطا دارند.',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'محدوده شروع شد. جایی را که محدوده تمام می‌شود کلیک کنید.',
   [C.EDITOR_INPUT_LABEL]: '[column]، ردیف [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'کامنت [column]، ردیف [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column]، [row]',

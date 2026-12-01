@@ -241,6 +241,7 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: '[cell] のエラー: [message]。',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'ほかに [count] 個のセルがエラーになりました。',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'ほかに [count] 個のセルがエラーになりました。',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: '範囲を開始しました。範囲の終わりをクリックしてください。',
   [C.EDITOR_INPUT_LABEL]: '[column]、行 [row]',
   [C.COMMENTS_EDITOR_LABEL]: '[column]、行 [row] のコメント',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column]、[row]',
