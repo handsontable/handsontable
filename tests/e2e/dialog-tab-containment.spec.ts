@@ -15,8 +15,8 @@ import { LoadingStatesPage } from '../fixtures/pages/LoadingStatesPage';
  * the keyboard: a page element the user clicked Tabs on natively, and Tab from the page still enters the
  * dialog at its first stop.
  *
- * Safari skips buttons on Tab unless the user turned that on (DEV-1118), and Playwright's WebKit does the same,
- * so the steps that rely on the browser's own move between two buttons leave WebKit out; the wraps are
+ * Safari skips buttons on Tab unless the user turned that on (DEV-1118), and Playwright's WebKit does the same on
+ * macOS (on the Linux runner it stops on buttons), so the steps that rely on the browser's own move between two buttons leave WebKit out; the wraps are
  * programmatic and run on every engine.
  */
 
@@ -243,11 +243,13 @@ test.describe('dialog Tab containment', { tag: CROSS_BROWSER_TAG }, () => {
     await input.click();
     await expect(input).toBeFocused();
 
-    // The input is not the last stop the dialog counts, so the press is native. Chromium and Firefox move to
-    // the button. WebKit skips buttons (DEV-1118), so its move leaves the dialog, and the safety net puts the
-    // focus back on the first stop, the input.
+    // The input is not the last stop the dialog counts, so the press is native. Chromium, Firefox and Linux
+    // WebKit move to the button. WebKit on macOS skips buttons (DEV-1118), so its move leaves the dialog, and
+    // the safety net puts the focus back on the first stop, the input.
+    const skipsButtons = browserName === 'webkit' && process.platform === 'darwin';
+
     await page.keyboard.press('Tab');
-    await expect(browserName === 'webkit' ? input : button).toBeFocused();
+    await expect(skipsButtons ? input : button).toBeFocused();
     expect(await dialogPage.settledFocusIsInsideDialog()).toBe(true);
     await expect.poll(() => dialogPage.activeShortcutContext()).toBe('plugin:dialog');
   });
