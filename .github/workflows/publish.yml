@@ -6,19 +6,25 @@ name: Publish
 # job to another workflow — it would break OIDC for that publish until npm's
 # config is repointed, and repointing breaks the OTHER publishes instead.
 on:
-  # On-demand experimental publish of the dispatched branch (the feature-branch
-  # lever — see the pre-release-dispatch job). Two gates: the checkbox (a
-  # dispatch without it runs nothing — every job in this file skips) and the
-  # `approvers` environment sign-off on the job itself.
+  # Two on-demand levers, one checkbox each. A dispatch with neither box ticked
+  # runs nothing — every job in this file skips.
+  #   publish-experimental: publishes the dispatched branch as `experimental`
+  #     (the feature-branch lever — see the pre-release-dispatch job), behind
+  #     the `approvers` environment sign-off on the job itself.
+  #   publish-rc: cuts the next release candidate from the dispatched
+  #     release/** branch (Scenario C). A push to release/** deliberately does
+  #     NOT start this workflow: a merge is not a request for an RC, and when it
+  #     was one, 19.0.0 reached rc12. test.yml tests every release push.
   workflow_dispatch:
     inputs:
       publish-experimental:
         description: 'Build this branch and publish it to npm as `experimental` (UNTESTED — pauses for a release approver''s sign-off)'
         type: boolean
         default: false
-  push:
-    branches:
-      - 'release/**' # Must match RELEASE_BRANCH_PREFIX
+      publish-rc:
+        description: 'Cut the next release candidate from this release/x.y.z branch (bumps the version, tags rcN, then pauses for a release approver''s sign-off before npm)'
+        type: boolean
+        default: false
   release:
     types: [created]
   # Chained final stage of the develop pipeline: fires when a `Develop` run
@@ -40,6 +46,21 @@ permissions:
   id-token: write  # Required for OIDC
   contents: write
   actions: read
+
+# RC runs of one release branch run one at a time: two runs at once would both
+# pick the same next `rcN`. GitHub keeps one running and one pending run per
+# group, so a third dispatch replaces the pending one. Never cancel a running
+# RC — it may have pushed the version bump without the tag. The `rc-` prefix
+# must not be `${{ github.workflow }}`: test.yml, called as rc-test, takes
+# `Publish-<ref>` as its own group, and a match deadlocks the run. Every other
+# run gets a group of its own and never queues. That includes the first RC,
+# which arrives as a `release` event on a tag: it is NOT serialized with these
+# dispatches, so do not dispatch an RC while `first-rc-publish` still waits for
+# its approval — that would cut rc2 and move the pre-release before rc1 is on
+# npm.
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.publish-rc && format('rc-{0}', github.ref_name) || format('publish-{0}', github.run_id) }}
+  cancel-in-progress: false
 
 jobs:
   # ============================================================
@@ -649,12 +670,12 @@ jobs:
           errors: true
 
   # ============================================================
-  # Scenario C — Subsequent RC (push to release/**)
+  # Scenario C — Subsequent RC (manual dispatch on release/**, publish-rc ticked)
   # ============================================================
   rc-check:
     name: Guard RC build
     runs-on: ubuntu-26.04
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
+    if: github.event_name == 'workflow_dispatch' && inputs.publish-rc && startsWith(github.ref, 'refs/heads/release/')
     outputs:
       allowed: ${{ steps.check.outputs.allowed }}
     steps:
@@ -684,7 +705,7 @@ jobs:
     name: Build RC
     runs-on: ubuntu-26.04
     needs: [rc-check]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/') && needs.rc-check.outputs.allowed == 'true'
+    if: github.event_name == 'workflow_dispatch' && inputs.publish-rc && startsWith(github.ref, 'refs/heads/release/') && needs.rc-check.outputs.allowed == 'true'
     outputs:
       rc-version: ${{ steps.rc-version.outputs.rc-version }}
       changelog-synced: ${{ steps.sync-changelog.outputs.synced }}
@@ -701,6 +722,16 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
+
+      # This job builds and publishes the branch head, while rc-test tests
+      # `github.sha`, the commit the dispatch was created at. A run that waited
+      # in the concurrency queue can start hours later, so a merge that landed
+      # meanwhile would ship without the RC test gate. Only the version bumps
+      # of earlier RC runs may sit on top of the dispatched commit.
+      - name: Verify the branch did not move since the dispatch
+        run: |
+          git log --format='%H%x09%an%x09%s' "${{ github.sha }}..HEAD" \
+            | node .github/scripts/rc-untested-commits.mjs '${{ steps.version.outputs.version }}'
 
       - uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
         name: Install pnpm
@@ -849,19 +880,6 @@ jobs:
             -f ref="refs/tags/${RC_VERSION}" \
             -f sha="$(git rev-parse HEAD)"
 
-      - name: Update GitHub release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          VERSION='${{ steps.version.outputs.version }}'
-          RC_VERSION='${{ steps.rc-version.outputs.rc-version }}'
-          RC_NUMBER=$(echo "$RC_VERSION" | sed -n "s/^${VERSION}-rc\([0-9]\+\)$/\1/p")
-          PREVIOUS_TAG="${VERSION}-rc$((RC_NUMBER - 1))"
-
-          node .github/scripts/release-notes.mjs "${RC_VERSION}" "${RC_VERSION}" > /tmp/release-notes.md
-          gh release edit "${PREVIOUS_TAG}" --tag "${RC_VERSION}" --repo "${{ github.repository }}" --notes-file /tmp/release-notes.md
-          echo "Updated release '${PREVIOUS_TAG}' to point to tag '${RC_VERSION}'"
-
       - name: Publication summary
         run: |
           RC_VERSION='${{ steps.rc-version.outputs.rc-version }}'
@@ -888,6 +906,42 @@ jobs:
           _Triggered by **${{ github.actor }}** on **${{ github.ref_name }}**_
           EOF
 
+  # The GitHub pre-release moves to the new tag in a job of its own. As a step
+  # of rc-build, a failure here made "Re-run failed jobs" start rc-build again
+  # from its checkout: it found the rcN tag it had just created and cut rcN+1.
+  # Here a failure re-runs this job alone. Nothing in rc-build after `Commit
+  # and push` may fail for the same reason.
+  rc-release:
+    name: Move GitHub pre-release (RC)
+    runs-on: ubuntu-26.04
+    needs: [rc-build]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # https://github.com/actions/checkout/releases/tag/v6.0.2
+        with:
+          ref: ${{ needs.rc-build.outputs.rc-version }}
+
+      - name: Use Node.js
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # https://github.com/actions/setup-node/releases/tag/v6.2.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Update GitHub release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RC_VERSION='${{ needs.rc-build.outputs.rc-version }}'
+          VERSION="${RC_VERSION%-rc*}"
+
+          # Read the tag the pre-release sits on; never derive it as rcN-1. A
+          # run that tags rcN and stops before this job leaves the release on
+          # rcN-1, and the next run, cutting rcN+1, would look for it on rcN.
+          CURRENT_TAG=$(gh release list --repo "${{ github.repository }}" --json tagName,isPrerelease --limit 100 \
+            | node .github/scripts/rc-prerelease-tag.mjs "${VERSION}")
+
+          node .github/scripts/release-notes.mjs "${RC_VERSION}" "${RC_VERSION}" > /tmp/release-notes.md
+          gh release edit "${CURRENT_TAG}" --tag "${RC_VERSION}" --repo "${{ github.repository }}" --notes-file /tmp/release-notes.md
+          echo "Updated release '${CURRENT_TAG}' to point to tag '${RC_VERSION}'"
+
   rc-test:
     name: Run tests (RC)
     needs: [rc-build]
@@ -908,8 +962,8 @@ jobs:
   rc-publish:
     name: Publish RC
     runs-on: ubuntu-26.04
-    if: ${{ !cancelled() && needs.rc-build.result == 'success' && needs.rc-test.result == 'success' }}
-    needs: [rc-build, rc-test]
+    if: ${{ !cancelled() && needs.rc-build.result == 'success' && needs.rc-release.result == 'success' && needs.rc-test.result == 'success' }}
+    needs: [rc-build, rc-release, rc-test]
     environment: approvers
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # https://github.com/actions/checkout/releases/tag/v6.0.2
@@ -936,6 +990,15 @@ jobs:
           npm install -g npm@${{ env.NPM_PUBLISH_VERSION }} # Ensure npm 11.5.1 or later for trusted publishing
           echo "Publishing packages from _tmp_packs/ with tag: rc"
           for TARBALL in _tmp_packs/*.tgz; do
+            # Skip what a failed earlier attempt already published: npm refuses
+            # a version that exists, so without this a re-run after a partial
+            # publish fails on the first package and never reaches the rest.
+            NAME=$(tar -xzOf "$TARBALL" package/package.json | jq -r '.name')
+            VERSION=$(tar -xzOf "$TARBALL" package/package.json | jq -r '.version')
+            if curl --silent --fail --output /dev/null "https://registry.npmjs.org/${NAME/\//%2F}/${VERSION}"; then
+              echo "Skipping ${NAME}@${VERSION}: already on npm."
+              continue
+            fi
             echo "Publishing: $(basename "$TARBALL")"
             npm publish "./$TARBALL" --tag rc
           done
@@ -1002,8 +1065,8 @@ jobs:
   rc-publish-nuget:
     name: Publish NuGet package (RC)
     runs-on: ubuntu-26.04
-    if: ${{ !cancelled() && needs.rc-build.result == 'success' && needs.rc-test.result == 'success' && needs.rc-build-nuget.result == 'success' }}
-    needs: [rc-build, rc-test, rc-build-nuget]
+    if: ${{ !cancelled() && needs.rc-build.result == 'success' && needs.rc-release.result == 'success' && needs.rc-test.result == 'success' && needs.rc-build-nuget.result == 'success' }}
+    needs: [rc-build, rc-release, rc-test, rc-build-nuget]
     environment: approvers
     steps:
       - name: Download NuGet package artifact
@@ -1021,9 +1084,12 @@ jobs:
         run: |
           NUPKG=$(ls *.nupkg)
           echo "Publishing: $NUPKG"
+          # --skip-duplicate: a re-run after a push that succeeded must not
+          # fail on the package that is already on NuGet.
           dotnet nuget push "$NUPKG" \
             --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" \
-            --source https://api.nuget.org/v3/index.json
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
 
   rc-notify:
     name: Notify Slack (RC)
