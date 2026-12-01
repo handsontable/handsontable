@@ -3,8 +3,8 @@
 - textbox "Formula input": "=NOPE(A3)// check​"
 - treegrid
   - rowgroup
-    - row "Select whole grid A B C"
-      - gridcell "Select whole grid"
+    - row "A B C"
+      - gridcell
       - columnheader "A"
       - columnheader "B"
       - columnheader "C"

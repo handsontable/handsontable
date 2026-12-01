@@ -1,10 +1,5 @@
 # grid
 - treegrid
-  - Date "A, row 1"
-    - spinbutton "Day Day": "0"
-    - spinbutton "Month Month": "0"
-    - spinbutton "Year Year": "0"
-    - button "Show date picker"
   - rowgroup
     - row "#bad-value# two"
       - gridcell "#bad-value#" [selected]
@@ -14,6 +9,11 @@
       - gridcell "#bad-value#"
       - gridcell "four"
       - gridcell
+  - Date "A, row 1"
+    - spinbutton "Day Day": "0"
+    - spinbutton "Month Month": "0"
+    - spinbutton "Year Year": "0"
+    - button "Show date picker"
 # portal
 - status
 - status

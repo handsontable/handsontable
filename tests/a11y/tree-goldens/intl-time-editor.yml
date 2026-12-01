@@ -1,9 +1,5 @@
 # grid
 - treegrid
-  - InputTime "C, row 1"
-    - spinbutton "Hours Hours": "0"
-    - spinbutton "Minutes Minutes": "0"
-    - button "Show time picker"
   - rowgroup
     - row "#bad-value# two"
       - gridcell "#bad-value#"
@@ -13,6 +9,10 @@
       - gridcell "#bad-value#"
       - gridcell "four"
       - gridcell
+  - InputTime "C, row 1"
+    - spinbutton "Hours Hours": "0"
+    - spinbutton "Minutes Minutes": "0"
+    - button "Show time picker"
 # portal
 - status
 - status
