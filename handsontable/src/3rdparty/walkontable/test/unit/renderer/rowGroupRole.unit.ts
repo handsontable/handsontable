@@ -155,7 +155,7 @@ describe.each([
 
     expect(rootNode.children.length).toBe(2);
     expect(rootNode.hasAttribute('role')).toBe(false);
-    expect(Array.from(rootNode.children, row => row.getAttribute('role'))).toEqual([null, null]);
+    expect(Array.from(rootNode.children, row => row.getAttribute('role'))).toEqual(['presentation', 'presentation']);
     expect(Array.from(rootNode.children, row => row.hasAttribute('aria-rowindex'))).toEqual([false, false]);
   });
 
@@ -168,7 +168,7 @@ describe.each([
     draw(2, true, 0, 0);
 
     expect(rootNode.hasAttribute('role')).toBe(false);
-    expect(Array.from(rootNode.children, row => row.getAttribute('role'))).toEqual([null, null]);
+    expect(Array.from(rootNode.children, row => row.getAttribute('role'))).toEqual(['presentation', 'presentation']);
   });
 
   it('is set for rows that hold a row header and no column', () => {
@@ -220,7 +220,7 @@ describe.each([
     draw(2);
 
     expect(rootNode.hasAttribute('role')).toBe(false);
-    expect(Array.from(rootNode.children, row => row.getAttribute('role'))).toEqual([null, null]);
+    expect(Array.from(rootNode.children, row => row.getAttribute('role'))).toEqual(['presentation', 'presentation']);
     expect(Array.from(rootNode.children, row => row.hasAttribute('aria-rowindex'))).toEqual([false, false]);
   });
 

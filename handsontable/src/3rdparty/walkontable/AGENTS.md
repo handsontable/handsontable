@@ -2220,7 +2220,15 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     `guid` setting (a Walkontable used on its own), and every table then keeps its own rows as before.
   - Read in the trees of Chromium 131, Firefox 132 and WebKit 18.2 (rows whole, headers first). WebKit's tree
     API gives no cell names, so the order of the cells in a row there, and what VoiceOver says, is the screen
-    reader lanes' to judge. Firefox still exposes the rows of the tables that do not lead as empty rows.
+    reader lanes' to judge.
+  - **A row that does not stand for a grid row is presentational** (`dropRowRole`, `role="presentation"`), not
+    role-less: Firefox 132 exposed a role-less `tr` whose cells another row owns as a row with nothing in it
+    (five on a grid with frozen rows on both edges). Never hide such a row or its section with `aria-hidden`
+    instead: WebKit 18.2 closes the page when a hidden row or row group holds cells another row owns. That is
+    also why axe's `aria-required-children` on the root stays in the baseline: axe does not follow `aria-owns`
+    out of a presentational row, so it counts those cells as children of the grid, and the one shape that
+    satisfies it (the rows kept as `row` inside a hidden `rowgroup`, plus no `tabindex` on the holders) is the
+    shape WebKit cannot take. Chromium, Firefox and WebKit build the rows correctly.
   Pinned by `test/unit/overlay/ariaCells.unit.ts`, `tests/e2e/grid-tree-rows.spec.ts` (the tree read through
   CDP: every row whole, every cell once, no cell outside a row, the keyboard never on a hidden copy) and the
   legacy `src/__tests__/a11y/rows.spec.js`.

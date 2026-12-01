@@ -1,5 +1,6 @@
 import {
   A11Y_HIDDEN,
+  A11Y_PRESENTATION,
   A11Y_ROW,
   A11Y_ROWGROUP,
   A11Y_ROWINDEX,
@@ -9,6 +10,7 @@ import { isHiddenByAriaTree } from '../overlay/ariaCells';
 
 const [ROLE, ROWGROUP] = A11Y_ROWGROUP();
 const ROW = A11Y_ROW()[1];
+const PRESENTATION = A11Y_PRESENTATION()[1];
 const ROWINDEX = A11Y_ROWINDEX(0)[0];
 const ARIA_HIDDEN = A11Y_HIDDEN()[0];
 
@@ -169,16 +171,26 @@ export function dropRowGroupRole(section: HTMLElement): void {
 }
 
 /**
- * Takes the `row` role and the row index off a table row that holds no cells. A side clone that is turned off
- * (the row headers, the frozen columns) is drawn one last time with the master's rows and none of its columns,
- * and is not drawn again, so its rows would stay in the accessibility tree as rows with nothing in them. The
- * row elements are reused, and get the role back with their cells.
+ * Takes a table row out of the grid's rows: the `row` role and the row index go, and the row becomes
+ * presentational. Two kinds of rows get this. A row that holds no cells: a side clone that is turned off (the
+ * row headers, the frozen columns) is drawn one last time with the master's rows and none of its columns, and
+ * is not drawn again. And a row whose cells another table's row lists (`aria-owns`), in a grid that joins its
+ * tables into one tree. A `tr` left with no role is still a row to Firefox, which exposed each of them as a
+ * row with nothing in it (measured in Firefox 132). The row elements are reused, and get the `row` role back
+ * when they stand for a grid row again. A role another module wrote on the row stays.
+ *
+ * Do not hide such a row or its section with `aria-hidden` instead: WebKit 18.2 closes the page when a hidden
+ * row or row group holds cells that another row owns.
  *
  * @param {HTMLElement} row The TR element.
  */
 export function dropRowRole(row: HTMLElement): void {
-  if (row.getAttribute(ROLE) === ROW) {
-    row.removeAttribute(ROLE);
+  const role = row.getAttribute(ROLE);
+
+  if (role === ROW) {
     row.removeAttribute(ROWINDEX);
+  }
+  if (role === ROW || role === null) {
+    row.setAttribute(ROLE, PRESENTATION);
   }
 }
