@@ -500,8 +500,13 @@ test('a classic finding the findings ledger does not hold as open is a warning a
   assert.match(buildEvidenceCheckRun({ doc: onTheme('classic'), scope: 'change', prLedger }).summary, /a finding on an accepted theme \(the classic theme is accepted as legacy/);
   assert.equal(buildEvidenceCheckRun({ doc: onTheme('horizon'), scope: 'change', prLedger }).conclusion, 'failure', 'the positive control on a pull request');
   assert.equal(buildEvidenceCheckRun({ doc: onTheme('horizon'), scope: 'audit', auditLedger }).conclusion, 'failure', 'and on an audit');
-  assert.doesNotMatch(buildEvidenceCheckRun({ doc: onTheme('horizon'), scope: 'change', prLedger }).summary, /accepted theme/,
-    'the accepted-theme clause shows only when such a finding is there');
+  // A horizon finding that is a warning for another reason (on a page the pull request did not change) names no
+  // accepted theme: the clause shows only when a finding on one is there.
+  const untouchedLedger = { classify: () => ({ ledger: 'new', untouched: true }) };
+  const untouched = buildEvidenceCheckRun({ doc: onTheme('horizon'), scope: 'change', prLedger: untouchedLedger });
+
+  assert.equal(untouched.conclusion, 'neutral', 'the horizon finding is a warning only');
+  assert.doesNotMatch(untouched.summary, /accepted theme/, 'the accepted-theme clause shows only when such a finding is there');
 });
 
 test('on a change run a finding whose cluster has a tracker is a warning; on an audit every open finding counts', () => {

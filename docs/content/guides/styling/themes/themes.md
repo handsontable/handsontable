@@ -52,7 +52,7 @@ The `classic` theme is a replacement for the old legacy style. It retains the fa
 
 ::: warning The classic theme is not fully accessible
 
-The `classic` theme is a legacy theme. It keeps the colors and sizes of the old styles, so it is not fully accessible: some text is below a 4.5:1 contrast ratio, and some icons, checkbox edges, and focus rings are below 3:1. Handsontable keeps these colors as they are. If your application targets WCAG 2.2 Level A and AA, use the `main` theme. See the [Known limitations](@/guides/accessibility/accessibility/accessibility.md#known-limitations) of the accessibility guide.
+The `classic` theme is a legacy theme. It keeps the colors and sizes of the old styles, so it is not fully accessible: some text is below a 4.5:1 contrast ratio, and some icons, checkbox edges, and focus rings are below 3:1. Accessibility fixes go to the `main` and `horizon` themes, which are the maintained themes. See the [Known limitations](@/guides/accessibility/accessibility/accessibility.md#known-limitations) of the accessibility guide.
 
 :::
 

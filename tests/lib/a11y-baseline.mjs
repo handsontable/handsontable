@@ -740,7 +740,10 @@ export function headline(verdict) {
     [counts.new, 'new'], [counts.grown, 'grown'], [counts.improved, 'improved'], [counts.stale, 'stale'],
   ].filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`);
 
-  return `${parts.join(', ')} (${verdict.mode} mode)`;
+  // A block run whose findings are all on an accepted theme fails nothing, and its headline says so.
+  const accepted = verdict.mode === 'block' && blockingCount(verdict) === 0 ? ', none blocks: accepted theme' : '';
+
+  return `${parts.join(', ')} (${verdict.mode} mode${accepted})`;
 }
 
 /**

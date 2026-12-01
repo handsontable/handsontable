@@ -326,7 +326,8 @@ test('a finding that spreads to more nodes than recorded is grown, never matched
 test('the classic theme is accepted as legacy: its new and grown findings never fail block mode, its stale and improved entries still do', () => {
   assert.deepEqual(Object.keys(ACCEPTED_THEMES), ['classic']);
   assert.equal(acceptedTheme('classic'), true);
-  for (const theme of ['main', 'horizon', 'dark', null, undefined]) {
+  // Inherited keys of a plain object are no theme: `in` would read them as accepted.
+  for (const theme of ['main', 'horizon', 'dark', null, undefined, 'toString', 'constructor', 'hasOwnProperty']) {
     assert.equal(acceptedTheme(theme), false, String(theme));
   }
 
@@ -341,7 +342,12 @@ test('the classic theme is accepted as legacy: its new and grown findings never 
   assert.equal(grown.grown.length, 1, 'and it is still listed');
   assert.deepEqual(renderAnnotations(newOne).map(line => line.split(' ')[0]), ['::warning'], 'its workflow command is a warning');
   assert.match(renderSummary(newOne), /⚠️/);
-  assert.equal(compare([], [violation({ ...classic, theme: 'main' })], 'block').status, 'failed', 'the positive control: the same finding on main fails');
+  assert.equal(headline(newOne), '1 new (block mode, none blocks: accepted theme)');
+  const onMain = compare([], [violation({ ...classic, theme: 'main' })], 'block');
+
+  assert.equal(onMain.status, 'failed', 'the positive control: the same finding on main fails');
+  assert.equal(headline(onMain), '1 new (block mode)');
+  assert.equal(headline(compare([], [violation(classic)], 'warn')), '1 new (warn mode)', 'warn mode never names the accepted theme');
   assert.equal(compare([entry(classic)], [], 'block').status, 'failed', 'a stale classic entry still fails: the baseline stays honest');
   assert.equal(compare([entry({ ...classic, nodes: 2 })], nodes(1, classic), 'block').status, 'failed', 'an improved classic entry still fails');
 });

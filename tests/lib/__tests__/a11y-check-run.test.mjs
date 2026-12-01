@@ -138,6 +138,7 @@ test('on a change run a new finding whose cluster has a tracker is a warning, ne
   assert.equal(payload.conclusion, 'neutral');
   assert.equal(payload.annotations[0].annotation_level, 'warning');
   assert.match(payload.title, /· 1 warning only ·/);
+  assert.doesNotMatch(payload.summary, /accepted theme|accepted as legacy/, 'a warning for another reason names no accepted theme');
 });
 
 test('an audit run counts every open finding: the known ones too, annotated on their baseline entry', () => {
@@ -232,8 +233,15 @@ test('in block mode a new or grown classic finding fails nothing, while one on m
   assert.equal(accepted.conclusion, 'neutral', 'a classic finding is a warning at most in block mode too');
   assert.deepEqual(accepted.annotations.map(item => item.annotation_level), ['warning']);
   assert.doesNotMatch(accepted.summary, /Verdict: red, block mode/);
-  assert.equal(build(comparison([...matchedAll, { ...classic, theme: 'main' }], { mode: 'block' })).conclusion, 'failure',
-    'the positive control: the same finding on main fails block mode');
+  assert.match(accepted.summary, /\*\*Block mode:\*\* these findings fail nothing, because each is on an accepted theme/);
+  assert.doesNotMatch(accepted.summary, /fails this check and the job/);
+  assert.match(accepted.title, /1 new \(block mode, none blocks: accepted theme\)/);
+
+  const onMain = build(comparison([...matchedAll, { ...classic, theme: 'main' }], { mode: 'block' }));
+
+  assert.equal(onMain.conclusion, 'failure', 'the positive control: the same finding on main fails block mode');
+  assert.match(onMain.summary, /\*\*Block mode:\*\* a finding that needs action fails this check and the job\./);
+  assert.match(onMain.title, /1 new \(block mode\)$/);
 
   const classicEntry = { page: 'grid', theme: 'classic', rule: 'color-contrast', target: 'a.ht-link', impact: 'serious', nodes: 1, issue: 'grid-roles' };
   const stale = buildCheckRun({

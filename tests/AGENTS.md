@@ -1408,7 +1408,8 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
 - **The agent findings** (`a11y-findings.json`, `lib/a11y-findings.mjs`): the same run, concise and
   machine-readable, for an implementer agent. `needsAction` lists each finding that needs action
   with its page, theme, fixture URL, steps, rule, WCAG criteria, element, counts, remedy and up to
-  ten elements (selector, DOM path, box, markup, reason); `issues` lists every known issue with
+  ten elements (selector, DOM path, box, markup, reason), and `accepted`, true for a new or grown
+  finding on an accepted theme (listed, never to fix; "A11y: the verdict of a check run"); `issues` lists every known issue with
   every location, one locator each and the impact the scan gave it (the one the check run counts,
   which the findings ledger reads); `pages` says once how to reach each page's state;
   `reproduce` has the commands. `schema` (`FINDINGS_SCHEMA`) changes when a field is removed or
@@ -2572,19 +2573,21 @@ follows its worst check run.
   that passed.
 - **A finding on an accepted theme is a warning at most, in every scope.** `ACCEPTED_THEMES` in
   `lib/a11y-baseline.mjs` lists the themes whose findings are accepted, each with why: today the classic theme,
-  a legacy theme kept for the look of the old styles, which the team decided on 2026-11-30 to leave as it is
-  and which the docs call not fully accessible (the themes guide and the accessibility guide's known
-  limitations, from `docs/content/data/accessibility.json`). Its findings stay listed everywhere (the baseline,
+  a legacy theme kept for the look of the old styles, which the docs call not fully accessible (the themes
+  guide and the accessibility guide's known limitations, from `docs/content/data/accessibility.json`). Its findings stay listed everywhere (the baseline,
   the reports, the annotations, the findings ledger, the conformance data) and never raise a check run past a
   warning: on a change run, on an audit, in the baseline guard (the `accepted` kind) and in block mode
   (`compareViolations()` lets a new or grown finding on an accepted theme pass; an improved or stale entry still
   fails, so the baseline stays true). `acceptedTheme()` is the one test: `lib/a11y-check-run.mjs` and
   `lib/a11y-evidence.mjs` OR it into `warningOnly`, and `blocksRun()` (`lib/a11y-baseline.mjs`) is what every
-  block-mode verdict reads (the status, the check run, its annotations, the workflow commands, the summary, the
-  comment and the HTML report), never the raw count of findings that need action. In the cluster catalog the
-  theme's contrast findings sit in their own cluster, `classic-theme-contrast`, marked `notDefect:
-  accepted-legacy-theme`, so they hold no fix task open and the ledger counts them apart; the `main` and
-  `horizon` contrast rules carry `themes` so no finding matches both. Nothing is lost for a defect the theme
+  block-mode verdict reads (the status, the headline, the check run, its annotations, the workflow commands, the
+  summary, the comment and the HTML report), never the raw count of findings that need action; `a11y-findings.json`
+  marks such a finding `accepted: true`. In the cluster catalog the theme's contrast findings sit in their own
+  cluster, `classic-theme-contrast`, marked `notDefect: accepted-legacy-theme`, so they hold no fix task open and
+  the ledger counts them apart; the `main` and `horizon` contrast rules carry `themes` so no finding matches both.
+  In the axe baseline every classic `color-contrast` entry sits under `classic-contrast`, so no fix issue waits
+  on one. The split covers contrast only, on purpose: almost every other classic finding has the same shape on
+  `main` or `horizon`, is the same defect, and resolves with the same fix, so it stays in its fix cluster. Nothing is lost for a defect the theme
   does not cause: the axe scan, the tree snapshots and focus-contrast run every page on `main` and `horizon`
   too, and the keyboard walker runs on `main` alone, so such a defect counts there. The screen reader report
   does not read the theme, and no scenario runs on classic today; a scenario that does gets the rule with it.

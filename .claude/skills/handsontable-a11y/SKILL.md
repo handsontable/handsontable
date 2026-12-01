@@ -103,7 +103,7 @@ moves focus" is a decision; a missing line is not.
 
 1. Read `a11y-findings.json` (local run: `tests/test-results/a11y/`; CI: the `a11y-axe-results`
    artifact, `gh run download <run-id> -n a11y-axe-results -D <dir>`). `needsAction` has what the
-   PR changed; `issues[].locations` has every place a known issue shows, with the steps per page in
+   PR changed (skip an item with `accepted: true`: it is on the accepted classic theme); `issues[].locations` has every place a known issue shows, with the steps per page in
    `pages`.
 2. Reproduce on the fixture (`url` plus `steps`), fix the cause in the product, and re-scan:
    `npm --prefix tests run test:a11y` after `build:umd`, `build:styles.min` and

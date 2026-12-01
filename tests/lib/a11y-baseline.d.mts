@@ -5,6 +5,8 @@ export const ACCEPTED_THEMES: Readonly<{ classic: string }>;
 export function acceptedTheme(theme: string | null | undefined): boolean;
 export const BASELINE_FILE: string;
 export const ACTION_SETS: readonly ['newViolations', 'grown', 'improved', 'stale'];
+export function blocksRun(set: string, item: { theme?: string | null }): boolean;
+export function blockingCount(sets: Partial<Record<(typeof ACTION_SETS)[number], ReadonlyArray<{ theme?: string | null }>>>): number;
 export const VOLATILE_CLASSES: ReadonlySet<string>;
 
 export type A11yMode = 'warn' | 'block';

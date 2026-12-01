@@ -230,9 +230,7 @@ export function buildCheckRun({
         scope, counting: 'only a finding that is new or grown against the baseline counts', listTooling: false, ...(audit ? { auditCounting: AUDIT_LEDGER_COUNTING } : {}),
         accepted: findings.some(({ item, severity }) => severity !== 'advisory' && acceptedTheme(item.theme)),
       }),
-    comparison.mode === 'block'
-      ? '**Block mode:** a finding that needs action fails this check and the job.'
-      : '**Warn mode:** the job never fails on a finding; this check run\'s verdict says what the scan found, and it never blocks a merge.',
+    blockModeLine(comparison),
     runLink(runUrl),
     classified ? renderAuditLedger({
       auditLedger: audit,
@@ -415,6 +413,23 @@ function guardAnnotations(guard, baseline, scan) {
       message: neutralizeTaskIds(`${item.page} on ${item.theme}: ${item.rule} on ${item.target}. ${item.reason}.`),
     };
   });
+}
+
+/**
+ * The check run's mode line: warn mode, block mode with a finding that fails the job, or block mode where every
+ * finding is on an accepted theme and fails nothing.
+ *
+ * @param {object} comparison The reporter's comparison.
+ * @returns {string} Markdown.
+ */
+function blockModeLine(comparison) {
+  if (comparison.mode !== 'block') {
+    return '**Warn mode:** the job never fails on a finding; this check run\'s verdict says what the scan found, and it never blocks a merge.';
+  }
+
+  return blockingCount(comparison) > 0
+    ? '**Block mode:** a finding that needs action fails this check and the job.'
+    : `**Block mode:** these findings fail nothing, because each is on an accepted theme (${Object.values(ACCEPTED_THEMES).join('; ')}).`;
 }
 
 /**

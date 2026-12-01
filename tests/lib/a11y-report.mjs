@@ -183,6 +183,23 @@ ${renderAbout(run, verdict.mode, suite)}
 }
 
 /**
+ * The header's mode text: warn mode, block mode with a finding that fails the job, or block mode where every finding
+ * is on an accepted theme and fails nothing.
+ *
+ * @param {object} verdict What `compareViolations()` returned.
+ * @returns {string} The text.
+ */
+function modeText(verdict) {
+  if (verdict.mode !== 'block') {
+    return 'Warn mode: findings never fail the job';
+  }
+
+  return blockingCount(verdict) > 0
+    ? 'Block mode: a finding that needs action fails the job'
+    : 'Block mode: no finding fails the job, because each is on an accepted theme';
+}
+
+/**
  * The page header: title, run details, the theme toggle and the headline.
  *
  * @param {object} context The render context.
@@ -193,7 +210,7 @@ function renderHeader({ verdict, run, suite }, counts) {
   const tone = counts.action === 0 ? 'ok' : (verdict.mode === 'block' && blockingCount(verdict) > 0 ? 'fail' : 'warn');
   const icon = { ok: '✔', warn: '⚠', fail: '✖' }[tone];
   const details = [
-    `<span class="mode">${verdict.mode === 'block' ? 'Block mode: a finding that needs action fails the job' : 'Warn mode: findings never fail the job'}</span>`,
+    `<span class="mode">${modeText(verdict)}</span>`,
     run.commit ? `commit <code>${escapeHtml(String(run.commit).slice(0, 10))}</code>` : '',
     run.prUrl ? link('pull request', run.prUrl) : '',
     run.runUrl ? link('workflow run', run.runUrl) : '',
@@ -596,7 +613,7 @@ function renderAbout(run, mode, suite) {
   <ul>
     <li><strong>To find an element:</strong> ${suite.howToFind}</li>
     <li>A finding is a rule on one kind of element on one page and theme, with the number of elements that carry it. The baseline, <code>tests/${escapeHtml(suite.baselineFile)}</code>, records the known ones, each under a known issue.</li>
-    <li>${mode === 'block' ? 'Block mode: a new, grown, improved or fixed finding fails the job until the code or the baseline changes.' : 'Warn mode: findings are reported here, on the pull request and as annotations, and never fail the job. Blocking comes later.'}</li>
+    <li>${mode === 'block' ? 'Block mode: a new, grown, improved or fixed finding fails the job until the code or the baseline changes. A new or grown finding on an accepted theme (classic) is listed and fails nothing.' : 'Warn mode: findings are reported here, on the pull request and as annotations, and never fail the job. Blocking comes later.'}</li>
     <li>For an agent: <code>a11y-findings.json</code> in the <code>${escapeHtml(suite.artifact)}</code> artifact has the same findings, concise and machine-readable.</li>
     <li>${run.docsUrl ? link(`The full policy: ${suite.policy.file}, "${suite.policy.title}"`, run.docsUrl) : `The full policy: <code>${escapeHtml(suite.policy.file)}</code>, "${escapeHtml(suite.policy.title)}".`}</li>
   </ul>

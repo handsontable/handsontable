@@ -97,6 +97,36 @@ test('the check run stays green on an accepted entry and lists it with a notice'
   assert.match(payload.summary, /0 own, 0 approved exceptions, 1 accepted, 0 inherited\./);
   assert.match(payload.summary, /\| ✔ Accepted theme \| grid \| classic \| color-contrast \|/);
   assert.deepEqual(payload.annotations.map(item => [item.annotation_level, item.title]), [['notice', 'Accepted baseline entry: the classic theme is legacy']]);
+
+  // The positive control: the same entry on main is the pull request's own, and the check run is red.
+  const onMain = { ...accepted, theme: 'main' };
+  const mainHead = headWith(onMain);
+  const mainGrowth = growthOf(onMain);
+  const mainPayload = checkRunOf(mainHead.entries, { label: EXCEPTION_LABEL, growth: mainGrowth, judged: judge(mainGrowth, mainHead), approval: null });
+
+  assert.equal(mainPayload.conclusion, 'failure');
+  assert.match(mainPayload.summary, /1 own, 0 approved exceptions, 0 accepted, 0 inherited\./);
+});
+
+test('the accepted branch comes after the inherited one and before the exception', () => {
+  // An inherited entry on classic stays inherited: the base has the same finding on another page.
+  const baseClassic = entry({ theme: 'classic' });
+  const added = entry({ page: 'new-page', theme: 'classic' });
+  const base = { ...BASE, entries: [...BASE.entries, baseClassic] };
+  const [inherited] = judgeGrowth({ growth: growthOf(added), base, head: { ...base, entries: [...base.entries, added] }, basePages: BASE_PAGES, approval: null });
+
+  assert.equal(inherited.kind, 'inherited');
+
+  // A labelled entry on classic is accepted, not an approved exception: it needs no label.
+  const labelled = entry({ page: 'formula-builder', theme: 'classic', rule: 'color-contrast', target: 'span.x', issue: 'formula-contrast' });
+  const [accepted] = judge(growthOf(labelled), headWith(labelled), { approval: approval(labelled) });
+
+  assert.equal(accepted.kind, 'accepted');
+
+  // The positive control: the same labelled entry on horizon is an approved exception.
+  const onHorizon = { ...labelled, theme: 'horizon' };
+
+  assert.equal(judge(growthOf(onHorizon), headWith(onHorizon), { approval: approval(onHorizon) })[0].kind, 'exception');
 });
 
 test('an approved exception needs a tracker on its issue and the label covering the entry at its count', () => {
@@ -141,6 +171,12 @@ test('the judged entries list the own ones first, then the exceptions, the accep
 
   assert.deepEqual(judged.map(item => item.kind), ['own', 'exception', 'accepted', 'inherited']);
   assert.deepEqual(kindCounts(judged), { own: 1, exception: 1, accepted: 1, inherited: 1 });
+
+  // The positive control: on main the accepted entry is the pull request's own.
+  const onMain = { ...accepted, theme: 'main' };
+  const mainJudged = judge(growthOf(inherited, onMain, exception, own), headWith(inherited, onMain, exception, own), { approval: approval(exception) });
+
+  assert.deepEqual(kindCounts(mainJudged), { own: 2, exception: 1, accepted: 0, inherited: 1 });
 });
 
 test('guardOf reads the base page list only when the baseline grew, and an unreadable input is an error, never a pass', () => {
@@ -427,6 +463,18 @@ test('the comment lists an accepted entry, and its headline is not red', () => {
   assert.match(body, /\| ✔ Accepted theme \| grid \| classic \| color-contrast \|/);
   assert.match(body, /Every entry here is one of the three\./);
   assert.doesNotMatch(body.split('\n')[1], /❌/);
+
+  // The positive control: the same entry on main is the pull request's own, and the headline is red.
+  const onMain = { ...accepted, theme: 'main' };
+  const mainHead = headWith(onMain);
+  const mainGrowth = growthOf(onMain);
+  const mainGuard = { label: EXCEPTION_LABEL, growth: { ...mainGrowth, moved: [] }, judged: judge(mainGrowth, mainHead), approval: null };
+  const mainViolations = mainHead.entries.map(item => ({ ...item, help: 'h', helpUrl: 'https://dequeuniversity.com/x' }));
+  const mainComparison = { ...compareViolations({ baseline: mainHead.entries, issues: ISSUES, violations: mainViolations, scanned, mode: 'warn' }), problems: [] };
+  const mainBody = renderComment(mainComparison, { guard: mainGuard });
+
+  assert.match(mainBody, /\| ✖ Own finding \| grid \| main \| color-contrast \|/);
+  assert.match(mainBody.split('\n')[1], /❌/);
 });
 
 test('the comment\'s headline is red whenever the check run is red for the baseline', () => {
