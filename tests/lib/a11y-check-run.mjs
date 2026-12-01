@@ -16,14 +16,14 @@
  *
  * On a pull request the check run also judges what the pull request adds to the baseline
  * (`lib/a11y-baseline-guard.mjs`): an entry that is neither inherited (a page this pull request adds, showing a
- * finding the base baseline has on another page) nor an approved exception (its issue names a tracker, and the
- * `a11y-exception-approved` label a person added covers it) is the pull request's own finding, and the check run is
- * red, whatever its severity. Growth that could not be judged is a tooling failure.
+ * finding the base baseline has on another page), on an accepted theme (`ACCEPTED_THEMES`), nor an approved exception
+ * (its issue names a tracker, and the `a11y-exception-approved` label a person added covers it) is the pull request's
+ * own finding, and the check run is red, whatever its severity. Growth that could not be judged is a tooling failure.
  *
  * `tests/scripts/a11y-check-run.mjs` reads the reporter's `comparison.json`,
  * builds the payload here, and posts it. No I/O in here.
  */
-import { BASELINE_FILE, entryKey, escapeMarkdownText, headline, renderSummary, verdictCounts } from './a11y-baseline.mjs';
+import { ACCEPTED_THEMES, BASELINE_FILE, acceptedOnly, acceptedTheme, blockingCount, blocksRun, entryKey, escapeMarkdownText, headline, renderSummary } from './a11y-baseline.mjs';
 import {
   AUDIT_LEDGER_COUNTING, AUDIT_WARNING_CLASSES, LEDGER_LABELS, annotationLevel, capAnnotations, ledgerCounts, ledgerLine, renderAuditLedger, renderVerdict,
   severityOfImpact, verdictOf, verdictTitle,
@@ -202,9 +202,8 @@ export function buildCheckRun({
     };
   }
 
-  const counts = verdictCounts(comparison);
   const problems = [...(comparison.problems ?? []), ...(guard?.error ? [`the baseline growth was not judged: ${guard.error}`] : [])];
-  const blocking = comparison.mode === 'block' && problems.length === 0 && counts.action > 0;
+  const blocking = comparison.mode === 'block' && problems.length === 0 && blockingCount(comparison) > 0;
   // On an audit every open finding stays listed; the ledger decides only which count (`AUDIT_WARNING_CLASSES`).
   const audit = scope === 'audit' && auditLedger?.classify ? auditLedger : null;
   const findings = countedFindings(comparison, scope, tracked, scan, drift, audit);
@@ -229,10 +228,9 @@ export function buildCheckRun({
       ? '**Verdict: red, block mode.** A finding that needs action fails this check and the job, whatever its severity.'
       : renderVerdict(verdict, {
         scope, counting: 'only a finding that is new or grown against the baseline counts', listTooling: false, ...(audit ? { auditCounting: AUDIT_LEDGER_COUNTING } : {}),
+        accepted: findings.some(({ item, severity }) => severity !== 'advisory' && acceptedTheme(item.theme)),
       }),
-    comparison.mode === 'block'
-      ? '**Block mode:** a finding that needs action fails this check and the job.'
-      : '**Warn mode:** the job never fails on a finding; this check run\'s verdict says what the scan found, and it never blocks a merge.',
+    blockModeLine(comparison),
     runLink(runUrl),
     classified ? renderAuditLedger({
       auditLedger: audit,
@@ -256,7 +254,7 @@ export function buildCheckRun({
 
 /**
  * The findings the verdict counts, each with its comparison item and set: on a change run the new and grown
- * ones, a tracked one a warning at most; on an audit run the known ones too, tracked or not, and with the findings
+ * ones, a tracked one a warning at most; one on an accepted theme (`ACCEPTED_THEMES`) a warning at most in every scope; on an audit run the known ones too, tracked or not, and with the findings
  * ledger each with its ledger class, known debt and a target not measured before a warning at most. An improved or a
  * stale entry is advisory: the scan found less than recorded, which needs a baseline edit and no fix.
  *
@@ -277,7 +275,8 @@ function countedFindings(comparison, scope, tracked, scan, drift, audit) {
       item,
       ledger,
       severity: severityOfImpact(item.impact),
-      warningOnly: (scope === 'change' && (Boolean(tracked(scan.source, scan.check, item)) || Boolean(drift(item)))) || AUDIT_WARNING_CLASSES.includes(ledger),
+      warningOnly: acceptedTheme(item.theme) || (scope === 'change' && (Boolean(tracked(scan.source, scan.check, item)) || Boolean(drift(item))))
+        || AUDIT_WARNING_CLASSES.includes(ledger),
     };
   });
   const advisory = set => comparison[set].map(item => ({ set, item, severity: 'advisory', warningOnly: false }));
@@ -321,15 +320,15 @@ function annotationsOf(findings, comparison, pages, baseline, scan) {
       path,
       start_line: line,
       end_line: line,
-      annotation_level: comparison.mode === 'block' ? 'failure' : annotationLevel({ severity, warningOnly }),
+      annotation_level: comparison.mode === 'block' && blocksRun(set, item) ? 'failure' : annotationLevel({ severity, warningOnly }),
       title: `${titles[set](item, severity)}${ledger ? ` · ledger: ${LEDGER_LABELS[ledger].toLowerCase()}` : ''}`,
       message: `${where(item)}. ${item.remedy}`,
     };
   }).sort((a, b) => a.path.localeCompare(b.path) || a.start_line - b.start_line);
 }
 
-const GUARD_RED = '**Baseline growth: red.** This pull request adds an entry to the baseline that is neither inherited nor an '
-  + 'approved exception, so the scan reads its own finding as known. Whatever its severity, that turns this check run red.';
+const GUARD_RED = '**Baseline growth: red.** This pull request adds an entry to the baseline that is not inherited, not on an accepted '
+  + 'theme, and not an approved exception, so the scan reads its own finding as known. Whatever its severity, that turns this check run red.';
 // How many judged entries the summary spells out; the rest are counted.
 const GUARD_ROWS = 30;
 
@@ -359,8 +358,9 @@ function renderGuard(guard, issues, scan) {
 
   return [
     `#### What this pull request adds to the baseline\n\n${counts.own} own, ${counts.exception} approved ${counts.exception === 1 ? 'exception' : 'exceptions'}, `
-      + `${counts.inherited} inherited. An entry this pull request adds to \`${scan.baselineFile}\`, or a count it raises, is allowed when it is `
-      + '**inherited** (a page this pull request adds shows a finding the base baseline has on another page: same issue, rule, element and theme) or an '
+      + `${counts.accepted} accepted, ${counts.inherited} inherited. An entry this pull request adds to \`${scan.baselineFile}\`, or a count it raises, is allowed when it is `
+      + '**inherited** (a page this pull request adds shows a finding the base baseline has on another page: same issue, rule, element and theme), '
+      + `**accepted** (its theme is an accepted theme: ${Object.values(ACCEPTED_THEMES).join('; ')}), or an `
       + `**approved exception** (its issue names the task that owns the fix in \`tracker\`, and the \`${guard.label}\` label covers it). Anything `
       + 'else is this pull request\'s **own** finding: fix it here and delete the entry.',
     `An exception is approved by a person, never by an agent: the accessibility lead adds the \`${guard.label}\` label by hand, then re-runs the `
@@ -391,8 +391,8 @@ function approvalLine(guard) {
 }
 
 /**
- * One annotation per own entry (a failure) and per approved exception (a notice), on the entry's line in the
- * baseline. An inherited entry needs nothing.
+ * One annotation per own entry (a failure) and per approved exception or accepted entry (a notice), on the entry's
+ * line in the baseline. An inherited entry needs nothing.
  *
  * @param {object} [guard] The judged growth.
  * @param {Map<string, number>} baseline The baseline lines.
@@ -408,10 +408,28 @@ function guardAnnotations(guard, baseline, scan) {
       start_line: line,
       end_line: line,
       annotation_level: item.kind === 'own' ? 'failure' : 'notice',
-      title: item.kind === 'own' ? 'Own finding added to the baseline: fix it, or have the exception approved' : 'Approved baseline exception',
+      title: { own: 'Own finding added to the baseline: fix it, or have the exception approved', accepted: `Accepted baseline entry: the ${item.theme} theme is legacy` }[item.kind]
+        ?? 'Approved baseline exception',
       message: neutralizeTaskIds(`${item.page} on ${item.theme}: ${item.rule} on ${item.target}. ${item.reason}.`),
     };
   });
+}
+
+/**
+ * The check run's mode line: warn mode, block mode, or block mode where findings need action and every one is on an
+ * accepted theme, so none fails (a clean block run names no accepted theme).
+ *
+ * @param {object} comparison The reporter's comparison.
+ * @returns {string} Markdown.
+ */
+function blockModeLine(comparison) {
+  if (comparison.mode !== 'block') {
+    return '**Warn mode:** the job never fails on a finding; this check run\'s verdict says what the scan found, and it never blocks a merge.';
+  }
+
+  return acceptedOnly(comparison)
+    ? `**Block mode:** these findings fail nothing, because each is on an accepted theme (${Object.values(ACCEPTED_THEMES).join('; ')}).`
+    : '**Block mode:** a finding that needs action fails this check and the job.';
 }
 
 /**

@@ -475,6 +475,40 @@ test('a finding that names no WCAG 2.2 A or AA criterion is a warning at most: t
   assert.equal(both.conclusion, 'failure', 'a finding that also names an A or AA criterion counts at its severity');
 });
 
+test('a finding on the classic theme, a legacy theme, is a warning at most on a change run and on an audit', () => {
+  const contrast = { kind: 'icon-contrast', criteria: ['1.4.11'], severity: 'serious', selector: 'span.htUISelectCaption', reason: 'The icon stands 1.9:1 from its background' };
+  const onTheme = theme => mergeEvidence({ check: 'demo-check', checks: CHECKS, parts: [part({
+    target: { page: 'grid', theme, state: 'none', url: `/tests/fixtures/demo/grid.html?theme=${theme}` }, findings: [contrast] })] });
+  const classic = onTheme('classic');
+
+  assert.equal(buildEvidenceCheckRun({ doc: classic, scope: 'change' }).conclusion, 'neutral', 'a change run');
+  assert.equal(buildEvidenceCheckRun({ doc: classic, scope: 'audit' }).conclusion, 'neutral', 'an audit');
+  assert.equal(buildEvidenceCheckRun({ doc: classic }).annotations[0].annotation_level, 'warning');
+  assert.equal(buildEvidenceCheckRun({ doc: onTheme('horizon'), scope: 'change' }).conclusion, 'failure', 'the positive control: the same finding on horizon is red');
+  assert.equal(buildEvidenceCheckRun({ doc: onTheme('horizon'), scope: 'audit' }).conclusion, 'failure', 'and on an audit');
+});
+
+test('a classic finding the findings ledger does not hold as open is a warning at most, on a pull request and on an audit', () => {
+  const contrast = { kind: 'icon-contrast', criteria: ['1.4.11'], severity: 'serious', selector: 'span.htUISelectCaption', reason: 'The icon stands 1.9:1 from its background' };
+  const onTheme = theme => mergeEvidence({ check: 'demo-check', checks: CHECKS, parts: [part({
+    target: { page: 'grid', theme, state: 'none', url: `/tests/fixtures/demo/grid.html?theme=${theme}` }, findings: [contrast] })] });
+  const prLedger = { classify: () => ({ ledger: 'regression', untouched: false }) };
+  const auditLedger = { classify: () => ({ ledger: 'new' }) };
+
+  assert.equal(buildEvidenceCheckRun({ doc: onTheme('classic'), scope: 'change', prLedger }).conclusion, 'neutral', 'a pull request');
+  assert.equal(buildEvidenceCheckRun({ doc: onTheme('classic'), scope: 'audit', auditLedger }).conclusion, 'neutral', 'an audit');
+  assert.match(buildEvidenceCheckRun({ doc: onTheme('classic'), scope: 'change', prLedger }).summary, /a finding on an accepted theme \(the classic theme is accepted as legacy/);
+  assert.equal(buildEvidenceCheckRun({ doc: onTheme('horizon'), scope: 'change', prLedger }).conclusion, 'failure', 'the positive control on a pull request');
+  assert.equal(buildEvidenceCheckRun({ doc: onTheme('horizon'), scope: 'audit', auditLedger }).conclusion, 'failure', 'and on an audit');
+  // A horizon finding that is a warning for another reason (on a page the pull request did not change) names no
+  // accepted theme: the clause shows only when a finding on one is there.
+  const untouchedLedger = { classify: () => ({ ledger: 'new', untouched: true }) };
+  const untouched = buildEvidenceCheckRun({ doc: onTheme('horizon'), scope: 'change', prLedger: untouchedLedger });
+
+  assert.equal(untouched.conclusion, 'neutral', 'the horizon finding is a warning only');
+  assert.doesNotMatch(untouched.summary, /accepted theme/, 'the accepted-theme clause shows only when such a finding is there');
+});
+
 test('on a change run a finding whose cluster has a tracker is a warning; on an audit every open finding counts', () => {
   const doc = mergeEvidence({ check: 'demo-check', checks: CHECKS, parts: [part({ findings: [TRAP] })] });
   const seen = [];

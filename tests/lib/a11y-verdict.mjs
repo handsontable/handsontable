@@ -14,7 +14,9 @@
  * finding and counts the ones the findings ledger, as the audit before left it, does not hold as open (a new
  * finding, or a regression); known debt, and a finding on a target the audit before did not measure, is a warning
  * at most there (`AUDIT_WARNING_CLASSES`). A change (a pull request or a push) counts what the change can act on,
- * and a finding whose cluster in `tests/a11y/issues.json` has a tracker is a warning at most there. The callers
+ * and a finding whose cluster in `tests/a11y/issues.json` has a tracker is a warning at most there. A finding on an
+ * accepted theme (`ACCEPTED_THEMES` of `lib/a11y-baseline.mjs`, the legacy classic theme) is a warning at most in
+ * every scope. The callers
  * classify the findings (`lib/a11y-pr-ledger.mjs` reads the ledger; this module reads nothing) and pass which are
  * warning-only here. A check run reports; it never fails the job or stops the run, and only
  * `CI Gate` is required, so a red check run blocks no merge by itself. The run-level verdict
@@ -22,7 +24,7 @@
  *
  * The policy is `tests/AGENTS.md`, "A11y: the verdict of a check run". No I/O in here.
  */
-import { escapeMarkdownText as escape, isSafeLink } from './a11y-baseline.mjs';
+import { ACCEPTED_THEMES, escapeMarkdownText as escape, isSafeLink } from './a11y-baseline.mjs';
 
 export const VERDICT_SEVERITIES = ['critical', 'serious', 'moderate', 'minor', 'advisory'];
 export const RED_SEVERITIES = ['critical', 'serious'];
@@ -65,6 +67,8 @@ export const AUDIT_LEDGER_COUNTING = 'every finding is listed, and one the findi
 const AUDIT_LEDGER_ROWS = 30;
 
 const COUNTED = [...RED_SEVERITIES, ...WARNING_SEVERITIES];
+// Why a finding on an accepted theme (`ACCEPTED_THEMES` of `lib/a11y-baseline.mjs`) is a warning at most, in every scope.
+const ACCEPTED_SENTENCE = `a finding on an accepted theme (${Object.values(ACCEPTED_THEMES).join('; ')})`;
 const LEVEL_ORDER = ['failure', 'warning', 'notice'];
 const TITLE_LIMIT = 250;
 const TOOLING_LINES = 20;
@@ -178,11 +182,15 @@ export function verdictTitle(verdict, headline) {
  * without the findings ledger, `AUDIT_LEDGER_COUNTING` with it.
  * @param {boolean} [options.listTooling] Whether to list the tooling problems; a caller that lists them itself
  * passes `false`.
+ * @param {boolean} [options.accepted] Whether a finding on an accepted theme (`ACCEPTED_THEMES`) is among them, which
+ * the warning-only sentence then explains.
  * @returns {string} Markdown.
  */
 export function renderVerdict(verdict, {
-  scope = 'change', counting = 'every finding counts', auditCounting = 'every open finding counts, tracked or not', listTooling = true,
+  scope = 'change', counting = 'every finding counts', auditCounting = 'every open finding counts, tracked or not', listTooling = true, accepted = false,
 } = {}) {
+  const acceptedClause = accepted ? `, or ${ACCEPTED_SENTENCE}` : '';
+
   const lines = [];
 
   if (verdict.reason === 'tooling') {
@@ -211,8 +219,8 @@ export function renderVerdict(verdict, {
     if (COUNTED.some(severity => verdict.warningOnly[severity] > 0)) {
       lines.push(scope === 'audit'
         ? 'A warning-only finding is a warning whatever its severity: known debt, or a finding on a target the audit before did not measure, on an audit, '
-          + 'or a finding that names no WCAG 2.2 A or AA criterion.'
-        : 'A warning-only finding is a warning whatever its severity: tracked debt on a change run, or a finding that names no WCAG 2.2 A or AA criterion.', '');
+          + `or a finding that names no WCAG 2.2 A or AA criterion${acceptedClause}.`
+        : `A warning-only finding is a warning whatever its severity: tracked debt on a change run, or a finding that names no WCAG 2.2 A or AA criterion${acceptedClause}.`, '');
     }
   }
   if (verdict.advisory > 0) {

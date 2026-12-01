@@ -11,7 +11,7 @@
  * `tests/AGENTS.md` ("A11y: the axe scan and its baseline"); `schema` changes when
  * a field is removed or renamed.
  */
-import { headline, selectorText, verdictCounts } from './a11y-baseline.mjs';
+import { blocksRun, headline, selectorText, verdictCounts } from './a11y-baseline.mjs';
 import { PRODUCT_SUITE, withScannedUrls } from './a11y-suites.mjs';
 
 export const FINDINGS_SCHEMA = 1;
@@ -55,8 +55,10 @@ export function agentFindings({ verdict, pages, problems = [], suite: plainSuite
 
     return { page: item.page, theme: item.theme, url: located?.path ?? null, steps: located?.steps ?? null };
   };
-  const action = (status, item) => ({
+  // `accepted`: a new or grown finding on an accepted theme (`ACCEPTED_THEMES`), listed but never to fix or to block.
+  const action = (status, item, set) => ({
     status,
+    accepted: !blocksRun(set, item),
     ...where(item),
     rule: item.rule,
     impact: item.impact ?? null,
@@ -89,10 +91,10 @@ export function agentFindings({ verdict, pages, problems = [], suite: plainSuite
     // `query`; a docs location's is `fixture` on the deploy, in the light or dark theme.
     pages: Object.fromEntries(list.map(page => [page.id, suite.pageEntry(page)])),
     needsAction: [
-      ...verdict.newViolations.map(item => action('new', item)),
-      ...verdict.grown.map(item => action('grown', item)),
-      ...verdict.improved.map(item => action('improved', item)),
-      ...verdict.stale.map(item => action('fixed', item)),
+      ...verdict.newViolations.map(item => action('new', item, 'newViolations')),
+      ...verdict.grown.map(item => action('grown', item, 'grown')),
+      ...verdict.improved.map(item => action('improved', item, 'improved')),
+      ...verdict.stale.map(item => action('fixed', item, 'stale')),
     ],
     issues: verdict.issues.map((issue) => {
       const items = located.filter(item => item.issue === issue.id);
