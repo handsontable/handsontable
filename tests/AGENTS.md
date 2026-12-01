@@ -832,6 +832,14 @@ already. When the test is about what the engine does while a key is **held**,
 wait before `keyboard.up()`: released earlier, the event reaches an engine whose
 key is already up, and the guard under test never runs. With that guard broken,
 the old read failed 116 of 120 runs and the held-key wait failed 120 of 120.
+A `page.mouse.wheel()` is a scroll write too, and a KEY pressed in that gap is
+the worse case: the grid moves the selection on the rows it drew before the
+scroll, scrolls nothing because the target still reads as visible, and the
+redraw then takes the target away for good. On Firefox the gap was about 24 ms,
+and `filters-value-list-semantics.spec.ts` failed its first attempt on three
+runs in one day (DEV-4251). Before a key that follows a wheel, wait for the
+redraw, never for `scrollTop`: an element of the old rows gone, when the scroll
+takes it out of the drawn rows, or a render-state probe otherwise.
 
 **`imeFastEdit` moves the browser focus after the selection, not with it.** The
 grid focuses the selected cell in `afterRender`, and

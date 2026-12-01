@@ -251,6 +251,7 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Error en [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: '[count] celda más contiene ahora un error.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: '[count] celdas más contienen ahora errores.',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Rango iniciado. Haga clic donde termina el rango.',
   [C.EDITOR_INPUT_LABEL]: '[column], fila [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Comentario de [column], fila [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',

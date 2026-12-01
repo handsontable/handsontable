@@ -251,6 +251,7 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Greška u [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'Još [count] ćelija sada sadrži grešku.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'Broj drugih ćelija sa greškom: [count].',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Opseg je započet. Kliknite tamo gde se opseg završava.',
   [C.EDITOR_INPUT_LABEL]: '[column], red [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Komentar za [column], red [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',

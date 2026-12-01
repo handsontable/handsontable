@@ -107,12 +107,13 @@ test.describe('filters value list – a named group of checkboxes', { tag: CROSS
 
     await grid.valueListHolder.hover();
     await page.mouse.wheel(0, 600);
-    await expect.poll(() => grid.valueListHolder.evaluate(holder => holder.scrollTop)).toBeGreaterThan(0);
+    // The list redraws its rows on the `scroll` event, a frame or more after `scrollTop` moved (about 24 ms
+    // on Firefox). A key pressed in between moves the highlight on the rows drawn before the scroll, so the
+    // wait is for the redraw: the focused value is out of the drawn rows.
+    await expect(grid.listItem('Name 01')).toHaveCount(0);
 
-    // The focused value is out of the drawn rows now, so the focus waits in the list, not on the body.
-    await expect.poll(() => page.evaluate(() => (
-      document.querySelector('.htUIMultipleSelectHot')?.contains(document.activeElement) ?? false
-    ))).toBe(true);
+    // The focus waits on the list's scroll container, not on the body.
+    await expect(grid.valueListHolder).toBeFocused();
 
     // And the next key goes on from the value it was on.
     await page.keyboard.press('ArrowDown');
