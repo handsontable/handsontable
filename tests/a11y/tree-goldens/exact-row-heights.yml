@@ -1,36 +1,44 @@
 # grid
-- treegrid
-  - rowgroup
-    - row "Select whole grid Task Reviewed Status"
-      - gridcell "Select whole grid"
+- treegrid:
+  - rowgroup:
+    - row "Update API docs Checked In progress":
+      - gridcell "Update API docs"
+      - gridcell "Checked":
+        - checkbox "Checked" [checked]
+      - gridcell "In progress"
+    - row "Deploy hotfix Unchecked Blocked":
+      - gridcell "Deploy hotfix"
+      - gridcell "Unchecked":
+        - checkbox "Unchecked"
+      - gridcell "Blocked"
+    - row "Review pull request Checked Done":
+      - gridcell "Review pull request"
+      - gridcell "Checked":
+        - checkbox "Checked" [checked]
+      - gridcell "Done"
+    - row "Plan release Unchecked In progress":
+      - gridcell "Plan release"
+      - gridcell "Unchecked":
+        - checkbox "Unchecked"
+      - gridcell "In progress"
+  - rowgroup:
+    - row "Task Reviewed Status":
+      - gridcell
       - columnheader "Task"
       - columnheader "Reviewed"
       - columnheader "Status"
-  - rowgroup
-    - row "1 Update API docs Checked In progress"
+  - rowgroup:
+    - row "1":
       - rowheader "1"
-      - gridcell "Update API docs"
-      - gridcell "Checked"
-        - checkbox "Checked" [checked]
-      - gridcell "In progress"
-    - row "2 Deploy hotfix Unchecked Blocked"
+    - row "2":
       - rowheader "2"
-      - gridcell "Deploy hotfix"
-      - gridcell "Unchecked"
-        - checkbox "Unchecked"
-      - gridcell "Blocked"
-    - row "3 Review pull request Checked Done"
+    - row "3":
       - rowheader "3"
-      - gridcell "Review pull request"
-      - gridcell "Checked"
-        - checkbox "Checked" [checked]
-      - gridcell "Done"
-    - row "4 Plan release Unchecked In progress"
+    - row "4":
       - rowheader "4"
-      - gridcell "Plan release"
-      - gridcell "Unchecked"
-        - checkbox "Unchecked"
-      - gridcell "In progress"
+  - rowgroup:
+    - row:
+      - gridcell
 # portal
 - status
 - status

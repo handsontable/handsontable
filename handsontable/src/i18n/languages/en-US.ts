@@ -158,6 +158,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'Reset filters',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'Loading data',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'Please wait.',
+  [C.EMPTY_DATA_STATE_LOADED]: 'Data loaded',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'Could not load data',
   [C.DATA_PROVIDER_ERRORS_CREATE]: 'Could not create rows',
@@ -180,6 +181,16 @@ const dictionary = {
   [C.FREEZE_BAR_ROWS_BOTTOM]: 'Frozen rows at the bottom',
   [C.FREEZE_BAR_COLUMNS_START]: 'Frozen columns at the start',
   [C.FREEZE_BAR_COLUMNS_END]: 'Frozen columns at the end',
+  [C.ARMED_PICK_STARTED]: 'Click or tap the target to finish. Press Escape to cancel.',
+  [C.ARMED_PICK_CANCELED]: 'Canceled.',
+  [C.MANUAL_RESIZE_COLUMN_STARTED]:
+    'Resizing the column. Use the Left and Right Arrow keys to change the width, Enter to apply, Escape to cancel.',
+  [C.MANUAL_RESIZE_ROW_STARTED]:
+    'Resizing the row. Use the Up and Down Arrow keys to change the height, Enter to apply, Escape to cancel.',
+  [C.MANUAL_RESIZE_COMMENT_STARTED]:
+    'Resizing the comment box. Use the arrow keys to change the size, Enter to apply, Escape to cancel.',
+  [C.MANUAL_RESIZE_WIDTH]: 'Width: [size] pixels',
+  [C.MANUAL_RESIZE_HEIGHT]: 'Height: [size] pixels',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Expanded row [label], expanded rows shown: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Collapsed row [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Level [level], [position] of [setSize]',
@@ -195,6 +206,8 @@ const dictionary = {
   [C.COLUMN_SORTING_ANNOUNCEMENT_ASCENDING]: 'Sorted by [label], ascending',
   [C.COLUMN_SORTING_ANNOUNCEMENT_DESCENDING]: 'Sorted by [label], descending',
   [C.COLUMN_SORTING_ANNOUNCEMENT_REMOVED]: 'Sorting removed from [label]',
+  [C.COLUMN_SORTING_ANNOUNCEMENT_ASCENDING_PRIORITY]: 'Sorted by [label], ascending, sort priority [order]',
+  [C.COLUMN_SORTING_ANNOUNCEMENT_DESCENDING_PRIORITY]: 'Sorted by [label], descending, sort priority [order]',
   [C.SELECTION_ANNOUNCEMENT_RANGE]:
     'Selection from column [startColumn], row [startRow] to column [endColumn], row [endRow]',
   [C.SELECTION_ANNOUNCEMENT_ALL]: 'All cells selected',
@@ -229,6 +242,7 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Error in [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: '[count] more cell now contains an error.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: '[count] more cells now contain errors.',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Range started. Click where the range ends.',
   [C.EDITOR_INPUT_LABEL]: '[column], row [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Comment for [column], row [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',

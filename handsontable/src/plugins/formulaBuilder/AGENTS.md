@@ -72,9 +72,9 @@ touching any of them, or the Formulas, NestedHeaders, or DragToScroll mouse path
   guideline, no move, and no stale pressed state after a pick that ended without a `mouseup` (a window
   blur). A veto on `beforeColumnMove`/`beforeRowMove` was tried and is not enough: it lifts when the pick
   ends, so that stale state moved the range on the next `mouseup`.
-  A plugin that acts on a press from that hook (CheckboxHeader's "check all", RowSelection's header and
-  checkbox cells, NestedRows' collapse button, CollapsibleColumns' indicator) would act AND the pick would
-  insert a reference, so a press on such a control is left to its plugin (`HEADER_CONTROL_SELECTOR` and
+  A plugin that claims a press in that hook and acts when it is released (CheckboxHeader's "check all",
+  RowSelection's header and checkbox cells, NestedRows' collapse button, CollapsibleColumns' indicator)
+  would act AND the pick would insert a reference, so a press on such a control is left to its plugin (`HEADER_CONTROL_SELECTOR` and
   `CELL_CONTROL_SELECTOR` in `cellPickController.ts`): no pick starts. Add a new control there; teaching
   the hook runner to skip later callbacks once the flag is set would change every event hook. A checkbox
   cell is different: its renderer toggles the box on the native `click`, after the claimed `mousedown`,
@@ -102,6 +102,30 @@ touching any of them, or the Formulas, NestedHeaders, or DragToScroll mouse path
   Shift+press begins the tracker at that anchor and `extendTo()`s the pressed cell; the drop replaces the
   reference at the caret. Any typing or caret move makes it a plain pick, Ctrl/Cmd wins over Shift
   (append), and `reset()` forgets it. This needs `getValue()` and `getCaretOffset()` on `PickingEditor`.
+  A header pick is remembered too (`#lastPick.anchor` is a cell or a header span), so a Shift+press on a
+  header of the same axis extends it; a press of the other kind (a cell after a header, the other axis)
+  is a plain pick.
+- **A double-click starts a range, and the next plain press ends it: the single-pointer alternative to
+  the drag (WCAG 2.5.7).** The second press of a double-click (`event.detail === 2`, no Shift or Ctrl/Cmd,
+  `isRangeStartPress()`) drops as a plain pick and marks `#lastPick.startsRange`, and the plugin announces
+  it (`announceRangeStart`, the `FormulaBuilder:announce.rangePickStarted` phrase, polite). The next press
+  then extends from that anchor exactly as a Shift+press does, under the same editor-state guard, so typing
+  or a caret move in between cancels it. A plain click after a click keeps replacing the reference: only
+  `detail === 2` starts a range, never a second press on another cell. A tap reports no click count, so a
+  double tap starts nothing. Do not arm on the first press of the double-click or count presses yourself:
+  the browser's `detail` already knows the double-click interval and distance. A double-click on the cell
+  that ends a range keeps the range (`#lastPick.extended`): its first press extends, and its second press
+  extends again from the same anchor instead of replacing the range and starting another. The pointer check
+  proves the gesture (`formula-*-reference` in `tests/a11y/checks/drag-operations.mjs`, the `dblclick` then
+  `click` steps).
+  The claim does not stop the grid's own double-click handling, which runs outside the hooks the pick
+  claims: Walkontable arms its double-click on every press and calls `EditorManager`'s `onCellDblClick`,
+  and EditableHeaders listens to the native `dblclick`. Both return while an editor is open
+  (`EditorManager#onCellDblClick`, `EditableHeaders#onRootDoubleClick`). Without the first, a double-click
+  in an edit started from a range or a second layer reached `openEditor()`, whose double-click default
+  refuses those and dropped the open formula editor from the manager, so Enter saved nothing; with a single
+  cell it switched the edit to full edit mode. Pinned by "formulaBuilder double-click range keeps the formula
+  edit" in `tests/e2e/formula-builder-picking.spec.ts`.
 - **A range pick grows over the merged cells it touches; a cell pick does not.** The grid's own
   selection grows in MergeCells' `beforeSelectionHighlightSet`, which a claimed pick never reaches, so a drag
   from A3 onto a merged A1:B2 inserted `A1:A3`. `HandsontableAdapter#expandRangeOverMerges()` grows the
@@ -309,12 +333,19 @@ touching any of them, or the Formulas, NestedHeaders, or DragToScroll mouse path
   cells so their class names land, and the selection manager stamps the grid's selection `cellAttributes`
   only on cells of an area, fill or focus layer (`selectedCells` in `selection/manager.ts`). Otherwise a
   screen reader reported every referenced cell as selected.
-- **An error cell carries its message as `aria-description`** (under `ariaTags`), written in
-  `afterRenderer` from the package's `data-hfe-error` mark. The plugin keeps the text it wrote per element
-  (a `WeakMap`) and removes the attribute only while it still holds that text: a recycled element can carry
-  the plugin's description from its last cell, but a renderer runs before `afterRenderer` and may already
-  have written the application's own, which a "did the plugin touch this element" check deleted.
-  The description and the `cellError` announcement carry a SHORT message (`toSpokenErrorMessage()`: first
+- **An error cell gets no description from the plugin: `hyperformula-ui` describes it.** The package is
+  host-agnostic, so the error has to be announced by the package itself, the same in every host. Since
+  0.3.7 it adds the open error popup's id to the cell's `aria-describedby` (after the column header, and
+  back after a re-render, through a `MutationObserver`) and points `aria-errormessage` at it. A focused
+  error cell opens the popup, so a screen reader reads `<header> <popup text>` once. Do not add the
+  message on the Handsontable side as well: a cell description part (`utils/cellDescription/`) was tried,
+  and with the popup open the reader said the message twice. `aria-description` was the version before
+  that, and a reader never heard it: every cell carries `aria-describedby` for its column header, and
+  `aria-describedby` wins. Two gaps are the package's, not the plugin's: with the popup closed (after
+  Escape, or in a reader's browse mode, which moves no focus) nothing describes the error, and the popup
+  text is the full engine message (about 14 lines for a parse error). Pinned by "formulaBuilder error
+  description" in `tests/e2e/formula-builder-popups.spec.ts`.
+- **The `cellError` announcement carries a SHORT message** (`toSpokenErrorMessage()`: first
   line, first sentence after the `#CODE — ` prefix, 120 characters at a word boundary). A HyperFormula
   parse error lists every token it expected over 14 lines, and a screen reader read all of it on each
   focus of the cell. The `data-hfe-error` mark keeps the whole text, which the error popup shows. Start
@@ -327,11 +358,20 @@ touching any of them, or the Formulas, NestedHeaders, or DragToScroll mouse path
   (`markCell(cell, null)`) removes `aria-invalid` whoever wrote it, the base renderer's `valid: false`
   included, so `#keepValidatorInvalid()` writes it back for a cell a validator rejected; without that a
   rejected cell kept `htInvalid` while a screen reader heard it as valid. The teardown takes every mark
-  and the plugin's descriptions off the rendered cells (`#clearCellErrorMarks()`): the grid's render resets
+  off the rendered cells (`#clearCellErrorMarks()`): the grid's render resets
   classes and ARIA attributes but not `data-*`, so after `formulaBuilder: false` a mark moved with the
   recycled elements. With no builder (the engine detached, or a rebuild failed) `#markCell()` removes the
   attribute itself, because `#builder?.markCell()` would do nothing and the stale mark would be described
   on the cell the element shows next; `#onEngineDetach` clears every mark at once.
+- **The error popup follows a mark only through `markCell()`.** A commit that keeps the focus on the
+  cell (a one-cell grid, `enterMoves: { row: 0, col: 0 }`, an application write) gives the focus back
+  before the render clears the mark, so the popup's `focusin` reopens it on the old message. Since
+  hyperformula-ui 0.3.7 `markCell()` tells the popup the mark changed, and it closes or takes the new
+  message (0.3.6 left the stale popup open until Escape). So while a builder exists, a mark is changed
+  through `#markCell()` only, never with `removeAttribute()`. Removing the attribute directly is safe only
+  once the builder and its popup are gone: the no-builder branch of `#markCell()`, `#onEngineDetach`, and
+  the teardown, which destroys the builder right after it removes the marks. Pinned by "formulaBuilder error popup follows the cell error" in
+  `tests/e2e/formula-builder-popups.spec.ts`.
 - **The adapter answers `false` for an address it cannot select.** `setActiveCell()` and `setSelection()`
   return `false` when the grid shows no row or column to move to; the package reads that as
   "unavailable" and announces it, while `undefined` left the address in the box with nothing selected.
@@ -360,6 +400,17 @@ touching any of them, or the Formulas, NestedHeaders, or DragToScroll mouse path
   `formatRef`. `getGridSize()` is the physical index count, not `getSheetDimensions()`: the engine reports
   its occupied extent, and the formula bar refuses to navigate at or past that size. A span wider than
   `MAX_HF_INDEX_SCAN` maps only its two ends and walks inward past trimmed ends.
+- **The adapter cuts every HyperFormula span to the grid's indexes before it walks one.** The editor sends
+  indexes as typed, with no upper bound: `=CONCATENATEA1` lexes as column 13205193704424828, past
+  `Number.MAX_SAFE_INTEGER`, where `index + 1 === index`, so a loop stepping from there never ends (the tab
+  hung on that keystroke), and `=AA1:ZZZZZZZ1` walked about 8 billion indexes outside the grid one by one.
+  `#visualRuns()` (highlights) and `#firstVisualIn()` (the address box's `setSelection()`) clamp through
+  `#clampToHfIndexes()` to `[0, getNumberOfIndexes() - 1]` (the axis syncers' HF index space is exactly
+  the index mapper's sequence, so nothing past it has a visual index), and a span with no index left maps
+  to nothing. The whole-axis check stays before the clamp, so `A:A` still reads as the whole axis. A new
+  loop over editor-supplied indexes takes the same clamp; a cap on the iteration count is not the fix.
+  The adapter stub tests therefore give the grid a size (`makeHotStub()` answers `getNumberOfIndexes()`
+  with `countRows()`/`countCols()`), and a mapping stub must keep its HF indexes inside that count.
 - **A bar edit whose text equals the cell's raw text opens the editor with a `null` seed.** `BaseEditor#beginEditing()` treats a string seed as typed text, so its unchanged-value guard never arms and an untouched commit would write `"5"` for `5`, `""` for `null`, and record an undo step. `HandsontableAdapter#editorSeed()` (private) makes that call; a changed or typed seed stays a string.
 - **The bar opens the editor with a synthetic `focus` event, never `undefined`.** `openEditor()` hands the event to `beforeBeginEditing`, and a listener reading `event.type` threw, so the bar stopped opening edits. `HandsontableAdapter#beginEdit()` builds a `FocusEvent` from `rootWindow`. Not a `MouseEvent`: `openEditor()` then applies its double-click default and refuses a range or a second layer, which the bar edits from the active cell.
 - **A drag past the viewport edge resolves through `getCellCoordsFromMousePosition()`.** The pick's edge

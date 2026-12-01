@@ -13,6 +13,7 @@ const dictionary = {
   [C.OK]: 'OK',
   [C.CANCEL]: 'Annulla',
 
+  [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Nessuna opzione disponibile',
   [C.CONTEXTMENU_LABEL]: 'Menu contestuale',
   [C.DROPDOWNMENU_LABEL]: 'Menu della colonna',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Inserisci riga sopra',
@@ -144,6 +145,9 @@ const dictionary = {
   [C.SHEETS_BAR_SHEET_MOVED]: 'Foglio [name] spostato in posizione [position] di [count]',
   [C.SHEETS_BAR_DEFAULT_SHEET_NAME]: 'Foglio',
 
+  [C.CHECKBOX_CHECKED]: 'Selezionato',
+  [C.CHECKBOX_UNCHECKED]: 'Deselezionato',
+
   [C.LOADING_TITLE]: 'Caricamento...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Chiudi',
 
@@ -154,6 +158,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'Reimposta filtri',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'Caricamento dati',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'Attendere prego.',
+  [C.EMPTY_DATA_STATE_LOADED]: 'Dati caricati',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'Impossibile caricare i dati',
   [C.DATA_PROVIDER_ERRORS_CREATE]: 'Impossibile creare le righe',
@@ -176,6 +181,20 @@ const dictionary = {
   [C.FREEZE_BAR_ROWS_BOTTOM]: 'Righe bloccate in basso',
   [C.FREEZE_BAR_COLUMNS_START]: 'Colonne bloccate all\'inizio',
   [C.FREEZE_BAR_COLUMNS_END]: 'Colonne bloccate alla fine',
+  [C.ARMED_PICK_STARTED]: 'Fai clic o tocca la destinazione per terminare. Premi Esc per annullare.',
+  [C.ARMED_PICK_CANCELED]: 'Annullato.',
+  [C.MANUAL_RESIZE_COLUMN_STARTED]:
+    'Ridimensionamento della colonna. Usa le frecce sinistra e destra per cambiare la larghezza, ' +
+    'Invio per applicare, ' +
+    'Esc per annullare.',
+  [C.MANUAL_RESIZE_ROW_STARTED]:
+    'Ridimensionamento della riga. Usa le frecce su e giù per cambiare l\'altezza, Invio per applicare, Esc per ' +
+    'annullare.',
+  [C.MANUAL_RESIZE_COMMENT_STARTED]:
+    'Ridimensionamento della casella di commento. Usa le frecce per cambiare la dimensione, Invio per applicare, Esc ' +
+    'per annullare.',
+  [C.MANUAL_RESIZE_WIDTH]: 'Larghezza: [size] pixel',
+  [C.MANUAL_RESIZE_HEIGHT]: 'Altezza: [size] pixel',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Riga [label] espansa, righe espanse visualizzate: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Riga [label] compressa',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Livello [level], [position] di [setSize]',
@@ -191,6 +210,10 @@ const dictionary = {
   [C.COLUMN_SORTING_ANNOUNCEMENT_ASCENDING]: 'Ordinato per [label], crescente',
   [C.COLUMN_SORTING_ANNOUNCEMENT_DESCENDING]: 'Ordinato per [label], decrescente',
   [C.COLUMN_SORTING_ANNOUNCEMENT_REMOVED]: 'Ordinamento rimosso da [label]',
+  [C.COLUMN_SORTING_ANNOUNCEMENT_ASCENDING_PRIORITY]:
+    'Ordinato per [label], crescente, priorità di ordinamento [order]',
+  [C.COLUMN_SORTING_ANNOUNCEMENT_DESCENDING_PRIORITY]:
+    'Ordinato per [label], decrescente, priorità di ordinamento [order]',
   [C.SELECTION_ANNOUNCEMENT_RANGE]:
     'Selezione dalla colonna [startColumn], riga [startRow] alla colonna [endColumn], riga [endRow]',
   [C.SELECTION_ANNOUNCEMENT_ALL]: 'Tutte le celle selezionate',
@@ -226,6 +249,7 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Errore in [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'Ora [count] altra cella contiene un errore.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'Ora [count] altre celle contengono errori.',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Intervallo iniziato. Fai clic dove termina l\'intervallo.',
   [C.EDITOR_INPUT_LABEL]: '[column], riga [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Commento per [column], riga [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',

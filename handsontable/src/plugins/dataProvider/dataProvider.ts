@@ -411,6 +411,14 @@ export class DataProvider extends BasePlugin {
    */
   #isApplyingResponse = false;
   /**
+   * `true` while Pagination puts the pager back after a failed page-size fetch. The revert fires
+   * {@link Hooks#afterPageSizeChange} again, and a fetch started from it would fail too and revert to the size that
+   * failed, without end.
+   *
+   * @type {boolean}
+   */
+  #isRevertingPager = false;
+  /**
    * Serializes create/update/remove mutations so they run one after another.
    *
    * @type {{ tail: Promise<void> }}
@@ -514,6 +522,7 @@ export class DataProvider extends BasePlugin {
 
     this.#disable(false);
     this.enablePlugin();
+    this.#syncPaginationIfLocal();
 
     // The ready step starts the fetch once the call returns. While core applies the settings ahead of their
     // data, `onDataReady()` starts it, on a grid already drawn; on one still being built the step does.
@@ -573,16 +582,18 @@ export class DataProvider extends BasePlugin {
 
   /**
    * Disables the plugin. A real disable syncs EmptyDataState's loading overlay after the abort, because an
-   * aborted fetch fires no hook that would hide it. The disable and enable cycle of `updatePlugin()` skips the
-   * sync: its refetch takes the overlay over, and hiding it in between would restore the selection and show it
-   * again for the same fetch. A passive disable aborts nothing, and the owner's context change syncs the overlay
-   * itself.
+   * aborted fetch fires no hook that would hide it, and makes Pagination count its pages from the rows the grid
+   * holds, because the server's total no longer describes them. The disable and enable cycle of `updatePlugin()`
+   * skips both: its refetch takes the overlay over, and syncing the overlay in between would restore the selection
+   * and show it again for the same fetch; the cycle syncs Pagination after its enable, and only for an incomplete
+   * configuration, which brings no new total. A passive disable aborts nothing, and the owner's context change
+   * syncs the overlay and the total itself.
    *
-   * @param {boolean} syncsLoadingOverlay Whether to sync the loading overlay after the abort.
+   * @param {boolean} isRealDisable `true` for a real disable, `false` for the cycle of `updatePlugin()`.
    */
-  #disable(syncsLoadingOverlay: boolean): void {
+  #disable(isRealDisable: boolean): void {
     if (!this.#isPassive) {
-      if (syncsLoadingOverlay) {
+      if (isRealDisable) {
         this.#abortFetchesAndSyncLoading(this.#currentContext());
       } else {
         this.#abortFetchesFor(this.#currentContext());
@@ -596,6 +607,25 @@ export class DataProvider extends BasePlugin {
     this.#overtakenEdits.reset();
 
     super.disablePlugin();
+
+    // After `super.disablePlugin()`: a direct call, or a conflict that turns the plugin off, leaves `dataProvider`
+    // in the settings, so until `clearHooks()` removes the `hasExternalDataSource` listener Pagination still counts
+    // the pages from the server total.
+    if (isRealDisable) {
+      this.#syncPaginationIfLocal();
+    }
+  }
+
+  /**
+   * Makes Pagination count its pages from the rows the grid holds when no complete `dataProvider` backs the grid
+   * any more: after a real disable, and after an update to an incomplete configuration, which fetches nothing that
+   * would bring a new total. A grid still backed by the server keeps the total until its refetch lands, so the
+   * pager does not flash the local count. A passive change leaves the total to the owner's context change.
+   */
+  #syncPaginationIfLocal(): void {
+    if (!this.#isPassive && this.hot.runHooks('hasExternalDataSource') !== true) {
+      this.hot.getPlugin('pagination')?._syncDataProviderRemoval();
+    }
   }
 
   /**
@@ -2014,6 +2044,24 @@ export class DataProvider extends BasePlugin {
   };
 
   /**
+   * Runs Pagination's revert after a failed page-size fetch with `#isRevertingPager` set, so the page-size change the
+   * revert fires starts no fetch.
+   *
+   * @param {function(): void} revert Puts the pager back on the query the shown rows answer.
+   */
+  readonly #revertPager = (revert: () => void) => {
+    const wasReverting = this.#isRevertingPager;
+
+    this.#isRevertingPager = true;
+
+    try {
+      revert();
+    } finally {
+      this.#isRevertingPager = wasReverting;
+    }
+  };
+
+  /**
    * Loads page 1 with the new page size when Pagination runs in external paged mode. Skips when the new size
    * matches `#queryParameters` on page 1, and, while a response is applied, when Pagination only takes that
    * response's page and page size (see `handleAfterPageSizeChangeExternalPagination`).
@@ -2029,6 +2077,8 @@ export class DataProvider extends BasePlugin {
         getQueryPage: () => this.#queryParameters.page,
         getQueryPageSize: () => this.#queryParameters.pageSize,
         isApplyingResponse: () => this.#isApplyingResponse,
+        isRevertingPager: () => this.#isRevertingPager,
+        revertPager: this.#revertPager,
         setPageSize: async(pageSize) => {
           await this.fetchData({ pageSize, page: 1 });
         },

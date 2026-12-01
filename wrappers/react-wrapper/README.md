@@ -24,7 +24,7 @@
 <br>
 [![CI status](https://github.com/handsontable/handsontable/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/handsontable/handsontable/actions/workflows/test.yml?query=branch%3Amaster)
 [![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=handsontable_handsontable&metric=alert_status)](https://sonarcloud.io/dashboard?id=handsontable_handsontable)
-[![FOSSA status](https://app.fossa.io/api/projects/git%2Bgithub.com%2Fhandsontable%2Fhandsontable.svg?type=shield)](https://app.fossa.io/projects/git%2Bgithub.com%2Fhandsontable%2Fhandsontable?ref=badge_shield)
+[![FOSSA status](https://app.fossa.com/api/projects/custom%2B249%2Fgithub.com%2Fhandsontable%2Fhandsontable.svg?type=shield)](https://app.fossa.com/projects/custom%2B249%2Fgithub.com%2Fhandsontable%2Fhandsontable?ref=badge_shield)
 
   <br>
 
@@ -47,19 +47,26 @@
 &nbsp;&nbsp;✅&nbsp; [Keyboard shortcuts](https://handsontable.com/docs/react-data-grid/keyboard-shortcuts/) <br>
 &nbsp;&nbsp;✅&nbsp; [Sorting data](https://handsontable.com/docs/react-data-grid/rows-sorting/) <br>
 &nbsp;&nbsp;✅&nbsp; [Filtering data](https://handsontable.com/docs/react-data-grid/column-filter/) <br>
-&nbsp;&nbsp;✅&nbsp; [400 built-in formulas](https://handsontable.com/docs/react-data-grid/formula-calculation/) <br>
+&nbsp;&nbsp;✅&nbsp; [400+ built-in formulas](https://handsontable.com/docs/react-data-grid/formula-calculation/) <br>
+&nbsp;&nbsp;✅&nbsp; [Formula bar and builder](https://handsontable.com/docs/react-data-grid/formula-builder/) <br>
+&nbsp;&nbsp;✅&nbsp; [Multiple sheets](https://handsontable.com/docs/react-data-grid/sheets-bar/) <br>
 &nbsp;&nbsp;✅&nbsp; [Configurable selection](https://handsontable.com/docs/react-data-grid/selection/) <br>
+&nbsp;&nbsp;✅&nbsp; [Row selection with checkboxes](https://handsontable.com/docs/react-data-grid/row-selection/) <br>
 &nbsp;&nbsp;✅&nbsp; [Data validation](https://handsontable.com/docs/react-data-grid/cell-validator/) <br>
 &nbsp;&nbsp;✅&nbsp; [Conditional formatting](https://handsontable.com/docs/react-data-grid/conditional-formatting/) <br>
 &nbsp;&nbsp;✅&nbsp; [Merged cells](https://handsontable.com/docs/react-data-grid/merge-cells/) <br>
-&nbsp;&nbsp;✅&nbsp; [Pinned/frozen columns](https://handsontable.com/docs/react-data-grid/column-freezing/) <br>
+&nbsp;&nbsp;✅&nbsp; [Frozen rows and columns, adjustable by drag](https://handsontable.com/docs/react-data-grid/column-freezing/) <br>
 &nbsp;&nbsp;✅&nbsp; [Hiding columns](https://handsontable.com/docs/react-data-grid/column-hiding/) <br>
 &nbsp;&nbsp;✅&nbsp; [Right-click context menu](https://handsontable.com/docs/react-data-grid/context-menu/) <br>
+&nbsp;&nbsp;✅&nbsp; [Undo and redo](https://handsontable.com/docs/react-data-grid/undo-redo/) <br>
+&nbsp;&nbsp;✅&nbsp; [Clickable links](https://handsontable.com/docs/react-data-grid/clickable-links/) <br>
 &nbsp;&nbsp;✅&nbsp; [Row pagination](https://handsontable.com/docs/react-data-grid/rows-pagination/) <br>
 &nbsp;&nbsp;✅&nbsp; [Server-side data](https://handsontable.com/docs/react-data-grid/server-side-data/) <br>
+&nbsp;&nbsp;✅&nbsp; [Async cell values](https://handsontable.com/docs/react-data-grid/async-values/) <br>
 &nbsp;&nbsp;✅&nbsp; [Notifications](https://handsontable.com/docs/react-data-grid/notification/) <br>
-&nbsp;&nbsp;✅&nbsp; [Export to Excel](https://handsontable.com/docs/react-data-grid/export-to-excel/) <br>
-&nbsp;&nbsp;✅&nbsp; [Date and time editing](https://handsontable.com/docs/react-data-grid/cell-type/) <br>
+&nbsp;&nbsp;✅&nbsp; [Import and export Excel (XLSX)](https://handsontable.com/docs/react-data-grid/import-and-export/) <br>
+&nbsp;&nbsp;✅&nbsp; [Save and restore view state](https://handsontable.com/docs/react-data-grid/view-state/) <br>
+&nbsp;&nbsp;✅&nbsp; [Date and time editing](https://handsontable.com/docs/react-data-grid/date-cell-type/) <br>
 &nbsp;&nbsp;✅&nbsp; [Shadow DOM / Web Components support](https://handsontable.com/docs/react-data-grid/shadow-dom/) <br>
 
 <div id="installation">
@@ -173,7 +180,7 @@ Handsontable DataGrid is a data grid component written in JavaScript, not a spre
 ### Spreadsheet-like features in Handsontable:
 
 - Keyboard shortcuts compliant with either Google Sheets or Excel
-- 400 spreadsheet formulas via native integration with [HyperFormula](https://github.com/handsontable/hyperformula)
+- 400+ spreadsheet formulas via native integration with [HyperFormula](https://github.com/handsontable/hyperformula)
 - Keyboard navigation across headers that can be disabled, making only cells navigable
 - TAB navigation across cells that can be disabled
 - Built-in undo-redo functionality
@@ -226,7 +233,7 @@ Non-commercial projects, such as teaching or academic research, may qualify for 
 
 Pass your license key in the `licenseKey` option. The examples above leave that line commented out: uncomment it and add your key.
 
-To evaluate Handsontable, [get a trial key](https://handsontable.com/pricing/). During the trial, the grid shows the Handsontable badge and a "Powered by Handsontable DataGrid" bar below the table, and the console warns how many days remain. After the trial expires, the grid shows an expiration message and the console reports an error. When the grace period stored in the key also passes, a blocking screen replaces the grid. See [Trial keys](https://handsontable.com/docs/react-data-grid/license-key/#trial-keys) for details.
+To evaluate Handsontable, [get a trial key](https://handsontable.com/pricing/). During the trial, the grid shows the Handsontable badge, plus a "Powered by Handsontable DataGrid" bar below the table when the key's terms ask for it, and the console warns how many days remain. After the trial expires, the grid shows an expiration message and the console reports an error. When the grace period stored in the key also passes, a blocking screen replaces the grid. See [Trial keys](https://handsontable.com/docs/react-data-grid/license-key/#trial-keys) for details.
 
 For non-commercial use, [contact our sales team](https://handsontable.com/contact/) to apply for a free license.
 

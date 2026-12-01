@@ -12,7 +12,8 @@ import {
 } from '../../../../helpers/dom/element';
 import {
   A11Y_ROW,
-  A11Y_ROWINDEX
+  A11Y_ROWINDEX,
+  rebuildAccessibilityObject
 } from '../../../../helpers/a11y';
 import { dropRowGroupRole, dropRowRole, giveRowGroupRole } from './ariaAttributes';
 import { isGridRowOfTable } from '../overlay/ariaCells';
@@ -62,6 +63,12 @@ export class RowsRenderer extends BaseRenderer {
   #lastEpoch = 0;
 
   /**
+   * The number of column header rows the rows' `aria-rowindex` was counted from on the last draw, `null` before
+   * the first one and for a grid that writes no ARIA.
+   */
+  #lastColumnHeadersCount: number | null = null;
+
+  /**
    * Creates a new RowsRenderer instance.
    *
    * @param {HTMLElement} rootNode - The root node (TBODY element) for managing TR elements.
@@ -87,6 +94,32 @@ export class RowsRenderer extends BaseRenderer {
   }
 
   /**
+   * Tells whether the number of column header rows changed since the last draw that painted rows. The first draw,
+   * a draw with no rows (the change waits for the draw that shows them), and a grid that writes no ARIA, answer
+   * `false`.
+   *
+   * @returns {boolean}
+   */
+  #hasColumnHeadersCountChanged(): boolean {
+    if (!this.table.isAriaEnabled()) {
+      this.#lastColumnHeadersCount = null;
+
+      return false;
+    }
+
+    if (this.table.rowsToRender === 0) {
+      return false;
+    }
+
+    const { columnHeadersCount } = this.table;
+    const hasChanged = this.#lastColumnHeadersCount !== null && this.#lastColumnHeadersCount !== columnHeadersCount;
+
+    this.#lastColumnHeadersCount = columnHeadersCount;
+
+    return hasChanged;
+  }
+
+  /**
    * Renders the cells.
    */
   render() {
@@ -108,6 +141,9 @@ export class RowsRenderer extends BaseRenderer {
     const treeLayout = ariaEnabled ? this.table.getAriaTreeLayout() : null;
     let gridRows = 0;
 
+    // A reader keeps the position it learned for a row. When the column headers that shift every row's index
+    // appear or go, each row gets a new accessibility object, once, so the reader counts again.
+    const rebuildAllRows = this.#hasColumnHeadersCountChanged();
     const nextOffset = rowsToRender > 0 ? this.table.renderedRowToSource(0) : 0;
     const focusedElement = this.#recycleRows(nextOffset, rowsToRender);
 
@@ -140,6 +176,10 @@ export class RowsRenderer extends BaseRenderer {
 
         this.#syncRowRole(TR, sourceRowIndex, isGridRow);
         gridRows += isGridRow ? 1 : 0;
+
+        if (isGridRow && rebuildAllRows) {
+          rebuildAccessibilityObject(TR);
+        }
       }
 
       if ((sourceRowIndex + 1) % 2 === 0) {

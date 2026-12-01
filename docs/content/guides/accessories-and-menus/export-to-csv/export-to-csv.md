@@ -154,6 +154,8 @@ A spreadsheet application reads a CSV cell that starts with `=`, `+`, `-`, or `@
 
 You can export the grid as a file, a Blob, or a string, choose what the file holds, and keep user-provided values from running as formulas.
 
+A CSV file also helps keyboard and screen reader users who need to read or compare many cells at once: they can open it in a tool they already use with their assistive technology. See [Work with many cells at once](@/guides/accessibility/accessibility/accessibility.md#work-with-many-cells-at-once).
+
 ## Options
 
 Pass these options as the second argument of any export method.
@@ -246,6 +248,7 @@ Get the plugin from the `hotInstance` of your `HotTable` template ref: `hotRef.v
 
 <div class="boxes-list">
 
+- [Accessibility](@/guides/accessibility/accessibility/accessibility.md)
 - [Export to Excel](@/guides/accessories-and-menus/export-to-excel/export-to-excel.md)
 - [Import from Excel](@/guides/accessories-and-menus/import-from-excel/import-from-excel.md)
 - [XLSX engines](@/guides/accessories-and-menus/xlsx-engine/xlsx-engine.md)

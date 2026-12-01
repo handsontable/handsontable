@@ -180,6 +180,17 @@ describe.each([
     expect(Array.from(rootNode.children, row => row.getAttribute('role'))).toEqual(['row', 'row']);
   });
 
+  it('is set for rows that hold columns and no row header', () => {
+    // `rowHeaders: false`: the most common shape of a grid.
+    const { rootNode, draw } = createSection();
+
+    draw(2, true, 3, 0);
+
+    expect(rootNode.getAttribute('role')).toBe('rowgroup');
+    expect(Array.from(rootNode.children, row => row.getAttribute('role'))).toEqual(['row', 'row']);
+    expect(Array.from(rootNode.children, row => row.hasAttribute('aria-rowindex'))).toEqual([true, true]);
+  });
+
   it('writes nothing when the grid writes no accessibility attributes', () => {
     const { rootNode, draw } = createSection();
 

@@ -1,8 +1,8 @@
 # grid
-- treegrid
-  - rowgroup
-    - row "Select whole grid Company name Country Name Sell date Order ID In stock Qty"
-      - gridcell "Select whole grid"
+- treegrid:
+  - rowgroup:
+    - row "Company name Country Name Sell date Order ID In stock Qty":
+      - gridcell
       - columnheader "Company name"
       - columnheader "Country"
       - columnheader "Name"
@@ -10,9 +10,12 @@
       - columnheader "Order ID"
       - columnheader "In stock"
       - columnheader "Qty"
-- group "No data available There’s nothing to display yet."
+  - rowgroup:
+    - row:
+      - gridcell
+- group "No data available There’s nothing to display yet.":
   - heading "No data available" [level=2]
-  - paragraph
+  - paragraph: There’s nothing to display yet.
 # portal
 - status
 - status

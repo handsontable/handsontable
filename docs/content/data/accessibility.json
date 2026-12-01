@@ -146,12 +146,6 @@
       "reportRef": null
     },
     {
-      "id": "focus-not-returned",
-      "text": "When Escape closes a cell editor, a menu, or the comment editor, the focus does not return to the cell, so a screen reader does not announce where the focus is.",
-      "criteria": ["2.4.3"],
-      "reportRef": null
-    },
-    {
       "id": "list-options-not-announced",
       "text": "The autocomplete and dropdown editors do not announce the option that the arrow keys reach.",
       "criteria": ["4.1.2"],
@@ -171,7 +165,7 @@
     },
     {
       "id": "pointer-cancellation",
-      "text": "Some controls, such as sortable column headers, sheet tabs, and the buttons that collapse groups, act when the pointer is pressed or after it leaves the control.",
+      "text": "The formula suggestion list inserts an item when the pointer is pressed. The arrows of autocomplete, dropdown, and multiselect cells open their list on the press.",
       "criteria": ["2.5.2"],
       "reportRef": null
     },

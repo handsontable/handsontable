@@ -13,6 +13,7 @@ const dictionary = {
   [C.OK]: 'OK',
   [C.CANCEL]: 'Annuleren',
 
+  [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Geen opties beschikbaar',
   [C.CONTEXTMENU_LABEL]: 'Contextmenu',
   [C.DROPDOWNMENU_LABEL]: 'Kolommenu',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Rij boven invoegen',
@@ -147,6 +148,9 @@ const dictionary = {
   [C.SHEETS_BAR_SHEET_MOVED]: 'Blad [name] verplaatst naar positie [position] van [count]',
   [C.SHEETS_BAR_DEFAULT_SHEET_NAME]: 'Blad',
 
+  [C.CHECKBOX_CHECKED]: 'Aangevinkt',
+  [C.CHECKBOX_UNCHECKED]: 'Uitgevinkt',
+
   [C.LOADING_TITLE]: 'Laden...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Sluiten',
 
@@ -157,6 +161,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'Filters resetten',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'Gegevens laden',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'Even geduld.',
+  [C.EMPTY_DATA_STATE_LOADED]: 'Gegevens geladen',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'Gegevens konden niet worden geladen',
   [C.DATA_PROVIDER_ERRORS_CREATE]: 'Rijen konden niet worden aangemaakt',
@@ -179,6 +184,20 @@ const dictionary = {
   [C.FREEZE_BAR_ROWS_BOTTOM]: 'Vastgezette rijen onderaan',
   [C.FREEZE_BAR_COLUMNS_START]: 'Vastgezette kolommen aan het begin',
   [C.FREEZE_BAR_COLUMNS_END]: 'Vastgezette kolommen aan het einde',
+  [C.ARMED_PICK_STARTED]: 'Klik of tik op het doel om te voltooien. Druk op Escape om te annuleren.',
+  [C.ARMED_PICK_CANCELED]: 'Geannuleerd.',
+  [C.MANUAL_RESIZE_COLUMN_STARTED]:
+    'Kolombreedte wijzigen. Gebruik de pijltoetsen links en rechts om de breedte te wijzigen, ' +
+    'Enter om toe te passen, ' +
+    'Escape om te annuleren.',
+  [C.MANUAL_RESIZE_ROW_STARTED]:
+    'Rijhoogte wijzigen. Gebruik de pijltoetsen omhoog en omlaag om de hoogte te wijzigen, Enter om toe te passen, ' +
+    'Escape om te annuleren.',
+  [C.MANUAL_RESIZE_COMMENT_STARTED]:
+    'Grootte van het opmerkingenvak wijzigen. Gebruik de pijltoetsen om de grootte te wijzigen, Enter om toe te ' +
+    'passen, Escape om te annuleren.',
+  [C.MANUAL_RESIZE_WIDTH]: 'Breedte: [size] pixels',
+  [C.MANUAL_RESIZE_HEIGHT]: 'Hoogte: [size] pixels',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Rij [label] uitgevouwen, getoonde uitgevouwen rijen: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Rij [label] samengevouwen',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Niveau [level], [position] van [setSize]',
@@ -194,6 +213,8 @@ const dictionary = {
   [C.COLUMN_SORTING_ANNOUNCEMENT_ASCENDING]: 'Gesorteerd op [label], oplopend',
   [C.COLUMN_SORTING_ANNOUNCEMENT_DESCENDING]: 'Gesorteerd op [label], aflopend',
   [C.COLUMN_SORTING_ANNOUNCEMENT_REMOVED]: 'Sortering verwijderd van [label]',
+  [C.COLUMN_SORTING_ANNOUNCEMENT_ASCENDING_PRIORITY]: 'Gesorteerd op [label], oplopend, sorteerprioriteit [order]',
+  [C.COLUMN_SORTING_ANNOUNCEMENT_DESCENDING_PRIORITY]: 'Gesorteerd op [label], aflopend, sorteerprioriteit [order]',
   [C.SELECTION_ANNOUNCEMENT_RANGE]:
     'Selectie van kolom [startColumn], rij [startRow] tot kolom [endColumn], rij [endRow]',
   [C.SELECTION_ANNOUNCEMENT_ALL]: 'Alle cellen geselecteerd',
@@ -228,6 +249,7 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Fout in [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'Nog [count] cel bevat nu een fout.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'Nog [count] cellen bevatten nu fouten.',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Bereik gestart. Klik waar het bereik eindigt.',
   [C.EDITOR_INPUT_LABEL]: '[column], rij [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Opmerking bij [column], rij [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',

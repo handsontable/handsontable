@@ -82,7 +82,8 @@ moves focus" is a decision; a missing line is not.
 - **A change without a focus move is announced** through `announce()` from
   `src/utils/a11yAnnouncer.ts`. It defaults to `'assertive'`, so a status message passes `'polite'`
   explicitly, as nested rows do for a row expanded or collapsed. `assertive` is for errors only,
-  and one user action makes one announcement. Pagination, the sheets bar and row selection announce
+  and one user action makes one announcement. A newer `announce()` into the same region within its
+  100 ms replaces the pending message, so the earlier one is never written. Pagination, the sheets bar and row selection announce
   assertively today: a known gap, not the model to copy.
 - **Core announces every user selection politely** (`src/core/selectionAnnouncer/`): a range, whole
   columns or rows, all cells, or a Ctrl/Cmd-added layer, 200 ms after the last key press or the
@@ -112,6 +113,8 @@ moves focus" is a decision; a missing line is not.
 4. A finding the PR caused is fixed in the PR, never baselined to quiet the check. Only a finding
    that already existed and a new page exposes gets an entry, under an issue (`tests/AGENTS.md`,
    "Baselining a finding, and fixing one").
+   Exception: the issue names its fix task in `tracker`, and the accessibility lead adds the
+   `a11y-exception-approved` label by hand, never an agent. Any other own entry turns the check red.
 
 ## References
 

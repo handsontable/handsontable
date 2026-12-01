@@ -145,6 +145,9 @@ const dictionary = {
   [C.SHEETS_BAR_SHEET_MOVED]: 'Lapa [name] pārvietota uz [position]. vietu no [count]',
   [C.SHEETS_BAR_DEFAULT_SHEET_NAME]: 'Lapa',
 
+  [C.CHECKBOX_CHECKED]: 'Atzīmēts',
+  [C.CHECKBOX_UNCHECKED]: 'Nav atzīmēts',
+
   [C.LOADING_TITLE]: 'Ielādē...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Aizvērt',
 
@@ -155,6 +158,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'Atiestatīt filtrus',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'Ielādē datus',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'Lūdzu, uzgaidiet.',
+  [C.EMPTY_DATA_STATE_LOADED]: 'Dati ielādēti',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'Nevarēja ielādēt datus',
   [C.DATA_PROVIDER_ERRORS_CREATE]: 'Nevarēja izveidot rindas',
@@ -177,6 +181,17 @@ const dictionary = {
   [C.FREEZE_BAR_ROWS_BOTTOM]: 'Nofiksētās rindas apakšā',
   [C.FREEZE_BAR_COLUMNS_START]: 'Nofiksētās kolonnas sākumā',
   [C.FREEZE_BAR_COLUMNS_END]: 'Nofiksētās kolonnas beigās',
+  [C.ARMED_PICK_STARTED]: 'Noklikšķiniet vai pieskarieties mērķim, lai pabeigtu. Nospiediet Escape, lai atceltu.',
+  [C.ARMED_PICK_CANCELED]: 'Atcelts.',
+  [C.MANUAL_RESIZE_COLUMN_STARTED]:
+    'Kolonnas platuma maiņa. Platumu maina ar kreiso un labo bultiņu taustiņiem, Enter to lieto, Escape atceļ.',
+  [C.MANUAL_RESIZE_ROW_STARTED]:
+    'Rindas augstuma maiņa. Augstumu maina ar augšupvērsto un lejupvērsto bultiņu taustiņiem, Enter to lieto, Escape ' +
+    'atceļ.',
+  [C.MANUAL_RESIZE_COMMENT_STARTED]:
+    'Komentāra lodziņa izmēra maiņa. Izmēru maina ar bultiņu taustiņiem, Enter to lieto, Escape atceļ.',
+  [C.MANUAL_RESIZE_WIDTH]: 'Platums: [size] pikseļi',
+  [C.MANUAL_RESIZE_HEIGHT]: 'Augstums: [size] pikseļi',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Izvērsta rinda [label], parādītās izvērstās rindas: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Sakļauta rinda [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Līmenis [level], [position] no [setSize]',
@@ -192,6 +207,10 @@ const dictionary = {
   [C.COLUMN_SORTING_ANNOUNCEMENT_ASCENDING]: 'Kārtots pēc [label], augošā secībā',
   [C.COLUMN_SORTING_ANNOUNCEMENT_DESCENDING]: 'Kārtots pēc [label], dilstošā secībā',
   [C.COLUMN_SORTING_ANNOUNCEMENT_REMOVED]: 'Kārtošana noņemta no [label]',
+  [C.COLUMN_SORTING_ANNOUNCEMENT_ASCENDING_PRIORITY]:
+    'Kārtots pēc [label], augošā secībā, kārtošanas prioritāte [order]',
+  [C.COLUMN_SORTING_ANNOUNCEMENT_DESCENDING_PRIORITY]:
+    'Kārtots pēc [label], dilstošā secībā, kārtošanas prioritāte [order]',
   [C.SELECTION_ANNOUNCEMENT_RANGE]:
     'Atlasīts no kolonnas [startColumn], rindas [startRow] līdz kolonnai [endColumn], rindai [endRow]',
   [C.SELECTION_ANNOUNCEMENT_ALL]: 'Atlasītas visas šūnas',
@@ -227,6 +246,7 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Kļūda šūnā [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'Vēl [count] šūnā tagad ir kļūda.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'Citu šūnu ar kļūdām skaits: [count].',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Diapazons sākts. Noklikšķiniet tur, kur diapazons beidzas.',
   [C.EDITOR_INPUT_LABEL]: '[column], [row]. rinda',
   [C.COMMENTS_EDITOR_LABEL]: 'Komentārs: [column], [row]. rinda',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',

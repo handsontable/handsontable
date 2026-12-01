@@ -130,6 +130,86 @@ Browsers in the last audit: {{$a11y.browsers.sentence}}.
 
 {{$a11y.notes.automation}}
 
+## Name and describe the grid
+
+A screen reader reads the name of the grid when the focus enters it. Without a name, it reads only the role, so give each grid a name that says what data it holds. Pick one of these options:
+
+- [`ariaLabelledby`](@/api/options.md#arialabelledby): the `id` of a visible heading or another element that names the grid. Use it when the page already shows a title for the grid.
+- [`ariaLabel`](@/api/options.md#arialabel): the name as text. Use it when the page shows no title for the grid.
+
+To add a longer description, such as instructions or a note about the data, set [`ariaDescribedby`](@/api/options.md#ariadescribedby) to the `id` of the element that holds it. A screen reader reads the description after the name.
+
+::: only-for javascript
+
+```html
+<h2 id="sales-title">Quarterly sales</h2>
+<p id="sales-help">Amounts in US dollars. Press Enter to edit a cell.</p>
+<div id="example"></div>
+```
+
+```js
+const hot = new Handsontable(container, {
+  ariaLabelledby: 'sales-title',
+  ariaDescribedby: 'sales-help',
+});
+```
+
+:::
+
+::: only-for react
+
+```jsx
+<h2 id="sales-title">Quarterly sales</h2>
+<p id="sales-help">Amounts in US dollars. Press Enter to edit a cell.</p>
+<HotTable
+  ariaLabelledby="sales-title"
+  ariaDescribedby="sales-help"
+/>
+```
+
+:::
+
+::: only-for angular
+
+```ts
+import {GridSettings, HotTableModule} from '@handsontable/angular-wrapper';
+
+const configurationOptions: GridSettings = {
+  ariaLabelledby: 'sales-title',
+  ariaDescribedby: 'sales-help',
+};
+```
+
+```html
+<h2 id="sales-title">Quarterly sales</h2>
+<p id="sales-help">Amounts in US dollars. Press Enter to edit a cell.</p>
+<hot-table [settings]="configurationOptions"></hot-table>
+```
+
+:::
+
+::: only-for vue
+
+```ts
+const hotSettings = ref({
+  ariaLabelledby: 'sales-title',
+  ariaDescribedby: 'sales-help',
+});
+```
+
+```html
+<h2 id="sales-title">Quarterly sales</h2>
+<p id="sales-help">Amounts in US dollars. Press Enter to edit a cell.</p>
+<HotTable :settings="hotSettings" />
+```
+
+:::
+
+- Handsontable writes the options to the `aria-label`, `aria-labelledby`, and `aria-describedby` attributes of the grid's root element.
+- The options work only while the [`ariaTags`](@/api/options.md#ariatags) option is `true`, which is its default.
+- You can change them with [`updateSettings()`](@/api/core.md#updatesettings). An empty string removes the attribute.
+- Handsontable removes only an attribute it wrote. An attribute that your own code wrote on the grid's root element stays.
+
 ## Cell descriptions for screen readers
 
 A screen reader reads the value of the cell it moves onto. Some cells hold more than a value, and the focus stays on the cell, so Handsontable gives the cell an accessible description that a screen reader reads together with the value and the column header. Where the description falls in the announcement depends on the screen reader:
@@ -137,7 +217,7 @@ A screen reader reads the value of the cell it moves onto. Some cells hold more 
 | The cell is | Its description reads |
 | --- | --- |
 | [Read-only](@/guides/cell-features/read-only-cells/read-only-cells.md) | `read only` |
-| A [link](@/guides/cell-features/clickable-links/clickable-links.md), made by `autoLink` or a `HYPERLINK` formula | `link` |
+| A link, made by `autoLink` or a `HYPERLINK` formula (see [Clickable links](@/guides/cell-features/clickable-links/clickable-links.md)) | `link` |
 | A [merged](@/guides/cell-features/merge-cells/merge-cells.md) block | `merged through row 4 column 3` |
 
 A cell that has several of these reads them in the order of the table, separated by commas. A [formula cell](@/guides/formulas/formula-calculation/formula-calculation.md#formula-cells-and-screen-readers) adds its formula to its name, so a read-only formula reads `3 Formula: =SUM(A1:B1)` and is described as `read only`.
@@ -148,6 +228,17 @@ A cell that has several of these reads them in the order of the table, separated
 - A frozen cell is in the DOM twice, in the grid and in its overlay, so a screen reader can read it twice, the way it reads the value.
 - A screen reader that already says `link` for an anchor in the cell says it twice.
 - Each phrase is translated with the grid [language](@/guides/internationalization/language/language.md). To change one, register a dictionary with the `CellDescription:readOnly`, `CellDescription:link`, or `CellDescription:merged` key. The `CellDescription:merged` phrase uses the `[row]` and `[column]` placeholders.
+
+## Work with many cells at once
+
+A user selects a range with <kbd>**Shift**</kbd> and the arrow keys, and a screen reader announces it, for example `Selection from column A, row 1 to column C, row 3`. Reading, comparing, or checking many values one cell at a time still takes a long time with a screen reader. For these tasks, let your users export the data to CSV. They can open the file in a tool they already use with their assistive technology, such as a spreadsheet application or a text editor.
+
+You can offer the export in two ways:
+
+- To export the whole grid, add a native `<button>` with a visible label, such as **Download CSV**, outside the grid, so users reach it with <kbd>**Tab**</kbd>. Its click handler calls the `downloadFile('csv', options)` method of the [`ExportFile`](@/api/exportFile.md) plugin. Do not read the selection in that handler: the grid clears it when the focus leaves the grid. See [Export to CSV](@/guides/accessories-and-menus/export-to-csv/export-to-csv.md) for examples and every option.
+- To export the selected cells, turn on the [context menu](@/guides/accessories-and-menus/context-menu/context-menu.md) and set `exportFile: true` to add the **Export** item. With a custom `contextMenu` item list, include `'export_file'`. A user selects a range, opens the context menu (see [Context menu keyboard shortcuts](@/guides/navigation/keyboard-shortcuts/keyboard-shortcuts.md#context-menu-keyboard-shortcuts)), and chooses **Export** > **To CSV**. The export covers the selected range, or the last one when there are several, or the whole grid when a single cell is selected. See [Export to Excel](@/guides/accessories-and-menus/export-to-excel/export-to-excel.md#context-menu). Some screen readers announce the context menu as a table (see [Known limitations](#known-limitations)), so offer the button as well.
+
+A spreadsheet application can run a value that starts with `=`, `+`, `-`, or `@` as a formula. If the data comes from other people, see [Prevent CSV injection](@/guides/accessories-and-menus/export-to-csv/export-to-csv.md#prevent-csv-injection).
 
 ## Accessible data grid demo
 
@@ -320,7 +411,7 @@ The {{$a11y.report.link}} lists the ones that carry a reference and a success cr
 
 ## Result
 
-Your grid now supports keyboard navigation and carries ARIA attributes on its interactive elements. Screen readers announce the focused cell, a sort that a user makes, and a range, whole columns or rows, or every cell that a user selects. Some screen readers announce the menus as a table (see [Known limitations](#known-limitations)).
+Your grid now supports keyboard navigation and carries ARIA attributes on its interactive elements. Screen readers announce the focused cell, a sort that a user makes, and a range, whole columns or rows, or every cell that a user selects. For tasks that span many cells, you can let your users export the data to CSV. Some screen readers announce the menus as a table (see [Known limitations](#known-limitations)).
 
 ## API reference
 
@@ -330,6 +421,10 @@ For the list of [options](@/guides/configuration/configuration-options/configura
 
 <div class="boxes-list">
 
+- [`ariaDescribedby`](@/api/options.md#ariadescribedby)
+- [`ariaLabel`](@/api/options.md#arialabel)
+- [`ariaLabelledby`](@/api/options.md#arialabelledby)
+- [`ariaTags`](@/api/options.md#ariatags)
 - [`autoWrapCol`](@/api/options.md#autowrapcol)
 - [`autoWrapRow`](@/api/options.md#autowraprow)
 - [`enterBeginsEditing`](@/api/options.md#enterbeginsediting)
