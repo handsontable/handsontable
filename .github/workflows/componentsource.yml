@@ -11,7 +11,7 @@ on:
     workflows: ['Publish']
     types: [completed]
     # DELIBERATELY UNFILTERED. A `Publish` run's `head_branch` is a BRANCH for RC
-    # pushes (`release/18.0.0`) but the TAG for release events (`18.0.0`), and the
+    # dispatches (`release/18.0.0`) but the TAG for release events (`18.0.0`), and the
     # old `branches: ['release/**']` allow-list therefore never matched a stable
     # release — the deliverable was silently skipped for every official version
     # (DEV-1968). Whether a `branches`/`branches-ignore` filter passes a
@@ -19,10 +19,11 @@ on:
     # `workflow_run` is not supported), so ANY filter here risks re-creating that
     # exact silent miss. Gating lives in the job's `if` instead, where the rules
     # are explicit and testable. Excluding develop was already redundant:
-    # publish.yml's `push` trigger covers release/** only and `release` is
-    # tag-based, so a develop `head_branch` can only arrive as `workflow_run`
-    # (the chained `experimental` publish) or `workflow_dispatch` — and neither
-    # passes either arm of that `if`. Cost is a handful of instantly-skipped
+    # `release` is tag-based, so a develop `head_branch` can only arrive as
+    # `workflow_run` (the chained `experimental` publish) or as a
+    # `workflow_dispatch` (the on-demand `experimental` publish) — and neither
+    # passes either arm of that `if`, because the dispatch arm also needs a
+    # release/ branch. Cost is a handful of instantly-skipped
     # runs; the benefit is that a release can no longer be missed by a filter
     # whose behavior on tags is unspecified.
   workflow_dispatch:
@@ -48,13 +49,14 @@ jobs:
     runs-on: ubuntu-26.04
     # A manual dispatch always runs. An automatic run needs a green `Publish`
     # run that actually pushed a customer-facing version to npm: a `release`
-    # event (stable release, or the first RC) or a push to a release branch
-    # (every later RC).
+    # event (stable release, or the first RC) or a manual dispatch on a release
+    # branch (every later RC; a dispatch that cut nothing uploads no packs and
+    # is dropped by the version step below).
     if: |
       github.event_name == 'workflow_dispatch' || (
         github.event.workflow_run.conclusion == 'success' && (
           github.event.workflow_run.event == 'release' || (
-            github.event.workflow_run.event == 'push' &&
+            github.event.workflow_run.event == 'workflow_dispatch' &&
             startsWith(github.event.workflow_run.head_branch, 'release/')
           )
         )
@@ -97,9 +99,9 @@ jobs:
             #     every release line, and can lag the publish that just happened.
             #   * the highest `<line>-rcN` git tag is written in `rc-build`,
             #     which is BEFORE the `approvers` environment gate on
-            #     `rc-publish`; publish.yml has no concurrency group, so a later
-            #     push can tag rcN+1 while rcN still awaits approval, and
-            #     "highest" would then name another run's candidate.
+            #     `rc-publish`; a run whose publish is rejected or fails leaves
+            #     its rcN tag behind, and "highest" would then name a candidate
+            #     that never reached npm.
             VERSIONS="$(gh api "repos/${GH_REPO}/actions/runs/${TRIGGER_RUN_ID}/artifacts" \
               --paginate --jq '.artifacts[].name' \
               | sed -n 's/^npm_packs_//p' | sort -u)"
@@ -177,6 +179,8 @@ jobs:
 
           printf '%s\n' "Handsontable documentation for the following ${HOT_VERSION} version of the software can be found online at https://handsontable.com/docs/" > "$DOCS/documentation.txt"
 
+          printf '%s\n' "The example in the example folder needs a Handsontable license key. Without one, a blocking license message covers the grid. Open example/index.html, uncomment the licenseKey line, and add your key. Get a key at https://handsontable.com/pricing/" >> "$DOCS/documentation.txt"
+
           printf '%s\n' "Release notes (changelog) for the following ${HOT_VERSION} version of the software can be found online at https://handsontable.com/docs/javascript-data-grid/changelog/" > "$DOCS/release notes.txt"
 
           cat > "$EX/index.html" <<'HTML'
@@ -198,13 +202,15 @@ jobs:
               ['2019', 30, 15, 12, 13]
             ];
 
+            // The grid needs a license key. Without one, a blocking license message covers it.
             const container = document.querySelector('#handsontable');
             const hot = new Handsontable(container, {
               data: data,
               rowHeaders: true,
               colHeaders: true,
               filters: true,
-              dropdownMenu: true
+              dropdownMenu: true,
+              // licenseKey: 'your-license-key', // get a key at https://handsontable.com/pricing/
             });
           </script>
           </body>

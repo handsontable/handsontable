@@ -25,7 +25,7 @@
 <br>
 [![CI status](https://github.com/handsontable/handsontable/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/handsontable/handsontable/actions/workflows/test.yml?query=branch%3Amaster)
 [![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=handsontable_handsontable&metric=alert_status)](https://sonarcloud.io/dashboard?id=handsontable_handsontable)
-[![FOSSA status](https://app.fossa.io/api/projects/git%2Bgithub.com%2Fhandsontable%2Fhandsontable.svg?type=shield)](https://app.fossa.io/projects/git%2Bgithub.com%2Fhandsontable%2Fhandsontable?ref=badge_shield)
+[![FOSSA status](https://app.fossa.com/api/projects/custom%2B249%2Fgithub.com%2Fhandsontable%2Fhandsontable.svg?type=shield)](https://app.fossa.com/projects/custom%2B249%2Fgithub.com%2Fhandsontable%2Fhandsontable?ref=badge_shield)
 
   <br>
 
@@ -48,19 +48,26 @@
 &nbsp;&nbsp;✅&nbsp; [Keyboard shortcuts](https://handsontable.com/docs/keyboard-shortcuts/) <br>
 &nbsp;&nbsp;✅&nbsp; [Sorting data](https://handsontable.com/docs/rows-sorting/) <br>
 &nbsp;&nbsp;✅&nbsp; [Filtering data](https://handsontable.com/docs/column-filter/) <br>
-&nbsp;&nbsp;✅&nbsp; [400 built-in formulas](https://handsontable.com/docs/formula-calculation/) <br>
+&nbsp;&nbsp;✅&nbsp; [400+ built-in formulas](https://handsontable.com/docs/formula-calculation/) <br>
+&nbsp;&nbsp;✅&nbsp; [Formula bar and builder](https://handsontable.com/docs/javascript-data-grid/formula-builder/) <br>
+&nbsp;&nbsp;✅&nbsp; [Multiple sheets](https://handsontable.com/docs/javascript-data-grid/sheets-bar/) <br>
 &nbsp;&nbsp;✅&nbsp; [Configurable selection](https://handsontable.com/docs/selection/) <br>
+&nbsp;&nbsp;✅&nbsp; [Row selection with checkboxes](https://handsontable.com/docs/javascript-data-grid/row-selection/) <br>
 &nbsp;&nbsp;✅&nbsp; [Data validation](https://handsontable.com/docs/cell-validator/) <br>
 &nbsp;&nbsp;✅&nbsp; [Conditional formatting](https://handsontable.com/docs/conditional-formatting/) <br>
 &nbsp;&nbsp;✅&nbsp; [Merged cells](https://handsontable.com/docs/merge-cells/) <br>
-&nbsp;&nbsp;✅&nbsp; [Frozen rows and columns](https://handsontable.com/docs/column-freezing/) <br>
+&nbsp;&nbsp;✅&nbsp; [Frozen rows and columns, adjustable by drag](https://handsontable.com/docs/column-freezing/) <br>
 &nbsp;&nbsp;✅&nbsp; [Hiding rows and columns](https://handsontable.com/docs/column-hiding/) <br>
 &nbsp;&nbsp;✅&nbsp; [Right-click context menu](https://handsontable.com/docs/context-menu/) <br>
+&nbsp;&nbsp;✅&nbsp; [Undo and redo](https://handsontable.com/docs/javascript-data-grid/undo-redo/) <br>
+&nbsp;&nbsp;✅&nbsp; [Clickable links](https://handsontable.com/docs/javascript-data-grid/clickable-links/) <br>
 &nbsp;&nbsp;✅&nbsp; [Row pagination](https://handsontable.com/docs/javascript-data-grid/rows-pagination/) <br>
 &nbsp;&nbsp;✅&nbsp; [Server-side data](https://handsontable.com/docs/javascript-data-grid/server-side-data/) <br>
+&nbsp;&nbsp;✅&nbsp; [Async cell values](https://handsontable.com/docs/javascript-data-grid/async-values/) <br>
 &nbsp;&nbsp;✅&nbsp; [Notifications](https://handsontable.com/docs/javascript-data-grid/notification/) <br>
-&nbsp;&nbsp;✅&nbsp; [Export to Excel](https://handsontable.com/docs/javascript-data-grid/export-to-excel/) <br>
-&nbsp;&nbsp;✅&nbsp; [Date and time editing](https://handsontable.com/docs/javascript-data-grid/cell-type/) <br>
+&nbsp;&nbsp;✅&nbsp; [Import and export Excel (XLSX)](https://handsontable.com/docs/javascript-data-grid/import-and-export/) <br>
+&nbsp;&nbsp;✅&nbsp; [Save and restore view state](https://handsontable.com/docs/javascript-data-grid/view-state/) <br>
+&nbsp;&nbsp;✅&nbsp; [Date and time editing](https://handsontable.com/docs/javascript-data-grid/date-cell-type/) <br>
 &nbsp;&nbsp;✅&nbsp; [Shadow DOM / Web Components support](https://handsontable.com/docs/javascript-data-grid/shadow-dom/) <br>
 
 <br>
@@ -118,6 +125,8 @@ You can also use [Yarn](https://yarnpkg.com/package/handsontable), [NuGet](https
   });
 
   ```
+
+The `licenseKey` line is commented out. Without a license key, the grid shows a blocking screen, so uncomment the line and add your key. The same applies to the CDN example below. See [License Key](#-license-key).
 
 [![Static Badge](https://img.shields.io/badge/View%20live%20demo-1a42e8?style=for-the-badge)](https://demos.handsontable.com/?example=javascript)
 
@@ -182,7 +191,7 @@ You get three built-in themes out of the box:
 - classic – traditional spreadsheet look
 
 Each theme supports:
-- ️Light mode
+- Light mode
 - Dark mode
 
 <picture>
@@ -219,7 +228,7 @@ Handsontable DataGrid is a data grid component written in JavaScript, not a spre
 ### Spreadsheet-like features in Handsontable:
 
 - Keyboard shortcuts compliant with either Google Sheets or Excel
-- 400 spreadsheet formulas via native integration with [HyperFormula](https://github.com/handsontable/hyperformula)
+- 400+ spreadsheet formulas via native integration with [HyperFormula](https://github.com/handsontable/hyperformula)
 - Keyboard navigation across headers that can be disabled, making only cells navigable
 - TAB navigation across cells that can be disabled
 - Built-in undo-redo functionality
@@ -278,7 +287,7 @@ Non-commercial projects, such as teaching or academic research, may qualify for 
 
 Pass your license key in the `licenseKey` option. The examples above leave that line commented out: uncomment it and add your key.
 
-To evaluate Handsontable, [get a trial key](https://handsontable.com/pricing/). During the trial, the grid shows the Handsontable badge and a "Powered by Handsontable DataGrid" bar below the table, and the console warns how many days remain. After the trial expires, the grid shows an expiration message and the console reports an error. When the grace period stored in the key also passes, a blocking screen replaces the grid. See [Trial keys](https://handsontable.com/docs/license-key/#trial-keys) for details.
+To evaluate Handsontable, [get a trial key](https://handsontable.com/pricing/). During the trial, the grid shows the Handsontable badge, plus a "Powered by Handsontable DataGrid" bar below the table when the key's terms ask for it, and the console warns how many days remain. After the trial expires, the grid shows an expiration message and the console reports an error. When the grace period stored in the key also passes, a blocking screen replaces the grid. See [Trial keys](https://handsontable.com/docs/license-key/#trial-keys) for details.
 
 For non-commercial use, [contact our sales team](https://handsontable.com/contact/) to apply for a free license.
 

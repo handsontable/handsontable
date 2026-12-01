@@ -88,6 +88,13 @@ option, a row header) through an input laid over the header. Read this before to
   input opens, and Enter must keep sorting; F2 and the menu item still open the input. Row headers step aside
   while NestedRows is on (its Enter collapses). The shortcuts are registered `before` the editor group, and
   return `false` so the grid's own Enter does not run after them.
+- **A double-click never opens the input over an open cell editor.** A press on a header closes a cell
+  editor that saves at once, so an editor still open at the `dblclick` was kept by the presses: a
+  FormulaBuilder reference pick claims them and inserts the header, and its double-click starts a range;
+  opening the input took the focus and the keys from the formula. An editor whose async validator has not
+  answered yet is still open too (`isOpened()` covers WAITING), so a rename double-click inside that window
+  opens nothing, which also keeps a rejected value from reopening the cell editor under the input.
+  `#onRootDoubleClick` returns while `getActiveEditor()?.isOpened()`; F2 and the menu item are unaffected.
 - **The blur saves, so a close must hide the input before it moves the focus.** `#closeEditor()` clears
   `#edited` and calls `HeaderEditor#close()` (which clears its `#opened`) before `focusOnHighlightedCell()`:
   the blur that focus move fires then finds no open editor and saves nothing, so Escape stays a cancel.
