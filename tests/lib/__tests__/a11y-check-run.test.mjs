@@ -243,6 +243,12 @@ test('in block mode a new or grown classic finding fails nothing, while one on m
   assert.match(onMain.summary, /\*\*Block mode:\*\* a finding that needs action fails this check and the job\./);
   assert.match(onMain.title, /1 new \(block mode\)$/);
 
+  // A clean block run fails nothing too, but not because of a theme: it names none.
+  const clean = build(comparison(matchedAll, { mode: 'block' }));
+
+  assert.match(clean.summary, /\*\*Block mode:\*\* a finding that needs action fails this check and the job\./);
+  assert.doesNotMatch(clean.summary, /accepted theme/);
+
   const classicEntry = { page: 'grid', theme: 'classic', rule: 'color-contrast', target: 'a.ht-link', impact: 'serious', nodes: 1, issue: 'grid-roles' };
   const stale = buildCheckRun({
     comparison: { ...compareViolations({ baseline: [...ENTRIES, classicEntry], issues: ISSUES, violations: matchedAll,

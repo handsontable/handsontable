@@ -18,7 +18,7 @@
  * It is an accessibility report, so it is accessible itself: headings in order,
  * header cells, every status an icon and a word as well as a color.
  */
-import { blockingCount, entryKey, findingsByRule, headline, isSafeLink, selectorText, verdictCounts } from './a11y-baseline.mjs';
+import { acceptedOnly, blockingCount, entryKey, findingsByRule, headline, isSafeLink, selectorText, verdictCounts } from './a11y-baseline.mjs';
 import { FIXTURE_SERVER, PRODUCT_SUITE, withScannedUrls } from './a11y-suites.mjs';
 
 // The fixture server's default address, kept here for the callers that read it from the report.
@@ -183,8 +183,8 @@ ${renderAbout(run, verdict.mode, suite)}
 }
 
 /**
- * The header's mode text: warn mode, block mode with a finding that fails the job, or block mode where every finding
- * is on an accepted theme and fails nothing.
+ * The header's mode text: warn mode, block mode, or block mode where findings need action and every one is on an
+ * accepted theme, so none fails (a clean block run names no accepted theme).
  *
  * @param {object} verdict What `compareViolations()` returned.
  * @returns {string} The text.
@@ -194,9 +194,9 @@ function modeText(verdict) {
     return 'Warn mode: findings never fail the job';
   }
 
-  return blockingCount(verdict) > 0
-    ? 'Block mode: a finding that needs action fails the job'
-    : 'Block mode: no finding fails the job, because each is on an accepted theme';
+  return acceptedOnly(verdict)
+    ? 'Block mode: no finding fails the job, because each is on an accepted theme'
+    : 'Block mode: a finding that needs action fails the job';
 }
 
 /**

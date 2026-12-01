@@ -25,6 +25,7 @@ import {
   verdictCounts,
   wcagCriteria,
   workflowCommand,
+  acceptedOnly,
   acceptedTheme,
 } from '../a11y-baseline.mjs';
 import { A11Y_PAGES, stateSteps } from '../../a11y/pages.mjs';
@@ -343,6 +344,8 @@ test('the classic theme is accepted as legacy: its new and grown findings never 
   assert.deepEqual(renderAnnotations(newOne).map(line => line.split(' ')[0]), ['::warning'], 'its workflow command is a warning');
   assert.match(renderSummary(newOne), /⚠️/);
   assert.equal(headline(newOne), '1 new (block mode, none blocks: accepted theme)');
+  assert.equal(acceptedOnly(newOne), true);
+  assert.equal(acceptedOnly(compare([entry(classic)], [violation(classic)], 'block')), false, 'a clean run is not accepted-only');
   const onMain = compare([], [violation({ ...classic, theme: 'main' })], 'block');
 
   assert.equal(onMain.status, 'failed', 'the positive control: the same finding on main fails');

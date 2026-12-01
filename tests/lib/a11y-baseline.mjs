@@ -521,6 +521,17 @@ export function blockingCount(sets) {
 }
 
 /**
+ * Whether a block-mode run has findings that need action and every one of them is on an accepted theme, so it fails
+ * nothing because of the theme. A clean run (nothing needs action) is not: it names no accepted theme.
+ *
+ * @param {object} sets A verdict or a comparison: the sets of `ACTION_SETS`.
+ * @returns {boolean} The answer.
+ */
+export function acceptedOnly(sets) {
+  return ACTION_SETS.some(name => (sets[name] ?? []).length > 0) && blockingCount(sets) === 0;
+}
+
+/**
  * Sorts a run's findings against the baseline and decides the run's status in
  * the given mode.
  *
@@ -741,7 +752,7 @@ export function headline(verdict) {
   ].filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`);
 
   // A block run whose findings are all on an accepted theme fails nothing, and its headline says so.
-  const accepted = verdict.mode === 'block' && blockingCount(verdict) === 0 ? ', none blocks: accepted theme' : '';
+  const accepted = verdict.mode === 'block' && acceptedOnly(verdict) ? ', none blocks: accepted theme' : '';
 
   return `${parts.join(', ')} (${verdict.mode} mode${accepted})`;
 }

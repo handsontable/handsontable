@@ -206,4 +206,14 @@ test('in block mode the header fails only on a finding that blocks: one on an ac
   // The positive control: the same finding on main fails the job.
   assert.match(main, /<p class="headline t-fail">/);
   assert.match(main, /Block mode: a finding that needs action fails the job/);
+
+  // A clean block run names no accepted theme.
+  const scans = [scan('grid', 'main')];
+  const clean = renderHtmlReport({
+    verdict: compareViolations({ baseline: [entry()], issues: ISSUES, violations: [finding()], scanned: scans, mode: 'block' }),
+    scans, pages: PAGES, run: { generatedAt: '2026-10-20T08:00:00Z', engines: ['4.14.0'] },
+  });
+
+  assert.match(clean, /<span class="mode">Block mode: a finding that needs action fails the job<\/span>/);
+  assert.doesNotMatch(clean, /because each is on an accepted theme/);
 });

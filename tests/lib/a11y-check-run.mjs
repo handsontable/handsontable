@@ -23,7 +23,7 @@
  * `tests/scripts/a11y-check-run.mjs` reads the reporter's `comparison.json`,
  * builds the payload here, and posts it. No I/O in here.
  */
-import { ACCEPTED_THEMES, BASELINE_FILE, acceptedTheme, blockingCount, blocksRun, entryKey, escapeMarkdownText, headline, renderSummary } from './a11y-baseline.mjs';
+import { ACCEPTED_THEMES, BASELINE_FILE, acceptedOnly, acceptedTheme, blockingCount, blocksRun, entryKey, escapeMarkdownText, headline, renderSummary } from './a11y-baseline.mjs';
 import {
   AUDIT_LEDGER_COUNTING, AUDIT_WARNING_CLASSES, LEDGER_LABELS, annotationLevel, capAnnotations, ledgerCounts, ledgerLine, renderAuditLedger, renderVerdict,
   severityOfImpact, verdictOf, verdictTitle,
@@ -416,8 +416,8 @@ function guardAnnotations(guard, baseline, scan) {
 }
 
 /**
- * The check run's mode line: warn mode, block mode with a finding that fails the job, or block mode where every
- * finding is on an accepted theme and fails nothing.
+ * The check run's mode line: warn mode, block mode, or block mode where findings need action and every one is on an
+ * accepted theme, so none fails (a clean block run names no accepted theme).
  *
  * @param {object} comparison The reporter's comparison.
  * @returns {string} Markdown.
@@ -427,9 +427,9 @@ function blockModeLine(comparison) {
     return '**Warn mode:** the job never fails on a finding; this check run\'s verdict says what the scan found, and it never blocks a merge.';
   }
 
-  return blockingCount(comparison) > 0
-    ? '**Block mode:** a finding that needs action fails this check and the job.'
-    : `**Block mode:** these findings fail nothing, because each is on an accepted theme (${Object.values(ACCEPTED_THEMES).join('; ')}).`;
+  return acceptedOnly(comparison)
+    ? `**Block mode:** these findings fail nothing, because each is on an accepted theme (${Object.values(ACCEPTED_THEMES).join('; ')}).`
+    : '**Block mode:** a finding that needs action fails this check and the job.';
 }
 
 /**
