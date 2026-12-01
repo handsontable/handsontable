@@ -58,6 +58,8 @@ function createFixture(): Fixture {
       TD.textContent = state.texts.get(`${row},${column}`) ?? `${row},${column}`;
     },
     isAriaEnabled: () => state.ariaEnabled,
+    // A table on its own, outside the grid's single accessibility tree.
+    getAriaTreeLayout: () => null,
     hasColumnHeaders: () => state.columnHeadersCount > 0,
     getAriaColumnHeaderIdPrefix: () => '',
     get columnHeadersCount() {
