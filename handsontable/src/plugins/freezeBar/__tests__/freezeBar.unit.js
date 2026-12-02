@@ -490,7 +490,7 @@ describe('FreezeBar', () => {
 
       Object.defineProperty(event, 'isPrimary', { value: true });
       Object.defineProperty(event, 'pointerId', { value: 3 });
-      (type === 'pointerdown' ? bar : document).dispatchEvent(event);
+      (type === 'pointerdown' ? bar : document.documentElement).dispatchEvent(event);
     };
 
     bar.setPointerCapture = () => {
@@ -632,7 +632,7 @@ describe('FreezeBar', () => {
     // the count changes while the pointer is down, as an undo would do
     plugin.setFreezeCount('start', 3);
     after.mockClear();
-    send('pointerup', document);
+    send('pointerup', document.documentElement);
 
     expect(plugin.getFreezeCount('start')).toBe(3);
     expect(after).not.toHaveBeenCalled();
