@@ -73,7 +73,8 @@ export function createOverlaysDeps(ctx: EngineContext) {
     makeScrollbarProxiesDeps: (
       getCandidates: () => ScrollbarProxyCandidates,
       getInsets: () => ScrollbarProxyInput['insets'],
-    ) => createScrollbarProxiesDeps(ctx, getCandidates, getInsets),
+      noteVerticalWrite: () => void,
+    ) => createScrollbarProxiesDeps(ctx, getCandidates, getInsets, noteVerticalWrite),
     makeSpreaderSizeDeps: () => createSpreaderSizeDeps(ctx),
     makeScrollSyncDeps: (overlays: Overlays, stickyScroll: StickyScrollStrategy) =>
       createScrollSyncDeps(ctx, overlays, stickyScroll),
@@ -169,7 +170,7 @@ class Overlays {
    */
   rowRecyclingAllowed: boolean = false;
   /**
-   * Tells a scroll the grid can explain (an input event, or a position the engine wrote) from one the
+   * Tells a scroll the grid can explain (an input state, or a position the engine wrote) from one the
    * browser made on its own. The master draw cycle asks it when the vertical scroll position moved.
    *
    * @type {ScrollAttribution}
@@ -488,9 +489,10 @@ class Overlays {
     this.#scrollbarProxies = new ScrollbarProxies(this.#deps.makeScrollbarProxiesDeps(
       () => this.#scrollbarProxyCandidates(),
       () => this.#scrollbarProxyInsets(),
+      () => this.noteOwnVerticalScroll(),
     ));
     this.#scrollSync = new ScrollSync(this.#deps.makeScrollSyncDeps(this, this.#stickyScroll));
-    this.scrollAttribution = new ScrollAttribution(() => this.#deps.rootWindow.performance.now());
+    this.scrollAttribution = new ScrollAttribution();
     this.#nativeScrollInput = new NativeScrollInput(
       this.#deps.makeNativeScrollInputDeps(this, this.#stickyScroll, this.#resizeMonitor)
     );
@@ -968,7 +970,15 @@ class Overlays {
   }
 
   /**
-   * Tells the scroll attribution that the engine moved the vertical scroll position itself.
+   * Records the vertical scroll position as one the engine or core wrote itself. Call it right after a
+   * write that moved the grid, so the scroll that follows is not taken for the browser's own.
+   */
+  noteOwnVerticalScroll() {
+    this.scrollAttribution.noteEngineWrite(this.topOverlay.getScrollPosition());
+  }
+
+  /**
+   * Records a vertical scroll the engine made itself.
    *
    * @param {'x' | 'y'} axis The axis that was written.
    * @param {boolean} moved Whether the position changed.
@@ -976,7 +986,7 @@ class Overlays {
    */
   #noteOwnScroll(axis: 'x' | 'y', moved: boolean): boolean {
     if (moved && axis === 'y') {
-      this.scrollAttribution.noteEngineWrite();
+      this.noteOwnVerticalScroll();
     }
 
     return moved;

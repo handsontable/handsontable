@@ -28,7 +28,7 @@ function createGrid({ scrolls }) {
         wtOverlays: {
           topOverlay: { getScrollPosition: () => viewportOffset.top },
           inlineStartOverlay: { getScrollPosition: () => viewportOffset.left },
-          scrollAttribution: { noteEngineWrite: jest.fn() },
+          noteOwnVerticalScroll: jest.fn(),
         },
       },
     },
@@ -188,14 +188,14 @@ describe('scrollViewportThenWindow', () => {
   it('reports its window scroll to the engine as a scroll the grid made itself', () => {
     grid = createGrid({ scrolls: true });
 
-    const { noteEngineWrite } = grid.hot.view._wt.wtOverlays.scrollAttribution;
+    const { noteOwnVerticalScroll } = grid.hot.view._wt.wtOverlays;
 
     scrollViewportThenWindow(grid.hot, { row: 5 }, () => grid.cell);
 
-    expect(noteEngineWrite).not.toHaveBeenCalled();
+    expect(noteOwnVerticalScroll).not.toHaveBeenCalled();
 
     grid.fireAfterScroll();
 
-    expect(noteEngineWrite).toHaveBeenCalledTimes(1);
+    expect(noteOwnVerticalScroll).toHaveBeenCalledTimes(1);
   });
 });

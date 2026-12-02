@@ -142,4 +142,14 @@ describe('RowBandHold', () => {
 
     expect(draw(hold, { scrollPosition: 60, allowed: false })).toEqual({ active: false, ended: true });
   });
+
+  it('should read the cap from the instance', () => {
+    const hold = startHold();
+
+    hold.maxRows = 40;
+
+    expect(hold.resolveBand({ startRow: 0, endRow: 30 }, { startRow: 20, endRow: 34 }, 1000))
+      .toEqual({ startRow: 0, endRow: 34 + ROW_BAND_HOLD_GROW_AHEAD });
+    expect(hold.resolveBand({ startRow: 0, endRow: 38 }, { startRow: 30, endRow: 39 }, 1000)).toBe(null);
+  });
 });

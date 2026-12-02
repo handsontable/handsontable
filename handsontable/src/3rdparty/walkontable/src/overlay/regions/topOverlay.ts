@@ -156,7 +156,7 @@ export class TopOverlay extends Overlay {
     }
 
     if (result) {
-      this.deps.getWtOverlays().scrollAttribution.noteEngineWrite();
+      this.deps.getWtOverlays().noteOwnVerticalScroll();
     }
 
     return result;

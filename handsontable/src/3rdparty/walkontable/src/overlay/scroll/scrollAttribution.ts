@@ -2,68 +2,52 @@ import { isHTMLElement } from '../../../../../helpers/dom/element';
 import type EventManager from '../../../../../eventManager';
 
 /**
- * How long after an input event (a key press, a wheel step, a released pointer or touch) a scroll
- * still counts as its consequence, in milliseconds. A browser dispatches the `scroll` event on the
- * frame after the input, so the window only has to cover a few slow frames.
+ * The keys a browser scrolls a focused scroll container with when no listener cancels them.
  */
-export const INPUT_ATTRIBUTION_WINDOW = 200;
+const NATIVE_SCROLL_KEYS = new Set([
+  'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Spacebar',
+]);
 
 /**
- * How long after an attributed scroll the next scroll still counts as part of the same gesture, in
- * milliseconds. It carries a smooth scroll and a touch momentum, whose frames follow each other
- * without a new input event. A `scrollend` event ends the gesture earlier where the browser has it.
+ * What a pointer press tells the attribution.
  */
-export const SCROLL_CHAIN_WINDOW = 150;
+export interface PointerPress {
+  /**
+   * The press landed on the scroll container itself and not on its content: a native scrollbar.
+   */
+  onScroller: boolean;
+  /**
+   * The press can start the browser's autoscroll mode (the middle button).
+   */
+  startsAutoscroll: boolean;
+}
 
 /**
- * How long a scroll position the engine wrote stays attributed while no draw has consumed it, in
- * milliseconds.
- */
-export const ENGINE_WRITE_WINDOW = 500;
-
-/**
- * Tells a scroll the grid can explain (an input event or a scroll position the engine wrote) from
- * one it cannot (the browser scrolled the grid on its own, which is what a screen reader's reading
- * cursor does). Holds no DOM reference: the listeners that feed it are bound by
- * {@link bindScrollAttribution}, so the rule can be replaced or tested with a clock alone.
+ * Tells a scroll the grid can explain from one it cannot (the browser scrolled the grid on its own,
+ * which is what a screen reader's reading cursor does). It reads no clock: the verdict comes from the
+ * scroll position, from input states that have a start and an end event, and from the order of events.
+ * It holds no DOM reference either; the listeners that feed it are bound by {@link bindScrollAttribution}.
  *
- * The rule, in order:
- * - a pointer or a touch held down on the grid attributes every scroll until it is released;
- * - a scroll position the engine wrote since the last consumed scroll attributes the next one;
- * - an input event attributes a scroll that follows it within {@link INPUT_ATTRIBUTION_WINDOW};
- * - an attributed scroll attributes the scrolls that follow it within {@link SCROLL_CHAIN_WINDOW},
- *   until a `scrollend` event.
+ * A scroll is attributed when one of these holds:
+ * - the position equals the last position the engine or core wrote (the ledger). A wheel step in a grid
+ *   an element scrolls is such a write, and so is every keyboard and API scroll, and every step of a
+ *   scrollbar proxy, which the engine copies into the holder;
+ * - a pointer is held down on the grid, or a touch is on it;
+ * - the browser's autoscroll mode was started on the grid and no input has ended it;
+ * - a gesture is open: the scroll follows a released scrollbar, a lifted touch that had moved, a pointer
+ *   the browser took over for a pan, or a key the browser scrolls with itself. The gesture closes on
+ *   `scrollend`, and at the start of the next input. A browser without `scrollend` closes it only at the
+ *   start of the next input, so the scrolls in between count as the user's.
  *
  * @class ScrollAttribution
  */
 export class ScrollAttribution {
   /**
-   * The clock, in milliseconds.
+   * The last vertical scroll position the engine or core wrote, `null` once a scroll moved off it.
    *
-   * @type {Function}
+   * @type {number | null}
    */
-  readonly #now: () => number;
-
-  /**
-   * The time of the last input event.
-   *
-   * @type {number}
-   */
-  #lastInputAt = -Infinity;
-
-  /**
-   * The time of the last scroll position the engine wrote and no scroll has consumed yet.
-   *
-   * @type {number}
-   */
-  #engineWriteAt = -Infinity;
-
-  /**
-   * The time of the last scroll that was attributed, while its gesture is still open.
-   *
-   * @type {number}
-   */
-  #gestureScrollAt = -Infinity;
+  #writtenPosition: number | null = null;
 
   /**
    * Whether a pointer is held down on the grid.
@@ -73,105 +57,208 @@ export class ScrollAttribution {
   #pointerHeld = false;
 
   /**
-   * Whether a touch is held down on the grid.
+   * Whether the held pointer was pressed on the scroll container itself (a native scrollbar).
    *
    * @type {boolean}
    */
-  #touchHeld = false;
+  #pointerOnScroller = false;
 
   /**
-   * @param {Function} now The clock, in milliseconds.
+   * Whether a touch is on the grid.
+   *
+   * @type {boolean}
    */
-  constructor(now: () => number) {
-    this.#now = now;
+  #touchActive = false;
+
+  /**
+   * Whether the touch on the grid has moved.
+   *
+   * @type {boolean}
+   */
+  #touchMoved = false;
+
+  /**
+   * Whether the browser's autoscroll mode may be running.
+   *
+   * @type {boolean}
+   */
+  #autoscroll = false;
+
+  /**
+   * Whether the scrolls that follow still belong to an input that has ended.
+   *
+   * @type {boolean}
+   */
+  #gestureOpen = false;
+
+  /**
+   * The verdict the last `scroll` event got when it was dispatched, with the position it was for. A draw
+   * can run after the `scrollend` that closed the gesture the scroll belonged to, so the verdict is taken
+   * when the event arrives and kept for the draw.
+   *
+   * @type {{ position: number, attributed: boolean } | null}
+   */
+  #observedScroll: { position: number, attributed: boolean } | null = null;
+
+  /**
+   * Records a vertical scroll position the engine or core wrote and that moved the grid.
+   *
+   * @param {number} position The position, read back after the write, so a clamped write is recorded as
+   * the browser stored it.
+   */
+  noteEngineWrite(position: number) {
+    this.#writtenPosition = position;
   }
 
   /**
-   * Records an input event that can scroll the grid: a key press or a wheel step.
+   * Records a pointer pressed on the grid.
+   *
+   * @param {PointerPress} press Where the press landed and what it can start.
    */
-  noteInput() {
-    this.#lastInputAt = this.#now();
-  }
-
-  /**
-   * Records a pointer pressed on the grid (a native scrollbar drag starts this way).
-   */
-  notePointerDown() {
+  notePointerDown(press: PointerPress) {
+    this.#startInput();
     this.#pointerHeld = true;
+    this.#pointerOnScroller = press.onScroller;
+    this.#autoscroll = press.startsAutoscroll;
   }
 
   /**
-   * Records the pointer's release. The release counts as an input, so the scroll it leaves behind
-   * is still attributed.
+   * Records the pointer's release. A released scrollbar leaves a gesture open: the track animates after
+   * the release.
    */
   notePointerUp() {
     if (this.#pointerHeld) {
+      this.#gestureOpen = this.#gestureOpen || this.#pointerOnScroller;
       this.#pointerHeld = false;
-      this.noteInput();
+      this.#pointerOnScroller = false;
     }
   }
 
   /**
-   * Records a touch placed on, or moved over, the grid.
+   * Records a pointer the browser took away from the page, which is how a pan starts.
+   */
+  notePointerCancel() {
+    if (this.#pointerHeld) {
+      this.#gestureOpen = true;
+      this.#pointerHeld = false;
+      this.#pointerOnScroller = false;
+    }
+  }
+
+  /**
+   * Records a touch placed on the grid.
    */
   noteTouchStart() {
-    this.#touchHeld = true;
-  }
-
-  /**
-   * Records the last touch leaving the grid. The momentum that follows is carried by the scroll
-   * chain.
-   */
-  noteTouchEnd() {
-    if (this.#touchHeld) {
-      this.#touchHeld = false;
-      this.noteInput();
+    if (!this.#touchActive) {
+      this.#startInput();
+      this.#touchActive = true;
+      this.#touchMoved = false;
     }
   }
 
   /**
-   * Records a scroll position the engine or core wrote itself, and that moved the grid.
+   * Records a touch moving over the grid.
    */
-  noteEngineWrite() {
-    this.#engineWriteAt = this.#now();
+  noteTouchMove() {
+    if (this.#touchActive) {
+      this.#touchMoved = true;
+    }
+  }
+
+  /**
+   * Records the last touch leaving the grid. A touch that moved leaves a gesture open: the momentum
+   * follows it.
+   */
+  noteTouchEnd() {
+    if (this.#touchActive) {
+      this.#gestureOpen = this.#gestureOpen || this.#touchMoved;
+      this.#touchActive = false;
+      this.#touchMoved = false;
+    }
+  }
+
+  /**
+   * Records a key press.
+   *
+   * @param {boolean} scrollsNatively Whether the browser scrolls the grid with this key itself: a scroll
+   * key that no listener canceled, pressed outside an editable element.
+   */
+  noteKeyDown(scrollsNatively: boolean) {
+    this.#startInput();
+    this.#gestureOpen = scrollsNatively;
   }
 
   /**
    * Records the browser's `scrollend`: the gesture is over, so the next scroll needs its own cause.
    */
   noteScrollEnd() {
-    this.#gestureScrollAt = -Infinity;
+    this.#gestureOpen = false;
   }
 
   /**
-   * Tells whether a scroll observed now would be attributed to an input the grid can see. Changes
-   * no state.
+   * Records a `scroll` event of the element that scrolls the rows, and classifies it at once.
    *
+   * @param {number} position The vertical scroll position the event reports.
+   */
+  noteScroll(position: number) {
+    this.#observedScroll = { position, attributed: this.isScrollAttributedToInput(position) };
+  }
+
+  /**
+   * Tells whether a scroll to the given position would be attributed to an input the grid can see.
+   * Changes no state.
+   *
+   * @param {number} position The vertical scroll position.
    * @returns {boolean}
    */
-  isScrollAttributedToInput(): boolean {
-    const now = this.#now();
-
-    return this.#pointerHeld ||
-      this.#touchHeld ||
-      now - this.#engineWriteAt <= ENGINE_WRITE_WINDOW ||
-      now - this.#lastInputAt <= INPUT_ATTRIBUTION_WINDOW ||
-      now - this.#gestureScrollAt <= SCROLL_CHAIN_WINDOW;
+  isScrollAttributedToInput(position: number): boolean {
+    return this.#matchesWrittenPosition(position) ||
+      this.#pointerHeld ||
+      this.#touchActive ||
+      this.#autoscroll ||
+      this.#gestureOpen;
   }
 
   /**
-   * Classifies a scroll that was just observed, and consumes what explained it: the engine's write
-   * is spent, and an attributed scroll opens (or extends) the gesture the following scrolls chain to.
+   * Classifies the scroll a draw found. It takes the verdict the `scroll` event for that position got,
+   * and classifies the position itself when the draw runs before the event (a draw in the task of the
+   * engine's own write). A scroll that left the position the engine wrote spends that entry, so a later
+   * scroll that happens to land on it again is not taken for the engine's.
    *
+   * @param {number} position The vertical scroll position.
    * @returns {boolean} `true` when the scroll is attributed to an input the grid can see.
    */
-  consumeScroll(): boolean {
-    const attributed = this.isScrollAttributedToInput();
+  consumeScroll(position: number): boolean {
+    const observed = this.#observedScroll;
+    const attributed = observed !== null && Math.abs(observed.position - position) < 1 ?
+      observed.attributed : this.isScrollAttributedToInput(position);
 
-    this.#engineWriteAt = -Infinity;
-    this.#gestureScrollAt = attributed ? this.#now() : -Infinity;
+    this.#observedScroll = null;
+
+    if (!this.#matchesWrittenPosition(position)) {
+      this.#writtenPosition = null;
+    }
 
     return attributed;
+  }
+
+  /**
+   * Whether the position is the one the engine wrote. A zoomed page stores a fraction of a pixel for an
+   * integer write, so a difference below one pixel is no difference.
+   *
+   * @param {number} position The vertical scroll position.
+   * @returns {boolean}
+   */
+  #matchesWrittenPosition(position: number): boolean {
+    return this.#writtenPosition !== null && Math.abs(position - this.#writtenPosition) < 1;
+  }
+
+  /**
+   * Ends what the previous input left behind: a new input starts.
+   */
+  #startInput() {
+    this.#gestureOpen = false;
+    this.#autoscroll = false;
   }
 }
 
@@ -186,46 +273,88 @@ export interface ScrollAttributionBinding {
 }
 
 /**
- * Binds the DOM listeners that feed a {@link ScrollAttribution}. All of them are passive and none
- * reads layout. The key and release listeners sit on the document, because a key press is
- * dispatched to the focused element and a pointer can be released outside the grid.
+ * Whether the element takes text input, so a scroll key pressed in it edits or moves a caret.
+ *
+ * @param {EventTarget | null} target The event target.
+ * @returns {boolean}
+ */
+function isEditableTarget(target: EventTarget | null): boolean {
+  return isHTMLElement(target) &&
+    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.nodeName));
+}
+
+/**
+ * Binds the DOM listeners that feed a {@link ScrollAttribution}. All of them are passive and none reads
+ * layout. They sit on the document: a pointer can be released outside the grid, a key press is dispatched
+ * to the focused element, and the element that scrolls the rows can be an ancestor of the grid.
  *
  * @param {ScrollAttribution} attribution The attribution to feed.
  * @param {ScrollAttributionBinding} binding The event manager and the elements to listen on.
  */
 export function bindScrollAttribution(attribution: ScrollAttribution, binding: ScrollAttributionBinding) {
   const { eventManager, rootDocument, rootElement, getVerticalScrollOwner } = binding;
-  const passive = { passive: true, capture: true };
+  const capture = { passive: true, capture: true };
+  const isOnGrid = (target: EventTarget | null) => {
+    const owner = getVerticalScrollOwner();
+
+    return isHTMLElement(target) &&
+      (rootElement.contains(target) || (isHTMLElement(owner) && owner.contains(target)));
+  };
   const onTouchEnd = (event: TouchEvent) => {
     if (event.touches.length === 0) {
       attribution.noteTouchEnd();
     }
   };
 
-  eventManager.addEventListener(rootElement, 'wheel', () => attribution.noteInput(), passive);
-  eventManager.addEventListener(rootElement, 'touchstart', () => attribution.noteTouchStart(), passive);
-  eventManager.addEventListener(rootElement, 'touchmove', () => attribution.noteTouchStart(), passive);
-  eventManager.addEventListener(rootDocument, 'touchend', onTouchEnd, passive);
-  eventManager.addEventListener(rootDocument, 'touchcancel', onTouchEnd, passive);
-  eventManager.addEventListener(rootElement, 'pointerdown', (event: PointerEvent) => {
-    if (event.pointerType !== 'touch') {
-      attribution.notePointerDown();
+  eventManager.addEventListener(rootDocument, 'touchstart', (event: TouchEvent) => {
+    if (isOnGrid(event.target)) {
+      attribution.noteTouchStart();
     }
-  }, passive);
-  eventManager.addEventListener(rootElement, 'pointermove', (event: PointerEvent) => {
-    if (event.buttons === 0) {
+  }, capture);
+  eventManager.addEventListener(rootDocument, 'touchmove', () => attribution.noteTouchMove(), capture);
+  eventManager.addEventListener(rootDocument, 'touchend', onTouchEnd, capture);
+  eventManager.addEventListener(rootDocument, 'touchcancel', onTouchEnd, capture);
+  eventManager.addEventListener(rootDocument, 'pointerdown', (event: PointerEvent) => {
+    if (event.pointerType !== 'touch' && isOnGrid(event.target)) {
+      attribution.notePointerDown({
+        onScroller: event.target === getVerticalScrollOwner(),
+        startsAutoscroll: event.button === 1,
+      });
+    }
+  }, capture);
+  eventManager.addEventListener(rootDocument, 'pointermove', (event: PointerEvent) => {
+    if (event.buttons === 0 && event.pointerType !== 'touch') {
       attribution.notePointerUp();
     }
-  }, passive);
-  eventManager.addEventListener(rootDocument, 'pointerup', () => attribution.notePointerUp(), passive);
-  eventManager.addEventListener(rootDocument, 'pointercancel', () => attribution.notePointerUp(), passive);
-  eventManager.addEventListener(rootDocument, 'keydown', () => attribution.noteInput(), passive);
-  eventManager.addEventListener(rootDocument, 'scrollend', (event: Event) => {
+  }, capture);
+  eventManager.addEventListener(rootDocument, 'pointerup', (event: PointerEvent) => {
+    if (event.pointerType !== 'touch') {
+      attribution.notePointerUp();
+    }
+  }, capture);
+  eventManager.addEventListener(rootDocument, 'pointercancel', (event: PointerEvent) => {
+    if (event.pointerType !== 'touch') {
+      attribution.notePointerCancel();
+    }
+  }, capture);
+  eventManager.addEventListener(rootDocument, 'keydown', (event: KeyboardEvent) => {
+    attribution.noteKeyDown(
+      !event.defaultPrevented &&
+      NATIVE_SCROLL_KEYS.has(event.key) &&
+      isOnGrid(event.target) &&
+      !isEditableTarget(event.target)
+    );
+  }, { passive: true });
+  eventManager.addEventListener(rootDocument, 'scroll', (event: Event) => {
     const owner = getVerticalScrollOwner();
-    const target = event.target;
 
-    if (target === owner || (!isHTMLElement(owner) && target === rootDocument)) {
+    if (event.target === owner && isHTMLElement(owner)) {
+      attribution.noteScroll(owner.scrollTop);
+    }
+  }, capture);
+  eventManager.addEventListener(rootDocument, 'scrollend', (event: Event) => {
+    if (event.target === getVerticalScrollOwner()) {
       attribution.noteScrollEnd();
     }
-  }, passive);
+  }, capture);
 }

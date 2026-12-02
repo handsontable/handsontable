@@ -377,6 +377,7 @@ describe('ScrollbarProxies', () => {
   ) {
     const holder = document.createElement('div');
     const geometryReads = { count: 0 };
+    const noteVerticalWrite = jest.fn();
     const own: Array<[EventTarget, string, EventListener]> = [];
     const remove = (entries: Array<[EventTarget, string, EventListener]>) => {
       entries.forEach(([target, type, listener]) => target.removeEventListener(type, listener));
@@ -434,6 +435,7 @@ describe('ScrollbarProxies', () => {
       getWtTable: () => ({ holder }),
       getCandidates: () => ({ vertical: true, horizontal: true, framed: true, ...candidates }),
       getInsets: () => ({ top: 30, bottom: 0, start: 50, end: 0 }),
+      noteVerticalWrite,
     } as unknown as ScrollbarProxiesDeps;
     const proxies = new ScrollbarProxies(deps);
 
@@ -447,6 +449,7 @@ describe('ScrollbarProxies', () => {
       vertical,
       verticalState: vertical ? scrollables.get(vertical)! : null,
       geometryReads,
+      noteVerticalWrite,
     };
   }
 
@@ -561,6 +564,19 @@ describe('ScrollbarProxies', () => {
     scrolled(vertical!);
 
     expect(holder.scrollTop).toBe(300);
+  });
+
+  it('should report the vertical offset it copied into the holder as the engine\'s own write', () => {
+    const { vertical, noteVerticalWrite } = createProxies();
+
+    vertical!.scrollTop = 300;
+    scrolled(vertical!);
+
+    expect(noteVerticalWrite).toHaveBeenCalledTimes(1);
+
+    scrolled(vertical!);
+
+    expect(noteVerticalWrite).toHaveBeenCalledTimes(1);
   });
 
   it('should not copy the holder\'s echo of a proxy scroll back into a proxy that has moved on', () => {

@@ -72,13 +72,13 @@ export function scrollViewportThenWindow(
   hot.scrollViewportTo(target, () => {
     const element = getWindowTarget();
 
-    hot.view._wt.wtOverlays.scrollAttribution.noteEngineWrite();
-
     if (offsetAfterScroll !== null && hasViewportMovedFrom(hot, offsetAfterScroll)) {
       scrollWindowToCellKeepingGridScroll(hot, element);
     } else {
       scrollWindowToCell(element);
     }
+
+    hot.view._wt.wtOverlays.noteOwnVerticalScroll();
   });
 
   offsetAfterScroll = readViewportOffset(hot);

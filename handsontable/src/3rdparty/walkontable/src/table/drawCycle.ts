@@ -164,7 +164,8 @@ function runMasterDrawCycle(table: Table, ctx: DrawContext): void {
     scrollPosition: wtOverlays.topOverlay.getScrollPosition(),
     renderEpoch: ctx.renderEpochAtDrawStart,
     totalRows: wtSettings.getSetting<number>('totalRows'),
-    consumeScroll: () => wtOverlays.scrollAttribution.consumeScroll(),
+    consumeScroll: () => wtOverlays.scrollAttribution.consumeScroll(
+      wtOverlays.topOverlay.getScrollPosition()),
   });
   const heldBand = captureHeldRowBand(table);
 

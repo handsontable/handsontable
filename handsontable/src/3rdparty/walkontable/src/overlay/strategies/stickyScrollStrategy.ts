@@ -29,6 +29,7 @@ export function createStickyScrollStrategyDeps(ctx: EngineContext, overlays: Ove
     getScrollableElement: () => overlays.scrollableElement,
     isScrollbarProxy: (element: EventTarget | null) => overlays.isScrollbarProxy(element),
     refreshAll: () => overlays.refreshAll(),
+    noteOwnVerticalScroll: () => overlays.noteOwnVerticalScroll(),
     applyToDOM: () => overlays.applyToDOM(),
   };
 }
@@ -290,6 +291,7 @@ export class StickyScrollStrategy {
     } else {
       this.#deps.wtTable.holder.scrollTop = top;
       this.#deps.wtTable.holder.scrollLeft = this.#isRtl() ? -left : left;
+      this.#deps.noteOwnVerticalScroll();
     }
   }
 

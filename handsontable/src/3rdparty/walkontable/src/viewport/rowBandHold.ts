@@ -62,6 +62,13 @@ export interface RowBandHoldDrawPlan {
  */
 export class RowBandHold {
   /**
+   * The most rows a held band may render. Internal: a measurement may change it on an instance.
+   *
+   * @type {number}
+   */
+  maxRows = ROW_BAND_HOLD_MAX_ROWS;
+
+  /**
    * Whether a hold is in progress.
    *
    * @type {boolean}
@@ -175,7 +182,7 @@ export class RowBandHold {
     const endRow = growsDown ?
       Math.min(totalRows - 1, computed.endRow + ROW_BAND_HOLD_GROW_AHEAD) : held.endRow;
 
-    if (endRow - startRow + 1 > ROW_BAND_HOLD_MAX_ROWS) {
+    if (endRow - startRow + 1 > this.maxRows) {
       this.#active = false;
 
       return null;

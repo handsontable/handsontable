@@ -3903,6 +3903,7 @@ class TableView {
   setTableScrollPosition(position: Record<string, number>) {
     this._wt.wtTable.holder.scrollLeft = position.left;
     this._wt.wtTable.holder.scrollTop = position.top;
+    this._wt.wtOverlays.noteOwnVerticalScroll();
   }
 
   /**
