@@ -271,7 +271,7 @@ export class DragController {
   #stopDragToScroll(): void {
     const dragToScroll = this.#hot.getPlugin('dragToScroll');
 
-    if (dragToScroll?.isEnabled() && dragToScroll.isListening()) {
+    if (dragToScroll?.enabled && dragToScroll.isListening()) {
       dragToScroll.unlisten();
     }
   }

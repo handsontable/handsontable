@@ -59,7 +59,7 @@ function touch(type: string, touches: Array<{ identifier: number; clientX: numbe
 describe('DragController', () => {
   let target: HTMLElement;
   let controller: DragController;
-  let dragToScroll: { isEnabled: jest.Mock; isListening: jest.Mock; unlisten: jest.Mock };
+  let dragToScroll: { enabled: boolean; isListening: jest.Mock; unlisten: jest.Mock };
   let active: Map<ListenerKey, number>;
   let addSpy: jest.SpyInstance;
   let removeSpy: jest.SpyInstance;
@@ -140,7 +140,7 @@ describe('DragController', () => {
     target = document.createElement('div');
     document.body.appendChild(target);
     dragToScroll = {
-      isEnabled: jest.fn(() => true),
+      enabled: true,
       isListening: jest.fn(() => true),
       unlisten: jest.fn(),
     };
