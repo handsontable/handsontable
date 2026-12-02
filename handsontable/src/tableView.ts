@@ -1244,7 +1244,10 @@ class TableView {
    * Stops growing the range when the drag controller cancels the range selection drag. The range keeps the
    * cells it covers. A `replaced` session leaves everything alone, because a newer press owns the pointer
    * now (a session left over from a release the grid's document never saw ends that way on the next cell
-   * press), and so does `destroy`, because the grid is going away.
+   * press), and so does `destroy`, because the grid is going away. A `dataReplace` cancel leaves the selection
+   * in progress: it runs inside `beforeLoadData`, after `replaceData()` destroyed the data map, so an
+   * `afterSelectionEnd` listener that reads the rows (CopyPaste does) would throw. The release or the next
+   * `keyup` finishes it once the new data is in.
    *
    * @param {string} reason Why the drag ended.
    */
@@ -1257,7 +1260,7 @@ class TableView {
 
     this.#rangeDragCancelled = true;
 
-    if (this.hot.selection.isInProgress()) {
+    if (reason !== 'dataReplace' && this.hot.selection.isInProgress()) {
       this.hot.selection.finish();
     }
 

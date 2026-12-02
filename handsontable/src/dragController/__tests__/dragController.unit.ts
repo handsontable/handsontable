@@ -1063,6 +1063,40 @@ describe('DragController', () => {
       expect(options.onCancel).toHaveBeenCalledWith('dataReplace');
     });
 
+    it('should finish the range selection after the data load that cancelled its drag', () => {
+      const container = document.createElement('div');
+
+      document.body.appendChild(container);
+      hot = new Handsontable(container, {
+        licenseKey: TEST_LICENSE_KEY,
+        data: [[1, 2], [3, 4]],
+      });
+
+      const rowCountsAtSelectionEnd: number[] = [];
+
+      hot.addHook('afterSelectionEnd', () => rowCountsAtSelectionEnd.push(hot!.countRows()));
+
+      const cell = hot.getCell(0, 0)!;
+
+      cell.dispatchEvent(mouse('mousedown'));
+
+      expect(hot._getDragController().isPressed()).toBe(true);
+      expect(hot.selection.isInProgress()).toBe(true);
+
+      expect(() => hot!.loadData([[5, 6], [7, 8], [9, 10]])).not.toThrow();
+      expect(hot._getDragController().isPressed()).toBe(false);
+
+      cell.dispatchEvent(mouse('mouseup'));
+
+      expect(rowCountsAtSelectionEnd.length).toBeGreaterThan(0);
+      expect(rowCountsAtSelectionEnd.every(count => count === 3)).toBe(true);
+      expect(hot.selection.isInProgress()).toBe(false);
+
+      hot.destroy();
+      hot = null;
+      container.remove();
+    });
+
     it('should release the drag before the TableView release listener runs', () => {
       const container = document.createElement('div');
 
