@@ -1,0 +1,220 @@
+import type EventManager from '../../../eventManager';
+
+/**
+ * One item of a list.
+ */
+export interface ListItem {
+  /**
+   * A stable key. The view reuses the element of an item whose key did not change, so a re-render
+   * keeps the focus on it.
+   */
+  key: string;
+  /**
+   * A `separator` item is drawn and is skipped by the active item model.
+   */
+  kind?: 'item' | 'separator';
+}
+
+/**
+ * The options of the active item model.
+ */
+export interface ActiveItemModelOptions {
+  /**
+   * Returns the number of items in the list.
+   */
+  getCount(): number;
+  /**
+   * Tells whether the item can become current. A separator cannot. A disabled menu item can: it
+   * stays reachable and says it is disabled.
+   */
+  isReachable(index: number): boolean;
+  /**
+   * Move from the last item to the first and back. A menu wraps; a listbox does not.
+   */
+  wrap?: boolean;
+  /**
+   * Returns how many items a Page Up or a Page Down moves.
+   */
+  getPageSize?(): number;
+  /**
+   * Called after the current item changed. `-1` stands for no current item.
+   */
+  onChange?(index: number, previousIndex: number): void;
+}
+
+/**
+ * The model that tracks which item of a list is current. It holds no DOM: the owner draws the
+ * current item and moves the focus, or sets `aria-activedescendant`.
+ *
+ * Every move returns `true` when the current item changed.
+ */
+export interface ActiveItemModel {
+  /**
+   * Returns the index of the current item, or `-1` when there is none.
+   */
+  getActive(): number;
+  /**
+   * Makes the item current when it is reachable.
+   */
+  setActive(index: number): boolean;
+  /**
+   * Leaves the list with no current item.
+   */
+  clear(): void;
+  /**
+   * Moves to the next reachable item.
+   */
+  toNext(): boolean;
+  /**
+   * Moves to the previous reachable item.
+   */
+  toPrevious(): boolean;
+  /**
+   * Moves to the first reachable item.
+   */
+  toFirst(): boolean;
+  /**
+   * Moves to the last reachable item.
+   */
+  toLast(): boolean;
+  /**
+   * Moves one page down.
+   */
+  toNextPage(): boolean;
+  /**
+   * Moves one page up.
+   */
+  toPreviousPage(): boolean;
+}
+
+/**
+ * The options of a list view.
+ */
+export interface ListViewOptions<T extends ListItem> {
+  /**
+   * The document to build the nodes in (`hot.rootDocument`).
+   */
+  rootDocument: Document;
+  /**
+   * The event manager of the owner. The view adds one delegated listener per event type to it.
+   */
+  eventManager: EventManager;
+  /**
+   * The role of the list element. Omit it for a plain list of native controls.
+   */
+  role?: 'menu' | 'listbox';
+  /**
+   * Extra class names for the list element.
+   */
+  className?: string;
+  /**
+   * Returns the items to draw.
+   */
+  getItems(): T[];
+  /**
+   * Fills one `li`. Called for a new element, and again when its item changed. The view owns the
+   * element; the callback owns its content and its attributes.
+   */
+  renderItem(element: HTMLLIElement, item: T, index: number): void;
+  /**
+   * Called when an item is activated by a click or a tap. The owner's keyboard handler calls the
+   * same code for Enter and Space, so every input method takes one path.
+   */
+  onActivate?(index: number, event: Event): void;
+  /**
+   * Called when the pointer moves onto an item.
+   */
+  onPointerEnter?(index: number, event: MouseEvent): void;
+}
+
+/**
+ * A list drawn as `ul` and `li` elements.
+ */
+export interface ListView {
+  /**
+   * The list element.
+   */
+  element: HTMLUListElement;
+  /**
+   * Reconciles the DOM with the items. Elements are matched by key and updated in place.
+   */
+  render(): void;
+  /**
+   * Returns the element of the item, or `null` when the item is not drawn.
+   */
+  getItemElement(index: number): HTMLLIElement | null;
+  /**
+   * Returns the index of the item that holds the element, or `-1`.
+   */
+  getIndexOf(element: Element): number;
+  /**
+   * Scrolls the list so the item is visible.
+   */
+  scrollIntoView(index: number): void;
+  /**
+   * Removes the listeners and the element.
+   */
+  destroy(): void;
+}
+
+/**
+ * A range of list rows, both ends included.
+ */
+export interface WindowingRange {
+  /**
+   * The index of the first drawn row.
+   */
+  first: number;
+  /**
+   * The index of the last drawn row.
+   */
+  last: number;
+}
+
+/**
+ * The options of the windowing of a long list.
+ */
+export interface WindowingOptions {
+  /**
+   * The scrolling element.
+   */
+  scroller: HTMLElement;
+  /**
+   * Returns the number of rows in the list.
+   */
+  getCount(): number;
+  /**
+   * Returns the height of one row in pixels, from the theme.
+   */
+  getRowHeight(): number;
+  /**
+   * The number of rows drawn above and below the visible ones.
+   */
+  overscan?: number;
+  /**
+   * Called when the drawn range must change.
+   */
+  onRangeChange(range: WindowingRange): void;
+}
+
+/**
+ * Draws only the visible part of a long list.
+ */
+export interface Windowing {
+  /**
+   * Returns the drawn range.
+   */
+  getRange(): WindowingRange;
+  /**
+   * Scrolls so the row is visible, and reports the new range before the caller focuses the row.
+   */
+  reveal(index: number): void;
+  /**
+   * Recomputes the range, after the row count or the row height changed.
+   */
+  refresh(): void;
+  /**
+   * Removes the listeners.
+   */
+  destroy(): void;
+}
