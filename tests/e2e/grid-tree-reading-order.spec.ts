@@ -45,6 +45,7 @@ test.describe('the reading order of the grid\'s row groups', () => {
 
       const tree = await grid.accessibilityTree();
 
+      expect(tree.emptyRows).toBe(0);
       // What a screen reader gets: the column headers before any data row. A data row holds grid cells and
       // no column header; the corner clone's own head row, the corner cell alone, is no data row.
       const firstHeaderRow = tree.rows.findIndex(row => row.includes('columnheader'));
@@ -98,7 +99,7 @@ test.describe('the reading order of the grid\'s row groups', () => {
 
     const tree = await grid.accessibilityTree();
 
-    expect(tree.rows.filter(row => row.length === 0)).toEqual([]);
+    expect(tree.emptyRows).toBe(0);
     expect(tree.findings).not.toContain('headers-after-data');
   });
 

@@ -166,12 +166,16 @@ export class FrozenEdgesPage {
 
   /**
    * The grid as Chromium's accessibility tree holds it, which is what a screen reader gets: the cell
-   * roles and the cell names of each row in reading order, the number of cells that sit in no row, and
-   * the kinds of the structural findings of the tree check.
+   * roles and the cell names of each row that holds cells in reading order, the number of rows that hold
+   * none, the number of cells that sit in no row, and the kinds of the structural findings of the tree
+   * check. A row with no cell is counted and not listed, so a spec that compares the rows also has to
+   * assert `emptyRows`.
    *
-   * @returns The rows, the orphan count and the finding kinds.
+   * @returns The rows, the empty row count, the orphan count and the finding kinds.
    */
-  async accessibilityTree(): Promise<{ rows: string[][], names: string[][], orphanCells: number, findings: string[] }> {
+  async accessibilityTree(): Promise<{
+    rows: string[][], names: string[][], emptyRows: number, orphanCells: number, findings: string[],
+  }> {
     const cdp = await this.page.context().newCDPSession(this.page);
 
     try {
@@ -179,13 +183,15 @@ export class FrozenEdgesPage {
 
       const nodes = await flattenAxTree(this.page, cdp, '[data-testid="grid"]');
 
-      const rows = gridRows(nodes).filter(row => row.cells.length > 0);
+      const allRows = gridRows(nodes);
+      const rows = allRows.filter(row => row.cells.length > 0);
       const cellRoles = new Set(['gridcell', 'columnheader', 'rowheader']);
       const roleOf = new Map(nodes.map(item => [item.id, item.role]));
 
       return {
         rows: rows.map(row => row.cells.map(cell => cell.role)),
         names: rows.map(row => row.cells.map(cell => cell.name)),
+        emptyRows: allRows.length - rows.length,
         orphanCells: nodes.filter(item => cellRoles.has(item.role) && roleOf.get(item.parent ?? '') !== 'row').length,
         findings: structureFindings(nodes).map(item => item.kind),
       };
@@ -248,6 +254,15 @@ export class FrozenEdgesPage {
 
       return { text: element?.textContent ?? '', hidden: element?.closest('[aria-hidden="true"]') !== null };
     });
+  }
+
+  /**
+   * The tag name of the element that holds the browser focus.
+   *
+   * @returns The tag name, or `null` when nothing holds the focus.
+   */
+  async focusedTag(): Promise<string | null> {
+    return this.page.evaluate(() => document.activeElement?.tagName ?? null);
   }
 
   /**

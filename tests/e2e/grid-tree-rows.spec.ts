@@ -35,6 +35,7 @@ test.describe('the grid as one tree of rows', () => {
       expect(tree.names).toEqual(FULL_GRID);
       expect(tree.rows[0]).toEqual(['gridcell', ...COLUMNS.map(() => 'columnheader')]);
       expect(tree.rows[1]).toEqual(['rowheader', ...COLUMNS.map(() => 'gridcell')]);
+      expect(tree.emptyRows).toBe(0);
       expect(tree.orphanCells).toBe(0);
       expect(tree.findings).toEqual([]);
     });
@@ -46,6 +47,7 @@ test.describe('the grid as one tree of rows', () => {
     const tree = await grid.accessibilityTree();
 
     expect(tree.names).toEqual(FULL_GRID.slice(1).map(row => row.slice(1)));
+    expect(tree.emptyRows).toBe(0);
     expect(tree.orphanCells).toBe(0);
     expect(tree.findings).toEqual([]);
   });
@@ -67,6 +69,7 @@ test.describe('the grid as one tree of rows', () => {
 
     const tree = await grid.accessibilityTree();
 
+    expect(tree.emptyRows).toBe(0);
     expect(tree.orphanCells).toBe(0);
     expect(tree.findings).toEqual([]);
   });
@@ -85,6 +88,7 @@ test.describe('the grid as one tree of rows', () => {
 
     const tree = await grid.accessibilityTree();
 
+    expect(tree.emptyRows).toBe(0);
     expect(tree.orphanCells).toBe(0);
     expect(tree.findings).toEqual([]);
   });
@@ -93,25 +97,29 @@ test.describe('the grid as one tree of rows', () => {
     await grid.goto('all');
     await grid.makeScrollableAndScrollTo(200, 30, { row: 120, col: 18 });
 
-    const tree = await grid.accessibilityTree();
-    const [head, ...body] = tree.names;
+    // The scroll ends when the master renders the cell; the frozen clones follow a frame later.
+    await expect(async() => {
+      const tree = await grid.accessibilityTree();
+      const [head, ...body] = tree.names;
 
-    expect(tree.orphanCells).toBe(0);
-    expect(tree.findings).toEqual([]);
-    // The head row: the corner, the frozen first column, the rendered columns, the frozen last column.
-    expect(head[0]).toBe(CORNER);
-    expect(head[1]).toBe('A');
-    expect(head.at(-1)).toBe('AD');
-    // Every row is as long as the head row and holds its own row's cells under the head row's columns.
-    expect(body.length).toBeGreaterThan(3);
-    for (const row of body) {
-      expect(row).toEqual([row[0], ...head.slice(1).map(column => `${column}${row[0]}`)]);
-    }
-    // The frozen top row first, the frozen bottom row last, the scrolled rows between in order.
-    expect(body[0][0]).toBe('1');
-    expect(body.at(-1)![0]).toBe('200');
-    expect(body.map(row => Number(row[0]))).toEqual([...body.map(row => Number(row[0]))].sort((a, b) => a - b));
-    expect(body.map(row => row[0])).toContain('121');
+      expect(tree.emptyRows).toBe(0);
+      expect(tree.orphanCells).toBe(0);
+      expect(tree.findings).toEqual([]);
+      // The head row: the corner, the frozen first column, the rendered columns, the frozen last column.
+      expect(head[0]).toBe(CORNER);
+      expect(head[1]).toBe('A');
+      expect(head.at(-1)).toBe('AD');
+      // Every row is as long as the head row and holds its own row's cells under the head row's columns.
+      expect(body.length).toBeGreaterThan(3);
+      for (const row of body) {
+        expect(row).toEqual([row[0], ...head.slice(1).map(column => `${column}${row[0]}`)]);
+      }
+      // The frozen top row first, the frozen bottom row last, the scrolled rows between in order.
+      expect(body[0][0]).toBe('1');
+      expect(body.at(-1)![0]).toBe('200');
+      expect(body.map(row => Number(row[0]))).toEqual([...body.map(row => Number(row[0]))].sort((a, b) => a - b));
+      expect(body.map(row => row[0])).toContain('121');
+    }).toPass();
   });
 
   test('a merged block that crosses a freeze line is one cell, in the row it starts in', async() => {
@@ -129,7 +137,11 @@ test.describe('the grid as one tree of rows', () => {
       ['5', 'A5', 'B5', 'C5'],
       ['6', 'A6', 'B6', 'C6'],
     ]);
-    expect((await grid.accessibilityTree()).orphanCells).toBe(0);
+
+    const tree = await grid.accessibilityTree();
+
+    expect(tree.emptyRows).toBe(0);
+    expect(tree.orphanCells).toBe(0);
   });
 
   test('the keyboard never puts the focus on a hidden copy of a cell', async({ page }) => {
@@ -165,6 +177,62 @@ test.describe('the grid as one tree of rows', () => {
     await grid.updateSettings({ fixedRowsTop: 2 });
 
     await expect.poll(() => grid.focused()).toEqual({ text: 'B2', hidden: false });
+    expect(await grid.focusedTable()).toBe('ht_clone_top');
+  });
+
+  test('a focused cell with no selection does not keep the focus once another table takes it over', async({ page }) => {
+    await grid.goto('none');
+    await grid.selectCell(1, 1);
+
+    await expect.poll(() => grid.focused()).toEqual({ text: 'B2', hidden: false });
+
+    // The selection goes and the cell keeps the browser focus: no selection names a copy to move to.
+    await page.evaluate(() => (window as unknown as { hot: { deselectCell(): void } }).hot.deselectCell());
+
+    expect(await grid.focusedTag()).toBe('TD');
+
+    await grid.updateSettings({ fixedRowsTop: 2 });
+
+    await expect.poll(async() => (await grid.focused()).hidden).toBe(false);
+    expect(await grid.focusedTable()).toBeNull();
+  });
+
+  test('a focus inside a cell that another table takes over moves to the exposed copy too', async({ page }) => {
+    await grid.goto('none');
+    // Each cell holds a button, and the grid focuses the button, not the cell (`modifyFocusedElement`).
+    await page.evaluate(() => {
+      const hot = (window as unknown as { hot: {
+        updateSettings(settings: object): void,
+        addHook(name: string, callback: (...args: never[]) => unknown): void,
+      } }).hot;
+
+      hot.updateSettings({
+        renderer(_hot: unknown, TD: HTMLTableCellElement, _row: number, _col: number, _prop: unknown, value: unknown) {
+          // The button is kept across renders: a new one on each render would drop the focus by itself.
+          const button = TD.querySelector('button') ?? document.createElement('button');
+
+          button.type = 'button';
+          button.textContent = String(value);
+
+          if (button.parentElement !== TD) {
+            TD.replaceChildren(button);
+          }
+        },
+      });
+      hot.addHook('modifyFocusedElement', ((_row: number, _col: number, cell: HTMLElement | null) => (
+        cell?.querySelector('button') ?? cell
+      )) as never);
+    });
+    await grid.selectCell(1, 1);
+
+    await expect.poll(() => grid.focused()).toEqual({ text: 'B2', hidden: false });
+    expect(await grid.focusedTag()).toBe('BUTTON');
+
+    // Row 2 becomes a frozen row: the master's cell that holds the focused button is hidden.
+    await grid.updateSettings({ fixedRowsTop: 2 });
+
+    await expect.poll(() => grid.focused()).toEqual({ text: 'B2', hidden: false });
+    expect(await grid.focusedTag()).toBe('BUTTON');
     expect(await grid.focusedTable()).toBe('ht_clone_top');
   });
 });

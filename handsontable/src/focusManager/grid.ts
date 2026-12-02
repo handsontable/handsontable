@@ -840,19 +840,27 @@ export class FocusGridManager {
    * drawn by up to four tables, and only the copy in the table that owns it stays exposed; a change of the
    * frozen layout (`fixedRowsTop` raised while a cell holds the focus) gives the cell to another table, so
    * the focused copy turns `aria-hidden` while the selection stays where it was. The focus goes to the copy
-   * the selection names now, the same one a new selection would focus.
+   * the selection names now, the same one a new selection would focus. The focus can sit inside the cell
+   * and not on it (`modifyFocusedElement` can name a control the cell holds), so the cell is resolved first.
    */
   #refocusHiddenCopy() {
     const activeElement = getDeepActiveElement(this.#hot.rootDocument);
+    const cell = isHTMLElement(activeElement) ? activeElement.closest<HTMLElement>('td, th') : null;
 
     if (
-      isHTMLElement(activeElement) &&
-      (activeElement.nodeName === 'TD' || activeElement.nodeName === 'TH') &&
-      activeElement.getAttribute('aria-hidden') === 'true' &&
+      cell !== null &&
+      cell.getAttribute('aria-hidden') === 'true' &&
       // A cell of this grid's own tables, not of a grid rendered inside one of its cells.
-      isInternalElement(activeElement, this.#hot.rootElement)
+      isInternalElement(cell, this.#hot.rootElement)
     ) {
-      this.focusOnHighlightedCell();
+      if (this.#hot.getSelectedRangeActive()?.highlight) {
+        this.focusOnHighlightedCell();
+
+      } else {
+        // No selection names a copy to move to (the cell kept the focus after `deselectCell()`), and a
+        // focused element must not be hidden from assistive technology, so the focus leaves the cell.
+        (activeElement as HTMLElement).blur();
+      }
     }
   }
 
