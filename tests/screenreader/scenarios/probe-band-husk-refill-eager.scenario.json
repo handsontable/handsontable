@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "probe-band-husk-refill-eager",
+  "surface": "Probe, not a product scenario: the read down and back of probe-band-husk-back, where a trim leaves the four rows above the last row in view filled, and any scroll up refills husk rows, in the same row elements, until four filled rows stand above the first row in view.",
+  "variantOf": "probe-band-husk-back",
+  "group": "formulas",
+  "query": "mode=husk-refill-eager"
+}

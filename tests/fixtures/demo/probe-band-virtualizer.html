@@ -20,6 +20,8 @@
       rewrite: 'rewrite',
       rotate: 'rotate',
       husk: 'husk',
+      'husk-refill': 'husk-refill',
+      'husk-refill-eager': 'husk-refill-eager',
       'husk-header': 'husk-header',
       'empty-cells': 'empty-cells',
       spacer: 'spacer',
@@ -70,6 +72,14 @@
     rows and puts one presentational row of their summed height in their place, which grows on every later
     trim. remove-one removes the same rows as remove, one row per scroll that brings a new row into view.
     The row that holds the focus is left whole in these modes too.
+
+    Two modes trim as husk does and give the cells back when the reading turns around. husk-refill: on a
+    scroll that moves the first row in view up by a whole row, once that row is within one row of the top
+    of the filled band, the four husk rows above the band get new cells with the text, roles and column
+    indexes they had, in the same row elements, and the rows that fall below the band become husks in turn.
+    husk-refill-eager: any scroll up, of any size, refills until four filled rows stand above the first row
+    in view, and a trim on the way down leaves the four rows above the last row in view filled, so the
+    reader's first scroll back comes while it is still on a filled row.
   -->
   <div id="toolbar">
     <button data-testid="add-row" type="button">Add row</button>
@@ -99,10 +109,15 @@
     const FULL_ROWS = 9;
     const BAND_STEP = 4;
     const EDGE_DISTANCE = 1;
+    const REFILL_ROWS = 4;
+    const KEEP_ABOVE_ROWS = 4;
     const CELL_CLASS = 'probe-cell';
     const mode = window.probeMode;
     const keepsEveryRow = mode === 'append' || mode === 'rewrite';
-    const keepsLayout = keepsEveryRow || ['husk', 'husk-header', 'empty-cells', 'spacer'].includes(mode);
+    const eager = mode === 'husk-refill-eager';
+    const refills = eager || mode === 'husk-refill';
+    const trimForm = refills ? 'husk' : mode;
+    const keepsLayout = keepsEveryRow || ['husk', 'husk-header', 'empty-cells', 'spacer'].includes(trimForm);
     const holder = document.querySelector('.probe-holder');
     const hider = document.querySelector('.probe-hider');
     const spreader = document.querySelector('.probe-spreader');
@@ -113,10 +128,13 @@
     const persisted = [];
     const trimmed = [];
     const pending = [];
+    const rowElements = [];
     const spacer = { row: null, cell: null, rows: 0 };
     let farthestVisible = -1;
+    let lastScrollTop = 0;
+    let lastFirstVisible = 0;
     const selected = { row: -1, col: -1 };
-    const stats = { updates: 0, created: 0, removed: 0, rotated: 0, rewritten: 0, trimmedCount: 0 };
+    const stats = { updates: 0, created: 0, removed: 0, rotated: 0, rewritten: 0, trimmedCount: 0, refilled: 0 };
 
     const cellText = (row, col) => `${COLUMNS[col]}${row + 1}`;
 
@@ -131,19 +149,20 @@
       }
     };
 
-    const fillRow = (tr, row) => {
-      tr.setAttribute('aria-rowindex', String(row + 2));
-      tr.probeRow = row;
+    const fillCells = (tr, row) => {
       [...tr.cells].forEach((td, col) => {
         td.firstChild.textContent = cellText(row, col);
         markCell(td, row, col);
       });
     };
 
-    const createRow = (row) => {
-      const tr = document.createElement('tr');
+    const fillRow = (tr, row) => {
+      tr.setAttribute('aria-rowindex', String(row + 2));
+      tr.probeRow = row;
+      fillCells(tr, row);
+    };
 
-      tr.setAttribute('role', 'row');
+    const appendCells = (tr) => {
       COLUMNS.forEach((letter, col) => {
         const td = document.createElement('td');
 
@@ -154,8 +173,32 @@
         td.appendChild(document.createTextNode(''));
         tr.appendChild(td);
       });
+    };
+
+    const createRow = (row) => {
+      const tr = document.createElement('tr');
+
+      tr.setAttribute('role', 'row');
+      appendCells(tr);
       fillRow(tr, row);
+      rowElements[row] = tr;
       stats.created += 1;
+
+      return tr;
+    };
+
+    const enterRow = (tr) => {
+      const kept = persisted.indexOf(tr);
+
+      if (kept >= 0) {
+        persisted.splice(kept, 1);
+      }
+      if (tr.cells.length === 0) {
+        appendCells(tr);
+        fillCells(tr, tr.probeRow);
+        trimmed.splice(trimmed.indexOf(tr), 1);
+        stats.refilled += 1;
+      }
 
       return tr;
     };
@@ -253,15 +296,17 @@
         stats.removed += leaving.length;
       } else if (mode === 'remove-one') {
         pending.push(...leaving);
-      } else if (TRIMS[mode] && leaving.length > 0) {
-        TRIMS[mode](leaving);
+      } else if (TRIMS[trimForm] && leaving.length > 0) {
+        TRIMS[trimForm](leaving);
         trimmed.push(...leaving);
         stats.trimmedCount += leaving.length;
       }
       for (let row = band.end + 1; row <= nextEnd; row++) {
         let tr;
 
-        if (leaving.length > 0 && mode === 'rotate') {
+        if (refills && rowElements[row]) {
+          tr = enterRow(rowElements[row]);
+        } else if (leaving.length > 0 && mode === 'rotate') {
           tr = leaving.shift();
           tr.remove();
           fillRow(tr, row);
@@ -269,7 +314,9 @@
         } else {
           tr = createRow(row);
         }
-        tbody.appendChild(tr);
+        if (!tr.isConnected) {
+          tbody.appendChild(tr);
+        }
         rendered.push(tr);
       }
       if (mode === 'rotate') {
@@ -285,14 +332,64 @@
       stats.updates += 1;
     };
 
+    const lastVisibleRow = () => Math.min(ROWS - 1, Math.floor((holder.scrollTop + holder.clientHeight - HEADER_HEIGHT - 1) / ROW_HEIGHT));
+
+    const firstVisibleRow = () => Math.max(0, Math.floor((holder.scrollTop - HEADER_HEIGHT) / ROW_HEIGHT));
+
+    const growBandUp = () => {
+      const focusedRow = tbody.contains(document.activeElement) ? document.activeElement.closest('tr') : null;
+      const nextStart = Math.max(0, band.start - REFILL_ROWS);
+      const nextEnd = Math.min(band.end, Math.max(nextStart + FULL_ROWS - 1, lastVisibleRow() + EDGE_DISTANCE + 1));
+      const entering = [];
+      const leaving = [];
+
+      for (let row = nextStart; row < band.start; row++) {
+        entering.push(enterRow(rowElements[row]));
+      }
+      while (rendered.length > 0 && rendered[rendered.length - 1].probeRow > nextEnd) {
+        const tr = rendered.pop();
+
+        if (tr === focusedRow) {
+          persisted.push(tr);
+        } else {
+          leaving.unshift(tr);
+        }
+      }
+      if (leaving.length > 0) {
+        TRIMS.husk(leaving);
+        trimmed.push(...leaving);
+        stats.trimmedCount += leaving.length;
+      }
+      rendered.unshift(...entering);
+      band.start = nextStart;
+      band.end = nextEnd;
+      stats.updates += 1;
+    };
+
+    const moveBandUp = (movedOneRow) => {
+      const firstVisible = firstVisibleRow();
+
+      if (eager) {
+        while (band.start > 0 && band.start > firstVisible - REFILL_ROWS) {
+          growBandUp();
+        }
+      } else if (movedOneRow) {
+        while (band.start > 0 && firstVisible <= band.start + EDGE_DISTANCE) {
+          growBandUp();
+        }
+      }
+    };
+
+    const startAfterStep = (start, lastVisible) => (eager ? Math.max(band.start, Math.min(start, lastVisible - KEEP_ABOVE_ROWS)) : start);
+
     const moveBand = () => {
-      const lastVisible = Math.min(ROWS - 1, Math.floor((holder.scrollTop + holder.clientHeight - HEADER_HEIGHT - 1) / ROW_HEIGHT));
+      const lastVisible = lastVisibleRow();
 
       while (band.end < ROWS - 1 && lastVisible >= band.end - EDGE_DISTANCE) {
         const nextEnd = Math.min(ROWS - 1, band.end + BAND_STEP);
         const grows = band.end - band.start + 1 < FULL_ROWS;
 
-        applyBand(grows ? band.start : band.start + (nextEnd - band.end), nextEnd);
+        applyBand(grows ? band.start : startAfterStep(band.start + (nextEnd - band.end), lastVisible), nextEnd);
       }
       if (lastVisible > farthestVisible) {
         farthestVisible = lastVisible;
@@ -325,7 +422,16 @@
     hider.style.height = `${HEADER_HEIGHT + (ROWS * ROW_HEIGHT)}px`;
     applyBand(0, REST_ROWS - 1);
     stats.updates = 0;
-    holder.addEventListener('scroll', moveBand);
+    holder.addEventListener('scroll', () => {
+      const firstVisible = firstVisibleRow();
+
+      if (refills && holder.scrollTop < lastScrollTop) {
+        moveBandUp(firstVisible < lastFirstVisible);
+      }
+      lastScrollTop = holder.scrollTop;
+      lastFirstVisible = firstVisible;
+      moveBand();
+    });
 
     window.probeBand = () => ({
       mode,
@@ -334,6 +440,7 @@
       rows: rendered.map(tr => tr.probeRow),
       persisted: persisted.map(tr => tr.probeRow),
       trimmed: trimmed.map(tr => tr.probeRow),
+      husks: rowElements.filter(tr => tr.cells.length === 0).map(tr => tr.probeRow),
       pending: pending.map(tr => tr.probeRow),
       spacerRows: spacer.rows,
       ...stats,

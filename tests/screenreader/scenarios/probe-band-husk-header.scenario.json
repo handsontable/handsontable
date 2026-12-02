@@ -1,8 +1,0 @@
-{
-  "schema": 1,
-  "id": "probe-band-husk-header",
-  "surface": "Probe, not a product scenario: the hand-written 200-row ARIA grid of probe-band-remove, where every row that leaves the rendered band stays in the table body as the same row element and keeps its first cell only, the stand-in for a row header.",
-  "variantOf": "probe-band-remove",
-  "group": "selection",
-  "query": "mode=husk-header"
-}

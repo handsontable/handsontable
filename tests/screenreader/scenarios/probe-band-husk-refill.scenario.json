@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "probe-band-husk-refill",
+  "surface": "Probe, not a product scenario: the read down and back of probe-band-husk-back, where a scroll that moves the first row in view up by a whole row, within one row of the band top, gives the four husk rows above the band their cells back in the same row elements, and the rows that fall below the band become husks.",
+  "variantOf": "probe-band-husk-back",
+  "group": "formulas",
+  "query": "mode=husk-refill"
+}
