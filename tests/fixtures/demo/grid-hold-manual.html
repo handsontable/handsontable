@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>The on-hold state: manual trial</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    window.htScheme = ({ light: '', dark: '-dark' })[htParams.get('scheme') ?? 'light'];
+    if (window.htScheme === undefined) {
+      throw new Error('Unknown ?scheme= value: ' + JSON.stringify(htParams.get('scheme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+    window.htFormulas = ({ off: false, on: true })[htParams.get('formulas') ?? 'off'];
+    if (window.htFormulas === undefined) {
+      throw new Error('Unknown ?formulas= value: ' + JSON.stringify(htParams.get('formulas')));
+    }
+    window.htRows = ({ '1000': 1000, '12000': 12000, '100000': 100000 })[htParams.get('rows') ?? '100000'];
+    if (!window.htRows) {
+      throw new Error('Unknown ?rows= value: ' + JSON.stringify(htParams.get('rows')));
+    }
+  </script>
+  <style>
+    body { font-family: sans-serif; margin: 1rem; }
+    h1 { font-size: 1.1rem; margin: 0 0 .6rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; align-items: center; }
+    .toolbar button, .toolbar a { font: inherit; padding: .3rem .7rem; }
+    .toolbar label { margin-inline-start: .6rem; }
+    .readout { display: flex; gap: 1.5rem; align-items: baseline; margin: .6rem 0; }
+    .readout output { font-family: monospace; font-weight: 600; }
+    .log { font-family: monospace; font-size: .8rem; height: 9rem; overflow: auto; border: 1px solid #ccc; padding: .4rem; margin: 0; }
+    .dims-rows-on-hold .ht-on-hold .ht_master tbody td { opacity: .45; transition: opacity .15s; }
+  </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <h1>The on-hold state: manual trial</h1>
+
+  <div class="toolbar">
+    <button data-testid="hold" type="button">hold()</button>
+    <button data-testid="hold-no-indicator" type="button">hold({ indicator: false })</button>
+    <button data-testid="release" type="button">Release</button>
+    <button data-testid="run-sync" type="button">runOnHold: 2 s synchronous loop</button>
+    <button data-testid="run-async" type="button">runOnHold: 3 s asynchronous work</button>
+    <label><input data-testid="dim-rows" type="checkbox"> Dim the rows during a hold</label>
+  </div>
+  <div class="toolbar">
+    <a data-testid="toggle-formulas" href="#">Formulas column</a>
+    <a href="?rows=1000">1,000 rows</a>
+    <a href="?rows=12000">12,000 rows</a>
+    <a href="?rows=100000">100,000 rows</a>
+    <input type="text" placeholder="A field outside the grid" aria-label="A field outside the grid">
+  </div>
+
+  <div class="readout">
+    <span>isOnHold(): <output data-testid="is-on-hold">false</output></span>
+    <span>holders: <output data-testid="holders">0</output></span>
+    <span>beforeHold: <output data-testid="count-beforeHold">0</output></span>
+    <span>afterHold: <output data-testid="count-afterHold">0</output></span>
+    <span>afterRelease: <output data-testid="count-afterRelease">0</output></span>
+    <span>last hold: <output data-testid="last-duration">-</output></span>
+  </div>
+
+  <div id="grid" data-testid="grid"></div>
+
+  <pre class="log" data-testid="log" aria-label="Hook calls"></pre>
+
+  <script>
+    if (window.htFormulas && window.htBundle === 'handsontable.js') {
+      document.write('<scr' + 'ipt src="/tests/node_modules/hyperformula/dist/hyperformula.full.min.js"></scr' + 'ipt>');
+    }
+  </script>
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    const container = document.querySelector('[data-testid="grid"]');
+    const byTestId = id => document.querySelector(`[data-testid="${id}"]`);
+
+    container.className = `ht-theme-${window.htTheme}${window.htScheme}`;
+
+    const STATUSES = ['new', 'open', 'held', 'done'];
+    const data = [];
+
+    for (let row = 0; row < window.htRows; row++) {
+      const record = [
+        row + 1,
+        `Item ${row + 1}`,
+        STATUSES[row % STATUSES.length],
+        (row * 37) % 1000,
+        `2026-${String((row % 12) + 1).padStart(2, '0')}-${String((row % 28) + 1).padStart(2, '0')}`,
+        row % 3 === 0,
+        window.htFormulas && row > 0 ? `=$D$1+D${row + 1}` : (row * 13) % 500,
+      ];
+
+      for (let col = record.length; col < 20; col++) {
+        record.push(col % 2 ? `text ${row} ${col}` : (row * col) % 997);
+      }
+      data.push(record);
+    }
+
+    const columns = [
+      { type: 'numeric' },
+      { type: 'text' },
+      { type: 'dropdown', source: STATUSES },
+      { type: 'numeric' },
+      { type: 'intl-date' },
+      { type: 'checkbox' },
+      { type: 'numeric' },
+    ];
+
+    for (let col = columns.length; col < 20; col++) {
+      columns.push({ type: col % 2 ? 'text' : 'numeric' });
+    }
+
+    const colHeaders = ['Id', 'Name', 'Status', 'Amount', 'Date', 'Flag', window.htFormulas ? 'Formula' : 'Score'];
+
+    for (let col = colHeaders.length; col < 20; col++) {
+      colHeaders.push(`Column ${col + 1}`);
+    }
+
+    const settings = {
+      data,
+      columns,
+      colHeaders,
+      rowHeaders: true,
+      width: '100%',
+      height: 480,
+      filters: true,
+      dropdownMenu: true,
+      columnSorting: true,
+      contextMenu: true,
+      comments: true,
+      hiddenRows: true,
+      hiddenColumns: true,
+      undo: true,
+      fillHandle: true,
+      copyPaste: true,
+      licenseKey: window.htTestLicenseKey,
+    };
+
+    if (window.htFormulas) {
+      settings.formulas = { engine: window.HyperFormula ?? Handsontable.HyperFormula, sheetName: 'Sheet1' };
+    }
+
+    const hot = new Handsontable(container, settings);
+    const counts = { beforeHold: 0, afterHold: 0, afterRelease: 0 };
+    const releases = [];
+    let holdStart = 0;
+
+    window.hot = hot;
+
+    const refresh = () => {
+      byTestId('is-on-hold').textContent = String(hot.isOnHold());
+      byTestId('holders').textContent = String(releases.length);
+      Object.keys(counts).forEach((hook) => {
+        byTestId(`count-${hook}`).textContent = String(counts[hook]);
+      });
+    };
+
+    const log = (text) => {
+      const output = byTestId('log');
+
+      output.textContent += `${new Date().toISOString().slice(11, 23)}  ${text}\n`;
+      output.scrollTop = output.scrollHeight;
+    };
+
+    Object.keys(counts).forEach((hook) => {
+      hot.addHook(hook, () => {
+        counts[hook] += 1;
+
+        if (hook === 'beforeHold') {
+          holdStart = performance.now();
+        }
+        if (hook === 'afterRelease') {
+          byTestId('last-duration').textContent = `${Math.round(performance.now() - holdStart)} ms`;
+        }
+        log(hook);
+        refresh();
+      });
+    });
+
+    const releaseAll = () => {
+      releases.splice(0).forEach(release => release());
+      refresh();
+    };
+
+    byTestId('hold').addEventListener('click', () => {
+      releases.push(hot.hold());
+      refresh();
+    });
+    byTestId('hold-no-indicator').addEventListener('click', () => {
+      releases.push(hot.hold({ indicator: false }));
+      refresh();
+    });
+    byTestId('release').addEventListener('click', releaseAll);
+    byTestId('run-sync').addEventListener('click', () => {
+      hot.runOnHold(() => {
+        const end = performance.now() + 2000;
+        let turns = 0;
+
+        while (performance.now() < end) {
+          turns += 1;
+        }
+        log(`synchronous loop done (${turns} turns)`);
+      });
+    });
+    byTestId('run-async').addEventListener('click', () => {
+      hot.runOnHold(() => new Promise((resolve) => {
+        window.setTimeout(() => {
+          log('asynchronous work done');
+          resolve();
+        }, 3000);
+      }));
+    });
+    byTestId('dim-rows').addEventListener('change', (event) => {
+      document.body.classList.toggle('dims-rows-on-hold', event.target.checked);
+    });
+
+    const toggle = byTestId('toggle-formulas');
+    const nextParams = new URLSearchParams(location.search);
+
+    nextParams.set('formulas', window.htFormulas ? 'off' : 'on');
+    toggle.href = `?${nextParams}`;
+    toggle.textContent = window.htFormulas ? 'Formulas column: on (turn off)' : 'Formulas column: off (turn on)';
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && releases.length > 0) {
+        releaseAll();
+      }
+    });
+
+    log(`grid ready: ${hot.countRows()} rows x ${hot.countCols()} columns`);
+    refresh();
+  </script>
+</body>
+</html>
