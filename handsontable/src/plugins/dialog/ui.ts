@@ -62,6 +62,25 @@ const CONTAINER_TEMPLATE: TemplateSpec = {
 };
 
 /**
+ * The callbacks `createNoActionCallback()` made. A template button that holds one does nothing when clicked.
+ */
+const NO_ACTION_CALLBACKS = new WeakSet<Function>();
+
+/**
+ * Returns a callback that does nothing, for a template button whose caller passed none. The button keeps a
+ * function, as before, while the dialog can tell that pressing it does nothing, so it is no keyboard exit.
+ *
+ * @returns {function(): void}
+ */
+export function createNoActionCallback(): () => void {
+  const callback = () => {};
+
+  NO_ACTION_CALLBACKS.add(callback);
+
+  return callback;
+}
+
+/**
  * DialogUI is a UI component that renders and manages dialog elements.
  * It handles dialog creation, content updates, visibility toggling, and styling.
  *
@@ -109,6 +128,10 @@ export class DialogUI {
    * @type {Array<function(MouseEvent)>}
    */
   #templateButtonCallbacks: EventListener[] = [];
+  /**
+   * The template buttons rendered without a callback, which do nothing when clicked.
+   */
+  #actionlessButtons: WeakSet<Element> = new WeakSet();
   /**
    * Sanitizer for dialog content, resolved from the grid settings.
    */
@@ -215,6 +238,17 @@ export class DialogUI {
    */
   getContainer() {
     return this.#refs!.dialogElement;
+  }
+
+  /**
+   * Checks whether the element is a template button rendered without a callback, which does nothing when
+   * clicked.
+   *
+   * @param {Element} element The element to check.
+   * @returns {boolean}
+   */
+  isActionlessButton(element: Element): boolean {
+    return this.#actionlessButtons.has(element);
   }
 
   /**
@@ -337,6 +371,10 @@ export class DialogUI {
 
         if (callback) {
           button.addEventListener('click', callback as EventListener);
+        }
+
+        if (!callback || NO_ACTION_CALLBACKS.has(callback)) {
+          this.#actionlessButtons.add(button);
         }
       });
     }

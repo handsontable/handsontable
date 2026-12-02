@@ -429,6 +429,10 @@ export class FocusGridManager {
    * Moves the browser focus to a connected `HTMLElement`. Plugins should call this instead of
    * `element.focus()` so programmatic focus stays in the focus manager layer.
    *
+   * In a frame whose document does not hold the focus (the user pressed a button in the parent page), the
+   * frame's window is focused first: Firefox answers the element's `focus()` there by focusing the frame and
+   * leaving the focus on its `body`, where Chromium and WebKit focus the element.
+   *
    * @param {HTMLElement} element The element to focus.
    * @param {FocusOptions} [focusOptions] Optional arguments for the native `focus()` call.
    * @returns {boolean} `true` if `focus()` was called, `false` if `element` is not a connected `HTMLElement`.
@@ -436,6 +440,13 @@ export class FocusGridManager {
   focusElement(element: HTMLElement, focusOptions?: FocusOptions) {
     if (!isHTMLElement(element) || !element.isConnected) {
       return false;
+    }
+
+    const ownerDocument = element.ownerDocument;
+    const ownerWindow = ownerDocument.defaultView;
+
+    if (ownerWindow && ownerWindow !== ownerWindow.parent && !ownerDocument.hasFocus()) {
+      ownerWindow.focus();
     }
 
     element.focus(focusOptions);
