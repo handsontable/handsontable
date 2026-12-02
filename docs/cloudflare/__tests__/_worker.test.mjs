@@ -1871,20 +1871,21 @@ test('an old Vue page name without a framework prefix redirects to the Vue data 
   );
 });
 
-test('the removed 19.0 to 20.0 migration guide redirects to the 18.1 to 19.0 guide in every framework', async() => {
+test('the 19.0 to 20.0 migration guide is served, not redirected, in every framework', async() => {
   const worker = loadWorker();
 
   for (const framework of ['javascript', 'react', 'angular', 'vue']) {
-    await assertRedirect(
-      worker,
-      `/docs/${framework}-data-grid/migration-from-19.0-to-20.0/`,
-      `/docs/${framework}-data-grid/migration-from-18.1-to-19.0/`,
-    );
-    // Without the trailing slash too.
-    await assertRedirect(
-      worker,
-      `/docs/${framework}-data-grid/migration-from-19.0-to-20.0`,
-      `/docs/${framework}-data-grid/migration-from-18.1-to-19.0/`,
+    const response = await worker.fetch(request(`/docs/${framework}-data-grid/migration-from-19.0-to-20.0/`), env);
+
+    assert.equal(response.status, 200, `${framework} must not redirect`);
+    assert.equal(await response.text(), 'static-asset-passthrough');
+
+    // Without the trailing slash, the request stays on the 20.0 guide too.
+    const location = await redirectLocationOf(worker, `/docs/${framework}-data-grid/migration-from-19.0-to-20.0`);
+
+    assert.ok(
+      location === null || location === `https://handsontable.com/docs/${framework}-data-grid/migration-from-19.0-to-20.0/`,
+      `${framework} without a trailing slash went to ${location}`,
     );
   }
 });

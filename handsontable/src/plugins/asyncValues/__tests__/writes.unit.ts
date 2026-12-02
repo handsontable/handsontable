@@ -430,7 +430,7 @@ describe('AsyncValues: writes, flights, and rows', () => {
         { data: 'sku' },
         {
           data: 'name',
-          validator(this: { visualRow: number; prop: string }, value: unknown, callback: (valid: boolean) => void) {
+          validator(value: unknown, callback: (valid: boolean) => void) {
             if (typeof value === 'string' && value !== value.trim()) {
               hot.setDataAtRowProp(this.visualRow, this.prop, value.trim(), 'trimValidator');
             }

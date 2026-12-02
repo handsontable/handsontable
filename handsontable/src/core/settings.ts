@@ -260,7 +260,8 @@ export interface GridSettings {
   tabMoves?: { row: number; col: number } | ((event: KeyboardEvent) => { row: number; col: number });
   trimWhitespace?: boolean;
   undo?: boolean | UndoRedoSettings;
-  validator?: string | RegExp | ((value: unknown, callback: (valid: boolean) => void) => void);
+  // Handsontable calls a function validator with the cell properties object as `this`.
+  validator?: string | RegExp | ((this: CellProperties, value: unknown, callback: (valid: boolean) => void) => void);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   valueParser?(value: any, cellProperties: CellProperties): CellValue;
   wordWrap?: boolean;
