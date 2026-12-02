@@ -1027,7 +1027,7 @@ class TableView {
           this.settings.outsideClickDeselects(clickTargetElement) :
           this.settings.outsideClickDeselects;
 
-        if (outsideClickDeselects) {
+        if (outsideClickDeselects && !this.hot.isOnHold()) {
           this.hot.deselectCell();
         }
       }
@@ -1119,6 +1119,10 @@ class TableView {
       const outsideClickDeselects = typeof this.settings.outsideClickDeselects === 'function' ?
         this.settings.outsideClickDeselects(originalTarget as HTMLElement) :
         this.settings.outsideClickDeselects;
+
+      if (this.hot.isOnHold()) {
+        return;
+      }
 
       if (outsideClickDeselects) {
         this.hot.deselectCell();

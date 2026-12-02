@@ -1477,6 +1477,7 @@ export class SheetsBar extends BasePlugin {
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('afterUpdateData', this.#onAfterUpdateData);
     this.addHook('beforeLoadData', this.#onBeforeLoadData);
+    this.addHook('beforeHold', this.#onBeforeHold);
     this.addHook('beforeUpdateData', this.#onBeforeUpdateData);
     this.addHook('afterUpdateSettings', this.#onAfterUpdateSettings, -1);
     this.addHook('afterDocumentKeyDown', this.#onKeyDownWithinBar, -1);
@@ -6678,6 +6679,13 @@ export class SheetsBar extends BasePlugin {
     if (container && event.composedPath().includes(container)) {
       (event as Event & { isImmediatePropagationEnabled: boolean }).isImmediatePropagationEnabled = false;
     }
+  };
+
+  /**
+   * Closes the tab menu and the all-sheets menu when the grid goes on hold.
+   */
+  #onBeforeHold = () => {
+    this.#menus?.close();
   };
 
   /**

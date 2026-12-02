@@ -257,6 +257,12 @@ export class Comments extends BasePlugin {
    */
   #editor: CommentEditor | null = null;
   /**
+   * The read-only state the comment field had before the grid went on hold, or `null` outside a hold.
+   *
+   * @type {boolean|null}
+   */
+  #wasCommentReadOnlyBeforeHold: boolean | null = null;
+  /**
    * Instance of {@link DisplaySwitch}.
    *
    * @type {DisplaySwitch}
@@ -381,6 +387,8 @@ export class Comments extends BasePlugin {
        value: unknown, cellProperties: Record<string, unknown>) =>
         this.#onAfterRenderer(TD, cellProperties));
     this.addHook('afterScroll', this.#onAfterScroll);
+    this.addHook('beforeHold', this.#onBeforeHold);
+    this.addHook('afterRelease', this.#onAfterRelease);
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('beforeUndo', this.#onBeforeUndoRedo);
     this.addHook('beforeRedo', this.#onBeforeUndoRedo);
@@ -1378,6 +1386,32 @@ export class Comments extends BasePlugin {
     if (this.#editor?.isFocused()) {
       stopImmediatePropagation(event);
     }
+  };
+
+  /**
+   * Makes the comment field read-only when the grid goes on hold. The comment editor stays open, as the
+   * cell editor does, and takes no input until the release.
+   */
+  #onBeforeHold = () => {
+    const input = this.#editor?.getInputElement();
+
+    if (input) {
+      this.#wasCommentReadOnlyBeforeHold = input.readOnly;
+      input.readOnly = true;
+    }
+  };
+
+  /**
+   * Gives the comment field back the read-only state it had before the hold.
+   */
+  #onAfterRelease = () => {
+    const input = this.#editor?.getInputElement();
+
+    if (input && this.#wasCommentReadOnlyBeforeHold !== null) {
+      input.readOnly = this.#wasCommentReadOnlyBeforeHold;
+    }
+
+    this.#wasCommentReadOnlyBeforeHold = null;
   };
 
   /**
