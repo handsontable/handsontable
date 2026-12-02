@@ -2068,6 +2068,7 @@ export default (): Record<string, unknown> => {
      * | `columnsLimit`           | A number (default: `Infinity`)                     | The maximum number of columns that can be copied                                                                                                                                                    |
      * | `rowsLimit`              | A number (default: `Infinity`)                     | The maximum number of columns that can be copied                                                                                                                                                    |
      * | `pasteMode`              | `'overwrite'` \| `'shift_down'` \| `'shift_right'` | When pasting:<br>`'overwrite'`: overwrite the currently-selected cells<br>`'shift_down'`: move the currently-selected cells down<br>`'shift_right'`: move the currently-selected cells to the right |
+     * | `populateData`           | Boolean (default: `true`)                          | `true`: repeat the pasted data to fill a larger selection<br>`false`: paste the data once, starting at the top-left cell of the selection (top-right in a right-to-left layout) |
      * | `copyColumnHeaders`      | Boolean (default: `false`)                         | `true`: add a context menu option for copying cells along with their nearest column headers                                                                                                         |
      * | `copyColumnGroupHeaders` | Boolean (default: `false`)                         | `true`: add a context menu option for copying cells along with all their related columns headers                                                                                                    |
      * | `copyColumnHeadersOnly`  | Boolean (default: `false`)                         | `true`: add a context menu option for copying column headers nearest to the selected cells (without copying cells)                                                                    |
@@ -2104,6 +2105,9 @@ export default (): Record<string, unknown> => {
      *
      *   // set the paste behavior
      *   pasteMode: 'shift_down',
+     *
+     *   // paste the copied data once, without repeating it over a larger selection
+     *   populateData: false,
      *
      *   // add the option to copy cells along with their nearest column headers
      *   copyColumnHeaders: true,

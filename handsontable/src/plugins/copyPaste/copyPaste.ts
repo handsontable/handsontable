@@ -195,6 +195,7 @@ function readPlainText(clipboardData: PasteClipboardSnapshot): unknown {
  *   columnsLimit: 25,
  *   rowsLimit: 50,
  *   pasteMode: 'shift_down',
+ *   populateData: false,
  *   copyColumnHeaders: true,
  *   copyColumnGroupHeaders: true,
  *   copyColumnHeadersOnly: true,
@@ -243,6 +244,7 @@ export class CopyPaste extends BasePlugin {
   static get DEFAULT_SETTINGS() {
     return {
       pasteMode: 'overwrite',
+      populateData: true,
       rowsLimit: Infinity,
       columnsLimit: Infinity,
       copyColumnHeaders: false,
@@ -830,6 +832,11 @@ export class CopyPaste extends BasePlugin {
       return [null, null, null, null];
     }
 
+    // With `populateData: false` the pasted data is written once, so the selection's end corner
+    // never extends the loops below.
+    const fillsSelection = this.getSetting<boolean>('populateData') !== false;
+    const endRowToFill = fillsSelection ? endRowFromSelection : -Infinity;
+    const endColumnToFill = fillsSelection ? endColumnFromSelection : -Infinity;
     let visualRowForPopulatedData: number = startRow;
     let visualColumnForPopulatedData: number = startColumn;
     let lastVisualRow: number = startRow;
@@ -838,7 +845,7 @@ export class CopyPaste extends BasePlugin {
     // We try to populate just all copied data or repeat copied data within a selection. Please keep in mind that we
     // don't know whether populated data is bigger than selection on start as there are some cells for which values
     // should be not inserted (it's known right after getting cell meta).
-    while (newRows.length < populatedRowsLength || visualRowForPopulatedData <= endRowFromSelection) {
+    while (newRows.length < populatedRowsLength || visualRowForPopulatedData <= endRowToFill) {
       const { skipRowOnPaste, visualRow } = this.hot.getCellMeta<{ skipRowOnPaste: boolean, visualRow: number }>(
         visualRowForPopulatedData, startColumn);
 
@@ -855,7 +862,7 @@ export class CopyPaste extends BasePlugin {
       const newRow = [];
       const insertedRow = newRows.length % populatedRowsLength;
 
-      while (newRow.length < populatedColumnsLength || visualColumnForPopulatedData <= endColumnFromSelection) {
+      while (newRow.length < populatedColumnsLength || visualColumnForPopulatedData <= endColumnToFill) {
         const {
           skipColumnOnPaste,
           visualCol,
