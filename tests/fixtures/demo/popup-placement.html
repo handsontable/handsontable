@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Popup placement e2e fixture</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme, bundle, the document's direction, the grid's direction, and the surface come from the
+    // ?theme=/?bundle=/?doc=/?grid=/?surface= query params, mapped through fixed allowlists to LITERALS so a
+    // crafted param can never be reflected into the document. An ABSENT param keeps the default
+    // (main / plain UMD / ltr / inherit / cells) so the fixture stays browsable by hand; an unknown value
+    // THROWS instead of falling back, so a typo in a spec is one red test, never a mislabeled green one.
+    const htParams = new URLSearchParams(location.search);
+
+    // Null-prototype maps, so an inherited key ('constructor', 'toString', ...) cannot pass as a value.
+    const htThemes = Object.assign(Object.create(null), { main: 'main', horizon: 'horizon', classic: 'classic' });
+    const htBundles = Object.assign(Object.create(null), { umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' });
+    const htDocDirections = Object.assign(Object.create(null), { ltr: 'ltr', rtl: 'rtl' });
+    const htGridDirections = Object.assign(Object.create(null), { ltr: 'ltr', rtl: 'rtl', inherit: 'inherit' });
+    const htSurfaces = Object.assign(Object.create(null), {
+      cells: 'cells',
+      sheets: 'sheets',
+      'autocomplete-end': 'autocomplete-end',
+      'dropdown-end': 'dropdown-end',
+      'multiselect-end': 'multiselect-end',
+    });
+
+    const htPick = (map, name, fallback) => {
+      const value = map[htParams.get(name) ?? fallback];
+
+      if (!value) {
+        throw new Error(`Unknown ?${name}= value: ${JSON.stringify(htParams.get(name))}`);
+      }
+
+      return value;
+    };
+
+    window.htTheme = htPick(htThemes, 'theme', 'main');
+    // Written into <head> so the themed stylesheet is present before first render.
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = htPick(htBundles, 'bundle', 'umd');
+    window.htDocDirection = htPick(htDocDirections, 'doc', 'ltr');
+    window.htGridDirection = htPick(htGridDirections, 'grid', 'inherit');
+    // `cells` builds the grid whose cells anchor the context menu, the column menu, the editor lists, and the
+    // comment editor; `sheets` builds a grid with the sheets bar, whose tab and all-sheets menus hang from it.
+    // `<editor>-end` builds the `cells` grid with that list editor in its last column too, at the inline end of
+    // the grid's workspace, where the list has no room toward the inline end and opens toward the inline start.
+    window.htSurface = htPick(htSurfaces, 'surface', 'cells');
+    document.documentElement.setAttribute('dir', window.htDocDirection);
+  </script>
+  <style>
+    /* The page is much larger than the viewport and the grid sits far in from its inline start and top, so
+       the WINDOW can scroll any anchor of the grid to any point of the viewport: a spec places an anchor at a
+       viewport edge by scrolling the window, never by resizing the grid or the viewport. */
+    html, body { margin: 0; }
+    body { font-family: sans-serif; width: 4000px; height: 3000px; }
+    [data-testid="grid"] { width: 1000px; margin-inline-start: 1500px; margin-block-start: 1200px; }
+  </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <div id="grid" data-testid="grid"></div>
+
+  <script>
+    // The bundle under test, selected above from the sanitized allowlist. The
+    // closing tag is split so the HTML parser does not end THIS script block.
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    const container = document.querySelector('[data-testid="grid"]');
+    // Long labels with `trimDropdown: false` make the lists about twice as wide as their cell, so a list opened at
+    // a viewport edge has to flip to the other side of its cell.
+    const choices = ['Black', 'Blue', 'Brown', 'Cyan', 'Gray', 'Green', 'Lime', 'Navy', 'Olive', 'Orange',
+      'Purple', 'Red', 'Teal', 'White', 'Yellow'].map(color => `${color}, a longer option label`);
+
+    container.className = `ht-theme-${window.htTheme}`;
+
+    const shared = {
+      layoutDirection: window.htGridDirection,
+      colHeaders: true,
+      rowHeaders: true,
+      colWidths: 100,
+      height: 480,
+      licenseKey: window.htTestLicenseKey,
+    };
+
+    // Fail loud: a constructor that throws must not leave the page looking like a grid that simply
+    // has not rendered yet. The message is stamped on the container and the page object rethrows it.
+    try {
+      if (window.htSurface === 'sheets') {
+        const sheetData = index => Array.from({ length: 12 }, (_, row) => (
+          Array.from({ length: 9 }, (__, col) => `S${index}-${row}-${col}`)
+        ));
+
+        window.hot = new Handsontable(container, {
+          ...shared,
+          sheetsBar: {
+            sheets: Array.from({ length: 3 }, (_, index) => ({ name: `Sheet ${index + 1}`, data: sheetData(index) })),
+            activeSheet: 1,
+          },
+        });
+      } else {
+        const listColumns = {
+          autocomplete: { type: 'autocomplete', source: choices, strict: false, trimDropdown: false },
+          dropdown: { type: 'dropdown', source: choices, trimDropdown: false },
+          multiselect: { type: 'multiSelect', source: choices },
+        };
+        const listValues = { autocomplete: '', dropdown: choices[11], multiselect: [choices[3]] };
+        const endList = window.htSurface.endsWith('-end') ? window.htSurface.slice(0, -'-end'.length) : null;
+
+        window.hot = new Handsontable(container, {
+          ...shared,
+          // The autocomplete cell is empty, so its list shows every choice: a value would filter the list down to it.
+          data: Handsontable.helper.createSpreadsheetData(14, 9).map(row => [...row.slice(0, 2), '', choices[11],
+            [choices[3]], ...row.slice(5, 8), endList ? listValues[endList] : row[8]]),
+          columns: Array.from({ length: 9 }, (_, col) => {
+            if (col === 2) {
+              return listColumns.autocomplete;
+            }
+            if (col === 3) {
+              return listColumns.dropdown;
+            }
+            if (col === 4) {
+              return listColumns.multiselect;
+            }
+            if (col === 8) {
+              return endList ? listColumns[endList] : {};
+            }
+
+            return {};
+          }),
+          // Short menus, so every anchor spot a spec uses clears the room a menu needs, or misses it, by a wide margin.
+          contextMenu: ['row_above', 'row_below', '---------', 'alignment'],
+          dropdownMenu: ['col_left', 'col_right', '---------', 'alignment'],
+          comments: true,
+          cell: [{ row: 6, col: 5, comment: { value: 'A comment the spec shows at its cell.' } }],
+        });
+      }
+    } catch (error) {
+      container.setAttribute('data-init-error', String(error && error.message));
+    }
+  </script>
+</body>
+</html>

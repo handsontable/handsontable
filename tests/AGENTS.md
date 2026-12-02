@@ -482,7 +482,7 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   fixture-served HyperFormula artifact + `tests/package.json`, the
   `hyperformula-ui` module the formula-builder fixture imports
   (`tests/node_modules/hyperformula-ui/dist/index.js`), and every file under
-  `fixtures/`; rebuilding a bundle or reinstalling either package re-runs
+  `fixtures/` and `placement-fixtures/`; rebuilding a bundle or reinstalling either package re-runs
   affected specs. Do not narrow that hash. `hyperformula-ui` is pinned to one
   exact version in every workspace package that loads it, which
   `lib/__tests__/hyperformula-ui-pin.test.mjs` asserts.
@@ -714,6 +714,46 @@ text instead, `span.colHeader` matched with `getByText(label, { exact: true })`,
   exactly at the holder's client right edge: assert that start and the
   containment with `<=` in one coordinate system, never a strict `<`, from
   editor, cell and holder read in one evaluation.
+
+## Popup placement fixtures
+
+`e2e/popup-placement.spec.ts` records where every popup opens today, and checks it against the record:
+the context menu, the column menu, the submenu, both sheets bar menus, the autocomplete, dropdown, and
+multi-select lists (also from the grid's last column, where they flip), and the comment editor. Each opens
+in four layouts (both directions, and a grid whose direction differs from the page's, both ways), with its
+anchor at four spots of the viewport. The shared placement engine replays these files to prove it places
+every popup where today's code did, in both directions.
+
+- **One file per theme and popup:** `placement-fixtures/<theme>/<popup>.json`. A scenario holds what the
+  placement read (`reads`: the viewport, the window scroll, the three directions, the anchor, the grid's
+  workspace, the containing block the inline style is measured from) and where the popup landed (`result`:
+  its box, which is also the size the placement had to fit, the inline style the code wrote, and its
+  `relation` to the anchor).
+- **Record with `HOT_PLACEMENT_UPDATE_FIXTURES=1`**, on every theme
+  (`--project=e2e-main --project=e2e-horizon --project=e2e-classic`), and read the diff before committing:
+  a fixture pins what the code does, defects included. Without the switch, a missing file or scenario
+  fails the run. The bundle is not part of the path: both bundles place popups the same way. The spec
+  declares `THEMES_TAG`, so a pull request checks the three `umd` legs and the nightly all six.
+- **The check compares the relation and its gap, within 1px, and the position and sides the code wrote,
+  never a box or a written value.** A menu's width follows its
+  text, which the Linux runner's fonts measure differently from macOS, while the side a popup opens on and
+  its gap to the anchor do not depend on its size. `classifyRelation()` in
+  `fixtures/pages/PopupPlacementPage.ts` names the relation: `TOUCH` (8px) decides adjacency and `ALIGN`
+  (20px) alignment. Every recorded relation clears both by 5px or more on all three themes; check that
+  again after a change that moves an offset.
+- **What the fixtures do not cover:** the test browsers draw no classic scrollbars, so `innerWidth` equals
+  `clientWidth` in every scenario, and no spot clamps a popup on both sides. The notes that name those
+  inputs (`innerHeight` against `clientHeight`, an 8px clamp margin) describe the code; no scenario proves
+  them.
+- **The anchor is placed by scrolling the window**, never by resizing: the fixture
+  (`fixtures/demo/popup-placement.html`) is a 4000 by 3000px page with the grid far from its inline start
+  and top. Opening a dropdown or strict autocomplete editor on a cell with a value scrolls the window
+  (its input takes the focus without `preventScroll`), so that anchor misses its spot. The scenario
+  records the cell where it ended up, and the spot names only where it was placed.
+- **The column menu is placed by its whole header cell.** A press on the button of a header the viewport
+  cuts selects the column, the selection scrolls the window, and no menu opens.
+- `e2e/sheets-bar-menu-position.spec.ts` and `e2e/popup-mixed-direction.spec.ts` state the intent the
+  fixtures only record (which side, which edge, which direction wins), through the same page object.
 
 ## Rendering away from 100% (zoom / display scaling)
 
