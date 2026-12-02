@@ -2,7 +2,7 @@ import type { default as CellCoords } from '../../3rdparty/walkontable/src/cell/
 import type { default as CellRange } from '../../3rdparty/walkontable/src/cell/range';
 import type { CellProperties } from '../../settings';
 import type { HotInstance } from '../../core/types';
-import type { DragEvent } from '../../dragController';
+import type { CancelReason, DragEvent } from '../../dragController';
 import { BasePlugin } from '../base';
 import { Hooks } from '../../core/hooks';
 import { isObject, isObjectEqual } from '../../helpers/object';
@@ -19,6 +19,11 @@ import {
 import type { DragDirection } from './utils';
 import { DIRECTIONS } from './constants';
 import { LICENSE } from './feature.generated';
+
+/**
+ * The cancel reasons a render follows anyway, or after which the grid is not drawn again.
+ */
+const RENDERING_CANCEL_REASONS: ReadonlySet<CancelReason> = new Set(['dataReplace', 'replaced', 'destroy']);
 
 Hooks.getSingleton().register('modifyAutofillRange');
 Hooks.getSingleton().register('beforeAutofill');
@@ -1055,10 +1060,20 @@ export class Autofill extends BasePlugin {
   /**
    * Ends the corner gesture without a fill when the drag controller cancels it: Escape, a lost
    * window focus, a data replace (`loadData()`, a sheet switch, before this plugin's own
-   * `beforeLoadData` listeners), a disable, or another press.
+   * `beforeLoadData` listeners), a disable, or another press. A cancel that no render follows
+   * draws the grid again, so the fill preview does not stay on screen. A data replace, a newer
+   * press and a destroy render on their own, or never again.
+   *
+   * @param {string} reason Why the drag ended.
    */
-  #onDragCancel = () => {
+  #onDragCancel = (reason: CancelReason) => {
+    const isPreviewShown = !this.hot.selection.highlight.getFill().isEmpty();
+
     this.#resetDragState();
+
+    if (isPreviewShown && !RENDERING_CANCEL_REASONS.has(reason)) {
+      this.hot.view.render();
+    }
   };
 
   /**

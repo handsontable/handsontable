@@ -356,7 +356,9 @@ The fill handle arms DragToScroll through `afterOnCellCornerMouseDown`, and Drag
 `#onAfterCellCornerMouseDown` hands the press to `hot._getDragController().press()` with threshold `0` and the
 plugin as the owner (`../../dragController/AGENTS.md`). A press that starts no session (another button than the
 primary one) arms no gesture. `onMove` is `#onMouseMove`, `onRelease` and `onClick` are `#onMouseUp`, `onCancel`
-is `#resetDragState()`. The gesture is cancelled, with no fill, by Escape while dragging, a lost window focus
+is `#onDragCancel`, which runs `#resetDragState()` and, when a fill preview was drawn, `view.render()`: nothing else
+redraws the grid after Escape, a lost window focus or an `api` cancel, so the dashed border stayed on screen
+(`tests/e2e/drag-cancel.spec.ts`). A data replace, a newer press and a destroy skip that render. The gesture is cancelled, with no fill, by Escape while dragging, a lost window focus
 (`blur`), `pointercancel`, a data replace (`dataReplace`, see below), `disablePlugin()` and `destroy()`
 (`cancelOwner(this)`), a reconfiguration that changes the fill rules, and another press (`replaced`).
 `addingStarted` still stays out of the reset (see above).
