@@ -1,0 +1,58 @@
+// Handsontable grid on-hold state: the wait cursor over everything the grid renders and the spinner
+// in the corner header cell.
+// ---
+// `ht-on-hold` is stamped on the root wrapper and on the portal while any holder keeps the grid on hold
+// (core/gridHold). `ht-on-hold-indicator` is stamped on the root element only while the spinner shows,
+// and `ht-on-hold-corner` marks THIS grid's own corner clone table, the same way the license badge marks
+// it, so a grid nested in a cell never gets a spinner of the outer grid.
+
+@mixin output {
+  .ht-on-hold,
+  .ht-on-hold * {
+    cursor: wait !important;
+  }
+
+  .ht-on-hold-indicator .ht-on-hold-corner thead tr:first-child th:first-child {
+    // The content of the corner (the select-all checkbox) gives its place to the spinner. Opacity, not
+    // `visibility` or `display`: a hidden element loses the focus, and the hold must not move it.
+    > * {
+      opacity: 0;
+    }
+
+    // `::before`, because the license badge glyph owns `::after` of the same cell.
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      box-sizing: border-box;
+      inline-size: min(14px, 100%);
+      block-size: min(14px, 100%);
+      margin: auto;
+      border: 2px solid var(--ht-accent-color, #1a42e8);
+      border-inline-end-color: transparent;
+      border-radius: 50%;
+      pointer-events: none;
+      animation: ht-on-hold-spin 0.8s linear infinite;
+    }
+  }
+
+  // With the license badge in the corner, the spinner moves to the inline-end edge so both stay visible.
+  .ht-license-badge-on.ht-on-hold-indicator .ht-on-hold-corner thead tr:first-child th:first-child::before {
+    inset-inline: auto 2px;
+    inline-size: min(12px, 100%);
+    block-size: min(12px, 100%);
+    margin-inline: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ht-on-hold-indicator .ht-on-hold-corner thead tr:first-child th:first-child::before {
+      animation: none;
+    }
+  }
+
+  @keyframes ht-on-hold-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}

@@ -174,6 +174,14 @@ const isEmptyCol: boolean = (hot as any).isEmptyCol(123);
 const isEmptyRow: boolean = (hot as any).isEmptyRow(123);
 const isExecutionSuspended: boolean = hot.isExecutionSuspended();
 const isListening: boolean = hot.isListening();
+const releaseHold: () => void = hot.hold();
+const releaseFreezeOnlyHold: () => void = hot.hold({ indicator: false, indicatorDelay: 0 });
+const isOnHold: boolean = hot.isOnHold();
+const workOnHold: Promise<number | undefined> = hot.runOnHold(() => 1);
+const asyncWorkOnHold: Promise<string | undefined> = hot.runOnHold(
+  () => Promise.resolve('saved'),
+  { indicator: false },
+);
 const isLtr: boolean = hot.isLtr();
 const isRenderSuspended: boolean = hot.isRenderSuspended();
 const isRtl: boolean = hot.isRtl();

@@ -531,6 +531,9 @@ export interface GridSettings {
   afterInit?: () => void;
   afterLanguageChange?: (languageCode: string) => void;
   afterListen?: () => void;
+  afterHold?: () => void;
+  afterRelease?: () => void;
+  beforeHold?: () => void;
   afterLoadData?: (sourceData: unknown[], initialLoad: boolean, source: ChangeSource | undefined) => void;
   afterLoadingHide?: () => void;
   afterLoadingShow?: () => void;

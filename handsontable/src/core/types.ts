@@ -16,6 +16,7 @@ import type { default as SelectionManager } from '../selection/selection';
 import type { default as ViewInstance } from '../tableView';
 import type { ShortcutManager } from '../shortcuts/manager';
 import type { DragController } from '../dragController/dragController';
+import type { GridHoldOptions, GridHoldRelease } from './gridHold';
 import type { FocusGridManager as FocusManagerInstance } from '../focusManager/grid';
 import type { FocusScopeManager as FocusScopeManagerInstance } from '../focusManager/scopeManager';
 import type { LayoutManager } from './layout';
@@ -392,6 +393,10 @@ export interface HotInstance {
   isLtr(): boolean;
   isDestroyed: boolean;
   isListening(): boolean;
+  hold(options?: GridHoldOptions): GridHoldRelease;
+  isOnHold(): boolean;
+  runOnHold<T>(work: () => T | Promise<T>, options?: GridHoldOptions): Promise<T | undefined>;
+  _runHeavyUserAction(action: () => void): void;
   listen(): void;
   unlisten(): void;
   isColumnModificationAllowed(): boolean;

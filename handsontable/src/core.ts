@@ -82,6 +82,8 @@ import {
 } from './focusManager';
 import { createUniqueMap } from './utils/dataStructures/uniqueMap';
 import { createShortcutManager } from './shortcuts';
+import { GridHold } from './core/gridHold';
+import type { GridHoldOptions } from './core/gridHold';
 import { createDragController } from './dragController';
 import type { ShortcutManager } from './shortcuts';
 import { registerAllShortcutContexts } from './shortcuts/contexts';
@@ -5299,6 +5301,74 @@ export default function Core(
    */
   this.isListening = function() {
     return activeGuid === instance.guid;
+  };
+
+  /**
+   * Puts the grid on hold: it ignores every input except scrolling until the returned function is called,
+   * and shows a spinner in the corner header cell. Use it for work the grid cannot wrap itself, such as
+   * a request to a server. Holds stack: the grid leaves the on-hold state when the last holder releases it.
+   *
+   * @memberof Core#
+   * @function hold
+   * @since 19.1.0
+   * @param {object} [options] The options of the hold.
+   * @param {boolean} [options.indicator=true] `false` freezes the grid without the spinner, so the
+   * application can show its own loading state.
+   * @param {number} [options.indicatorDelay=150] The time in milliseconds the spinner waits before it shows.
+   * @returns {Function} A function that releases this hold. Calling it again does nothing.
+   * @fires Hooks#beforeHold
+   * @fires Hooks#afterHold
+   * @example
+   * ```js
+   * const release = hot.hold();
+   *
+   * try {
+   *   await saveToServer();
+   * } finally {
+   *   release();
+   * }
+   * ```
+   */
+  this.hold = function(options?: GridHoldOptions) {
+    return gridHold.hold(options);
+  };
+
+  /**
+   * Returns `true` while at least one holder keeps the grid on hold.
+   *
+   * @memberof Core#
+   * @function isOnHold
+   * @since 19.1.0
+   * @returns {boolean}
+   */
+  this.isOnHold = function() {
+    return gridHold.isOnHold();
+  };
+
+  /**
+   * Runs the work while the grid is on hold. The hold begins, the browser paints one frame so the user sees
+   * the spinner, the work runs, and the hold ends. Input the user made while the work blocked the browser
+   * is dropped.
+   *
+   * @memberof Core#
+   * @function runOnHold
+   * @since 19.1.0
+   * @param {Function} work The work to run. A returned promise is awaited before the hold ends.
+   * @param {object} [options] The options of the hold.
+   * @param {boolean} [options.indicator=true] `false` freezes the grid without the spinner.
+   * @param {number} [options.indicatorDelay=0] The time in milliseconds the spinner waits before it shows.
+   * No timer runs while synchronous work blocks the browser, so a delay hides the spinner for such work.
+   * @returns {Promise} Resolves with the result of the work, or rejects with the error it threw.
+   * @fires Hooks#beforeHold
+   * @fires Hooks#afterHold
+   * @fires Hooks#afterRelease
+   * @example
+   * ```js
+   * await hot.runOnHold(() => recalculateEverything());
+   * ```
+   */
+  this.runOnHold = function<T>(work: () => T | Promise<T>, options?: GridHoldOptions) {
+    return gridHold.runOnHold(work, options);
   };
 
   /**
@@ -11770,6 +11840,7 @@ export default function Core(
     fontRefreshVisibilityObserver = null;
 
     dragController.destroy();
+    gridHold.destroy();
 
     if (instance.view) { // in case HT is destroyed before initialization has finished
       instance.view.destroy();
@@ -12517,8 +12588,25 @@ export default function Core(
     return dragController;
   };
 
+  const gridHold = new GridHold(instance);
+
+  /**
+   * Runs a user action on hold when the grid has enough rows for it to block the browser for long, and at
+   * once otherwise. Private use intended.
+   *
+   * @private
+   * @param {Function} action The synchronous action.
+   */
+  this._runHeavyUserAction = function(action: () => void) {
+    gridHold.runUserAction(action);
+  };
+
   const shortcutManager = createShortcutManager({
-    handleEvent(_event, scope) {
+    handleEvent(event, scope) {
+      if (gridHold.blocksKeyEvent(event)) {
+        return false;
+      }
+
       if (scope === 'global') {
         return true;
       }
@@ -12530,6 +12618,10 @@ export default function Core(
     },
     afterKeyDown: (event) => {
       if (this.isDestroyed) { // Handsontable could be destroyed after performing action (executing a callback).
+        return;
+      }
+
+      if (gridHold.wasBlocked(event)) {
         return;
       }
 

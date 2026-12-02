@@ -4,6 +4,7 @@
 @use "./core/selection";
 @use "./core/license-notification";
 @use "./core/license-branding";
+@use "./core/grid-hold";
 @use "./core/links";
 @use "./core/icon";
 
@@ -64,6 +65,7 @@
   @include selection.output();
   @include license-notification.output();
   @include license-branding.output();
+  @include grid-hold.output();
   @include links.output();
   @include icon.output();
   // Renderers

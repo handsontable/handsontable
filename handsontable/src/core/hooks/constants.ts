@@ -5082,6 +5082,31 @@ export const REGISTERED_HOOKS = [
   'afterUnlisten',
 
   /**
+   * Fired before the grid goes on hold, when the first holder asks for it ({@link Core#hold},
+   * {@link Core#runOnHold}, or a user action on a large grid). The grid is not on hold yet.
+   *
+   * @event Hooks#beforeHold
+   * @since 19.1.0
+   */
+  'beforeHold',
+
+  /**
+   * Fired after the grid went on hold. From now on it ignores every input except scrolling.
+   *
+   * @event Hooks#afterHold
+   * @since 19.1.0
+   */
+  'afterHold',
+
+  /**
+   * Fired after the last holder released the grid, so it accepts input again.
+   *
+   * @event Hooks#afterRelease
+   * @since 19.1.0
+   */
+  'afterRelease',
+
+  /**
    * Fired after the window was resized or the size of the Handsontable root element was changed. A
    * re-measure after a web font loads does not fire it (see [`afterFontsLoad`](#afterfontsload)).
    *
