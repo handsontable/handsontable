@@ -157,20 +157,20 @@ const settings: GridSettings = {
 Before, a `cells` function read back from `getSettings()` was called as a method of the settings:
 
 ```ts
-const { cells } = hot.getSettings();
+const settings = hot.getSettings();
 
-if (typeof cells === 'function') {
-  hot.getSettings().cells(row, column, prop);
+if (typeof settings.cells === 'function') {
+  settings.cells(row, column, prop);
 }
 ```
 
 After:
 
 ```ts
-const { cells } = hot.getSettings();
+const settings = hot.getSettings();
 
-if (typeof cells === 'function') {
-  cells.call(hot.getCellMeta(visualRow, visualColumn), row, column, prop);
+if (typeof settings.cells === 'function') {
+  settings.cells.call(hot.getCellMeta(visualRow, visualColumn), row, column, prop);
 }
 ```
 
