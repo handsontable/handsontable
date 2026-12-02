@@ -19,30 +19,13 @@
       - gridcell
       - gridcell
   - combobox "A, row 1" [expanded]: "Al"
-  - listbox
-    - table
-      - rowgroup
-    - table
-      - rowgroup
-    - table
-      - rowgroup
-    - strong
-      - text: "Al"
-    - text: "pha"
-    - strong
-      - text: "Al"
-    - text: "fa"
-    - strong
-      - text: "Al"
-    - text: "to"
-    - table
-      - rowgroup
-    - table
-    - table
-      - rowgroup
-    - table
-    - table
-      - rowgroup
+  - listbox "A, row 1"
+    - option "Alpha"
+      - strong
+    - option "Alfa"
+      - strong
+    - option "Alto"
+      - strong
 # portal
 - status
 - status

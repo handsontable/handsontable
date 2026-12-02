@@ -55,6 +55,7 @@
  * 18a. POST /docs/scripts/json/save.json   → mock 200 JSON (saving-data demo)
  * 18b. /docs/_md/**.md, /docs/llms*.txt   → served from assets as text/plain
  * 18c. GET /docs/api/design-system-updated.json → Figma last-update date (JSON)
+ * 18d. /docs/:ver/sitemap[-index|-:n].xml  → 410 (older versions are noindex)
  *  19. Static asset fallback (env.ASSETS); a 404 for an unprefixed
  *      /docs/:slug retries it under the framework (cookie, 302)
  */
@@ -1025,6 +1026,51 @@ function withSecurityHeaders(response) {
       decorated.headers.set(name, value);
     }
   }
+
+  return decorated;
+}
+
+// ---------------------------------------------------------------------------
+// Older docs versions stay out of search results
+// ---------------------------------------------------------------------------
+
+// `/docs/X.Y` and everything under it. The latest version never reaches the
+// header step on such a path, because rule 1b redirects it to the unversioned
+// root first, so a match here is an older version (or a 404 for one that
+// does not exist, where the header is harmless).
+const VERSIONED_DOCS_PATH = /^\/docs\/\d+\.\d+(?:\/|$)/;
+
+// The sitemaps each frozen build still carries: `sitemap.xml` (VuePress,
+// up to 17.0) and `sitemap-index.xml` plus `sitemap-<n>.xml` (Astro, 17.1 up).
+const VERSIONED_DOCS_SITEMAP = /^\/docs\/\d+\.\d+\/sitemap(?:-index|-\d+)?\.xml$/;
+
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+/**
+ * Marks every served response of an older docs version `noindex`.
+ *
+ * The frozen builds are never rebuilt, and the VuePress ones from 14.3 to
+ * 17.0 point their canonical at themselves, so they compete with the current
+ * docs in search results. A response header reaches every build, HTML and
+ * assets alike, with no change to its files. Redirects carry no content and
+ * stay bare. A 304 is not a redirect: a crawler that kept an ETag gets one
+ * for a frozen file whose bytes never change, so it carries the header too.
+ *
+ * @param {Response} response
+ * @param {URL} url
+ * @returns {Response}
+ */
+function withIndexingHeaders(response, url) {
+  const isRedirect = REDIRECT_STATUSES.has(response.status);
+
+  if (isRedirect || !VERSIONED_DOCS_PATH.test(url.pathname)) {
+    return response;
+  }
+
+  // A copy, because a response straight from env.ASSETS has read-only headers.
+  const decorated = new Response(response.body, response);
+
+  decorated.headers.set('X-Robots-Tag', 'noindex');
 
   return decorated;
 }
@@ -2018,6 +2064,19 @@ async function route(request, env, ctx) {
       return response;
     }
 
+    // -- 18d. Sitemaps of older docs versions → 410 --------------------------
+    // Each frozen build still ships its own sitemap, listing its versioned
+    // URLs. Those pages are `noindex`, so a sitemap must not advertise them.
+    // `410` tells crawlers the file is gone for good. The current sitemaps sit
+    // at `/docs/sitemap-*.xml`, with no version segment, so they never match.
+    // Answers rather than redirects, so this must stay below rule 12a.
+    if (VERSIONED_DOCS_SITEMAP.test(path)) {
+      return new Response('Gone', {
+        status: 410,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    }
+
     // -- 19. Fallback: serve static assets via env.ASSETS --------------------
     // A 404 for an unprefixed /docs/{slug} retries the slug under the
     // framework (cookie, 302). Rule 16 lists slugs by hand, and that list goes
@@ -2041,6 +2100,6 @@ export default {
   // `ctx` is only used by rule 18c, to hand its edge-cache write to
   // `ctx.waitUntil` instead of making the reader wait for it.
   async fetch(request, env, ctx) {
-    return withSecurityHeaders(await route(request, env, ctx));
+    return withIndexingHeaders(withSecurityHeaders(await route(request, env, ctx)), new URL(request.url));
   },
 };

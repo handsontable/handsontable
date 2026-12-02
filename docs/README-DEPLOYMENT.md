@@ -87,7 +87,13 @@ To deploy the documentation to the [production environment](https://handsontable
 
 The workflow assembles the multi-version site (current plus previous versions, pulled from the published GHCR Docker images) using the scripts in `docs/deploy/`, then deploys it to the `handsontable-docs` Cloudflare Pages project on the `production` branch label, which serves it at the apex.
 
-During assembly, two scripts post-process the frozen previous-version builds (which are never rebuilt): `rewriteVersionedPaths.mjs` prefixes root-relative links in Astro builds (>= 17.1) with their version segment, including the `/docs/` base inside Vite's `_astro/preload-helper.*.js`, and `injectBannerTopCss.mjs` injects a CSS override into legacy VuePress builds so the "newer version available" banner renders at the top of the page instead of the bottom (PRO-1303). Both changes take effect in production only after they land on the `prod-docs/<MAJOR.MINOR>` branch that triggers the next deploy - a deploy triggered from an older `prod-docs` branch (e.g. a hotfix) assembles from that branch's checkout and reverts any assembly-script change it does not carry.
+During assembly, three scripts post-process the frozen previous-version builds (which are never rebuilt):
+
+- `rewriteVersionedPaths.mjs` prefixes root-relative links in Astro builds (>= 17.1) with their version segment, including the `/docs/` base inside Vite's `_astro/preload-helper.*.js`.
+- `injectBannerTopCss.mjs` injects a CSS override into legacy VuePress builds, so the "newer version available" banner renders at the top of the page instead of the bottom (PRO-1303).
+- `stripCanonicalLinks.mjs` removes the canonical link from every previous version (see [Older versions stay out of search results](#older-versions-stay-out-of-search-results)).
+
+These changes take effect in production only after they land on the `prod-docs/<MAJOR.MINOR>` branch that triggers the next deploy. A deploy triggered from an older `prod-docs` branch (e.g. a hotfix) assembles from that branch's checkout and reverts any assembly-script change it does not carry. The same holds for `cloudflare/_worker.js`, which the deploy copies from the same checkout.
 
 ### Reverting a production deployment
 
@@ -113,3 +119,13 @@ When you add, change, or remove a redirect (for example, after renaming a page's
 The latest version's docs are also served at the unversioned `/docs/...` root, so the versioned URLs (for example, `/docs/18.0/angular-data-grid`) are duplicates of the unversioned canonical (`/docs/angular-data-grid`). The worker redirects the versioned form to the unversioned one (rule 1b): the `__LATEST_DOCS_VERSION__` placeholder in its `LATEST_VERSION` constant is substituted at deploy time by the "Add Cloudflare worker to production deploy" step in `docs-production.yml`, which reads `deploy/LATEST_DOCS_VERSION` - a file written by `build_current_version.sh` from the same `getListOrPreviousVersions.mjs` source that decides the content layout. This must be the *latest released* version, not the `prod-docs/<MAJOR.MINOR>` branch being deployed - those differ whenever a hotfix goes out to an older docs version, and substituting the branch name would misroute that version's URLs. If the placeholder is left unreplaced (for example, on staging previews, which have no versioned docs), the worker's `\d+\.\d+` guard makes the rule a no-op.
 
 This redirect is **not** a page rename, so it does not need a `CROSS_FRAMEWORK_PAGES` entry - it strips the latest-version prefix from any path.
+
+## Older versions stay out of search results
+
+Every older docs version (`/docs/<MAJOR.MINOR>/...`, below the latest) stays online for readers who pin a version, but search engines must not list it next to the current docs. Three pieces work together:
+
+- **`X-Robots-Tag: noindex`.** The worker's `withIndexingHeaders()` sets it on every non-redirect response under `/docs/<MAJOR.MINOR>/`, HTML and assets alike. The latest version never gets it, because rule 1b redirects it first.
+- **No versioned sitemaps.** Each frozen build still ships its own sitemap (`sitemap.xml` in VuePress builds, `sitemap-index.xml` and `sitemap-<n>.xml` in Astro builds). Rule 18d answers `410` for them, so nothing advertises the `noindex` pages. The current sitemaps have no version segment and are not affected.
+- **No canonical on older versions.** A `noindex` page with a canonical that points at another page sends conflicting signals, and a search engine may apply the `noindex` to the canonical target - the current docs. Versions 9.0 to 14.2, and 17.1 and later, point their canonical at the current page. Versions 14.3 to 17.0 point it at themselves, because #10900 built it from the versioned base. `deploy/stripCanonicalLinks.mjs` removes the tag from the HTML of every previous version, in both attribute orders. VuePress builds also re-insert the canonical on the client, on mount and on every route change (`updateCanonicalLink()` in the root mixin), so the script also disables that insert in the `.js` files under `assets/js/`. The minified insert is the same in every deployed VuePress build. When a build has an `app.*.js` bundle but no match, the script prints a warning in the deploy log, and that version's pages get their canonical back on the client.
+
+All three only work while the versioned paths stay crawlable: a `Disallow` for them in `robots.txt` (served by the marketing site, not this repository) would hide the header from crawlers. Removing an indexed URL from search results takes a recrawl. The Search Console removals tool hides URL prefixes in the meantime, and legacy sitemaps submitted there must be removed by hand.

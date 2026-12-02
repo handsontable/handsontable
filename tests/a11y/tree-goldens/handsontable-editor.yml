@@ -18,28 +18,18 @@
       - rowheader "3"
       - gridcell
       - gridcell
-  - textbox "A, row 1": "Al"
-  - table
+  - combobox "A, row 1" [expanded]: "Al"
+  - grid "A, row 1"
     - rowgroup
-  - table
-    - rowgroup
-  - table
-    - rowgroup
-  - table
-    - row
-      - cell "Alpha"
-    - row
-      - cell "Alfa"
-    - row
-      - cell "Alto"
-  - table
-    - rowgroup
-  - table
-  - table
-    - rowgroup
-  - table
-  - table
-    - rowgroup
+      - row "Alpha Alpha code"
+        - gridcell "Alpha"
+        - gridcell "Alpha code"
+      - row "Alfa Alfa code"
+        - gridcell "Alfa"
+        - gridcell "Alfa code"
+      - row "Alto Alto code"
+        - gridcell "Alto"
+        - gridcell "Alto code"
 # portal
 - status
 - status
