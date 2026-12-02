@@ -29,28 +29,32 @@ These changes apply only if you use the feature, option, or API the change names
 
 | Change | Affects | Do |
 | --- | --- | --- |
-| [The multi-select search field has an `id` per grid](#the-multi-select-editors-search-field-has-an-id-per-grid) | CSS, code, or tests that select the `multiselect` editor's search field by its `id` | Select the field by its `.ht-multi-select-editor-search-input` class |
+| [The multi-select search field has an `id` per grid](#the-multi-select-editors-search-field-has-an-id-per-grid) | CSS, code, or tests that select the `multiselect` editor's search field by its `id` | Select the field by its `.ht-multi-select-editor-search-input` class, in a selector more specific than the Handsontable stylesheet's |
 
 ### 1. The multi-select editor's search field has an `id` per grid
 
 In 19.0, the search field of the `multiselect` editor had the same `id`, `ht-multi-select-editor-search-input`, in
 every grid. A page with two grids that use the editor had two elements with one `id`, which HTML does not allow, and
-`document.getElementById()` found only the first. In 20.0, the
-`id` starts with the grid's own id (`hot.guid`), for example `ht_1a2b3c4d5e6f7a8b-ht-multi-select-editor-search-input`,
-so it is unique on the page. The field keeps its `ht-multi-select-editor-search-input` class.
+`document.getElementById()` found only the first. In 20.0, the `id` starts with the grid's own id (`hot.guid`), for
+example `ht_1a2b3c4d5e6f7a8b-ht-multi-select-editor-search-input`, so it is unique on the page. The field keeps its
+`ht-multi-select-editor-search-input` class.
 
 **Affects:** Stylesheets, scripts, and tests that find the `multiselect` editor's search field with
 `#ht-multi-select-editor-search-input` or `getElementById('ht-multi-select-editor-search-input')`. Such a selector
 now matches nothing.
 
-**Do:** Select the field by its class. Scope the selector to the grid's root element when the page has more than one
-grid.
+**Do:** Select the field by its class. The `id` selector outranked every rule in the Handsontable stylesheet, and the
+class alone does not: the stylesheet styles the field with
+`.handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input`, and again for `:hover` and
+`:focus`, so a `color` or `border-color` rule on the class alone changes nothing. Put `.handsontable`, the class of the
+grid's root element, in front of that selector, and repeat it for each state you style. In a script, query the grid's
+root element, so a page with more than one grid finds the right field.
 
 Before:
 
 ```css
 #ht-multi-select-editor-search-input {
-  font-style: italic;
+  color: #1a42e8;
 }
 ```
 
@@ -61,8 +65,10 @@ const searchField = document.getElementById('ht-multi-select-editor-search-input
 After:
 
 ```css
-.ht-multi-select-editor-search-input {
-  font-style: italic;
+.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input,
+.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input:hover,
+.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input:focus {
+  color: #1a42e8;
 }
 ```
 
