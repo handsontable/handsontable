@@ -102,7 +102,7 @@
       "title": "An autocomplete list that typing narrows is not announced on every reader: VoiceOver with WebKit reads only the typed letter, and the highlight that ArrowDown then puts on the one choice left is silent",
       "tracker": "DEV-2970",
       "match": [
-        { "source": "reader", "kinds": ["token-missing"], "pages": ["autocomplete-editor"], "where": ["^(type-narrow|arrow-down-narrowed)$"] }
+        { "source": "reader", "checks": ["vo-webkit"], "kinds": ["token-missing"], "pages": ["autocomplete-editor"], "where": ["^(type-narrow|arrow-down-narrowed)$"] }
       ]
     },
     {

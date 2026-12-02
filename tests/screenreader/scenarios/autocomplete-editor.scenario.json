@@ -34,13 +34,13 @@
       "id": "type-narrow",
       "action": {"type": "f"},
       "expect": [["alfa"]],
-      "note": "Typing `f` after `Al` rebuilds the list with Alfa, the one choice that matches `Alf`. The typing supersedes the arrow pick of the steps before, so the list drops it and highlights nothing (Enter would commit the typed text), and the polite live region says what is left, `1 choice available: Alfa`, so the change is read without a focus move (4.1.3). VoiceOver reads it with both browsers (with Chromium after the field, `Alf, A, row 1, list box pop up, expanded, combo box`). The NVDA goldens predate the change: there the pick (Alto) stayed on the one row left, and NVDA read Alfa as a highlighted option with its place in the source, `Alfa, 2 of 3`."
+      "note": "Typing `f` after `Al` rebuilds the list with Alfa, the one choice that matches `Alf`. The typing supersedes the arrow pick of the steps before, so the list drops it and highlights nothing (Enter would commit the typed text), and the polite live region says what is left, `1 choice available: Alfa`, so the change is read without a focus move (4.1.3). VoiceOver reads it with both browsers (with Chromium after the field, `Alf, A, row 1, list box pop up, expanded, combo box`). NVDA reads the field again and then the message (`combo box, expanded, has auto complete, editable, Alf, 1 choice available: Alfa`)."
     },
     {
       "id": "arrow-down-narrowed",
       "action": {"press": "ArrowDown"},
       "expect": [["alfa"]],
-      "note": "ArrowDown highlights Alfa, the one choice left (`1 of 1`), so that Enter commits it: without this step Enter commits the typed text, `Alf`. VoiceOver reads it (`Alfa selected (1 of 1)` with WebKit, `Alfa menu item, group (1 of 1)` with Chromium). The NVDA goldens predate the change: there the highlight was on Alfa already, the key did not move it, and nothing was said."
+      "note": "ArrowDown highlights Alfa, the one choice left (`1 of 1`), so that Enter commits it: without this step Enter commits the typed text, `Alf`. VoiceOver reads it (`Alfa selected (1 of 1)` with WebKit, `Alfa menu item, group (1 of 1)` with Chromium). NVDA reads `list, Alfa, 1 of 1`."
     },
     {
       "id": "commit-choice",
