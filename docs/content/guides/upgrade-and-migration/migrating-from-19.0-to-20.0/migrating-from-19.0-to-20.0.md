@@ -30,6 +30,7 @@ These changes affect type checking only. Your app runs the same.
 | Change | Affects | Do |
 | --- | --- | --- |
 | [A validator function gets `this: CellProperties`](#a-validator-function-gets-this-typed-as-cellproperties) | TypeScript code that declares another `this` on a validator, or calls a validator it reads back from the settings | Accept `CellProperties` as `this`; call the validator with the cell properties |
+| [A `cells` or `source` function gets `this: CellProperties`](#a-cells-or-source-function-gets-this-typed-as-cellproperties) | TypeScript code that declares another `this` on a `cells` or `source` function, calls one it reads back from the settings, or relied on `this` being `any` there | Accept `CellProperties` as `this`; call the function with the cell properties; fix the code the stricter `this` now checks |
 
 ### 1. A validator function gets `this` typed as `CellProperties`
 
@@ -108,5 +109,83 @@ if (typeof column.validator === 'function') {
 - `CellProperties` keeps its index signature, so a property name the type does not list still compiles.
 - The registries are not affected: `getValidator()`, and the `validator` of a cell type passed to `registerCellType()`,
   keep the types they had in 19.0.
+
+:::
+
+### 2. A `cells` or `source` function gets `this` typed as `CellProperties`
+
+Handsontable calls a [`cells`](@/api/options.md#cells) function and a [`source`](@/api/options.md#source) function with
+the cell properties object as `this`. In 19.0, the option types did not say so: inside a typed settings object, `this`
+in these functions fell back to the settings type, whose index signature made `this.instance`, `this.row`, and every
+other property `any`. The function forms of `cells` and `source` now declare `this: CellProperties`, so
+`this.instance`, `this.row`, `this.col`, `this.visualRow`, `this.visualCol`, and `this.prop` are typed. Nothing changes
+at runtime.
+
+**Affects:** You use TypeScript, and your code stops compiling in one of these cases:
+
+- your `cells` or `source` function declares a `this` type that the cell properties object does not satisfy (`TS2322`);
+- your code reads a `cells` or `source` function back from the settings, the column settings,
+  [`getSettings()`](@/api/core.md#getsettings), or a value typed `CellMeta`, and calls it without the cell properties
+  as `this` (`TS2684`);
+- your code used `this` in one of these functions as `any`, for example passing `this.prop` (`string | number`) where a
+  `string` is expected, or calling a method that `Handsontable` does not have on `this.instance`.
+
+**Do:** Type `this` as `CellProperties`, or leave it out and let TypeScript infer it. Call a function you read back with
+`call()` and the cell properties object. Fix the code that the typed `this` now checks.
+
+Before, a `cells` function could declare a `this` that Handsontable never passes, such as the Handsontable instance. It
+compiled, and failed at runtime:
+
+```ts
+const settings: GridSettings = {
+  cells(this: Handsontable, row: number) {
+    return { readOnly: row >= this.countRows() - 1 };
+  },
+};
+```
+
+After:
+
+```ts
+const settings: GridSettings = {
+  cells(row) {
+    return { readOnly: row >= this.instance.countRows() - 1 };
+  },
+};
+```
+
+Before, a `cells` function read back from `getSettings()` was called as a method of the settings:
+
+```ts
+const settings = hot.getSettings();
+
+if (typeof settings.cells === 'function') {
+  settings.cells(row, column, prop);
+}
+```
+
+After:
+
+```ts
+const settings = hot.getSettings();
+
+if (typeof settings.cells === 'function') {
+  settings.cells.call(hot.getCellMeta(visualRow, visualColumn), row, column, prop);
+}
+```
+
+::: details Details: A `cells` or `source` function gets `this` typed as `CellProperties`
+- A `cells` or `source` function read back from [`getCellMeta()`](@/api/core.md#getcellmeta) and called as its method
+  still compiles, because `getCellMeta()` returns `CellProperties`.
+- A hand-typed `this` must accept every value of `CellProperties`. For example,
+  `this: { visualRow: number; prop: string }` fails with `TS2322`, because `prop` in `CellProperties` is
+  `string | number`. Declare `this: CellProperties`, or widen `prop` to `string | number`.
+- `this.row` and `this.col` are physical indexes, and `this.visualRow` and `this.visualCol` are visual indexes, as they
+  were at runtime in 19.0.
+- A settings or column object defined without a type still infers `this` from the object literal, so `this.row` fails
+  with `TS2339` there, as in 19.0. Annotate the object, check it with `satisfies`, or declare `this: CellProperties`.
+- An arrow function has no `this`, so an arrow `cells` or `source` function is not affected.
+- An array `source` is not affected.
+- `CellProperties` keeps its index signature, so a property name the type does not list still compiles.
 
 :::
