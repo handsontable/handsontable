@@ -155,6 +155,10 @@ export class TopOverlay extends Overlay {
       result = oldScrollPosition !== getScrollPosition();
     }
 
+    if (result) {
+      this.deps.getWtOverlays().scrollAttribution.noteEngineWrite();
+    }
+
     return result;
   }
 

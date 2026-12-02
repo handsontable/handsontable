@@ -40,6 +40,8 @@ import {
 import { SpreaderSize, createSpreaderSizeDeps } from './spreaderSize';
 import { ScrollSync, createScrollSyncDeps } from './scroll/scrollSync';
 import { NativeScrollInput, createNativeScrollInputDeps } from './scroll/nativeScrollInput';
+import { ScrollAttribution, bindScrollAttribution } from './scroll/scrollAttribution';
+import { RowBandHold } from '../viewport/rowBandHold';
 import {
   adjustColumnHeaderHeights,
   syncOversizedColumnHeadersWithFrozenOverlays,
@@ -166,6 +168,36 @@ class Overlays {
    * @type {boolean}
    */
   rowRecyclingAllowed: boolean = false;
+  /**
+   * Tells a scroll the grid can explain (an input event, or a position the engine wrote) from one the
+   * browser made on its own. The master draw cycle asks it when the vertical scroll position moved.
+   *
+   * @type {ScrollAttribution}
+   */
+  readonly scrollAttribution: ScrollAttribution;
+  /**
+   * Keeps the rendered row band from moving while the grid is scrolled by something it cannot see
+   * (a screen reader's reading cursor). Driven by the master draw cycle.
+   *
+   * @type {RowBandHold}
+   */
+  readonly rowBandHold = new RowBandHold();
+  /**
+   * The visible row the master's cell render started painting from on the in-progress draw, when a
+   * held row band only appended rows; `0` otherwise. The clones that mirror the master's row band
+   * read it through the clone source.
+   *
+   * @type {number}
+   */
+  heldBandPaintFromRow: number = 0;
+  /**
+   * The host's render epoch the master's last cell render ran in, `-1` before the first one. A held
+   * band's paint window needs it unchanged, because a renderable index names the same row only within
+   * one index-mapper state.
+   *
+   * @type {number}
+   */
+  lastRenderedEpoch: number = -1;
   /**
    * The master's visible rows and columns, snapshotted by the master draw cycle right before the
    * overlays render (`snapshotSelectionVisibleRange` in `table/drawCycle.ts`). The selection handles
@@ -458,6 +490,7 @@ class Overlays {
       () => this.#scrollbarProxyInsets(),
     ));
     this.#scrollSync = new ScrollSync(this.#deps.makeScrollSyncDeps(this, this.#stickyScroll));
+    this.scrollAttribution = new ScrollAttribution(() => this.#deps.rootWindow.performance.now());
     this.#nativeScrollInput = new NativeScrollInput(
       this.#deps.makeNativeScrollInputDeps(this, this.#stickyScroll, this.#resizeMonitor)
     );
@@ -726,6 +759,16 @@ class Overlays {
   registerListeners() {
     this.#nativeScrollInput.registerListeners();
 
+    const { wtRootElement } = this.#deps.wtTable;
+    const gridRootElement = wtRootElement.parentNode;
+
+    bindScrollAttribution(this.scrollAttribution, {
+      eventManager: this.eventManager,
+      rootDocument: this.#deps.rootDocument,
+      rootElement: isHTMLElement(gridRootElement) ? gridRootElement : wtRootElement,
+      getVerticalScrollOwner: () => this.topOverlay.mainTableScrollableElement,
+    });
+
     // An overlay scrollbar comes on screen when the pointer nears it, so the strip it needs has to be
     // driven by pointer position. Passive, and the handler reads no DOM - the scrollport rect it
     // compares against is cached and only re-read on scroll or resize.
@@ -908,7 +951,7 @@ class Overlays {
 
       owner[property] += delta;
 
-      return previous !== owner[property];
+      return this.#noteOwnScroll(axis, previous !== owner[property]);
     }
 
     const { rootWindow } = this.#deps;
@@ -921,7 +964,22 @@ class Overlays {
       behavior: 'instant',
     });
 
-    return previous !== read();
+    return this.#noteOwnScroll(axis, previous !== read());
+  }
+
+  /**
+   * Tells the scroll attribution that the engine moved the vertical scroll position itself.
+   *
+   * @param {'x' | 'y'} axis The axis that was written.
+   * @param {boolean} moved Whether the position changed.
+   * @returns {boolean} The `moved` argument, unchanged.
+   */
+  #noteOwnScroll(axis: 'x' | 'y', moved: boolean): boolean {
+    if (moved && axis === 'y') {
+      this.scrollAttribution.noteEngineWrite();
+    }
+
+    return moved;
   }
 
   /**

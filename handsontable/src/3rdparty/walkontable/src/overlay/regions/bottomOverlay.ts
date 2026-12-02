@@ -210,6 +210,10 @@ export class BottomOverlay extends Overlay {
       result = oldScrollPosition !== getScrollPosition();
     }
 
+    if (result) {
+      this.deps.getWtOverlays().scrollAttribution.noteEngineWrite();
+    }
+
     return result;
   }
 

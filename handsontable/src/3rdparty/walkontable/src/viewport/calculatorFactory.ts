@@ -35,7 +35,9 @@ export interface CalculatorFactory {
     calculatorTypes?: string[], band?: ViewportBand, options?: { proposeOnly?: boolean }): ViewportRowsCalculator;
   createColumnsCalculator(
     calculatorTypes?: string[], band?: ViewportBand, options?: { proposeOnly?: boolean }): ViewportColumnsCalculator;
-  createCalculators(fastDraw?: boolean, options?: { stationaryBands?: boolean }): boolean;
+  createCalculators(
+    fastDraw?: boolean,
+    options?: { stationaryBands?: boolean, holdsRowBand?: boolean, releasesRowBand?: boolean }): boolean;
   createVisibleCalculators(): void;
   syncVisibleCalculatorsToHolderScrollbars(): void;
   usesLayoutSnapshotForCalculators(): boolean;
@@ -364,12 +366,21 @@ export const calculatorFactory: CalculatorFactory = {
    * see {@link CalculatorFactory#stabilizeRenderedRowsBand}. Both axes are stabilized on ANY
    * scroll-driven draw (not per scrolled axis): a draw for one axis recomputes the other axis'
    * band too, so per-axis gating would let each axis shrink the other's band back and re-oscillate.
+   * @param {boolean} [options.holdsRowBand=false] When `true` (a draw that holds the rendered row
+   * band, see `RowBandHold`), the row band takes neither the overscan nor the size of the previous
+   * band: the caller unites it with the held band, and a stabilizer reading the held band's size
+   * would double the band on every step.
+   * @param {boolean} [options.releasesRowBand=false] When `true` (the draw that ends a hold), the row
+   * band takes the overscan but not the held band's size, so the band is the one a grid that never
+   * held would render.
    * @returns {boolean} The fastDraw value, possibly modified.
    */
   createCalculators(
     this: Viewport,
     fastDraw = false,
-    { stationaryBands = false }: { stationaryBands?: boolean } = {}
+    { stationaryBands = false, holdsRowBand = false, releasesRowBand = false }: {
+      stationaryBands?: boolean, holdsRowBand?: boolean, releasesRowBand?: boolean
+    } = {}
   ): boolean {
     const { wtSettings } = this;
     const useSnapshot = this.usesLayoutSnapshotForCalculators();
@@ -415,8 +426,15 @@ export const calculatorFactory: CalculatorFactory = {
         // band's size at its end side, so overscan applied after it would double-pad the band on
         // every scroll-direction flip.
         this.applyRenderedColumnsBandOverscan(renderedColumns);
-        this.applyRenderedRowsBandOverscan(renderedRows);
-        this.stabilizeRenderedRowsBand(renderedRows);
+
+        if (!holdsRowBand) {
+          this.applyRenderedRowsBandOverscan(renderedRows);
+        }
+
+        if (!holdsRowBand && !releasesRowBand) {
+          this.stabilizeRenderedRowsBand(renderedRows);
+        }
+
         this.stabilizeRenderedColumnsBand(renderedColumns);
       }
 

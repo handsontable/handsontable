@@ -122,7 +122,7 @@ export class RowsRenderer extends BaseRenderer {
    * Renders the cells.
    */
   render() {
-    const { rowsToRender } = this.table;
+    const { rowsToRender, paintFromRow } = this.table;
 
     if (!performanceWarningAppeared && rowsToRender > 1000) {
       performanceWarningAppeared = true;
@@ -167,7 +167,7 @@ export class RowsRenderer extends BaseRenderer {
       const TR = this.orderView.getCurrentNode();
       const sourceRowIndex = this.table.renderedRowToSource(visibleRowIndex);
 
-      if (!TR) {
+      if (!TR || (visibleRowIndex < paintFromRow && !rebuildAllRows)) {
         continue; // eslint-disable-line no-continue
       }
 

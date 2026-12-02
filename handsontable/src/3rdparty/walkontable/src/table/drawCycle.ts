@@ -159,9 +159,26 @@ function runMasterDrawCycle(table: Table, ctx: DrawContext): void {
   // recycles its rows.
   wtOverlays.rowRecyclingAllowed = wtViewport.allowsRowRecycling();
 
-  ctx.runFastDraw = wtViewport.createCalculators(ctx.runFastDraw, {
-    stationaryBands: wtOverlays.isScrollDrivenDraw && wtViewport.allowsStationaryBands(),
+  const holdPlan = wtOverlays.rowBandHold.beginDraw({
+    allowed: wtOverlays.rowRecyclingAllowed && !wtSettings.getSetting<boolean>('renderAllRows'),
+    scrollPosition: wtOverlays.topOverlay.getScrollPosition(),
+    renderEpoch: ctx.renderEpochAtDrawStart,
+    totalRows: wtSettings.getSetting<number>('totalRows'),
+    consumeScroll: () => wtOverlays.scrollAttribution.consumeScroll(),
   });
+  const heldBand = captureHeldRowBand(table);
+
+  wtOverlays.heldBandPaintFromRow = 0;
+
+  ctx.runFastDraw = wtViewport.createCalculators(holdPlan.ended ? false : ctx.runFastDraw, {
+    stationaryBands: wtOverlays.isScrollDrivenDraw && wtViewport.allowsStationaryBands(),
+    holdsRowBand: holdPlan.active,
+    releasesRowBand: holdPlan.ended,
+  });
+
+  if (!ctx.runFastDraw && holdPlan.active) {
+    wtOverlays.heldBandPaintFromRow = holdRenderedRowsBand(table, heldBand, wtOverlays.isScrollDrivenDraw);
+  }
 
   if (ctx.runFastDraw) {
     snapshotSelectionVisibleRange(table, wtOverlays);
@@ -225,7 +242,11 @@ function runMasterDrawCycle(table: Table, ctx: DrawContext): void {
         columnHeadersRenderSkippable,
         wtOverlays.isScrollDrivenDraw,
         wtOverlays.rowRecyclingAllowed,
+        wtOverlays.heldBandPaintFromRow,
       );
+
+      wtOverlays.lastRenderedEpoch = ctx.renderEpochAtDrawStart;
+
       const hasExternalRowCalculator = wtSettings.getSetting<boolean>('externalRowCalculator');
 
       // `rowHeightsChanged` alone gates the refill: `markOversizedRows` returns `false` before
@@ -338,11 +359,9 @@ function runCloneDrawCycle(table: Table, ctx: DrawContext): void {
   if (!ctx.runFastDraw) {
     table.tableOffset = table.deps.getParentTableOffset();
 
-    const filters = buildRenderFilters(table, ctx);
-
-    // A clone's render is never gated by `skipRender` (that gate is master-only), so it always runs.
-    // The scroll-direction flags live on the master's overlays, reached via the clone source.
     const cloneSourceOverlays = table.deps.getCloneSource().wtOverlays;
+    const paintFromVisibleRow = resolveCloneHeldPaintWindow(table, cloneSourceOverlays.heldBandPaintFromRow);
+    const filters = buildRenderFilters(table, ctx);
 
     renderCellBand(
       table,
@@ -351,6 +370,7 @@ function runCloneDrawCycle(table: Table, ctx: DrawContext): void {
       isPureVerticalScrollDraw(cloneSourceOverlays),
       cloneSourceOverlays.isScrollDrivenDraw,
       cloneSourceOverlays.rowRecyclingAllowed && recyclesRowsOnClone(table.name),
+      paintFromVisibleRow,
     );
 
     if (table.is(CLONE_BOTTOM)) {
@@ -472,6 +492,100 @@ function restoreRenderedStateIfSafe(
       table.columnFilter = state.columnFilter;
     }
   }
+}
+
+/**
+ * The rows and columns the master's DOM holds at the start of a draw, as the row-band hold and its
+ * paint window compare them with the band the draw computes.
+ */
+interface HeldRowBand extends PreviousRenderedBand {
+  startRow: number;
+  endRow: number;
+}
+
+/**
+ * Captures the band the master's DOM holds before the draw computes a new one.
+ *
+ * @param {Table} table The master table.
+ * @returns {HeldRowBand}
+ */
+function captureHeldRowBand(table: Table): HeldRowBand {
+  return {
+    startRow: table.getFirstRenderedRow(),
+    endRow: table.getLastRenderedRow(),
+    rowsCount: table.getRenderedRowsCount(),
+    startColumn: table.getFirstRenderedColumn(),
+    columnsCount: table.getRenderedColumnsCount(),
+    renderEpoch: table.deps.getWtOverlays().lastRenderedEpoch,
+  };
+}
+
+/**
+ * Applies the row-band hold to the band a draw just computed: the rendered band becomes the union of
+ * the band the DOM holds and the computed one (`RowBandHold#resolveBand`,
+ * `Viewport#extendRenderedRowsBandTo`), so no rendered row leaves the DOM. Runs right after
+ * `createCalculators` and before the render filters are built, like the refill's own union.
+ *
+ * @param {Table} table The master table.
+ * @param {HeldRowBand} heldBand The band the DOM held when the draw started.
+ * @param {boolean} scrollDrivenDraw Whether the draw was entered as a scroll draw.
+ * @returns {number} The visible row the cell render may start painting from: the held band's row
+ *   count when a scroll-driven draw only appended rows (see `resolveRefillPaintWindow` for the
+ *   fallbacks to a full repaint), `0` otherwise.
+ */
+function holdRenderedRowsBand(table: Table, heldBand: HeldRowBand, scrollDrivenDraw: boolean): number {
+  const wtViewport = table.deps.getWtViewport();
+  const wtOverlays = table.deps.getWtOverlays();
+  const computedBand = wtViewport.rowsRenderCalculator;
+
+  if (
+    heldBand.startRow < 0 || heldBand.endRow < 0 ||
+    !computedBand || computedBand.startRow === null || computedBand.endRow === null
+  ) {
+    return 0;
+  }
+
+  const band = wtOverlays.rowBandHold.resolveBand(
+    heldBand,
+    { startRow: computedBand.startRow, endRow: computedBand.endRow },
+    table.wtSettings.getSetting<number>('totalRows'),
+  );
+
+  if (band === null) {
+    return 0;
+  }
+
+  wtViewport.extendRenderedRowsBandTo(band.startRow, band.endRow);
+
+  if (!scrollDrivenDraw || table.getRenderedRowsCount() <= heldBand.rowsCount) {
+    return 0;
+  }
+
+  return resolveRefillPaintWindow(table, heldBand.startRow, heldBand);
+}
+
+/**
+ * Resolves the paint window of a clone that mirrors the master's row band on a draw where the held
+ * band only appended rows. The clone takes the master's window when its own TBODY holds exactly the
+ * rows before the window, at the same start row, with no merged cell; otherwise it repaints its band.
+ *
+ * @param {Table} table The overlay-clone table.
+ * @param {number} masterPaintFromRow The master's paint window for this draw.
+ * @returns {number}
+ */
+function resolveCloneHeldPaintWindow(table: Table, masterPaintFromRow: number): number {
+  if (
+    masterPaintFromRow === 0 ||
+    !recyclesRowsOnClone(table.name) ||
+    !table.rowFilter || !table.TBODY ||
+    table.rowFilter.offset !== Math.max(table.getFirstRenderedRow(), 0) ||
+    table.TBODY.childElementCount !== masterPaintFromRow ||
+    rendersMergedCells(table.TBODY)
+  ) {
+    return 0;
+  }
+
+  return masterPaintFromRow;
 }
 
 /**
