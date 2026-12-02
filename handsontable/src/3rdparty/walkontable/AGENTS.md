@@ -2212,8 +2212,11 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     owns the first cell draws some part of the block. When it draws none (a block that starts in rows scrolled
     out of the master and reaches into the frozen bottom rows), the slice on screen is the only copy, and it is
     judged as a cell of its own. The host is asked
-    only when a body draws a spanning cell (`td[rowspan], td[colspan]`): one question per cell per draw is a
-    cost a grid without merged cells does not pay.
+    only when a body draws a spanning cell of its own (`:scope > tr > td[rowspan]`, and the same for `colspan`):
+    one question per cell per draw is a cost a grid without merged cells does not pay, and a table a renderer
+    drew inside a cell (a nested grid with merged cells) is no merged cell of this grid. Each cell is asked once
+    in a pass (`readBlock`, a map in the pass's context), because up to four tables draw a frozen cell and each
+    answer runs the host's index translations and the `modifyGetCellCoords` hook.
   - **Hidden by the stylesheet, not by the pass**: the master's head, the side clones' heads and the master's
     own row headers (`visibility: hidden`) are left alone.
   - **No instance id, no single tree**: `readAriaTreeLayout` answers `null` without `ariaTags` or without the
@@ -2229,9 +2232,15 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     out of a presentational row, so it counts those cells as children of the grid, and the one shape that
     satisfies it (the rows kept as `row` inside a hidden `rowgroup`, plus no `tabindex` on the holders) is the
     shape WebKit cannot take. Chromium, Firefox and WebKit build the rows correctly.
-  Pinned by `test/unit/overlay/ariaCells.unit.ts`, `tests/e2e/grid-tree-rows.spec.ts` (the tree read through
-  CDP: every row whole, every cell once, no cell outside a row, the keyboard never on a hidden copy) and the
-  legacy `src/__tests__/a11y/rows.spec.js`.
+  - **The focus never stays on a hidden copy.** A change of the frozen layout can hide the copy that holds the
+    focus. The host moves the focus to the copy the selection names (`FocusGridManager#refocusHiddenCopy` in
+    core, after each render). It resolves the cell from the focused element first, because
+    `modifyFocusedElement` can put the focus on a control inside the cell, and with no selection (the cell kept
+    the focus after `deselectCell()`) the focus leaves the cell.
+  Pinned by `test/unit/overlay/ariaCells.unit.ts`, `test/unit/renderer/ariaTreeHiddenKept.unit.ts` (the
+  renderers keep the pass's `aria-hidden` across a repaint and clear any other), `tests/e2e/grid-tree-rows.spec.ts`
+  (the tree read through CDP: every row whole, every cell once, no empty row, no cell outside a row, the
+  keyboard never on a hidden copy) and the legacy `src/__tests__/a11y/rows.spec.js`.
 
 **The strip had a side effect a screen reader depended on, and it is now asked for on purpose (DEV-4151).**
 Removing and re-adding a cell's `role` makes the browser build a new accessibility object for it. That is what
@@ -2540,11 +2549,15 @@ the range `[total - N, total)`, queried through `table/rangeQuery/stickyColumnsE
   which element scrolls.
 - **Local test traps.** A CSS-only rebuild (`build:styles`) makes a negative control pass falsely:
   `handsontableStyles.ts` is bundled and injected, so rebuild `build:umd` after any SCSS change.
-- **The end clones are constructed AFTER the start ones, and `getOverlays()` follows that order.** Each overlay
-  constructor appends its clone to the wrapper, so `initOverlays()` builds top, bottom, inline-start, the two
-  start corners, and only then inline-end and the two end corners. The DOM position of the five clones every grid
-  had before `fixedColumnsEnd` stays where it was, and so do selectors and clone counts that depend on it. Do not
-  build an end overlay earlier, and keep `#overlays` in the construction order.
+- **The end clones are constructed AFTER the start ones, and `getOverlays()` follows that order, not the DOM
+  order.** `initOverlays()` builds top, bottom, inline-start, the two start corners, and only then inline-end and
+  the two end corners, and `#overlays` keeps that construction order. Each constructor places its clone through
+  `Overlay#insertClone`: the three clones of the top band go BEFORE `.ht_master` (start corner, top, end corner),
+  so the accessibility tree meets the column headers first (DEV-3652), and every other clone is appended after the
+  clones already there. So the DOM reads start corner, top, end corner, master, bottom, inline-start, bottom start
+  corner, inline-end, bottom end corner. The first `.wtHolder`, `.htCore`, `thead` and `.wtBorder` under the root
+  belong to a top clone, not to the master: look the master's up through `.ht_master` (`.ht_master > .wtHolder`).
+  Do not build an end overlay earlier, and keep `#overlays` in the construction order.
 - **`Overlays#getParentOverlay` skips clones that are not rendered.** It runs once per header cell of every draw,
   so it walks the stored overlay list (no list or closure per call) and tests only the overlays whose
   `needFullRender` is true. An idle clone (the three end clones with the option at 0) holds none of the cells being

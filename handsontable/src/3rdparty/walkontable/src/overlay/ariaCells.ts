@@ -58,6 +58,9 @@ const BAND_TABLES: Readonly<Record<RowBand, readonly string[]>> = {
 // The head sections the stylesheet hides (`visibility: hidden`): they are not in the accessibility tree.
 const HIDDEN_HEADS: ReadonlySet<string> = new Set([MASTER_TABLE, CLONE_INLINE_START, CLONE_INLINE_END]);
 
+// A cell of the section itself that spans rows or columns.
+const OWN_SPANNING_CELL = ':scope > tr > td[rowspan], :scope > tr > td[colspan]';
+
 /**
  * The cells this module hid from assistive technology. The renderers keep the attribute on them
  * (`isHiddenByAriaTree`), and the pass removes it only from a cell that is in the set, so an `aria-hidden` a
@@ -279,11 +282,12 @@ interface DrawnRange {
 
 /**
  * What a section is reconciled with: the layout and, for a grid that draws a spanning cell, the host's
- * answer for the blocks and what each table drew.
+ * answer for the blocks (kept per cell for the pass, see `readBlock`) and what each table drew.
  */
 interface ReconcileContext {
   layout: AriaTreeLayout;
   getBlock: BlockResolver | null;
+  blocks: Map<number, CellBlock | null>;
   drawnRanges: Map<string, DrawnRange | null>;
   tables: Map<string, AriaCellsTable>;
 }
@@ -339,6 +343,31 @@ function drawsPartOfBlock(tableName: string, block: CellBlock, context: Reconcil
 }
 
 /**
+ * Returns the block a cell belongs to, asking the host once per cell in a pass. Up to four tables draw a
+ * frozen cell, and each answer costs the host its index translations and a hook run.
+ *
+ * @param {number} gridRow The cell's grid row.
+ * @param {number} gridColumn The cell's grid column.
+ * @param {ReconcileContext} context The layout, the block resolver, and what each table drew.
+ * @returns {CellBlock | null}
+ */
+function readBlock(gridRow: number, gridColumn: number, context: ReconcileContext): CellBlock | null {
+  if (context.getBlock === null || gridRow < 0 || gridColumn < 0) {
+    return null;
+  }
+
+  const key = (gridRow * context.layout.totalColumns) + gridColumn;
+  let block = context.blocks.get(key);
+
+  if (block === undefined) {
+    block = context.getBlock(gridRow, gridColumn);
+    context.blocks.set(key, block);
+  }
+
+  return block;
+}
+
+/**
  * Checks whether a table's copy of a cell is covered: another table owns the cell. A cell of a block (merged
  * cells) is judged by the block's first cell, because a block that crosses a freeze line is drawn in slices:
  * the table that holds the block's first cell owns the whole block, and a slice another table draws (the
@@ -355,9 +384,7 @@ function drawsPartOfBlock(tableName: string, block: CellBlock, context: Reconcil
  */
 function isCoveredCopy(tableName: string, gridRow: number, gridColumn: number, context: ReconcileContext): boolean {
   const { layout } = context;
-  const block = context.getBlock !== null && gridRow >= 0 && gridColumn >= 0
-    ? context.getBlock(gridRow, gridColumn)
-    : null;
+  const block = readBlock(gridRow, gridColumn, context);
 
   if (block !== null) {
     const blockOwner = resolveOwningOverlay(layout, block[0], block[1]);
@@ -560,13 +587,15 @@ export function reconcileAriaCells(
   getBlock: BlockResolver | null = null,
 ): void {
   // The host is asked about blocks only when a body draws a spanning cell: one question per cell per draw is
-  // a cost a grid without merged cells should not pay.
+  // a cost a grid without merged cells should not pay. Only the body's own cells count, not a table a cell
+  // renderer drew inside one of them (a nested grid with merged cells).
   const drawsBlocks = getBlock !== null &&
-    tables.some(table => table.TBODY?.querySelector('td[rowspan], td[colspan]'));
+    tables.some(table => table.TBODY?.querySelector(OWN_SPANNING_CELL));
   const byName = new Map(tables.map(table => [table.name, table]));
   const context: ReconcileContext = {
     layout,
     getBlock: drawsBlocks ? getBlock : null,
+    blocks: new Map(),
     drawnRanges: new Map(),
     tables: byName,
   };

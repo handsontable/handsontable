@@ -589,6 +589,47 @@ describe('reconcileAriaCells', () => {
     expect(getBlock).toHaveBeenCalled();
   });
 
+  it('does not ask the host about blocks for a spanning cell of a table inside a cell', () => {
+    const tables = [
+      table('master', { rows: [0, 1], columns: [0, 1], rowHeaders: 1 }),
+      table('inline_start', { rows: [0, 1], columns: [], rowHeaders: 1 }),
+    ];
+    const getBlock = jest.fn(() => null);
+    const nested = document.createElement('table');
+
+    // A nested grid with merged cells, or a table an `html` renderer drew.
+    nested.innerHTML = '<tbody><tr><td rowspan="2" colspan="2">nested</td></tr><tr></tr></tbody>';
+    tables[0].TBODY!.querySelector('td')!.appendChild(nested);
+
+    reconcileAriaCells(tables, layout(), 0, GUID, getBlock);
+    expect(getBlock).not.toHaveBeenCalled();
+  });
+
+  it('asks the host about a cell once in a pass, however many tables draw it', () => {
+    const grid = layout({ fixedRowsTop: 1, fixedColumnsStart: 1 });
+    // The frozen cell (0, 0) is drawn four times: by the master, both side clones, and the corner.
+    const tables = [
+      table('master', { rows: [0, 1], columns: [0, 1, 2], rowHeaders: 1 }),
+      table('top', { rows: [0], columns: [0, 1, 2], rowHeaders: 1 }),
+      table('inline_start', { rows: [0, 1], columns: [0], rowHeaders: 1 }),
+      table('top_inline_start_corner', { rows: [0], columns: [0], rowHeaders: 1 }),
+    ];
+    const getBlock = jest.fn((): CellBlock | null => null);
+
+    tables[0].TBODY!.querySelector('td')!.colSpan = 2;
+    reconcileAriaCells(tables, grid, 0, GUID, getBlock);
+
+    const asked = getBlock.mock.calls.map(([row, column]) => `${row},${column}`);
+
+    expect(asked.filter(cell => cell === '0,0').length).toBe(1);
+    expect(asked.length).toBe(new Set(asked).size);
+    expect([...asked].sort()).toEqual(['0,0', '0,1', '0,2', '1,0', '1,1', '1,2']);
+
+    // The answers are kept for one pass only: the next draw asks again.
+    reconcileAriaCells(tables, grid, 0, GUID, getBlock);
+    expect(getBlock).toHaveBeenCalledTimes(12);
+  });
+
   it('leads the rows with the end tables when every column is frozen at the end', () => {
     const grid = layout({ rowHeadersCount: 0, fixedColumnsEnd: 5 });
     const all = [0, 1, 2, 3, 4];
