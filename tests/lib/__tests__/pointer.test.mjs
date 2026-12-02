@@ -178,9 +178,10 @@ test('every plugin that follows the pointer is in the inventory or says why it i
 });
 
 const SRC = fileURLToPath(new URL('../../../handsontable/src/', import.meta.url));
-// A source follows the pointer when it listens to its moves, or follows a drag across cells or headers
-// through the core's cell mouse-over hooks.
-const FOLLOWS = /['"](mousemove|pointermove|touchmove)['"]|addHook\(\s*['"](before|after)OnCellMouseOver['"]/;
+// A source follows the pointer when it listens to its moves, starts a drag on the core's drag controller
+// (which listens to the moves for it), or follows a drag across cells or headers through the core's cell
+// mouse-over hooks.
+const FOLLOWS = /['"](mousemove|pointermove|touchmove)['"]|_getDragController\(\)\.press\(|addHook\(\s*['"](before|after)OnCellMouseOver['"]/;
 
 /**
  * The source files under a folder, tests left out.
