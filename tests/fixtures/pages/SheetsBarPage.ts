@@ -878,6 +878,14 @@ export class SheetsBarPage {
   }
 
   /**
+   * The sheet names in the workbook's order, read from the plugin rather than the strip.
+   */
+  async sheetOrder(): Promise<string[]> {
+    return this.page.evaluate(() => (window as never as { hot: any }).hot.getPlugin('sheetsBar').getSheets()
+      .map((sheet: { name: string }) => sheet.name));
+  }
+
+  /**
    * A tab's viewport box.
    */
   async tabBox(index: number): Promise<{ left: number, width: number }> {
