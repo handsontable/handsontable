@@ -2,12 +2,12 @@ import type CellCoords from '../../3rdparty/walkontable/src/cell/coords';
 import { BasePlugin } from '../base';
 import { addClass, removeClass } from '../../helpers/dom/element';
 import { getCellCoordsFromMousePosition } from '../../helpers/dom/cellCoords';
-import { isRightClick } from '../../helpers/dom/event';
 import { armPick, type ArmedPick } from '../../utils/armedPick';
 import { announce } from '../../utils/a11yAnnouncer';
 import * as C from '../../i18n/constants';
 import { clampEdge, type HandleEdge } from './helpers';
 import { LICENSE } from './feature.generated';
+import type { CancelReason, DragEvent } from '../../dragController';
 
 export const PLUGIN_KEY = 'selectionHandles';
 export const PLUGIN_PRIORITY = 24;
@@ -27,7 +27,16 @@ interface ResizeSession {
   toCol: number;
   focusRow: number;
   focusCol: number;
+  original: { from: CellCoords; to: CellCoords; highlight: CellCoords };
 }
+
+/**
+ * The reasons a cancelled drag puts the selection back as it was when the handle was pressed. After a data replace
+ * the coordinates belong to the data that left, a newer press already owns the pointer, and a destroyed grid has no
+ * selection to write.
+ */
+const RESTORING_CANCEL_REASONS: ReadonlySet<CancelReason> = new Set(['escape', 'pointercancel', 'lostcapture',
+  'blur', 'api']);
 
 /**
  * Enables desktop selection edge handles and their resize interaction.
@@ -90,11 +99,6 @@ export class SelectionHandles extends BasePlugin {
    * Whether the pointer moved past the threshold since the press on a handle, which makes the press a drag.
    */
   #pressMoved = false;
-
-  /**
-   * Where the press on a handle happened, to tell a click from a drag.
-   */
-  #pressStart: { clientX: number; clientY: number } | null = null;
 
   /**
    * Stores the last visual cell coordinate under the pointer.
@@ -170,6 +174,7 @@ export class SelectionHandles extends BasePlugin {
     super.disablePlugin();
     this.#pick?.cancel();
     this.#endDrag();
+    this.hot._getDragController().cancelOwner(this);
     this.hot.selection.setHandlesHoveredLayer(null);
   }
 
@@ -179,6 +184,7 @@ export class SelectionHandles extends BasePlugin {
   destroy(): void {
     this.#pick?.cancel();
     this.#endDrag();
+    this.hot._getDragController().cancelOwner(this);
     super.destroy();
   }
 
@@ -197,19 +203,30 @@ export class SelectionHandles extends BasePlugin {
   };
 
   /**
-   * Starts a selection resize session.
+   * Starts a selection resize session as a drag controller session. A press of another button than the primary
+   * one starts none: a right-press opens the context menu, and must not also start (and on release, commit) a
+   * resize.
    */
   #onHandleMouseDown = (event: MouseEvent, edge: HandleEdge): void => {
-    // A right-press opens the context menu; it must not also start (and on release, commit) a resize.
-    if (isRightClick(event)) {
-      return;
-    }
-
     const selection = this.hot.selection;
     const layer = selection.getHandlesHoveredLayer() ?? selection.getLayerLevel();
     const range = selection.getSelectedRange().peekByIndex(layer);
 
     if (!range) {
+      return;
+    }
+
+    const dragSession = this.hot._getDragController().press(event, {
+      owner: this,
+      threshold: DRAG_THRESHOLD,
+      onStart: this.#onDragStart,
+      onMove: this.#onMouseMove,
+      onRelease: this.#onHandleMouseUp,
+      onClick: this.#onHandleMouseUp,
+      onCancel: this.#onDragCancel,
+    });
+
+    if (dragSession === null) {
       return;
     }
 
@@ -236,14 +253,45 @@ export class SelectionHandles extends BasePlugin {
       toCol,
       focusRow: focus.row ?? fromRow,
       focusCol: focus.col ?? fromCol,
+      original: { from: range.from.clone(), to: range.to.clone(), highlight: focus.clone() },
     };
     this.#pointerPosition = { clientX: event.clientX, clientY: event.clientY };
-    this.#pressStart = { clientX: event.clientX, clientY: event.clientY };
     this.#bodyCursor = this.hot.rootDocument.body.style.cursor;
     this.hot.rootDocument.body.style.cursor = edge === 'top' || edge === 'bottom' ? 'ns-resize' : 'ew-resize';
     addClass(this.hot.rootElement, `ht__resizing-selection--${edge}`);
-    this.eventManager.addEventListener(this.hot.rootDocument.documentElement, 'mousemove', this.#onMouseMove);
-    this.eventManager.addEventListener(this.hot.rootDocument.documentElement, 'mouseup', this.#onHandleMouseUp);
+  };
+
+  /**
+   * Marks the press as a drag once the drag controller sees the pointer past `DRAG_THRESHOLD`.
+   */
+  #onDragStart = (): void => {
+    this.#pressMoved = true;
+  };
+
+  /**
+   * Ends the resize session without a release (Escape, a lost window focus, a disable, a data replace, another
+   * press). A drag that moved puts the range back as it was when the handle was pressed, except after a data
+   * replace, a newer press or a destroy (`RESTORING_CANCEL_REASONS`).
+   *
+   * @param {string} reason Why the drag ended.
+   */
+  #onDragCancel = (reason: CancelReason): void => {
+    const session = this.#drag;
+
+    this.#pressedWhileArmed = false;
+
+    if (session && this.#pressMoved && RESTORING_CANCEL_REASONS.has(reason)) {
+      const range = this.hot.selection.getSelectedRange().peekByIndex(session.layer);
+
+      if (range) {
+        range.setFrom(session.original.from);
+        range.setTo(session.original.from);
+        range.setHighlight(session.original.highlight);
+        this.hot.selection.setRangeEnd(session.original.to, session.layer);
+      }
+    }
+
+    this.#endDrag();
   };
 
   /**
@@ -304,32 +352,21 @@ export class SelectionHandles extends BasePlugin {
   }
 
   /**
-   * Applies a resize to the captured selection layer.
+   * Applies a resize to the captured selection layer. The drag controller calls it only past `DRAG_THRESHOLD`: a
+   * wobble within it is a click, and must not resize, because the handle is a thin strip on a cell border and a
+   * pointer that slips onto the next cell would change the selection the pick is armed for.
+   *
+   * @param {DragEvent} event The move event.
    */
-  #onMouseMove = (event: Event): void => {
-    if (!(event instanceof this.hot.rootWindow.MouseEvent)) {
-      return;
-    }
-
+  #onMouseMove = (event: DragEvent): void => {
     if (!this.#drag) {
       return;
     }
 
-    if (!this.#pressMoved && this.#pressStart) {
-      const { clientX, clientY } = this.#pressStart;
+    const { clientX, clientY } = event as MouseEvent;
 
-      this.#pressMoved = Math.hypot(event.clientX - clientX, event.clientY - clientY) >= DRAG_THRESHOLD;
-    }
-
-    this.#pointerPosition = { clientX: event.clientX, clientY: event.clientY };
-
-    // A wobble within the threshold is a click, so it must not resize: the handle is a thin strip on a cell border, and
-    // a pointer that slips onto the next cell would change the selection the pick is armed for.
-    if (!this.#pressMoved) {
-      return;
-    }
-
-    this.#resizeSelection(event.clientX, event.clientY, this.#drag);
+    this.#pointerPosition = { clientX, clientY };
+    this.#resizeSelection(clientX, clientY, this.#drag);
   };
 
   /**
@@ -439,9 +476,6 @@ export class SelectionHandles extends BasePlugin {
 
     this.#drag = null;
     this.#pointerPosition = null;
-    this.#pressStart = null;
-    this.eventManager.removeEventListener(this.hot.rootDocument.documentElement, 'mousemove', this.#onMouseMove);
-    this.eventManager.removeEventListener(this.hot.rootDocument.documentElement, 'mouseup', this.#onHandleMouseUp);
     removeClass(this.hot.rootElement, [
       'ht__resizing-selection--top',
       'ht__resizing-selection--bottom',
