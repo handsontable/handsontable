@@ -30,6 +30,7 @@ import { SheetsBarUI } from '../ui/bar';
 import { TabStrip } from '../ui/tabStrip';
 import { TabDrag } from '../ui/tabDrag';
 import EventManager from '../../../eventManager';
+import { createDragController } from '../../../dragController';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
 // No `themeManager` on the stub `hot` - `syncIcon()` falls back to plain glyph classes, exactly
@@ -81,6 +82,22 @@ TabStrip.prototype.render = function(...args) {
 };
 
 /**
+ * Builds a pointer event of the primary pointer. jsdom has no `PointerEvent`, so it is a mouse event
+ * with a `pointerId`, which the drag controller matches the moves and the release of a press by.
+ *
+ * @param {string} type The event type.
+ * @param {object} init The mouse event init.
+ * @returns {MouseEvent}
+ */
+function primaryPointer(type, init) {
+  const event = new MouseEvent(type, init);
+
+  Object.defineProperty(event, 'pointerId', { value: 1 });
+
+  return event;
+}
+
+/**
  * Builds a standalone `TabStrip` (no `Handsontable` instance) rendered with the given sheet
  * descriptors, so pointer wiring can be exercised in isolation from the plugin.
  * @param sheets
@@ -94,6 +111,7 @@ function buildTabStrip(sheets) {
     host,
     dragRoot: host,
     eventManager: new EventManager({}),
+    dragController: createDragController({ rootDocument: document, rootWindow: window, getPlugin: () => undefined }),
     translate: key => key,
     ariaTags: true,
     isRtl: false,
@@ -1474,11 +1492,11 @@ describe('SheetsBar plugin', () => {
     const bar = hot.rootWrapperElement.querySelector('.ht-sheets-bar');
     const tab = bar.querySelector('.ht-sheets-bar__tab--active');
 
-    tab.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    tab.dispatchEvent(primaryPointer('pointerdown', { bubbles: true, button: 0 }));
 
     expect(bar.classList.contains('ht-sheets-bar-pressing')).toBe(true);
 
-    document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+    document.documentElement.dispatchEvent(primaryPointer('pointerup', { bubbles: true, button: 0 }));
 
     expect(bar.classList.contains('ht-sheets-bar-pressing')).toBe(false);
   });
@@ -1539,8 +1557,8 @@ describe('SheetsBar plugin', () => {
     const opened = jest.spyOn(SheetsBarMenus.prototype, 'openTabMenu').mockImplementation(() => {});
     const tab = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab--active');
 
-    tab.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
-    document.body.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, cancelable: true, button: 0 }));
+    tab.dispatchEvent(primaryPointer('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+    document.body.dispatchEvent(primaryPointer('pointerup', { bubbles: true, cancelable: true, button: 0 }));
     tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 0 }));
 
     expect(opened.mock.calls[0][1].selectFirstItem).toBe(true);
@@ -4877,6 +4895,11 @@ describe('SheetsBar plugin', () => {
       host,
       dragRoot: host,
       eventManager: new EventManager({}),
+      dragController: createDragController({
+        rootDocument: frameDocument,
+        rootWindow: frameWindow,
+        getPlugin: () => undefined,
+      }),
       translate: key => key,
       ariaTags: true,
       isRtl: false,
@@ -4965,11 +4988,11 @@ describe('SheetsBar plugin', () => {
     originalTab.setPointerCapture = jest.fn();
     originalTab.releasePointerCapture = jest.fn();
 
-    label.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 50 }));
+    label.dispatchEvent(primaryPointer('pointerdown', { bubbles: true, button: 0, clientX: 50 }));
     strip.render(sheets);
 
     expect(() => {
-      host.ownerDocument.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 90 }));
+      host.ownerDocument.documentElement.dispatchEvent(primaryPointer('pointermove', { bubbles: true, clientX: 90 }));
     }).not.toThrow();
 
     expect(host.querySelector('[data-sheet-id="1"]')).toBe(originalTab);
@@ -4992,11 +5015,11 @@ describe('SheetsBar plugin', () => {
 
     originalTab.setPointerCapture = jest.fn();
 
-    label.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 50 }));
+    label.dispatchEvent(primaryPointer('pointerdown', { bubbles: true, button: 0, clientX: 50 }));
     strip.render([sheets[1], sheets[0], sheets[2]]);
 
     expect(() => {
-      host.ownerDocument.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 90 }));
+      host.ownerDocument.documentElement.dispatchEvent(primaryPointer('pointermove', { bubbles: true, clientX: 90 }));
     }).not.toThrow();
 
     expect(Array.from(host.children).map(tab => tab.dataset.sheetId)).toEqual(['2', '1', '3']);
@@ -5020,8 +5043,8 @@ describe('SheetsBar plugin', () => {
     originalTab.setPointerCapture = jest.fn();
     originalTab.releasePointerCapture = jest.fn();
 
-    label.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 50 }));
-    host.ownerDocument.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 90 }));
+    label.dispatchEvent(primaryPointer('pointerdown', { bubbles: true, button: 0, clientX: 50 }));
+    host.ownerDocument.documentElement.dispatchEvent(primaryPointer('pointermove', { bubbles: true, clientX: 90 }));
 
     expect(originalTab.classList.contains('ht-sheets-bar__tab--dragging')).toBe(true);
 

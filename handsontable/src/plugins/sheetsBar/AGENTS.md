@@ -115,10 +115,11 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   neighbors, never the dragged tab** (`#moveAround`). Re-inserting the captured tab drops its
   pointer capture, and taking it back from the `lostpointercapture` handler crashes the desktop
   WebKit content process, so do not reintroduce `insertBefore(tab, …)` mid-drag and do not
-  re-capture from that handler. A capture loss on the tab therefore means the pointer is gone, and
-  the gesture is canceled. The handler ignores a loss bubbled up from a child: a touch press
-  captures the pointer on the label under the finger, and the drag's own `setPointerCapture`
-  takes it from there. Pinned by `tests/e2e/sheets-bar-tab-drag.spec.ts` (tagged
+  re-capture from that handler. The drag controller captures the pointer on the PRESSED element
+  (`capture: true`, the label or the chevron under the pointer, often not the tab itself) on the
+  first move of the press, and a loss of that capture cancels the gesture (`lostcapture`): the pointer
+  is gone. A touch press already holds an implicit capture on that same element, so nothing moves the
+  capture during a drag. Pinned by `tests/e2e/sheets-bar-tab-drag.spec.ts` (tagged
   `@cross-browser`, so the WebKit leg runs it) and the reorder cases in `__tests__/tabDrag.unit.js`.
   Moving a neighbor blurs a focused element inside it, so a press that starts a drag first ends an
   open rename by focusing the pressed tab (the `pointerdown` handler in `tabStrip.ts`). A mouse
@@ -141,35 +142,44 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   13px wider than its committed tab, and a press near the next tab's end edge then released on the tab
   after it. Pinned by the "during a rename that widens/narrows the tab", "during a rename to a taken
   name" and "a press near the end of the next tab" cases in `tests/e2e/sheets-bar-ui-a11y.spec.ts`.
-- **A drag's Escape listener sits on the window in the capture phase** (`TabDrag#start`). While a
-  drag started with a fresh press runs, the bar's focus scope is inactive: the focus manager skips
-  `focusin` while the mouse is down and activates scopes on the `click` that follows. That click
-  comes only at the release (the dragged tab holds the pointer capture, so a committed drag ends
-  with a `click` on it, measured in Chromium, Firefox and WebKit), after any Escape. The bar's
-  Escape shortcut therefore does not run mid-drag, and `TabDrag`'s own listener is the only thing
-  that cancels it. It used to sit on the document in the bubble phase, added at `pointerdown`, so a
-  host `keydown` listener on the document that stopped Escape ran first and the release moved the
-  tab. Do not move it back to the document. It wins against listeners on the document and below
-  only: a host `window` capture listener added before the press still runs first. It ends the drag
-  before the bar's shortcut sees the key, so it also prevents the key's default, as that shortcut
-  does, or the same press closed a modal `<dialog>` the grid sits in. Pinned by
-  `tests/e2e/sheets-bar-tab-drag-escape.spec.ts`.
+- **The tab drag runs on the core drag controller** (`hot._getDragController()`, passed to `TabStrip` and
+  `TabDrag` as `dragController`; contract in `../../dragController/AGENTS.md`). `TabDrag#start` presses with
+  `owner: this`, `threshold: 0` and `capture: true`; the controller owns the move and release listeners, the
+  Escape, `pointercancel`, lost capture and window `blur` cancels, the `beforeLoadData` cancel, and the click
+  swallow after a cancel. `TabDrag` keeps the parts that are the strip's own: the X-only `DRAG_THRESHOLD`, the
+  long press (`LongPressDetector`) and the touch listeners that block the pan of a lifted tab, the reorder, the
+  auto-scroll, `onCommit` and `onHoldRelease`. Four rules ride along.
+  - **`TabDrag#isDragging()` is the strip's own flag, not the controller's.** The threshold counts the x axis
+    only, which the controller's `Math.hypot` threshold cannot express, so the press runs with `threshold: 0`
+    and the controller counts it as dragging from its first move. `TabStrip#isDragging()`, the repaint abort in
+    `render()` and the bar's Escape shortcut (`runOnlyIf`) all read the strip's flag, so a vertical wobble is
+    still a click.
+  - **Escape is the controller's**, read in the capture phase of the grid's document, and only once the press
+    moved (the controller's "dragging"). It stops and prevents the key, so a modal `<dialog>` around the grid
+    does not close on it. A press that never moved keeps the key, and the release is then a click. The bar's
+    own focus scope is inactive while a drag started with a fresh press runs (the focus manager activates
+    scopes on the `click` of the release), so its Escape shortcut does not run mid-drag. A host capture listener
+    on the document added before the press runs before the controller's. Pinned by
+    `tests/e2e/sheets-bar-tab-drag-escape.spec.ts`.
+  - **`abort()` is `cancelOwner(this)`**, and `onCancel` puts the strip back. A repaint, a moved held tab, a
+    swipe the long press reads as a scroll, and a detached dragged tab all end the press that way.
+  - **A cancel after the first move swallows the next `click`** (the controller's rule for `escape`, `blur`,
+    `api` and `dataReplace`): the tab keeps the capture and the button is still down, so the release would
+    otherwise switch to that sheet. This is broader than the strip's old rule, which ignored the click only
+    for a release outside the strip: a canceled drag released over the strip no longer switches the sheet.
 - **A drag released outside the strip does not switch the sheet (pointer cancellation).** A drag holds the
   pointer capture, so the browser sends the `click` of its release to the dragged tab wherever the pointer
   was let go, and `TabStrip#onTabClick` would switch to that sheet from a release far away from the bar.
   `TabDrag#onPointerUp` therefore sets a one-shot `#suppressClick` when a real drag (past the threshold) is
   released outside the strip's rect (`#isOutsideHost`); `TabStrip#onTabClick` asks
   `TabDrag#consumeSuppressedClick()` first and returns when it answers `true`, and `start()` clears the flag so
-  a click that never came cannot swallow a later one. Every way the gesture can end while the pointer is
-  still down does the same, because the tab keeps the capture and its `click` still comes: Escape, `abort()`
-  (a repaint of the strip mid-drag) and the window losing focus. `#cancel(true)` arms a one-shot `pointerup`
-  listener (`#onReleaseAfterCancel`) for a real drag, reading the pointer id BEFORE `#finish()` clears it and
-  ignoring any other pointer; `destroy()` removes it. A `pointercancel` and a lost capture do not arm it: the
-  pointer is gone and no click comes. Only the sheet switch is cancelled: a drag that was not cancelled and is
-  released outside the strip still commits its reorder, as before. A release back over the strip keeps
-  reordering and activating, and a press under the threshold, a touch tap and keyboard activation
-  (`activateFocusedTab()`
-  calls the hook directly) are unchanged. Pinned by `__tests__/tabDrag.unit.js` and
+  a click that never came cannot swallow a later one. A gesture that ends while the pointer is still down
+  (Escape, `abort()`, the window losing focus, a data load) is covered by the controller's click swallow
+  instead (above). A `pointercancel` and a lost capture swallow nothing: the pointer is gone and no click
+  comes. Only the sheet switch is cancelled: a drag that was not cancelled and is released outside the strip
+  still commits its reorder, as before. A release back over the strip keeps reordering and activating, and a
+  press under the threshold, a touch tap and keyboard activation (`activateFocusedTab()` calls the hook
+  directly) are unchanged. Pinned by `__tests__/tabDrag.unit.js` and
   `tests/e2e/sheets-bar-tab-pointer-cancellation.spec.ts`.
 - **Every tab is its own stacking context (`isolation: isolate`).** The chevron glyph carries
   `z-index: 1` to stay above its `::before` hover surface. Without the isolation that z-index
