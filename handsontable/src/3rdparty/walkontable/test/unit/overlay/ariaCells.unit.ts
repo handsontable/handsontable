@@ -631,27 +631,29 @@ describe('reconcileAriaCells', () => {
   });
 
   describe('a header that spans columns across a freeze line (nested headers)', () => {
-    const grid = layout({ fixedColumnsEnd: 2 });
     const headCells = (item: AriaCellsTable) => Array.from(item.THEAD!.children[0].children) as HTMLTableCellElement[];
+    const hidden = (item: AriaCellsTable) => headCells(item).map(cell => cell.getAttribute('aria-hidden'));
+    // The host's answer for a grid whose headers span the given column ranges: the first column of the range
+    // a column is in, and the column itself outside every range.
+    const headerStarts = (...spans: Array<[number, number]>) => (headerLevel: number, column: number) => (
+      spans.find(([first, last]) => column >= first && column <= last)?.[0] ?? column
+    );
 
     it('exposes the header once, in the table that draws its first column', () => {
       // Columns 3 and 4 are frozen at the end. The header over columns 2 to 4 starts in the top table,
       // and the end corner draws its last two columns as a header of its own.
+      const grid = layout({ fixedColumnsEnd: 2 });
       const top = table('top', { rows: [], columns: [0, 1, 2, 3, 4], rowHeaders: 1, head: true });
       const startCorner = table('top_inline_start_corner', { rows: [], columns: [], rowHeaders: 1, head: true });
       const endCorner = table('top_inline_end_corner', { rows: [], columns: [3, 4], head: true });
 
-      headCells(top)[3].colSpan = 3;
-      headCells(endCorner)[0].colSpan = 2;
-
-      reconcileAriaCells([top, startCorner, endCorner], grid, 1, GUID);
+      reconcileAriaCells([top, startCorner, endCorner], grid, 1, GUID, null, headerStarts([2, 4]));
 
       // The top table: its row header copy and its copies of the frozen columns are covered, the header
       // itself is not.
-      expect(headCells(top).map(cell => cell.getAttribute('aria-hidden')))
-        .toEqual(['true', null, null, null, 'true', 'true']);
-      // The end corner's slice is a copy of the same header, and so is the cell the slice spans.
-      expect(headCells(endCorner).map(cell => cell.getAttribute('aria-hidden'))).toEqual(['true', 'true']);
+      expect(hidden(top)).toEqual(['true', null, null, null, 'true', 'true']);
+      // The end corner's part is a copy of the same header, and so is the cell that part spans.
+      expect(hidden(endCorner)).toEqual(['true', 'true']);
 
       const cells = [top, startCorner, endCorner].flatMap(headCells);
       const owned = (startCorner.THEAD!.children[0].getAttribute('aria-owns') ?? '').split(' ')
@@ -660,32 +662,95 @@ describe('reconcileAriaCells', () => {
       expect(owned).toEqual(['head:h0', 'head:0', 'head:1', 'head:2']);
     });
 
-    it('keeps the slice exposed when no table draws the first column of the header', () => {
+    it('exposes a header that crosses both freeze lines once, in the start corner', () => {
+      // Column 0 is frozen at the start, columns 3 and 4 at the end, and one header spans all five columns.
+      const grid = layout({ fixedColumnsStart: 1, fixedColumnsEnd: 2 });
+      const top = table('top', { rows: [], columns: [0, 1, 2, 3, 4], rowHeaders: 1, head: true });
+      const startCorner = table('top_inline_start_corner', { rows: [], columns: [0], rowHeaders: 1, head: true });
+      const endCorner = table('top_inline_end_corner', { rows: [], columns: [3, 4], head: true });
+
+      reconcileAriaCells([top, startCorner, endCorner], grid, 1, GUID, null, headerStarts([0, 4]));
+
+      expect(hidden(startCorner)).toEqual([null, null]);
+      expect(hidden(top)).toEqual(['true', 'true', 'true', 'true', 'true', 'true']);
+      expect(hidden(endCorner)).toEqual(['true', 'true']);
+    });
+
+    it('tells a part that is one column wide from a header of its own', () => {
+      // The header spans columns 0 to 3: the start corner draws one column of it and the end corner one
+      // column, so neither part carries a colspan. Column 4 has a header of its own.
+      const grid = layout({ fixedColumnsStart: 1, fixedColumnsEnd: 2 });
+      const top = table('top', { rows: [], columns: [0, 1, 2, 3, 4], rowHeaders: 1, head: true });
+      const startCorner = table('top_inline_start_corner', { rows: [], columns: [0], rowHeaders: 1, head: true });
+      const endCorner = table('top_inline_end_corner', { rows: [], columns: [3, 4], head: true });
+
+      reconcileAriaCells([top, startCorner, endCorner], grid, 1, GUID, null, headerStarts([0, 3]));
+
+      expect(hidden(startCorner)).toEqual([null, null]);
+      expect(hidden(top)).toEqual(['true', 'true', 'true', 'true', 'true', 'true']);
+      expect(hidden(endCorner)).toEqual(['true', null]);
+    });
+
+    it('exposes the first part on screen when the first column of the header is scrolled out', () => {
+      // The header spans columns 1 to 4. Column 1 is scrolled out: the top table draws the header from
+      // column 2 and the end corner draws its last two columns.
+      const grid = layout({ fixedColumnsEnd: 2 });
+      const top = table('top', { rows: [], columns: [2, 3, 4], rowHeaders: 1, head: true });
+      const startCorner = table('top_inline_start_corner', { rows: [], columns: [], rowHeaders: 1, head: true });
+      const endCorner = table('top_inline_end_corner', { rows: [], columns: [3, 4], head: true });
+
+      reconcileAriaCells([top, startCorner, endCorner], grid, 1, GUID, null, headerStarts([1, 4]));
+
+      expect(hidden(top)).toEqual(['true', null, 'true', 'true']);
+      expect(hidden(endCorner)).toEqual(['true', 'true']);
+    });
+
+    it('keeps the part exposed when no other table draws a column of the header that it owns', () => {
       // Scrolled to the end: the top table draws the frozen columns only, under the end corner.
+      const grid = layout({ fixedColumnsEnd: 2 });
       const top = table('top', { rows: [], columns: [3, 4], rowHeaders: 1, head: true });
       const startCorner = table('top_inline_start_corner', { rows: [], columns: [], rowHeaders: 1, head: true });
       const endCorner = table('top_inline_end_corner', { rows: [], columns: [3, 4], head: true });
 
-      headCells(top)[1].colSpan = 2;
-      headCells(endCorner)[0].colSpan = 2;
+      reconcileAriaCells([top, startCorner, endCorner], grid, 1, GUID, null, headerStarts([2, 4]));
 
-      reconcileAriaCells([top, startCorner, endCorner], grid, 1, GUID);
-
-      expect(headCells(endCorner).map(cell => cell.getAttribute('aria-hidden'))).toEqual([null, null]);
-      expect(headCells(top).map(cell => cell.getAttribute('aria-hidden'))).toEqual(['true', 'true', 'true']);
+      // The end corner's first cell stands for the header, and the cell it spans is a part of it.
+      expect(hidden(endCorner)).toEqual([null, 'true']);
+      expect(hidden(top)).toEqual(['true', 'true', 'true']);
     });
 
     it('leaves a header that spans columns of one table alone', () => {
+      const grid = layout({ fixedColumnsEnd: 2 });
       const top = table('top', { rows: [], columns: [0, 1, 2, 3, 4], rowHeaders: 1, head: true });
       const endCorner = table('top_inline_end_corner', { rows: [], columns: [3, 4], head: true });
 
-      headCells(top)[1].colSpan = 2;
-      headCells(endCorner)[0].colSpan = 2;
+      reconcileAriaCells([top, endCorner], grid, 1, GUID, null, headerStarts([1, 2]));
+
+      // The cell the header spans (column 2) is a part of it; the cells beside it are headers of their own.
+      expect(hidden(top).slice(1, 4)).toEqual([null, null, 'true']);
+      expect(hidden(endCorner)).toEqual([null, null]);
+    });
+
+    it('asks the host once per header cell, and judges headers by ownership alone without a host answer', () => {
+      const grid = layout({ fixedColumnsEnd: 2 });
+      const build = () => [
+        table('top', { rows: [], columns: [0, 1, 2, 3, 4], rowHeaders: 1, head: true }),
+        table('top_inline_end_corner', { rows: [], columns: [3, 4], head: true }),
+      ];
+      const getHeaderStart = jest.fn(headerStarts([2, 4]));
+
+      reconcileAriaCells(build(), grid, 1, GUID, null, getHeaderStart);
+
+      // Five columns on one header level, asked once each, though two tables draw columns 3 and 4.
+      expect(getHeaderStart.mock.calls.map(([level, column]) => `${level}:${column}`).sort())
+        .toEqual(['0:0', '0:1', '0:2', '0:3', '0:4']);
+
+      const [top, endCorner] = build();
 
       reconcileAriaCells([top, endCorner], grid, 1, GUID);
 
-      expect(headCells(top).slice(1, 4).map(cell => cell.getAttribute('aria-hidden'))).toEqual([null, null, null]);
-      expect(headCells(endCorner).map(cell => cell.getAttribute('aria-hidden'))).toEqual([null, null]);
+      expect(hidden(top)).toEqual(['true', null, null, null, 'true', 'true']);
+      expect(hidden(endCorner)).toEqual([null, null]);
     });
   });
 

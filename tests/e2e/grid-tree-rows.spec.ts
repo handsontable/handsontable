@@ -176,6 +176,42 @@ test.describe('the grid as one tree of rows', () => {
     expect(tree.names[2]).toEqual(['1', 'A1', 'B1', 'C1', 'D1', 'E1', 'F1', 'G1', 'H1']);
   });
 
+  test('a nested header that crosses both freeze lines is one header', async({ page }) => {
+    await grid.goto('none');
+    // Columns A and B are frozen at the start, G and H at the end. `ALL` spans every column, so each of the
+    // three top tables draws a part of it. `MID` spans B to G: the start corner and the end corner each draw
+    // one column of it, a part that carries no colspan.
+    await page.evaluate(() => {
+      const scope = window as unknown as {
+        hot: { updateSettings(settings: object): void },
+        Handsontable: { helper: { createSpreadsheetData(rows: number, columns: number): unknown[][] } },
+      };
+
+      scope.hot.updateSettings({
+        data: scope.Handsontable.helper.createSpreadsheetData(3, 8),
+        nestedHeaders: [
+          [{ label: 'ALL', colspan: 8 }],
+          ['NH0', { label: 'MID', colspan: 6 }, 'NH7'],
+          ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'],
+        ],
+        fixedColumnsStart: 2,
+        fixedColumnsEnd: 2,
+      });
+    });
+
+    await expect.poll(async() => (await grid.accessibilityTree()).names.slice(0, 3)).toEqual([
+      [CORNER, 'ALL'],
+      [CORNER, 'NH0', 'MID', 'NH7'],
+      [CORNER, 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'],
+    ]);
+
+    const tree = await grid.accessibilityTree();
+
+    expect(tree.emptyRows).toBe(0);
+    expect(tree.orphanCells).toBe(0);
+    expect(tree.names[3]).toEqual(['1', 'A1', 'B1', 'C1', 'D1', 'E1', 'F1', 'G1', 'H1']);
+  });
+
   test('the keyboard never puts the focus on a hidden copy of a cell', async({ page }) => {
     await grid.goto('all');
     await grid.selectCell(0, 0);

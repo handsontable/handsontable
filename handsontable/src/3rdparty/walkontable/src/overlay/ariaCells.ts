@@ -1,4 +1,5 @@
 import { A11Y_HIDDEN, A11Y_OWNS } from '../../../../helpers/a11y';
+import { HEADER_TYPE } from '../selection/constants';
 import {
   CLONE_BOTTOM,
   CLONE_BOTTOM_INLINE_END_CORNER,
@@ -57,11 +58,8 @@ const BAND_TABLES: Readonly<Record<RowBand, readonly string[]>> = {
 };
 // The head sections the stylesheet hides (`visibility: hidden`): they are not in the accessibility tree.
 const HIDDEN_HEADS: ReadonlySet<string> = new Set([MASTER_TABLE, CLONE_INLINE_START, CLONE_INLINE_END]);
-
 // A cell of the section itself that spans rows or columns.
 const OWN_SPANNING_CELL = ':scope > tr > td[rowspan], :scope > tr > td[colspan]';
-// A header of the section itself that spans columns (a nested header).
-const OWN_SPANNING_HEADER = ':scope > tr > th[colspan]';
 
 /**
  * The cells this module hid from assistive technology. The renderers keep the attribute on them
@@ -283,15 +281,32 @@ interface DrawnRange {
 }
 
 /**
+ * Answers which column the header over a column starts in, on one header level (`0` is the level farthest
+ * from the cells): the column itself for a header of one column and for the first column of a header that
+ * spans columns. The host knows (nested headers); the engine sees only the part of a header each table draws,
+ * and a part one column wide carries no `colspan`.
+ */
+export type HeaderStartResolver = (headerLevel: number, column: number) => number;
+
+/**
+ * The column headers the tables drew: the column each drawn header cell's header starts in, and the one
+ * drawn cell that stands for each header (`readHeaderSpans`).
+ */
+interface HeaderSpans {
+  starts: Map<string, number>;
+  exposed: Map<string, string>;
+}
+
+/**
  * What a section is reconciled with: the layout and, for a grid that draws a spanning cell, the host's
  * answer for the blocks (kept per cell for the pass, see `readBlock`), what each table drew, and the
- * column each spanned header cell starts in (`readHeaderSpans`).
+ * column headers the tables drew, for a host that answers where a header starts (`readHeaderSpans`).
  */
 interface ReconcileContext {
   layout: AriaTreeLayout;
   getBlock: BlockResolver | null;
   blocks: Map<number, CellBlock | null>;
-  headerSpans: Map<string, number>;
+  headerSpans: HeaderSpans | null;
   drawnRanges: Map<string, DrawnRange | null>;
   tables: Map<string, AriaCellsTable>;
 }
@@ -372,77 +387,88 @@ function readBlock(gridRow: number, gridColumn: number, context: ReconcileContex
 }
 
 /**
- * Reads the header cells that span columns (a nested header) in the tables that draw the column headers,
- * and returns, for each column a span covers, the column the span starts in. A span that crosses a freeze
- * line is drawn in slices, as a merged block is: the table that owns the span's first column draws the
- * header, and the next table draws the rest of it as a header of its own. Only a span whose first column
- * its own table owns is read, so a slice never names itself as the start.
+ * Reads the column headers the three top tables drew and picks, for each header, the one drawn cell that
+ * stands for it. A header that spans columns across a freeze line (a nested header) is drawn in parts, as a
+ * merged block is: each table draws the columns of it that the table renders, as a header cell of its own,
+ * and a part one column wide looks like any other header. So the host is asked where the header over each
+ * drawn cell starts, and the cells that share a start are parts of one header. The part that stands for the
+ * header is the first one, in column order, that its own table owns: the header's first column when a table
+ * draws it, and the first part on screen when that column is scrolled out. The tables are read from the
+ * inline start, so the first owned part read is that one.
  *
  * @param {Map<string, AriaCellsTable>} tables The tables, by name.
  * @param {AriaTreeLayout} layout The layout.
  * @param {number} columnHeadersCount The number of column header rows.
- * @returns {Map<string, number>} The first column of the span, by `row:column` of each covered column.
+ * @param {HeaderStartResolver} getHeaderStart Answers which column the header over a column starts in.
+ * @returns {HeaderSpans}
  */
 function readHeaderSpans(
   tables: Map<string, AriaCellsTable>, layout: AriaTreeLayout, columnHeadersCount: number,
-): Map<string, number> {
-  const spans = new Map<string, number>();
+  getHeaderStart: HeaderStartResolver,
+): HeaderSpans {
+  const starts = new Map<string, number>();
+  const exposed = new Map<string, string>();
 
   BAND_TABLES.top.forEach((tableName) => {
     const table = tables.get(tableName);
 
-    // Most grids have no nested headers: one query per head tells, and no row is walked.
-    if (!table?.THEAD || table.columnFilter === null || !table.THEAD.querySelector(OWN_SPANNING_HEADER)) {
+    if (!table?.THEAD || table.columnFilter === null) {
       return;
     }
 
     const headers = COLUMN_SEGMENTS[tableName] === 'end' ? 0 : layout.rowHeadersCount;
 
-    Array.from(table.THEAD.children).forEach((row, rowIndex) => {
-      const gridRow = rowIndex - columnHeadersCount;
-      const cells = row.children;
+    Array.from(table.THEAD.children).forEach((row, headerLevel) => {
+      const gridRow = headerLevel - columnHeadersCount;
 
-      for (let cellIndex = headers; cellIndex < cells.length; cellIndex++) {
-        const span = (cells[cellIndex] as HTMLTableCellElement).colSpan;
-        const firstColumn = table.columnFilter!.renderedToSource(cellIndex - headers);
+      for (let cellIndex = headers; cellIndex < row.children.length; cellIndex++) {
+        const gridColumn = table.columnFilter!.renderedToSource(cellIndex - headers);
+        const cellKey = `${gridRow}:${gridColumn}`;
+        let start = starts.get(cellKey);
 
-        // A span that starts on a column another span already covers is a slice of that one. The tables are
-        // read from the inline start, so the span that starts first is read first.
-        if (
-          span > 1 && !spans.has(`${gridRow}:${firstColumn}`) &&
-          resolveOwningOverlay(layout, gridRow, firstColumn) === tableName
-        ) {
-          const last = Math.min(cellIndex + span, cells.length);
+        if (start === undefined) {
+          start = getHeaderStart(headerLevel, gridColumn);
+          starts.set(cellKey, start);
+        }
 
-          for (let covered = cellIndex + 1; covered < last; covered++) {
-            spans.set(`${gridRow}:${table.columnFilter!.renderedToSource(covered - headers)}`, firstColumn);
-          }
+        const headerKey = `${gridRow}:${start}`;
+
+        if (!exposed.has(headerKey) && resolveOwningOverlay(layout, gridRow, gridColumn) === tableName) {
+          exposed.set(headerKey, `${tableName}:${gridColumn}`);
         }
       }
     });
   });
 
-  return spans;
+  return { starts, exposed };
 }
 
 /**
- * Checks whether a header cell is a slice of a spanned header that another table draws from its first
- * column: a copy of that header, however much of it this table draws.
+ * Checks whether a header cell is a part of a header that another drawn cell stands for: a copy of that
+ * header, however much of it this table draws.
  *
  * @param {string} tableName The table's name.
  * @param {number} gridRow The header's row, negative.
  * @param {number} gridColumn The header's column.
- * @param {ReconcileContext} context The layout and the spanned headers.
+ * @param {ReconcileContext} context The layout and the column headers the tables drew.
  * @returns {boolean}
  */
 function isHeaderSlice(tableName: string, gridRow: number, gridColumn: number, context: ReconcileContext): boolean {
-  if (gridRow >= 0 || gridColumn < 0) {
+  const { headerSpans } = context;
+
+  if (headerSpans === null || gridRow >= 0 || gridColumn < 0) {
     return false;
   }
 
-  const firstColumn = context.headerSpans.get(`${gridRow}:${gridColumn}`);
+  const start = headerSpans.starts.get(`${gridRow}:${gridColumn}`);
 
-  return firstColumn !== undefined && resolveOwningOverlay(context.layout, gridRow, firstColumn) !== tableName;
+  if (start === undefined) {
+    return false;
+  }
+
+  const exposedCell = headerSpans.exposed.get(`${gridRow}:${start}`);
+
+  return exposedCell !== undefined && exposedCell !== `${tableName}:${gridColumn}`;
 }
 
 /**
@@ -452,8 +478,8 @@ function isHeaderSlice(tableName: string, gridRow: number, gridColumn: number, c
  * frozen bottom rows' part of it, which can be a plain 1 by 1 cell) is a copy of the same cell. That holds
  * while the owning table draws some part of the block. When it draws none (the block starts in rows scrolled
  * out of the master, and reaches into the frozen bottom rows), the slice is the only copy on screen and is
- * judged as a cell of its own. A header that spans columns across a freeze line follows the same rule, read
- * from the tables themselves (`readHeaderSpans`): the host is not asked about headers.
+ * judged as a cell of its own. A header that spans columns across a freeze line follows the same rule: one
+ * drawn part stands for it, and every other part is a copy (`readHeaderSpans`).
  *
  * @param {string} tableName The table's name.
  * @param {number} gridRow The cell's grid row.
@@ -665,10 +691,11 @@ function writeOwned(row: Element, others: Element[][], guid: string): void {
  * @param {number} columnHeadersCount The number of column header rows.
  * @param {string} guid The grid's instance id, which makes the cells' ids unique on a page.
  * @param {BlockResolver} [getBlock] Answers which block a cell belongs to.
+ * @param {HeaderStartResolver} [getHeaderStart] Answers which column the header over a column starts in.
  */
 export function reconcileAriaCells(
   tables: AriaCellsTable[], layout: AriaTreeLayout, columnHeadersCount: number, guid: string,
-  getBlock: BlockResolver | null = null,
+  getBlock: BlockResolver | null = null, getHeaderStart: HeaderStartResolver | null = null,
 ): void {
   // The host is asked about blocks only when a body draws a spanning cell: one question per cell per draw is
   // a cost a grid without merged cells should not pay. Only the body's own cells count, not a table a cell
@@ -680,7 +707,9 @@ export function reconcileAriaCells(
     layout,
     getBlock: drawsBlocks ? getBlock : null,
     blocks: new Map(),
-    headerSpans: readHeaderSpans(byName, layout, columnHeadersCount),
+    headerSpans: getHeaderStart === null
+      ? null
+      : readHeaderSpans(byName, layout, columnHeadersCount, getHeaderStart),
     drawnRanges: new Map(),
     tables: byName,
   };
@@ -770,6 +799,16 @@ export function reconcileAriaTree(
           Number.isInteger(block[2]) ? block[2] : block[0],
           Number.isInteger(block[3]) ? block[3] : block[1],
         ];
+      },
+      (headerLevel, column) => {
+        // The host answers the header cell it highlights for a column, which is the cell the header starts in.
+        const start = wtSettings.getSetting('onBeforeHighlightingColumnHeader', column, headerLevel, {
+          selectionType: HEADER_TYPE,
+          columnCursor: 0,
+          selectionWidth: 1,
+        });
+
+        return Number.isInteger(start) ? start as number : column;
       },
     );
   }

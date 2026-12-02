@@ -2217,12 +2217,20 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     drew inside a cell (a nested grid with merged cells) is no merged cell of this grid. Each cell is asked once
     in a pass (`readBlock`, a map in the pass's context), because up to four tables draw a frozen cell and each
     answer runs the host's index translations and the `modifyGetCellCoords` hook.
-  - **A header that spans columns across a freeze line** (a nested header whose `colspan` crosses the
-    `fixedColumnsEnd` line) is drawn in slices too: the top table draws it from its first column, and the end
-    corner draws the frozen columns of it as a header of its own. The slice is a covered copy, as a merged
-    block's is. The host is not asked: `readHeaderSpans` reads the spans from the head rows of the three top
-    tables, and only a span whose first column its own table owns counts, so a slice never names itself as the
-    start. When no table draws the first column (it is scrolled out), the slice is the only copy and stays.
+  - **A header that spans columns across a freeze line** (a nested header) is drawn in parts too: each of the
+    three top tables draws the columns of it that the table renders, as a header cell of its own. One drawn
+    cell stands for the header and every other part is a covered copy, as a merged block's slice is. The parts
+    cannot be told from the DOM: a part one column wide carries no `colspan` (a header over columns B to G with
+    two columns frozen on each side is one plain cell in each corner), and a part that starts where a table's
+    columns start looks like a header that starts there. So `readHeaderSpans` asks the host where the header
+    over each drawn head cell starts, through the `onBeforeHighlightingColumnHeader` setting with the `header`
+    selection type (NestedHeaders answers the column its header cell is drawn from), and the cells that share
+    a start are parts of one header. The part that stands for it is the first, in column order, that its own
+    table owns: the header's first column when a table draws it, and the first part on screen when that column
+    is scrolled out. Reading the spans from the tables alone (the first version) exposed a header that crosses
+    both freeze lines twice. Each header cell is asked once in a pass. Measured 2026-12-02 on a 3000 by 40
+    grid: 0.001 ms per draw without nested headers, 0.01 ms with two header levels. A host that answers
+    nothing (a Walkontable used on its own) gets the plain ownership rule.
   - **What `aria-owns` costs, and for whom** (measured 2026-12-02, Chromium, 3000 by 40 cells, all four edges
     frozen, main-thread task time per scroll step). With the browser's accessibility engine off, which is every
     session without assistive technology, the pass costs 2 to 4%. With it on (`--force-renderer-accessibility`,
