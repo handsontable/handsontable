@@ -1,0 +1,149 @@
+---
+type: how-to
+title: Migrating from 19.0 to 20.0
+metaTitle: Migrating from 19.0 to 20.0 - JavaScript Data Grid | Handsontable
+description: Migrate from Handsontable 19.0 to Handsontable 20.0.
+permalink: /migration-from-19.0-to-20.0
+canonicalUrl: /migration-from-19.0-to-20.0
+pageClass: migration-guide
+react:
+  metaTitle: Migrate from 19.0 to 20.0 - React Data Grid | Handsontable
+angular:
+  metaTitle: Migrate from 19.0 to 20.0 - Angular Data Grid | Handsontable
+vue:
+  metaTitle: Migrate from 19.0 to 20.0 - Vue Data Grid | Handsontable
+searchCategory: Guides
+category: Upgrade and migration
+---
+Migrate from Handsontable 19.0 to Handsontable 20.0.
+
+The changes are grouped by how many apps they reach. Scan the table and open only the changes that match your setup.
+Each change lists who it affects and what to do. Edge cases sit in a collapsed **Details** block.
+
+For a full list of changes in this release, see the [Changelog](@/guides/upgrade-and-migration/changelog/changelog.md).
+
+[[toc]]
+
+## Changes in every grid
+
+These changes apply under the default settings. They change the grid's DOM, not its API or its look, so they affect
+code, styles, and tests that select the grid's elements.
+
+| Change | Affects | Do |
+| --- | --- | --- |
+| [Top overlays stand before the main table](#the-top-overlays-stand-before-the-main-table-in-the-dom) | Code, styles, and tests that take the first `.wtHolder`, `.htCore`, `thead`, `.wtBorder`, or body row of the grid | Select through `.ht_master`, or call `getCell()` |
+| [One row and one cell per grid row and cell for screen readers](#each-grid-row-and-each-cell-is-exposed-to-screen-readers-once) | Code and tests that select rows by `role` or `aria-rowindex`, or read `aria-hidden` on cells | Read the row that has `role="row"`, and call `getCell()` with `topmost` |
+
+### 1. The top overlays stand before the main table in the DOM
+
+Headers and frozen rows and columns are drawn as separate tables (overlays) over the main table. In 19.0, the main
+table (`.ht_master`) was the first child of the grid's root element, and every overlay followed it. In 20.0, the
+three overlays of the top band stand before it, so screen readers meet the column headers before the data. The order
+is now:
+
+1. `.ht_clone_top_inline_start_corner`
+2. `.ht_clone_top`
+3. `.ht_clone_top_inline_end_corner`
+4. `.ht_master`
+5. The other overlays, in the order they had in 19.0
+
+Every grid has these elements, whatever its settings. So the first `.wtHolder`, `.htCore`, `thead`, and `.wtBorder`
+under the root element now belong to an overlay, not to the main table. With
+[`fixedRowsTop`](@/api/options.md#fixedrowstop), the first `tbody tr` and `td` do too. A lookup that takes the first
+match returns an overlay's element without any error.
+
+**Affects:** Code, styles, and tests that:
+
+- Take the first match of `.wtHolder`, `.htCore`, `thead`, `.wtBorder`, `tbody tr`, or `td` under the grid's root
+  element, for example to listen to the grid's scroll.
+- Use a sibling selector from the main table to a top overlay, such as `.ht_master ~ .ht_clone_top`.
+- Rely on the main table being the first child of the root element.
+
+**Do:**
+
+1. To get the main table's scroll container, select it through `.ht_master`.
+
+   ```js
+   // Before
+   const holder = hot.rootElement.querySelector('.wtHolder');
+
+   // After
+   const holder = hot.rootElement.querySelector('.ht_master > .wtHolder');
+   ```
+
+2. To get a cell or a header, call [`getCell()`](@/api/core.md#getcell). Pass `true` as the third argument to get
+   the copy the user sees.
+
+   ```js
+   // Before
+   const cell = hot.rootElement.querySelector('tbody tr td');
+
+   // After
+   const cell = hot.getCell(0, 0, true);
+   ```
+
+3. To get the main table's own `table`, `thead`, or selection borders, start the selector at `.ht_master`, for
+   example `.ht_master .htCore` or `.ht_master .wtBorder`.
+4. Replace a sibling selector from `.ht_master` to a top overlay with a selector that names the overlay, such as
+   `.handsontable.ht_clone_top`.
+
+::: details Details: The top overlays stand before the main table in the DOM
+- **jQuery and test helpers.** `find('.wtHolder').eq(0)`, `find('tbody tr:eq(0) td:eq(0)')`, and Playwright's
+  `locator('.htCore').first()` take the first match, so they are affected the same way.
+- **The other overlays.** `.ht_clone_bottom`, `.ht_clone_inline_start`, `.ht_clone_inline_end`, and the two bottom
+  corners still follow the main table, in the order they had in 19.0.
+- **A grid the window scrolls.** An overlay pinned to the viewport stands inside a `div.htOverlayRail` element, as
+  in 19.0. The rail takes the overlay's place in the order above.
+- **Layout and stacking.** The overlays are positioned and stacked with `z-index`, so the new order changes nothing
+  on screen.
+:::
+
+### 2. Each grid row and each cell is exposed to screen readers once
+
+One cell can be drawn up to four times: by the main table and by the overlays over it. In 19.0, screen readers read
+every copy: the row headers apart from their rows, and the cells of frozen rows and columns more than once. In 20.0,
+the grid exposes each row and each cell once, with its row header and all of its cells in column order. The table
+markup that carries the ARIA attributes changes for that.
+
+**Affects:** Code, styles, and tests that:
+
+- Select rows of the main table by `role` or `aria-rowindex`, such as `.ht_master tr[role="row"]`, on a grid with
+  row headers, frozen start columns, or frozen top or bottom rows.
+- Read `aria-level`, `aria-posinset`, or `aria-setsize` from the main table's rows with the
+  [`NestedRows`](@/api/nestedRows.md) plugin.
+- Read `aria-hidden="true"` on a cell as "the user doesn't see this cell".
+- Expect every `tr` to carry `role="row"`, or no cell to carry an `id`.
+
+**Do:**
+
+1. To read a row's index or its tree attributes, read them from the row that has `role="row"`, wherever it is in
+   the grid.
+
+   ```js
+   // Before
+   const row = hot.rootElement.querySelector('.ht_master tr[aria-rowindex="3"]');
+
+   // After
+   const row = hot.rootElement.querySelector('tr[role="row"][aria-rowindex="3"]');
+   ```
+
+2. To get the copy of a cell the user sees, call `getCell(row, column, true)`. Do not filter the cells by
+   `aria-hidden`.
+3. To count the grid's rows in a test, count `tr[role="row"]`, not every `tr`.
+
+::: details Details: Each grid row and each cell is exposed to screen readers once
+- **One `tr` per grid row carries `role="row"` and `aria-rowindex`.** It is the `tr` of the table that draws the
+  row's band (the frozen top rows, the frozen bottom rows, or the rows between them) and holds the row's first
+  cells. With row headers or frozen start columns, that is a `tr` of the inline-start overlay
+  (`.ht_clone_inline_start`) or of one of its corners. Without them, and without frozen rows, the main table's rows
+  keep their `role` and `aria-rowindex`.
+- **The other copies of the row get `role="presentation"`** and no `aria-rowindex`.
+- **`aria-owns` on the row.** The `tr` with `role="row"` lists all of the row's cells in `aria-owns`, in column
+  order, when some of them are drawn by another table. A listed cell gets an `id` when it has none.
+- **`aria-hidden="true"` on covered copies.** Every copy of a cell that another table draws on top gets it. The copy
+  the user sees, which is the one that takes the focus, is never hidden.
+- **`NestedRows`.** `aria-level`, `aria-posinset`, and `aria-setsize` are on the `tr` that has `role="row"`.
+  `aria-expanded` stays on the row header.
+- **`ariaTags: false`.** A grid that writes no ARIA attributes gets none of the above. The order of the overlays in
+  the DOM still changes.
+:::
