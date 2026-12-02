@@ -144,6 +144,38 @@ test.describe('the grid as one tree of rows', () => {
     expect(tree.orphanCells).toBe(0);
   });
 
+  test('a nested header that crosses the frozen end columns is one header', async({ page }) => {
+    await grid.goto('none');
+    // Columns G and H are frozen at the end, and the header `NH3` spans F to H: the top table draws it from
+    // column F, and the end corner draws its last two columns as a header of its own.
+    await page.evaluate(() => {
+      const scope = window as unknown as {
+        hot: { updateSettings(settings: object): void },
+        Handsontable: { helper: { createSpreadsheetData(rows: number, columns: number): unknown[][] } },
+      };
+
+      scope.hot.updateSettings({
+        data: scope.Handsontable.helper.createSpreadsheetData(3, 8),
+        nestedHeaders: [
+          ['NH0', 'NH1', 'NH2', 'NH2b', 'NH2c', { label: 'NH3', colspan: 3 }],
+          ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'],
+        ],
+        fixedColumnsEnd: 2,
+      });
+    });
+
+    await expect.poll(async() => (await grid.accessibilityTree()).names.slice(0, 2)).toEqual([
+      [CORNER, 'NH0', 'NH1', 'NH2', 'NH2b', 'NH2c', 'NH3'],
+      [CORNER, 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'],
+    ]);
+
+    const tree = await grid.accessibilityTree();
+
+    expect(tree.emptyRows).toBe(0);
+    expect(tree.orphanCells).toBe(0);
+    expect(tree.names[2]).toEqual(['1', 'A1', 'B1', 'C1', 'D1', 'E1', 'F1', 'G1', 'H1']);
+  });
+
   test('the keyboard never puts the focus on a hidden copy of a cell', async({ page }) => {
     await grid.goto('all');
     await grid.selectCell(0, 0);

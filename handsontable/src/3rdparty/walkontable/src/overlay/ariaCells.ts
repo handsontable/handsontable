@@ -60,6 +60,8 @@ const HIDDEN_HEADS: ReadonlySet<string> = new Set([MASTER_TABLE, CLONE_INLINE_ST
 
 // A cell of the section itself that spans rows or columns.
 const OWN_SPANNING_CELL = ':scope > tr > td[rowspan], :scope > tr > td[colspan]';
+// A header of the section itself that spans columns (a nested header).
+const OWN_SPANNING_HEADER = ':scope > tr > th[colspan]';
 
 /**
  * The cells this module hid from assistive technology. The renderers keep the attribute on them
@@ -282,12 +284,14 @@ interface DrawnRange {
 
 /**
  * What a section is reconciled with: the layout and, for a grid that draws a spanning cell, the host's
- * answer for the blocks (kept per cell for the pass, see `readBlock`) and what each table drew.
+ * answer for the blocks (kept per cell for the pass, see `readBlock`), what each table drew, and the
+ * column each spanned header cell starts in (`readHeaderSpans`).
  */
 interface ReconcileContext {
   layout: AriaTreeLayout;
   getBlock: BlockResolver | null;
   blocks: Map<number, CellBlock | null>;
+  headerSpans: Map<string, number>;
   drawnRanges: Map<string, DrawnRange | null>;
   tables: Map<string, AriaCellsTable>;
 }
@@ -368,13 +372,88 @@ function readBlock(gridRow: number, gridColumn: number, context: ReconcileContex
 }
 
 /**
+ * Reads the header cells that span columns (a nested header) in the tables that draw the column headers,
+ * and returns, for each column a span covers, the column the span starts in. A span that crosses a freeze
+ * line is drawn in slices, as a merged block is: the table that owns the span's first column draws the
+ * header, and the next table draws the rest of it as a header of its own. Only a span whose first column
+ * its own table owns is read, so a slice never names itself as the start.
+ *
+ * @param {Map<string, AriaCellsTable>} tables The tables, by name.
+ * @param {AriaTreeLayout} layout The layout.
+ * @param {number} columnHeadersCount The number of column header rows.
+ * @returns {Map<string, number>} The first column of the span, by `row:column` of each covered column.
+ */
+function readHeaderSpans(
+  tables: Map<string, AriaCellsTable>, layout: AriaTreeLayout, columnHeadersCount: number,
+): Map<string, number> {
+  const spans = new Map<string, number>();
+
+  BAND_TABLES.top.forEach((tableName) => {
+    const table = tables.get(tableName);
+
+    // Most grids have no nested headers: one query per head tells, and no row is walked.
+    if (!table?.THEAD || table.columnFilter === null || !table.THEAD.querySelector(OWN_SPANNING_HEADER)) {
+      return;
+    }
+
+    const headers = COLUMN_SEGMENTS[tableName] === 'end' ? 0 : layout.rowHeadersCount;
+
+    Array.from(table.THEAD.children).forEach((row, rowIndex) => {
+      const gridRow = rowIndex - columnHeadersCount;
+      const cells = row.children;
+
+      for (let cellIndex = headers; cellIndex < cells.length; cellIndex++) {
+        const span = (cells[cellIndex] as HTMLTableCellElement).colSpan;
+        const firstColumn = table.columnFilter!.renderedToSource(cellIndex - headers);
+
+        // A span that starts on a column another span already covers is a slice of that one. The tables are
+        // read from the inline start, so the span that starts first is read first.
+        if (
+          span > 1 && !spans.has(`${gridRow}:${firstColumn}`) &&
+          resolveOwningOverlay(layout, gridRow, firstColumn) === tableName
+        ) {
+          const last = Math.min(cellIndex + span, cells.length);
+
+          for (let covered = cellIndex + 1; covered < last; covered++) {
+            spans.set(`${gridRow}:${table.columnFilter!.renderedToSource(covered - headers)}`, firstColumn);
+          }
+        }
+      }
+    });
+  });
+
+  return spans;
+}
+
+/**
+ * Checks whether a header cell is a slice of a spanned header that another table draws from its first
+ * column: a copy of that header, however much of it this table draws.
+ *
+ * @param {string} tableName The table's name.
+ * @param {number} gridRow The header's row, negative.
+ * @param {number} gridColumn The header's column.
+ * @param {ReconcileContext} context The layout and the spanned headers.
+ * @returns {boolean}
+ */
+function isHeaderSlice(tableName: string, gridRow: number, gridColumn: number, context: ReconcileContext): boolean {
+  if (gridRow >= 0 || gridColumn < 0) {
+    return false;
+  }
+
+  const firstColumn = context.headerSpans.get(`${gridRow}:${gridColumn}`);
+
+  return firstColumn !== undefined && resolveOwningOverlay(context.layout, gridRow, firstColumn) !== tableName;
+}
+
+/**
  * Checks whether a table's copy of a cell is covered: another table owns the cell. A cell of a block (merged
  * cells) is judged by the block's first cell, because a block that crosses a freeze line is drawn in slices:
  * the table that holds the block's first cell owns the whole block, and a slice another table draws (the
  * frozen bottom rows' part of it, which can be a plain 1 by 1 cell) is a copy of the same cell. That holds
  * while the owning table draws some part of the block. When it draws none (the block starts in rows scrolled
  * out of the master, and reaches into the frozen bottom rows), the slice is the only copy on screen and is
- * judged as a cell of its own.
+ * judged as a cell of its own. A header that spans columns across a freeze line follows the same rule, read
+ * from the tables themselves (`readHeaderSpans`): the host is not asked about headers.
  *
  * @param {string} tableName The table's name.
  * @param {number} gridRow The cell's grid row.
@@ -384,6 +463,11 @@ function readBlock(gridRow: number, gridColumn: number, context: ReconcileContex
  */
 function isCoveredCopy(tableName: string, gridRow: number, gridColumn: number, context: ReconcileContext): boolean {
   const { layout } = context;
+
+  if (isHeaderSlice(tableName, gridRow, gridColumn, context)) {
+    return true;
+  }
+
   const block = readBlock(gridRow, gridColumn, context);
 
   if (block !== null) {
@@ -596,6 +680,7 @@ export function reconcileAriaCells(
     layout,
     getBlock: drawsBlocks ? getBlock : null,
     blocks: new Map(),
+    headerSpans: readHeaderSpans(byName, layout, columnHeadersCount),
     drawnRanges: new Map(),
     tables: byName,
   };
