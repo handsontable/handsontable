@@ -9293,6 +9293,10 @@ export default (): Record<string, unknown> => {
      * | `'time'`            | `TimeValidator`                                                         |
      * | `'intl-time'`       | `IntlTimeValidator`                                                     |
      *
+     * Handsontable calls a validator function with the cell properties object as `this`, so the function
+     * can read `this.row`, `this.col`, `this.visualRow`, `this.visualCol`, and `this.instance`. Use a
+     * regular function or a method: an arrow function doesn't bind `this`.
+     *
      * To set the [`editor`](#editor), [`renderer`](#renderer), and [`validator`](#validator)
      * options all at once, use the [`type`](#type) option.
      *

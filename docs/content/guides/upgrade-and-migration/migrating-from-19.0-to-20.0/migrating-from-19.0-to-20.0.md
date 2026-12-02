@@ -1,0 +1,102 @@
+---
+type: how-to
+title: Migrating from 19.0 to 20.0
+metaTitle: Migrating from 19.0 to 20.0 - JavaScript Data Grid | Handsontable
+description: Migrate from Handsontable 19.0 to Handsontable 20.0.
+permalink: /migration-from-19.0-to-20.0
+canonicalUrl: /migration-from-19.0-to-20.0
+pageClass: migration-guide
+react:
+  metaTitle: Migrate from 19.0 to 20.0 - React Data Grid | Handsontable
+angular:
+  metaTitle: Migrate from 19.0 to 20.0 - Angular Data Grid | Handsontable
+vue:
+  metaTitle: Migrate from 19.0 to 20.0 - Vue Data Grid | Handsontable
+searchCategory: Guides
+category: Upgrade and migration
+---
+Migrate from Handsontable 19.0 to Handsontable 20.0.
+
+Each change lists who it affects and what to do. Edge cases sit in a collapsed **Details** block.
+
+For a full list of changes in this release, see the [Changelog](@/guides/upgrade-and-migration/changelog/changelog.md).
+
+[[toc]]
+
+## TypeScript-only changes
+
+These changes affect type checking only. Your app runs the same.
+
+| Change | Affects | Do |
+| --- | --- | --- |
+| [A validator function gets `this: CellProperties`](#a-validator-function-gets-this-typed-as-cellproperties) | TypeScript code that declares another `this` on a validator, or calls a validator it reads back from the settings | Accept `CellProperties` as `this`; call the validator with the cell properties |
+
+### 1. A validator function gets `this` typed as `CellProperties`
+
+Handsontable calls a [`validator`](@/api/options.md#validator) function with the cell properties object as `this`. In
+19.0, the option type did not say so: inside a typed settings object, `this` in a validator was not checked, and
+TypeScript offered no autocomplete for it. The function form of `validator` now declares `this: CellProperties`, so
+`this.row`, `this.visualRow`, `this.visualCol`, and `this.instance` are typed. Nothing changes at runtime.
+
+**Affects:** You use TypeScript, and your code stops compiling in one of these cases:
+
+- your validator declares a `this` type that the cell properties object does not satisfy (`TS2322`);
+- your code reads a validator back from the settings or the column settings and calls it without the cell properties
+  as `this` (`TS2684`).
+
+**Do:** Type `this` as `CellProperties`, or leave it out and let TypeScript infer it. Call a validator you read back
+with `call()` and the cell properties object.
+
+Before, a validator could declare a `this` that Handsontable never passes, such as the Handsontable instance. It
+compiled, and failed at runtime:
+
+```ts
+const columns: ColumnSettings[] = [{
+  validator(this: Handsontable, value: unknown, callback: (valid: boolean) => void) {
+    callback(this.countRows() > 0);
+  },
+}];
+```
+
+After:
+
+```ts
+const columns: ColumnSettings[] = [{
+  validator(value, callback) {
+    callback(this.instance.countRows() > 0);
+  },
+}];
+```
+
+Before, a validator read back from a column object was called as a method of that object:
+
+```ts
+const column = columns[0];
+
+if (typeof column.validator === 'function') {
+  column.validator(value, callback);
+}
+```
+
+After:
+
+```ts
+const column = columns[0];
+
+if (typeof column.validator === 'function') {
+  column.validator.call(hot.getCellMeta(row, 0), value, callback);
+}
+```
+
+::: details Details: A validator function gets `this` typed as `CellProperties`
+- A validator read back from [`getCellMeta()`](@/api/core.md#getcellmeta) and called as its method still compiles,
+  because `getCellMeta()` returns `CellProperties`.
+- A column object defined without a type still infers `this` from the object literal, so `this.row` fails with
+  `TS2339` there, as in 19.0. Annotate the array as `ColumnSettings[]`, check it with `satisfies ColumnSettings[]`, or
+  declare `this: CellProperties`. See
+  [Type `this` in a TypeScript validator](@/guides/cell-functions/cell-function/cell-function.md#type-this-in-a-typescript-validator).
+- An arrow function has no `this`, so an arrow validator is not affected.
+- `CellProperties` keeps its index signature, so a property name the type does not list still compiles.
+- The validator registry is not affected: `getValidator()` returns the same type as in 19.0.
+
+:::
