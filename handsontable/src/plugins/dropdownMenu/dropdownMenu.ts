@@ -245,6 +245,7 @@ export class DropdownMenu extends BasePlugin {
     this.addHook('afterOnCellMouseDown', this.#onAfterOnCellMouseDown, PRESS_END_ORDER_INDEX);
     this.addHook('beforeViewportScrollHorizontally', this.#onBeforeViewportScrollHorizontally);
     this.addHook('beforeDialogShow', () => this.close());
+    this.addHook('beforeHold', () => this.close());
 
     const settings = this.hot.getSettings()[PLUGIN_KEY];
     const settingsObj = settings as DropdownMenuSettings;

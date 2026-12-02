@@ -191,6 +191,7 @@ export class ContextMenu extends BasePlugin {
 
     this.addHook('afterOnCellContextMenu', this.#onAfterOnCellContextMenu);
     this.addHook('beforeDialogShow', () => this.close());
+    this.addHook('beforeHold', () => this.close());
 
     this.registerShortcuts();
     super.enablePlugin();
