@@ -144,19 +144,21 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   name" and "a press near the end of the next tab" cases in `tests/e2e/sheets-bar-ui-a11y.spec.ts`.
 - **The tab drag runs on the core drag controller** (`hot._getDragController()`, passed to `TabStrip` and
   `TabDrag` as `dragController`; contract in `../../dragController/AGENTS.md`). `TabDrag#start` presses with
-  `owner: this`, `threshold: 0` and `capture: true`; the controller owns the move and release listeners, the
+  `owner: this`, `threshold: #isPastDragThreshold` and `capture: true`; the controller owns the move and release listeners, the
   Escape, `pointercancel`, lost capture and window `blur` cancels, the `beforeLoadData` cancel, and the click
   swallow after a cancel. `TabDrag` keeps the parts that are the strip's own: the X-only `DRAG_THRESHOLD`, the
   long press (`LongPressDetector`) and the touch listeners that block the pan of a lifted tab, the reorder, the
   auto-scroll, `onCommit` and `onHoldRelease`. Four rules ride along.
-  - **`TabDrag#isDragging()` is the strip's own flag, not the controller's.** The threshold counts the x axis
-    only, which the controller's `Math.hypot` threshold cannot express, so the press runs with `threshold: 0`
-    and the controller counts it as dragging from its first move. `TabStrip#isDragging()`, the repaint abort in
-    `render()` and the bar's Escape shortcut (`runOnlyIf`) all read the strip's flag, so a vertical wobble is
-    still a click.
+  - **`TabDrag#isDragging()` equals the controller's dragging state.** The press passes a threshold function
+    (`#isPastDragThreshold`): the press becomes a drag at `DRAG_THRESHOLD` px on the x axis from the drag
+    origin, and `onStart` sets the strip's flag. The function also reads the moves of a touch press timing its
+    hold (the long press drift and `#holdX`) and answers `false` until the tab is lifted, and it aborts a press
+    whose tab left the strip. `TabStrip#isDragging()`, the repaint abort in `render()` and the bar's Escape
+    shortcut (`runOnlyIf`) read the strip's flag, so a vertical wobble is still a click, and the controller's
+    Escape and click swallow see the same state.
   - **Escape is the controller's**, read in the capture phase of the grid's document, and only once the press
-    moved (the controller's "dragging"). It stops and prevents the key, so a modal `<dialog>` around the grid
-    does not close on it. A press that never moved keeps the key, and the release is then a click. The bar's
+    is a drag. It prevents the key and does not stop it, so a modal `<dialog>` around the grid does not close on
+    it and a page listener still sees it with `defaultPrevented`. A press that never moved keeps the key, and the release is then a click. The bar's
     own focus scope is inactive while a drag started with a fresh press runs (the focus manager activates
     scopes on the `click` of the release), so its Escape shortcut does not run mid-drag. A host capture listener
     on the document added before the press runs before the controller's. Pinned by

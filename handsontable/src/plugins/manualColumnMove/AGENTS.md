@@ -76,8 +76,8 @@ in ColumnSorting or either move plugin: `columnSorting/` contains no tolerance c
 **The release order holds for ColumnSorting.** Its `afterOnCellMouseUp` hook fires from the Walkontable `mouseup`
 listener on the master holder (`3rdparty/walkontable/src/event.ts`), which bubbles before the controller's
 `mouseup` on `documentElement`, so `isDragging()` is still `true` there. ColumnSorting's own `documentElement`
-`mouseup` is added when it is enabled, before the controller's listener of the press, so it reads it while
-the session runs too.
+`mouseup` is added when it is enabled, after the controller's permanent listener, so the session has settled by
+then; its `consumedByMove` flag (set by `afterColumnMove`) cancels the sort in that order.
 
 **One `mouseup` listener stays in the plugin.** `#onDocumentMouseUp` on `documentElement` runs for a release that
 no session of this plugin holds (a plain click that selected column headers) and sets the
@@ -85,9 +85,9 @@ no session of this plugin holds (a plain click that selected column headers) and
 then ends through `onRelease` or `onClick`.
 
 The controller also cancels on Escape, `blur`, `pointercancel`, `beforeLoadData` (`dataReplace`) and
-`destroy`. The controller binds its `mouseup` when the press starts, so `onRelease` runs AFTER `TableView`'s
-own `documentElement` `mouseup`, where the old listener of the plugin (added on enable, before `TableView`
-exists) ran before it.
+`destroy`. The controller binds its `mouseup` on `documentElement` once, when core creates it, so `onRelease`
+runs BEFORE `TableView`'s own `documentElement` `mouseup`, as the old listener of the plugin (added on enable,
+before `TableView` exists) did.
 
 A press that never traveled is a click, not a move, and bailing out on that also keeps
 `beforeColumnMove` / `afterColumnMove` from firing on every header click. The full protocol on the sorting

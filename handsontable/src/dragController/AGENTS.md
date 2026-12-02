@@ -9,15 +9,22 @@ plugin, so it has no feature manifest entry.
 - `press(event, options)` starts a session from a `mousedown`, `pointerdown` or `touchstart`. It returns `null` for a
   non-primary press (mouse `button !== 0`; pointer `!isPrimary` or `button !== 0`) and then leaves a running session
   alone. A primary press while a session runs cancels that session with `'replaced'` first. One session at a time.
-- States: pressed, then dragging once the pointer is `threshold` px (`Math.hypot` from the press point, `>=`) away;
-  `threshold: 0` starts on the first move. Release while pressed calls `onClick`; after the threshold, `onRelease`.
+- States: pressed, then dragging once the pointer passes `threshold`. A number is a distance (`Math.hypot` from
+  the press point, `>=`); `0` starts on the first move. A function `(dx, dy) => boolean` gets the distance from the
+  press point on each axis in client px, runs for every move while pressed, and may cancel the session (the move
+  then starts nothing). Use it for a per-axis rule: the move plugins pass `isPastPointerDragTolerance`
+  (`helpers/dom/event.ts`, more than 3 px on either axis), the sheet tab drag an x-only rule that also times its
+  long press. Release while pressed calls `onClick`; after the threshold, `onRelease`.
   The first move past the threshold calls `onStart` and then `onMove`; `onMove` is skipped when `onStart` cancelled.
 - Every session settles exactly once. The listeners are removed BEFORE the owner's callback runs, so a callback may
   call `press()` again.
 - The event kind follows the press, read from `event.type` (works across realms): mouse tracks `mousemove`/`mouseup`,
   pointer tracks `pointermove`/`pointerup` of its `pointerId`, touch tracks `touchmove`/`touchend` of its
-  `Touch.identifier`. Move and release bind on `rootDocument.documentElement` (the target `TableView` uses), and the
-  release of mouse and pointer sessions also on every reachable parent frame document.
+  `Touch.identifier`. **The move and release listeners on `rootDocument.documentElement` are permanent**: the
+  constructor adds all six (`mousemove`/`mouseup`, `pointermove`/`pointerup`, `touchmove`/`touchend`) once, and
+  each passes the event to the running session only when that session tracks moves and its kind matches. Idle,
+  they do nothing. The release of mouse and pointer sessions also binds per session on every reachable parent
+  frame document.
 - `trackMove: false` binds no move or release listener; the owner calls `session.move()` and `session.release()`.
   The cancel triggers stay on.
 - `capture: true` (pointer only) captures the pointer on the pressed element (`getComposedEventTargetEl`) when the
@@ -27,16 +34,18 @@ plugin, so it has no feature manifest entry.
 
 | Trigger | Reason | Note |
 |---|---|---|
-| `keydown` Escape on `rootDocument`, capture | `escape` | Dragging only; pressed leaves it alone. Stops and prevents the key. |
-| `pointercancel` on `rootDocument` | `pointercancel` | Pointer sessions: own `pointerId` only. Mouse sessions: any. |
-| `touchcancel` | `pointercancel` | Touch sessions, own identifier. |
+| `keydown` Escape on `rootDocument`, capture | `escape` | Dragging only; pressed leaves it alone. `preventDefault()` only, never `stopPropagation()`. |
+| `pointercancel` on `rootDocument`, capture | `pointercancel` | Pointer sessions: own `pointerId` only. Mouse sessions: `pointerType === 'mouse'` only. Touch sessions: not bound. |
+| `touchcancel` on `rootDocument`, capture | `pointercancel` | Touch sessions only, own identifier. |
 | `lostpointercapture` on the captured element | `lostcapture` | Only while captured. |
 | `blur` on `rootWindow` (target is the window) | `blur` | |
 | `cancel()` / `cancelOwner()` | `api` by default | |
 | `beforeLoadData` | `dataReplace` | Core hook. |
 | `destroy()` | `destroy` | Core calls it before `view.destroy()`. |
 
-Every cancel also stops DragToScroll (`unlisten()`) when it is enabled and listening.
+Every cancel except `replaced` also stops DragToScroll (`unlisten()`) when it is enabled and listening. A
+`replaced` cancel runs inside the next `press()`, and a plugin that presses in the same `mousedown` (autofill and
+DragToScroll both answer `afterOnCellCornerMouseDown`) may have just armed it.
 
 ## Traps
 
@@ -50,8 +59,22 @@ Every cancel also stops DragToScroll (`unlisten()`) when it is enabled and liste
   index. A migrated plugin therefore sees its drag cancelled with `dataReplace` before its own data-replace handler.
 - **Escape is not routed through the shortcut manager**: that runs only while the grid listens, and a drag can run
   while it does not.
-- **Release order.** Keep move and release on `documentElement`. A plugin migrated from its own `mouseup` listener
-  on `documentElement` keeps the same order against the `TableView` listeners there.
+- **Escape is prevented, not stopped.** A page listener on the document still sees it with `defaultPrevented ===
+  true` (`tests/e2e/sheets-bar-tab-drag-escape.spec.ts`). So the key also reaches the element that holds the focus:
+  a listener there that acts on Escape skips a `defaultPrevented` one (the freeze bar separator, which the press
+  focuses, does). The grid shortcut context has no Escape, and the sheets bar's Escape shortcut reads the strip's
+  dragging flag, which the cancel has cleared.
+- **Release order.** Core creates the controller in the `Core` constructor, before `beforeInit` enables the plugins
+  and before `new TableView()`, so its permanent `documentElement` listeners run before every plugin's and
+  `TableView`'s there (`tableView.ts`, the `documentElement` `mouseup` that unlistens and finishes the selection). A
+  migrated `onRelease` therefore runs before `TableView`, as the plugins' own listeners added on enable did. It also
+  runs before a plugin listener that is not migrated (ColumnSorting's `mouseup`), where the plugin order used to
+  decide. Do not bind move or release per session again: a listener added at press time runs after `TableView`.
+  Pinned by "should release the drag before the TableView release listener runs".
+- **A touch tap on the fill handle.** Walkontable defers a touch press to `touchend` (`onTouchEnd` replays the
+  `touchstart` into `onMouseDown`, to tell a tap from a scroll), so autofill presses from inside the `touchend`
+  dispatch on the holder. That same `touchend` reaches the permanent listener on `documentElement` afterwards and
+  ends the session as a click. Pinned by `plugins/autofill/__tests__/cornerTouchTap.unit.js`.
 - **A pointer session ignores mouse events.** A plugin that presses with `pointerdown` but still listens for
   `mouseup` itself must move that logic into `onRelease`.
 
