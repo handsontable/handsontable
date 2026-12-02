@@ -23,6 +23,53 @@ For a full list of changes in this release, see the [Changelog](@/guides/upgrade
 
 [[toc]]
 
+## Changes in specific features
+
+These changes apply only if you use the feature, option, or API the change names.
+
+| Change | Affects | Do |
+| --- | --- | --- |
+| [The multi-select search field has an `id` per grid](#the-multi-select-editors-search-field-has-an-id-per-grid) | CSS, code, or tests that select the `multiselect` editor's search field by its `id` | Select the field by its `.ht-multi-select-editor-search-input` class |
+
+### 1. The multi-select editor's search field has an `id` per grid
+
+In 19.0, the search field of the `multiselect` editor had the same `id`, `ht-multi-select-editor-search-input`, in
+every grid. A page with two grids that use the editor had two elements with one `id`, which HTML does not allow, and
+`document.getElementById()` found only the first. In 20.0, the
+`id` starts with the grid's own id (`hot.guid`), for example `ht_1a2b3c4d5e6f7a8b-ht-multi-select-editor-search-input`,
+so it is unique on the page. The field keeps its `ht-multi-select-editor-search-input` class.
+
+**Affects:** Stylesheets, scripts, and tests that find the `multiselect` editor's search field with
+`#ht-multi-select-editor-search-input` or `getElementById('ht-multi-select-editor-search-input')`. Such a selector
+now matches nothing.
+
+**Do:** Select the field by its class. Scope the selector to the grid's root element when the page has more than one
+grid.
+
+Before:
+
+```css
+#ht-multi-select-editor-search-input {
+  font-style: italic;
+}
+```
+
+```js
+const searchField = document.getElementById('ht-multi-select-editor-search-input');
+```
+
+After:
+
+```css
+.ht-multi-select-editor-search-input {
+  font-style: italic;
+}
+```
+
+```js
+const searchField = hot.rootElement.querySelector('.ht-multi-select-editor-search-input');
+```
+
 ## TypeScript-only changes
 
 These changes affect type checking only. Your app runs the same.
