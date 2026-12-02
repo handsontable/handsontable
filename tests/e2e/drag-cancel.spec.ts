@@ -285,7 +285,7 @@ for (const path of CANCEL_PATHS) {
       await expect.poll(() => grid.selectedBounds()).toEqual({ top: 6, start: 0, bottom: 6, end: 0 });
     });
 
-    test('selection handle puts the range back', async({ page, theme, bundle }) => {
+    test('selection handle keeps the range it had', async({ page, theme, bundle }) => {
       const grid = new DragCancelPage(page, theme, bundle);
 
       await grid.goto();
@@ -314,7 +314,7 @@ for (const path of CANCEL_PATHS) {
 
       expect(await gridSelection(page)).toEqual(atCancel);
 
-      expect(await grid.selectedBounds()).toEqual({ top: 1, start: 1, bottom: 2, end: 2 });
+      expect(await grid.selectedBounds()).toEqual({ top: 1, start: 1, bottom: 5, end: 2 });
       expect(await grid.isHandleDragActive()).toBe(false);
       await expect(grid.resizingRoot()).toHaveCount(0);
 

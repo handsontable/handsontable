@@ -22,8 +22,7 @@ guarantees this plugin's state is already settled when that guard reads it. See
 
 ## The drag session is one object, cleared in one place
 
-`#drag` holds the edge, layer, the four range bounds, the focus cell, and `original` (clones of the range's
-`from`, `to` and highlight at the press, for a cancel). Alongside it: `#lastCoords`,
+`#drag` holds the edge, layer, the four range bounds, and the focus cell. Alongside it: `#lastCoords`,
 `#bodyCursor` (the host cursor, saved so it can be restored) and `#pointerPosition` (so an auto-scroll can
 continue the resize without a new pointer event).
 
@@ -36,17 +35,13 @@ a handle painted as hovered.
 `#onHandleMouseDown` hands the press to `hot._getDragController().press()` (`../../dragController/AGENTS.md`) with
 threshold `DRAG_THRESHOLD` and the plugin as the owner. The plugin binds no `mousemove` or `mouseup` for the drag:
 `onStart` sets `#pressMoved`, `onMove` is `#onMouseMove` (called only past the threshold), and `onRelease` and
-`onClick` are `#onHandleMouseUp`, so a sub-threshold release arms the pick. `#onDragCancel` handles the cancel:
-
-- Escape while dragging, the context menu (`contextmenu`), a lost window focus (`blur`), `pointercancel`,
-  `lostcapture` and an `api` cancel put the range back (`original` written to the layer through `setRangeEnd`,
-  which fires the selection hooks once) and then run `#endDrag()`, which restores the body cursor and the
-  `ht__resizing-selection--*` class. Only a drag that passed the threshold changed the range, so only that one is
-  put back.
-- `dataReplace`, `replaced` and `destroy` only run `#endDrag()`: the coordinates belong to the data that left, a
-  newer press owns the pointer, or the grid is going away.
-- `disablePlugin()` and `destroy()` end the drag (`#endDrag()`) before `cancelOwner(this)`, so they put nothing
-  back, as before.
+`onClick` are `#onHandleMouseUp`, so a sub-threshold release arms the pick. `#onDragCancel` handles the cancel
+for every reason (Escape, `contextmenu`, `blur`, `pointercancel`, `lostcapture`, `api`, `dataReplace`, `replaced`,
+`destroy`): it runs `#endDrag()`, which restores the body cursor and the `ht__resizing-selection--*` class, and
+keeps the range as the drag left it. That matches a cancelled range selection drag (TableView
+`#onRangeDragCancel`), which keeps the range grown so far. The rest of the press does nothing, because the
+controller ignores it after a cancel. `disablePlugin()` and `destroy()` end the drag (`#endDrag()`) before
+`cancelOwner(this)`.
 
 Pinned by `__tests__/dragCancel.unit.js`.
 
