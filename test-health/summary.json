@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-02T16:26:54.898Z",
+  "generatedAt": "2026-12-02T16:56:53.897Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 480,
     "needsTicket": 4,
     "quarantined": 1,
-    "entries": 2402
+    "entries": 2403
   },
   "rows": [
     {
@@ -155,10 +155,10 @@
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
       "count7": 7,
-      "count30": 27,
-      "countAll": 27,
-      "runs30": 20,
-      "flakyRuns30": 20,
+      "count30": 28,
+      "countAll": 28,
+      "runs30": 21,
+      "flakyRuns30": 21,
       "branches30": 16,
       "nightlyRuns30": 0,
       "openBranches30": 16,
@@ -171,9 +171,9 @@
       "isolation": [],
       "quarantine": "DEV-4110 until 2026-12-18 — read before the scroll settles",
       "lastSeen": {
-        "seenAt": "2026-12-02T16:17:33Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46920305505",
-        "branch": "feature/DEV-4280_SD-C01-Placement-fixtures-and-position-specs",
+        "seenAt": "2026-12-02T16:47:29Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46921167808",
+        "branch": "develop",
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
