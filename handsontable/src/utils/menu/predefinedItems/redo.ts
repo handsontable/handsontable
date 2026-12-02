@@ -9,6 +9,7 @@ export const KEY = 'redo';
 export default function redoItem() {
   return {
     key: KEY,
+    runOnHold: true,
     name(this: HotInstance): string {
       return this.getTranslatedPhrase(C.CONTEXTMENU_ITEMS_REDO);
     },

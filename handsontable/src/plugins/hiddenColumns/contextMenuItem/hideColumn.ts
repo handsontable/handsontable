@@ -9,6 +9,7 @@ import { collectHeaderSelectedIndexes } from '../../../utils/hiddenIndexes';
 export default function hideColumnItem(hiddenColumnsPlugin: Record<string, Function>) {
   return {
     key: 'hidden_columns_hide',
+    runOnHold: true,
     name(this: HotInstance): string {
       // Every range selected by its column header counts, so a Ctrl/Cmd+click selection of two
       // single columns reads "Hide columns".

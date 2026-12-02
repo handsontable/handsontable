@@ -9,6 +9,7 @@ export const KEY = 'col_right';
 export default function columnRightItem() {
   return {
     key: KEY,
+    runOnHold: true,
     name(this: HotInstance): string {
       const label: string = this.getTranslatedPhrase(C.CONTEXTMENU_ITEMS_INSERT_RIGHT);
 

@@ -12,6 +12,7 @@ export default function showRowItem(hiddenRowsPlugin: Record<string, Function>) 
 
   return {
     key: 'hidden_rows_show',
+    runOnHold: true,
     name(this: HotInstance): string {
       const pluralForm = rows.length > 1 ? 1 : 0;
 

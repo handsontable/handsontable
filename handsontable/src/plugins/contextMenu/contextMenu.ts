@@ -185,13 +185,11 @@ export class ContextMenu extends BasePlugin {
 
     this.menu.addLocalHook('afterOpen', this.#onMenuAfterOpen);
     this.menu.addLocalHook('afterClose', this.#onMenuAfterClose);
-    this.menu.addLocalHook('executeCommand', (...params: unknown[]) => {
-      this.executeCommand.call(this, ...params as [string, ...unknown[]]);
-    });
+    this.menu.addLocalHook('executeCommand', this.#onMenuExecuteCommand);
 
     this.addHook('afterOnCellContextMenu', this.#onAfterOnCellContextMenu);
     this.addHook('beforeDialogShow', () => this.close());
-    this.addHook('beforeHold', () => this.close());
+    this.addHook('beforeHold', this.#onBeforeHold);
 
     this.registerShortcuts();
     super.enablePlugin();
@@ -497,6 +495,30 @@ export class ContextMenu extends BasePlugin {
    */
   #onMenuAfterOpen = () => {
     this.hot.runHooks('afterContextMenuShow', this);
+  };
+
+  /**
+   * Runs the command of the item the user picked in the menu. A command marked with `runOnHold` goes
+   * through the on-hold state of the grid, so a large grid shows that it is busy while the command works.
+   *
+   * @param {string} commandName The command name.
+   * @param {*} params The command parameters.
+   */
+  #onMenuExecuteCommand = (commandName: string, ...params: unknown[]) => {
+    if (this.commandExecutor.runsOnHold(commandName)) {
+      this.hot._runHeavyUserAction(() => this.executeCommand(commandName, ...params));
+
+      return;
+    }
+
+    this.executeCommand(commandName, ...params);
+  };
+
+  /**
+   * Closes the menu when the grid goes on hold, so no item stays open over a frozen grid.
+   */
+  #onBeforeHold = () => {
+    this.close();
   };
 
   /**

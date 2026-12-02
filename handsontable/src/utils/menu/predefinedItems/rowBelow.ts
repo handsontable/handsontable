@@ -9,6 +9,7 @@ export const KEY = 'row_below';
 export default function rowBelowItem() {
   return {
     key: KEY,
+    runOnHold: true,
     name(this: HotInstance): string {
       return this.getTranslatedPhrase(C.CONTEXTMENU_ITEMS_ROW_BELOW) as string;
     },

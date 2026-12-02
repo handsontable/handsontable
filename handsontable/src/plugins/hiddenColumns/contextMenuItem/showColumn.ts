@@ -12,6 +12,7 @@ export default function showColumnItem(hiddenColumnsPlugin: Record<string, Funct
 
   return {
     key: 'hidden_columns_show',
+    runOnHold: true,
     name(this: HotInstance): string {
       const pluralForm = columns.length > 1 ? 1 : 0;
 

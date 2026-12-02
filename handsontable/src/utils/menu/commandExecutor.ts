@@ -96,6 +96,17 @@ export class CommandExecutor {
   }
 
   /**
+   * Tells whether a command is marked with `runOnHold`. A menu runs such a command on hold when the user
+   * picks its item and the grid is large; {@link CommandExecutor#execute} always runs it at once.
+   *
+   * @param {string} commandName The command name.
+   * @returns {boolean}
+   */
+  runsOnHold(commandName: string): boolean {
+    return this.#findCommand(commandName)?.runOnHold === true;
+  }
+
+  /**
    * Checks whether a name resolves to a registered command, using the same two lookups
    * `execute()` makes — the parent name first, then the whole name.
    *

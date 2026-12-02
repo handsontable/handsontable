@@ -10,6 +10,7 @@ export const KEY = 'remove_row';
 export default function removeRowItem() {
   return {
     key: KEY,
+    runOnHold: true,
     name(this: HotInstance): string {
       const selection = this.getSelected();
       let pluralForm = 0;

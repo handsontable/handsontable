@@ -9,6 +9,7 @@ export const KEY = 'undo';
 export default function undoItem() {
   return {
     key: KEY,
+    runOnHold: true,
     name(this: HotInstance): string {
       const phrase: string = this.getTranslatedPhrase(C.CONTEXTMENU_ITEMS_UNDO);
 

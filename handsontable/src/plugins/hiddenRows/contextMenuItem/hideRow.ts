@@ -9,6 +9,7 @@ import { collectHeaderSelectedIndexes } from '../../../utils/hiddenIndexes';
 export default function hideRowItem(hiddenRowsPlugin: Record<string, Function>) {
   return {
     key: 'hidden_rows_hide',
+    runOnHold: true,
     name(this: HotInstance): string {
       // Every range selected by its row header counts, so a Ctrl/Cmd+click selection of two single
       // rows reads "Hide rows".

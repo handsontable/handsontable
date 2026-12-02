@@ -245,7 +245,7 @@ export class DropdownMenu extends BasePlugin {
     this.addHook('afterOnCellMouseDown', this.#onAfterOnCellMouseDown, PRESS_END_ORDER_INDEX);
     this.addHook('beforeViewportScrollHorizontally', this.#onBeforeViewportScrollHorizontally);
     this.addHook('beforeDialogShow', () => this.close());
-    this.addHook('beforeHold', () => this.close());
+    this.addHook('beforeHold', this.#onBeforeHold);
 
     const settings = this.hot.getSettings()[PLUGIN_KEY];
     const settingsObj = settings as DropdownMenuSettings;
@@ -275,8 +275,7 @@ export class DropdownMenu extends BasePlugin {
       this.menu.addLocalHook('afterOpen', () => this.#onMenuAfterOpen());
       this.menu.addLocalHook('afterSubmenuOpen', (subMenuInstance: Menu) => this.#onSubMenuAfterOpen(subMenuInstance));
       this.menu.addLocalHook('afterClose', () => this.#onMenuAfterClose());
-      this.menu.addLocalHook('executeCommand',
-        (commandName: string, ...params: unknown[]) => this.executeCommand(commandName, ...params));
+      this.menu.addLocalHook('executeCommand', this.#onMenuExecuteCommand);
 
       // A plugin that enables after this one (Filters, priority 250 against 230) has not registered
       // its items yet, so a key naming one of them cannot resolve here. The build still runs, so the
@@ -861,6 +860,30 @@ export class DropdownMenu extends BasePlugin {
   #onSubMenuAfterOpen(subMenuInstance: Menu) {
     this.#addCustomShortcuts(subMenuInstance);
   }
+
+  /**
+   * Runs the command of the item the user picked in the menu. A command marked with `runOnHold` goes
+   * through the on-hold state of the grid, so a large grid shows that it is busy while the command works.
+   *
+   * @param {string} commandName The command name.
+   * @param {*} params The command parameters.
+   */
+  #onMenuExecuteCommand = (commandName: string, ...params: unknown[]) => {
+    if (this.commandExecutor.runsOnHold(commandName)) {
+      this.hot._runHeavyUserAction(() => this.executeCommand(commandName, ...params));
+
+      return;
+    }
+
+    this.executeCommand(commandName, ...params);
+  };
+
+  /**
+   * Closes the menu when the grid goes on hold, so no item stays open over a frozen grid.
+   */
+  #onBeforeHold = () => {
+    this.close();
+  };
 
   /**
    * On menu after close listener.
