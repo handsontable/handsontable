@@ -344,6 +344,58 @@ test.describe('dialog Tab containment', { tag: CROSS_BROWSER_TAG }, () => {
     expect(await dialogPage.settledFocusIsInsideDialog()).toBe(true);
   });
 
+  test('a scroll box the engine does not focus is passed over, so Tab still moves and stays inside', async({
+    page, theme, bundle,
+  }) => {
+    const dialogPage = new DialogStatesPage(page, theme, bundle);
+    const scrollBox = dialogPage.dialogControl('dialog-scroll-box');
+    const input = dialogPage.dialogControl('dialog-input-1');
+
+    await dialogPage.goto();
+    await dialogPage.showControls([
+      { tag: 'scroll-box', testId: 'dialog-scroll-box' },
+      { tag: 'input', testId: 'dialog-input-1' },
+    ], { closable: true });
+
+    // Chromium and Firefox focus a scroll box with nothing focusable inside; WebKit ignores `focus()` on it.
+    // The engine is asked, so the spec holds on whichever way a WebKit build answers.
+    const takesFocus = await scrollBox.evaluate((element: HTMLElement) => {
+      element.focus();
+
+      const took = document.activeElement === element;
+
+      element.blur();
+
+      return took;
+    });
+    const firstStop = takesFocus ? scrollBox : input;
+
+    // From the dialog box itself, Tab goes to the first stop the engine can focus. Before the check, WebKit
+    // kept the focus on the dialog box: the wrap targeted the scroll box and nothing moved.
+    await input.click();
+    await expect.poll(() => dialogPage.activeShortcutContext()).toBe('plugin:dialog');
+    await dialogPage.dialog.focus();
+    await expect(dialogPage.dialog).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(firstStop).toBeFocused();
+
+    // The input is the last stop, so Tab from it wraps to the first one the engine can focus (the input
+    // itself where the scroll box does not take the focus), and Shift+Tab from the first one wraps back.
+    await input.focus();
+    await page.keyboard.press('Tab');
+    await expect(firstStop).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(input).toBeFocused();
+    expect(await dialogPage.settledFocusIsInsideDialog()).toBe(true);
+
+    // Shift+Tab from the dialog box goes to the last stop on every engine.
+    await dialogPage.dialog.focus();
+    await expect(dialogPage.dialog).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(input).toBeFocused();
+    expect(await dialogPage.settledFocusIsInsideDialog()).toBe(true);
+  });
+
   test('a positive tabindex comes first, and every press follows that order inside the dialog', async({
     page, theme, bundle,
   }) => {

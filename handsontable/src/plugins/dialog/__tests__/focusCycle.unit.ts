@@ -1,4 +1,4 @@
-import { getTabStops, hasActionControl, resolveWrapTarget } from '../focusCycle';
+import { focusStopFrom, getTabStops, hasActionControl, resolveWrapTarget } from '../focusCycle';
 
 describe('Dialog focusCycle', () => {
   let container: HTMLElement;
@@ -350,5 +350,65 @@ describe('Dialog focusCycle', () => {
 
     expect(resolveWrapTarget(container, byId('only'), false)?.id).toBe('only');
     expect(resolveWrapTarget(container, byId('only'), true)?.id).toBe('only');
+  });
+
+  describe('focusStopFrom()', () => {
+    // A `div` with no `tabindex` ignores `focus()`, as a scroll container does in Safari.
+    beforeEach(() => {
+      build(`
+        <div id="refuses-first"></div>
+        <input id="first">
+        <div id="refuses-middle"></div>
+        <input id="last">
+        <div id="refuses-last"></div>
+      `);
+    });
+
+    const active = () => document.activeElement;
+    const stopsOf = (...ids: string[]) => ids.map(id => byId(id));
+
+    it('should focus the given stop when it takes the focus', () => {
+      const stops = stopsOf('first', 'last');
+
+      expect(focusStopFrom(stops, byId('last'), false, active)?.id).toBe('last');
+      expect(document.activeElement).toBe(byId('last'));
+    });
+
+    it('should pass over a stop that does not take the focus, forwards', () => {
+      const stops = stopsOf('refuses-first', 'first', 'last');
+
+      byId('last').focus();
+
+      expect(focusStopFrom(stops, byId('refuses-first'), false, active)?.id).toBe('first');
+      expect(document.activeElement).toBe(byId('first'));
+    });
+
+    it('should pass over a stop that does not take the focus, backwards', () => {
+      const stops = stopsOf('first', 'refuses-middle', 'last', 'refuses-last');
+
+      byId('first').focus();
+
+      expect(focusStopFrom(stops, byId('refuses-last'), true, active)?.id).toBe('last');
+      expect(focusStopFrom(stops, byId('refuses-middle'), true, active)?.id).toBe('first');
+    });
+
+    it('should wrap past the end of the list to find a stop that takes the focus', () => {
+      const stops = stopsOf('first', 'refuses-last');
+
+      byId('first').focus();
+
+      // The only stop that takes the focus is the one that has it, so the focus stays.
+      expect(focusStopFrom(stops, byId('refuses-last'), false, active)?.id).toBe('first');
+      expect(focusStopFrom(stops, byId('refuses-last'), true, active)?.id).toBe('first');
+    });
+
+    it('should return null and leave the focus alone when no stop takes it', () => {
+      const stops = stopsOf('refuses-first', 'refuses-last');
+
+      byId('first').focus();
+
+      expect(focusStopFrom(stops, byId('refuses-first'), false, active)).toBeNull();
+      expect(document.activeElement).toBe(byId('first'));
+    });
   });
 });

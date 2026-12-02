@@ -221,9 +221,10 @@ function keepOneRadioPerGroup(stops: HTMLElement[], backwards: boolean): HTMLEle
  * visits them: the elements with a positive `tabindex` first, then the rest in document order, the stops of an
  * open shadow root placed after its host, and one radio button per group.
  *
- * Not covered: a closed shadow root, an element a slot moves to another place, and a scroll container that
- * Safari does not visit while Chrome and Firefox do. The dialog's safety net puts the focus back when the
- * browser leaves the dialog because of such a difference.
+ * Not covered: a closed shadow root, and an element a slot moves to another place. The dialog's safety net puts
+ * the focus back when the browser leaves the dialog because of such a difference. A scroll container is in the
+ * list although Safari neither visits it nor lets a script focus it, so a focus moved by script goes through
+ * `focusStopFrom()`, which passes over a stop that does not take the focus.
  *
  * @param {HTMLElement} container The element to search in.
  * @param {boolean} [backwards=false] `true` for Shift+Tab, which picks the last radio of a group with none
@@ -309,6 +310,48 @@ export function resolveWrapTarget(
 
   if (activeElement && container.contains(activeElement)) {
     return resolveFromNonStop(activeElement, stops, backwards);
+  }
+
+  return null;
+}
+
+/**
+ * Moves the focus to the given stop, or, when it does not take the focus, to the nearest one after it in the
+ * direction of the key that does. The list of stops predicts the browser, and a browser can refuse one of
+ * them: Safari does not focus a scroll container, which Chrome and Firefox do. Without the check a wrap that
+ * targets such a stop leaves the focus where it was, and Tab never moves.
+ *
+ * @param {HTMLElement[]} stops The container's tab stops.
+ * @param {HTMLElement} start The stop to try first.
+ * @param {boolean} backwards `true` for Shift+Tab, which walks the stops backwards.
+ * @param {function(): (Element|null)} getActiveElement Returns the currently focused element (inside a shadow
+ * tree, the deepest one).
+ * @returns {HTMLElement|null} The stop that took the focus, or `null` when none did.
+ */
+export function focusStopFrom(
+  stops: HTMLElement[],
+  start: HTMLElement,
+  backwards: boolean,
+  getActiveElement: () => Element | null,
+): HTMLElement | null {
+  const startIndex = stops.indexOf(start);
+
+  if (startIndex === -1) {
+    start.focus();
+
+    return getActiveElement() === start ? start : null;
+  }
+
+  const step = backwards ? stops.length - 1 : 1;
+
+  for (let offset = 0; offset < stops.length; offset++) {
+    const stop = stops[(startIndex + (offset * step)) % stops.length];
+
+    stop.focus();
+
+    if (getActiveElement() === stop) {
+      return stop;
+    }
   }
 
   return null;

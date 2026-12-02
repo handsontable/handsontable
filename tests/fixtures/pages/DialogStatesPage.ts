@@ -200,7 +200,8 @@ export class DialogStatesPage {
    */
   async showControls(
     controls: {
-      tag: 'input' | 'button' | 'radio' | 'tab-textarea' | 'editable' | 'shadow-inputs' | 'slotted-shadow';
+      tag: 'input' | 'button' | 'radio' | 'tab-textarea' | 'editable' | 'shadow-inputs' | 'slotted-shadow' |
+        'scroll-box';
       testId: string;
       tabindex?: number;
     }[],
@@ -236,6 +237,18 @@ export class DialogStatesPage {
           root.append(document.createElement('slot'), inner);
           light.setAttribute('data-testid', `${testId}-light`);
           control.appendChild(light);
+
+        } else if (tag === 'scroll-box') {
+          // A box that overflows and holds nothing focusable: Chrome and Firefox make it a tab stop, Safari
+          // neither visits it nor lets a script focus it.
+          control = document.createElement('div');
+          control.style.cssText = 'overflow: auto; width: 100px; height: 50px;';
+
+          const tall = document.createElement('div');
+
+          tall.style.height = '500px';
+          tall.textContent = 'Long text';
+          control.appendChild(tall);
 
         } else if (tag === 'editable') {
           control = document.createElement('div');

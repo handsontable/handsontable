@@ -17,7 +17,7 @@ import * as C from '../../i18n/constants';
 import type { SelectionState } from '../../selection/types';
 import { fitSelectionToGrid } from './selectionFit';
 import { isSameDialogDescription } from './description';
-import { getTabStops, hasActionControl, resolveWrapTarget } from './focusCycle';
+import { focusStopFrom, getTabStops, hasActionControl, resolveWrapTarget } from './focusCycle';
 import { LICENSE } from './feature.generated';
 
 export const PLUGIN_KEY = 'dialog';
@@ -783,7 +783,9 @@ export class Dialog extends BasePlugin {
 
           if (target !== null) {
             event.preventDefault();
-            target.focus();
+            // A stop the browser does not focus (a scroll container in Safari) is passed over. When no stop
+            // takes the focus, it stays where it is, inside the dialog.
+            focusStopFrom(stops, target, event.shiftKey, () => getDeepActiveElement(this.hot.rootDocument));
           }
         }
 
@@ -861,9 +863,14 @@ export class Dialog extends BasePlugin {
     }
 
     const stops = getTabStops(container, backwards);
-    const target = stops.length === 0 ? container : stops[backwards ? stops.length - 1 : 0];
+    const edge = stops[backwards ? stops.length - 1 : 0];
 
-    target.focus();
+    // The dialog itself takes the focus when it has no stop, or when no stop takes it (Safari does not focus
+    // a scroll container).
+    if (edge === undefined ||
+        focusStopFrom(stops, edge, backwards, () => getDeepActiveElement(this.hot.rootDocument)) === null) {
+      container.focus();
+    }
     // The native move that left the dialog landed outside every focus scope, so the grid stopped
     // listening; a focus moved back by script activates the scope again as `unknown`, which does not
     // listen again. Without this the next press never reaches the shortcut and walks out of the dialog.
