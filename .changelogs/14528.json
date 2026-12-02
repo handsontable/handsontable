@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the type of a `validator` function so that `this` is typed as `CellProperties`. TypeScript code that declares another `this` on a validator, or calls a validator read back from the settings without the cell properties, no longer compiles.",
+  "type": "changed",
+  "issueOrPR": 14528,
+  "breaking": true,
+  "framework": "none"
+}
