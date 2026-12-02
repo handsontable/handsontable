@@ -6,7 +6,11 @@ export interface HoldLogEntry {
   rows: number;
   firstValue: unknown;
   menuOpened: boolean;
+  secondRowValue: unknown;
+  contextMenuOpened: boolean;
 }
+
+export type GridHoldMode = 'plain' | 'formulas' | 'editors';
 
 /**
  * Page object for the on-hold state fixture: a 12,000 x 4 grid with filters and sorting, large enough for
@@ -19,6 +23,10 @@ export class GridHoldPage {
   readonly root: Locator;
   readonly wrapper: Locator;
   readonly afterButton: Locator;
+  readonly beforeButton: Locator;
+  readonly contextMenu: Locator;
+  readonly selectEditor: Locator;
+  readonly dateEditor: Locator;
   readonly filterOkButton: Locator;
   readonly clearValuesLink: Locator;
   readonly editorField: Locator;
@@ -31,6 +39,10 @@ export class GridHoldPage {
     this.root = page.locator('[data-testid="grid"] .ht-wrapper.handsontable').first();
     this.wrapper = page.locator('[data-testid="grid"] .ht-root-wrapper').first();
     this.afterButton = page.getByTestId('after');
+    this.beforeButton = page.getByTestId('before');
+    this.contextMenu = page.locator('.htContextMenu').first();
+    this.selectEditor = page.locator('.htSelectEditor select');
+    this.dateEditor = page.locator('[data-testid="grid"] input[type="date"]');
     this.filterOkButton = page.locator('.htDropdownMenu .htUIButtonOK input');
     this.clearValuesLink = page.locator('.htDropdownMenu .htUIClearAll a');
     this.editorField = page.locator('[data-testid="grid"] textarea.handsontableInput');
@@ -39,9 +51,14 @@ export class GridHoldPage {
 
   /**
    * Opens the fixture and waits for the first cell.
+   *
+   * @param {string} [mode] The grid of the fixture: `plain` (12,000 rows of text), `formulas` (12,000 rows
+   * whose column B reads cell A1) or `editors` (40 rows with a select, a dropdown, a date and a checkbox column).
    */
-  async goto(): Promise<void> {
-    await this.page.goto(`/tests/fixtures/demo/grid-hold.html?theme=${this.theme}&bundle=${this.bundle}`);
+  async goto(mode: GridHoldMode = 'plain'): Promise<void> {
+    await this.page.goto(
+      `/tests/fixtures/demo/grid-hold.html?theme=${this.theme}&bundle=${this.bundle}&mode=${mode}`
+    );
     await awaitBundle(this.page);
     await expect(this.cell(0, 0)).toBeVisible();
   }
@@ -237,4 +254,93 @@ export class GridHoldPage {
   async workResult(): Promise<unknown> {
     return this.page.evaluate(() => (window as any).__workResult);
   }
+
+  /**
+   * The cell element the grid renders for the given coordinates, whatever its renderer.
+   *
+   * @param {number} row The visual row.
+   * @param {number} col The visual column.
+   * @returns {Promise<{ x: number, y: number }>} The center of the cell on the page.
+   */
+  async cellCenter(row: number, col: number): Promise<{ x: number, y: number }> {
+    return this.page.evaluate(([r, c]) => {
+      const rect = (window as any).hot.getCell(r, c).getBoundingClientRect();
+
+      return { x: rect.left + (rect.width / 2), y: rect.top + (rect.height / 2) };
+    }, [row, col]);
+  }
+
+  /**
+   * Writes text to the system clipboard, for a paste made with the keyboard shortcut.
+   *
+   * @param {string} text The text to put on the clipboard.
+   */
+  async writeClipboard(text: string): Promise<void> {
+    await this.page.evaluate(value => navigator.clipboard.writeText(value), text);
+  }
+
+  /**
+   * Writes a value through the data API, which never puts the grid on hold.
+   *
+   * @param {number} row The visual row.
+   * @param {number} col The visual column.
+   * @param {*} value The value.
+   */
+  async setDataAt(row: number, col: number, value: unknown): Promise<void> {
+    await this.page.evaluate(([r, c, v]) => (window as any).hot.setDataAtCell(r, c, v), [row, col, value]);
+  }
+
+  /**
+   * The vertical scroll position of the grid's own scroll container.
+   *
+   * @returns {Promise<number>}
+   */
+  async scrollTop(): Promise<number> {
+    return this.page.evaluate(() => (window as any).hot.view._wt.wtTable.holder.scrollTop);
+  }
+
+  /**
+   * The key of the item the keyboard highlights in the open context menu.
+   *
+   * @returns {Promise<string|undefined>}
+   */
+  async contextMenuSelectedKey(): Promise<string | undefined> {
+    return this.page.evaluate(() => (window as any).hot.getPlugin('contextMenu').menu?.getSelectedItem()?.key);
+  }
+
+  /**
+   * The computed styles of the corner header cell's spinner (`::before`) and license glyph (`::after`).
+   *
+   * @returns {Promise<object>}
+   */
+  async cornerPseudoStyles(): Promise<{
+    spinnerContent: string, spinnerAnimation: string, spinnerWidth: number, spinnerEnd: string,
+    glyphContent: string, glyphWidth: number,
+  }> {
+    return this.page.evaluate(() => {
+      const corner = document.querySelector('.ht-on-hold-corner thead tr:first-child th:first-child')!;
+      const spinner = getComputedStyle(corner, '::before');
+      const glyph = getComputedStyle(corner, '::after');
+
+      return {
+        spinnerContent: spinner.content,
+        spinnerAnimation: spinner.animationName,
+        spinnerWidth: parseFloat(spinner.width),
+        spinnerEnd: spinner.insetInlineEnd,
+        glyphContent: glyph.content,
+        glyphWidth: parseFloat(glyph.width),
+      };
+    });
+  }
+
+  /**
+   * A choice in the open list of a dropdown editor.
+   *
+   * @param {string} label The text of the choice.
+   * @returns {Locator}
+   */
+  dropdownChoice(label: string): Locator {
+    return this.page.locator('.autocompleteEditor td', { hasText: label }).first();
+  }
+
 }

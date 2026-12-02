@@ -20,9 +20,29 @@ has nothing to do with input.
 (a menu button, a header click, a shortcut) in `hot._runHeavyUserAction(action)`. It never wraps the public
 method the gesture ends in: `filter()` and `sort()` called from code return with the work done, as before.
 
-`runUserAction()` runs the action at once when the grid has fewer than `HEAVY_WORK_ROW_COUNT` source rows, when
-it is on hold already, or when rendering or execution is suspended. Only above the row count does the action
-move to a later frame. A caller therefore must not read the result of the action on the next line.
+`runUserAction()` runs the action at once when the grid is on hold already, or when rendering or execution is
+suspended. Otherwise the action moves to a later frame when one of three things is true: the grid has
+`HEAVY_WORK_ROW_COUNT` source rows or more, the caller passes a `cellCount` of `HEAVY_WORK_CELL_COUNT` or more
+(a paste or a fill of a large block into a small grid), or the caller passes `isHeavy: true` (the caller
+measured the work itself). A caller therefore must not read the result of the action on the next line.
+
+Who calls it:
+
+| User action | Caller | Hint |
+|---|---|---|
+| Filter and sort from the UI | Filters, ColumnSorting, MultiColumnSorting | none |
+| Paste with the keyboard or the browser menu | `CopyPaste#onPaste` | `cellCount` |
+| Fill handle drop and double click | `Autofill` | `cellCount` |
+| Undo and redo shortcuts | `UndoRedo` | none |
+| A menu item flagged `runOnHold: true` | ContextMenu and DropdownMenu, on the menu's `executeCommand` local hook | none |
+| An edit of a cell that many formulas read | `BaseEditor#saveValue`, asking `Formulas#_isEditHeavy()` | `isHeavy` |
+
+`CopyPaste#paste()`, `Autofill#fillIn()`, `UndoRedo#undo()`, `UndoRedo#redo()` and the menus' public
+`executeCommand()` stay synchronous. `CopyPaste#paste()` builds a `PasteEvent` and calls `onPaste()` with it, and
+that is how `onPaste()` tells the API from the user.
+
+A menu item joins by setting `runOnHold: true` in its descriptor (row and column insert and remove, undo, redo,
+hide and show rows and columns do). The flag is read by `CommandExecutor#runsOnHold()`.
 
 ## Traps
 
@@ -61,11 +81,33 @@ move to a later frame. A caller therefore must not read the result of the action
 - **Core imports no plugin.** A plugin with a popup closes it from its own `beforeHold` listener (ContextMenu
   and DropdownMenu do). A new popup owner adds the same listener.
 - **The editor stays open.** The hold sets `readOnly` on the open editor's field and restores the previous value
-  at the release. It does not close, save or cancel the edit.
+  at the release. It does not close, save or cancel the edit. Editors without a text field (select, checkbox,
+  the native date input) are covered by the input guard alone: it drops their keys and presses.
+- **A write with a validator lands after the call that made it returns.** `validateCell` runs each validator in a
+  microtask, and the write, the render and the column size sampling run from the validator queue's
+  `onQueueEmpty`. So `populateFromArray()` and `setDataAtCell()` return with nothing written on typed columns.
+  `runUserAction()` therefore keeps the hold while `hot._hasPendingValidation()` answers `true`, for at most
+  `VALIDATION_TURN_LIMIT` microtask turns. A validator that answers on a later task is not covered: the hold
+  ends and the write lands after it.
+- **A drag session is settled before its release handler runs.** The fill handle's `mouseup` handler starts the
+  hold, and the `cancel('api')` the hold sends to open drags is then a no-op, so the fill is not undone.
+- **A press outside the grid must not deselect during a hold.** Both outside-click paths in `tableView.ts` return
+  early while `isOnHold()` is `true`. Without that, a click on the page closed the open editor and dropped the
+  selection, and the action that held the grid finished on another selection.
+- **An editor save that moves to a later frame checks the editor again.** `BaseEditor#saveValue` leaves the
+  editor in `WAITING` and saves from the held action only while the editor still waits and the grid exists.
+- **Popup owners.** ContextMenu, DropdownMenu and SheetsBar close their menus from `beforeHold`. Comments keeps
+  its editor open and makes its field read-only until `afterRelease`. Dialog, Notification, Loading and
+  EmptyDataState are not closed: they are not user input in progress, and the guard drops presses on them.
 
 ## Tests
 
 - `__tests__/inputGuard.unit.ts`, `__tests__/gridHold.unit.ts` – the rules above, in jsdom.
+- `__tests__/userActions.unit.ts` – the menus closing, a flagged menu command on the user path and on the API
+  path, the data API staying synchronous, `Formulas#_isEditHeavy()`, the comment editor.
+- `tests/e2e/grid-hold-actions.spec.ts` – paste, the undo shortcut, a row insert from the menu, a formula edit
+  above and below the threshold, the editors without a text field, an outside click, wheel scrolling, the
+  spinner's styles. Headless Chromium has overlay scrollbars of width 0, so no test drags a scrollbar thumb.
 - `tests/e2e/grid-hold.spec.ts` (page object `tests/fixtures/pages/GridHoldPage.ts`, fixture
   `tests/fixtures/demo/grid-hold.html`) – keys and clicks dropped, Tab leaving the grid, the read-only editor,
   a key pressed during blocking work, and filter and sort running on hold. The fixture has 12,000 rows because

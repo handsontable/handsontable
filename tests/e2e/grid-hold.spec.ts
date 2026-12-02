@@ -1,7 +1,7 @@
-import { test, expect } from '../fixtures/test';
+import { test, expect, THEMES_TAG, BUNDLES_TAG } from '../fixtures/test';
 import { GridHoldPage } from '../fixtures/pages/GridHoldPage';
 
-test.describe('the on-hold state of the grid', () => {
+test.describe('the on-hold state of the grid', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
   let grid: GridHoldPage;
 
   test.beforeEach(async({ page, theme, bundle }) => {
