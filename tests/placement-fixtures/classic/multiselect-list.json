@@ -12,6 +12,7 @@
   "notes": [
     "The vertical flip measures the room above and below the cell against `clientHeight` (`getVerticalRoom`). The horizontal flip measures it against the grid's workspace (`hot.view.getWorkspaceWidth()`), or against the viewport when the window scrolls the grid horizontally (`isHorizontallyScrollableByWindow()`), so at the viewport's inline edges the list does not flip and runs past the viewport.",
     "The horizontal flip copies the HandsontableEditor rule and writes `position: fixed`, `top`, and `left` or `right` on the list's wrapper (`written`); the vertical flip writes `position: absolute`, `top: auto`, and `bottom` on the list itself (`listWritten`).",
+    "The wrapper's coordinates start at the grid root's box (`reads.grid.root`) plus `getEditedCellRect()` (`reads.grid.editedCellRect`): `top` is the root's top plus the cell's top and height, and the inline side is the root's inline-start edge plus the cell's `start`. The editor has no `TEXTAREA_PARENT`, so `reads.grid.editorHolder` is `null`. Flipped up, the list's own `bottom` is the cell's height plus 1px.",
     "Not clamped on either axis."
   ],
   "recordedFrom": {
@@ -75,8 +76,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -177,8 +181,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -279,8 +286,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -381,8 +391,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -437,13 +450,13 @@
       "reads": {
         "viewport": {
           "innerWidth": 240,
-          "innerHeight": 120,
+          "innerHeight": 64,
           "clientWidth": 240,
-          "clientHeight": 120
+          "clientHeight": 64
         },
         "scroll": {
           "x": 1880,
-          "y": 1336
+          "y": 1364
         },
         "direction": {
           "document": "ltr",
@@ -451,20 +464,20 @@
           "container": "ltr"
         },
         "anchor": {
-          "top": 47,
+          "top": 19,
           "left": 70,
           "width": 100,
           "height": 26
         },
         "workspace": {
-          "top": -136,
+          "top": -164,
           "left": -380,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
-            "top": -136,
+            "top": -164,
             "left": -380,
             "width": 1000,
             "height": 480
@@ -483,8 +496,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -492,7 +508,7 @@
             "top": 0,
             "left": 0,
             "width": 240,
-            "height": 120
+            "height": 64
           }
         },
         "popupSize": {
@@ -502,14 +518,14 @@
       },
       "result": {
         "rect": {
-          "top": 73,
+          "top": 45,
           "left": 69,
           "width": 207.38,
           "height": 91
         },
         "written": {
           "position": "fixed",
-          "top": "73px",
+          "top": "45px",
           "left": "69px",
           "right": "",
           "bottom": ""
@@ -585,8 +601,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -687,8 +706,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -789,8 +811,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -891,8 +916,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -947,13 +975,13 @@
       "reads": {
         "viewport": {
           "innerWidth": 240,
-          "innerHeight": 120,
+          "innerHeight": 64,
           "clientWidth": 240,
-          "clientHeight": 120
+          "clientHeight": 64
         },
         "scroll": {
           "x": -1880,
-          "y": 1336
+          "y": 1364
         },
         "direction": {
           "document": "rtl",
@@ -961,20 +989,20 @@
           "container": "rtl"
         },
         "anchor": {
-          "top": 47,
+          "top": 19,
           "left": 70,
           "width": 100,
           "height": 26
         },
         "workspace": {
-          "top": -136,
+          "top": -164,
           "left": -380,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
-            "top": -136,
+            "top": -164,
             "left": -380,
             "width": 1000,
             "height": 480
@@ -993,8 +1021,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -1002,7 +1033,7 @@
             "top": 0,
             "left": 0,
             "width": 240,
-            "height": 120
+            "height": 64
           }
         },
         "popupSize": {
@@ -1012,14 +1043,14 @@
       },
       "result": {
         "rect": {
-          "top": 73,
+          "top": 45,
           "left": -36.37,
           "width": 207.38,
           "height": 91
         },
         "written": {
           "position": "fixed",
-          "top": "73px",
+          "top": "45px",
           "left": "",
           "right": "69px",
           "bottom": ""
@@ -1095,8 +1126,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -1197,8 +1231,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -1299,8 +1336,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -1401,8 +1441,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -1457,13 +1500,13 @@
       "reads": {
         "viewport": {
           "innerWidth": 240,
-          "innerHeight": 120,
+          "innerHeight": 64,
           "clientWidth": 240,
-          "clientHeight": 120
+          "clientHeight": 64
         },
         "scroll": {
           "x": 1880,
-          "y": 1336
+          "y": 1364
         },
         "direction": {
           "document": "ltr",
@@ -1471,20 +1514,20 @@
           "container": "rtl"
         },
         "anchor": {
-          "top": 47,
+          "top": 19,
           "left": 70,
           "width": 100,
           "height": 26
         },
         "workspace": {
-          "top": -136,
+          "top": -164,
           "left": -380,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
-            "top": -136,
+            "top": -164,
             "left": -380,
             "width": 1000,
             "height": 480
@@ -1503,8 +1546,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -1512,7 +1558,7 @@
             "top": 0,
             "left": 0,
             "width": 240,
-            "height": 120
+            "height": 64
           }
         },
         "popupSize": {
@@ -1522,14 +1568,14 @@
       },
       "result": {
         "rect": {
-          "top": 73,
+          "top": 45,
           "left": -36.37,
           "width": 207.38,
           "height": 91
         },
         "written": {
           "position": "fixed",
-          "top": "73px",
+          "top": "45px",
           "left": "",
           "right": "69px",
           "bottom": ""
@@ -1605,8 +1651,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -1707,8 +1756,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -1809,8 +1861,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -1911,8 +1966,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -1967,13 +2025,13 @@
       "reads": {
         "viewport": {
           "innerWidth": 240,
-          "innerHeight": 120,
+          "innerHeight": 64,
           "clientWidth": 240,
-          "clientHeight": 120
+          "clientHeight": 64
         },
         "scroll": {
           "x": -1880,
-          "y": 1336
+          "y": 1364
         },
         "direction": {
           "document": "rtl",
@@ -1981,20 +2039,20 @@
           "container": "ltr"
         },
         "anchor": {
-          "top": 47,
+          "top": 19,
           "left": 70,
           "width": 100,
           "height": 26
         },
         "workspace": {
-          "top": -136,
+          "top": -164,
           "left": -380,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
-            "top": -136,
+            "top": -164,
             "left": -380,
             "width": 1000,
             "height": 480
@@ -2013,8 +2071,11 @@
           "holderScroll": {
             "top": 0,
             "left": 0
-          }
+          },
+          "editorHolder": null
         },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
         "containingBlock": {
           "element": "viewport",
           "position": "fixed",
@@ -2022,7 +2083,7 @@
             "top": 0,
             "left": 0,
             "width": 240,
-            "height": 120
+            "height": 64
           }
         },
         "popupSize": {
@@ -2032,14 +2093,14 @@
       },
       "result": {
         "rect": {
-          "top": 73,
+          "top": 45,
           "left": 69,
           "width": 207.38,
           "height": 91
         },
         "written": {
           "position": "fixed",
-          "top": "73px",
+          "top": "45px",
           "left": "69px",
           "right": "",
           "bottom": ""

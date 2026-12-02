@@ -71,6 +71,17 @@ const SHEETS_BAR_CONFIG: PlacementConfig = {
   offsets: { above: 'max(-(anchor.height + 4), popup.height - anchor.bottom)', below: 3, left: 'anchor.width', right: 0 },
   prefers: BELOW_START,
 };
+const LIST_ORIGIN = 'Every coordinate the list writes starts at the open editor\'s `TEXTAREA_PARENT` box '
+  + '(`HandsontableEditor#holderRect()`), recorded as `reads.grid.editorHolder`: below, its top is the holder\'s bottom; '
+  + 'flipped up, the holder\'s top minus the list\'s height.';
+const LIST_CLAMP = 'Clamped vertically only: `#writeDropdownTop` keeps the top inside the visible part of the containing '
+  + 'block, and pins a list taller than that part to its top. The list never gets shorter than one row, so in the '
+  + '`cramped` spot, where the room below the cell is less than a row, the clamp lifts the list until its bottom '
+  + 'meets the viewport\'s and it covers the cell\'s lower part.';
+const MULTISELECT_ORIGIN = 'The wrapper\'s coordinates start at the grid root\'s box (`reads.grid.root`) plus '
+  + '`getEditedCellRect()` (`reads.grid.editedCellRect`): `top` is the root\'s top plus the cell\'s top and height, and '
+  + 'the inline side is the root\'s inline-start edge plus the cell\'s `start`. The editor has no `TEXTAREA_PARENT`, so '
+  + '`reads.grid.editorHolder` is `null`. Flipped up, the list\'s own `bottom` is the cell\'s height plus 1px.';
 const POSITIONER_BELOW = 'The positioner adds 1px below the cursor of its own (`Positioner#setPositionBelowCursor`); '
   + '`config.offsets.below` does not include it.';
 
@@ -118,7 +129,10 @@ const IMPLEMENTATION: Record<PopupId, { code: string; config: PlacementConfig; n
     code: 'handsontable/src/utils/menu/menu/menu.ts (Menu#openSubMenu) with Positioner, anchored at the parent row',
     config: { offsets: {}, prefers: { block: 'top-aligned', inline: 'end' } },
     notes: [
-      'Offsets are not applied; the submenu is moved by the parent menu\'s padding and border instead.',
+      'Offsets are not applied; the submenu is moved by the parent menu\'s insets instead, recorded as '
+        + '`reads.parentMenuInsets`. Below, its top is the parent row\'s top minus the `.ht_master` top padding and '
+        + 'top border; above, its bottom is the row\'s bottom plus the same two. Toward the inline end it starts '
+        + 'past the row by the `.htCore` right border, toward the inline start it ends before the row by the left border.',
     ],
   },
   'sheets-bar-tab-menu': {
@@ -145,7 +159,8 @@ const IMPLEMENTATION: Record<PopupId, { code: string; config: PlacementConfig; n
     notes: [
       'The vertical flip measures the room above and below the cell against `clientHeight` (`getVerticalRoom`). The horizontal flip measures it against the grid\'s workspace (`hot.view.getWorkspaceWidth()`), or against the viewport when the window scrolls the grid horizontally (`isHorizontallyScrollableByWindow()`), so at the viewport\'s inline edges the list does not flip and runs past the viewport.',
       'The side is picked from `hot.isRtl()`; `right` is written in RTL, `left` in LTR.',
-      'Clamped vertically only.',
+      LIST_ORIGIN,
+      LIST_CLAMP,
     ],
   },
   'dropdown-list': {
@@ -155,7 +170,8 @@ const IMPLEMENTATION: Record<PopupId, { code: string; config: PlacementConfig; n
       'The vertical flip measures the room above and below the cell against `clientHeight` (`getVerticalRoom`). The horizontal flip measures it against the grid\'s workspace (`hot.view.getWorkspaceWidth()`), or against the viewport when the window scrolls the grid horizontally (`isHorizontallyScrollableByWindow()`), so at the viewport\'s inline edges the list does not flip and runs past the viewport.',
       'Opening the editor on a cell with a value focuses its input, wider than the cell, without `preventScroll`: when the input runs past the viewport\'s inline end, the window scrolls and the cell leaves the spot it was placed at. `reads` hold the cell where it ended up.',
       'The side is picked from `hot.isRtl()`; `right` is written in RTL, `left` in LTR.',
-      'Clamped vertically only.',
+      LIST_ORIGIN,
+      LIST_CLAMP,
     ],
   },
   'multiselect-list': {
@@ -164,6 +180,7 @@ const IMPLEMENTATION: Record<PopupId, { code: string; config: PlacementConfig; n
     notes: [
       'The vertical flip measures the room above and below the cell against `clientHeight` (`getVerticalRoom`). The horizontal flip measures it against the grid\'s workspace (`hot.view.getWorkspaceWidth()`), or against the viewport when the window scrolls the grid horizontally (`isHorizontallyScrollableByWindow()`), so at the viewport\'s inline edges the list does not flip and runs past the viewport.',
       'The horizontal flip copies the HandsontableEditor rule and writes `position: fixed`, `top`, and `left` or `right` on the list\'s wrapper (`written`); the vertical flip writes `position: absolute`, `top: auto`, and `bottom` on the list itself (`listWritten`).',
+      MULTISELECT_ORIGIN,
       'Not clamped on either axis.',
     ],
   },
@@ -220,7 +237,15 @@ const IMPLEMENTATION: Record<PopupId, { code: string; config: PlacementConfig; n
       'The side is picked from `hot.isRtl()`. The LTR fit reads `innerWidth` minus the vertical scrollbar; the RTL fit only checks that the editor does not start before `rootWindow.scrollX`.',
       'The fit checks read `innerHeight` minus the horizontal scrollbar. `clampPositionToViewport` keeps an 8px margin from the viewport\'s edge, applied only when it moves the box.',
       'Hidden on scroll; it does not follow its cell.',
-      '`config.offsets`: flipped to the inline start, the editor ends 1px before the cell (`x = left - editorWidth - 1`, mirrored in RTL); flipped up, its bottom sits 1px above the cell\'s bottom; on its own cell its top reaches `EDITOR_TOP_OVERLAP` (1px) up to the selection border; the clamp keeps 8px from the viewport\'s edge.',
+      '`config.offsets` are the constants of the code, which computes with the textarea\'s size '
+        + '(`CommentEditor#getSize()`, recorded as `reads.commentInputSize`), not the measured box: the textarea is 2px '
+        + 'wider and 4px shorter. Flipped to the inline start in an LTR grid, `x = left - editorWidth - 1` puts the '
+        + 'textarea 1px before the cell, so the box ends 3px before it. In an RTL grid the editor opens at '
+        + '`left - editorWidth`, so the box ends 2px before the cell\'s left edge; flipped to the inline start, '
+        + '`x = left + columnWidth + 1` starts it 1px past the cell\'s right edge. Flipped up, its bottom sits 1px above the '
+        + 'cell\'s bottom; on its own cell its top reaches `EDITOR_TOP_OVERLAP` (1px) up to the selection border. '
+        + 'The clamp keeps the textarea 8px inside the viewport, so in the `cramped` spot the box sits 8px from the '
+        + 'top and inline-start edges, 10px from the inline end and 4px from the bottom.',
     ],
   },
   'filters-condition-list': {

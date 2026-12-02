@@ -723,8 +723,9 @@ menus, the autocomplete, dropdown, and multi-select lists (also from the grid's 
 flip, and from the last cell of a grid that scrolls its own holder), the Filters condition list, and the
 comment editor. Each opens in four layouts (both directions,
 and a grid whose direction differs from the page's, both ways), with its anchor at five spots: four in
-the project's viewport, and `cramped`, the anchor centered in a 240 by 120px viewport where the popup fits
-on no side, so the code's clamps decide where it lands. The shared placement engine replays these files to
+the project's viewport, and `cramped`, the anchor centered in a 240 by 64px viewport where the popup fits
+on no side, so the code's clamps decide where it lands. The autocomplete and dropdown lists keep one row there,
+taller than the room below the cell, so their clamp lifts each one until its bottom meets the viewport's. The shared placement engine replays these files to
 prove it places every popup where today's code did, in both directions.
 
 - **One file per theme and popup:** `placement-fixtures/<theme>/<popup>.json`. The file holds the
@@ -733,8 +734,11 @@ prove it places every popup where today's code did, in both directions.
   merge base with `develop`, which survives the squash merge. A scenario holds what the placement read
   (`reads`: the viewport, the window scroll, the three directions, the anchor, the grid's workspace, the
   containing block the inline style is measured from, `grid`: the root's box, the workspace width the grid
-  reports, whether the window scrolls it on each axis, the edited cell's box when an editor is open, and
-  the holder's scroll, and `popupSize`: the popup's box at the `open` spot of the same layout, where it
+  reports, whether the window scrolls it on each axis, the edited cell's box when an editor is open, the editor
+  holder's box (the origin of every coordinate the autocomplete and dropdown lists write; the multi-select
+  list starts from the root's box and the edited cell's), and the holder's scroll;
+  `parentMenuInsets`: the parent menu's padding and borders that move a submenu; `commentInputSize`: the
+  comment textarea's size, which the comment editor's placement computes with; and `popupSize`: the popup's box at the `open` spot of the same layout, where it
   fits whole) and where the popup landed (`result`: its box, the inline style the code wrote, and its
   `relation` to the anchor). Only the `cramped` spot shortens a popup; the check fails a popup whose box
   at another spot differs from `popupSize` by more than 1px. The
@@ -756,7 +760,7 @@ prove it places every popup where today's code did, in both directions.
   both edges within 1.5px is `viewport-fill`, otherwise the nearer edge within 10px names it. Every
   recorded relation clears those thresholds by 5px or more on all three themes, except where the code or
   the theme sets the distance exactly: the Filters condition list fills the cramped viewport to 1.5px, the
-  comment editor's 8px clamp sits 2px inside the 10px, and on the classic theme the column menu's anchor,
+  comment editor's 8px clamp sits 2px inside the 10px and leaves its bottom edge 4px from the viewport's, and on the classic theme the column menu's anchor,
   the 12px icon in its header button, leaves its relations 3.5 to 4px from `TOUCH`. Check the margins again after a change that moves an offset.
 - **What the fixtures do not cover:** the test browsers draw no classic scrollbars, so `innerWidth` equals
   `clientWidth` in every scenario, and the notes that set the two against each other describe the code;

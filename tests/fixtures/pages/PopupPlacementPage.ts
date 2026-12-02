@@ -64,11 +64,13 @@ export const LAYOUTS: Layout[] = [
 export const SPOTS = ['open', 'right', 'left', 'bottom', 'cramped'] as const;
 
 /**
- * The viewport of the `cramped` spot: no popup fits on either side of an anchor at its center. It is narrower
- * than every menu and the comment editor, and the lists, which flip by the grid's workspace and not the
- * viewport, end 21px or more past its edges, so no list edge lands near one by chance.
+ * The viewport of the `cramped` spot: no popup fits on any side of an anchor at its center. A cell there has
+ * 14 to 19px below it and 70px on each inline side. Every menu is 215 to 217px wide and 96px or taller, and the
+ * comment editor is 238 by 92px, so the code's clamps decide where each lands. The autocomplete and dropdown
+ * lists never get shorter than one row (28 to 37px), so `#writeDropdownTop` lifts each one until its bottom
+ * meets the viewport's. The multi-select list (91 to 139px) has no clamp and runs past that edge.
  */
-export const CRAMPED_VIEWPORT = { width: 240, height: 120 };
+export const CRAMPED_VIEWPORT = { width: 240, height: 64 };
 
 export type Spot = typeof SPOTS[number];
 
@@ -134,7 +136,18 @@ export interface Observation {
       scrollableByWindow: { horizontal: boolean; vertical: boolean };
       editedCellRect: { top: number; start: number; width: number; height: number } | null;
       holderScroll: { top: number; left: number };
+      // The open editor's `TEXTAREA_PARENT` box, the origin of every coordinate the autocomplete and dropdown
+      // lists write (`HandsontableEditor#holderRect()`); `null` without an open editor, and for the multi-select
+      // editor, which has none and places its wrapper from `root` and `editedCellRect`.
+      editorHolder: Rect | null;
     };
+    // For a submenu, the parent menu's insets that `Positioner` moves it by instead of offsets, read the way it
+    // reads them (`parseInt` of the computed values): the parent's `.ht_master` top padding and top border,
+    // and its `.htCore` left and right border widths. `null` for every other popup.
+    parentMenuInsets: { paddingTop: number; borderTop: number; borderLeft: number; borderRight: number } | null;
+    // For the comment editor, the size its placement computes with: the textarea's `offsetWidth` and
+    // `offsetHeight` (`CommentEditor#getSize()`), which differ from the measured box. `null` for every other popup.
+    commentInputSize: { width: number; height: number } | null;
     // The box `written` is measured from: the viewport's client box for a fixed popup; for an absolutely
     // positioned one, the padding box of its nearest positioned ancestor, or the initial containing block
     // (`initial`: the viewport's size at the document's origin) when no ancestor is positioned.
@@ -313,7 +326,7 @@ const TOUCH = 8;
 const ALIGN = 20;
 // In the `cramped` spot a clamp decides where the popup lands, so the viewport's edges name the relation first:
 // a popup with both edges within `VIEWPORT_FILL` of the viewport's spans it, and otherwise the nearer edge within
-// `VIEWPORT_TOUCH` names it. Clamps put an edge 0 or 1px from the viewport's, the comment editor's 8px.
+// `VIEWPORT_TOUCH` names it. Clamps put an edge 0 or 1px from the viewport's; the comment editor's sit 8px and 4px.
 const VIEWPORT_FILL = 1.5;
 const VIEWPORT_TOUCH = 10;
 
@@ -698,7 +711,7 @@ export class PopupPlacementPage {
    */
   async observe(popup: PopupId, viewportFirst = false): Promise<Observation> {
     const setup = POPUP_SETUP[popup];
-    const observation = await this.page.evaluate(([anchorRef, popupRef]) => {
+    const observation = await this.page.evaluate(([anchorRef, popupRef, popupId]) => {
       const toRect = (box: DOMRect) => ({
         top: Math.round(box.top * 100) / 100,
         left: Math.round(box.left * 100) / 100,
@@ -756,6 +769,35 @@ export class PopupPlacementPage {
         getEditedCellRect?(): { top: number; start: number; width: number; height: number } | undefined;
       } | undefined;
       const cellRect = editor?.isOpened() && editor.getEditedCellRect ? editor.getEditedCellRect() ?? null : null;
+      const editorHolder = editor?.isOpened()
+        ? (editor as unknown as { TEXTAREA_PARENT?: HTMLElement }).TEXTAREA_PARENT ?? null
+        : null;
+      const commentInput = popupId === 'comment-editor'
+        ? (window.hot.getPlugin('comments') as unknown as { getEditorInputElement(): HTMLElement })
+          .getEditorInputElement()
+        : null;
+      const commentInputSize = commentInput && { width: commentInput.offsetWidth, height: commentInput.offsetHeight };
+      const parentMenuInsets = (() => {
+        if (popupId !== 'submenu' || !('selector' in anchorRef)) {
+          return null;
+        }
+
+        const parentMenu = document.querySelectorAll(anchorRef.selector)[anchorRef.index ?? 0]?.closest('.htMenu');
+
+        if (!parentMenu) {
+          throw new Error('The submenu\'s parent menu is not open');
+        }
+
+        const master = getComputedStyle(parentMenu.querySelector('.ht_master')!);
+        const core = getComputedStyle(parentMenu.querySelector('.htCore')!);
+
+        return {
+          paddingTop: Number.parseInt(master.paddingTop, 10),
+          borderTop: Number.parseInt(master.borderTop, 10),
+          borderLeft: Number.parseInt(core.borderLeftWidth, 10),
+          borderRight: Number.parseInt(core.borderRightWidth, 10),
+        };
+      })();
       // The fixture puts no transformed or filtered ancestor around the grid, so a fixed popup's containing block
       // is the viewport's client box. `offsetParent` falls back to `body` when no ancestor is positioned, while
       // the containing block is then the initial one, which sits at the document's origin.
@@ -804,7 +846,10 @@ export class PopupPlacementPage {
               top: cellRect.top, start: cellRect.start, width: cellRect.width, height: cellRect.height,
             },
             holderScroll: { top: holder.scrollTop, left: holder.scrollLeft },
+            editorHolder: editorHolder && toRect(editorHolder.getBoundingClientRect()),
           },
+          parentMenuInsets,
+          commentInputSize,
           containingBlock,
         },
         result: {
@@ -813,7 +858,7 @@ export class PopupPlacementPage {
           ...(writer === element ? {} : { listWritten: readWritten(element) }),
         },
       };
-    }, [setup.measureAnchor, setup.popup] as const);
+    }, [setup.measureAnchor, setup.popup, popup] as const);
     const { viewport } = observation.reads;
 
     return {
