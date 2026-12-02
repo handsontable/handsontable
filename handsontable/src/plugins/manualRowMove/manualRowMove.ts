@@ -2,7 +2,7 @@ import { BasePlugin } from '../base';
 import { Hooks } from '../../core/hooks';
 import { arrayReduce } from '../../helpers/array';
 import { addClass, removeClass, offset, getTrimmingContainer } from '../../helpers/dom/element';
-import { hasPointerTraveled, isImmediatePropagationStopped } from '../../helpers/dom/event';
+import { isImmediatePropagationStopped, POINTER_DRAG_TOLERANCE } from '../../helpers/dom/event';
 import { rangeEach } from '../../helpers/number';
 import BacklightUI from './ui/backlight';
 import GuidelineUI from './ui/guideline';
@@ -88,21 +88,10 @@ export class ManualRowMove extends BasePlugin {
    */
   #rowsToMove: number[] = [];
   /**
-   * @type {boolean}
+   * Whether `updatePlugin()` is restarting the plugin. A restart keeps a held drag: the framework wrappers
+   * send the settings again on every render.
    */
-  #pressed: boolean | undefined;
-  /**
-   * Whether the pointer has traveled beyond the drag tolerance since the header was pressed.
-   *
-   * @type {boolean}
-   */
-  #dragged = false;
-  /**
-   * The pointer position at the press, in client coordinates.
-   *
-   * @type {object}
-   */
-  #pressOrigin = { x: 0, y: 0 };
+  #restarting = false;
   /**
    * @type {object}
    */
@@ -143,7 +132,6 @@ export class ManualRowMove extends BasePlugin {
         this.#onBeforeOnCellMouseOverOutside(controller as Record<string, unknown>));
     this.addHook('afterScrollHorizontally', this.#onAfterScrollHorizontally);
     this.addHook('afterLoadData', this.#onAfterLoadData);
-    this.addHook('beforeLoadData', this.#onBeforeDataReplace);
 
     this.buildPluginUI();
     this.registerEvents();
@@ -161,7 +149,9 @@ export class ManualRowMove extends BasePlugin {
    *  - [`manualRowMove`](@/api/options.md#manualrowmove)
    */
   updatePlugin() {
+    this.#restarting = true;
     this.disablePlugin();
+    this.#restarting = false;
     this.enablePlugin();
 
     this.moveBySettingsOrLoad();
@@ -173,6 +163,10 @@ export class ManualRowMove extends BasePlugin {
    * Disables the plugin functionality for this Handsontable instance.
    */
   disablePlugin() {
+    if (!this.#restarting) {
+      this.hot._getDragController().cancelOwner(this);
+    }
+
     removeClass(this.hot.rootElement, CSS_PLUGIN);
 
     this.unregisterEvents();
@@ -584,8 +578,7 @@ export class ManualRowMove extends BasePlugin {
   registerEvents() {
     const { documentElement } = this.hot.rootDocument;
 
-    this.eventManager.addEventListener(documentElement, 'mousemove', event => this.#onMouseMove(event as MouseEvent));
-    this.eventManager.addEventListener(documentElement, 'mouseup', () => this.#onMouseUp());
+    this.eventManager.addEventListener(documentElement, 'mouseup', this.#onDocumentMouseUp);
   }
 
   /**
@@ -619,13 +612,11 @@ export class ManualRowMove extends BasePlugin {
     // ranges (Ctrl/Cmd+click): there is no one place to put separate rows, and moving the active
     // range alone would ignore the others. The press then selects as any other press does.
     if (
-      !selection || !isHeaderSelection || this.#pressed || event.button !== 0 ||
+      !selection || !isHeaderSelection || this.#isPressed() || event.button !== 0 ||
       isImmediatePropagationStopped(event) || this.hot.selection.isNonContiguous()
     ) {
-      this.#pressed = false;
-      this.#dragged = false;
-      this.#rowsToMove.length = 0;
-      removeClass(this.hot.rootElement, [CSS_ON_MOVING, CSS_SHOW_UI]);
+      this.hot._getDragController().cancelOwner(this);
+      this.#cancelDrag();
 
       return;
     }
@@ -644,9 +635,14 @@ export class ManualRowMove extends BasePlugin {
 
     if (coords.col < 0 && (coords.row >= start && coords.row <= end)) {
       controller.row = true;
-      this.#pressed = true;
-      this.#dragged = false;
-      this.#pressOrigin = { x: event.clientX, y: event.clientY };
+      this.hot._getDragController().press(event, {
+        owner: this,
+        threshold: POINTER_DRAG_TOLERANCE,
+        onMove: this.#onDragMove,
+        onRelease: () => this.#onMouseUp(true),
+        onClick: () => this.#onMouseUp(false),
+        onCancel: () => this.#cancelDrag(),
+      });
 
       this.#target.eventPageY = event.pageY;
       this.#target.coords = coords;
@@ -666,30 +662,40 @@ export class ManualRowMove extends BasePlugin {
 
     } else {
       removeClass(this.hot.rootElement, CSS_AFTER_SELECTION);
-      this.#pressed = false;
-      this.#dragged = false;
       this.#rowsToMove.length = 0;
     }
   };
 
   /**
-   * 'mouseMove' event callback. Fired when pointer move on document.documentElement.
+   * Tells whether the drag controller holds a header press of this plugin, before or after its threshold.
+   *
+   * @returns {boolean}
+   */
+  #isPressed(): boolean {
+    return this.hot._getDragController().isPressed(this);
+  }
+
+  /**
+   * The drag controller's move callback. Runs for every move once the pointer passed the drag tolerance, so
+   * a pointer that jitters a pixel or two during a click fires no move hook.
    *
    * @param {MouseEvent} event `mousemove` event properties.
    */
-  #onMouseMove(event: MouseEvent) {
-    if (!this.#pressed) {
-      return;
-    }
-
-    // A pointer that jitters a pixel or two during a click does not fire the move hooks.
-    if (hasPointerTraveled(this.#pressOrigin, event)) {
-      this.#dragged = true;
-    }
-
-    this.#target.eventPageY = event.pageY;
+  #onDragMove = (event: Event) => {
+    this.#target.eventPageY = (event as MouseEvent).pageY;
     this.refreshPositions();
-  }
+  };
+
+  /**
+   * A `mouseup` on the document element that ends no drag of this plugin. It runs before the drag
+   * controller's release listener, so a held press is left to that one. A release after a header
+   * selection still sets the grab cursor class.
+   */
+  #onDocumentMouseUp = () => {
+    if (!this.#isPressed()) {
+      this.#onMouseUp(false);
+    }
+  };
 
   /**
    * 'beforeOnCellMouseOver' hook callback. Fired when pointer was over cell.
@@ -706,7 +712,7 @@ export class ManualRowMove extends BasePlugin {
   ) => {
     const selectedRange = this.hot.getSelectedRangeActive();
 
-    if (!selectedRange || !this.#pressed) {
+    if (!selectedRange || !this.#isPressed()) {
       return;
     }
 
@@ -731,7 +737,7 @@ export class ManualRowMove extends BasePlugin {
    * @param {object} controller The controller object.
    */
   #onBeforeOnCellMouseOverOutside(controller: Record<string, unknown>) {
-    if (!this.#pressed) {
+    if (!this.#isPressed()) {
       return;
     }
 
@@ -741,15 +747,13 @@ export class ManualRowMove extends BasePlugin {
   }
 
   /**
-   * `onMouseUp` hook callback.
+   * Ends a header press on release.
+   *
+   * @param {boolean} wasDragged `true` when the press passed the drag tolerance, `false` for a click.
    */
-  #onMouseUp() {
+  #onMouseUp(wasDragged: boolean) {
     const target = this.#target.row;
     const rowsLen = this.#rowsToMove.length;
-    const wasDragged = this.#dragged;
-
-    this.#pressed = false;
-    this.#dragged = false;
 
     removeClass(this.hot.rootElement, [CSS_ON_MOVING, CSS_SHOW_UI, CSS_AFTER_SELECTION]);
 
@@ -806,20 +810,15 @@ export class ManualRowMove extends BasePlugin {
   }
 
   /**
-   * Cancels a row drag held while the grid's data is replaced (`loadData()`, a sheet
-   * switch). The rows it holds are indexes of the data it started on, and the release would move the
-   * rows of the data that replaced it.
+   * Ends a row drag without a move: forgets the rows it holds and removes the moving classes. The drag
+   * controller calls it for every cancel, a data replace (`loadData()`, a sheet switch) included: the rows
+   * a drag holds are indexes of the data it started on, and the release would move the rows of the data
+   * that replaced it.
    */
-  #onBeforeDataReplace = () => {
-    if (!this.#pressed) {
-      return;
-    }
-
-    this.#pressed = false;
-    this.#dragged = false;
+  #cancelDrag() {
     this.#rowsToMove.length = 0;
     removeClass(this.hot.rootElement, [CSS_ON_MOVING, CSS_SHOW_UI]);
-  };
+  }
 
   /**
    * Callback for the `afterLoadData` hook.

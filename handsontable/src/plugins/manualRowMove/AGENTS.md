@@ -112,9 +112,9 @@ band misses the bottom one.
 
 ## A press that never traveled is a click and fires no move hook
 
-`#onMouseUp` calls `dragRows()` only when the pointer traveled farther than `POINTER_DRAG_TOLERANCE` (3 px) from
-the press. `#onMouseMove` tracks it in `#dragged` through `hasPointerTraveled()`, both from `helpers/dom/event.ts`,
-exactly as `ManualColumnMove` does. Before that guard a header pressed and released in place fired
+`#onMouseUp` calls `dragRows()` only for the drag controller's `onRelease`, which runs once the pointer passed
+`POINTER_DRAG_TOLERANCE` (3 px, `helpers/dom/event.ts`, measured as `Math.hypot(dx, dy) >= 3`) from the press;
+a release before that is the controller's `onClick`, exactly as in `ManualColumnMove`. Before that guard a header pressed and released in place fired
 `beforeRowMove` and `afterRowMove` for a move that changed nothing. The guard is about the gesture, not the
 order: a drag that goes out and returns to its start still fires both hooks, with `orderChanged: false`, and that
 is deliberate, since suppressing it would be a breaking change (see "A move that changes nothing never reaches
@@ -138,10 +138,21 @@ If you change move semantics, check `nestedRows` in the same pass.
 `registerConflict('dataProvider', ['manualRowMove', …])`: with a complete server-backed `dataProvider`
 configuration, **DataProvider** is the plugin that stays disabled. See `../base/AGENTS.md`.
 
+## The drag lives in the drag controller
+
+The header press in `#onBeforeOnCellMouseDown` calls `hot._getDragController().press()` (`../../dragController/AGENTS.md`)
+with `threshold: POINTER_DRAG_TOLERANCE`. `onMove` refreshes the guideline, `onRelease` and `onClick` run `#onMouseUp`,
+and `onCancel` runs `#cancelDrag()` (forgets the rows and removes the moving classes). The controller cancels on
+Escape, `blur`, `pointercancel`, `beforeLoadData` (`dataReplace`) and `destroy`, and `disablePlugin()` calls
+`cancelOwner(this)` except inside `updatePlugin()` (`#restarting`), as the column plugin does. One `mouseup`
+listener stays in the plugin, `#onDocumentMouseUp`: a release that no session of this plugin holds still sets the
+`after-selection--rows` grab cursor class. The controller binds its own `mouseup` when the press starts, so
+`onRelease` runs after `TableView`'s `documentElement` `mouseup`, not before it as the plugin's old listener did.
+
 ## A drag ends when the data is replaced
 
-`beforeLoadData` cancels a held header drag (`#onBeforeDataReplace`: the pressed flag, the
-rows to move and the moving classes), so the `mouseup` takes its early return. The rows a drag holds are visual
+The controller cancels a held header drag on `beforeLoadData` with the `dataReplace` reason, before any plugin
+listener of that hook, and `#cancelDrag()` forgets the rows, so no release moves them. The rows a drag holds are visual
 indexes of the data it started on, and the release moved the rows of the data that replaced it (a sheets bar switch).
 Not on `updateData()`: the React wrapper sends `data` on every re-render, so a parent re-render would cancel the gesture. ManualColumnMove cancels on every column order reset instead, `updateSettings()` with `columns` included
 (`../manualColumnMove/AGENTS.md`); this plugin still covers `loadData()` only. Pinned by
