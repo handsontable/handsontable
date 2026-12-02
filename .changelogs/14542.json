@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed every pointer drag to stop the same way on Escape, a window blur, the context menu, and a data load.",
+  "type": "changed",
+  "issueOrPR": 14542,
+  "breaking": false,
+  "framework": "none"
+}
