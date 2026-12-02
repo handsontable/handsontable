@@ -2,7 +2,7 @@
 
 This is **not a plugin**. It is the layer the surfaces around the grid are built from: the menus, the filter panel, the editor lists, and the controls in the bars and dialogs. A surface built here is plain semantic DOM (`button`, `input`, `label`, `ul`, `li`), not a nested grid.
 
-**Status: interface only.** Each module holds a `types.ts` and nothing else. The types are the contract the implementation pull requests of the Semantic DOM series fill in, one module at a time. Until a module has code, no plugin imports from it. When you add the code of a module, update its section here in the same change.
+**Status: `controls/` and the native select are built; the rest is interface only.** `list/`, `listbox/`, and `popup/` hold a `types.ts` and nothing else: the types are the contract the later pull requests of the Semantic DOM series fill in. No plugin imports the layer yet, and the styles for the new class names are not written yet, so a control built here is unstyled until they land. When you add the code of a module, update its section here in the same change.
 
 ## Why the layer exists
 
@@ -52,11 +52,19 @@ Dependencies between modules: `controls` and `list` depend on nothing here. `pop
 - A disabled button has two models. The default uses the native `disabled` attribute. `keepFocusable` keeps the button in the Tab order and says it is disabled through `aria-disabled`; the activation callback does not run in either model.
 - A checkbox state is `boolean | 'mixed'`. `'mixed'` is the native `indeterminate` property.
 - A radio group is a `fieldset` with a `legend`. The inputs share one `name`, which is what makes the arrow keys move inside the group, so the name must be unique in the document for one grid instance.
-- Ids (`FieldOptions#id`, `RadioGroupOptions#name`) are the caller's job, and must be unique in the document for one grid instance. Derive them from `hot.guid`.
+- Ids (`FieldOptions#id`, `RadioGroupOptions#name`) are the caller's job, and must be unique in the document for one grid instance. Get them from `createControlId(hot, prefix)` (`controls/ids.ts`).
+- Files: `button.ts` (`createButton`), `field.ts` (`createField`), `textInput.ts` (`createTextInput`, `createSearchInput`, `createTextarea`), `checkbox.ts` (`createCheckbox`), `radioGroup.ts` (`createRadioGroup`), and the helpers in `state.ts`.
+- **An icon needs the instance to follow the theme.** A control with an icon (a button with `icon`, the search input, the checkbox, the radio) takes `iconHost`, the Handsontable instance whose theme draws it. Without it the icon is the theme's plain glyph class, which ignores a custom icon mapping (`themes/engine/icons.ts`). Pass `iconHost: hot` from a plugin.
+- **A button's label moves when it gains an icon.** A text button holds its text directly; with an icon the text sits in `.ht-button__label`. `setIcon()` on a text button moves the text into that element, so read the text through the button's `textContent`, never through its first child.
+- **`setInvalid(message)` owns `aria-invalid` and one `-error` element.** It adds the element's id to `aria-describedby` after the hint's and removes only its own id on `null`, so a description a caller added stays.
+- **A radio group is disabled on the `fieldset`.** The inputs then match `:disabled` while their own `disabled` property stays `false`; style and test with `:disabled`.
+- **A checkbox reports `'mixed'` from the `indeterminate` property**, which the browser clears on a user's click; `getChecked()` then answers `true` or `false`.
 
 ### `select/`
 
 Both variants take `SelectOptions` and return `SelectHandle`, so a caller moves from one to the other without a change. `onChange` runs for a choice the user made, never for `setValue()`.
+
+`nativeSelect.ts` (`createNativeSelect`) is built; the list variant is not. The native select takes the owner's `eventManager` for its one `change` listener. Both variants must pass `select/__tests__/selectContract.ts`: a variant's unit file calls `describeSelectContract()` with its factory and a way to choose an option as a user does.
 
 ### `list/`
 

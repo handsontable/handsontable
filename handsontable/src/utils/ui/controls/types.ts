@@ -1,5 +1,6 @@
 import type EventManager from '../../../eventManager';
 import type { ButtonType } from '../../../helpers/uiButton';
+import type { IconHost } from '../../../themes/engine/icons';
 import type { IconKey } from '../../../themes/types';
 
 /**
@@ -18,6 +19,11 @@ export interface ControlOptions {
    * The initial disabled state.
    */
   disabled?: boolean;
+  /**
+   * The Handsontable instance whose theme draws the control's icons. Without it an icon is the
+   * theme's plain glyph, which ignores a custom icon mapping.
+   */
+  iconHost?: IconHost;
 }
 
 /**
