@@ -207,7 +207,8 @@ export class DragController {
 
   /**
    * Forgets a session that settled, and after a cancel stops the auto-scroll and, when the button can still
-   * be down, swallows the click of its release.
+   * be down, swallows the click of its release. A `replaced` cancel leaves the auto-scroll alone: the press
+   * that replaced the session may have just armed it.
    *
    * @param {Session} session The session.
    * @param {string|null} cancelReason The reason of a cancel, or `null` for a release.
@@ -222,7 +223,9 @@ export class DragController {
       return;
     }
 
-    this.#stopDragToScroll();
+    if (cancelReason !== 'replaced') {
+      this.#stopDragToScroll();
+    }
 
     if (wasDragging && SWALLOW_CLICK_REASONS.has(cancelReason)) {
       this.#dropClickSwallow();

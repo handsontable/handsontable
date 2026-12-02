@@ -533,6 +533,13 @@ describe('DragController', () => {
       expect(dragToScroll.unlisten).toHaveBeenCalledTimes(1);
     });
 
+    it('should leave DragToScroll alone when a new press replaces the session', () => {
+      startMouseDrag(makeOptions());
+      controller.press(mouse('mousedown'), makeOptions());
+
+      expect(dragToScroll.unlisten).not.toHaveBeenCalled();
+    });
+
     it('should leave DragToScroll alone on a release', () => {
       startMouseDrag(makeOptions());
       target.dispatchEvent(mouse('mouseup'));
