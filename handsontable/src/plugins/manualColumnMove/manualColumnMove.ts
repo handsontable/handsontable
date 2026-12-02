@@ -834,6 +834,7 @@ export class ManualColumnMove extends BasePlugin {
       this.hot._getDragController().press(event, {
         owner: this,
         threshold: isPastPointerDragTolerance,
+        onPressMove: this.#onDragMove,
         onMove: this.#onDragMove,
         onRelease: () => this.#onMouseUp(true),
         onClick: () => this.#onMouseUp(false),
@@ -889,8 +890,9 @@ export class ManualColumnMove extends BasePlugin {
   }
 
   /**
-   * The drag controller's move callback. Runs for every move once the pointer passed the tolerance
-   * ColumnSorting relies on to tell a click from a drag.
+   * The drag controller's move callback, before the tolerance ColumnSorting relies on to tell a click from a
+   * drag (`onPressMove`) and after it (`onMove`). The guideline follows the pointer from the press; only a
+   * release past the tolerance moves the columns.
    *
    * @param {MouseEvent} event `mousemove` event properties.
    */

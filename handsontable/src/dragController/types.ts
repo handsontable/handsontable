@@ -41,6 +41,11 @@ export interface DragOptions {
    */
   trackMove?: boolean;
   /**
+   * Runs for every move while the press has not passed the threshold yet, after the threshold check. It
+   * never runs once the drag started, nor after a cancel (a cancelled press reports nothing).
+   */
+  onPressMove?(event: DragEvent): void;
+  /**
    * Runs once when the pointer passes the threshold, right before the first `onMove`.
    */
   onStart?(event: DragEvent): void;

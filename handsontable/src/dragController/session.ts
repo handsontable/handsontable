@@ -214,7 +214,15 @@ export class Session implements DragSession {
     }
 
     if (this.#state === 'pressed') {
-      if (!this.#hasPassedThreshold(event) || !this.isActive) {
+      if (!this.#hasPassedThreshold(event)) {
+        if (this.isActive) {
+          this.#options.onPressMove?.(event);
+        }
+
+        return;
+      }
+
+      if (!this.isActive) {
         return;
       }
 

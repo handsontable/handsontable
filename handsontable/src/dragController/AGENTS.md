@@ -16,6 +16,10 @@ plugin, so it has no feature manifest entry.
   (`helpers/dom/event.ts`, more than 3 px on either axis), the sheet tab drag an x-only rule that also times its
   long press. Release while pressed calls `onClick`; after the threshold, `onRelease`.
   The first move past the threshold calls `onStart` and then `onMove`; `onMove` is skipped when `onStart` cancelled.
+  `onPressMove` (optional) gets every move while pressed that did not pass the threshold, after the threshold check,
+  so not when a threshold function cancelled the session, never once the drag started, and never after a cancel. The
+  move plugins pass it so the guideline follows the pointer from the press while the threshold still decides whether
+  the release is a move.
 - Every session settles exactly once. The listeners are removed BEFORE the owner's callback runs, so a callback may
   call `press()` again.
 - The event kind follows the press, read from `event.type` (works across realms): mouse tracks `mousemove`/`mouseup`,

@@ -114,7 +114,8 @@ band misses the bottom one.
 
 `#onMouseUp` calls `dragRows()` only for the drag controller's `onRelease`, which runs once the pointer passed
 `POINTER_DRAG_TOLERANCE` (3 px, `helpers/dom/event.ts`, more than 3 px on either axis, `isPastPointerDragTolerance`) from the press;
-a release before that is the controller's `onClick`, exactly as in `ManualColumnMove`. Before that guard a header pressed and released in place fired
+a release before that is the controller's `onClick`, exactly as in `ManualColumnMove`. The guideline still follows
+the pointer from the press: `onPressMove` refreshes it before the tolerance and `onMove` after it. Before that guard a header pressed and released in place fired
 `beforeRowMove` and `afterRowMove` for a move that changed nothing. The guard is about the gesture, not the
 order: a drag that goes out and returns to its start still fires both hooks, with `orderChanged: false`, and that
 is deliberate, since suppressing it would be a breaking change (see "A move that changes nothing never reaches

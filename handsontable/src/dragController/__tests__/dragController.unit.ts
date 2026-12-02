@@ -238,6 +238,53 @@ describe('DragController', () => {
       expect(options.onClick).not.toHaveBeenCalled();
     });
 
+    it('should report every move before the threshold to onPressMove, and none after it', () => {
+      const calls: string[] = [];
+      const options = makeOptions({
+        threshold: 5,
+        onPressMove: event => calls.push(`press ${(event as MouseEvent).clientX}`),
+        onStart: () => calls.push('start'),
+        onMove: () => calls.push('move'),
+      });
+
+      controller.press(mouse('mousedown', { clientX: 10, clientY: 10 }), options);
+      target.dispatchEvent(mouse('mousemove', { clientX: 11, clientY: 10 }));
+      target.dispatchEvent(mouse('mousemove', { clientX: 13, clientY: 10 }));
+      target.dispatchEvent(mouse('mousemove', { clientX: 20, clientY: 10 }));
+      target.dispatchEvent(mouse('mousemove', { clientX: 12, clientY: 10 }));
+      target.dispatchEvent(mouse('mouseup', { clientX: 12, clientY: 10 }));
+
+      expect(calls).toEqual(['press 11', 'press 13', 'start', 'move', 'move']);
+    });
+
+    it('should not report a move to onPressMove after a cancel of the press', () => {
+      const options = makeOptions({ threshold: 5, onPressMove: jest.fn() });
+
+      controller.press(mouse('mousedown', { clientX: 10, clientY: 10 }), options);
+      target.dispatchEvent(mouse('mousemove', { clientX: 11, clientY: 10 }));
+      controller.cancel();
+      target.dispatchEvent(mouse('mousemove', { clientX: 12, clientY: 10 }));
+
+      expect(options.onPressMove).toHaveBeenCalledTimes(1);
+      expect(controller.isPressCancelled()).toBe(true);
+    });
+
+    it('should not report a move to onPressMove when the threshold function cancelled the session', () => {
+      const options = makeOptions({
+        threshold: () => {
+          controller.cancel();
+
+          return false;
+        },
+        onPressMove: jest.fn(),
+      });
+
+      controller.press(mouse('mousedown', { clientX: 10, clientY: 10 }), options);
+      target.dispatchEvent(mouse('mousemove', { clientX: 11, clientY: 10 }));
+
+      expect(options.onPressMove).not.toHaveBeenCalled();
+    });
+
     it('should start the drag on the first move with a zero threshold', () => {
       const options = makeOptions();
 

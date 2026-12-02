@@ -638,6 +638,7 @@ export class ManualRowMove extends BasePlugin {
       this.hot._getDragController().press(event, {
         owner: this,
         threshold: isPastPointerDragTolerance,
+        onPressMove: this.#onDragMove,
         onMove: this.#onDragMove,
         onRelease: () => this.#onMouseUp(true),
         onClick: () => this.#onMouseUp(false),
@@ -676,8 +677,9 @@ export class ManualRowMove extends BasePlugin {
   }
 
   /**
-   * The drag controller's move callback. Runs for every move once the pointer passed the drag tolerance, so
-   * a pointer that jitters a pixel or two during a click fires no move hook.
+   * The drag controller's move callback, before the drag tolerance (`onPressMove`) and after it (`onMove`).
+   * The guideline follows the pointer from the press; only a release past the tolerance moves the rows, so a
+   * pointer that jitters a pixel or two during a click fires no move hook.
    *
    * @param {MouseEvent} event `mousemove` event properties.
    */
