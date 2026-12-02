@@ -1,7 +1,7 @@
 import { BasePlugin } from '../base';
 import { throwWithCause } from '../../helpers/errors';
 import { warn } from '../../helpers/console';
-import { DialogUI } from './ui';
+import { DialogUI, createNoActionCallback } from './ui';
 import { isObject, isPlainObject } from '../../helpers/object';
 import {
   isHTMLElement,
@@ -17,7 +17,7 @@ import * as C from '../../i18n/constants';
 import type { SelectionState } from '../../selection/types';
 import { fitSelectionToGrid } from './selectionFit';
 import { isSameDialogDescription } from './description';
-import { getTabStops, resolveWrapTarget } from './focusCycle';
+import { getTabStops, hasActionControl, resolveWrapTarget } from './focusCycle';
 import { LICENSE } from './feature.generated';
 
 export const PLUGIN_KEY = 'dialog';
@@ -676,7 +676,8 @@ export class Dialog extends BasePlugin {
           {
             text: this.hot.getTranslatedPhrase(C.OK),
             type: 'primary',
-            callback: (...args: unknown[]) => callback?.(...args),
+            // Without a callback the button does nothing, which tells the Tab containment it is no way out.
+            callback: callback ? (...args: unknown[]) => callback(...args) : createNoActionCallback(),
           }
         ],
       },
@@ -714,12 +715,12 @@ export class Dialog extends BasePlugin {
           {
             text: this.hot.getTranslatedPhrase(C.CANCEL),
             type: 'secondary',
-            callback: (...args: unknown[]) => onCancel?.(...args),
+            callback: onCancel ? (...args: unknown[]) => onCancel(...args) : createNoActionCallback(),
           },
           {
             text: this.hot.getTranslatedPhrase(C.OK),
             type: 'primary',
-            callback: (...args: unknown[]) => onOk?.(...args),
+            callback: onOk ? (...args: unknown[]) => onOk(...args) : createNoActionCallback(),
           },
         ],
       },
@@ -760,24 +761,24 @@ export class Dialog extends BasePlugin {
     // other press stays native, which is why the shortcut keeps `preventDefault: false`, and the hooks
     // still run after the move. A press made while the focus is outside the dialog (a page input the
     // user clicked) is left alone, so containment holds only while the dialog holds the keyboard. A
-    // dialog that offers the keyboard no way out (no tab stop and not `closable`, such as the loading
-    // screen) is not contained either: it covers the grid only, so holding the focus there would trap
-    // the keyboard away from the whole page (WCAG 2.1.2).
+    // dialog that offers the keyboard no way out (no button that acts and not `closable`, such as the
+    // loading screen or a dialog holding only an input) is not contained either: it covers the grid only,
+    // so holding the focus there would trap the keyboard away from the whole page (WCAG 2.1.2).
     pluginContext.addShortcut({
       keys: [['Shift', 'Tab'], ['Tab']],
       preventDefault: false,
       callback: (event: KeyboardEvent) => {
         const container = this.#ui!.getContainer();
         const focus = this.#getFocusWithin(container);
-        const stops = focus === null ? [] : getTabStops(container);
+        const stops = focus === null ? [] : getTabStops(container, event.shiftKey);
         // A widget in the content that answers Tab itself (a code editor inserting a tab character)
         // prevents the default before the event bubbles here; its press is left to it, safety net included.
         const contains = focus !== null && !event.defaultPrevented && this.#offersKeyboardExit(stops);
 
-        // A focus inside a shadow tree the content hosts resolves to its host, which says nothing about
-        // where the press goes inside the component, so that press stays native and only the safety net
-        // below applies.
-        if (contains && focus.inLightDom) {
+        // A focus inside a shadow tree the content hosts is resolved against the stops only when it is one
+        // of them (the stops include those of open shadow roots); on any other element of a shadow tree the
+        // press stays native and only the safety net below applies.
+        if (contains && (focus.inLightDom || stops.includes(focus.element as HTMLElement))) {
           const target = resolveWrapTarget(container, focus.element, event.shiftKey, stops);
 
           if (target !== null) {
@@ -803,10 +804,9 @@ export class Dialog extends BasePlugin {
   }
 
   /**
-   * Returns the focused element as the dialog's container sees it, or `null` when the focus is outside
-   * the dialog. The deepest focused element can sit inside a shadow tree that user `content` only hosts
-   * (a web component), which `Node.contains()` cannot see into, so the shadow hosts are tried too, and
-   * `inLightDom` then says `false`.
+   * Returns the deepest focused element, or `null` when the focus is outside the dialog. The element can sit
+   * inside a shadow tree that user `content` only hosts (a web component), which `Node.contains()` cannot see
+   * into, so the shadow hosts are tried too, and `inLightDom` then says `false`.
    *
    * @param {HTMLElement} container The dialog's container.
    * @returns {{element: Element, inLightDom: boolean}|null}
@@ -822,20 +822,23 @@ export class Dialog extends BasePlugin {
       return { element: activeElement, inLightDom: true };
     }
 
-    const host = getShadowHostChain(activeElement).find(item => container.contains(item));
+    const isHosted = getShadowHostChain(activeElement).some(item => container.contains(item));
 
-    return host === undefined ? null : { element: host, inLightDom: false };
+    return isHosted ? { element: activeElement, inLightDom: false } : null;
   }
 
   /**
    * Checks whether the keyboard can leave the open dialog without Tab: through Escape (`closable`) or
-   * through one of its tab stops (a button that closes it, a control the application handles).
+   * through a button among its tab stops that does something when pressed (it can close the dialog). An
+   * input, a select or a link takes the focus but does not close the dialog, and a template button with
+   * no callback (`showAlert()` without one) does nothing, so neither counts.
    *
    * @param {HTMLElement[]} stops The dialog's tab stops.
    * @returns {boolean}
    */
   #offersKeyboardExit(stops: HTMLElement[]): boolean {
-    return Boolean(this.getSetting('closable')) || stops.length > 0;
+    return Boolean(this.getSetting('closable')) ||
+      hasActionControl(stops, element => this.#ui!.isActionlessButton(element));
   }
 
   /**
@@ -857,7 +860,7 @@ export class Dialog extends BasePlugin {
       return;
     }
 
-    const stops = getTabStops(container);
+    const stops = getTabStops(container, backwards);
     const target = stops.length === 0 ? container : stops[backwards ? stops.length - 1 : 0];
 
     target.focus();

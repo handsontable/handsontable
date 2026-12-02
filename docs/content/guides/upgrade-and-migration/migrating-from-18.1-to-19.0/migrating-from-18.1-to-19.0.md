@@ -933,7 +933,6 @@ These changes apply only if you use the feature, option, or API the change names
 | [HTML output and the sanitizer](#html-output-changes-for-trustedhtml-paste-tohtml-headers-and-character-references) | `TrustedHTML` sanitizers, `toHTML()` header markup, and named character references | Check `TrustedHTML` paste, `toHTML()` header markup, and named character references |
 | [`removeCellMeta()` accepts any index](#removecellmeta-accepts-an-index-past-the-grids-range) | Code that relies on the out-of-range error | Guard the index yourself |
 | [`AutoRowSize` settings drop `useHeaders`](#the-autorowsize-plugins-settings-no-longer-include-useheaders) | Code that reads `useHeaders` from the `AutoRowSize` settings | Remove the read |
-| [Tab stays inside an open dialog](#tab-stays-inside-an-open-dialog) | Apps or tests that press <kbd>**Tab**</kbd> to leave an open `Dialog`, and focus hook listeners | Close the dialog first; check where the focus is |
 
 ### 1. Icons are rendered as `<i>` elements
 
@@ -2760,42 +2759,6 @@ nothing read. 19.0 removes it. Row heights are measured exactly as before, but
 
 **Do:** Remove the read. `AutoRowSize` never used the value. To decide whether column headers count toward column
 widths, set `useHeaders` in the [`autoColumnSize`](@/api/options.md#autocolumnsize) option, which still reads it.
-
-### 36. Tab stays inside an open dialog
-
-In 18.1, <kbd>**Tab**</kbd> from the last focusable element of an open [`Dialog`](@/api/dialog.md) moved the focus to
-the page, and <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> from the first element did the same. In 19.0, a dialog that offers
-a keyboard exit keeps both keys inside it while it holds the focus. A dialog offers a keyboard exit when it has at least
-one focusable element, or its `closable` setting is `true`. From the last focusable element, <kbd>**Tab**</kbd> goes to
-the first one. From the first one, <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> goes to the last one.
-
-**Affects:** Apps or tests that press <kbd>**Tab**</kbd> to leave an open dialog and reach controls on the page, and
-[`dialogFocusNextElement`](@/api/hooks.md#dialogfocusnextelement) or
-[`dialogFocusPreviousElement`](@/api/hooks.md#dialogfocuspreviouselement) listeners that expect
-`document.activeElement` to be outside the dialog after the last <kbd>**Tab**</kbd> or the first
-<kbd>**Shift**</kbd>+<kbd>**Tab**</kbd>.
-
-**Do:** Close the dialog before you move to the page: add a button that closes it, set `closable` to `true` so the user
-can press <kbd>**Escape**</kbd>, or call [`hide()`](@/api/dialog.md#hide). In a listener, check whether
-`document.activeElement` is inside the dialog instead of assuming it left.
-
-```js
-const dialog = hot.getPlugin('dialog');
-
-dialog.show({
-  content: 'Saving changes…',
-  closable: true, // Escape closes the dialog
-});
-```
-
-::: details Details: Tab stays inside an open dialog
-- With no focusable element and `closable` set to `true`, the focus stays on the dialog box.
-- A dialog with no focusable element and `closable` set to `false`, such as the [`Loading`](@/api/loading.md) screen,
-  behaves as in 18.1: <kbd>**Tab**</kbd> moves on to the page, so the dialog never traps the keyboard.
-- The `dialogFocusNextElement` and `dialogFocusPreviousElement` hooks still run once per press, after the focus moved.
-  On a wrap, the focus they see is the element at the other end of the dialog.
-
-:::
 
 ## TypeScript-only changes
 

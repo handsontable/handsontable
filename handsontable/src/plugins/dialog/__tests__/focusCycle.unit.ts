@@ -1,4 +1,4 @@
-import { getTabStops, resolveWrapTarget } from '../focusCycle';
+import { getTabStops, hasActionControl, resolveWrapTarget } from '../focusCycle';
 
 describe('Dialog focusCycle', () => {
   let container: HTMLElement;
@@ -75,6 +75,142 @@ describe('Dialog focusCycle', () => {
       expect(getTabStops(container).map(el => el.id)).toEqual(['button2']);
       expect(checkVisibility).toHaveBeenCalledWith({ visibilityProperty: true });
     });
+
+    it('should put the elements with a positive tabindex first, in ascending order', () => {
+      build(`
+        <input id="plain1">
+        <input id="second" tabindex="2">
+        <input id="plain2">
+        <input id="first" tabindex="1">
+        <input id="also-second" tabindex="2">
+      `);
+
+      expect(getTabStops(container).map(el => el.id))
+        .toEqual(['first', 'second', 'also-second', 'plain1', 'plain2']);
+    });
+
+    it('should place the stops of an open shadow root right after its host', () => {
+      build(`
+        <button id="before"></button>
+        <div id="host"></div>
+        <button id="after"></button>
+      `);
+
+      const shadowRoot = byId('host').attachShadow({ mode: 'open' });
+
+      shadowRoot.innerHTML = '<input id="inner1"><span>text</span><input id="inner2">';
+
+      expect(getTabStops(container).map(el => el.id)).toEqual(['before', 'inner1', 'inner2', 'after']);
+    });
+
+    it('should place the stops of a nested shadow root inside the outer one', () => {
+      build('<div id="outer"></div><button id="last"></button>');
+
+      const outerRoot = byId('outer').attachShadow({ mode: 'open' });
+
+      outerRoot.innerHTML = '<input id="outer-input"><div id="inner"></div>';
+
+      const innerRoot = (outerRoot.getElementById('inner') as HTMLElement).attachShadow({ mode: 'open' });
+
+      innerRoot.innerHTML = '<input id="inner-input">';
+
+      expect(getTabStops(container).map(el => el.id)).toEqual(['outer-input', 'inner-input', 'last']);
+    });
+
+    it('should count an editing host and a media element with controls although their tabIndex reads -1', () => {
+      build(`
+        <button id="save"></button>
+        <div id="editor" contenteditable><b id="bold">text</b><span id="nested" contenteditable="true">x</span></div>
+        <video id="video" controls></video>
+        <audio id="audio" controls></audio>
+        <div id="off" contenteditable="false"></div>
+        <div id="minus" contenteditable tabindex="-1"></div>
+      `);
+
+      ['editor', 'nested', 'video', 'audio', 'off'].forEach((id) => {
+        Object.defineProperty(byId(id), 'tabIndex', { value: -1, configurable: true });
+      });
+
+      expect(getTabStops(container).map(el => el.id)).toEqual(['save', 'editor', 'video', 'audio']);
+    });
+
+    it('should keep only the checked radio of a group', () => {
+      build(`
+        <button id="button"></button>
+        <input type="radio" name="size" id="r1">
+        <input type="radio" name="size" id="r2" checked>
+        <input type="radio" name="size" id="r3">
+      `);
+
+      expect(getTabStops(container).map(el => el.id)).toEqual(['button', 'r2']);
+      expect(getTabStops(container, true).map(el => el.id)).toEqual(['button', 'r2']);
+    });
+
+    it('should keep the first radio of a group with none checked for Tab and the last one for Shift+Tab', () => {
+      build(`
+        <input type="radio" name="size" id="r1">
+        <input type="radio" name="size" id="r2">
+        <input type="radio" name="size" id="r3">
+        <button id="button"></button>
+      `);
+
+      expect(getTabStops(container).map(el => el.id)).toEqual(['r1', 'button']);
+      expect(getTabStops(container, true).map(el => el.id)).toEqual(['r3', 'button']);
+    });
+
+    it('should tell radio groups apart by name and form, and keep a radio without a name', () => {
+      build(`
+        <form><input type="radio" name="size" id="form1-r1"><input type="radio" name="size" id="form1-r2"></form>
+        <form><input type="radio" name="size" id="form2-r1" checked></form>
+        <input type="radio" name="color" id="color-r1">
+        <input type="radio" name="color" id="color-r2">
+        <input type="radio" id="lonely1">
+        <input type="radio" id="lonely2">
+      `);
+
+      expect(getTabStops(container).map(el => el.id))
+        .toEqual(['form1-r1', 'form2-r1', 'color-r1', 'lonely1', 'lonely2']);
+    });
+
+    it('should count a scroll container with nothing focusable inside', () => {
+      build(`
+        <div id="scroller" style="overflow-y: auto"><p>long text</p></div>
+        <div id="scroller-with-input" style="overflow-y: auto"><input id="input"></div>
+        <div id="clipped" style="overflow-y: hidden"><p>long text</p></div>
+      `);
+
+      ['scroller', 'scroller-with-input', 'clipped'].forEach((id) => {
+        Object.defineProperty(byId(id), 'scrollHeight', { value: 500, configurable: true });
+        Object.defineProperty(byId(id), 'clientHeight', { value: 100, configurable: true });
+      });
+
+      expect(getTabStops(container).map(el => el.id)).toEqual(['scroller', 'input']);
+    });
+  });
+
+  describe('hasActionControl()', () => {
+    it('should find a button among the stops', () => {
+      build(`
+        <input id="input">
+        <a id="link" href="#x"></a>
+        <select id="select"></select>
+        <button id="button"></button>
+        <input id="submit" type="submit">
+        <div id="role-button" role="button" tabindex="0"></div>
+      `);
+
+      expect(hasActionControl([byId('input'), byId('link'), byId('select')])).toBe(false);
+      expect(hasActionControl([byId('input'), byId('button')])).toBe(true);
+      expect(hasActionControl([byId('submit')])).toBe(true);
+      expect(hasActionControl([byId('role-button')])).toBe(true);
+    });
+
+    it('should leave out a button the caller calls actionless', () => {
+      build('<button id="ok"></button><button id="cancel"></button>');
+
+      expect(hasActionControl([byId('ok')], element => element.id === 'ok')).toBe(false);
+      expect(hasActionControl([byId('ok'), byId('cancel')], element => element.id === 'ok')).toBe(true);
+    });
   });
 
   describe('resolveWrapTarget()', () => {
@@ -143,6 +279,32 @@ describe('Dialog focusCycle', () => {
         .toBe('first');
     });
 
+    it('should move every press from a stop to its neighbor when a stop has a positive tabindex', () => {
+      byId('middle').tabIndex = 1;
+
+      const stops = getTabStops(container);
+
+      expect(stops.map(el => el.id)).toEqual(['middle', 'first', 'last']);
+      expect(resolveWrapTarget(container, byId('middle'), false, stops)?.id).toBe('first');
+      expect(resolveWrapTarget(container, byId('first'), false, stops)?.id).toBe('last');
+      expect(resolveWrapTarget(container, byId('first'), true, stops)?.id).toBe('middle');
+      expect(resolveWrapTarget(container, byId('last'), false, stops)?.id).toBe('middle');
+    });
+
+    it('should wrap from the last stop when it sits inside a shadow root', () => {
+      const host = document.createElement('div');
+
+      container.appendChild(host);
+      host.attachShadow({ mode: 'open' }).innerHTML = '<input id="inner1"><input id="inner2">';
+
+      const inner1 = host.shadowRoot!.getElementById('inner1')!;
+      const inner2 = host.shadowRoot!.getElementById('inner2')!;
+
+      expect(resolveWrapTarget(container, inner2, false)?.id).toBe('first');
+      expect(resolveWrapTarget(container, inner1, false)).toBeNull();
+      expect(resolveWrapTarget(container, byId('first'), true)).toBe(inner2);
+    });
+
     it('should leave an element outside the container to the browser', () => {
       const outside = document.createElement('button');
 
@@ -158,6 +320,13 @@ describe('Dialog focusCycle', () => {
 
     expect(resolveWrapTarget(container, container, false)).toBe(container);
     expect(resolveWrapTarget(container, container, true)).toBe(container);
+  });
+
+  it('should leave a focused non-stop to the browser when there are no tab stops', () => {
+    build('<h2 id="heading" tabindex="-1">title</h2>');
+
+    expect(resolveWrapTarget(container, byId('heading'), false)).toBeNull();
+    expect(resolveWrapTarget(container, byId('heading'), true)).toBeNull();
   });
 
   it('should return the only stop in both directions', () => {

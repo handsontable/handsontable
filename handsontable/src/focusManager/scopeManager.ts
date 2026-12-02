@@ -513,7 +513,7 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
    * Where the focus was, and whether the grid listened, when the current click started its dispatch (read in
    * the capture phase on the window, before the clicked element's own handlers), or `null` outside a click.
    */
-  let clickStartState: { focused: Element | null; listening: boolean } | null = null;
+  let clickStartState: { focused: Element | null; listening: boolean; documentFocused: boolean } | null = null;
 
   /**
    * Records the focus and the listening state at the start of a click's dispatch.
@@ -522,6 +522,7 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
     clickStartState = {
       focused: getDeepActiveElement(hotInstance.rootDocument),
       listening: hotInstance.isListening(),
+      documentFocused: hotInstance.rootDocument.hasFocus(),
     };
   }
 
@@ -531,11 +532,13 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
    * the clicked element's handler. A page button whose handler calls `selectCell()`, or opens a dialog that
    * focuses its first button, has its target outside every scope while the focus is already inside one, and
    * judged by the target that click deactivated the scope and unlistened the grid. The handler counts as
-   * having moved the focus when the focused element changed since the click started, or the grid started
-   * listening during it (a handler that selects the cell that already had the focus). A focus that was inside
-   * a scope before the click and stayed there (a toolbar whose `mousedown` prevents default, a click on
-   * another grid's non-cell area, a click in the parent page of a grid in an iframe, a synthetic click) keeps
-   * the click judged by its target.
+   * having moved the focus when the focused element changed since the click started, the grid started
+   * listening during it (a handler that selects the cell that already had the focus), or the grid's document
+   * got the focus back during it (a button in the parent page of a grid in an iframe, whose press took the
+   * focus to the parent page, and whose handler selects the cell that had the focus before). A focus that was
+   * inside a scope before the click and stayed there (a toolbar whose `mousedown` prevents default, a click
+   * on another grid's non-cell area, a click in the parent page of a grid in an iframe that does not focus
+   * the grid, a synthetic click) keeps the click judged by its target.
    *
    * @param {HTMLElement} target The click's target.
    * @returns {HTMLElement}
@@ -554,7 +557,8 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
 
     const focused = getDeepActiveElement(hotInstance.rootDocument);
     const handlerMovedFocus = focused !== startState.focused ||
-      (!startState.listening && hotInstance.isListening());
+      (!startState.listening && hotInstance.isListening()) ||
+      (!startState.documentFocused && hotInstance.rootDocument.hasFocus());
 
     if (handlerMovedFocus && isHTMLElement(focused) && enabledScopes.some(scope => scopeContains(scope, focused))) {
       return focused;

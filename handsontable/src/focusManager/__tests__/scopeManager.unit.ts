@@ -307,6 +307,40 @@ describe('FocusScopeManager click outside every scope', () => {
     expect(hot.isListening()).toBe(true);
   });
 
+  it('should keep the scope when the handler gave the focus back to the grid\'s document', () => {
+    // A button in the parent page of a grid in an iframe: the press took the focus to the parent page, and the
+    // handler selects the cell that had the focus before, so neither the focused element nor the listening
+    // state changes.
+    const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(false);
+
+    insideButton.focus();
+    manager.activateScope('grid');
+    hot.listen();
+    pageButton.addEventListener('click', () => hasFocus.mockReturnValue(true));
+    (hot.unlisten as jest.Mock).mockClear();
+
+    pageButton.click();
+
+    expect(manager.getActiveScopeId()).toBe('grid');
+    expect(hot.unlisten).not.toHaveBeenCalled();
+    hasFocus.mockRestore();
+  });
+
+  it('should deactivate the scope when the grid\'s document stays without the focus', () => {
+    const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(false);
+
+    insideButton.focus();
+    manager.activateScope('grid');
+    hot.listen();
+    (hot.unlisten as jest.Mock).mockClear();
+
+    pageButton.click();
+
+    expect(manager.getActiveScopeId()).toBeNull();
+    expect(hot.unlisten).toHaveBeenCalled();
+    hasFocus.mockRestore();
+  });
+
   it('should hand the keyboard to the grid the click landed in when the focus stays in another grid', () => {
     const other = makeManager();
     const otherHot = other.hot;

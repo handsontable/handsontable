@@ -155,12 +155,32 @@ export class DialogStatesPage {
   }
 
   /**
-   * Shows a confirm dialog through `showConfirm()`, whose Cancel and OK buttons sit in that order.
+   * Shows a confirm dialog through `showConfirm()`, whose Cancel and OK buttons sit in that order. Both
+   * buttons close the dialog, as an application's callbacks do, so they are its keyboard exit.
    */
   async showConfirm(): Promise<void> {
+    await this.page.evaluate(() => {
+      const dialog = (window as unknown as {
+        hot: { getPlugin(name: string): { hide(): void; showConfirm(message: string, onOk: () => void, onCancel: () => void): void } };
+      }).hot.getPlugin('dialog');
+
+      dialog.showConfirm('Confirm', () => dialog.hide(), () => dialog.hide());
+    });
+    await expect(this.dialog).toHaveClass(/\bht-dialog--show\b/);
+  }
+
+  /**
+   * Hides the dialog the fixture shows on load and clicks a cell, so the grid listens and the next dialog
+   * takes the focus, then shows an alert through `showAlert()` with no callback: its OK button does nothing
+   * when pressed.
+   */
+  async showAlertWithoutCallback(): Promise<void> {
+    await this.page.evaluate(() => (window as unknown as { htHideDialog(): void }).htHideDialog());
+    await expect(this.dialog).toBeHidden();
+    await this.cell(1, 1).click();
     await this.page.evaluate(() => (window as unknown as {
-      hot: { getPlugin(name: string): { showConfirm(message: string): void } };
-    }).hot.getPlugin('dialog').showConfirm('Confirm'));
+      hot: { getPlugin(name: string): { showAlert(message: string): void } };
+    }).hot.getPlugin('dialog').showAlert('Saved'));
     await expect(this.dialog).toHaveClass(/\bht-dialog--show\b/);
   }
 
@@ -168,23 +188,61 @@ export class DialogStatesPage {
    * Replaces the shown dialog with one whose content holds only the given controls, in that order,
    * each carrying its `data-testid`. A `radio` control joins one radio group, the first of them checked;
    * a `tab-textarea` is a textarea that answers Tab itself: it inserts a tab character and prevents the
-   * default, as a code editor does.
+   * default, as a code editor does. An `editable` is a `contenteditable` div. A `shadow-inputs` control is a
+   * web component whose open shadow root holds two inputs, `<testId>-1` and `<testId>-2`; a
+   * `slotted-shadow` is one whose open shadow root holds a `<slot>` and then an input, `<testId>-inner`, and
+   * whose own child is an input, `<testId>-light`: the browser visits the slotted input first, where the
+   * dialog, which reads the light DOM after the shadow root, counts the inner input first. A `tabindex` sets
+   * that attribute on the control.
    *
-   * @param {Array<{tag: 'input' | 'button' | 'radio' | 'tab-textarea', testId: string}>} controls The controls.
+   * @param {Array<{tag: string, testId: string, tabindex?: number}>} controls The controls.
    * @param {{closable?: boolean}} [options] Dialog options to show it with.
    */
   async showControls(
-    controls: { tag: 'input' | 'button' | 'radio' | 'tab-textarea'; testId: string }[],
+    controls: {
+      tag: 'input' | 'button' | 'radio' | 'tab-textarea' | 'editable' | 'shadow-inputs' | 'slotted-shadow';
+      testId: string;
+      tabindex?: number;
+    }[],
     options: { closable?: boolean } = {},
   ): Promise<void> {
     await this.page.evaluate(({ list, dialogOptions }) => {
       const content = document.createElement('div');
       let hasCheckedRadio = false;
 
-      list.forEach(({ tag, testId }) => {
+      list.forEach(({ tag, testId, tabindex }) => {
         let control: HTMLElement;
 
-        if (tag === 'radio') {
+        if (tag === 'shadow-inputs') {
+          control = document.createElement('span');
+
+          const root = control.attachShadow({ mode: 'open' });
+
+          [1, 2].forEach((index) => {
+            const input = document.createElement('input');
+
+            input.setAttribute('data-testid', `${testId}-${index}`);
+            root.appendChild(input);
+          });
+
+        } else if (tag === 'slotted-shadow') {
+          control = document.createElement('span');
+
+          const root = control.attachShadow({ mode: 'open' });
+          const inner = document.createElement('input');
+          const light = document.createElement('input');
+
+          inner.setAttribute('data-testid', `${testId}-inner`);
+          root.append(document.createElement('slot'), inner);
+          light.setAttribute('data-testid', `${testId}-light`);
+          control.appendChild(light);
+
+        } else if (tag === 'editable') {
+          control = document.createElement('div');
+          control.contentEditable = 'true';
+          control.textContent = 'Notes';
+
+        } else if (tag === 'radio') {
           const radio = document.createElement('input');
 
           radio.type = 'radio';
@@ -209,6 +267,10 @@ export class DialogStatesPage {
         }
 
         control.setAttribute('data-testid', testId);
+
+        if (tabindex !== undefined) {
+          control.tabIndex = tabindex;
+        }
 
         if (tag === 'button') {
           control.textContent = testId;
@@ -235,7 +297,11 @@ export class DialogStatesPage {
     await this.page.evaluate((dialogKind) => {
       const hot = (window as unknown as { hot: {
         selectCell(row: number, column: number): void;
-        getPlugin(name: string): { hide(): void; show(options: object): void; showConfirm(message: string): void };
+        getPlugin(name: string): {
+          hide(): void;
+          show(options: object): void;
+          showConfirm(message: string, onOk: () => void, onCancel: () => void): void;
+        };
       } }).hot;
       const dialog = hot.getPlugin('dialog');
       const button = document.createElement('button');
@@ -247,7 +313,7 @@ export class DialogStatesPage {
         hot.selectCell(0, 0);
 
         if (dialogKind === 'confirm') {
-          dialog.showConfirm('Delete row?');
+          dialog.showConfirm('Delete row?', () => dialog.hide(), () => dialog.hide());
         } else {
           dialog.show({ content: 'Saving changes', closable: true });
         }
@@ -291,6 +357,56 @@ export class DialogStatesPage {
     await expect(this.dialog).toBeHidden();
 
     return this.page.getByTestId('page-button');
+  }
+
+  /**
+   * The `data-testid` of the deepest focused element, through open shadow roots, or `null`.
+   *
+   * @returns {Promise<string | null>}
+   */
+  async deepFocusedTestId(): Promise<string | null> {
+    return this.page.evaluate(() => {
+      let active = document.activeElement;
+
+      while (active?.shadowRoot?.activeElement) {
+        active = active.shadowRoot.activeElement;
+      }
+
+      return active?.getAttribute('data-testid') ?? null;
+    });
+  }
+
+  /**
+   * Starts counting `focusin` events on the page's own inputs, outside the dialog, so a test can prove that a
+   * wrap never let the focus land on the page on its way.
+   */
+  async recordPageFocus(): Promise<void> {
+    await this.page.evaluate(() => {
+      const log: string[] = [];
+
+      (window as unknown as { pageFocusLog: string[] }).pageFocusLog = log;
+      document.addEventListener('focusin', (event) => {
+        const target = event.target as HTMLElement;
+
+        if (!target.closest('.ht-dialog') && !target.closest('.handsontable')) {
+          log.push(target.getAttribute('data-testid') ?? target.tagName);
+        }
+      });
+    });
+  }
+
+  /**
+   * The page elements outside the dialog and the grid that took the focus since
+   * {@link DialogStatesPage#recordPageFocus}, read after two animation frames.
+   *
+   * @returns {Promise<string[]>}
+   */
+  async settledPageFocusLog(): Promise<string[]> {
+    return this.page.evaluate(async() => {
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+      return [...(window as unknown as { pageFocusLog: string[] }).pageFocusLog];
+    });
   }
 
   /**

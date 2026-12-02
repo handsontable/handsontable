@@ -184,10 +184,12 @@ describe('Dialog keyboard shortcut', () => {
               {
                 text: 'OK',
                 type: 'primary',
+                callback: () => getPlugin('dialog').hide(),
               },
               {
                 text: 'Cancel',
                 type: 'secondary',
+                callback: () => getPlugin('dialog').hide(),
               },
             ],
           },

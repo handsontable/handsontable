@@ -226,20 +226,41 @@ focusing", which is wrong; do not restore that wording, and do not pass an eleme
 a product call (public hooks).
 
 **Tab stays inside the dialog only when it offers a keyboard exit** (DEV-4009, WCAG 2.4.3 with 2.1.2).
-`#offersKeyboardExit` is `closable` or at least one tab stop. The Loading screen, a text-only `content`
-dialog, and a `confirm` with no buttons have neither, so their Tab keeps the old behavior and moves on to the
-page; holding the focus there would trap the keyboard. Do not drop that check. The pieces:
+`#offersKeyboardExit` is `closable` or a tab stop that is a button that acts (`hasActionControl()`: a `button`,
+a button-type `input`, `[role="button"]`). An input, a select or a link takes the focus but does not close the
+dialog, so a non-closable dialog holding only those would trap the keyboard; counting any stop did exactly that.
+A template button with no callback does nothing either: `showAlert()` and `showConfirm()` give a button whose
+caller passed no callback a function from `createNoActionCallback()` (`ui.ts`), so `show()` still receives a
+function, and `DialogUI#isActionlessButton()` reports it, as it does a configured template button with no
+callback. The Loading screen, a text-only `content` dialog, an input-only dialog and an alert with no callback
+keep the old behavior and move on to the page. The Loading screen takes `closable` from the `dialog` setting
+(`_showDialog()` starts from the configured options), so with `closable: true` there it keeps the focus on its box
+and Escape closes it: documented, not changed, because a minor release must not change Escape on that screen.
+Do not drop that check. The pieces:
 
-- `focusCycle.ts` holds `getTabStops` (the dialog's focusable elements in Tab order) and `resolveWrapTarget`
-  (the element a press at an edge goes to, or `null` when the press stays native).
+- `focusCycle.ts` holds `getTabStops` (the dialog's focusable elements in the browser's Tab order) and
+  `resolveWrapTarget` (the element a press at an edge goes to, or `null` when the press stays native). The order
+  is not document order: positive `tabindex` first in ascending order, then the rest in document order, per focus
+  scope; the stops of an open shadow root go right after their host (a shadow tree is a scope of its own); one
+  radio per named group (the checked one, else the first for Tab and the last for Shift+Tab, so the list is
+  built per direction); an editing host and `audio`/`video` with controls count although `tabIndex` reads `-1`;
+  a scroll container with nothing focusable inside counts (Chrome and Firefox visit it, Safari does not). When a
+  stop has a positive `tabindex`, every press from a stop is moved by script to its neighbor, because the
+  browser's next element after a positive-tabindex stop is the page's next one, usually outside the dialog.
+  Not covered: a closed shadow root, and content a `<slot>` places away from its light-DOM position. With no
+  stop, only a press from the container itself stays on it; a focused non-stop is left native and the safety
+  net brings the focus back to the container.
 - The shortcut pre-wraps only at the edges: it calls `preventDefault()` and focuses the other end. Every press
   between the first and last stop stays the browser's own move, which is why `preventDefault` stays `false`.
   With no tab stop and `closable: true`, the focus stays on the dialog box.
-- `#getFocusWithin` resolves the active element through shadow hosts once per press. A focus inside a shadow
-  tree the content hosts stays native, because its host says nothing about where the press goes.
+- `#getFocusWithin` returns the deepest active element (through open shadow roots) when it, or one of its shadow
+  hosts, is inside the dialog. A focus inside a shadow tree is resolved only when it is one of the stops, which
+  then include the shadow stops, so a web component's last input wraps; any other element in a shadow tree stays
+  native, with the safety net only.
 - A safety net in the existing `_registerTimeout` (`#keepFocusInside`) pulls the focus back when a native move
   left the dialog. It covers Safari, which skips buttons by default and so can step past a trailing button the
-  dialog counts as a stop.
+  dialog counts as a stop, and content a `<slot>` reorders, which is how the Chromium spec reaches it ("the
+  safety net keeps the grid listening" in `tests/e2e/dialog-tab-containment.spec.ts`).
 - The safety net calls `hot.listen()` after it moves the focus back. The native move that left the dialog
   landed outside every scope, so the scope manager unlistened, and a focus moved by script re-activates the
   scope as `unknown`, which does not listen again. Without it the next press never reaches the shortcut.
