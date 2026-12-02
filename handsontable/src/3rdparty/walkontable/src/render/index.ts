@@ -3,6 +3,7 @@ import { ColumnHeaderRowsRenderer } from './columnHeaderRows';
 import { ColumnHeadersRenderer } from './columnHeaders';
 import { ColGroupRenderer } from './colGroup';
 import { RowsRenderer } from './rows';
+import type { PersistedRow } from './rows';
 import { CellsRenderer } from './cells';
 import { TableRenderer } from './tableRenderer';
 import type { ShouldPaintCell } from './tableRenderer';
@@ -172,6 +173,16 @@ class Renderer {
     this.renderer.setRowRecyclingAllowed(allowed);
 
     return this;
+  }
+
+  /**
+   * Returns the row that is kept in the TBODY outside the rendered band because it holds the focus
+   * (see `RowsRenderer#getPersistedRow`).
+   *
+   * @returns {PersistedRow | null}
+   */
+  getPersistedRow(): PersistedRow | null {
+    return this.renderer.rows?.getPersistedRow() ?? null;
   }
 
   /**

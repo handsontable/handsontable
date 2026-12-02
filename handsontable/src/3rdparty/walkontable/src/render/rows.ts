@@ -16,12 +16,26 @@ import {
   rebuildAccessibilityObject
 } from '../../../../helpers/a11y';
 import { dropRowGroupRole, dropRowRole, giveRowGroupRole } from './ariaAttributes';
+import { PERSISTED_ROW_CLASSNAME, planKeptRow } from './persistedRow';
+import type { KeptRowPlan, RowGroupChange } from './persistedRow';
 
 const ROW_CLASSNAMES = {
   rowEven: 'ht__row_even',
   rowOdd: 'ht__row_odd',
 };
 let performanceWarningAppeared = false;
+
+/**
+ * A row kept in the TBODY while its source row is outside the rendered band.
+ */
+export interface PersistedRow {
+  /** The TR element. */
+  element: HTMLElement;
+  /** The source row the element shows. */
+  sourceRow: number;
+  /** Whether the element stands before the band's rows (`false`: after them). */
+  leading: boolean;
+}
 
 /**
  * Rows renderer responsible for managing (inserting, tracking, rendering) TR elements belongs to TBODY.
@@ -68,6 +82,42 @@ export class RowsRenderer extends BaseRenderer {
   #lastColumnHeadersCount: number | null = null;
 
   /**
+   * The row that held the focus on the last render, `null` when no row of this TBODY did or the
+   * render could not tell which source row it shows.
+   *
+   * @type {HTMLElement | null}
+   */
+  #keptRow: HTMLElement | null = null;
+
+  /**
+   * The source row `#keptRow` shows.
+   *
+   * @type {number}
+   */
+  #keptSourceRow = -1;
+
+  /**
+   * Whether `#keptRow` is outside the rendered band: a persisted row.
+   *
+   * @type {boolean}
+   */
+  #keptOutOfBand = false;
+
+  /**
+   * For a persisted row: whether it stands before the band's rows.
+   *
+   * @type {boolean}
+   */
+  #keptLeading = false;
+
+  /**
+   * The kept row as its readers see it while it is outside the band, `null` otherwise.
+   *
+   * @type {PersistedRow | null}
+   */
+  #persistedRow: PersistedRow | null = null;
+
+  /**
    * Creates a new RowsRenderer instance.
    *
    * @param {HTMLElement} rootNode - The root node (TBODY element) for managing TR elements.
@@ -90,6 +140,16 @@ export class RowsRenderer extends BaseRenderer {
    */
   getRenderedNode(visualIndex: number) {
     return this.orderView.getNode(visualIndex);
+  }
+
+  /**
+   * Returns the row that is kept in the TBODY outside the rendered band because it holds the focus.
+   * Every reader that resolves a row element from its index in the TBODY has to skip it.
+   *
+   * @returns {PersistedRow | null}
+   */
+  getPersistedRow(): PersistedRow | null {
+    return this.#persistedRow;
   }
 
   /**
@@ -147,9 +207,12 @@ export class RowsRenderer extends BaseRenderer {
     // appear or go, each row gets a new accessibility object, once, so the reader counts again.
     const rebuildAllRows = this.#hasColumnHeadersCountChanged();
     const nextOffset = rowsToRender > 0 ? this.table.renderedRowToSource(0) : 0;
-    const focusedElement = this.#recycleRows(nextOffset, rowsToRender);
+    const focusedElement = this.#keepFocusedRow(nextOffset, rowsToRender) ?
+      null : this.#recycleRows(nextOffset, rowsToRender);
+    const persistsRow = this.#keptRow !== null && this.#keptOutOfBand;
 
     this.orderView
+      .setReserved(persistsRow && this.#keptLeading ? 1 : 0, persistsRow && !this.#keptLeading ? 1 : 0)
       .setSize(rowsToRender)
       .setOffset(nextOffset)
       .start();
@@ -201,6 +264,236 @@ export class RowsRenderer extends BaseRenderer {
     this.orderView.end();
     this.#restoreFocus(focusedElement);
   }
+
+  /**
+   * Arranges the TBODY for a draw around the row that holds the browser focus, on the master table.
+   * That row is never moved, detached or given another source row: a reader that follows the focus
+   * would announce the new content of the focused cell and lose its place. While its source row is
+   * inside the band it stands at its own index and every other element is moved around it. While it
+   * is outside, it stays in the TBODY as a persisted row (the same element with the same content),
+   * before the band's rows when its row index is lower and after them when it is higher, marked with
+   * a class that takes it out of the table's flow. It leaves when the focus leaves it (`#onFocusOut`,
+   * or the next render), and is an ordinary band row again when its source row is rendered.
+   *
+   * The source row of the focused element is remembered from the previous render, so a draw pays one
+   * active-element read; only a row that took the focus since then is looked up by its index.
+   *
+   * @param {number} nextOffset The source row the first band element will hold on this draw.
+   * @param {number} nextSize The number of rows this draw will render.
+   * @returns {boolean} `true` when the TBODY holds exactly the band this draw renders, arranged around
+   *   the kept row; `false` when no row is kept and the ordinary recycling decides.
+   */
+  #keepFocusedRow(nextOffset: number, nextSize: number): boolean {
+    if (this.table.activeOverlayName !== 'master') {
+      return false;
+    }
+
+    const rootNode = this.rootNode as HTMLElement;
+    const focusedRow = this.#findFocusedRow();
+
+    if (this.#keptRow !== null && this.#keptRow !== focusedRow) {
+      this.#releaseKeptRow();
+    }
+
+    if (focusedRow === null || !this.#resolveKeptRow(focusedRow)) {
+      return false;
+    }
+
+    const wasInBand = !this.#keptOutOfBand;
+    const bandCount = rootNode.childElementCount - (wasInBand ? 0 : 1);
+    const plan = planKeptRow({
+      sourceRow: this.#keptSourceRow,
+      wasInBand,
+      wasLeading: this.#keptLeading,
+      bandCount,
+      lastOffset: this.#lastOffset,
+      nextOffset,
+      nextSize,
+      rowsKnown: this.#holdsLastBand(bandCount),
+      recyclingAllowed: this.table.isRowRecyclingAllowed(),
+    });
+
+    this.#applyKeptRowPlan(focusedRow, plan);
+
+    return true;
+  }
+
+  /**
+   * Makes the focused row the kept row and resolves the source row it shows. A row kept since the
+   * previous render keeps the source row recorded then. A row that took the focus since is a band
+   * row, and its source row follows from its index, which is only known while the TBODY holds the
+   * band of the previous render in the same index-mapper state.
+   *
+   * @param {HTMLElement} focusedRow The TR that holds the focus.
+   * @returns {boolean} `false` when the source row cannot be told; the row is then not kept on this draw.
+   */
+  #resolveKeptRow(focusedRow: HTMLElement): boolean {
+    const rootNode = this.rootNode as HTMLElement;
+
+    if (this.#keptRow === focusedRow && this.#keptOutOfBand) {
+      return true;
+    }
+
+    if (!this.#holdsLastBand(rootNode.childElementCount)) {
+      this.#keptRow = null;
+
+      return false;
+    }
+
+    if (this.#keptRow !== focusedRow) {
+      this.#keptRow = focusedRow;
+      this.#keptSourceRow = this.#lastOffset + Array.prototype.indexOf.call(rootNode.children, focusedRow);
+    }
+
+    return true;
+  }
+
+  /**
+   * Tells whether the band elements of the TBODY hold the rows the previous render gave them, in
+   * order: there was such a render, the index-mapper state is the same, and nothing else added or
+   * removed a row element since.
+   *
+   * @param {number} bandCount The number of band elements in the TBODY.
+   * @returns {boolean}
+   */
+  #holdsLastBand(bandCount: number): boolean {
+    return this.#lastOffset >= 0 && this.#lastSize > 0 &&
+      this.table.renderEpoch === this.#lastEpoch && bandCount === this.#lastSize;
+  }
+
+  /**
+   * Carries out a plan: takes the elements the two groups lose out of the TBODY, puts them back where
+   * a group gains one (a new element when none is left), and marks the kept row as persisted or as a
+   * band row. The kept row itself is not touched.
+   *
+   * @param {HTMLElement} keptRow The row that holds the focus.
+   * @param {KeptRowPlan} plan The plan of this draw.
+   */
+  #applyKeptRowPlan(keptRow: HTMLElement, plan: KeptRowPlan) {
+    const rootNode = this.rootNode as HTMLElement;
+    const freed: Element[] = [];
+
+    this.#dropRows(freed, plan.before, () => rootNode.firstElementChild, () => keptRow.previousElementSibling);
+    this.#dropRows(freed, plan.after, () => keptRow.nextElementSibling, () => rootNode.lastElementChild);
+    this.#addRows(freed, plan.before, () => rootNode.firstElementChild, () => keptRow);
+    this.#addRows(freed, plan.after, () => keptRow.nextElementSibling, () => null);
+
+    if (plan.inBand === this.#keptOutOfBand) {
+      if (plan.inBand) {
+        removeClass(keptRow, PERSISTED_ROW_CLASSNAME);
+        keptRow.removeEventListener('focusout', this.#onFocusOut);
+      } else {
+        addClass(keptRow, PERSISTED_ROW_CLASSNAME);
+        keptRow.addEventListener('focusout', this.#onFocusOut);
+      }
+    }
+
+    this.#keptOutOfBand = !plan.inBand;
+    this.#keptLeading = plan.leading;
+    this.#persistedRow = plan.inBand ?
+      null : { element: keptRow, sourceRow: this.#keptSourceRow, leading: plan.leading };
+  }
+
+  /**
+   * Takes the elements a group loses out of the TBODY.
+   *
+   * @param {Element[]} freed The list the removed elements are added to.
+   * @param {RowGroupChange} change The change of the group.
+   * @param {function(): Element | null} front Returns the group's first element.
+   * @param {function(): Element | null} back Returns the group's last element.
+   */
+  #dropRows(freed: Element[], change: RowGroupChange, front: () => Element | null, back: () => Element | null) {
+    const rootNode = this.rootNode as HTMLElement;
+
+    for (let i = 0; i < change.dropFront; i++) {
+      freed.push(rootNode.removeChild(front()!));
+    }
+    for (let i = 0; i < change.dropBack; i++) {
+      freed.push(rootNode.removeChild(back()!));
+    }
+  }
+
+  /**
+   * Gives a group the elements it gains, from the freed ones first.
+   *
+   * @param {Element[]} freed The elements taken out of the TBODY on this draw.
+   * @param {RowGroupChange} change The change of the group.
+   * @param {function(): Element | null} beforeFront Returns the element a new first element goes before.
+   * @param {function(): Element | null} beforeBack Returns the element a new last element goes before.
+   */
+  #addRows(
+    freed: Element[],
+    change: RowGroupChange,
+    beforeFront: () => Element | null,
+    beforeBack: () => Element | null,
+  ) {
+    const rootNode = this.rootNode as HTMLElement;
+
+    for (let i = 0; i < change.addFront; i++) {
+      rootNode.insertBefore(freed.pop() ?? this.nodesPool!.obtain(), beforeFront());
+    }
+    for (let i = 0; i < change.addBack; i++) {
+      rootNode.insertBefore(freed.pop() ?? this.nodesPool!.obtain(), beforeBack());
+    }
+  }
+
+  /**
+   * Returns the TR of this TBODY that holds the focused element of the document, `null` when none does.
+   *
+   * @returns {HTMLElement | null}
+   */
+  #findFocusedRow(): HTMLElement | null {
+    const focusedElement = getDeepActiveElement((this.rootNode as HTMLElement).ownerDocument);
+
+    return focusedElement === null ? null : this.#rowOf(focusedElement as HTMLElement);
+  }
+
+  /**
+   * Stops keeping the row. A persisted row leaves the TBODY: the focus is not in it any more, and its
+   * source row is rendered by no band row, so nothing takes its place.
+   */
+  #releaseKeptRow() {
+    const keptRow = this.#keptRow;
+
+    this.#keptRow = null;
+
+    if (keptRow === null || !this.#keptOutOfBand) {
+      return;
+    }
+
+    this.#keptOutOfBand = false;
+    this.#persistedRow = null;
+    keptRow.removeEventListener('focusout', this.#onFocusOut);
+    removeClass(keptRow, PERSISTED_ROW_CLASSNAME);
+
+    if (keptRow.parentNode === this.rootNode) {
+      (this.rootNode as HTMLElement).removeChild(keptRow);
+    }
+
+    this.orderView.setReserved(0, 0);
+  }
+
+  /**
+   * Releases the persisted row when the focus leaves it. A focus that moves to another element says
+   * so in the event; with no such element the focus either went nowhere, or the window lost it while
+   * the document still names the element as active, and then the row stays.
+   *
+   * @param {FocusEvent} event The `focusout` event of the persisted row.
+   */
+  #onFocusOut = (event: FocusEvent) => {
+    const keptRow = this.#keptRow;
+
+    if (keptRow === null || !this.#keptOutOfBand) {
+      return;
+    }
+
+    const nextTarget = event.relatedTarget as Node | null;
+    const staysInRow = nextTarget === null ? this.#findFocusedRow() === keptRow : keptRow.contains(nextTarget);
+
+    if (!staysInRow) {
+      this.#releaseKeptRow();
+    }
+  };
 
   /**
    * Gives the focus back to an element the rotation detached and re-attached, on an engine that

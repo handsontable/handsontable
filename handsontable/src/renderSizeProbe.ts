@@ -120,13 +120,13 @@ export class RenderSizeProbe {
 
     const heightFn = borderBoxSizing ? outerHeight : innerHeight;
     const borderCompensation = borderBoxSizing ? 0 : 1;
-    let renderedRowIndex = TBODY.childNodes.length;
+    let renderedRowIndex = wtTable.getBandRowsCount();
 
     while (renderedRowIndex) {
       renderedRowIndex -= 1;
 
       const sourceRowIndex = rowFilter.renderedToSource(renderedRowIndex);
-      const currentTr = TBODY.childNodes[renderedRowIndex] as HTMLTableRowElement;
+      const currentTr = wtTable.getBandRow(renderedRowIndex) as HTMLTableRowElement;
       const rowHeader = currentTr.querySelector('th');
       let rowCurrentHeight;
 

@@ -2693,3 +2693,26 @@ Two rules:
 
 When the window owns an axis, its `scroll` listener is still re-added on a rebind; that one fires only
 when the page scrolls, which is the grid's own scroll there.
+
+## The focused row is never reused (prototype)
+
+The row whose `tr` holds the deep active element in the MASTER table is kept by `RowsRenderer`
+(`render/rows.ts`, plan in `render/persistedRow.ts`): the other rows are added and removed around it, so its
+`tr` is never given to another row and never detached. While its source row is outside the rendered band the
+`tr` stays in the TBODY as the first child (row above the band) or the last child (row below), with the
+`htPersistedRow` class. Five rules:
+
+- **A TBODY child index is not a band index.** Read rows through `Table#getBandRow(i)` and
+  `Table#getBandRowsCount()`; `getCoords` maps the persisted `tr` to its source row. `OrderView#setReserved()`
+  keeps the row out of the view's count.
+- **The persisted row is out of flow, not hidden.** The stylesheet makes it an absolutely positioned 1px box
+  outside the band (`bottom: 100%` or `top: 100%` of the spreader), so it adds no height and stays in the
+  accessibility tree. Never give it `display: none`, `hidden`, or `aria-hidden`.
+- **First and last row rules skip it.** They use `nth-child(1 of :where(:not(.htPersistedRow)))` and the
+  `nth-last-child` twin, in `_base.scss` and `css/walkontable.scss`. A new `tr:first-child` or `tr:last-child`
+  rule on body rows must do the same.
+- **It is released on `focusout`**, or on the next render when the focus is no longer in it. Its content is not
+  repainted while it is outside the band.
+- **Clones keep the old behavior**: a focused cell in a clone is recycled in place and refocused.
+
+Pinned by `test/unit/renderer/persistedRow.unit.ts` and `test/unit/renderer/focusedRowKeeping.unit.ts`.

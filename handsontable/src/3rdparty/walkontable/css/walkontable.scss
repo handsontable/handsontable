@@ -150,9 +150,28 @@
   border-inline-start: 1px solid #ccc;
 }
 
-.handsontable tr:first-child th,
-.handsontable tr:first-child td {
+/* The first row is counted without `tr.htPersistedRow` (see the rule at the end of this block). */
+.handsontable tr:nth-child(1 of :where(:not(.htPersistedRow))) th,
+.handsontable tr:nth-child(1 of :where(:not(.htPersistedRow))) td {
   border-top: 1px solid #ccc;
+}
+
+/* A row kept in the TBODY while its source row is outside the rendered band, because it holds the
+   browser focus. Mirrors the rule in `src/styles/base/_base.scss`; keep the two in sync. */
+.handsontable table.htCore > tbody > tr.htPersistedRow {
+  position: absolute;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.handsontable table.htCore > tbody > tr.htPersistedRow:first-child {
+  bottom: 100%;
+}
+
+.handsontable table.htCore > tbody > tr.htPersistedRow:last-child {
+  top: 100%;
 }
 
 /* Row axis border ownership (DEV-2786), the twin of #6673 above: a head row's `th` keeps its
@@ -160,8 +179,8 @@
    Per-table, because every overlay clone carries its own `thead` and only the ones rendering the head
    row have a non-empty one — the bottom clones' first row keeps its border, which is the
    bottom-freeze seam. `innerBorderTop` / `innerBorderBottom` / `emptyRows` drive no geometry. */
-.handsontable thead:not(:empty) + tbody > tr:first-child > th,
-.handsontable thead:not(:empty) + tbody > tr:first-child > td {
+.handsontable thead:not(:empty) + tbody > tr:nth-child(1 of :where(:not(.htPersistedRow))) > th,
+.handsontable thead:not(:empty) + tbody > tr:nth-child(1 of :where(:not(.htPersistedRow))) > td {
   border-top-width: 0;
 }
 

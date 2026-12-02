@@ -15,6 +15,7 @@ interface SelectionsContainer {
   [Symbol.iterator](): Iterator<Selection>;
 }
 import { isHTMLElement } from '../../../../helpers/dom/element';
+import { PERSISTED_ROW_CLASSNAME } from '../render/persistedRow';
 import { SelectionScanner } from './scanner';
 import type { CellScanResult } from './scanner';
 import {
@@ -555,7 +556,8 @@ export class SelectionManager {
 
     const previousRow = row.previousElementSibling;
 
-    if (previousRow === null || previousRow.nodeName !== 'TR') {
+    if (previousRow === null || previousRow.nodeName !== 'TR' ||
+        previousRow.classList.contains(PERSISTED_ROW_CLASSNAME)) {
       return;
     }
 

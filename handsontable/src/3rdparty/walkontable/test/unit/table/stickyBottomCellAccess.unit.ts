@@ -87,6 +87,7 @@ describe('Table#getCell on the bottom clones between a change of the data and th
       isColumnBeforeRenderedColumns: () => false,
       isColumnAfterRenderedColumns: () => false,
       getRow: (row: number) => call(cellAccess, 'getRow', self, row),
+      getBandRow: (renderedRow: number) => (renderedRow < 0 ? undefined : tbody.childNodes[renderedRow]),
     };
 
     return self;
