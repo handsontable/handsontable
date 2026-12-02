@@ -1281,8 +1281,9 @@ const _cellsThisSatisfies = {
     return { readOnly: rowCount > row && col !== '' && column >= 0 };
   },
 } satisfies Handsontable.GridSettings;
-// A settings object with no contextual type infers `this` from the object literal itself, so it
-// still needs an explicit `this: CellProperties` (or a typed object) to reach the cell properties.
+// Control, true before and after the `this` type: a settings object with no contextual type infers
+// `this` from the object literal itself, so it needs an explicit `this: CellProperties` (or a typed
+// object) to reach the cell properties.
 const _cellsThisUntypedLiteral = {
   cells(row: number) {
     // @ts-expect-error `instance` is not a member of the untyped settings literal.
@@ -1290,7 +1291,6 @@ const _cellsThisUntypedLiteral = {
   },
 };
 const _cellsThisExplicit: Handsontable.GridSettings = {
-  ..._cellsThisUntypedLiteral,
   cells(this: CellProperties, row: number) {
     return { readOnly: this.visualRow === row };
   },
@@ -1312,6 +1312,25 @@ const _cellsThisInstanceOnly: Handsontable.GridSettings = {
 const _cellsArrow: Handsontable.GridSettings = {
   cells: row => ({ readOnly: row === 0 }),
 };
+// A function expression and a `cells` function passed to `updateSettings()` get the same `this`.
+const _cellsThisFunctionExpression: Handsontable.GridSettings = {
+  // eslint-disable-next-line object-shorthand -- the function expression form is the one under test.
+  cells: function(row) {
+    // @ts-expect-error `this.visualRow` is a number, not a string.
+    const visualRow: string = this.visualRow;
+
+    return { readOnly: visualRow === String(row) };
+  },
+};
+
+hot.updateSettings({
+  cells(row) {
+    // @ts-expect-error `this.visualRow` is a number, not a string.
+    const visualRow: string = this.visualRow;
+
+    return { readOnly: visualRow === String(row) };
+  },
+});
 
 // Reading `cells` back from `getCellMeta()` and calling it as a method still compiles, because
 // `getCellMeta()` returns `CellProperties`.
@@ -1352,7 +1371,7 @@ if (typeof _settingsForCellsThis.cells === 'function') {
 }
 
 // A value typed `CellMeta` has no `row` or `instance`, so it is not a valid `this` either.
-declare const _cellMetaForCellsThis: Handsontable.CellMeta;
+const _cellMetaForCellsThis: Handsontable.CellMeta = hot.getCellMeta(0, 0);
 
 if (typeof _cellMetaForCellsThis.cells === 'function') {
   // @ts-expect-error `this` would be `CellMeta`, not `CellProperties`.
@@ -1394,8 +1413,9 @@ const _sourceThisSatisfies = [{
     callback([query, rowCount, col]);
   },
 }] satisfies Handsontable.ColumnSettings[];
-// A column object with no contextual type infers `this` from the object literal itself, so it still
-// needs an explicit `this: CellProperties` (or an annotated array) to reach the cell properties.
+// Control, true before and after the `this` type: a column object with no contextual type infers
+// `this` from the object literal itself, so it needs an explicit `this: CellProperties` (or an
+// annotated array) to reach the cell properties.
 const _sourceThisUntypedLiteral = [{
   type: 'autocomplete',
   source(query: string, callback: (items: unknown[]) => void) {
@@ -1404,12 +1424,24 @@ const _sourceThisUntypedLiteral = [{
   },
 }];
 const _sourceThisExplicit: Handsontable.GridSettings = {
-  columns: _sourceThisUntypedLiteral.map(column => ({
-    ...column,
+  columns: [{
+    type: 'autocomplete',
     source(this: CellProperties, query: string, callback: (items: unknown[]) => void) {
       callback([query, this.visualRow]);
     },
-  })),
+  }],
+};
+// A `source` method returned by a `columns` function gets the same `this`.
+const _sourceThisInColumnsFunction: Handsontable.GridSettings = {
+  columns: () => ({
+    type: 'autocomplete',
+    source(query, callback) {
+      // @ts-expect-error `this.visualRow` is a number, not a string.
+      const visualRow: string = this.visualRow;
+
+      callback([query, visualRow]);
+    },
+  }),
 };
 // A `source` function that declares a `this` the cell properties object does not satisfy is rejected.
 const _sourceThisIncompatible: Handsontable.ColumnSettings = {
@@ -1421,7 +1453,13 @@ const _sourceThisIncompatible: Handsontable.ColumnSettings = {
 // A hand-typed `this` must accept every `CellProperties` value: `prop` is `string | number`.
 const _sourceThisNarrowProp: Handsontable.ColumnSettings = {
   // @ts-expect-error `prop: string` is narrower than `CellProperties['prop']`.
-  source(this: { visualRow: number; prop: string }, query, callback) {
+  source(this: { visualRow: number; prop: string }, query: string, callback: (items: unknown[]) => void) {
+    callback([query, this.visualRow, this.prop]);
+  },
+};
+// The same hand-typed `this` with `prop: string | number` compiles.
+const _sourceThisWideProp: Handsontable.ColumnSettings = {
+  source(this: { visualRow: number; prop: string | number }, query: string, callback: (items: unknown[]) => void) {
     callback([query, this.visualRow, this.prop]);
   },
 };
@@ -1465,7 +1503,7 @@ if (typeof _gridForSourceThis.source === 'function') {
 }
 
 // A value typed `CellMeta` has no `row` or `instance`, so it is not a valid `this` either.
-declare const _cellMetaForSourceThis: Handsontable.CellMeta;
+const _cellMetaForSourceThis: Handsontable.CellMeta = hot.getCellMeta(0, 0);
 
 if (typeof _cellMetaForSourceThis.source === 'function') {
   // @ts-expect-error `this` would be `CellMeta`, not `CellProperties`.

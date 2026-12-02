@@ -203,10 +203,14 @@ export interface GridSettings {
   rowId?: RowIdSetting;
   columns?: ColumnSettings[] | ((column: number) => ColumnSettings);
   cell?: object[];
-  // Handsontable calls a `cells` function with the cell properties object as `this`.
+  /**
+   * Handsontable calls a `cells` function with the cell properties object as `this`.
+   */
   cells?: (this: CellProperties, row: number, column: number, prop: string | number) => object;
   applyCellsToDataReads?: boolean;
-  // Handsontable calls a `source` function with the cell properties object as `this`.
+  /**
+   * Handsontable calls a `source` function with the cell properties object as `this`.
+   */
   source?: unknown[] | ((this: CellProperties, query: string, callback: (items: unknown[]) => void) => void);
   /**
    * How an `autocomplete` or `dropdown` cell labels a `source` entry whose `value` is an object:
