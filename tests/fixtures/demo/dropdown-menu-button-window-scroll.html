@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Column menu button on a header the window cuts</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme, bundle, and direction come from the query params, mapped through fixed allowlists to
+    // LITERALS so a crafted param can never be reflected into the document. An ABSENT param keeps
+    // the default (main / plain UMD / ltr); an unknown value THROWS instead of falling back.
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+    window.htDir = ({ ltr: 'ltr', rtl: 'rtl' })[htParams.get('dir') ?? 'ltr'];
+    if (!window.htDir) {
+      throw new Error('Unknown ?dir= value: ' + JSON.stringify(htParams.get('dir')));
+    }
+    document.documentElement.dir = window.htDir;
+  </script>
+  <style>
+    body { font-family: sans-serif; margin: 0; }
+    /* A page wider and taller than the viewport, so the WINDOW owns both axes of the grid and a column
+       header can sit partly outside the viewport at its inline-start or inline-end edge. */
+    .page { margin-inline-start: 1500px; width: 3000px; padding-bottom: 2000px; }
+  </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <div class="page">
+    <div id="grid" data-testid="grid"></div>
+  </div>
+
+  <script>
+    // The closing tag is split so the HTML parser does not end THIS script block.
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    const container = document.querySelector('[data-testid="grid"]');
+
+    container.className = `ht-theme-${window.htTheme}`;
+
+    // No `width` and no `height`, so the window scrolls the grid. No row headers: their clone is pinned
+    // to the viewport's inline-start edge and would cover a column header cut there.
+    window.hot = new Handsontable(container, {
+      data: Handsontable.helper.createSpreadsheetData(60, 20),
+      colHeaders: true,
+      colWidths: 120,
+      dropdownMenu: true,
+      layoutDirection: window.htDir,
+      licenseKey: window.htTestLicenseKey,
+    });
+
+    // Open on the grid's first columns, so the first headers are fully visible before a test cuts one.
+    container.scrollIntoView({ block: 'start', inline: 'start' });
+  </script>
+</body>
+</html>

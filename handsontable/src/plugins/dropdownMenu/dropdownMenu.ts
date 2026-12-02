@@ -195,7 +195,9 @@ export class DropdownMenu extends BasePlugin {
    */
   menu: Menu | null = null;
   /**
-   * Flag which determines if the button that opens the menu was clicked.
+   * Whether the `mousedown` the grid is handling landed on the button that opens the menu. Set in
+   * `beforeOnCellMouseDown` and cleared in `afterOnCellMouseDown`, so it covers the selection that press
+   * makes and nothing after it: that selection does not scroll the grid or the browser window.
    *
    * @type {boolean}
    */
@@ -233,6 +235,8 @@ export class DropdownMenu extends BasePlugin {
     }
 
     this.addHook('beforeOnCellMouseDown', this.#onBeforeOnCellMouseDown);
+    this.addHook('afterSelection', this.#onAfterSelection);
+    this.addHook('afterOnCellMouseDown', this.#onAfterOnCellMouseDown);
     this.addHook('beforeViewportScrollHorizontally', this.#onBeforeViewportScrollHorizontally);
     this.addHook('beforeDialogShow', () => this.close());
 
@@ -348,6 +352,7 @@ export class DropdownMenu extends BasePlugin {
     }
 
     this.unregisterShortcuts();
+    this.#isButtonClicked = false;
     super.disablePlugin();
   }
 
@@ -528,6 +533,7 @@ export class DropdownMenu extends BasePlugin {
    */
   registerEvents() {
     this.eventManager.addEventListener(this.hot.rootElement, 'click', event => this.#onTableClick(event));
+    this.eventManager.addEventListener(this.hot.rootDocument, 'mouseup', this.#onDocumentMouseUp);
   }
 
   /**
@@ -875,16 +881,54 @@ export class DropdownMenu extends BasePlugin {
   };
 
   /**
-   * Hook sets the internal flag to `true` when the button is clicked.
+   * Blocks the viewport scroll of a selection made while the button is pressed. The press selects
+   * the column, and its scroll strategy then scrolls the grid AND the browser window to the header
+   * (`scrollViewportThenWindow()`). `beforeViewportScrollHorizontally` vetoes the grid step only, so a
+   * header the window cut moved the window before `mouseup`, the button left the pointer, and the
+   * click that should open the menu landed beside it.
+   *
+   * @param {number} fromRow Selection start row visual index.
+   * @param {number} fromColumn Selection start column visual index.
+   * @param {number} toRow Selection end row visual index.
+   * @param {number} toColumn Selection end column visual index.
+   * @param {object} preventScrolling Object with `value` property. If `true`, the viewport scroll will be prevented.
+   */
+  #onAfterSelection = (
+    fromRow: number, fromColumn: number, toRow: number, toColumn: number,
+    preventScrolling: { value: boolean }
+  ) => {
+    if (this.#isButtonClicked) {
+      preventScrolling.value = true;
+    }
+  };
+
+  /**
+   * Hook sets the internal flag when the press lands on the button, and clears it for any other
+   * press.
    *
    * @param {MouseEvent} event The mouse event object.
    */
   #onBeforeOnCellMouseDown = (event: MouseEvent) => {
     // By ancestor, not by the target's own class: the button hosts a real icon element whose
     // markup a theme `icons` renderer may extend, and the press may then target that markup.
-    if (eventTargetEl(event)!.closest(`.${BUTTON_CLASS_NAME}`) !== null) {
-      this.#isButtonClicked = true;
-    }
+    this.#isButtonClicked = eventTargetEl(event)!.closest(`.${BUTTON_CLASS_NAME}`) !== null;
+  };
+
+  /**
+   * Hook clears the internal flag once the grid has handled the press, so a drag that starts on the
+   * button, or a selection made after it, scrolls as usual.
+   */
+  #onAfterOnCellMouseDown = () => {
+    this.#isButtonClicked = false;
+  };
+
+  /**
+   * Clears the internal flag when a press ends anywhere on the page. A fallback for a press whose
+   * `afterOnCellMouseDown` did not run (a `beforeOnCellMouseDown` listener stopped it): a flag left
+   * set would block the scroll of every later selection, keyboard included.
+   */
+  #onDocumentMouseUp = () => {
+    this.#isButtonClicked = false;
   };
 
   /**

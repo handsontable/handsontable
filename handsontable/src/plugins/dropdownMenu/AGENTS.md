@@ -39,6 +39,34 @@ Pinned by `tests/e2e/menu-unresolved-key-warning.spec.ts` and `utils/menu/__test
 
 Opening the column menu selects the whole column, so the focus returns to the first cell of that column, not to the cell the shortcut was pressed on. The refocus runs before `afterDropdownMenuHide`, so a hook listener finds the focus on that cell. Rule and limits: `../../utils/menu/AGENTS.md`, "Closing a menu returns the browser focus to the grid".
 
+## A press on the button blocks the selection's whole scroll, and only for the length of the press
+
+The button opens the menu on `click`, but the `mousedown` before it selects the column, and the column
+header scroll strategy then scrolls the grid AND the browser window to the header
+(`scrollViewportThenWindow()` in `core/viewportScroll/utils.ts`). `#onBeforeViewportScrollHorizontally`
+vetoes the grid step only (issue 10724); the window step (`scrollWindowToCell()`) runs outside that hook. On
+a page the window scrolls, a header the viewport cut was scrolled into view before `mouseup`, the button
+left the pointer, and the click landed on the header's wrapper, so `#onTableClick` found no button and the
+first press opened nothing. `#onAfterSelection` therefore sets `preventScrolling.value` for the selection
+that press makes, which skips the scroll strategy entirely. On a window-scrolled grid only the horizontal
+cut is reachable: the column headers stick to the top of the viewport.
+
+- **`#isButtonClicked` covers the `mousedown` handling only.** `#onBeforeOnCellMouseDown` sets it for a press
+  on the button and clears it for any other; `#onAfterOnCellMouseDown` clears it once the press's selection is
+  made. A drag that starts on the button therefore extends the selection and scrolls as usual. A
+  `mouseup` listener on `rootDocument` (`#onDocumentMouseUp`, `registerEvents()`) and `disablePlugin()`
+  clear it too, as a fallback for a press whose `afterOnCellMouseDown` never ran. Tied to
+  `preventScrolling`, a flag left set would block the scroll of every later selection, keyboard included.
+  `#onTableClick` never reads the flag, so clearing it before `click` is safe.
+- **Do not move the fix into `scrollViewportThenWindow()`** by dropping the window step when the viewport
+  hook vetoes: that changes what a `null` from `beforeViewportScrollHorizontally` means for every listener.
+- Other header buttons (CollapsibleColumns, the checkbox header, row selection, NestedRows) claim the press
+  (`isImmediatePropagationEnabled = false`, or `stopImmediatePropagation()` in NestedRows) and act on
+  release through `armPressRelease()`, so they select nothing and never had this defect. DropdownMenu keeps its selecting `mousedown` because opening the menu selects the column.
+
+Pinned by `tests/e2e/dropdown-menu-button-window-scroll.spec.ts` (real pointer presses on a header cut at
+either edge, in both directions, the press released off the button, and the drag from the button).
+
 ## Where to look next
 
 - Full ContextMenu vs Column Menu comparison: `handsontable/src/plugins/contextMenu/AGENTS.md`.
