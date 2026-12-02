@@ -2,13 +2,20 @@
   "popup": "multiselect-list",
   "theme": "main",
   "implementation": "handsontable/src/editors/multiSelectEditor/controllers/positioning.ts and dropdownController.ts, anchored at the cell",
+  "config": {
+    "offsets": {},
+    "prefers": {
+      "block": "below",
+      "inline": "start-aligned"
+    }
+  },
   "notes": [
     "The vertical flip measures the room above and below the cell against `clientHeight` (`getVerticalRoom`). The horizontal flip measures it against the grid's workspace (`hot.view.getWorkspaceWidth()`), or against the viewport when the window scrolls the grid horizontally (`isHorizontallyScrollableByWindow()`), so at the viewport's inline edges the list does not flip and runs past the viewport.",
     "The horizontal flip copies the HandsontableEditor rule and writes `position: fixed`, `top`, and `left` or `right` on the list's wrapper (`written`); the vertical flip writes `position: absolute`, `top: auto`, and `bottom` on the list itself (`listWritten`).",
     "Not clamped on either axis."
   ],
   "recordedFrom": {
-    "commit": "7482f70f1d",
+    "commit": "2ea311ac7c",
     "handsontable": "19.0.0"
   },
   "scenarios": [
@@ -64,6 +71,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -75,6 +86,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -158,6 +173,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -169,6 +188,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -252,6 +275,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -263,6 +290,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -346,6 +377,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -357,6 +392,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -440,6 +479,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -451,6 +494,10 @@
             "width": 240,
             "height": 120
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -534,6 +581,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -545,6 +596,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -628,6 +683,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -639,6 +698,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -722,6 +785,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -733,6 +800,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -816,6 +887,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -827,6 +902,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -910,6 +989,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -921,6 +1004,10 @@
             "width": 240,
             "height": 120
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -1004,6 +1091,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -1015,6 +1106,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -1098,6 +1193,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -1109,6 +1208,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -1192,6 +1295,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -1203,6 +1310,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -1286,6 +1397,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -1297,6 +1412,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -1380,6 +1499,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -1391,6 +1514,10 @@
             "width": 240,
             "height": 120
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -1474,6 +1601,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -1485,6 +1616,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -1568,6 +1703,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -1579,6 +1718,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -1662,6 +1805,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -1673,6 +1820,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -1756,6 +1907,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -1767,6 +1922,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {
@@ -1850,6 +2009,10 @@
             "start": 449,
             "width": 101,
             "height": 30
+          },
+          "holderScroll": {
+            "top": 0,
+            "left": 0
           }
         },
         "containingBlock": {
@@ -1861,6 +2024,10 @@
             "width": 240,
             "height": 120
           }
+        },
+        "popupSize": {
+          "width": 232.88,
+          "height": 357
         }
       },
       "result": {

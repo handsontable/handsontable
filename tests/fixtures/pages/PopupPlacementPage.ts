@@ -18,6 +18,9 @@ export const POPUP_IDS = [
   'autocomplete-list-last-column',
   'dropdown-list-last-column',
   'multiselect-list-last-column',
+  'autocomplete-list-holder-end',
+  'dropdown-list-holder-end',
+  'multiselect-list-holder-end',
   'comment-editor',
   'filters-condition-list',
 ] as const;
@@ -109,9 +112,10 @@ export interface Written {
  * What one placement of a popup read and where the popup landed. `reads` holds the inputs of today's
  * placement code that the page can read: the viewport's inner and client sizes, the window's scroll, the
  * three directions, the anchor, the grid's workspace and root, the grid's own workspace width and window
- * scroll flags, the edited cell's rect for an editor's list, and the containing block the written style is
- * measured from. The constants the code adds (offsets, margins) and the reads no element exposes (a
- * pointer's coordinates past the anchor's point) are named in each fixture's `notes`. `result` holds the
+ * scroll flags, the edited cell's rect for an editor's list, the holder's scroll, and the containing block the
+ * written style is measured from. The constants the code adds (offsets, margins) are in each fixture's
+ * `config`, and the reads no element exposes (a pointer's coordinates past the anchor's point) are named in
+ * its `notes`. `result` holds the
  * popup's box, the inline style the placement wrote, and its relation to the anchor.
  */
 export interface Observation {
@@ -122,13 +126,14 @@ export interface Observation {
     anchor: Rect;
     workspace: Rect;
     // The grid's root wrapper, `hot.view.getWorkspaceWidth()`, whether the window scrolls the grid on each axis
-    // (`hot.view.isHorizontallyScrollableByWindow()` and its vertical twin), and, for an editor's list, the
-    // editor's `getEditedCellRect()`: what the lists' flips are computed from.
+    // (`hot.view.isHorizontallyScrollableByWindow()` and its vertical twin), for an editor's list the editor's
+    // `getEditedCellRect()`, and the holder's own scroll: what the lists' flips are computed from.
     grid: {
       root: Rect;
       workspaceWidth: number;
       scrollableByWindow: { horizontal: boolean; vertical: boolean };
       editedCellRect: { top: number; start: number; width: number; height: number } | null;
+      holderScroll: { top: number; left: number };
     };
     // The box `written` is measured from: the viewport's client box for a fixed popup; for an absolutely
     // positioned one, the padding box of its nearest positioned ancestor, or the initial containing block
@@ -159,10 +164,12 @@ type PopupRef = { selector: string; writtenOn?: 'parent' } | { activeEditorList:
 
 /**
  * The grid a popup needs: `cells` for the menus, the lists and the comment editor, `sheets` for the sheets
- * bar, `<editor>-end` for the `cells` grid with that list editor in its last column too, and `filters` for
- * the `cells` grid whose column menu holds the condition filter.
+ * bar, `<editor>-end` for the `cells` grid with that list editor in its last column too, `filters` for
+ * the `cells` grid whose column menu holds the condition filter, and `<editor>-holder` for a smaller grid
+ * that scrolls its own holder, with that list editor in its last column.
  */
-export type Surface = 'cells' | 'sheets' | 'autocomplete-end' | 'dropdown-end' | 'multiselect-end' | 'filters';
+export type Surface = 'cells' | 'sheets' | 'autocomplete-end' | 'dropdown-end' | 'multiselect-end' | 'filters'
+  | 'autocomplete-holder' | 'dropdown-holder' | 'multiselect-holder';
 
 interface PopupSetup {
   surface: Surface;
@@ -177,6 +184,8 @@ const SHEETS_CHEVRON = '.ht-sheets-bar__tab--active .ht-sheets-bar__tab-chevron'
 const SHEETS_ALL = '.ht-sheets-bar__all';
 const ANCHOR_ROW = 6;
 const LAST_COLUMN = 8;
+// The last cell of the `<editor>-holder` grid, which `goto()` scrolls to the holder's block end and inline end.
+const HOLDER_LAST_CELL: [number, number] = [59, 29];
 // The header buttons of the top overlay, in column order in both directions; the column menu opens from column 6's.
 const COLUMN_MENU_BUTTON = '[data-testid="grid"] .ht_clone_top .changeType';
 // The column menu opens from the icon inside the button, not the button's box (`DropdownMenu#getButtonRect`).
@@ -260,6 +269,24 @@ export const POPUP_SETUP: Record<PopupId, PopupSetup> = {
     measureAnchor: { cell: [ANCHOR_ROW, LAST_COLUMN] },
     popup: { selector: '.ht-multi-select-editor', writtenOn: 'parent' },
   },
+  'autocomplete-list-holder-end': {
+    surface: 'autocomplete-holder',
+    placeAnchor: { cell: HOLDER_LAST_CELL },
+    measureAnchor: { cell: HOLDER_LAST_CELL },
+    popup: { activeEditorList: true },
+  },
+  'dropdown-list-holder-end': {
+    surface: 'dropdown-holder',
+    placeAnchor: { cell: HOLDER_LAST_CELL },
+    measureAnchor: { cell: HOLDER_LAST_CELL },
+    popup: { activeEditorList: true },
+  },
+  'multiselect-list-holder-end': {
+    surface: 'multiselect-holder',
+    placeAnchor: { cell: HOLDER_LAST_CELL },
+    measureAnchor: { cell: HOLDER_LAST_CELL },
+    popup: { selector: '.ht-multi-select-editor', writtenOn: 'parent' },
+  },
   'comment-editor': {
     surface: 'cells',
     placeAnchor: { cell: [ANCHOR_ROW, 5] },
@@ -280,8 +307,8 @@ export const POPUP_SETUP: Record<PopupId, PopupSetup> = {
 // A submenu sits a parent menu's padding and border (9px on the main theme, 12px on horizon) off its parent row,
 // so alignment allows 20px. The column menu hangs 3.5 to 4px below the icon in its header button.
 // The popups that open on the selected cell: the editors' lists and the keyboard-opened context menu.
-const SELECTED_FIRST: PopupId[] = POPUP_IDS.filter(id => /-list(-last-column)?$/.test(id) && id !== 'filters-condition-list'
-  || id === 'context-menu-keyboard');
+const SELECTED_FIRST: PopupId[] = POPUP_IDS.filter(id => /-list(-last-column|-holder-end)?$/.test(id)
+  && id !== 'filters-condition-list' || id === 'context-menu-keyboard');
 const TOUCH = 8;
 const ALIGN = 20;
 // In the `cramped` spot a clamp decides where the popup lands, so the viewport's edges name the relation first:
@@ -417,6 +444,31 @@ export class PopupPlacementPage {
     }
 
     await expect(this.grid.locator('.ht_master tbody td').first()).toBeVisible();
+
+    if (surface.endsWith('-holder')) {
+      await this.scrollHolderToEnd();
+    }
+  }
+
+  /**
+   * Scrolls the grid's own holder to its block end and inline end, and waits until the last cell is drawn
+   * there, fully visible.
+   */
+  async scrollHolderToEnd(): Promise<void> {
+    const [row, col] = HOLDER_LAST_CELL;
+
+    await this.page.evaluate(([r, c]) => window.hot.scrollViewportTo({
+      row: r, col: c, verticalSnap: 'bottom', horizontalSnap: 'end',
+    }), [row, col]);
+    await expect.poll(() => this.page.evaluate(([r, c]) => {
+      const view = (window.hot as unknown as { view: {
+        getLastFullyVisibleRow(): number;
+        getLastFullyVisibleColumn(): number;
+      } }).view;
+
+      return window.hot.getCell(r, c) !== null && view.getLastFullyVisibleRow() === r
+        && view.getLastFullyVisibleColumn() === c;
+    }, [row, col])).toBe(true);
   }
 
   /**
@@ -751,6 +803,7 @@ export class PopupPlacementPage {
             editedCellRect: cellRect && {
               top: cellRect.top, start: cellRect.start, width: cellRect.width, height: cellRect.height,
             },
+            holderScroll: { top: holder.scrollTop, left: holder.scrollLeft },
           },
           containingBlock,
         },

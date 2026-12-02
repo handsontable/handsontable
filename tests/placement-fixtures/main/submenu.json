@@ -2,11 +2,18 @@
   "popup": "submenu",
   "theme": "main",
   "implementation": "handsontable/src/utils/menu/menu/menu.ts (Menu#openSubMenu) with Positioner, anchored at the parent row",
+  "config": {
+    "offsets": {},
+    "prefers": {
+      "block": "top-aligned",
+      "inline": "end"
+    }
+  },
   "notes": [
     "Offsets are not applied; the submenu is moved by the parent menu's padding and border instead."
   ],
   "recordedFrom": {
-    "commit": "7482f70f1d",
+    "commit": "2ea311ac7c",
     "handsontable": "19.0.0"
   },
   "scenarios": [
@@ -57,7 +64,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -68,6 +79,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -139,7 +154,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -150,6 +169,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -221,7 +244,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -232,6 +259,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -303,7 +334,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -314,6 +349,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -385,7 +424,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -396,6 +439,10 @@
             "width": 240,
             "height": 120
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -467,7 +514,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -478,6 +529,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -549,7 +604,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -560,6 +619,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -631,7 +694,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -642,6 +709,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -713,7 +784,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -724,6 +799,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -795,7 +874,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -806,6 +889,10 @@
             "width": 240,
             "height": 120
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -877,7 +964,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -888,6 +979,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -959,7 +1054,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -970,6 +1069,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -1041,7 +1144,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -1052,6 +1159,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -1123,7 +1234,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -1134,6 +1249,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -1205,7 +1324,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -1216,6 +1339,10 @@
             "width": 240,
             "height": 120
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -1287,7 +1414,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -1298,6 +1429,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -1369,7 +1504,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -1380,6 +1519,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -1451,7 +1594,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -1462,6 +1609,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -1533,7 +1684,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -1544,6 +1699,10 @@
             "width": 1280,
             "height": 720
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {
@@ -1615,7 +1774,11 @@
             "horizontal": false,
             "vertical": false
           },
-          "editedCellRect": null
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          }
         },
         "containingBlock": {
           "element": "initial",
@@ -1626,6 +1789,10 @@
             "width": 240,
             "height": 120
           }
+        },
+        "popupSize": {
+          "width": 217,
+          "height": 222
         }
       },
       "result": {

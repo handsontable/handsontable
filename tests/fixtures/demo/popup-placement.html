@@ -25,6 +25,9 @@
       'dropdown-end': 'dropdown-end',
       'multiselect-end': 'multiselect-end',
       filters: 'filters',
+      'autocomplete-holder': 'autocomplete-holder',
+      'dropdown-holder': 'dropdown-holder',
+      'multiselect-holder': 'multiselect-holder',
     });
 
     const htPick = (map, name, fallback) => {
@@ -47,6 +50,8 @@
     // comment editor; `sheets` builds a grid with the sheets bar, whose tab and all-sheets menus hang from it.
     // `<editor>-end` builds the `cells` grid with that list editor in its last column too, at the inline end of
     // the grid's workspace, where the list has no room toward the inline end and opens toward the inline start.
+    // `<editor>-holder` builds a smaller grid that scrolls its own holder on both axes, with that list editor in
+    // its last column, so the list's cell can sit at the workspace's inline end and block end.
     window.htSurface = htPick(htSurfaces, 'surface', 'cells');
     document.documentElement.setAttribute('dir', window.htDocDirection);
   </script>
@@ -100,6 +105,25 @@
             sheets: Array.from({ length: 3 }, (_, index) => ({ name: `Sheet ${index + 1}`, data: sheetData(index) })),
             activeSheet: 1,
           },
+        });
+      } else if (window.htSurface.endsWith('-holder')) {
+        const holderList = window.htSurface.slice(0, -'-holder'.length);
+        const holderColumns = {
+          autocomplete: { type: 'autocomplete', source: choices, strict: false, trimDropdown: false },
+          dropdown: { type: 'dropdown', source: choices, trimDropdown: false },
+          multiselect: { type: 'multiSelect', source: choices },
+        };
+        const rows = 60;
+        const cols = 30;
+
+        // 60 rows of 30 columns in a 500 by 300px grid: the holder scrolls on both axes. The list's cells are
+        // empty, so opening the editor focuses an input no wider than its cell, which scrolls nothing.
+        window.hot = new Handsontable(container, {
+          ...shared,
+          width: 500,
+          height: 300,
+          data: Handsontable.helper.createSpreadsheetData(rows, cols).map(row => [...row.slice(0, cols - 1), '']),
+          columns: Array.from({ length: cols }, (_, col) => (col === cols - 1 ? holderColumns[holderList] : {})),
         });
       } else {
         const listColumns = {

@@ -720,18 +720,24 @@ text instead, `span.colHeader` matched with `getByText(label, { exact: true })`,
 `e2e/popup-placement.spec.ts` records where every popup opens today, and checks it against the record:
 the context menu (opened by the pointer and by Shift+F10), the column menu, the submenu, both sheets bar
 menus, the autocomplete, dropdown, and multi-select lists (also from the grid's last column, where they
-flip), the Filters condition list, and the comment editor. Each opens in four layouts (both directions,
+flip, and from the last cell of a grid that scrolls its own holder), the Filters condition list, and the
+comment editor. Each opens in four layouts (both directions,
 and a grid whose direction differs from the page's, both ways), with its anchor at five spots: four in
 the project's viewport, and `cramped`, the anchor centered in a 240 by 120px viewport where the popup fits
 on no side, so the code's clamps decide where it lands. The shared placement engine replays these files to
 prove it places every popup where today's code did, in both directions.
 
-- **One file per theme and popup:** `placement-fixtures/<theme>/<popup>.json`. A scenario holds what the
-  placement read (`reads`: the viewport, the window scroll, the three directions, the anchor, the grid's
-  workspace, the containing block the inline style is measured from, and `grid`: the root's box, the
-  workspace width the grid reports, whether the window scrolls it on each axis, and the edited cell's box
-  when an editor is open) and where the popup landed (`result`: its box, which is also the size the
-  placement had to fit, the inline style the code wrote, and its `relation` to the anchor). The
+- **One file per theme and popup:** `placement-fixtures/<theme>/<popup>.json`. The file holds the
+  popup's `config` (the constants its code adds and the side it prefers, as data; `IMPLEMENTATION` in the
+  spec is the source, and a recorded `config` that differs fails the check) and `recordedFrom.commit`, the
+  merge base with `develop`, which survives the squash merge. A scenario holds what the placement read
+  (`reads`: the viewport, the window scroll, the three directions, the anchor, the grid's workspace, the
+  containing block the inline style is measured from, `grid`: the root's box, the workspace width the grid
+  reports, whether the window scrolls it on each axis, the edited cell's box when an editor is open, and
+  the holder's scroll, and `popupSize`: the popup's box at the `open` spot of the same layout, where it
+  fits whole) and where the popup landed (`result`: its box, the inline style the code wrote, and its
+  `relation` to the anchor). Only the `cramped` spot shortens a popup; the check fails a popup whose box
+  at another spot differs from `popupSize` by more than 1px. The
   multi-select editor writes its position on a wrapper and its vertical flip on the list, so its
   scenarios hold both (`written`, `listWritten`). A spec test fails when a theme's folder holds a file
   for no popup, or lacks one.
@@ -756,7 +762,8 @@ prove it places every popup where today's code did, in both directions.
   `clientWidth` in every scenario, and the notes that set the two against each other describe the code;
   no scenario proves them.
 - **The anchor is placed by scrolling the window**, never by resizing (the `cramped` spot sets its own
-  viewport and the next spot restores the project's): the fixture
+  viewport and the next spot restores the project's; the holder lists scroll the grid's holder to its end
+  first, and the check asserts their cell still sits at the workspace's block end and inline end): the fixture
   (`fixtures/demo/popup-placement.html`) is a 4000 by 3000px page with the grid far from its inline start
   and top. Opening a dropdown or strict autocomplete editor on a cell with a value scrolls the window
   (its input takes the focus without `preventScroll`), so that anchor misses its spot. The scenario
