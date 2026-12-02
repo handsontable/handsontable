@@ -10311,6 +10311,10 @@ export default function Core(
    * When the cell has a finite [`maxLength`](@/api/options.md#maxlength), the returned function also
    * checks the length of the value, before it runs the validator that you configured.
    *
+   * A validator function can read the cell properties object through `this`. The type of the returned
+   * function declares no `this`, so call it with `call()` and the cell properties object:
+   * `validator.call(hot.getCellMeta(row, column), value, callback)`.
+   *
    * @memberof Core#
    * @function getCellValidator
    * @param {number|object} rowOrMeta Visual row index or cell meta object (see {@link Core#getCellMeta}).

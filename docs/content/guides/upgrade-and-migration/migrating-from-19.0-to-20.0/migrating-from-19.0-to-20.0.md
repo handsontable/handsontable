@@ -41,8 +41,9 @@ TypeScript offered no autocomplete for it. The function form of `validator` now 
 **Affects:** You use TypeScript, and your code stops compiling in one of these cases:
 
 - your validator declares a `this` type that the cell properties object does not satisfy (`TS2322`);
-- your code reads a validator back from the settings or the column settings and calls it without the cell properties
-  as `this` (`TS2684`).
+- your code reads a validator back from the settings, the column settings, or a value typed `CellMeta`, and calls it
+  without the cell properties as `this` (`TS2684`). `CellMeta` has no `row` or `instance`, so it does not count as the
+  cell properties.
 
 **Do:** Type `this` as `CellProperties`, or leave it out and let TypeScript infer it. Call a validator you read back
 with `call()` and the cell properties object. For more on typing `this`, see
@@ -92,6 +93,13 @@ if (typeof column.validator === 'function') {
 ::: details Details: A validator function gets `this` typed as `CellProperties`
 - A validator read back from [`getCellMeta()`](@/api/core.md#getcellmeta) and called as its method still compiles,
   because `getCellMeta()` returns `CellProperties`.
+- A hand-typed `this` must accept every value of `CellProperties`. For example,
+  `this: { visualRow: number; prop: string }` fails with `TS2322`, because `prop` in `CellProperties` is
+  `string | number`. Declare `this: CellProperties`, or widen `prop` to `string | number`.
+- [`getCellValidator()`](@/api/core.md#getcellvalidator) keeps its 19.0 type: the function it returns declares no
+  `this`, so calling it directly still compiles. A validator that reads `this` then gets no cell properties at runtime.
+  When the result is a function, call it with `call()` and the cell properties object from
+  `hot.getCellMeta(row, column)`.
 - A column object defined without a type still infers `this` from the object literal, so `this.row` fails with
   `TS2339` there, as in 19.0. Annotate the array as `ColumnSettings[]`, check it with `satisfies ColumnSettings[]`, or
   declare `this: CellProperties`. See

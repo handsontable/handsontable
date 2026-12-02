@@ -1128,6 +1128,29 @@ if (typeof _gridForValidatorThis.validator === 'function') {
   _gridForValidatorThis.validator('value', () => {});
 }
 
+// A value typed `CellMeta` has no `row` or `instance`, so it is not a valid `this` either.
+declare const _cellMetaForValidatorThis: Handsontable.CellMeta;
+
+if (typeof _cellMetaForValidatorThis.validator === 'function') {
+  // @ts-expect-error `this` would be `CellMeta`, not `CellProperties`.
+  _cellMetaForValidatorThis.validator('value', () => {});
+}
+
+// A hand-typed `this` must accept every `CellProperties` value: `prop` is `string | number`.
+const _validatorThisNarrowProp: Handsontable.ColumnSettings = {
+  // @ts-expect-error `prop: string` is narrower than `CellProperties['prop']`.
+  validator(this: { visualRow: number; prop: string }, value, callback) {
+    callback(this.visualRow >= 0 && this.prop !== '');
+  },
+};
+
+// `getCellValidator()` keeps its type: the function it returns declares no `this`.
+const _validatorFromGetCellValidator = _hotForValidatorThis.getCellValidator(0, 0);
+
+if (typeof _validatorFromGetCellValidator === 'function') {
+  _validatorFromGetCellValidator('value', () => {});
+}
+
 // === `handsontable` cell-type setting typing ===
 // `getValue` is a regular top-level grid setting (read by `Core#getValue`), usable both at the
 // instance level and inside the nested `handsontable` config of the `handsontable` cell type. Its
