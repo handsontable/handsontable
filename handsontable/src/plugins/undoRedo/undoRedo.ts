@@ -503,12 +503,12 @@ export class UndoRedo extends BasePlugin {
     gridContext?.addShortcuts([{
       keys: [['Control/Meta', 'z']],
       callback: () => {
-        this.undo();
+        this.hot._runHeavyUserAction(() => this.undo());
       },
     }, {
       keys: [['Control/Meta', 'y'], ['Control/Meta', 'Shift', 'z']],
       callback: () => {
-        this.redo();
+        this.hot._runHeavyUserAction(() => this.redo());
       },
     }], { ...config });
   }

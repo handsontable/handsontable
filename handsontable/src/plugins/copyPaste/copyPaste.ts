@@ -1313,8 +1313,36 @@ export class CopyPaste extends BasePlugin {
       return;
     }
 
+    const pastedRows = pastedData as unknown[][];
+    const writePastedData = () => this.#writePastedData(pastedRows, pastedSourceData, originalPastedData);
+
+    if (event instanceof PasteEvent) {
+      writePastedData();
+
+      return;
+    }
+
+    this.hot._runHeavyUserAction(writePastedData, {
+      cellCount: pastedRows.length * (pastedRows[0]?.length ?? 0),
+    });
+  }
+
+  /**
+   * Writes the pasted data into the grid, selects the pasted range, and runs the `afterPaste` hook.
+   * A paste the user makes runs it on hold when the grid or the pasted block is large; a paste made
+   * through the {@link CopyPaste#paste} method runs it at once.
+   *
+   * @param {Array[]} pastedData The pasted data, after the `beforePaste` hook.
+   * @param {*} pastedSourceData The source data read from the clipboard, if any.
+   * @param {*} originalPastedData A copy of the pasted data made before the `beforePaste` hook.
+   */
+  #writePastedData(pastedData: unknown[][], pastedSourceData: unknown, originalPastedData: unknown): void {
+    if (!this.hot) {
+      return;
+    }
+
     const [startRow, startColumn, endRow, endColumn] = this.populateValues({
-      plainData: pastedData as unknown[][],
+      plainData: pastedData,
       sourceData: pastedSourceData as unknown[][],
       originalPlainData: originalPastedData as unknown[][],
     });

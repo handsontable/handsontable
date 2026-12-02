@@ -433,6 +433,17 @@ export class Autofill extends BasePlugin {
    * @fires Hooks#afterAutofill
    */
   fillIn() {
+    return this.#fillIn(false);
+  }
+
+  /**
+   * Applies the fill values. A fill the user makes with the fill handle runs its write on hold when the
+   * grid or the filled range is large; the {@link Autofill#fillIn} method runs it at once.
+   *
+   * @param {boolean} asUserAction `true` when a gesture of the user ends in this fill.
+   * @returns {boolean} Reports if fill was applied.
+   */
+  #fillIn(asUserAction: boolean): boolean {
     if (this.hot.selection.highlight.getFill().isEmpty()) {
       return false;
     }
@@ -519,19 +530,33 @@ export class Autofill extends BasePlugin {
       fillData = this.#adjustFillDataForDirection(res, fillData, directionOfDrag, startRow, endRow, startCol, endCol);
       fillData = this.#applySourceDataExtension(fillData, selectionSourceData, startCoords, endCoords, directionOfDrag);
 
-      this.hot.populateFromArray(
-        startRow,
-        startCol,
-        fillData,
-        endRow,
-        endCol,
-        `${this.pluginName}.fill`,
-        undefined
-      );
+      const writeFillData = () => {
+        if (!this.hot) {
+          return;
+        }
 
-      this.setSelection(cornersOfSelectionAndDragAreas, sourceRange);
-      this.hot.runHooks('afterAutofill', fillData, sourceRange, targetRange, directionOfDrag);
-      this.hot.render();
+        this.hot.populateFromArray(
+          startRow,
+          startCol,
+          fillData,
+          endRow,
+          endCol,
+          `${this.pluginName}.fill`,
+          undefined
+        );
+
+        this.setSelection(cornersOfSelectionAndDragAreas, sourceRange);
+        this.hot.runHooks('afterAutofill', fillData, sourceRange, targetRange, directionOfDrag);
+        this.hot.render();
+      };
+
+      if (asUserAction) {
+        this.hot._runHeavyUserAction(writeFillData, {
+          cellCount: (Math.abs(endRow - startRow) + 1) * (Math.abs(endCol - startCol) + 1),
+        });
+      } else {
+        writeFillData();
+      }
 
     } else {
       // reset to avoid some range bug
@@ -993,7 +1018,7 @@ export class Autofill extends BasePlugin {
     const selectionApplied = this.selectAdjacent();
 
     if (selectionApplied) {
-      this.fillIn();
+      this.#fillIn(true);
     }
   };
 
@@ -1094,7 +1119,7 @@ export class Autofill extends BasePlugin {
     // ("Two drag-state fields, one sentinel") for why the counter is already 0 here (GitHub #13370).
     if (this.mouseDownOnCellCorner) {
       if (this.handleDraggedCells > 1) {
-        this.fillIn();
+        this.#fillIn(true);
       }
 
       this.#resetDragState();
