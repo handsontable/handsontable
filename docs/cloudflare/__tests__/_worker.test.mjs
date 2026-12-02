@@ -1999,3 +1999,87 @@ test('an unprefixed renamed page keeps the reader\'s framework when only the Jav
     'https://handsontable.com/docs/angular-data-grid/installation/',
   );
 });
+
+test('a page of an older deployed docs version is served with a noindex header', async() => {
+  const worker = loadWorker();
+  const paths = [
+    '/docs/16.2/javascript-data-grid/installation/',
+    '/docs/17.1/react-data-grid/',
+    '/docs/12.4/assets/js/app.1613f2f5.js',
+    // Before 12.1, rule 14 serves the bare version root from the assets.
+    '/docs/9.0',
+  ];
+
+  for (const path of paths) {
+    const response = await worker.fetch(request(path), env);
+
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get('X-Robots-Tag'), 'noindex', path);
+  }
+
+  const head = await worker.fetch(request('/docs/16.2/javascript-data-grid/installation/', null, 'HEAD'), env);
+
+  assert.equal(head.headers.get('X-Robots-Tag'), 'noindex');
+});
+
+test('a not-modified answer for an older docs version keeps the noindex header', async() => {
+  const worker = loadWorker();
+  // A crawler that kept an ETag gets 304 for a frozen file whose bytes never
+  // change, so the header must reach that answer too.
+  const notModifiedEnv = { ASSETS: { fetch: async() => new Response(null, { status: 304 }) } };
+  const response = await worker.fetch(request('/docs/16.2/img/logo.svg'), notModifiedEnv);
+
+  assert.equal(response.status, 304);
+  assert.equal(response.headers.get('X-Robots-Tag'), 'noindex');
+});
+
+test('current docs pages and redirects carry no noindex header', async() => {
+  const worker = loadWorker();
+  const current = await worker.fetch(request('/docs/javascript-data-grid/installation/'), env);
+  // Rule 1b sends the latest version's URL to its unversioned page.
+  const latest = await worker.fetch(request('/docs/99.9/javascript-data-grid/installation/'), env);
+  // A look-alike segment is not a version.
+  const lookAlike = await worker.fetch(request('/docs/16.2.x/javascript-data-grid/'), env);
+
+  assert.equal(current.status, 200);
+  assert.equal(current.headers.get('X-Robots-Tag'), null);
+  assert.equal(latest.status, 301);
+  assert.equal(latest.headers.get('X-Robots-Tag'), null);
+  assert.equal(lookAlike.status, 200);
+  assert.equal(lookAlike.headers.get('X-Robots-Tag'), null);
+});
+
+test('the sitemaps of older deployed docs versions are gone (410)', async() => {
+  const worker = loadWorker();
+
+  for (const path of ['/docs/16.2/sitemap.xml', '/docs/17.1/sitemap-index.xml', '/docs/17.1/sitemap-0.xml']) {
+    const response = await worker.fetch(request(path), env);
+
+    assert.equal(response.status, 410, path);
+  }
+});
+
+test('on the legacy host, an older version\'s page and sitemap still take the host redirect first', async() => {
+  const worker = loadWorker();
+  // Rule 18d answers instead of redirecting, so it must stay below rule 12a.
+  const sitemap = await worker.fetch(requestOn('docs.handsontable.com', '/docs/16.2/sitemap.xml'), env);
+  const page = await worker.fetch(requestOn('docs.handsontable.com', '/docs/16.2/javascript-data-grid/'), env);
+
+  assert.equal(sitemap.status, 301);
+  assert.equal(sitemap.headers.get('location'), 'https://handsontable.com/docs/16.2/sitemap.xml');
+  assert.equal(page.status, 301);
+  assert.equal(page.headers.get('X-Robots-Tag'), null);
+});
+
+test('the current docs sitemaps are still served, and the latest version\'s one still redirects', async() => {
+  const worker = loadWorker();
+
+  for (const path of ['/docs/sitemap-index.xml', '/docs/sitemap-0.xml']) {
+    const response = await worker.fetch(request(path), env);
+
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get('X-Robots-Tag'), null, path);
+  }
+
+  await assertRedirect(worker, '/docs/99.9/sitemap.xml', '/docs/sitemap.xml');
+});
