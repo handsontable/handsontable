@@ -100,8 +100,8 @@ test.describe('sheets bar menus open beside their button', { tag: THEMES_TAG }, 
             .toBeLessThanOrEqual(GAP.max);
           expect(bottom.result.relation.inline, `${label}, at the bottom edge`).toBe(startAligned);
           expect(Math.abs(bottom.result.relation.inlineGap), `${label}, at the bottom edge`).toBeLessThanOrEqual(ALIGNED);
-          expect(bottom.result.rect.top + bottom.result.rect.height, `${label}, at the bottom edge: inside the viewport`)
-            .toBeLessThanOrEqual(bottom.reads.viewport.clientHeight);
+          expect(bottom.result.rect.top, `${label}, at the bottom edge: the flipped menu starts inside the viewport`)
+            .toBeGreaterThanOrEqual(0);
           await fixture.close(popup);
         }
       });

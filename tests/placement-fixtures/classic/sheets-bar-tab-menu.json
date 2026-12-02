@@ -7,7 +7,7 @@
     "Always placed in the grid's root portal; a `uiContainer` is not used."
   ],
   "recordedFrom": {
-    "commit": "eb48db5777",
+    "commit": "7482f70f1d",
     "handsontable": "19.0.0"
   },
   "scenarios": [
@@ -45,6 +45,20 @@
           "left": 437,
           "width": 1000,
           "height": 445
+        },
+        "grid": {
+          "root": {
+            "top": -255,
+            "left": 437,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
         },
         "containingBlock": {
           "element": "initial",
@@ -114,6 +128,20 @@
           "width": 1000,
           "height": 445
         },
+        "grid": {
+          "root": {
+            "top": -255,
+            "left": 1041,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -181,6 +209,20 @@
           "left": -183,
           "width": 1000,
           "height": 445
+        },
+        "grid": {
+          "root": {
+            "top": -255,
+            "left": -183,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
         },
         "containingBlock": {
           "element": "initial",
@@ -250,6 +292,20 @@
           "width": 1000,
           "height": 445
         },
+        "grid": {
+          "root": {
+            "top": 229,
+            "left": 437,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -280,6 +336,88 @@
           "blockGap": 4.5,
           "inline": "left-aligned",
           "inlineGap": -0.16
+        }
+      }
+    },
+    {
+      "id": "doc-ltr_grid-inherit_cramped",
+      "layout": {
+        "doc": "ltr",
+        "grid": "inherit"
+      },
+      "spot": "cramped",
+      "reads": {
+        "viewport": {
+          "innerWidth": 240,
+          "innerHeight": 120,
+          "clientWidth": 240,
+          "clientHeight": 120
+        },
+        "scroll": {
+          "x": 1591,
+          "y": 1603
+        },
+        "direction": {
+          "document": "ltr",
+          "grid": "ltr",
+          "container": "ltr"
+        },
+        "anchor": {
+          "top": 51.5,
+          "left": 112.16,
+          "width": 16,
+          "height": 16
+        },
+        "workspace": {
+          "top": -403,
+          "left": -91,
+          "width": 1000,
+          "height": 445
+        },
+        "grid": {
+          "root": {
+            "top": -403,
+            "left": -91,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
+        },
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1603,
+            "left": -1591,
+            "width": 240,
+            "height": 120
+          }
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 0,
+          "left": 0,
+          "width": 217,
+          "height": 149
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1603px",
+          "left": "1591px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "viewport-top",
+          "blockGap": 0,
+          "inline": "viewport-left",
+          "inlineGap": 0
         }
       }
     },
@@ -317,6 +455,20 @@
           "left": -141,
           "width": 1000,
           "height": 445
+        },
+        "grid": {
+          "root": {
+            "top": -255,
+            "left": -141,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
         },
         "containingBlock": {
           "element": "initial",
@@ -386,6 +538,20 @@
           "width": 1000,
           "height": 445
         },
+        "grid": {
+          "root": {
+            "top": -255,
+            "left": 463,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -453,6 +619,20 @@
           "left": -761,
           "width": 1000,
           "height": 445
+        },
+        "grid": {
+          "root": {
+            "top": -255,
+            "left": -761,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
         },
         "containingBlock": {
           "element": "initial",
@@ -522,6 +702,20 @@
           "width": 1000,
           "height": 445
         },
+        "grid": {
+          "root": {
+            "top": 229,
+            "left": -141,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -552,6 +746,88 @@
           "blockGap": 4.5,
           "inline": "right-aligned",
           "inlineGap": -0.84
+        }
+      }
+    },
+    {
+      "id": "doc-rtl_grid-inherit_cramped",
+      "layout": {
+        "doc": "rtl",
+        "grid": "inherit"
+      },
+      "spot": "cramped",
+      "reads": {
+        "viewport": {
+          "innerWidth": 240,
+          "innerHeight": 120,
+          "clientWidth": 240,
+          "clientHeight": 120
+        },
+        "scroll": {
+          "x": -1591,
+          "y": 1603
+        },
+        "direction": {
+          "document": "rtl",
+          "grid": "rtl",
+          "container": "rtl"
+        },
+        "anchor": {
+          "top": 51.5,
+          "left": 111.84,
+          "width": 16,
+          "height": 16
+        },
+        "workspace": {
+          "top": -403,
+          "left": -669,
+          "width": 1000,
+          "height": 445
+        },
+        "grid": {
+          "root": {
+            "top": -403,
+            "left": -669,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
+        },
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1603,
+            "left": 1591,
+            "width": 240,
+            "height": 120
+          }
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 0,
+          "left": 23,
+          "width": 217,
+          "height": 149
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1603px",
+          "left": "-1568px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "viewport-top",
+          "blockGap": 0,
+          "inline": "viewport-right",
+          "inlineGap": 0
         }
       }
     },
@@ -589,6 +865,20 @@
           "left": -141,
           "width": 1000,
           "height": 445
+        },
+        "grid": {
+          "root": {
+            "top": -255,
+            "left": -141,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
         },
         "containingBlock": {
           "element": "initial",
@@ -658,6 +948,20 @@
           "width": 1000,
           "height": 445
         },
+        "grid": {
+          "root": {
+            "top": -255,
+            "left": 463,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -725,6 +1029,20 @@
           "left": -761,
           "width": 1000,
           "height": 445
+        },
+        "grid": {
+          "root": {
+            "top": -255,
+            "left": -761,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
         },
         "containingBlock": {
           "element": "initial",
@@ -794,6 +1112,20 @@
           "width": 1000,
           "height": 445
         },
+        "grid": {
+          "root": {
+            "top": 229,
+            "left": -141,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -824,6 +1156,88 @@
           "blockGap": 4.5,
           "inline": "right-aligned",
           "inlineGap": -0.84
+        }
+      }
+    },
+    {
+      "id": "doc-ltr_grid-rtl_cramped",
+      "layout": {
+        "doc": "ltr",
+        "grid": "rtl"
+      },
+      "spot": "cramped",
+      "reads": {
+        "viewport": {
+          "innerWidth": 240,
+          "innerHeight": 120,
+          "clientWidth": 240,
+          "clientHeight": 120
+        },
+        "scroll": {
+          "x": 2169,
+          "y": 1603
+        },
+        "direction": {
+          "document": "ltr",
+          "grid": "rtl",
+          "container": "rtl"
+        },
+        "anchor": {
+          "top": 51.5,
+          "left": 111.84,
+          "width": 16,
+          "height": 16
+        },
+        "workspace": {
+          "top": -403,
+          "left": -669,
+          "width": 1000,
+          "height": 445
+        },
+        "grid": {
+          "root": {
+            "top": -403,
+            "left": -669,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
+        },
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1603,
+            "left": -2169,
+            "width": 240,
+            "height": 120
+          }
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 0,
+          "left": 23,
+          "width": 217,
+          "height": 149
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1603px",
+          "left": "2192px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "viewport-top",
+          "blockGap": 0,
+          "inline": "viewport-right",
+          "inlineGap": 0
         }
       }
     },
@@ -861,6 +1275,20 @@
           "left": 437,
           "width": 1000,
           "height": 445
+        },
+        "grid": {
+          "root": {
+            "top": -255,
+            "left": 437,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
         },
         "containingBlock": {
           "element": "initial",
@@ -930,6 +1358,20 @@
           "width": 1000,
           "height": 445
         },
+        "grid": {
+          "root": {
+            "top": -255,
+            "left": 1041,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -997,6 +1439,20 @@
           "left": -183,
           "width": 1000,
           "height": 445
+        },
+        "grid": {
+          "root": {
+            "top": -255,
+            "left": -183,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
         },
         "containingBlock": {
           "element": "initial",
@@ -1066,6 +1522,20 @@
           "width": 1000,
           "height": 445
         },
+        "grid": {
+          "root": {
+            "top": 229,
+            "left": 437,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -1096,6 +1566,88 @@
           "blockGap": 4.5,
           "inline": "left-aligned",
           "inlineGap": -0.16
+        }
+      }
+    },
+    {
+      "id": "doc-rtl_grid-ltr_cramped",
+      "layout": {
+        "doc": "rtl",
+        "grid": "ltr"
+      },
+      "spot": "cramped",
+      "reads": {
+        "viewport": {
+          "innerWidth": 240,
+          "innerHeight": 120,
+          "clientWidth": 240,
+          "clientHeight": 120
+        },
+        "scroll": {
+          "x": -2169,
+          "y": 1603
+        },
+        "direction": {
+          "document": "rtl",
+          "grid": "ltr",
+          "container": "ltr"
+        },
+        "anchor": {
+          "top": 51.5,
+          "left": 112.16,
+          "width": 16,
+          "height": 16
+        },
+        "workspace": {
+          "top": -403,
+          "left": -91,
+          "width": 1000,
+          "height": 445
+        },
+        "grid": {
+          "root": {
+            "top": -403,
+            "left": -91,
+            "width": 1000,
+            "height": 445
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null
+        },
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1603,
+            "left": 2169,
+            "width": 240,
+            "height": 120
+          }
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 0,
+          "left": 0,
+          "width": 217,
+          "height": 149
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1603px",
+          "left": "-2169px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "viewport-top",
+          "blockGap": 0,
+          "inline": "viewport-left",
+          "inlineGap": 0
         }
       }
     }

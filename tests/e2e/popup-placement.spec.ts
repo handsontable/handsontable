@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect, THEMES_TAG } from '../fixtures/test';
@@ -13,6 +13,7 @@ import {
   type Observation,
   type PopupId,
   type Spot,
+  type Written,
 } from '../fixtures/pages/PopupPlacementPage';
 
 /**
@@ -25,13 +26,14 @@ import {
  * code put it, in both directions.
  *
  * Each popup opens in four layouts (both directions, and a grid whose direction differs from the
- * page's, both ways) with its anchor at four spots of the viewport (room on every side, at the right
- * edge, at the left edge, at the bottom edge). One fixture file per theme and popup,
+ * page's, both ways) with its anchor at five spots of the viewport (room on every side, at the right
+ * edge, at the left edge, at the bottom edge, and in a viewport too small for the popup on any side).
+ * One fixture file per theme and popup,
  * `placement-fixtures/<theme>/<popup>.json`, holds each scenario's inputs (`reads`) and result.
  *
- * This spec compares only the relation of the popup to its anchor and the gap that relation is
- * measured by, within 1px. Absolute positions and sizes are recorded for the replay but never
- * compared: a menu's width follows its text, which another operating system's fonts measure
+ * This spec compares the relation of the popup to its anchor and the gap that relation is measured
+ * by, within 1px, and the kind of value the code wrote on each side. Absolute positions and sizes are
+ * recorded for the replay but never compared: a menu's width follows its text, which another operating system's fonts measure
  * differently, while a relation and its gap do not depend on the popup's size.
  *
  * `HOT_PLACEMENT_UPDATE_FIXTURES=1` records the fixtures instead of comparing them. A fixture or a
@@ -55,10 +57,20 @@ const IMPLEMENTATION: Record<PopupId, { code: string; notes: string[] }> = {
       'Clamped to the viewport on both axes, with no margin.',
     ],
   },
-  'column-menu': {
-    code: 'handsontable/src/plugins/dropdownMenu/dropdownMenu.ts with Positioner, anchored at the header button',
+  'context-menu-keyboard': {
+    code: 'handsontable/src/plugins/contextMenu/contextMenu.ts with Positioner, opened by Shift+F10 and anchored at the selected cell',
     notes: [
-      'Offsets: `left` is the button\'s width, `below` is 3px.',
+      'The cursor is the cell\'s bottom-left corner, 1px up; offsets: `left` is the cell\'s width, `above` is minus the cell\'s height.',
+      'Calls `scrollToFocusedCell()` before it reads the cell: `reads.anchor` is the cell where it ended up.',
+      'The fit checks and the clamps are the pointer-opened context menu\'s.',
+    ],
+  },
+  'column-menu': {
+    code: 'handsontable/src/plugins/dropdownMenu/dropdownMenu.ts with Positioner, anchored at the icon inside the header button',
+    notes: [
+      'Anchored at the button\'s `.ht-icon` (`DropdownMenu#getButtonRect`), not the button\'s box; `reads.anchor` is the icon.',
+      'Offsets: `left` is the icon\'s width (16px, 12px on the classic theme), `below` is 3px.',
+      'The reposition callback that follows the open menu measures the button\'s box, not the icon.',
       'The fit checks ignore the `left` offset (`Cursor#fitsOnLeft`).',
     ],
   },
@@ -85,27 +97,25 @@ const IMPLEMENTATION: Record<PopupId, { code: string; notes: string[] }> = {
   'autocomplete-list': {
     code: 'handsontable/src/editors/handsontableEditor/handsontableEditor.ts (flip, #writeDropdownTop), anchored at the cell',
     notes: [
-      'At a viewport edge the list does not flip: it overflows the viewport, because the room it measures is the grid\'s workspace.',
+      'The vertical flip measures the room above and below the cell against `clientHeight` (`getVerticalRoom`). The horizontal flip measures it against the grid\'s workspace (`hot.view.getWorkspaceWidth()`), or against the viewport when the window scrolls the grid horizontally (`isHorizontallyScrollableByWindow()`), so at the viewport\'s inline edges the list does not flip and runs past the viewport.',
       'The side is picked from `hot.isRtl()`; `right` is written in RTL, `left` in LTR.',
-      'The horizontal room is the grid\'s workspace, not the viewport, unless the window scrolls the grid.',
-      'Clamped vertically only; the fit checks read `clientHeight`.',
+      'Clamped vertically only.',
     ],
   },
   'dropdown-list': {
     code: 'handsontable/src/editors/handsontableEditor/handsontableEditor.ts (flip, #writeDropdownTop), anchored at the cell',
     notes: [
-      'At a viewport edge the list does not flip: it overflows the viewport, because the room it measures is the grid\'s workspace.',
+      'The vertical flip measures the room above and below the cell against `clientHeight` (`getVerticalRoom`). The horizontal flip measures it against the grid\'s workspace (`hot.view.getWorkspaceWidth()`), or against the viewport when the window scrolls the grid horizontally (`isHorizontallyScrollableByWindow()`), so at the viewport\'s inline edges the list does not flip and runs past the viewport.',
       'Opening the editor on a cell with a value focuses its input, wider than the cell, without `preventScroll`: when the input runs past the viewport\'s inline end, the window scrolls and the cell leaves the spot it was placed at. `reads` hold the cell where it ended up.',
       'The side is picked from `hot.isRtl()`; `right` is written in RTL, `left` in LTR.',
-      'The horizontal room is the grid\'s workspace, not the viewport, unless the window scrolls the grid.',
-      'Clamped vertically only; the fit checks read `clientHeight`.',
+      'Clamped vertically only.',
     ],
   },
   'multiselect-list': {
     code: 'handsontable/src/editors/multiSelectEditor/controllers/positioning.ts and dropdownController.ts, anchored at the cell',
     notes: [
-      'At a viewport edge the list does not flip: it overflows the viewport, because the room it measures is the grid\'s workspace.',
-      'The horizontal flip copies the HandsontableEditor rule; the vertical flip writes `bottom` on an absolutely positioned list.',
+      'The vertical flip measures the room above and below the cell against `clientHeight` (`getVerticalRoom`). The horizontal flip measures it against the grid\'s workspace (`hot.view.getWorkspaceWidth()`), or against the viewport when the window scrolls the grid horizontally (`isHorizontallyScrollableByWindow()`), so at the viewport\'s inline edges the list does not flip and runs past the viewport.',
+      'The horizontal flip copies the HandsontableEditor rule and writes `position: fixed`, `top`, and `left` or `right` on the list\'s wrapper (`written`); the vertical flip writes `position: absolute`, `top: auto`, and `bottom` on the list itself (`listWritten`).',
       'Not clamped on either axis.',
     ],
   },
@@ -131,9 +141,17 @@ const IMPLEMENTATION: Record<PopupId, { code: string; notes: string[] }> = {
   'comment-editor': {
     code: 'handsontable/src/plugins/comments/comments.ts (Comments#refreshEditor) and viewport.ts, anchored at the cell',
     notes: [
-      'The side is picked from `hot.isRtl()`; the clamp assumes the vertical scrollbar is on the right.',
-      'The fit checks read `innerWidth` and `innerHeight` minus the scrollbars; clamped with an 8px margin.',
+      'The side is picked from `hot.isRtl()`. The LTR fit reads `innerWidth` minus the vertical scrollbar; the RTL fit only checks that the editor does not start before `rootWindow.scrollX`.',
+      'The fit checks read `innerHeight` minus the horizontal scrollbar. `clampPositionToViewport` keeps an 8px margin from the viewport\'s edge, applied only when it moves the box.',
       'Hidden on scroll; it does not follow its cell.',
+    ],
+  },
+  'filters-condition-list': {
+    code: 'handsontable/src/plugins/filters/ui/select.ts (SelectUI#openOptions) with Menu and Positioner, anchored at the condition select',
+    notes: [
+      'The cursor is the select\'s box moved 1px up, and 5px to the left in an LTR grid or 31px to the left in an RTL grid.',
+      'Built with `keepInViewport: false` and `scrollInViewport: true`: it never flips, and it is moved up into the viewport and capped to it.',
+      'Opened through `openOptions()`, which a click on the select calls.',
     ],
   },
 };
@@ -154,16 +172,33 @@ interface PlacementFixture {
 }
 
 /**
- * How the code positioned the popup: its `position` and the inline-style sides it wrote, without their
- * values, which follow the fonts' metrics like the popup's size.
+ * The kind of value written on one side: `empty`, `auto`, or `length`. A length's value follows the fonts'
+ * metrics like the popup's size, so only its kind is compared.
+ *
+ * @param {string} value The inline style's value.
+ * @returns {string} Its kind.
+ */
+function valueKind(value: string): string {
+  if (value === '') {
+    return 'empty';
+  }
+
+  return value === 'auto' ? 'auto' : 'length';
+}
+
+/**
+ * How the code positioned the popup: the `position` and the kind of value on each side, of the element the
+ * placement writes on and, for the multi-select list, of the list inside it.
  *
  * @param {Observation} observation The observation.
- * @returns {string[]} The position, then the sides written.
+ * @returns {string[]} The position, then each side as `<side>:<kind>`.
  */
 function writtenShape(observation: Observation): string[] {
-  const { written } = observation.result;
+  const shape = (written: Written) => [written.position,
+    ...(['top', 'left', 'right', 'bottom'] as const).map(side => `${side}:${valueKind(written[side])}`)];
+  const { written, listWritten } = observation.result;
 
-  return [written.position, ...(['top', 'left', 'right', 'bottom'] as const).filter(side => written[side] !== '')];
+  return listWritten ? [...shape(written), 'list', ...shape(listWritten)] : shape(written);
 }
 
 /**
@@ -178,6 +213,17 @@ function scenarioId(layout: Layout, spot: Spot): string {
 }
 
 test.describe('popup placement matches the recorded fixtures', { tag: THEMES_TAG }, () => {
+  test('the theme\'s fixtures are exactly one per popup', async({ theme }) => {
+    // A recording run writes the files as its tests finish, so the listing is checked on the next run.
+    if (UPDATE_FIXTURES) {
+      return;
+    }
+
+    const files = existsSync(path.join(FIXTURES_DIR, theme)) ? readdirSync(path.join(FIXTURES_DIR, theme)) : [];
+
+    expect(files.sort(), `placement-fixtures/${theme}`).toEqual(POPUP_IDS.map(popup => `${popup}.json`).sort());
+  });
+
   for (const popup of POPUP_IDS) {
     test(`${popup} opens where the fixture recorded it`, async({ page, theme, bundle }) => {
       // Four layouts of four spots each: one page load per layout, and each spot opens the popup afresh.
@@ -198,6 +244,11 @@ test.describe('popup placement matches the recorded fixtures', { tag: THEMES_TAG
       if (!UPDATE_FIXTURES && recorded === null) {
         throw new Error(`No placement fixture at ${path.relative(process.cwd(), file)}: record it with `
           + 'HOT_PLACEMENT_UPDATE_FIXTURES=1 and review it before committing');
+      }
+
+      if (!UPDATE_FIXTURES) {
+        expect({ popup: recorded!.popup, theme: recorded!.theme }, 'the file names its own popup and theme')
+          .toEqual({ popup, theme });
       }
 
       for (const layout of LAYOUTS) {
