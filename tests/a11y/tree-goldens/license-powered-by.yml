@@ -28,6 +28,7 @@
       - gridcell "B4"
       - gridcell "C4"
 - link "Powered by Handsontable DataGrid"
+  - /url: "https://handsontable.com"
 # portal
 - status
 - status

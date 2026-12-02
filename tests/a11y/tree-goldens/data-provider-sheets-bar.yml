@@ -33,6 +33,7 @@
   - button "Orders" [expanded=false]
   - button "Notes"
   - button "Customers"
+- text: "Page size:"
 - combobox "Page size" [expanded=false]: "5"
   - MenuListPopup
     - option "Auto"
@@ -41,9 +42,11 @@
     - option "20"
     - option "50"
     - option "100"
+- text: "1 - 5 of 25"
 - navigation "Pagination"
   - button "Go to first page" [disabled]
   - button "Go to previous page" [disabled]
+  - text: "Page 1 of 5"
   - button "Go to next page"
   - button "Go to last page"
 # portal

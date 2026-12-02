@@ -18,7 +18,10 @@
       - rowheader "3"
       - gridcell "Gamma"
       - gridcell "30"
+- text: "The license key for Handsontable does not include these features: Filters. They are turned off. To add them, contact"
 - link "sales@handsontable.com"
+  - /url: "mailto:sales@handsontable.com"
+- text: "."
 # portal
 - status
 - status

@@ -42,9 +42,11 @@
   - separator
   - menuitem "Filter by condition:"
     - listbox
+      - text: "None"
   - menuitem "Filter by value:"
     - group "Filter by value:"
       - textbox "Filter by value:"
+        - /placeholder: "Search"
       - button "Select all"
       - button "Select none"
       - LabelText

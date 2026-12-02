@@ -1,4 +1,5 @@
 # grid
+- text: "filters"
 - button "Apply"
 - button "Refresh"
 - treegrid
@@ -82,6 +83,7 @@
       - gridcell "R12C2"
       - gridcell "R12C3"
       - gridcell "R12C4"
+- text: "details"
 - button "Close"
 # portal
 - status

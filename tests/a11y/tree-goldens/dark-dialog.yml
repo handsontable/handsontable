@@ -95,6 +95,7 @@
 - alertdialog "Confirm"
   - heading "Confirm" [level=2]
   - paragraph
+    - text: "This is a confirm"
   - button "Cancel"
   - button "OK"
 # portal

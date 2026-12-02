@@ -42,3 +42,8 @@
 - listbox "Formula suggestions"
   - option "SUMMARY" [selected]
     - image
+- text: "Tab"
+- text: "to accept."
+- text: "↑"
+- text: "↓"
+- text: "to navigate"

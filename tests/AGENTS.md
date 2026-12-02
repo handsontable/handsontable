@@ -1782,11 +1782,10 @@ half judges it (`lib/aria-tree.mjs`, tested in `lib/__tests__/aria-tree.test.mjs
   their own (`row-headers-apart`, 1.3.1), one row index exposed by several rows (`row-exposed-twice`,
   1.3.1), one row and column index exposed by several cells (`cell-exposed-twice`, 1.3.1, with the number of
   such cells and the most copies of one), cells or rows read out of their index order (1.3.2), a grid role
-  with no row (1.3.1). Today the first three show on every grid with headers: the overlay clones put the
-  header row after the master table and repeat each row in the row-header clone. `cell-exposed-twice` shows
-  there too (the corner cell is drawn by the top clone and by the corner), and counts every cell a frozen
-  pane repeats; it is the number that stays meaningful once rows are joined and no row index repeats.
-  These findings share one root cause, reported per page and theme, because the evidence is per page.
+  with no row (1.3.1). None of them shows on a grid today: the tables that draw the column headers stand
+  before the master table, each grid row is one row that holds its row header and its cells, and every
+  other copy of a cell is hidden (DEV-3652, `tests/e2e/grid-tree-rows.spec.ts`). A finding here means that
+  rule broke. The findings are reported per page and theme, because the evidence is per page.
   Each grid is judged on its own rows (a row belongs to its nearest grid, treegrid or table ancestor). A
   list inside the page (the handsontable editor's list, the filters' value list) therefore neither adds
   rows without a header to the grid nor shares its row indexes. A grid after the first is named by its
@@ -1803,7 +1802,9 @@ half judges it (`lib/aria-tree.mjs`, tested in `lib/__tests__/aria-tree.test.mjs
   so its input is judged on every page.
 - **Goldens, advisory, on the main theme.** `a11y/tree-goldens/<page>.yml` holds the flattened tree
   written as text (`serializeTree()` in `lib/aria-tree.mjs`): Chromium's own tree of the grid and of each
-  portal, one node per line, without generic containers and text nodes. It is not Playwright's
+  portal, one node per line, without generic containers. A text node is written (`- text:`) only when
+  it is no part of the name or value of the node above it (a pager's range, a license notice), and a link's
+  address (`/url:`) and a field's placeholder (`/placeholder:`) follow their node. It is not Playwright's
   `ariaSnapshot()`, which is computed from the DOM and shows neither what `aria-owns` moves nor the row a
   cell ends up in, and the grid joins its tables with `aria-owns`. The theme changes which rows are drawn, not the roles or
   names, so one theme keeps the goldens and every theme is judged. A difference is

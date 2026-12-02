@@ -20,6 +20,7 @@
       - gridcell
   - group "Select options"
     - textbox "Search options"
+      - /placeholder: "Search..."
     - list
       - listitem [level=1]
         - checkbox "Alpha" [checked]

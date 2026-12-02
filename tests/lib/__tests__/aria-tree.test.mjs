@@ -392,6 +392,92 @@ test('a node\'s states and a field\'s value follow its name, as a screen reader 
   ].join('\n'));
 });
 
+test('a text a screen reader reads on its own is written, and a text that names its node is not', () => {
+  const grid = node('treegrid');
+  const cell = node('gridcell', { name: 'A1', parent: grid.id });
+  const cellText = node('StaticText', { name: 'A1', parent: cell.id });
+  const pager = node('group', { name: 'Pagination', parent: grid.id });
+  const wrapper = node('generic', { parent: pager.id });
+  const range = node('StaticText', { name: '1 - 10 of 100', parent: wrapper.id });
+  const inline = node('InlineTextBox', { name: '1 - 10 of 100', parent: range.id });
+  const field = node('textbox', { name: 'Page', parent: pager.id, value: '3' });
+  const fieldText = node('StaticText', { name: '3', parent: field.id });
+  const loose = node('StaticText', { name: 'Your license expired', parent: grid.id });
+  const status = node('status', { name: '', parent: grid.id });
+  const message = node('StaticText', { name: 'Sorted ascending', parent: status.id });
+
+  assert.equal(serializeTree([
+    grid, cell, cellText, pager, wrapper, range, inline, field, fieldText, loose, status, message,
+  ]), [
+    '# grid',
+    '- treegrid',
+    '  - gridcell "A1"',
+    '  - group "Pagination"',
+    '    - text: "1 - 10 of 100"',
+    '    - textbox "Page": "3"',
+    '  - text: "Your license expired"',
+    '  - status',
+    '',
+  ].join('\n'));
+});
+
+test('a text that a control beside it or a named node above it already says is not written', () => {
+  const grid = node('treegrid');
+  // A checkbox cell: the label's text is part of the cell's name.
+  const cell = node('gridcell', { name: 'Checked true', parent: grid.id });
+  const cellLabel = node('LabelText', { parent: cell.id });
+  const box = node('checkbox', { name: 'Checked', parent: cellLabel.id, states: ['checked'] });
+  const cellText = node('StaticText', { name: 'true', parent: cellLabel.id });
+  // A value list: the label's text names the checkbox beside it.
+  const list = node('menuitem', { name: 'Filter by value', parent: grid.id });
+  const label = node('LabelText', { parent: list.id });
+  const option = node('checkbox', { name: '1890', parent: label.id });
+  const optionText = node('StaticText', { name: '1890', parent: label.id });
+  // A native date field: its segments follow the browser's locale, and its value is written.
+  const date = node('Date', { name: 'Start, row 1', parent: grid.id, value: '2024-06-10' });
+  const month = node('spinbutton', { name: 'Month Month', parent: date.id, value: '6' });
+  const monthText = node('StaticText', { name: '06', parent: month.id });
+  const separator = node('StaticText', { name: '/', parent: date.id });
+
+  assert.equal(serializeTree([
+    grid, cell, cellLabel, box, cellText, list, label, option, optionText, date, month, monthText, separator,
+  ]), [
+    '# grid',
+    '- treegrid',
+    '  - gridcell "Checked true"',
+    '    - LabelText',
+    '      - checkbox "Checked" [checked]',
+    '  - menuitem "Filter by value"',
+    '    - LabelText',
+    '      - checkbox "1890"',
+    '  - Date "Start, row 1": "2024-06-10"',
+    '    - spinbutton "Month Month": "6"',
+    '',
+  ].join('\n'));
+});
+
+test('a link\'s address and a field\'s placeholder are written under the node', () => {
+  const grid = node('treegrid');
+  const link = node('link', { name: 'Pricing', parent: grid.id, attrs: { href: 'https://handsontable.com/pricing' } });
+  const linkText = node('StaticText', { name: 'Pricing', parent: link.id });
+  const search = node('textbox', { name: 'Search', parent: grid.id, attrs: { placeholder: 'Search values' } });
+  const named = node('textbox', { name: 'Search values', parent: grid.id, attrs: { placeholder: 'Search values' } });
+  // An address belongs to a link only: another element's `href` is no address a screen reader reads.
+  const other = node('button', { name: 'Open', parent: grid.id, attrs: { href: '#' } });
+
+  assert.equal(serializeTree([grid, link, linkText, search, named, other]), [
+    '# grid',
+    '- treegrid',
+    '  - link "Pricing"',
+    '    - /url: "https://handsontable.com/pricing"',
+    '  - textbox "Search"',
+    '    - /placeholder: "Search values"',
+    '  - textbox "Search values"',
+    '  - button "Open"',
+    '',
+  ].join('\n'));
+});
+
 test('each root the tree was read from gets one header, whatever Chromium ignores in it', () => {
   // A portal container Chromium ignores leaves each of its children without a parent.
   const grid = node('treegrid', { root: 'g' });

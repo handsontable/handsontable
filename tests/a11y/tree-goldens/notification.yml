@@ -93,6 +93,8 @@
       - gridcell "Name 13"
       - gridcell "13"
 - alert
+  - text: "bottom end"
+  - text: "Notification visual test."
   - button "Action"
   - button "Action"
   - button "Close"

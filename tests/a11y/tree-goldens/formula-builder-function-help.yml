@@ -40,4 +40,8 @@
 - status
 # portal
 - dialog "SUM function help"
+  - text: "("
+  - text: "any, ..."
+  - text: ")"
   - separator
+  - text: "any... - repeatable"

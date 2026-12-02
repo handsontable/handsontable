@@ -54,3 +54,8 @@
   - option "IMSUB"
   - option "IMSUM"
   - option "SERIESSUM"
+- text: "Tab"
+- text: "to accept."
+- text: "↑"
+- text: "↓"
+- text: "to navigate"

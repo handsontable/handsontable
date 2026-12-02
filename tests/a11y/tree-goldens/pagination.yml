@@ -133,6 +133,7 @@
       - gridcell "★★★★★"
       - gridcell "37-1531629"
       - gridcell "China"
+- text: "Page size:"
 - combobox "Page size" [expanded=false]: "10"
   - MenuListPopup
     - option "Auto"
@@ -141,9 +142,11 @@
     - option "30"
     - option "40"
     - option "50"
+- text: "1 - 10 of 100"
 - navigation "Pagination"
   - button "Go to first page" [disabled]
   - button "Go to previous page" [disabled]
+  - text: "Page 1 of 10"
   - button "Go to next page"
   - button "Go to last page"
 # portal
