@@ -36,8 +36,10 @@ export interface CancelTriggerOptions {
 }
 
 /**
- * Adds the listeners that cancel a session: Escape (after the threshold only), `pointercancel`,
- * `touchcancel` and the window losing the focus. Escape is read in the capture phase of the document,
+ * Adds the listeners that cancel a session: Escape (after the threshold only), the window losing the
+ * focus, and the loss of the session's input: `pointercancel` of its own `pointerId` for a pointer
+ * session, `pointercancel` of a mouse pointer for a mouse session, and `touchcancel` of its own touch for
+ * a touch session. Escape is read in the capture phase of the document,
  * and not through the shortcut manager, which runs only while the grid listens.
  *
  * @param {CancelTriggerOptions} options What the triggers need.
@@ -56,13 +58,6 @@ export function bindCancelTriggers(options: CancelTriggerOptions): Array<() => v
       event.preventDefault();
       options.cancel('escape');
     }, true),
-    eventManager.addEventListener<PointerEvent>(rootDocument, 'pointercancel', (event) => {
-      if (kind === 'pointer' && event.pointerId !== inputId) {
-        return;
-      }
-
-      options.cancel('pointercancel');
-    }, true),
     eventManager.addEventListener(rootWindow, 'blur', (event) => {
       if (event.target === rootWindow) {
         options.cancel('blur');
@@ -70,7 +65,17 @@ export function bindCancelTriggers(options: CancelTriggerOptions): Array<() => v
     }),
   ];
 
-  if (kind === 'touch') {
+  if (kind !== 'touch') {
+    removers.push(
+      eventManager.addEventListener<PointerEvent>(rootDocument, 'pointercancel', (event) => {
+        const isOwnPointer = kind === 'pointer' ? event.pointerId === inputId : event.pointerType === 'mouse';
+
+        if (isOwnPointer) {
+          options.cancel('pointercancel');
+        }
+      }, true),
+    );
+  } else {
     removers.push(
       eventManager.addEventListener<TouchEvent>(rootDocument, 'touchcancel', (event) => {
         if (Array.from(event.changedTouches).some(touch => touch.identifier === inputId)) {

@@ -24,7 +24,9 @@ function mouse(type: string, init: MouseEventInit = {}): MouseEvent {
  * @returns {PointerEvent}
  */
 function pointer(type: string, init: PointerEventInit = {}): PointerEvent {
-  const full = { bubbles: true, cancelable: true, button: 0, pointerId: 1, isPrimary: true, ...init };
+  const full = {
+    bubbles: true, cancelable: true, button: 0, pointerId: 1, isPrimary: true, pointerType: 'mouse', ...init,
+  };
 
   if (typeof window.PointerEvent === 'function') {
     return new window.PointerEvent(type, full);
@@ -34,6 +36,7 @@ function pointer(type: string, init: PointerEventInit = {}): PointerEvent {
 
   Object.defineProperty(event, 'pointerId', { value: full.pointerId });
   Object.defineProperty(event, 'isPrimary', { value: full.isPrimary });
+  Object.defineProperty(event, 'pointerType', { value: full.pointerType });
 
   return event as PointerEvent;
 }
@@ -419,11 +422,34 @@ describe('DragController', () => {
       expect(options.onCancel).toHaveBeenCalledWith('pointercancel');
     });
 
-    it('should cancel a mouse session on any pointercancel', () => {
+    it('should cancel a mouse session on the pointercancel of a mouse pointer only', () => {
       const options = makeOptions();
 
       controller.press(mouse('mousedown'), options);
-      target.dispatchEvent(pointer('pointercancel', { pointerId: 9 }));
+      target.dispatchEvent(pointer('pointercancel', { pointerId: 9, pointerType: 'touch' }));
+      target.dispatchEvent(pointer('pointercancel', { pointerId: 10, pointerType: 'pen' }));
+
+      expect(options.onCancel).not.toHaveBeenCalled();
+
+      target.dispatchEvent(pointer('pointercancel', { pointerId: 11, pointerType: 'mouse' }));
+
+      expect(options.onCancel).toHaveBeenCalledWith('pointercancel');
+    });
+
+    it('should not cancel a touch session on any pointercancel', () => {
+      const options = makeOptions();
+
+      controller.press(touch('touchstart', [{ identifier: 3, clientX: 0, clientY: 0 }]), options);
+      target.dispatchEvent(pointer('pointercancel', { pointerId: 3, pointerType: 'touch' }));
+      target.dispatchEvent(pointer('pointercancel', { pointerType: 'mouse' }));
+
+      expect(options.onCancel).not.toHaveBeenCalled();
+
+      target.dispatchEvent(touch('touchcancel', [{ identifier: 4, clientX: 0, clientY: 0 }]));
+
+      expect(options.onCancel).not.toHaveBeenCalled();
+
+      target.dispatchEvent(touch('touchcancel', [{ identifier: 3, clientX: 0, clientY: 0 }]));
 
       expect(options.onCancel).toHaveBeenCalledWith('pointercancel');
     });
