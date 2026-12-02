@@ -216,7 +216,7 @@ describe('CopyPaste `populateData` setting', () => {
     expect(hot.getSelected()).toEqual([[0, 0, 1, 1]]);
   });
 
-  it('should keep the merged area selected after a validated paste that covers a merged cell in part (known limit)', async() => {
+  it('should unmerge a merged cell a validated paste covers in part, and select the pasted block', async() => {
     hot = createGrid({
       copyPaste: { populateData: false },
       mergeCells: [{ row: 1, col: 1, rowspan: 2, colspan: 2 }],
@@ -232,8 +232,7 @@ describe('CopyPaste `populateData` setting', () => {
       [null, null, null],
     ]);
     expect(hot.getCellMeta(1, 1).rowspan).toBeUndefined();
-    // The deferred selection correction runs before MergeCells unmerges, so it grows over the merge.
-    expect(hot.getSelected()).toEqual([[0, 0, 2, 2]]);
+    expect(hot.getSelected()).toEqual([[0, 0, 1, 1]]);
   });
 
   it('should shift only the pasted rows down when set to `false` with `pasteMode: \'shift_down\'`', () => {
