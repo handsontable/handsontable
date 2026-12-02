@@ -729,8 +729,9 @@ every popup where today's code did, in both directions.
   workspace, the containing block the inline style is measured from) and where the popup landed (`result`:
   its box, which is also the size the placement had to fit, the inline style the code wrote, and its
   `relation` to the anchor).
-- **Record with `HOT_PLACEMENT_UPDATE_FIXTURES=1`**, on every theme
-  (`--project=e2e-main --project=e2e-horizon --project=e2e-classic`), and read the diff before committing:
+- **Record with `HOT_PLACEMENT_UPDATE_FIXTURES=1`**, on every theme and the `umd` projects only
+  (`--project=e2e-main --project=e2e-horizon --project=e2e-classic`; a `-min` project refuses to record,
+  since both bundles write the same file), and read the diff before committing:
   a fixture pins what the code does, defects included. Without the switch, a missing file or scenario
   fails the run. The bundle is not part of the path: both bundles place popups the same way. The spec
   declares `THEMES_TAG`, so a pull request checks the three `umd` legs and the nightly all six.

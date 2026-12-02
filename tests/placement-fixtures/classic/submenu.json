@@ -6,7 +6,7 @@
     "Offsets are not applied; the submenu is moved by the parent menu's padding and border instead."
   ],
   "recordedFrom": {
-    "commit": "2ea311ac7c",
+    "commit": "eb48db5777",
     "handsontable": "19.0.0"
   },
   "scenarios": [
@@ -46,13 +46,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 4,
+            "top": -1196,
             "left": -1560,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -114,13 +114,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 4,
+            "top": -1196,
             "left": -940,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -182,13 +182,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 4,
+            "top": -1196,
             "left": -2180,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -250,13 +250,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 504,
+            "top": -696,
             "left": -1560,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -318,13 +318,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 4,
-            "left": -1160,
-            "width": 4000,
-            "height": 3000
+            "top": -1196,
+            "left": 1560,
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -386,13 +386,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 4,
-            "left": -540,
-            "width": 4000,
-            "height": 3000
+            "top": -1196,
+            "left": 2180,
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -454,13 +454,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 4,
-            "left": -1780,
-            "width": 4000,
-            "height": 3000
+            "top": -1196,
+            "left": 940,
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -522,13 +522,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 504,
-            "left": -1160,
-            "width": 4000,
-            "height": 3000
+            "top": -696,
+            "left": 1560,
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -590,13 +590,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 4,
+            "top": -1196,
             "left": -1160,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -658,13 +658,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 4,
+            "top": -1196,
             "left": -540,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -726,13 +726,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 4,
+            "top": -1196,
             "left": -1780,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -794,13 +794,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 504,
+            "top": -696,
             "left": -1160,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -862,13 +862,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 4,
-            "left": -1560,
-            "width": 4000,
-            "height": 3000
+            "top": -1196,
+            "left": 1160,
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -930,13 +930,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 4,
-            "left": -940,
-            "width": 4000,
-            "height": 3000
+            "top": -1196,
+            "left": 1780,
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -998,13 +998,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 4,
-            "left": -2180,
-            "width": 4000,
-            "height": 3000
+            "top": -1196,
+            "left": 540,
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -1066,13 +1066,13 @@
           "height": 480
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 504,
-            "left": -1560,
-            "width": 4000,
-            "height": 3000
+            "top": -696,
+            "left": 1160,
+            "width": 1280,
+            "height": 720
           }
         }
       },

@@ -7,7 +7,7 @@
     "The cell sits at the inline end of the grid's workspace, so the list has no room toward the inline end and flips."
   ],
   "recordedFrom": {
-    "commit": "2ea311ac7c",
+    "commit": "eb48db5777",
     "handsontable": "19.0.0"
   },
   "scenarios": [

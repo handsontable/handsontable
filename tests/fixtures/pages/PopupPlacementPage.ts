@@ -94,8 +94,9 @@ export interface Observation {
     direction: { document: string; grid: string; container: string };
     anchor: Rect;
     workspace: Rect;
-    // The box `written` is measured from: the viewport's client box for a fixed popup, and the padding box of
-    // the popup's offset parent (`body`, `html`, or another element) for an absolutely positioned one.
+    // The box `written` is measured from: the viewport's client box for a fixed popup; for an absolutely
+    // positioned one, the padding box of its nearest positioned ancestor, or the initial containing block
+    // (`initial`: the viewport's size at the document's origin) when no ancestor is positioned.
     containingBlock: { element: string; position: string; rect: Rect };
   };
   result: {
@@ -544,14 +545,19 @@ export class PopupPlacementPage {
       const holder = document.querySelector('[data-testid="grid"] .ht_master .wtHolder')!;
       const style = element.style;
       const position = getComputedStyle(element).position;
-      // A fixed popup's offsetParent is null; the fixture puts no transformed or filtered ancestor around the
-      // grid, so its containing block is the viewport's client box.
+      // The fixture puts no transformed or filtered ancestor around the grid, so a fixed popup's containing block
+      // is the viewport's client box. `offsetParent` falls back to `body` when no ancestor is positioned, while
+      // the containing block is then the initial one, which sits at the document's origin.
       const parent = position === 'fixed' ? null : element.offsetParent as HTMLElement | null;
-      const containingBlock = parent === null
+      const positioned = parent !== null && getComputedStyle(parent).position !== 'static';
+      const containingBlock = parent === null || !positioned
         ? {
-          element: 'viewport',
-          position: 'fixed',
-          rect: { top: 0, left: 0, width: documentElement.clientWidth, height: documentElement.clientHeight },
+          element: parent === null ? 'viewport' : 'initial',
+          position: parent === null ? 'fixed' : 'static',
+          rect: parent === null
+            ? { top: 0, left: 0, width: documentElement.clientWidth, height: documentElement.clientHeight }
+            : { top: -window.scrollY, left: -window.scrollX, width: documentElement.clientWidth,
+              height: documentElement.clientHeight },
         }
         : {
           element: parent.tagName.toLowerCase(),

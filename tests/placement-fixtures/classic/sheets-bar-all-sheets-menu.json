@@ -7,7 +7,7 @@
     "Always placed in the grid's root portal; a `uiContainer` is not used."
   ],
   "recordedFrom": {
-    "commit": "2ea311ac7c",
+    "commit": "eb48db5777",
     "handsontable": "19.0.0"
   },
   "scenarios": [
@@ -47,13 +47,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": -251,
+            "top": -1451,
             "left": -898,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -115,13 +115,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": -251,
+            "top": -1451,
             "left": -302,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -183,13 +183,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": -251,
+            "top": -1451,
             "left": -1518,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -251,13 +251,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 225,
+            "top": -975,
             "left": -898,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -319,13 +319,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": -251,
-            "left": -1798,
-            "width": 4000,
-            "height": 3000
+            "top": -1451,
+            "left": 922,
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -387,13 +387,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": -251,
-            "left": -1202,
-            "width": 4000,
-            "height": 3000
+            "top": -1451,
+            "left": 1518,
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -455,13 +455,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": -251,
-            "left": -2418,
-            "width": 4000,
-            "height": 3000
+            "top": -1451,
+            "left": 302,
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -523,13 +523,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 225,
-            "left": -1798,
-            "width": 4000,
-            "height": 3000
+            "top": -975,
+            "left": 922,
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -591,13 +591,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": -251,
+            "top": -1451,
             "left": -1798,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -659,13 +659,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": -251,
+            "top": -1451,
             "left": -1202,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -727,13 +727,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": -251,
+            "top": -1451,
             "left": -2418,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -795,13 +795,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 225,
+            "top": -975,
             "left": -1798,
-            "width": 4000,
-            "height": 3000
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -863,13 +863,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": -251,
-            "left": -898,
-            "width": 4000,
-            "height": 3000
+            "top": -1451,
+            "left": 1822,
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -931,13 +931,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": -251,
-            "left": -302,
-            "width": 4000,
-            "height": 3000
+            "top": -1451,
+            "left": 2418,
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -999,13 +999,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": -251,
-            "left": -1518,
-            "width": 4000,
-            "height": 3000
+            "top": -1451,
+            "left": 1202,
+            "width": 1280,
+            "height": 720
           }
         }
       },
@@ -1067,13 +1067,13 @@
           "height": 445
         },
         "containingBlock": {
-          "element": "body",
+          "element": "initial",
           "position": "static",
           "rect": {
-            "top": 225,
-            "left": -898,
-            "width": 4000,
-            "height": 3000
+            "top": -975,
+            "left": 1822,
+            "width": 1280,
+            "height": 720
           }
         }
       },

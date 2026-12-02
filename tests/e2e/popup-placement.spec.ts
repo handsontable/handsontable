@@ -188,6 +188,13 @@ test.describe('popup placement matches the recorded fixtures', { tag: THEMES_TAG
       const recorded: PlacementFixture | null = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
       const scenarios: Scenario[] = [];
 
+      // Both bundles share one file per theme and popup, so a recording on both at once would write each file
+      // twice, from two workers.
+      if (UPDATE_FIXTURES && test.info().project.name.endsWith('-min')) {
+        throw new Error('Record the placement fixtures on the umd projects only: '
+          + '--project=e2e-main --project=e2e-horizon --project=e2e-classic');
+      }
+
       if (!UPDATE_FIXTURES && recorded === null) {
         throw new Error(`No placement fixture at ${path.relative(process.cwd(), file)}: record it with `
           + 'HOT_PLACEMENT_UPDATE_FIXTURES=1 and review it before committing');
