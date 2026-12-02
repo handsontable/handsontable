@@ -1,0 +1,240 @@
+import { type Page, type Locator, expect } from '@playwright/test';
+import { awaitBundle } from '../bundle';
+
+export interface HoldLogEntry {
+  hook: string;
+  rows: number;
+  firstValue: unknown;
+  menuOpened: boolean;
+}
+
+/**
+ * Page object for the on-hold state fixture: a 12,000 x 4 grid with filters and sorting, large enough for
+ * a user action to run on hold, with one button before it and one after it.
+ */
+export class GridHoldPage {
+  readonly page: Page;
+  readonly theme: string;
+  readonly bundle: string;
+  readonly root: Locator;
+  readonly wrapper: Locator;
+  readonly afterButton: Locator;
+  readonly filterOkButton: Locator;
+  readonly clearValuesLink: Locator;
+  readonly editorField: Locator;
+  readonly politeAnnouncer: Locator;
+
+  constructor(page: Page, theme = 'main', bundle = 'umd') {
+    this.page = page;
+    this.theme = theme;
+    this.bundle = bundle;
+    this.root = page.locator('[data-testid="grid"] .ht-wrapper.handsontable').first();
+    this.wrapper = page.locator('[data-testid="grid"] .ht-root-wrapper').first();
+    this.afterButton = page.getByTestId('after');
+    this.filterOkButton = page.locator('.htDropdownMenu .htUIButtonOK input');
+    this.clearValuesLink = page.locator('.htDropdownMenu .htUIClearAll a');
+    this.editorField = page.locator('[data-testid="grid"] textarea.handsontableInput');
+    this.politeAnnouncer = page.locator('.ht-portal [aria-live="polite"]');
+  }
+
+  /**
+   * Opens the fixture and waits for the first cell.
+   */
+  async goto(): Promise<void> {
+    await this.page.goto(`/tests/fixtures/demo/grid-hold.html?theme=${this.theme}&bundle=${this.bundle}`);
+    await awaitBundle(this.page);
+    await expect(this.cell(0, 0)).toBeVisible();
+  }
+
+  /**
+   * A data cell by its visual coordinates.
+   *
+   * @param {number} row The visual row.
+   * @param {number} col The visual column.
+   * @returns {Locator}
+   */
+  cell(row: number, col: number): Locator {
+    return this.page.locator('.ht_master').getByTestId(`cell-${row}-${col}`);
+  }
+
+  /**
+   * The corner header cell of the grid.
+   *
+   * @returns {Locator}
+   */
+  cornerCell(): Locator {
+    return this.page.locator('.ht_clone_top_inline_start_corner thead th').first();
+  }
+
+  /**
+   * Selects a cell or a header through the API and waits for the browser focus to follow.
+   *
+   * @param {number} row The visual row, `-1` for the column header.
+   * @param {number} col The visual column.
+   */
+  async select(row: number, col: number): Promise<void> {
+    await this.page.evaluate(([r, c]) => {
+      const { hot } = window as any;
+
+      hot.selectCell(r, c);
+      hot.listen();
+    }, [row, col]);
+    await expect.poll(() => this.selection()).toEqual([[row, col, row, col]]);
+    await expect.poll(() => this.isFocusInGrid()).toBe(true);
+  }
+
+  /**
+   * Begins a manual hold and keeps the release function on the window.
+   *
+   * @param {object} [options] The options of the hold.
+   */
+  async hold(options: { indicator?: boolean, indicatorDelay?: number } = {}): Promise<void> {
+    await this.page.evaluate((holdOptions) => {
+      const win = window as any;
+
+      win.__release = win.hot.hold(holdOptions);
+    }, options);
+  }
+
+  /**
+   * Releases the manual hold.
+   */
+  async release(): Promise<void> {
+    await this.page.evaluate(() => (window as any).__release());
+  }
+
+  /**
+   * Whether the grid is on hold.
+   *
+   * @returns {Promise<boolean>}
+   */
+  async isOnHold(): Promise<boolean> {
+    return this.page.evaluate(() => (window as any).hot.isOnHold());
+  }
+
+  /**
+   * What the hold wrote on the grid's elements: the busy attribute of the root element, and the classes
+   * of the hold and of its spinner.
+   *
+   * @returns {Promise<object>}
+   */
+  async holdMarkers(): Promise<{ ariaBusy: string | null, role: string | null, held: boolean, spinner: boolean }> {
+    return this.page.evaluate(() => {
+      const { hot } = window as any;
+
+      return {
+        ariaBusy: hot.rootElement.getAttribute('aria-busy'),
+        role: hot.rootElement.getAttribute('role'),
+        held: hot.rootWrapperElement.classList.contains('ht-on-hold'),
+        spinner: hot.rootElement.classList.contains('ht-on-hold-indicator') &&
+          document.querySelectorAll('.ht-on-hold-corner').length === 1,
+      };
+    });
+  }
+
+  /**
+   * Empties the log of the hold hooks.
+   */
+  async clearHoldLog(): Promise<void> {
+    await this.page.evaluate(() => {
+      (window as any).__holdLog.length = 0;
+    });
+  }
+
+  /**
+   * The hold hooks fired so far, each with what the grid showed at that moment.
+   *
+   * @returns {Promise<HoldLogEntry[]>}
+   */
+  async holdLog(): Promise<HoldLogEntry[]> {
+    return this.page.evaluate(() => (window as any).__holdLog);
+  }
+
+  /**
+   * The selection as `getSelected()` returns it.
+   *
+   * @returns {Promise<number[][] | undefined>}
+   */
+  async selection(): Promise<number[][] | undefined> {
+    return this.page.evaluate(() => (window as any).hot.getSelected());
+  }
+
+  /**
+   * The number of rows the grid shows.
+   *
+   * @returns {Promise<number>}
+   */
+  async countRows(): Promise<number> {
+    return this.page.evaluate(() => (window as any).hot.countRows());
+  }
+
+  /**
+   * The value of a cell.
+   *
+   * @param {number} row The visual row.
+   * @param {number} col The visual column.
+   * @returns {Promise<unknown>}
+   */
+  async dataAt(row: number, col: number): Promise<unknown> {
+    return this.page.evaluate(([r, c]) => (window as any).hot.getDataAtCell(r, c), [row, col]);
+  }
+
+  /**
+   * Whether the active editor is open.
+   *
+   * @returns {Promise<boolean>}
+   */
+  async isEditorOpen(): Promise<boolean> {
+    return this.page.evaluate(() => (window as any).hot.getActiveEditor()?.isOpened() === true);
+  }
+
+  /**
+   * Whether the browser focus is inside the grid's root wrapper.
+   *
+   * @returns {Promise<boolean>}
+   */
+  async isFocusInGrid(): Promise<boolean> {
+    return this.page.evaluate(() => {
+      const wrapper = document.querySelector('[data-testid="grid"] .ht-root-wrapper');
+
+      return !!wrapper && wrapper.contains(document.activeElement);
+    });
+  }
+
+  /**
+   * Filters the first column down to one row through the API.
+   */
+  async filterToOneRow(): Promise<void> {
+    await this.page.evaluate(() => {
+      const filters = (window as any).hot.getPlugin('filters');
+
+      filters.addCondition(0, 'eq', ['A5']);
+      filters.filter();
+    });
+  }
+
+  /**
+   * Starts synchronous work on hold without waiting for it, and waits until the grid is on hold.
+   *
+   * @param {number} duration How long the work blocks the page, in milliseconds.
+   */
+  async startBlockingWorkOnHold(duration: number): Promise<void> {
+    await this.page.evaluate((ms) => {
+      const win = window as any;
+
+      win.__workResult = undefined;
+      win.hot.runOnHold(() => win.busyWait(ms)).then((result: unknown) => {
+        win.__workResult = result;
+      });
+    }, duration);
+  }
+
+  /**
+   * The result of the work started with `startBlockingWorkOnHold()`, `undefined` until it ends.
+   *
+   * @returns {Promise<unknown>}
+   */
+  async workResult(): Promise<unknown> {
+    return this.page.evaluate(() => (window as any).__workResult);
+  }
+}

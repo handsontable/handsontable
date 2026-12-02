@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    window.htScheme = ({ light: '', dark: '-dark' })[htParams.get('scheme') ?? 'light'];
+    if (window.htScheme === undefined) {
+      throw new Error('Unknown ?scheme= value: ' + JSON.stringify(htParams.get('scheme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+  </script>
+  <style> body { font-family: sans-serif; margin: 1rem; } .toolbar { margin: .8rem 0; } </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <div class="toolbar">
+    <button data-testid="before" type="button">Before the grid</button>
+  </div>
+  <div id="grid" data-testid="grid"></div>
+  <div class="toolbar">
+    <button data-testid="after" type="button">After the grid</button>
+  </div>
+
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    const container = document.querySelector('[data-testid="grid"]');
+
+    container.className = `ht-theme-${window.htTheme}${window.htScheme}`;
+
+    const testIdRenderer = function(instance, td, row, col, prop, value, cellProperties) {
+      Handsontable.renderers.TextRenderer.apply(this, arguments);
+      td.setAttribute('data-testid', `cell-${row}-${col}`);
+    };
+
+    const data = [];
+
+    for (let row = 0; row < 12000; row++) {
+      data.push([`A${row + 1}`, row % 7, `C${12000 - row}`, `D${row + 1}`]);
+    }
+
+    const hot = new Handsontable(container, {
+      data,
+      colHeaders: true,
+      rowHeaders: true,
+      filters: true,
+      dropdownMenu: true,
+      columnSorting: true,
+      navigableHeaders: true,
+      colWidths: 120,
+      width: 700,
+      height: 320,
+      renderer: testIdRenderer,
+      licenseKey: window.htTestLicenseKey,
+    });
+
+    window.hot = hot;
+    window.__holdLog = [];
+    ['beforeHold', 'afterHold', 'afterRelease'].forEach((hookName) => {
+      hot.addHook(hookName, () => {
+        window.__holdLog.push({
+          hook: hookName,
+          rows: hot.countRows(),
+          firstValue: hot.getDataAtCell(0, 0),
+          menuOpened: hot.getPlugin('dropdownMenu').menu?.isOpened() === true,
+        });
+      });
+    });
+
+    window.busyWait = (ms) => {
+      const start = performance.now();
+
+      while (performance.now() - start < ms) {
+        Math.sqrt(Math.random());
+      }
+
+      return 'done';
+    };
+  </script>
+</body>
+</html>
