@@ -599,6 +599,35 @@ describe('FreezeBar', () => {
     expect(reached).toHaveBeenCalledTimes(1);
   });
 
+  it('should keep the focus on the separator when Escape cancels a drag of its bar', () => {
+    createGrid({ fixedColumnsStart: 2 });
+    hot.render();
+
+    const bar = container.querySelector('.ht-freeze-bar--start:not(.ht-freeze-bar--segment)');
+    const separator = container.querySelector('[data-ht-freeze-separator="start"]');
+    const refocus = jest.spyOn(hot.getFocusManager(), 'focusOnHighlightedCell').mockImplementation(() => {});
+    const send = (type, target, clientX) => {
+      const event = new MouseEvent(type, { button: 0, bubbles: true, cancelable: true, clientX });
+
+      Object.defineProperty(event, 'isPrimary', { value: true });
+      Object.defineProperty(event, 'pointerId', { value: 5 });
+      target.dispatchEvent(event);
+    };
+
+    send('pointerdown', bar, 0);
+    send('pointermove', document.documentElement, 200);
+
+    expect(hot._getDragController().isDragging()).toBe(true);
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+
+    separator.dispatchEvent(escape);
+
+    expect(hot._getDragController().isPressed()).toBe(false);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(refocus).not.toHaveBeenCalled();
+  });
+
   it('should skip a hidden column when a step down unfreezes it', () => {
     const plugin = createGrid({ fixedColumnsStart: 3, hiddenColumns: { columns: [2] } });
 

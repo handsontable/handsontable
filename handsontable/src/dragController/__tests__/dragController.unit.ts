@@ -379,20 +379,22 @@ describe('DragController', () => {
   });
 
   describe('cancel triggers', () => {
-    it('should cancel on Escape after the threshold and stop the key', () => {
+    it('should cancel on Escape after the threshold, prevent the key and let it propagate', () => {
       const options = makeOptions();
-      const afterEscape = jest.fn();
+      const preventedWhenSeen: boolean[] = [];
+      const onDocumentEscape = (event: KeyboardEvent) => preventedWhenSeen.push(event.defaultPrevented);
 
-      target.addEventListener('keydown', afterEscape);
+      document.addEventListener('keydown', onDocumentEscape);
       startMouseDrag(options);
 
       const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
 
       target.dispatchEvent(escape);
+      document.removeEventListener('keydown', onDocumentEscape);
 
       expect(options.onCancel).toHaveBeenCalledWith('escape');
       expect(escape.defaultPrevented).toBe(true);
-      expect(afterEscape).not.toHaveBeenCalled();
+      expect(preventedWhenSeen).toEqual([true]);
     });
 
     it('should leave Escape alone before the threshold', () => {

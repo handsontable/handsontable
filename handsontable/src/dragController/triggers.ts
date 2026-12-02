@@ -54,7 +54,6 @@ export function bindCancelTriggers(options: CancelTriggerOptions): Array<() => v
         return;
       }
 
-      event.stopPropagation();
       event.preventDefault();
       options.cancel('escape');
     }, true),

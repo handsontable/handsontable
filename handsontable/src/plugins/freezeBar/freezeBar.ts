@@ -1651,6 +1651,10 @@ export class FreezeBar extends BasePlugin {
   #onKeyDown(edge: FreezeEdge, event: KeyboardEvent) {
     // Escape gives the focus back to the grid and goes on to the page, so a modal around the grid still closes on it
     if (event.key === 'Escape') {
+      if (event.defaultPrevented) {
+        return;
+      }
+
       // a bar reached with Tab has an unknown focus source, so the grid does not listen yet
       this.hot.listen();
       this.hot.getFocusManager().focusOnHighlightedCell();
