@@ -505,6 +505,63 @@ describe('DragController', () => {
       expect(options.onCancel).toHaveBeenCalledWith('blur');
     });
 
+    it('should cancel a drag when the context menu opens, and let the menu open', () => {
+      const options = makeOptions();
+
+      startMouseDrag(options);
+
+      const menu = mouse('contextmenu', { button: 2 });
+
+      target.dispatchEvent(menu);
+
+      expect(options.onCancel).toHaveBeenCalledTimes(1);
+      expect(options.onCancel).toHaveBeenCalledWith('contextmenu');
+      expect(menu.defaultPrevented).toBe(false);
+      expect(controller.isDragging()).toBe(false);
+      expect(dragToScroll.unlisten).toHaveBeenCalledTimes(1);
+    });
+
+    it('should cancel a press when the context menu opens before the threshold', () => {
+      const options = makeOptions({ threshold: 5 });
+
+      controller.press(pointer('pointerdown', { pointerId: 3 }), options);
+      target.dispatchEvent(mouse('contextmenu', { button: 2 }));
+
+      expect(options.onCancel).toHaveBeenCalledWith('contextmenu');
+      expect(controller.isPressed()).toBe(false);
+    });
+
+    it('should leave a finger or a pen press alone when a long press opens the context menu', () => {
+      const touchOptions = makeOptions();
+
+      controller.press(touch('touchstart', [{ identifier: 1, clientX: 0, clientY: 0 }]), touchOptions);
+      target.dispatchEvent(mouse('contextmenu'));
+
+      expect(touchOptions.onCancel).not.toHaveBeenCalled();
+
+      controller.cancel();
+
+      const penOptions = makeOptions();
+
+      controller.press(pointer('pointerdown', { pointerId: 2, pointerType: 'pen' }), penOptions);
+      target.dispatchEvent(mouse('contextmenu'));
+
+      expect(penOptions.onCancel).not.toHaveBeenCalled();
+      expect(controller.isPressed()).toBe(true);
+    });
+
+    it('should do nothing when the context menu opens while no session runs', () => {
+      const options = makeOptions();
+
+      startMouseDrag(options);
+      target.dispatchEvent(mouse('mouseup'));
+      target.dispatchEvent(mouse('contextmenu', { button: 2 }));
+
+      expect(options.onRelease).toHaveBeenCalledTimes(1);
+      expect(options.onCancel).not.toHaveBeenCalled();
+      expect(dragToScroll.unlisten).not.toHaveBeenCalled();
+    });
+
     it('should not cancel when an element loses the focus', () => {
       const options = makeOptions();
       const input = document.createElement('input');
@@ -791,6 +848,17 @@ describe('DragController', () => {
       startMouseDrag(makeOptions());
       controller.cancel();
       target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      target.click();
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not swallow the click after a drag cancelled by the context menu', () => {
+      const onClick = jest.fn();
+
+      target.addEventListener('click', onClick);
+      startMouseDrag(makeOptions());
+      target.dispatchEvent(mouse('contextmenu', { button: 2 }));
       target.click();
 
       expect(onClick).toHaveBeenCalledTimes(1);

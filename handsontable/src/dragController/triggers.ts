@@ -26,6 +26,11 @@ export interface CancelTriggerOptions {
    */
   inputId: number | null;
   /**
+   * Whether a mouse made the press. Only a mouse session ends on `contextmenu`: a finger or a pen raises it
+   * for a long press, which is still part of the gesture.
+   */
+  isMouseInput: boolean;
+  /**
    * Tells whether the session has passed its threshold.
    */
   isDragging(): boolean;
@@ -36,11 +41,13 @@ export interface CancelTriggerOptions {
 }
 
 /**
- * Adds the listeners that cancel a session: Escape (after the threshold only), the window losing the
- * focus, and the loss of the session's input: `pointercancel` of its own `pointerId` for a pointer
+ * Adds the listeners that cancel a session: Escape (after the threshold only), the browser's context menu
+ * (a mouse session only, pressed and dragging), the window losing the focus, and the loss of the session's input: `pointercancel` of its own `pointerId` for a pointer
  * session, `pointercancel` of a mouse pointer for a mouse session, and `touchcancel` of its own touch for
  * a touch session. Escape is read in the capture phase of the document,
- * and not through the shortcut manager, which runs only while the grid listens.
+ * and not through the shortcut manager, which runs only while the grid listens. The `contextmenu` event is
+ * neither prevented nor stopped, so the native menu and the grid's own context menu still open: the native menu
+ * takes the Escape and the release that would otherwise end the session.
  *
  * @param {CancelTriggerOptions} options What the triggers need.
  * @returns {Array<Function>} The functions that remove the listeners.
@@ -63,6 +70,14 @@ export function bindCancelTriggers(options: CancelTriggerOptions): Array<() => v
       }
     }),
   ];
+
+  if (options.isMouseInput) {
+    removers.push(
+      eventManager.addEventListener(rootDocument, 'contextmenu', () => {
+        options.cancel('contextmenu');
+      }, true),
+    );
+  }
 
   if (kind !== 'touch') {
     removers.push(

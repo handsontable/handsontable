@@ -35,8 +35,8 @@ interface ResizeSession {
  * the coordinates belong to the data that left, a newer press already owns the pointer, and a destroyed grid has no
  * selection to write.
  */
-const RESTORING_CANCEL_REASONS: ReadonlySet<CancelReason> = new Set(['escape', 'pointercancel', 'lostcapture',
-  'blur', 'api']);
+const RESTORING_CANCEL_REASONS: ReadonlySet<CancelReason> = new Set(['escape', 'contextmenu', 'pointercancel',
+  'lostcapture', 'blur', 'api']);
 
 /**
  * Enables desktop selection edge handles and their resize interaction.
@@ -269,9 +269,9 @@ export class SelectionHandles extends BasePlugin {
   };
 
   /**
-   * Ends the resize session without a release (Escape, a lost window focus, a disable, a data replace, another
-   * press). A drag that moved puts the range back as it was when the handle was pressed, except after a data
-   * replace, a newer press or a destroy (`RESTORING_CANCEL_REASONS`).
+   * Ends the resize session without a release (Escape, the context menu, a lost window focus, a disable, a data
+   * replace, another press). A drag that moved puts the range back as it was when the handle was pressed, except
+   * after a data replace, a newer press or a destroy (`RESTORING_CANCEL_REASONS`).
    *
    * @param {string} reason Why the drag ended.
    */

@@ -38,10 +38,11 @@ threshold `DRAG_THRESHOLD` and the plugin as the owner. The plugin binds no `mou
 `onStart` sets `#pressMoved`, `onMove` is `#onMouseMove` (called only past the threshold), and `onRelease` and
 `onClick` are `#onHandleMouseUp`, so a sub-threshold release arms the pick. `#onDragCancel` handles the cancel:
 
-- Escape while dragging, a lost window focus (`blur`), `pointercancel`, `lostcapture` and an `api` cancel put the
-  range back (`original` written to the layer through `setRangeEnd`, which fires the selection hooks once) and
-  then run `#endDrag()`, which restores the body cursor and the `ht__resizing-selection--*` class. Only a drag
-  that passed the threshold changed the range, so only that one is put back.
+- Escape while dragging, the context menu (`contextmenu`), a lost window focus (`blur`), `pointercancel`,
+  `lostcapture` and an `api` cancel put the range back (`original` written to the layer through `setRangeEnd`,
+  which fires the selection hooks once) and then run `#endDrag()`, which restores the body cursor and the
+  `ht__resizing-selection--*` class. Only a drag that passed the threshold changed the range, so only that one is
+  put back.
 - `dataReplace`, `replaced` and `destroy` only run `#endDrag()`: the coordinates belong to the data that left, a
   newer press owns the pointer, or the grid is going away.
 - `disablePlugin()` and `destroy()` end the drag (`#endDrag()`) before `cancelOwner(this)`, so they put nothing

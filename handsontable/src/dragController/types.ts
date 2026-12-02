@@ -2,7 +2,7 @@
  * Why a drag ended without a release.
  */
 export type CancelReason =
-  'escape' | 'pointercancel' | 'lostcapture' | 'blur' | 'api' | 'dataReplace' | 'replaced' | 'destroy';
+  'escape' | 'contextmenu' | 'pointercancel' | 'lostcapture' | 'blur' | 'api' | 'dataReplace' | 'replaced' | 'destroy';
 
 /**
  * An event that can start, move or end a drag.

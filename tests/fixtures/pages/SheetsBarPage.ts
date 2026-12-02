@@ -131,6 +131,13 @@ export class SheetsBarPage {
   }
 
   /**
+   * The open menu of a sheet's tab.
+   */
+  get tabMenu(): Locator {
+    return this.page.locator('.htSheetsBarMenu:visible');
+  }
+
+  /**
    * Adds a stylesheet to the end of `<head>`, after the grid's own injected stylesheet, the way a
    * host page's rules would land.
    */

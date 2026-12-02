@@ -70,6 +70,16 @@ describe('selection handle drag cancel', () => {
     expect(hot.getPlugin('selectionHandles').isDragActive()).toBe(false);
   });
 
+  it('should put the range back when the context menu cancels the drag', () => {
+    hot.selectCells([[5, 5, 3, 3]]);
+    dragBottomHandle();
+    document.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+
+    expect(hot.getSelected()).toEqual([[5, 5, 3, 3]]);
+    expect(hot.getSelectedRangeLast().highlight.toObject()).toEqual({ row: 5, col: 5 });
+    expect(hot.getPlugin('selectionHandles').isDragActive()).toBe(false);
+  });
+
   it('should keep the resized range when the drag is released', () => {
     hot.selectCells([[3, 3, 5, 5]]);
     dragBottomHandle();

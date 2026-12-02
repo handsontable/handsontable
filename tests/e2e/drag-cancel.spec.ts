@@ -5,7 +5,7 @@ import { SheetsBarPage } from '../fixtures/pages/SheetsBarPage';
 
 /**
  * Every pointer drag of the grid runs on one drag controller, which owns one cancel path: Escape, the window
- * losing the focus, and `hot._getDragController().cancel()`. Each drag here passes its threshold with the real
+ * losing the focus, the browser's context menu, and `hot._getDragController().cancel()`. Each drag here passes its threshold with the real
  * mouse, is cancelled with the button still down, and is then released further on. A cancelled drag commits
  * nothing, leaves none of its UI behind, and the next press works as usual.
  */
@@ -285,6 +285,12 @@ for (const path of CANCEL_PATHS) {
       expect(await isDragging(page)).toBe(false);
 
       await page.mouse.up();
+
+      if (path === 'the context menu') {
+        await expect(bar.tabMenu).toHaveCount(1);
+        await page.keyboard.press('Escape');
+        await expect(bar.tabMenu).toHaveCount(0);
+      }
 
       expect(await bar.tabNames()).toEqual(['Alpha', 'Beta', 'Gamma']);
       expect(await bar.sheetOrder()).toEqual(['Alpha', 'Beta', 'Gamma']);

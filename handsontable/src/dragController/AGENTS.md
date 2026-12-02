@@ -35,6 +35,7 @@ plugin, so it has no feature manifest entry.
 | Trigger | Reason | Note |
 |---|---|---|
 | `keydown` Escape on `rootDocument`, capture | `escape` | Dragging only; pressed leaves it alone. `preventDefault()` only, never `stopPropagation()`. |
+| `contextmenu` on `rootDocument`, capture | `contextmenu` | Mouse input only (a mouse session, or a pointer session of a mouse pointer); pressed and dragging. Neither prevented nor stopped. |
 | `pointercancel` on `rootDocument`, capture | `pointercancel` | Pointer sessions: own `pointerId` only. Mouse sessions: `pointerType === 'mouse'` only. Touch sessions: not bound. |
 | `touchcancel` on `rootDocument`, capture | `pointercancel` | Touch sessions only, own identifier. |
 | `lostpointercapture` on the captured element | `lostcapture` | Only while captured. |
@@ -54,6 +55,15 @@ DragToScroll both answer `afterOnCellCornerMouseDown`) may have just armed it.
   release would finish the gesture. The next `pointerdown`, `mousedown`, `touchstart` or `keydown` ends the wait, so a
   keyboard click is never eaten. `pointercancel`, `lostcapture`, `replaced` and `destroy` swallow nothing: the
   pointer is gone, or a new press already started.
+- **The context menu ends a mouse drag, not a touch or pen one.** The native menu takes the Escape and the release,
+  so a drag left running would follow the pointer with no button down. The cancel runs in the capture phase, before
+  the target's own `contextmenu` listener, so a menu that opens there (the sheet bar's tab menu, the grid's context
+  menu) sees the session already gone: its owner must not read the press state at that point to tell a pointer from
+  the keyboard (the sheet bar reads `event.buttons` and `getMouseEventTouchOrigin()` for that). A finger or a pen
+  raises `contextmenu` for a long press inside the gesture, so those sessions do not bind it. `contextmenu` swallows
+  no click: the button is up once the menu closes. In Chromium a right press on a grid cell or header already ends
+  the range selection drag (`'replaced'`) and the header move drags (`'api'`) in its `mousedown`, before
+  `contextmenu`.
 - **`beforeLoadData` order.** Core adds its listener when the controller is created, before the plugins are
   constructed and enabled, so it runs before every plugin's `beforeLoadData` listener that uses the default order
   index. A migrated plugin therefore sees its drag cancelled with `dataReplace` before its own data-replace handler.

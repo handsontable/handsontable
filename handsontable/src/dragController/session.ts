@@ -108,6 +108,10 @@ export class Session implements DragSession {
    */
   #captureElement: HTMLElement | null = null;
   /**
+   * Whether a mouse made the press: a mouse session, or a pointer session of a mouse pointer.
+   */
+  #isMouseInput: boolean;
+  /**
    * Where the session is in its cycle.
    */
   #state: SessionState = 'pressed';
@@ -129,6 +133,8 @@ export class Session implements DragSession {
     this.#options = options;
     this.#pressTarget = getComposedEventTargetEl(pressEvent);
     this.#inputId = readInputId(pressEvent);
+    this.#isMouseInput = kind === 'mouse' ||
+      (kind === 'pointer' && (pressEvent as PointerEvent).pointerType === 'mouse');
 
     const point = this.#readPoint(pressEvent) ?? { x: 0, y: 0 };
 
@@ -191,6 +197,7 @@ export class Session implements DragSession {
       eventManager,
       kind,
       inputId: this.#inputId,
+      isMouseInput: this.#isMouseInput,
       isDragging: () => this.#state === 'dragging',
       cancel: reason => this.cancel(reason),
     }));

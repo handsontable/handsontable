@@ -5,12 +5,13 @@ import { SelectionFeaturesPage } from './SelectionFeaturesPage';
  * The three ways a running drag ends without a release that the drag controller owns: the Escape key, the
  * window losing the focus, and the private `cancel()` call.
  */
-export type CancelPath = 'Escape' | 'window blur' | 'the drag controller API';
+export type CancelPath = 'Escape' | 'window blur' | 'the drag controller API' | 'the context menu';
 
-export const CANCEL_PATHS: CancelPath[] = ['Escape', 'window blur', 'the drag controller API'];
+export const CANCEL_PATHS: CancelPath[] = ['Escape', 'window blur', 'the drag controller API', 'the context menu'];
 
 /**
- * Ends the running drag by one of the cancel paths, with the pointer button still held.
+ * Ends the running drag by one of the cancel paths, with the pointer button still held. The context menu path
+ * presses and releases the right button on top of the held left one, which fires a trusted `contextmenu`.
  *
  * @param {Page} page The page under test.
  * @param {CancelPath} path The cancel path.
@@ -20,6 +21,9 @@ export async function cancelDrag(page: Page, path: CancelPath): Promise<void> {
     await page.keyboard.press('Escape');
   } else if (path === 'window blur') {
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  } else if (path === 'the context menu') {
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.up({ button: 'right' });
   } else {
     await page.evaluate(() => window.hot._getDragController().cancel());
   }
