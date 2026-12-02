@@ -83,6 +83,14 @@ DragToScroll both answer `afterOnCellCornerMouseDown`) may have just armed it.
 - **`beforeLoadData` order.** Core adds its listener when the controller is created, before the plugins are
   constructed and enabled, so it runs before every plugin's `beforeLoadData` listener that uses the default order
   index. A migrated plugin therefore sees its drag cancelled with `dataReplace` before its own data-replace handler.
+- **A `dataReplace` cancel runs with no data.** `replaceData()` destroys the `DataMap` before it fires
+  `beforeLoadData`, so an `onCancel` that reads rows, or fires a hook whose listeners do, throws there. TableView's
+  range selection drag therefore leaves the selection in progress on `dataReplace` (its release or the next `keyup`
+  finishes it), because `Selection#finish()` fires `afterSelectionEnd` and CopyPaste counts the rows in it. It is
+  not rare: a header click on a `dataProvider` grid sorts in `afterOnCellMouseUp` on the holder, the fetch
+  resolves in the microtask checkpoint after that listener, and the data loads before the same `mouseup` reaches
+  `documentElement` to release the press. Pinned by "should finish the range selection after the data load that
+  cancelled its drag".
 - **Escape is not routed through the shortcut manager**: that runs only while the grid listens, and a drag can run
   while it does not.
 - **Escape is prevented, not stopped.** A page listener on the document still sees it with `defaultPrevented ===
