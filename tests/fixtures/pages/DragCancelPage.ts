@@ -40,6 +40,59 @@ export function isDragging(page: Page): Promise<boolean> {
 }
 
 /**
+ * The cells the held pointer sweeps after a cancel, as shares of the grid's row and column counts, so the sweep
+ * crosses several rows and columns on any fixture.
+ */
+const SWEEP_POINTS: Array<[number, number]> = [[0.3, 0.3], [0.5, 0.7], [0.7, 0.4], [0.9, 0.9]];
+
+/**
+ * Every range the grid has selected, or `null` when nothing is selected.
+ *
+ * @param {Page} page The page under test.
+ * @returns {Promise<number[][] | null>}
+ */
+export function gridSelection(page: Page): Promise<number[][] | null> {
+  return page.evaluate(() => window.hot.getSelected() ?? null);
+}
+
+/**
+ * Moves the held pointer across several cells of the grid, in steps, without releasing it: what a user does
+ * after a cancel while the button is still down.
+ *
+ * @param {Page} page The page under test.
+ */
+export async function sweepHeldPointerOverCells(page: Page): Promise<void> {
+  const points = await page.evaluate((shares) => {
+    const { view } = window.hot;
+    const firstRow = view.getFirstFullyVisibleRow() ?? 0;
+    const lastRow = view.getLastFullyVisibleRow() ?? 0;
+    const firstCol = view.getFirstFullyVisibleColumn() ?? 0;
+    const lastCol = view.getLastFullyVisibleColumn() ?? 0;
+    const found: Array<{ x: number, y: number }> = [];
+
+    shares.forEach(([rowShare, colShare]) => {
+      const row = firstRow + Math.floor((lastRow - firstRow) * rowShare);
+      const col = firstCol + Math.floor((lastCol - firstCol) * colShare);
+      const rect = window.hot.getCell(row, col, true)?.getBoundingClientRect();
+
+      if (rect) {
+        found.push({ x: rect.left + (rect.width / 2), y: rect.top + (rect.height / 2) });
+      }
+    });
+
+    return found;
+  }, SWEEP_POINTS);
+
+  if (points.length < 2) {
+    throw new Error('The grid renders too few cells to sweep the pointer over.');
+  }
+
+  for (const point of points) {
+    await page.mouse.move(point.x, point.y, { steps: 5 });
+  }
+}
+
+/**
  * Page Object for the drag cancel spec, on the selection features fixture
  * (tests/fixtures/demo/selection-features.html). It adds the header drags (resize and move) to the cell
  * drags `SelectionFeaturesPage` already drives, and the reads that tell whether a cancelled drag left

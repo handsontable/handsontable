@@ -877,6 +877,144 @@ describe('DragController', () => {
     });
   });
 
+  describe('the rest of a cancelled press', () => {
+    it.each([
+      ['escape', () => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))],
+      ['blur', () => window.dispatchEvent(new Event('blur'))],
+      ['api', () => controller.cancel()],
+      ['contextmenu', () => target.dispatchEvent(mouse('contextmenu', { button: 2 }))],
+      ['dataReplace', () => controller.cancel('dataReplace')],
+    ])('should hold the press as cancelled after a "%s" cancel until its release', (_reason, cancel) => {
+      startMouseDrag(makeOptions());
+
+      expect(controller.isPressCancelled()).toBe(false);
+
+      cancel();
+
+      expect(controller.isPressCancelled()).toBe(true);
+
+      target.dispatchEvent(mouse('mousemove', { clientX: 40, clientY: 40, buttons: 1 }));
+
+      expect(controller.isPressCancelled()).toBe(true);
+
+      target.dispatchEvent(mouse('mouseup', { buttons: 0 }));
+
+      expect(controller.isPressCancelled()).toBe(false);
+    });
+
+    it('should hold the press as cancelled after a cancel before the threshold', () => {
+      controller.press(mouse('mousedown'), makeOptions({ threshold: 5 }));
+      controller.cancel();
+
+      expect(controller.isPressCancelled()).toBe(true);
+    });
+
+    it.each(['replaced', 'destroy', 'pointercancel', 'lostcapture'] as const)(
+      'should not hold the press as cancelled after a "%s" cancel', (reason) => {
+        startMouseDrag(makeOptions());
+        controller.cancel(reason);
+
+        expect(controller.isPressCancelled()).toBe(false);
+      });
+
+    it('should not hold the press as cancelled after a normal release', () => {
+      startMouseDrag(makeOptions());
+      target.dispatchEvent(mouse('mouseup'));
+
+      expect(controller.isPressCancelled()).toBe(false);
+    });
+
+    it('should keep the hold through the release of another mouse button while the primary one is down', () => {
+      startMouseDrag(makeOptions());
+      target.dispatchEvent(mouse('mousedown', { button: 2, buttons: 3 }));
+      target.dispatchEvent(mouse('contextmenu', { button: 2, buttons: 3 }));
+      target.dispatchEvent(mouse('mouseup', { button: 2, buttons: 1 }));
+
+      expect(controller.isPressCancelled()).toBe(true);
+
+      target.dispatchEvent(mouse('mouseup', { button: 0, buttons: 0 }));
+
+      expect(controller.isPressCancelled()).toBe(false);
+    });
+
+    it('should end the hold on the next primary press, and not on a secondary one', () => {
+      startMouseDrag(makeOptions());
+      controller.cancel();
+
+      expect(controller.press(mouse('mousedown', { button: 2 }), makeOptions())).toBeNull();
+      expect(controller.isPressCancelled()).toBe(true);
+
+      controller.press(mouse('mousedown'), makeOptions());
+
+      expect(controller.isPressCancelled()).toBe(false);
+    });
+
+    it('should end the hold of a pointer press on the pointerup of its own pointer only', () => {
+      controller.press(pointer('pointerdown', { pointerId: 7 }), makeOptions());
+      target.dispatchEvent(pointer('pointermove', { pointerId: 7, clientX: 30 }));
+      controller.cancel();
+      target.dispatchEvent(pointer('pointerup', { pointerId: 8 }));
+
+      expect(controller.isPressCancelled()).toBe(true);
+
+      target.dispatchEvent(pointer('pointerup', { pointerId: 7 }));
+
+      expect(controller.isPressCancelled()).toBe(false);
+    });
+
+    it('should end the hold of a touch press on the touchend of its own touch only', () => {
+      controller.press(touch('touchstart', [{ identifier: 3, clientX: 10, clientY: 10 }]), makeOptions());
+      target.dispatchEvent(touch('touchmove', [{ identifier: 3, clientX: 30, clientY: 10 }]));
+      controller.cancel();
+      target.dispatchEvent(touch('touchend', [{ identifier: 4, clientX: 30, clientY: 10 }]));
+
+      expect(controller.isPressCancelled()).toBe(true);
+
+      target.dispatchEvent(touch('touchend', [{ identifier: 3, clientX: 30, clientY: 10 }]));
+
+      expect(controller.isPressCancelled()).toBe(false);
+    });
+
+    it('should hold nothing when a newer primary press cancels a leftover session from its own dispatch', () => {
+      const cancelLeftover = () => controller.cancel();
+
+      startMouseDrag(makeOptions());
+      target.addEventListener('mousedown', cancelLeftover);
+      target.dispatchEvent(mouse('mousedown'));
+      target.removeEventListener('mousedown', cancelLeftover);
+
+      expect(controller.isPressed()).toBe(false);
+      expect(controller.isPressCancelled()).toBe(false);
+    });
+
+    it('should hold a pointer press cancelled after the mousedown of the same press', () => {
+      const pressEvent = pointer('pointerdown');
+
+      target.dispatchEvent(pressEvent);
+      controller.press(pressEvent, makeOptions());
+      target.dispatchEvent(mouse('mousedown'));
+      controller.cancel();
+
+      expect(controller.isPressCancelled()).toBe(true);
+    });
+
+    it('should end the hold when the controller is destroyed', () => {
+      startMouseDrag(makeOptions());
+      controller.cancel();
+      controller.destroy();
+
+      expect(controller.isPressCancelled()).toBe(false);
+    });
+
+    it('should not end the hold on a release of another input kind', () => {
+      startMouseDrag(makeOptions());
+      controller.cancel();
+      target.dispatchEvent(touch('touchend', [{ identifier: 1, clientX: 0, clientY: 0 }]));
+
+      expect(controller.isPressCancelled()).toBe(true);
+    });
+  });
+
   describe('parent frames', () => {
     it('should end the drag on a release in the parent document', () => {
       const iframe = document.createElement('iframe');

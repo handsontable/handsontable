@@ -1,5 +1,7 @@
 import { test, expect, THEMES_TAG, CROSS_BROWSER_TAG } from '../fixtures/test';
-import { CANCEL_PATHS, DragCancelPage, cancelDrag, isDragging } from '../fixtures/pages/DragCancelPage';
+import {
+  CANCEL_PATHS, DragCancelPage, cancelDrag, gridSelection, isDragging, sweepHeldPointerOverCells,
+} from '../fixtures/pages/DragCancelPage';
 import { FreezeBarPage } from '../fixtures/pages/FreezeBarPage';
 import { SheetsBarPage } from '../fixtures/pages/SheetsBarPage';
 
@@ -7,7 +9,8 @@ import { SheetsBarPage } from '../fixtures/pages/SheetsBarPage';
  * Every pointer drag of the grid runs on one drag controller, which owns one cancel path: Escape, the window
  * losing the focus, the browser's context menu, and `hot._getDragController().cancel()`. Each drag here passes its threshold with the real
  * mouse, is cancelled with the button still down, and is then released further on. A cancelled drag commits
- * nothing, leaves none of its UI behind, and the next press works as usual.
+ * nothing, leaves none of its UI behind, and the next press works as usual. The rest of the press does nothing:
+ * the held pointer sweeps across the cells before the release, and the selection stays as the cancel left it.
  */
 for (const path of CANCEL_PATHS) {
   test.describe(`a drag cancelled by ${path}`, { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
@@ -27,8 +30,17 @@ for (const path of CANCEL_PATHS) {
 
       expect(await isDragging(page)).toBe(false);
 
+      const atCancel = await gridSelection(page);
+
+      await sweepHeldPointerOverCells(page);
+
+      expect(await gridSelection(page)).toEqual(atCancel);
+      expect(await isDragging(page)).toBe(false);
+
       await grid.dragPointerToCell(5, 5);
       await page.mouse.up();
+
+      expect(await gridSelection(page)).toEqual(atCancel);
 
       expect(await grid.selectedBounds()).toEqual({ top: 1, start: 1, bottom: 3, end: 3 });
       expect(await grid.isDragToScrollListening()).toBe(false);
@@ -57,8 +69,17 @@ for (const path of CANCEL_PATHS) {
 
       expect(await isDragging(page)).toBe(false);
 
+      const atCancel = await gridSelection(page);
+
+      await sweepHeldPointerOverCells(page);
+
+      expect(await gridSelection(page)).toEqual(atCancel);
+      expect(await isDragging(page)).toBe(false);
+
       await grid.dragPointerToCell(5, 1);
       await page.mouse.up();
+
+      expect(await gridSelection(page)).toEqual(atCancel);
 
       expect(await grid.data()).toEqual(before);
       await expect(grid.visibleFillBorders()).toHaveCount(0);
@@ -85,10 +106,19 @@ for (const path of CANCEL_PATHS) {
       await cancelDrag(page, path);
 
       expect(await isDragging(page)).toBe(false);
+
+      const atCancel = await gridSelection(page);
+
+      await sweepHeldPointerOverCells(page);
+
+      expect(await gridSelection(page)).toEqual(atCancel);
+      expect(await isDragging(page)).toBe(false);
       await expect(grid.activeResizeGuides()).toHaveCount(0);
 
       await page.mouse.move(400, 300, { steps: 3 });
       await page.mouse.up();
+
+      expect(await gridSelection(page)).toEqual(atCancel);
 
       expect(await grid.trackSizes()).toEqual(before);
       await expect(grid.activeResizeGuides()).toHaveCount(0);
@@ -114,10 +144,19 @@ for (const path of CANCEL_PATHS) {
       await cancelDrag(page, path);
 
       expect(await isDragging(page)).toBe(false);
+
+      const atCancel = await gridSelection(page);
+
+      await sweepHeldPointerOverCells(page);
+
+      expect(await gridSelection(page)).toEqual(atCancel);
+      expect(await isDragging(page)).toBe(false);
       await expect(grid.activeResizeGuides()).toHaveCount(0);
 
       await page.mouse.move(400, 300, { steps: 3 });
       await page.mouse.up();
+
+      expect(await gridSelection(page)).toEqual(atCancel);
 
       expect(await grid.trackSizes()).toEqual(before);
       await expect(grid.activeResizeGuides()).toHaveCount(0);
@@ -145,7 +184,16 @@ for (const path of CANCEL_PATHS) {
 
       expect(await isDragging(page)).toBe(false);
 
+      const atCancel = await gridSelection(page);
+
+      await sweepHeldPointerOverCells(page);
+
+      expect(await gridSelection(page)).toEqual(atCancel);
+      expect(await isDragging(page)).toBe(false);
+
       await page.mouse.up();
+
+      expect(await gridSelection(page)).toEqual(atCancel);
 
       expect(await grid.columnOrder()).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
       expect(await grid.data()).toEqual(before);
@@ -175,7 +223,16 @@ for (const path of CANCEL_PATHS) {
 
       expect(await isDragging(page)).toBe(false);
 
+      const atCancel = await gridSelection(page);
+
+      await sweepHeldPointerOverCells(page);
+
+      expect(await gridSelection(page)).toEqual(atCancel);
+      expect(await isDragging(page)).toBe(false);
+
       await page.mouse.up();
+
+      expect(await gridSelection(page)).toEqual(atCancel);
 
       expect(await grid.rowOrder()).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
       expect(await grid.data()).toEqual(before);
@@ -205,8 +262,17 @@ for (const path of CANCEL_PATHS) {
 
       expect(await isDragging(page)).toBe(false);
 
+      const atCancel = await gridSelection(page);
+
+      await sweepHeldPointerOverCells(page);
+
+      expect(await gridSelection(page)).toEqual(atCancel);
+      expect(await isDragging(page)).toBe(false);
+
       await grid.dragPointerToCell(6, 6);
       await page.mouse.up();
+
+      expect(await gridSelection(page)).toEqual(atCancel);
 
       expect(await grid.data()).toEqual(before);
       expect(await grid.hookLog()).toEqual([]);
@@ -236,8 +302,17 @@ for (const path of CANCEL_PATHS) {
 
       expect(await isDragging(page)).toBe(false);
 
+      const atCancel = await gridSelection(page);
+
+      await sweepHeldPointerOverCells(page);
+
+      expect(await gridSelection(page)).toEqual(atCancel);
+      expect(await isDragging(page)).toBe(false);
+
       await grid.dragPointerToCell(7, 1);
       await page.mouse.up();
+
+      expect(await gridSelection(page)).toEqual(atCancel);
 
       expect(await grid.selectedBounds()).toEqual({ top: 1, start: 1, bottom: 2, end: 2 });
       expect(await grid.isHandleDragActive()).toBe(false);
@@ -261,7 +336,16 @@ for (const path of CANCEL_PATHS) {
 
       expect(await isDragging(page)).toBe(false);
 
+      const atCancel = await gridSelection(page);
+
+      await sweepHeldPointerOverCells(page);
+
+      expect(await gridSelection(page)).toEqual(atCancel);
+      expect(await isDragging(page)).toBe(false);
+
       await freeze.release();
+
+      expect(await gridSelection(page)).toEqual(atCancel);
 
       expect(await freeze.count('start')).toBe(2);
       expect(await freeze.log()).toEqual([]);
@@ -284,7 +368,16 @@ for (const path of CANCEL_PATHS) {
 
       expect(await isDragging(page)).toBe(false);
 
+      const atCancel = await gridSelection(page);
+
+      await sweepHeldPointerOverCells(page);
+
+      expect(await gridSelection(page)).toEqual(atCancel);
+      expect(await isDragging(page)).toBe(false);
+
       await page.mouse.up();
+
+      expect(await gridSelection(page)).toEqual(atCancel);
 
       if (path === 'the context menu') {
         await expect(bar.tabMenu).toHaveCount(1);

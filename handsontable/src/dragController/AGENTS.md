@@ -55,6 +55,22 @@ DragToScroll both answer `afterOnCellCornerMouseDown`) may have just armed it.
   release would finish the gesture. The next `pointerdown`, `mousedown`, `touchstart` or `keydown` ends the wait, so a
   keyboard click is never eaten. `pointercancel`, `lostcapture`, `replaced` and `destroy` swallow nothing: the
   pointer is gone, or a new press already started.
+- **The rest of a cancelled press does nothing.** After a cancel with `escape`, `blur`, `api`, `contextmenu` or
+  `dataReplace`, in the pressed or the dragging state, the button can still be down, so the controller holds the
+  press as cancelled: `isPressCancelled()` is `true` until the release of that same input (the `mouseup` that
+  leaves the primary button up, so a right release on top of a held left one does not end it; the `pointerup` of
+  its `pointerId`; the `touchend` of its identifier) on the permanent listeners, or until the next primary press.
+  A capture listener on `rootDocument` for `mousedown`, `pointerdown` and `touchstart` ends the hold before any
+  grid listener runs. `pointercancel`, `lostcapture`, `replaced` and `destroy` hold nothing. A cancel of a session
+  that a newer primary press of the same input kind arrived after holds nothing either: a plugin ending a leftover
+  session from that press's `mousedown` (ManualRowMove cancels with `api` there) would otherwise block the new
+  press. The same kind only, because one physical press fires `pointerdown` and then `mousedown`. `TableView`
+  reads it: `onCellMouseOver` and `onCellMouseOverOutside` grow no range (cell or header) while it is `true`,
+  and the release still runs its normal `mouseup` logic. Without it, a row or column move cancelled with Escape
+  left TableView's `#mouseDown` set by the header press, and the held pointer grew a selection over the cells.
+  The other drags need no reader: autofill and DragToScroll act on mouseover only while their own session runs.
+  A release in a parent frame does not end the hold; the next press does. Pinned by "the rest of a cancelled
+  press" in the unit tests and by the pointer sweep after every cancel in `tests/e2e/drag-cancel.spec.ts`.
 - **The context menu ends a mouse drag, not a touch or pen one.** The native menu takes the Escape and the release,
   so a drag left running would follow the pointer with no button down. The cancel runs in the capture phase, before
   the target's own `contextmenu` listener, so a menu that opens there (the sheet bar's tab menu, the grid's context

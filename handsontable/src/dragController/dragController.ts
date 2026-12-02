@@ -17,6 +17,21 @@ export type DragControllerHost = Pick<HotInstance, 'rootDocument' | 'rootWindow'
 const SWALLOW_CLICK_REASONS: ReadonlySet<CancelReason> = new Set(['escape', 'blur', 'api', 'dataReplace']);
 
 /**
+ * The cancel reasons after which the button can still be down, so the rest of that press must do nothing until
+ * its release: no range growth under the pointer and no new drag. `contextmenu` is one, unlike for the swallowed
+ * click: the left button can still be held under the right one. After the others the pointer is gone
+ * (`pointercancel`, `lostcapture`), a new press owns the pointer (`replaced`), or the grid is going away
+ * (`destroy`).
+ */
+const HOLD_CANCEL_REASONS: ReadonlySet<CancelReason> =
+  new Set(['escape', 'blur', 'api', 'contextmenu', 'dataReplace']);
+
+/**
+ * The events that start a physical press. A primary one ends the hold of a cancelled press.
+ */
+const PRESS_EVENTS = ['mousedown', 'pointerdown', 'touchstart'];
+
+/**
  * The move and release events the controller listens for on the grid's `documentElement`, with the input
  * kind each belongs to.
  */
@@ -51,6 +66,16 @@ export class DragController {
    */
   #stopClickSwallow: (() => void) | null = null;
   /**
+   * The session whose press was cancelled while its button can still be down, until the release of that input
+   * or the next primary press. `null` when no press is held as cancelled.
+   */
+  #cancelledPress: Session | null = null;
+  /**
+   * The running session at the moment a newer primary press arrived. A cancel of it then belongs to the new
+   * press (a plugin ends a leftover session from its `mousedown`), so it holds nothing.
+   */
+  #supersededSession: Session | null = null;
+  /**
    * `true` once `destroy()` ran.
    */
   #isDestroyed = false;
@@ -62,6 +87,7 @@ export class DragController {
     this.#hot = hot;
     this.#eventManager = new EventManager(this);
     this.#listenTrackedEvents();
+    this.#listenPressEvents();
   }
 
   /**
@@ -82,6 +108,7 @@ export class DragController {
 
     this.cancel('replaced');
     this.#dropClickSwallow();
+    this.#cancelledPress = null;
 
     const session = new Session({
       rootDocument: this.#hot.rootDocument,
@@ -139,12 +166,26 @@ export class DragController {
   }
 
   /**
+   * Tells whether the current physical press had its drag cancelled while its button can still be down
+   * (`escape`, `blur`, `api`, `contextmenu` or `dataReplace`). It stays `true` until the release of that
+   * input or the next primary press. While it is `true`, the rest of the press must do nothing: `TableView`
+   * grows no range under the pointer, and no drag starts.
+   *
+   * @returns {boolean}
+   */
+  isPressCancelled(): boolean {
+    return this.#cancelledPress !== null;
+  }
+
+  /**
    * Cancels the running session with the `destroy` reason and removes every listener of the controller.
    */
   destroy(): void {
     this.cancel('destroy');
     this.#isDestroyed = true;
     this.#stopClickSwallow = null;
+    this.#cancelledPress = null;
+    this.#supersededSession = null;
     this.#eventManager.destroy();
   }
 
@@ -159,6 +200,12 @@ export class DragController {
 
     TRACKED_EVENTS.forEach(({ name, kind, isRelease }) => {
       this.#eventManager.addEventListener<DragEvent>(root, name, (event) => {
+        const cancelledPress = this.#cancelledPress;
+
+        if (isRelease && cancelledPress?.kind === kind && cancelledPress.isOwnRelease(event)) {
+          this.#cancelledPress = null;
+        }
+
         const session = this.#session;
 
         if (session === null || !session.tracksMoves || session.kind !== kind) {
@@ -171,6 +218,30 @@ export class DragController {
           session.handleTrackedMove(event);
         }
       });
+    });
+  }
+
+  /**
+   * Adds a capture listener for every press event on the grid's document, once. A primary press ends the hold
+   * of a cancelled press before any listener of the grid sees it, and marks the running session of its input
+   * kind as superseded by it. Only the same kind counts: one physical press fires `pointerdown` and then
+   * `mousedown`, and the `mousedown` of a press that started a pointer session is not a newer press.
+   */
+  #listenPressEvents(): void {
+    PRESS_EVENTS.forEach((name) => {
+      this.#eventManager.addEventListener<DragEvent>(this.#hot.rootDocument, name, (event) => {
+        const kind = getInputKind(event);
+
+        if (kind === null || !isPrimaryPress(event, kind)) {
+          return;
+        }
+
+        this.#cancelledPress = null;
+
+        if (this.#session?.kind === kind) {
+          this.#supersededSession = this.#session;
+        }
+      }, true);
     });
   }
 
@@ -215,12 +286,22 @@ export class DragController {
    * @param {boolean} wasDragging Whether the session had passed its threshold.
    */
   #onSettle = (session: Session, cancelReason: CancelReason | null, wasDragging: boolean): void => {
+    const isSuperseded = this.#supersededSession === session;
+
     if (this.#session === session) {
       this.#session = null;
     }
 
+    if (isSuperseded) {
+      this.#supersededSession = null;
+    }
+
     if (cancelReason === null) {
       return;
+    }
+
+    if (HOLD_CANCEL_REASONS.has(cancelReason) && !isSuperseded) {
+      this.#cancelledPress = session;
     }
 
     if (cancelReason !== 'replaced') {

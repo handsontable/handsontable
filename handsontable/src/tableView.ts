@@ -2150,6 +2150,7 @@ class TableView {
         // thus selecting multiple cells with no user intention.
         if (
           this.#mouseDown &&
+          !this.hot._getDragController().isPressCancelled() &&
           (
             !this.#mouseDownLastPos ||
             this.#mouseDownLastPos.row !== event.clientX ||
@@ -2188,7 +2189,7 @@ class TableView {
 
         this.#rangeDrag?.move(event);
 
-        if (!this.#rangeDragCancelled) {
+        if (!this.#rangeDragCancelled && !this.hot._getDragController().isPressCancelled()) {
           handleMouseEvent(event, {
             coords: visualCoords,
             selection: this.hot.selection,

@@ -458,6 +458,26 @@ export class Session implements DragSession {
   };
 
   /**
+   * Tells whether a release event ends the physical press of the session's input. A pointer or a touch
+   * release must be of the session's own pointer or touch. A mouse release ends it only when it leaves the
+   * primary button up, so the release of another button pressed on top of the held one does not.
+   *
+   * @param {Event} event The release event.
+   * @returns {boolean}
+   */
+  isOwnRelease(event: DragEvent): boolean {
+    if (!this.#isOwnInput(event)) {
+      return false;
+    }
+
+    if (this.#kind === 'mouse' && 'buttons' in event) {
+      return event.buttons % 2 === 0;
+    }
+
+    return true;
+  }
+
+  /**
    * Cancels the drag when the browser takes the captured pointer away.
    *
    * @param {PointerEvent} event The `lostpointercapture` event.
