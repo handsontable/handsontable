@@ -429,11 +429,7 @@ export class CopyPaste extends BasePlugin {
     registerMenuEntries(this, () => this.#createMenuEntries(), { contextMenu: {} });
     this.addHook('afterSelection', this.#onAfterSelection);
     this.addHook('afterSelectionEnd', this.#onAfterSelectionEnd);
-    // A positive order index runs the deferred selection correction after every `afterChange` listener
-    // at the default order. MergeCells (priority 150) drops the merges a paste cut in its own
-    // `afterChange`, and a correction made before that grows the selection over a merge that is about
-    // to disappear.
-    this.addHook('afterChange', this.#onAfterChange, 1);
+    this.addHook('afterChange', this.#onAfterChange);
     this.addHook('beforeKeyDown', this.#onBeforeKeyDown);
 
     // The same three listeners go on up to three targets, because a clipboard event reaches
@@ -1822,8 +1818,7 @@ export class CopyPaste extends BasePlugin {
    * The correction runs without scrolling or taking focus (`changeListener: false`), and only
    * while the live selection still equals the exact range the inline selection produced. So it
    * fixes the range whether or not the grid still has focus, yet never overrides a selection the
-   * user, an `afterPaste` handler, or an `afterChange` listener that runs before it has changed since
-   * the paste.
+   * user, or an `afterPaste` handler, has changed since the paste.
    *
    * The `source` parameter is typed `string`, not the narrower `ChangeSource` union: `afterChange`
    * also carries a custom validator's `'...Validator'` source and any string an app passes to

@@ -23,6 +23,7 @@ interface HandsontableFixture {
 interface FixtureWindow {
   hot: HandsontableFixture;
   htChanges: unknown[][];
+  htAfterChangeSelected: number[][] | undefined | null;
   htPendingValidations: unknown[];
   htResolveValidations(): number;
 }
@@ -197,6 +198,14 @@ export class PasteSelectionValidatedColumnPage {
    */
   async selected(): Promise<number[][] | undefined> {
     return this.page.evaluate(() => (window as unknown as FixtureWindow).hot.getSelected());
+  }
+
+  /**
+   * Returns the selection the `afterChangeMove` listener read before it moved the selection, or `null`
+   * while the listener has not run.
+   */
+  async selectedInAfterChange(): Promise<number[][] | undefined | null> {
+    return this.page.evaluate(() => (window as unknown as FixtureWindow).htAfterChangeSelected);
   }
 
   /**

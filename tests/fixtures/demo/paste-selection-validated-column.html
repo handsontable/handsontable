@@ -57,9 +57,10 @@
       throw new Error('Unknown ?afterPasteMove= value: ' + JSON.stringify(htParams.get('afterPasteMove')));
     }
 
-    // `on` installs an `afterChange` listener (default order) that reselects the paste origin as a
-    // single cell when the paste's change lands. The deferred correction runs after such a listener,
-    // so this lets a case prove the correction leaves the listener's selection alone.
+    // `on` installs an `afterChange` listener (default order, added after the grid was built) that
+    // records the selection it finds in `htAfterChangeSelected` and then reselects the paste origin as
+    // a single cell. The deferred correction runs before such a listener, so a case can prove the
+    // listener reads the corrected range and keeps the selection it set.
     window.htAfterChangeMove = ({ on: true, off: false })[htParams.get('afterChangeMove') ?? 'off'];
     if (window.htAfterChangeMove === undefined) {
       throw new Error('Unknown ?afterChangeMove= value: ' + JSON.stringify(htParams.get('afterChangeMove')));
@@ -127,6 +128,7 @@
     // selection. `expect.poll` on the selection alone passes on its first sample and proves nothing
     // about a clamp that a deferred validator would only have undone a microtask later.
     window.htChanges = [];
+    window.htAfterChangeSelected = null;
 
     // Callbacks parked by the async validator, and the release valve for them. `applyChanges` (and
     // with it the deferred re-select) cannot run until every validator in the batch has called back,
@@ -210,6 +212,8 @@
         // Added through `addHook`, not `settings.afterChange`, which already records the changes.
         hot.addHook('afterChange', (changes, source) => {
           if (source === 'CopyPaste.paste') {
+            // Records the selection this listener finds, before it moves it.
+            window.htAfterChangeSelected = hot.getSelected();
             hot.selectCell(4, 0);
           }
         });

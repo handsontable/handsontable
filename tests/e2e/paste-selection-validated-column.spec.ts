@@ -3,8 +3,9 @@ import { PasteSelectionValidatedColumnPage } from '../fixtures/pages/PasteSelect
 
 // Four rows, two columns. Pasted at the last existing row (4) of a five-row grid, it runs down to
 // visual row 7 - three rows past the end - so the grid must grow from five records to eight. Every
-// value is distinct, and column 0's labels are all members of the dropdown source, so a validated
-// column accepts them and validity is never the variable a case turns on.
+// value is distinct, and the labels in the validated column (column 0, or column 2 in the sideways
+// cases) are all members of the dropdown source, so it accepts them and validity is never the
+// variable a case turns on.
 const PASTE_BLOCK = 'P0\tQ0\nP1\tQ1\nP2\tQ2\nP3\tQ3';
 
 const GROWN_DATA = [
@@ -207,15 +208,15 @@ test.describe('paste selection with a validated column', () => {
     });
 
   /**
-   * The correction runs after every `afterChange` listener at the default order, so an application
-   * listener that moves the selection when the paste's change lands runs FIRST. The correction must
-   * then see a selection it did not make and leave it alone: the listener's single cell at the paste
-   * origin stays, although the rows grew.
+   * The correction runs at the default order, before an application `afterChange` listener
+   * registered after the grid was built. The listener therefore reads the corrected selection, and a
+   * listener that moves the selection runs last and keeps its own.
    *
-   * This MUST fail if the correction re-selected without comparing the live selection with the range
-   * the inline selection produced: it would expand the listener's cell to `[[4, 0, 7, 1]]`.
+   * This MUST fail if the correction ran after application listeners (a positive order index): the
+   * listener would read the uncorrected `[[4, 0, 4, 1]]`. The final selection pins the correction's
+   * live-selection check too.
    */
-  test('leaves a selection an afterChange listener set when the validated paste settled',
+  test('runs the correction before an afterChange listener that moves the selection',
     async({ page, theme, bundle }) => {
       const grid = new PasteSelectionValidatedColumnPage(page, theme, bundle, { afterChangeMove: true });
 
@@ -226,6 +227,7 @@ test.describe('paste selection with a validated column', () => {
       // correction have run.
       await expect.poll(() => grid.sourceRowCount()).toBe(8);
       expect(await grid.changeCount()).toBeGreaterThan(0);
+      expect(await grid.selectedInAfterChange()).toEqual([[4, 0, 7, 1]]);
       expect(await grid.selected()).toEqual([[4, 0, 4, 0]]);
     });
 

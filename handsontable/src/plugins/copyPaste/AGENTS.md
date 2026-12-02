@@ -424,18 +424,21 @@ synchronous validator (its microtask drains before any next user paste event); a
 the index-mapper does) is the fix if async-validated paste interleaving ever
 needs to be correct.
 
-**The deferred correction runs after the paste's unmerge, so `#onAfterChange` is registered with order
-index 1.** A paste that covers part of a merge unmerges it in MergeCells' own `afterChange`
-(`#unmergeAfterPaste`). Plugin listeners run in plugin priority, CopyPaste (80) before MergeCells (150), so
-at the default order the correction re-selected while the merge still existed, and `Selection#applyCellBlocks`
-grew the selection over the merge's whole area, cells outside the paste included. A validator-free paste
-never had the problem: its `afterChange` fires inside `populateFromArray()`, so the unmerge runs before the
-inline `selectCell`. The order index moves the correction after every listener at the default order, an
-application's `afterChange` included, so such a listener reads the uncorrected range from `getSelected()`,
-and a listener that moves the selection wins (the correction's live-selection guard then skips; pinned by
-`leaves a selection an afterChange listener set when the validated paste settled`). Do not
-"simplify" it back to the default order, and do not replace it with a microtask or `_registerTimeout` hop,
-which adds a window for the user to move the selection first. The two axes of a merge at a paste's edge:
+**The deferred correction runs after the paste's unmerge, because MergeCells unmerges at order index -1.**
+A paste that covers part of a merge unmerges it in a MergeCells `afterChange` listener of its own
+(`#onAfterPasteChange`, calling `#unmergeAfterPaste`). Plugin listeners run in plugin priority, CopyPaste (80)
+before MergeCells (150), so with that listener at the default order the correction re-selected while the merge
+still existed, and `Selection#applyCellBlocks` grew the selection over the merge's whole area, cells outside the
+paste included. A validator-free paste never had the problem: its `afterChange` fires inside
+`populateFromArray()`, so the unmerge runs before the inline `selectCell`. The fix moves the unmerge, not the
+correction. `#onAfterChange` stays at the default order, so it still runs before every application `afterChange`
+listener: such a listener reads the corrected range from `getSelected()`, a listener that throws does not skip
+the correction, and a paste started from a listener gets its own correction (the first is pinned by `runs the
+correction before an afterChange listener that moves the selection`). Registering the correction with a
+positive order index fixed the merge too and changed all three; do not move it there. Do not replace the order
+with a microtask or `_registerTimeout` hop either, which adds a window for the user to move the selection first.
+
+The two axes of a merge at a paste's edge:
 
 - **Row axis: closed by construction.** The DEV-38 bug is a paste that starts at the last row and runs past
   it, so the paste's bottom corner is the grid's last row after the grow and there is no row below it for a
@@ -446,12 +449,12 @@ which adds a window for the user to move the selection first. The two axes of a 
   the boundary gives `[[3, 0, 6, 1]]` on both the validated and the validator-free paste. That is the case
   `tests/e2e/paste-selection-validated-column.spec.ts` `corrects the selection when the paste covers a merged
   area` pins.
-- **Column axis: the case the order index fixes.** A paste narrower than the grid can overlap a merge that
+- **Column axis: the case the unmerge order fixes.** A paste narrower than the grid can overlap a merge that
   extends sideways out of it without containing the paste origin, so no pre-paste snap fires. On a
   five-column grid, a paste into cols 2-3 starting at the last row over merge `{ row: 4, col: 3, rowspan: 1,
   colspan: 2 }` ended on `[[4, 2, 7, 4]]` when validated and `[[4, 2, 7, 3]]` without a validator; both now
   end on `[[4, 2, 7, 3]]`. Pinned by the `selects only the pasted block when the paste covers part of a merge
-  sideways` cases of the same spec: the validated one fails at the default order, and the validator-free
+  sideways` cases of the same spec: the validated one fails with the unmerge at the default order, and the validator-free
   one is the control.
 
 ## Paste options
@@ -469,7 +472,7 @@ and `lastVisualRow`/`lastVisualColumn` then describe the pasted block only, so t
 
 A validated paste that cuts a merged cell ends on the pasted block too, like the validator-free one: with
 `false` a clipboard smaller than the selection can cover part of a merge, and the deferred correction runs
-after the unmerge (the order index rule above). Pinned by `__tests__/populateData.unit.ts`.
+after the unmerge (the unmerge order above). Pinned by `__tests__/populateData.unit.ts`.
 
 ## Header copying
 
