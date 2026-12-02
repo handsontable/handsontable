@@ -47,8 +47,8 @@ The band straddles the selection border and calls `stopImmediatePropagation()` +
 `TableView#onCellMouseDown` never runs. Two things it would have done must be done by hand:
 
 - **Mark the instance listening.** The grid may still be unlistened (an outside click with
-  `outsideClickDeselects: false`, or focus parked on another instance). The Escape shortcut that cancels the
-  drag lives in the `grid` context, which only dispatches while the instance is listening.
+  `outsideClickDeselects: false`, or focus parked on another instance). The drag's Escape no longer needs it (the
+  drag controller listens for Escape on the document), but the keyboard after the drag does.
 - **Select the cell under the pointer on a same-cell gesture.** A press that starts and ends in one cell is
   a click, not a move — and because the bands straddle the border, that press can resolve to the cell just
   *outside* the range. Committing there would shift the block by one cell on a plain click, and on macOS a
@@ -85,10 +85,19 @@ scrolled sideways, while the drop still landed there. The cells are read with `g
 answers from the overlay that draws them. Pinned by the two `frozen` cases of `tests/e2e/move-zone.spec.ts` and
 `__tests__/helpers.unit.js`.
 
+## The drag lives in the drag controller
+
+`#onSelectionEdgeMouseDown` calls `hot._getDragController().press()` (`../../dragController/AGENTS.md`) with
+`threshold: 0`, so the first move starts the drag. `onMove` updates the ghost, `onRelease` and `onClick` both run
+`#endDrag(true, event)` (the same-cell click rule above decides), and `onCancel` runs `#endDrag(false, null)`. A
+press the controller refuses (a button other than the primary one) starts no drag. The plugin has no
+`mousemove`/`mouseup` listener, no Escape shortcut and no `beforeLoadData` hook of its own: the controller cancels on
+Escape (only after the first move), `blur`, `pointercancel`, `beforeLoadData` and `destroy`, and `disablePlugin()`
+and `destroy()` call `cancelOwner(this)`. `isDragActive()` still reads `#drag`, set from the press to the settle.
+
 ## A drag ends when the data is replaced
 
-`beforeLoadData` ends a held drag through `#endDrag(false, null)`, the path Escape and
-`disablePlugin()` use. The drag names cells of the data it started on, and the release moved the cells of the data
+The controller cancels a held drag on `beforeLoadData` (`dataReplace`), which ends it through `#endDrag(false, null)`. The drag names cells of the data it started on, and the release moved the cells of the data
 that replaced it (a sheets bar switch). Not on `updateData()`: the React wrapper sends `data` on every re-render, so a parent re-render would cancel the gesture. Pinned by `tests/e2e/sheets-bar-in-flight-drags.spec.ts`.
 
 ## Where to look next

@@ -13,8 +13,6 @@ import { LICENSE } from './feature.generated';
 export const PLUGIN_KEY = 'moveCells';
 export const PLUGIN_PRIORITY = 25;
 
-const SHORTCUTS_GROUP = PLUGIN_KEY;
-
 /**
  * Ceiling on the number of cells one move or copy may span. `moveCellRange` makes roughly six full
  * passes over the source and target regions before anything changes (two read-only scans, two
@@ -121,8 +119,6 @@ export class MoveCells extends BasePlugin {
 
     this.addHook('afterOnSelectionEdgeMouseDown', this.#onSelectionEdgeMouseDown);
     this.addHook('afterScroll', this.#onAfterScroll);
-    this.addHook('beforeLoadData', this.#onBeforeDataReplace);
-    this.#registerShortcuts();
     super.enablePlugin();
   }
 
@@ -139,16 +135,15 @@ export class MoveCells extends BasePlugin {
    * Disables selection move interactions and cancels an active drag.
    */
   disablePlugin(): void {
-    this.#unregisterShortcuts();
     super.disablePlugin();
-    this.#endDrag(false, null);
+    this.hot._getDragController().cancelOwner(this);
   }
 
   /**
    * Destroys the plugin and removes any active drag preview.
    */
   destroy(): void {
-    this.#endDrag(false, null);
+    this.hot._getDragController().cancelOwner(this);
     super.destroy();
   }
 
@@ -354,10 +349,22 @@ export class MoveCells extends BasePlugin {
 
     // The band swallowed the mousedown (`stopImmediatePropagation`), so TableView's
     // `onCellMouseDown` never ran and the grid may still be unlistened (an outside click with
-    // `outsideClickDeselects: false`, or focus parked on another instance). The Escape shortcut
-    // that cancels the drag lives in the `grid` context, which only dispatches while the
-    // instance is listening — so mark it listening, exactly as an unswallowed press would have.
+    // `outsideClickDeselects: false`, or focus parked on another instance). Mark it listening,
+    // exactly as an unswallowed press would have.
     this.hot.listen();
+
+    const session = this.hot._getDragController().press(event, {
+      owner: this,
+      threshold: 0,
+      onMove: this.#onDragMove,
+      onRelease: this.#onRelease,
+      onClick: this.#onRelease,
+      onCancel: () => this.#endDrag(false, null),
+    });
+
+    if (session === null) {
+      return;
+    }
 
     const start = range.getTopStartCorner();
     const end = range.getBottomEndCorner();
@@ -383,14 +390,12 @@ export class MoveCells extends BasePlugin {
     addClass(this.hot.rootElement, 'ht__moving');
     this.#createGhost();
     this.#positionGhost(fromRow, fromCol, toRow, toCol);
-    this.eventManager.addEventListener(this.hot.rootDocument.documentElement, 'mousemove', this.#onMouseMove);
-    this.eventManager.addEventListener(this.hot.rootDocument.documentElement, 'mouseup', this.#onMouseUp);
   };
 
   /**
-   * Updates the preview while moving a selection.
+   * The drag controller's move callback. Updates the preview while moving a selection.
    */
-  #onMouseMove = (event: Event): void => {
+  #onDragMove = (event: Event): void => {
     // Cross-realm safe: the grid may live in an iframe, where the event's `MouseEvent` constructor
     // is the child realm's, not this one's. Matches the narrowing in the SelectionHandles plugin.
     if (!(event instanceof this.hot.rootWindow.MouseEvent)) {
@@ -405,15 +410,6 @@ export class MoveCells extends BasePlugin {
 
     this.#pointerPosition = { clientX: mouseEvent.clientX, clientY: mouseEvent.clientY };
     this.#updateDragPreview(mouseEvent.clientX, mouseEvent.clientY);
-  };
-
-  /**
-   * Cancels a drag held while the grid's data is replaced (`loadData()`, a sheet
-   * switch). The drag names the cells of the data it started on, and its release would move the cells
-   * of the data that replaced it.
-   */
-  #onBeforeDataReplace = (): void => {
-    this.#endDrag(false, null);
   };
 
   /**
@@ -455,31 +451,12 @@ export class MoveCells extends BasePlugin {
   }
 
   /**
-   * Commits a drag on mouse release.
+   * The drag controller's release callback, for a release after a move and for a click alike. Commits the
+   * drag; a release in the pressed cell selects that cell instead (see `#endDrag`).
    */
-  #onMouseUp = (event: Event): void => {
+  #onRelease = (event: Event): void => {
     this.#endDrag(true, event as MouseEvent);
   };
-
-  /**
-   * Registers the shortcut that cancels an active drag on Escape. Registered once for the
-   * plugin's lifetime and gated by `runOnlyIf`, so it stays inert while no drag is in progress.
-   */
-  #registerShortcuts(): void {
-    this.hot.getShortcutManager().getContext('grid')?.addShortcut({
-      keys: [['Escape']],
-      callback: () => this.#endDrag(false, null),
-      runOnlyIf: () => this.#drag !== null,
-      group: SHORTCUTS_GROUP,
-    });
-  }
-
-  /**
-   * Unregisters the plugin's shortcuts.
-   */
-  #unregisterShortcuts(): void {
-    this.hot.getShortcutManager().getContext('grid')?.removeShortcutsByGroup(SHORTCUTS_GROUP);
-  }
 
   /**
    * Ends the active drag and optionally performs the move.
@@ -493,8 +470,6 @@ export class MoveCells extends BasePlugin {
 
     this.#drag = null;
     this.#pointerPosition = null;
-    this.eventManager.removeEventListener(this.hot.rootDocument.documentElement, 'mousemove', this.#onMouseMove);
-    this.eventManager.removeEventListener(this.hot.rootDocument.documentElement, 'mouseup', this.#onMouseUp);
     this.#ghost?.remove();
     this.#ghost = null;
     removeClass(this.hot.rootElement, 'ht__moving');
