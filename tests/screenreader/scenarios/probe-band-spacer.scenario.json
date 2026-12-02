@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "probe-band-spacer",
+  "surface": "Probe, not a product scenario: the hand-written 200-row ARIA grid of probe-band-remove, where the rows that leave the rendered band are removed and one presentational spacer row of their summed height takes their place, so the layout does not move.",
+  "variantOf": "probe-band-remove",
+  "group": "formulas",
+  "query": "mode=spacer"
+}

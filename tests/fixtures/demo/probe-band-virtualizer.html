@@ -14,7 +14,17 @@
     if (!window.htBundle) {
       throw new Error('Unknown ?bundle= value: ' + JSON.stringify(probeParams.get('bundle')));
     }
-    window.probeMode = ({ remove: 'remove', append: 'append', rewrite: 'rewrite', rotate: 'rotate' })[probeParams.get('mode') ?? 'remove'];
+    window.probeMode = ({
+      remove: 'remove',
+      append: 'append',
+      rewrite: 'rewrite',
+      rotate: 'rotate',
+      husk: 'husk',
+      'husk-header': 'husk-header',
+      'empty-cells': 'empty-cells',
+      spacer: 'spacer',
+      'remove-one': 'remove-one',
+    })[probeParams.get('mode') ?? 'remove'];
     if (!window.probeMode) {
       throw new Error('Unknown ?mode= value: ' + JSON.stringify(probeParams.get('mode')));
     }
@@ -52,6 +62,14 @@
     hider and a spreader moved by a transform, as the grid's master table is. The band of rendered rows
     moves in the scroll handler, and ?mode= picks how: remove, append, rewrite or rotate. The row that
     holds the focus is never removed, rotated or rewritten: it stays first in the table body, above the band.
+
+    Five more modes trim the same rows at the same band moves as remove does, in another form. husk keeps
+    every row element that leaves the band and removes its cells. husk-header keeps the row and its first
+    cell (this grid has no row headers, so the column A cell stands in for one) and removes the other
+    cells. empty-cells keeps the row and its cells and removes what the cells hold. spacer removes the
+    rows and puts one presentational row of their summed height in their place, which grows on every later
+    trim. remove-one removes the same rows as remove, one row per scroll that brings a new row into view.
+    The row that holds the focus is left whole in these modes too.
   -->
   <div id="toolbar">
     <button data-testid="add-row" type="button">Add row</button>
@@ -84,6 +102,7 @@
     const CELL_CLASS = 'probe-cell';
     const mode = window.probeMode;
     const keepsEveryRow = mode === 'append' || mode === 'rewrite';
+    const keepsLayout = keepsEveryRow || ['husk', 'husk-header', 'empty-cells', 'spacer'].includes(mode);
     const holder = document.querySelector('.probe-holder');
     const hider = document.querySelector('.probe-hider');
     const spreader = document.querySelector('.probe-spreader');
@@ -92,8 +111,12 @@
     const band = { start: 0, end: -1 };
     const rendered = [];
     const persisted = [];
+    const trimmed = [];
+    const pending = [];
+    const spacer = { row: null, cell: null, rows: 0 };
+    let farthestVisible = -1;
     const selected = { row: -1, col: -1 };
-    const stats = { updates: 0, created: 0, removed: 0, rotated: 0, rewritten: 0 };
+    const stats = { updates: 0, created: 0, removed: 0, rotated: 0, rewritten: 0, trimmedCount: 0 };
 
     const cellText = (row, col) => `${COLUMNS[col]}${row + 1}`;
 
@@ -151,6 +174,69 @@
       stats.rewritten += 1;
     };
 
+    const placeSpreader = () => {
+      const offsetRows = mode === 'remove-one' ? stats.removed : band.start - persisted.length;
+
+      spreader.style.transform = keepsLayout || offsetRows <= 0 ? '' : `translate(0px, ${offsetRows * ROW_HEIGHT}px)`;
+    };
+
+    const growSpacer = (rows) => {
+      if (!spacer.row) {
+        spacer.row = document.createElement('tr');
+        spacer.cell = document.createElement('td');
+        spacer.row.className = 'probe-spacer';
+        spacer.row.setAttribute('role', 'presentation');
+        spacer.cell.setAttribute('role', 'presentation');
+        spacer.cell.colSpan = COLUMNS.length;
+        spacer.row.appendChild(spacer.cell);
+        rows[0].before(spacer.row);
+      }
+      spacer.rows += rows.length;
+      spacer.row.style.height = `${spacer.rows * ROW_HEIGHT}px`;
+      spacer.cell.style.height = `${spacer.rows * ROW_HEIGHT}px`;
+    };
+
+    const TRIMS = {
+      husk(rows) {
+        rows.forEach((tr) => {
+          tr.style.height = `${ROW_HEIGHT}px`;
+          tr.replaceChildren();
+        });
+      },
+      'husk-header': (rows) => {
+        rows.forEach((tr) => {
+          tr.style.height = `${ROW_HEIGHT}px`;
+          [...tr.cells].slice(1).forEach(td => td.remove());
+        });
+      },
+      'empty-cells': (rows) => {
+        rows.forEach(tr => [...tr.cells].forEach(td => td.replaceChildren()));
+      },
+      spacer(rows) {
+        growSpacer(rows);
+        rows.forEach(tr => tr.remove());
+        stats.removed += rows.length;
+      },
+    };
+
+    const dropOnePending = () => {
+      const tr = pending.shift();
+
+      if (!tr) {
+        return;
+      }
+      if (tr.contains(document.activeElement)) {
+        persisted.push(tr);
+        dropOnePending();
+
+        return;
+      }
+      tr.remove();
+      stats.removed += 1;
+      stats.trimmedCount += 1;
+      placeSpreader();
+    };
+
     const applyBand = (nextStart, nextEnd) => {
       const focusedRow = tbody.contains(document.activeElement) ? document.activeElement.closest('tr') : null;
       const leaving = (keepsEveryRow ? [] : rendered.splice(0, nextStart - band.start)).filter((tr) => {
@@ -165,6 +251,12 @@
       if (mode === 'remove') {
         leaving.forEach(tr => tr.remove());
         stats.removed += leaving.length;
+      } else if (mode === 'remove-one') {
+        pending.push(...leaving);
+      } else if (TRIMS[mode] && leaving.length > 0) {
+        TRIMS[mode](leaving);
+        trimmed.push(...leaving);
+        stats.trimmedCount += leaving.length;
       }
       for (let row = band.end + 1; row <= nextEnd; row++) {
         let tr;
@@ -189,7 +281,7 @@
       }
       band.start = nextStart;
       band.end = nextEnd;
-      spreader.style.transform = keepsEveryRow || nextStart === 0 ? '' : `translate(0px, ${(nextStart - persisted.length) * ROW_HEIGHT}px)`;
+      placeSpreader();
       stats.updates += 1;
     };
 
@@ -201,6 +293,10 @@
         const grows = band.end - band.start + 1 < FULL_ROWS;
 
         applyBand(grows ? band.start : band.start + (nextEnd - band.end), nextEnd);
+      }
+      if (lastVisible > farthestVisible) {
+        farthestVisible = lastVisible;
+        dropOnePending();
       }
     };
 
@@ -231,11 +327,21 @@
     stats.updates = 0;
     holder.addEventListener('scroll', moveBand);
 
-    window.probeBand = () => ({ mode, start: band.start, end: band.end, rows: rendered.map(tr => tr.probeRow), persisted: persisted.map(tr => tr.probeRow), ...stats });
+    window.probeBand = () => ({
+      mode,
+      start: band.start,
+      end: band.end,
+      rows: rendered.map(tr => tr.probeRow),
+      persisted: persisted.map(tr => tr.probeRow),
+      trimmed: trimmed.map(tr => tr.probeRow),
+      pending: pending.map(tr => tr.probeRow),
+      spacerRows: spacer.rows,
+      ...stats,
+    });
     window.Handsontable = { probe: true };
     window.hot = {
       selectCell(row, col) {
-        const attached = [...persisted, ...rendered];
+        const attached = [...persisted, ...pending, ...rendered];
         const tr = attached.find(element => element.probeRow === row);
         const td = tr?.cells[col];
 

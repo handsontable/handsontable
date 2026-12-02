@@ -1,8 +1,0 @@
-{
-  "schema": 1,
-  "id": "probe-band-rewrite",
-  "surface": "Probe, not a product scenario: the hand-written 200-row ARIA grid of probe-band-remove, where no row is ever removed, new rows are appended, and every row that stays gets its role, row index, cell classes and cell text written again with the same values.",
-  "variantOf": "probe-band-remove",
-  "group": "formulas",
-  "query": "mode=rewrite"
-}

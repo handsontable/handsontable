@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "probe-band-empty-cells",
+  "surface": "Probe, not a product scenario: the hand-written 200-row ARIA grid of probe-band-remove, where every row that leaves the rendered band stays in the table body with all its cell elements, and the cells lose their text.",
+  "variantOf": "probe-band-remove",
+  "group": "formulas",
+  "query": "mode=empty-cells"
+}

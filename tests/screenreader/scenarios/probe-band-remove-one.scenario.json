@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "probe-band-remove-one",
+  "surface": "Probe, not a product scenario: the hand-written 200-row ARIA grid of probe-band-remove, where the rows that leave the rendered band are removed from the top one at a time, one row per scroll that brings a new row into view.",
+  "variantOf": "probe-band-remove",
+  "group": "formulas",
+  "query": "mode=remove-one"
+}

@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "formula-bar",
   "surface": "A cell that shows a formula's result, its formula in the in-cell formula editor, and the formula bar reached from the grid with Shift+Tab: the bar's formula editor, the address box, and Tab back into the grid.",
-  "group": "formulas",
+  "group": "status",
   "page": "formula-builder",
   "start": "page",
   "state": "editor",
