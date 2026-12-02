@@ -2,6 +2,7 @@ import type { default as CellCoords } from '../../3rdparty/walkontable/src/cell/
 import type { default as CellRange } from '../../3rdparty/walkontable/src/cell/range';
 import type { CellProperties } from '../../settings';
 import type { HotInstance } from '../../core/types';
+import type { DragEvent } from '../../dragController';
 import { BasePlugin } from '../base';
 import { Hooks } from '../../core/hooks';
 import { isObject, isObjectEqual } from '../../helpers/object';
@@ -248,14 +249,11 @@ export class Autofill extends BasePlugin {
       this.autoInsertRow = false;
     }
 
-    this.registerEvents();
-
     this.addHook('afterOnCellCornerMouseDown', this.#onAfterCellCornerMouseDown);
     this.addHook('afterOnCellCornerDblClick', this.#onCellCornerDblClick);
     this.addHook('beforeOnCellMouseOver',
       (_: MouseEvent, coords: CellCoords) => this.#onBeforeCellMouseOver(coords));
     this.addHook('afterScroll', this.#onAfterScroll);
-    this.addHook('beforeLoadData', this.#onBeforeDataReplace);
 
     super.enablePlugin();
     this.#renderAfterRuntimeToggle();
@@ -294,7 +292,7 @@ export class Autofill extends BasePlugin {
       this.autoInsertRow !== previousAutoInsertRow ||
       !isObjectEqual(previousDirections, this.directions)
     ) {
-      this.#resetDragState();
+      this.#endDrag();
     }
 
     super.updatePlugin();
@@ -308,13 +306,12 @@ export class Autofill extends BasePlugin {
       return;
     }
 
-    // The base class drops the `documentElement` `mouseup` listener that owns the drag teardown,
-    // so a gesture that is in progress when the plugin is disabled would otherwise stay armed
-    // until the next `enablePlugin()` picks it up (DEV-2782, the lifecycle twin of GitHub #13370).
-    // A reconfiguration re-registers that listener in the same tick, so the gesture it belongs to
-    // is still live and must survive - see `updatePlugin()`.
+    // A gesture in progress when the plugin is disabled ends here, or its release would fill
+    // with a plugin that is off (DEV-2782, the lifecycle twin of GitHub #13370). A reconfiguration
+    // keeps the drag controller's session running, so the gesture it belongs to is still live and
+    // must survive - see `updatePlugin()`.
     if (!this.#isReconfiguring) {
-      this.#resetDragState();
+      this.#endDrag();
     }
 
     super.disablePlugin();
@@ -922,19 +919,6 @@ export class Autofill extends BasePlugin {
   }
 
   /**
-   * Bind the events used by the plugin.
-   *
-   * @private
-   */
-  registerEvents() {
-    const { documentElement } = this.hot.rootDocument;
-
-    this.eventManager.addEventListener(documentElement, 'mouseup', () => this.#onMouseUp());
-    this.eventManager.addEventListener(documentElement, 'mousemove',
-      (event: Event) => this.#onMouseMove(event as MouseEvent));
-  }
-
-  /**
    * Extends the fill data with the source data based on the content of the target cells.
    *
    * @param {Array} fillData The fill data to extend.
@@ -1009,9 +993,26 @@ export class Autofill extends BasePlugin {
   };
 
   /**
-   * On after cell corner mouse down listener.
+   * On after cell corner mouse down listener. Starts the corner gesture as a drag controller session,
+   * which delivers its moves and its release. A press of another button than the primary one starts
+   * no session and no gesture.
+   *
+   * @param {MouseEvent} event The `mousedown` event on the fill handle.
    */
-  #onAfterCellCornerMouseDown = () => {
+  #onAfterCellCornerMouseDown = (event: MouseEvent) => {
+    const session = this.hot._getDragController().press(event, {
+      owner: this,
+      threshold: 0,
+      onMove: this.#onDragMove,
+      onRelease: this.#onDragRelease,
+      onClick: this.#onDragRelease,
+      onCancel: this.#onDragCancel,
+    });
+
+    if (session === null) {
+      return;
+    }
+
     this.handleDraggedCells = 1;
     this.mouseDownOnCellCorner = true;
     this.#currentDragDirection = null;
@@ -1033,6 +1034,40 @@ export class Autofill extends BasePlugin {
 
       this.addNewRowIfNeeded();
     }
+  }
+
+  /**
+   * The drag controller's move of the corner gesture.
+   *
+   * @param {DragEvent} event The move event.
+   */
+  #onDragMove = (event: DragEvent) => {
+    this.#onMouseMove(event as MouseEvent);
+  };
+
+  /**
+   * The drag controller's release of the corner gesture, after a drag and after a click alike.
+   */
+  #onDragRelease = () => {
+    this.#onMouseUp();
+  };
+
+  /**
+   * Ends the corner gesture without a fill when the drag controller cancels it: Escape, a lost
+   * window focus, a data replace (`loadData()`, a sheet switch, before this plugin's own
+   * `beforeLoadData` listeners), a disable, or another press.
+   */
+  #onDragCancel = () => {
+    this.#resetDragState();
+  };
+
+  /**
+   * Ends a running corner gesture: cancels its drag controller session, which resets the drag state,
+   * and resets it anyway for a gesture with no session.
+   */
+  #endDrag() {
+    this.hot._getDragController().cancelOwner(this);
+    this.#resetDragState();
   }
 
   /**
@@ -1185,17 +1220,6 @@ export class Autofill extends BasePlugin {
   }
 
   /**
-   * Ends a corner gesture held while the grid's data is replaced (`loadData()`, a sheet
-   * switch). The fill extends the selection the drag started from, and on release it filled the cells of
-   * the data that replaced it.
-   */
-  #onBeforeDataReplace = () => {
-    if (this.mouseDownOnCellCorner) {
-      this.#resetDragState();
-    }
-  };
-
-  /**
    * Refreshes the autofill borders using the last mouse client position after scroll.
    */
   #onAfterScroll = () => {
@@ -1213,6 +1237,7 @@ export class Autofill extends BasePlugin {
     const hot = this.hot;
     const shouldRender = !!hot && this.isPluginsReady;
 
+    hot?._getDragController().cancelOwner(this);
     super.destroy();
 
     if (shouldRender) {
