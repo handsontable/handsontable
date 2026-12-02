@@ -118,6 +118,7 @@ export const FILTERS_BUTTONS_CANCEL = `${FILTERS_NAMESPACE}buttons.cancel`;
 export const FILTERS_BUTTONS_PLACEHOLDER_SEARCH = `${FILTERS_NAMESPACE}buttons.placeholder.search`;
 export const FILTERS_BUTTONS_PLACEHOLDER_VALUE = `${FILTERS_NAMESPACE}buttons.placeholder.value`;
 export const FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE = `${FILTERS_NAMESPACE}buttons.placeholder.secondValue`;
+export const FILTERS_ANNOUNCEMENT_ROWS_SHOWN = `${FILTERS_NAMESPACE}announcement.rowsShown`;
 
 export const PAGINATION_NAMESPACE = 'Pagination:';
 export const PAGINATION_SECTION = `${PAGINATION_NAMESPACE}section.pagination`;

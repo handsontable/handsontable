@@ -116,6 +116,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'جستجو',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'مقدار',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'مقدار دوم',
+  [C.FILTERS_ANNOUNCEMENT_ROWS_SHOWN]: 'تعداد ردیف‌های نمایش داده شده: [count]',
 
   [C.PAGINATION_SECTION]: 'صفحه‌بندی',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'تعداد سطرها',

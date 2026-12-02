@@ -577,12 +577,23 @@ export class ColumnSorting extends BasePlugin {
    * column the gesture acted on, because `aria-sort` is read only when the header is focused again. The announcement
    * is polite, and it is made only when the order of that column changed, so a sort that `beforeColumnSort` canceled
    * is silent. A sort made through the API (`sort()`, `setSortConfig()`, `clearSort()`) is never announced.
+   * On a grid with many rows the sort runs on hold, one painted frame after the gesture.
    *
    * @private
    * @param {undefined|object|Array} sortConfig The sort configuration the gesture produced.
    * @param {number} column Visual index of the column the gesture acted on.
    */
   sortByUser(sortConfig: SortConfig | SortConfig[] | undefined, column: number): void {
+    this.hot._runHeavyUserAction(() => this.#sortAndAnnounce(sortConfig, column));
+  }
+
+  /**
+   * Sorts the rows and announces the new order of the column, as described in `sortByUser()`.
+   *
+   * @param {undefined|object|Array} sortConfig The sort configuration the gesture produced.
+   * @param {number} column Visual index of the column the gesture acted on.
+   */
+  #sortAndAnnounce(sortConfig: SortConfig | SortConfig[] | undefined, column: number): void {
     const orderBefore = this.columnStatesManager?.getSortOrderOfColumn(column);
 
     this.sort(sortConfig);

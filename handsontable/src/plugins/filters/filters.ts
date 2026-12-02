@@ -15,6 +15,7 @@ import { createObjectPropListener, deepClone, hasOwnProperty, isObject } from '.
 import type { ObjectPropListener } from '../../helpers/object';
 import { SEPARATOR } from '../../utils/menu/predefinedItems';
 import * as constants from '../../i18n/constants';
+import { announce } from '../../utils/a11yAnnouncer';
 import { ConditionComponent } from './component/condition';
 import { OperatorsComponent } from './component/operators';
 import type { StateInfo } from './component/value';
@@ -1277,14 +1278,16 @@ export class Filters extends BasePlugin {
         keys: [['Alt', 'A']],
         stopPropagation: true,
         callback: () => {
-          const selection = this.hot.getSelected();
+          this.hot._runHeavyUserAction(() => {
+            const selection = this.hot.getSelected();
 
-          this.clearConditions();
-          this.filter();
+            this.clearConditions();
+            this.#filterAndAnnounce();
 
-          if (selection) {
-            this.hot.selectCells(selection);
-          }
+            if (selection) {
+              this.hot.selectCells(selection);
+            }
+          });
         },
         group: SHORTCUTS_GROUP,
       });
@@ -2891,10 +2894,25 @@ export class Filters extends BasePlugin {
 
       this.conditionUpdateObserver?.flush();
       this.components.forEach(component => component?.saveState(physicalIndex));
-      this.filter();
+      this.hot._runHeavyUserAction(() => this.#filterAndAnnounce());
     }
 
     this.dropdownMenuPlugin?.close();
+  }
+
+  /**
+   * Filters as the result of a user action and tells a screen reader how many rows are shown now, because
+   * nothing else reports the result while the focus stays where it was. A `filter()` call made through
+   * the API is never announced.
+   */
+  #filterAndAnnounce() {
+    this.filter();
+
+    if (this.hot.getSettings().ariaTags) {
+      announce(String(this.hot.getTranslatedPhrase(constants.FILTERS_ANNOUNCEMENT_ROWS_SHOWN, {
+        count: this.hot.countRows(),
+      }) ?? ''), 'polite');
+    }
   }
 
   /**
