@@ -57,17 +57,37 @@ pins it for both axes, and the row plugin steps over hidden rows the same way (`
 ## `isDragging()` is the shared click-versus-drag verdict
 
 ```js
-isDragging() { return this.enabled && this.#pressed && this.#dragged; }
+isDragging() { return this.enabled && this.hot._getDragController().isDragging(this); }
 ```
 
 ColumnSorting asks this **on release** to tell a click apart from a drag, so the two plugins cannot disagree
 about where that line is — it has no tolerance logic of its own, it just calls
 `manualColumnMove?.isDragging()`.
 
-**So the threshold lives in one place: `POINTER_DRAG_TOLERANCE` (3 px) and `hasPointerTraveled()` in
-`helpers/dom/event.ts`.** ManualColumnMove and ManualRowMove both call them. Do not add a second copy in
-ColumnSorting or either plugin: `columnSorting/` contains no tolerance constant, no `Math.abs`, and no press-origin
-tracking. The comment at `manualColumnMove.ts:716` that claims the value is duplicated there is stale.
+**The drag lives in the grid's drag controller (`../../dragController/AGENTS.md`).** The header press in
+`#onBeforeOnCellMouseDown` calls `press()` with `threshold: POINTER_DRAG_TOLERANCE` (3 px, `helpers/dom/event.ts`);
+`onMove` refreshes the guideline, `onRelease` moves the columns, `onClick` ends a press that never passed the
+threshold, and `onCancel` runs `#cancelDrag()`. The plugin keeps no press origin and no move listener of its own.
+A move inside the threshold reaches no callback, so the guideline does not follow the pointer until it passes 3 px.
+The controller measures the travel as `Math.hypot(dx, dy) >= 3`, where the plugin used to test each axis for
+`> 3`, so a diagonal move of 3 px on both axes is now a drag. Do not add a second tolerance copy in ColumnSorting
+or either move plugin: `columnSorting/` contains no tolerance constant and no press-origin tracking.
+
+**The release order holds for ColumnSorting.** Its `afterOnCellMouseUp` hook fires from the Walkontable `mouseup`
+listener on the master holder (`3rdparty/walkontable/src/event.ts`), which bubbles before the controller's
+`mouseup` on `documentElement`, so `isDragging()` is still `true` there. ColumnSorting's own `documentElement`
+`mouseup` is added when it is enabled, before the controller's listener of the press, so it reads it while
+the session runs too.
+
+**One `mouseup` listener stays in the plugin.** `#onDocumentMouseUp` on `documentElement` runs for a release that
+no session of this plugin holds (a plain click that selected column headers) and sets the
+`after-selection--columns` grab cursor class. It skips a release while the controller holds a press, which
+then ends through `onRelease` or `onClick`.
+
+The controller also cancels on Escape, `blur`, `pointercancel`, `beforeLoadData` (`dataReplace`) and
+`destroy`. The controller binds its `mouseup` when the press starts, so `onRelease` runs AFTER `TableView`'s
+own `documentElement` `mouseup`, where the old listener of the plugin (added on enable, before `TableView`
+exists) ran before it.
 
 A press that never traveled is a click, not a move, and bailing out on that also keeps
 `beforeColumnMove` / `afterColumnMove` from firing on every header click. The full protocol on the sorting
@@ -149,10 +169,12 @@ A same-shape `updateData()` keeps the order (`fitToLength()`, no `'init'`) and t
 
 - **ColumnSorting drops its queued header press on the same change.** A drag starts with a press on the header,
   and the cancel makes `isDragging()` read `false`, so without that the release sorted a column of the new order.
-- **`disablePlugin()` cancels too, but not inside `updatePlugin()`.** A drag held while the plugin is turned off
-  otherwise kept its state, and the first `mouseup` after it was turned back on moved those columns. A restart
-  through `updatePlugin()` (`#restarting`) keeps the drag, because the wrappers send `manualColumnMove` with every
-  render.
+- **`disablePlugin()` cancels too (`cancelOwner(this)`), but not inside `updatePlugin()`.** A drag held while the
+  plugin is turned off otherwise kept its state, and the first `mouseup` after it was turned back on moved those
+  columns. A restart through `updatePlugin()` (`#restarting`) keeps the controller's session, because the wrappers
+  send `manualColumnMove` with every render.
+- The sequence change cancels through `cancelOwner(this)`, so the controller's session ends with the plugin's
+  state.
 - `#cancelDrag()` is also the reset of both mousedown branches that start no drag, so the reset fields cannot drift
   apart. It goes through `#endDrag()`, which `#onMouseUp()` shares and which moves the guideline back to the master
   table.
