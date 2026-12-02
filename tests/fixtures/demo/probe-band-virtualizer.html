@@ -50,7 +50,8 @@
     A probe, not a product page: a 200-row by 3-column ARIA grid drawn by hand, with no Handsontable
     rendering. One table (no overlay clones, no row headers) inside a scroll container, a full-height
     hider and a spreader moved by a transform, as the grid's master table is. The band of rendered rows
-    moves in the scroll handler, and ?mode= picks how: remove, append, rewrite or rotate.
+    moves in the scroll handler, and ?mode= picks how: remove, append, rewrite or rotate. The row that
+    holds the focus is never removed, rotated or rewritten: it stays first in the table body, above the band.
   -->
   <div id="toolbar">
     <button data-testid="add-row" type="button">Add row</button>
@@ -90,6 +91,7 @@
     const tbody = document.querySelector('.probe-table tbody');
     const band = { start: 0, end: -1 };
     const rendered = [];
+    const persisted = [];
     const selected = { row: -1, col: -1 };
     const stats = { updates: 0, created: 0, removed: 0, rotated: 0, rewritten: 0 };
 
@@ -150,8 +152,15 @@
     };
 
     const applyBand = (nextStart, nextEnd) => {
-      const leaving = keepsEveryRow ? [] : rendered.splice(0, nextStart - band.start);
-      const retained = [...rendered];
+      const focusedRow = tbody.contains(document.activeElement) ? document.activeElement.closest('tr') : null;
+      const leaving = (keepsEveryRow ? [] : rendered.splice(0, nextStart - band.start)).filter((tr) => {
+        if (tr === focusedRow) {
+          persisted.push(tr);
+        }
+
+        return tr !== focusedRow;
+      });
+      const retained = rendered.filter(tr => tr !== focusedRow);
 
       if (mode === 'remove') {
         leaving.forEach(tr => tr.remove());
@@ -180,7 +189,7 @@
       }
       band.start = nextStart;
       band.end = nextEnd;
-      spreader.style.transform = keepsEveryRow || nextStart === 0 ? '' : `translate(0px, ${nextStart * ROW_HEIGHT}px)`;
+      spreader.style.transform = keepsEveryRow || nextStart === 0 ? '' : `translate(0px, ${(nextStart - persisted.length) * ROW_HEIGHT}px)`;
       stats.updates += 1;
     };
 
@@ -222,18 +231,19 @@
     stats.updates = 0;
     holder.addEventListener('scroll', moveBand);
 
-    window.probeBand = () => ({ mode, start: band.start, end: band.end, rows: rendered.map(tr => tr.probeRow), ...stats });
+    window.probeBand = () => ({ mode, start: band.start, end: band.end, rows: rendered.map(tr => tr.probeRow), persisted: persisted.map(tr => tr.probeRow), ...stats });
     window.Handsontable = { probe: true };
     window.hot = {
       selectCell(row, col) {
-        const tr = rendered.find(element => element.probeRow === row);
+        const attached = [...persisted, ...rendered];
+        const tr = attached.find(element => element.probeRow === row);
         const td = tr?.cells[col];
 
         if (!td) {
           return false;
         }
 
-        const previous = rendered.find(element => element.probeRow === selected.row)?.cells[selected.col];
+        const previous = attached.find(element => element.probeRow === selected.row)?.cells[selected.col];
 
         selected.row = row;
         selected.col = col;
