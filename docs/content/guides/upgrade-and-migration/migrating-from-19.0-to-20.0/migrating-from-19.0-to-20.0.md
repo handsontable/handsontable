@@ -96,6 +96,8 @@ match returns an overlay's element without any error.
   in 19.0. The rail takes the overlay's place in the order above.
 - **Layout and stacking.** The overlays are positioned and stacked with `z-index`, so the new order changes nothing
   on screen.
+- **The `emptyColumns` class.** A grid with no columns has it on `.ht_master`, as before, and now on the three top
+  overlays too.
 :::
 
 ### 2. Each grid row and each cell is exposed to screen readers once
@@ -112,7 +114,10 @@ markup that carries the ARIA attributes changes for that.
 - Read `aria-level`, `aria-posinset`, or `aria-setsize` from the main table's rows with the
   [`NestedRows`](@/api/nestedRows.md) plugin.
 - Read `aria-hidden="true"` on a cell as "the user doesn't see this cell".
-- Expect every `tr` to carry `role="row"`, or no cell to carry an `id`.
+- Expect every `tr` to carry `role="row"`, every `thead` and `tbody` to carry `role="rowgroup"`, or no cell to
+  carry an `id`.
+- Query the grid by role in tests, for example Playwright's `getByRole('row')` or Testing Library's
+  `getAllByRole('gridcell')`, and expect a fixed number of matches or a fixed order.
 
 **Do:**
 
@@ -130,6 +135,8 @@ markup that carries the ARIA attributes changes for that.
 2. To get the copy of a cell the user sees, call `getCell(row, column, true)`. Do not filter the cells by
    `aria-hidden`.
 3. To count the grid's rows in a test, count `tr[role="row"]`, not every `tr`.
+4. Update tests that query by role. A role query now finds each row and each cell once, with the header rows
+   first. Remove a `.first()` or an index that picked one of several copies.
 
 ::: details Details: Each grid row and each cell is exposed to screen readers once
 - **One `tr` per grid row carries `role="row"` and `aria-rowindex`.** It is the `tr` of the table that draws the
@@ -138,12 +145,24 @@ markup that carries the ARIA attributes changes for that.
   (`.ht_clone_inline_start`) or of one of its corners. Without them, and without frozen rows, the main table's rows
   keep their `role` and `aria-rowindex`.
 - **The other copies of the row get `role="presentation"`** and no `aria-rowindex`.
+- **Header rows follow the same rule.** The `tr` of a column header row with `role="row"` is in the top overlay
+  (`.ht_clone_top`), or in its inline-start corner when the grid has row headers or frozen start columns.
+- **`role="rowgroup"`.** A `thead` or `tbody` carries it only when its rows carry `role="row"`. A section whose
+  rows are copies has no `role`.
 - **`aria-owns` on the row.** The `tr` with `role="row"` lists all of the row's cells in `aria-owns`, in column
   order, when some of them are drawn by another table. A listed cell gets an `id` when it has none.
 - **`aria-hidden="true"` on covered copies.** Every copy of a cell that another table draws on top gets it. The copy
   the user sees, which is the one that takes the focus, is never hidden.
 - **`NestedRows`.** `aria-level`, `aria-posinset`, and `aria-setsize` are on the `tr` that has `role="row"`.
   `aria-expanded` stays on the row header.
+- **Screen readers.** A reader counts each grid row once, with the header rows first, so the row count and the row
+  numbers it says can differ from 19.0, where the copies were counted too.
+- **Focus after a layout change.** When a change of [`fixedRowsTop`](@/api/options.md#fixedrowstop),
+  [`fixedRowsBottom`](@/api/options.md#fixedrowsbottom),
+  [`fixedColumnsStart`](@/api/options.md#fixedcolumnsstart), or
+  [`fixedColumnsEnd`](@/api/options.md#fixedcolumnsend) moves the focused cell to another table, the focus moves
+  to the copy the user sees. A cell that holds the focus with no selection, for example after
+  [`deselectCell()`](@/api/core.md#deselectcell), loses the focus instead.
 - **`ariaTags: false`.** A grid that writes no ARIA attributes gets none of the above. The order of the overlays in
   the DOM still changes.
 :::
