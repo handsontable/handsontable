@@ -186,6 +186,22 @@ describe('Dialog focusCycle', () => {
 
       expect(getTabStops(container).map(el => el.id)).toEqual(['scroller', 'input']);
     });
+
+    it('should count a scroll container that holds only elements the Tab key skips', () => {
+      build(`
+        <div id="with-negative" style="overflow-y: auto"><span tabindex="-1">text</span></div>
+        <div id="with-disabled" style="overflow-y: auto"><button disabled></button></div>
+        <div id="with-inert" style="overflow-y: auto"><div inert><button></button></div></div>
+        <div inert><div id="inert-scroller" style="overflow-y: auto"><p>long text</p></div></div>
+      `);
+
+      ['with-negative', 'with-disabled', 'with-inert', 'inert-scroller'].forEach((id) => {
+        Object.defineProperty(byId(id), 'scrollHeight', { value: 500, configurable: true });
+        Object.defineProperty(byId(id), 'clientHeight', { value: 100, configurable: true });
+      });
+
+      expect(getTabStops(container).map(el => el.id)).toEqual(['with-negative', 'with-disabled', 'with-inert']);
+    });
   });
 
   describe('hasActionControl()', () => {

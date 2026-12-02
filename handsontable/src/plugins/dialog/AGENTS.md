@@ -244,7 +244,8 @@ Do not drop that check. The pieces:
   scope; the stops of an open shadow root go right after their host (a shadow tree is a scope of its own); one
   radio per named group (the checked one, else the first for Tab and the last for Shift+Tab, so the list is
   built per direction); an editing host and `audio`/`video` with controls count although `tabIndex` reads `-1`;
-  a scroll container with nothing focusable inside counts (Chrome and Firefox visit it, Safari does not). When a
+  a scroll container that holds no tab stop counts, also when it holds `tabindex="-1"`, disabled, hidden, or
+  inert elements (Chrome and Firefox visit it, Safari does not; Firefox visits it with a stop inside too). When a
   stop has a positive `tabindex`, every press from a stop is moved by script to its neighbor, because the
   browser's next element after a positive-tabindex stop is the page's next one, usually outside the dialog.
   Not covered: a closed shadow root, and content a `<slot>` places away from its light-DOM position. With no

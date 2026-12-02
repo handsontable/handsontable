@@ -106,8 +106,9 @@ function isTabStop(element: HTMLElement): boolean {
 }
 
 /**
- * Checks whether the element is a scroll container that holds nothing focusable. Chrome and Firefox visit such
- * a box with Tab, so the keyboard can scroll it.
+ * Checks whether the element is a scroll container that holds no tab stop. Chrome and Firefox visit such
+ * a box with Tab, so the keyboard can scroll it. An element inside that takes the focus but is no tab stop
+ * (`tabindex="-1"`, disabled, hidden, inert) does not take the box out of the order.
  *
  * @param {HTMLElement} element The element to check.
  * @returns {boolean}
@@ -124,8 +125,9 @@ function isFocusableScrollContainer(element: HTMLElement): boolean {
   const scrolls = (overflow: string | undefined) => overflow === 'auto' || overflow === 'scroll';
 
   return ((overflowsY && scrolls(style?.overflowY)) || (overflowsX && scrolls(style?.overflowX))) &&
-    element.querySelector(TAB_STOP_SELECTOR) === null &&
-    isRenderedVisible(element);
+    !element.closest('[inert]') &&
+    isRenderedVisible(element) &&
+    collectScopeStops(element).length === 0;
 }
 
 /**
