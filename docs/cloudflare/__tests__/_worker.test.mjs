@@ -1879,6 +1879,14 @@ test('the 19.0 to 20.0 migration guide is served, not redirected, in every frame
 
     assert.equal(response.status, 200, `${framework} must not redirect`);
     assert.equal(await response.text(), 'static-asset-passthrough');
+
+    // Without the trailing slash, the request stays on the 20.0 guide too.
+    const location = await redirectLocationOf(worker, `/docs/${framework}-data-grid/migration-from-19.0-to-20.0`);
+
+    assert.ok(
+      location === null || location === `https://handsontable.com/docs/${framework}-data-grid/migration-from-19.0-to-20.0/`,
+      `${framework} without a trailing slash went to ${location}`,
+    );
   }
 });
 

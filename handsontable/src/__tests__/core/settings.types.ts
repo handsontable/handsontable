@@ -1065,10 +1065,11 @@ const _validatorThisInGrid: Handsontable.GridSettings = {
 const _validatorThisSatisfies = [{
   data: 'sku',
   validator(value: unknown, callback: (valid: boolean) => void) {
+    const rowCount: number = this.instance.countRows();
     // @ts-expect-error `this.col` is a number, not a string.
     const col: string = this.col;
 
-    callback(col !== '' && value !== null);
+    callback(rowCount > 0 && col !== '' && value !== null);
   },
 }] satisfies Handsontable.ColumnSettings[];
 // A column object with no contextual type infers `this` from the object literal itself, so it still
@@ -1103,6 +1104,28 @@ const _metaForValidatorThis = _hotForValidatorThis.getCellMeta(0, 0);
 
 if (typeof _metaForValidatorThis.validator === 'function') {
   _metaForValidatorThis.validator('value', () => {});
+}
+
+// Calling a validator read back from column or grid settings, or detached from its object, has no
+// cell properties object as `this`, so it is rejected. Passing one with `call()` compiles.
+const _columnForValidatorThis: Handsontable.ColumnSettings = _validatorThisInColumn;
+const _gridForValidatorThis: Handsontable.GridSettings = _validatorThisInGrid;
+
+if (typeof _columnForValidatorThis.validator === 'function') {
+  // @ts-expect-error `this` would be the column settings, not `CellProperties`.
+  _columnForValidatorThis.validator('value', () => {});
+
+  _columnForValidatorThis.validator.call(_metaForValidatorThis, 'value', () => {});
+
+  const detachedValidator = _columnForValidatorThis.validator;
+
+  // @ts-expect-error a detached call has no `this`.
+  detachedValidator('value', () => {});
+}
+
+if (typeof _gridForValidatorThis.validator === 'function') {
+  // @ts-expect-error `this` would be the grid settings, not `CellProperties`.
+  _gridForValidatorThis.validator('value', () => {});
 }
 
 // === `handsontable` cell-type setting typing ===

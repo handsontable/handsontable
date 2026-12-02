@@ -45,7 +45,8 @@ TypeScript offered no autocomplete for it. The function form of `validator` now 
   as `this` (`TS2684`).
 
 **Do:** Type `this` as `CellProperties`, or leave it out and let TypeScript infer it. Call a validator you read back
-with `call()` and the cell properties object.
+with `call()` and the cell properties object. For more on typing `this`, see
+[Type `this` in a TypeScript validator](@/guides/cell-functions/cell-function/cell-function.md#type-this-in-a-typescript-validator).
 
 Before, a validator could declare a `this` that Handsontable never passes, such as the Handsontable instance. It
 compiled, and failed at runtime:
@@ -97,6 +98,7 @@ if (typeof column.validator === 'function') {
   [Type `this` in a TypeScript validator](@/guides/cell-functions/cell-function/cell-function.md#type-this-in-a-typescript-validator).
 - An arrow function has no `this`, so an arrow validator is not affected.
 - `CellProperties` keeps its index signature, so a property name the type does not list still compiles.
-- The validator registry is not affected: `getValidator()` returns the same type as in 19.0.
+- The registries are not affected: `getValidator()`, and the `validator` of a cell type passed to `registerCellType()`,
+  keep the types they had in 19.0.
 
 :::
