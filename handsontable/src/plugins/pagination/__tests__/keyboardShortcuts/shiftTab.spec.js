@@ -347,7 +347,7 @@ describe('Pagination keyboard shortcut', () => {
         expect(document.activeElement).toBe(topInput[0]);
       });
 
-      it('should move the focus through the grid component (dialog is opened and pagination UI is detached)', async() => {
+      it('should move the focus into the opened dialog and keep it there (pagination UI is detached)', async() => {
         const { topInput, bottomInput } = createTestInputs();
 
         spec().$container.after('<div><br/><div id="uiContainer"></div></div>');
@@ -397,11 +397,14 @@ describe('Pagination keyboard shortcut', () => {
         expect(getShortcutManager().getActiveContextName()).toBe('plugin:dialog');
         expect(document.activeElement).toBe(getDialogContentContainerElement().querySelector('#okButton'));
 
+        // The open modal keeps Shift+Tab inside it, so the press from its first button wraps to the last one
+        // instead of leaving for the page input above the grid.
         await keyDownUp(['shift', 'tab']);
 
-        expect(isListening()).toBe(false);
+        expect(isListening()).toBe(true);
         expect(getShortcutManager().getActiveContextName()).toBe('plugin:dialog');
-        expect(document.activeElement).toBe(topInput[0]);
+        expect(document.activeElement).toBe(getDialogContentContainerElement().querySelector('#cancelButton'));
+        expect(document.activeElement).not.toBe(topInput[0]);
 
         document.getElementById('uiContainer').parentElement.remove();
       });

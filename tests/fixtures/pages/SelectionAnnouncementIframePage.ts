@@ -14,6 +14,8 @@ interface FixtureWindow {
   frameDoc: Document;
   hot: {
     getSelected(): SelectedRange[] | undefined;
+    isListening(): boolean;
+    selectCell(row: number, column: number): void;
   };
 }
 
@@ -111,6 +113,39 @@ export class SelectionAnnouncementIframePage {
    */
   announcements(): Promise<string[]> {
     return this.page.evaluate(() => [...(window as unknown as FixtureWindow).announcementLog]);
+  }
+
+  /**
+   * Puts a button in the parent page, after the iframe. `select-cell` selects cell (1, 1) from its click
+   * handler, as a toolbar button that hands the keyboard back to the grid does; `none` does nothing.
+   *
+   * @param {'select-cell' | 'none'} kind What the button does.
+   * @returns {Promise<Locator>} The button.
+   */
+  async addParentButton(kind: 'select-cell' | 'none'): Promise<Locator> {
+    await this.page.evaluate((buttonKind) => {
+      const button = document.createElement('button');
+
+      button.textContent = buttonKind;
+      button.setAttribute('data-testid', 'parent-button');
+
+      if (buttonKind === 'select-cell') {
+        button.addEventListener('click', () => (window as unknown as FixtureWindow).hot.selectCell(1, 1));
+      }
+
+      document.body.appendChild(button);
+    }, kind);
+
+    return this.page.getByTestId('parent-button');
+  }
+
+  /**
+   * Whether the grid listens to the keyboard, as `isListening()` reports it.
+   *
+   * @returns {Promise<boolean>}
+   */
+  isListening(): Promise<boolean> {
+    return this.page.evaluate(() => (window as unknown as FixtureWindow).hot.isListening());
   }
 
   /**
