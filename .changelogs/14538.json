@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the pagination, empty data state, and dialog buttons submitting a form that holds the grid, and translated the multi-select editor's list name, search field name, and placeholder. The multi-select search field's `id` now starts with the grid's own id, so two grids on one page no longer share it.",
+  "type": "fixed",
+  "issueOrPR": 14538,
+  "breaking": false,
+  "framework": "none"
+}
