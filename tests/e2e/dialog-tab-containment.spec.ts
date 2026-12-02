@@ -305,6 +305,12 @@ test.describe('dialog Tab containment', { tag: CROSS_BROWSER_TAG }, () => {
     // The second input of the shadow root is the dialog's last stop, so Tab wraps to the first one.
     await page.keyboard.press('Tab');
     await expect(dialogPage.dialogControl('dialog-input-1')).toBeFocused();
+    // The hook runs on a timer after the press and records the focus at that moment, so the next press waits
+    // for it: pressed earlier, it moves the focus first and the entry names the wrong element.
+    await expect.poll(() => dialogPage.focusHookLog()).toEqual([
+      'next:dialog-shadow:0 args',
+      'next:dialog-input-1:0 args',
+    ]);
     await page.keyboard.press('Shift+Tab');
     await expect.poll(() => dialogPage.deepFocusedTestId()).toBe('dialog-shadow-2');
     expect(await dialogPage.settledFocusHookLog()).toEqual([
