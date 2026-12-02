@@ -8284,6 +8284,10 @@ export default (): Record<string, unknown> => {
      * - An array of objects with `key` and `value` properties
      * - A function
      *
+     * Handsontable calls a `source` function with the cell properties object as `this`, so the function
+     * can read `this.row`, `this.col`, `this.visualRow`, `this.visualCol`, and `this.instance`. To read
+     * them, use a regular function or a method: an arrow function has no `this` of its own.
+     *
      * Note: When defining the `source` option as an array of objects with `key` and `value` properties, the data format for that cell
      * needs to be an object with `key` and `value` properties as well.
      *
