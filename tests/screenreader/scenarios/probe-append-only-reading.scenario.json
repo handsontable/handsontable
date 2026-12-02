@@ -1,0 +1,214 @@
+{
+  "schema": 1,
+  "id": "probe-append-only-reading",
+  "surface": "Probe, not a product scenario: the 200-row grid in a 120 px viewport with viewportRowRenderingOffset 3, read in reading mode from its first cell, so the first move of the rendered rows only adds rows and the later ones also take rows away.",
+  "group": "structure",
+  "page": "grid",
+  "start": "page",
+  "criteria": ["1.3.1", "1.3.2", "4.1.2"],
+  "setup": [{"spreadsheetData": [200,3]}, {"updateSettings": {"height": 120, "colHeaders": ["Alpha", "Bravo", "Charlie"], "viewportRowRenderingOffset": 3}}, {"selectCell": [0,0]}],
+  "traversal": {"from": "read-1", "to": "read-40", "items": [["A2", "A 2"], ["A3", "A 3"], ["A4", "A 4"], ["A5", "A 5"], ["A6", "A 6"], ["A7", "A 7"], ["A8", "A 8"], ["A9", "A 9"], ["A10", "A 10"], ["A11", "A 11"], ["A12", "A 12"], ["A13", "A 13"]]},
+  "steps": [
+    {
+      "id": "read-1",
+      "action": {"read": "next"},
+      "expect": [],
+      "note": "Probe. The virtualization-reading scenario with viewportRowRenderingOffset 3 and more read steps. Measured in Chromium with scrollIntoView on each row: the grid renders rows 1 to 7 at rest, rows 1 to 10 once row 7 is in view (nothing leaves), then rows 4 to 13 once row 10 is in view, and three rows leave on every move after that. The traversal asks for the first column of rows 2 to 13, each once and in order: a row skipped at the first move is skipped with no row removed, one skipped only from the second move on is skipped when rows leave. The group is structure only because the reading group has no room left in its run step."
+    },
+    {
+      "id": "read-2",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-3",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-4",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-5",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-6",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-7",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-8",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-9",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-10",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-11",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-12",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-13",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-14",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-15",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-16",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-17",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-18",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-19",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-20",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-21",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-22",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-23",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-24",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-25",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-26",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-27",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-28",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-29",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-30",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-31",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-32",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-33",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-34",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-35",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-36",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-37",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-38",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-39",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-40",
+      "action": {"read": "next"},
+      "expect": []
+    }
+  ]
+}

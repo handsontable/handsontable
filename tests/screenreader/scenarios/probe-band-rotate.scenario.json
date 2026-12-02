@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "probe-band-rotate",
+  "surface": "Probe, not a product scenario: the hand-written 200-row ARIA grid of probe-band-remove, where rows that leave the rendered band are detached and appended again at the end as the new rows, with their text and row index rewritten.",
+  "variantOf": "probe-band-remove",
+  "group": "formulas",
+  "query": "mode=rotate"
+}

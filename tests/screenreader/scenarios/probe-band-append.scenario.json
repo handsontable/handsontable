@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "probe-band-append",
+  "surface": "Probe, not a product scenario: the hand-written 200-row ARIA grid of probe-band-remove, where no row is ever removed and new rows are appended, the control that must read cleanly.",
+  "variantOf": "probe-band-remove",
+  "group": "selection",
+  "query": "mode=append"
+}
