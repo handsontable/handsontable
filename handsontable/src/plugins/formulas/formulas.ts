@@ -642,6 +642,12 @@ function isFormulasUndoState(value: unknown): value is FormulasUndoState {
 // Maximum number of `[startIndex, amount]` spans passed to a single variadic engine
 // `removeRows`/`removeColumns` call. An unbounded argument spread could overflow the call stack.
 const REMOVAL_SPANS_CHUNK_SIZE = 1000;
+/**
+ * The number of cells reading an edited cell directly from which the editor saves the edit while the
+ * grid is on hold. Measured on a column of `=$A$1+n` formulas: the edit blocks the browser for about
+ * 120 ms with 10,000 readers and about 280 ms with 30,000.
+ */
+const HEAVY_EDIT_DEPENDENTS_COUNT = 10000;
 
 /**
  * The cell meta keys that decide the value the engine reads for a cell: the ones the built-in value getters
@@ -3896,6 +3902,41 @@ export class Formulas extends BasePlugin {
    */
   getCellDependents(address: FormulasCellAddress | FormulasCellRange): (FormulasCellAddress | FormulasCellRange)[] {
     return this.engine!.getCellDependents(address);
+  }
+
+  /**
+   * Tells whether an edit of the cell makes the engine recalculate so many cells that the editor should
+   * save it while the grid is on hold. It counts the cells and ranges that read the cell directly, which
+   * the engine answers without a recalculation; a cell read only through a chain of other formulas is not
+   * counted.
+   *
+   * @private
+   * @param {number} row Visual row index.
+   * @param {number} column Visual column index.
+   * @returns {boolean}
+   */
+  _isEditHeavy(row: number, column: number): boolean {
+    if (!this.enabled || !this.engine || this.sheetId === null || row < 0 || column < 0) {
+      return false;
+    }
+
+    const hfRow = this.rowAxisSyncer?.getHfIndexFromVisualIndex(row);
+    const hfColumn = this.columnAxisSyncer?.getHfIndexFromVisualIndex(column);
+
+    if (!Number.isInteger(hfRow) || !Number.isInteger(hfColumn)) {
+      return false;
+    }
+
+    try {
+      return this.engine.getCellDependents({
+        sheet: this.sheetId,
+        row: hfRow as number,
+        col: hfColumn as number,
+      }).length >= HEAVY_EDIT_DEPENDENTS_COUNT;
+
+    } catch {
+      return false;
+    }
   }
 
   /**

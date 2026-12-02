@@ -632,78 +632,116 @@ export class BaseEditor {
 
       this.state = EDITOR_STATE.WAITING;
 
-      if (!this.hot.getCellValidator(this.cellProperties)) {
-        markEditorSaveChangeSets(this.hot, () => this.saveValue([[value]], ctrlDown));
-
-        // A listener of the save (`beforeChange`, `afterChange`, ...) destroyed the grid, and the
-        // editor's DOM went with it.
-        if (this.hot.isDestroyed) {
-          return;
-        }
-
-        this.state = EDITOR_STATE.FINISHED;
-        this.discardEditor(true);
+      if (this.#isSaveHeavy()) {
+        this.hot._runHeavyUserAction(() => {
+          if (!this.hot.isDestroyed && this.isWaiting()) {
+            this.#saveEditedValue(value, ctrlDown, fillsOtherCells);
+          }
+        }, { isHeavy: true });
 
         return;
       }
 
-      const finishWait = this.#waitForValidation((result) => {
-        this.discardEditor(result);
-      });
-      const { validatesEditedCell, validatedCells, writtenCells, startsWrite } =
-        this.#saveValueValidatingEditedCell(value, ctrlDown);
+      this.#saveEditedValue(value, ctrlDown, fillsOtherCells);
+    }
+  }
 
-      // A listener of the save destroyed the grid, and the editor's DOM went with it.
+  /**
+   * Tells whether the save makes the Formulas plugin recalculate so many cells that it should run while
+   * the grid is on hold. Every other save runs at once.
+   *
+   * @returns {boolean}
+   */
+  #isSaveHeavy(): boolean {
+    if (this.row === null || this.col === null) {
+      return false;
+    }
+
+    const formulas = this.hot.getPlugin('formulas') as { _isEditHeavy?(row: number, column: number): boolean };
+
+    return formulas?._isEditHeavy?.(this.row, this.col) === true;
+  }
+
+  /**
+   * Saves the value of an editor that waits for its save, and closes the editor or leaves it waiting
+   * for the validator of the edited cell.
+   *
+   * @param {*} value The value to save, after trim and `valueParser`.
+   * @param {boolean} [ctrlDown] If `true`, the value goes to every cell of the selection.
+   * @param {boolean} fillsOtherCells `true` when the save writes cells other than the edited one.
+   */
+  #saveEditedValue(value: unknown, ctrlDown: boolean | undefined, fillsOtherCells: boolean): void {
+    if (!this.hot.getCellValidator(this.cellProperties)) {
+      markEditorSaveChangeSets(this.hot, () => this.saveValue([[value]], ctrlDown));
+
+      // A listener of the save (`beforeChange`, `afterChange`, ...) destroyed the grid, and the
+      // editor's DOM went with it.
       if (this.hot.isDestroyed) {
         return;
       }
 
-      if (validatesEditedCell || !this.isWaiting()) {
-        return;
-      }
+      this.state = EDITOR_STATE.FINISHED;
+      this.discardEditor(true);
 
-      if (validatedCells.length > 0 && fillsOtherCells) {
-        // A `beforeChange` listener took the edited cell out of a Ctrl+Enter fill, so no answer of the editor's
-        // own will ever come. The editor closes as on a save the listener chose not to write: a rejection of
-        // another cell of the fill must not reopen it on a cell the listener refuses to write (re-confirming
-        // would loop). A veto of the whole write has already canceled the editor (`isWaiting()` is false).
-        finishWait(true);
+      return;
+    }
 
-      } else if (validatedCells.length > 0) {
-        if (this.#validationWait) {
-          // A single-cell save validated another cell but never the edited one: a `saveValue()` override or a
-          // `beforeChange` listener moved the write. The first answer among the cells the save wrote ends the
-          // wait, and a rejection under `allowInvalid: false` reopens the editor. A cell the save validated
-          // without writing it (a Formulas dependent of the moved write) is not the save's answer. The cells
-          // are kept as their stored meta, whose `visualRow` follows the record, as `#isEditedCell()` does.
-          const ownCells = validatedCells.filter(cell => writtenCells.some(
-            ([row, prop]) => row === cell.row && (prop === cell.col || prop === this.hot.colToProp(cell.col as number))
-          ));
+    const finishWait = this.#waitForValidation((result) => {
+      this.discardEditor(result);
+    });
+    const { validatesEditedCell, validatedCells, writtenCells, startsWrite } =
+      this.#saveValueValidatingEditedCell(value, ctrlDown);
 
-          if (ownCells.length === 0) {
-            // The save validated only cells it did not write (dependents of a write to a cell without a
-            // validator), so nothing the save wrote can be rejected and no answer is the save's own.
-            finishWait(true);
+    // A listener of the save destroyed the grid, and the editor's DOM went with it.
+    if (this.hot.isDestroyed) {
+      return;
+    }
 
-          } else {
-            this.#validationWait.validatedCells = ownCells.map(({ row, col, source }) => ({
-              meta: this.#getMetaOfValidatedCell(row, col),
-              source,
-            }));
-          }
+    if (validatesEditedCell || !this.isWaiting()) {
+      return;
+    }
+
+    if (validatedCells.length > 0 && fillsOtherCells) {
+      // A `beforeChange` listener took the edited cell out of a Ctrl+Enter fill, so no answer of the editor's
+      // own will ever come. The editor closes as on a save the listener chose not to write: a rejection of
+      // another cell of the fill must not reopen it on a cell the listener refuses to write (re-confirming
+      // would loop). A veto of the whole write has already canceled the editor (`isWaiting()` is false).
+      finishWait(true);
+
+    } else if (validatedCells.length > 0) {
+      if (this.#validationWait) {
+        // A single-cell save validated another cell but never the edited one: a `saveValue()` override or a
+        // `beforeChange` listener moved the write. The first answer among the cells the save wrote ends the
+        // wait, and a rejection under `allowInvalid: false` reopens the editor. A cell the save validated
+        // without writing it (a Formulas dependent of the moved write) is not the save's answer. The cells
+        // are kept as their stored meta, whose `visualRow` follows the record, as `#isEditedCell()` does.
+        const ownCells = validatedCells.filter(cell => writtenCells.some(
+          ([row, prop]) => row === cell.row && (prop === cell.col || prop === this.hot.colToProp(cell.col as number))
+        ));
+
+        if (ownCells.length === 0) {
+          // The save validated only cells it did not write (dependents of a write to a cell without a
+          // validator), so nothing the save wrote can be rejected and no answer is the save's own.
+          finishWait(true);
+
+        } else {
+          this.#validationWait.validatedCells = ownCells.map(({ row, col, source }) => ({
+            meta: this.#getMetaOfValidatedCell(row, col),
+            source,
+          }));
         }
-
-      } else if (startsWrite) {
-        // The save wrote, but nothing it wrote has a validator (a `beforeChange` listener took the edited cell
-        // out of a Ctrl+Enter fill whose other cells have none, or moved the write to such a cell), so no
-        // answer will ever come.
-        finishWait(true);
-
-      } else if (this.#validationWait) {
-        // The save validated nothing yet: a `saveValue()` override that writes later. Its answer cannot be
-        // told from a foreign one, so the first answer ends the wait.
-        this.#validationWait.acceptsAnyAnswer = true;
       }
+
+    } else if (startsWrite) {
+      // The save wrote, but nothing it wrote has a validator (a `beforeChange` listener took the edited cell
+      // out of a Ctrl+Enter fill whose other cells have none, or moved the write to such a cell), so no
+      // answer will ever come.
+      finishWait(true);
+
+    } else if (this.#validationWait) {
+      // The save validated nothing yet: a `saveValue()` override that writes later. Its answer cannot be
+      // told from a foreign one, so the first answer ends the wait.
+      this.#validationWait.acceptsAnyAnswer = true;
     }
   }
 
