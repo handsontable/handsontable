@@ -155,25 +155,34 @@ export class Session implements DragSession {
   }
 
   /**
-   * Adds the listeners of the session.
+   * The kind of input that started the press.
+   *
+   * @returns {string}
+   */
+  get kind(): DragInputKind {
+    return this.#kind;
+  }
+
+  /**
+   * `true` when the controller delivers the moves and the release (`trackMove` is not `false`).
+   *
+   * @returns {boolean}
+   */
+  get tracksMoves(): boolean {
+    return this.#options.trackMove !== false;
+  }
+
+  /**
+   * Adds the listeners of the session: the release on every reachable parent frame document, and the
+   * cancel triggers. The moves and the release in the grid's own document reach the session through the
+   * controller's permanent listeners.
    */
   listen(): void {
     const { rootDocument, eventManager } = this.#env;
     const kind = this.#kind;
 
-    if (this.#options.trackMove !== false) {
-      const root = rootDocument.documentElement;
-      const moveName = kind === 'touch' ? 'touchmove' : `${kind}move`;
-      const releaseName = kind === 'touch' ? 'touchend' : `${kind}up`;
-
-      this.#removers.push(
-        eventManager.addEventListener<DragEvent>(root, moveName, this.#onTrackedMove),
-        eventManager.addEventListener<DragEvent>(root, releaseName, this.#onTrackedRelease),
-      );
-
-      if (kind !== 'touch') {
-        this.#listenParentFrames(releaseName);
-      }
+    if (this.tracksMoves && kind !== 'touch') {
+      this.#listenParentFrames(`${kind}up`);
     }
 
     this.#removers.push(...bindCancelTriggers({
@@ -278,7 +287,7 @@ export class Session implements DragSession {
     while (frame) {
       try {
         this.#removers.push(
-          this.#env.eventManager.addEventListener<DragEvent>(frame.document, releaseName, this.#onTrackedRelease)
+          this.#env.eventManager.addEventListener<DragEvent>(frame.document, releaseName, this.handleTrackedRelease)
         );
         frame = getParentWindow(frame);
 
@@ -399,11 +408,12 @@ export class Session implements DragSession {
   }
 
   /**
-   * Passes a tracked move of the session's input on.
+   * Passes a tracked move of the session's input on. The controller calls it from its permanent move
+   * listener.
    *
    * @param {Event} event The move event.
    */
-  #onTrackedMove = (event: DragEvent): void => {
+  handleTrackedMove = (event: DragEvent): void => {
     if (this.#isOwnInput(event)) {
       this.move(event);
     }
@@ -411,10 +421,12 @@ export class Session implements DragSession {
 
   /**
    * Passes a tracked release of the session's input on. A mouse release of another button is not one.
+   * The controller calls it from its permanent release listener, and the session from its parent frame
+   * listeners.
    *
    * @param {Event} event The release event.
    */
-  #onTrackedRelease = (event: DragEvent): void => {
+  handleTrackedRelease = (event: DragEvent): void => {
     if (!this.#isOwnInput(event)) {
       return;
     }

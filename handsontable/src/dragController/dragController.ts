@@ -2,7 +2,7 @@ import EventManager from '../eventManager';
 import type { HotInstance } from '../core/types';
 import { Session, getInputKind, isPrimaryPress } from './session';
 import { swallowNextClick } from './triggers';
-import type { CancelReason, DragEvent, DragOptions, DragSession } from './types';
+import type { CancelReason, DragEvent, DragInputKind, DragOptions, DragSession } from './types';
 
 /**
  * The parts of the grid the controller reads.
@@ -15,6 +15,19 @@ export type DragControllerHost = Pick<HotInstance, 'rootDocument' | 'rootWindow'
  * already started (`replaced`), or the grid is going away (`destroy`).
  */
 const SWALLOW_CLICK_REASONS: ReadonlySet<CancelReason> = new Set(['escape', 'blur', 'api', 'dataReplace']);
+
+/**
+ * The move and release events the controller listens for on the grid's `documentElement`, with the input
+ * kind each belongs to.
+ */
+const TRACKED_EVENTS: ReadonlyArray<{ name: string; kind: DragInputKind; isRelease: boolean }> = [
+  { name: 'mousemove', kind: 'mouse', isRelease: false },
+  { name: 'mouseup', kind: 'mouse', isRelease: true },
+  { name: 'pointermove', kind: 'pointer', isRelease: false },
+  { name: 'pointerup', kind: 'pointer', isRelease: true },
+  { name: 'touchmove', kind: 'touch', isRelease: false },
+  { name: 'touchend', kind: 'touch', isRelease: true },
+];
 
 /**
  * Owns the press, move and release cycle of every pointer drag in one grid, and its one cancel path.
@@ -48,6 +61,7 @@ export class DragController {
   constructor(hot: DragControllerHost) {
     this.#hot = hot;
     this.#eventManager = new EventManager(this);
+    this.#listenTrackedEvents();
   }
 
   /**
@@ -132,6 +146,32 @@ export class DragController {
     this.#isDestroyed = true;
     this.#stopClickSwallow = null;
     this.#eventManager.destroy();
+  }
+
+  /**
+   * Adds the move and release listeners of every input kind on the grid's `documentElement`, once. Core
+   * creates the controller before the plugins are enabled and before `TableView` exists, so these listeners
+   * run before every move and release listener a plugin or `TableView` adds there later. They do nothing
+   * while no session tracks the moves of their input kind.
+   */
+  #listenTrackedEvents(): void {
+    const root = this.#hot.rootDocument.documentElement;
+
+    TRACKED_EVENTS.forEach(({ name, kind, isRelease }) => {
+      this.#eventManager.addEventListener<DragEvent>(root, name, (event) => {
+        const session = this.#session;
+
+        if (session === null || !session.tracksMoves || session.kind !== kind) {
+          return;
+        }
+
+        if (isRelease) {
+          session.handleTrackedRelease(event);
+        } else {
+          session.handleTrackedMove(event);
+        }
+      });
+    });
   }
 
   /**

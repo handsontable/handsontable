@@ -573,7 +573,7 @@ describe('DragController', () => {
   });
 
   describe('listeners', () => {
-    it('should remove every listener after a release', () => {
+    it('should leave no per-session listener after a release', () => {
       const before = countActiveListeners();
 
       startMouseDrag(makeOptions());
@@ -585,7 +585,7 @@ describe('DragController', () => {
       expect(countActiveListeners()).toBe(before);
     });
 
-    it('should remove every listener after a click', () => {
+    it('should leave no per-session listener after a click', () => {
       const before = countActiveListeners();
 
       controller.press(pointer('pointerdown'), makeOptions({ threshold: 5 }));
@@ -594,7 +594,7 @@ describe('DragController', () => {
       expect(countActiveListeners()).toBe(before);
     });
 
-    it('should remove every listener after a cancel and the click it swallows', () => {
+    it('should leave no per-session listener after a cancel and the click it swallows', () => {
       const before = countActiveListeners();
 
       startMouseDrag(makeOptions());
@@ -604,14 +604,54 @@ describe('DragController', () => {
       expect(countActiveListeners()).toBe(before);
     });
 
-    it('should remove every listener on destroy', () => {
-      const before = countActiveListeners();
+    it('should remove every listener on destroy, the permanent ones included', () => {
+      expect(countActiveListeners()).toBeGreaterThan(0);
 
       startMouseDrag(makeOptions());
       controller.cancel();
       controller.destroy();
 
-      expect(countActiveListeners()).toBe(before);
+      expect(countActiveListeners()).toBe(0);
+    });
+
+    it('should listen for the moves and the releases on the documentElement once, when it is created', () => {
+      const root = document.documentElement;
+      const rootTypes = () => Array.from(active.keys())
+        .filter(key => key.startsWith(`${idOf(root)}|`))
+        .map(key => key.split('|')[1])
+        .sort();
+      const permanent = ['mousemove', 'mouseup', 'pointermove', 'pointerup', 'touchend', 'touchmove'];
+
+      expect(rootTypes()).toEqual(permanent);
+
+      controller.press(mouse('mousedown'), makeOptions());
+
+      expect(rootTypes()).toEqual(permanent);
+    });
+
+    it('should do nothing with a move or a release while no session runs', () => {
+      const options = makeOptions();
+
+      startMouseDrag(options);
+      target.dispatchEvent(mouse('mouseup'));
+      target.dispatchEvent(mouse('mousemove'));
+      target.dispatchEvent(mouse('mouseup'));
+
+      expect(options.onRelease).toHaveBeenCalledTimes(1);
+      expect(options.onMove).toHaveBeenCalledTimes(1);
+      expect(controller.isPressed()).toBe(false);
+    });
+
+    it('should not pass the moves of another input kind to a session', () => {
+      const options = makeOptions();
+
+      controller.press(mouse('mousedown'), options);
+      target.dispatchEvent(pointer('pointermove'));
+      target.dispatchEvent(touch('touchmove', [{ identifier: 0, clientX: 9, clientY: 9 }]));
+      target.dispatchEvent(pointer('pointerup'));
+
+      expect(options.onStart).not.toHaveBeenCalled();
+      expect(controller.isPressed()).toBe(true);
     });
   });
 
@@ -741,6 +781,36 @@ describe('DragController', () => {
       hot.loadData([[5, 6]]);
 
       expect(options.onCancel).toHaveBeenCalledWith('dataReplace');
+    });
+
+    it('should release the drag before the TableView release listener runs', () => {
+      const container = document.createElement('div');
+
+      document.body.appendChild(container);
+      hot = new Handsontable(container, {
+        licenseKey: TEST_LICENSE_KEY,
+        data: [[1, 2], [3, 4]],
+      });
+      hot.listen();
+
+      const listeningAtRelease: boolean[] = [];
+      const options = makeOptions({
+        onRelease: () => listeningAtRelease.push(hot!.isListening()),
+      });
+
+      hot._getDragController().press(mouse('mousedown'), options);
+      target.dispatchEvent(mouse('mousemove'));
+
+      expect(hot.isListening()).toBe(true);
+
+      target.dispatchEvent(mouse('mouseup'));
+
+      expect(listeningAtRelease).toEqual([true]);
+      expect(hot.isListening()).toBe(false);
+
+      hot.destroy();
+      hot = null;
+      container.remove();
     });
 
     it('should cancel the drag when the grid is destroyed', () => {
