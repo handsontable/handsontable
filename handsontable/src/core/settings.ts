@@ -527,13 +527,11 @@ export interface GridSettings {
     actionPossible: boolean, stateChanged: boolean) => void;
   afterHideRows?: (currentHideConfig: number[], destinationHideConfig: number[],
     actionPossible: boolean, stateChanged: boolean) => void;
+  afterHold?: () => void;
   afterImport?: (result: ImportResult, format: string) => void;
   afterInit?: () => void;
   afterLanguageChange?: (languageCode: string) => void;
   afterListen?: () => void;
-  afterHold?: () => void;
-  afterRelease?: () => void;
-  beforeHold?: () => void;
   afterLoadData?: (sourceData: unknown[], initialLoad: boolean, source: ChangeSource | undefined) => void;
   afterLoadingHide?: () => void;
   afterLoadingShow?: () => void;
@@ -588,6 +586,7 @@ export interface GridSettings {
   afterRedoStackChange?: (undoneActionsBefore: UndoRedoAction[], undoneActionsAfter: UndoRedoAction[]) => void;
   afterRefreshDimensions?: (previousDimensions: { width: number; height: number },
     currentDimensions: { width: number; height: number }, stateChanged: boolean) => void;
+  afterRelease?: () => void;
   afterRemoveCellMeta?: (row: number, column: number, key: string, value: unknown) => void;
   afterRemoveCol?: (index: number, amount: number, physicalColumns: number[], source?: ChangeSource) => void;
   afterRemoveRow?: (index: number, amount: number, physicalRows: number[], source?: ChangeSource) => void;
@@ -728,6 +727,7 @@ export interface GridSettings {
     actionPossible: boolean) => void | boolean;
   beforeHideRows?: (currentHideConfig: number[], destinationHideConfig: number[],
     actionPossible: boolean) => void | boolean;
+  beforeHold?: () => void;
   beforeHeaderChange?: (axis: HeaderAxis, visualIndex: number, newValue: string, oldValue: unknown) =>
     void | boolean;
   beforeHighlightingColumnHeader?: (column: number, headerLevel: number,

@@ -1,6 +1,6 @@
 import Handsontable from '../../../index';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
-import { HEAVY_WORK_ROW_COUNT, HOLD_INDICATOR_DELAY } from '../index';
+import { HEAVY_WORK_CELL_COUNT, HEAVY_WORK_ROW_COUNT, HOLD_INDICATOR_DELAY } from '../index';
 
 describe('GridHold', () => {
   let container: HTMLElement;
@@ -331,6 +331,98 @@ describe('GridHold', () => {
 
       expect(action).toHaveBeenCalledTimes(1);
       expect(hot.isOnHold()).toBe(false);
+    });
+
+    it('should run an action that writes few cells at once on a grid with few rows', () => {
+      createGrid();
+
+      const action = jest.fn();
+
+      hot._runHeavyUserAction(action, { cellCount: HEAVY_WORK_CELL_COUNT - 1 });
+
+      expect(action).toHaveBeenCalledTimes(1);
+      expect(hot.isOnHold()).toBe(false);
+    });
+
+    it('should run an action that writes many cells on hold on a grid with few rows', async() => {
+      createGrid();
+
+      const action = jest.fn();
+      const released = new Promise<void>(resolve => hot.addHookOnce('afterRelease', () => resolve()));
+
+      hot._runHeavyUserAction(action, { cellCount: HEAVY_WORK_CELL_COUNT });
+
+      expect(action).not.toHaveBeenCalled();
+      expect(hot.isOnHold()).toBe(true);
+
+      await released;
+
+      expect(action).toHaveBeenCalledTimes(1);
+    });
+
+    it('should run an action the caller reports as heavy on hold on a grid with few rows', async() => {
+      createGrid();
+
+      const action = jest.fn();
+      const released = new Promise<void>(resolve => hot.addHookOnce('afterRelease', () => resolve()));
+
+      hot._runHeavyUserAction(action, { isHeavy: true });
+
+      expect(action).not.toHaveBeenCalled();
+
+      await released;
+
+      expect(action).toHaveBeenCalledTimes(1);
+    });
+
+    it('should run an action reported as heavy at once while the grid is on hold already', () => {
+      createGrid();
+
+      const action = jest.fn();
+      const release = hot.hold();
+
+      hot._runHeavyUserAction(action, { isHeavy: true });
+
+      expect(action).toHaveBeenCalledTimes(1);
+
+      release();
+    });
+
+    it('should keep the hold until a write that waits for its validator has landed', async() => {
+      createGrid({
+        validator(value: unknown, callback: (valid: boolean) => void) {
+          Promise.resolve().then(() => callback(true));
+        },
+      });
+
+      let valueAtRelease: unknown;
+      const released = new Promise<void>((resolve) => {
+        hot.addHookOnce('afterRelease', () => {
+          valueAtRelease = hot.getDataAtCell(0, 0);
+          resolve();
+        });
+      });
+
+      hot._runHeavyUserAction(() => hot.setDataAtCell(0, 0, 77), { isHeavy: true });
+
+      await released;
+
+      expect(valueAtRelease).toBe(77);
+    });
+
+    it('should end the hold when a validator does not answer', async() => {
+      createGrid({
+        validator() {},
+      });
+
+      const released = new Promise<void>(resolve => hot.addHookOnce('afterRelease', () => resolve()));
+
+      hot._runHeavyUserAction(() => hot.setDataAtCell(0, 0, 77), { isHeavy: true });
+
+      await released;
+
+      expect(hot.isOnHold()).toBe(false);
+      expect(hot.getDataAtCell(0, 0)).toBe(1);
     });
   });
 });

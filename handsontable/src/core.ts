@@ -83,7 +83,7 @@ import {
 import { createUniqueMap } from './utils/dataStructures/uniqueMap';
 import { createShortcutManager } from './shortcuts';
 import { GridHold } from './core/gridHold';
-import type { GridHoldOptions } from './core/gridHold';
+import type { GridHoldOptions, UserActionOptions } from './core/gridHold';
 import { createDragController } from './dragController';
 import type { ShortcutManager } from './shortcuts';
 import { registerAllShortcutContexts } from './shortcuts/contexts';
@@ -12596,9 +12596,11 @@ export default function Core(
    *
    * @private
    * @param {Function} action The synchronous action.
+   * @param {object} [options] What the caller knows about the size of the action: `cellCount`, the number
+   * of cells it writes, or `isHeavy`, when the caller measured it as heavy by other means.
    */
-  this._runHeavyUserAction = function(action: () => void) {
-    gridHold.runUserAction(action);
+  this._runHeavyUserAction = function(action: () => void, options?: UserActionOptions) {
+    gridHold.runUserAction(action, options);
   };
 
   const shortcutManager = createShortcutManager({

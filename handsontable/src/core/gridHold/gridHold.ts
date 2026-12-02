@@ -28,6 +28,22 @@ export interface GridHoldOptions {
 export type GridHoldRelease = () => void;
 
 /**
+ * What a caller knows about a user action before it runs.
+ */
+export interface UserActionOptions {
+  /**
+   * The number of cells the action writes. An action that writes `HEAVY_WORK_CELL_COUNT` cells or more
+   * runs on hold on a grid of any size.
+   */
+  cellCount?: number;
+  /**
+   * `true` when the caller measured the action as heavy by other means. It then runs on hold on a grid
+   * of any size.
+   */
+  isHeavy?: boolean;
+}
+
+/**
  * The time the spinner of a hold waits before it shows, so short work does not flash it.
  */
 export const HOLD_INDICATOR_DELAY = 150;
@@ -42,6 +58,16 @@ export const HEAVY_WORK_ROW_COUNT = 10000;
  * The longest wait for the frame that paints the hold before the work starts. A hidden tab runs no animation
  * frames, so the work must not wait for one there.
  */
+/**
+ * The number of cells a user action writes from which it runs on hold, whatever the row count.
+ */
+export const HEAVY_WORK_CELL_COUNT = 10000;
+/**
+ * How many times the release of a user action waits for the validators its writes started. Validators
+ * run in microtasks, and a write waits for the last answer, so one turn settles a plain write. The other
+ * turns cover a write that starts another one from its listeners.
+ */
+const VALIDATION_TURN_LIMIT = 5;
 const PAINT_WAIT_LIMIT = 100;
 
 const ON_HOLD_CLASS = 'ht-on-hold';
@@ -154,19 +180,25 @@ export class GridHold {
   }
 
   /**
-   * Runs a user action that can block the browser for long. On a grid with many rows it runs on hold;
-   * on a small one, inside a batch, or while the grid is on hold already, it runs at once.
+   * Runs a user action that can block the browser for long. On a grid with many rows, or when the caller
+   * reports a large write, it runs on hold; on a small one, inside a batch, or while the grid is on hold
+   * already, it runs at once. The hold also covers the writes that wait for their validators.
    *
    * @param {Function} action The synchronous action.
+   * @param {UserActionOptions} [options] What the caller knows about the size of the action.
    */
-  runUserAction(action: () => void): void {
-    if (!this.#isHeavyWorkExpected()) {
+  runUserAction(action: () => void, options: UserActionOptions = {}): void {
+    if (!this.#isHeavyWorkExpected(options)) {
       action();
 
       return;
     }
 
-    this.runOnHold(action).catch((error) => {
+    this.runOnHold(() => {
+      action();
+
+      return this.#waitForValidation(VALIDATION_TURN_LIMIT);
+    }).catch((error) => {
       this.#hot._registerTimeout(() => {
         throw error;
       });
@@ -220,11 +252,34 @@ export class GridHold {
    *
    * @returns {boolean}
    */
-  #isHeavyWorkExpected(): boolean {
+  #isHeavyWorkExpected({ cellCount = 0, isHeavy = false }: UserActionOptions): boolean {
     const hot = this.#hot;
 
-    return !this.isOnHold() && !hot.isRenderSuspended() && !hot.isExecutionSuspended() &&
+    if (this.isOnHold() || hot.isRenderSuspended() || hot.isExecutionSuspended()) {
+      return false;
+    }
+
+    return isHeavy || cellCount >= HEAVY_WORK_CELL_COUNT ||
       hot.rowIndexMapper.getNumberOfIndexes() >= HEAVY_WORK_ROW_COUNT;
+  }
+
+  /**
+   * Waits for the writes of a user action that are held back until their validators answer. A validator
+   * runs in a microtask, and the write follows the last answer, so the action returns before the data
+   * changes. The wait is counted in microtask turns and has a limit: a validator that answers later (after
+   * a request, for example) does not keep the grid on hold.
+   *
+   * @param {number} turnsLeft How many more turns the wait can take.
+   * @returns {Promise|undefined} A promise when there is something to wait for.
+   */
+  #waitForValidation(turnsLeft: number): Promise<void> | undefined {
+    const hot = this.#hot;
+
+    if (turnsLeft === 0 || hot.isDestroyed || !hot._hasPendingValidation()) {
+      return undefined;
+    }
+
+    return Promise.resolve().then(() => this.#waitForValidation(turnsLeft - 1));
   }
 
   /**
