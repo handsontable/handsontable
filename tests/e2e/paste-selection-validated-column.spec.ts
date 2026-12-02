@@ -207,6 +207,29 @@ test.describe('paste selection with a validated column', () => {
     });
 
   /**
+   * The correction runs after every `afterChange` listener at the default order, so an application
+   * listener that moves the selection when the paste's change lands runs FIRST. The correction must
+   * then see a selection it did not make and leave it alone: the listener's single cell at the paste
+   * origin stays, although the rows grew.
+   *
+   * This MUST fail if the correction re-selected without comparing the live selection with the range
+   * the inline selection produced: it would expand the listener's cell to `[[4, 0, 7, 1]]`.
+   */
+  test('leaves a selection an afterChange listener set when the validated paste settled',
+    async({ page, theme, bundle }) => {
+      const grid = new PasteSelectionValidatedColumnPage(page, theme, bundle, { afterChangeMove: true });
+
+      await grid.goto();
+      await grid.pasteBlockAt(4, 0, PASTE_BLOCK);
+
+      // The write settled (the rows grew and the change was recorded), so both the listener and the
+      // correction have run.
+      await expect.poll(() => grid.sourceRowCount()).toBe(8);
+      expect(await grid.changeCount()).toBeGreaterThan(0);
+      expect(await grid.selected()).toEqual([[4, 0, 4, 0]]);
+    });
+
+  /**
    * A paste over a merge that STRADDLES the paste boundary, with a validated column. `mergeCells`
    * merges a 2x2 area over rows 3-4 (`{ row: 3, col: 0, rowspan: 2, colspan: 2 }`), so it overlaps
    * the paste (which starts at row 4) and extends one row ABOVE it. Its `beforeSetRangeStart`
@@ -223,10 +246,7 @@ test.describe('paste selection with a validated column', () => {
    * This pins the ROW axis, which is closed by construction: a merge that overlaps a paste starting
    * at the last row and extends outside it must contain the paste origin (row 4 is the paste's top,
    * and the paste ends on the grid's last row so nothing extends below), so the pre-paste snap moves
-   * the anchor identically for both paths. The COLUMN axis is NOT closed - a narrower paste can
-   * overlap a merge extending sideways out of it without the origin snap, and there the deferred
-   * path ends wider than the synchronous one. That is a scoped-out interaction the fix introduces;
-   * see the plugin `AGENTS.md` "Scope" note (c).
+   * the anchor identically for both paths. The COLUMN axis has no such snap; the next case pins it.
    */
   test('corrects the selection when the paste covers a merged area', async({ page, theme, bundle }) => {
     const grid = new PasteSelectionValidatedColumnPage(page, theme, bundle, { validated: true, merge: true });
@@ -241,6 +261,36 @@ test.describe('paste selection with a validated column', () => {
     // The block landed at the snapped anchor: row 4 sits inside the merged area, so pin the corners.
     expect(await grid.sourceCell(3, 0)).toBe('P0');
     expect(await grid.sourceCell(6, 1)).toBe('Q3');
+  });
+
+  /**
+   * A paste that overlaps a merge on the COLUMN axis: five columns, the validated column at index 2,
+   * and a 1x2 merge on the last row at columns 3-4. The block is pasted at (4, 2), so it covers
+   * column 3 of the merge and leaves column 4 out, and the origin is outside the merge, so no
+   * pre-paste snap moves the anchor. The paste unmerges the merge and grows the grid to eight rows.
+   *
+   * The validated paste's inline selection runs while the merge still exists and grows over it to
+   * column 4. The deferred correction must re-select only after the unmerge, or it grows over the
+   * merge again. Both paths must end on the pasted block alone, columns 2-3; the validator-free
+   * paste is the control.
+   */
+  [true, false].forEach((validated) => {
+    test(`selects only the pasted block when the paste covers part of a merge sideways (validated: ${validated})`,
+      async({ page, theme, bundle }) => {
+        const grid = new PasteSelectionValidatedColumnPage(page, theme, bundle, { validated, merge: 'sideways' });
+
+        await grid.goto();
+        expect(await grid.colspanAt(4, 3)).toBe(2);
+
+        await grid.pasteBlockAt(4, 2, PASTE_BLOCK);
+
+        // The record count proves the write settled: the deferred write grows the grid to eight rows.
+        await expect.poll(() => grid.sourceRowCount()).toBe(8);
+        expect(await grid.selected()).toEqual([[4, 2, 7, 3]]);
+        expect(await grid.colspanAt(4, 3)).toBeNull();
+        expect(await grid.sourceCell(4, 2)).toBe('P0');
+        expect(await grid.sourceCell(7, 3)).toBe('Q3');
+      });
   });
 
   /**
