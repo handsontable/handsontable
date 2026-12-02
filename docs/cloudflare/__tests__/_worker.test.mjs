@@ -1871,6 +1871,25 @@ test('an old Vue page name without a framework prefix redirects to the Vue data 
   );
 });
 
+test('the 19.0 to 20.0 migration guide is served, not redirected, in every framework', async() => {
+  const worker = loadWorker();
+
+  for (const framework of ['javascript', 'react', 'angular', 'vue']) {
+    const response = await worker.fetch(request(`/docs/${framework}-data-grid/migration-from-19.0-to-20.0/`), env);
+
+    assert.equal(response.status, 200, `${framework} must not redirect`);
+    assert.equal(await response.text(), 'static-asset-passthrough');
+
+    // Without the trailing slash, the request stays on the 20.0 guide too.
+    const location = await redirectLocationOf(worker, `/docs/${framework}-data-grid/migration-from-19.0-to-20.0`);
+
+    assert.ok(
+      location === null || location === `https://handsontable.com/docs/${framework}-data-grid/migration-from-19.0-to-20.0/`,
+      `${framework} without a trailing slash went to ${location}`,
+    );
+  }
+});
+
 test('an unprefixed live vue- page is not redirected by the Vue legacy rule', async() => {
   const worker = loadWorker();
 

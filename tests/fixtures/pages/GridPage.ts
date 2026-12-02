@@ -140,6 +140,11 @@ export class GridPage {
     return this.page.evaluate(() => (window as any).hot.getSelected() ?? null);
   }
 
+  /** Apply settings through `updateSettings()`. */
+  async updateSettings(settings: Record<string, unknown>): Promise<void> {
+    await this.page.evaluate(value => (window as any).hot.updateSettings(value), settings);
+  }
+
   /** Replace the grid's data through `loadData()`. */
   async loadData(rows: string[][]): Promise<void> {
     await this.page.evaluate(data => (window as any).hot.loadData(data), rows);

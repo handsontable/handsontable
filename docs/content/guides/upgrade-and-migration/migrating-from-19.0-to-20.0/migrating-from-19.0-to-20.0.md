@@ -17,8 +17,9 @@ category: Upgrade and migration
 ---
 Migrate from Handsontable 19.0 to Handsontable 20.0.
 
-The changes are grouped by how many apps they reach. Scan the table and open only the changes that match your setup.
-Each change lists who it affects and what to do. Edge cases sit in a collapsed **Details** block.
+The changes are grouped by how many apps they reach, from the ones that apply to every grid to the ones that affect
+type checking only. Scan each group's table and open only the changes that match your setup. Each change lists who it
+affects and what to do. Edge cases sit in a collapsed **Details** block.
 
 For a full list of changes in this release, see the [Changelog](@/guides/upgrade-and-migration/changelog/changelog.md).
 
@@ -165,4 +166,92 @@ markup that carries the ARIA attributes changes for that.
   [`deselectCell()`](@/api/core.md#deselectcell), loses the focus instead.
 - **`ariaTags: false`.** A grid that writes no ARIA attributes gets none of the above. The order of the overlays in
   the DOM still changes.
+:::
+
+## TypeScript-only changes
+
+These changes affect type checking only. Your app runs the same.
+
+| Change | Affects | Do |
+| --- | --- | --- |
+| [A validator function gets `this: CellProperties`](#a-validator-function-gets-this-typed-as-cellproperties) | TypeScript code that declares another `this` on a validator, or calls a validator it reads back from the settings | Accept `CellProperties` as `this`; call the validator with the cell properties |
+
+### 1. A validator function gets `this` typed as `CellProperties`
+
+Handsontable calls a [`validator`](@/api/options.md#validator) function with the cell properties object as `this`. In
+19.0, the option type did not say so: inside a typed settings object, `this` in a validator was not checked, and
+TypeScript offered no autocomplete for it. The function form of `validator` now declares `this: CellProperties`, so
+`this.row`, `this.visualRow`, `this.visualCol`, and `this.instance` are typed. Nothing changes at runtime.
+
+**Affects:** You use TypeScript, and your code stops compiling in one of these cases:
+
+- your validator declares a `this` type that the cell properties object does not satisfy (`TS2322`);
+- your code reads a validator back from the settings, the column settings, or a value typed `CellMeta`, and calls it
+  without the cell properties as `this` (`TS2684`). `CellMeta` has no `row` or `instance`, so it does not count as the
+  cell properties.
+
+**Do:** Type `this` as `CellProperties`, or leave it out and let TypeScript infer it. Call a validator you read back
+with `call()` and the cell properties object. For more on typing `this`, see
+[Type `this` in a TypeScript validator](@/guides/cell-functions/cell-function/cell-function.md#type-this-in-a-typescript-validator).
+
+Before, a validator could declare a `this` that Handsontable never passes, such as the Handsontable instance. It
+compiled, and failed at runtime:
+
+```ts
+const columns: ColumnSettings[] = [{
+  validator(this: Handsontable, value: unknown, callback: (valid: boolean) => void) {
+    callback(this.countRows() > 0);
+  },
+}];
+```
+
+After:
+
+```ts
+const columns: ColumnSettings[] = [{
+  validator(value, callback) {
+    callback(this.instance.countRows() > 0);
+  },
+}];
+```
+
+Before, a validator read back from a column object was called as a method of that object:
+
+```ts
+const column = columns[0];
+
+if (typeof column.validator === 'function') {
+  column.validator(value, callback);
+}
+```
+
+After:
+
+```ts
+const column = columns[0];
+
+if (typeof column.validator === 'function') {
+  column.validator.call(hot.getCellMeta(row, 0), value, callback);
+}
+```
+
+::: details Details: A validator function gets `this` typed as `CellProperties`
+- A validator read back from [`getCellMeta()`](@/api/core.md#getcellmeta) and called as its method still compiles,
+  because `getCellMeta()` returns `CellProperties`.
+- A hand-typed `this` must accept every value of `CellProperties`. For example,
+  `this: { visualRow: number; prop: string }` fails with `TS2322`, because `prop` in `CellProperties` is
+  `string | number`. Declare `this: CellProperties`, or widen `prop` to `string | number`.
+- [`getCellValidator()`](@/api/core.md#getcellvalidator) keeps its 19.0 type: the function it returns declares no
+  `this`, so calling it directly still compiles. A validator that reads `this` then gets no cell properties at runtime.
+  When the result is a function, call it with `call()` and the cell properties object from
+  `hot.getCellMeta(row, column)`.
+- A column object defined without a type still infers `this` from the object literal, so `this.row` fails with
+  `TS2339` there, as in 19.0. Annotate the array as `ColumnSettings[]`, check it with `satisfies ColumnSettings[]`, or
+  declare `this: CellProperties`. See
+  [Type `this` in a TypeScript validator](@/guides/cell-functions/cell-function/cell-function.md#type-this-in-a-typescript-validator).
+- An arrow function has no `this`, so an arrow validator is not affected.
+- `CellProperties` keeps its index signature, so a property name the type does not list still compiles.
+- The registries are not affected: `getValidator()`, and the `validator` of a cell type passed to `registerCellType()`,
+  keep the types they had in 19.0.
+
 :::
