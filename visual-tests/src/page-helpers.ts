@@ -862,7 +862,7 @@ export async function scrollTableToTheBottom() {
         element.addEventListener('scroll', listener);
       });
     }
-  }, `${helpers.selectors.mainTable} .wtHolder`);
+  }, `${helpers.selectors.mainTable} > .ht_master > .wtHolder`);
 }
 
 /**
@@ -889,7 +889,7 @@ export async function scrollTableToTheInlineEnd() {
         element.addEventListener('scroll', listener);
       });
     }
-  }, `${helpers.selectors.mainTable} .wtHolder`);
+  }, `${helpers.selectors.mainTable} > .ht_master > .wtHolder`);
 }
 
 /**
