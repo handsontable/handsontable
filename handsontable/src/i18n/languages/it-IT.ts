@@ -255,6 +255,9 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: '[count] scelta disponibile: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] scelte disponibili. Prima: [first]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Seleziona opzioni',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Cerca opzioni',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Cerca...',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Commento per [column], [row]',
 };
 

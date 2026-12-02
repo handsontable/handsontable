@@ -256,6 +256,9 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: '[count] valg tilgjengelig: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] valg tilgjengelige. Første: [first]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Velg alternativer',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Søk i alternativer',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Søk...',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Kommentar for [column], [row]',
 };
 

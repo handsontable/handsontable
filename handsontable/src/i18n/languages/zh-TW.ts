@@ -244,6 +244,9 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column]，[row]',
   [C.EDITOR_CHOICE_AVAILABLE]: '有 [count] 個選項可用：[first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '有 [count] 個選項可用。第一個：[first]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: '選擇選項',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '搜尋選項',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '搜尋...',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]，[row] 的評論',
 };
 

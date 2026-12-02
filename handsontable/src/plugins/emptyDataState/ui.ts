@@ -101,6 +101,7 @@ const templateContent = (
       children: !isLoading && hasButtons ? buttons!.map(button => ({
         tag: 'button',
         className: `ht-button ht-button--${resolveButtonType(button.type)}`,
+        attrs: { type: 'button' },
         text: htmlToPlainText(button.text),
       })) : [],
     },
