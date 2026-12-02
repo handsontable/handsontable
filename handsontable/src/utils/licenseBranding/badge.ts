@@ -1,8 +1,7 @@
 import { buildTemplate } from '../../helpers/dom/template';
-import { CLONE_TOP_INLINE_START_CORNER } from '../../3rdparty/walkontable/src/overlay/constants';
+import { getCornerClone, hasCornerCell } from '../cornerCell';
 import { POPOVER_CONTENT } from './content';
 import type { HotInstance } from '../../core/types';
-import type { Overlay } from '../../3rdparty/walkontable/src/overlay/regions/_base';
 import type { LicenseLifecycleFacet } from '../../helpers/mixed';
 
 const BADGE_WRAPPER_CLASS = 'ht-license-badge-wrapper';
@@ -14,32 +13,6 @@ const POPOVER_DISMISSED_CLASS = 'is-dismissed';
 const CORNER_HOVER_CLASS = 'is-corner-hover';
 const CORNERLESS_CLASS = 'is-cornerless';
 const CORNER_MARKER_CLASS = 'ht-license-badge-corner';
-
-/**
- * The corner-header clone's table and its header section, read through the TableView's public overlay
- * accessor (`getOverlayByName`, the same entry the MergeCells plugin uses) rather than reaching into
- * `_wt.wtOverlays`. This is THIS grid's own corner, never a nested grid's: a grid rendered inside a
- * cell (the `handsontable` cell type) has its own corner clone earlier in document order, so a CSS
- * selector on the root subtree could match the inner one and make the badge measure - and pop over -
- * the wrong corner. The overlay reference sidesteps that entirely. `getOverlayByName` is typed as a
- * broad union (any overlay or the master table), so it is narrowed to `Overlay` here - a corner name
- * never resolves to the master instance. Returns `null` before the first render (the overlay/clone is
- * not built yet) or when there is no corner.
- *
- * @param {HotInstance} hotInstance The root Handsontable instance.
- * @returns {{ table: HTMLElement, thead: HTMLElement|null }|null}
- */
-function getCornerClone(hotInstance: HotInstance): { table: HTMLElement; thead: HTMLElement | null } | null {
-  const cornerOverlay =
-    hotInstance.view?.getOverlayByName(CLONE_TOP_INLINE_START_CORNER) as unknown as Overlay | null;
-  const wtTable = cornerOverlay?.clone?.wtTable;
-
-  if (!wtTable?.TABLE) {
-    return null;
-  }
-
-  return { table: wtTable.TABLE, thead: wtTable.THEAD ?? null };
-}
 
 /**
  * Wires the corner-hover detection for the click-through badge. The badge and its wrapper render with
@@ -184,8 +157,6 @@ export function mountLicenseBadge(hotInstance: HotInstance, lifecycle: LicenseLi
   // marker, not the structural `.ht_clone_top_inline_start_corner` class, which also matches a nested
   // grid's corner (the `handsontable` cell type) inside this root and would paint a stray badge there.
   // Settings/overlay reads only, never layout - safe to run on every render.
-  const hasCornerCell = () => hotInstance.hasRowHeaders() && hotInstance.hasColHeaders();
-
   const syncCornerPresence = () => {
     // The `afterRender` run keeps walking its listeners after an earlier one (a listener from the
     // settings, registered before this one) destroyed the grid, and every method then throws.
@@ -193,7 +164,7 @@ export function mountLicenseBadge(hotInstance: HotInstance, lifecycle: LicenseLi
       return;
     }
 
-    const hasCorner = hasCornerCell();
+    const hasCorner = hasCornerCell(hotInstance);
 
     wrapper.classList.toggle(CORNERLESS_CLASS, !hasCorner);
     hotInstance.rootElement?.classList.toggle(BADGE_ON_CLASS, hasCorner);
@@ -211,7 +182,7 @@ export function mountLicenseBadge(hotInstance: HotInstance, lifecycle: LicenseLi
   const measurePopoverAnchor = () => {
     const corner = getCornerClone(hotInstance);
 
-    if (!corner || !hasCornerCell()) {
+    if (!corner || !hasCornerCell(hotInstance)) {
       return;
     }
 
