@@ -115,7 +115,7 @@
           "column 2"
         ]
       ],
-      "note": "navigableHeaders: ArrowUp from the first row enters the column header. The header row is `row 1`: the grid lists its row groups headers first. VoiceOver says no header role on a well-formed ARIA grid either: VoiceOver's behavior."
+      "note": "navigableHeaders: ArrowUp from the first row enters the column header. The header row is `row 1`: the tables that draw the column headers stand before the main table in the DOM. VoiceOver says no header role on a well-formed ARIA grid either: VoiceOver's behavior."
     },
     {
       "id": "back-to-cell",
@@ -246,7 +246,7 @@
           "alice"
         ]
       ],
-      "note": "Escape closes the menu, the focus returns to the cell that opened it, and every reader says the cell. Finding (the grid's): VoiceOver with Chromium counts 13 rows in this grid of six (`tree grid 4 columns 13 rows`), because the overlay clones add rows of their own to Chromium's accessibility tree."
+      "note": "Escape closes the menu, the focus returns to the cell that opened it, and every reader says the cell. VoiceOver with Chromium counts the rows of the grid as it enters it again: the six of this grid, the header row first, because each grid row is one row in Chromium's accessibility tree."
     },
     {
       "id": "reselect-cell",

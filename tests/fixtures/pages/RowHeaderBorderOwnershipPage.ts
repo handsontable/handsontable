@@ -343,6 +343,87 @@ export class RowHeaderBorderOwnershipPage {
   }
 
   /**
+   * Whether each clone of the top band carries the given class, and whether a rail holds the clone
+   * (`div.htOverlayRail`, where a clone stands while the window scrolls the grid). The clones of the top
+   * band stand before `.ht_master` in the DOM, so they carry the master's classes themselves.
+   *
+   * @param {string} testId The grid's test id.
+   * @param {string} className The class to look for.
+   * @returns {Promise<Array<{ clone: string, hasClass: boolean, inRail: boolean }>>}
+   */
+  async topClonesWithClass(
+    testId: string, className: string,
+  ): Promise<Array<{ clone: string, hasClass: boolean, inRail: boolean }>> {
+    return this.grid(testId).evaluate((root, name) => (
+      ['ht_clone_top_inline_start_corner', 'ht_clone_top'].map((clone) => {
+        const element = root.querySelector(`.${clone}`);
+
+        return {
+          clone,
+          hasClass: element?.classList.contains(name as string) ?? false,
+          inRail: element?.parentElement?.classList.contains('htOverlayRail') ?? false,
+        };
+      })
+    ), className);
+  }
+
+  /**
+   * Puts an element of the application's own before the grid's first table, renders the grid, and returns
+   * the element's classes after the render.
+   *
+   * @param {string} name The grid's key in `window.grids`.
+   * @returns {Promise<string>} The element's `class` attribute.
+   */
+  async classOfElementPutBeforeTables(name: string): Promise<string> {
+    return this.page.evaluate((gridName) => {
+      const hot = (window as unknown as {
+        grids: Record<string, { rootElement: HTMLElement, render(): void }>,
+      }).grids[gridName];
+      const foreign = document.createElement('div');
+
+      foreign.className = 'app-own';
+      hot.rootElement.prepend(foreign);
+      hot.render();
+
+      return foreign.className;
+    }, name);
+  }
+
+  /**
+   * Builds a grid with row headers and no columns that the window scrolls (no `width`, no `height`), in a
+   * container of its own at the end of the page. The window scroll moves the pinned clones into their rails.
+   *
+   * @returns {Promise<string>} The new grid's test id.
+   */
+  async buildWindowScrolledEmptyGrid(): Promise<string> {
+    const testId = 'empty-window';
+
+    await this.page.evaluate((id) => {
+      const scope = window as unknown as {
+        htTheme: string,
+        htTestLicenseKey: string,
+        Handsontable: new (container: HTMLElement, settings: object) => unknown,
+      };
+      const container = document.createElement('div');
+
+      container.dataset.testid = id;
+      container.className = `ht-theme-${scope.htTheme}`;
+      document.body.appendChild(container);
+
+      // eslint-disable-next-line no-new
+      new scope.Handsontable(container, {
+        data: [[], [], []],
+        columns: [],
+        colHeaders: true,
+        rowHeaders: true,
+        licenseKey: scope.htTestLicenseKey,
+      });
+    }, testId);
+
+    return testId;
+  }
+
+  /**
    * The computed inline-end border color of a cell, as the browser resolves it. Read as a string so
    * the assertion can compare two elements against each other without naming a theme's palette:
    * `--ht-cell-horizontal-border-color` is transparent in `horizon` and equal to the frame color in

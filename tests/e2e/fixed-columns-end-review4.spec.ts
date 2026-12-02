@@ -5,7 +5,8 @@ import { FixedColumnsEndReview4Page } from '../fixtures/pages/FixedColumnsEndRev
  * Review 4 follow-ups for `fixedColumnsEnd`:
  *
  * - a collapsible group keeps the same toggle answer whether it is collapsed or expanded,
- * - the overlay clones the grid had before the end ones keep their places in the DOM,
+ * - the clones of the top band stand before the master table in the DOM, and the other clones follow it in the
+ *   order they had before the end ones, which come after the start ones,
  * - the lookup of the overlay that holds a header cell still finds the owner, and is cheaper than walking all of
  *   them.
  *
