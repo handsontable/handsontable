@@ -1,4 +1,5 @@
 import type { HotInstance } from './core/types';
+import type { CancelReason, DragSession } from './dragController/types';
 import type { IndexMapper } from './translations';
 import type { WalkontableInstance } from './3rdparty/walkontable/src/types';
 import type { RowsCalculationType, ColumnsCalculationType } from './3rdparty/walkontable/src/calculator/viewportBase';
@@ -382,6 +383,22 @@ class TableView {
    * @type {boolean}
    */
   #mouseDown: boolean = false;
+  /**
+   * The drag controller session of the press that started a range selection on a cell or a header, or
+   * `null` when none runs. The controller owns its cancel; the `TableView` listeners feed its moves and
+   * its release.
+   *
+   * @type {DragSession|null}
+   */
+  #rangeDrag: DragSession | null = null;
+  /**
+   * `true` after the range selection drag was cancelled (Escape, the window losing the focus, a data load)
+   * while the button can still be down. The pointer moves outside the table then no longer grow the range.
+   * The next cell press clears it.
+   *
+   * @type {boolean}
+   */
+  #rangeDragCancelled = false;
   /**
    * Tracks whether the document-level mousedown handler already classified the current click
    * cycle as an outside click and consulted the `outsideClickDeselects` setting. The mouseup
@@ -944,7 +961,11 @@ class TableView {
       }
     });
 
-    this.eventManager.addEventListener(documentElement, 'mouseup', (event) => {
+    this.eventManager.addEventListener<MouseEvent>(documentElement, 'mouseup', (event) => {
+      if (isLeftClick(event)) {
+        this.#rangeDrag?.release(event);
+      }
+
       if (selection.isInProgress() && isLeftClick(event)) {
         selection.finish();
       }
@@ -1020,7 +1041,9 @@ class TableView {
       }
     });
 
-    this.eventManager.addEventListener(documentElement, 'touchend', () => {
+    this.eventManager.addEventListener<TouchEvent>(documentElement, 'touchend', (event) => {
+      this.#rangeDrag?.release(event);
+
       if (selection.isInProgress()) {
         selection.finish();
       }
@@ -1181,6 +1204,66 @@ class TableView {
       this.#contentSettledFrame = null;
       this.hot.render();
     });
+  };
+
+  /**
+   * Registers the press on a cell or a header with the drag controller, as the range selection drag. It runs
+   * after `afterOnCellMouseDown` and only while no session runs, so a plugin that started its own drag from
+   * `beforeOnCellMouseDown` or `afterOnCellMouseDown` keeps the gesture. Pressing first and being replaced
+   * would stop the DragToScroll auto-scroll that the same press armed for that plugin's drag. A press of
+   * another button than the primary one starts no session.
+   *
+   * @param {MouseEvent|TouchEvent} event The `mousedown` event, or the `touchstart` of a tap.
+   */
+  #pressRangeDrag(event: MouseEvent | TouchEvent): void {
+    const dragController = this.hot._getDragController();
+
+    if (this.hot.isDestroyed || dragController.isPressed()) {
+      return;
+    }
+
+    this.#rangeDrag = dragController.press(event, {
+      owner: this,
+      trackMove: false,
+      threshold: 0,
+      onRelease: this.#onRangeDragSettle,
+      onClick: this.#onRangeDragSettle,
+      onCancel: this.#onRangeDragCancel,
+    });
+  }
+
+  /**
+   * Forgets the range selection drag after its release. The document `mouseup` and `touchend` listeners
+   * finish the selection themselves.
+   */
+  #onRangeDragSettle = (): void => {
+    this.#rangeDrag = null;
+  };
+
+  /**
+   * Stops growing the range when the drag controller cancels the range selection drag. The range keeps the
+   * cells it covers. A `replaced` session leaves everything alone, because a newer press owns the pointer
+   * now (a session left over from a release the grid's document never saw ends that way on the next cell
+   * press), and so does `destroy`, because the grid is going away.
+   *
+   * @param {string} reason Why the drag ended.
+   */
+  #onRangeDragCancel = (reason: CancelReason): void => {
+    this.#rangeDrag = null;
+
+    if (reason === 'replaced' || reason === 'destroy') {
+      return;
+    }
+
+    this.#rangeDragCancelled = true;
+
+    if (this.hot.selection.isInProgress()) {
+      this.hot.selection.finish();
+    }
+
+    this.#mouseDown = false;
+    this.#selectionMouseDown = false;
+    this.#textSelectionOverlay = null;
   };
 
   /**
@@ -1983,6 +2066,8 @@ class TableView {
         this.activeWt = wt;
         this.#mouseDown = true;
         this.#mouseDownLastPos = { row: event.clientX, col: event.clientY };
+        this.#rangeDragCancelled = false;
+        this.hot._getDragController().cancelOwner(this, 'replaced');
 
         this.hot.runHooks('beforeOnCellMouseDown', event, visualCoords, TD, controller);
 
@@ -2004,6 +2089,7 @@ class TableView {
 
         this.hot.runHooks('afterOnCellMouseDown', event, visualCoords, TD);
         this.activeWt = this._wt;
+        this.#pressRangeDrag(event);
       },
       onCellContextMenu: (
         event: MouseEvent, coords: {row: number, col: number}, TD: HTMLTableCellElement, wt: WalkontableInstance
@@ -2070,6 +2156,7 @@ class TableView {
             this.#mouseDownLastPos.col !== event.clientY
           )
         ) {
+          this.#rangeDrag?.move(event);
           handleMouseEvent(event, {
             coords: visualCoords,
             selection: this.hot.selection,
@@ -2099,12 +2186,16 @@ class TableView {
           return;
         }
 
-        handleMouseEvent(event, {
-          coords: visualCoords,
-          selection: this.hot.selection,
-          controller,
-          cellCoordsFactory: (row: number, column: number) => this.hot._createCellCoords(row, column),
-        });
+        this.#rangeDrag?.move(event);
+
+        if (!this.#rangeDragCancelled) {
+          handleMouseEvent(event, {
+            coords: visualCoords,
+            selection: this.hot.selection,
+            controller,
+            cellCoordsFactory: (row: number, column: number) => this.hot._createCellCoords(row, column),
+          });
+        }
 
         this.hot.runHooks('afterOnCellMouseOverOutside', event, visualCoords, TD);
         this.activeWt = this._wt;
