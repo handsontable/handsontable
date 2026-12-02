@@ -31,8 +31,8 @@ export const LIFTED_CLASS = 'ht-sheets-bar__tab--lifted';
 /**
  * Horizontal pointer travel, in pixels, before a press on a tab becomes a drag. Below it the
  * gesture stays a click, so activating a sheet and opening the rename editor keep working with an
- * unsteady hand or a finger. Only the x axis counts, so the drag controller runs with a threshold
- * of `0` and this check stays here.
+ * unsteady hand or a finger. Only the x axis counts. The drag controller asks
+ * `#isPastDragThreshold`, so its dragging state is the strip's.
  *
  * @type {number}
  */
@@ -156,6 +156,15 @@ export class TabDrag {
    */
   #originX = 0;
   /**
+   * Where the press landed, in client coordinates. The drag controller's threshold gets the distance
+   * from this point.
+   */
+  #pressX = 0;
+  /**
+   * Where the press landed, in client coordinates.
+   */
+  #pressY = 0;
+  /**
    * Distance between the pointer and the tab's leading edge when the gesture started. Keeping it
    * constant is what makes the tab stay under the point it was grabbed by. The edge is the tab's
    * resting one: a tab still sliding (a FLIP, or a new tab's entrance) is measured without its
@@ -167,9 +176,8 @@ export class TabDrag {
    */
   #originIndex = 0;
   /**
-   * Whether the gesture has passed the horizontal threshold and become a drag. The drag
-   * controller counts a press as dragging from its first move, so this flag, not the controller,
-   * answers `isDragging()`.
+   * Whether the gesture has passed the horizontal threshold and become a drag. It is set in the
+   * drag controller's `onStart`, so it equals the controller's dragging state for this press.
    */
   #isDragging = false;
   /**
@@ -245,6 +253,8 @@ export class TabDrag {
     const session = this.#dragController.press(event, {
       owner: this,
       capture: true,
+      threshold: this.#isPastDragThreshold,
+      onStart: this.#onPointerDragStart,
       onMove: this.#onPointerMove,
       onRelease: this.#onPointerUp,
       onClick: this.#onPointerUp,
@@ -258,6 +268,8 @@ export class TabDrag {
     this.#tab = tab;
     this.#id = id;
     this.#originX = event.clientX;
+    this.#pressX = event.clientX;
+    this.#pressY = event.clientY;
     this.#grabOffset = event.clientX - (tab.getBoundingClientRect().left - translationOf(tab));
     this.#originIndex = this.#indexOf(tab);
     this.#isDragging = false;
@@ -351,9 +363,64 @@ export class TabDrag {
   }
 
   /**
-   * Follows the pointer: starts the drag once past the threshold, then keeps the tab under the
-   * pointer and the strip reordered around it. The drag controller calls it for every move of the
-   * press, and has taken the pointer capture on the pressed element by then.
+   * The drag controller's threshold for a press on a tab. It runs for every move while the press is not
+   * a drag yet. A touch press timing its hold reads the move for the long press (a drift past the
+   * detector's slop ends the press) and is never a drag; once lifted, or for a mouse press, the press
+   * becomes a drag when the pointer moved `DRAG_THRESHOLD` px on the x axis from the drag origin. A tab
+   * that left the strip ends the press.
+   *
+   * @param {number} dx The distance from the press on the x axis, in client pixels.
+   * @param {number} dy The distance from the press on the y axis, in client pixels.
+   * @returns {boolean} `true` once the press is a drag.
+   */
+  #isPastDragThreshold = (dx: number, dy: number): boolean => {
+    const tab = this.#tab;
+
+    if (!tab) {
+      return false;
+    }
+
+    if (tab.parentNode !== this.#host) {
+      this.abort();
+
+      return false;
+    }
+
+    const clientX = this.#pressX + dx;
+
+    if (this.#isTouchPress && !this.#isLifted) {
+      if (this.#longPress.move(clientX, this.#pressY + dy)) {
+        this.abort();
+      } else {
+        this.#holdX = clientX;
+      }
+
+      return false;
+    }
+
+    return Math.abs(clientX - this.#originX) >= DRAG_THRESHOLD;
+  };
+
+  /**
+   * Turns the press into a drag. The drag controller calls it once, when the threshold passed.
+   */
+  #onPointerDragStart = (): void => {
+    const tab = this.#tab;
+
+    if (!tab) {
+      return;
+    }
+
+    this.#isDragging = true;
+    this.#onDragStart();
+    addClass(tab, 'ht-sheets-bar__tab--dragging');
+    addClass(this.#dragRoot, DRAGGING_CLASS);
+  };
+
+  /**
+   * Follows the pointer: keeps the tab under the pointer and the strip reordered around it. The drag
+   * controller calls it for every move once the press is a drag, and has taken the pointer capture on
+   * the pressed element by then.
    *
    * @param {Event} dragEvent The pointermove event.
    */
@@ -369,27 +436,6 @@ export class TabDrag {
       this.abort();
 
       return;
-    }
-
-    if (this.#isTouchPress && !this.#isLifted) {
-      if (this.#longPress.move(event.clientX, event.clientY)) {
-        this.abort();
-      } else {
-        this.#holdX = event.clientX;
-      }
-
-      return;
-    }
-
-    if (!this.#isDragging) {
-      if (Math.abs(event.clientX - this.#originX) < DRAG_THRESHOLD) {
-        return;
-      }
-
-      this.#isDragging = true;
-      this.#onDragStart();
-      addClass(tab, 'ht-sheets-bar__tab--dragging');
-      addClass(this.#dragRoot, DRAGGING_CLASS);
     }
 
     this.#lastClientX = event.clientX;

@@ -65,13 +65,13 @@ about where that line is — it has no tolerance logic of its own, it just calls
 `manualColumnMove?.isDragging()`.
 
 **The drag lives in the grid's drag controller (`../../dragController/AGENTS.md`).** The header press in
-`#onBeforeOnCellMouseDown` calls `press()` with `threshold: POINTER_DRAG_TOLERANCE` (3 px, `helpers/dom/event.ts`);
+`#onBeforeOnCellMouseDown` calls `press()` with `threshold: isPastPointerDragTolerance` (`helpers/dom/event.ts`:
+more than `POINTER_DRAG_TOLERANCE`, 3 px, on either axis, the rule `hasPointerTraveled()` uses);
 `onMove` refreshes the guideline, `onRelease` moves the columns, `onClick` ends a press that never passed the
 threshold, and `onCancel` runs `#cancelDrag()`. The plugin keeps no press origin and no move listener of its own.
 A move inside the threshold reaches no callback, so the guideline does not follow the pointer until it passes 3 px.
-The controller measures the travel as `Math.hypot(dx, dy) >= 3`, where the plugin used to test each axis for
-`> 3`, so a diagonal move of 3 px on both axes is now a drag. Do not add a second tolerance copy in ColumnSorting
-or either move plugin: `columnSorting/` contains no tolerance constant and no press-origin tracking.
+A diagonal move of 3 px on both axes stays a click, as before the controller. Do not add a second tolerance copy
+in ColumnSorting or either move plugin: `columnSorting/` contains no tolerance constant and no press-origin tracking.
 
 **The release order holds for ColumnSorting.** Its `afterOnCellMouseUp` hook fires from the Walkontable `mouseup`
 listener on the master holder (`3rdparty/walkontable/src/event.ts`), which bubbles before the controller's

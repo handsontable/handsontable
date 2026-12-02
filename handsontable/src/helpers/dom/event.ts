@@ -192,6 +192,17 @@ export function hasPointerTraveled(
   origin: { x: number, y: number },
   event: { clientX: number, clientY: number }
 ): boolean {
-  return Math.abs(event.clientX - origin.x) > POINTER_DRAG_TOLERANCE ||
-    Math.abs(event.clientY - origin.y) > POINTER_DRAG_TOLERANCE;
+  return isPastPointerDragTolerance(event.clientX - origin.x, event.clientY - origin.y);
+}
+
+/**
+ * Checks if a distance from a press is farther than `POINTER_DRAG_TOLERANCE` on either axis. It fits the
+ * `threshold` function of a drag controller press.
+ *
+ * @param {number} dx The distance on the x axis, in pixels.
+ * @param {number} dy The distance on the y axis, in pixels.
+ * @returns {boolean}
+ */
+export function isPastPointerDragTolerance(dx: number, dy: number): boolean {
+  return Math.abs(dx) > POINTER_DRAG_TOLERANCE || Math.abs(dy) > POINTER_DRAG_TOLERANCE;
 }

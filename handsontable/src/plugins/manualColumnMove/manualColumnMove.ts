@@ -5,7 +5,7 @@ import { addClass, removeClass, offset, outerWidth } from '../../helpers/dom/ele
 import {
   isImmediatePropagationStopped,
   offsetRelativeTo,
-  POINTER_DRAG_TOLERANCE,
+  isPastPointerDragTolerance,
 } from '../../helpers/dom/event';
 import { rangeEach } from '../../helpers/number';
 import { clampFixedColumnsEnd } from '../../3rdparty/walkontable/src/settings/fixedColumnsEnd';
@@ -833,7 +833,7 @@ export class ManualColumnMove extends BasePlugin {
       controller.column = true;
       this.hot._getDragController().press(event, {
         owner: this,
-        threshold: POINTER_DRAG_TOLERANCE,
+        threshold: isPastPointerDragTolerance,
         onMove: this.#onDragMove,
         onRelease: () => this.#onMouseUp(true),
         onClick: () => this.#onMouseUp(false),

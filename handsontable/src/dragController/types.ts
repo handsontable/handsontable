@@ -24,10 +24,13 @@ export interface DragOptions {
    */
   owner: object;
   /**
-   * The distance in pixels (`Math.hypot` from the press point) the pointer must move before the press
-   * becomes a drag. With `0` (the default), the first move starts the drag.
+   * When the press becomes a drag. A number is the distance in pixels (`Math.hypot` from the press point)
+   * the pointer must move; with `0` (the default), the first move starts the drag. A function gets the
+   * distance from the press point on each axis (`dx`, `dy`, in client pixels) and returns `true` once the
+   * press is a drag. It runs for every move while the press has not become a drag yet, and may cancel the
+   * session.
    */
-  threshold?: number;
+  threshold?: number | ((dx: number, dy: number) => boolean);
   /**
    * Captures the pointer on the pressed element when the drag starts. Pointer presses only.
    */

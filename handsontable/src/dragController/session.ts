@@ -207,7 +207,7 @@ export class Session implements DragSession {
     }
 
     if (this.#state === 'pressed') {
-      if (!this.#hasPassedThreshold(event)) {
+      if (!this.#hasPassedThreshold(event) || !this.isActive) {
         return;
       }
 
@@ -336,7 +336,8 @@ export class Session implements DragSession {
   }
 
   /**
-   * Tells whether the pointer is far enough from the press point to start the drag.
+   * Tells whether the pointer is far enough from the press point to start the drag. A threshold function
+   * gets the distance from the press point on each axis, in client pixels.
    *
    * @param {Event} event The move event.
    * @returns {boolean}
@@ -344,13 +345,24 @@ export class Session implements DragSession {
   #hasPassedThreshold(event: DragEvent): boolean {
     const threshold = this.#options.threshold ?? 0;
 
-    if (threshold <= 0) {
+    if (typeof threshold !== 'function' && threshold <= 0) {
       return true;
     }
 
     const point = this.#readPoint(event);
 
-    return point !== null && Math.hypot(point.x - this.#startX, point.y - this.#startY) >= threshold;
+    if (point === null) {
+      return false;
+    }
+
+    const dx = point.x - this.#startX;
+    const dy = point.y - this.#startY;
+
+    if (typeof threshold === 'function') {
+      return threshold(dx, dy);
+    }
+
+    return Math.hypot(dx, dy) >= threshold;
   }
 
   /**

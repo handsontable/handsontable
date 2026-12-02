@@ -248,6 +248,45 @@ describe('DragController', () => {
       expect(controller.isDragging()).toBe(true);
     });
 
+    it('should ask a threshold function with the distance from the press point on each axis', () => {
+      const threshold = jest.fn((dx: number) => dx >= 4);
+      const options = makeOptions({ threshold });
+
+      controller.press(mouse('mousedown', { clientX: 10, clientY: 10 }), options);
+      target.dispatchEvent(mouse('mousemove', { clientX: 13, clientY: 40 }));
+
+      expect(threshold).toHaveBeenLastCalledWith(3, 30);
+      expect(options.onStart).not.toHaveBeenCalled();
+
+      target.dispatchEvent(mouse('mousemove', { clientX: 14, clientY: 10 }));
+
+      expect(threshold).toHaveBeenLastCalledWith(4, 0);
+      expect(options.onStart).toHaveBeenCalledTimes(1);
+      expect(controller.isDragging()).toBe(true);
+
+      target.dispatchEvent(mouse('mousemove', { clientX: 0, clientY: 10 }));
+
+      expect(threshold).toHaveBeenCalledTimes(2);
+      expect(options.onMove).toHaveBeenCalledTimes(2);
+    });
+
+    it('should start nothing when a threshold function cancelled the session', () => {
+      const options = makeOptions({
+        threshold: () => {
+          controller.cancel();
+
+          return true;
+        },
+      });
+
+      controller.press(mouse('mousedown'), options);
+      target.dispatchEvent(mouse('mousemove'));
+
+      expect(options.onCancel).toHaveBeenCalledWith('api');
+      expect(options.onStart).not.toHaveBeenCalled();
+      expect(options.onMove).not.toHaveBeenCalled();
+    });
+
     it('should not report a move when onStart cancelled the drag', () => {
       const options = makeOptions({ onStart: () => controller.cancel() });
 

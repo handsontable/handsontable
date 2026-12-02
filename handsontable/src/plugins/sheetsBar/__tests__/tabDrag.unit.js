@@ -117,6 +117,28 @@ describe('TabDrag', () => {
     drag.destroy();
   });
 
+  it('is a drag for the strip and the drag controller at the same move: 4px on the x axis', () => {
+    host = buildStrip(3);
+
+    const controller = dragController();
+    const drag = new TabDrag(dragOptions({ dragController: controller }), jest.fn());
+    const tab = host.children[0];
+
+    tab.setPointerCapture = jest.fn();
+    drag.start(pointer('pointerdown', 50, tab, 1, 10), tab, 1);
+    send(pointer('pointermove', 53, tab, 1, 40));
+
+    expect(drag.isDragging()).toBe(false);
+    expect(controller.isDragging(drag)).toBe(false);
+
+    send(pointer('pointermove', 54, tab, 1, 40));
+
+    expect(drag.isDragging()).toBe(true);
+    expect(controller.isDragging(drag)).toBe(true);
+
+    drag.destroy();
+  });
+
   it('reorders the tabs live once the pointer crosses a neighbour', () => {
     const onCommit = jest.fn();
 

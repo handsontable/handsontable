@@ -2,7 +2,7 @@ import { BasePlugin } from '../base';
 import { Hooks } from '../../core/hooks';
 import { arrayReduce } from '../../helpers/array';
 import { addClass, removeClass, offset, getTrimmingContainer } from '../../helpers/dom/element';
-import { isImmediatePropagationStopped, POINTER_DRAG_TOLERANCE } from '../../helpers/dom/event';
+import { isImmediatePropagationStopped, isPastPointerDragTolerance } from '../../helpers/dom/event';
 import { rangeEach } from '../../helpers/number';
 import BacklightUI from './ui/backlight';
 import GuidelineUI from './ui/guideline';
@@ -637,7 +637,7 @@ export class ManualRowMove extends BasePlugin {
       controller.row = true;
       this.hot._getDragController().press(event, {
         owner: this,
-        threshold: POINTER_DRAG_TOLERANCE,
+        threshold: isPastPointerDragTolerance,
         onMove: this.#onDragMove,
         onRelease: () => this.#onMouseUp(true),
         onClick: () => this.#onMouseUp(false),
