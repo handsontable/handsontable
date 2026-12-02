@@ -1,0 +1,202 @@
+import EventManager from '../eventManager';
+import type { HotInstance } from '../core/types';
+import { Session, getInputKind, isPrimaryPress } from './session';
+import { swallowNextClick } from './triggers';
+import type { CancelReason, DragEvent, DragOptions, DragSession } from './types';
+
+/**
+ * The parts of the grid the controller reads.
+ */
+export type DragControllerHost = Pick<HotInstance, 'rootDocument' | 'rootWindow' | 'getPlugin'>;
+
+/**
+ * The cancel reasons after which the button can still be down, so the click of its release must not
+ * reach the page. After the others the pointer is gone (`pointercancel`, `lostcapture`), a new press
+ * already started (`replaced`), or the grid is going away (`destroy`).
+ */
+const SWALLOW_CLICK_REASONS: ReadonlySet<CancelReason> = new Set(['escape', 'blur', 'api', 'dataReplace']);
+
+/**
+ * Owns the press, move and release cycle of every pointer drag in one grid, and its one cancel path.
+ * Only one drag runs at a time.
+ */
+export class DragController {
+  /**
+   * The grid the controller belongs to.
+   */
+  #hot: DragControllerHost;
+  /**
+   * The event manager every listener of the controller belongs to.
+   */
+  #eventManager: EventManager;
+  /**
+   * The running session, or `null`.
+   */
+  #session: Session | null = null;
+  /**
+   * Ends the wait for the click after a cancelled drag, or `null` when nothing waits.
+   */
+  #stopClickSwallow: (() => void) | null = null;
+  /**
+   * `true` once `destroy()` ran.
+   */
+  #isDestroyed = false;
+
+  /**
+   * @param {object} hot The grid the controller belongs to.
+   */
+  constructor(hot: DragControllerHost) {
+    this.#hot = hot;
+    this.#eventManager = new EventManager(this);
+  }
+
+  /**
+   * Starts a session for a press. A press of another button than the primary one, or of a pointer that is not
+   * the primary one, starts nothing and leaves a running session alone. A primary press while another session
+   * runs cancels that session with the `replaced` reason first.
+   *
+   * @param {Event} event The `mousedown`, `pointerdown` or `touchstart` event.
+   * @param {DragOptions} options The owner and the callbacks of the drag.
+   * @returns {DragSession|null} The session, or `null` when the press starts none.
+   */
+  press(event: DragEvent, options: DragOptions): DragSession | null {
+    const kind = getInputKind(event);
+
+    if (this.#isDestroyed || kind === null || !isPrimaryPress(event, kind)) {
+      return null;
+    }
+
+    this.cancel('replaced');
+    this.#dropClickSwallow();
+
+    const session = new Session({
+      rootDocument: this.#hot.rootDocument,
+      rootWindow: this.#hot.rootWindow,
+      eventManager: this.#eventManager,
+      onSettle: this.#onSettle,
+    }, event, kind, options);
+
+    this.#session = session;
+    session.listen();
+
+    return session;
+  }
+
+  /**
+   * Cancels the running session.
+   *
+   * @param {string} [reason='api'] Why the drag ends.
+   * @returns {boolean} `true` when a session was cancelled.
+   */
+  cancel(reason: CancelReason = 'api'): boolean {
+    return this.#session?.cancel(reason) ?? false;
+  }
+
+  /**
+   * Cancels the running session when it belongs to the given owner.
+   *
+   * @param {object} owner The owner.
+   * @param {string} [reason='api'] Why the drag ends.
+   */
+  cancelOwner(owner: object, reason: CancelReason = 'api'): void {
+    if (this.#session?.owner === owner) {
+      this.#session.cancel(reason);
+    }
+  }
+
+  /**
+   * Tells whether a session runs past its threshold.
+   *
+   * @param {object} [owner] When given, only a session of this owner counts.
+   * @returns {boolean}
+   */
+  isDragging(owner?: object): boolean {
+    return this.#isOwnedBy(owner) && this.#session?.started === true;
+  }
+
+  /**
+   * Tells whether a session runs, before or after its threshold.
+   *
+   * @param {object} [owner] When given, only a session of this owner counts.
+   * @returns {boolean}
+   */
+  isPressed(owner?: object): boolean {
+    return this.#isOwnedBy(owner);
+  }
+
+  /**
+   * Cancels the running session with the `destroy` reason and removes every listener of the controller.
+   */
+  destroy(): void {
+    this.cancel('destroy');
+    this.#isDestroyed = true;
+    this.#stopClickSwallow = null;
+    this.#eventManager.destroy();
+  }
+
+  /**
+   * Tells whether a session runs and belongs to the owner, when one is given.
+   *
+   * @param {object} [owner] The owner.
+   * @returns {boolean}
+   */
+  #isOwnedBy(owner?: object): boolean {
+    const session = this.#session;
+
+    return session !== null && (owner === undefined || session.owner === owner);
+  }
+
+  /**
+   * Ends the wait for the click after a cancelled drag.
+   */
+  #dropClickSwallow(): void {
+    this.#stopClickSwallow?.();
+    this.#stopClickSwallow = null;
+  }
+
+  /**
+   * Stops the auto-scroll of the DragToScroll plugin, which a drag may have started.
+   */
+  #stopDragToScroll(): void {
+    const dragToScroll = this.#hot.getPlugin('dragToScroll');
+
+    if (dragToScroll?.isEnabled() && dragToScroll.isListening()) {
+      dragToScroll.unlisten();
+    }
+  }
+
+  /**
+   * Forgets a session that settled, and after a cancel stops the auto-scroll and, when the button can still
+   * be down, swallows the click of its release.
+   *
+   * @param {Session} session The session.
+   * @param {string|null} cancelReason The reason of a cancel, or `null` for a release.
+   * @param {boolean} wasDragging Whether the session had passed its threshold.
+   */
+  #onSettle = (session: Session, cancelReason: CancelReason | null, wasDragging: boolean): void => {
+    if (this.#session === session) {
+      this.#session = null;
+    }
+
+    if (cancelReason === null) {
+      return;
+    }
+
+    this.#stopDragToScroll();
+
+    if (wasDragging && SWALLOW_CLICK_REASONS.has(cancelReason)) {
+      this.#dropClickSwallow();
+      this.#stopClickSwallow = swallowNextClick(this.#eventManager, this.#hot.rootDocument);
+    }
+  };
+}
+
+/**
+ * Creates the drag controller of a grid.
+ *
+ * @param {object} hot The grid.
+ * @returns {DragController}
+ */
+export function createDragController(hot: DragControllerHost): DragController {
+  return new DragController(hot);
+}

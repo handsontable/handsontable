@@ -1,0 +1,761 @@
+import Handsontable from '../../index';
+import { TEST_LICENSE_KEY } from '../../../test/helpers/licenseKey';
+import { createDragController, type DragController, type DragControllerHost, type DragOptions } from '../index';
+
+type ListenerKey = string;
+
+/**
+ * Builds a mouse event of the given type.
+ *
+ * @param {string} type The event type.
+ * @param {object} init The event init.
+ * @returns {MouseEvent}
+ */
+function mouse(type: string, init: MouseEventInit = {}): MouseEvent {
+  return new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, ...init });
+}
+
+/**
+ * Builds a pointer event of the given type. jsdom may lack `PointerEvent`, so the pointer fields are
+ * defined on a mouse event then.
+ *
+ * @param {string} type The event type.
+ * @param {object} init The event init.
+ * @returns {PointerEvent}
+ */
+function pointer(type: string, init: PointerEventInit = {}): PointerEvent {
+  const full = { bubbles: true, cancelable: true, button: 0, pointerId: 1, isPrimary: true, ...init };
+
+  if (typeof window.PointerEvent === 'function') {
+    return new window.PointerEvent(type, full);
+  }
+
+  const event = new MouseEvent(type, full);
+
+  Object.defineProperty(event, 'pointerId', { value: full.pointerId });
+  Object.defineProperty(event, 'isPrimary', { value: full.isPrimary });
+
+  return event as PointerEvent;
+}
+
+/**
+ * Builds a touch event whose changed touches are the given points.
+ *
+ * @param {string} type The event type.
+ * @param {Array} touches The changed touches.
+ * @returns {TouchEvent}
+ */
+function touch(type: string, touches: Array<{ identifier: number; clientX: number; clientY: number }>): TouchEvent {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+
+  Object.defineProperty(event, 'changedTouches', { value: touches });
+
+  return event as TouchEvent;
+}
+
+describe('DragController', () => {
+  let target: HTMLElement;
+  let controller: DragController;
+  let dragToScroll: { isEnabled: jest.Mock; isListening: jest.Mock; unlisten: jest.Mock };
+  let active: Map<ListenerKey, number>;
+  let addSpy: jest.SpyInstance;
+  let removeSpy: jest.SpyInstance;
+  const listenerIds = new WeakMap<object, number>();
+  let nextListenerId = 0;
+
+  /**
+   * Gives an object a stable id for the listener bookkeeping.
+   *
+   * @param {object} value The object.
+   * @returns {number}
+   */
+  function idOf(value: object): number {
+    if (!listenerIds.has(value)) {
+      nextListenerId += 1;
+      listenerIds.set(value, nextListenerId);
+    }
+
+    return listenerIds.get(value)!;
+  }
+
+  /**
+   * Builds the key of one registered listener.
+   *
+   * @param {EventTarget} eventTarget The target.
+   * @param {string} type The event type.
+   * @param {Function} listener The listener.
+   * @param {boolean|object} options The options.
+   * @returns {string}
+   */
+  function keyOf(eventTarget: EventTarget, type: string, listener: unknown, options: unknown): ListenerKey {
+    const capture = typeof options === 'boolean' ? options : !!(options as AddEventListenerOptions)?.capture;
+
+    return `${idOf(eventTarget)}|${type}|${idOf(listener as object)}|${capture}`;
+  }
+
+  /**
+   * Counts the listeners added and not removed since the spies were installed.
+   *
+   * @returns {number}
+   */
+  function countActiveListeners(): number {
+    return Array.from(active.values()).reduce((sum, count) => sum + count, 0);
+  }
+
+  /**
+   * Builds the controller options with spies for every callback.
+   *
+   * @param {object} overrides Options to set.
+   * @returns {object}
+   */
+  function makeOptions(overrides: Partial<DragOptions> = {}) {
+    return {
+      owner: {},
+      onStart: jest.fn(),
+      onMove: jest.fn(),
+      onRelease: jest.fn(),
+      onClick: jest.fn(),
+      onCancel: jest.fn(),
+      ...overrides,
+    };
+  }
+
+  /**
+   * Presses the target with the primary mouse button and moves past a zero threshold.
+   *
+   * @param {object} options The drag options.
+   */
+  function startMouseDrag(options: DragOptions) {
+    const pressEvent = mouse('mousedown', { clientX: 10, clientY: 10 });
+
+    target.dispatchEvent(pressEvent);
+    controller.press(pressEvent, options);
+    target.dispatchEvent(mouse('mousemove', { clientX: 20, clientY: 10 }));
+  }
+
+  beforeEach(() => {
+    target = document.createElement('div');
+    document.body.appendChild(target);
+    dragToScroll = {
+      isEnabled: jest.fn(() => true),
+      isListening: jest.fn(() => true),
+      unlisten: jest.fn(),
+    };
+
+    const host: DragControllerHost = {
+      rootDocument: document,
+      rootWindow: window,
+      getPlugin: jest.fn(() => dragToScroll) as unknown as DragControllerHost['getPlugin'],
+    };
+
+    active = new Map();
+
+    const originalAdd = EventTarget.prototype.addEventListener;
+    const originalRemove = EventTarget.prototype.removeEventListener;
+
+    addSpy = jest.spyOn(EventTarget.prototype, 'addEventListener').mockImplementation(
+      function(this: EventTarget, type, listener, options) {
+        const key = keyOf(this, type, listener, options);
+
+        active.set(key, 1);
+
+        return originalAdd.call(this, type, listener, options);
+      });
+    removeSpy = jest.spyOn(EventTarget.prototype, 'removeEventListener').mockImplementation(
+      function(this: EventTarget, type, listener, options) {
+        active.delete(keyOf(this, type, listener, options));
+
+        return originalRemove.call(this, type, listener, options);
+      });
+
+    controller = createDragController(host);
+  });
+
+  afterEach(() => {
+    controller.destroy();
+    addSpy.mockRestore();
+    removeSpy.mockRestore();
+    target.remove();
+  });
+
+  describe('press', () => {
+    it('should start no session for a secondary mouse button', () => {
+      const options = makeOptions();
+
+      expect(controller.press(mouse('mousedown', { button: 2 }), options)).toBeNull();
+      expect(controller.isPressed()).toBe(false);
+    });
+
+    it('should start no session for a pointer that is not the primary one', () => {
+      expect(controller.press(pointer('pointerdown', { isPrimary: false }), makeOptions())).toBeNull();
+      expect(controller.press(pointer('pointerdown', { button: 1 }), makeOptions())).toBeNull();
+      expect(controller.isPressed()).toBe(false);
+    });
+
+    it('should leave a running session alone on a secondary press', () => {
+      const options = makeOptions();
+
+      startMouseDrag(options);
+      controller.press(mouse('mousedown', { button: 2 }), makeOptions());
+
+      expect(controller.isDragging(options.owner)).toBe(true);
+      expect(options.onCancel).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('threshold', () => {
+    it('should report a click for a release before the threshold', () => {
+      const options = makeOptions({ threshold: 5 });
+
+      controller.press(mouse('mousedown', { clientX: 10, clientY: 10 }), options);
+      target.dispatchEvent(mouse('mousemove', { clientX: 13, clientY: 13 }));
+      target.dispatchEvent(mouse('mouseup', { clientX: 13, clientY: 13 }));
+
+      expect(options.onStart).not.toHaveBeenCalled();
+      expect(options.onMove).not.toHaveBeenCalled();
+      expect(options.onRelease).not.toHaveBeenCalled();
+      expect(options.onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('should start, move and release once the pointer passed the threshold', () => {
+      const calls: string[] = [];
+      const options = makeOptions({
+        threshold: 5,
+        onStart: () => calls.push('start'),
+        onMove: () => calls.push('move'),
+        onRelease: () => calls.push('release'),
+      });
+
+      controller.press(mouse('mousedown', { clientX: 10, clientY: 10 }), options);
+      target.dispatchEvent(mouse('mousemove', { clientX: 14, clientY: 14 }));
+      target.dispatchEvent(mouse('mousemove', { clientX: 30, clientY: 14 }));
+      target.dispatchEvent(mouse('mouseup', { clientX: 30, clientY: 14 }));
+
+      expect(calls).toEqual(['start', 'move', 'move', 'release']);
+      expect(options.onClick).not.toHaveBeenCalled();
+    });
+
+    it('should start the drag on the first move with a zero threshold', () => {
+      const options = makeOptions();
+
+      controller.press(mouse('mousedown', { clientX: 10, clientY: 10 }), options);
+
+      expect(controller.isDragging()).toBe(false);
+
+      target.dispatchEvent(mouse('mousemove', { clientX: 10, clientY: 10 }));
+
+      expect(options.onStart).toHaveBeenCalledTimes(1);
+      expect(controller.isDragging()).toBe(true);
+    });
+
+    it('should not report a move when onStart cancelled the drag', () => {
+      const options = makeOptions({ onStart: () => controller.cancel() });
+
+      startMouseDrag(options);
+
+      expect(options.onCancel).toHaveBeenCalledWith('api');
+      expect(options.onMove).not.toHaveBeenCalled();
+    });
+
+    it('should ignore the release of another mouse button', () => {
+      const options = makeOptions();
+
+      startMouseDrag(options);
+      target.dispatchEvent(mouse('mouseup', { button: 2 }));
+
+      expect(options.onRelease).not.toHaveBeenCalled();
+      expect(controller.isDragging()).toBe(true);
+    });
+  });
+
+  describe('pointer and touch input', () => {
+    it('should follow only the pointer that pressed', () => {
+      const options = makeOptions();
+
+      controller.press(pointer('pointerdown', { pointerId: 1 }), options);
+      target.dispatchEvent(pointer('pointermove', { pointerId: 2 }));
+      target.dispatchEvent(pointer('pointerup', { pointerId: 2 }));
+
+      expect(options.onStart).not.toHaveBeenCalled();
+      expect(controller.isPressed()).toBe(true);
+
+      target.dispatchEvent(pointer('pointermove', { pointerId: 1 }));
+      target.dispatchEvent(pointer('pointerup', { pointerId: 1 }));
+
+      expect(options.onStart).toHaveBeenCalledTimes(1);
+      expect(options.onRelease).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not react to mouse events in a pointer session', () => {
+      const options = makeOptions();
+
+      controller.press(pointer('pointerdown'), options);
+      target.dispatchEvent(mouse('mousemove'));
+      target.dispatchEvent(mouse('mouseup'));
+
+      expect(options.onStart).not.toHaveBeenCalled();
+      expect(controller.isPressed()).toBe(true);
+    });
+
+    it('should follow only the touch that pressed', () => {
+      const options = makeOptions({ threshold: 5 });
+
+      controller.press(touch('touchstart', [{ identifier: 7, clientX: 0, clientY: 0 }]), options);
+      target.dispatchEvent(touch('touchmove', [{ identifier: 8, clientX: 50, clientY: 0 }]));
+
+      expect(options.onStart).not.toHaveBeenCalled();
+
+      target.dispatchEvent(touch('touchmove', [{ identifier: 7, clientX: 50, clientY: 0 }]));
+      target.dispatchEvent(touch('touchend', [{ identifier: 7, clientX: 50, clientY: 0 }]));
+
+      expect(options.onStart).toHaveBeenCalledTimes(1);
+      expect(options.onRelease).toHaveBeenCalledTimes(1);
+    });
+
+    it('should cancel a touch session on touchcancel', () => {
+      const options = makeOptions();
+
+      controller.press(touch('touchstart', [{ identifier: 3, clientX: 0, clientY: 0 }]), options);
+      target.dispatchEvent(touch('touchcancel', [{ identifier: 3, clientX: 0, clientY: 0 }]));
+
+      expect(options.onCancel).toHaveBeenCalledWith('pointercancel');
+    });
+  });
+
+  describe('one session at a time', () => {
+    it('should cancel the running session with "replaced" when another press starts one', () => {
+      const first = makeOptions();
+      const second = makeOptions();
+
+      startMouseDrag(first);
+      controller.press(mouse('mousedown'), second);
+
+      expect(first.onCancel).toHaveBeenCalledWith('replaced');
+      expect(controller.isPressed(first.owner)).toBe(false);
+      expect(controller.isPressed(second.owner)).toBe(true);
+    });
+  });
+
+  describe('cancel triggers', () => {
+    it('should cancel on Escape after the threshold and stop the key', () => {
+      const options = makeOptions();
+      const afterEscape = jest.fn();
+
+      target.addEventListener('keydown', afterEscape);
+      startMouseDrag(options);
+
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+
+      target.dispatchEvent(escape);
+
+      expect(options.onCancel).toHaveBeenCalledWith('escape');
+      expect(escape.defaultPrevented).toBe(true);
+      expect(afterEscape).not.toHaveBeenCalled();
+    });
+
+    it('should leave Escape alone before the threshold', () => {
+      const options = makeOptions({ threshold: 5 });
+
+      controller.press(mouse('mousedown'), options);
+
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+
+      target.dispatchEvent(escape);
+
+      expect(options.onCancel).not.toHaveBeenCalled();
+      expect(escape.defaultPrevented).toBe(false);
+      expect(controller.isPressed()).toBe(true);
+    });
+
+    it('should cancel on pointercancel of the pressing pointer only', () => {
+      const options = makeOptions();
+
+      controller.press(pointer('pointerdown', { pointerId: 4 }), options);
+      target.dispatchEvent(pointer('pointercancel', { pointerId: 5 }));
+
+      expect(options.onCancel).not.toHaveBeenCalled();
+
+      target.dispatchEvent(pointer('pointercancel', { pointerId: 4 }));
+
+      expect(options.onCancel).toHaveBeenCalledWith('pointercancel');
+    });
+
+    it('should cancel a mouse session on any pointercancel', () => {
+      const options = makeOptions();
+
+      controller.press(mouse('mousedown'), options);
+      target.dispatchEvent(pointer('pointercancel', { pointerId: 9 }));
+
+      expect(options.onCancel).toHaveBeenCalledWith('pointercancel');
+    });
+
+    it('should capture the pointer after the threshold and cancel when the capture is lost', () => {
+      const options = makeOptions({ capture: true });
+      const setPointerCapture = jest.fn();
+
+      Object.assign(target, { setPointerCapture, hasPointerCapture: () => false, releasePointerCapture: jest.fn() });
+
+      const pressEvent = pointer('pointerdown', { pointerId: 2 });
+
+      target.dispatchEvent(pressEvent);
+      controller.press(pressEvent, options);
+
+      expect(setPointerCapture).not.toHaveBeenCalled();
+
+      target.dispatchEvent(pointer('pointermove', { pointerId: 2 }));
+
+      expect(setPointerCapture).toHaveBeenCalledWith(2);
+
+      target.dispatchEvent(pointer('lostpointercapture', { pointerId: 2 }));
+
+      expect(options.onCancel).toHaveBeenCalledWith('lostcapture');
+    });
+
+    it('should give the pointer capture back on a cancel', () => {
+      const options = makeOptions({ capture: true });
+      const releasePointerCapture = jest.fn();
+
+      Object.assign(target, { setPointerCapture: jest.fn(), hasPointerCapture: () => true, releasePointerCapture });
+
+      const pressEvent = pointer('pointerdown', { pointerId: 2 });
+
+      target.dispatchEvent(pressEvent);
+      controller.press(pressEvent, options);
+      target.dispatchEvent(pointer('pointermove', { pointerId: 2 }));
+      controller.cancel();
+
+      expect(releasePointerCapture).toHaveBeenCalledWith(2);
+      expect(options.onCancel).toHaveBeenCalledTimes(1);
+      expect(options.onCancel).toHaveBeenCalledWith('api');
+    });
+
+    it('should cancel when the window loses the focus', () => {
+      const options = makeOptions();
+
+      controller.press(mouse('mousedown'), options);
+      window.dispatchEvent(new FocusEvent('blur'));
+
+      expect(options.onCancel).toHaveBeenCalledWith('blur');
+    });
+
+    it('should not cancel when an element loses the focus', () => {
+      const options = makeOptions();
+      const input = document.createElement('input');
+
+      document.body.appendChild(input);
+      input.focus();
+      controller.press(mouse('mousedown'), options);
+      input.blur();
+      input.remove();
+
+      expect(options.onCancel).not.toHaveBeenCalled();
+    });
+
+    it('should cancel with "api" by default, and report whether a session was cancelled', () => {
+      const options = makeOptions();
+
+      expect(controller.cancel()).toBe(false);
+
+      controller.press(mouse('mousedown'), options);
+
+      expect(controller.cancel()).toBe(true);
+      expect(options.onCancel).toHaveBeenCalledWith('api');
+      expect(controller.cancel()).toBe(false);
+    });
+
+    it('should cancel with "destroy" when the controller is destroyed', () => {
+      const options = makeOptions();
+
+      controller.press(mouse('mousedown'), options);
+      controller.destroy();
+
+      expect(options.onCancel).toHaveBeenCalledWith('destroy');
+      expect(controller.press(mouse('mousedown'), makeOptions())).toBeNull();
+    });
+
+    it('should settle once when two triggers fire', () => {
+      const options = makeOptions();
+
+      startMouseDrag(options);
+      window.dispatchEvent(new FocusEvent('blur'));
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      controller.cancel();
+      target.dispatchEvent(mouse('mouseup'));
+
+      expect(options.onCancel).toHaveBeenCalledTimes(1);
+      expect(options.onCancel).toHaveBeenCalledWith('blur');
+      expect(options.onRelease).not.toHaveBeenCalled();
+    });
+
+    it('should stop the DragToScroll auto-scroll on a cancel', () => {
+      startMouseDrag(makeOptions());
+      controller.cancel();
+
+      expect(dragToScroll.unlisten).toHaveBeenCalledTimes(1);
+    });
+
+    it('should leave DragToScroll alone on a release', () => {
+      startMouseDrag(makeOptions());
+      target.dispatchEvent(mouse('mouseup'));
+
+      expect(dragToScroll.unlisten).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('owners', () => {
+    it('should cancel only a session of the given owner', () => {
+      const options = makeOptions();
+
+      startMouseDrag(options);
+      controller.cancelOwner({});
+
+      expect(options.onCancel).not.toHaveBeenCalled();
+
+      controller.cancelOwner(options.owner, 'dataReplace');
+
+      expect(options.onCancel).toHaveBeenCalledWith('dataReplace');
+    });
+
+    it('should answer isPressed and isDragging per owner', () => {
+      const options = makeOptions({ threshold: 5 });
+      const other = {};
+
+      expect(controller.isPressed()).toBe(false);
+      expect(controller.isDragging()).toBe(false);
+
+      controller.press(mouse('mousedown', { clientX: 0, clientY: 0 }), options);
+
+      expect(controller.isPressed()).toBe(true);
+      expect(controller.isPressed(options.owner)).toBe(true);
+      expect(controller.isPressed(other)).toBe(false);
+      expect(controller.isDragging()).toBe(false);
+      expect(controller.isDragging(options.owner)).toBe(false);
+
+      target.dispatchEvent(mouse('mousemove', { clientX: 10, clientY: 0 }));
+
+      expect(controller.isDragging()).toBe(true);
+      expect(controller.isDragging(options.owner)).toBe(true);
+      expect(controller.isDragging(other)).toBe(false);
+
+      target.dispatchEvent(mouse('mouseup'));
+
+      expect(controller.isPressed()).toBe(false);
+      expect(controller.isDragging()).toBe(false);
+    });
+  });
+
+  describe('trackMove: false', () => {
+    it('should add no move or release listener and follow what the owner feeds', () => {
+      const options = makeOptions({ trackMove: false });
+      const before = new Set(active.keys());
+      const session = controller.press(mouse('mousedown'), options)!;
+      const types = Array.from(active.keys()).filter(key => !before.has(key)).map(key => key.split('|')[1]);
+
+      expect(types).not.toContain('mousemove');
+      expect(types).not.toContain('mouseup');
+
+      target.dispatchEvent(mouse('mousemove'));
+      target.dispatchEvent(mouse('mouseup'));
+
+      expect(options.onStart).not.toHaveBeenCalled();
+      expect(session.started).toBe(false);
+
+      session.move(mouse('mousemove'));
+
+      expect(session.started).toBe(true);
+      expect(options.onStart).toHaveBeenCalledTimes(1);
+
+      session.release(mouse('mouseup'));
+
+      expect(options.onRelease).toHaveBeenCalledTimes(1);
+      expect(controller.isPressed()).toBe(false);
+    });
+  });
+
+  describe('listeners', () => {
+    it('should remove every listener after a release', () => {
+      const before = countActiveListeners();
+
+      startMouseDrag(makeOptions());
+
+      expect(countActiveListeners()).toBeGreaterThan(before);
+
+      target.dispatchEvent(mouse('mouseup'));
+
+      expect(countActiveListeners()).toBe(before);
+    });
+
+    it('should remove every listener after a click', () => {
+      const before = countActiveListeners();
+
+      controller.press(pointer('pointerdown'), makeOptions({ threshold: 5 }));
+      target.dispatchEvent(pointer('pointerup'));
+
+      expect(countActiveListeners()).toBe(before);
+    });
+
+    it('should remove every listener after a cancel and the click it swallows', () => {
+      const before = countActiveListeners();
+
+      startMouseDrag(makeOptions());
+      controller.cancel();
+      target.click();
+
+      expect(countActiveListeners()).toBe(before);
+    });
+
+    it('should remove every listener on destroy', () => {
+      const before = countActiveListeners();
+
+      startMouseDrag(makeOptions());
+      controller.cancel();
+      controller.destroy();
+
+      expect(countActiveListeners()).toBe(before);
+    });
+  });
+
+  describe('the click after a cancelled drag', () => {
+    it('should swallow the click after a drag cancelled with Escape', () => {
+      const onClick = jest.fn();
+
+      target.addEventListener('click', onClick);
+      startMouseDrag(makeOptions());
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      target.dispatchEvent(mouse('mouseup'));
+
+      const click = mouse('click');
+
+      target.dispatchEvent(click);
+
+      expect(onClick).not.toHaveBeenCalled();
+      expect(click.defaultPrevented).toBe(true);
+
+      target.click();
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not swallow the click after a normal release', () => {
+      const onClick = jest.fn();
+
+      target.addEventListener('click', onClick);
+      startMouseDrag(makeOptions());
+      target.dispatchEvent(mouse('mouseup'));
+      target.click();
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not swallow the click of a cancel before the threshold', () => {
+      const onClick = jest.fn();
+
+      target.addEventListener('click', onClick);
+      controller.press(mouse('mousedown'), makeOptions({ threshold: 5 }));
+      controller.cancel();
+      target.click();
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not swallow a click that follows a new press', () => {
+      const onClick = jest.fn();
+
+      target.addEventListener('click', onClick);
+      startMouseDrag(makeOptions());
+      controller.cancel();
+      target.dispatchEvent(mouse('mousedown'));
+      target.click();
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not swallow a click the keyboard makes after the cancel', () => {
+      const onClick = jest.fn();
+
+      target.addEventListener('click', onClick);
+      startMouseDrag(makeOptions());
+      controller.cancel();
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      target.click();
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not swallow a click after a pointercancel', () => {
+      const onClick = jest.fn();
+
+      target.addEventListener('click', onClick);
+      controller.press(pointer('pointerdown'), makeOptions());
+      target.dispatchEvent(pointer('pointermove'));
+      target.dispatchEvent(pointer('pointercancel'));
+      target.click();
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('parent frames', () => {
+    it('should end the drag on a release in the parent document', () => {
+      const iframe = document.createElement('iframe');
+
+      document.body.appendChild(iframe);
+
+      const frameWindow = iframe.contentWindow!;
+      const frameController = createDragController({
+        rootDocument: frameWindow.document,
+        rootWindow: frameWindow,
+        getPlugin: jest.fn() as unknown as DragControllerHost['getPlugin'],
+      });
+      const options = makeOptions();
+
+      frameController.press(mouse('mousedown'), options);
+      frameWindow.document.documentElement.dispatchEvent(mouse('mousemove'));
+      document.body.dispatchEvent(mouse('mouseup'));
+
+      expect(options.onRelease).toHaveBeenCalledTimes(1);
+      expect(frameController.isPressed()).toBe(false);
+
+      frameController.destroy();
+      iframe.remove();
+    });
+  });
+
+  describe('in a grid', () => {
+    let hot: Handsontable | null = null;
+
+    afterEach(() => {
+      hot?.destroy();
+      hot = null;
+    });
+
+    it('should cancel the drag when the grid loads new data', () => {
+      hot = new Handsontable(document.createElement('div'), {
+        licenseKey: TEST_LICENSE_KEY,
+        data: [[1, 2], [3, 4]],
+      });
+
+      const options = makeOptions();
+
+      hot._getDragController().press(mouse('mousedown'), options);
+      hot.loadData([[5, 6]]);
+
+      expect(options.onCancel).toHaveBeenCalledWith('dataReplace');
+    });
+
+    it('should cancel the drag when the grid is destroyed', () => {
+      hot = new Handsontable(document.createElement('div'), {
+        licenseKey: TEST_LICENSE_KEY,
+        data: [[1, 2], [3, 4]],
+      });
+
+      const options = makeOptions();
+
+      hot._getDragController().press(mouse('mousedown'), options);
+      hot.destroy();
+      hot = null;
+
+      expect(options.onCancel).toHaveBeenCalledWith('destroy');
+    });
+  });
+});
