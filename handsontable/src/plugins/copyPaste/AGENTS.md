@@ -454,14 +454,33 @@ which adds a window for the user to move the selection first. The two axes of a 
   sideways` cases of the same spec: the validated one fails at the default order, and the validator-free
   one is the control.
 
-## Header copying
-
-Three options control it — `copyColumnHeaders`, `copyColumnGroupHeaders` and `copyColumnHeadersOnly` —
-and all three default to `false`. `rowsLimit` / `columnsLimit` default to `Infinity`.
+## Paste options
 
 `pasteMode` (`'overwrite'` | `'shift_down'` | `'shift_right'`, default `'overwrite'`) is **not** a header
 option. It is handed straight to `populateFromArray()` as the paste method, so it only decides how pasted
 data lands relative to the selection.
+
+`populateData` (default `true`) decides whether a paste repeats the clipboard to fill a larger selection.
+`false` removes only the selection-end bound from the two loops in `populateValues()`, read when the paste
+runs. The clipboard-length bound stays, so a clipboard bigger than the selection is still pasted in full and
+`skipRowOnPaste`/`skipColumnOnPaste` still skip. The paste still starts at the selection's top-start corner,
+and `lastVisualRow`/`lastVisualColumn` then describe the pasted block only, so the selection after the paste
+(and the DEV-38 `#pastePlan`) shrinks to that block.
+
+**Known limit: a validated paste that cuts a merged cell keeps the merge's area selected.** With `true`
+the write covers the whole selection, which the selection already grew over every merge, so no merge is cut.
+With `false` a clipboard smaller than the selection can cover part of a merge. Without a validator the paste
+unmerges before the inline selection and ends on the pasted block. With a validated cell in range the inline
+selection runs while the merge still exists and grows over it, and the deferred correction re-selects at
+priority 80, before MergeCells' `#unmergeAfterPaste` (150), so it grows again: measured `[[0, 0, 2, 2]]`
+for a 2x2 paste into A1:C3 holding merge B2:C3, against `[[0, 0, 1, 1]]` without the validator. The values
+and the unmerge are the same on both paths. It is the DEV-38 (c) mechanism above, reachable inside the grid
+through this option, and left unfixed for the same reason. Pinned by `__tests__/populateData.unit.ts`.
+
+## Header copying
+
+Three options control it — `copyColumnHeaders`, `copyColumnGroupHeaders` and `copyColumnHeadersOnly` —
+and all three default to `false`. `rowsLimit` / `columnsLimit` default to `Infinity`.
 
 In the header path, the `row` argument doubles as the **header level** — a signature quirk worth knowing
 before reading `copyableRanges.ts`.
