@@ -18,6 +18,8 @@ import {
   pageLinesOf,
 } from '../a11y-check-run.mjs';
 import { AXE_SCAN_CHECK, DOCS_SCAN_CHECK, ISSUES_FILE, compileIssuesCatalog, trackedBy } from '../a11y-issues.mjs';
+import { auditLedgerOf, ledgerIndex, ledgerKey } from '../a11y-pr-ledger.mjs';
+import { renderComment } from '../a11y-pr-comment.mjs';
 import { DOCS_BASELINE_FILE, suiteFor } from '../a11y-suites.mjs';
 import { A11Y_PAGES } from '../../a11y/pages.mjs';
 import { DOCS_PAGES, EXTRA_PAGES } from '../../a11y/docs/pages.mjs';
@@ -107,6 +109,22 @@ test('a new minor or moderate finding on a change run is neutral, with a warning
   assert.deepEqual(grown.annotations.map(item => [item.annotation_level, item.title]), [['warning', 'Grown accessibility finding (moderate): aria-required-children']]);
 });
 
+test('a new finding on the classic theme, a legacy theme, is a warning at most on a change run and on an audit', () => {
+  const classic = finding({ theme: 'classic', rule: 'color-contrast', target: 'a.ht-link', impact: 'serious' });
+  const change = build(comparison([...matchedAll, classic]));
+  const audit = build(comparison([classic]), { scope: 'audit' });
+
+  assert.equal(change.conclusion, 'neutral', 'a change run');
+  assert.deepEqual(change.annotations.map(item => item.annotation_level), ['warning']);
+  assert.equal(audit.conclusion, 'neutral', 'an audit');
+  assert.match(change.summary, /the classic theme is accepted as legacy/);
+
+  const onMain = { ...classic, theme: 'main' };
+
+  assert.equal(build(comparison([...matchedAll, onMain])).conclusion, 'failure', 'the positive control: the same finding on main is red on a change run');
+  assert.equal(build(comparison([onMain]), { scope: 'audit' }).conclusion, 'failure', 'and on an audit');
+});
+
 test('on a change run a new finding whose cluster has a tracker is a warning, never red', () => {
   const seen = [];
   const tracked = (source, check, item) => {
@@ -120,6 +138,7 @@ test('on a change run a new finding whose cluster has a tracker is a warning, ne
   assert.equal(payload.conclusion, 'neutral');
   assert.equal(payload.annotations[0].annotation_level, 'warning');
   assert.match(payload.title, /· 1 warning only ·/);
+  assert.doesNotMatch(payload.summary, /accepted theme|accepted as legacy/, 'a warning for another reason names no accepted theme');
 });
 
 test('an audit run counts every open finding: the known ones too, annotated on their baseline entry', () => {
@@ -133,6 +152,62 @@ test('an audit run counts every open finding: the known ones too, annotated on t
     ['tests/a11y/axe-baseline.json', 6, 'failure', 'Known accessibility finding (critical): aria-required-parent'],
   ]);
   assert.match(payload.summary, /\*\*Audit run\*\* \(a schedule or a dispatch\): every open finding counts, tracked or not\./);
+});
+
+// tests/AGENTS.md, "A11y: the verdict of a check run": on an audit the scan reads the findings ledger as the audit before
+// left it. Every open finding stays listed; known debt is a warning at most, and a new finding or a regression counts.
+const AXE_LEDGER = {
+  latest: { a11y: { runId: '100', seenAt: '2026-11-17T12:09:26Z' } },
+  nights: [{ source: 'a11y', runId: '100', coverage: { checks: {}, axe: true, reader: [], golden: [] } }],
+  rows: [
+    { source: 'axe', key: ledgerKey('axe', 'axe', finding()), status: 'persisting', firstRun: '90', lastRun: '100', gaps: 0, seenSinceGap: 2 },
+    { source: 'axe', key: ledgerKey('axe', 'axe', finding({ page: 'context-menu', rule: 'aria-required-parent', target: 'td[role="menuitem"]' })),
+      status: 'resolved', firstRun: '90', lastRun: '90', gaps: 1, seenSinceGap: 0 },
+  ],
+};
+const axeAudit = (ledger = AXE_LEDGER) => auditLedgerOf({ index: ledgerIndex(ledger, 'axe'), source: 'axe', runId: '200' });
+
+test('on an audit known debt is a warning at most, and a regression or a new finding of the scan counts, every one listed with its class', () => {
+  const known = build(comparison([finding()]), { scope: 'audit', auditLedger: axeAudit() });
+
+  assert.equal(known.conclusion, 'neutral', 'reading 1: a known critical finding never turns the audit red');
+  assert.match(known.title, /^⚠ Warning: 0 critical, 0 serious, 0 moderate, 0 minor .* · 1 warning only, 1 advisory · ledger: 0 new, 0 regressions, 1 known · /,
+    'the context menu\'s baseline entry is stale here: advisory, never classified');
+  assert.equal(known.annotations[0].title, 'Known accessibility finding (critical): aria-required-children · ledger: known');
+  assert.match(known.summary, /#### New and known, by the findings ledger/);
+
+  const regressed = build(comparison(matchedAll), { scope: 'audit', auditLedger: axeAudit() });
+
+  assert.equal(regressed.conclusion, 'failure', 'reading 3: a resolved row that came back counts');
+  assert.match(regressed.title, /^✖ Red: 1 critical, .* · 1 warning only · ledger: 0 new, 1 regression, 1 known · No new accessibility findings: 2 known/,
+    'the context menu\'s three nodes are one baseline entry, one ledger row');
+  assert.ok(regressed.summary.includes('| Regression | critical | context-menu | main | aria-required-parent | <code>td\\[role="menuitem"\\]</code> |'),
+    'the regression is listed with its element, escaped for the table');
+
+  const fresh = build(comparison([finding(), finding({ rule: 'label', target: 'textarea', impact: 'serious' })]), { scope: 'audit', auditLedger: axeAudit() });
+
+  assert.equal(fresh.conclusion, 'failure', 'reading 2: a finding with no row counts');
+  assert.match(fresh.title, /ledger: 1 new, 0 regressions, 1 known · /);
+
+  const unmeasured = build(comparison([finding({ rule: 'label', target: 'textarea', impact: 'serious' })]), { scope: 'audit',
+    auditLedger: axeAudit({ ...AXE_LEDGER, nights: [{ source: 'a11y', runId: '100', coverage: { checks: {}, axe: false, reader: [], golden: [] } }] }) });
+
+  assert.equal(unmeasured.conclusion, 'neutral', 'reading 6: the audit before did not complete its scan, so a finding with no row is a warning');
+  assert.match(unmeasured.title, /ledger: 0 new, 0 regressions, 1 not measured before, 0 known · /);
+});
+
+test('on an audit a scan that could not measure stays red, and a ledger that did not load counts every open finding', () => {
+  const broken = build(comparison([finding()], { problems: ['grid on main: the scan did not run'] }), { scope: 'audit', auditLedger: axeAudit() });
+
+  assert.equal(broken.conclusion, 'failure', 'reading 4: a tooling failure is red whatever the ledger says');
+  assert.equal(broken.title, '✖ Tooling failure: grid on main: the scan did not run');
+
+  const unread = build(comparison([finding()]), { scope: 'audit', auditLedger: { problem: 'the findings ledger did not load from x (HTTP 503)' } });
+
+  assert.equal(unread.conclusion, 'failure');
+  assert.match(unread.summary, /> Known and new findings were not told apart, so every open finding counts: the findings ledger did not load/);
+  assert.equal(build(comparison([finding()]), { scope: 'change', auditLedger: axeAudit() }).conclusion, 'success',
+    'a change run never reads the audit\'s ledger: a known baseline entry is not counted there');
 });
 
 test('a violation axe gave no impact counts as serious', () => {
@@ -149,6 +224,55 @@ test('block mode fails the check when a finding needs action', () => {
   assert.match(payload.title, /^✖ 2 stale \(block mode\)$/);
   assert.ok(payload.annotations.every(item => item.annotation_level === 'failure'));
   assert.match(payload.summary, /\*\*Block mode:\*\*/);
+});
+
+test('in block mode a new or grown classic finding fails nothing, while one on main and a stale classic entry still fail', () => {
+  const classic = finding({ theme: 'classic', rule: 'color-contrast', target: 'a.ht-link', impact: 'serious' });
+  const accepted = build(comparison([...matchedAll, classic], { mode: 'block' }));
+
+  assert.equal(accepted.conclusion, 'neutral', 'a classic finding is a warning at most in block mode too');
+  assert.deepEqual(accepted.annotations.map(item => item.annotation_level), ['warning']);
+  assert.doesNotMatch(accepted.summary, /Verdict: red, block mode/);
+  assert.match(accepted.summary, /\*\*Block mode:\*\* these findings fail nothing, because each is on an accepted theme/);
+  assert.doesNotMatch(accepted.summary, /fails this check and the job/);
+  assert.match(accepted.title, /1 new \(block mode, none blocks: accepted theme\)/);
+
+  const onMain = build(comparison([...matchedAll, { ...classic, theme: 'main' }], { mode: 'block' }));
+
+  assert.equal(onMain.conclusion, 'failure', 'the positive control: the same finding on main fails block mode');
+  assert.match(onMain.summary, /\*\*Block mode:\*\* a finding that needs action fails this check and the job\./);
+  assert.match(onMain.title, /1 new \(block mode\)$/);
+
+  // A clean block run fails nothing too, but not because of a theme: it names none.
+  const clean = build(comparison(matchedAll, { mode: 'block' }));
+
+  assert.match(clean.summary, /\*\*Block mode:\*\* a finding that needs action fails this check and the job\./);
+  assert.doesNotMatch(clean.summary, /accepted theme/);
+
+  const classicEntry = { page: 'grid', theme: 'classic', rule: 'color-contrast', target: 'a.ht-link', impact: 'serious', nodes: 1, issue: 'grid-roles' };
+  const stale = buildCheckRun({
+    comparison: { ...compareViolations({ baseline: [...ENTRIES, classicEntry], issues: ISSUES, violations: matchedAll,
+      scanned: [{ page: 'grid', theme: 'main' }, { page: 'context-menu', theme: 'main' }, { page: 'grid', theme: 'classic' }], mode: 'block' }), problems: [], notes: [] },
+    pages: pageLines(PAGES_SOURCE), baseline: baselineLines(BASELINE_SOURCE),
+  });
+
+  assert.equal(stale.conclusion, 'failure', 'a stale classic entry still fails: the baseline stays true');
+
+  const comment = renderComment(comparison([...matchedAll, classic], { mode: 'block' }));
+
+  assert.match(comment, /Block mode: these findings fail nothing, because each is on an accepted theme \(the classic theme is accepted as legacy/);
+  assert.doesNotMatch(comment.split('\n')[1], /❌/);
+  assert.match(renderComment(comparison([...matchedAll, { ...classic, theme: 'main' }], { mode: 'block' })),
+    /Block mode: these findings fail the job until the code or the baseline changes\./, 'the positive control on main');
+});
+
+test('on an audit with the findings ledger a classic finding the ledger does not hold as open is a warning at most', () => {
+  const classic = finding({ theme: 'classic', rule: 'color-contrast', target: 'a.ht-link', impact: 'serious' });
+  const auditLedger = { classify: () => ({ ledger: 'new' }) };
+
+  assert.equal(build(comparison([classic]), { scope: 'audit', auditLedger }).conclusion, 'neutral');
+  assert.equal(build(comparison([{ ...classic, theme: 'main' }]), { scope: 'audit', auditLedger }).conclusion, 'failure',
+    'the positive control: a new finding on main is red on an audit');
 });
 
 test('a tooling problem fails the check whatever the mode, and a missing comparison does too', () => {

@@ -35,6 +35,18 @@ guards it. Size the array from the map's own `getLength()`:
 - **`getRenderableIndexes()` returns the mapper's cache array by reference.** Read it, never modify it.
   The old code `splice()`d the page out of it, which changed the mapper's own cache until the next rebuild.
 
+## The per-render recompute fires no execution hooks (DEV-4193)
+
+`#computeAndApplyState()` stores the map inside `batchExecution(…, true)`, which fires the four execution
+hooks, as a page change should. With `pageSize: 'auto'` the same method also runs from `afterViewRender` on
+every render, and there the write goes through core's private `_batchExecutionWithoutHooks()`: a
+`batch()` that writes a cell otherwise fired a second cycle on its closing render, and a plain `render()`
+fired one. `#onAfterViewRender` asks for that path with `#computeAndApplyState(false)`, an argument of that
+one call. Do not turn it into a flag held around the `hot.render()` that follows, and do not key it on
+`#internalRenderCall`: listeners run inside that render, and `#internalRenderCall` stays set until the next
+`afterViewRender`, so a `setPage()` made there would go silent. Pinned by the Pagination cases in
+`src/__tests__/core/executionSuspendHooks.unit.js`.
+
 ## Hard conflicts, declared at module scope in this file
 
 ```js
@@ -292,9 +304,13 @@ mixin and an entry in that guard list; `tests/e2e/host-span-styles.spec.ts` pins
 
 For the same reason, `#computeAndApplyState()` drops `#serverSideTotalCount` whenever it finds no DataProvider backing the grid. Without that, a `dataProvider` removed and added again through `updateSettings()` pages by the old server's total until the new `fetchRows` lands, and keeps it if that fetch fails.
 
+That drop happens only when the compute runs, and removing `dataProvider` without new `data` triggers none of its triggers (no Pagination update, no index cache update). DataProvider therefore calls the internal `_syncDataProviderRemoval()` (`@private`) once no complete `dataProvider` backs the grid (a real disable, or an update to an incomplete config), which runs the compute without rendering, so the pager counts the rows the grid holds and a page past the last one clamps. It does nothing while this plugin is disabled (a compute there runs a batch with its execution hooks), before the grid is built (`hot.view`: a `beforeInit` listener has no data map to count), and while `isDataLoadPending()` answers `true` (the configure step of `_applySettingsAndData()`): that load recomputes the pages against the new rows, and clamping against the rows being replaced first put a grid on page 1 where `updateSettings({ dataProvider: null, data })` keeps page 3 of 25 rows. Not `isDataWorkDeferred()`, which stays `true` after the load, so a removal from an `afterLoadData` listener kept the server total. Pinned by `../dataProvider/__tests__/dataProviderDisablePagination.unit.js`.
+
 ## The server total belongs to the view it came from
 
 DataProvider calls the internal `_resetDataProviderTotal()` (`@private`, not API; a no-op while this plugin is disabled) before its owner changes the view the grid shows, which drops `#serverSideTotalCount`. It has to happen before the change, not after: the change itself renders, and the pager must not show the previous view's total for that frame. A view shown again replays its own total through `afterDataProviderFetch`; one fetching for the first time, or showing a failed first fetch, has no response yet and would otherwise page by the previous view's total. This plugin never listens to an owner plugin's hooks; `test/__tests__/releasedPluginsViewAgnostic.unit.js` fails if its source names the owner plugin or its hooks.
+
+`revertPageSizeTo(previousPageSize, previousPage?)` puts the page back too when the caller passes one, without firing `afterPageChange`: the attempted size moved `#currentPage` through the silent clamp in `#computeAndApplyState()`, which fired no page hook and counted no page choice, so the restore assigns `#currentPage` directly rather than through `#setCurrentPage()`. DataProvider passes the page of the rows still shown after a failed page-size fetch (`../dataProvider/AGENTS.md`).
 
 The page and page size describe a view too. After a view change to a view that has no response yet, DataProvider calls the internal `_resetDataProviderPage()` (`@private`, a no-op while disabled), which puts `#currentPage` and `#pageSize` back on the configured `initialPage` and `pageSize` so the view's first fetch asks for those. It fires no page hook (`afterPageChange`/`afterPageSizeChange` would make DataProvider fetch at once with the query of the view that was left), and it recomputes the pages: `#setPageSizeValue()` replaces the strategy, and an uncalculated one reports 0 pages. The recompute clamps the page against the rows the grid holds before the response (none, so page 1 of 1), which is why it returns the configured `initialPage` and DataProvider puts that page into the query itself, the same split a plain grid's first fetch has (its query is derived before Pagination's `init` recompute clamps the pager). The response then brings the page, page size, and total in through `afterDataProviderFetch`.
 

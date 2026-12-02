@@ -49,8 +49,6 @@ const EXPECTED_MESSAGES = [
   /^The "data" setting is ignored when "hasExternalDataSource" returns `true`\.$/,
   /^The `data` setting is ignored when `sheetsBar\.sheets` declares a workbook/,
   /^The sheet "[^"]+" passes the HyperFormula class with a sheetName\./,
-  // The license specs build keys that are invalid or that lack a token.
-  /^The license key for Handsontable is invalid\./,
   // `docsExamples.unit.js` runs the getting-started demo, which logs
   // `Handsontable: v${version} (${buildDate})` itself.
   /^Handsontable: v\d+\.\d+\.\d+\S* \(/,
@@ -78,14 +76,119 @@ function isExpected(args) {
   return EXPECTED_MESSAGES.some(pattern => pattern.test(message));
 }
 
+/**
+ * The message a grid logs for a missing, an invalid, or an expired legacy license key. Every test grid
+ * takes the internal test key (`test/helpers/licenseKey.js`), which logs nothing, so a test that logs
+ * one built a grid without it, and that grid sits behind the license lock.
+ */
+const LICENSE_KEY_MESSAGE = /^The license key for Handsontable (?:is missing|is invalid|expired)\b/;
+
+/**
+ * The test files that build such keys on purpose: they test how a key is read, what a key unlocks,
+ * or what an export or an import does without a valid key. A path matches when it contains one of
+ * these fragments.
+ */
+const LICENSE_TEST_FILES = [
+  '/utils/entitlementLicenseKey/',
+  '/utils/licenseCapabilities/',
+  '/utils/__tests__/licenseBranding',
+  '/utils/__tests__/licenseNotification',
+  '/helpers/__tests__/mixed.unit',
+  '/helpers/__tests__/entitlementLicenseInfo',
+  '/core/__tests__/license.unit',
+  '/plugins/base/__tests__/licenseGate',
+  '/utils/xlsxEngine/__tests__/licenseCapabilities',
+  '/utils/xlsxEngine/__tests__/xlsxEntitlement',
+  '/plugins/exportFile/__tests__/exportFile.unit',
+  '/plugins/exportFile/__tests__/xlsxLicenseGates',
+  '/plugins/exportFile/__tests__/xlsxProtectionOption',
+  '/plugins/importFile/__tests__/importFile.unit',
+  '/plugins/importFile/__tests__/importLicenseGates',
+];
+
+/**
+ * Tells whether the running test file may log a license key message.
+ *
+ * @param {string} testPath The absolute path of the running test file.
+ * @returns {boolean}
+ */
+function isLicenseTestFile(testPath) {
+  const path = String(testPath).split('\\').join('/');
+
+  return LICENSE_TEST_FILES.some(fragment => path.includes(fragment));
+}
+
+// What a file that is not a license test showed since the last check: the license key messages it
+// logged, and the license locks its grids mounted.
+const unexpectedLicenseMessages = [];
+
 ['warn', 'error', 'log', 'info'].forEach((level) => {
   const original = console[level];
 
   console[level] = (...args) => {
+    if (LICENSE_KEY_MESSAGE.test(String(args[0]))) {
+      if (!isLicenseTestFile(expect.getState().testPath)) {
+        unexpectedLicenseMessages.push(`logged "${String(args[0])}"`);
+      }
+
+      return;
+    }
+
     if (!isExpected(args)) {
       original.apply(console, args);
     }
   };
 });
 
-module.exports = { EXPECTED_MESSAGES, isExpected };
+/**
+ * The class of the lock a grid without a valid key mounts (`src/utils/licenseBranding/lockScreen.ts`).
+ */
+const LICENSE_LOCK_SELECTOR = '.ht-license-lock';
+
+/**
+ * Records a grid that mounted the license lock. A global `afterInit` hook, so it sees every grid of the
+ * file's module registry, whatever a spec does to `console`.
+ *
+ * The console message alone is not enough. The core prints the legacy message once per test file, and a
+ * spec that spies `console.warn` with `mockImplementation()`, or replaces it, takes that one message, so
+ * every later grid built without a key in the file passed. The lock mounts for every such grid, during
+ * `init()`, before `afterInit`.
+ *
+ * @this {Handsontable}
+ */
+function recordLicenseLock() {
+  if (this.rootOverlaysElement?.querySelector(LICENSE_LOCK_SELECTOR)
+      && !isLicenseTestFile(expect.getState().testPath)) {
+    unexpectedLicenseMessages.push('shows the license lock');
+  }
+}
+
+// The setup file runs in the test file's module registry, so this is the singleton the file's grids use.
+// A spec that calls `jest.resetModules()` gets a new one without the hook; the console path still
+// catches the first grid there.
+require('../src/core/hooks').Hooks.getSingleton().add('afterInit', recordLicenseLock);
+
+/**
+ * Throws when a grid in a test that is not a license test logged a license key message or mounted the
+ * license lock since the last call, and forgets them either way.
+ */
+function assertNoUnexpectedLicenseMessage() {
+  if (unexpectedLicenseMessages.length > 0) {
+    const what = [...new Set(unexpectedLicenseMessages.splice(0))].join(', and ');
+
+    throw new Error(`A grid in this test was built without the test license key and ${what}. `
+      + 'Pass `licenseKey: TEST_LICENSE_KEY` (import it from `test/helpers/licenseKey.js`). A test of the '
+      + 'license behavior itself goes in LICENSE_TEST_FILES in `test/jestExpectedConsole.js`.');
+  }
+}
+
+afterEach(assertNoUnexpectedLicenseMessage);
+
+module.exports = {
+  EXPECTED_MESSAGES,
+  LICENSE_KEY_MESSAGE,
+  LICENSE_TEST_FILES,
+  assertNoUnexpectedLicenseMessage,
+  isExpected,
+  isLicenseTestFile,
+};

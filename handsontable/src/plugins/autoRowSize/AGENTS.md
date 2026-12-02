@@ -318,8 +318,8 @@ old heights (14390 px against 10050 px with 10 long rows in 300) until the next 
 finds the grid hidden abandons the sweep (`#abandonSweep()`, which owes a full recalculation), as does one that
 throws: measured in a hidden root, every row was stored at 0 px. That check covers every sweep's idle chunks,
 not only this one. The render that starts it comes by itself: AutoColumnSize draws when a re-measure sweep ends (the font path),
-and when any other sweep ends on a grid with this plugin enabled (a fill-only render, see "A grid with
-AutoRowSize enabled keeps the exact path" in `../autoColumnSize/AGENTS.md`). Both halves are needed: without
+and when any other sweep ends in an idle task, with or without this plugin (a fill-only render, see "A grid
+with AutoRowSize enabled keeps the exact path" in `../autoColumnSize/AGENTS.md`). Both halves are needed: without
 the flag the render measures only the band, and without the render the flag waits for one that may never
 come. The check reads `isReMeasurePending()` (the public `inProgress` field, or a re-measure AutoColumnSize owes
 its next render), and a sweep AutoColumnSize restarts in the same render reads as still running, because its
@@ -344,6 +344,20 @@ the page. Measured from a step, the rows and the header height would be measured
 (for AutoColumnSize that is the empty-label width defect PR #14080 fixed). Every ready step now runs before
 the `init` hook, so `init` is the point where the other plugins' state is in place and the first render has
 not run yet. AutoColumnSize keeps its listener for the same reason.
+
+## Size writes fire no execution hooks (DEV-4193)
+
+Every batched write to `rowHeightsMap` goes through `this.hot._batchExecutionWithoutHooks()`, never through
+`batchExecution()`. Both methods suspend the execution, open a `'batch'` operation, and flush the index cache
+on a forced resume. Only `batchExecution()` fires `beforeSuspendExecution`, `afterSuspendExecution`,
+`beforeResumeExecution`, and `afterResumeExecution`. The render that ends a `batch()` runs after the batch
+resumed the execution, so a size write made with `batchExecution()` there fired a second full cycle of the
+hooks for one `batch()` call, and one more cycle on every render. The hooks report the batches an application
+or a feature makes, so a new size write uses the silent method too.
+
+The public `clearCache()` and `clearCacheByRange()` with a list of indexes batch the same way, so they are silent as well. The
+full `clearCache()` calls `rowHeightsMap.clear()` with no batch at all: it suspends nothing and fires nothing.
+Pinned by `src/__tests__/core/executionSuspendHooks.unit.js`.
 
 ## Where to look next
 

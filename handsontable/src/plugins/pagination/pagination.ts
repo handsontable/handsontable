@@ -479,6 +479,26 @@ export class Pagination extends BasePlugin {
   }
 
   /**
+   * Computes the pages again from the rows the grid holds. The DataProvider plugin calls it once it stopped backing
+   * the grid: the rows a removed `dataProvider` fetched stay, but the server's row total no longer describes them,
+   * and nothing else recomputes the pages when only `dataProvider` leaves the settings. A page past the last one
+   * is put back on the last one. Updates the pager at once and leaves the rows to the next render. While core
+   * applies settings ahead of a load that has not run yet it does nothing: the load recomputes the pages against
+   * the new rows, as `updateSettings()` with `data` does, so the page is not clamped against the rows being
+   * replaced. Does nothing while this plugin is disabled or before the grid is built (no rows to count yet).
+   * Internal; not public API.
+   *
+   * @private
+   */
+  _syncDataProviderRemoval(): void {
+    if (!this.enabled || !this.hot.view || this.isDataLoadPending()) {
+      return;
+    }
+
+    this.#computeAndApplyState();
+  }
+
+  /**
    * Puts the page and page size back to the configured `initialPage` and `pageSize` without firing the page hooks,
    * and returns the configured `initialPage`. The DataProvider plugin calls it when the grid has just changed to a
    * view that has no response yet: the page and page size the previous view left describe that view, and the new
@@ -544,12 +564,22 @@ export class Pagination extends BasePlugin {
    * Restores the page size after a failed external load.
    *
    * @param {number | 'auto'} previousPageSize Previous page size.
+   * @param {number} [previousPage] The page to restore (1-based). The attempted page size may have moved the
+   * current page to the last page it allowed; this page is put back without firing {@link Hooks#afterPageChange},
+   * as that move fired none either.
    * @category Pagination
    */
-  revertPageSizeTo(previousPageSize: number | 'auto') {
+  revertPageSizeTo(previousPageSize: number | 'auto', previousPage?: number) {
     const attemptedPageSize = this.#pageSize;
 
     this.#setPageSizeValue(previousPageSize);
+
+    if (typeof previousPage === 'number' && previousPage >= 1) {
+      // Set directly, not through `#setCurrentPage()`: this undoes the clamp of the attempted page size, which
+      // counted no page choice either.
+      this.#currentPage = previousPage;
+    }
+
     this.#refreshUI();
     this.hot.runHooks('afterPageSizeChange', attemptedPageSize, previousPageSize);
   }
@@ -1116,8 +1146,11 @@ export class Pagination extends BasePlugin {
 
   /**
    * Applies the current pagination state to the internal index mapper and updates the UI.
+   *
+   * @param {boolean} [firesExecutionHooks=true] `false` for the recompute an `'auto'` page size does on each
+   * render, which stores the paged rows with no execution hooks fired.
    */
-  #computeAndApplyState() {
+  #computeAndApplyState(firesExecutionHooks = true) {
     this.#internalExecutionCall = true;
     this.#pagedRowsMap?.clear();
 
@@ -1177,9 +1210,17 @@ export class Pagination extends BasePlugin {
     const pagedRowsValues = externalPagedMode ? null : this.#buildPagedRowsValues(renderableIndexes);
 
     if (pagedRowsValues !== null) {
-      this.hot.batchExecution(() => {
+      const storePagedRows = () => {
         this.#pagedRowsMap?.setValues(pagedRowsValues);
-      }, true);
+      };
+
+      // The recompute an `'auto'` page size does on each render is bookkeeping, like the sizes the auto-size
+      // plugins store there, so it fires no execution hooks. A page change a caller asks for still does.
+      if (firesExecutionHooks) {
+        this.hot.batchExecution(storePagedRows, true);
+      } else {
+        this.hot._batchExecutionWithoutHooks(storePagedRows, true);
+      }
     } else if (!externalPagedMode) {
       this.hot.rowIndexMapper.updateCache(true);
     }
@@ -1429,7 +1470,10 @@ export class Pagination extends BasePlugin {
     }
 
     this.#internalRenderCall = true;
-    this.#refreshUI();
+    // Only the recompute is silent. The render that follows runs listeners, and a page change one of them
+    // asks for fires the execution hooks.
+    this.#computeAndApplyState(false);
+    this.hot.render();
   };
 
   /**

@@ -1,5 +1,6 @@
 import { test as base, expect } from '@playwright/test';
 import type { Bundle } from './bundle';
+import { watchLicenseLocks } from './licenseLockGuard';
 
 /**
  * Shared test fixture for the functional E2E suite.
@@ -72,6 +73,33 @@ export const MOTION_TAG = '@motion';
 export const test = base.extend<TestOptions>({
   theme: ['main', { option: true }],
   bundle: ['umd', { option: true }],
+  // Since 19.0 a grid built without a valid key sits behind the license lock. API calls still work, so
+  // a test that only reads the grid passes, while its clicks, focus moves and screenshots meet the lock.
+  // Every grid a test builds therefore takes the internal test key (`demo/test-license-key.js`), and a
+  // lock a page showed without asking for one fails the test once it passed. It also counts when the grid,
+  // the frame, or the page is gone by then (`licenseLockGuard.ts`). A failed test gets it as an annotation.
+  page: async({ page }, use, testInfo) => {
+    const watch = await watchLicenseLocks(page);
+
+    await use(page);
+
+    if (testInfo.status !== testInfo.expectedStatus) {
+      const locked = await watch.lockedFrames({ readFrames: false });
+
+      if (locked.length > 0) {
+        testInfo.annotations.push({
+          type: 'license-lock',
+          description: `A grid showed the license lock, so clicks and focus could not reach it: ${locked.join(', ')}`,
+        });
+      }
+
+      return;
+    }
+
+    expect(await watch.lockedFrames(), 'A grid on this page showed the license lock, so it was built without '
+      + 'the test key. Load /tests/fixtures/demo/test-license-key.js before the grid and pass '
+      + '`licenseKey: window.htTestLicenseKey`.').toEqual([]);
+  },
 });
 
 export { expect };

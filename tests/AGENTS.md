@@ -280,7 +280,7 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   the ones written in the source.
 - **The nightly is the safety net, and a nightly-only red means an undeclared axis.** `E2E nightly`
   (`.github/workflows/e2e-nightly.yml`, weeknights on develop; the rc/stable publish path and a
-  master push do the same) runs every spec on all six legs with `HOT_E2E_FULL_MATRIX=1`. A test red
+  master or `release/**` push do the same) runs every spec on all six legs with `HOT_E2E_FULL_MATRIX=1`. A test red
   there and green on pull requests runs on a leg its spec did not declare: declare the axis, never
   quarantine it. (The same run expands the frozen Jasmine suite to its six legs, through e2e.yml's
   `jasmine-full-matrix`; a pull request runs that suite on `UMD (theme: main)` alone, so its
@@ -369,6 +369,22 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
 
 ## Fixture contract (never get these wrong)
 
+- **Every grid takes the internal test key, and a lock fails the test.** A fixture loads
+  `/tests/fixtures/demo/test-license-key.js` before the grid and passes `licenseKey: window.htTestLicenseKey`,
+  and so does a grid a spec builds in `page.evaluate`. Since 19.0 a grid without a valid key mounts behind
+  the license lock: API reads pass while clicks, focus, screenshots and axe scans meet the lock. The `page`
+  fixture in `fixtures/test.ts` fails a test that passed after its page showed a `.ht-license-lock`, in any
+  frame (`fixtures/licenseLockGuard.ts`). An init script reports each lock as it mounts, so a lock counts
+  even when the test destroyed its grid, navigated the frame away, or closed the page, once the report has
+  reached Node. The guard's `page.close()` makes one round trip first, so a report in flight lands (WebKit
+  drops it otherwise); a report sent in the test's last step can still be in flight at teardown. A frame a script built with
+  `document.open()` is read at the end instead. An error reading a frame fails the test, unless the frame
+  went away. A test that failed gets the lock as a `license-lock` annotation, not a second failure. A lock
+  inside a shadow root is not seen.
+  A page asks for a license state on purpose in one of two ways: it is one of the license pages
+  (`license-branding`, `license-bar`, `license-capabilities`, `xlsx-license`), or it is opened with a
+  `?license=` value other than `test` (`side-layout-slots.html?license=trial`,
+  `trusted-types.html?license=invalid`). A new page that needs a lock takes the second way.
 - Fixtures are standalone HTML under `fixtures/demo/`, served statically. Every
   fixture MUST copy the fail-loud param block from `demo/grid.html`:
   `?theme=`/`?bundle=` map through fixed allowlists to LITERALS (no XSS); an
@@ -499,23 +515,44 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   `?theme=`/`?bundle=`: `?engine=` (`native` or `exceljs`); an unknown value
   throws, like the other two.
 - **License specs name no real tier, and the plugin specs use made-up ones.** Which features
-  `standard` or `professional` include can change in any release, so no spec
-  writes a real tier's name or a list of what it holds. The xlsx license specs
+  a tier includes can change in any release, so no spec
+  writes a real tier's name or a list of what it holds. The one name a spec may write
+  is `standard`, the tier removed in DEV-4198: it stands for "a tier this build
+  does not list", whose key unlocks nothing. DataGrid has a single tier, `professional`, so
+  no real key can leave an xlsx feature out. The xlsx license specs
   still run on the build's real tiers, read from the manifest, because a fixture
-  cannot add a made-up tier to the bundle's XLSX tier table: each picks its tier by
-  the feature it needs off or on, and fails with the reason when a tier edit leaves
-  no tier that fits. That is a prompt to move the case to the unit suite. `fixtures/licenseTiers.ts` holds
+  cannot add a made-up tier to the bundle's XLSX tier table: the specs read the manifest only to
+  pick a tier that includes every xlsx feature they need on, and fail with the reason when no tier fits.
+  That is a prompt to move the case to the unit suite. Handsontable has one tier, so the partial-tier
+  gate cases (a feature left out, the console warning and the dropped entry) run in the unit suite only,
+  on the sources with the built-in engine; they have no run on the built bundles or on ExcelJS, and
+  those cases come back to the specs the day a second tier can leave an xlsx feature out. `fixtures/licenseTiers.ts` holds
   the presets (`LICENSE_PRESETS`: a made-up tier, the feature ids it includes,
   and the key flags), builds a preset's key (`presetKey()`, through
   `keyWithTier()`) and its query (`presetLicenseQuery()`, `presetQuery()`), and
   reads the build's real tiers from `handsontable/dist/manifest.json` only to
-  pick one with or without a feature (`requiredTierWithout()`,
-  `requiredTierWithEvery()`, `tiersLeavingOut()`), so rebuild the core before
+  pick one that includes every feature (`requiredTierWithEvery()`), so rebuild the core before
   you trust a run. `demo/license-capabilities.html` applies the made-up tiers of
   `?presets=` before the grid is built, by redefining each sold plugin's static
   `LICENSE` getter so its `tiers` also list the presets that include it. A case
   no tier can express (a plugin without what it requires, which the generator
   refuses) belongs in a unit test, not here; no license spec is skipped.
+- **`e2e/license-built-bundle.spec.ts` is the one plugin spec on the build's real tiers, on purpose.**
+  Every other license spec either redefines the plugins' tiers or runs in jsdom on the
+  sources, so only it can see what the shipped bundle does: the static `LICENSE` of each
+  sold plugin against the manifest (`soldPluginLicenses()`), a key naming each real tier
+  (`manifestTiers()`, `featureTiers()`, never a name written out), a perpetual key against
+  the release date the build inlined (`releaseKeyUntil()`, with the date read from
+  `hot.config.js`, never from the bundle, so a build that inlined no date fails), and the
+  `*.handsontable.com` bypass (`LicenseBuildPage.goto({ host })` serves the fixture under
+  another host through `page.route()`, so the core reads that host from `location.host`).
+  A host with more than one label before `handsontable.com` is left unpinned until the
+  product decides whether it is bypassed. It declares `BUNDLES_TAG`, because minification
+  is what could drop a token or inline the date wrong. Both page objects of
+  `demo/license-capabilities.html` (`LicenseCapabilitiesPage`, `LicenseBuildPage`) extend
+  `fixtures/pages/LicenseFixturePage.ts`, which owns the fixture URL, the waits, the license surfaces,
+  the console capture and the host routing: a change to the fixture's contract goes there once, or one of
+  the two specs keeps passing on a stale wait or locator.
 
 ## Two clicks on the same cell are a double click
 
@@ -685,7 +722,13 @@ constructed (`fixtures/demo/row-height-device-scale.html`). Chrome routes it thr
 effective-zoom machinery as browser page zoom, so a cell's 1px border is inflated exactly as it
 is under Ctrl+minus or Windows display scaling — `getComputedStyle` reads `1.111px` at 0.9
 either way. Assert that inflation as the test's own precondition; without it every geometry
-assertion passes on unfixed code. Above 100% the snapping goes the other way: at 1.25 the same
+assertion passes on unfixed code. **WebKit is different:** under CSS zoom it reads the border as
+`1px` at every level while the rows grow exactly as in Chromium, so a spec that runs on the engine
+legs guards on the row pitch (`RowHeightDeviceScalePage.rowPitch()`), not the border, and pins
+`deviceScaleFactor: 1` (`Desktop Safari` is 2, where a 90% border still spans a device pixel and
+nothing is inflated). WebKit does inflate the border under a context `deviceScaleFactor` below 1,
+which Chromium does not (`e2e/row-height-css-zoom-engines.spec.ts`).
+Above 100% the snapping goes the other way: at 1.25 the same
 1px border is computed as 0.8px (1.25 device pixels snapped down to one, measured on every
 theme in `overlay-alignment-css-zoom.spec.ts`), so the precondition there is a value away from
 1, not above it. `getBoundingClientRect()` is scaled by CSS zoom and `offsetWidth` is not, so
@@ -789,6 +832,14 @@ already. When the test is about what the engine does while a key is **held**,
 wait before `keyboard.up()`: released earlier, the event reaches an engine whose
 key is already up, and the guard under test never runs. With that guard broken,
 the old read failed 116 of 120 runs and the held-key wait failed 120 of 120.
+A `page.mouse.wheel()` is a scroll write too, and a KEY pressed in that gap is
+the worse case: the grid moves the selection on the rows it drew before the
+scroll, scrolls nothing because the target still reads as visible, and the
+redraw then takes the target away for good. On Firefox the gap was about 24 ms,
+and `filters-value-list-semantics.spec.ts` failed its first attempt on three
+runs in one day (DEV-4251). Before a key that follows a wheel, wait for the
+redraw, never for `scrollTop`: an element of the old rows gone, when the scroll
+takes it out of the drawn rows, or a render-state probe otherwise.
 
 **`imeFastEdit` moves the browser focus after the selection, not with it.** The
 grid focuses the selected cell in `afterRender`, and
@@ -1247,6 +1298,51 @@ place. A problem the catalog does not have yet gets an issue too, with a title t
 wrong; its `tracker` waits until someone files the task. The pull request that fixes an issue
 deletes its entries and the issue; one that fixes some of an issue's nodes lowers `nodes`.
 
+**On a pull request the check run judges every entry the pull request adds and every count it
+raises** (`lib/a11y-baseline-guard.mjs`, against the base commit's baseline and page list). Each is
+one of four kinds:
+
+- **Inherited:** the entry's page is new in this pull request (not in the base commit's
+  `a11y/pages.mjs`), and the base baseline has the same finding (the same issue, rule, target and
+  theme) on another page. A new page shows what every grid has. Allowed.
+- **Accepted:** the entry's theme is an accepted theme (`ACCEPTED_THEMES` in `lib/a11y-baseline.mjs`: the
+  classic theme, a legacy theme the docs call not fully accessible). Allowed with no label, and listed with a
+  notice ("A11y: the verdict of a check run", the accepted-theme bullet).
+- **An approved exception:** the entry's issue names the task that owns the fix in `tracker`, and the
+  `a11y-exception-approved` label covers the entry. Allowed, and listed as an exception.
+- **Own:** anything else, a raised count included. The `A11y / axe report` check run is red, whatever
+  the finding's severity: a finding left out of the baseline is reported at its severity, and an entry
+  must not turn it green.
+
+The match for inherited is strict because an issue alone is too wide: `horizon-contrast` holds every
+text contrast failure of the horizon theme, so a new page filing its own contrast failure under it
+would pass. A new page that shows an old defect on an element no other page shows (a native time
+input the base never scanned) is therefore not inherited either: a person decides that it is old debt.
+
+**The approval is a label a person adds by hand, never an agent.** Sessions push and open pull
+requests from a maintainer's account, so "the author approved" proves nothing, and GitHub takes no
+approving review from the author. The accessibility lead reads the exceptions the check run lists,
+adds the `a11y-exception-approved` label by hand, then re-runs the `A11y / axe` job: the check run
+reads the label live from the pull request's events, the latest by time and id rather than by its place
+in the listing (GitHub documents no order), and no run starts on a label. **An agent never
+adds the label, re-adds it, or asks a tool to add it**, on any pull request, its own included: GitHub
+would record the agent's label under the maintainer's name, as that person's approval. An agent may
+remove it, since withdrawing an approval grants nothing. The label covers the entries the baseline
+held, at those counts, at the head the pull request had when the label went on (the head of the
+latest pull request run of the branch created before it: a run is created when a push arrives, so no
+commit date can move it). An entry added or a count raised after that is not covered, and the check
+run is red again until the label is added again. `A11Y_EXCEPTION_APPROVERS`, a repository variable
+of comma-separated logins, limits who may approve; unset, anyone who can label the pull request may,
+and the check run names who did. The fix task is named on the issue (`tracker`), never in the pull
+request's text: one task id per pull request (root `AGENTS.md`).
+
+A label rather than an environment approval like the visual gate's: an environment holds its job, and
+`CI Gate` needs the a11y job, so an exception would block the merge, which only a required check may
+do. The visual gate dropped its label for being content-blind; this one is bound to the baseline at
+the head it approved. A growth the check run could not judge (the base commit, its baseline or page
+list, the label's events or the approved head's baseline unreadable) is a tooling failure of the
+check run, never a pass.
+
 ### The reports, and the visible gate
 
 The reporter writes four outputs into `test-results/a11y/`, and CI publishes each:
@@ -1283,29 +1379,37 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
   the HTML report's overview: a comment holds no script and no image it can fetch, a Mermaid
   chart renders in a frame a screen reader cannot read, and GitHub strips `aria-hidden`, so the
   bars sit in their own `Chart` column beside the numbers.
-- **Baseline growth is in the comment, not the check run.** The comparator judges the scan
-  against the pull request's own baseline, so a pull request that adds entries to it reads as
-  clean. The comment step reads the baseline at the base commit through the REST API
-  (`baseCommit()`, `readBaseBaseline()`) and `baselineGrowth()` lists every entry the pull request
-  adds and every count it raises: the headline turns ⚠️ and says how many, and a section groups
-  them by issue and spells out the first ten. The base commit is the first parent of the
+- **Baseline growth is judged on the check run and listed in the comment.** The comparator judges
+  the scan against the pull request's own baseline, so a pull request that adds entries to it reads
+  as clean. The check-run step and the comment step both read the baseline at the base commit
+  through the REST API (`baseCommit()`, `readBaseBaseline()`), `baselineGrowth()` lists every entry
+  the pull request adds and every count it raises, and `baselineGuard()` judges each as inherited,
+  accepted, an approved exception or the pull request's own ("Baselining a finding, and fixing one" above).
+  The check run is red on an own entry and annotates it on its baseline line; the comment's headline
+  says how many, ❌ when one is the pull request's own (the check run is red then) and ⚠️ otherwise,
+  and a section groups them by issue and spells out the first ten, own first, each with its kind. The base commit is the first parent of the
   checked-out merge commit (`A11Y_CHECKOUT_SHA`), never the payload's `base.sha` when there is a
   merge commit: a re-run, or a branch that merged the base in, leaves `base.sha` behind the tip the
   merge ref was built on, and every base change in between would read as growth (`.ai/CI.md`, the
   diff-scoped gate trap). An entry is keyed as the comparator keys it (page, theme, rule, target),
   so one the base has under another issue is moved, not added: renaming or splitting an issue
   moves all its entries, adds no debt, and gets one line saying where they went. A base file that
-  is missing or not JSON is one line saying the growth is unknown, never a failed step. The check
-  run stays as it is: it judges the scan, it never reads the base, and a warning on every pull
-  request that baselines a finding the documented way would stop meaning "the scan found
-  something". Approving the pull request accepts the listed debt. Locally, read the base at the
-  merge base, not at `origin/develop`, or everything `develop` changed since the branch forked
-  reads as this branch's: `git show "$(git merge-base origin/develop HEAD)":tests/a11y/axe-baseline.json > base.json`,
-  then `node scripts/a11y-pr-comment.mjs --dry-run --base base.json`.
+  is missing or not JSON is a tooling failure of the check run and, in the comment, a ❌ headline
+  and one line saying the growth is unknown, never a failed step. Approving the pull request accepts inherited
+  entries, accepted entries and approved exceptions only. Locally, read the base at the merge base, not at
+  `origin/develop`, or everything `develop` changed since the branch forked reads as this branch's:
+  `git show "$(git merge-base origin/develop HEAD)":tests/a11y/axe-baseline.json > base.json` and
+  the same for `tests/a11y/pages.mjs > base-pages.mjs`, then
+  `node scripts/a11y-check-run.mjs --dry-run --base base.json --base-pages base-pages.mjs` (or
+  `a11y-pr-comment.mjs` with the same flags). `--approval <file>` stands in for the label:
+  `{"by": "<login>", "at": "<ISO time>", "baseline": "<the baseline file at the approved head>"}`;
+  one that cannot be read or is not that object is a tooling error when the baseline grew, as an
+  unreadable label is in CI.
 - **The agent findings** (`a11y-findings.json`, `lib/a11y-findings.mjs`): the same run, concise and
   machine-readable, for an implementer agent. `needsAction` lists each finding that needs action
   with its page, theme, fixture URL, steps, rule, WCAG criteria, element, counts, remedy and up to
-  ten elements (selector, DOM path, box, markup, reason); `issues` lists every known issue with
+  ten elements (selector, DOM path, box, markup, reason), and `accepted`, true for a new or grown
+  finding on an accepted theme (listed, never to fix; "A11y: the verdict of a check run"); `issues` lists every known issue with
   every location, one locator each and the impact the scan gave it (the one the check run counts,
   which the findings ledger reads); `pages` says once how to reach each page's state;
   `reproduce` has the commands. `schema` (`FINDINGS_SCHEMA`) changes when a field is removed or
@@ -1314,18 +1418,22 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
   `scripts/a11y-check-run.mjs` on the pull request's head commit, never the merge commit). It is
   the visible verdict while the job stays green, by the severity rule ("A11y: the verdict of a
   check run"): on a pull request or a push a new or grown finding counts at its impact (a tracked
-  one as a warning at most), on the nightly every open finding counts; `failure` on a critical or
+  one as a warning at most), on an audit every open finding is listed and one the findings ledger does
+  not hold as open counts (known debt is a warning at most), and one on an accepted theme is a warning at
+  most in both; `failure` on a critical or
   serious one or a tooling failure, `neutral` on a moderate or minor one, `success` otherwise, and
-  `failure` on any finding that needs action in block mode. The counts are in its title, the
-  summary and the report link on its page, and an annotation per finding on the line to change
-  (`pages.mjs` for new and grown, the baseline for known, improved and fixed). Only `CI Gate` is
-  required, so it never blocks a merge by itself.
+  `failure` on any finding that fails the run in block mode (`blocksRun()`), and on a pull request `failure` on a
+  baseline entry the pull request added as its own (the baseline guard above). The counts are in its
+  title, the summary and the report link on its page, and an annotation per finding on the line to
+  change (`pages.mjs` for new and grown, the baseline for known, improved and fixed, and for an own
+  entry or an approved exception). Only `CI Gate` is required, so it never blocks a merge by itself.
 
 A fork's or Dependabot's token can write neither checks nor comments, so both steps carry the
 canonical fork guard and `continue-on-error`; the summary, the report and the agent findings
-still carry everything there. Locally, `node scripts/a11y-check-run.mjs --dry-run` and
-`node scripts/a11y-pr-comment.mjs --dry-run --base <file>` print what CI would post (without
-`--base` the comment leaves the baseline growth out, which CI always reports). The raw axe result per page
+still carry everything there, without the baseline guard, which reports on the check run alone.
+Locally, `node scripts/a11y-check-run.mjs --dry-run` and `node scripts/a11y-pr-comment.mjs --dry-run`
+print what CI would post (without `--base` both leave the baseline growth out, which CI always
+judges on a pull request). The raw axe result per page
 and theme, with its screenshot, is in the `a11y-axe-results` artifact (`scans/<page>--<theme>.json`,
 three days), beside `comparison.json`, `a11y-findings.json` and `summary.md`. GitHub shows at most
 ten warning annotations per step, so a run with many findings shows the first ten there and the
@@ -1338,7 +1446,9 @@ to the config is pinned by `.github/scripts/__tests__/a11y-workflow.test.mjs`.
 In `warn` the run's status is Playwright's own and the check run follows the severity rule
 ("A11y: the verdict of a check run"). In `block`
 a new, grown, improved or stale finding fails the run and the check run: the ratchet then holds
-both ways, since a fixed finding whose entry was not updated is a red run too. An unverified
+both ways, since a fixed finding whose entry was not updated is a red run too. A new or grown finding on an
+accepted theme (`ACCEPTED_THEMES`, the classic theme) is the exception: it is reported and fails nothing,
+while its improved and stale entries still fail. An unverified
 entry never changes the status. The flip comes after a replay of the comparator over recent pull
 requests shows it reports what changed and nothing else (precise before blocking); it changes the
 constant, the pinned test and this section together. Both modes are covered by the tooling tests,
@@ -1439,7 +1549,8 @@ criterion.
   load throws. An empty `findings` list is evidence too: the target was measured and nothing was found.
 - **Findings on the product are recorded, never fixed in the check's change.** A check lands with what
   it finds listed in its pull request's description, read from a nightly dispatch from its branch (a
-  pull request's own pipeline runs the axe scan alone); the product tasks are filed apart, and a fix
+  pull request's own pipeline runs the short suite alone, and a new check has no ledger rows yet); the
+  product tasks are filed apart, and a fix
   later clears the finding. A finding the check gets wrong is fixed in the check.
 - **Every report value is escaped.** The summary and the check run render values from the fixture DOM
   (selectors, accessible names), so `renderEvidenceSummary()` escapes them with the scan's own
@@ -1462,23 +1573,21 @@ or posts one check run per check with `--check-run` (`--dry-run` prints the payl
 suite the job ran (`HOT_A11Y_CHECKS_SUITE`, or the comma-separated `A11Y_CHECKS` when it is set) that
 left no document gets a red tooling check run instead of none.
 
-- **Where they run: the nightly, never a pull request.** `a11y.yml` has a second job, `checks`, beside
-  `axe`: the same Playwright container and UMD artifact, `continue-on-error` on the job only (a tooling
-  failure turns the job red, as it does the axe job, and never the Tests pipeline), and one
-  `A11y / <check> report` check run per check on the run's head commit (behind the canonical fork
-  guard). The job runs only when the caller sets the `checks` input: the `A11y nightly`
-  (`a11y-nightly.yml`: its weekly schedule and a dispatch on develop are the audit, and a dispatch from
-  any branch is a proof run; "A11y: the audit and the proof runs" below) does, and the pull-request
-  Tests pipeline (`test.yml`) does not, so a pull request runs the axe scan, its baseline ratchet and
-  the sticky comment alone. The reason is what a pull request gets out of them: the checks are
-  report-only and the accessibility program is still building its picture, so a pull request learned
-  nothing from them it could act on, and paid a job for it. A skipped job runs no step, so it posts no
-  check run, stale or otherwise. `HOT_A11Y_CHECKS_SUITE` picks the checks, from the `nightly` input:
-  `nightly` runs every one, and the short suite, `pull-request`, keeps the ones with
-  `pullRequest: true` in `EVIDENCE_CHECKS` (a check earns it by finishing in under two minutes), for a
-  developer to run locally or through a dispatch of the nightly that asks for it
-  (`gh workflow run a11y-nightly.yml --ref <branch> -f suite=pull-request`; a plain dispatch runs every
-  check). The `checks` input runs the named checks instead of the suite
+- **Where they run: the short suite on a pull request, every check on the nightly.** `a11y.yml` has a
+  second job, `checks`, beside `axe`: the same Playwright container and UMD artifact,
+  `continue-on-error` on the job only (a tooling failure turns the job red, as it does the axe job, and
+  never the Tests pipeline), and one `A11y / <check> report` check run per check on the run's head
+  commit (behind the canonical fork guard). The job runs only when the caller sets the `checks` input:
+  the `A11y nightly` (`a11y-nightly.yml`: its weekly schedule and a dispatch on develop are the audit,
+  and a dispatch from any branch is a proof run; "A11y: the audit and the proof runs" below) does, and
+  the pull-request Tests pipeline (`test.yml`) does on a pull request (`checks: github.event_name ==
+  'pull_request'`), so a master push and the release candidate path run the axe scan alone. A skipped
+  job runs no step, so it posts no check run, stale or otherwise. `HOT_A11Y_CHECKS_SUITE` picks the
+  checks, from the `nightly` input: `nightly` runs every one, and the short suite, `pull-request`, keeps
+  the ones with `pullRequest: true` in `EVIDENCE_CHECKS` (a check earns it by finishing in under two
+  minutes), which a pull request runs, and a developer locally or through a dispatch of the nightly that
+  asks for it (`gh workflow run a11y-nightly.yml --ref <branch> -f suite=pull-request`; a plain dispatch
+  runs every check). The `checks` input runs the named checks instead of the suite
   (`-f checks=<id>[,<id>]`, comma-separated, no spaces, the proof run of a change to one check): it
   reaches the job as `A11Y_CHECKS`, the config builds the named projects only (`checksForRun()`, which
   refuses an entry that is no check id before a test runs, as the nightly's `check-inputs` job did
@@ -1493,6 +1602,44 @@ left no document gets a red tooling check run instead of none.
   `HOT_A11Y_CHECKS_SUITE=pull-request npm --prefix tests run test:a11y-checks` the short suite, and
   `-- --project=<check>` or `A11Y_CHECKS=<check>` one check; the reporter writes the documents only when
   the config's reporters run, so do not pass `--reporter` on the command line.
+- **On a pull request the findings ledger is the baseline, and the checks only report.** Every page
+  carries findings the weekly audit already knows, so counted as they stand they would turn every pull
+  request's check runs red. The report script (`scripts/a11y-evidence-report.mjs`) reads the ledger
+  (`test-health/a11y.json` on `gh-pages`, "A11y: the findings ledger and the cluster catalog") on a
+  `pull_request` event and looks each finding up by the key the ledger gives its row (`ledgerKey()` in
+  `lib/a11y-pr-ledger.mjs`): **known** when the row is open (new, persisting or flapping), which does
+  not count; **regression** when the row is resolved; **new** when there is none. A regression and a
+  new finding count by the severity rule ("A11y: the verdict of a check run"), so a check run can still
+  turn red, and the job never does. The title carries the three counts, and the summary and the job
+  summary list the regressions and new findings, so a fork's pull request, which posts no check run,
+  still sees them. Two limits, stated in the report: the ledger is as old as the latest audit, so a
+  defect merged to develop since then reads as new on the next pull request; and a row is keyed by the
+  element's selector, so a renamed class makes a known finding read as new. A new finding on a catalog
+  page whose sources the pull request does not touch is marked *on a page you did not change* and counts
+  as a warning at most. A page's sources (`pagesTouched()`) are its fixture and the plugin and editor
+  folders `a11y/coverage.mjs` lists it under. **Every doubt goes toward counting**, because the mark
+  softens a verdict: every page is touched by any other `handsontable/src/` file, by a plugin or editor
+  folder with no `pages` there (no entry, `none` or `gap`), by one another folder of its kind imports
+  (`sharedSourceFolders()` reads that from the source tree: `baseEditor`, `textEditor`, `dropdownMenu`
+  under `filters`), by the checks' own code (`tests/a11y/`, `tests/lib/`, `tests/reporters/`,
+  `tests/support/`, the Playwright configs, `tests/package.json`) and by any fixture file that is not a
+  page's `.html`. A regression is never marked: a resolved row is the audit's own evidence that the
+  finding was gone. A page outside the catalog (the pointer check's drag pages, the keyboard walker's
+  shortcut page) is never marked, since no map knows its sources, and neither is anything when the
+  changed files were not read (an API refusal, or a list at the API's 3,000-file limit). The mark is a
+  hint, not a scope: the run measures every page. A ledger that does not load leaves every finding
+  counted, with a note, never a green run. `ledgerKey()` is written in `tests/lib` rather than imported
+  from `.github/scripts/lib/a11y-ledger.mjs`, so `tests/` does not depend on `.github/scripts/`.
+  `a11y-pr-ledger.mjs` reaches `tests/a11y` through `a11y-issues.mjs`, and the verdict and input-guard
+  jobs load `a11y-evidence.mjs` from a sparse checkout of `tests/lib` and `tests/scripts`, so
+  `a11y-evidence.mjs` and `a11y-check-run.mjs` must never import it: they take the classifier as an input
+  (`prLedgerOf()`, and `auditLedgerOf()` on an audit), which the report scripts build.
+  `.github/scripts/__tests__/a11y-pr-ledger.test.mjs` holds `ledgerKey()` to the ledger's `findingKey()` for
+  every row source, through the collector and on a frozen sample of a real audit's rows
+  (`fixtures/a11y-audit-keys.json`), and `ledgerMeasured()` to `nightMeasured()`. Gating on a pull
+  request waits for two clean weeks of report-only runs.
+  Locally: `A11Y_LEDGER_FILE=<saved a11y.json> A11Y_CHANGED_FILES=<paths file>
+  node scripts/a11y-evidence-report.mjs --dry-run`.
 
 ### The keyboard walker
 
@@ -1633,15 +1780,18 @@ half judges it (`lib/aria-tree.mjs`, tested in `lib/__tests__/aria-tree.test.mjs
 - **Structure** (`structureFindings()`): the column headers read after the data rows
   (`headers-after-data`, 1.3.2), data rows without their row header while the row headers sit in rows of
   their own (`row-headers-apart`, 1.3.1), one row index exposed by several rows (`row-exposed-twice`,
-  1.3.1), cells or rows read out of their index order (1.3.2), a grid role with no row (1.3.1). Today the
-  first three show on every grid with headers: the overlay clones put the header row after the master
-  table and repeat each row in the row-header clone. They are one root cause, reported per page and
-  theme, because the evidence is per page. Each grid is judged on its own rows (a row belongs to its
-  nearest grid, treegrid or table ancestor). A list inside the page (the handsontable editor's list, the
-  filters' value list) therefore neither adds rows without a header to the grid nor shares its row
-  indexes. A grid after the first is named by its place among the grids with rows (`grid 2 in reading
-  order`). A row whose own rowgroup is a table head (`thead`) is never a data row: the corner clone
-  repeats the head row with its corner cell alone.
+  1.3.1), one row and column index exposed by several cells (`cell-exposed-twice`, 1.3.1, with the number of
+  such cells and the most copies of one), cells or rows read out of their index order (1.3.2), a grid role
+  with no row (1.3.1). Today the first three show on every grid with headers: the overlay clones put the
+  header row after the master table and repeat each row in the row-header clone. `cell-exposed-twice` shows
+  there too (the corner cell is drawn by the top clone and by the corner), and counts every cell a frozen
+  pane repeats; it is the number that stays meaningful once rows are joined and no row index repeats.
+  These findings share one root cause, reported per page and theme, because the evidence is per page.
+  Each grid is judged on its own rows (a row belongs to its nearest grid, treegrid or table ancestor). A
+  list inside the page (the handsontable editor's list, the filters' value list) therefore neither adds
+  rows without a header to the grid nor shares its row indexes. A grid after the first is named by its
+  place among the grids with rows (`grid 2 in reading order`). A row whose own rowgroup is a table head
+  (`thead`) is never a data row: the corner clone repeats the head row with its corner cell alone.
 - **Names and roles** (`nameFindings()`): a widget role with no name (`unnamed-control`), a column or row
   header with no name (`unnamed-header`), and a tab stop (any node the tree marks focusable, an editable
   region too) the tree gives no role (`focusable-without-role`). An empty grid cell needs no name; an
@@ -1810,7 +1960,8 @@ counts as lost content.
   dialogs, notifications, the bars and the overlays are measured for text a clipping container cuts off
   (`text-clipped`; `text-truncated`, moderate, when the container ends it with an ellipsis), surfaces the
   viewport cuts off, and controls drawn over each other (`controls-overlap`, judged on the part of each
-  box its clipping ancestors leave on screen, never between a control and one inside it, and only between
+  box its clipping ancestors leave on screen, more than a pixel deep on both axes, never between a control
+  and one inside it, and only between
   two controls on the same layer: the page outside every popup is one layer and each popup element is one
   of its own, because a popup lies over what is under it by design, the page or another popup (a submenu
   over its menu), and Escape closes it). The formula builder's suggestion list and function help count as popups and its formula bar as a
@@ -1976,8 +2127,8 @@ twice. Then add its spec to `a11y/checks/`. Write the measurer or matcher as a p
 before the function exists. Prove the check on the product with a planted defect (a fixture hook that
 removes a focus ring or a name), shown in the check run of a dispatch from its branch
 (`gh workflow run a11y-nightly.yml --ref <branch> -f checks=<id>`, which runs that check alone and posts
-on the branch's head commit, so the check run shows on the pull request, whose own pipeline runs the
-axe scan alone), then reverted. Document
+on the branch's head commit, so the check run shows on the pull request; a check outside the short suite
+never runs in the pull request's own pipeline), then reverted. Document
 its rules here, its line in `handsontable/.ai/TESTING.md` and its job in `.ai/CI.md`.
 
 ## A11y: the docs site scan
@@ -2061,7 +2212,8 @@ findings" apply as written. Locally: `npm --prefix tests run test:a11y-docs`; CI
   code added), and the summary says so and names the dispatch that measures it (`gh workflow run docs-a11y.yml --ref
   develop`). The summary's grown line names the findings that count, so it never reads as if every new row were red.
   A ledger that cannot be read, or holds no docs night that read the scan, leaves
-  every finding at its severity and says why. An audit run (a dispatch) counts every open finding, drift or not.
+  every finding at its severity and says why. An audit run (a schedule or a dispatch) lists every open finding, drift
+  or not, and counts the ones the findings ledger does not hold as open ("A11y: the verdict of a check run").
 - **A pull request does not scan the pages it adds.** The staging deploy has no page the pull request adds to
   `docs/tests/paths.js`, so a scan of it would fail on every head until the merge. The `scan` job names those
   pages before the run (`tests/scripts/a11y-docs-new-pages.mjs --base <base sha>`: `newGuidePageIds()` in
@@ -2179,7 +2331,8 @@ and of `.github/workflows/website-a11y.yml`.
 - **The website is opened as its scan opens it.** `WEBSITE_SITE.open()` is `openWebsitePage()` (the guard, the
   islands woken, `settleWebsite()`), at the desktop width unless the page is the phone's (the mobile menu). Its
   pages are one per address at rest: a tab a query or a hash selects is a state of its page, which the scan reads.
-  It has one color scheme and no search, so 2.4.5 rests on its navigation; a CSS module's class
+  It has one color scheme and no search, so 2.4.5 rests on its navigation, its site map (`/sitemap/`, linked from
+  the footer) and its collections' indexes (`COLLECTIONS`: a post is listed on a page of `/blog/`); a CSS module's class
   (`_input_4y8oc_15`) is read as the name its author wrote (`input`), because its hash changes with every build.
 - **The same pages, opened the same way, as the docs scan.** `SITE.open()` is `openDocsPage()`: the viewport, the
   blocked hosts, the color scheme before the first paint, the status, the password wall, the examples loaded and
@@ -2212,8 +2365,23 @@ and of `.github/workflows/website-a11y.yml`.
   accessibility tree exposes them (an element under `aria-hidden`, `inert` or `hidden`, or not rendered, is left
   out). 2.4.2's duplicates compare each title with every page's, read from the start of each page's HTML once
   per worker; the same address at another viewport is the same page. 2.4.5 counts the navigation that links the
-  page (a bare `#` or an empty href resolves to the page but goes nowhere, so it never counts) and the site's search, read once per worker from the page that holds it; a search that could not be read
-  is a problem of the reference page, and no page evaluates 2.4.5 that run. 3.2.3, 3.2.4 and 3.2.6 compare each
+  page, on the page or among the navigation landmarks of the reference page's header and footer, which every page
+  repeats (a link in the banner or the content info outside a navigation landmark does not count; a bare `#` or an empty
+  href resolves to the page but goes nowhere, so it never counts, and a link to a place on the page, such as the trial
+  form's own link to its form, does not reach it either), the site map (`SITE.siteMap`, a way only where the reference
+  page's navigation links it), the index of the collection the page belongs to (`SITE.collections`: the collection's
+  page and its numbered listing pages, followed through the pager one page at a time, from `/blog/2` to `/blog/3`
+  only, so a member whose address is a number, the demo `/datagrid/demos/2048/`, is never read as a listing page; at
+  most `INDEX_PAGES` of them), and the site's search. The search, the site map
+  and each index are read once per worker from their pages' HTML. A search that could not be read is a problem of the
+  reference page, and no page evaluates 2.4.5 that run; a site map that could not be read is a problem of the worker's
+  first page, and no page of that worker evaluates 2.4.5; an index that could not be read in full is a problem of the
+  page that needed it. A site map, or a collection's own index page, that is not there (404) is no way, not a
+  problem; a numbered listing page that is not there is an index read in part, a problem. A page whose
+  canonical names another page the run reads is that page under a second address, and 2.4.5 is judged on that page:
+  on the website, `/datagrid/demos/bulk-data-entry/` and `/hyperformula/demos/pricing-model/`, whose canonical is
+  their gallery. The canonical counts only on the page's own origin or the site's (`SITE.productionUrl`, which a
+  local preview's canonicals name), so a canonical on another site exempts nothing. 3.2.3, 3.2.4 and 3.2.6 compare each
   page with the site's reference page at the same viewport: the shared links of each header and footer
   navigation in the same order (a link added or left out keeps the order), one name per target within one
   landmark (the framework switcher's tab and the header's section link are two controls), and the help controls
@@ -2237,7 +2405,23 @@ and of `.github/workflows/website-a11y.yml`.
   points of each stop sampled with `elementFromPoint()`; a stop the keyboard check calls hidden is its finding,
   never sampled here. The indicator of the first stop of each shape is captured with nothing focused and again
   after a key press and the focus (what makes `:focus-visible` match), and judged by `focusFindings()` of
-  `lib/contrast.mjs`; a text field's or a select's boundary and fill against the page around it
+  `lib/contrast.mjs`. The capture covers what the focus paints (`focusExtent()` of `lib/site-visual.mjs`), not the
+  element's box alone: its own outline's or shadow's reach (a ring 4 px off and 2 px wide stands past the 4 px
+  margin), and each ring the focus drew on an ancestor or on the element's absolutely placed `::before` or `::after`
+  (a card ringed through `:has()`, a link's overlay stretched over its card). The walk up stops at `body`, a landmark
+  element, or a `main`, `banner`, `contentinfo`, `navigation`, `complementary`, `region` or `dialog` role. A capture of
+  the box alone read all three as `focus-not-visible`. Such a part counts only when it draws an outline or a shadow
+  with the focus that it does not draw at rest (`changedRings()`): a wrapper whose text color follows `:focus-within`
+  draws no ring. An ancestor may move or grow a few pixels (a card that lifts as it is ringed), but one that was not
+  drawn at rest, or that grows by more than 8 px on a side, opened with the focus and is a popup, not the indicator. A
+  pseudo-element drawn only with the focus is the ring itself, so it counts. The parts are read once the focus's
+  transitions ended and again once the blur's had, so a ring that fades in is not read at its start. An indicator
+  drawn wholly inside the element as a ring (a ring inset in a filled segment, a recolored border) is judged against
+  the unchanged pixels inside the element (`indicatorChange()` with the element's box), not against the page around
+  it: a white ring inset in a black fill read 1:1 against the white page. A change over half the box or more is a fill
+  (a background the focus recolors), whose unchanged pixels inside are its text, so it is judged against the page. The element's box is placed in the capture from
+  the whole pixel the capture starts at (`boxInCapture()`), or a field's 1 px edge is read a row off whenever its box
+  starts past half a pixel. A text field's or a select's boundary and fill against the page around it
   (`boundaryFindings()`, 1.4.11), for every stop `isFieldStop()` reads as a field: shaped like one in its own part
   (`isFieldShape()`), so a plain input named inside its ancestor (`label.option-label input`) is measured too, and given
   a field's role by the accessibility tree (a text box, search box, combo box, list box or spin button), so a toggle,
@@ -2252,13 +2436,19 @@ and of `.github/workflows/website-a11y.yml`.
   onto two lines has one box around both lines, so it is left out, and so is a control in a fixed layer outside
   the viewport), and a fixed layer whose text reaches past the viewport where scrolling cannot bring it: its
   text, not its box, since a column can be wider than what it holds, and text inside a scroll area is reachable
-  while the area shows.
+  while the area shows. Two controls overlap by the part of each box its clipping ancestors show
+  (`clipFromAncestors()`): a checkbox scrolled out of a list's view is not over the button under the list. Only
+  an ancestor on the control's containing-block chain clips it, so a `position: absolute` control escapes a
+  static scroll box between it and its containing block. The shared part must be more than a pixel on both
+  axes: boxes come back as 32-bit floats, which step by 1/32 px some 300,000 px down the API reference, so two
+  footer links that share an edge read as a 6 px² overlap.
 - **`<site>-forced-colors-motion`** (`forced-colors-motion.spec.ts`): each sample page at rest watched for five
   seconds without the reduced-motion preference (2.2.2, the product check's watch, `a11y/checks/animations.ts`),
   from two frames after load, never after `SITE.settle()`: a settle waits for finite animations to end, so it
   would wait out the ones the watch is for;
   each popup opened with the preference and without it (2.3.3; the run without it evaluates nothing); and, with
-  forced colors on, the indicator of each stop shape (`focus-lost-in-forced-colors`) and each element in a state
+  forced colors on, the indicator of each stop shape, captured as the focus-contrast check captures it (`indicator()`,
+  so a ring past the margin or on an ancestor counts: `focus-lost-in-forced-colors`), and each element in a state
   a style shows (`aria-current`, `aria-selected`, `aria-pressed`, `aria-checked`) against a sibling without it:
   a state whose computed style matches the sibling's in forced colors and differed without them is
   `state-lost-in-forced-colors` (1.4.1, moderate: the state still reaches a screen reader, and its place often
@@ -2339,15 +2529,69 @@ follows its worst check run.
   `**Verdict: red, a tooling failure.**`, apart from any finding. A run that proved nothing is never
   green.
 - **What counts follows the run** (`countingScope()`, from `GITHUB_EVENT_NAME`, which a called workflow
-  reads as its caller's). An **audit** (a schedule or a dispatch: the two nightlies) counts every open
+  reads as its caller's). An **audit** (a schedule or a dispatch: the four audit workflows) lists every open
   finding, tracked or not, the axe scan's known baseline findings too, which it annotates on their
-  baseline entry: an audit says the truth about the product. A **change** (a pull request, a push, a local
+  baseline entry: an audit says the truth about the product. What turns it red is what changed since the
+  audit before (the next bullet). A **change** (a pull request, a push, a local
   run) counts what the change can act on. The axe scan counts only a finding new or grown against the
   baseline, and every check counts a finding whose cluster in `a11y/issues.json` (`clusterOf()`) has a
   tracker as a warning at most (`trackedBy()`, which reads a finding the way the ledger does, through
-  `catalogFinding()`), so owned debt never turns a pull request's check red. A finding in `needs-triage`, or
+  `catalogFinding()`), so owned debt never turns a pull request's check red. On a pull request a check
+  also leaves out a finding the findings ledger holds as open ("A11y: the checks beyond axe", the ledger
+  as the baseline), so the pages' standing debt does not count either. A finding in `needs-triage`, or
   in a cluster without a tracker, counts at its severity. A catalog that does not load tracks nothing and
   says so (`lib/a11y-verdict-inputs.mjs`): it can make a check red, never green.
+- **An audit turns red on what changed since the audit before, never on the debt that stands.** Every
+  poster reads the findings ledger as the audit before left it (`auditLedgerInput()` in
+  `lib/a11y-verdict-inputs.mjs`, the published `a11y.json`; `test-health.yml` writes it after a run ends,
+  so while the run posts it still holds the state before) and gives each finding a class by the key the
+  ledger gives its row (`ledgerKey()`, `auditClass()` in `lib/a11y-pr-ledger.mjs`, every row source):
+  **known** (an open row: listed, a warning at most), **regression** (a resolved row: counts at its
+  severity), **new** (no row: counts), and **not measured before** (no row, on a target the latest audit
+  of its source did not measure: a page, a check, a variant or a scenario added since, read from the night's
+  coverage by `ledgerMeasured()`, the ledger's own `nightMeasured()`; a warning at most, because nothing was
+  seen to work there). A tooling failure stays red, so a run that could not measure never reads green, and
+  an advisory row never counts. The title keeps the counted findings per severity and adds
+  `ledger: <n> new, <n> regressions, [<n> not measured before, ]<n> known` before the check's own headline,
+  which counts every finding; the summary lists the regressions, then the new findings, then those not
+  measured before. A ledger that does not load leaves every open finding counted, with a note, and the
+  title without the ledger counts, which is how the run verdict tells such a check run apart and says so: a
+  broken ledger can make an audit red, never green. A re-run of an audit whose earlier attempt the ledger
+  already recorded reads that attempt's rows as they were before the run (a row the run first saw is new, one
+  that came back on it a regression, one it resolved known, since the ledger resolves only an open row and an
+  attempt can miss a flaky finding), so a re-run never reads its own findings as known, nor known debt as
+  back. Two limits, stated in
+  the summary: a row is keyed by the element's selector or the step, so a class or step renamed since reads
+  as new; and an axe scan's coverage is one flag per night, not a list of pages, so a page added to a scan
+  since reads as new, not as not measured before. The rule lives in each check run's conclusion, not in the
+  run verdict alone, for three reasons. The run verdict is the only reader of a check run's conclusion on
+  the audited commit: the ledger, the digest, the test-health page and the conformance report read the
+  documents, and `test-health.yml` collects a run whatever its conclusion. The posters hold every finding
+  and its severity, while the `verdict` job has a sparse checkout and the check runs' titles alone. And red
+  then means one thing on every check run, a pull request's included: a finding the ledger does not hold as
+  open, or a run that did not measure, so the run verdict's table never shows a red check run under a run
+  that passed.
+- **A finding on an accepted theme is a warning at most, in every scope.** `ACCEPTED_THEMES` in
+  `lib/a11y-baseline.mjs` lists the themes whose findings are accepted, each with why: today the classic theme,
+  a legacy theme kept for the look of the old styles, which the docs call not fully accessible (the themes
+  guide and the accessibility guide's known limitations, from `docs/content/data/accessibility.json`). Its findings stay listed everywhere (the baseline,
+  the reports, the annotations, the findings ledger, the conformance data) and never raise a check run past a
+  warning: on a change run, on an audit, in the baseline guard (the `accepted` kind) and in block mode
+  (`compareViolations()` lets a new or grown finding on an accepted theme pass; an improved or stale entry still
+  fails, so the baseline stays true). `acceptedTheme()` is the one test: `lib/a11y-check-run.mjs` and
+  `lib/a11y-evidence.mjs` OR it into `warningOnly`, and `blocksRun()` (`lib/a11y-baseline.mjs`) is what every
+  block-mode verdict reads (the status, the headline, the check run, its annotations, the workflow commands, the
+  summary, the comment and the HTML report), never the raw count of findings that need action; `a11y-findings.json`
+  marks such a finding `accepted: true`. In the cluster catalog the theme's contrast findings sit in their own
+  cluster, `classic-theme-contrast`, marked `notDefect: accepted-legacy-theme`, so they hold no fix task open and
+  the ledger counts them apart; the `main` and `horizon` contrast rules carry `themes` so no finding matches both.
+  In the axe baseline every classic `color-contrast` entry sits under `classic-contrast`, so no fix issue waits
+  on one. The split covers contrast only, on purpose: almost every other classic finding has the same shape on
+  `main` or `horizon`, is the same defect, and resolves with the same fix, so it stays in its fix cluster. Nothing is lost for a defect the theme
+  does not cause: the axe scan, the tree snapshots and focus-contrast run every page on `main` and `horizon`
+  too, and the keyboard walker runs on `main` alone, so such a defect counts there. The screen reader report
+  does not read the theme, and no scenario runs on classic today; a scenario that does gets the rule with it.
+  Never accept a theme to make a red run green: an entry here is a product decision the docs state publicly.
 - **Below the target level is a warning at most.** A finding of a check beyond axe that names no WCAG 2.2
   A or AA criterion (an AAA criterion alone, a best-practice record of the discovery run) is a warning
   whatever its severity, because the target is A and AA (root `AGENTS.md`). One that also names an A or AA
@@ -2376,13 +2620,17 @@ follows its worst check run.
   nightly one per lane, and a subset dispatch the checks or lanes it named: `checks`, `projects`, `groups`,
   read with the ref the way the `check-inputs` job read them, so what that job refused is one line here;
   "A11y: the audit and the proof runs"), when the run posted none, or when one ended a way no poster writes. So the run's
-  conclusion says what its checks found, and a nightly stays red while its open critical and serious
-  findings stand, on the weekly schedule as on a dispatch: a red scheduled audit is the audit's answer,
-  never a broken build. Slack still hears only of a run that never reached its checks.
+  conclusion says what its checks found: on an audit, red on a new finding, a regression or a run that did
+  not measure, and a warning (which ends the run green) while only the debt the audit before knew stands.
+  Slack still hears only of a run that never reached its checks.
 
 Locally, every poster prints its payload with `--dry-run` (set `GITHUB_EVENT_NAME=schedule` to count as an
-audit), and `node scripts/a11y-run-verdict.mjs --prefix "A11y / " --dry-run <check-runs.json>` (with
-`GITHUB_RUN_ID` set to the runs' `external_id`) reads a saved list of check runs. The rule, the counting
+audit, and `A11Y_LEDGER_FILE` to a saved `a11y.json` to read that ledger instead of the published one), and
+`node scripts/a11y-run-verdict.mjs --prefix "A11y / " --dry-run <check-runs.json>` (with
+`GITHUB_RUN_ID` set to the runs' `external_id`) reads a saved list of check runs. To replay an audit without
+dispatching one, download its artifacts into the folders the posters read, save the ledger as the audit before
+left it (`git show <gh-pages commit>:test-health/a11y.json`), and run each poster with `--dry-run` under the
+audit's run id; never dispatch an audit or `test-health.yml` to try a change to the rule. The rule, the counting
 scope, the run verdict and the posters' inputs are pure or near it and tested in
 `lib/__tests__/a11y-verdict.test.mjs` and `lib/__tests__/a11y-verdict-inputs.test.mjs`, each builder's
 use of them in its own test, and both `verdict` jobs in the workflow tests.
@@ -2679,6 +2927,76 @@ queue, what is outstanding per surface, and the page's headline numbers. The pur
   in it, merge one more night into a copy of `after.json` (`mergeA11yLedger()`), as
   `a11y-digest.test.mjs` does.
 
+## A11y: the learning routine
+
+The digest says what changed in the ledger; the learning routine asks what the change says about the code
+merged that week, and writes the answer back into the accessibility skill. It is a script and a skill, and
+nothing in the repository starts it: no workflow, no schedule, no key in CI. A scheduled agent or a person
+runs `node .github/scripts/a11y-learn.mjs` after the weekly audit, then follows
+`.claude/skills/handsontable-a11y-learn/SKILL.md`. The pure half is `.github/scripts/lib/a11y-learn.mjs`.
+
+- **A run ends in one of three results:** a draft pull request, nothing attributable, or refused with the
+  reasons. The script's first line says which (`result: packet`, `nothing-attributable` or `refused`), and
+  a refused run exits 3 and writes no packet.
+- **It refuses unless every audit source has a night in the last 24 hours with no problem recorded**
+  (`refusalsOf()`). A missed audit teaches nothing, and a target that was not measured makes its findings
+  new the next time it is. It also refuses when the previous audit's coverage or the commits between the
+  two audited commits cannot be read: it never guesses. `--dry-run` reports all the same, and a dry-run
+  packet never becomes a pull request.
+- **The script sorts every new finding; the agent sorts only what is left.** New means first seen in the
+  latest night of its source, or seen again there after it was resolved. A finding that comes back keeps
+  its first night in the ledger, so the script reads its return (`backAt`, or the gap count of a row
+  written before that field), sorts it like a new one, and the packet counts it apart: a pull request that
+  brings a fixed defect back is what the routine is for. Dropped and counted: **newly measured** (the source's first audit, or a page,
+  check, target, scenario or step the previous audit had not measured, or a re-keyed selector) and
+  **inherited** (newly measured, and the same defect was already open on another page). Set aside and
+  counted: what the catalog calls no defect, what awaits triage, and findings on code no pull request
+  changed. The rest is **attributable**, grouped by cluster and page, and the agent sorts each group into a
+  rule that existed and was broken, no rule, or not preventable.
+- **What the previous audit measured comes from that night's own coverage,** which only the state
+  published at the time keeps, so the script reads earlier commits of `test-health/a11y.json`. A scan keeps
+  no page list, so a page is known when any check of that night named a target on it.
+- **A finding is tied to code by rule, page and cause, never by its selector alone.** A new row whose twin
+  (the same check, kind, rule, cause and target, another selector) was resolved the same night is a
+  re-key: one class added to one element once made dozens of rows look new. An old defect on a new page is
+  told by its rule, cause and element; for a screen reader row, which names a step, by its cluster.
+- **A candidate is a pull request that touched the page's surface, not a verdict.** The surface is the
+  folders and style partials of the plugins and editors that list the page in `tests/a11y/coverage.mjs`
+  (`tests/screenreader/coverage.mjs` for a scenario; for a docs page the folder its guide's file is in,
+  found by the slug the page is served at where the docs list names a folder that does not exist): the
+  `page` tie.
+  With none of those changed, it is the code every page shares: the `shared` tie, with every candidate
+  listed. Another plugin's folder, a test, a type declaration and a generated manifest are no part of a
+  surface. The website's code is in another repository, so its findings are never tied to a commit here.
+  A group also names what changed in the range of what measures it (the page's fixture, the spec of every
+  check its rows come from, a scenario and its goldens): a flag for the agent to read, never a drop.
+- **No task id is in the packet.** A cluster is tracked or not, and a pull request title loses the ids it
+  carries, because the routine's pull request text comes from the packet and the ClickUp integration
+  attaches every id it finds. Anything shaped like an id counts, whatever its prefix, except a short list
+  of names that are none (`UTF-8`, `ISO-8601`, `SHA-256`): a prefix nobody listed would be attached for
+  good, and a name wrongly caught only costs a rewording.
+- **The packet's page escapes every value it writes,** like every report here ("Every value a report
+  writes is escaped for where it lands", above): a selector, a reason, a title and a path go through
+  `escapeMarkdownText()`, and code font is a `<code>` element, never a backtick span. The values come from
+  audits and commit subjects, and the page's lines reach a pull request body.
+- **The routine's pull request may touch `.claude/skills/handsontable-a11y/` and the `defectClass` and
+  `notDefect` fields of clusters that exist in `tests/a11y/issues.json`, nothing else.**
+  `node .github/scripts/a11y-learn.mjs --guard` reads the whole change against `origin/develop`, untracked
+  files included, and fails on any other path, a file that is not a plain file, any other catalog field, a
+  `rules.json` that is added, deleted, not readable as JSON or has another `budget`, a task id other than
+  the branch's in a commit message or the body, and a body that does not name a class that reached its
+  second strike. A file the guard cannot read is a problem, never a pass.
+- **A rule broken twice becomes a check.** A strike is a finding that broke a rule, recorded on the rule's
+  class in `rules.json`. Two distinct pull requests or two audits among a class's strikes are the second
+  strike: the pull request body then says which check the rule needs. The routine builds no check.
+- **Adding a source or a place where code lives means teaching the surface map** (`SURFACES` and
+  `surfaceMaps()` in the lib). A page whose code the map does not know reads as not on changed code, which
+  the packet lists, so a gap shows as a group there and never as a wrong candidate.
+
+Pinned by `.github/scripts/__tests__/a11y-learn.test.mjs`, over two cuts of the published ledger
+(`fixtures/a11y-learn/`): the selection, the attribution, both drops, the refusals, the packet's text, the
+guard on a scratch repository, and the script's three results.
+
 ## A11y: the audit and the proof runs
 
 The audit is four workflows: `Screen reader nightly` (`.github/workflows/screenreader-nightly.yml`),
@@ -2691,7 +3009,7 @@ shows what each fix cleared, and when, only as finely as the audits are spaced. 
 week is fine enough while the accessibility debt is being fixed, and a run every night would spend a
 headed Windows and macOS runner per browser seven times as often. The schedule ends when the
 accessibility debt epic closes. The tiers then decide the cadence: a pull request runs the axe scan
-(today's `test.yml`), a nightly runs a semi-lite set chosen then, and a release candidate and a stable
+and the short suite (today's `test.yml`), a nightly runs a semi-lite set chosen then, and a release candidate and a stable
 release run the full set. The names stay: the ledger, the Slack text and this file know the two product
 workflows as nightlies. The CI mechanics are in `.ai/CI.md`; this section is the procedure.
 
@@ -2721,12 +3039,14 @@ workflows as nightlies. The CI mechanics are in `.ai/CI.md`; this section is the
   group shared by every ref is not the answer: GitHub keeps one pending run per group and cancels the
   others, so a third dispatch would drop the waiting audit. The other three workflows have no such limit
   and wait for nothing.
-- **A red scheduled audit is not a broken build.** Each run ends on its `verdict` job, red while a
-  critical or serious finding is open ("A11y: the verdict of a check run"), on the schedule as on a
-  dispatch. Slack hears only of a nightly that never reached its lanes or checks (a failed build, a
-  refused input, a wait that ran out), and the site workflows post to no channel. GitHub's own email for a
-  failed scheduled run goes to whoever last changed the cron line, and no workflow setting stops it: read
-  the `verdict` job before treating one as a failure.
+- **A red scheduled audit means something changed.** Each run ends on its `verdict` job, red on a finding
+  the findings ledger, as the audit before left it, does not hold as open (a new finding or a regression)
+  and on a run that did not measure; known debt is a warning at most, and a run with nothing else ends green
+  ("A11y: the verdict of a check run"), on the schedule as on a dispatch. Slack hears only of a nightly that
+  never reached its lanes or checks (a failed build, a refused input, a wait that ran out), and the site
+  workflows post to no channel. GitHub's own email for a failed scheduled run goes to whoever last changed the
+  cron line, and no workflow setting stops it: open the red check runs, whose ledger section lists what is new
+  since the audit before, before treating one as a broken build.
 - **An audit between two schedules is a dispatch on develop with no inputs, and only on develop.** Dispatch the screen reader
   workflow, then the checks (`gh workflow run screenreader-nightly.yml --ref develop`, then
   `gh workflow run a11y-nightly.yml --ref develop`), and the docs site scan when the audit covers the docs
