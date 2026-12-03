@@ -90,7 +90,8 @@ export interface EditorListPosition {
  *
  * The list's height here is the height it has when the decision is made. An owner that then caps
  * the height to the room of the chosen side (`spaceAbove` or `spaceBelow`) keeps the decision and
- * asks `computeEditorListPosition()` with the new height.
+ * asks `computeEditorListPosition()` with the height the list has after the cap is applied, read
+ * again from the list: the rendered box is taller than the height the cap writes, by its borders.
  *
  * @param {EditorListPlacementInput} input What the placement reads.
  * @returns {EditorListSides}
@@ -130,7 +131,8 @@ export function decideEditorListSides(input: EditorListPlacementInput): EditorLi
  * cell by when it opens toward the inline start. An LTR grid writes `left`, an RTL grid `right`,
  * each from the containing block's own edge.
  *
- * @param {EditorListPlacementInput} input What the placement reads, with the list's current size.
+ * @param {EditorListPlacementInput} input What the placement reads, with the list's rendered size
+ * read after any cap of its height was applied.
  * @param {object} sides The sides the list opens on.
  * @param {boolean} sides.flipsVertically Whether it opens above the cell.
  * @param {boolean} sides.flipsHorizontally Whether it opens toward the inline start.
@@ -158,18 +160,47 @@ export function computeEditorListPosition(
 }
 
 /**
- * Caps the height of an editor's list at the room of the side it opens on.
+ * Caps the height of an editor's list at the room of the side it opens on
+ * (`HandsontableEditor#limitDropdownIfNeeded`).
  *
  * A `fixed` box adds no scrollable overflow, so what hangs past its containing block cannot be
  * reached by scrolling the page: an uncapped list keeps its last rows off screen. The list never
- * gets shorter than `minHeight` (one row), so it cannot collapse to a sliver that hides every
- * choice; `computeEditorListPosition()` then lifts it until its bottom meets the viewport's.
+ * gets shorter than one row, so it cannot collapse to a sliver that hides every choice;
+ * `computeEditorListPosition()` then lifts it until its bottom meets the viewport's.
  *
  * @param {number} wantedHeight The height the list has with every row it wants to show.
  * @param {number} spaceAvailable The room on the side the list opens on.
- * @param {number} minHeight The height of one row; anything that is not a positive number counts as 1.
+ * @param {number} rowHeight The height of one row; `0` counts as 1px.
  * @returns {number} The height to give the list.
  */
-export function capEditorListHeight(wantedHeight: number, spaceAvailable: number, minHeight: number): number {
-  return Math.max(Math.min(wantedHeight, spaceAvailable), minHeight > 0 ? minHeight : 1);
+export function capEditorListHeight(wantedHeight: number, spaceAvailable: number, rowHeight: number): number {
+  return Math.max(Math.min(wantedHeight, spaceAvailable), rowHeight || 1);
+}
+
+/**
+ * Caps the height of a list of choices to whole rows (`AutocompleteEditor#limitDropdownIfNeeded`,
+ * which the autocomplete and dropdown editors use in place of `capEditorListHeight()`).
+ *
+ * A list that fits keeps the height it wants. One that does not shows whole rows only and stops one
+ * row short of the room, because the rendered rows carry a border the row height does not count;
+ * it never shows less than one row. Without a row height nothing can be worked out, and the list
+ * keeps the height it has.
+ *
+ * @param {number} wantedHeight The height the list has with every choice it wants to show.
+ * @param {number} spaceAvailable The room on the side the list opens on.
+ * @param {number} rowHeight The height of one row.
+ * @returns {number|null} The height to give the list, or `null` to leave it as it is.
+ */
+export function capEditorListHeightToRows(
+  wantedHeight: number, spaceAvailable: number, rowHeight: number
+): number | null {
+  if (wantedHeight <= spaceAvailable) {
+    return wantedHeight;
+  }
+
+  if (rowHeight === 0) {
+    return null;
+  }
+
+  return Math.max(Math.ceil(spaceAvailable / rowHeight) - 1, 1) * rowHeight;
 }

@@ -1,5 +1,6 @@
 import {
   capEditorListHeight,
+  capEditorListHeightToRows,
   computeEditorListPosition,
   decideEditorListSides,
   type EditorListPlacementInput,
@@ -8,8 +9,9 @@ import { computeWindowScrollInlineMetrics } from '../geometry';
 
 /**
  * A 100 by 30px cell at (300, 200) in a 1000 by 600px viewport, in a grid whose root starts at the
- * viewport's left edge, with a 200 by 150px list. The holder is the cell's box. Each case changes
- * what it measures.
+ * viewport's left edge, with a 200 by 150px list. The holder is the cell's box moved 1px up and 1px
+ * toward the left and 1px larger each way, as the editor's holder is on a real cell, so a function
+ * that reads the wrong one of the two gives a different number. Each case changes what it measures.
  *
  * @param {object} [overrides] Fields to replace.
  * @returns {EditorListPlacementInput}
@@ -17,7 +19,7 @@ import { computeWindowScrollInlineMetrics } from '../geometry';
 function inputOf(overrides: Partial<EditorListPlacementInput> = {}): EditorListPlacementInput {
   return {
     cell: { top: 200, left: 300, width: 100, height: 30 },
-    holder: { top: 200, left: 300, width: 100, height: 30 },
+    holder: { top: 199, left: 299, width: 101, height: 31 },
     block: { top: 0, left: 0, width: 1000, height: 600 },
     viewportHeight: 600,
     direction: 'ltr',
@@ -41,7 +43,7 @@ describe('decideEditorListSides', () => {
 
   it('opens above when the list does not fit below and there is more room above', () => {
     const cell = { top: 480, left: 300, width: 100, height: 30 };
-    const sides = decideEditorListSides(inputOf({ cell, holder: cell }));
+    const sides = decideEditorListSides(inputOf({ cell }));
 
     // 90px below, 480px above.
     expect(sides.flipsVertically).toBe(true);
@@ -50,17 +52,26 @@ describe('decideEditorListSides', () => {
   });
 
   it('stays below when the room above is not larger than the room below plus the cell', () => {
-    // 64px viewport, the cell at 17 to 46: 17px above, 18px below.
-    const cell = { top: 17, left: 300, width: 100, height: 29 };
+    // 87px viewport, the cell at 40 to 69: 40px above, 18px below. Above has more room than below
+    // (40 > 18), but not more than below plus the cell (18 + 29 = 47).
+    const cell = { top: 40, left: 300, width: 100, height: 29 };
+    const sides = decideEditorListSides(inputOf({ cell, viewportHeight: 87 }));
 
-    expect(decideEditorListSides(inputOf({ cell, holder: cell, viewportHeight: 64 })).flipsVertically).toBe(false);
+    expect(sides.spaceAbove).toBe(40);
+    expect(sides.spaceBelow).toBe(18);
+    expect(sides.flipsVertically).toBe(false);
+
+    // One more pixel above than below plus the cell, and it opens above.
+    const higher = { top: 48, left: 300, width: 100, height: 29 };
+
+    expect(decideEditorListSides(inputOf({ cell: higher, viewportHeight: 95 })).flipsVertically).toBe(true);
   });
 
   it('stays below a list that fits, however much room there is above', () => {
     const cell = { top: 400, left: 300, width: 100, height: 30 };
 
     // 170px below is enough for 150px.
-    expect(decideEditorListSides(inputOf({ cell, holder: cell })).flipsVertically).toBe(false);
+    expect(decideEditorListSides(inputOf({ cell })).flipsVertically).toBe(false);
   });
 
   it('measures the vertical room in the visible part of a containing block that scrolls with the page', () => {
@@ -120,13 +131,15 @@ describe('computeEditorListPosition', () => {
   const sides = { flipsVertically: false, flipsHorizontally: false };
 
   it('writes the holder\'s bottom and its left edge in an LTR grid', () => {
-    expect(computeEditorListPosition(inputOf(), sides)).toEqual({ top: 230, inlineProperty: 'left', inlineValue: 300 });
+    // The holder ends at 230 and starts at 299.
+    expect(computeEditorListPosition(inputOf(), sides)).toEqual({ top: 230, inlineProperty: 'left', inlineValue: 299 });
   });
 
   it('writes the holder\'s top less the list\'s height when the list opens above', () => {
     const position = computeEditorListPosition(inputOf(), { ...sides, flipsVertically: true });
 
-    expect(position.top).toBe(50);
+    // The holder's top, 199, less 150.
+    expect(position.top).toBe(49);
   });
 
   it('writes `right` from the containing block\'s right edge in an RTL grid', () => {
@@ -140,7 +153,7 @@ describe('computeEditorListPosition', () => {
     const flipped = { ...sides, flipsHorizontally: true };
 
     // 200px list on a 100px cell: 100px back, on the physical side each direction writes.
-    expect(computeEditorListPosition(inputOf(), flipped).inlineValue).toBe(200);
+    expect(computeEditorListPosition(inputOf(), flipped).inlineValue).toBe(199);
     expect(computeEditorListPosition(inputOf({ direction: 'rtl' }), flipped).inlineValue).toBe(500);
   });
 
@@ -148,7 +161,7 @@ describe('computeEditorListPosition', () => {
     const block = { top: 40, left: 25, width: 900, height: 500 };
 
     expect(computeEditorListPosition(inputOf({ block }), sides))
-      .toEqual({ top: 190, inlineProperty: 'left', inlineValue: 275 });
+      .toEqual({ top: 190, inlineProperty: 'left', inlineValue: 274 });
     // The block ends at 925, the holder at 400.
     expect(computeEditorListPosition(inputOf({ block, direction: 'rtl' }), sides).inlineValue).toBe(525);
   });
@@ -195,8 +208,31 @@ describe('capEditorListHeight', () => {
     expect(capEditorListHeight(293, 18, 29)).toBe(29);
   });
 
-  it.each([0, -5, NaN])('falls back to 1px for a row height of %p', (rowHeight) => {
+  it.each([0, NaN])('falls back to 1px for a row height of %p', (rowHeight) => {
     expect(capEditorListHeight(293, 0, rowHeight)).toBe(1);
+  });
+});
+
+describe('capEditorListHeightToRows', () => {
+  it('keeps the height a list wants when it fits, also when it fits exactly', () => {
+    expect(capEditorListHeightToRows(116, 370, 29)).toBe(116);
+    expect(capEditorListHeightToRows(116, 116, 29)).toBe(116);
+  });
+
+  it('shows whole rows and stops one row short of the room', () => {
+    // 120px holds 4.1 rows of 29px: ceil gives 5, less one is 4 rows.
+    expect(capEditorListHeightToRows(293, 120, 29)).toBe(116);
+    // 116px holds exactly 4 rows: the last one is left out.
+    expect(capEditorListHeightToRows(293, 116, 29)).toBe(87);
+  });
+
+  it('never shows less than one row', () => {
+    expect(capEditorListHeightToRows(293, 18, 29)).toBe(29);
+    expect(capEditorListHeightToRows(293, 0, 29)).toBe(29);
+  });
+
+  it('leaves the list as it is without a row height', () => {
+    expect(capEditorListHeightToRows(293, 120, 0)).toBeNull();
   });
 });
 

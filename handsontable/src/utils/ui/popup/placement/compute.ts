@@ -1,4 +1,4 @@
-import { capHeightToViewport, clampLeftToViewport, clampTopToViewport } from './rules/overflow';
+import { clampLeftToViewport, clampTopToViewport } from './rules/overflow';
 import type {
   PageAbsolutePosition,
   ParentMenuInsets,
@@ -16,8 +16,10 @@ import type {
  *   one; then clamped to the viewport on both axes (`keepInViewport`).
  * - `below`: below and at the inline end of its point, with no flip; then clamped to the viewport
  *   on the vertical axis only (`scrollInViewport`, the Filters condition list).
+ * - `free`: below and at the inline end of its point, with no flip and no clamp (a menu whose owner
+ *   turns `keepInViewport` off).
  */
-export type MenuPlacementMode = 'fit' | 'below';
+export type MenuPlacementMode = 'fit' | 'below' | 'free';
 
 /**
  * Everything the menu placement reads.
@@ -27,9 +29,11 @@ export interface MenuPlacementInput {
   cursor: PlacementCursor;
   offsets: PlacementOffsets;
   /**
-   * The popup's natural size (`offsetWidth`, `offsetHeight`).
+   * The popup's size (`offsetWidth`, `offsetHeight`). `scrollHeight` is read only for a submenu
+   * placed above its parent row, as the positioner reads it there; it defaults to `height`, and
+   * differs from it by the container's own borders.
    */
-  popup: { width: number; height: number };
+  popup: { width: number; height: number; scrollHeight?: number };
   viewport: PlacementViewport;
   scroll: PlacementScroll;
   /**
@@ -44,10 +48,6 @@ export interface MenuPlacementInput {
    * Set for a submenu: it is moved by these insets of its parent menu and ignores `offsets`.
    */
   parentInsets?: ParentMenuInsets | null;
-  /**
-   * Whether the popup's holder is capped to the viewport's height and scrolls in itself.
-   */
-  capsHeight?: boolean;
 }
 
 /**
@@ -64,25 +64,25 @@ interface ReadCursor {
 }
 
 /**
- * Reads the cursor the way `Cursor` reads a literal: `parseInt()` of each coordinate, then the
- * window's scroll offset added.
+ * Reads the cursor the way `Cursor` does. A literal holds viewport coordinates: `parseInt()` of
+ * each, then the window's scroll offset added. An event holds page coordinates: `parseInt()` of
+ * each, and the scroll offset subtracted for the viewport ones. The two differ when the scroll
+ * offset has a fraction.
  *
  * @param {PlacementCursor} cursor The point and the size of its anchor.
  * @param {PlacementScroll} scroll The window's scroll offset.
  * @returns {ReadCursor}
  */
 function readCursor(cursor: PlacementCursor, scroll: PlacementScroll): ReadCursor {
-  const topRelative = Math.trunc(cursor.top);
-  const leftRelative = Math.trunc(cursor.left);
+  const top = Math.trunc(cursor.top);
+  const left = Math.trunc(cursor.left);
+  const size = { width: cursor.width ?? 0, height: cursor.height ?? 0 };
 
-  return {
-    top: topRelative + scroll.y,
-    left: leftRelative + scroll.x,
-    topRelative,
-    leftRelative,
-    width: cursor.width ?? 0,
-    height: cursor.height ?? 0,
-  };
+  if (cursor.coordinates === 'page') {
+    return { top, left, topRelative: top - scroll.y, leftRelative: left - scroll.x, ...size };
+  }
+
+  return { top: top + scroll.y, left: left + scroll.x, topRelative: top, leftRelative: left, ...size };
 }
 
 /**
@@ -108,17 +108,17 @@ function topBelow(cursor: ReadCursor, input: MenuPlacementInput): number {
  *
  * @param {ReadCursor} cursor The read cursor.
  * @param {MenuPlacementInput} input The placement input.
- * @param {number} height The menu's height.
  * @returns {number}
  */
-function topAbove(cursor: ReadCursor, input: MenuPlacementInput, height: number): number {
-  const { parentInsets, offsets } = input;
+function topAbove(cursor: ReadCursor, input: MenuPlacementInput): number {
+  const { parentInsets, offsets, popup } = input;
 
   if (parentInsets) {
-    return cursor.top + cursor.height - height + parentInsets.paddingTop + parentInsets.borderTop;
+    return cursor.top + cursor.height - (popup.scrollHeight ?? popup.height) +
+      parentInsets.paddingTop + parentInsets.borderTop;
   }
 
-  return offsets.above + cursor.top - height;
+  return offsets.above + cursor.top - popup.height;
 }
 
 /**
@@ -183,19 +183,20 @@ function pickInlineSide(cursor: ReadCursor, input: MenuPlacementInput, width: nu
 export function computeMenuPosition(input: MenuPlacementInput): PageAbsolutePosition {
   const { viewport, scroll } = input;
   const cursor = readCursor(input.cursor, scroll);
-  const width = input.popup.width;
-  const height = input.capsHeight ? capHeightToViewport(input.popup.height, viewport.clientHeight) : input.popup.height;
+  const { width, height } = input.popup;
 
-  if (input.mode === 'below') {
+  if (input.mode !== 'fit') {
+    const top = topBelow(cursor, input);
+
     return {
-      top: clampTopToViewport(topBelow(cursor, input), height, scroll.y, viewport.clientHeight),
+      top: input.mode === 'below' ? clampTopToViewport(top, height, scroll.y, viewport.clientHeight) : top,
       left: leftOnRight(cursor, input),
     };
   }
 
   const fitsBelow = cursor.topRelative + height <= viewport.innerHeight;
   const fitsAbove = cursor.topRelative >= height;
-  const top = !fitsBelow && fitsAbove ? topAbove(cursor, input, height) : topBelow(cursor, input);
+  const top = !fitsBelow && fitsAbove ? topAbove(cursor, input) : topBelow(cursor, input);
   const left = pickInlineSide(cursor, input, width) === 'right' ?
     leftOnRight(cursor, input) : leftOnLeft(cursor, input, width);
 

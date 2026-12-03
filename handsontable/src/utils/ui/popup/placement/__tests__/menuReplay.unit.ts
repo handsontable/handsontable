@@ -6,13 +6,14 @@ import type { PlacementDirection, PlacementRect } from '../types';
 /**
  * Replays the placement fixtures of the menus (`tests/placement-fixtures/<theme>/<popup>.json`,
  * recorded from today's `Positioner`) through `computeMenuPosition()`. Each scenario holds what the
- * placement read and the `top` and `left` it wrote; the engine must write the same, within 1px, in
- * every layout, at every spot, and on every theme.
+ * placement read and the `top` and `left` it wrote; the engine must write exactly the same in every
+ * layout, at every spot, and on every theme.
  */
 
 const FIXTURES = path.resolve(__dirname, '../../../../../../../tests/placement-fixtures');
 const THEMES = ['main', 'horizon', 'classic'];
-const TOLERANCE = 1;
+// The recorded values are whole pixels and so are the computed ones: any difference is a defect.
+const TOLERANCE = 0;
 
 interface Scenario {
   id: string;
@@ -37,7 +38,7 @@ interface Scenario {
 const VERTICAL_ONLY = new Set(['context-menu-keyboard']);
 
 type InputBuilder = (reads: Scenario['reads']) => Pick<MenuPlacementInput, 'mode' | 'cursor' | 'offsets'> &
-  Partial<Pick<MenuPlacementInput, 'parentInsets' | 'capsHeight'>>;
+  Partial<Pick<MenuPlacementInput, 'parentInsets'>>;
 
 const NO_OFFSETS = { above: 0, below: 0, left: 0, right: 0 };
 
@@ -46,7 +47,7 @@ const NO_OFFSETS = { above: 0, below: 0, left: 0, right: 0 };
  * owner does today. The comments name the code each line mirrors.
  */
 const SURFACES: Record<string, InputBuilder> = {
-  // `ContextMenu` from a `contextmenu` event: the pointer, page coordinates truncated.
+  // `ContextMenu` from a pointer: the fixture records the pointer in viewport coordinates.
   'context-menu': ({ anchor }) => ({
     mode: 'fit',
     cursor: { top: anchor.top, left: anchor.left },
@@ -84,7 +85,6 @@ const SURFACES: Record<string, InputBuilder> = {
       height: anchor.height,
     },
     offsets: NO_OFFSETS,
-    capsHeight: true,
   }),
 };
 

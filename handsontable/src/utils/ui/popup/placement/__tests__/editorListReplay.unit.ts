@@ -12,13 +12,14 @@ import type { PlacementDirection, PlacementRect } from '../types';
  * Replays the placement fixtures of the editor lists (`tests/placement-fixtures/<theme>/<popup>.json`,
  * recorded from today's `HandsontableEditor`) through the engine. Each scenario holds what the
  * placement read and the `top`, and the `left` or `right`, it wrote; the engine must decide the same
- * sides and write the same values, within 1px, in every layout, at every spot, and on every theme.
+ * sides and write exactly the same values in every layout, at every spot, and on every theme.
  *
  * The editor decides the sides with the height the list has when it opens (`reads.popupSize`), then
- * caps the height to the room of the chosen side and writes the position with the capped height.
- * The cap of the autocomplete and dropdown lists trims to whole rows of the sub-grid, and the
- * fixture does not record what that reads (the row height, the borders), so the replay takes the
- * capped height from the recorded box (`result.rect`). Only the `cramped` spot caps the list.
+ * caps the height to the room of the chosen side and writes the position with the height the list
+ * has after that, read again from the list. The fixture does not record what the cap reads (the row
+ * height), and the rendered box is taller than the height the cap writes (its borders), so the
+ * replay takes that height from the recorded box (`result.rect`). The cap itself is therefore not
+ * replayed; `editorList.unit.ts` covers it. Only the `cramped` spot caps the list.
  */
 
 const FIXTURES = path.resolve(__dirname, '../../../../../../../tests/placement-fixtures');
@@ -27,7 +28,8 @@ const SURFACES = [
   'autocomplete-list', 'autocomplete-list-holder-end', 'autocomplete-list-last-column',
   'dropdown-list', 'dropdown-list-holder-end', 'dropdown-list-last-column',
 ];
-const TOLERANCE = 1;
+// The recorded values are whole pixels and so are the computed ones: any difference is a defect.
+const TOLERANCE = 0;
 
 interface Scenario {
   id: string;

@@ -33,13 +33,19 @@ export interface PlacementScroll {
 export type PlacementDirection = 'ltr' | 'rtl';
 
 /**
- * The point a page-absolute popup is placed against, as its owner hands it over: viewport
- * coordinates, and the size of the anchor the point stands for. The menus read these values the way
- * `Cursor` reads a literal: the coordinates are truncated to whole pixels first.
+ * The point a page-absolute popup is placed against, as its owner hands it over, and the size of
+ * the anchor the point stands for. The coordinates are truncated to whole pixels first, as `Cursor`
+ * does with `parseInt()`.
  */
 export interface PlacementCursor {
   top: number;
   left: number;
+  /**
+   * What `top` and `left` are measured in. `viewport` (the default) is a literal the owner built
+   * from a box. `page` is a pointer event's `pageY` and `pageX`, with `width` and `height` the
+   * `clientWidth` and `clientHeight` of the event's target.
+   */
+  coordinates?: 'viewport' | 'page';
   /**
    * The width the fit test adds to the room the popup needs on the inline end, and the width a
    * submenu moves past.
@@ -53,7 +59,9 @@ export interface PlacementCursor {
 
 /**
  * The offsets a menu owner sets on the positioner, in pixels. `left` is subtracted from the room on
- * the inline start only when the menu is placed there; the fit test does not read it.
+ * the inline start only when the menu is placed there; the fit test does not read it. The owner
+ * passes all four on every call: the positioner keeps an offset between two opens, so an owner that
+ * sets only two of them for one way of opening still places with the other two it set before.
  */
 export interface PlacementOffsets {
   above: number;
@@ -64,7 +72,8 @@ export interface PlacementOffsets {
 
 /**
  * The insets of a parent menu that a submenu is moved by: the top padding and border of the parent
- * menu's `.ht_master`, and the inline borders of its `.htCore`.
+ * menu's `.ht_master`, and the inline borders of its `.htCore`. Whole pixels: the owner reads each
+ * computed value through `parseInt()`, as the positioner does.
  */
 export interface ParentMenuInsets {
   paddingTop: number;

@@ -48,16 +48,3 @@ export function clampLeftToViewport(
 ): number {
   return clampIntoRange(left, scrollX, scrollX + clientWidth - width, !isDocumentRtl);
 }
-
-/**
- * The height of a popup whose holder is capped to the viewport (`Menu#capHeightToViewport`): its
- * natural height, or the viewport's height when it is taller. The cap subtracts the popup's own
- * chrome from the holder, so the capped box is exactly as tall as the viewport.
- *
- * @param {number} naturalHeight The popup's height without the cap.
- * @param {number} clientHeight The viewport's height without a horizontal scrollbar.
- * @returns {number} The height the popup is placed with.
- */
-export function capHeightToViewport(naturalHeight: number, clientHeight: number): number {
-  return clientHeight > 0 ? Math.min(naturalHeight, clientHeight) : naturalHeight;
-}
