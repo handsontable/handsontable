@@ -241,9 +241,11 @@ export function createListbox(options: ListboxOptions): Listbox {
     }
   };
 
-  const render = () => {
-    all = getOptions();
-
+  /**
+   * Draws the options it holds: all of them, or the range the windowing gives once the row height
+   * is known.
+   */
+  const layOut = () => {
     if (!isWindowed()) {
       setLength(element, 'max-height', 0);
       draw({ first: 0, last: all.length - 1 });
@@ -269,11 +271,17 @@ export function createListbox(options: ListboxOptions): Listbox {
     draw(windowing.getRange());
   };
 
+  const render = () => {
+    all = getOptions();
+    layOut();
+  };
+
   // A list rendered while hidden and shown without another `render()` has no row height yet. Its
-  // first scroll is the first moment it can be measured.
+  // first scroll is the first moment it can be measured. The options are not read again: the owner
+  // may compute them, and scroll events come in bursts.
   const removeScrollListener = eventManager.addEventListener(element, 'scroll', () => {
     if (isWindowed() && rowHeight <= 0) {
-      render();
+      layOut();
     }
   });
 

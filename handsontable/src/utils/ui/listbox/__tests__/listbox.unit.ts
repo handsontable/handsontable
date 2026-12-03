@@ -350,8 +350,12 @@ describe('createListbox', () => {
     });
 
     it('windows on the first scroll of a list that was shown without another render', () => {
-      const { listbox } = listboxOf(manyOptions(2000), { visibleRows: 5 });
+      const all = manyOptions(2000);
+      const getOptions = jest.fn(() => all);
+      const { listbox } = listboxOf(all, { visibleRows: 5, getOptions });
       const { element } = listbox;
+
+      getOptions.mockClear();
 
       // Still hidden: a scroll event must not draw every option, not even for a moment.
       const createElement = jest.spyOn(document, 'createElement');
@@ -369,6 +373,8 @@ describe('createListbox', () => {
       expect(element.children.length).toBe(15);
       expect(element.children[0].textContent).toBe('o15');
       expect(element.style.maxHeight).toBe('100px');
+      // A scroll never asks the owner for the options again.
+      expect(getOptions).not.toHaveBeenCalled();
     });
 
     it('draws a full viewport of rows when it renders hidden with a row height it measured before', () => {
