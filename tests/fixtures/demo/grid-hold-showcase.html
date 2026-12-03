@@ -52,16 +52,15 @@
       return value === undefined ? allowed[fallback] : value;
     };
 
-    window.htTheme = htSetting('theme', { main: 'main', horizon: 'horizon', classic: 'classic' }, 'main');
+    window.htTheme = 'main';
     document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
     window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
     if (!window.htBundle) {
       throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
     }
-    window.htSchemeParam = htSetting('scheme', { auto: 'auto', light: 'light', dark: 'dark' }, 'auto');
-    window.htDark = window.htSchemeParam === 'dark' ||
-      (window.htSchemeParam === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    document.documentElement.dataset.scheme = window.htDark ? 'dark' : 'light';
+    window.htSchemeParam = 'dark';
+    window.htDark = true;
+    document.documentElement.dataset.scheme = 'dark';
     window.htRows = htSetting('rows', { '1000': 1000, '12000': 12000, '100000': 100000 }, '100000');
     window.htFormulas = htSetting('formulas', { on: true, off: false }, 'off');
     window.htChain = htSetting('chain', { off: false, on: true }, 'off');
@@ -602,14 +601,12 @@
     </p>
     <nav class="settings" aria-label="Page settings">
       <span class="group" data-setting="rows"><span class="label">Rows</span></span>
-      <span class="group" data-setting="theme"><span class="label">Theme</span></span>
-      <span class="group" data-setting="scheme"><span class="label">Scheme</span></span>
       <span class="group" data-setting="formulas"><span class="label">Formulas</span></span>
       <span class="group" data-setting="chain"><span class="label">Chain column</span></span>
       <span class="group" data-setting="headers"><span class="label">Row headers</span></span>
     </nav>
     <p class="settings-help" data-testid="settings-help">
-      Rows, theme, and scheme change in place, on the grid's own hold. Formulas, chain column, and row headers build
+      A new row count applies in place, on the grid's own hold. Formulas, chain column, and row headers build
       the grid again; the page shows its own indicator over the grid for that, not a hold.
     </p>
     <p class="settings-status" data-testid="settings-status" role="status" aria-live="polite" data-page-status>
@@ -1608,8 +1605,6 @@
 
     const SETTINGS = {
       rows: [['1000', '1,000'], ['12000', '12,000'], ['100000', '100,000']],
-      theme: [['main', 'main'], ['horizon', 'horizon'], ['classic', 'classic']],
-      scheme: [['auto', 'auto'], ['light', 'light'], ['dark', 'dark']],
       formulas: [['on', 'on'], ['off', 'off']],
       chain: [['off', 'off'], ['on', 'on']],
       headers: [['on', 'on'], ['off', 'off']],
