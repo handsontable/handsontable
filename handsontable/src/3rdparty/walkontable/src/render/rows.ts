@@ -733,7 +733,10 @@ export class RowsRenderer extends BaseRenderer {
    * are removed. In a table that mirrors the master's held rows (the inline-start clone) the husk
    * keeps its row headers: the master's own row headers are hidden, so a reader takes the header of
    * a master row from the clone's row at the same position, and that needs a row header for every
-   * row element of the master.
+   * row element of the master. The order views the cell and row header renderers keep for the row
+   * are dropped with the cells: each lists the cells of the row's last render, so the removed cells
+   * would stay in memory for as long as the husk does. The row that comes back gets new views, which
+   * count the children the row still holds.
    *
    * @param {HeldRows} held The rows of the hold.
    * @param {number} index The index of the row in the held rows.
@@ -745,6 +748,9 @@ export class RowsRenderer extends BaseRenderer {
     if (TR.style.height !== '') {
       held.pins.set(TR, TR.style.height);
     }
+
+    this.table.cells?.orderViews.delete(TR);
+    this.table.rowHeaders?.orderViews.delete(TR);
 
     if (keptCells === 0) {
       TR.textContent = '';

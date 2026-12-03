@@ -11,6 +11,8 @@ interface TableState {
   holdsRows: boolean;
   maxHuskRows: number;
   heldRowsMirror: HeldRowsMirror | null;
+  cellViews: WeakMap<object, object>;
+  rowHeaderViews: WeakMap<object, object>;
 }
 
 interface HeldTable {
@@ -46,9 +48,19 @@ function createTable(overlay: string, columns: number): HeldTable {
   document.body.appendChild(table);
 
   const renderer = new RowsRenderer(rootNode);
-  const state: TableState = { offset: 0, size: 0, holdsRows: false, maxHuskRows: Infinity, heldRowsMirror: null };
+  const state: TableState = {
+    offset: 0,
+    size: 0,
+    holdsRows: false,
+    maxHuskRows: Infinity,
+    heldRowsMirror: null,
+    cellViews: new WeakMap(),
+    rowHeaderViews: new WeakMap(),
+  };
 
   renderer.setTable({
+    cells: { orderViews: state.cellViews },
+    rowHeaders: { orderViews: state.rowHeaderViews },
     rootDocument: document,
     activeOverlayName: overlay,
     rowHeadersCount: 1,
@@ -173,6 +185,27 @@ describe('a table that mirrors the row hold of the master table', () => {
     expect(header!.tagName).toBe('TH');
     expect(header!.textContent).toBe('5');
     expect(clone.rowOf(4).style.height).toBe(`${ROW_HEIGHT}px`);
+  });
+
+  it('should drop the order views of a row the band left, so the removed cells are not kept in memory', () => {
+    drawBoth(master, clone, 0, 10);
+
+    const tables = [master, clone].map(table => ({
+      views: [table.state.cellViews, table.state.rowHeaderViews],
+      husked: table.rowOf(4),
+      filled: table.rowOf(9),
+    }));
+
+    tables.forEach(({ views, husked, filled }) => views.forEach((map) => {
+      map.set(husked, {});
+      map.set(filled, {});
+    }));
+    drawBoth(master, clone, 8, 10);
+
+    tables.forEach(({ views, husked, filled }) => views.forEach((map) => {
+      expect(map.has(husked)).toBe(false);
+      expect(map.has(filled)).toBe(true);
+    }));
   });
 
   it('should hold the row header of a master row at the ordinal of that row among the row headers', () => {

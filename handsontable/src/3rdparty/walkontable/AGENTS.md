@@ -2821,6 +2821,21 @@ Rules:
   cells in the band the filled rows are repainted on every step (`keepsFilledRows` is off), as on develop.
 - **Paint skipping is a pure function.** `isRowPaintSkipped(table, visibleRowIndex)` reads the kept-rows
   window `#holdRows` writes; `CellsRenderer` and `RowHeadersRenderer` must both ask it for the same row.
+- **A husk keeps no reference to the cells it lost.** `CellsRenderer#orderViews` and
+  `RowHeadersRenderer#orderViews` are `WeakMap`s keyed by the `tr`, and each view lists the cells of the row's
+  last render (`OrderView#collectedNodes`). A husk is a live `tr`, so its views kept every removed cell
+  reachable: 24 detached nodes per husk (10 `td` and their text, plus the master's hidden row header) and four
+  view objects, 151,581 DOM nodes at 5,000 husks where the document holds 31,701. `#huskRow` deletes both
+  entries; the band that comes back gets new views, and `OrderView#start()` counts the children the row still
+  holds. Anything else keyed by a held `tr` (a map, a list, a closure) must not hold its cells either. Do not
+  read the renderer's RSS for this: on macOS it differed by more than 60 MB between two equal runs. Read the DOM node count
+  (`Performance.getMetrics`), the process footprint, and `allocated_objects_size` of `blink_gc` in a
+  memory-infra dump. After the fix the live Blink heap at 5,000 husks is 39 MB (63 MB before, 33 MB for a
+  static table of the same shape, 3.6 MB on develop). The footprint is still 201 MB against 86 MB on develop
+  when the hold grows by 20 rows per frame, because every band step creates the cells of the entering rows and
+  drops the cells of the leaving ones (develop reuses them), and the collector does not run between the steps:
+  the Blink heap holds 150 MB of free lists. With a collection every 5 steps the same hold ends at 115 MB.
+  After the release the node count, the JS heap and the live Blink heap equal develop's.
 
 While a table holds husks, its spreader offset is written as the `top`/`left` insets, not as a transform
 (`setSpreaderInsetMode` in `overlay/spreaderOffset.ts`, called by the top, bottom and inline-start overlays
