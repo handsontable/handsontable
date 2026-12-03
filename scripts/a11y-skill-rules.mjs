@@ -25,6 +25,7 @@ import path from 'node:path';
 import { EVIDENCE_CHECKS, WCAG_CRITERIA } from '../tests/lib/a11y-evidence.mjs';
 import { SITE_CHECKS, siteCheckId } from '../tests/lib/a11y-site-checks.mjs';
 import { AXE_SCAN_CHECK, DOCS_SCAN_CHECK, WEBSITE_SCAN_CHECK } from '../tests/lib/a11y-issues.mjs';
+import { taskIdsIn } from '../.github/scripts/lib/a11y-learn.mjs';
 
 export const SKILL_DIR = '.claude/skills/handsontable-a11y';
 export const RULES_FILE = `${SKILL_DIR}/rules.json`;
@@ -127,8 +128,8 @@ const CLASS_ID = /^C\d{2}$/;
 const CLUSTER_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TAG = /\[(C\d{2}(?:, C\d{2})*)\]/g;
-// The catalog's own test for a task id in text (`TASK_ID_IN_TEXT` of tests/lib/a11y-issues.mjs), and a date.
-const TASK_ID_IN_TEXT = /\b[A-Z][A-Z0-9]*-\d+\b/;
+// A task id is what the learning routine calls one (`taskIdsIn()`): one pattern and one list of names shaped like a
+// task id that are none (`UTF-8`, `SHA-256`, `ISO-8601`), so the routine's guard and this check never disagree.
 const DATE_IN_TEXT = /\b\d{4}-\d{2}-\d{2}\b/;
 const WHY = 'a rule says what to do and why';
 
@@ -780,7 +781,7 @@ export function pointerProblems(pointers, skill, docs) {
  * @returns {{taskId: string|undefined, date: string|undefined}} What it holds.
  */
 function recordsIn(line) {
-  return { taskId: line.match(TASK_ID_IN_TEXT)?.[0], date: line.match(DATE_IN_TEXT)?.[0] };
+  return { taskId: taskIdsIn(line)[0], date: line.match(DATE_IN_TEXT)?.[0] };
 }
 
 /**

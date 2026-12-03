@@ -273,6 +273,12 @@ test('the skill, its class table and the not-preventable reasons hold rules, not
   assertPlanted((inputs) => {
     inputs.classesDoc += 'Seen on 2026-11-17.\n';
   }, new RegExp(`${escapeRegExp(CLASSES_FILE)}:\\d+ holds a date \\(2026-11-17\\)`));
+  // A name shaped like a task id that is none passes, as it does in the learning routine's guard (`taskIdsIn()`).
+  const names = plantedProblems((inputs) => {
+    inputs.skill += 'Text is UTF-8, hashed with SHA-256, dated in ISO-8601.\n';
+  });
+
+  assert.ok(!names.some(problem => problem.includes('names a task id')), names.join('\n'));
 
   for (const expected of [/notPreventable \d+, "reason" names a task id \(DEV-1234\)/,
     /notPreventable \d+, "reason" holds a date \(2026-11-17\)/]) {

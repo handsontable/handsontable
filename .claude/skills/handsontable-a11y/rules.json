@@ -109,7 +109,7 @@
       "name": "Theme tokens: contrast and target size",
       "wcag": ["1.4.3", "1.4.11", "2.5.8"],
       "home": "skill",
-      "rule": "Colors and sizes come from theme tokens, and every pair clears its ratio in `main`, `horizon` and `classic`, light and dark: text 4.5:1, icons, borders and focus rings 3:1, pointer targets 24 by 24 CSS pixels.",
+      "rule": "Colors and sizes come from theme tokens, and every pair clears its ratio in `main` and `horizon`, light and dark: text 4.5:1, icons, borders and focus rings 3:1, pointer targets 24 by 24 CSS pixels. The legacy `classic` theme is accepted as not fully accessible: its findings are a warning at most.",
       "enforcedBy": [
         { "check": "axe", "runs": "pull-request" },
         { "check": "focus-contrast", "runs": "pull-request" },

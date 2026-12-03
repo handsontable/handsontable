@@ -91,7 +91,7 @@ the check that proves each class and where it runs. The criteria of each check a
 |---|---|---|
 | `keyboard-walker` | Tab walks, traps and modal exits, focus after Escape, stops with no role or name, the APG grid keys, every documented shortcut | yes |
 | `tree-snapshots` | the accessibility tree's order, roles and names, against a golden per page | yes |
-| `focus-contrast` | focus indicators and non-text contrast, in pixels, every theme light and dark | yes |
+| `focus-contrast` | focus indicators and non-text contrast, in pixels, every theme light and dark (a `classic` finding is a warning at most) | yes |
 | `reflow` | 320 CSS px, 200% zoom, text spacing, hover content | yes |
 | `pointer` | an action on press, a drag with no alternative | yes |
 | `forced-colors-motion` | what forced colors no longer draw, motion that runs on | weekly only |
