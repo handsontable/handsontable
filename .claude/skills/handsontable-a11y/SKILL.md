@@ -49,8 +49,8 @@ Each rule ends with its defect classes (`references/classes.md`: criteria, check
   focus is a live region, never a `tabindex` stop. Decorative icons carry `aria-hidden="true"`. [C03]
 - **Roles and attributes through `src/helpers/a11y.ts`**, written with `setAttribute(element,
   [A11Y_MENU(), A11Y_LABEL(name)])`; a missing attribute gets a helper there, not a string literal.
-  `ariaTags: false` turns off the ARIA and the `tabindex="-1"` written with it, so a new attribute
-  follows the same check; no behavior reads an `aria-*` one. [C02]
+  Where a surface writes its ARIA only while `ariaTags` is on (the grid, the menus), a new attribute
+  there follows that check, and no new behavior reads an `aria-*` attribute or depends on one. [C02]
 - **Required structure holds.** A role has the parents and children the ARIA spec requires (a `menuitem`
   in a `menu`, an `option` in a `listbox`); a widget role drawn with table markup puts
   `role="presentation"` on the `table`, `tbody` and `tr` between. One role per interactive element, none
@@ -61,7 +61,7 @@ Each rule ends with its defect classes (`references/classes.md`: criteria, check
   the copies assistive technology does not read, and a structural change updates the tree golden. [C01]
 - **A state a class draws is exposed too** (invalid, read only, commented, merged, a link in a cell), as
   an ARIA attribute or hidden text, or a screen reader reads a plain cell. A slider or splitter has
-  `aria-valuetext` that reads the value as drawn: digits, or an i18n phrase with its plural forms. [C13]
+  `aria-valuetext` as drawn: digits, a phrase only where `pluralize` can give its plural forms. [C13]
 - **Every pointer action has a keyboard path** (2.1.1), and a drag also has a single-pointer alternative
   that needs no dragging (2.5.7); a keyboard path alone does not meet 2.5.7. Keys register in a shortcut
   context (`hot.getShortcutManager().getContext('grid')`, or the surface's own), never as a raw `keydown`

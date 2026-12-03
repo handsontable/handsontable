@@ -195,7 +195,7 @@
     {
       "id": "formula-help-panel-focus-stop",
       "title": "The formula builder's function help panel takes the focus as a div with no role, and Tab does not leave it",
-      "defectClass": "C06",
+      "defectClass": "C03",
       "tracker": "DEV-4007",
       "match": [
         { "source": "checks", "checks": ["axe-discovery"], "rules": ["focus-order-semantics"], "where": ["hfe-fn-help__body"] },
@@ -512,7 +512,7 @@
     {
       "id": "voiceover-webkit-tab-out-of-grid",
       "title": "VoiceOver with WebKit does not follow the focus when Tab leaves the grid for a link after it (the license notice's links, the Powered by badge): it says nothing or reads the link focused before, and its reading cursor stays in the grid, so reading on reads cells, not the notice",
-      "defectClass": "C04",
+      "defectClass": "C01",
       "tracker": "DEV-4014",
       "match": [
         { "source": "reader", "checks": ["vo-webkit"], "kinds": ["token-missing"], "pages": ["license-bar", "license-missing-features", "license-powered-by"] }

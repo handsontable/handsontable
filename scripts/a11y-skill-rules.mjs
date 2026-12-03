@@ -64,11 +64,20 @@ export const POINTER_FILES = Object.freeze({
   '.claude/skills/creating-docs-examples/SKILL.md': 'docs',
   '.claude/skills/writing-docs-pages/SKILL.md': 'docs',
 });
+/**
+ * The section of `docs/AGENTS.md` that holds the rules of the `docs` home, which the docs skills point at by its title.
+ */
+export const DOCS_SECTION = 'Accessible pages';
+const DOCS_SECTION_HEADING = new RegExp(`^## [\\d.]+ ${DOCS_SECTION}$`, 'm');
+// A pointer may wrap a line anywhere, so every space in what it must say matches any run of whitespace.
 const POINTER_TARGETS = Object.freeze({
-  skill: { text: '`handsontable-a11y` skill', says: 'the `handsontable-a11y` skill' },
-  docs: { text: '`docs/AGENTS.md`, "Accessible pages"', says: '`docs/AGENTS.md`, "Accessible pages"' },
+  skill: { pattern: /`handsontable-a11y`\s+skill/, says: 'the `handsontable-a11y` skill' },
+  docs: {
+    pattern: new RegExp(`\`docs/AGENTS\\.md\`,\\s+"${DOCS_SECTION.replace(' ', '\\s+')}"`),
+    says: `\`docs/AGENTS.md\`, "${DOCS_SECTION}"`,
+  },
 });
-const QUOTED_RULE = /`handsontable-a11y` skill, "([^"]+)"/g;
+const QUOTED_RULE = /`handsontable-a11y`\s+skill,\s+"([^"]+)"/g;
 const RULE_LEAD = /^- \*\*([^*]+?)\.?\*\*/;
 // A list item that does not start with `- `: the build rules count and tag only those, so any other marker is refused.
 const OTHER_LIST_MARKER = /^(?:[*+]|\d+[.)]) /;
@@ -473,6 +482,39 @@ function tagProblems(bullets, classes) {
 }
 
 /**
+ * The lines of a rules section that are neither a rule (`- `), its continuation (indented text), nor blank. Such a line
+ * escapes the rule budget and the tag check, so it is refused: another list marker (`* `, `+ `, `1. `), a list item
+ * indented under a rule, a dash followed by a tab, or prose after the first rule. Prose before the first rule is the
+ * section's introduction and stays allowed.
+ *
+ * @param {string} text The markdown.
+ * @param {string} heading The section's heading line.
+ * @returns {string[]} The problems.
+ */
+function strayRuleLineProblems(text, heading) {
+  const lines = text.split('\n');
+  const start = lines.findIndex(line => line.trim() === heading);
+  const end = lines.findIndex((line, index) => index > start && /^#{1,2} /.test(line));
+  const section = lines.slice(start + 1, end === -1 ? undefined : end);
+  const firstRule = section.findIndex(line => line.startsWith('- '));
+  const problems = [];
+
+  section.forEach((line, index) => {
+    const trimmed = line.trimStart();
+    const isListItem = /^-\s/.test(trimmed) || OTHER_LIST_MARKER.test(trimmed);
+
+    if (line.trim() === '' || line.startsWith('- ') || (line !== trimmed && !isListItem)
+      || (index < firstRule && !isListItem)) {
+      return;
+    }
+    problems.push(`${SKILL_FILE}: the line "${line.trim().slice(0, 60)}…" in "${heading}" is not a rule the budget `
+      + 'and the tags count: write every build rule as "- " at the start of the line, and indent its continuation');
+  });
+
+  return problems;
+}
+
+/**
  * Why `SKILL.md` breaks its budget or its tags: too many lines, too many build rules, or the tags of `tagProblems()`.
  *
  * @param {string} skill The text of `SKILL.md`.
@@ -483,15 +525,6 @@ export function skillProblems(skill, classes) {
   const problems = [];
   const lines = lineCount(skill);
   const bullets = sectionBullets(skill, '## Build rules');
-  const sectionLines = skill.split('\n');
-  const start = sectionLines.findIndex(line => line.trim() === '## Build rules');
-  const end = sectionLines.findIndex((line, index) => index > start && /^#{1,2} /.test(line));
-
-  sectionLines.slice(start + 1, end === -1 ? undefined : end).filter(line => OTHER_LIST_MARKER.test(line))
-    .forEach((line) => {
-      problems.push(`${SKILL_FILE}: the build rule "${line.slice(0, 60)}…" starts with another list marker: write `
-        + 'every build rule as "- ", which the budget and the tags count');
-    });
 
   if (lines > BUDGET.skillLines) {
     problems.push(`${SKILL_FILE} has ${lines} lines, over the budget of ${BUDGET.skillLines}: shorten a rule, or move `
@@ -500,6 +533,8 @@ export function skillProblems(skill, classes) {
   if (bullets === null) {
     return [...problems, `${SKILL_FILE} has no "## Build rules" section`];
   }
+  problems.push(...strayRuleLineProblems(skill, '## Build rules'));
+
   if (bullets.length > BUDGET.buildRules) {
     problems.push(`${SKILL_FILE} has ${bullets.length} build rules, over the budget of ${BUDGET.buildRules}: a rule `
       + 'broken twice becomes a check, and its prose shrinks to a pointer');
@@ -702,25 +737,32 @@ export function catalogReferenceProblems(catalog, classes, notPreventable) {
 }
 
 /**
- * Why a pointer line no longer points: a pointer file that names neither the skill nor the docs section it should, or
- * a quoted build rule `SKILL.md` does not have.
+ * Why a pointer line no longer points: a pointer file that names neither the skill nor the docs section it should, a
+ * quoted build rule `SKILL.md` does not have, or a docs section `docs/AGENTS.md` no longer has under that title.
  *
  * @param {Record<string, string>} pointers The text of each pointer file, by path.
  * @param {string} skill The text of `SKILL.md`.
+ * @param {string} docs The text of `docs/AGENTS.md`.
  * @returns {string[]} The problems.
  */
-export function pointerProblems(pointers, skill) {
+export function pointerProblems(pointers, skill, docs) {
   const leads = (sectionBullets(skill, '## Build rules') ?? [])
     .map(bullet => bullet.match(RULE_LEAD)?.[1]).filter(Boolean);
   const problems = [];
 
+  if (!DOCS_SECTION_HEADING.test(docs ?? '')) {
+    problems.push(`${HOME_FILES.docs} has no "## <number> ${DOCS_SECTION}" section, which the docs skills point at by `
+      + 'that title: keep the title, or change every pointer with it');
+  }
   for (const [file, target] of Object.entries(POINTER_FILES)) {
     const text = pointers[file] ?? '';
 
-    if (!text.includes(POINTER_TARGETS[target].text)) {
+    if (!POINTER_TARGETS[target].pattern.test(text)) {
       problems.push(`${file} does not point at ${POINTER_TARGETS[target].says}: keep its one pointer line`);
     }
-    for (const [, quoted] of text.matchAll(QUOTED_RULE)) {
+    for (const [, raw] of text.matchAll(QUOTED_RULE)) {
+      const quoted = raw.replace(/\s+/g, ' ');
+
       if (!leads.includes(quoted)) {
         problems.push(`${file} quotes the build rule "${quoted}", which ${SKILL_FILE} does not have: quote a rule's `
           + 'bold lead as it reads');
@@ -729,6 +771,16 @@ export function pointerProblems(pointers, skill) {
   }
 
   return problems;
+}
+
+/**
+ * The records in one line of text: the first task id and the first date it holds.
+ *
+ * @param {string} line The line.
+ * @returns {{taskId: string|undefined, date: string|undefined}} What it holds.
+ */
+function recordsIn(line) {
+  return { taskId: line.match(TASK_ID_IN_TEXT)?.[0], date: line.match(DATE_IN_TEXT)?.[0] };
 }
 
 /**
@@ -741,12 +793,30 @@ export function pointerProblems(pointers, skill) {
  */
 export function recordInTextProblems(text, file) {
   return text.split('\n').flatMap((line, index) => {
-    const taskId = line.match(TASK_ID_IN_TEXT)?.[0];
-    const date = line.match(DATE_IN_TEXT)?.[0];
+    const { taskId, date } = recordsIn(line);
 
     return [
       ...(taskId ? [`${file}:${index + 1} names a task id (${taskId}): ${WHY}`] : []),
       ...(date ? [`${file}:${index + 1} holds a date (${date}): ${WHY}`] : []),
+    ];
+  });
+}
+
+/**
+ * Why a `notPreventable` reason holds a record rather than a reason: a task id or a date, as in the skill's own text.
+ * The cluster names the finding, and the pull request that adds the entry says when and for which task.
+ *
+ * @param {unknown} notPreventable The `notPreventable` list of `rules.json`.
+ * @returns {string[]} The problems.
+ */
+export function reasonRecordProblems(notPreventable) {
+  return (Array.isArray(notPreventable) ? notPreventable : []).flatMap((entry, index) => {
+    const { taskId, date } = recordsIn(typeof entry?.reason === 'string' ? entry.reason.replace(/\s+/g, ' ') : '');
+    const where = `${RULES_FILE}: notPreventable ${index + 1}, "reason"`;
+
+    return [
+      ...(taskId ? [`${where} names a task id (${taskId}): ${WHY}`] : []),
+      ...(date ? [`${where} holds a date (${date}): ${WHY}`] : []),
     ];
   });
 }
@@ -776,7 +846,8 @@ export function collectSkillProblems({ rules, skill, classesDoc, homes, catalog,
     ...classesDocProblems(classesDoc, classes),
     ...catalogProblems(catalog, classes),
     ...catalogReferenceProblems(catalog, classes, rules?.notPreventable),
-    ...pointerProblems(pointers ?? {}, skill),
+    ...pointerProblems(pointers ?? {}, skill, homes?.docs),
+    ...reasonRecordProblems(rules?.notPreventable),
     ...recordInTextProblems(skill, SKILL_FILE),
     ...recordInTextProblems(classesDoc, CLASSES_FILE),
   ];

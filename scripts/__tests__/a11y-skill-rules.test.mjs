@@ -6,21 +6,44 @@ import { repoRoot } from '../../.github/scripts/lib/repo-root.mjs';
 import { EVIDENCE_CHECKS } from '../../tests/lib/a11y-evidence.mjs';
 import { SITE_CHECK_KINDS } from '../../tests/lib/a11y-site-checks.mjs';
 import {
-  BUDGET, CLASSES_FILE, HOME_FILES, POINTER_FILES, SITE_FINDING_KINDS, SKILL_FILE, classRow, classTags,
+  BUDGET, CLASSES_FILE, DOCS_SECTION, HOME_FILES, POINTER_FILES, SITE_FINDING_KINDS, SKILL_FILE, classRow, classTags,
   collectSkillProblems, knownChecks, lineCount, readSkillInputs, sectionBullets,
 } from '../a11y-skill-rules.mjs';
 
 // The accessibility skill binds its rules to defect classes (`.claude/skills/handsontable-a11y/rules.json`), and every
-// cluster of the findings catalog names one (`defectClass` in tests/a11y/issues.json). This test keeps the places
-// that name a class or point at a rule in step, and keeps SKILL.md within its budget, so the learning routine and a person editing by hand
-// meet the same gate: the committed tree first, then one planted failure per rule on a copy of the real inputs, so a
-// check that stops firing fails here rather than passing everything.
+// cluster of the findings catalog names one (`defectClass` in tests/a11y/issues.json). This test keeps the places that
+// name a class or point at a rule in step, and keeps SKILL.md within its budget, so the learning routine and a person
+// editing by hand meet the same gate: the committed tree first, then one planted failure per rule on a copy of the real
+// inputs, so a check that stops firing fails here rather than passing everything.
+//
+// The learning routine writes strikes, `notPreventable` entries and `defectClass` values, and edits the rules, so no
+// plant here may lean on what the files hold today: a plant adds what it needs (a strike, a check), and finds its
+// target in the inputs (the class that owns a cluster, the first tag of the build rules, a quoted rule).
 
 const committed = () => structuredClone(readSkillInputs(repoRoot()));
 const classOf = (inputs, id) => inputs.rules.classes.find(entry => entry.id === id);
+const clusterOf = (inputs, id) => inputs.catalog.clusters.find(entry => entry.id === id);
+const ownerOf = (inputs, id) => clusterOf(inputs, id).defectClass;
+const skillClassIds = inputs => inputs.rules.classes.filter(entry => entry.home === 'skill').map(entry => entry.id);
 // A file path goes into a RegExp as literal text: every metacharacter is escaped, the backslash included, so a
 // Windows separator or a dot in a name cannot widen what the pattern matches.
 const escapeRegExp = text => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+const BUILD_RULES = '## Build rules';
+const TAG = / \[C\d{2}(?:, C\d{2})*\]/;
+
+/**
+ * Runs the checks on a copy of the committed inputs after a change.
+ *
+ * @param {(inputs: object) => void} plant Changes the copy.
+ * @returns {string[]} The problems.
+ */
+function plantedProblems(plant) {
+  const inputs = committed();
+
+  plant(inputs);
+
+  return collectSkillProblems(inputs);
+}
 
 /**
  * Runs the checks on a copy of the committed inputs after a change, and asserts that a problem names what was planted.
@@ -29,14 +52,45 @@ const escapeRegExp = text => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
  * @param {RegExp} expected What one of the problems must say.
  */
 function assertPlanted(plant, expected) {
-  const inputs = committed();
-
-  plant(inputs);
-
-  const problems = collectSkillProblems(inputs);
+  const problems = plantedProblems(plant);
 
   assert.ok(problems.some(problem => expected.test(problem)),
     `expected a problem matching ${expected}; got:\n${problems.join('\n')}`);
+}
+
+/**
+ * Adds lines at the end of the build rules, before the heading that follows them, whatever it is.
+ *
+ * @param {string} skill The text of `SKILL.md`.
+ * @param {string} text The lines to add.
+ * @returns {string} The new text.
+ */
+function addToBuildRules(skill, text) {
+  const lines = skill.split('\n');
+  const start = lines.findIndex(line => line.trim() === BUILD_RULES);
+  const end = lines.findIndex((line, index) => index > start && /^#{1,2} /.test(line));
+
+  lines.splice(end, 0, ...text.split('\n'), '');
+
+  return lines.join('\n');
+}
+
+/**
+ * A pointer file that quotes a build rule by its lead, and the lead it quotes.
+ *
+ * @param {object} inputs The inputs.
+ * @returns {{file: string, lead: string}} The first such quote.
+ */
+function quotedRule(inputs) {
+  for (const [file, text] of Object.entries(inputs.pointers)) {
+    const match = text.match(/`handsontable-a11y`\s+skill,\s+"([^"]+)"/);
+
+    if (match) {
+      return { file, lead: match[1].replace(/\s+/g, ' ') };
+    }
+  }
+
+  throw new Error('no pointer file quotes a build rule');
 }
 
 test('the committed skill, its class table, rules.json, the home files and the catalog agree', () => {
@@ -49,7 +103,7 @@ test('the committed skill, its class table, rules.json, the home files and the c
 
 test('SKILL.md stays within its line budget and its build-rule budget, and rules.json cannot raise either', () => {
   const { skill } = committed();
-  const rules = sectionBullets(skill, '## Build rules');
+  const rules = sectionBullets(skill, BUILD_RULES);
 
   assert.ok(lineCount(skill) <= BUDGET.skillLines && rules.length > 0 && rules.length <= BUDGET.buildRules,
     `the committed SKILL.md: ${lineCount(skill)} lines, ${rules.length} build rules`);
@@ -59,20 +113,36 @@ test('SKILL.md stays within its line budget and its build-rule budget, and rules
   assertPlanted((inputs) => {
     inputs.skill += 'filler\n'.repeat(BUDGET.skillLines);
   }, /SKILL\.md has \d+ lines, over the budget of 120/);
-  // One more tagged rule than the budget, at the end of the section.
+  // More tagged rules than the budget, at the end of the section.
   assertPlanted((inputs) => {
-    const extra = Array.from({ length: BUDGET.buildRules }, (_, index) => `- **Rule ${index}.** Planted. [C03]`)
-      .join('\n');
+    const [tag] = skillClassIds(inputs);
+    const extra = Array.from({ length: BUDGET.buildRules + 1 }, (_, index) => `- **Rule ${index}.** Planted. [${tag}]`);
 
-    inputs.skill = inputs.skill.replace('\n## Fixing a finding', `${extra}\n\n## Fixing a finding`);
+    inputs.skill = addToBuildRules(inputs.skill, extra.join('\n'));
   }, /SKILL\.md has \d+ build rules, over the budget of 20/);
 
-  // A rule written with another list marker would escape the budget and the tags, so the marker itself is refused.
-  for (const rule of ['* Untagged star rule.', '+ Untagged plus rule.', '1. Untagged numbered rule.']) {
+  // A line the rule count cannot see would escape the budget and the tags, so it is refused: another list marker, a
+  // list item indented under a rule, a dash and a tab, and prose after the rules.
+  for (const line of ['* Star rule.', '+ Plus rule.', '1. Numbered rule.', '  - Nested rule.', '-\tTabbed rule.',
+    'Prose after the rules.']) {
     assertPlanted((inputs) => {
-      inputs.skill = inputs.skill.replace('\n## Fixing a finding', `${rule}\n\n## Fixing a finding`);
-    }, new RegExp(`the build rule "${escapeRegExp(rule)}…" starts with another list marker`));
+      inputs.skill = addToBuildRules(inputs.skill, line);
+    }, new RegExp(`the line "${escapeRegExp(line.trim().slice(0, 60))}…" in "## Build rules" is not a rule`));
   }
+
+  // The section's own introduction, before the first rule, stays allowed: the committed tree has one.
+  const intro = skill.split(`${BUILD_RULES}\n`)[1].split('\n- ')[0].trim();
+
+  assert.ok(intro.length > 0, 'the committed build rules open with an introduction');
+
+  // Without the section, the one problem is the missing section: no list item elsewhere reads as a stray rule.
+  const missing = plantedProblems((inputs) => {
+    inputs.skill = 'An introduction.\n* A list item outside any section.\n';
+  });
+
+  assert.ok(missing.some(problem => problem.includes('has no "## Build rules" section')), missing.join('\n'));
+  assert.ok(!missing.some(problem => problem.includes('is not a rule')), missing.join('\n'));
+
   // The routine may edit rules.json, never this test's module: a raised budget there is refused.
   assertPlanted((inputs) => {
     inputs.rules.budget.skillLines = 200;
@@ -106,16 +176,16 @@ test('every enforcing check is a known check id, and runs where the class says i
     'the registry has a check in the short suite and one outside it');
 
   assertPlanted((inputs) => {
-    classOf(inputs, 'C09').enforcedBy[0].check = 'pointr';
-  }, /class C09, enforcedBy 1 names "pointr", which is not a known check/);
+    classOf(inputs, 'C09').enforcedBy.push({ check: 'pointr', runs: 'weekly' });
+  }, /class C09, enforcedBy \d+ names "pointr", which is not a known check/);
   // A check of the short suite reports on the pull request: a class that calls it weekly sends a fix to the audit.
   assertPlanted((inputs) => {
-    classOf(inputs, 'C09').enforcedBy[0].runs = 'weekly';
-  }, /class C09, enforcedBy 1: "pointer" runs pull-request, not "weekly"/);
+    classOf(inputs, 'C09').enforcedBy.push({ check: 'pointer', runs: 'weekly' });
+  }, /class C09, enforcedBy \d+: "pointer" runs pull-request, not "weekly"/);
   // A check outside the short suite runs in the weekly audit only: a class that says the pull request misleads a fix.
   assertPlanted((inputs) => {
-    classOf(inputs, 'C11').enforcedBy[0].runs = 'pull-request';
-  }, /class C11, enforcedBy 1: "forced-colors-motion" runs weekly or none, not "pull-request"/);
+    classOf(inputs, 'C11').enforcedBy.push({ check: 'forced-colors-motion', runs: 'pull-request' });
+  }, /class C11, enforcedBy \d+: "forced-colors-motion" runs weekly or none, not "pull-request"/);
   assertPlanted((inputs) => {
     classOf(inputs, 'C09').enforcedBy.push({ check: 'none', runs: 'none' });
   }, /class C09: "none" says no check enforces the rule, so it stands alone/);
@@ -146,51 +216,72 @@ test('classes.md and rules.json list the same classes, row for row', () => {
 });
 
 test('every catalog cluster names a class rules.json lists, and a record-only one only when it is not a defect', () => {
-  const cluster = (inputs, id) => inputs.catalog.clusters.find(entry => entry.id === id);
+  const { catalog } = committed();
+  const defect = catalog.clusters.find(entry => entry.notDefect === undefined).id;
+  const notDefect = catalog.clusters.find(entry => entry.notDefect !== undefined).id;
 
   assertPlanted((inputs) => {
-    delete cluster(inputs, 'menu-semantics').defectClass;
-  }, /cluster "menu-semantics" has no "defectClass"/);
+    delete clusterOf(inputs, defect).defectClass;
+  }, new RegExp(`cluster "${defect}" has no "defectClass"`));
   assertPlanted((inputs) => {
-    cluster(inputs, 'menu-semantics').defectClass = 'C99';
-  }, /cluster "menu-semantics" names the class "C99", which .*rules\.json does not list/);
+    clusterOf(inputs, defect).defectClass = 'C99';
+  }, new RegExp(`cluster "${defect}" names the class "C99", which .*rules\\.json does not list`));
   assertPlanted((inputs) => {
-    cluster(inputs, 'reader-golden-drift').defectClass = 'C02';
-  }, /cluster "reader-golden-drift" is not a defect \(notDefect\), so its class is a record-only one, not C02/);
+    clusterOf(inputs, notDefect).defectClass = 'C02';
+  }, new RegExp(`cluster "${notDefect}" is not a defect \\(notDefect\\), so its class is a record-only one, not C02`));
   assertPlanted((inputs) => {
-    cluster(inputs, 'menu-semantics').defectClass = 'C16';
-  }, /cluster "menu-semantics" names the record-only class C16, which is for a cluster with notDefect/);
+    clusterOf(inputs, defect).defectClass = 'C16';
+  }, new RegExp(`cluster "${defect}" names the record-only class C16, which is for a cluster with notDefect`));
 });
 
 test('every build rule names its classes, and every class names the file that holds its rule', () => {
-  const { skill } = committed();
+  const { skill, rules } = committed();
+  const [firstRule] = sectionBullets(skill, BUILD_RULES);
+  const firstTag = firstRule.match(TAG)[0];
+  const docsClass = rules.classes.find(entry => entry.home === 'docs').id;
 
   assert.deepEqual(classTags('Acts on release. [C06, C09] and [C03]'), ['C06', 'C09', 'C03']);
-  assert.ok(sectionBullets(skill, '## Build rules').every(rule => classTags(rule).length > 0));
+  assert.ok(sectionBullets(skill, BUILD_RULES).every(rule => classTags(rule).length > 0));
   assert.deepEqual(Object.keys(HOME_FILES), ['skill', 'docs']);
 
   assertPlanted((inputs) => {
-    inputs.skill = inputs.skill.replace('`aria-hidden="true"`. [C03]', '`aria-hidden="true"`.');
-  }, /the build rule "\*\*Native element first.*names no class/);
+    inputs.skill = inputs.skill.replace(firstTag, '');
+  }, new RegExp(`the build rule "${escapeRegExp(firstRule.slice(2, 60))}…" names no class`));
   assertPlanted((inputs) => {
-    inputs.skill = inputs.skill.replace('the exception. [C09]', 'the exception. [C14]');
-  }, /the build rule "\*\*A control acts on release.*names C14, which is not a class whose home is the skill/);
-  // C11 is tagged by one rule only: untagging it leaves the class without a rule in the skill.
+    inputs.skill = inputs.skill.replace(firstTag, ` [${docsClass}]`);
+  }, new RegExp(`names ${docsClass}, which is not a class whose home is the skill`));
+  // A class of the skill taken out of every tag is left without a rule in the skill.
   assertPlanted((inputs) => {
-    inputs.skill = inputs.skill.replace('(1.4.1). [C11]', '(1.4.1). [C08]');
-  }, /no build rule names C11, a class whose home is the skill/);
+    const [dropped, other] = skillClassIds(inputs);
+    const tags = new RegExp(TAG.source, 'g');
+
+    inputs.skill = inputs.skill.replace(tags, (tag) => {
+      const kept = classTags(tag).filter(id => id !== dropped);
+
+      return ` [${(kept.length > 0 ? kept : [other]).join(', ')}]`;
+    });
+  }, new RegExp(`no build rule names ${skillClassIds(committed())[0]}, a class whose home is the skill`));
   assertPlanted((inputs) => {
-    inputs.homes.docs = inputs.homes.docs.replace('[C14]', '');
-  }, /docs\/AGENTS\.md does not name C14, a class whose home is "docs"/);
+    inputs.homes.docs = inputs.homes.docs.replaceAll(`[${docsClass}]`, '');
+  }, new RegExp(`docs/AGENTS\\.md does not name ${docsClass}, a class whose home is "docs"`));
 });
 
-test('the skill and its class table hold rules, not records: no task id and no date', () => {
+test('the skill, its class table and the not-preventable reasons hold rules, not records: no task id, no date', () => {
   assertPlanted((inputs) => {
     inputs.skill += 'Fixed in DEV-1234.\n';
   }, new RegExp(`${escapeRegExp(SKILL_FILE)}:\\d+ names a task id \\(DEV-1234\\)`));
   assertPlanted((inputs) => {
     inputs.classesDoc += 'Seen on 2026-11-17.\n';
   }, new RegExp(`${escapeRegExp(CLASSES_FILE)}:\\d+ holds a date \\(2026-11-17\\)`));
+
+  for (const expected of [/notPreventable \d+, "reason" names a task id \(DEV-1234\)/,
+    /notPreventable \d+, "reason" holds a date \(2026-11-17\)/]) {
+    assertPlanted((inputs) => {
+      const cluster = inputs.catalog.clusters[0].id;
+
+      inputs.rules.notPreventable.push({ cluster, reason: 'See DEV-1234 on 2026-11-17.' });
+    }, expected);
+  }
 });
 
 test('rules.json keeps its shape: ids, homes, criteria, strikes and the not-preventable list', () => {
@@ -207,11 +298,13 @@ test('rules.json keeps its shape: ids, homes, criteria, strikes and the not-prev
     classOf(inputs, 'C09').name = 'Press | release';
   }, /class C09: "name" must say what the class is, with no pipe/);
   assertPlanted((inputs) => {
-    classOf(inputs, 'C09').strikes.push({ cluster: 'drag-and-press-activation', audit: '17 November', pullRequest: 1 });
-  }, /class C09, strike 1: "audit" must be the date of the audit that found it/);
+    const cluster = inputs.catalog.clusters.find(entry => entry.defectClass === 'C09').id;
+
+    classOf(inputs, 'C09').strikes.push({ cluster, audit: '17 November', pullRequest: 1 });
+  }, /class C09, strike \d+: "audit" must be the date of the audit that found it/);
   assertPlanted((inputs) => {
-    inputs.rules.notPreventable.push({ cluster: 'reader-silent-step' });
-  }, /notPreventable 1: "reason" must be why no rule can prevent it/);
+    inputs.rules.notPreventable.push({ cluster: inputs.catalog.clusters[0].id });
+  }, /notPreventable \d+: "reason" must be why no rule can prevent it/);
   assertPlanted((inputs) => {
     inputs.rules.classes.push({
       id: 'C18',
@@ -227,72 +320,106 @@ test('rules.json keeps its shape: ids, homes, criteria, strikes and the not-prev
 });
 
 test('the classes account for the catalog: every check a cluster is found by, and every cluster a record names', () => {
-  const cluster = (inputs, id) => inputs.catalog.clusters.find(entry => entry.id === id);
+  const start = committed();
+  const without = (inputs, owner, drop) => {
+    classOf(inputs, owner).enforcedBy = classOf(inputs, owner).enforcedBy.filter(item => !drop(item.check));
+  };
 
   // `grid-roles` is found by the grid's axe scan and by the docs and website scans of the pages that embed a grid.
+  const gridRoles = ownerOf(start, 'grid-roles');
+
   assertPlanted((inputs) => {
-    classOf(inputs, 'C02').enforcedBy = classOf(inputs, 'C02').enforcedBy.filter(item => item.check !== 'docs-axe');
-  }, /class C02: its cluster "grid-roles" is found by docs-axe, which its "enforcedBy" does not list/);
+    without(inputs, gridRoles, check => check === 'docs-axe');
+  }, new RegExp(`class ${gridRoles}: its cluster "grid-roles" is found by docs-axe, which its "enforcedBy" does not`));
+
   // A match that lists several checks is satisfied by any one of them, and the triage run counts for none.
+  const helpPanel = ownerOf(start, 'formula-help-panel-focus-stop');
+  const oneLeft = plantedProblems((inputs) => {
+    without(inputs, helpPanel, check => check === 'keyboard-walker');
+  });
+
+  assert.ok(!oneLeft.some(problem => problem.includes('"formula-help-panel-focus-stop"')), oneLeft.join('\n'));
   assertPlanted((inputs) => {
-    classOf(inputs, 'C06').enforcedBy = classOf(inputs, 'C06').enforcedBy
-      .filter(item => item.check !== 'keyboard-walker');
-  }, /class C06: its cluster "formula-help-panel-focus-stop" is found by tree-snapshots or keyboard-walker/);
+    without(inputs, helpPanel, check => check === 'keyboard-walker' || check === 'tree-snapshots');
+  }, new RegExp(`class ${helpPanel}: its cluster "formula-help-panel-focus-stop" is found by tree-snapshots or `
+    + 'keyboard-walker'));
+
+  // A strike names a cluster of the catalog, of its own class.
+  const menus = ownerOf(start, 'menu-semantics');
+  const elsewhere = skillClassIds(start).find(id => id !== menus);
+
   assertPlanted((inputs) => {
     classOf(inputs, 'C09').strikes.push({ cluster: 'no-such-cluster', audit: '2026-11-23', pullRequest: 1 });
-  }, /class C09, strike 1 names "no-such-cluster", which tests\/a11y\/issues\.json does not hold/);
+  }, /class C09, strike \d+ names "no-such-cluster", which tests\/a11y\/issues\.json does not hold/);
   assertPlanted((inputs) => {
-    classOf(inputs, 'C09').strikes.push({ cluster: 'menu-semantics', audit: '2026-11-23', pullRequest: 1 });
-  }, /class C09, strike 1 names "menu-semantics", a cluster of C02/);
+    classOf(inputs, elsewhere).strikes.push({ cluster: 'menu-semantics', audit: '2026-11-23', pullRequest: 1 });
+  }, new RegExp(`class ${elsewhere}, strike \\d+ names "menu-semantics", a cluster of ${menus}`));
   assertPlanted((inputs) => {
     inputs.rules.notPreventable.push({ cluster: 'no-such-cluster', reason: 'Planted.' });
-  }, /notPreventable 1 names "no-such-cluster", which tests\/a11y\/issues\.json does not hold/);
+  }, /notPreventable \d+ names "no-such-cluster", which tests\/a11y\/issues\.json does not hold/);
+
   // A site match that names its finding kinds and no check holds its class to the site check that writes them.
-  assertPlanted((inputs) => {
-    classOf(inputs, 'C08').enforcedBy = classOf(inputs, 'C08').enforcedBy
-      .filter(item => !item.check.endsWith('-focus-contrast'));
-  }, /class C08: its cluster "docs-focus-indicator-contrast" is found by docs-focus-contrast/);
-  assertPlanted((inputs) => {
-    classOf(inputs, 'C10').enforcedBy = classOf(inputs, 'C10').enforcedBy.filter(item => item.check !== 'docs-reflow');
-  }, /class C10: its cluster "docs-content-reflow" is found by docs-reflow/);
-  assertPlanted((inputs) => {
-    classOf(inputs, 'C15').enforcedBy = [{ check: 'none', runs: 'none' }];
-  }, /class C15: its cluster "website-newsletter-label" is found by website-forms/);
+  for (const [cluster, check] of [['docs-focus-indicator-contrast', 'docs-focus-contrast'],
+    ['docs-content-reflow', 'docs-reflow'], ['website-newsletter-label', 'website-forms']]) {
+    const owner = ownerOf(start, cluster);
+
+    assertPlanted((inputs) => {
+      without(inputs, owner, listed => listed === check);
+
+      if (classOf(inputs, owner).enforcedBy.length === 0) {
+        classOf(inputs, owner).enforcedBy = [{ check: 'none', runs: 'none' }];
+      }
+    }, new RegExp(`class ${owner}: its cluster "${cluster}" is found by ${check}`));
+  }
   // A finding kind the map does not know would let its cluster's class off, so the catalog may not name one.
   assertPlanted((inputs) => {
-    cluster(inputs, 'docs-heading-skips').match[0].kinds = ['heading-order-planted'];
+    clusterOf(inputs, 'docs-heading-skips').match[0].kinds = ['heading-order-planted'];
   }, /cluster "docs-heading-skips" matches the site finding kind "heading-order-planted", which SITE_FINDING_KINDS/);
+
   // A cluster moved to another class carries its checks' demands with it.
+  const target = start.rules.classes.find(entry => entry.home !== 'record-only'
+    && !entry.enforcedBy.some(item => item.check === 'pointer')).id;
+
   assertPlanted((inputs) => {
-    cluster(inputs, 'drag-and-press-activation').defectClass = 'C14';
-  }, /class C14: its cluster "drag-and-press-activation" is found by pointer/);
+    clusterOf(inputs, 'drag-and-press-activation').defectClass = target;
+  }, new RegExp(`class ${target}: its cluster "drag-and-press-activation" is found by pointer`));
 });
 
-test('every pointer line still points, and a build rule it quotes exists', () => {
-  const { pointers } = committed();
+test('every pointer line still points, a build rule it quotes exists, and so does the docs section', () => {
+  const start = committed();
+  const { file, lead } = quotedRule(start);
+  const name = escapeRegExp(file.split('/').slice(-2).join('/'));
 
   assert.equal(Object.keys(POINTER_FILES).length, 10, 'the pointer files: eight point at the skill, two at the docs');
-  assert.ok(Object.values(pointers).every(text => text.length > 0), 'read every pointer file');
+  assert.ok(Object.values(start.pointers).every(text => text.length > 0), 'read every pointer file');
 
   assertPlanted((inputs) => {
-    const file = '.claude/skills/react-wrapper-dev/SKILL.md';
-
-    inputs.pointers[file] = inputs.pointers[file].replace('"Only the user moves focus"', '"Never move the focus"');
-  }, /react-wrapper-dev\/SKILL\.md quotes the build rule "Never move the focus", which .*SKILL\.md does not have/);
+    inputs.pointers[file] = inputs.pointers[file].replace(`"${lead}"`, '"Never move the focus"');
+  }, new RegExp(`${name} quotes the build rule "Never move the focus", which .*SKILL\\.md does not have`));
   // A rule renamed in the skill orphans every quote of its old lead.
   assertPlanted((inputs) => {
-    inputs.skill = inputs.skill.replace('**Only the user moves focus.**', '**Focus moves only for the user.**');
-  }, /vue-wrapper-dev\/SKILL\.md quotes the build rule "Only the user moves focus"/);
-  assertPlanted((inputs) => {
-    const file = '.claude/skills/visual-testing/SKILL.md';
+    inputs.skill = inputs.skill.replace(`**${lead}`, '**A renamed rule');
+  }, new RegExp(`quotes the build rule "${escapeRegExp(lead)}"`));
+  // A quote wrapped onto the next line is read as one, and still names its rule.
+  const wrapped = plantedProblems((inputs) => {
+    inputs.pointers[file] = inputs.pointers[file].replace(/(`handsontable-a11y`) skill, "/, '$1\n  skill,\n  "');
+  });
 
-    inputs.pointers[file] = inputs.pointers[file].replaceAll('`handsontable-a11y` skill', 'accessibility skill');
+  assert.ok(!wrapped.some(problem => problem.includes(file)), wrapped.join('\n'));
+  assertPlanted((inputs) => {
+    const pointer = '.claude/skills/visual-testing/SKILL.md';
+
+    inputs.pointers[pointer] = inputs.pointers[pointer].replaceAll(/`handsontable-a11y`\s+skill/g, 'a11y skill');
   }, /visual-testing\/SKILL\.md does not point at the `handsontable-a11y` skill/);
   assertPlanted((inputs) => {
-    const file = '.claude/skills/writing-docs-pages/SKILL.md';
+    const pointer = '.claude/skills/writing-docs-pages/SKILL.md';
 
-    inputs.pointers[file] = inputs.pointers[file].replace('"Accessible pages"', '"Accessibility"');
+    inputs.pointers[pointer] = inputs.pointers[pointer].replace(/"Accessible\s+pages"/, '"Accessibility"');
   }, /writing-docs-pages\/SKILL\.md does not point at `docs\/AGENTS\.md`, "Accessible pages"/);
+  // The docs skills point at the section by its title, so a renamed section leaves them pointing at nothing.
+  assertPlanted((inputs) => {
+    inputs.homes.docs = inputs.homes.docs.replace(new RegExp(`^(## [\\d.]+) ${DOCS_SECTION}$`, 'm'), '$1 Page rules');
+  }, /docs\/AGENTS\.md has no "## <number> Accessible pages" section/);
 });
 
 test('every site finding kind maps to a site check whose spec can write it', () => {

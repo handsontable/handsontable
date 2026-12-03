@@ -177,7 +177,7 @@
       "name": "State or annotation not exposed",
       "wcag": ["1.3.1", "4.1.2"],
       "home": "skill",
-      "rule": "A state a class draws (invalid, read only, commented, merged, a link or a formula in a cell) is also an ARIA attribute or hidden text a screen reader gets. A slider or splitter has `aria-valuetext` that reads the value as drawn: digits, or an i18n phrase with its plural forms.",
+      "rule": "A state a class draws (invalid, read only, commented, merged, a link or a formula in a cell) is also an ARIA attribute or hidden text a screen reader gets. A slider or splitter has `aria-valuetext` as drawn: digits, and a phrase only where `pluralize` can give its plural forms.",
       "enforcedBy": [
         { "check": "tree-snapshots", "runs": "pull-request" },
         { "check": "readers", "runs": "weekly" },

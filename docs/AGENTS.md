@@ -1319,8 +1319,9 @@ focus contrast and forced colors checks read a 16-page sample of it (`DOCS_SAMPL
 are its only gate before that audit, and the only gate at all for what the audit does not read.
 The rule of page structure is class C14 of the accessibility skill's `references/classes.md` [C14]; the
 others are the grid's rules (the `handsontable-a11y` skill) as a page meets them. The site's own
-mechanics behind them are sections 2.23 to 2.28: the focus ring color, the scrolling blocks, the
-scroll padding under the header, the popups that give the focus back, and the reflow at 320 px.
+mechanics behind them are sections 2.23 to 2.25, 2.27 and 2.28: the focus ring color, the scrolling
+blocks, the scroll padding under the header, the popups that give the focus back, and the reflow at
+320 px.
 
 - **One title per page and framework.** The JavaScript, React, Angular and Vue variants of a page each
   get a title of their own, and a title holds the page's main heading.
