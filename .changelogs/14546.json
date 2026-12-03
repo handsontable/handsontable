@@ -1,6 +1,6 @@
 {
   "issuesOrigin": "private",
-  "title": "Fixed timed notifications closing while the keyboard focus is in the notification region.",
+  "title": "Fixed timed notifications closing while the focus is in the notification region, after **F6** or a click on a toast.",
   "type": "fixed",
   "issueOrPR": 14546,
   "breaking": false,
