@@ -49,6 +49,12 @@ const BUTTON_ICON_CLASS_NAME = 'ht-dropdown-menu-button-icon';
  */
 const HEADER_WITH_BUTTON_CLASS_NAME = 'has-header-button';
 const SHORTCUTS_GROUP = PLUGIN_KEY;
+/**
+ * The order index of the `afterOnCellMouseDown` listener that ends a button press. A plugin can still
+ * select in its own `afterOnCellMouseDown` (NestedHeaders selects the columns under a header there), so
+ * the press ends after every listener with the default order index.
+ */
+const PRESS_END_ORDER_INDEX = 1000;
 
 /**
  * The keys the plugin reads from the `dropdownMenu` object. `settingsSchema` lists them as the only keys
@@ -236,7 +242,7 @@ export class DropdownMenu extends BasePlugin {
 
     this.addHook('beforeOnCellMouseDown', this.#onBeforeOnCellMouseDown);
     this.addHook('afterSelection', this.#onAfterSelection);
-    this.addHook('afterOnCellMouseDown', this.#onAfterOnCellMouseDown);
+    this.addHook('afterOnCellMouseDown', this.#onAfterOnCellMouseDown, PRESS_END_ORDER_INDEX);
     this.addHook('beforeViewportScrollHorizontally', this.#onBeforeViewportScrollHorizontally);
     this.addHook('beforeDialogShow', () => this.close());
 

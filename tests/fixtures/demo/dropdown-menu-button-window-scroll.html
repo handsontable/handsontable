@@ -24,6 +24,10 @@
       throw new Error('Unknown ?dir= value: ' + JSON.stringify(htParams.get('dir')));
     }
     document.documentElement.dir = window.htDir;
+    window.htHeaders = ({ flat: 'flat', nested: 'nested' })[htParams.get('headers') ?? 'flat'];
+    if (!window.htHeaders) {
+      throw new Error('Unknown ?headers= value: ' + JSON.stringify(htParams.get('headers')));
+    }
   </script>
   <style>
     body { font-family: sans-serif; margin: 0; }
@@ -49,9 +53,17 @@
 
     // No `width` and no `height`, so the window scrolls the grid. No row headers: their clone is pinned
     // to the viewport's inline-start edge and would cover a column header cut there.
+    const columnCount = 20;
+    // With `?headers=nested`, a group row of two-column headers sits above the row the menu buttons are on.
+    const nestedHeaders = window.htHeaders === 'nested' ? [
+      Array.from({ length: columnCount / 2 }, (_, index) => ({ label: `Group ${index + 1}`, colspan: 2 })),
+      Array.from({ length: columnCount }, (_, index) => Handsontable.helper.spreadsheetColumnLabel(index)),
+    ] : undefined;
+
     window.hot = new Handsontable(container, {
-      data: Handsontable.helper.createSpreadsheetData(60, 20),
+      data: Handsontable.helper.createSpreadsheetData(60, columnCount),
       colHeaders: true,
+      nestedHeaders,
       colWidths: 120,
       dropdownMenu: true,
       layoutDirection: window.htDir,

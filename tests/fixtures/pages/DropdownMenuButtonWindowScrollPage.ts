@@ -46,12 +46,20 @@ export class DropdownMenuButtonWindowScrollPage {
   readonly theme: string;
   readonly bundle: string;
   readonly dir: 'ltr' | 'rtl';
+  readonly headers: 'flat' | 'nested';
 
-  constructor(page: Page, theme = 'main', bundle = 'umd', dir: 'ltr' | 'rtl' = 'ltr') {
+  constructor(
+    page: Page,
+    theme = 'main',
+    bundle = 'umd',
+    dir: 'ltr' | 'rtl' = 'ltr',
+    headers: 'flat' | 'nested' = 'flat',
+  ) {
     this.page = page;
     this.theme = theme;
     this.bundle = bundle;
     this.dir = dir;
+    this.headers = headers;
   }
 
   /**
@@ -60,7 +68,7 @@ export class DropdownMenuButtonWindowScrollPage {
   async goto(): Promise<void> {
     await this.page.goto(
       `/tests/fixtures/demo/dropdown-menu-button-window-scroll.html?theme=${this.theme}&bundle=${this.bundle}` +
-      `&dir=${this.dir}`
+      `&dir=${this.dir}&headers=${this.headers}`
     );
     await awaitBundle(this.page);
     await expect(this.page.locator('.ht_clone_top .changeType').first()).toBeVisible();
@@ -132,6 +140,33 @@ export class DropdownMenuButtonWindowScrollPage {
 
       return { x: rect.left + (rect.width / 2), y: rect.top + (rect.height / 2) };
     }, column);
+  }
+
+  /**
+   * Selects a cell through the API, without moving the page.
+   *
+   * @param {number} row The visual row index.
+   * @param {number} column The visual column index.
+   */
+  async selectCell(row: number, column: number): Promise<void> {
+    await this.page.evaluate(({ r, c }) => {
+      (window as any).hot.selectCell(r, c, r, c, false);
+    }, { r: row, c: column });
+  }
+
+  /**
+   * Makes the next press on the grid stop at `beforeOnCellMouseDown`, as an application listener that
+   * calls `Handsontable.dom.stopImmediatePropagation()` does: the grid then neither selects nor runs
+   * `afterOnCellMouseDown` for that press.
+   */
+  async stopNextPress(): Promise<void> {
+    await this.page.evaluate(() => {
+      const { hot, Handsontable } = window as any;
+
+      hot.addHookOnce('beforeOnCellMouseDown', (event: MouseEvent) => {
+        Handsontable.dom.stopImmediatePropagation(event);
+      });
+    });
   }
 
   /**

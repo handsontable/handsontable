@@ -53,7 +53,11 @@ cut is reachable: the column headers stick to the top of the viewport.
 
 - **`#isButtonClicked` covers the `mousedown` handling only.** `#onBeforeOnCellMouseDown` sets it for a press
   on the button and clears it for any other; `#onAfterOnCellMouseDown` clears it once the press's selection is
-  made. A drag that starts on the button therefore extends the selection and scrolls as usual. A
+  made. A drag that starts on the button therefore extends the selection and scrolls as usual.
+- **The clear runs last among the `afterOnCellMouseDown` listeners (`PRESS_END_ORDER_INDEX`).** The press's
+  selection is not always made before that hook: NestedHeaders selects the columns under a header in its own
+  `afterOnCellMouseDown`, and DropdownMenu (priority 230) registers before it, so a clear with the default order
+  index ran first and a window-cut header under a nested group still scrolled and missed the click. A
   `mouseup` listener on `rootDocument` (`#onDocumentMouseUp`, `registerEvents()`) and `disablePlugin()`
   clear it too, as a fallback for a press whose `afterOnCellMouseDown` never ran. Tied to
   `preventScrolling`, a flag left set would block the scroll of every later selection, keyboard included.
@@ -65,7 +69,8 @@ cut is reachable: the column headers stick to the top of the viewport.
   release through `armPressRelease()`, so they select nothing and never had this defect. DropdownMenu keeps its selecting `mousedown` because opening the menu selects the column.
 
 Pinned by `tests/e2e/dropdown-menu-button-window-scroll.spec.ts` (real pointer presses on a header cut at
-either edge, in both directions, the press released off the button, and the drag from the button).
+either edge, in both directions, with and without nested headers, the press released off the button, the drag
+from the button, and a press a `beforeOnCellMouseDown` listener stopped, which only the `mouseup` clear ends).
 
 ## Where to look next
 
