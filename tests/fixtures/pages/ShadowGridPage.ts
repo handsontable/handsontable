@@ -128,11 +128,6 @@ export class ShadowGridPage {
   }
 
   /**
-   * Swap `outsideClickDeselects` for a recording callback (fixture probe). The callback keeps
-   * the selection when the clicked element is the focus-mover button and records the test id
-   * of every element it receives.
-   */
-  /**
    * Turns the Notification plugin on and shows one toast that closes on its own after `duration` ms, with one action
    * and the close button (fixture probe).
    *
@@ -183,6 +178,11 @@ export class ShadowGridPage {
     });
   }
 
+  /**
+   * Swap `outsideClickDeselects` for a recording callback (fixture probe). The callback keeps
+   * the selection when the clicked element is the focus-mover button and records the test id
+   * of every element it receives.
+   */
   async armOutsideClickRecorder(): Promise<void> {
     await this.page.evaluate(() => (window as any).__hotProbe.armOutsideClickRecorder());
   }
