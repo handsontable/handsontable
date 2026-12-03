@@ -16,7 +16,8 @@ export interface ListboxOption extends Omit<ListItem, 'kind'> {
    */
   matches?: [number, number][];
   /**
-   * An option that cannot be chosen.
+   * An option that cannot be chosen. It can still become the current option, and says it is
+   * disabled.
    */
   disabled?: boolean;
 }
@@ -40,7 +41,9 @@ export interface ListboxOptions extends UiContext {
   getOptions(): ListboxOption[];
   /**
    * The number of options shown before the list scrolls. A longer list is windowed, and every
-   * drawn option carries `aria-setsize` and `aria-posinset` while `ariaTags` is on.
+   * drawn option carries `aria-setsize` and `aria-posinset` while `ariaTags` is on. The row height
+   * is measured from the first drawn option, so a list rendered while hidden draws its first rows
+   * only, until `render()` runs again with the list shown.
    */
   visibleRows?: number;
   /**
@@ -74,6 +77,11 @@ export interface Listbox {
    * the owner's `aria-activedescendant` at the option.
    */
   reveal(index: number): void;
+  /**
+   * Chooses the option: runs `onChoose` the way a click does. The owner's Enter shortcut calls it
+   * with the current option. A disabled option is never chosen.
+   */
+  choose(index: number): void;
   /**
    * Returns the id of the option's element, for `aria-activedescendant`.
    */
