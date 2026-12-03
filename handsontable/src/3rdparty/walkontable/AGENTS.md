@@ -2769,9 +2769,18 @@ Rules:
   header of a later row, and rows past the clone's row count none (VoiceOver spoke "14" for row 11 and
   nothing from row 14 on). `mirrorMasterRowHold()` (`table/drawCycle.ts`) therefore turns the hold on in the
   inline-start clone with the master's held rows as `TableRenderer#heldRowsMirror`: the clone husks the same
-  rows, a clone husk keeps its row headers (`#huskRow` removes only the cells after `rowHeadersCount`), the
-  clone trims to the master's rows (`planHeldRowsMirrorTrim()`), not to a cap of its own, and it keeps a husk
-  as `htPersistedRow` while the master keeps a persisted row during the hold (`#dropUnmirroredPersistedRow`).
+  rows, the clone trims to the master's rows (`planHeldRowsMirrorTrim()`), not to a cap of its own, and it
+  keeps a husk as `htPersistedRow` while the master keeps a persisted row during the hold
+  (`#dropUnmirroredPersistedRow`). **A clone husk is an empty `tr`, like a master husk**: the pairing needs
+  a row element at every ordinal, and a row header only where the master row holds cells. `#huskRow`
+  removes the `th` children too, and `RowHeadersRenderer` renders them back into the same `tr` when the
+  band (margin included) comes back, on the path every entering row takes. One husk is the exception: the
+  clone row of the row whose cells the master keeps for the focus (`HeldRowsMirror#keptRow`, from
+  `RowsRenderer#getRowKeptOutsideBand()`, a held row or the persisted row) keeps its row headers
+  (`#headerHusk`), and loses them once the master keeps that row no more (`#emptyUnmirroredHeaderHusk`). A
+  husk that kept its row headers cost five layout objects in place of one, and at 5,000 husks the clone's
+  header cells were most of a band step: task median 16.6 to 9.4 ms from row 20,000 and 16.2 to 9.3 ms from
+  row 0 (40,000 by 10, minified bundle, headless Chromium, 10-row steps; develop 4.7 ms).
   `InlineStartOverlay#syncOverlayOffset` moves the clone's spreader up by the clone's leading husks. Limits:
   outside a hold the master's persisted row still has no row in the clone (as before the husks), a master
   persisted row that exists when a hold starts gets none either, and a persisted row the master drops on

@@ -129,6 +129,7 @@ function drawBoth(master: HeldTable, clone: HeldTable, offset: number, size: num
     start: heldBand.start,
     count: heldBand.rows.length,
     persistedRow: master.renderer.getPersistedRow()?.sourceRow ?? null,
+    keptRow: master.renderer.getRowKeptOutsideBand(),
   };
   clone.draw(offset, size);
 }
@@ -156,28 +157,87 @@ describe('a table that mirrors the row hold of the master table', () => {
     }
   });
 
-  it('should keep the row header of a row the band left, and nothing else of it', () => {
+  it('should keep nothing but the row element of a row the band left', () => {
     drawBoth(master, clone, 0, 10);
     drawBoth(master, clone, 8, 10);
 
-    expect(master.rowOf(4).childElementCount).toBe(0);
-    expect(clone.rowOf(4).childElementCount).toBe(1);
-    expect(clone.rowOf(4).firstElementChild!.tagName).toBe('TH');
+    expect(master.rowOf(4).childNodes.length).toBe(0);
+    expect(clone.rowOf(4).childNodes.length).toBe(0);
     expect(clone.rowOf(4).style.height).toBe(`${ROW_HEIGHT}px`);
+    expect(clone.rowOf(4).classList.contains('htHeldRow')).toBe(true);
   });
 
-  it('should keep the same row header element when the band comes back to a row', () => {
+  it('should hold no row header in any row the master holds without cells', () => {
+    for (let offset = 0; offset <= 30; offset += 3) {
+      drawBoth(master, clone, offset, 10);
+
+      const masterRows = Array.from(master.rootNode.children);
+      const cloneRows = Array.from(clone.rootNode.children);
+
+      expect(cloneRows.map(tr => tr.childElementCount > 0)).toEqual(masterRows.map(tr => tr.childElementCount > 0));
+    }
+  });
+
+  it('should fill the same row element again when the band comes back to a row', () => {
     drawBoth(master, clone, 0, 10);
 
     const row = clone.rowOf(4);
-    const header = row.firstElementChild;
 
     drawBoth(master, clone, 8, 10);
     drawBoth(master, clone, 0, 10);
 
     expect(clone.rowOf(4)).toBe(row);
-    expect(row.firstElementChild).toBe(header);
+    expect(row.childElementCount).toBe(1);
+    expect(row.firstElementChild!.tagName).toBe('TH');
     expect(row.style.height).toBe('');
+    expect(row.classList.contains('htHeldRow')).toBe(false);
+  });
+
+  it('should keep the row header of the row whose cells the master keeps for the focus', () => {
+    drawBoth(master, clone, 0, 10);
+    (master.rowOf(2).lastElementChild as HTMLElement).focus();
+
+    const header = clone.rowOf(2).firstElementChild;
+
+    drawBoth(master, clone, 8, 10);
+
+    expect(master.rowOf(2).childElementCount).toBe(4);
+    expect(clone.rowOf(2).childElementCount).toBe(1);
+    expect(clone.rowOf(2).firstElementChild).toBe(header);
+    expect(clone.rowOf(2).style.height).toBe(`${ROW_HEIGHT}px`);
+    expect(clone.rowOf(1).childNodes.length).toBe(0);
+    expect(clone.rowOf(3).childNodes.length).toBe(0);
+  });
+
+  it('should remove that row header once the focus left the row in the master', () => {
+    drawBoth(master, clone, 0, 10);
+    (master.rowOf(2).lastElementChild as HTMLElement).focus();
+    drawBoth(master, clone, 8, 10);
+    (master.rowOf(12).lastElementChild as HTMLElement).focus();
+    drawBoth(master, clone, 9, 10);
+
+    expect(master.rowOf(2).childNodes.length).toBe(0);
+    expect(clone.rowOf(2).childNodes.length).toBe(0);
+    expect(clone.sources()).toEqual(master.sources());
+  });
+
+  it('should keep the kept row header when the band comes back to the focused row', () => {
+    drawBoth(master, clone, 0, 10);
+    (master.rowOf(2).lastElementChild as HTMLElement).focus();
+
+    const header = clone.rowOf(2).firstElementChild;
+
+    drawBoth(master, clone, 8, 10);
+    drawBoth(master, clone, 0, 10);
+
+    expect(clone.rowOf(2).firstElementChild).toBe(header);
+    expect(clone.rowOf(2).style.height).toBe('');
+
+    (master.rowOf(5).lastElementChild as HTMLElement).focus();
+    drawBoth(master, clone, 8, 10);
+
+    expect(clone.rowOf(2).childNodes.length).toBe(0);
+    expect(clone.rowOf(5).childElementCount).toBe(1);
   });
 
   it('should remove the rows the husk cap removed from the master', () => {

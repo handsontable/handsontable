@@ -749,9 +749,9 @@ function renderCellBand(
 /**
  * Makes the inline-start clone hold the rows the master holds. The master's own row headers are
  * hidden, so a screen reader takes the row header of a master cell from the row at the same position
- * in this clone: the clone needs one row element, with its row headers, for every row element of the
- * master, husks included. The clone renders after the master, so it reads what the master's render
- * of this draw decided.
+ * in this clone: the clone needs one row element for every row element of the master, husks
+ * included, and its row headers in every row whose master row holds cells. The clone renders after
+ * the master, so it reads what the master's render of this draw decided.
  *
  * @param {Table} table The inline-start clone table.
  */
@@ -769,6 +769,7 @@ function mirrorMasterRowHold(table: Table): void {
       start: masterHeldBand.start,
       count: masterHeldBand.rows.length,
       persistedRow: cloneSource.wtTable.tableRenderer.getPersistedRow()?.sourceRow ?? null,
+      keptRow: cloneSource.wtTable.tableRenderer.getRowKeptOutsideBand(),
     },
   );
 }

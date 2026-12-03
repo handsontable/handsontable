@@ -187,6 +187,16 @@ class Renderer {
   }
 
   /**
+   * Returns the source row of the row that keeps its cells outside the rendered band because it holds
+   * the focus (see `RowsRenderer#getRowKeptOutsideBand`).
+   *
+   * @returns {number | null}
+   */
+  getRowKeptOutsideBand(): number | null {
+    return this.renderer.rows?.getRowKeptOutsideBand() ?? null;
+  }
+
+  /**
    * Tells whether a row element keeps its cells outside the rendered band because it holds the focus
    * (see `RowsRenderer#isRowKeptOutsideBand`).
    *
