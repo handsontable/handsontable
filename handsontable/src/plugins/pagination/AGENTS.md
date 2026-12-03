@@ -314,6 +314,41 @@ DataProvider calls the internal `_resetDataProviderTotal()` (`@private`, not API
 
 The page and page size describe a view too. After a view change to a view that has no response yet, DataProvider calls the internal `_resetDataProviderPage()` (`@private`, a no-op while disabled), which puts `#currentPage` and `#pageSize` back on the configured `initialPage` and `pageSize` so the view's first fetch asks for those. It fires no page hook (`afterPageChange`/`afterPageSizeChange` would make DataProvider fetch at once with the query of the view that was left), and it recomputes the pages: `#setPageSizeValue()` replaces the strategy, and an uncalculated one reports 0 pages. The recompute clamps the page against the rows the grid holds before the response (none, so page 1 of 1), which is why it returns the configured `initialPage` and DataProvider puts that page into the query itself, the same split a plain grid's first fetch has (its query is derived before Pagination's `init` recompute clamps the pager). The response then brings the page, page size, and total in through `afterDataProviderFetch`.
 
+## The pager announces a page change, not a recompute
+
+`#computeAndApplyState()` runs on load, on every index cache update (a filter, a hidden row), on every render
+with `pageSize: 'auto'` (so on every edit), on a language change and on every `updatePlugin()` (any
+`updateSettings()` that carries `pagination`). It used to announce "Page X of Y" (assertive) every time, so a screen reader
+heard the page after actions that did not change it, and the announcer's 100 ms debounce let that message
+replace the one the grid had just announced. Now `#recordPageState()` compares the page and the page count
+(numbers, not the translated label, so a language change stays silent) with the pair stored in
+`#announcedPageState`, and the UI announces only when `updateState()` gets `announcePage: true`. Four rules:
+
+- **The pair lives in the plugin, not in `PaginationUI`.** `updatePlugin()` destroys the UI and builds a new one,
+  so a memory in the UI would start over on every update and miss a real change that arrives through settings
+  (a React app changing its `pageSize` prop). The pair survives `updatePlugin()` and is cleared on a real disable
+  (`!#isUpdatingPlugin`, the same split as `#appliedInitialPage`) and in `destroy()`.
+- **The first state after enable is recorded silently**, so the rows present when the plugin is enabled announce
+  nothing (the tree goldens of `pagination`, `select-editor` and `data-provider-sheets-bar` hold an empty live
+  region at rest). Data loaded later that changes the page count is a change, and announces once.
+- **With a DataProvider and no row total yet, the state is not recorded.** The pages are counted from the rows the
+  grid holds until the response brings the total, so that count is provisional: the load stays silent and the
+  response's state is recorded as the first one. While the total is known, a page turn announces once, on the
+  `setPage()`, and the response that confirms it adds nothing. `enablePlugin()` drops the total on every
+  `updatePlugin()` too, so a turn right after one is announced when its response lands, still once. A view change
+  drops the total (`_resetDataProviderTotal()`), so the states before the new view's response are skipped too,
+  and the response is compared with the pair the previous view left: one announcement when the page or the count
+  differs, none when they match. The sheets bar announces the switch in the same assertive region, so whichever
+  of the two is written last is the one read.
+- **With `pageSize: 'auto'`, a count taken before the first render is not recorded either.** An index cache
+  update at init (an initial `columnSorting` config) recomputes against a viewport nobody measured, and the
+  first render counts the pages again; recorded, the first count made the load announce on `horizon`. The test
+  is `!view._wt.drawn`, except in the recompute `#onAfterViewRender` makes: Walkontable fires
+  `afterViewRender` before it sets `drawn`, so that recompute is told apart by `#internalRenderCall`, which is
+  set right before it.
+
+Pinned by `tests/e2e/pagination-announcements.spec.ts` and the announcement cases in `__tests__/ui.unit.js`.
+
 ## Where to look next
 
 - The plugins it hard-conflicts with: `../nestedRows/AGENTS.md`, `../mergeCells/AGENTS.md`.

@@ -177,3 +177,60 @@ describe('PaginationUI without a custom container', () => {
     expect(wrapperElement.classList.contains('htPagination')).toBe(false);
   });
 });
+
+describe('PaginationUI#updateState() announcements', () => {
+  let rootElement;
+  let uiContainer;
+  let announcer;
+  let ui;
+
+  const state = {
+    currentPage: 2,
+    totalPages: 5,
+    firstVisibleRowIndex: 10,
+    lastVisibleRowIndex: 19,
+    totalRenderedRows: 50,
+    pageSizeList: [10, 20],
+    pageSize: 10,
+    autoPageSize: false,
+  };
+
+  beforeEach(() => {
+    rootElement = document.createElement('div');
+    uiContainer = document.createElement('div');
+    document.body.appendChild(rootElement);
+    document.body.appendChild(uiContainer);
+    announcer = jest.fn();
+
+    ui = new PaginationUI({
+      rootElement,
+      uiContainer,
+      isRtl: false,
+      themeName: 'ht-theme-main',
+      phraseTranslator: (key, args) => (args ? `${key} ${args.currentPage}/${args.totalPages}` : String(key)),
+      a11yAnnouncer: announcer,
+      syncIcon: stubSyncIcon,
+    });
+  });
+
+  afterEach(() => {
+    ui.destroy();
+    rootElement.remove();
+    uiContainer.remove();
+  });
+
+  it('should announce the page label when the plugin asks for it', () => {
+    ui.updateState({ ...state, announcePage: true });
+
+    expect(announcer).toHaveBeenCalledTimes(1);
+    expect(announcer.mock.calls[0][0]).toMatch(/ 2\/5$/);
+  });
+
+  it('should update the label and announce nothing when the plugin does not ask for it', () => {
+    ui.updateState({ ...state });
+    ui.updateState({ ...state, announcePage: false });
+
+    expect(announcer).not.toHaveBeenCalled();
+    expect(uiContainer.querySelector('.ht-page-navigation-section__label').textContent).toMatch(/ 2\/5$/);
+  });
+});

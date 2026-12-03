@@ -287,6 +287,14 @@ export class Pagination extends BasePlugin {
    */
   #serverSideTotalCount: number | null = null;
   /**
+   * The page and page count the pager last showed, or `null` before the first state is known. A recompute
+   * announces the page only when it moves either of them. Kept here, not in the UI, because `updatePlugin()`
+   * builds a new UI each time. Kept across `updatePlugin()`, cleared on a real disable.
+   *
+   * @type {{ currentPage: number, totalPages: number } | null}
+   */
+  #announcedPageState: { currentPage: number; totalPages: number } | null = null;
+  /**
    * Checks if the plugin is enabled in the handsontable settings. This method is executed in {@link Hooks#beforeInit}
    * hook and if it returns `true` than the {@link Pagination#enablePlugin} method is called.
    *
@@ -674,6 +682,7 @@ export class Pagination extends BasePlugin {
 
     if (!this.#isUpdatingPlugin) {
       this.#appliedInitialPage = undefined;
+      this.#announcedPageState = null;
     }
 
     super.disablePlugin();
@@ -1232,6 +1241,7 @@ export class Pagination extends BasePlugin {
     const uiState: Record<string, unknown> = {
       ...paginationData,
       totalRenderedRows: externalPagedMode ? totalItems : renderableRowsLength,
+      announcePage: this.#recordPageState(this.#currentPage, totalPages ?? 1, externalPagedMode),
     };
 
     if (externalPagedMode) {
@@ -1243,6 +1253,38 @@ export class Pagination extends BasePlugin {
     }
 
     this.#ui?.updateState(uiState);
+  }
+
+  /**
+   * Records the page and page count the pager shows, and returns whether they differ from the ones recorded
+   * before. Call it once per recompute: a second call compares the state with itself. The first state after the plugin is enabled is recorded without being reported, so loading the
+   * grid announces nothing. While a DataProvider backs the grid and no response has given the row total, the
+   * count comes from the rows the grid holds, not from the server, so that state is neither recorded nor
+   * reported: the response brings the real one. The same holds for an `'auto'` page size before the grid has
+   * drawn: an index cache update at init (an initial sort) counts the pages against a viewport nobody measured,
+   * and the first render counts them again. That first count runs from `afterViewRender`, which Walkontable
+   * fires before it marks the grid drawn, so the recompute `#onAfterViewRender` makes counts as measured.
+   *
+   * @param {number} currentPage The page shown.
+   * @param {number} totalPages The number of pages.
+   * @param {boolean} externalPagedMode Whether a DataProvider backs the grid.
+   * @returns {boolean} `true` when the page or the page count changed.
+   */
+  #recordPageState(currentPage: number, totalPages: number, externalPagedMode: boolean): boolean {
+    const isProvisional = externalPagedMode
+      ? this.#serverSideTotalCount === null
+      : this.#pageSize === 'auto' && !this.hot.view._wt.drawn && !this.#internalRenderCall;
+
+    if (isProvisional) {
+      return false;
+    }
+
+    const previous = this.#announcedPageState;
+
+    this.#announcedPageState = { currentPage, totalPages };
+
+    return previous !== null &&
+      (previous.currentPage !== currentPage || previous.totalPages !== totalPages);
   }
 
   /**
@@ -1538,6 +1580,7 @@ export class Pagination extends BasePlugin {
    */
   destroy() {
     this.#pagedRowsMap = null;
+    this.#announcedPageState = null;
     this.#calcStrategy = null;
     this.#ui?.destroy();
     this.#ui = null;
