@@ -24,7 +24,7 @@
       "id": "enter-next-page",
       "action": {"press": "Enter"},
       "expect": [["page 2 of 10"]],
-      "note": "Enter turns the page, and the plugin announces it (`Page 2 of 10`, assertive). The focus stays on the button."
+      "note": "Enter turns the page, and the plugin announces it (`Page 2 of 10`, polite). The focus stays on the button."
     },
     {
       "id": "tab-last-page",

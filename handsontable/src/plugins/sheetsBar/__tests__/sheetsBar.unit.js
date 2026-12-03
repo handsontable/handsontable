@@ -1773,7 +1773,7 @@ describe('SheetsBar plugin', () => {
 
     hot.rootWrapperElement.querySelectorAll('.ht-sheets-bar__tab')[0].click();
 
-    expect(announce).toHaveBeenCalledWith('Sheet A activated');
+    expect(announce).toHaveBeenCalledWith('Sheet A activated', 'polite');
   });
 
   it('announces a rename the model refused', () => {
@@ -1794,7 +1794,7 @@ describe('SheetsBar plugin', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     expect(hot.getPlugin('sheetsBar').getSheets()[0].name).toBe('A');
-    expect(announce).toHaveBeenCalledWith('Sheet name not changed: B is already in use');
+    expect(announce).toHaveBeenCalledWith('Sheet name not changed: B is already in use', 'polite');
     expect(hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab--active').getAttribute('role')).toBe('button');
   });
 
@@ -1825,7 +1825,7 @@ describe('SheetsBar plugin', () => {
     renameActiveTabTo('Fresh');
 
     expect(hot.getPlugin('sheetsBar').getSheets()[0].name).toBe('A');
-    expect(announce.mock.calls).toEqual([['Sheet name not changed']]);
+    expect(announce.mock.calls).toEqual([['Sheet name not changed', 'polite']]);
   });
 
   it('announces a rename refused for a frozen `sheets` entry as not changed, not as a taken name', () => {
@@ -1839,7 +1839,7 @@ describe('SheetsBar plugin', () => {
     renameActiveTabTo('Fresh');
 
     expect(hot.getPlugin('sheetsBar').getSheets()[0].name).toBe('A');
-    expect(announce.mock.calls).toEqual([['Sheet name not changed']]);
+    expect(announce.mock.calls).toEqual([['Sheet name not changed', 'polite']]);
   });
 
   it('fires no rename when a declared name with a line break is confirmed unchanged in the rename input', () => {

@@ -2,9 +2,9 @@ import { test, expect } from '../fixtures/test';
 import { EditorRejectionPage, COLUMN } from '../fixtures/pages/EditorRejectionPage';
 import {
   assertiveAnnouncements,
-  recordAssertiveAnnouncements,
+  recordAnnouncements,
   settleAnnouncements,
-} from '../fixtures/assertiveAnnouncements';
+} from '../fixtures/announcements';
 
 /**
  * A value the validator rejects under `allowInvalid: false` keeps the editor open. The user is told why:
@@ -236,7 +236,7 @@ test.describe('Announcements of a rejected value, counted', () => {
   test('one announcement per rejected confirm, and another for the next one', async({ page, theme, bundle }) => {
     const grid = new EditorRejectionPage(page, theme, bundle);
 
-    await recordAssertiveAnnouncements(page);
+    await recordAnnouncements(page);
     await grid.goto();
     await grid.selectCell(0, COLUMN.text);
     await page.keyboard.press('Enter');
@@ -259,7 +259,7 @@ test.describe('A value the validator rejects, with ariaTags off', () => {
   test('keeps the editor open, and writes and announces nothing', async({ page, theme, bundle }) => {
     const grid = new EditorRejectionPage(page, theme, bundle);
 
-    await recordAssertiveAnnouncements(page);
+    await recordAnnouncements(page);
     await grid.goto({ aria: 'off' });
     await expect(grid.assertiveAnnouncer()).toHaveCount(1);
 
