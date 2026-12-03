@@ -90,6 +90,7 @@ export class ManualRowResize extends BasePlugin {
     super(hotInstance);
 
     this.#gesture = new ResizeGesture(this.hot, ROW_RESIZE_AXIS, {
+      plugin: this,
       isActive: () => this.enabled,
       clampSize: height => this.#clampSize(height),
       setManualSize: (row, height) => this.#setManualSize(row, height),
