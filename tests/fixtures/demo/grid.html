@@ -98,31 +98,61 @@
       hot.view._wt.wtOverlays.rowBandHold.huskBoxSizes = htHuskBoxes;
 
       /**
-       * What the husks of the master table did since the page loaded, for a test to read at the end of
-       * a walk: `window.huskReport()` returns the husks, boxes and groups there are now, the most there
-       * were, and every refill (the rows that were husks and got their cells back, as spreadsheet row
+       * What the husks of the grid did since the page loaded, for a test to read at the end of a walk:
+       * `window.huskReport()` returns the husks, boxes and groups there are now, the most there were,
+       * and every refill (the rows that were husks and got their cells back, as spreadsheet row
        * numbers, with whether they lie on both sides of a chunk edge and of a group edge). It only
-       * reads the DOM after each change of the table body, and changes nothing.
+       * reads the DOM after each change of a table body, and changes nothing.
+       *
+       * A husk is a row of the master table with no cells. With row headers the master rows carry no
+       * `aria-rowindex`: the grid rows are the rows of the inline-start clone, which holds the same
+       * rows in the same order, and a husk there keeps its row header. So the row number comes from
+       * the row of the clone at the same place. `unpaired` counts the reads where the two tables held
+       * a different number of rows; those reads are left out.
        */
-      const htHuskLog = { husks: new Set(), max: { husks: 0, boxed: 0, chunks: 0, groups: 0 }, refills: [], refilledRows: new Set() };
+      const htHuskLog = {
+        husks: new Set(), max: { husks: 0, boxed: 0, chunks: 0, groups: 0 }, refills: [], refilledRows: new Set(), unpaired: 0,
+      };
       const htHuskBody = hot.view._wt.wtTable.TBODY;
       const htHuskRowOffset = hot.countColHeaders() + 1;
+      const htHuskRowsOf = body => [...body.querySelectorAll('tr:not(.htHuskRun):not(.htPersistedRow)')];
+      const htHuskTreeBody = () => {
+        const cloneBody = hot.view._wt.wtOverlays.inlineStartOverlay?.clone?.wtTable.TBODY;
+
+        return cloneBody?.querySelector('tr[aria-rowindex]') ? cloneBody : htHuskBody;
+      };
       const htHuskState = () => {
-        const rows = [...htHuskBody.querySelectorAll('tr[aria-rowindex]:not(.htHuskRun):not(.htPersistedRow)')];
-        const husks = rows.filter(row => row.childElementCount === 0);
+        const treeBody = htHuskTreeBody();
+        const masterRows = htHuskRowsOf(htHuskBody);
+        const treeRows = treeBody === htHuskBody ? masterRows : htHuskRowsOf(treeBody);
+
+        if (treeRows.length !== masterRows.length) {
+          return null;
+        }
+
+        const rowOf = index => Number(treeRows[index].getAttribute('aria-rowindex')) - htHuskRowOffset;
+        const indexes = masterRows.map((row, index) => index);
+        const husks = indexes.filter(index => masterRows[index].childElementCount === 0);
 
         return {
-          filled: new Set(rows.filter(row => row.childElementCount > 0).map(row => Number(row.getAttribute('aria-rowindex')) - htHuskRowOffset)),
-          husks: new Set(husks.map(row => Number(row.getAttribute('aria-rowindex')) - htHuskRowOffset)),
-          boxed: husks.filter(row => row.closest('.htHuskChunk')).length,
+          filled: new Set(indexes.filter(index => masterRows[index].childElementCount > 0).map(rowOf)),
+          husks: new Set(husks.map(rowOf)),
+          boxed: husks.filter(index => masterRows[index].closest('.htHuskChunk')).length,
           chunks: htHuskBody.querySelectorAll('.htHuskChunk').length,
           groups: htHuskBody.querySelectorAll('.htHuskGroup').length,
         };
       };
       const htHuskSpans = (rows, size) => new Set(rows.map(row => Math.floor(row / size))).size > 1;
 
-      new MutationObserver(() => {
+      const htHuskObserver = new MutationObserver(() => {
         const state = htHuskState();
+
+        if (state === null) {
+          htHuskLog.unpaired += 1;
+
+          return;
+        }
+
         const refilled = [...htHuskLog.husks].filter(row => state.filled.has(row)).sort((a, b) => a - b);
 
         if (refilled.length > 0) {
@@ -143,7 +173,14 @@
           chunks: Math.max(htHuskLog.max.chunks, state.chunks),
           groups: Math.max(htHuskLog.max.groups, state.groups),
         };
-      }).observe(htHuskBody, { subtree: true, childList: true });
+      });
+      const htHuskCloneBody = hot.view._wt.wtOverlays.inlineStartOverlay?.clone?.wtTable.TBODY;
+
+      htHuskObserver.observe(htHuskBody, { subtree: true, childList: true });
+
+      if (htHuskCloneBody) {
+        htHuskObserver.observe(htHuskCloneBody, { subtree: true, childList: true });
+      }
 
       window.huskReport = () => {
         const state = htHuskState();
@@ -151,7 +188,11 @@
         return {
           boxSizes: htHuskBoxes,
           atMs: Math.round(performance.now()),
-          now: { husks: state.husks.size, boxed: state.boxed, chunks: state.chunks, groups: state.groups },
+          rowsReadFrom: htHuskTreeBody() === htHuskBody ? 'master' : 'inline-start clone',
+          holdActive: hot.view._wt.wtOverlays.rowBandHold.active,
+          unpaired: htHuskLog.unpaired,
+          now: state === null ? null :
+            { husks: state.husks.size, boxed: state.boxed, chunks: state.chunks, groups: state.groups },
           max: htHuskLog.max,
           refillCount: htHuskLog.refills.length,
           refilledRows: [...htHuskLog.refilledRows].sort((a, b) => a - b).map(row => row + 1),
