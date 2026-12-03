@@ -20,7 +20,9 @@ const DEFAULT_TIMEOUT = 500;
  */
 export function createTypeahead(options: TypeaheadOptions): Typeahead {
   const { getCount, getLabel, isReachable, timeout = DEFAULT_TIMEOUT, now = () => Date.now() } = options;
-  let buffer = '';
+  // One entry per keystroke, not per code unit: `İ` lowercases to two code units and an emoji is a
+  // surrogate pair, and both are still one typed character.
+  let typed: string[] = [];
   let lastTypedAt = -Infinity;
 
   /**
@@ -49,22 +51,22 @@ export function createTypeahead(options: TypeaheadOptions): Typeahead {
       const time = now();
 
       if (time - lastTypedAt > timeout) {
-        buffer = '';
+        typed = [];
       }
 
       lastTypedAt = time;
-      buffer += localeLowerCase(character);
+      typed.push(localeLowerCase(character));
 
-      const isRepeat = buffer.length > 1 && Array.from(buffer).every(letter => letter === buffer[0]);
-      const query = isRepeat ? buffer[0] : buffer;
+      const isRepeat = typed.length > 1 && typed.every(entry => entry === typed[0]);
+      const query = isRepeat ? typed[0] : typed.join('');
       // A repeated character moves on to the next match; a longer query keeps the current item
       // while it still matches.
-      const start = isRepeat || buffer.length === 1 ? from + 1 : Math.max(from, 0);
+      const start = isRepeat || typed.length === 1 ? from + 1 : Math.max(from, 0);
 
       return getCount() === 0 ? -1 : findFrom(query, Math.max(start, 0) % getCount());
     },
     reset: () => {
-      buffer = '';
+      typed = [];
       lastTypedAt = -Infinity;
     },
   };

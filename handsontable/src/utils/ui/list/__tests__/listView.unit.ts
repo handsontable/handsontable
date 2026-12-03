@@ -132,6 +132,34 @@ describe('createListView', () => {
       expect(view.element.textContent).toBe('xbya');
     });
 
+    it('keeps a class the owner added across a render that does not fill the item', () => {
+      const { view, state } = viewOf([item('a')], {
+        renderItem: (element) => {
+          element.classList.add('htDisabled');
+        },
+      });
+
+      view.render();
+
+      expect(view.getItemElement(0)?.className).toBe('ht-list__item htDisabled');
+
+      state.items = [{ ...state.items[0], kind: 'separator' }];
+      view.render();
+
+      expect(view.getItemElement(0)?.classList.contains('ht-list__separator')).toBe(true);
+      expect(view.getItemElement(0)?.classList.contains('ht-list__item')).toBe(false);
+    });
+
+    it('warns about a duplicate key', () => {
+      const spy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      viewOf([item('a'), item('a')]);
+
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(String(spy.mock.calls[0][0])).toContain('"a"');
+      spy.mockRestore();
+    });
+
     it('does not fill an unchanged item again', () => {
       const { view, renderItem } = viewOf([item('a'), item('b')]);
 
@@ -179,6 +207,19 @@ describe('createListView', () => {
       expect(onActivate.mock.calls[0][0]).toBe(1);
     });
 
+    it('finds the item when its content holds an li of its own', () => {
+      const { view, onActivate } = viewOf([item('a'), item('b')]);
+      const nested = document.createElement('ul');
+      const nestedItem = document.createElement('li');
+
+      nested.appendChild(nestedItem);
+      view.getItemElement(1)!.appendChild(nested);
+      nestedItem.click();
+
+      expect(onActivate.mock.calls[0][0]).toBe(1);
+      expect(view.getIndexOf(nestedItem)).toBe(1);
+    });
+
     it('never activates a separator, by click or by activate()', () => {
       const { view, onActivate } = viewOf([item('a'), separator('s')]);
 
@@ -223,6 +264,14 @@ describe('createListView', () => {
 
       expect(onPointerEnter.mock.calls.map(call => call[0])).toEqual([0, 1, 1]);
     });
+
+    it('does not report a separator', () => {
+      const { view, onPointerEnter } = viewOf([item('a'), separator('s')]);
+
+      view.element.children[1].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+
+      expect(onPointerEnter).not.toHaveBeenCalled();
+    });
   });
 
   describe('lookups', () => {
@@ -245,16 +294,17 @@ describe('createListView', () => {
       const list = view.element;
       const li = view.getItemElement(2)!;
 
+      // The list has a 2px top border: its padding edge, where scrollTop counts from, sits at 102.
       Object.defineProperty(list, 'clientHeight', { value: 50 });
-      Object.defineProperty(li, 'offsetHeight', { value: 20 });
+      Object.defineProperty(list, 'clientTop', { value: 2 });
       list.getBoundingClientRect = () => ({ top: 100 } as DOMRect);
-      li.getBoundingClientRect = () => ({ top: 100 + 80 - list.scrollTop } as DOMRect);
+      li.getBoundingClientRect = () => ({ top: 102 + 80 - list.scrollTop, height: 20 } as DOMRect);
 
       view.scrollIntoView(2);
 
       expect(list.scrollTop).toBe(50);
 
-      li.getBoundingClientRect = () => ({ top: 100 + 10 - list.scrollTop } as DOMRect);
+      li.getBoundingClientRect = () => ({ top: 102 + 10 - list.scrollTop, height: 20 } as DOMRect);
       view.scrollIntoView(2);
 
       expect(list.scrollTop).toBe(10);

@@ -20,6 +20,15 @@ export function createActiveItemModel(options: ActiveItemModelOptions): ActiveIt
   const { getCount, isReachable, wrap = false, getPageSize = () => DEFAULT_PAGE_SIZE, onChange } = options;
   let active = -1;
 
+  /**
+   * Returns the current item as the moves see it. An index the list no longer has (it shrank
+   * since the owner last set one) counts as no current item, so a move starts over from the end
+   * it heads for instead of going nowhere.
+   *
+   * @returns {number}
+   */
+  const current = (): number => (active < getCount() ? active : -1);
+
   const commit = (index: number): boolean => {
     if (index === -1 || index === active) {
       return false;
@@ -101,7 +110,8 @@ export function createActiveItemModel(options: ActiveItemModelOptions): ActiveIt
     const clamp = (index: number) => Math.max(0, Math.min(count - 1, index));
     const bounded = clamp(target);
     const start = direction === 1 ? 0 : count - 1;
-    const back = active === -1 ? start : clamp(active + direction);
+    const from = current();
+    const back = from === -1 ? start : clamp(from + direction);
     const onTheWay = seekBetween(bounded, back);
     const beyond = bounded + direction;
 
@@ -125,11 +135,11 @@ export function createActiveItemModel(options: ActiveItemModelOptions): ActiveIt
       active = -1;
       onChange?.(-1, previous);
     },
-    toNext: () => commit(seek(active + 1, 1)),
-    toPrevious: () => commit(seek(active === -1 ? getCount() - 1 : active - 1, -1)),
+    toNext: () => commit(seek(current() + 1, 1)),
+    toPrevious: () => commit(seek(current() === -1 ? getCount() - 1 : current() - 1, -1)),
     toFirst: () => commit(seek(0, 1)),
     toLast: () => commit(seek(getCount() - 1, -1)),
-    toNextPage: () => commit(pageTarget(active === -1 ? getPageSize() - 1 : active + getPageSize(), 1)),
-    toPreviousPage: () => commit(pageTarget(active === -1 ? 0 : active - getPageSize(), -1)),
+    toNextPage: () => commit(pageTarget(current() === -1 ? getPageSize() - 1 : current() + getPageSize(), 1)),
+    toPreviousPage: () => commit(pageTarget(current() === -1 ? 0 : current() - getPageSize(), -1)),
   };
 }

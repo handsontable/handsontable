@@ -68,6 +68,16 @@ describe('createTypeahead', () => {
     expect(typeahead.search('a', 3)).toBe(0);
   });
 
+  it('counts a character of two code units as one keystroke', () => {
+    const { typeahead, wait } = typeaheadOf(['😀 one', '😀 two', 'three']);
+
+    // A first keystroke moves past the current item.
+    expect(typeahead.search('😀', 0)).toBe(1);
+    wait(100);
+    // The same character again cycles.
+    expect(typeahead.search('😀', 1)).toBe(0);
+  });
+
   it('starts a new search after the timeout', () => {
     const { typeahead, wait } = typeaheadOf(['Car', 'Ant']);
 

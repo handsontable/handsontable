@@ -5,8 +5,9 @@ import type { UiContext } from '../types';
  */
 export interface ListItem {
   /**
-   * A stable key. The view reuses the element of an item whose key did not change, so a re-render
-   * keeps the focus on it.
+   * A stable key, unique in the list. The view reuses the element of an item whose key did not
+   * change, so a re-render keeps the focus on it. A duplicate key logs a warning, and the later
+   * item takes the element.
    */
   key: string;
   /**
@@ -50,7 +51,9 @@ export interface ActiveItemModelOptions {
  */
 export interface ActiveItemModel {
   /**
-   * Returns the index of the current item, or `-1` when there is none.
+   * Returns the index of the current item, or `-1` when there is none. The model does not watch
+   * the items: after they change, the owner calls `setActive()` or `clear()`. Until then this
+   * returns the old index, and a move treats an index past the end as no current item.
    */
   getActive(): number;
   /**
@@ -117,8 +120,10 @@ export interface ListViewOptions<T extends ListItem> extends UiContext {
    */
   getPositionInSet?(index: number): number;
   /**
-   * Fills one `li`. Called for a new element, and again when its item changed. The view owns the
-   * element; the callback owns its content and its attributes.
+   * Fills one `li`. Called for a new element, and again when its item object or its index
+   * changed. The view owns the element and its `ht-list__item` and `ht-list__separator` classes;
+   * the callback owns its content, its other classes, and its attributes. Update the content in
+   * place: replacing the control that holds the focus drops the focus.
    */
   renderItem(element: HTMLLIElement, item: T, index: number): void;
   /**

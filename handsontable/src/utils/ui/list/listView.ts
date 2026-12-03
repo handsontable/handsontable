@@ -1,3 +1,4 @@
+import { warn } from '../../../helpers/console';
 import { getDeepActiveElement } from '../../../helpers/dom/element';
 import type { ListItem, ListView, ListViewOptions } from './types';
 
@@ -65,9 +66,14 @@ export function createListView<T extends ListItem>(options: ListViewOptions<T>):
    * @returns {HTMLLIElement|null}
    */
   const itemElementOf = (target: EventTarget | null): HTMLLIElement | null => {
-    const li = (target as Element | null)?.closest?.('li') ?? null;
+    // Walk up to the list's own child: an item's content may hold an `li` of its own.
+    let node = (target as Node | null)?.nodeType === Node.ELEMENT_NODE ? target as Element : null;
 
-    return li && li.parentElement === element && drawn.has(li as HTMLLIElement) ? li as HTMLLIElement : null;
+    while (node && node.parentElement !== element) {
+      node = node.parentElement;
+    }
+
+    return node && drawn.has(node as HTMLLIElement) ? node as HTMLLIElement : null;
   };
 
   const activate = (index: number, event: Event) => {
@@ -147,7 +153,15 @@ export function createListView<T extends ListItem>(options: ListViewOptions<T>):
         elementsByKey.set(item.key, li);
       }
 
-      li.className = isSeparator(item) ? SEPARATOR_CLASS : ITEM_CLASS;
+      if (keep.has(item.key)) {
+        warn(`The list item key "${item.key}" is used more than once. Each item needs a unique key; ` +
+          'the later item takes the element of the earlier one.');
+      }
+
+      // Toggled, not assigned: a class the owner's `renderItem` added (a legacy name a customer
+      // targets) must survive a render that does not call it again.
+      li.classList.toggle(ITEM_CLASS, !isSeparator(item));
+      li.classList.toggle(SEPARATOR_CLASS, isSeparator(item));
       keep.add(item.key);
       ordered.push(li);
 
@@ -184,8 +198,13 @@ export function createListView<T extends ListItem>(options: ListViewOptions<T>):
     const li = itemElementOf(event.target);
 
     if (li && li !== pointerItem) {
+      const { item, index } = drawn.get(li)!;
+
       pointerItem = li;
-      onPointerEnter?.(drawn.get(li)!.index, event as MouseEvent);
+
+      if (!isSeparator(item)) {
+        onPointerEnter?.(index, event as MouseEvent);
+      }
     }
   }));
   removers.push(eventManager.addEventListener(element, 'mouseleave', () => {
@@ -216,8 +235,11 @@ export function createListView<T extends ListItem>(options: ListViewOptions<T>):
 
       // The list element is the scroller. Only its own scroll moves: `Element#scrollIntoView()`
       // would scroll every scrollable ancestor too, the window included.
-      const top = li.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop;
-      const bottom = top + li.offsetHeight;
+      // Measured from the padding edge (`clientTop` is the list's top border), in the same units
+      // as `scrollTop`.
+      const itemRect = li.getBoundingClientRect();
+      const top = itemRect.top - element.getBoundingClientRect().top - element.clientTop + element.scrollTop;
+      const bottom = top + itemRect.height;
 
       if (top < element.scrollTop) {
         element.scrollTop = top;

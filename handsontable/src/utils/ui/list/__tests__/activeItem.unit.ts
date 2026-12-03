@@ -207,6 +207,43 @@ describe('createActiveItemModel', () => {
     });
   });
 
+  describe('a list that shrank under the current item', () => {
+    it('starts over from the end a move heads for', () => {
+      let shape = 'iiiii';
+      const model = createActiveItemModel({
+        getCount: () => shape.length,
+        isReachable: index => shape[index] === 'i',
+      });
+
+      model.setActive(4);
+      shape = 'iii';
+
+      expect(model.toPrevious()).toBe(true);
+      expect(model.getActive()).toBe(2);
+
+      model.setActive(2);
+      shape = 'i';
+
+      expect(model.toNext()).toBe(true);
+      expect(model.getActive()).toBe(0);
+    });
+
+    it('starts a page move from the start of the list', () => {
+      let shape = 'iiiiii';
+      const model = createActiveItemModel({
+        getCount: () => shape.length,
+        isReachable: index => shape[index] === 'i',
+        getPageSize: () => 2,
+      });
+
+      model.setActive(5);
+      shape = 'iii';
+
+      expect(model.toNextPage()).toBe(true);
+      expect(model.getActive()).toBe(1);
+    });
+  });
+
   describe('lists with nothing to reach', () => {
     it.each(['', '---'])('makes no move in %p', (shape) => {
       const { model, onChange } = modelOf(shape, { wrap: true });
