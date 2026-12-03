@@ -119,8 +119,14 @@ export function bindCancelTriggers(options: CancelTriggerOptions): Array<() => v
 }
 
 /**
+ * The keys that, pressed alone, do not end the wait for the release click.
+ */
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta']);
+
+/**
  * Swallows the next `click` on the document, so a drag cancelled while the button is still down cannot
- * finish on the click of its release. The wait ends without swallowing anything on the next press or key press,
+ * finish on the click of its release. The wait ends without swallowing anything on the next press or key press
+ * (not an autorepeat, and not a modifier key alone, which the hand still holding the button can press),
  * on a `focusin` that `endsOnFocusIn` accepts, and on the first `mousemove` or `pointermove` with no button down
  * (the button was released where the document did not see it), so a later click, also one the keyboard or an
  * assistive technology makes, is left alone. The key press is read on the window, where the Escape cancel is
@@ -145,6 +151,11 @@ export function swallowNextClick(
       stop();
     }
   };
+  const stopOnKey = (event: KeyboardEvent) => {
+    if (!event.repeat && !MODIFIER_KEYS.has(event.key)) {
+      stop();
+    }
+  };
   const stopOnFocusIn = (event: FocusEvent) => {
     if (endsOnFocusIn?.(event)) {
       stop();
@@ -160,7 +171,7 @@ export function swallowNextClick(
     eventManager.addEventListener(rootDocument, 'pointerdown', stop, true),
     eventManager.addEventListener(rootDocument, 'mousedown', stop, true),
     eventManager.addEventListener(rootDocument, 'touchstart', stop, true),
-    eventManager.addEventListener(rootWindow, 'keydown', stop, true),
+    eventManager.addEventListener<KeyboardEvent>(rootWindow, 'keydown', stopOnKey, true),
     eventManager.addEventListener<FocusEvent>(rootDocument, 'focusin', stopOnFocusIn, true),
     eventManager.addEventListener<MouseEvent>(rootDocument, 'mousemove', stopWhenNoButton, true),
     eventManager.addEventListener<MouseEvent>(rootDocument, 'pointermove', stopWhenNoButton, true),

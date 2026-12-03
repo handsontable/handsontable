@@ -61,7 +61,9 @@ DragToScroll both answer `afterOnCellCornerMouseDown`) may have just armed it.
 
 - **The swallowed click.** After a cancel in the dragging state with `escape`, `blur`, `api` or `dataReplace`, the
   next `click` on `rootDocument` is swallowed (capture, one-shot), because the button may still be down and its
-  release would finish the gesture. The next `pointerdown`, `mousedown`, `touchstart` or `keydown`, a `focusin`
+  release would finish the gesture. The next `pointerdown`, `mousedown`, `touchstart` or `keydown` (not an
+  autorepeat, and not Shift, Control, Alt, AltGraph or Meta alone, so a held Escape or a modifier pressed before the
+  release keeps the wait; pinned by "should keep the wait through …"), a `focusin`
   outside the grid (its root wrapper, root element and portal), and the first `mousemove` or `pointermove` with
   `buttons === 0`, end the wait with no timer, so a keyboard or assistive technology click is never eaten and a
   release the page never saw (Alt+Tab, release in another app) does not leave the wait open: the pointer coming back

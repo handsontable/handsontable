@@ -1046,6 +1046,25 @@ describe('DragController', () => {
     });
 
     it.each([
+      ['a repeated Escape', { key: 'Escape', repeat: true }],
+      ['a Shift press', { key: 'Shift' }],
+      ['a Control press', { key: 'Control' }],
+      ['an Alt press', { key: 'Alt' }],
+      ['a Meta press', { key: 'Meta' }],
+    ])('should keep the wait through %s before the release', (_name, init) => {
+      const onClick = jest.fn();
+
+      target.addEventListener('click', onClick);
+      startMouseDrag(makeOptions());
+      controller.cancel();
+      target.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true }));
+      target.dispatchEvent(mouse('mouseup', { buttons: 0 }));
+      target.click();
+
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it.each([
       ['a mousemove with no button down', () => target.dispatchEvent(mouse('mousemove', { buttons: 0 }))],
       ['a pointermove with no button down', () => target.dispatchEvent(pointer('pointermove', { buttons: 0 }))],
       ['a focusin outside the grid', () => outside.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))],
