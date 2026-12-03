@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed timed notifications closing while the focus is in the notification region, and **Escape**, **Tab**, and **Shift+Tab** not moving the focus out of the region in a grid inside a shadow root or after a click on a toast.",
+  "type": "fixed",
+  "issueOrPR": 14546,
+  "breaking": false,
+  "framework": "none"
+}
