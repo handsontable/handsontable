@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-03T07:26:25.251Z",
+  "generatedAt": "2026-12-03T09:22:38.576Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -957,7 +957,7 @@
       "file": "e2e/comments-editor-resize-alternatives.spec.ts",
       "line": 80,
       "title": "Comment editor resizing without a drag › the size is saved to the comment like the size of a drag",
-      "count7": 2,
+      "count7": 1,
       "count30": 2,
       "countAll": 2,
       "runs30": 1,
