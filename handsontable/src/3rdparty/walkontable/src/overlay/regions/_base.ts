@@ -27,7 +27,7 @@ import {
 } from '../scrollbarClearance';
 import { A11Y_PRESENTATION } from '../../../../../helpers/a11y';
 import { throwWithCause } from '../../../../../helpers/errors';
-import { getSpreaderOffset } from '../spreaderOffset';
+import { getSpreaderPlacement } from '../spreaderOffset';
 import { OverlayRail, railCarriesAxis } from '../overlayRail';
 
 /**
@@ -594,10 +594,11 @@ export abstract class Overlay {
     const fixedRowBottom = rowIndex >=
       this.wtSettings.getSetting<number>('totalRows') - this.wtSettings.getSetting<number>('fixedRowsBottom');
     const { geometryReader } = this.#deps;
-    // The spreader is placed with a transform (`overlay/spreaderOffset.ts`), which the offset chain
-    // does not see, so read the recorded offset. `x` is negative in RTL and the math below wants the
-    // distance from the inline start, hence the magnitude.
-    const { x: spreaderX, y: spreaderY } = getSpreaderOffset(this.clone.wtTable.spreader);
+    // The spreader is placed with a transform or, while its table holds rows outside the band, with
+    // insets (`overlay/spreaderOffset.ts`). `offsetTop` of a cell stops at the table, so it sees neither:
+    // read the recorded placement. `x` is negative in RTL and the math below wants the distance from
+    // the inline start, hence the magnitude.
+    const { x: spreaderX, y: spreaderY } = getSpreaderPlacement(this.clone.wtTable.spreader);
     const spreaderOffset = {
       start: Math.abs(spreaderX),
       top: spreaderY,

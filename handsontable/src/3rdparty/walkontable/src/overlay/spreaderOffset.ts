@@ -64,6 +64,26 @@ export function getSpreaderOffset(spreader: HTMLElement): { x: number; y: number
 }
 
 /**
+ * Returns the offset the spreader stands at inside the hider, in physical pixels, whether it is written
+ * as a transform or as insets. Use it where the position is measured from the spreader's own table
+ * (`offsetTop` of a cell stops at the table, so it sees neither the transform nor the insets) and
+ * where the offset itself is the input (the start of a native scrollbar drag). Zero while the
+ * transform is lifted, as `getSpreaderOffset()`.
+ *
+ * @param {HTMLElement} spreader The spreader element.
+ * @returns {{ x: number, y: number }}
+ */
+export function getSpreaderPlacement(spreader: HTMLElement): { x: number; y: number } {
+  const record = offsets.get(spreader);
+
+  if (!record || record.lifted) {
+    return { x: 0, y: 0 };
+  }
+
+  return { x: record.x, y: record.y };
+}
+
+/**
  * Records one axis of the spreader offset and, unless the write is suspended, applies the
  * resulting transform. A write that changes nothing is skipped: the master spreader's vertical
  * axis is written by the top AND the bottom overlay on every draw, with the same value.
