@@ -253,6 +253,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'オプションを選択',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'オプションを検索',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '検索...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: '結果が見つかりません',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]、[row] のコメント',
 };
 

@@ -261,6 +261,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Optionen auswählen',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Optionen suchen',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Suchen...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Keine Ergebnisse gefunden',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Kommentar zu [column], [row]',
 };
 
