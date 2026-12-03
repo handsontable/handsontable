@@ -349,7 +349,7 @@ describe('createListbox', () => {
       expect(drawnLabels(listbox.element)).toEqual(['o0', 'o1', 'o2']);
     });
 
-    it('windows on the first scroll of a list that was shown without another render', () => {
+    it('measures and windows on reveal() when it was shown without another render', () => {
       const all = manyOptions(2000);
       const getOptions = jest.fn(() => all);
       const { listbox } = listboxOf(all, { visibleRows: 5, getOptions });
@@ -365,16 +365,98 @@ describe('createListbox', () => {
       expect(createElement.mock.calls.filter(([tagName]) => tagName === 'li').length).toBe(0);
       expect(element.children.length).toBe(10);
 
+      // Shown now. An unmeasured list is as tall as its rows and cannot scroll, so the owner's
+      // reveal() is the first moment it can be measured.
       layOut(100);
-      element.scrollTop = 400;
+      listbox.reveal(22);
+
+      // Row 22 ends at 460px; the 100px viewport then starts at 360px and shows rows 18 to 22.
+      expect(element.style.maxHeight).toBe('100px');
+      expect(element.scrollTop).toBe(360);
+      expect(document.getElementById(listbox.getOptionId(22))?.textContent).toBe('o22');
+      expect(element.children[0].textContent).toBe('o13');
+      // The owner is not asked for the options again.
+      expect(getOptions).not.toHaveBeenCalled();
+    });
+
+    it('keeps the current option drawn when a scroll moves the range away from it', () => {
+      layOut(100);
+
+      const { listbox, state, onChoose } = listboxOf(manyOptions(100), { visibleRows: 5 });
+      const { element } = listbox;
+
+      listbox.model.setActive(0);
+      listbox.reveal(0);
+      // The user scrolls to the bottom with the wheel: the owner is not told.
+      element.scrollTop = 1900;
       element.dispatchEvent(new Event('scroll'));
 
-      // Rows 20 to 24 are visible; 5 more are drawn on each side.
-      expect(element.children.length).toBe(15);
-      expect(element.children[0].textContent).toBe('o15');
-      expect(element.style.maxHeight).toBe('100px');
-      // A scroll never asks the owner for the options again.
-      expect(getOptions).not.toHaveBeenCalled();
+      const current = document.getElementById(listbox.getOptionId(0)) as HTMLElement;
+      const firstOfRange = element.children[1] as HTMLElement;
+
+      // Rows 90 to 99 are the range; option 0 is drawn before them.
+      expect(current.isConnected).toBe(true);
+      expect(current).toBe(element.children[0]);
+      expect(current.getAttribute('aria-selected')).toBe('true');
+      expect(current.getAttribute('aria-posinset')).toBe('1');
+      expect(firstOfRange.textContent).toBe('o90');
+      expect(firstOfRange.id).toBe('ht-1-list-option-90');
+      expect(firstOfRange.getAttribute('aria-posinset')).toBe('91');
+      expect(element.children.length).toBe(11);
+      // The scroll height stays that of 100 rows: nothing above option 0, rows 1 to 89 between
+      // it and the range, nothing after row 99.
+      expect(current.style.marginTop).toBe('');
+      expect(firstOfRange.style.marginTop).toBe(`${89 * ROW_HEIGHT}px`);
+      expect((element.lastElementChild as HTMLElement).style.marginBottom).toBe('');
+
+      firstOfRange.click();
+      current.click();
+
+      expect(onChoose.mock.calls.map(call => call[1])).toEqual([90, 0]);
+      expect(onChoose.mock.calls[1][0]).toBe(state.options[0]);
+    });
+
+    it('keeps the current option drawn after the range, with the space split around it', () => {
+      layOut(100);
+
+      const { listbox } = listboxOf(manyOptions(100), { visibleRows: 5 });
+      const { element } = listbox;
+
+      // Without a reveal(): the option is drawn as soon as it becomes current.
+      listbox.model.setActive(60);
+
+      const current = document.getElementById(listbox.getOptionId(60)) as HTMLElement;
+
+      // Rows 0 to 9 are the range; option 60 follows them.
+      expect(current).toBe(element.lastElementChild);
+      expect(current.getAttribute('aria-selected')).toBe('true');
+      expect(current.style.marginTop).toBe(`${50 * ROW_HEIGHT}px`);
+      expect(current.style.marginBottom).toBe(`${39 * ROW_HEIGHT}px`);
+      expect((element.children[9] as HTMLElement).style.marginBottom).toBe('');
+
+      listbox.model.clear();
+
+      expect(document.getElementById(listbox.getOptionId(60))).toBeNull();
+      expect((element.lastElementChild as HTMLElement).style.marginBottom).toBe(`${90 * ROW_HEIGHT}px`);
+    });
+
+    it('moves the extra option when the current option changes outside the range', () => {
+      layOut(100);
+
+      const { listbox } = listboxOf(manyOptions(100), { visibleRows: 5 });
+
+      listbox.model.setActive(60);
+      listbox.model.setActive(80);
+
+      expect(document.getElementById(listbox.getOptionId(60))).toBeNull();
+      expect(document.getElementById(listbox.getOptionId(80))?.getAttribute('aria-selected')).toBe('true');
+      expect(listbox.element.children.length).toBe(11);
+
+      // Back inside the range: no extra option is left.
+      listbox.model.setActive(3);
+
+      expect(listbox.element.children.length).toBe(10);
+      expect(document.getElementById(listbox.getOptionId(3))?.getAttribute('aria-selected')).toBe('true');
     });
 
     it('draws a full viewport of rows when it renders hidden with a row height it measured before', () => {
@@ -469,9 +551,8 @@ describe('createListbox', () => {
       const li = element.children[0] as HTMLElement;
       const listeners = () => (eventManager.context?.eventListeners ?? []).filter(entry => entry.element === element);
 
-      // The view's click, mouseover, and mouseleave; the windowing's scroll; the listbox's own
-      // scroll and press listeners.
-      expect(listeners().length).toBe(6);
+      // The view's click, mouseover, and mouseleave; the windowing's scroll; the press guard.
+      expect(listeners().length).toBe(5);
 
       listbox.destroy();
       li.click();

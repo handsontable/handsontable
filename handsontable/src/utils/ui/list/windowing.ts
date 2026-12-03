@@ -43,10 +43,15 @@ export function createWindowing(options: WindowingOptions): Windowing {
       return { first: 0, last: count - 1 };
     }
 
-    const firstVisible = Math.min(count - 1, Math.max(0, Math.floor(scroller.scrollTop / rowHeight)));
+    // A list that got shorter while it was scrolled deep still has its old scroll position until
+    // the browser clamps it and reports a scroll. The range is worked out from where the clamp is
+    // going to land, so the rows the viewport then shows are drawn already.
+    const viewportHeight = getViewportHeight();
+    const scrollTop = Math.min(scroller.scrollTop, Math.max(0, (count * rowHeight) - viewportHeight));
+    const firstVisible = Math.min(count - 1, Math.max(0, Math.floor(scrollTop / rowHeight)));
     const lastVisible = Math.max(
       firstVisible,
-      Math.ceil((scroller.scrollTop + getViewportHeight()) / rowHeight) - 1
+      Math.ceil((scrollTop + viewportHeight) / rowHeight) - 1
     );
 
     return {

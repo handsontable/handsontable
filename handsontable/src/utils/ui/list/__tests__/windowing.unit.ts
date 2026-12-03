@@ -73,14 +73,26 @@ describe('createWindowing', () => {
     expect(windowing.getRange()).toEqual({ first: 93, last: 99 });
   });
 
-  it('keeps the range inside the list when the scroll position is past its end', () => {
+  it('draws the rows the viewport is going to show when the scroll position is past the list\'s end', () => {
     const { windowing, state, scroller } = windowingOf();
 
+    // The list got shorter while it was scrolled deep. The browser is going to clamp the scroll
+    // position to 100px (200px of rows in a 100px viewport), which shows rows 5 to 9.
     scroller.scrollTop = 1900;
     state.count = 10;
     windowing.refresh();
 
-    expect(windowing.getRange()).toEqual({ first: 7, last: 9 });
+    expect(windowing.getRange()).toEqual({ first: 3, last: 9 });
+  });
+
+  it('draws from the top when a list scrolled deep gets shorter than its viewport', () => {
+    const { windowing, state, scroller } = windowingOf();
+
+    scroller.scrollTop = 1900;
+    state.count = 3;
+    windowing.refresh();
+
+    expect(windowing.getRange()).toEqual({ first: 0, last: 2 });
   });
 
   it('uses an overscan of 5 by default', () => {

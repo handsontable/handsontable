@@ -65,8 +65,8 @@ function getUsableMatches(option: ListboxOption): [number, number][] {
  * `reveal()`, and then points `aria-activedescendant` at `getOptionId()`.
  *
  * With `visibleRows` a list longer than that scrolls and is windowed. The row height is measured
- * from the first drawn option, so `render()` has to run again once a hidden list is shown: until
- * the height is known only the first rows are drawn.
+ * from the first drawn option, so a list rendered while hidden draws its first rows only, until
+ * `render()` or `reveal()` runs with the list shown.
  *
  * @param {ListboxOptions} options The listbox options.
  * @returns {Listbox}
@@ -77,11 +77,50 @@ export function createListbox(options: ListboxOptions): Listbox {
   } = options;
   let all: ListboxOption[] = [];
   let range: WindowingRange = { first: 0, last: -1 };
+  // The current option when it lies outside the drawn range, or `-1`. It is drawn all the same,
+  // before or after the range, so the owner's `aria-activedescendant` always names an element.
+  let extra = -1;
   let rowHeight = 0;
   let isRendering = false;
 
   const isWindowed = () => visibleRows !== undefined && all.length > visibleRows;
   const getOptionId = (index: number) => `${id}-option-${index}`;
+  const isOutsideRange = (index: number) =>
+    index >= 0 && index < all.length && range.last >= range.first && (index < range.first || index > range.last);
+  const countDrawn = () => range.last - range.first + 1 + (extra === -1 ? 0 : 1);
+
+  /**
+   * Returns the index, in the whole list, of the option drawn at a position of the list element.
+   *
+   * @param {number} position The position among the drawn options.
+   * @returns {number}
+   */
+  const toIndex = (position: number): number => {
+    if (extra !== -1 && extra < range.first) {
+      return position === 0 ? extra : range.first + position - 1;
+    }
+
+    return extra !== -1 && position === range.last - range.first + 1 ? extra : range.first + position;
+  };
+
+  /**
+   * Returns the position, among the drawn options, of an option of the whole list, or `-1` when it
+   * is not drawn.
+   *
+   * @param {number} index The index in the whole list.
+   * @returns {number}
+   */
+  const toPosition = (index: number): number => {
+    if (index === extra) {
+      return extra < range.first ? 0 : range.last - range.first + 1;
+    }
+
+    if (index < range.first || index > range.last) {
+      return -1;
+    }
+
+    return index - range.first + (extra !== -1 && extra < range.first ? 1 : 0);
+  };
 
   const choose = (index: number) => {
     const option = all[index];
@@ -98,9 +137,17 @@ export function createListbox(options: ListboxOptions): Listbox {
     iconHost,
     role: 'listbox',
     className: BLOCK,
-    getItems: () => all.slice(range.first, range.last + 1),
+    getItems: () => {
+      const drawn = all.slice(range.first, range.last + 1);
+
+      if (extra !== -1) {
+        drawn.splice(extra < range.first ? 0 : drawn.length, 0, all[extra]);
+      }
+
+      return drawn;
+    },
     getSetSize: () => (isWindowed() ? all.length : null),
-    getPositionInSet: index => range.first + index + 1,
+    getPositionInSet: position => toIndex(position) + 1,
     renderItem: (li, option) => {
       const nodes: Node[] = [];
       let end = 0;
@@ -129,7 +176,7 @@ export function createListbox(options: ListboxOptions): Listbox {
         }
       }
     },
-    onActivate: index => choose(range.first + index),
+    onActivate: position => choose(toIndex(position)),
   });
   const { element } = view;
 
@@ -144,7 +191,8 @@ export function createListbox(options: ListboxOptions): Listbox {
    * @param {boolean} isActive Whether the option is the current one.
    */
   const markActive = (index: number, isActive: boolean) => {
-    const li = index >= range.first && index <= range.last ? view.getItemElement(index - range.first) : null;
+    const position = toPosition(index);
+    const li = position === -1 ? null : view.getItemElement(position);
 
     if (!li) {
       return;
@@ -163,18 +211,32 @@ export function createListbox(options: ListboxOptions): Listbox {
     isReachable: () => true,
     getPageSize: () => visibleRows ?? DEFAULT_PAGE_SIZE,
     onChange: (index, previous) => {
+      // The set of drawn options changes when the current option enters or leaves the part that
+      // is outside the range.
+      if (isOutsideRange(index) || isOutsideRange(previous)) {
+        draw(range);
+
+        return;
+      }
+
       markActive(previous, false);
       markActive(index, true);
     },
   });
 
   /**
-   * Draws the options of a range and writes what depends on an option's place in the whole list:
-   * its id, its current-option state, and the space that stands for the rows not drawn.
+   * Draws the options of a range, and the current option when the range leaves it out, and writes
+   * what depends on an option's place in the whole list: its id, its current-option state, and the
+   * space that stands for the rows not drawn.
    *
-   * That space is a margin on the first and the last drawn option, which keeps the scroll height
-   * of the whole list. It cannot be padding on the list: padding adds to the height of a scroll
-   * container's own box, so the list would grow as tall as the rows it leaves out.
+   * The current option stays drawn because the owner's `aria-activedescendant` names its id: a
+   * wheel or a scrollbar moves the range without telling the owner, and the reference must not be
+   * left pointing at an element that is gone.
+   *
+   * The space is a margin: above each drawn option for the rows left out before it, and below the
+   * last one for the rows after it, which keeps the scroll height of the whole list. It cannot be
+   * padding on the list: padding adds to the height of a scroll container's own box, so the list
+   * would grow as tall as the rows it leaves out.
    *
    * @param {WindowingRange} next The range to draw.
    */
@@ -182,20 +244,23 @@ export function createListbox(options: ListboxOptions): Listbox {
     const isSpaced = isWindowed() && rowHeight > 0;
 
     range = next;
+    extra = isOutsideRange(model.getActive()) ? model.getActive() : -1;
     view.render();
 
-    for (let index = range.first; index <= range.last; index += 1) {
-      const li = view.getItemElement(index - range.first);
+    for (let position = 0, previous = -1; position < countDrawn(); position += 1) {
+      const index = toIndex(position);
+      const li = view.getItemElement(position);
 
       if (li) {
-        const before = isSpaced && index === range.first ? range.first * rowHeight : 0;
-        const after = isSpaced && index === range.last ? (all.length - 1 - range.last) * rowHeight : 0;
+        const isLast = position === countDrawn() - 1;
 
         li.id = getOptionId(index);
-        setLength(li, 'margin-top', before);
-        setLength(li, 'margin-bottom', after);
+        setLength(li, 'margin-top', isSpaced ? (index - previous - 1) * rowHeight : 0);
+        setLength(li, 'margin-bottom', isSpaced && isLast ? (all.length - 1 - index) * rowHeight : 0);
         markActive(index, index === model.getActive());
       }
+
+      previous = index;
     }
   };
 
@@ -276,15 +341,6 @@ export function createListbox(options: ListboxOptions): Listbox {
     layOut();
   };
 
-  // A list rendered while hidden and shown without another `render()` has no row height yet. Its
-  // first scroll is the first moment it can be measured. The options are not read again: the owner
-  // may compute them, and scroll events come in bursts.
-  const removeScrollListener = eventManager.addEventListener(element, 'scroll', () => {
-    if (isWindowed() && rowHeight <= 0) {
-      layOut();
-    }
-  });
-
   return {
     element,
     model,
@@ -292,15 +348,21 @@ export function createListbox(options: ListboxOptions): Listbox {
     choose,
     getOptionId,
     reveal: (index) => {
+      // A list rendered while hidden and shown without another `render()` has no row height yet.
+      // It cannot scroll before it is measured, so this call is the first moment it can be. The
+      // options are not read again.
+      if (isWindowed() && rowHeight <= 0) {
+        layOut();
+      }
+
       if (isWindowed() && rowHeight > 0) {
         windowing.reveal(index);
-      } else if (index >= range.first && index <= range.last) {
-        view.scrollIntoView(index - range.first);
+      } else if (toPosition(index) !== -1) {
+        view.scrollIntoView(toPosition(index));
       }
     },
     destroy: () => {
       windowing.destroy();
-      removeScrollListener();
       removePressListener();
       view.destroy();
       all = [];
