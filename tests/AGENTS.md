@@ -755,8 +755,11 @@ Loop over `UI_HOSTS` with one `test.describe` per host (`e2e/ui-hosts.spec.ts`).
   `menu()`, `filterPanel()` and `combobox()`, which are bound to the right scope.
 - A spec that loops over the hosts declares `BUNDLES_TAG`: a shadow root, an iframe and Trusted Types
   are load surfaces the minified bundle changes ("Declaring the legs").
-- In the `ui-container` host a pointer press on a context menu item highlights and runs nothing, while
-  the keyboard works, so `e2e/ui-hosts.spec.ts` leaves that host out of its context menu test.
+- In the `ui-container` host a pointer press on an item of a menu (the context menu, a Filters condition
+  list) highlights and runs nothing, while the keyboard works. `e2e/ui-hosts.spec.ts` parks the tests
+  that click a menu item there with a tracked `test.fixme`, and runs a keyboard test in every host.
+- `FilterPanelPage` throws when one condition's list is open and a step opens the other select: the open
+  list can cover that select (it does in the `iframe` host). Close it in the spec first (Escape).
 
 ## Popup placement fixtures
 

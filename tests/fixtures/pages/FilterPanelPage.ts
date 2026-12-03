@@ -24,7 +24,6 @@ export type FilterOperator = 'conjunction' | 'disjunction';
 export class FilterPanelPage {
   readonly scope: UiScope;
   readonly panel: Locator;
-  readonly conditionsMenu: Locator;
   readonly valueSearch: Locator;
   readonly valueRows: Locator;
   readonly okButton: Locator;
@@ -39,7 +38,6 @@ export class FilterPanelPage {
   constructor(scope: UiScope) {
     this.scope = scope;
     this.panel = scope.locator('.htDropdownMenu:not([class*="htDropdownMenuSub_"])');
-    this.conditionsMenu = scope.locator('.htFiltersConditionsMenu:visible');
     this.valueSearch = this.panel.locator('.htUIMultipleSelectSearch input');
     this.valueRows = this.panel.locator('.htUIMultipleSelect .ht_master .htCore tbody tr');
     this.okButton = this.panel.locator('.htUIButtonOK input');
@@ -72,6 +70,17 @@ export class FilterPanelPage {
   }
 
   /**
+   * The list of one condition select. Each select builds its list once, with the panel, so the lists
+   * sit in the DOM in condition order whether they are open or not.
+   *
+   * @param {ConditionIndex} n Which condition.
+   * @returns {Locator} The list.
+   */
+  conditionList(n: ConditionIndex): Locator {
+    return this.scope.locator('.htFiltersConditionsMenu').nth(n - 1);
+  }
+
+  /**
    * The caption of a condition select: the name of the chosen condition.
    *
    * @param {ConditionIndex} n Which condition.
@@ -91,33 +100,43 @@ export class FilterPanelPage {
   async conditionOptions(n: ConditionIndex): Promise<string[]> {
     await this.#openConditions(n);
 
-    return readMenuLabels(this.conditionsMenu);
+    return readMenuLabels(this.conditionList(n));
   }
 
   /**
-   * Picks a condition in a condition select, and waits for its list to close.
+   * Picks a condition in a condition select, and waits for its list to close. It throws when the
+   * other condition's list is open: that list can cover this select, so the spec closes it first.
    *
    * @param {ConditionIndex} n Which condition.
    * @param {string} label The condition's visible label, e.g. `Contains`.
    */
   async chooseCondition(n: ConditionIndex, label: string): Promise<void> {
-    if (!(await this.conditionsMenu.isVisible())) {
+    const list = this.conditionList(n);
+
+    if (!(await list.isVisible())) {
       await this.#openConditions(n);
     }
 
-    await this.conditionsMenu.locator('td').filter({ hasText: new RegExp(`^${escapeLabel(label)}$`) }).click();
-    await expect(this.conditionsMenu).toBeHidden();
+    await list.locator('td').filter({ hasText: new RegExp(`^${escapeLabel(label)}$`) }).click();
+    await expect(list).toBeHidden();
     await expect(this.conditionSelect(n)).toHaveText(label);
   }
 
   /**
-   * Opens the list of a condition select.
+   * Opens the list of a condition select. It throws when the other condition's list is open.
    *
    * @param {ConditionIndex} n Which condition.
    */
   async #openConditions(n: ConditionIndex): Promise<void> {
+    const other: ConditionIndex = n === 1 ? 2 : 1;
+
+    if (await this.conditionList(other).isVisible()) {
+      throw new Error(`The list of condition ${other} is open, and it can cover the select of condition ${n}. ` +
+        'Close it in the spec first (Escape).');
+    }
+
     await this.conditionSelect(n).click();
-    await expect(this.conditionsMenu).toBeVisible();
+    await expect(this.conditionList(n)).toBeVisible();
   }
 
   /**
@@ -196,7 +215,7 @@ export class FilterPanelPage {
    * @param {string} label The value's visible label.
    * @returns {Locator} The checkbox.
    */
-  #valueCheckbox(label: string): Locator {
+  valueCheckbox(label: string): Locator {
     return this.valueRows
       .filter({ hasText: new RegExp(`^\\s*${escapeLabel(label)}\\s*$`) })
       .locator('input[type="checkbox"]');
@@ -209,7 +228,7 @@ export class FilterPanelPage {
    * @returns {Promise<boolean>} `true` when checked.
    */
   async isValueChecked(label: string): Promise<boolean> {
-    return this.#valueCheckbox(label).isChecked();
+    return this.valueCheckbox(label).isChecked();
   }
 
   /**
@@ -218,7 +237,7 @@ export class FilterPanelPage {
    * @param {string} label The value's visible label.
    */
   async toggleValue(label: string): Promise<void> {
-    const checkbox = this.#valueCheckbox(label);
+    const checkbox = this.valueCheckbox(label);
     const wasChecked = await checkbox.isChecked();
 
     await checkbox.click();

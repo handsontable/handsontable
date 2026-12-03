@@ -8,7 +8,9 @@ import { ComboboxPage } from './ComboboxPage';
  * Every host a spec can build its grid in:
  *
  * - `plain`: the grid in the page.
- * - `shadow`: the grid in an open shadow root; menus mount on the page's body.
+ * - `shadow`: the grid in an open shadow root; menus mount in the portal on the page's body. The
+ *   grid is read inside the shadow host and popups inside the portal, so a menu mounted anywhere else
+ *   fails.
  * - `iframe`: the grid in a same-origin iframe, built with the page's Handsontable; popups render in
  *   the iframe.
  * - `ui-container`: the same iframe, with `contextMenu.uiContainer` and `dropdownMenu.uiContainer` in
@@ -37,7 +39,7 @@ export class UiHostPage {
   readonly host: UiHost;
   readonly theme: string;
   readonly bundle: Bundle;
-  readonly gridScope: Page | FrameLocator;
+  readonly gridScope: Page | FrameLocator | Locator;
   readonly popupScope: Page | FrameLocator | Locator;
 
   /**
@@ -54,10 +56,40 @@ export class UiHostPage {
     this.theme = theme;
     this.bundle = bundle;
 
-    const inFrame = host === 'iframe' || host === 'ui-container';
+    if (host === 'iframe' || host === 'ui-container') {
+      this.gridScope = page.frameLocator('[data-testid="grid-frame"]');
+      this.popupScope = host === 'ui-container' ? page.getByTestId('ui-container') : this.gridScope;
+    } else if (host === 'shadow') {
+      this.gridScope = page.getByTestId('shadow-host');
+      this.popupScope = page.locator('body > .ht-portal');
+    } else {
+      this.gridScope = page;
+      this.popupScope = page;
+    }
+  }
 
-    this.gridScope = inFrame ? page.frameLocator('[data-testid="grid-frame"]') : page;
-    this.popupScope = host === 'ui-container' ? page.getByTestId('ui-container') : this.gridScope;
+  /**
+   * The CSP violations the page raised, in order, as `<directive> | <sample>`. Only the
+   * `trusted-types` host records them; the other hosts return an empty list.
+   *
+   * @returns {Promise<string[]>} The violations.
+   */
+  async violations(): Promise<string[]> {
+    return this.page.evaluate(() => {
+      const list = (window as unknown as {
+        htViolations?: { directive: string, sample: string }[];
+      }).htViolations ?? [];
+
+      return list.map(violation => `${violation.directive} | ${violation.sample}`);
+    });
+  }
+
+  /**
+   * Asserts the page raised no CSP violation. Read once, after the test's last web-first assertion:
+   * a negative check passes on its first read, so polling would add nothing.
+   */
+  async expectNoViolations(): Promise<void> {
+    expect(await this.violations()).toEqual([]);
   }
 
   /**

@@ -57,7 +57,8 @@ export function escapeLabel(label: string): string {
 /**
  * The labels of a menu container's own items that the user can see: separators, rows hidden with a
  * zero height, and the Filters panel rows in the column menu are left out. The check mark, the mixed
- * mark and the submenu arrow are not part of a label.
+ * mark and the submenu arrow are not part of a label. An item drawn by a custom `renderer` puts its
+ * element beside the item wrapper, so its label is the text of the whole cell.
  *
  * @param {Locator} root The menu container.
  * @returns {Promise<string[]>} The labels, top to bottom.
@@ -69,7 +70,8 @@ export async function readMenuLabels(root: Locator): Promise<string[]> {
       .filter(cell => !Array.from(cell.classList).some(name => name.startsWith('htFiltersMenu')))
       .filter(cell => cell.getBoundingClientRect().height > 0)
       .map((cell) => {
-        const wrapper = (cell.querySelector('.htItemWrapper') ?? cell).cloneNode(true) as HTMLElement;
+        const source = cell.classList.contains('htCustomMenuRenderer') ? cell : (cell.querySelector('.htItemWrapper') ?? cell);
+        const wrapper = source.cloneNode(true) as HTMLElement;
 
         wrapper.querySelectorAll('span.selected, span.htMixed, .htSubmenuIcon').forEach(mark => mark.remove());
 
