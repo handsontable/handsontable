@@ -138,6 +138,58 @@ test.describe('Notification countdown and the focus', { tag: [CROSS_BROWSER_TAG]
     expect(await grid.shown(ids)).toEqual([false]);
   });
 
+  test('F6 and Escape with nothing focused move the focus to the grid, and the countdown resumes', async({ page }) => {
+    const ids = await grid.showOnlyTimedToasts(DURATION_MS, 1);
+
+    // F6 from the page's body records the body as the earlier focus, which cannot take the focus back.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('F6');
+    expect((await grid.notificationFocus()).inRegion).toBe(true);
+
+    await page.clock.runFor(DURATION_MS * 3);
+
+    expect(await grid.shown(ids)).toEqual([true]);
+
+    await page.keyboard.press('Escape');
+
+    expect((await grid.notificationFocus()).inRegion).toBe(false);
+    expect(await grid.focusInGrid()).toBe(true);
+
+    await page.clock.runFor(PAST_DURATION_MS);
+
+    expect(await grid.shown(ids)).toEqual([false]);
+  });
+
+  test('Escape on a grid with no cell to focus moves the focus out of the region', async({ page }) => {
+    const ids = await grid.showOnlyTimedToasts(DURATION_MS, 1);
+
+    await grid.toastWithMessage('Timed toast 1.').locator('.ht-notification__message').click();
+    await grid.parkPointerOnGrid();
+    await grid.loadEmptyData();
+    expect((await grid.notificationFocus()).inRegion).toBe(true);
+
+    await page.keyboard.press('Escape');
+
+    expect((await grid.notificationFocus()).inRegion).toBe(false);
+
+    await page.clock.runFor(PAST_DURATION_MS);
+
+    expect(await grid.shown(ids)).toEqual([false]);
+  });
+
+  test('F6 from a control inside a shadow root in a cell reaches the region with two grids on the page', async({
+    page,
+  }) => {
+    await grid.showOnlyTimedToasts(DURATION_MS, 1);
+    await grid.addSecondGridAndShadowWidgetInCell();
+
+    expect(await grid.focusCellShadowWidget()).toBe(true);
+
+    await page.keyboard.press('F6');
+
+    expect(await grid.notificationFocus()).toEqual({ inRegion: true, toastMessage: 'Timed toast 1.' });
+  });
+
   test('a focused control inside a shadow root of the message holds the toast', async({ page }) => {
     const id = await grid.showOnlyTimedToastWithShadowButton(DURATION_MS);
 

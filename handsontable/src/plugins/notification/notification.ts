@@ -98,8 +98,9 @@ const TICK_MS = 200;
  * `aria-live` and do not take keyboard focus when they appear; use **F6** to move focus into the notification region
  * for the grid that currently contains keyboard focus (with several instances on one page, each grid only handles **F6**
  * for its own focus scope, except when a single grid is on the page and focus is outside every grid).
- * **Tab** / **Shift+Tab** between controls, **Escape** to leave, and programmatic `hide` restores focus like **Escape**
- * when the last toast closes while focus is in the region.
+ * **Tab** / **Shift+Tab** between controls, and **Escape** to leave (it moves the focus to the grid when there is no
+ * earlier focus to return to). A programmatic `hide` of the last toast while focus is in the region returns the focus
+ * to the element that had it before the region, and does not move it to the grid when there is none.
  *
  * @example
  * ```js
@@ -792,11 +793,12 @@ export class Notification extends BasePlugin {
   }
 
   /**
-   * Restores `#focusBeforeRegion` when it is still connected. Otherwise, with `fallbackToGrid`, hands the focus to the
-   * grid the way the **Tab** exit does, so the focus does not stay in the region (and a timed toast's countdown,
-   * paused while the focus is there, resumes).
+   * Restores `#focusBeforeRegion` when it is still connected. With `fallbackToGrid`, when the focus is still in the
+   * region after that (nothing to restore, or an element such as `body` that cannot take the focus), hands the focus
+   * to the grid the way the **Tab** exit does, so the focus does not stay in the region (and a timed toast's
+   * countdown, paused while the focus is there, resumes).
    *
-   * @param {boolean} fallbackToGrid Whether to focus the grid when there is no prior element.
+   * @param {boolean} fallbackToGrid Whether to move the focus out of the region when restoring left it there.
    */
   #restorePriorFocus(fallbackToGrid: boolean): void {
     const prev = this.#focusBeforeRegion;
@@ -805,12 +807,32 @@ export class Notification extends BasePlugin {
 
     if (prev?.isConnected) {
       this.hot.getFocusManager().focusElement(prev, { preventScroll: true });
-    } else if (fallbackToGrid) {
+    }
+
+    if (fallbackToGrid && this.#isFocusInRegion()) {
       this.hot.listen();
       this.hot.getFocusScopeManager().activateScope(GRID_SCOPE, FOCUS_SOURCES.TAB_FROM_ABOVE);
+      this.#blurFocusLeftInRegion();
     }
 
     this.#ensureGridScopeActiveForShortcuts();
+  }
+
+  /**
+   * Blurs the focused element when it is still in the notification region after the grid scope was activated. The
+   * grid focuses nothing when it has no cell to select (no rows or columns, or a `modifyFocusOnTabNavigation` listener
+   * that returns `false`), and a focus left on a toast would keep every timed toast paused.
+   */
+  #blurFocusLeftInRegion(): void {
+    if (!this.#isFocusInRegion()) {
+      return;
+    }
+
+    const focused = getDeepActiveElement(this.hot.rootDocument);
+
+    if (isHTMLElement(focused)) {
+      focused.blur();
+    }
   }
 
   /**
@@ -1076,6 +1098,7 @@ export class Notification extends BasePlugin {
 
     this.hot.listen();
     fsm.activateScope(GRID_SCOPE, FOCUS_SOURCES.TAB_FROM_ABOVE);
+    this.#blurFocusLeftInRegion();
     this.#focusBeforeRegion = null;
   }
 
@@ -1192,7 +1215,11 @@ export class Notification extends BasePlugin {
       return false;
     }
 
-    const ownerWrapper = active.closest('.ht-root-wrapper');
+    // A control inside a shadow root in a cell (a web component a renderer drew) has no wrapper ancestor of its own:
+    // its shadow hosts do.
+    const ownerWrapper = [active, ...getShadowHostChain(active)]
+      .map(element => element.closest('.ht-root-wrapper'))
+      .find(wrapper => wrapper !== null) ?? null;
 
     if (ownerWrapper !== null) {
       return ownerWrapper === this.hot.rootWrapperElement;
@@ -1230,16 +1257,18 @@ export class Notification extends BasePlugin {
   }
 
   /**
-   * When the last toast is removed: same prior-focus restoration as **Escape** via the focus scope pipeline.
-   * Further focus alignment is left to `FocusScopeManager#processScopes` after the DOM update.
+   * When the last toast is removed: restores the focus that was active before the region, via the focus scope
+   * pipeline. Unlike **Escape**, it does not move the focus to the grid when there is nothing to restore, so a mouse
+   * close never selects a cell. Further focus alignment is left to `FocusScopeManager#processScopes` after the DOM
+   * update.
    */
-  #restoreFocusAfterLastToastLikeEscape(): void {
+  #restoreFocusAfterLastToast(): void {
     this.#leaveNotificationRegionRestoringPriorFocus();
   }
 
   /**
-   * After a toast is removed, moves focus to another toast if needed. When the last toast is removed, restores focus
-   * the same way as **Escape** when focus was in the notification region or on the closing toast.
+   * After a toast is removed, moves focus to another toast if needed. When the last toast is removed, restores the
+   * focus that was active before the region when focus was in the notification region or on the closing toast.
    *
    * @param {boolean} focusInClosingToast Whether the focused element was inside the removed toast before DOM removal.
    */
@@ -1264,14 +1293,14 @@ export class Notification extends BasePlugin {
     const hadRegionFocus = this.#regionTabOrderActive;
     const focusStillInNotificationChrome = this.#isElementInsideNotificationHost(active);
 
-    const shouldRestoreLikeEscape =
+    const shouldRestore =
       hadRegionFocus || focusInClosingToast || focusStillInNotificationChrome;
 
-    if (!shouldRestoreLikeEscape) {
+    if (!shouldRestore) {
       return;
     }
 
-    this.#restoreFocusAfterLastToastLikeEscape();
+    this.#restoreFocusAfterLastToast();
   }
 
   /**

@@ -205,7 +205,7 @@ Conformance levels used in this report:
     <tr>
       <td><strong>2.2.1 Timing Adjustable</strong></td>
       <td>Partially Supports</td>
-      <td>Notification toasts with a <code>duration</code> close on their own after that time (4 seconds by default). Every toast stops counting down while the focus is in the notification region or the page is hidden, and a toast stops while the pointer is over it. An application can set <code>duration: 0</code> to keep its own toasts until the user closes them, but the user cannot turn off or extend the time limit before it starts, and the error notifications of the DataProvider plugin for create, update, and remove requests use the default duration. Judged internally after the external audit.</td>
+      <td>Notification toasts with a <code>duration</code> close on their own after that time (4 seconds by default). Every toast stops counting down while the focus is in the notification region or the page is hidden, and a toast stops while the pointer is over it. An application can set <code>duration: 0</code> to keep its own toasts until the user closes them, but the user cannot turn off or extend the time limit before it starts, and the error notifications of the DataProvider plugin for create, update, and remove requests use the default duration. No warning comes before a toast closes, so a screen reader user who hears a toast must press F6 before its time runs out to reach its actions. Touch screens have no hover pause, and whether a tap on a toast holds it is not tested. Judged internally after the external audit.</td>
     </tr>
     <tr>
       <td><strong>2.2.2 Pause, Stop, Hide</strong></td>

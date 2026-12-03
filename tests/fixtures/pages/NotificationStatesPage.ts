@@ -206,6 +206,75 @@ export class NotificationStatesPage {
   }
 
   /**
+   * Builds a second grid on the page, so the fixture's grid is no longer the only one, and draws a widget in cell
+   * (0, 0) of the fixture's grid: an element hosting an open shadow root with a button, the way a renderer that draws a
+   * web component would. The renderer keeps the widget it drew, so a render does not take the focus from its button.
+   */
+  async addSecondGridAndShadowWidgetInCell(): Promise<void> {
+    await this.page.evaluate(() => {
+      const win = window as unknown as {
+        Handsontable: new (element: HTMLElement, settings: object) => unknown;
+        htTestLicenseKey: string;
+        hot: { updateSettings(settings: object): void };
+      };
+      const container = document.createElement('div');
+
+      container.setAttribute('data-testid', 'second-grid');
+      document.body.appendChild(container);
+      // eslint-disable-next-line no-new
+      new win.Handsontable(container, { data: [['A'], ['B']], licenseKey: win.htTestLicenseKey });
+
+      win.hot.updateSettings({
+        cells(row: number, column: number) {
+          if (row !== 0 || column !== 0) {
+            return {};
+          }
+
+          return {
+            renderer(_instance: unknown, td: HTMLTableCellElement) {
+              if (td.querySelector('.shadow-widget')) {
+                return;
+              }
+
+              const widget = document.createElement('div');
+              const button = document.createElement('button');
+
+              widget.className = 'shadow-widget';
+              button.type = 'button';
+              button.textContent = 'Widget';
+              widget.attachShadow({ mode: 'open' }).appendChild(button);
+              td.replaceChildren(widget);
+            },
+          };
+        },
+      });
+    });
+  }
+
+  /**
+   * Focuses the button inside the shadow root of the widget `addSecondGridAndShadowWidgetInCell()` drew.
+   *
+   * @returns {Promise<boolean>} Whether the button holds the focus inside its shadow root.
+   */
+  async focusCellShadowWidget(): Promise<boolean> {
+    return this.page.locator('[data-testid="grid"] .ht_master .shadow-widget').evaluate((widget) => {
+      const button = widget.shadowRoot?.querySelector('button');
+
+      button?.focus();
+
+      return !!button && widget.shadowRoot?.activeElement === button;
+    });
+  }
+
+  /**
+   * Replaces the grid's data with an empty array, so the grid has no cell to select.
+   */
+  async loadEmptyData(): Promise<void> {
+    await this.page.evaluate(() => (window as unknown as { hot: { loadData(data: unknown[]): void } })
+      .hot.loadData([]));
+  }
+
+  /**
    * Moves the pointer onto a data cell of the grid, away from every toast, without leaving the page's body (in
    * WebKit a pointer that leaves the body runs the CopyPaste plugin's Safari copy workaround, which moves the focus).
    */

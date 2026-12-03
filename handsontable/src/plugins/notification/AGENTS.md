@@ -21,8 +21,8 @@ put them back on `.ht-notification`, the inline box would override them anyway.
 - Toasts carry `aria-live` and **do not take keyboard focus when they appear**. That is the point of a
   non-blocking notification; anything that grabs focus on show is a regression.
 - **F6** moves focus into the notification region. **Tab / Shift+Tab** move between controls, **Escape**
-  leaves, and a programmatic `hide()` restores focus like Escape when the last toast closes while focus is
-  in the region.
+  leaves, and a programmatic `hide()` of the last toast while focus is in the region returns the focus to
+  where it was before the region (with no fallback to the grid, unlike Escape).
 
 ### The multi-instance F6 rule
 
@@ -104,7 +104,8 @@ the tick loop running (`#hasActiveCountdowns()` ignores the focus), which is wha
 the focus leaves, with no listener. Known limit: under Lightning Web Security `getDeepActiveElement()`
 collapses to the outer host, so the region never reads as focused there and the countdown runs. Pinned by
 `tests/e2e/notification-focus-pause.spec.ts` (keyboard, window blur, hover leaving, click, mouse close, Escape
-with nothing to restore, a control in a message's shadow root).
+with nothing to restore, F6 and Escape with nothing focused, Escape on an empty grid, a control in a message's shadow
+root, F6 from a shadow-root control in a cell with two grids on the page).
 
 **Every focus read in this plugin goes through `#getActiveElement()`, never `rootDocument.activeElement`.** A grid
 inside a shadow root renders the host there too, so the document's `activeElement` is the shadow host and
@@ -114,11 +115,21 @@ inside a message's own shadow root to the element the host holds (`#toRegionElem
 resolves its target the same way (`getComposedEventTargetEl()`). Pinned by
 `tests/e2e/notification-shadow-root-keyboard.spec.ts`.
 
-**Escape with nothing to restore hands the focus to the grid** (`#restorePriorFocus(true)`, the same
-`activateScope(GRID_SCOPE, TAB_FROM_ABOVE)` the Tab exit uses). `#focusBeforeRegion` is recorded only for a focus
-that came from inside the root wrapper, so a click on a toast while the focus was on the page left it `null`, and
-Escape left the focus on the toast with its countdown paused. Only Escape falls back: Shift+Tab and the restore after
-the last toast closes keep leaving the focus where it is, so a mouse close never selects a cell.
+**Escape that leaves the focus in the region hands it to the grid** (`#restorePriorFocus(true)`, the same
+`activateScope(GRID_SCOPE, TAB_FROM_ABOVE)` the Tab exit uses). The fallback runs whenever the focus is still in the
+region after the restore, not only when `#focusBeforeRegion` is `null`: it is recorded only for a focus that came from
+inside the root wrapper (a click on a toast while the focus was on the page leaves it `null`), and F6 with nothing
+focused records `body`, which `focusElement()` cannot focus. Either way Escape used to leave the focus on the toast with
+every countdown paused. The grid scope selects a cell, so the fallback collapses a range selection to one cell, as the
+Tab exit does. When the grid has no cell to focus (no rows or columns, or a `modifyFocusOnTabNavigation` listener that
+returns `false`), `#blurFocusLeftInRegion()` blurs the toast control, so the focus falls to `body` and the countdowns
+resume; the Tab exit runs the same blur. Only Escape falls back: Shift+Tab and the restore after the last toast closes
+keep leaving the focus where it is, so a mouse close never selects a cell.
+
+**F6 asks which grid owns the focus through the shadow hosts too** (`#shouldThisInstanceHandleF6ForActiveElement()`).
+The focus is read deep, so a control inside a shadow root drawn in a cell (a web component a renderer put there) has no
+`.ht-root-wrapper` ancestor of its own; each host from `getShadowHostChain()` is asked in turn, or with two grids on the
+page no grid would handle F6.
 
 ## Where to look next
 
