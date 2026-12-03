@@ -7,6 +7,26 @@ import EventManager from '../../../eventManager';
 import { createDragController } from '../../../dragController';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
+const dragControllers = [];
+
+/**
+ * Creates a drag controller and records it, so every test ends with its listeners removed.
+ *
+ * @param {object} host The grid the controller reads.
+ * @returns {DragController}
+ */
+function trackedDragController(host) {
+  const controller = createDragController(host);
+
+  dragControllers.push(controller);
+
+  return controller;
+}
+
+afterEach(() => {
+  dragControllers.splice(0).forEach(controller => controller.destroy());
+});
+
 /**
  * Builds a pointer event of the primary pointer. jsdom has no `PointerEvent`, so it is a mouse event
  * with a `pointerId`, which the drag controller matches the moves and the release of a press by.
@@ -40,7 +60,7 @@ function buildTabStrip(sheets) {
     host,
     dragRoot: host,
     eventManager: new EventManager({}),
-    dragController: createDragController({ rootDocument: document, rootWindow: window, getPlugin: () => undefined }),
+    dragController: trackedDragController({ rootDocument: document, rootWindow: window, getPlugin: () => undefined }),
     translate: key => key,
     ariaTags: true,
     isRtl: false,

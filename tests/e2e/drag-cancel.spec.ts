@@ -380,9 +380,9 @@ for (const path of CANCEL_PATHS) {
       expect(await gridSelection(page)).toEqual(atCancel);
 
       if (path === 'the context menu') {
-        await expect(bar.tabMenu).toHaveCount(1);
+        await expect(bar.allSheetsMenu).toHaveCount(1);
         await page.keyboard.press('Escape');
-        await expect(bar.tabMenu).toHaveCount(0);
+        await expect(bar.allSheetsMenu).toHaveCount(0);
       }
 
       expect(await bar.tabNames()).toEqual(['Alpha', 'Beta', 'Gamma']);

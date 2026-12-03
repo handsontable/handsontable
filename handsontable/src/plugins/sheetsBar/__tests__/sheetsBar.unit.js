@@ -33,6 +33,26 @@ import EventManager from '../../../eventManager';
 import { createDragController } from '../../../dragController';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
+const dragControllers = [];
+
+/**
+ * Creates a drag controller and records it, so every test ends with its listeners removed.
+ *
+ * @param {object} host The grid the controller reads.
+ * @returns {DragController}
+ */
+function trackedDragController(host) {
+  const controller = createDragController(host);
+
+  dragControllers.push(controller);
+
+  return controller;
+}
+
+afterEach(() => {
+  dragControllers.splice(0).forEach(controller => controller.destroy());
+});
+
 // No `themeManager` on the stub `hot` - `syncIcon()` falls back to plain glyph classes, exactly
 // like a grid built without a `theme` config object (the common case).
 const stubSyncIcon = (container, slotClass, name, options) =>
@@ -111,7 +131,7 @@ function buildTabStrip(sheets) {
     host,
     dragRoot: host,
     eventManager: new EventManager({}),
-    dragController: createDragController({ rootDocument: document, rootWindow: window, getPlugin: () => undefined }),
+    dragController: trackedDragController({ rootDocument: document, rootWindow: window, getPlugin: () => undefined }),
     translate: key => key,
     ariaTags: true,
     isRtl: false,
@@ -4895,7 +4915,7 @@ describe('SheetsBar plugin', () => {
       host,
       dragRoot: host,
       eventManager: new EventManager({}),
-      dragController: createDragController({
+      dragController: trackedDragController({
         rootDocument: frameDocument,
         rootWindow: frameWindow,
         getPlugin: () => undefined,

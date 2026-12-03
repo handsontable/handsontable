@@ -124,16 +124,10 @@ export class SheetsBarPage {
   }
 
   /**
-   * The open all-sheets menu.
+   * The open all-sheets menu. A tab's own menu is built with the same class, so this also finds that
+   * menu while it is open.
    */
   get allSheetsMenu(): Locator {
-    return this.page.locator('.htSheetsBarMenu:visible');
-  }
-
-  /**
-   * The open menu of a sheet's tab.
-   */
-  get tabMenu(): Locator {
     return this.page.locator('.htSheetsBarMenu:visible');
   }
 
