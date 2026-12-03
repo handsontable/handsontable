@@ -51,6 +51,9 @@ test.describe('moveCells edge move bands', { tag: THEMES_TAG }, () => {
       await expect(grid.movingRoot()).toHaveCount(1);
 
       await page.keyboard.press('Escape');
+
+      await expect(grid.movingRoot()).toHaveCount(0);
+
       await page.mouse.up();
 
       await expect(grid.movingRoot()).toHaveCount(0);

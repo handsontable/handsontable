@@ -108,11 +108,12 @@ export interface ListViewOptions<T extends ListItem> extends UiContext {
    */
   getItems(): T[];
   /**
-   * Returns the number of items in the whole list when only a range of it is drawn (windowing).
-   * The view then writes `aria-setsize` and `aria-posinset` on every drawn item, while `ariaTags`
-   * is on, so a screen reader counts the whole list and not the drawn part.
+   * Returns the number of items in the whole list when only a range of it is drawn (windowing),
+   * or `null` while the whole list is drawn. With a number the view writes `aria-setsize` and
+   * `aria-posinset` on every drawn item, while `ariaTags` is on, so a screen reader counts the
+   * whole list and not the drawn part. With `null` it writes neither.
    */
-  getSetSize?(): number;
+  getSetSize?(): number | null;
   /**
    * Returns the 1-based position of the item in the whole list, for `aria-posinset`. Defaults to the
    * item's position among the drawn items that are not separators. A windowed list passes the
@@ -244,6 +245,12 @@ export interface WindowingOptions extends Pick<UiContext, 'eventManager'> {
    * Returns the height of one row in pixels, from the theme.
    */
   getRowHeight(): number;
+  /**
+   * Returns the height of the part of the scroller that shows rows, in the units of `scrollTop`.
+   * Defaults to the scroller's `clientHeight`. An owner that knows the height it is going to have
+   * passes it, because a scroller that is not shown yet measures 0.
+   */
+  getViewportHeight?(): number;
   /**
    * The number of rows drawn above and below the visible ones.
    */

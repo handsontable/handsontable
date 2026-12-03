@@ -1305,7 +1305,7 @@ sorts a run into six sets, each with a one-line remedy:
 
 | Set | Means | Remedy | Block mode |
 |---|---|---|---|
-| new | the key is not in the baseline | fix it, or add an entry under an issue (the report names the issue when the same rule and target are known elsewhere) | fails |
+| new | the key is not in the baseline | fix it, or add an entry under an issue (the report names the issue when the same rule and target are known elsewhere: the one the finding's own theme files them under when it has such an entry, otherwise the one most entries in any theme name) | fails |
 | grown | more nodes than recorded | fix the new ones, or raise `nodes` | fails |
 | matched | exactly the recorded count | nothing | passes |
 | improved | fewer nodes than recorded | lower `nodes` | fails |

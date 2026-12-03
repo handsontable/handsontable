@@ -372,7 +372,7 @@ export class Pagination extends BasePlugin {
         themeName: this.hot.getCurrentThemeName(),
         themeScopeClassName: this.hot.themeManager?.scopeClassName,
         phraseTranslator: (key: string, extraArguments?: unknown) => this.hot.getTranslatedPhrase(key, extraArguments),
-        a11yAnnouncer: (message: unknown) => announce(String(message ?? '')),
+        a11yAnnouncer: (message: unknown) => announce(String(message ?? ''), 'polite'),
         syncIcon: (
           container: HTMLElement,
           slotClass: string,

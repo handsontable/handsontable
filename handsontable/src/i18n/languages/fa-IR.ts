@@ -254,6 +254,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'انتخاب گزینه‌ها',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'جستجوی گزینه‌ها',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'جستجو...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'هیچ نتیجه‌ای یافت نشد',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'کامنت [column]، [row]',
 };
 

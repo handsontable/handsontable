@@ -13,6 +13,7 @@ import { A11Y_LABEL } from '../../../helpers/a11y';
 import { stopImmediatePropagation } from '../../../helpers/dom/event';
 import { getMouseEventTouchOrigin } from '../../../helpers/dom/inputOrigin';
 import type EventManager from '../../../eventManager';
+import type { DragController } from '../../../dragController';
 import type { LongPressTimers } from '../../../helpers/dom/longPress';
 import { TabDrag, translationOf } from './tabDrag';
 import { truncateSheetName } from '../sheetModel';
@@ -205,9 +206,13 @@ export interface TabStripOptions {
    */
   dragRoot: HTMLElement;
   /**
-   * The plugin's event manager, for the document-level listeners a drag installs.
+   * The plugin's event manager, for the touch listeners a drag installs.
    */
   eventManager: EventManager;
+  /**
+   * The grid's drag controller, which runs the press, move and release cycle of a tab drag.
+   */
+  dragController: DragController;
   /**
    * Phrase translation callback.
    */
@@ -407,6 +412,7 @@ export class TabStrip {
         host: options.host,
         dragRoot: options.dragRoot,
         eventManager: options.eventManager,
+        dragController: options.dragController,
         onDragStart: () => {
           this.finishIndicator();
           this.finishEntrances();

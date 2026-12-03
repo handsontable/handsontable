@@ -93,14 +93,16 @@ export function createListView<T extends ListItem>(options: ListViewOptions<T>):
    * @param {number} index The item's index.
    */
   const writePosition = (li: HTMLLIElement, item: T, position: number, index: number) => {
-    if (!ariaTags || !getSetSize || isSeparator(item)) {
+    const setSize = ariaTags && !isSeparator(item) ? getSetSize?.() ?? null : null;
+
+    if (setSize === null) {
       li.removeAttribute(SETSIZE);
       li.removeAttribute(POSINSET);
 
       return;
     }
 
-    li.setAttribute(SETSIZE, String(getSetSize()));
+    li.setAttribute(SETSIZE, String(setSize));
     li.setAttribute(POSINSET, String(getPositionInSet ? getPositionInSet(index) : position));
   };
 
