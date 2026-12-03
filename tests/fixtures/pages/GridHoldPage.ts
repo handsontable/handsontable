@@ -8,9 +8,18 @@ export interface HoldLogEntry {
   menuOpened: boolean;
   secondRowValue: unknown;
   contextMenuOpened: boolean;
+  sweepInProgress: boolean;
 }
 
-export type GridHoldMode = 'plain' | 'formulas' | 'editors';
+export interface EditLogEntry {
+  hook: string;
+  onHold: boolean;
+  editorOpened: boolean;
+  focusTag: string | null;
+  focusInGrid: boolean;
+}
+
+export type GridHoldMode = 'plain' | 'formulas' | 'editors' | 'autosize';
 
 /**
  * Page object for the on-hold state fixture: a 12,000 x 4 grid with filters and sorting, large enough for
@@ -53,7 +62,8 @@ export class GridHoldPage {
    * Opens the fixture and waits for the first cell.
    *
    * @param {string} [mode] The grid of the fixture: `plain` (12,000 rows of text), `formulas` (12,000 rows
-   * whose column B reads cell A1) or `editors` (40 rows with a select, a dropdown, a date and a checkbox column).
+   * whose column B reads cell A1), `editors` (40 rows with a select, a dropdown, a date and a checkbox column)
+   * or `autosize` (12,000 rows of 120 columns sized by AutoColumnSize, which measures them in idle tasks).
    */
   async goto(mode: GridHoldMode = 'plain'): Promise<void> {
     await this.page.goto(
@@ -165,6 +175,45 @@ export class GridHoldPage {
    */
   async holdLog(): Promise<HoldLogEntry[]> {
     return this.page.evaluate(() => (window as any).__holdLog);
+  }
+
+  /**
+   * The writes an editor made so far (`beforeChange` and `afterChange` with the `edit` source), each with
+   * the state of the hold, the editor and the browser focus at that moment.
+   *
+   * @returns {Promise<EditLogEntry[]>}
+   */
+  async editLog(): Promise<EditLogEntry[]> {
+    return this.page.evaluate(() => (window as any).__editLog);
+  }
+
+  /**
+   * The tag of the focused element, and whether it is inside the grid.
+   *
+   * @returns {Promise<{ tag: string | null, inGrid: boolean }>}
+   */
+  async focusedElement(): Promise<{ tag: string | null, inGrid: boolean }> {
+    return this.page.evaluate(() => {
+      const focused = document.activeElement;
+
+      return {
+        tag: focused?.tagName ?? null,
+        inGrid: !!focused && (window as any).hot.rootElement.contains(focused),
+      };
+    });
+  }
+
+  /**
+   * Loads the data again, which starts a column size sweep, then puts the grid on hold and releases that
+   * hold at once.
+   *
+   * @returns {Promise<object>} Whether the sweep ran when the hold began, whether the grid stayed on hold
+   * after the release, and whether the sweep still ran when the grid left the on-hold state.
+   */
+  async holdDuringSweep(): Promise<{
+    sweepAtHold: boolean, heldAfterRelease: boolean | null, sweepAtRelease: boolean | null,
+  }> {
+    return this.page.evaluate(() => (window as any).holdDuringSweep());
   }
 
   /**

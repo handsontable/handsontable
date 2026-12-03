@@ -69,10 +69,47 @@ test.describe('user actions that run while the grid is on hold', { tag: [THEMES_
     await expect.poll(() => grid.holdLog()).toMatchObject([
       { hook: 'beforeHold', firstValue: 1, secondRowValue: 2 },
       { hook: 'afterHold', firstValue: 1, secondRowValue: 2 },
-      { hook: 'afterRelease', secondRowValue: 6 },
+      { hook: 'afterRelease', secondRowValue: 6, sweepInProgress: false },
     ]);
     expect(await grid.isEditorOpen()).toBe(false);
     expect(await grid.isOnHold()).toBe(false);
+  });
+
+  test('closes the editor of an edit saved on hold, saves it once and moves the focus as a plain edit does', async({
+    page,
+  }) => {
+    await grid.goto('formulas');
+    await grid.select(0, 0);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => grid.isEditorOpen()).toBe(true);
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('5');
+    await page.keyboard.press('Enter');
+
+    await expect.poll(async() => (await grid.holdLog()).map(entry => entry.hook))
+      .toEqual(['beforeHold', 'afterHold', 'afterRelease']);
+    expect(await grid.editLog()).toEqual([
+      { hook: 'beforeChange', onHold: true, editorOpened: false, focusTag: 'TD', focusInGrid: true },
+      { hook: 'afterChange', onHold: true, editorOpened: false, focusTag: 'TD', focusInGrid: true },
+    ]);
+    expect(String(await grid.dataAt(0, 0))).toBe('5');
+    expect(await grid.selection()).toEqual([[1, 0, 1, 0]]);
+    expect(await grid.isEditorOpen()).toBe(false);
+    await expect.poll(() => grid.focusedElement()).toEqual({ tag: 'TD', inGrid: true });
+
+    await page.keyboard.press('ControlOrMeta+Z');
+
+    await expect.poll(() => grid.dataAt(0, 0)).toBe(1);
+  });
+
+  test('stays on hold until a column size sweep that ran when the hold began has ended', async() => {
+    await grid.goto('autosize');
+
+    expect(await grid.holdDuringSweep()).toEqual({
+      sweepAtHold: true,
+      heldAfterRelease: true,
+      sweepAtRelease: false,
+    });
   });
 
   test('saves an edit of a cell that no formula reads at once, with no hold', async({ page }) => {

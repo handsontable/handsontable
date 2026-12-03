@@ -80,15 +80,29 @@ hide and show rows and columns do). The flag is read by `CommandExecutor#runsOnH
   sets `aria-busy`, and shows no spinner.
 - **Core imports no plugin.** A plugin with a popup closes it from its own `beforeHold` listener (ContextMenu
   and DropdownMenu do). A new popup owner adds the same listener.
-- **The editor stays open.** The hold sets `readOnly` on the open editor's field and restores the previous value
-  at the release. It does not close, save or cancel the edit. Editors without a text field (select, checkbox,
-  the native date input) are covered by the input guard alone: it drops their keys and presses.
+- **The editor stays open, except the editor whose save raised the hold.** The hold sets `readOnly` on the open
+  editor's field and restores the previous value at the release. It does not close, save or cancel the edit.
+  Editors without a text field (select, checkbox, the native date input) are covered by the input guard alone:
+  it drops their keys and presses. The one exception is a save that itself runs on hold (`BaseEditor#saveValue`
+  on the heavy path): `_runHeavyUserAction()` returns `true` when the action moved to a later frame, and the
+  editor then closes at once (`#closeForHeldSave()`), sets `_opened` to `false` and asks the focus manager for
+  the highlighted cell, so the user does not look at a frozen field. The editor stays in `WAITING`, the cell
+  shows the old value until the write lands, and a value rejected under `allowInvalid: false` opens the editor
+  again with the typed text (`#settleAnswer`).
 - **A write with a validator lands after the call that made it returns.** `validateCell` runs each validator in a
   microtask, and the write, the render and the column size sampling run from the validator queue's
   `onQueueEmpty`. So `populateFromArray()` and `setDataAtCell()` return with nothing written on typed columns.
-  `runUserAction()` therefore keeps the hold while `hot._hasPendingValidation()` answers `true`, for at most
-  `VALIDATION_TURN_LIMIT` microtask turns. A validator that answers on a later task is not covered: the hold
-  ends and the write lands after it.
+  `runUserAction()` therefore keeps the hold while `hot._hasPendingValidation()` answers `true`, and waits on
+  `hot._whenValidationSettled(listener)`, which core calls when the pending answer count returns to 0, on
+  `loadData()` and on destroy. There is no turn limit and no timer: a validator that answers on a later task
+  keeps the grid on hold until it answers, and one that never answers keeps it until `loadData()` or destroy.
+- **Work that started before the hold can outlive it, so its owner joins the hold.** AutoColumnSize measures the
+  columns in idle tasks after a data load, and one idle chunk on a large grid runs for 100 to 570 ms. A hold
+  released between two chunks left the grid free and then blocked it again. `hot._extendHold()` adds a holder
+  without the hooks (it inherits the spinner of the present holders) and returns its release, or `null` when
+  the grid is not on hold. AutoColumnSize calls it from `afterHold` when a sweep is in progress and when a
+  sweep starts during a hold, and releases it when the sweep ends or is cancelled. A new owner of deferred
+  work does the same. The cost: a hold that joins a sweep lasts as long as the sweep.
 - **A drag session is settled before its release handler runs.** The fill handle's `mouseup` handler starts the
   hold, and the `cancel('api')` the hold sends to open drags is then a no-op, so the fill is not undone.
 - **A press outside the grid must not deselect during a hold.** Both outside-click paths in `tableView.ts` return
@@ -104,10 +118,12 @@ hide and show rows and columns do). The flag is read by `CommandExecutor#runsOnH
 
 - `__tests__/inputGuard.unit.ts`, `__tests__/gridHold.unit.ts` – the rules above, in jsdom.
 - `__tests__/userActions.unit.ts` – the menus closing, a flagged menu command on the user path and on the API
-  path, the data API staying synchronous, `Formulas#_isEditHeavy()`, the comment editor.
+  path, the data API staying synchronous, `Formulas#_isEditHeavy()`, the comment editor, and the editor of a
+  save that runs on hold (closed at hold start, saved once, opened again on a rejected value).
 - `tests/e2e/grid-hold-actions.spec.ts` – paste, the undo shortcut, a row insert from the menu, a formula edit
-  above and below the threshold, the editors without a text field, an outside click, wheel scrolling, the
-  spinner's styles. Headless Chromium has overlay scrollbars of width 0, so no test drags a scrollbar thumb.
+  above and below the threshold, the closed editor and the focus of an edit saved on hold, a column size sweep
+  that a hold joins (the fixture's `autosize` mode), the editors without a text field, an outside click, wheel
+  scrolling, the spinner's styles. Headless Chromium has overlay scrollbars of width 0, so no test drags a scrollbar thumb.
 - `tests/e2e/grid-hold.spec.ts` (page object `tests/fixtures/pages/GridHoldPage.ts`, fixture
   `tests/fixtures/demo/grid-hold.html`) – keys and clicks dropped, Tab leaving the grid, the read-only editor,
   a key pressed during blocking work, and filter and sort running on hold. The fixture has 12,000 rows because
