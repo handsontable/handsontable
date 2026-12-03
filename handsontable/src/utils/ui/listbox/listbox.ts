@@ -241,23 +241,12 @@ export function createListbox(options: ListboxOptions): Listbox {
     }
   };
 
-  /**
-   * Keeps the windowing's own range in step with a draw it did not ask for, so its next scroll
-   * event compares with what is on screen.
-   */
-  const syncWindowing = () => {
-    isRendering = true;
-    windowing.refresh();
-    isRendering = false;
-  };
-
   const render = () => {
     all = getOptions();
 
     if (!isWindowed()) {
       setLength(element, 'max-height', 0);
       draw({ first: 0, last: all.length - 1 });
-      syncWindowing();
 
       return;
     }
@@ -269,13 +258,14 @@ export function createListbox(options: ListboxOptions): Listbox {
     measureRowHeight();
 
     if (rowHeight <= 0) {
-      syncWindowing();
-
       return;
     }
 
     setLength(element, 'max-height', visibleRows! * rowHeight);
-    syncWindowing();
+    // The windowing reports a changed range through `onRangeChange`; this draw covers it.
+    isRendering = true;
+    windowing.refresh();
+    isRendering = false;
     draw(windowing.getRange());
   };
 
