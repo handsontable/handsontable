@@ -119,7 +119,7 @@ function readScenarios(theme: string, popup: string): Scenario[] {
 describe('computeMenuPosition replays the recorded menu placements', () => {
   Object.entries(SURFACES).forEach(([popup, build]) => {
     THEMES.forEach((theme) => {
-      it(`${popup} on ${theme}`, async() => {
+      it(`${popup} on ${theme}`, () => {
         const mismatches: string[] = [];
         const scenarios = readScenarios(theme, popup);
 

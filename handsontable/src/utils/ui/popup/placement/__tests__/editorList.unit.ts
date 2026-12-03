@@ -1,0 +1,210 @@
+import {
+  capEditorListHeight,
+  computeEditorListPosition,
+  decideEditorListSides,
+  type EditorListPlacementInput,
+} from '../editorList';
+import { computeWindowScrollInlineMetrics } from '../geometry';
+
+/**
+ * A 100 by 30px cell at (300, 200) in a 1000 by 600px viewport, in a grid whose root starts at the
+ * viewport's left edge, with a 200 by 150px list. The holder is the cell's box. Each case changes
+ * what it measures.
+ *
+ * @param {object} [overrides] Fields to replace.
+ * @returns {EditorListPlacementInput}
+ */
+function inputOf(overrides: Partial<EditorListPlacementInput> = {}): EditorListPlacementInput {
+  return {
+    cell: { top: 200, left: 300, width: 100, height: 30 },
+    holder: { top: 200, left: 300, width: 100, height: 30 },
+    block: { top: 0, left: 0, width: 1000, height: 600 },
+    viewportHeight: 600,
+    direction: 'ltr',
+    list: { width: 200, height: 150 },
+    inline: { cellStart: 300, cellWidth: 100, workspaceWidth: 1000 },
+    ...overrides,
+  };
+}
+
+describe('decideEditorListSides', () => {
+  it('opens below and toward the inline end when both fit', () => {
+    expect(decideEditorListSides(inputOf())).toEqual({
+      flipsVertically: false,
+      spaceAbove: 200,
+      spaceBelow: 370,
+      flipsHorizontally: false,
+      spaceInlineStart: 400,
+      spaceInlineEnd: 700,
+    });
+  });
+
+  it('opens above when the list does not fit below and there is more room above', () => {
+    const cell = { top: 480, left: 300, width: 100, height: 30 };
+    const sides = decideEditorListSides(inputOf({ cell, holder: cell }));
+
+    // 90px below, 480px above.
+    expect(sides.flipsVertically).toBe(true);
+    expect(sides.spaceBelow).toBe(90);
+    expect(sides.spaceAbove).toBe(480);
+  });
+
+  it('stays below when the room above is not larger than the room below plus the cell', () => {
+    // 64px viewport, the cell at 17 to 46: 17px above, 18px below.
+    const cell = { top: 17, left: 300, width: 100, height: 29 };
+
+    expect(decideEditorListSides(inputOf({ cell, holder: cell, viewportHeight: 64 })).flipsVertically).toBe(false);
+  });
+
+  it('stays below a list that fits, however much room there is above', () => {
+    const cell = { top: 400, left: 300, width: 100, height: 30 };
+
+    // 170px below is enough for 150px.
+    expect(decideEditorListSides(inputOf({ cell, holder: cell })).flipsVertically).toBe(false);
+  });
+
+  it('measures the vertical room in the visible part of a containing block that scrolls with the page', () => {
+    // A transformed ancestor from -300 to 900: only 0 to 600 is on screen.
+    const sides = decideEditorListSides(inputOf({ block: { top: -300, left: 0, width: 1000, height: 1200 } }));
+
+    expect(sides.spaceAbove).toBe(200);
+    expect(sides.spaceBelow).toBe(370);
+  });
+
+  it('opens toward the inline start when the list does not fit toward the inline end', () => {
+    const sides = decideEditorListSides(inputOf({ inline: { cellStart: 850, cellWidth: 100, workspaceWidth: 1000 } }));
+
+    // 950px to the cell's inline end; 1000 - 950 + 100 = 150px toward the inline end.
+    expect(sides.spaceInlineStart).toBe(950);
+    expect(sides.spaceInlineEnd).toBe(150);
+    expect(sides.flipsHorizontally).toBe(true);
+  });
+
+  it('stays toward the inline end when the inline start has no more room', () => {
+    const sides = decideEditorListSides(inputOf({ inline: { cellStart: 0, cellWidth: 100, workspaceWidth: 250 } }));
+
+    // 100px on the inline start, 250px toward the inline end, which still fits the list.
+    expect(sides.flipsHorizontally).toBe(false);
+
+    const narrow = decideEditorListSides(inputOf({ inline: { cellStart: 0, cellWidth: 100, workspaceWidth: 150 } }));
+
+    // The list does not fit (150px for 200px), but the inline start has less (100px).
+    expect(narrow.spaceInlineEnd).toBe(150);
+    expect(narrow.flipsHorizontally).toBe(false);
+  });
+
+  it('measures the viewport when the window scrolls the columns', () => {
+    // The grid root starts 3170px left of a 1280px viewport; the cell's inline end is 4300px into it.
+    const windowScroll = computeWindowScrollInlineMetrics({ left: -3170, right: -1170 }, 1280, false);
+    const sides = decideEditorListSides(inputOf({
+      inline: { cellStart: 4200, cellWidth: 100, workspaceWidth: 5000, windowScroll },
+    }));
+
+    // 4300 - 3170 = 1130px from the viewport's left edge; 1280 - 1130 + 100 = 250px toward the end.
+    expect(sides.spaceInlineStart).toBe(1130);
+    expect(sides.spaceInlineEnd).toBe(250);
+    expect(sides.flipsHorizontally).toBe(false);
+  });
+
+  it('never counts room left of the viewport when the window scrolls the columns', () => {
+    const windowScroll = computeWindowScrollInlineMetrics({ left: -3170, right: -1170 }, 1280, false);
+    const sides = decideEditorListSides(inputOf({
+      inline: { cellStart: 100, cellWidth: 100, workspaceWidth: 5000, windowScroll },
+    }));
+
+    expect(sides.spaceInlineStart).toBe(0);
+  });
+});
+
+describe('computeEditorListPosition', () => {
+  const sides = { flipsVertically: false, flipsHorizontally: false };
+
+  it('writes the holder\'s bottom and its left edge in an LTR grid', () => {
+    expect(computeEditorListPosition(inputOf(), sides)).toEqual({ top: 230, inlineProperty: 'left', inlineValue: 300 });
+  });
+
+  it('writes the holder\'s top less the list\'s height when the list opens above', () => {
+    const position = computeEditorListPosition(inputOf(), { ...sides, flipsVertically: true });
+
+    expect(position.top).toBe(50);
+  });
+
+  it('writes `right` from the containing block\'s right edge in an RTL grid', () => {
+    const position = computeEditorListPosition(inputOf({ direction: 'rtl' }), sides);
+
+    // The block ends at 1000, the holder at 400.
+    expect(position).toEqual({ top: 230, inlineProperty: 'right', inlineValue: 600 });
+  });
+
+  it('moves a list that opens toward the inline start back by what it overhangs the cell by', () => {
+    const flipped = { ...sides, flipsHorizontally: true };
+
+    // 200px list on a 100px cell: 100px back, on the physical side each direction writes.
+    expect(computeEditorListPosition(inputOf(), flipped).inlineValue).toBe(200);
+    expect(computeEditorListPosition(inputOf({ direction: 'rtl' }), flipped).inlineValue).toBe(500);
+  });
+
+  it('writes against a containing block that is not the viewport', () => {
+    const block = { top: 40, left: 25, width: 900, height: 500 };
+
+    expect(computeEditorListPosition(inputOf({ block }), sides))
+      .toEqual({ top: 190, inlineProperty: 'left', inlineValue: 275 });
+    // The block ends at 925, the holder at 400.
+    expect(computeEditorListPosition(inputOf({ block, direction: 'rtl' }), sides).inlineValue).toBe(525);
+  });
+
+  it('lifts a list that would leave the bottom of the visible part until its bottom meets it', () => {
+    const holder = { top: 500, left: 300, width: 100, height: 30 };
+
+    // Wanted 530, but 600 - 150 = 450 is the last top that keeps the list on screen.
+    expect(computeEditorListPosition(inputOf({ holder }), sides).top).toBe(450);
+  });
+
+  it('keeps a list that opens above from leaving the top of the visible part', () => {
+    const holder = { top: 100, left: 300, width: 100, height: 30 };
+
+    expect(computeEditorListPosition(inputOf({ holder }), { ...sides, flipsVertically: true }).top).toBe(0);
+  });
+
+  it('keeps the top edge of a list taller than the visible part', () => {
+    const position = computeEditorListPosition(inputOf({ list: { width: 200, height: 900 } }), sides);
+
+    expect(position.top).toBe(0);
+  });
+
+  it('clamps to the visible part of a containing block that scrolls with the page', () => {
+    // The block spans -300 to 900; the viewport shows 0 to 600 of it.
+    const block = { top: -300, left: 0, width: 1000, height: 1200 };
+    const holder = { top: 500, left: 300, width: 100, height: 30 };
+
+    // The last top on screen is 450, written against the block's own top: 450 + 300.
+    expect(computeEditorListPosition(inputOf({ block, holder }), sides).top).toBe(750);
+  });
+});
+
+describe('capEditorListHeight', () => {
+  it('keeps a list that fits', () => {
+    expect(capEditorListHeight(150, 370, 29)).toBe(150);
+  });
+
+  it('caps a list at the room it has', () => {
+    expect(capEditorListHeight(293, 120, 29)).toBe(120);
+  });
+
+  it('never goes below one row', () => {
+    expect(capEditorListHeight(293, 18, 29)).toBe(29);
+  });
+
+  it.each([0, -5, NaN])('falls back to 1px for a row height of %p', (rowHeight) => {
+    expect(capEditorListHeight(293, 0, rowHeight)).toBe(1);
+  });
+});
+
+describe('computeWindowScrollInlineMetrics', () => {
+  it('measures an LTR grid from the viewport\'s left edge and an RTL grid from its right edge', () => {
+    expect(computeWindowScrollInlineMetrics({ left: -3170, right: -2490 }, 1280, false))
+      .toEqual({ inlineStartOffset: -3170, viewportWidth: 1280 });
+    expect(computeWindowScrollInlineMetrics({ left: 3770, right: 4450 }, 1280, true))
+      .toEqual({ inlineStartOffset: -3170, viewportWidth: 1280 });
+  });
+});

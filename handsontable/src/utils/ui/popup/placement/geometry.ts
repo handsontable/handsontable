@@ -111,17 +111,29 @@ export type WindowScrollInlineMetrics = {
 export function getWindowScrollInlineMetrics(hot: HotInstance): WindowScrollInlineMetrics {
   // The space is viewport-relative, so the inline-end boundary is the viewport's too, not the holder's
   // `offsetWidth`.
-  const viewportWidth = hot.rootDocument.documentElement.clientWidth;
+  return computeWindowScrollInlineMetrics(
+    hot.rootElement.getBoundingClientRect(),
+    hot.rootDocument.documentElement.clientWidth,
+    hot.isRtl()
+  );
+}
 
-  if (hot.isRtl()) {
-    return {
-      inlineStartOffset: viewportWidth - hot.rootElement.getBoundingClientRect().right,
-      viewportWidth,
-    };
-  }
-
+/**
+ * The arithmetic of `getWindowScrollInlineMetrics()`, on values already read, so the placement engine
+ * and its fixture replay share it with the editors.
+ *
+ * @param {{ left: number, right: number }} rootRect The grid root's box in viewport coordinates.
+ * @param {number} viewportWidth The viewport's width (`documentElement.clientWidth`).
+ * @param {boolean} isRtl Whether the grid's layout direction is RTL.
+ * @returns {WindowScrollInlineMetrics}
+ */
+export function computeWindowScrollInlineMetrics(
+  rootRect: { left: number, right: number },
+  viewportWidth: number,
+  isRtl: boolean
+): WindowScrollInlineMetrics {
   return {
-    inlineStartOffset: hot.rootElement.getBoundingClientRect().left,
+    inlineStartOffset: isRtl ? viewportWidth - rootRect.right : rootRect.left,
     viewportWidth,
   };
 }
