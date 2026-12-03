@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-03T17:34:51.678Z",
+  "generatedAt": "2026-12-03T19:06:28.494Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 492,
     "needsTicket": 5,
     "quarantined": 1,
-    "entries": 2430
+    "entries": 2431
   },
   "rows": [
     {
@@ -187,14 +187,14 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 12,
-      "count30": 35,
-      "countAll": 35,
-      "runs30": 28,
-      "flakyRuns30": 28,
-      "branches30": 22,
+      "count7": 13,
+      "count30": 36,
+      "countAll": 36,
+      "runs30": 29,
+      "flakyRuns30": 29,
+      "branches30": 23,
       "nightlyRuns30": 0,
-      "openBranches30": 22,
+      "openBranches30": 23,
       "legs": [
         "e2e-webkit"
       ],
@@ -204,9 +204,9 @@
       "isolation": [],
       "quarantine": "DEV-4110 until 2026-12-18 — read before the scroll settles",
       "lastSeen": {
-        "seenAt": "2026-12-03T15:59:43Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47136175780",
-        "branch": "feature/DEV-4256_SD-B01-Page-objects-and-host-fixture",
+        "seenAt": "2026-12-03T19:05:39Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47171978251",
+        "branch": "feature/DEV-4282_Migrate-dropdownMenu-specs",
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
