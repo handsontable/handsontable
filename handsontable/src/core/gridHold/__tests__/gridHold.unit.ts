@@ -410,19 +410,172 @@ describe('GridHold', () => {
       expect(valueAtRelease).toBe(77);
     });
 
-    it('should end the hold when a validator does not answer', async() => {
+    it('should keep the hold until a validator that answers on a later task has answered', async() => {
+      let answer: (valid: boolean) => void = () => {};
+
       createGrid({
-        validator() {},
+        validator(value: unknown, callback: (valid: boolean) => void) {
+          answer = callback;
+        },
       });
+
+      const afterRelease = jest.fn();
+      const painted = new Promise<void>(resolve => hot.addHookOnce('beforeValidate', () => resolve()));
+
+      hot.addHook('afterRelease', afterRelease);
+      hot._runHeavyUserAction(() => hot.setDataAtCell(0, 0, 77), { isHeavy: true });
+
+      await painted;
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      expect(hot.isOnHold()).toBe(true);
+      expect(afterRelease).not.toHaveBeenCalled();
 
       const released = new Promise<void>(resolve => hot.addHookOnce('afterRelease', () => resolve()));
 
-      hot._runHeavyUserAction(() => hot.setDataAtCell(0, 0, 77), { isHeavy: true });
+      answer(true);
 
       await released;
 
       expect(hot.isOnHold()).toBe(false);
-      expect(hot.getDataAtCell(0, 0)).toBe(1);
+      expect(hot.getDataAtCell(0, 0)).toBe(77);
+    });
+
+    it('should end the hold when a data load drops the validator calls that are out', async() => {
+      createGrid({
+        validator() {},
+      });
+
+      const validated = new Promise<void>(resolve => hot.addHookOnce('beforeValidate', () => resolve()));
+
+      hot._runHeavyUserAction(() => hot.setDataAtCell(0, 0, 77), { isHeavy: true });
+
+      await validated;
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      expect(hot.isOnHold()).toBe(true);
+
+      const released = new Promise<void>(resolve => hot.addHookOnce('afterRelease', () => resolve()));
+
+      hot.loadData([[5, 'e']]);
+
+      await released;
+
+      expect(hot.isOnHold()).toBe(false);
+      expect(hot.getDataAtCell(0, 0)).toBe(5);
+    });
+
+    it('should tell the caller whether the action runs later, on hold', async() => {
+      createGrid();
+
+      expect(hot._runHeavyUserAction(() => {})).toBe(false);
+
+      const released = new Promise<void>(resolve => hot.addHookOnce('afterRelease', () => resolve()));
+
+      expect(hot._runHeavyUserAction(() => {}, { isHeavy: true })).toBe(true);
+
+      await released;
+    });
+  });
+
+  describe('_extendHold()', () => {
+    it('should return `null` on a grid that is not on hold', () => {
+      createGrid();
+
+      expect(hot._extendHold()).toBe(null);
+      expect(hot.isOnHold()).toBe(false);
+    });
+
+    it('should keep the grid on hold after the holder that raised it released, and run no hook', () => {
+      createGrid();
+
+      const hooks: string[] = [];
+
+      ['beforeHold', 'afterHold', 'afterRelease'].forEach((name) => {
+        hot.addHook(name as 'beforeHold', () => hooks.push(name));
+      });
+
+      const release = hot.hold();
+      const releaseExtension = hot._extendHold()!;
+
+      release();
+
+      expect(hot.isOnHold()).toBe(true);
+      expect(hooks).toEqual(['beforeHold', 'afterHold']);
+
+      releaseExtension();
+      releaseExtension();
+
+      expect(hot.isOnHold()).toBe(false);
+      expect(hooks).toEqual(['beforeHold', 'afterHold', 'afterRelease']);
+    });
+
+    it('should keep the spinner of a hold that shows one, and add none to a freeze-only hold', () => {
+      createGrid();
+
+      const release = hot.hold({ indicatorDelay: 0 });
+      const releaseExtension = hot._extendHold()!;
+
+      release();
+
+      expect(hot.rootElement.classList.contains('ht-on-hold-indicator')).toBe(true);
+
+      releaseExtension();
+
+      expect(hot.rootElement.classList.contains('ht-on-hold-indicator')).toBe(false);
+
+      jest.useFakeTimers();
+
+      const releaseFreeze = hot.hold({ indicator: false });
+      const releaseFreezeExtension = hot._extendHold()!;
+
+      releaseFreeze();
+      jest.advanceTimersByTime(HOLD_INDICATOR_DELAY * 2);
+
+      expect(hot.isOnHold()).toBe(true);
+      expect(hot.rootElement.classList.contains('ht-on-hold-indicator')).toBe(false);
+
+      releaseFreezeExtension();
+    });
+  });
+
+  describe('_whenValidationSettled()', () => {
+    it('should call the listener at once when no validator call is out', () => {
+      createGrid();
+
+      const listener = jest.fn();
+
+      hot._whenValidationSettled(listener);
+
+      expect(listener).toHaveBeenCalledTimes(1);
+    });
+
+    it('should call the listener once, from the last answer, before the change is written', async() => {
+      const answers: Array<(valid: boolean) => void> = [];
+
+      createGrid({
+        validator(value: unknown, callback: (valid: boolean) => void) {
+          answers.push(callback);
+        },
+      });
+
+      hot.setDataAtCell([[0, 0, 7], [1, 0, 8]]);
+
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      const valuesAtCall: unknown[] = [];
+      const listener = jest.fn(() => valuesAtCall.push(hot.getDataAtCell(0, 0)));
+
+      hot._whenValidationSettled(listener);
+      answers[0](true);
+
+      expect(listener).not.toHaveBeenCalled();
+
+      answers[1](true);
+
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(valuesAtCall).toEqual([1]);
+      expect(hot.getDataAtCell(0, 0)).toBe(7);
     });
   });
 });

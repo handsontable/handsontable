@@ -357,6 +357,14 @@ export class AutoColumnSize extends BasePlugin {
    */
   #sweepTask: number | null = null;
   /**
+   * Ends the part of the grid's on-hold state a sweep keeps, or `null` when no sweep keeps one. A sweep
+   * started while the grid is on hold (the re-measure after a held paste or edit) keeps the grid on hold
+   * until its last idle chunk and the draw after it.
+   *
+   * @type {Function|null}
+   */
+  #releaseHold: (() => void) | null = null;
+  /**
    * The visual columns a sweep that re-measures every column from its cached samples (a web font load) has
    * not measured yet, or `null` when no such sweep runs. The sweep's own draws leave these columns to it
    * (see `#sweepDrawPending`).
@@ -637,6 +645,7 @@ export class AutoColumnSize extends BasePlugin {
     this.addHook('beforeUndo', this.#onBeforeUndoRedo);
     this.addHook('beforeRedo', this.#onBeforeUndoRedo);
     this.addHook('beforeRender', this.#onBeforeRender);
+    this.addHook('afterHold', this.#onAfterHold);
     this.addHook('beforeViewportScrollHorizontally', this.#onBeforeViewportScrollHorizontally);
     this.addHook('modifyColWidth', (width: number, col: number) => this.getColumnWidth(col, width), -10);
     this.addHook('init', this.#onInit);
@@ -970,7 +979,10 @@ export class AutoColumnSize extends BasePlugin {
     let columnSamples: ColumnSamples | null = null;
     let columnStartSequence = 0;
 
+    const releaseHold = this.hot._extendHold();
+
     this.#cancelSweep();
+    this.#releaseHold = releaseHold;
     this.inProgress = true;
     this.#sweepPendingColumns = reuseSamples ? new Set(columnQueue) : null;
     this.#sweepStaleColumns.clear();
@@ -1112,7 +1124,8 @@ export class AutoColumnSize extends BasePlugin {
      * @param {boolean} fromIdleTask `true` when an idle task runs the chunk, `false` for the chunk run by the
      * caller of the sweep.
      */
-    const loop = (fromIdleTask: boolean) => {
+    const leaveHoldWhenSwept = () => this.#leaveHoldWhenSwept();
+    const runChunk = (fromIdleTask: boolean) => {
       this.#sweepTask = null;
 
       // When hot was destroyed after calculating finished cancel frame
@@ -1194,6 +1207,19 @@ export class AutoColumnSize extends BasePlugin {
         this.#replayScrollAfterSweep();
       }
     };
+
+    /**
+     * Runs one chunk of the sweep and, when the sweep ended with it, ends the sweep's part of the on-hold state.
+     *
+     * @param {boolean} fromIdleTask `true` when an idle task runs the chunk.
+     */
+    function loop(fromIdleTask: boolean) {
+      try {
+        runChunk(fromIdleTask);
+      } finally {
+        leaveHoldWhenSwept();
+      }
+    }
 
     /**
      * Moves the queued columns that a merge spans, when the merge also spans a column measured already, to
@@ -1287,6 +1313,7 @@ export class AutoColumnSize extends BasePlugin {
     // async
     if (queueIndex >= columnQueue.length) {
       this.#finishSweep();
+      this.#leaveHoldWhenSwept();
     } else if (syncViewport) {
       // No chunk runs now: on a grid this tall one chunk is about one column over every row.
       this.#viewportSweepPending = true;
@@ -2374,6 +2401,29 @@ export class AutoColumnSize extends BasePlugin {
 
     this.#scrollAfterSweep = null;
     this.#finishSweep();
+    this.#leaveHoldWhenSwept();
+  }
+
+  /**
+   * Keeps the grid on hold for a sweep that was running when the hold began (the sweep after a data load).
+   * Its idle chunks would otherwise block the browser right after the release, with the grid looking ready.
+   */
+  #onAfterHold = () => {
+    if (this.inProgress && this.#sweepTask !== null && this.#releaseHold === null) {
+      this.#releaseHold = this.hot._extendHold();
+    }
+  };
+
+  /**
+   * Ends the part of the on-hold state the sweep kept, once no sweep runs and none waits for an idle task.
+   */
+  #leaveHoldWhenSwept() {
+    if (this.#releaseHold !== null && !this.inProgress && this.#sweepTask === null) {
+      const releaseHold = this.#releaseHold;
+
+      this.#releaseHold = null;
+      releaseHold();
+    }
   }
 
   /**

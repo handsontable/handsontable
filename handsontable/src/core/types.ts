@@ -340,6 +340,7 @@ export interface HotInstance {
   _writeRowSizeOrigins(origins: Map<'rowHeights' | 'minRowHeights', unknown[]>): void;
   _getOperationScope(): OperationScope;
   _hasPendingValidation(): boolean;
+  _whenValidationSettled(listener: () => void): void;
   _isAnsweringStaleValidation(): boolean;
   _applySettingsAndData(
     settings: Partial<GridSettings>, data: unknown[], source: string, cellOptionMetas?: CellOptionMetaEntry[] | null,
@@ -396,7 +397,8 @@ export interface HotInstance {
   hold(options?: GridHoldOptions): GridHoldRelease;
   isOnHold(): boolean;
   runOnHold<T>(work: () => T | Promise<T>, options?: GridHoldOptions): Promise<T | undefined>;
-  _runHeavyUserAction(action: () => void, options?: UserActionOptions): void;
+  _runHeavyUserAction(action: () => void, options?: UserActionOptions): boolean;
+  _extendHold(): GridHoldRelease | null;
   listen(): void;
   unlisten(): void;
   isColumnModificationAllowed(): boolean;

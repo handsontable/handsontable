@@ -791,6 +791,17 @@ export default function Core(
    */
   let pendingValidatorAnswers = 0;
   /**
+   * The functions waiting for the moment no validator call made for a change is out (`_whenValidationSettled()`).
+   */
+  const validationSettledListeners: Array<() => void> = [];
+
+  /**
+   * Runs and forgets the functions that wait for the validator calls to answer.
+   */
+  const notifyValidationSettled = () => {
+    validationSettledListeners.splice(0).forEach(listener => listener());
+  };
+  /**
    * Whether `validateChanges` is calling `validateCell` right now, so the call counts as a change that
    * waits for its validator. `validateCell` reads and clears it first, before any hook runs: a
    * `beforeValidate` listener can make a validated change of its own, and its nested `validateChanges`
@@ -4715,6 +4726,10 @@ export default function Core(
 
           if (loadGeneration === validationLoadGeneration) {
             pendingValidatorAnswers -= 1;
+
+            if (pendingValidatorAnswers === 0) {
+              notifyValidationSettled();
+            }
           }
         }
       };
@@ -6353,6 +6368,24 @@ export default function Core(
   };
 
   /**
+   * Calls the function once no validator call made for a change waits for its answer: at once when none
+   * does, otherwise from the last answer, before the change that answer releases is written. A `loadData()`
+   * call and the destruction of the grid also call it, because both drop the calls that are out.
+   *
+   * @private
+   * @memberof Core#
+   * @function _whenValidationSettled
+   * @param {Function} listener The function to call.
+   */
+  this._whenValidationSettled = function(listener: () => void) {
+    if (pendingValidatorAnswers > 0) {
+      validationSettledListeners.push(listener);
+    } else {
+      listener();
+    }
+  };
+
+  /**
    * Returns the value validation outside an edit checks for a cell.
    *
    * A cell type that brings its own `valueGetter` pairs it with a validator that checks the stored form:
@@ -6715,6 +6748,7 @@ export default function Core(
    */
   function applyLoadData(data: unknown[][][] | object[], source: string) {
     pendingValidatorAnswers = 0;
+    notifyValidationSettled();
     validationLoadGeneration += 1;
     waitingChangeSets.forEach(({ records }) => records.release());
     waitingChangeSets.clear();
@@ -11841,6 +11875,7 @@ export default function Core(
 
     dragController.destroy();
     gridHold.destroy();
+    notifyValidationSettled();
 
     if (instance.view) { // in case HT is destroyed before initialization has finished
       instance.view.destroy();
@@ -12598,9 +12633,21 @@ export default function Core(
    * @param {Function} action The synchronous action.
    * @param {object} [options] What the caller knows about the size of the action: `cellCount`, the number
    * of cells it writes, or `isHeavy`, when the caller measured it as heavy by other means.
+   * @returns {boolean} `true` when the action runs later, on hold; `false` when it ran before this method returned.
    */
   this._runHeavyUserAction = function(action: () => void, options?: UserActionOptions) {
-    gridHold.runUserAction(action, options);
+    return gridHold.runUserAction(action, options);
+  };
+
+  /**
+   * Keeps the grid on hold for work that continues the action a hold was raised for, such as a sweep that
+   * measures the columns in idle tasks after a write. Private use intended.
+   *
+   * @private
+   * @returns {Function|null} The function that ends this part of the hold, or `null` when the grid is not on hold.
+   */
+  this._extendHold = function() {
+    return gridHold.extend();
   };
 
   const shortcutManager = createShortcutManager({

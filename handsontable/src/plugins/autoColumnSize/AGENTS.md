@@ -502,6 +502,14 @@ visible-columns walk). Keep this listener at the default order: AutoRowSize meas
 this plugin's widths in its own default-order `afterLoadData` listener, and host `afterLoadData` callbacks
 read `getColWidth()` — both expect the sweep to have run, which is what the plugin enable order gives them.
 
+## The sweep and the on-hold state
+
+**A sweep that runs in idle tasks joins a hold of the grid** (`src/core/gridHold/AGENTS.md`): `#onAfterHold` and
+`#sweepColumns()` take a holder from `hot._extendHold()`, and `#leaveHoldWhenSwept()` releases it once
+`inProgress` is `false` and no idle task is left, also from `#cancelSweep()`. Without it a hold ended between two
+idle chunks, and the next chunk (100 to 570 ms on a 100,000-row grid) blocked a grid that looked free. Every path
+that ends a sweep must reach `#leaveHoldWhenSwept()`, or the grid stays on hold.
+
 ## The index map is `skipUnchangedWrites`
 
 The `autoColumnSize` map holds numbers only, so re-writing an unchanged width must be a no-op — otherwise

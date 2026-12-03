@@ -55,19 +55,13 @@ export const HOLD_INDICATOR_DELAY = 150;
 export const HEAVY_WORK_ROW_COUNT = 10000;
 
 /**
- * The longest wait for the frame that paints the hold before the work starts. A hidden tab runs no animation
- * frames, so the work must not wait for one there.
- */
-/**
  * The number of cells a user action writes from which it runs on hold, whatever the row count.
  */
 export const HEAVY_WORK_CELL_COUNT = 10000;
 /**
- * How many times the release of a user action waits for the validators its writes started. Validators
- * run in microtasks, and a write waits for the last answer, so one turn settles a plain write. The other
- * turns cover a write that starts another one from its listeners.
+ * The longest wait for the frame that paints the hold before the work starts. A hidden tab runs no animation
+ * frames, so the work must not wait for one there.
  */
-const VALIDATION_TURN_LIMIT = 5;
 const PAINT_WAIT_LIMIT = 100;
 
 const ON_HOLD_CLASS = 'ht-on-hold';
@@ -186,23 +180,44 @@ export class GridHold {
    *
    * @param {Function} action The synchronous action.
    * @param {UserActionOptions} [options] What the caller knows about the size of the action.
+   * @returns {boolean} `true` when the action runs later, on hold; `false` when it ran before this method returned.
    */
-  runUserAction(action: () => void, options: UserActionOptions = {}): void {
+  runUserAction(action: () => void, options: UserActionOptions = {}): boolean {
     if (!this.#isHeavyWorkExpected(options)) {
       action();
 
-      return;
+      return false;
     }
 
     this.runOnHold(() => {
       action();
 
-      return this.#waitForValidation(VALIDATION_TURN_LIMIT);
+      return this.#waitForValidation();
     }).catch((error) => {
       this.#hot._registerTimeout(() => {
         throw error;
       });
     });
+
+    return true;
+  }
+
+  /**
+   * Adds a holder to a grid that is on hold, for work that continues the action the hold was raised for
+   * and ends later than it. The holder asks for the spinner when a present holder does, and runs no hook.
+   *
+   * @returns {GridHoldRelease|null} The function that releases the holder, or `null` when the grid is not on hold.
+   */
+  extend(): GridHoldRelease | null {
+    if (!this.isOnHold()) {
+      return null;
+    }
+
+    const holder = {};
+
+    this.#holders.set(holder, Array.from(this.#holders.values()).includes(true));
+
+    return () => this.#release(holder);
   }
 
   /**
@@ -266,20 +281,22 @@ export class GridHold {
   /**
    * Waits for the writes of a user action that are held back until their validators answer. A validator
    * runs in a microtask, and the write follows the last answer, so the action returns before the data
-   * changes. The wait is counted in microtask turns and has a limit: a validator that answers later (after
-   * a request, for example) does not keep the grid on hold.
+   * changes. The core reports the last answer before it writes the change, and the wait continues in a
+   * microtask, which runs after that write. A write can start another one from its listeners, so the wait
+   * asks again. A validator that answers after a request keeps the grid on hold until it answers.
    *
-   * @param {number} turnsLeft How many more turns the wait can take.
    * @returns {Promise|undefined} A promise when there is something to wait for.
    */
-  #waitForValidation(turnsLeft: number): Promise<void> | undefined {
+  #waitForValidation(): Promise<void> | undefined {
     const hot = this.#hot;
 
-    if (turnsLeft === 0 || hot.isDestroyed || !hot._hasPendingValidation()) {
+    if (hot.isDestroyed || !hot._hasPendingValidation()) {
       return undefined;
     }
 
-    return Promise.resolve().then(() => this.#waitForValidation(turnsLeft - 1));
+    return new Promise<void>((resolve) => {
+      hot._whenValidationSettled(resolve);
+    }).then(() => this.#waitForValidation());
   }
 
   /**
