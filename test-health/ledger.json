@@ -1,8 +1,29 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-03T13:52:03.832Z",
+  "updatedAt": "2026-12-03T14:09:14.161Z",
   "retentionDays": 90,
   "entries": [
+    {
+      "tier": "playwright",
+      "leg": "e2e-webkit",
+      "file": "e2e/side-layout-slots.spec.ts",
+      "line": 521,
+      "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
+      "status": "flaky",
+      "attempts": 2,
+      "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
+      "isolation": null,
+      "quarantine": "DEV-4110 until 2026-12-18 — read before the scroll settles",
+      "source": "ci",
+      "runId": "47113714371",
+      "runAttempt": 1,
+      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47113714371",
+      "workflow": "Tests",
+      "branch": "feature/DEV-4301_Multiselect-search-announcement",
+      "headSha": "788c4e90a0503962fb0d9d61657ef258dbc61ea5",
+      "event": "pull_request",
+      "seenAt": "2026-12-03T14:08:14Z"
+    },
     {
       "tier": "playwright",
       "leg": "e2e-webkit",
