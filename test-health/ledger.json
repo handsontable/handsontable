@@ -1,8 +1,29 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-03T16:00:52.202Z",
+  "updatedAt": "2026-12-03T17:18:34.775Z",
   "retentionDays": 90,
   "entries": [
+    {
+      "tier": "playwright",
+      "leg": "e2e-classic",
+      "file": "e2e/comments-editor-resize-alternatives.spec.ts",
+      "line": 80,
+      "title": "Comment editor resizing without a drag › the size is saved to the comment like the size of a drag",
+      "status": "flaky",
+      "attempts": 2,
+      "error": "Error: expect(received).toBe(expected) // Object.is equality",
+      "isolation": null,
+      "quarantine": null,
+      "source": "ci",
+      "runId": "47152122017",
+      "runAttempt": 1,
+      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47152122017",
+      "workflow": "Tests",
+      "branch": "feature/DEV-4256_SD-B01-Page-objects-and-host-fixture",
+      "headSha": "1baf9bf2c108dd78b0d1337bdf0e5407afed67b3",
+      "event": "pull_request",
+      "seenAt": "2026-12-03T17:17:46Z"
+    },
     {
       "tier": "playwright",
       "leg": "e2e-webkit",
