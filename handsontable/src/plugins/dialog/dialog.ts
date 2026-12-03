@@ -19,7 +19,7 @@ import { fitSelectionToGrid } from './selectionFit';
 import { isSameDialogDescription } from './description';
 import { focusStopFrom, getTabStops, hasActionControl, resolveWrapTarget } from './focusCycle';
 import { LICENSE } from './feature.generated';
-import { DEFAULT_ARIA_LABEL } from './constants';
+import { DEFAULT_ARIA_LABEL, FALLBACK_ALERT_TITLE, FALLBACK_CONFIRM_TITLE } from './constants';
 
 export const PLUGIN_KEY = 'dialog';
 export const PLUGIN_PRIORITY = 360;
@@ -668,7 +668,7 @@ export class Dialog extends BasePlugin {
    */
   showAlert(message?: string | Record<string, unknown>, callback?: (...args: unknown[]) => void): void {
     const {
-      title = this.hot.getTranslatedPhrase(C.DIALOG_ALERT_TITLE),
+      title = this.hot.getTranslatedPhrase(C.DIALOG_ALERT_TITLE) ?? FALLBACK_ALERT_TITLE,
       description,
     } = (isObject(message) ? message : { title: message }) as Record<string, unknown>;
 
@@ -708,7 +708,7 @@ export class Dialog extends BasePlugin {
     onOk?: (...args: unknown[]) => void, onCancel?: (...args: unknown[]) => void
   ): void {
     const {
-      title = this.hot.getTranslatedPhrase(C.DIALOG_CONFIRM_TITLE),
+      title = this.hot.getTranslatedPhrase(C.DIALOG_CONFIRM_TITLE) ?? FALLBACK_CONFIRM_TITLE,
       description,
     } = (isObject(message) ? message : { title: message }) as Record<string, unknown>;
 

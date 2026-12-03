@@ -157,6 +157,9 @@ name of a content dialog) and the default titles of `showAlert()` and `showConfi
   dialog too, because the next `show()` of an unchanged description does not render. Do not re-render there: a
   render rebuilds the controls, and a `DocumentFragment` content (the export progress dialog) is empty after its
   first render.
+- A phrase can be missing: `registerLanguageDictionary()` with an `en-US` dictionary replaces the built-in one without
+  filling its gaps, and `getTranslatedPhrase()` then returns `null`. The titles fall back to `FALLBACK_ALERT_TITLE` /
+  `FALLBACK_CONFIRM_TITLE` (a `null` title fails the template validator), and the label falls back to the setting's value.
 - The titles are resolved when `showAlert()` / `showConfirm()` run. An alert or confirm already on screen keeps
   its title and button labels after a language change, as the OK and Cancel labels always did.
 

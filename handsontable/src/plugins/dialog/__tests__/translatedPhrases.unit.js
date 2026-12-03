@@ -2,6 +2,8 @@ import Handsontable from '../../../base';
 import { registerPlugin } from '../../registry';
 import { Dialog } from '../dialog';
 import plPL from '../../../i18n/languages/pl-PL';
+import enUS from '../../../i18n/languages/en-US';
+import * as C from '../../../i18n/constants';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
 /**
@@ -175,6 +177,30 @@ describe('Dialog built-in phrases', () => {
   });
 
   describe('the default titles', () => {
+    it('stay English when an en-US dictionary registered over the built-in one lacks them', () => {
+      const partial = { ...enUS };
+
+      delete partial[C.DIALOG_ALERT_TITLE];
+      delete partial[C.DIALOG_CONFIRM_TITLE];
+      Handsontable.languages.registerLanguageDictionary(partial);
+
+      try {
+        createGrid();
+        const dialog = hot.getPlugin('dialog');
+
+        dialog.showAlert();
+
+        expect(getLabelledByText(hot)).toBe('Alert');
+
+        dialog.hide();
+        dialog.showConfirm();
+
+        expect(getLabelledByText(hot)).toBe('Confirm');
+      } finally {
+        Handsontable.languages.registerLanguageDictionary(enUS);
+      }
+    });
+
     it('are the English phrases on an en-US grid', () => {
       createGrid();
       const dialog = hot.getPlugin('dialog');

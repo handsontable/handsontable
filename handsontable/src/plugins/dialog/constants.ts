@@ -8,3 +8,10 @@ export const DIALOG_CLASS_NAME = 'ht-dialog';
  * while the option still holds this value.
  */
 export const DEFAULT_ARIA_LABEL = 'Dialog';
+
+/**
+ * The titles `showAlert()` and `showConfirm()` fall back to when the language dictionary has no phrase for them
+ * (an `en-US` dictionary registered over the built-in one replaces it without filling its gaps).
+ */
+export const FALLBACK_ALERT_TITLE = 'Alert';
+export const FALLBACK_CONFIRM_TITLE = 'Confirm';

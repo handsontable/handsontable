@@ -452,6 +452,8 @@ Translate the dialog's default labels using the global translations mechanism. T
 - `DIALOG_ALERT_TITLE = 'Alert'` - the title of [`showAlert()`](@/api/dialog.md#showalert) when you pass none
 - `DIALOG_CONFIRM_TITLE = 'Confirm'` - the title of [`showConfirm()`](@/api/dialog.md#showconfirm) when you pass none
 
+An `ariaLabel` set to `'Dialog'` counts as the default, so it is translated too. To keep the English name on a grid in another language, register a dictionary that maps `DIALOG_LABEL` to `'Dialog'`.
+
 When the grid's language changes, a dialog with the default accessible name gets it in the new language. An alert or confirm dialog that is already open keeps its title and button labels until you show it again.
 
 To learn more about the translation mechanism, see the [Languages guide](@/guides/internationalization/language/language.md).
