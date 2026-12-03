@@ -243,7 +243,8 @@ export class RowsRenderer extends BaseRenderer {
       () => this.nodesPool!.obtain() as HTMLElement,
       this.nodeType!,
     );
-    this.#huskBoxes = new HuskBoxes(rootNode, () => this.table.isAriaEnabled());
+    this.#huskBoxes = new HuskBoxes(
+      rootNode, () => this.table.isAriaEnabled(), () => this.table.huskBoxSizes);
   }
 
   /**

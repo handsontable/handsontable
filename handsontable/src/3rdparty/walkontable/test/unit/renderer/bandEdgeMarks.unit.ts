@@ -1,4 +1,5 @@
 import { RowsRenderer } from 'walkontable/render/rows';
+import { HUSK_BOX_SIZES } from 'walkontable/render/huskBoxes';
 import { BAND_FIRST_ROW_CLASSNAME, BAND_LAST_ROW_CLASSNAME } from 'walkontable/render/heldRows';
 import type { TableRenderer } from 'walkontable/render/tableRenderer';
 
@@ -49,6 +50,7 @@ function createFixture(): Fixture {
     },
     rowOffset: (row: number) => row * 23,
     renderedRowToSource: (renderedRow: number) => state.offset + renderedRow,
+    huskBoxSizes: HUSK_BOX_SIZES,
     isAriaEnabled: () => false,
     isRowRecyclingAllowed: () => true,
   } as unknown as TableRenderer);

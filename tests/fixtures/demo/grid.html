@@ -79,6 +79,23 @@
 
     window.hot = hot;
 
+    /**
+     * `?huskChunkRows=<n>&huskGroupChunks=<n>` gives this instance smaller husk boxes, so a short walk
+     * of a screen reader crosses the edge of a chunk and of a group. For tests only: every other grid
+     * keeps 500 rows in a chunk and 50 chunks in a group.
+     */
+    const htHuskBoxSizes = ['huskChunkRows', 'huskGroupChunks'].map(name => htParams.get(name));
+
+    if (htHuskBoxSizes.some(value => value !== null)) {
+      if (!htHuskBoxSizes.every(value => /^[1-9]\d{0,3}$/.test(value ?? ''))) {
+        throw new Error('Unknown ?huskChunkRows= or ?huskGroupChunks= value: ' + JSON.stringify(htHuskBoxSizes));
+      }
+      hot.view._wt.wtOverlays.rowBandHold.huskBoxSizes = {
+        chunkRows: Number(htHuskBoxSizes[0]),
+        groupChunks: Number(htHuskBoxSizes[1]),
+      };
+    }
+
     document.querySelector('[data-testid="add-row"]').addEventListener('click', () => {
       hot.alter('insert_row_below', hot.countRows() - 1);
     });

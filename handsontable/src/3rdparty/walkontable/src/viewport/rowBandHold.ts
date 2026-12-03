@@ -1,3 +1,6 @@
+import type { HuskBoxSizes } from '../render/huskBoxes';
+import { HUSK_BOX_SIZES } from '../render/huskBoxes';
+
 /**
  * How many held rows stay filled on each side of the band a draw computed. A reader's cursor stands a
  * few rows inside the band, and the rows right behind it must keep their cells. The band's other edge
@@ -65,6 +68,14 @@ export interface RowBandHoldDrawPlan {
  * @class RowBandHold
  */
 export class RowBandHold {
+  /**
+   * The sizes of the boxes the husks stand in (`HuskBoxes`). Internal: a test may give an instance
+   * smaller ones before the first hold, to reach the edge of a chunk and of a group with a few rows.
+   *
+   * @type {HuskBoxSizes}
+   */
+  huskBoxSizes: HuskBoxSizes = HUSK_BOX_SIZES;
+
   /**
    * Whether a hold is in progress.
    *

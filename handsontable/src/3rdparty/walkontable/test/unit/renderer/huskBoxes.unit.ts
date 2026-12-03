@@ -1,4 +1,5 @@
 import {
+  HUSK_BOX_SIZES,
   HUSK_CHUNK_ROWS,
   HUSK_GROUP_CHUNKS,
   HuskBoxes,
@@ -57,6 +58,27 @@ describe('planHuskBoxes', () => {
 
     expect(rows).toBe((GROUP_ROWS * 2) + 911 - 137 + 1);
     expect(plan.length).toBe(3);
+  });
+});
+
+describe('the sizes of the husk boxes', () => {
+  it('should keep 500 rows in a chunk and 50 chunks in a group by default', () => {
+    expect(HUSK_BOX_SIZES).toEqual({ chunkRows: 500, groupChunks: 50 });
+    expect(Object.isFrozen(HUSK_BOX_SIZES)).toBe(true);
+    expect(planHuskBoxes(0, 15)).toEqual([{ group: 0, chunks: [{ chunk: 0, from: 0, to: 15 }] }]);
+  });
+
+  it('should cut the rows at the chunks and the chunks at the groups of the given sizes', () => {
+    expect(planHuskBoxes(0, 15, { chunkRows: 4, groupChunks: 2 })).toEqual([
+      { group: 0, chunks: [{ chunk: 0, from: 0, to: 3 }, { chunk: 1, from: 4, to: 7 }] },
+      { group: 1, chunks: [{ chunk: 2, from: 8, to: 11 }, { chunk: 3, from: 12, to: 15 }] },
+    ]);
+    expect(planHuskBoxes(3, 9, { chunkRows: 2, groupChunks: 3 })).toEqual([
+      { group: 0, chunks: [{ chunk: 1, from: 3, to: 3 }, { chunk: 2, from: 4, to: 5 }] },
+      { group: 1, chunks: [{ chunk: 3, from: 6, to: 7 }, { chunk: 4, from: 8, to: 9 }] },
+    ]);
+    expect(huskChunkOf(9, 4)).toBe(2);
+    expect(huskGroupOf(5, 2)).toBe(2);
   });
 });
 
@@ -250,6 +272,48 @@ describe('HuskBoxes', () => {
     expect(rows[1].isConnected).toBe(false);
     expect(order()).toEqual([0, 2, 3]);
     expect(shape()).toEqual([[{ height: `${ROW_HEIGHT * 2}px`, chunks: [[2, `${ROW_HEIGHT * 2}px`]] }]]);
+  });
+
+  it('should box the husks to the boxes of the sizes the table gives, and take them back across the edges', () => {
+    const sizes = { chunkRows: 4, groupChunks: 2 };
+    const table = document.createElement('table');
+    const body = document.createElement('tbody');
+    const small = new HuskBoxes(body, () => true, () => sizes);
+    const trs: HTMLElement[] = [];
+    const smallShape = () => Array.from(body.querySelectorAll('.htHuskGroup')).map(group => (
+      Array.from(group.querySelectorAll('.htHuskChunk')).map(chunk => chunk.querySelectorAll('tr').length)));
+    const smallOrder = () => Array.from(body.querySelectorAll('tr[data-source]'))
+      .map(tr => Number((tr as HTMLElement).dataset.source));
+
+    table.appendChild(body);
+    document.body.appendChild(table);
+
+    for (let index = 0; index < 18; index++) {
+      const tr = document.createElement('tr');
+
+      tr.dataset.source = `${index}`;
+      body.appendChild(tr);
+      trs.push(tr);
+    }
+
+    trs.slice(0, 16).forEach((tr, index) => small.box(tr, index, ROW_HEIGHT));
+
+    expect(small.runsCount).toBe(1);
+    expect(smallShape()).toEqual([[4, 4], [4, 4]]);
+    expect(Array.from(body.querySelectorAll<HTMLElement>('.htHuskGroup')).map(group => group.style.height))
+      .toEqual([`${ROW_HEIGHT * 8}px`, `${ROW_HEIGHT * 8}px`]);
+    expect(smallOrder()).toEqual(trs.map((tr, index) => index));
+
+    [15, 14, 13, 12, 11, 10, 9, 8, 7].forEach(index => small.unbox(trs[index]));
+
+    expect(smallShape()).toEqual([[4, 3]]);
+    expect(smallOrder()).toEqual(trs.map((tr, index) => index));
+    expect(Array.from(body.children).slice(1)).toEqual(trs.slice(7));
+
+    [7, 8, 9].forEach(index => small.box(trs[index], index, ROW_HEIGHT));
+
+    expect(smallShape()).toEqual([[4, 4], [2]]);
+    expect(smallOrder()).toEqual(trs.map((tr, index) => index));
   });
 
   it('should remove every run with one removal for each run', () => {

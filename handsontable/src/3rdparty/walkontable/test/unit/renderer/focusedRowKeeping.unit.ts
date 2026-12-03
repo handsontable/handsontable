@@ -1,4 +1,5 @@
 import { RowsRenderer } from 'walkontable/render/rows';
+import { HUSK_BOX_SIZES } from 'walkontable/render/huskBoxes';
 import { PERSISTED_ROW_CLASSNAME } from 'walkontable/render/persistedRow';
 import type { TableRenderer } from 'walkontable/render/tableRenderer';
 
@@ -53,6 +54,7 @@ function createFixture(): Fixture {
       return state.size;
     },
     renderedRowToSource: (renderedRow: number) => state.offset + renderedRow,
+    huskBoxSizes: HUSK_BOX_SIZES,
     isAriaEnabled: () => false,
     isRowRecyclingAllowed: () => state.recyclable,
     get renderEpoch() {

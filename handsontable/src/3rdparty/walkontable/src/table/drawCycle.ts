@@ -705,6 +705,8 @@ function renderCellBand(
       wtOverlays.holdsRowsOnDraw,
       wtOverlays.keepsFilledRowsOnDraw,
       row => wtViewport.getRowBandStartOffset(row),
+      null,
+      wtOverlays.rowBandHold.huskBoxSizes,
     );
 
   } else if (table.is(CLONE_INLINE_START)) {
@@ -768,6 +770,7 @@ function mirrorMasterRowHold(table: Table): void {
       count: masterHeldBand.rows.length,
       persistedRow: cloneSource.wtTable.tableRenderer.getPersistedRow()?.sourceRow ?? null,
     },
+    cloneSource.wtOverlays.rowBandHold.huskBoxSizes,
   );
 }
 

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "virtualization-reading-boxes",
+  "surface": "The virtualization-reading-long steps with husk boxes of 4 rows and 2 chunks: the held rows cross chunk edges and a group edge on the way down, and the way back takes rows out of a chunk.",
+  "variantOf": "virtualization-reading-long",
+  "query": "huskChunkRows=4&huskGroupChunks=2",
+  "group": "formulas"
+}

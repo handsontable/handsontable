@@ -15,6 +15,29 @@ export const HUSK_CHUNK_ROWS = 500;
 export const HUSK_GROUP_CHUNKS = 50;
 
 /**
+ * The sizes of the husk boxes of one grid.
+ */
+export interface HuskBoxSizes {
+  /**
+   * The most husk rows one chunk box holds.
+   */
+  chunkRows: number;
+  /**
+   * The most chunk boxes one group box holds.
+   */
+  groupChunks: number;
+}
+
+/**
+ * The sizes every grid uses. Only a test gives a grid other sizes (`RowBandHold#huskBoxSizes`), to
+ * reach the edge of a chunk and of a group with a few rows.
+ */
+export const HUSK_BOX_SIZES: Readonly<HuskBoxSizes> = Object.freeze({
+  chunkRows: HUSK_CHUNK_ROWS,
+  groupChunks: HUSK_GROUP_CHUNKS,
+});
+
+/**
  * The class of the row that carries the husk boxes of one run of husks in the TBODY. It is no row of
  * the grid: it holds one cell, and the cell holds the group boxes.
  */
@@ -40,7 +63,7 @@ export const HUSK_TABLE_CLASSNAME = 'htHuskTable';
  */
 export interface HuskChunkPlan {
   /**
-   * The index of the chunk: `floor(row / HUSK_CHUNK_ROWS)` for each of its rows.
+   * The index of the chunk: `floor(row / chunkRows)` for each of its rows.
    */
   chunk: number;
   /**
@@ -58,7 +81,7 @@ export interface HuskChunkPlan {
  */
 export interface HuskGroupPlan {
   /**
-   * The index of the group: `floor(chunk / HUSK_GROUP_CHUNKS)` for each of its chunks.
+   * The index of the group: `floor(chunk / groupChunks)` for each of its chunks.
    */
   group: number;
   /**
@@ -86,20 +109,22 @@ export interface HuskGroupHeights {
  * husk goes to the same chunk whatever the order the rows became husks in.
  *
  * @param {number} sourceRow The source row.
+ * @param {number} [chunkRows] The most husk rows one chunk holds.
  * @returns {number}
  */
-export function huskChunkOf(sourceRow: number): number {
-  return Math.floor(sourceRow / HUSK_CHUNK_ROWS);
+export function huskChunkOf(sourceRow: number, chunkRows: number = HUSK_CHUNK_ROWS): number {
+  return Math.floor(sourceRow / chunkRows);
 }
 
 /**
  * Returns the index of the group a chunk belongs to.
  *
  * @param {number} chunk The index of the chunk.
+ * @param {number} [groupChunks] The most chunks one group holds.
  * @returns {number}
  */
-export function huskGroupOf(chunk: number): number {
-  return Math.floor(chunk / HUSK_GROUP_CHUNKS);
+export function huskGroupOf(chunk: number, groupChunks: number = HUSK_GROUP_CHUNKS): number {
+  return Math.floor(chunk / groupChunks);
 }
 
 /**
@@ -109,15 +134,16 @@ export function huskGroupOf(chunk: number): number {
  *
  * @param {number} from The first source row of the run.
  * @param {number} to The last source row of the run.
+ * @param {HuskBoxSizes} [sizes] The sizes of the boxes.
  * @returns {HuskGroupPlan[]} The groups in row order; empty when `to < from`.
  */
-export function planHuskBoxes(from: number, to: number): HuskGroupPlan[] {
+export function planHuskBoxes(from: number, to: number, sizes: HuskBoxSizes = HUSK_BOX_SIZES): HuskGroupPlan[] {
   const groups: HuskGroupPlan[] = [];
 
   for (let row = from; row <= to;) {
-    const chunk = huskChunkOf(row);
-    const group = huskGroupOf(chunk);
-    const chunkEnd = Math.min(to, ((chunk + 1) * HUSK_CHUNK_ROWS) - 1);
+    const chunk = huskChunkOf(row, sizes.chunkRows);
+    const group = huskGroupOf(chunk, sizes.groupChunks);
+    const chunkEnd = Math.min(to, ((chunk + 1) * sizes.chunkRows) - 1);
     const last = groups[groups.length - 1];
     const plan = { chunk, from: row, to: chunkEnd };
 
@@ -179,8 +205,8 @@ interface BoxRecord {
  *   <tbody> (root node)
  *     ├ <tr class="htHuskRun">                 one for each run of consecutive husks
  *     │   └ <td>
- *     │       └ <div class="htHuskGroup">      up to HUSK_GROUP_CHUNKS chunks, fixed height
- *     │           └ <div class="htHuskChunk">  up to HUSK_CHUNK_ROWS rows, fixed height
+ *     │       └ <div class="htHuskGroup">      up to `groupChunks` chunks, fixed height
+ *     │           └ <div class="htHuskChunk">  up to `chunkRows` rows, fixed height
  *     │               └ <table><tbody>
  *     │                   ├ <tr>               a husk
  *     │                   └ <tr>
@@ -202,6 +228,10 @@ export class HuskBoxes {
    */
   #isAriaEnabled: () => boolean;
   /**
+   * Answers the sizes of the boxes. They must not change while a box stands in the TBODY.
+   */
+  #getSizes: () => HuskBoxSizes;
+  /**
    * The runs in the TBODY.
    */
   #runs = new Set<HTMLElement>();
@@ -217,10 +247,16 @@ export class HuskBoxes {
   /**
    * @param {HTMLElement} rootNode The TBODY the runs stand in.
    * @param {function(): boolean} isAriaEnabled Answers whether the table writes ARIA attributes.
+   * @param {function(): HuskBoxSizes} [getSizes] Answers the sizes of the boxes.
    */
-  constructor(rootNode: HTMLElement, isAriaEnabled: () => boolean) {
+  constructor(
+    rootNode: HTMLElement,
+    isAriaEnabled: () => boolean,
+    getSizes: () => HuskBoxSizes = () => HUSK_BOX_SIZES,
+  ) {
     this.#rootNode = rootNode;
     this.#isAriaEnabled = isAriaEnabled;
+    this.#getSizes = getSizes;
   }
 
   /**
@@ -296,7 +332,9 @@ export class HuskBoxes {
     }
 
     const cell = run.firstElementChild as HTMLElement;
-    const chunkIndex = huskChunkOf(sourceRow);
+    const sizes = this.#getSizes();
+    const chunkIndex = huskChunkOf(sourceRow, sizes.chunkRows);
+    const groupIndex = huskGroupOf(chunkIndex, sizes.groupChunks);
     const edgeGroup = (atEnd ? cell.lastElementChild : cell.firstElementChild) as HTMLElement | null;
     const edgeChunk = (atEnd ? edgeGroup?.lastElementChild : edgeGroup?.firstElementChild) as HTMLElement | null;
     let chunk = edgeChunk ?? null;
@@ -304,8 +342,8 @@ export class HuskBoxes {
     if (chunk === null || this.#records.get(chunk)!.index !== chunkIndex) {
       let group = edgeGroup;
 
-      if (group === null || this.#records.get(group)!.index !== huskGroupOf(chunkIndex)) {
-        group = this.#createBox(HUSK_GROUP_CLASSNAME, huskGroupOf(chunkIndex));
+      if (group === null || this.#records.get(group)!.index !== groupIndex) {
+        group = this.#createBox(HUSK_GROUP_CLASSNAME, groupIndex);
         cell.insertBefore(group, atEnd ? null : cell.firstChild);
       }
 
@@ -541,7 +579,7 @@ export class HuskBoxes {
   /**
    * Splits a run after a husk: the rows after it move to a new run that follows the old one, so the
    * husk becomes the last row of its run. The rows after it in its chunk move one by one (fewer than
-   * `HUSK_CHUNK_ROWS`); the chunks after that chunk and the groups after its group move as whole
+   * the rows of one chunk); the chunks after that chunk and the groups after its group move as whole
    * boxes.
    *
    * @param {HTMLElement} TR The row element.

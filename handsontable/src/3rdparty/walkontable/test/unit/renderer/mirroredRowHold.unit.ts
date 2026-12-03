@@ -1,4 +1,5 @@
 import { RowsRenderer } from 'walkontable/render/rows';
+import { HUSK_BOX_SIZES } from 'walkontable/render/huskBoxes';
 import { PERSISTED_ROW_CLASSNAME } from 'walkontable/render/persistedRow';
 import type { TableRenderer } from 'walkontable/render/tableRenderer';
 import type { HeldRowsMirror } from 'walkontable/render/heldRows';
@@ -78,6 +79,7 @@ function createTable(overlay: string, columns: number): HeldTable {
     },
     rowOffset: (row: number) => row * ROW_HEIGHT,
     renderedRowToSource: (renderedRow: number) => state.offset + renderedRow,
+    huskBoxSizes: HUSK_BOX_SIZES,
     isAriaEnabled: () => false,
     isRowRecyclingAllowed: () => true,
   } as unknown as TableRenderer);

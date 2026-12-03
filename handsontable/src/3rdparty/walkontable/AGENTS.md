@@ -2911,6 +2911,12 @@ tbody[role=rowgroup]
   groups in a run. A run holds consecutive husks; the focused filled row of the master is a direct TBODY child
   and splits the husks into two runs. In the inline-start clone the row at that index holds only its `th`, so
   it is a husk there and is boxed.
+- **A test can shrink the boxes, the product cannot.** The sizes are `HUSK_BOX_SIZES` (500 and 50, frozen).
+  `RowBandHold#huskBoxSizes` holds them for one instance, the draw cycle passes them to `setRowHold` of the
+  master and of the inline-start clone, and `HuskBoxes` reads them through a getter. No setting reaches the
+  field. `tests/fixtures/demo/grid.html?huskChunkRows=4&huskGroupChunks=2` writes it before the first hold, so
+  a walk of 20 rows crosses chunk edges and a group edge (the `virtualization-reading-boxes` reader scenario).
+  Set it before the first hold: a change while husks stand in boxes is not handled.
 - **Every box carries an explicit height**, the sum of its rows' offsets heights (never a DOM read), written
   when a row enters or leaves. `contain: strict` needs it: a box with size containment and no height is 0px
   high. The heights sum to the same total as the husks did in the TBODY, so the spreader placement and the

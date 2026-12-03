@@ -5,6 +5,7 @@ import { ColGroupRenderer } from './colGroup';
 import { RowsRenderer } from './rows';
 import type { HeldBand, PersistedRow } from './rows';
 import type { HeldRowsMirror } from './heldRows';
+import type { HuskBoxSizes } from './huskBoxes';
 import { CellsRenderer } from './cells';
 import { TableRenderer } from './tableRenderer';
 import type { ShouldPaintCell } from './tableRenderer';
@@ -223,6 +224,7 @@ class Renderer {
    * @param {boolean} keepsFilledRows Whether the rows that stay filled may be left unpainted.
    * @param {Function} [rowOffset] Answers the offset of a row's top edge.
    * @param {HeldRowsMirror | null} [heldRowsMirror] The rows of the table this one mirrors.
+   * @param {HuskBoxSizes} [huskBoxSizes] The sizes of the boxes the husks stand in.
    * @returns {Renderer}
    */
   setRowHold(
@@ -230,8 +232,9 @@ class Renderer {
     keepsFilledRows: boolean,
     rowOffset?: (row: number) => number,
     heldRowsMirror: HeldRowsMirror | null = null,
+    huskBoxSizes?: HuskBoxSizes,
   ) {
-    this.renderer.setRowHold(holdsRows, keepsFilledRows, rowOffset, heldRowsMirror);
+    this.renderer.setRowHold(holdsRows, keepsFilledRows, rowOffset, heldRowsMirror, huskBoxSizes);
 
     return this;
   }

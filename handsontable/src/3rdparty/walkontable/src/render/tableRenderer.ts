@@ -10,7 +10,9 @@ import type ColumnFilter from '../filter/column';
 import type RowUtils from '../axisSizing/rowUtils';
 import type ColumnUtils from '../axisSizing/columnUtils';
 import type { StylesHandler } from '../types';
+import type { HuskBoxSizes } from './huskBoxes';
 import { applyRowHeight } from './exactRowHeight';
+import { HUSK_BOX_SIZES } from './huskBoxes';
 import { firstRowDrawsTopBorder, firstRowTopBorderOutsideHeight } from '../axisSizing/boxModel';
 import { CLONE_INLINE_END, CLONE_INLINE_START, INLINE_END_CLONE_TYPES } from '../overlay/constants';
 import { getFreezeLineOverlap } from '../settings/fixedColumnsEnd';
@@ -210,6 +212,12 @@ export class TableRenderer {
    */
   heldRowsMirror: HeldRowsMirror | null = null;
   /**
+   * The sizes of the boxes the husks of a row hold stand in (`HuskBoxes`).
+   *
+   * @type {HuskBoxSizes}
+   */
+  huskBoxSizes: HuskBoxSizes = HUSK_BOX_SIZES;
+  /**
    * An array of functions to be used as a content factory to row headers.
    *
    * @type {Function[]}
@@ -388,6 +396,7 @@ export class TableRenderer {
    * @param {boolean} keepsFilledRows Whether the rows that stay filled may be left unpainted.
    * @param {Function} [rowOffset] Answers the offset of a row's top edge, as the row band is placed.
    * @param {HeldRowsMirror | null} [heldRowsMirror] The rows of the table this one mirrors.
+   * @param {HuskBoxSizes} [huskBoxSizes] The sizes of the boxes the husks stand in.
    * @returns {TableRenderer}
    */
   setRowHold(
@@ -395,7 +404,9 @@ export class TableRenderer {
     keepsFilledRows: boolean,
     rowOffset: ((row: number) => number) | null = null,
     heldRowsMirror: HeldRowsMirror | null = null,
+    huskBoxSizes: HuskBoxSizes = HUSK_BOX_SIZES,
   ) {
+    this.huskBoxSizes = huskBoxSizes;
     this.holdsRows = holdsRows && rowOffset !== null;
     this.keepsFilledRows = this.holdsRows && keepsFilledRows;
     this.rowOffset = rowOffset;
