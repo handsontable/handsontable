@@ -53,6 +53,7 @@ export function createRadioGroup(options: RadioGroupOptions): RadioGroupHandle {
     control: element,
     setDisabled: state => setControlDisabled(element, state, disabledModel),
     focus: () => (inputs.find(input => input.checked) ?? inputs[0])?.focus(),
+    destroy: () => element.remove(),
     getValue: () => inputs.find(input => input.checked)?.value ?? null,
     setValue: (next) => {
       inputs.forEach((input) => {

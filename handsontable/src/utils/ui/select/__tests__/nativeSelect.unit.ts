@@ -5,8 +5,14 @@ import { describeSelectContract } from './selectContract';
 describeSelectContract({
   name: 'native',
   create: options => createNativeSelect(options),
+  // A browser picks no disabled option and fires no change for the option already chosen.
   chooseAsUser: (handle, value) => {
     const select = handle.control as HTMLSelectElement;
+    const option = Array.from(select.options).find(item => item.value === value);
+
+    if (!option || option.disabled || select.value === value) {
+      return;
+    }
 
     select.value = value;
     select.dispatchEvent(new Event('change', { bubbles: true }));

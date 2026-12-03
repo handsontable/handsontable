@@ -1,7 +1,10 @@
+import { A11Y_EXPANDED, A11Y_LABEL, A11Y_PRESSED } from '../../../helpers/a11y';
 import { resolveButtonType } from '../../../helpers/uiButton';
 import type { IconKey } from '../../../themes/types';
 import { createControlIcon, isControlDisabled, joinClassNames, setAriaState, setControlDisabled } from './state';
 import type { ButtonHandle, ButtonOptions } from './types';
+
+const [LABEL] = A11Y_LABEL('');
 
 const BLOCK = 'ht-button';
 const ICON_CLASS = `${BLOCK}__icon`;
@@ -25,6 +28,7 @@ export function createButton(options: ButtonOptions): ButtonHandle {
   const showsIconOnly = iconOnly && icon !== undefined;
   const button = rootDocument.createElement('button');
   const disabledModel = { ariaTags, keepFocusable };
+  const removeListeners: (() => void)[] = [];
   let labelElement: HTMLElement | null = null;
   let iconElement: HTMLElement | null = null;
 
@@ -58,7 +62,7 @@ export function createButton(options: ButtonOptions): ButtonHandle {
   };
 
   if (showsIconOnly) {
-    button.setAttribute('aria-label', options.label);
+    button.setAttribute(LABEL, options.label);
   } else if (icon === undefined) {
     button.textContent = options.label;
   } else {
@@ -78,7 +82,7 @@ export function createButton(options: ButtonOptions): ButtonHandle {
     focus: () => button.focus(),
     setLabel: (value) => {
       if (showsIconOnly) {
-        button.setAttribute('aria-label', value);
+        button.setAttribute(LABEL, value);
       } else if (labelElement) {
         labelElement.textContent = value;
       } else {
@@ -100,14 +104,18 @@ export function createButton(options: ButtonOptions): ButtonHandle {
 
       placeIcon(name);
     },
-    setExpanded: value => setAriaState(button, 'aria-expanded', value, ariaTags),
-    setPressed: value => setAriaState(button, 'aria-pressed', value, ariaTags),
+    setExpanded: value => setAriaState(button, A11Y_EXPANDED, value, ariaTags),
+    setPressed: value => setAriaState(button, A11Y_PRESSED, value, ariaTags),
     onActivate: (callback) => {
-      eventManager.addEventListener(button, 'click', (event: Event) => {
+      removeListeners.push(eventManager.addEventListener(button, 'click', (event: Event) => {
         if (!isControlDisabled(button)) {
           callback(event);
         }
-      });
+      }));
+    },
+    destroy: () => {
+      removeListeners.splice(0).forEach(remove => remove());
+      button.remove();
     },
   };
 }

@@ -1,25 +1,10 @@
-import type { FieldOptions } from './types';
+import { A11Y_DESCRIBED_BY, A11Y_INVALID } from '../../../helpers/a11y';
+import type { FieldHandle, FieldOptions } from './types';
+
+const [DESCRIBED_BY] = A11Y_DESCRIBED_BY('');
+const [INVALID, INVALID_VALUE] = A11Y_INVALID();
 
 const BLOCK = 'ht-field';
-
-/**
- * The parts of a field.
- */
-export interface FieldHandle {
-  /**
-   * The field element to insert.
-   */
-  element: HTMLDivElement;
-  /**
-   * The `label` element of the control.
-   */
-  label: HTMLLabelElement;
-  /**
-   * Shows the message and adds it to the control's description; `null` removes both. The control
-   * is marked `aria-invalid` while `ariaTags` is on.
-   */
-  setInvalid(message: string | null): void;
-}
 
 /**
  * Adds an id to, or removes it from, the `aria-describedby` list of a control.
@@ -29,16 +14,16 @@ export interface FieldHandle {
  * @param {boolean} present Whether the id belongs on the list.
  */
 function toggleDescribedBy(control: HTMLElement, id: string, present: boolean): void {
-  const ids = (control.getAttribute('aria-describedby') ?? '').split(' ').filter(item => item && item !== id);
+  const ids = (control.getAttribute(DESCRIBED_BY) ?? '').split(' ').filter(item => item && item !== id);
 
   if (present) {
     ids.push(id);
   }
 
   if (ids.length > 0) {
-    control.setAttribute('aria-describedby', ids.join(' '));
+    control.setAttribute(DESCRIBED_BY, ids.join(' '));
   } else {
-    control.removeAttribute('aria-describedby');
+    control.removeAttribute(DESCRIBED_BY);
   }
 }
 
@@ -83,8 +68,8 @@ export function createField(control: HTMLElement, options: FieldOptions): FieldH
     element,
     label: labelElement,
     setInvalid: (message) => {
-      if (message === null) {
-        control.removeAttribute('aria-invalid');
+      if (message === null || message === '') {
+        control.removeAttribute(INVALID);
         toggleDescribedBy(control, errorId, false);
         errorElement?.remove();
         errorElement = null;
@@ -103,7 +88,7 @@ export function createField(control: HTMLElement, options: FieldOptions): FieldH
       toggleDescribedBy(control, errorId, true);
 
       if (ariaTags) {
-        control.setAttribute('aria-invalid', 'true');
+        control.setAttribute(INVALID, INVALID_VALUE);
       }
     },
   };

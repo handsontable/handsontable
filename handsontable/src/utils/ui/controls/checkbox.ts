@@ -1,5 +1,8 @@
+import { A11Y_LABEL } from '../../../helpers/a11y';
 import { createControlIcon, joinClassNames, setControlDisabled } from './state';
 import type { CheckboxHandle, CheckboxOptions, CheckedState } from './types';
+
+const [LABEL] = A11Y_LABEL('');
 
 const BLOCK = 'ht-checkbox';
 
@@ -32,7 +35,7 @@ export function createCheckbox(options: CheckboxOptions): CheckboxHandle {
   text.textContent = label ?? '';
 
   if (label === undefined && ariaLabel !== undefined) {
-    input.setAttribute('aria-label', ariaLabel);
+    input.setAttribute(LABEL, ariaLabel);
   }
 
   element.appendChild(input);
@@ -49,9 +52,10 @@ export function createCheckbox(options: CheckboxOptions): CheckboxHandle {
     focus: () => input.focus(),
     getChecked: () => (input.indeterminate ? 'mixed' : input.checked),
     setChecked,
+    destroy: () => element.remove(),
     setLabel: (value) => {
       text.textContent = value;
-      input.removeAttribute('aria-label');
+      input.removeAttribute(LABEL);
     },
   };
 }

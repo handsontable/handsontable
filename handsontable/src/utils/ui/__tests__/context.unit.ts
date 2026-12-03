@@ -19,10 +19,11 @@ describe('createUiContext', () => {
     expect(context.ariaTags).toBe(true);
   });
 
-  it('reads ariaTags from the settings, on unless it is false', async() => {
+  it('reads ariaTags as truthy, the way core reads the setting', async() => {
     const eventManager = new EventManager({});
 
+    expect(createUiContext(hotWith(true), eventManager).ariaTags).toBe(true);
     expect(createUiContext(hotWith(false), eventManager).ariaTags).toBe(false);
-    expect(createUiContext(hotWith(undefined), eventManager).ariaTags).toBe(true);
+    expect(createUiContext(hotWith(null as unknown as boolean), eventManager).ariaTags).toBe(false);
   });
 });

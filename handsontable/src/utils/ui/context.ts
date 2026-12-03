@@ -15,7 +15,8 @@ export function createUiContext(
   return {
     rootDocument: hot.rootDocument,
     eventManager,
-    ariaTags: hot.getSettings().ariaTags !== false,
+    // Truthy, as core reads the setting (`TableView`), so the controls and the grid agree.
+    ariaTags: Boolean(hot.getSettings().ariaTags),
     iconHost: hot,
   };
 }

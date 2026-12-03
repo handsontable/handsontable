@@ -35,6 +35,7 @@ function createTextControl<C extends HTMLInputElement | HTMLTextAreaElement>(con
       control.value = text;
     },
     setInvalid: field.setInvalid,
+    destroy: () => field.element.remove(),
   };
 }
 

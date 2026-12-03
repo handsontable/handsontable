@@ -72,6 +72,31 @@ describe('createField', () => {
     expect(field.element.querySelector('.ht-field__error')).toBe(null);
   });
 
+  it('removes aria-describedby once the error of a field with no hint clears', async() => {
+    const control = rootDocument.createElement('input');
+    const field = createField(control, { rootDocument, ariaTags: true, id: 'f6', label: 'Value' });
+
+    field.setInvalid('Wrong');
+
+    expect(control.getAttribute('aria-describedby')).toBe('f6-error');
+
+    field.setInvalid(null);
+
+    expect(control.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('treats an empty message as no error', async() => {
+    const control = rootDocument.createElement('input');
+    const field = createField(control, { rootDocument, ariaTags: true, id: 'f7', label: 'Value' });
+
+    field.setInvalid('Wrong');
+    field.setInvalid('');
+
+    expect(control.hasAttribute('aria-invalid')).toBe(false);
+    expect(control.hasAttribute('aria-describedby')).toBe(false);
+    expect(field.element.querySelector('.ht-field__error')).toBe(null);
+  });
+
   it('keeps the label, the hint, and the error description but writes no aria-invalid with ariaTags off', async() => {
     const control = rootDocument.createElement('input');
     const field = createField(control, { rootDocument, ariaTags: false, id: 'f5', label: 'Value', hint: 'Hint' });
@@ -145,6 +170,7 @@ describe('createSearchInput', () => {
 
     expect(control.type).toBe('search');
     expect(control.classList.contains('ht-input')).toBe(true);
+    expect(control.classList.contains('ht-input--search')).toBe(true);
     expect(icon.tagName).toBe('I');
     expect(icon.getAttribute('aria-hidden')).toBe('true');
     expect(element.querySelector('label')!.textContent).toBe('Search');

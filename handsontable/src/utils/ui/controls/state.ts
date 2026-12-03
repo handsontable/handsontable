@@ -1,3 +1,4 @@
+import { A11Y_DISABLED } from '../../../helpers/a11y';
 import { createIcon } from '../../../themes/engine/icons';
 import type { IconOptions } from '../../../themes/engine/icons';
 import type { IconKey } from '../../../themes/types';
@@ -41,10 +42,12 @@ export function setControlDisabled(
 
   control.toggleAttribute(FOCUSABLE_DISABLED_ATTRIBUTE, disabled);
 
+  const [name] = A11Y_DISABLED();
+
   if (disabled && ariaTags) {
-    control.setAttribute('aria-disabled', 'true');
+    control.setAttribute(name, 'true');
   } else {
-    control.removeAttribute('aria-disabled');
+    control.removeAttribute(name);
   }
 }
 
@@ -64,11 +67,18 @@ export function isControlDisabled(control: DisableableElement): boolean {
  * is off.
  *
  * @param {HTMLElement} element The element that carries the state.
- * @param {string} name The attribute name, such as `aria-expanded`.
+ * @param {Function} attribute The `helpers/a11y.ts` factory of the attribute, such as `A11Y_EXPANDED`.
  * @param {boolean|null} value The state, or `null` to remove the attribute.
  * @param {boolean} ariaTags Whether ARIA states may be written.
  */
-export function setAriaState(element: HTMLElement, name: string, value: boolean | null, ariaTags: boolean): void {
+export function setAriaState(
+  element: HTMLElement,
+  attribute: (value: boolean) => [string, unknown],
+  value: boolean | null,
+  ariaTags: boolean
+): void {
+  const [name] = attribute(true);
+
   if (value === null || !ariaTags) {
     element.removeAttribute(name);
   } else {

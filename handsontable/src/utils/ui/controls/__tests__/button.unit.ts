@@ -81,6 +81,18 @@ describe('createButton', () => {
       expect(button.element.textContent).toBe('Export');
     });
 
+    it('mirrors the icon in RTL with flipInRtl, also after setIcon()', async() => {
+      const button = createButton({ ...createTestContext(), label: 'Next', icon: 'arrowRight', flipInRtl: true });
+
+      expect(button.element.querySelector('i')!.classList.contains('ht-icon--flip-rtl')).toBe(true);
+
+      button.setIcon('arrowLeft');
+
+      expect(button.element.querySelector('i')!.classList.contains('ht-icon--flip-rtl')).toBe(true);
+      expect(createButton({ ...createTestContext(), label: 'Next', icon: 'arrowRight' })
+        .element.querySelector('i')!.classList.contains('ht-icon--flip-rtl')).toBe(false);
+    });
+
     it('gives a text button an icon and keeps its text', async() => {
       const button = createButton({ ...createTestContext(), label: 'Export' });
 
@@ -122,6 +134,16 @@ describe('createButton', () => {
 
       expect(button.element.getAttribute('aria-label')).toBe('Last page');
       expect(button.element.querySelectorAll('i').length).toBe(1);
+    });
+
+    it('keeps no label element when the icon is replaced', async() => {
+      const button = createButton({ ...createTestContext(), label: 'Next page', icon: 'search', iconOnly: true });
+
+      button.setIcon('arrowRight');
+
+      expect(button.element.querySelectorAll('i').length).toBe(1);
+      expect(button.element.querySelector('.ht-button__label')).toBe(null);
+      expect(button.element.getAttribute('aria-label')).toBe('Next page');
     });
 
     it('falls back to a text button when no icon is given', async() => {
@@ -223,6 +245,22 @@ describe('createButton', () => {
 
         expect(callback).toHaveBeenCalledTimes(1);
       });
+    });
+
+    it('does not run the callback while the button is natively disabled', async() => {
+      const button = createButton({ ...createTestContext(), label: 'A', disabled: true });
+      const callback = jest.fn();
+
+      button.onActivate(callback);
+      // `.click()` is blocked by the browser on a disabled button, so dispatch the event itself.
+      button.element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+      expect(callback).not.toHaveBeenCalled();
+
+      button.setDisabled(false);
+      button.element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+      expect(callback).toHaveBeenCalledTimes(1);
     });
 
     it('stops running the callback once the context event manager is cleared', async() => {
