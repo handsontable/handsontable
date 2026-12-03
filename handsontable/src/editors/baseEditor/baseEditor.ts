@@ -257,6 +257,14 @@ export class BaseEditor {
   #rowReveal: ((visualRow: number) => boolean) | null = null;
 
   /**
+   * `true` while the editor's element is closed for a save that runs on hold, with the edit still
+   * waiting for that save. A value the validator rejects opens the element again (`#settleAnswer()`).
+   *
+   * @type {boolean}
+   */
+  #isClosedForHeldSave = false;
+
+  /**
    * The `postAfterValidate` listener of the current wait. It removes itself on the editor's own first
    * answer that is not stale, and it is removed when the wait is ended (`_endValidationWait()`,
    * `cancelChanges()`) or replaced by the next one. A wait ended early cannot count on its own answer to
@@ -633,17 +641,34 @@ export class BaseEditor {
       this.state = EDITOR_STATE.WAITING;
 
       if (this.#isSaveHeavy()) {
-        this.hot._runHeavyUserAction(() => {
+        const isHeld = this.hot._runHeavyUserAction(() => {
           if (!this.hot.isDestroyed && this.isWaiting()) {
             this.#saveEditedValue(value, ctrlDown, fillsOtherCells);
           }
         }, { isHeavy: true });
+
+        if (isHeld && !this.hot.isDestroyed && this.isWaiting()) {
+          this.#closeForHeldSave();
+        }
 
         return;
       }
 
       this.#saveEditedValue(value, ctrlDown, fillsOtherCells);
     }
+  }
+
+  /**
+   * Closes the editor's element while its save waits for the frame that paints the on-hold state, so the
+   * user does not look at an input that takes no key until the save ends. The edit stays in the waiting
+   * state: the save, the validator's answer and the close callbacks (the selection move after Enter) run
+   * as they do for a save that is not held. The browser focus moves to the edited cell.
+   */
+  #closeForHeldSave(): void {
+    this.close();
+    this._opened = false;
+    this.#isClosedForHeldSave = true;
+    this.hot.getFocusManager().focusOnHighlightedCell();
   }
 
   /**
@@ -1223,6 +1248,12 @@ export class BaseEditor {
       }
 
       this.hot.selectCell(row, col);
+
+      if (this.#isClosedForHeldSave) {
+        this.#isClosedForHeldSave = false;
+        this.open();
+      }
+
       this.focus();
       this.state = EDITOR_STATE.EDITING;
       this._fireCallbacks(false);
@@ -1230,6 +1261,7 @@ export class BaseEditor {
     } else {
       this.close();
 
+      this.#isClosedForHeldSave = false;
       this._opened = false;
       this._fullEditMode = false;
       // Released only once the editor really closes - this branch. `allowInvalid: false` returns to

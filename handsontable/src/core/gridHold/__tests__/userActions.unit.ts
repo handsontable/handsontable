@@ -222,6 +222,98 @@ describe('user actions and the on-hold state', () => {
     });
   });
 
+  describe('an editor save that runs on hold', () => {
+    /**
+     * Builds a grid whose every edit the Formulas plugin reports as heavy, opens the editor on the first
+     * cell and types a value.
+     *
+     * @param {object} settings The settings on top of the defaults of this suite.
+     * @param {string} typed The text typed into the editor.
+     * @returns {object} The open editor.
+     */
+    function openHeavyEdit(settings: Handsontable.GridSettings, typed: string) {
+      createGrid({
+        data: [[1, '=A1+1'], [2, '=A1+2']],
+        formulas: { engine: HyperFormula },
+        ...settings,
+      });
+      jest.spyOn(hot.getPlugin('formulas'), '_isEditHeavy').mockReturnValue(true);
+      hot.selectCell(0, 0);
+
+      const editor = hot.getActiveEditor()!;
+
+      editor.beginEditing();
+      editor.setValue(typed);
+
+      return editor;
+    }
+
+    it('should close the editor when the hold begins, and save the value once', async() => {
+      const editor = openHeavyEdit({}, '5');
+      const afterChange = jest.fn();
+      const closed = jest.fn();
+      const released = nextRelease();
+
+      hot.addHook('afterChange', afterChange);
+      editor.finishEditing(false, false, closed);
+
+      expect(hot.isOnHold()).toBe(true);
+      expect(editor.isOpened()).toBe(false);
+      expect(editor.isWaiting()).toBe(true);
+      expect(hot.getDataAtCell(0, 0)).toBe(1);
+      expect(afterChange).not.toHaveBeenCalled();
+      expect(closed).not.toHaveBeenCalled();
+      expect(hot.rootElement.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement).not.toBe(editor.TEXTAREA);
+
+      await released;
+
+      expect(hot.getSourceDataAtCell(0, 0)).toBe('5');
+      expect(afterChange.mock.calls.filter(([, source]) => source === 'edit')).toHaveLength(1);
+      expect(closed).toHaveBeenCalledTimes(1);
+      expect(closed).toHaveBeenCalledWith(true);
+      expect(editor.isOpened()).toBe(false);
+      expect(editor.isWaiting()).toBe(false);
+    });
+
+    it('should open the editor again with the typed text when the validator rejects the value', async() => {
+      const editor = openHeavyEdit({
+        allowInvalid: false,
+        validator(value: unknown, callback: (valid: boolean) => void) {
+          callback(value !== 'bad');
+        },
+      }, 'bad');
+      const closed = jest.fn();
+      const released = nextRelease();
+
+      editor.finishEditing(false, false, closed);
+
+      expect(editor.isOpened()).toBe(false);
+
+      await released;
+
+      expect(hot.getSourceDataAtCell(0, 0)).toBe(1);
+      expect(editor.isOpened()).toBe(true);
+      expect(editor.isWaiting()).toBe(false);
+      expect(editor.getValue()).toBe('bad');
+      expect(closed).toHaveBeenCalledWith(false);
+    });
+
+    it('should save at once, with the close callback run, while the grid is on hold already', () => {
+      const editor = openHeavyEdit({}, '5');
+      const release = hot.hold();
+      const closed = jest.fn();
+
+      editor.finishEditing(false, false, closed);
+
+      expect(hot.getSourceDataAtCell(0, 0)).toBe('5');
+      expect(closed).toHaveBeenCalledWith(true);
+      expect(editor.isWaiting()).toBe(false);
+
+      release();
+    });
+  });
+
   describe('Comments', () => {
     it('should make the comment editor read-only for the time of a hold', () => {
       createGrid({ comments: true });
