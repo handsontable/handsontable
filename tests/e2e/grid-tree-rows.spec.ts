@@ -176,11 +176,11 @@ test.describe('the grid as one tree of rows', () => {
     expect(tree.names[2]).toEqual(['1', 'A1', 'B1', 'C1', 'D1', 'E1', 'F1', 'G1', 'H1']);
   });
 
-  test('a nested header that crosses both freeze lines is one header', async({ page }) => {
+  test('a nested header that crosses both freeze lines is one header, over all of its columns', async({ page }) => {
     await grid.goto('none');
     // Columns A and B are frozen at the start, G and H at the end. `ALL` spans every column, so each of the
-    // three top tables draws a part of it. `MID` spans B to G: the start corner and the end corner each draw
-    // one column of it, a part that carries no colspan.
+    // three top tables draws a part of it, and the start corner draws its part over A and B only. `MID`
+    // spans B to G: the start corner and the end corner each draw one column of it, a part with no colspan.
     await page.evaluate(() => {
       const scope = window as unknown as {
         hot: { updateSettings(settings: object): void },
@@ -210,6 +210,32 @@ test.describe('the grid as one tree of rows', () => {
     expect(tree.emptyRows).toBe(0);
     expect(tree.orphanCells).toBe(0);
     expect(tree.names[3]).toEqual(['1', 'A1', 'B1', 'C1', 'D1', 'E1', 'F1', 'G1', 'H1']);
+    // Each header covers its own columns, so `NH7` heads column H and not column D.
+    expect(await grid.misplacedCells()).toEqual([]);
+  });
+
+  test('the focus on a nested header that crosses a freeze line lands on the copy the tree exposes', async({ page }) => {
+    await grid.goto('none');
+    await page.evaluate(() => {
+      const scope = window as unknown as {
+        hot: { updateSettings(settings: object): void, selectCell(row: number, col: number): void },
+        Handsontable: { helper: { createSpreadsheetData(rows: number, columns: number): unknown[][] } },
+      };
+
+      scope.hot.updateSettings({
+        data: scope.Handsontable.helper.createSpreadsheetData(3, 8),
+        nestedHeaders: [
+          ['NH0', { label: 'MID', colspan: 6 }, 'NH7'],
+          ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'],
+        ],
+        navigableHeaders: true,
+        fixedColumnsStart: 2,
+        fixedColumnsEnd: 2,
+      });
+      scope.hot.selectCell(-2, 1);
+    });
+
+    await expect.poll(() => grid.focused()).toEqual({ text: 'MID', hidden: false });
   });
 
   test('the keyboard never puts the focus on a hidden copy of a cell', async({ page }) => {

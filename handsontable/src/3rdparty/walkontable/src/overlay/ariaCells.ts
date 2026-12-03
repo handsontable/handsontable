@@ -67,6 +67,8 @@ const OWN_SPANNING_CELL = ':scope > tr > td[rowspan], :scope > tr > td[colspan]'
  * cell renderer wrote itself is neither kept across a repaint nor removed by the pass.
  */
 const hiddenCells = new WeakSet<Element>();
+// For a header part the pass hid, the part it left exposed for the same header (`getExposedCopy`).
+const exposedHeaderCopies = new WeakMap<Element, Element>();
 // The cells each row was last given (`aria-owns`) with the ids they were listed under, so an unchanged list
 // costs no id lookup, no string and no DOM write.
 const ownedByRow = new WeakMap<Element, OwnedCells>();
@@ -159,6 +161,20 @@ export function isGridRowOfTable(tableName: string, layout: AriaTreeLayout, row:
  */
 export function isHiddenByAriaTree(element: Element): boolean {
   return hiddenCells.has(element);
+}
+
+/**
+ * Returns the copy of a cell that the pass left exposed: the cell itself, or, for a part of a column header
+ * that spans columns across a freeze line (`readHeaderSpans`), the part that stands for the header. A body
+ * cell's exposed copy is the topmost one (the table that owns the cell), but a header's is not always: the
+ * part a frozen start corner draws is clamped to the frozen columns, and another table draws the header
+ * wider. The focus goes to the exposed copy, so a screen reader never lands on a hidden one.
+ *
+ * @param {Element} element The cell or header.
+ * @returns {Element}
+ */
+export function getExposedCopy(element: Element): Element {
+  return exposedHeaderCopies.get(element) ?? element;
 }
 
 /**
@@ -289,12 +305,21 @@ interface DrawnRange {
 export type HeaderStartResolver = (headerLevel: number, column: number) => number;
 
 /**
+ * The drawn part of a header that stands for it in the tree.
+ */
+interface ExposedHeaderPart {
+  cell: Element;
+  span: number;
+  isOwned: boolean;
+}
+
+/**
  * The column headers the tables drew: the column each drawn header cell's header starts in, and the one
- * drawn cell that stands for each header (`readHeaderSpans`).
+ * drawn part that stands for each header (`readHeaderSpans`).
  */
 interface HeaderSpans {
   starts: Map<string, number>;
-  exposed: Map<string, string>;
+  exposed: Map<string, ExposedHeaderPart>;
 }
 
 /**
@@ -387,14 +412,18 @@ function readBlock(gridRow: number, gridColumn: number, context: ReconcileContex
 }
 
 /**
- * Reads the column headers the three top tables drew and picks, for each header, the one drawn cell that
+ * Reads the column headers the three top tables drew and picks, for each header, the one drawn part that
  * stands for it. A header that spans columns across a freeze line (a nested header) is drawn in parts, as a
  * merged block is: each table draws the columns of it that the table renders, as a header cell of its own,
  * and a part one column wide looks like any other header. So the host is asked where the header over each
- * drawn cell starts, and the cells that share a start are parts of one header. The part that stands for the
- * header is the first one, in column order, that its own table owns: the header's first column when a table
- * draws it, and the first part on screen when that column is scrolled out. The tables are read from the
- * inline start, so the first owned part read is that one.
+ * drawn cell starts, and the cells that share a start are one header. In a table, the first of them is the
+ * part the table draws (it carries the `colspan`), and the rest are the columns that part spans.
+ *
+ * The part that stands for the header is the widest one. Chromium places the cells of a row by counting
+ * each cell's own `colspan`, and ignores `aria-colspan` on a native cell, so a part narrower than the
+ * header shifts every header after it in the row onto the wrong column. The frozen start corner clamps its
+ * part to the frozen columns, and the top table draws the same header as wide as it renders it. Between
+ * parts of one width, the part whose table owns its first column wins, and then the first in column order.
  *
  * @param {Map<string, AriaCellsTable>} tables The tables, by name.
  * @param {AriaTreeLayout} layout The layout.
@@ -407,7 +436,7 @@ function readHeaderSpans(
   getHeaderStart: HeaderStartResolver,
 ): HeaderSpans {
   const starts = new Map<string, number>();
-  const exposed = new Map<string, string>();
+  const exposed = new Map<string, ExposedHeaderPart>();
 
   BAND_TABLES.top.forEach((tableName) => {
     const table = tables.get(tableName);
@@ -420,8 +449,10 @@ function readHeaderSpans(
 
     Array.from(table.THEAD.children).forEach((row, headerLevel) => {
       const gridRow = headerLevel - columnHeadersCount;
+      let previousStart: number | null = null;
 
       for (let cellIndex = headers; cellIndex < row.children.length; cellIndex++) {
+        const cell = row.children[cellIndex] as HTMLTableCellElement;
         const gridColumn = table.columnFilter!.renderedToSource(cellIndex - headers);
         const cellKey = `${gridRow}:${gridColumn}`;
         let start = starts.get(cellKey);
@@ -431,11 +462,25 @@ function readHeaderSpans(
           starts.set(cellKey, start);
         }
 
-        const headerKey = `${gridRow}:${start}`;
+        // A cell after a part of the same header, in the same table, is a column that part spans.
+        if (start !== previousStart) {
+          const headerKey = `${gridRow}:${start}`;
+          const current = exposed.get(headerKey);
+          const part: ExposedHeaderPart = {
+            cell,
+            span: cell.colSpan,
+            isOwned: resolveOwningOverlay(layout, gridRow, gridColumn) === tableName,
+          };
 
-        if (!exposed.has(headerKey) && resolveOwningOverlay(layout, gridRow, gridColumn) === tableName) {
-          exposed.set(headerKey, `${tableName}:${gridColumn}`);
+          if (
+            current === undefined || part.span > current.span ||
+            (part.span === current.span && part.isOwned && !current.isOwned)
+          ) {
+            exposed.set(headerKey, part);
+          }
         }
+
+        previousStart = start;
       }
     });
   });
@@ -444,31 +489,28 @@ function readHeaderSpans(
 }
 
 /**
- * Checks whether a header cell is a part of a header that another drawn cell stands for: a copy of that
- * header, however much of it this table draws.
+ * Returns the part that stands for the header a header cell belongs to: the cell itself when it is that
+ * part, or another cell, of which this one is a copy, however much of the header this table draws. Returns
+ * `null` for a body cell and for a grid whose host does not answer where headers start.
  *
- * @param {string} tableName The table's name.
+ * @param {Element} cell The header cell.
  * @param {number} gridRow The header's row, negative.
  * @param {number} gridColumn The header's column.
  * @param {ReconcileContext} context The layout and the column headers the tables drew.
- * @returns {boolean}
+ * @returns {Element | null}
  */
-function isHeaderSlice(tableName: string, gridRow: number, gridColumn: number, context: ReconcileContext): boolean {
+function findExposedHeaderPart(
+  cell: Element, gridRow: number, gridColumn: number, context: ReconcileContext,
+): Element | null {
   const { headerSpans } = context;
 
   if (headerSpans === null || gridRow >= 0 || gridColumn < 0) {
-    return false;
+    return null;
   }
 
   const start = headerSpans.starts.get(`${gridRow}:${gridColumn}`);
 
-  if (start === undefined) {
-    return false;
-  }
-
-  const exposedCell = headerSpans.exposed.get(`${gridRow}:${start}`);
-
-  return exposedCell !== undefined && exposedCell !== `${tableName}:${gridColumn}`;
+  return (start === undefined ? undefined : headerSpans.exposed.get(`${gridRow}:${start}`)?.cell) ?? null;
 }
 
 /**
@@ -478,20 +520,33 @@ function isHeaderSlice(tableName: string, gridRow: number, gridColumn: number, c
  * frozen bottom rows' part of it, which can be a plain 1 by 1 cell) is a copy of the same cell. That holds
  * while the owning table draws some part of the block. When it draws none (the block starts in rows scrolled
  * out of the master, and reaches into the frozen bottom rows), the slice is the only copy on screen and is
- * judged as a cell of its own. A header that spans columns across a freeze line follows the same rule: one
- * drawn part stands for it, and every other part is a copy (`readHeaderSpans`).
+ * judged as a cell of its own. A header that spans columns across a freeze line follows its own rule: the
+ * widest drawn part stands for it, and every other part is a copy (`readHeaderSpans`).
  *
+ * @param {Element} cell The table's copy of the cell.
  * @param {string} tableName The table's name.
  * @param {number} gridRow The cell's grid row.
  * @param {number} gridColumn The cell's grid column.
  * @param {ReconcileContext} context The layout, the block resolver, and what each table drew.
  * @returns {boolean}
  */
-function isCoveredCopy(tableName: string, gridRow: number, gridColumn: number, context: ReconcileContext): boolean {
+function isCoveredCopy(
+  cell: Element, tableName: string, gridRow: number, gridColumn: number, context: ReconcileContext,
+): boolean {
   const { layout } = context;
+  const exposedPart = findExposedHeaderPart(cell, gridRow, gridColumn, context);
 
-  if (isHeaderSlice(tableName, gridRow, gridColumn, context)) {
+  if (exposedPart !== null && exposedPart !== cell) {
+    exposedHeaderCopies.set(cell, exposedPart);
+
     return true;
+  }
+
+  exposedHeaderCopies.delete(cell);
+
+  // The part that stands for a header is exposed whichever table owns its first column (`readHeaderSpans`).
+  if (exposedPart === cell) {
+    return false;
   }
 
   const block = readBlock(gridRow, gridColumn, context);
@@ -546,7 +601,7 @@ function reconcileSection(
       const isOutOfTree = table.name === MASTER_TABLE && cellIndex < headers;
 
       if (!isOutOfTree) {
-        const isCovered = isCoveredCopy(table.name, gridRow, gridColumn, context);
+        const isCovered = isCoveredCopy(cell, table.name, gridRow, gridColumn, context);
 
         syncHidden(cell, isCovered);
 

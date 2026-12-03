@@ -201,6 +201,42 @@ export class FrozenEdgesPage {
   }
 
   /**
+   * The cells Chromium places on a column other than the one their `aria-colindex` names, row by row of the
+   * grid's tree. Chromium places a row's cells one after another, each over as many columns as its own
+   * `colspan` (it ignores `aria-colspan` on a native cell), so a header part narrower than its header moves
+   * every cell after it in the row. Rows of a grid with `rowspan` cells are not modelled.
+   *
+   * @returns One entry per misplaced cell: its name, the column it lands on, and the column it names.
+   */
+  async misplacedCells(): Promise<string[]> {
+    const cdp = await this.page.context().newCDPSession(this.page);
+
+    try {
+      await cdp.send('Accessibility.enable');
+
+      const nodes = await flattenAxTree(this.page, cdp, '[data-testid="grid"]');
+      const misplaced: string[] = [];
+
+      gridRows(nodes).forEach((row: { cells: Array<{ name: string, attrs: Record<string, string> }> }) => {
+        let column = 1;
+
+        row.cells.forEach((cell) => {
+          const named = Number(cell.attrs['aria-colindex']);
+
+          if (named !== column) {
+            misplaced.push(`${cell.name} at ${column}, names ${named}`);
+          }
+          column += Number(cell.attrs.colspan ?? 1);
+        });
+      });
+
+      return misplaced;
+    } finally {
+      await cdp.detach();
+    }
+  }
+
+  /**
    * Replaces the data with a grid of the given size in a viewport that scrolls both ways, and scrolls to
    * the given cell. Ends when the cell is rendered.
    *

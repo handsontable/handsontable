@@ -2219,18 +2219,33 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     answer runs the host's index translations and the `modifyGetCellCoords` hook.
   - **A header that spans columns across a freeze line** (a nested header) is drawn in parts too: each of the
     three top tables draws the columns of it that the table renders, as a header cell of its own. One drawn
-    cell stands for the header and every other part is a covered copy, as a merged block's slice is. The parts
-    cannot be told from the DOM: a part one column wide carries no `colspan` (a header over columns B to G with
-    two columns frozen on each side is one plain cell in each corner), and a part that starts where a table's
-    columns start looks like a header that starts there. So `readHeaderSpans` asks the host where the header
-    over each drawn head cell starts, through the `onBeforeHighlightingColumnHeader` setting with the `header`
-    selection type (NestedHeaders answers the column its header cell is drawn from), and the cells that share
-    a start are parts of one header. The part that stands for it is the first, in column order, that its own
-    table owns: the header's first column when a table draws it, and the first part on screen when that column
-    is scrolled out. Reading the spans from the tables alone (the first version) exposed a header that crosses
-    both freeze lines twice. Each header cell is asked once in a pass. Measured 2026-12-02 on a 3000 by 40
-    grid: 0.001 ms per draw without nested headers, 0.01 ms with two header levels. A host that answers
-    nothing (a Walkontable used on its own) gets the plain ownership rule.
+    part stands for the header and every other part is a covered copy. The parts cannot be told from the DOM:
+    a part one column wide carries no `colspan`, and a part that starts where a table's columns start looks
+    like a header of its own. So `readHeaderSpans` asks the host where the header over each drawn head cell
+    starts, through the `onBeforeHighlightingColumnHeader` setting with the `header` selection type
+    (NestedHeaders answers the column its header cell is drawn from), and the cells that share a start are one
+    header. Five rules:
+    - **The widest part stands for the header, not the one whose table owns its first column.** Chromium
+      places a row's cells one after another, each over its own `colspan` (`tableCellColumnIndex` in
+      `chrome://accessibility`), and ignores `aria-colspan` on a native `th`. NestedHeaders clamps the frozen
+      start corner's part to the frozen columns, so exposing that part put every later header of the row on
+      the wrong column: with two columns frozen on each side, `NH7` over column H landed on column D. The top
+      table draws the same header as wide as it renders it. Ties go to the part whose table owns its first
+      column, then to the first in column order.
+    - **The focus goes to the exposed part.** NestedHeaders focuses the topmost copy of the header's first
+      column (`modifyFocusedElement`), which can be the hidden corner part, so `FocusGridManager` hands a `th`
+      to `getExposedCopy()` before it focuses it, and `#announceChangeInPlace()` compares through it too.
+      `getExposedCopy()` returns the element itself for every body cell, whose exposed copy is the topmost one.
+    - **Each header cell is asked once in a pass.** Measured 2026-12-02 on a 3000 by 40 grid: 0.001 ms per draw
+      without nested headers, 0.01 ms with two header levels. A host that answers nothing (a Walkontable used on
+      its own) gets the plain ownership rule.
+    - **A scrolled-out part is not covered.** When the header's first columns are scrolled out under the
+      frozen start columns, no single part spans every rendered column of it, so the row can still be off by
+      the columns the other parts draw. Native `colspan` is the only lever, and changing it changes the layout.
+    - **Pinned by** the nested-header cases of `test/unit/overlay/ariaCells.unit.ts` and, in
+      `tests/e2e/grid-tree-rows.spec.ts`, `FrozenEdgesPage#misplacedCells()` (each cell's place counted the way
+      Chromium counts it, against its `aria-colindex`) and the focus case. A check of names alone passes on
+      the clamped part.
   - **What `aria-owns` costs, and for whom** (measured 2026-12-02, Chromium, 3000 by 40 cells, all four edges
     frozen, main-thread task time per scroll step). With the browser's accessibility engine off, which is every
     session without assistive technology, the pass costs 2 to 4%. With it on (`--force-renderer-accessibility`,

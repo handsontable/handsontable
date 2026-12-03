@@ -10,6 +10,7 @@ import {
   isOutsideInput,
 } from '../helpers/dom/element';
 import { debounce } from '../helpers/function';
+import { getExposedCopy } from '../3rdparty/walkontable/src/overlay/ariaCells';
 import { isRootInstance } from '../utils/rootInstance';
 
 /**
@@ -536,7 +537,13 @@ export class FocusGridManager {
 
     // The element shows the selected cell when it is the one the grid renders for the highlight. The `current` class
     // says the same, but a grid with `disableVisualSelection` never gets it.
-    if (coords === null || this.#hot.getCell(coords.row, coords.col, true) !== activeElement) {
+    if (coords === null) {
+      return;
+    }
+
+    const shownCell = this.#hot.getCell(coords.row, coords.col, true);
+
+    if (shownCell === null || getExposedCopy(shownCell) !== activeElement) {
       return;
     }
 
@@ -569,6 +576,12 @@ export class FocusGridManager {
 
       if (!elementToBeFocused) {
         return;
+      }
+
+      // A header part the accessibility tree hides (a nested header across a freeze line) hands the focus to
+      // the part it exposes, so a screen reader never lands on a hidden copy.
+      if (isHTMLElement(elementToBeFocused) && elementToBeFocused.tagName === 'TH') {
+        elementToBeFocused = getExposedCopy(elementToBeFocused) as HTMLElement;
       }
 
       const activeEditor = this.#hot.getActiveEditor() as unknown as ActiveEditorInstance | undefined;
