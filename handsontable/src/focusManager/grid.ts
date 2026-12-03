@@ -10,7 +10,7 @@ import {
   isOutsideInput,
 } from '../helpers/dom/element';
 import { debounce } from '../helpers/function';
-import { getExposedCopy } from '../3rdparty/walkontable/src/overlay/ariaCells';
+import { getExposedCopy, isHiddenByAriaTree } from '../3rdparty/walkontable/src/overlay/ariaCells';
 import { isRootInstance } from '../utils/rootInstance';
 
 /**
@@ -999,7 +999,9 @@ export class FocusGridManager {
 
     if (
       cell !== null &&
-      cell.getAttribute('aria-hidden') === 'true' &&
+      // The pass's own record, not the attribute: a renderer can write `aria-hidden` on a cell it draws,
+      // and that cell keeps the focus.
+      isHiddenByAriaTree(cell) &&
       // A cell of this grid's own tables, not of a grid rendered inside one of its cells.
       isInternalElement(cell, this.#hot.rootElement)
     ) {

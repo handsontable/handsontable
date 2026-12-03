@@ -2149,12 +2149,12 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
   role is removed when a section is drawn with no rows, and only a `rowgroup` role is removed: a role another
   module wrote on such a section stays. "Holds rows" means rows with a cell that stand for grid rows: in a grid
   that joins its tables into one tree, only the rows `isGridRowOfTable` names (see "The grid is one tree of
-  rows" below), so with row headers the master's TBODY holds rows with cells and is still no `rowgroup`. A side clone that is turned off
-  (`rowHeaders: false`, `fixedColumnsStart` or `fixedColumnsEnd` back to 0) is drawn one last time with the
-  master's rows and none of its columns, and is never drawn again, so its rows stayed in the tree as rows with
-  nothing in them; both renderers therefore key the section's role and each row's `row` role and
-  `aria-rowindex` (`dropRowRole`) on `columnsToRender + rowHeadersCount > 0`. Pinned by `test/unit/renderer/rowGroupRole.unit.ts` and
-  `tests/e2e/rowgroup-roles.spec.ts`.
+  rows" below), so with row headers the master's TBODY holds rows with cells and is still no `rowgroup`. A
+  side clone that is turned off (`rowHeaders: false`, `fixedColumnsStart` or `fixedColumnsEnd` back to 0) is
+  drawn one last time with the master's rows and none of its columns, and is never drawn again, so its rows
+  stayed in the tree as rows with nothing in them; both renderers therefore key the section's role and each
+  row's `row` role and `aria-rowindex` (`dropRowRole`) on `columnsToRender + rowHeadersCount > 0`. Pinned by
+  `test/unit/renderer/rowGroupRole.unit.ts` and `tests/e2e/rowgroup-roles.spec.ts`.
 - **The clones of the top band stand before the master table in the DOM** (`Overlay#insertClone` in
   `overlay/regions/_base.ts`, DEV-3652): start corner, top clone, end corner, master, then every other clone.
   The accessibility tree follows the DOM order, so a screen reader meets the column headers and the frozen
@@ -2225,9 +2225,8 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     starts, through the `hasColumnHeaderStarts` and `columnHeaderStart` settings. Handsontable answers them
     from `TableView#setColumnHeaderStartResolver()`, which NestedHeaders registers in `onGridReady()`
     (`findLeftMostColumnIndex`) and removes in `disablePlugin()`. The cells that share a start are one header.
-    Do not answer through a public hook: the first version ran `beforeHighlightingColumnHeader` for every
-    header cell on every render, and every listener of that hook ran with it
-    (`__tests__/hooks/beforeHighlightingColumnHeader.spec.js` counts the calls). Five rules:
+    Do not answer through a public hook: every listener of the hook would run with it, for every header cell
+    on every render (`__tests__/hooks/beforeHighlightingColumnHeader.spec.js` counts the calls). Five rules:
     - **The widest part stands for the header, not the one whose table owns its first column.** Chromium
       places a row's cells one after another, each over its own `colspan` (`tableCellColumnIndex` in
       `chrome://accessibility`), and ignores `aria-colspan` on a native `th`. NestedHeaders clamps the frozen
@@ -2239,9 +2238,9 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
       column (`modifyFocusedElement`), which can be the hidden corner part, so `FocusGridManager` hands a `th`
       to `getExposedCopy()` before it focuses it, and `#announceChangeInPlace()` compares through it too.
       `getExposedCopy()` returns the element itself for every body cell, whose exposed copy is the topmost one.
-    - **Each header cell is asked once in a pass.** Measured 2026-12-02 on a 3000 by 40 grid: 0.001 ms per draw
-      without nested headers, 0.01 ms with two header levels. A host that answers nothing (a Walkontable used on
-      its own) gets the plain ownership rule.
+    - **Each header cell is asked once in a pass**, and only when the host has a resolver
+      (`hasColumnHeaderStarts`). A host that answers nothing (a Walkontable used on its own) gets the plain
+      ownership rule.
     - **A scrolled-out part is not covered.** When the header's first columns are scrolled out under the
       frozen start columns, no single part spans every rendered column of it, so the row can still be off by
       the columns the other parts draw. Native `colspan` is the only lever, and changing it changes the layout.
@@ -2249,19 +2248,12 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
       `tests/e2e/grid-tree-rows.spec.ts`, `FrozenEdgesPage#misplacedCells()` (each cell's place counted the way
       Chromium counts it, against its `aria-colindex`) and the focus case. A check of names alone passes on
       the clamped part.
-  - **What `aria-owns` costs, and for whom** (measured 2026-12-02, Chromium, 3000 by 40 cells, all four edges
-    frozen, main-thread task time per scroll step). With the browser's accessibility engine off, which is every
-    session without assistive technology, the pass costs 2 to 4%. With it on (`--force-renderer-accessibility`,
-    a screen reader), a pixel scroll costs 31% more than before the pass (4.5 to 6.0 ms) and a wheel scroll 18%
-    (6.6 to 7.8 ms). The cost is not the write: a vertical scroll rewrites no list. It is the row rotation
-    (`RowsRenderer#recycleRows`): a moved `tr` that owns cells, and a moved `tr` whose cells are owned, make
-    Chromium resolve every owned id again. It grows with the ids a row lists (2 ids: 8%, 8 ids: 11%, 18 ids:
-    31%), and it is gone with the rotation off (a scroll through the API followed by a full render: 2%).
-    Turning the rotation off for a joined grid was measured and rejected: with `renderMode: 'onChange'` and the
-    accessibility engine off it costs every such grid 11% more per step, and a page cannot tell whether a
-    screen reader runs. The performance suite runs with the engine off, so it does not see any of this:
-    measure with the flag before changing how many ids a row lists or how rows move. Firefox and WebKit were
-    not measured.
+  - **The performance suite runs with the browser's accessibility engine off, so it does not see what
+    `aria-owns` costs a screen reader user.** The cost is in the row rotation (`RowsRenderer#recycleRows`):
+    a moved `tr` that owns cells, or whose cells are owned, makes the browser resolve every owned id again,
+    and it grows with the ids a row lists. Measure with `--force-renderer-accessibility` before changing how
+    many ids a row lists or how rows move. Do not turn the rotation off for a joined grid: a page cannot tell
+    whether a screen reader runs, so every grid would pay for it.
   - **Hidden by the stylesheet, not by the pass**: the master's head, the side clones' heads and the master's
     own row headers (`visibility: hidden`) are left alone.
   - **No instance id, no single tree**: `readAriaTreeLayout` answers `null` without `ariaTags` or without the

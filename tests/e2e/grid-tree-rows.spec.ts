@@ -142,6 +142,10 @@ test.describe('the grid as one tree of rows', () => {
 
     expect(tree.emptyRows).toBe(0);
     expect(tree.orphanCells).toBe(0);
+    // The names say which cells a row holds, not where they sit. The block over A1:B2 starts in the frozen top
+    // row and ends below it, so C2 sits in column 4 (after the row header and the two columns the block spans
+    // from row 1); the block over D4:E6 crosses the frozen bottom row and the frozen end column.
+    expect(await grid.misplacedCells()).toEqual([]);
   });
 
   test('a nested header that crosses the frozen end columns is one header', async({ page }) => {
@@ -289,6 +293,36 @@ test.describe('the grid as one tree of rows', () => {
 
     await expect.poll(async() => (await grid.focused()).hidden).toBe(false);
     expect(await grid.focusedTable()).toBeNull();
+  });
+
+  test('a focused cell that its renderer hides keeps the focus on a render', async({ page }) => {
+    await grid.goto('none');
+    // The renderer writes `aria-hidden` on B2 itself; the tree's pass did not hide it.
+    await page.evaluate(() => {
+      const hot = (window as unknown as { hot: {
+        updateSettings(settings: object): void,
+      } }).hot;
+
+      hot.updateSettings({
+        cells(row: number, col: number) {
+          return row === 1 && col === 1 ? {
+            renderer(_hot: unknown, TD: HTMLTableCellElement, _row: number, _col: number, _prop: unknown, value: unknown) {
+              TD.textContent = String(value);
+              TD.setAttribute('aria-hidden', 'true');
+            },
+          } : {};
+        },
+      });
+    });
+    await grid.selectCell(1, 1);
+
+    await expect.poll(() => grid.focusedTag()).toBe('TD');
+
+    await page.evaluate(() => (window as unknown as { hot: { deselectCell(): void } }).hot.deselectCell());
+    await grid.updateSettings({ fixedColumnsEnd: 1 });
+
+    expect(await grid.focusedTag()).toBe('TD');
+    expect(await grid.focusedTable()).toBe('ht_master');
   });
 
   test('a focus inside a cell that another table takes over moves to the exposed copy too', async({ page }) => {

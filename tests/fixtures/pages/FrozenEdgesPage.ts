@@ -202,9 +202,11 @@ export class FrozenEdgesPage {
 
   /**
    * The cells Chromium places on a column other than the one their `aria-colindex` names, row by row of the
-   * grid's tree. Chromium places a row's cells one after another, each over as many columns as its own
-   * `colspan` (it ignores `aria-colspan` on a native cell), so a header part narrower than its header moves
-   * every cell after it in the row. Rows of a grid with `rowspan` cells are not modelled.
+   * grid's tree. Chromium builds one table of the grid's rows (`AXTableInfo`) and places a row's cells one
+   * after another, each over as many columns as its own `colspan` and on as many rows as its own `rowspan`
+   * (it ignores `aria-colspan` and `aria-rowspan` on a native cell), skipping the columns a cell of an
+   * earlier row still spans. So a header part narrower than its header moves every cell after it in the
+   * row, and a merged block moves the cells beside it in every row it spans.
    *
    * @returns One entry per misplaced cell: its name, the column it lands on, and the column it names.
    */
@@ -217,16 +219,38 @@ export class FrozenEdgesPage {
       const nodes = await flattenAxTree(this.page, cdp, '[data-testid="grid"]');
       const misplaced: string[] = [];
 
-      gridRows(nodes).forEach((row: { cells: Array<{ name: string, attrs: Record<string, string> }> }) => {
+      // Per grid: the columns each later row of it has taken by a cell that spans rows, by the row's place.
+      const spannedFromAbove = new Map<string, Array<Set<number>>>();
+
+      gridRows(nodes).forEach((row: {
+        grid: string | null,
+        cells: Array<{ name: string, attrs: Record<string, string> }>,
+      }) => {
+        const grid = row.grid ?? '';
+        const taken = spannedFromAbove.get(grid) ?? [];
+        const own = taken.shift() ?? new Set<number>();
         let column = 1;
 
+        spannedFromAbove.set(grid, taken);
         row.cells.forEach((cell) => {
           const named = Number(cell.attrs['aria-colindex']);
+          const colspan = Number(cell.attrs.colspan ?? 1);
+          const rowspan = Number(cell.attrs.rowspan ?? 1);
 
+          while (own.has(column)) {
+            column += 1;
+          }
           if (named !== column) {
             misplaced.push(`${cell.name} at ${column}, names ${named}`);
           }
-          column += Number(cell.attrs.colspan ?? 1);
+          for (let below = 0; below < rowspan - 1; below++) {
+            taken[below] ??= new Set<number>();
+
+            for (let offset = 0; offset < colspan; offset++) {
+              taken[below].add(column + offset);
+            }
+          }
+          column += colspan;
         });
       });
 
