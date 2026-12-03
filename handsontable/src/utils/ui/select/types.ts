@@ -1,0 +1,75 @@
+import type { ControlHandle, ControlOptions, FieldOptions } from '../controls/types';
+
+/**
+ * One option of a select.
+ */
+export interface SelectOption {
+  /**
+   * The value the select reports when the option is chosen.
+   */
+  value: string;
+  /**
+   * The visible text, already translated.
+   */
+  label: string;
+  /**
+   * An option that cannot be chosen.
+   */
+  disabled?: boolean;
+}
+
+/**
+ * The options of a select. Both variants take the same options.
+ */
+export interface SelectOptions extends ControlOptions, Omit<FieldOptions, 'rootDocument' | 'ariaTags' | 'hint'> {
+  /**
+   * The choices.
+   */
+  options: SelectOption[];
+  /**
+   * The initially chosen value.
+   */
+  value?: string;
+}
+
+/**
+ * The handle of a select. Both variants return the same handle, so a caller can move from one to
+ * the other without a change.
+ *
+ * The native variant is a styled `select` element, for a plain form field. The list variant is a
+ * `button` with a listbox popup, for a select whose list follows the theme or sits in a popup.
+ */
+export interface SelectHandle<C extends HTMLSelectElement | HTMLButtonElement = HTMLSelectElement | HTMLButtonElement>
+  extends ControlHandle<HTMLDivElement, C> {
+  /**
+   * Returns the chosen value.
+   */
+  getValue(): string;
+  /**
+   * Chooses the option with the given value.
+   */
+  setValue(value: string): void;
+  /**
+   * Replaces the options. The current value is kept when it is still present.
+   */
+  setOptions(options: SelectOption[]): void;
+  /**
+   * Runs the callback when the user chooses another option. Setting the value from code does not
+   * run it. The listener goes through the context's event manager.
+   */
+  onChange(callback: (value: string) => void): void;
+  /**
+   * Removes the listeners, the element, and, for the list variant, its popup and listbox.
+   */
+  destroy(): void;
+}
+
+/**
+ * The handle of the native variant.
+ */
+export type NativeSelectHandle = SelectHandle<HTMLSelectElement>;
+
+/**
+ * The handle of the list variant.
+ */
+export type ListSelectHandle = SelectHandle<HTMLButtonElement>;
