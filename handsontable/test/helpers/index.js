@@ -4,6 +4,7 @@ import './../bootstrap';
 import * as mouseEvents from './mouseEvents';
 import * as keyboardEvents from './keyboardEvents';
 import * as common from './common';
+import * as uiSurfaces from './uiSurfaces';
 
 const exportToWindow = (helpersHolder) => {
   Object.keys(helpersHolder).forEach((key) => {
@@ -23,6 +24,7 @@ const exportToWindow = (helpersHolder) => {
 exportToWindow(mouseEvents);
 exportToWindow(keyboardEvents);
 exportToWindow(common);
+exportToWindow(uiSurfaces);
 
 // Include all js files within the "helper/" folder for all plugins and editors. Those files can export
 // additional functions/helpers that provide test-specific data or domain-local utilities.

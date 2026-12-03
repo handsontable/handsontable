@@ -31,13 +31,20 @@ describe('NumericRenderer with ContextMenu', () => {
 
     await contextMenu();
 
-    const menu = $('.htContextMenu .ht_master .htCore').find('tbody td').not('.htSeparator');
+    expect(getMenuItemLabels()).toEqual(['Alignment']);
+
+    const menu = $(getMenuItemByLabel('Alignment'));
 
     menu.simulate('mouseover');
 
-    await sleep(304);
+    await waitUntil(() => getMenuItemLabels(document.querySelector('.htContextMenuSub_Alignment')).length > 0);
 
-    const contextSubMenu = $(`.htContextMenuSub_${menu.text()}`).find('tbody td').eq(0);
+    const subMenuRoot = document.querySelector('.htContextMenuSub_Alignment');
+
+    expect(getMenuItemLabels(subMenuRoot).slice(0, 4)).toEqual(['Left', 'Center', 'Right', 'Justify']);
+    expect(getMenuItemState('Left', subMenuRoot).disabled).toBe(false);
+
+    const contextSubMenu = $(getMenuItemByLabel('Left', subMenuRoot));
 
     contextSubMenu.simulate('mousedown');
     contextSubMenu.simulate('mouseup');

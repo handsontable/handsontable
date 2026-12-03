@@ -1,0 +1,242 @@
+import { type Locator, expect } from '@playwright/test';
+
+/**
+ * Where a popup renders: a `Page`, a `FrameLocator`, or a `Locator` of the element that holds it
+ * (the `uiContainer` of a grid in another document). All three can build a locator from a selector.
+ */
+export type UiScope = {
+  locator(selector: string): Locator;
+};
+
+/**
+ * The menu a `MenuPage` reads: the context menu, the column (dropdown) menu, or the sheets bar menu.
+ */
+export type MenuKind = 'context' | 'dropdown' | 'sheetsBar';
+
+/**
+ * The state of one menu item, read from its element.
+ */
+export type MenuItemState = {
+  role: string | null;
+  disabled: boolean;
+  checked: boolean | 'mixed' | null;
+  ariaLabel: string | null;
+};
+
+/**
+ * The class each menu kind puts on its container. A submenu's container carries the same class and
+ * `<class>Sub_<item name>`.
+ */
+const MENU_CLASS: Record<MenuKind, string> = {
+  context: 'htContextMenu',
+  dropdown: 'htDropdownMenu',
+  sheetsBar: 'htSheetsBarMenu',
+};
+
+/**
+ * The path from a menu container to its own item cells. It is written out to the cell, so the cells
+ * of a grid nested in an item (the Filters value list in the column menu) never match.
+ */
+export const OWN_ITEM_CELLS = ':scope > .ht_master > .wtHolder > .wtHider > .wtSpreader > table.htCore > tbody > tr > td';
+
+/**
+ * The check mark and the mixed mark a checkable item draws before its label, as text.
+ */
+const MARKS = '[\\u2713\\u2013]?';
+
+/**
+ * Escapes a label for an exact-match regular expression.
+ *
+ * @param {string} label The visible label.
+ * @returns {string} The label with the regular expression characters escaped.
+ */
+export function escapeLabel(label: string): string {
+  return label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * The labels of a menu container's own items that the user can see: separators, rows hidden with a
+ * zero height, and the Filters panel rows in the column menu are left out. The check mark, the mixed
+ * mark and the submenu arrow are not part of a label.
+ *
+ * @param {Locator} root The menu container.
+ * @returns {Promise<string[]>} The labels, top to bottom.
+ */
+export async function readMenuLabels(root: Locator): Promise<string[]> {
+  return root.evaluate((container, cellSelector) => {
+    return Array.from(container.querySelectorAll(cellSelector))
+      .filter(cell => !cell.classList.contains('htSeparator'))
+      .filter(cell => !Array.from(cell.classList).some(name => name.startsWith('htFiltersMenu')))
+      .filter(cell => cell.getBoundingClientRect().height > 0)
+      .map((cell) => {
+        const wrapper = (cell.querySelector('.htItemWrapper') ?? cell).cloneNode(true) as HTMLElement;
+
+        wrapper.querySelectorAll('span.selected, span.htMixed, .htSubmenuIcon').forEach(mark => mark.remove());
+
+        return (wrapper.textContent ?? '').trim();
+      })
+      .filter(label => label.length > 0);
+  }, OWN_ITEM_CELLS);
+}
+
+/**
+ * Page object for a Handsontable menu: the context menu, the column menu, the sheets bar menu, and
+ * their submenus.
+ *
+ * Today a menu is a nested Handsontable grid: each item is a `<td>` of the menu's own table, a submenu
+ * is a second container, and the highlighted item carries `current`. This class hides that DOM from
+ * the specs. When the menus are rebuilt as semantic DOM, only this file changes.
+ *
+ * Keys stay with `page.keyboard` in the spec: nothing here presses a key.
+ */
+export class MenuPage {
+  readonly scope: UiScope;
+  readonly kind: MenuKind;
+  readonly submenuName: string | null;
+  readonly root: Locator;
+  readonly items: Locator;
+
+  /**
+   * Builds the page object for one menu.
+   *
+   * @param {UiScope} scope Where the menu renders: the page, the frame of the grid, or the
+   *   `uiContainer` element when that sits in another document.
+   * @param {MenuKind} kind Which menu.
+   * @param {string|null} submenuName The label of the item whose submenu this is, or `null` for the
+   *   top-level menu. Use `submenu()` instead of passing it.
+   */
+  constructor(scope: UiScope, kind: MenuKind = 'context', submenuName: string | null = null) {
+    const menuClass = MENU_CLASS[kind];
+
+    this.scope = scope;
+    this.kind = kind;
+    this.submenuName = submenuName;
+    this.root = submenuName === null
+      ? scope.locator(`.${menuClass}:not([class*="${menuClass}Sub_"])`)
+      : scope.locator(`.${menuClass}.${menuClass}Sub_${submenuName.replace(/[^A-Za-z0-9]/g, '_')}`);
+    this.items = this.root.locator(`${OWN_ITEM_CELLS}:not(.htSeparator)`);
+  }
+
+  /**
+   * Waits for the menu to be open, with its items drawn.
+   */
+  async expectOpen(): Promise<void> {
+    await expect(this.root).toBeVisible();
+    await expect(this.items.first()).toBeVisible();
+  }
+
+  /**
+   * Waits for the menu to be closed.
+   */
+  async expectClosed(): Promise<void> {
+    await expect(this.root).toBeHidden();
+  }
+
+  /**
+   * The labels of the items the user can see, top to bottom. Separators, hidden items and the Filters
+   * panel rows of the column menu are left out.
+   *
+   * @returns {Promise<string[]>} The labels.
+   */
+  async itemLabels(): Promise<string[]> {
+    return readMenuLabels(this.root);
+  }
+
+  /**
+   * One item, matched on its whole label. A check mark before the label is allowed.
+   *
+   * @param {string} label The item's visible label.
+   * @returns {Locator} The item.
+   */
+  item(label: string): Locator {
+    return this.items.filter({ hasText: new RegExp(`^${MARKS}${escapeLabel(label)}$`) });
+  }
+
+  /**
+   * Clicks one item. The caller asserts what the click did (the menu closed, a submenu opened).
+   *
+   * @param {string} label The item's visible label.
+   */
+  async clickItem(label: string): Promise<void> {
+    await this.item(label).click();
+  }
+
+  /**
+   * Moves the pointer over an item that opens a submenu, and waits for the submenu.
+   *
+   * @param {string} label The item's visible label.
+   * @returns {Promise<MenuPage>} The submenu.
+   */
+  async hoverItem(label: string): Promise<MenuPage> {
+    await this.item(label).hover();
+
+    return this.submenu(label);
+  }
+
+  /**
+   * The submenu of an item, once it is open.
+   *
+   * @param {string} label The label of the item that opens the submenu.
+   * @returns {Promise<MenuPage>} The submenu.
+   */
+  async submenu(label: string): Promise<MenuPage> {
+    const submenu = new MenuPage(this.scope, this.kind, label);
+
+    await submenu.expectOpen();
+
+    return submenu;
+  }
+
+  /**
+   * What an item says about itself: its role, whether it is disabled, whether it is checked (`null`
+   * for an item that cannot be checked), and its accessible label.
+   *
+   * @param {string} label The item's visible label.
+   * @returns {Promise<MenuItemState>} The item's state.
+   */
+  async itemState(label: string): Promise<MenuItemState> {
+    return this.item(label).evaluate((cell) => {
+      const ariaChecked = cell.getAttribute('aria-checked');
+      let checked: boolean | 'mixed' | null = null;
+
+      if (ariaChecked === 'mixed' || cell.querySelector('span.htMixed')) {
+        checked = 'mixed';
+      } else if (ariaChecked === 'true' || cell.querySelector('span.selected')) {
+        checked = true;
+      } else if (ariaChecked === 'false') {
+        checked = false;
+      }
+
+      return {
+        role: cell.getAttribute('role'),
+        disabled: cell.getAttribute('aria-disabled') === 'true' || cell.classList.contains('htDisabled'),
+        checked,
+        ariaLabel: cell.getAttribute('aria-label'),
+      };
+    });
+  }
+
+  /**
+   * The label of the highlighted item, or `null` when no item is highlighted.
+   *
+   * @returns {Promise<string|null>} The label.
+   */
+  async highlightedItem(): Promise<string | null> {
+    const highlighted = this.root.locator(`${OWN_ITEM_CELLS}.current`);
+
+    if (await highlighted.count() === 0) {
+      return null;
+    }
+
+    return (await highlighted.innerText()).replace(new RegExp(`^${MARKS}`), '').trim();
+  }
+
+  /**
+   * How many separators the menu draws.
+   *
+   * @returns {Promise<number>} The count.
+   */
+  async separatorCount(): Promise<number> {
+    return this.root.locator(`${OWN_ITEM_CELLS}.htSeparator`).count();
+  }
+}

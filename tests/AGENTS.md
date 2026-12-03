@@ -715,6 +715,49 @@ text instead, `span.colHeader` matched with `getByText(label, { exact: true })`,
   containment with `<=` in one coordinate system, never a strict `<`, from
   editor, cell and holder read in one evaluation.
 
+## Menus, the filter panel and editor lists: read them through MenuPage, FilterPanelPage, ComboboxPage
+
+The context, column and sheets bar menus, the Filters panel and the `autocomplete`, `dropdown` and
+`handsontable` editor lists are nested grids today and will be rebuilt as semantic DOM. A new spec reads
+them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPage.ts`, never through
+`.ht_master td` selectors of its own, so the rebuild changes those three files and no spec.
+
+- Each takes a scope: where the surface renders (a `Page`, a `FrameLocator`, or the `uiContainer`
+  element as a `Locator`). `MenuPage(scope, kind)` covers `itemLabels()`, `item()`, `clickItem()`,
+  `hoverItem()`/`submenu()`, `itemState()`, `highlightedItem()` and `separatorCount()`;
+  `FilterPanelPage(scope)` the condition selects, the operator, the value list and OK/Cancel;
+  `ComboboxPage(scope)` the open editor list and its `input`.
+- They read the DOM only, and they press no key: keys stay with `page.keyboard` in the spec.
+- `FilterPanelPage.valueLabels()` and `ComboboxPage.optionLabels()` return the drawn rows only: both
+  lists are virtualized.
+- An editor list renders inside the grid's root, so `ComboboxPage` takes the grid's scope even when the
+  menus render elsewhere.
+- The older helpers (`menuItems.ts`, `filtersMenuKeyboard.ts`) and the per-fixture page objects still
+  work; moving their specs is separate work.
+- The Jasmine suite has the same readers as globals: `handsontable/test/helpers/uiSurfaces.js`.
+
+## Running a spec across hosts: UiHostPage and UI_HOSTS
+
+`fixtures/pages/UiHostPage.ts` builds one grid in each host the grid supports, from
+`fixtures/demo/ui-host.html` (`?host=`) and `ui-host-trusted-types.html`, which share `ui-host.js`.
+Loop over `UI_HOSTS` with one `test.describe` per host (`e2e/ui-hosts.spec.ts`). `goto()` builds no grid;
+`buildGrid(settings)` does, with plain JSON settings, the test key and `data-testid` cells and headers.
+
+| Host | The grid | Menus render in (`popupScope`) |
+|---|---|---|
+| `plain` | the page | the page |
+| `shadow` | an open shadow root on `[data-testid=shadow-host]` | the page's body (the portal); the page loads the core CSS too |
+| `iframe` | a same-origin iframe, built with the parent's Handsontable, styles injected | the iframe |
+| `ui-container` | the same iframe, `contextMenu.uiContainer` and `dropdownMenu.uiContainer` set | `[data-testid=ui-container]` in the page |
+| `trusted-types` | the page, under `require-trusted-types-for 'script'` with no Handsontable policy | the page |
+
+- Read cells through `gridScope` (`cell()`, `header()`, `columnCells()`, `cellText()`) and popups through
+  `menu()`, `filterPanel()` and `combobox()`, which are bound to the right scope.
+- A spec that loops over the hosts declares `BUNDLES_TAG`: a shadow root, an iframe and Trusted Types
+  are load surfaces the minified bundle changes ("Declaring the legs").
+- In the `ui-container` host a pointer press on a context menu item highlights and runs nothing, while
+  the keyboard works, so `e2e/ui-hosts.spec.ts` leaves that host out of its context menu test.
+
 ## Popup placement fixtures
 
 `e2e/popup-placement.spec.ts` records where every popup opens today, and checks it against the record:

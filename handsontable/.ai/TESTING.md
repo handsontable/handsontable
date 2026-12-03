@@ -197,6 +197,7 @@ describe('MyPlugin', () => {
 - `it()` callbacks must be `async` in `*.spec.js` (ESLint enforced)
 - All HOT API calls must be `await`-ed (ESLint enforced)
 - No imports needed for test helpers -- they are global
+- Read menus, the Filters panel and editor lists through `test/helpers/uiSurfaces.js` (`getMenuItemLabels`, `getMenuItemByLabel`, `getMenuItemState`, `getFilterValueLabels`, `getFilterConditionLabels`, `getComboboxOptionLabels`, `getComboboxHighlightedOption`), not through `.ht_master td` selectors, so a rebuild of those surfaces changes only that file. A new helper module under `test/helpers/` must also be listed in `ALLOWED_E2E_MODULES` (`.config/test-e2e.js`).
 
 **Unit Test Structure (Jest):**
 ```javascript
