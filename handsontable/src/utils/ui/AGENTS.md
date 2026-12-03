@@ -2,7 +2,7 @@
 
 This is **not a plugin**. It is the layer the surfaces around the grid are built from: the menus, the filter panel, the editor lists, and the controls in the bars and dialogs. A surface built here is plain semantic DOM (`button`, `input`, `label`, `ul`, `li`), not a nested grid.
 
-**Status: in progress.** `list/` has code (see its section); every other module holds a `types.ts` and nothing else. The types are the contract the implementation pull requests of the Semantic DOM series fill in, one module at a time. Until a module has code, no plugin imports from it. When you add the code of a module, update its section here in the same change.
+**Status: `controls/` and the native select are built, and `list/` holds the active item model, the typeahead, and the list view; the rest is interface only.** `listbox/`, `popup/`, and the windowing of `list/` hold types only: the types are the contract the later pull requests of the Semantic DOM series fill in. No plugin imports the layer yet. The button classes (`ht-button`, `ht-button--primary`, `ht-button--secondary`) are styled already (`styles/components/form-elements/_button.scss`); the other new classes are not yet: `ht-field*`, `ht-input`, `ht-input--search`, `ht-textarea`, `ht-select`, `ht-checkbox*`, `ht-radio*`, `ht-radio-group*`, `ht-button__label`, `ht-button__icon`, and `ht-button--icon-only`. Until they land, `ht-field__label--hidden` and `ht-radio-group__legend--hidden` do not hide anything, so a `hideLabel` label shows. When you add the code of a module, update its section here in the same change.
 
 ## Why the layer exists
 
@@ -56,13 +56,22 @@ Dependencies between modules: `controls` and `list` depend on nothing here. `pop
 - A disabled button has two models. The default uses the native `disabled` attribute. `keepFocusable` keeps the button in the Tab order, keeps the state in `data-ht-disabled`, and mirrors it in `aria-disabled` while `ariaTags` is on; the activation callback does not run in either model.
 - A checkbox state is `boolean | 'mixed'`. `'mixed'` is the native `indeterminate` property.
 - A radio group is a `fieldset` with a `legend`. The inputs share one `name`, which is what makes the arrow keys move inside the group, so the name must be unique in the document for one grid instance.
-- Ids (`FieldOptions#id`, `RadioGroupOptions#name`) are the caller's job, and must be unique in the document for one grid instance. Derive them from `hot.guid`.
+- Ids (`FieldOptions#id`, `RadioGroupOptions#name`) are the caller's job, and must be unique in the document for one grid instance. Get them from `createControlId(hot, prefix)` (`controls/ids.ts`).
 - A checkbox is named by `label` or by `ariaLabel`, exactly one (`CheckboxName`), so a checkbox without a name does not type-check.
 - A radio group's `control` is its `fieldset`, which takes no focus; `focus()` moves it to the checked choice, or to the first one.
+- **Every handle has `destroy()`**: it removes the listeners the handle added through the context's event manager, and the element. A surface that rebuilds its controls (a re-rendered toolbar, the pagination bar) calls it for each control it drops, or the owner's event manager keeps the detached ones until the owner's teardown. `ButtonHandle#onActivate()` adds one more listener on each call.
+- Files: `button.ts` (`createButton`), `field.ts` (`createField`), `textInput.ts` (`createTextInput`, `createSearchInput`, `createTextarea`), `checkbox.ts` (`createCheckbox`), `radioGroup.ts` (`createRadioGroup`), the helpers in `state.ts`, and `../context.ts` (`createUiContext(hot, eventManager)`, which builds the context from the instance).
+- **An icon needs the instance to follow the theme.** A control with an icon (a button with `icon`, the search input, the checkbox, the radio) reads `iconHost` from the context. Without it the icon is the theme's plain glyph class, which ignores a custom icon mapping (`themes/engine/icons.ts`). `createUiContext()` sets it to the instance, and reads `ariaTags` as truthy, the way core does (`TableView`), so a grid with `ariaTags: null` writes ARIA in neither place.
+- **A button's label moves when it gains an icon.** A text button holds its text directly; with an icon the text sits in `.ht-button__label`. `setIcon()` on a text button moves the text into that element, so read the text through the button's `textContent`, never through its first child.
+- **`setInvalid(message)` owns one `-error` element and `aria-invalid`.** It adds the element's id to `aria-describedby` after the hint's and removes only its own id on `null` or `''`, so a description a caller added stays. The message and the description are written with `ariaTags` off too; `aria-invalid` is not. A screen reader does not read a changed description again while the focus stays in the field, so the owner announces the message itself (`announce()`, assertive for an error). `FieldHandle` is declared in `controls/types.ts` with the other handles.
+- **A radio group is disabled on the `fieldset`.** The inputs then match `:disabled` while their own `disabled` property stays `false`; style and test with `:disabled`.
+- **A checkbox reports `'mixed'` from the `indeterminate` property**, which the browser clears on a user's click; `getChecked()` then answers `true` or `false`.
 
 ### `select/`
 
 Both variants take `SelectOptions` and return `SelectHandle`, so a caller moves from one to the other without a change. `onChange` runs for a choice the user made, never for `setValue()`.
+
+`nativeSelect.ts` (`createNativeSelect`) is built; the list variant is not. The native select adds its one `change` listener through the context's `eventManager`, and `destroy()` removes it with the element. Both variants must pass `select/__tests__/selectContract.ts`: a variant's unit file calls `describeSelectContract()` with its factory and a way to choose an option as a user does. That harness follows the browser: it picks no disabled option and fires no change for the option already chosen. The contract pins the cases where two variants drift: no `value` (the first enabled option), `setOptions()` that drops the value (the first enabled option, no `onChange`), `setValue()` outside the options (`''`), `focus()`, `ariaTags: false`, and `destroy()` removing the listener from the event manager.
 
 ### `list/`
 
