@@ -365,9 +365,9 @@ replace the one the grid had just announced. Now `#recordPageState()` compares t
 
 **The page goes to the polite live region** (`announce(…, 'polite')` in the UI's `a11yAnnouncer` closure): it is a
 status message, and an assertive one cut off whatever the screen reader was saying. The polite region is shared
-with every other status message, and a later write inside the announcer's 100 ms replaces the earlier one. So a
-gesture that announces its own status message and also changes the page or the count keeps its own message, and
-the page is not announced. The known cases:
+with every other status message, and a later write inside the announcer's 100 ms replaces the earlier one. So when
+the page message and another status message land in one window, only the later one is read. The known cases (in
+the first two the page message is the one lost):
 
 - A DataProvider response that ends a loading state EmptyDataState announced. This plugin's
   `afterDataProviderFetch` listener runs first (`orderIndex` -1) and announces the page; EmptyDataState's runs
@@ -377,12 +377,16 @@ the page is not announced. The known cases:
   (CollapsibleColumns). Each renders first, `#onAfterViewRender` recounts and announces the page, and the
   feature then announces its own result. Only a change of row heights that moves the page count makes the
   page message at all, so the sort and the collapse cases are rare.
+- A page turn written within 100 ms after core's selection announcer (`core/selectionAnnouncer/`) wrote a
+  selection: here the page message comes second and replaces the selection message. It needs a pager the user
+  reaches without moving the selection (another grid's, or one in a `uiContainer`), so it is rare.
 
-That is accepted (one action, one announcement, and the pager's label still states the count). Do not move the
-page back to the assertive region to keep both.
+That is accepted (one message per window, and the pager's label and the selected cells still show what was not
+read). Do not move the page back to the assertive region to keep both.
 
-Pinned by `tests/e2e/pagination-announcements.spec.ts` (every case also asserts the assertive region stays empty)
-and the announcement cases in `__tests__/ui.unit.js`.
+Pinned by `tests/e2e/pagination-announcements.spec.ts` (every case also asserts the assertive region stays empty),
+`__tests__/announcePoliteness.unit.js` (the politeness the plugin passes to `announce()`) and the announcement
+cases in `__tests__/ui.unit.js`.
 
 ## Where to look next
 
