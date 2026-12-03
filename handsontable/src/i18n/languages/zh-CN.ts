@@ -150,7 +150,7 @@ const dictionary = {
 
   [C.DIALOG_LABEL]: '对话框',
   [C.DIALOG_ALERT_TITLE]: '提示',
-  [C.DIALOG_CONFIRM_TITLE]: '确认',
+  [C.DIALOG_CONFIRM_TITLE]: '请确认',
   [C.LOADING_TITLE]: '加载中...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: '关闭',
 

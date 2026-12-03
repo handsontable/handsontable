@@ -127,6 +127,40 @@ describe('Dialog built-in phrases', () => {
       expect(getDialogElement(hot).getAttribute('aria-label')).toBe('Dialog');
     });
 
+    it('keeps a custom label after a language change', () => {
+      createGrid();
+
+      hot.getPlugin('dialog').show({ content: 'Text', a11y: { ariaLabel: 'Export settings' } });
+      hot.updateSettings({ language: 'pl-PL' });
+
+      expect(getDialogElement(hot).getAttribute('aria-label')).toBe('Export settings');
+    });
+
+    it('adds no label to a dialog named by its title after a language change', () => {
+      createGrid();
+
+      hot.getPlugin('dialog').showAlert();
+      hot.updateSettings({ language: 'pl-PL' });
+
+      expect(getDialogElement(hot).hasAttribute('aria-label')).toBe(false);
+      expect(getLabelledByText(hot)).toBe('Alert');
+    });
+
+    it('keeps a DocumentFragment content on screen after a language change', () => {
+      createGrid();
+      const fragment = hot.rootDocument.createDocumentFragment();
+      const paragraph = hot.rootDocument.createElement('p');
+
+      paragraph.textContent = 'Exporting rows';
+      fragment.appendChild(paragraph);
+      hot.getPlugin('dialog').show({ content: fragment });
+
+      hot.updateSettings({ language: 'pl-PL' });
+
+      expect(getDialogElement(hot).textContent).toContain('Exporting rows');
+      expect(getDialogElement(hot).getAttribute('aria-label')).toBe('Okno dialogowe');
+    });
+
     it('is translated for a dialog shown after a language change made while it was hidden', () => {
       createGrid();
       const dialog = hot.getPlugin('dialog');

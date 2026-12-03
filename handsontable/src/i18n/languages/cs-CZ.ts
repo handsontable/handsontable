@@ -152,7 +152,7 @@ const dictionary = {
   [C.CHECKBOX_UNCHECKED]: 'Nezaškrtnuto',
 
   [C.DIALOG_LABEL]: 'Dialogové okno',
-  [C.DIALOG_ALERT_TITLE]: 'Upozornění',
+  [C.DIALOG_ALERT_TITLE]: 'Oznámení',
   [C.DIALOG_CONFIRM_TITLE]: 'Potvrzení',
   [C.LOADING_TITLE]: 'Načítání...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Zavřít',

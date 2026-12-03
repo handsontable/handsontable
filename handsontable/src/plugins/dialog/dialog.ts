@@ -54,7 +54,7 @@ const SHORTCUTS_CONTEXT_NAME = `plugin:${PLUGIN_KEY}`;
  * - `closable`: Whether the dialog can be closed (default: false)
  * - `a11y`: Object with accessibility options (default object below)
  *   - `role`: The role of the dialog ('dialog' | 'alertdialog') (default: 'dialog')
- *   - `ariaLabel`: The label of the dialog (default: 'Dialog', read in the grid's {@link Options#language})
+ *   - `ariaLabel`: The label of the dialog (default: 'Dialog', translated to the grid's {@link Options#language})
  *   - `ariaLabelledby`: The ID of the element that labels the dialog (default: '')
  *   - `ariaDescribedby`: The ID of the element that describes the dialog (default: ''),
  *
@@ -454,7 +454,7 @@ export class Dialog extends BasePlugin {
    * @param {boolean} options.closable Whether the dialog can be closed by user interaction. Default: false.
    * @param {object} options.a11y Object with accessibility options.
    * @param {string} options.a11y.role The role of the dialog. Default: 'dialog'.
-   * @param {string} options.a11y.ariaLabel The label of the dialog. Default: 'Dialog', read in the grid's
+   * @param {string} options.a11y.ariaLabel The label of the dialog. Default: 'Dialog', translated to the grid's
    * {@link Options#language}.
    * @param {string} options.a11y.ariaLabelledby The ID of the element that labels the dialog. Default: ''.
    * @param {string} options.a11y.ariaDescribedby The ID of the element that describes the dialog. Default: ''.
@@ -621,7 +621,7 @@ export class Dialog extends BasePlugin {
    * @param {boolean} options.closable Whether the dialog can be closed by user interaction. Default: false.
    * @param {object} options.a11y Object with accessibility options.
    * @param {string} options.a11y.role The role of the dialog. Default: 'dialog'.
-   * @param {string} options.a11y.ariaLabel The label of the dialog. Default: 'Dialog', read in the grid's
+   * @param {string} options.a11y.ariaLabel The label of the dialog. Default: 'Dialog', translated to the grid's
    * {@link Options#language}.
    * @param {string} options.a11y.ariaLabelledby The ID of the element that labels the dialog. Default: ''.
    * @param {string} options.a11y.ariaDescribedby The ID of the element that describes the dialog. Default: ''.
