@@ -89,6 +89,10 @@ a keyboard user moves between them), and the page is hidden. Without the focus c
 reached an action with F6 lost the toast after its duration, and `hide()` moved the focus on (WCAG 2.2.1,
 DEV-4296). A click focuses the toast too (the toast root has `tabIndex = -1`, and Chromium focuses a clicked
 button), so a clicked toast stays until the focus leaves the region; an action callback does not hide its toast.
+Closing a toast with the mouse while others remain moves the focus to the next toast (`#restoreFocusIfIdle()`), so
+the other toasts wait too until the user clicks elsewhere. That is deliberate: do not gate the pause on keyboard
+focus (`:focus-visible` or an input-modality flag). Screen reader browse mode, switch access and voice control
+focus by click, and 2.2.1 protects those users most.
 
 `#runTick()` reads the focus on every tick (`#isFocusInRegion()`) instead of keeping a flag from
 `focusin`/`focusout`, for two reasons: a window blur fires `focusout` while the focus stays on the button, so a
@@ -99,8 +103,22 @@ chain (`getShadowHostChain()`), because a `message` element can host a web compo
 the tick loop running (`#hasActiveCountdowns()` ignores the focus), which is what resumes the countdown once
 the focus leaves, with no listener. Known limit: under Lightning Web Security `getDeepActiveElement()`
 collapses to the outer host, so the region never reads as focused there and the countdown runs. Pinned by
-`tests/e2e/notification-focus-pause.spec.ts` (keyboard, window blur, hover leaving, click); the shadow walk
-has no test.
+`tests/e2e/notification-focus-pause.spec.ts` (keyboard, window blur, hover leaving, click, mouse close, Escape
+with nothing to restore, a control in a message's shadow root).
+
+**Every focus read in this plugin goes through `#getActiveElement()`, never `rootDocument.activeElement`.** A grid
+inside a shadow root renders the host there too, so the document's `activeElement` is the shadow host and
+`host.contains()` is false while a toast control has the focus: Escape and Shift+Tab did not leave the region and
+Tab from the last control left the grid. `#getActiveElement()` reads `getDeepActiveElement()` and maps a control
+inside a message's own shadow root to the element the host holds (`#toRegionElement()`); the `focusin` handler
+resolves its target the same way (`getComposedEventTargetEl()`). Pinned by
+`tests/e2e/notification-shadow-root-keyboard.spec.ts`.
+
+**Escape with nothing to restore hands the focus to the grid** (`#restorePriorFocus(true)`, the same
+`activateScope(GRID_SCOPE, TAB_FROM_ABOVE)` the Tab exit uses). `#focusBeforeRegion` is recorded only for a focus
+that came from inside the root wrapper, so a click on a toast while the focus was on the page left it `null`, and
+Escape left the focus on the toast with its countdown paused. Only Escape falls back: Shift+Tab and the restore after
+the last toast closes keep leaving the focus where it is, so a mouse close never selects a cell.
 
 ## Where to look next
 

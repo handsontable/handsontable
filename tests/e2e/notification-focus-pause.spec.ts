@@ -90,7 +90,8 @@ test.describe('Notification countdown and the focus', { tag: [CROSS_BROWSER_TAG]
     await grid.toastWithMessage('Timed toast 1.').locator('.ht-notification__message').click();
     expect(await grid.notificationFocus()).toEqual({ inRegion: true, toastMessage: 'Timed toast 1.' });
 
-    await page.mouse.move(0, 0);
+    // The pointer leaving ends the hover pause, so only the focus holds the toast now.
+    await grid.parkPointerOnGrid();
     await page.clock.runFor(DURATION_MS * 3);
 
     expect(await grid.shown(ids)).toEqual([true]);
@@ -99,5 +100,56 @@ test.describe('Notification countdown and the focus', { tag: [CROSS_BROWSER_TAG]
     await page.clock.runFor(PAST_DURATION_MS);
 
     expect(await grid.shown(ids)).toEqual([false]);
+  });
+
+  test('closing a toast with the mouse moves the focus to the next toast, which then holds', async({ page }) => {
+    const ids = await grid.showOnlyTimedToasts(DURATION_MS, 2);
+
+    await grid.toastWithMessage('Timed toast 1.').locator('.ht-notification__close').click();
+    expect(await grid.notificationFocus()).toEqual({ inRegion: true, toastMessage: 'Timed toast 2.' });
+
+    await grid.parkPointerOnGrid();
+    await page.clock.runFor(DURATION_MS * 3);
+
+    expect(await grid.shown(ids)).toEqual([false, true]);
+
+    expect(await grid.focusCell(0, 0)).toBe(true);
+    await page.clock.runFor(PAST_DURATION_MS);
+
+    expect(await grid.shown(ids)).toEqual([false, false]);
+  });
+
+  test('Escape after a click that did not come from the grid moves the focus to the grid', async({ page }) => {
+    const ids = await grid.showOnlyTimedToasts(DURATION_MS, 1);
+
+    // Nothing to restore: the focus is on the page's body when the toast is clicked.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await grid.toastWithMessage('Timed toast 1.').locator('.ht-notification__message').click();
+    expect((await grid.notificationFocus()).inRegion).toBe(true);
+
+    await grid.parkPointerOnGrid();
+    await page.keyboard.press('Escape');
+
+    expect((await grid.notificationFocus()).inRegion).toBe(false);
+    expect(await grid.focusInGrid()).toBe(true);
+
+    await page.clock.runFor(PAST_DURATION_MS);
+
+    expect(await grid.shown(ids)).toEqual([false]);
+  });
+
+  test('a focused control inside a shadow root of the message holds the toast', async({ page }) => {
+    const id = await grid.showOnlyTimedToastWithShadowButton(DURATION_MS);
+
+    expect(await grid.focusShadowButton()).toBe(true);
+
+    await page.clock.runFor(DURATION_MS * 3);
+
+    expect(await grid.shown([id])).toEqual([true]);
+
+    expect(await grid.focusCell(0, 0)).toBe(true);
+    await page.clock.runFor(PAST_DURATION_MS);
+
+    expect(await grid.shown([id])).toEqual([false]);
   });
 });

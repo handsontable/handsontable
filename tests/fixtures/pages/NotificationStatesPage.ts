@@ -167,6 +167,63 @@ export class NotificationStatesPage {
   }
 
   /**
+   * Hides every toast, then shows one toast that closes on its own after `duration` ms and whose message is an
+   * element hosting an open shadow root with a button, the way a web component in a toast would.
+   *
+   * @param {number} duration The toast's countdown, in ms.
+   * @returns {Promise<string>} The toast's id.
+   */
+  async showOnlyTimedToastWithShadowButton(duration: number): Promise<string> {
+    return this.page.evaluate((ms) => {
+      const plugin = (window as unknown as {
+        hot: { getPlugin(name: string): { hideAll(): void; showMessage(options: object): string } };
+      }).hot.getPlugin('notification');
+      const message = document.createElement('div');
+      const button = document.createElement('button');
+
+      button.type = 'button';
+      button.textContent = 'Inside a shadow root';
+      message.attachShadow({ mode: 'open' }).appendChild(button);
+      plugin.hideAll();
+
+      return plugin.showMessage({ message, duration: ms });
+    }, duration);
+  }
+
+  /**
+   * Focuses the button inside the shadow root of the toast message `showOnlyTimedToastWithShadowButton()` built.
+   *
+   * @returns {Promise<boolean>} Whether the button holds the focus inside its shadow root.
+   */
+  async focusShadowButton(): Promise<boolean> {
+    return this.toast.locator('.ht-notification__message > div').evaluate((message) => {
+      const button = message.shadowRoot?.querySelector('button');
+
+      button?.focus();
+
+      return !!button && message.shadowRoot?.activeElement === button;
+    });
+  }
+
+  /**
+   * Moves the pointer onto a data cell of the grid, away from every toast, without leaving the page's body (in
+   * WebKit a pointer that leaves the body runs the CopyPaste plugin's Safari copy workaround, which moves the focus).
+   */
+  async parkPointerOnGrid(): Promise<void> {
+    await this.page.locator('[data-testid="grid"] .ht_master .htCore tbody td').first().hover();
+  }
+
+  /**
+   * Whether the page's focus is inside the grid's root element.
+   *
+   * @returns {Promise<boolean>}
+   */
+  async focusInGrid(): Promise<boolean> {
+    return this.page.evaluate(() => (window as unknown as { hot: { rootElement: HTMLElement } })
+      .hot.rootElement.contains(document.activeElement));
+  }
+
+  /**
    * Which of the given toasts are shown.
    *
    * @param {string[]} ids The toasts' ids.

@@ -1,7 +1,12 @@
 import { BasePlugin } from '../base';
 import { throwWithCause } from '../../helpers/errors';
 import { isObject } from '../../helpers/object';
-import { getDeepActiveElement, getShadowHostChain, isHTMLElement } from '../../helpers/dom/element';
+import {
+  getComposedEventTargetEl,
+  getDeepActiveElement,
+  getShadowHostChain,
+  isHTMLElement,
+} from '../../helpers/dom/element';
 import { randomString } from '../../helpers/string';
 import { resolveButtonType, type ButtonType } from '../../helpers/uiButton';
 import * as C from '../../i18n/constants';
@@ -202,6 +207,14 @@ export class Notification extends BasePlugin {
   #notificationDeactivateRestorePrior: boolean = false;
 
   /**
+   * When true, the restore in `onDeactivate` hands the focus to the grid when no prior element is left to restore
+   * (**Escape** after a click on a toast that did not come from the grid).
+   *
+   * @type {boolean}
+   */
+  #notificationDeactivateFallbackToGrid: boolean = false;
+
+  /**
    * Effective {@link Notification.DEFAULT_SETTINGS} after the last full enable or rebuild, used to skip tearing down
    * the UI when `updateSettings` includes `notification` but those options did not change (for example a spread of
    * `getSettings()` with unrelated keys).
@@ -328,7 +341,8 @@ export class Notification extends BasePlugin {
    * @param {string} [options.title] Optional title.
    * @param {string | HTMLElement} options.message Main message body.
    * @param {number} [options.duration] Auto-dismiss delay in ms. `0` keeps the toast until dismissed manually. The
-   * countdown pauses while the pointer is over the toast or the focus is in the notification region.
+   * countdown pauses while the pointer is over the toast, while the focus is in the notification region, and while
+   * the page is hidden.
    * @param {'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'} [options.position] Corner stack.
    * @param {boolean} [options.closable] Whether the close control is shown.
    * @param {NotificationActionSpec[]} [options.actions] Action buttons.
@@ -386,8 +400,7 @@ export class Notification extends BasePlugin {
       return;
     }
 
-    const doc = this.hot.rootDocument;
-    const activeBeforeRemove = doc.activeElement;
+    const activeBeforeRemove = this.#getActiveElement();
     const focusInClosingToast =
       activeBeforeRemove instanceof this.hot.rootWindow.HTMLElement &&
       state.element.contains(activeBeforeRemove);
@@ -732,8 +745,7 @@ export class Notification extends BasePlugin {
       return;
     }
 
-    const doc = this.hot.rootDocument;
-    const active = doc.activeElement;
+    const active = this.#getActiveElement();
 
     if (active instanceof this.hot.rootWindow.HTMLElement && !host.contains(active)) {
       this.#focusBeforeRegion = active;
@@ -759,42 +771,61 @@ export class Notification extends BasePlugin {
   /**
    * Deactivates the notification focus scope (runs `onDeactivate` tab-order cleanup) and restores `#focusBeforeRegion`
    * when it is still connected (via `onDeactivate` when the scope was active).
+   *
+   * @param {boolean} [fallbackToGrid=false] When no prior element is left to restore, moves the focus to the grid's
+   * remembered cell instead of leaving it on the toast.
    */
-  #leaveNotificationRegionRestoringPriorFocus(): void {
+  #leaveNotificationRegionRestoringPriorFocus(fallbackToGrid: boolean = false): void {
     const fsm = this.hot.getFocusScopeManager();
 
     this.#notificationDeactivateRestorePrior = true;
+    this.#notificationDeactivateFallbackToGrid = fallbackToGrid;
 
     if (fsm.getActiveScopeId() === PLUGIN_KEY) {
       fsm.deactivateScope(PLUGIN_KEY);
     } else {
       this.#notificationDeactivateRestorePrior = false;
+      this.#notificationDeactivateFallbackToGrid = false;
       this.#clearNotificationRegionTabOrder();
-
-      const prev = this.#focusBeforeRegion;
-
-      this.#focusBeforeRegion = null;
-
-      if (prev?.isConnected) {
-        this.hot.getFocusManager().focusElement(prev, { preventScroll: true });
-      }
-
-      this.#ensureGridScopeActiveForShortcuts();
+      this.#restorePriorFocus(fallbackToGrid);
     }
   }
 
   /**
-   * Leaves the notification region when focus is inside the host (**Escape**, or **Shift+Tab** from the first control).
+   * Restores `#focusBeforeRegion` when it is still connected. Otherwise, with `fallbackToGrid`, hands the focus to the
+   * grid the way the **Tab** exit does, so the focus does not stay in the region (and a timed toast's countdown,
+   * paused while the focus is there, resumes).
+   *
+   * @param {boolean} fallbackToGrid Whether to focus the grid when there is no prior element.
    */
-  #exitNotificationRegion(): void {
-    const doc = this.hot.rootDocument;
+  #restorePriorFocus(fallbackToGrid: boolean): void {
+    const prev = this.#focusBeforeRegion;
+
+    this.#focusBeforeRegion = null;
+
+    if (prev?.isConnected) {
+      this.hot.getFocusManager().focusElement(prev, { preventScroll: true });
+    } else if (fallbackToGrid) {
+      this.hot.listen();
+      this.hot.getFocusScopeManager().activateScope(GRID_SCOPE, FOCUS_SOURCES.TAB_FROM_ABOVE);
+    }
+
+    this.#ensureGridScopeActiveForShortcuts();
+  }
+
+  /**
+   * Leaves the notification region when focus is inside the host (**Escape**, or **Shift+Tab** from the first control).
+   *
+   * @param {boolean} [fallbackToGrid=false] See {@link Notification#leaveNotificationRegionRestoringPriorFocus}.
+   */
+  #exitNotificationRegion(fallbackToGrid: boolean = false): void {
     const host = this.#ui?.getHost();
 
-    if (!host?.contains(doc.activeElement)) {
+    if (!host?.contains(this.#getActiveElement())) {
       return;
     }
 
-    this.#leaveNotificationRegionRestoringPriorFocus();
+    this.#leaveNotificationRegionRestoringPriorFocus(fallbackToGrid);
   }
 
   /**
@@ -824,19 +855,12 @@ export class Notification extends BasePlugin {
           this.#clearNotificationRegionTabOrder();
 
           const restorePrior = this.#notificationDeactivateRestorePrior;
+          const fallbackToGrid = this.#notificationDeactivateFallbackToGrid;
 
           if (restorePrior) {
             this.#notificationDeactivateRestorePrior = false;
-
-            const prev = this.#focusBeforeRegion;
-
-            this.#focusBeforeRegion = null;
-
-            if (prev?.isConnected) {
-              this.hot.getFocusManager().focusElement(prev, { preventScroll: true });
-            }
-
-            this.#ensureGridScopeActiveForShortcuts();
+            this.#notificationDeactivateFallbackToGrid = false;
+            this.#restorePriorFocus(fallbackToGrid);
           }
         },
       });
@@ -871,8 +895,8 @@ export class Notification extends BasePlugin {
 
     pluginContext.addShortcut({
       keys: [['Escape']],
-      callback: () => this.#exitNotificationRegion(),
-      runOnlyIf: () => this.#ui?.getHost()?.contains(this.hot.rootDocument.activeElement) === true,
+      callback: () => this.#exitNotificationRegion(true),
+      runOnlyIf: () => this.#isFocusInRegion(),
       group: SHORTCUTS_GROUP,
     });
 
@@ -920,7 +944,7 @@ export class Notification extends BasePlugin {
     }
 
     const host = this.#ui?.getHost();
-    const target = event.target;
+    const target = this.#toRegionElement(getComposedEventTargetEl(event));
 
     if (!(target instanceof this.hot.rootWindow.HTMLElement) || !host) {
       return;
@@ -988,7 +1012,7 @@ export class Notification extends BasePlugin {
       return null;
     }
 
-    const active = this.hot.rootDocument.activeElement;
+    const active = this.#getActiveElement();
     const host = this.#ui?.getHost();
 
     if (!(active instanceof this.hot.rootWindow.HTMLElement) || !host?.contains(active)) {
@@ -1139,13 +1163,11 @@ export class Notification extends BasePlugin {
    * Focuses the first notification control when focus is not already inside a visible toast.
    */
   #focusFirstInNotificationRegionUnlessAlreadyFocused(): void {
-    const doc = this.hot.rootDocument;
-
     if (!this.enabled || this.#toasts.size === 0) {
       return;
     }
 
-    if (this.#isActiveInsideAnyRemainingToast(doc.activeElement)) {
+    if (this.#isActiveInsideAnyRemainingToast(this.#getActiveElement())) {
       return;
     }
 
@@ -1162,7 +1184,7 @@ export class Notification extends BasePlugin {
    * When focus is outside every `.ht-root-wrapper`, only a single Handsontable on the page may claim **F6** so
    * multi-instance pages do not all activate at once; with multiple roots, **F6** does nothing until focus is in a grid.
    *
-   * @param {Element | null} active `document.activeElement`.
+   * @param {Element | null} active The focused element, read through shadow roots.
    * @returns {boolean}
    */
   #shouldThisInstanceHandleF6ForActiveElement(active: Element | null): boolean {
@@ -1198,7 +1220,7 @@ export class Notification extends BasePlugin {
       return false;
     }
 
-    const active = this.hot.rootDocument.activeElement;
+    const active = this.#getActiveElement();
 
     if (active instanceof this.hot.rootWindow.HTMLElement && host.contains(active)) {
       return false;
@@ -1219,12 +1241,11 @@ export class Notification extends BasePlugin {
    * After a toast is removed, moves focus to another toast if needed. When the last toast is removed, restores focus
    * the same way as **Escape** when focus was in the notification region or on the closing toast.
    *
-   * @param {boolean} focusInClosingToast Whether `document.activeElement` was inside the removed toast before DOM removal.
+   * @param {boolean} focusInClosingToast Whether the focused element was inside the removed toast before DOM removal.
    */
   #restoreFocusIfIdle(focusInClosingToast: boolean = false): void {
-    const doc = this.hot.rootDocument;
     const host = this.#ui?.getHost();
-    const active = doc.activeElement;
+    const active = this.#getActiveElement();
 
     if (this.#toasts.size > 0) {
       const activeInHost =
@@ -1241,7 +1262,7 @@ export class Notification extends BasePlugin {
     }
 
     const hadRegionFocus = this.#regionTabOrderActive;
-    const focusStillInNotificationChrome = this.#isElementInsideNotificationHost(doc.activeElement);
+    const focusStillInNotificationChrome = this.#isElementInsideNotificationHost(active);
 
     const shouldRestoreLikeEscape =
       hadRegionFocus || focusInClosingToast || focusStillInNotificationChrome;
@@ -1349,14 +1370,38 @@ export class Notification extends BasePlugin {
    * @returns {boolean}
    */
   #isFocusInRegion(): boolean {
-    const host = this.#ui?.getHost();
-    const focused = getDeepActiveElement(this.hot.rootDocument);
+    const active = this.#getActiveElement();
 
-    if (!host || !focused) {
-      return false;
+    return !!active && this.#ui?.getHost()?.contains(active) === true;
+  }
+
+  /**
+   * The focused element as the notification region's own DOM sees it. The focus is read through every shadow root
+   * (`getDeepActiveElement()`), so a grid rendered inside a shadow root reads its toast controls rather than the
+   * shadow host; see {@link Notification#toRegionElement} for a control inside a toast message's own shadow root.
+   *
+   * @returns {Element | null}
+   */
+  #getActiveElement(): Element | null {
+    return this.#toRegionElement(getDeepActiveElement(this.hot.rootDocument));
+  }
+
+  /**
+   * Maps an element rendered inside a shadow root that the notification host contains (a web component in a toast
+   * `message`) to the shadow host the region's DOM holds, because `Node.contains()` does not see into a shadow root.
+   * Any other element is returned unchanged.
+   *
+   * @param {Element | null} element The element to map.
+   * @returns {Element | null}
+   */
+  #toRegionElement(element: Element | null): Element | null {
+    const host = this.#ui?.getHost();
+
+    if (!element || !host || host.contains(element)) {
+      return element;
     }
 
-    return host.contains(focused) || getShadowHostChain(focused).some(shadowHost => host.contains(shadowHost));
+    return getShadowHostChain(element).find(shadowHost => host.contains(shadowHost)) ?? element;
   }
 
   /**
