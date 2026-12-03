@@ -12,6 +12,7 @@ import {
   createSearchIcon,
   refreshSearchIcon,
   createSearchInputElement,
+  applySearchInputTexts,
   createSeparatorElement,
   createListElement,
   getDropdownWidth,
@@ -142,11 +143,14 @@ export class DropdownController {
    * Builds required DOM elements and inserts them into the container.
    */
   init(): void {
-    if (!this.#rootDocument || !this.#containerElement) {
+    if (!this.#rootDocument || !this.#containerElement || this.#instanceId === null) {
       return;
     }
     this.#dropdownListElement = createListElement({ root: this.#rootDocument });
-    this.#searchInputElement = createSearchInputElement({ root: this.#rootDocument });
+    this.#searchInputElement = createSearchInputElement({
+      root: this.#rootDocument,
+      instanceId: this.#instanceId,
+    });
 
     this.#searchInputWrapper = createSearchInputWrapper({ root: this.#rootDocument });
     this.#separatorElement = createSeparatorElement({ root: this.#rootDocument });
@@ -161,6 +165,21 @@ export class DropdownController {
       input: this.#searchInputElement,
       eventManager: this.#eventManager,
     });
+  }
+
+  /**
+   * Writes the search input's accessible name and placeholder. The dropdown is built once in
+   * `init()` and reused for the life of the editor, so the editor calls this from `prepare()` with
+   * the phrases of the grid's current language.
+   *
+   * @param {object} texts The translated texts.
+   * @param {string} texts.label The search input's accessible name.
+   * @param {string} texts.placeholder The search input's placeholder.
+   */
+  setSearchInputTexts(texts: { label: string; placeholder: string }): void {
+    if (this.#searchInputElement) {
+      applySearchInputTexts(this.#searchInputElement, texts);
+    }
   }
 
   /**

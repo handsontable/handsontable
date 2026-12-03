@@ -120,6 +120,10 @@ export function envHash(root) {
   for (const f of listFiles(path.join(root, 'tests/fixtures'))) {
     h.update(f).update(fileHash(f));
   }
+  // The recorded popup placements `e2e/popup-placement.spec.ts` compares with: a re-recorded file re-runs it.
+  for (const f of listFiles(path.join(root, 'tests/placement-fixtures'))) {
+    h.update(f).update(fileHash(f));
+  }
   h.update(fileHash(path.join(root, 'tests/playwright.config.ts')));
 
   return h.digest('hex');

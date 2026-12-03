@@ -36,6 +36,7 @@ export const A11Y_COLCOUNT = (val: number): [string, number] => ['aria-colcount'
 export const A11Y_ROWINDEX = (val: number): [string, number] => ['aria-rowindex', val];
 export const A11Y_COLINDEX = (val: number): [string, number] => ['aria-colindex', val];
 export const A11Y_EXPANDED = (val: boolean | string): [string, boolean | string] => ['aria-expanded', val];
+export const A11Y_PRESSED = (val: boolean | string): [string, boolean | string] => ['aria-pressed', val];
 export const A11Y_SORT = (val: string): [string, string] => ['aria-sort', val];
 export const A11Y_READONLY = (): [string, string] => ['aria-readonly', 'true'];
 export const A11Y_INVALID = (): [string, string] => ['aria-invalid', 'true'];

@@ -352,8 +352,7 @@ The [`beforePaste`](@/api/hooks.md#beforepaste) and [`afterPaste`](@/api/hooks.m
 still receive the coordinates of the selection, not of the pasted cells.
 
 When the pasted cells cover only part of a [merged cell](@/guides/cell-features/merge-cells/merge-cells.md),
-the paste unmerges it. If a pasted cell has a [validator](@/api/options.md#validator), the selection
-afterwards still covers the area of that merged cell.
+the paste unmerges it, and the selection afterwards covers only the pasted cells.
 
 ### Pasting wider than the grid
 

@@ -14,6 +14,7 @@ interface HandsontableFixture {
   countSourceRows(): number;
   getSourceData(): unknown[][];
   getSourceDataAtCell(row: number, col: number): unknown;
+  getCellMeta(row: number, col: number): { colspan?: number };
   getPlugin(name: string): CopyPastePlugin;
 }
 
@@ -22,6 +23,7 @@ interface HandsontableFixture {
 interface FixtureWindow {
   hot: HandsontableFixture;
   htChanges: unknown[][];
+  htAfterChangeSelected: number[][] | undefined | null;
   htPendingValidations: unknown[];
   htResolveValidations(): number;
 }
@@ -31,7 +33,13 @@ interface PageOptions {
   allowInsertRow?: boolean;
   asyncValidator?: boolean;
   afterPasteMove?: boolean;
-  merge?: boolean;
+  afterChangeMove?: boolean;
+  /**
+   * `true` merges an area that straddles the paste's top edge (row axis). `'sideways'` builds a
+   * five-column grid with the validated column at index 2 and a merge the paste overlaps on the
+   * column axis.
+   */
+  merge?: boolean | 'sideways';
 }
 
 /**
@@ -51,7 +59,8 @@ export class PasteSelectionValidatedColumnPage {
   readonly allowInsertRow: boolean;
   readonly asyncValidator: boolean;
   readonly afterPasteMove: boolean;
-  readonly merge: boolean;
+  readonly afterChangeMove: boolean;
+  readonly merge: boolean | 'sideways';
 
   constructor(page: Page, theme = 'main', bundle = 'umd', options: PageOptions = {}) {
     this.page = page;
@@ -61,6 +70,7 @@ export class PasteSelectionValidatedColumnPage {
     this.allowInsertRow = options.allowInsertRow ?? true;
     this.asyncValidator = options.asyncValidator ?? false;
     this.afterPasteMove = options.afterPasteMove ?? false;
+    this.afterChangeMove = options.afterChangeMove ?? false;
     this.merge = options.merge ?? false;
   }
 
@@ -73,7 +83,8 @@ export class PasteSelectionValidatedColumnPage {
       `&allowInsertRow=${this.allowInsertRow ? 'on' : 'off'}` +
       `&validator=${this.asyncValidator ? 'async' : 'none'}` +
       `&afterPasteMove=${this.afterPasteMove ? 'on' : 'off'}` +
-      `&merge=${this.merge ? 'on' : 'off'}`;
+      `&afterChangeMove=${this.afterChangeMove ? 'on' : 'off'}` +
+      `&merge=${this.mergeParam()}`;
 
     await this.page.goto(`/tests/fixtures/demo/paste-selection-validated-column.html?${query}`);
 
@@ -91,6 +102,17 @@ export class PasteSelectionValidatedColumnPage {
     }
 
     await expect(this.cell(0, 0)).toBeVisible();
+  }
+
+  /**
+   * Maps the `merge` option to the fixture's `?merge=` value.
+   */
+  private mergeParam(): string {
+    if (this.merge === 'sideways') {
+      return 'sideways';
+    }
+
+    return this.merge ? 'on' : 'off';
   }
 
   /**
@@ -179,6 +201,14 @@ export class PasteSelectionValidatedColumnPage {
   }
 
   /**
+   * Returns the selection the `afterChangeMove` listener read before it moved the selection, or `null`
+   * while the listener has not run.
+   */
+  async selectedInAfterChange(): Promise<number[][] | undefined | null> {
+    return this.page.evaluate(() => (window as unknown as FixtureWindow).htAfterChangeSelected);
+  }
+
+  /**
    * Returns the number of records in the source data. The severity of this bug rides on this count:
    * a paste past the last row must grow it, and the post-paste selection must cover the grown rows.
    */
@@ -199,6 +229,18 @@ export class PasteSelectionValidatedColumnPage {
   async sourceCell(row: number, col: number): Promise<unknown> {
     return this.page.evaluate(
       ([targetRow, targetCol]) => (window as unknown as FixtureWindow).hot.getSourceDataAtCell(targetRow, targetCol),
+      [row, col] as [number, number],
+    );
+  }
+
+  /**
+   * Returns the `colspan` a cell's meta carries, or `null` when it carries none. A merge's top-left
+   * cell carries it while the merge exists, and the unmerge removes it.
+   */
+  async colspanAt(row: number, col: number): Promise<number | null> {
+    return this.page.evaluate(
+      ([targetRow, targetCol]) =>
+        (window as unknown as FixtureWindow).hot.getCellMeta(targetRow, targetCol).colspan ?? null,
       [row, col] as [number, number],
     );
   }

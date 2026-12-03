@@ -16,6 +16,11 @@ import { localeLowerCase } from '../../helpers/string';
 import { A11Y_LABEL, A11Y_GROUP } from '../../helpers/a11y';
 import { EDITOR_EDIT_GROUP } from '../../shortcuts/contexts/constants';
 import {
+  EDITOR_MULTISELECT_LIST_LABEL,
+  EDITOR_MULTISELECT_SEARCH_LABEL,
+  EDITOR_MULTISELECT_SEARCH_PLACEHOLDER,
+} from '../../i18n/constants';
+import {
   getValuesIntersection,
   parseStringifiedValue,
 } from './utils/utils';
@@ -31,7 +36,6 @@ import { getVerticalRoom } from '../utils/visibleVerticalRange';
 export const EDITOR_TYPE = 'multiselect';
 
 const DROPDOWN_ELEMENT_CSS_CLASSNAME = 'ht-multi-select-editor';
-const DROPDOWN_ARIA_LABEL = 'Select options';
 const SHORTCUTS_GROUP = 'multiselectEditor';
 const EDITOR_VISIBLE_CLASS_NAME = 'ht_editor_visible';
 
@@ -118,7 +122,6 @@ export class MultiSelectEditor extends BaseEditor {
 
     addClass(this.dropdownContainerElement, `${DROPDOWN_ELEMENT_CSS_CLASSNAME} handsontableEditor`);
     setAttribute(this.dropdownContainerElement, [
-      A11Y_LABEL(DROPDOWN_ARIA_LABEL),
       A11Y_GROUP(),
     ]);
 
@@ -161,6 +164,7 @@ export class MultiSelectEditor extends BaseEditor {
     // The dropdown is built once and reused, so the search icon picks up a runtime `icons` remap or
     // theme switch here. A no-op unless the theme's icons revision moved.
     this.dropdownController!.refreshIcons();
+    this.#refreshTexts();
 
     if (cellProperties.maxSelections !== undefined) {
       this.#selectedItems.setMaxSelectionCount(this.#getEditorSetting<number>('maxSelections'));
@@ -365,6 +369,21 @@ export class MultiSelectEditor extends BaseEditor {
     // destroying it was not needed here until now; without it the listener outlives the grid
     // and `MemoryLeakTest` counts it.
     this.eventManager.destroy();
+  }
+
+  /**
+   * Writes the dropdown's accessible name and the search input's name and placeholder in the grid's
+   * current language. The elements are built once and reused, so a `language` changed with
+   * `updateSettings()` reaches them here, on the next `prepare()`.
+   */
+  #refreshTexts(): void {
+    setAttribute(this.dropdownContainerElement!, [
+      A11Y_LABEL(String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_LIST_LABEL))),
+    ]);
+    this.dropdownController!.setSearchInputTexts({
+      label: String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_SEARCH_LABEL)),
+      placeholder: String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_SEARCH_PLACEHOLDER)),
+    });
   }
 
   /**

@@ -649,6 +649,11 @@ export class MergeCells extends BasePlugin {
     // dropping a merge the write never reaches.
     this.addHook('beforeChange', this.#onBeforeChange, 900);
     this.addHook('afterChange', this.#onAfterChange);
+    // A paste's unmerge runs at -1, before every `afterChange` listener at the default order.
+    // CopyPaste (priority 80) runs ahead of this plugin and re-selects the pasted range in its own
+    // `afterChange` after a validated paste. Made while the cut merge still exists, that selection
+    // grows over the whole merge.
+    this.addHook('afterChange', this.#onAfterPasteChange, -1);
     this.addHook('beforeDrawBorders', this.#onBeforeDrawAreaBorders);
     this.addHook('afterDrawSelection', this.#onAfterDrawSelection);
     this.addHook('beforeBeginEditing', this.#onBeforeBeginEditing);
@@ -5118,8 +5123,7 @@ export class MergeCells extends BasePlugin {
   }
 
   /**
-   * `afterChange` hook callback. Propagates merged cells after an autofill, and drops the merges a
-   * paste has overwritten.
+   * `afterChange` hook callback. Propagates merged cells after an autofill.
    *
    * @param {Array} changes The changes array.
    * @param {string} source Determines the source of the change.
@@ -5127,10 +5131,18 @@ export class MergeCells extends BasePlugin {
   #onAfterChange = (changes: CellChange[], source: string) => {
     if (source === 'Autofill.fill') {
       this.autofillCalculations.recreateAfterDataPopulation(changes);
-
-      return;
     }
+  };
 
+  /**
+   * `afterChange` hook callback, registered with order index -1. Drops the merges a paste has
+   * overwritten before any listener at the default order runs, CopyPaste's selection correction
+   * included.
+   *
+   * @param {Array} changes The changes array.
+   * @param {string} source Determines the source of the change.
+   */
+  #onAfterPasteChange = (changes: CellChange[], source: string) => {
     if (source === 'CopyPaste.paste') {
       this.#unmergeAfterPaste();
     }
