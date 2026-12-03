@@ -326,7 +326,9 @@ export function renderTranscriptLog(transcript) {
 
     const preparing = step.preparing?.length ? `\n  preparing: ${JSON.stringify(step.preparing)}` : '';
 
-    return `[${step.id}] ${describeAction(step.action)} (${step.durationMs} ms)${preparing}\n  spoken: ${JSON.stringify(step.spoken)}\n  ${tokens}${golden}`;
+    const returned = step.returned === undefined ? '' : `\n  returned: ${JSON.stringify(step.returned)}`;
+
+    return `[${step.id}] ${describeAction(step.action)} (${step.durationMs} ms)${preparing}\n  spoken: ${JSON.stringify(step.spoken)}${returned}\n  ${tokens}${golden}`;
   });
   const unsupported = (transcript.unsupported ?? []).map(step => `[${step.id}] ${describeAction(step.action)}: not run on this lane (${step.reason})`);
   const traversal = transcript.traversal

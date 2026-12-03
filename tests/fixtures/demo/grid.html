@@ -79,6 +79,89 @@
 
     window.hot = hot;
 
+    /**
+     * `?huskChunkRows=<n>&huskGroupChunks=<n>` gives this instance smaller husk boxes, so a short walk
+     * of a screen reader crosses the edge of a chunk and of a group. For tests only: every other grid
+     * keeps 500 rows in a chunk and 50 chunks in a group.
+     */
+    const htHuskBoxSizes = ['huskChunkRows', 'huskGroupChunks'].map(name => htParams.get(name));
+
+    if (htHuskBoxSizes.some(value => value !== null)) {
+      if (!htHuskBoxSizes.every(value => /^[1-9]\d{0,3}$/.test(value ?? ''))) {
+        throw new Error('Unknown ?huskChunkRows= or ?huskGroupChunks= value: ' + JSON.stringify(htHuskBoxSizes));
+      }
+      const htHuskBoxes = {
+        chunkRows: Number(htHuskBoxSizes[0]),
+        groupChunks: Number(htHuskBoxSizes[1]),
+      };
+
+      hot.view._wt.wtOverlays.rowBandHold.huskBoxSizes = htHuskBoxes;
+
+      /**
+       * What the husks of the master table did since the page loaded, for a test to read at the end of
+       * a walk: `window.huskReport()` returns the husks, boxes and groups there are now, the most there
+       * were, and every refill (the rows that were husks and got their cells back, as spreadsheet row
+       * numbers, with whether they lie on both sides of a chunk edge and of a group edge). It only
+       * reads the DOM after each change of the table body, and changes nothing.
+       */
+      const htHuskLog = { husks: new Set(), max: { husks: 0, boxed: 0, chunks: 0, groups: 0 }, refills: [], refilledRows: new Set() };
+      const htHuskBody = hot.view._wt.wtTable.TBODY;
+      const htHuskRowOffset = hot.countColHeaders() + 1;
+      const htHuskState = () => {
+        const rows = [...htHuskBody.querySelectorAll('tr[aria-rowindex]:not(.htHuskRun):not(.htPersistedRow)')];
+        const husks = rows.filter(row => row.childElementCount === 0);
+
+        return {
+          filled: new Set(rows.filter(row => row.childElementCount > 0).map(row => Number(row.getAttribute('aria-rowindex')) - htHuskRowOffset)),
+          husks: new Set(husks.map(row => Number(row.getAttribute('aria-rowindex')) - htHuskRowOffset)),
+          boxed: husks.filter(row => row.closest('.htHuskChunk')).length,
+          chunks: htHuskBody.querySelectorAll('.htHuskChunk').length,
+          groups: htHuskBody.querySelectorAll('.htHuskGroup').length,
+        };
+      };
+      const htHuskSpans = (rows, size) => new Set(rows.map(row => Math.floor(row / size))).size > 1;
+
+      new MutationObserver(() => {
+        const state = htHuskState();
+        const refilled = [...htHuskLog.husks].filter(row => state.filled.has(row)).sort((a, b) => a - b);
+
+        if (refilled.length > 0) {
+          refilled.forEach(row => htHuskLog.refilledRows.add(row));
+          htHuskLog.refills.push({
+            atMs: Math.round(performance.now()),
+            rows: refilled.map(row => row + 1),
+            acrossChunkEdge: htHuskSpans(refilled, htHuskBoxes.chunkRows),
+            acrossGroupEdge: htHuskSpans(refilled, htHuskBoxes.chunkRows * htHuskBoxes.groupChunks),
+            husksBefore: htHuskLog.husks.size,
+            husksAfter: state.husks.size,
+          });
+        }
+        htHuskLog.husks = state.husks;
+        htHuskLog.max = {
+          husks: Math.max(htHuskLog.max.husks, state.husks.size),
+          boxed: Math.max(htHuskLog.max.boxed, state.boxed),
+          chunks: Math.max(htHuskLog.max.chunks, state.chunks),
+          groups: Math.max(htHuskLog.max.groups, state.groups),
+        };
+      }).observe(htHuskBody, { subtree: true, childList: true });
+
+      window.huskReport = () => {
+        const state = htHuskState();
+
+        return {
+          boxSizes: htHuskBoxes,
+          atMs: Math.round(performance.now()),
+          now: { husks: state.husks.size, boxed: state.boxed, chunks: state.chunks, groups: state.groups },
+          max: htHuskLog.max,
+          refillCount: htHuskLog.refills.length,
+          refilledRows: [...htHuskLog.refilledRows].sort((a, b) => a - b).map(row => row + 1),
+          refillsAcrossChunkEdge: htHuskLog.refills.filter(refill => refill.acrossChunkEdge).length,
+          refillsAcrossGroupEdge: htHuskLog.refills.filter(refill => refill.acrossGroupEdge).length,
+          refills: htHuskLog.refills.slice(-40),
+        };
+      };
+    }
+
     document.querySelector('[data-testid="add-row"]').addEventListener('click', () => {
       hot.alter('insert_row_below', hot.countRows() - 1);
     });

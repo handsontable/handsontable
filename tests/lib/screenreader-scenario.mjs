@@ -33,7 +33,8 @@ export const SCENARIO_FILE_SUFFIX = '.scenario.json';
  * calls a function the fixture puts on `window` (`window.resolveRequest(0, "New A")`, the server answering
  * a pending request), so a scenario reaches a status message that no key causes (WCAG 4.1.3). Its name is
  * an identifier, never a path, so a scenario calls only what the fixture exposes for it, and a function the
- * page lacks is a red test, never a silent step.
+ * page lacks is a red test, never a silent step. What the function returns is kept on the step of the
+ * transcript (`returned`), so a fixture's probe records page state that no announcement carries.
  */
 export const ACTIONS = ['press', 'type', 'selectCell', 'read', 'activate', 'call'];
 /**

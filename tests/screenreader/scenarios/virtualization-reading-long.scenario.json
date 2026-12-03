@@ -1,0 +1,623 @@
+{
+  "schema": 1,
+  "id": "virtualization-reading-long",
+  "surface": "A 200-row grid in a 120 px viewport, read in reading mode from its first cell through row 21 and then twelve steps back: the reading cursor crosses the edge of the rendered rows several times, and each row keeps its position.",
+  "group": "selection",
+  "page": "grid",
+  "start": "page",
+  "criteria": [
+    "1.3.1",
+    "1.3.2",
+    "4.1.2"
+  ],
+  "setup": [
+    {
+      "spreadsheetData": [
+        200,
+        3
+      ]
+    },
+    {
+      "updateSettings": {
+        "height": 120,
+        "colHeaders": [
+          "Alpha",
+          "Bravo",
+          "Charlie"
+        ]
+      }
+    },
+    {
+      "selectCell": [
+        0,
+        0
+      ]
+    }
+  ],
+  "traversal": {
+    "from": "read-1",
+    "to": "read-60",
+    "items": [
+      [
+        "A2",
+        "A 2"
+      ],
+      [
+        "A3",
+        "A 3"
+      ],
+      [
+        "A4",
+        "A 4"
+      ],
+      [
+        "A5",
+        "A 5"
+      ],
+      [
+        "A6",
+        "A 6"
+      ],
+      [
+        "A7",
+        "A 7"
+      ],
+      [
+        "A8",
+        "A 8"
+      ],
+      [
+        "A9",
+        "A 9"
+      ],
+      [
+        "A10",
+        "A 10"
+      ],
+      [
+        "A11",
+        "A 11"
+      ],
+      [
+        "A12",
+        "A 12"
+      ],
+      [
+        "A13",
+        "A 13"
+      ],
+      [
+        "A14",
+        "A 14"
+      ],
+      [
+        "A15",
+        "A 15"
+      ],
+      [
+        "A16",
+        "A 16"
+      ],
+      [
+        "A17",
+        "A 17"
+      ],
+      [
+        "A18",
+        "A 18"
+      ],
+      [
+        "A19",
+        "A 19"
+      ]
+    ]
+  },
+  "steps": [
+    {
+      "id": "read-1",
+      "action": {
+        "read": "next"
+      },
+      "expect": [],
+      "note": "The setup of virtualization-reading, read further: about sixty steps take the reading cursor from the focused first cell through row 21, past the rendered rows several times, so the grid adds rows under the cursor more than once. The traversal asks for the first column of rows 2 to 19, each once: a row the cursor skipped, or read twice, fails it."
+    },
+    {
+      "id": "read-2",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-3",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-4",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-5",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-6",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-7",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-8",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-9",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-10",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-11",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-12",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-13",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-14",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-15",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-16",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-17",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-18",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-19",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-20",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-21",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-22",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-23",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-24",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-25",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-26",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-27",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-28",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-29",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-30",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-31",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-32",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-33",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-34",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-35",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-36",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-37",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-38",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-39",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-40",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-41",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-42",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-43",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-44",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-45",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-46",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-47",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-48",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-49",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-50",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-51",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-52",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-53",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-54",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-55",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-56",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-57",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-58",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-59",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-60",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "back-1",
+      "action": {
+        "read": "previous"
+      },
+      "expect": [],
+      "note": "Twelve steps back the way the cursor came, over rows it already read. They are outside the traversal window: each cell is read a second time here by design, and the transcript shows whether the cursor keeps its place going up."
+    },
+    {
+      "id": "back-2",
+      "action": {
+        "read": "previous"
+      },
+      "expect": []
+    },
+    {
+      "id": "back-3",
+      "action": {
+        "read": "previous"
+      },
+      "expect": []
+    },
+    {
+      "id": "back-4",
+      "action": {
+        "read": "previous"
+      },
+      "expect": []
+    },
+    {
+      "id": "back-5",
+      "action": {
+        "read": "previous"
+      },
+      "expect": []
+    },
+    {
+      "id": "back-6",
+      "action": {
+        "read": "previous"
+      },
+      "expect": []
+    },
+    {
+      "id": "back-7",
+      "action": {
+        "read": "previous"
+      },
+      "expect": []
+    },
+    {
+      "id": "back-8",
+      "action": {
+        "read": "previous"
+      },
+      "expect": []
+    },
+    {
+      "id": "back-9",
+      "action": {
+        "read": "previous"
+      },
+      "expect": []
+    },
+    {
+      "id": "back-10",
+      "action": {
+        "read": "previous"
+      },
+      "expect": []
+    },
+    {
+      "id": "back-11",
+      "action": {
+        "read": "previous"
+      },
+      "expect": []
+    },
+    {
+      "id": "back-12",
+      "action": {
+        "read": "previous"
+      },
+      "expect": []
+    }
+  ]
+}
