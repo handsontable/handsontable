@@ -35,6 +35,38 @@ export const EDITOR_TYPE = 'base';
 const EDIT_SOURCE = 'edit';
 
 /**
+ * The element each editor marked with `aria-invalid` on a rejection (`#markRejected()`), with the value the
+ * attribute had before the mark (`null` when it had none). Kept here rather than in a `#` field because
+ * `prepare()` clears the mark, and `prepare()` runs on objects the constructor never saw: a subclass prototype
+ * called on a test double, or an editor built with `Object.create()`. A `#` field throws on those.
+ */
+const invalidMarks = new WeakMap<object, { element: HTMLElement, valueBefore: string | null }>();
+
+/**
+ * Takes back the `aria-invalid` mark `#markRejected()` wrote, once the rejection no longer stands: the value
+ * the element had before comes back. A value something else wrote over the mark in the meantime stays.
+ *
+ * @param {object} editor The editor whose mark to clear.
+ */
+function clearInvalidMark(editor: object): void {
+  const mark = invalidMarks.get(editor);
+
+  if (mark === undefined) {
+    return;
+  }
+
+  invalidMarks.delete(editor);
+
+  if (mark.element.getAttribute('aria-invalid') === 'true') {
+    if (mark.valueBefore === null) {
+      removeAttribute(mark.element, 'aria-invalid');
+    } else {
+      setAttribute(mark.element, 'aria-invalid', mark.valueBefore);
+    }
+  }
+}
+
+/**
  * A wait for the validator that decides whether the editor closes.
  */
 interface ValidationWait {
@@ -278,16 +310,6 @@ export class BaseEditor {
   #finishListeners: Set<() => void> = new Set();
 
   /**
-   * The element this editor marked with `aria-invalid` on a rejection (`#markRejected()`), or `null`.
-   */
-  #markedInvalidElement: HTMLElement | null = null;
-  /**
-   * The `aria-invalid` value the marked element had before the mark (`null` when it had none), put back when
-   * the mark is cleared.
-   */
-  #valueBeforeInvalidMark: string | null = null;
-
-  /**
    * Re-arms the unchanged-edit guard after the editor's content has been reloaded from the data
    * source, so the baseline describes what the editor shows now rather than what it showed when it
    * opened. Does nothing while the guard is disarmed.
@@ -435,7 +457,7 @@ export class BaseEditor {
     // An editor some other path closed (a `close()` after its cell scrolled out of the viewport, say) still
     // carries the mark; the field is reused for the next cell, which must not open marked.
     if (!this.isOpened()) {
-      this.#clearInvalidState();
+      clearInvalidMark(this);
     }
 
     this.state = this.isOpened() ? this.state : EDITOR_STATE.VIRGIN;
@@ -1231,7 +1253,7 @@ export class BaseEditor {
       this._fireCallbacks(false);
 
     } else {
-      this.#clearInvalidState();
+      clearInvalidMark(this);
       this.close();
 
       this._opened = false;
@@ -1259,7 +1281,7 @@ export class BaseEditor {
    * when the `ariaTags` option is `false`.
    */
   #markRejected(): void {
-    this.#clearInvalidState();
+    clearInvalidMark(this);
 
     if (!this.hot.getSettings().ariaTags) {
       return;
@@ -1269,9 +1291,8 @@ export class BaseEditor {
     const currentValue = element?.getAttribute('aria-invalid') ?? null;
 
     if (element && (currentValue === null || currentValue === 'false' || currentValue === '')) {
-      this.#valueBeforeInvalidMark = currentValue;
       setAttribute(element, [A11Y_INVALID()]);
-      this.#markedInvalidElement = element;
+      invalidMarks.set(this, { element, valueBefore: currentValue });
     }
 
     const message = String(this.hot.getTranslatedPhrase(EDITOR_VALUE_REJECTED) ?? '');
@@ -1279,29 +1300,6 @@ export class BaseEditor {
     if (message !== '') {
       announce(message, 'assertive');
     }
-  }
-
-  /**
-   * Takes back the `aria-invalid` mark `#markRejected()` wrote, once the rejection no longer stands: the value
-   * the element had before comes back. A value something else wrote over the mark in the meantime stays.
-   */
-  #clearInvalidState(): void {
-    const element = this.#markedInvalidElement;
-
-    if (element === null) {
-      return;
-    }
-
-    if (element.getAttribute('aria-invalid') === 'true') {
-      if (this.#valueBeforeInvalidMark === null) {
-        removeAttribute(element, 'aria-invalid');
-      } else {
-        setAttribute(element, 'aria-invalid', this.#valueBeforeInvalidMark);
-      }
-    }
-
-    this.#markedInvalidElement = null;
-    this.#valueBeforeInvalidMark = null;
   }
 
   /**

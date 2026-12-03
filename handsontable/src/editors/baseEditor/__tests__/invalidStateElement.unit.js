@@ -226,6 +226,18 @@ describe('BaseEditor#getInvalidStateElement', () => {
     expect(editor.TEXTAREA.getAttribute('aria-invalid')).toBe('grammar');
   });
 
+  it('prepares an editor built without its constructor, as a test double is', () => {
+    core = createHot(container, { data: [['ab']] });
+
+    const editor = Object.create(TextEditor.prototype);
+
+    editor.hot = core;
+    editor._opened = false;
+
+    expect(() => BaseEditor.prototype.prepare.call(editor, 0, 0, 0, null, 'ab', core.getCellMeta(0, 0)))
+      .not.toThrow();
+  });
+
   it('keeps a value written over the mark when the rejection ends', async() => {
     core = createHot(container, {
       data: [['ab']],
