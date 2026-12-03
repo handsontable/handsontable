@@ -14,10 +14,11 @@ const ITEM = 'ht-radio';
  * @returns {RadioGroupHandle}
  */
 export function createRadioGroup(options: RadioGroupOptions): RadioGroupHandle {
-  const { rootDocument, name, legend, hideLegend = false, className, value, disabled = false } = options;
+  const { rootDocument, ariaTags, name, legend, hideLegend = false, className, value, disabled = false } = options;
   const element = rootDocument.createElement('fieldset');
   const legendElement = rootDocument.createElement('legend');
   const inputs: HTMLInputElement[] = [];
+  const disabledModel = { ariaTags };
 
   element.className = joinClassNames(BLOCK, className);
   legendElement.className = hideLegend ? `${BLOCK}__legend ${BLOCK}__legend--hidden` : `${BLOCK}__legend`;
@@ -45,12 +46,13 @@ export function createRadioGroup(options: RadioGroupOptions): RadioGroupHandle {
     inputs.push(input);
   });
 
-  setControlDisabled(element, disabled);
+  setControlDisabled(element, disabled, disabledModel);
 
   return {
     element,
     control: element,
-    setDisabled: state => setControlDisabled(element, state),
+    setDisabled: state => setControlDisabled(element, state, disabledModel),
+    focus: () => (inputs.find(input => input.checked) ?? inputs[0])?.focus(),
     getValue: () => inputs.find(input => input.checked)?.value ?? null,
     setValue: (next) => {
       inputs.forEach((input) => {

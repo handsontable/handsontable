@@ -1,18 +1,17 @@
 import { createField } from './field';
 import { createControlIcon, joinClassNames, setControlDisabled } from './state';
-import type { TextareaHandle, TextInputHandle, TextInputOptions } from './types';
+import type { TextareaHandle, TextareaOptions, TextInputHandle, TextInputOptions } from './types';
 
 /**
  * Builds a text control inside a field and returns its handle.
  *
  * @param {HTMLInputElement|HTMLTextAreaElement} control The native control.
- * @param {TextInputOptions} options The control options.
+ * @param {TextareaOptions} options The control options.
  * @returns {object}
  */
-function createTextControl<C extends HTMLInputElement | HTMLTextAreaElement>(
-  control: C, options: Omit<TextInputOptions, 'type' | 'autocomplete'>
-) {
-  const { rootDocument, id, label, hideLabel, hint, value, placeholder, disabled = false } = options;
+function createTextControl<C extends HTMLInputElement | HTMLTextAreaElement>(control: C, options: TextareaOptions) {
+  const { rootDocument, ariaTags, id, label, hideLabel, hint, value, placeholder, disabled = false } = options;
+  const disabledModel = { ariaTags };
 
   if (value !== undefined) {
     control.value = value;
@@ -22,14 +21,15 @@ function createTextControl<C extends HTMLInputElement | HTMLTextAreaElement>(
     control.placeholder = placeholder;
   }
 
-  const field = createField(control, { rootDocument, id, label, hideLabel, hint });
+  const field = createField(control, { rootDocument, ariaTags, id, label, hideLabel, hint });
 
-  setControlDisabled(control, disabled);
+  setControlDisabled(control, disabled, disabledModel);
 
   return {
     element: field.element,
     control,
-    setDisabled: (state: boolean) => setControlDisabled(control, state),
+    setDisabled: (state: boolean) => setControlDisabled(control, state, disabledModel),
+    focus: () => control.focus(),
     getValue: () => control.value,
     setValue: (text: string) => {
       control.value = text;
@@ -77,10 +77,10 @@ export function createSearchInput(options: Omit<TextInputOptions, 'type'>): Text
 /**
  * Creates a labeled textarea.
  *
- * @param {TextInputOptions} options The textarea options. `type` and `autocomplete` are ignored.
+ * @param {TextareaOptions} options The textarea options.
  * @returns {TextareaHandle}
  */
-export function createTextarea(options: Omit<TextInputOptions, 'type' | 'autocomplete'>): TextareaHandle {
+export function createTextarea(options: TextareaOptions): TextareaHandle {
   const textarea = options.rootDocument.createElement('textarea');
 
   textarea.className = joinClassNames('ht-textarea', options.className);

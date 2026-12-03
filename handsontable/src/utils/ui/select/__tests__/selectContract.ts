@@ -1,4 +1,4 @@
-import type EventManager from '../../../../eventManager';
+import { createTestContext } from '../../__tests__/testContext';
 import type { SelectHandle, SelectOption, SelectOptions } from '../types';
 
 /**
@@ -12,7 +12,7 @@ export interface SelectVariant {
   /**
    * Creates the select.
    */
-  create(options: SelectOptions & { eventManager: EventManager }): SelectHandle;
+  create(options: SelectOptions): SelectHandle;
   /**
    * Chooses an option the way a user does, so `onChange` listeners run.
    */
@@ -30,13 +30,11 @@ const OPTIONS: SelectOption[] = [
  * from one variant to the other without a change.
  *
  * @param {SelectVariant} variant The variant under test.
- * @param {Function} getEventManager Returns the event manager of the running test.
  */
-export function describeSelectContract(variant: SelectVariant, getEventManager: () => EventManager): void {
+export function describeSelectContract(variant: SelectVariant): void {
   describe(`select contract: ${variant.name}`, () => {
     const create = (extra: Partial<SelectOptions> = {}) => variant.create({
-      rootDocument: document,
-      eventManager: getEventManager(),
+      ...createTestContext(),
       id: 'select-1',
       label: 'Condition',
       options: OPTIONS,
@@ -96,6 +94,20 @@ export function describeSelectContract(variant: SelectVariant, getEventManager: 
       select.setDisabled(false);
 
       expect(select.control.disabled).toBe(false);
+    });
+
+    it('stops running onChange and removes its element on destroy()', async() => {
+      const select = create();
+      const callback = jest.fn();
+      const host = document.createElement('div');
+
+      host.appendChild(select.element);
+      select.onChange(callback);
+      select.destroy();
+      variant.chooseAsUser(select, 'neq');
+
+      expect(callback).not.toHaveBeenCalled();
+      expect(host.childElementCount).toBe(0);
     });
   });
 }

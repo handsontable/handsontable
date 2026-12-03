@@ -1,11 +1,10 @@
+import { createTestContext } from '../../__tests__/testContext';
 import { createCheckbox } from '../checkbox';
 import { createRadioGroup } from '../radioGroup';
 
-const rootDocument = document;
-
 describe('createCheckbox', () => {
-  it('builds a native checkbox inside its label, with a hidden icon and no ARIA', () => {
-    const { element, control } = createCheckbox({ rootDocument, label: 'Classic Vest' });
+  it('builds a native checkbox inside its label, with a hidden icon and no ARIA', async() => {
+    const { element, control } = createCheckbox({ ...createTestContext(), label: 'Classic Vest' });
 
     expect(element.tagName).toBe('LABEL');
     expect(element.className).toBe('ht-checkbox');
@@ -18,20 +17,16 @@ describe('createCheckbox', () => {
     expect(element.querySelector('.ht-checkbox__label')!.textContent).toBe('Classic Vest');
   });
 
-  it('names a checkbox without a visible label through aria-label', () => {
-    const { control } = createCheckbox({ rootDocument, ariaLabel: 'Select all rows' });
+  it('names a checkbox without a visible label through aria-label, with ariaTags on or off', async() => {
+    [true, false].forEach((ariaTags) => {
+      const { control } = createCheckbox({ ...createTestContext({ ariaTags }), ariaLabel: 'Select all rows' });
 
-    expect(control.getAttribute('aria-label')).toBe('Select all rows');
+      expect(control.getAttribute('aria-label')).toBe('Select all rows');
+    });
   });
 
-  it('ignores ariaLabel when a visible label is set', () => {
-    const { control } = createCheckbox({ rootDocument, label: 'Rows', ariaLabel: 'Select all rows' });
-
-    expect(control.hasAttribute('aria-label')).toBe(false);
-  });
-
-  it('drops the aria-label once a visible label is set', () => {
-    const checkbox = createCheckbox({ rootDocument, ariaLabel: 'Select all rows' });
+  it('drops the aria-label once a visible label is set', async() => {
+    const checkbox = createCheckbox({ ...createTestContext(), ariaLabel: 'Select all rows' });
 
     checkbox.setLabel('Rows');
 
@@ -39,8 +34,8 @@ describe('createCheckbox', () => {
     expect(checkbox.element.textContent).toBe('Rows');
   });
 
-  it('reads and writes the three states', () => {
-    const checkbox = createCheckbox({ rootDocument, label: 'A', checked: 'mixed' });
+  it('reads and writes the three states', async() => {
+    const checkbox = createCheckbox({ ...createTestContext(), label: 'A', checked: 'mixed' });
 
     expect(checkbox.getChecked()).toBe('mixed');
     expect(checkbox.control.indeterminate).toBe(true);
@@ -56,10 +51,10 @@ describe('createCheckbox', () => {
     expect(checkbox.getChecked()).toBe(false);
   });
 
-  it('toggles on a click of its label', () => {
-    const checkbox = createCheckbox({ rootDocument, label: 'A' });
+  it('toggles on a click of its label', async() => {
+    const checkbox = createCheckbox({ ...createTestContext(), label: 'A' });
 
-    rootDocument.body.appendChild(checkbox.element);
+    document.body.appendChild(checkbox.element);
     checkbox.element.querySelector<HTMLElement>('.ht-checkbox__label')!.click();
 
     expect(checkbox.getChecked()).toBe(true);
@@ -67,14 +62,19 @@ describe('createCheckbox', () => {
     checkbox.element.remove();
   });
 
-  it('uses the native disabled attribute', () => {
-    const checkbox = createCheckbox({ rootDocument, label: 'A', disabled: true });
+  it('uses the native disabled attribute and moves the focus to the input', async() => {
+    const checkbox = createCheckbox({ ...createTestContext(), label: 'A', disabled: true });
 
     expect(checkbox.control.disabled).toBe(true);
 
     checkbox.setDisabled(false);
+    document.body.appendChild(checkbox.element);
+    checkbox.focus();
 
     expect(checkbox.control.disabled).toBe(false);
+    expect(document.activeElement).toBe(checkbox.control);
+
+    checkbox.element.remove();
   });
 });
 
@@ -84,9 +84,9 @@ describe('createRadioGroup', () => {
     { value: 'disjunction', label: 'Or' },
   ];
 
-  it('builds a fieldset named by its legend, with one labeled radio per choice', () => {
+  it('builds a fieldset named by its legend, with one labeled radio per choice', async() => {
     const { element, control } = createRadioGroup({
-      rootDocument, name: 'g1', legend: 'Combine conditions', options, value: 'conjunction',
+      ...createTestContext(), name: 'g1', legend: 'Combine conditions', options, value: 'conjunction',
     });
     const inputs = Array.from(element.querySelectorAll('input'));
 
@@ -102,16 +102,18 @@ describe('createRadioGroup', () => {
     expect(element.hasAttribute('role')).toBe(false);
   });
 
-  it('keeps a hidden legend as a legend element', () => {
-    const { element } = createRadioGroup({ rootDocument, name: 'g2', legend: 'Combine', hideLegend: true, options });
+  it('keeps a hidden legend as a legend element', async() => {
+    const { element } = createRadioGroup({
+      ...createTestContext(), name: 'g2', legend: 'Combine', hideLegend: true, options,
+    });
     const legend = element.querySelector('legend')!;
 
     expect(legend.classList.contains('ht-radio-group__legend--hidden')).toBe(true);
     expect(legend.textContent).toBe('Combine');
   });
 
-  it('reports null when nothing is selected, and reads and writes the value', () => {
-    const group = createRadioGroup({ rootDocument, name: 'g3', legend: 'Combine', options });
+  it('reports null when nothing is selected, and reads and writes the value', async() => {
+    const group = createRadioGroup({ ...createTestContext(), name: 'g3', legend: 'Combine', options });
 
     expect(group.getValue()).toBe(null);
 
@@ -120,10 +122,12 @@ describe('createRadioGroup', () => {
     expect(group.getValue()).toBe('disjunction');
   });
 
-  it('follows a click on a choice label', () => {
-    const group = createRadioGroup({ rootDocument, name: 'g4', legend: 'Combine', options, value: 'conjunction' });
+  it('follows a click on a choice label', async() => {
+    const group = createRadioGroup({
+      ...createTestContext(), name: 'g4', legend: 'Combine', options, value: 'conjunction',
+    });
 
-    rootDocument.body.appendChild(group.element);
+    document.body.appendChild(group.element);
     group.element.querySelectorAll<HTMLElement>('.ht-radio__label')[1].click();
 
     expect(group.getValue()).toBe('disjunction');
@@ -131,8 +135,27 @@ describe('createRadioGroup', () => {
     group.element.remove();
   });
 
-  it('disables every choice through the fieldset', () => {
-    const group = createRadioGroup({ rootDocument, name: 'g5', legend: 'Combine', options, disabled: true });
+  it('focuses the checked choice, or the first one when none is checked', async() => {
+    const group = createRadioGroup({ ...createTestContext(), name: 'g6', legend: 'Combine', options });
+    const inputs = group.element.querySelectorAll('input');
+
+    document.body.appendChild(group.element);
+    group.focus();
+
+    expect(document.activeElement).toBe(inputs[0]);
+
+    group.setValue('disjunction');
+    group.focus();
+
+    expect(document.activeElement).toBe(inputs[1]);
+
+    group.element.remove();
+  });
+
+  it('disables every choice through the fieldset', async() => {
+    const group = createRadioGroup({
+      ...createTestContext(), name: 'g5', legend: 'Combine', options, disabled: true,
+    });
 
     expect(group.element.disabled).toBe(true);
     expect(group.element.querySelector('input')!.matches(':disabled')).toBe(true);

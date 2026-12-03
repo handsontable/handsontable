@@ -1,16 +1,6 @@
-import EventManager from '../../../../eventManager';
+import { createTestContext } from '../../__tests__/testContext';
 import { createNativeSelect } from '../nativeSelect';
 import { describeSelectContract } from './selectContract';
-
-let eventManager: EventManager;
-
-beforeEach(() => {
-  eventManager = new EventManager({});
-});
-
-afterEach(() => {
-  eventManager.destroy();
-});
 
 describeSelectContract({
   name: 'native',
@@ -21,12 +11,11 @@ describeSelectContract({
     select.value = value;
     select.dispatchEvent(new Event('change', { bubbles: true }));
   },
-}, () => eventManager);
+});
 
 describe('createNativeSelect', () => {
-  const create = () => createNativeSelect({
-    rootDocument: document,
-    eventManager,
+  const create = (context = createTestContext()) => createNativeSelect({
+    ...context,
     id: 'native-1',
     label: 'Rows per page',
     className: 'legacy',
@@ -36,7 +25,7 @@ describe('createNativeSelect', () => {
     ],
   });
 
-  it('builds a native select with one option element per choice', () => {
+  it('builds a native select with one option element per choice', async() => {
     const { control } = create();
     const options = Array.from(control.options);
 
@@ -48,7 +37,7 @@ describe('createNativeSelect', () => {
     expect(options.map(option => option.disabled)).toEqual([false, true]);
   });
 
-  it('shows option text as text, never as markup', () => {
+  it('shows option text as text, never as markup', async() => {
     const select = create();
 
     select.setOptions([{ value: 'x', label: '<b>bold</b>' }]);
@@ -57,12 +46,13 @@ describe('createNativeSelect', () => {
     expect(select.control.querySelector('b')).toBe(null);
   });
 
-  it('stops running onChange once the event manager is cleared', () => {
-    const select = create();
+  it('stops running onChange once the context event manager is cleared', async() => {
+    const context = createTestContext();
+    const select = create(context);
     const callback = jest.fn();
 
     select.onChange(callback);
-    eventManager.clear();
+    context.eventManager.clear();
     select.control.dispatchEvent(new Event('change', { bubbles: true }));
 
     expect(callback).not.toHaveBeenCalled();

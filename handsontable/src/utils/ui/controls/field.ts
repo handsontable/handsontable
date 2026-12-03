@@ -15,8 +15,8 @@ export interface FieldHandle {
    */
   label: HTMLLabelElement;
   /**
-   * Marks the control as invalid and shows the message, which is added to the control's
-   * description. `null` clears both.
+   * Shows the message and adds it to the control's description; `null` removes both. The control
+   * is marked `aria-invalid` while `ariaTags` is on.
    */
   setInvalid(message: string | null): void;
 }
@@ -46,14 +46,15 @@ function toggleDescribedBy(control: HTMLElement, id: string, present: boolean): 
  * Wraps a control in a labeled field and wires `for`, `id`, and `aria-describedby`.
  *
  * The label is a real `label` element in every case. `hideLabel` hides it visually and keeps it
- * in the accessibility tree.
+ * in the accessibility tree. The label and the description are names, so they are written with
+ * `ariaTags` off too.
  *
  * @param {HTMLElement} control The native control.
  * @param {FieldOptions} options The field options.
  * @returns {FieldHandle}
  */
 export function createField(control: HTMLElement, options: FieldOptions): FieldHandle {
-  const { rootDocument, id, label, hideLabel = false, hint } = options;
+  const { rootDocument, ariaTags, id, label, hideLabel = false, hint } = options;
   const element = rootDocument.createElement('div');
   const labelElement = rootDocument.createElement('label');
   const errorId = `${id}-error`;
@@ -99,8 +100,11 @@ export function createField(control: HTMLElement, options: FieldOptions): FieldH
       }
 
       errorElement.textContent = message;
-      control.setAttribute('aria-invalid', 'true');
       toggleDescribedBy(control, errorId, true);
+
+      if (ariaTags) {
+        control.setAttribute('aria-invalid', 'true');
+      }
     },
   };
 }

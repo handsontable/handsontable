@@ -7,16 +7,18 @@ const BLOCK = 'ht-checkbox';
  * Creates a checkbox inside its `label` element.
  *
  * It has no `role`, no `aria-checked`, and no key handler: the native checkbox reports its own
- * state and toggles on Space and on a click of its label. Callers listen for `change`.
+ * state and toggles on Space and on a click of its label. Callers listen for `change`. A checkbox
+ * with no visible label is named by `aria-label`, whatever `ariaTags` says.
  *
  * @param {CheckboxOptions} options The checkbox options.
  * @returns {CheckboxHandle}
  */
 export function createCheckbox(options: CheckboxOptions): CheckboxHandle {
-  const { rootDocument, label, ariaLabel, className, checked = false, disabled = false } = options;
+  const { rootDocument, ariaTags, label, ariaLabel, className, checked = false, disabled = false } = options;
   const element = rootDocument.createElement('label');
   const input = rootDocument.createElement('input');
   const text = rootDocument.createElement('span');
+  const disabledModel = { ariaTags };
 
   const setChecked = (state: CheckedState) => {
     input.indeterminate = state === 'mixed';
@@ -38,12 +40,13 @@ export function createCheckbox(options: CheckboxOptions): CheckboxHandle {
   element.appendChild(text);
 
   setChecked(checked);
-  setControlDisabled(input, disabled);
+  setControlDisabled(input, disabled, disabledModel);
 
   return {
     element,
     control: input,
-    setDisabled: state => setControlDisabled(input, state),
+    setDisabled: state => setControlDisabled(input, state, disabledModel),
+    focus: () => input.focus(),
     getChecked: () => (input.indeterminate ? 'mixed' : input.checked),
     setChecked,
     setLabel: (value) => {

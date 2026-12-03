@@ -1,6 +1,6 @@
 import { resolveButtonType } from '../../../helpers/uiButton';
 import type { IconKey } from '../../../themes/types';
-import { createControlIcon, isControlDisabled, joinClassNames, setBooleanState, setControlDisabled } from './state';
+import { createControlIcon, isControlDisabled, joinClassNames, setAriaState, setControlDisabled } from './state';
 import type { ButtonHandle, ButtonOptions } from './types';
 
 const BLOCK = 'ht-button';
@@ -12,18 +12,19 @@ const LABEL_CLASS = `${BLOCK}__label`;
  *
  * The label is required in every mode. With text shown it is the visible text and the name
  * comes from it, so no `aria-label` is written and the two cannot drift apart. An icon-only
- * button writes the label as `aria-label`.
+ * button writes the label as `aria-label`, whatever `ariaTags` says: it is the button's name.
  *
  * @param {ButtonOptions} options The button options.
  * @returns {ButtonHandle}
  */
 export function createButton(options: ButtonOptions): ButtonHandle {
   const {
-    rootDocument, variant, className, icon,
+    rootDocument, eventManager, ariaTags, variant, className, icon,
     iconPosition = 'start', iconOnly = false, flipInRtl = false, disabled = false, keepFocusable = false,
   } = options;
   const showsIconOnly = iconOnly && icon !== undefined;
   const button = rootDocument.createElement('button');
+  const disabledModel = { ariaTags, keepFocusable };
   let labelElement: HTMLElement | null = null;
   let iconElement: HTMLElement | null = null;
 
@@ -31,6 +32,13 @@ export function createButton(options: ButtonOptions): ButtonHandle {
   button.className = joinClassNames(
     `${BLOCK} ${BLOCK}--${resolveButtonType(variant)}${showsIconOnly ? ` ${BLOCK}--icon-only` : ''}`, className
   );
+
+  const createLabel = (text: string) => {
+    labelElement = rootDocument.createElement('span');
+    labelElement.className = LABEL_CLASS;
+    labelElement.textContent = text;
+    button.appendChild(labelElement);
+  };
 
   const placeIcon = (name: IconKey | null) => {
     iconElement?.remove();
@@ -54,22 +62,20 @@ export function createButton(options: ButtonOptions): ButtonHandle {
   } else if (icon === undefined) {
     button.textContent = options.label;
   } else {
-    labelElement = rootDocument.createElement('span');
-    labelElement.className = LABEL_CLASS;
-    labelElement.textContent = options.label;
-    button.appendChild(labelElement);
+    createLabel(options.label);
   }
 
   if (icon !== undefined) {
     placeIcon(icon);
   }
 
-  setControlDisabled(button, disabled, keepFocusable);
+  setControlDisabled(button, disabled, disabledModel);
 
   return {
     element: button,
     control: button,
-    setDisabled: value => setControlDisabled(button, value, keepFocusable),
+    setDisabled: value => setControlDisabled(button, value, disabledModel),
+    focus: () => button.focus(),
     setLabel: (value) => {
       if (showsIconOnly) {
         button.setAttribute('aria-label', value);
@@ -89,20 +95,17 @@ export function createButton(options: ButtonOptions): ButtonHandle {
         const text = button.textContent ?? '';
 
         button.textContent = '';
-        labelElement = rootDocument.createElement('span');
-        labelElement.className = LABEL_CLASS;
-        labelElement.textContent = text;
-        button.appendChild(labelElement);
+        createLabel(text);
       }
 
       placeIcon(name);
     },
-    setExpanded: value => setBooleanState(button, 'aria-expanded', value),
-    setPressed: value => setBooleanState(button, 'aria-pressed', value),
-    onActivate: (eventManager, callback) => {
+    setExpanded: value => setAriaState(button, 'aria-expanded', value, ariaTags),
+    setPressed: value => setAriaState(button, 'aria-pressed', value, ariaTags),
+    onActivate: (callback) => {
       eventManager.addEventListener(button, 'click', (event: Event) => {
         if (!isControlDisabled(button)) {
-          callback(event as MouseEvent);
+          callback(event);
         }
       });
     },

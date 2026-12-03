@@ -1,7 +1,7 @@
 import { createIcon } from '../../../themes/engine/icons';
 import type { IconOptions } from '../../../themes/engine/icons';
 import type { IconKey } from '../../../themes/types';
-import type { ControlOptions } from './types';
+import type { UiContext } from '../types';
 
 /**
  * A native control that has the `disabled` property.
@@ -10,18 +10,28 @@ export type DisableableElement =
   HTMLButtonElement | HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLFieldSetElement;
 
 /**
+ * The attribute that holds the disabled state of a control that keeps its Tab stop. It is the
+ * source of truth; `aria-disabled` only mirrors it, and only while `ariaTags` is on.
+ */
+export const FOCUSABLE_DISABLED_ATTRIBUTE = 'data-ht-disabled';
+
+/**
  * Sets the disabled state of a control.
  *
- * A control that must stay reachable by Tab while it is unavailable keeps its focus and says so
- * through `aria-disabled`. Every other control uses the native `disabled` attribute, which also
- * removes it from the Tab order.
+ * A control that must stay reachable by Tab while it is unavailable keeps its focus: the state goes
+ * into `data-ht-disabled`, and `aria-disabled` mirrors it while `ariaTags` is on. Every other
+ * control uses the native `disabled` attribute, which also removes it from the Tab order.
  *
  * @param {HTMLElement} control The native control.
  * @param {boolean} disabled The new state.
- * @param {boolean} [keepFocusable=false] Use `aria-disabled` and keep the Tab stop.
+ * @param {object} options How the state is written.
+ * @param {boolean} options.ariaTags Whether ARIA states may be written.
+ * @param {boolean} [options.keepFocusable=false] Keep the Tab stop.
  */
 export function setControlDisabled(
-  control: DisableableElement, disabled: boolean, keepFocusable: boolean = false
+  control: DisableableElement,
+  disabled: boolean,
+  { ariaTags, keepFocusable = false }: { ariaTags: boolean; keepFocusable?: boolean }
 ): void {
   if (!keepFocusable) {
     control.disabled = disabled;
@@ -29,7 +39,9 @@ export function setControlDisabled(
     return;
   }
 
-  if (disabled) {
+  control.toggleAttribute(FOCUSABLE_DISABLED_ATTRIBUTE, disabled);
+
+  if (disabled && ariaTags) {
     control.setAttribute('aria-disabled', 'true');
   } else {
     control.removeAttribute('aria-disabled');
@@ -37,24 +49,27 @@ export function setControlDisabled(
 }
 
 /**
- * Tells whether a control is unavailable in either disabled model.
+ * Tells whether a control is unavailable in either disabled model. It never reads ARIA, so the
+ * answer is the same with `ariaTags` off.
  *
  * @param {HTMLElement} control The native control.
  * @returns {boolean}
  */
 export function isControlDisabled(control: DisableableElement): boolean {
-  return control.disabled || control.getAttribute('aria-disabled') === 'true';
+  return control.disabled || control.hasAttribute(FOCUSABLE_DISABLED_ATTRIBUTE);
 }
 
 /**
- * Sets a boolean ARIA state, or removes the attribute for `null`.
+ * Sets a boolean ARIA state, or removes the attribute for `null`. Writes nothing while `ariaTags`
+ * is off.
  *
  * @param {HTMLElement} element The element that carries the state.
  * @param {string} name The attribute name, such as `aria-expanded`.
  * @param {boolean|null} value The state, or `null` to remove the attribute.
+ * @param {boolean} ariaTags Whether ARIA states may be written.
  */
-export function setBooleanState(element: HTMLElement, name: string, value: boolean | null): void {
-  if (value === null) {
+export function setAriaState(element: HTMLElement, name: string, value: boolean | null, ariaTags: boolean): void {
+  if (value === null || !ariaTags) {
     element.removeAttribute(name);
   } else {
     element.setAttribute(name, String(value));
@@ -73,17 +88,17 @@ export function joinClassNames(base: string, extra?: string): string {
 }
 
 /**
- * Creates an icon for a control, drawn by the theme of the control's icon host when it has one.
+ * Creates an icon for a control, drawn by the theme of the context's icon host when it has one.
  *
- * @param {object} options The control options (`rootDocument` and, optionally, `iconHost`).
+ * @param {object} context The context (`rootDocument` and, optionally, `iconHost`).
  * @param {string} name The icon name.
  * @param {object} [iconOptions] See `IconOptions`.
  * @returns {HTMLElement}
  */
 export function createControlIcon(
-  options: Pick<ControlOptions, 'rootDocument' | 'iconHost'>, name: IconKey, iconOptions?: IconOptions
+  context: Pick<UiContext, 'rootDocument' | 'iconHost'>, name: IconKey, iconOptions?: IconOptions
 ): HTMLElement {
-  const host = options.iconHost ?? { rootDocument: options.rootDocument, themeManager: null };
+  const host = context.iconHost ?? { rootDocument: context.rootDocument, themeManager: null };
 
   return createIcon(host, name, iconOptions);
 }
