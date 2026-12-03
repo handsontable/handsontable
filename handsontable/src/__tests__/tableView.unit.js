@@ -526,3 +526,47 @@ describe('TableView#refreshZoomDependentSizes', () => {
     expect(core.view.refreshZoomDependentSizes()).toBe(true);
   });
 });
+
+describe('TableView vertical scroll the grid makes itself', () => {
+  let container;
+  let core;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    core = new Core(container, {
+      licenseKey: TEST_LICENSE_KEY,
+      theme: 'ht-theme-main',
+      data: spreadsheetData(100, 10),
+      width: 300,
+      height: 200,
+    });
+    core.init();
+  });
+
+  afterEach(() => {
+    core.destroy();
+    core = null;
+    container.remove();
+  });
+
+  it('should hand a noted scroll to the engine', () => {
+    const overlays = core.view._wt.wtOverlays;
+
+    spyOn(overlays, 'noteOwnVerticalScroll');
+    core.view.noteOwnVerticalScroll();
+
+    expect(overlays.noteOwnVerticalScroll).toHaveBeenCalledTimes(1);
+  });
+
+  it('should note the position it wrote when the table scroll position is set', () => {
+    const { holder } = core.view._wt.wtTable;
+    const scrollTopAtNote = [];
+
+    spyOn(core.view, 'noteOwnVerticalScroll').and.callFake(() => scrollTopAtNote.push(holder.scrollTop));
+    core.view.setTableScrollPosition({ left: 12, top: 46 });
+
+    expect(holder.scrollLeft).toBe(12);
+    expect(scrollTopAtNote).toEqual([46]);
+  });
+});

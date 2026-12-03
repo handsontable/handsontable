@@ -92,6 +92,16 @@ export interface AriaCellsTable {
   TBODY: HTMLElement | null;
   rowFilter: { renderedToSource(index: number): number } | null;
   columnFilter: { renderedToSource(index: number): number } | null;
+  /**
+   * Returns the body rows that hold cells, with their grid rows, while the body holds more than the
+   * rendered band (the husks of a row hold, a row kept for the focus); `null` when the body's children
+   * are the band.
+   */
+  getTreeRows?(): Array<{ row: HTMLElement, gridRow: number }> | null;
+  /**
+   * Returns the body rows that lost their cells since the last call.
+   */
+  takeEmptiedRows?(): HTMLElement[];
 }
 
 /**
@@ -580,13 +590,15 @@ function reconcileSection(
 ): Map<number, RowSlice> {
   const { layout } = context;
   const slices = new Map<number, RowSlice>();
+  const treeRows = section === table.TBODY ? table.getTreeRows?.() ?? null : null;
   const rows = section.children;
+  const rowsCount = treeRows === null ? rows.length : treeRows.length;
   const { rowHeadersCount } = layout;
   const hasRowHeaders = COLUMN_SEGMENTS[table.name] !== 'end';
 
-  for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
-    const row = rows[rowIndex] as HTMLElement;
-    const gridRow = toGridRow(rowIndex);
+  for (let rowIndex = 0; rowIndex < rowsCount; rowIndex++) {
+    const row = treeRows === null ? rows[rowIndex] as HTMLElement : treeRows[rowIndex].row;
+    const gridRow = treeRows === null ? toGridRow(rowIndex) : treeRows[rowIndex].gridRow;
     const cells = row.children;
     const headers = hasRowHeaders ? Math.min(rowHeadersCount, cells.length) : 0;
     const ownCells: Element[] = [];
@@ -776,6 +788,8 @@ export function reconcileAriaCells(
     BAND_TABLES[band].forEach((tableName) => {
       const table = byName.get(tableName);
       const isDrawn = table !== undefined && table.columnFilter !== null && table.rowFilter !== null;
+
+      table?.takeEmptiedRows?.().forEach(dropOwned);
 
       heads.push(isDrawn && table.THEAD && !HIDDEN_HEADS.has(tableName)
         ? reconcileSection(table, table.THEAD, context, index => index - columnHeadersCount)

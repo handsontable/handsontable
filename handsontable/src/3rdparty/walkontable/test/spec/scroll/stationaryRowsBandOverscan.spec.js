@@ -65,6 +65,7 @@ describe('Walkontable directional row band overscan on vertical scroll', () => {
   // flags the stationary-band path relies on.
   function vScrollTo(wt, scrollTop) {
     wt.wtTable.holder.scrollTop = scrollTop;
+    wt.wtOverlays.noteOwnVerticalScroll();
     wt.wtOverlays.syncScrollPositions();
   }
 

@@ -3957,6 +3957,17 @@ class TableView {
   setTableScrollPosition(position: Record<string, number>) {
     this._wt.wtTable.holder.scrollLeft = position.left;
     this._wt.wtTable.holder.scrollTop = position.top;
+    this.noteOwnVerticalScroll();
+  }
+
+  /**
+   * Records the current vertical scroll position as one the grid wrote itself. Every code path that
+   * writes `scrollTop` on the element that scrolls the rows (or scrolls the window for the grid) calls
+   * it right after the write. The engine takes a vertical scroll that nothing recorded and no input
+   * explains for a scroll made by assistive technology, and holds the rendered rows for it.
+   */
+  noteOwnVerticalScroll() {
+    this._wt.wtOverlays.noteOwnVerticalScroll();
   }
 
   /**

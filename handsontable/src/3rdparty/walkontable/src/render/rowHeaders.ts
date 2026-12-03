@@ -1,5 +1,6 @@
 import { SharedOrderView } from '../utils/orderView';
 import { BaseRenderer } from './_base';
+import { isRowPaintSkipped } from './heldRows';
 import { removeInlineStyle } from '../../../../helpers/dom/element';
 import { clearAppliedSelection } from '../selection/appliedSelection';
 import {
@@ -95,7 +96,7 @@ export class RowHeadersRenderer extends BaseRenderer {
       const sourceRowIndex = this.table.renderedRowToSource(visibleRowIndex);
       const TR = rows!.getRenderedNode(visibleRowIndex);
 
-      if (!TR) {
+      if (!TR || isRowPaintSkipped(this.table, visibleRowIndex)) {
         continue; // eslint-disable-line no-continue
       }
 

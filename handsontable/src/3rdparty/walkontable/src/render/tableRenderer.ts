@@ -4,12 +4,15 @@ import type { ColumnHeadersRenderer } from './columnHeaders';
 import type { ColGroupRenderer } from './colGroup';
 import type { RowsRenderer } from './rows';
 import type { CellsRenderer } from './cells';
+import type { HeldRowsMirror } from './heldRows';
 import type RowFilter from '../filter/row';
 import type ColumnFilter from '../filter/column';
 import type RowUtils from '../axisSizing/rowUtils';
 import type ColumnUtils from '../axisSizing/columnUtils';
 import type { StylesHandler } from '../types';
+import type { HuskBoxSizes } from './huskBoxes';
 import { applyRowHeight } from './exactRowHeight';
+import { HUSK_BOX_SIZES } from './huskBoxes';
 import { firstRowDrawsTopBorder, firstRowTopBorderOutsideHeight } from '../axisSizing/boxModel';
 import { CLONE_INLINE_END, CLONE_INLINE_START, INLINE_END_CLONE_TYPES } from '../overlay/constants';
 import { getFreezeLineOverlap } from '../settings/fixedColumnsEnd';
@@ -165,6 +168,72 @@ export class TableRenderer {
    * @type {number}
    */
   paintFromRow: number = 0;
+  /**
+   * The first visible row of the run the rows renderer keeps unpainted on this render, during a row
+   * hold: rows that were filled on the previous render and stay filled. Empty when equal to
+   * `keptRowsTo`, which is the state after every `render()`.
+   *
+   * @type {number}
+   */
+  keptRowsFrom: number = 0;
+  /**
+   * The visible row right after the run of kept rows.
+   *
+   * @type {number}
+   */
+  keptRowsTo: number = 0;
+  /**
+   * Whether this render holds the rows of the TBODY: a row that leaves the band becomes a husk and
+   * no row element is removed or given another row (see `RowBandHold`).
+   *
+   * @type {boolean}
+   */
+  holdsRows: boolean = false;
+  /**
+   * Whether a holding render may leave the rows that stay filled unpainted: the draw is a scroll
+   * draw, in the same column band and index-mapper state as the previous render.
+   *
+   * @type {boolean}
+   */
+  keepsFilledRows: boolean = false;
+  /**
+   * Answers the offset of a row's top edge in the hider, from the heights the row band is placed
+   * with (`Viewport#getRowBandStartOffset`). A husk takes its height from it, so the rows around the
+   * husks stand where the band's own offset puts them. `null` outside a row hold.
+   *
+   * @type {Function | null}
+   */
+  rowOffset: ((row: number) => number) | null = null;
+  /**
+   * The rows another table holds, for a table whose row hold mirrors it: the inline-start clone keeps
+   * one row element for every row element of the master, in the same order. `null` for a table that
+   * decides its held rows itself.
+   *
+   * @type {HeldRowsMirror | null}
+   */
+  heldRowsMirror: HeldRowsMirror | null = null;
+  /**
+   * The source row that holds the browser focus in the other table that draws the same grid rows (the
+   * inline-start clone for the master, the master for that clone), `-1` when none does. The rows
+   * renderer keeps its own row of that grid row with its cells, as it keeps the row that holds the
+   * focus itself.
+   *
+   * @type {number}
+   */
+  partnerFocusedRow: number = -1;
+  /**
+   * Whether the rows renderer keeps the row of the browser focus out of row reuse: the master and the
+   * inline-start clone, whose rows follow the scroll.
+   *
+   * @type {boolean}
+   */
+  keepsFocusedRow: boolean = false;
+  /**
+   * The sizes of the boxes the husks of a row hold stand in (`HuskBoxes`).
+   *
+   * @type {HuskBoxSizes}
+   */
+  huskBoxSizes: HuskBoxSizes = HUSK_BOX_SIZES;
   /**
    * An array of functions to be used as a content factory to row headers.
    *
@@ -338,6 +407,58 @@ export class TableRenderer {
    */
   setPaintWindow(fromVisibleRow: number) {
     this.paintFromRow = Math.max(0, fromVisibleRow);
+
+    return this;
+  }
+
+  /**
+   * Sets how the rows renderer treats the row of the browser focus on the next renders.
+   *
+   * @param {boolean} keepsFocusedRow Whether the row that holds the focus is kept out of row reuse.
+   * @param {number} partnerFocusedRow The source row that holds the focus in the other table that draws
+   *   the same grid rows, `-1` for none.
+   * @returns {TableRenderer}
+   */
+  setFocusedRowKeeping(keepsFocusedRow: boolean, partnerFocusedRow: number) {
+    this.keepsFocusedRow = keepsFocusedRow;
+    this.partnerFocusedRow = keepsFocusedRow ? partnerFocusedRow : -1;
+
+    return this;
+  }
+
+  /**
+   * Returns the source row of the row of this table that holds the browser focus
+   * (`RowsRenderer#getFocusedSourceRow`).
+   *
+   * @returns {number}
+   */
+  getFocusedSourceRow(): number {
+    return this.rows?.getFocusedSourceRow() ?? -1;
+  }
+
+  /**
+   * Sets whether the next renders hold the rows of the TBODY, and whether a holding render may leave
+   * the rows that stay filled unpainted.
+   *
+   * @param {boolean} holdsRows Whether the render holds the rows.
+   * @param {boolean} keepsFilledRows Whether the rows that stay filled may be left unpainted.
+   * @param {Function} [rowOffset] Answers the offset of a row's top edge, as the row band is placed.
+   * @param {HeldRowsMirror | null} [heldRowsMirror] The rows of the table this one mirrors.
+   * @param {HuskBoxSizes} [huskBoxSizes] The sizes of the boxes the husks stand in.
+   * @returns {TableRenderer}
+   */
+  setRowHold(
+    holdsRows: boolean,
+    keepsFilledRows: boolean,
+    rowOffset: ((row: number) => number) | null = null,
+    heldRowsMirror: HeldRowsMirror | null = null,
+    huskBoxSizes: HuskBoxSizes = HUSK_BOX_SIZES,
+  ) {
+    this.huskBoxSizes = huskBoxSizes;
+    this.holdsRows = holdsRows && rowOffset !== null;
+    this.keepsFilledRows = this.holdsRows && keepsFilledRows;
+    this.rowOffset = rowOffset;
+    this.heldRowsMirror = this.holdsRows ? heldRowsMirror : null;
 
     return this;
   }
@@ -764,6 +885,8 @@ export class TableRenderer {
       // `finally` so a throwing `cellRenderer` (or an `afterRenderer` hook) cannot leave the window
       // armed and make the next render silently skip the top of the band.
       this.paintFromRow = 0;
+      this.keptRowsFrom = 0;
+      this.keptRowsTo = 0;
     }
   }
 }

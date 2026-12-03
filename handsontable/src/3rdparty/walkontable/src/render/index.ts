@@ -3,6 +3,9 @@ import { ColumnHeaderRowsRenderer } from './columnHeaderRows';
 import { ColumnHeadersRenderer } from './columnHeaders';
 import { ColGroupRenderer } from './colGroup';
 import { RowsRenderer } from './rows';
+import type { HeldBand, PersistedRow } from './rows';
+import type { HeldRowsMirror } from './heldRows';
+import type { HuskBoxSizes } from './huskBoxes';
 import { CellsRenderer } from './cells';
 import { TableRenderer } from './tableRenderer';
 import type { ShouldPaintCell } from './tableRenderer';
@@ -183,6 +186,111 @@ class Renderer {
    */
   setAriaTreeLayout(layout: AriaTreeLayout | null) {
     this.renderer.setAriaTreeLayout(layout);
+
+    return this;
+  }
+
+  /**
+   * Returns the row that is kept in the TBODY outside the rendered band because it holds the focus
+   * (see `RowsRenderer#getPersistedRow`).
+   *
+   * @returns {PersistedRow | null}
+   */
+  getPersistedRow(): PersistedRow | null {
+    return this.renderer.rows?.getPersistedRow() ?? null;
+  }
+
+  /**
+   * Tells whether a row element keeps its cells outside the rendered band because it holds the focus
+   * (see `RowsRenderer#isRowKeptOutsideBand`).
+   *
+   * @param {Node | null} TR The row element.
+   * @returns {boolean}
+   */
+  isRowKeptOutsideBand(TR: Node | null): boolean {
+    return this.renderer.rows?.isRowKeptOutsideBand(TR) ?? false;
+  }
+
+  /**
+   * Returns the rows of the row hold in progress, `null` outside one (see `RowsRenderer#getHeldBand`).
+   *
+   * @returns {HeldBand | null}
+   */
+  getHeldBand(): HeldBand | null {
+    return this.renderer.rows?.getHeldBand() ?? null;
+  }
+
+  /**
+   * Returns the source row a row element shows during a row hold (see `RowsRenderer#getHeldSourceRow`).
+   *
+   * @param {Node} TR The row element.
+   * @returns {number}
+   */
+  getHeldSourceRow(TR: Node): number {
+    return this.renderer.rows?.getHeldSourceRow(TR) ?? -1;
+  }
+
+  /**
+   * Returns the rows of the TBODY that hold cells while it holds more than the rendered band
+   * (see `RowsRenderer#getTreeRows`).
+   *
+   * @returns {Array<{ row: HTMLElement, gridRow: number }> | null}
+   */
+  getTreeRows(): Array<{ row: HTMLElement, gridRow: number }> | null {
+    return this.renderer.rows?.getTreeRows() ?? null;
+  }
+
+  /**
+   * Returns the rows that lost their cells since the last call (see `RowsRenderer#takeEmptiedRows`).
+   *
+   * @returns {HTMLElement[]}
+   */
+  takeEmptiedRows(): HTMLElement[] {
+    return this.renderer.rows?.takeEmptiedRows() ?? [];
+  }
+
+  /**
+   * Sets how the rows renderer treats the row of the browser focus (see
+   * `TableRenderer#setFocusedRowKeeping`).
+   *
+   * @param {boolean} keepsFocusedRow Whether the row that holds the focus is kept out of row reuse.
+   * @param {number} partnerFocusedRow The source row that holds the focus in the partner table.
+   * @returns {Renderer}
+   */
+  setFocusedRowKeeping(keepsFocusedRow: boolean, partnerFocusedRow: number) {
+    this.renderer.setFocusedRowKeeping(keepsFocusedRow, partnerFocusedRow);
+
+    return this;
+  }
+
+  /**
+   * Returns the source row of the row of this table that holds the browser focus
+   * (see `RowsRenderer#getFocusedSourceRow`).
+   *
+   * @returns {number}
+   */
+  getFocusedSourceRow(): number {
+    return this.renderer.getFocusedSourceRow();
+  }
+
+  /**
+   * Sets whether the next renders hold the rows of the TBODY (see `TableRenderer#setRowHold`).
+   *
+   * @param {boolean} holdsRows Whether the render holds the rows.
+   * @param {boolean} keepsFilledRows Whether the rows that stay filled may be left unpainted.
+   * @param {Function} [rowOffset] Answers the offset of a row's top edge.
+   * @param {HeldRowsMirror | null} [heldRowsMirror] The rows of the table this one mirrors.
+   * @param {HuskBoxSizes} [huskBoxSizes] The sizes of the boxes the husks stand in.
+   * @returns {Renderer}
+   */
+  setRowHold(
+    holdsRows: boolean,
+    keepsFilledRows: boolean,
+    rowOffset?: (row: number) => number,
+    heldRowsMirror: HeldRowsMirror | null = null,
+    huskBoxSizes?: HuskBoxSizes,
+  ) {
+    this.renderer.setRowHold(holdsRows, keepsFilledRows, rowOffset, heldRowsMirror, huskBoxSizes);
 
     return this;
   }

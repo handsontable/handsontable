@@ -1,5 +1,7 @@
 import {
   getSpreaderOffset,
+  getSpreaderPlacement,
+  setSpreaderInsetMode,
   setSpreaderOffset,
   applySpreaderTransform,
   clearSpreaderTransform,
@@ -116,5 +118,99 @@ describe('spreaderOffset', () => {
 
     expect(getSpreaderOffset(spreader)).toEqual({ x: 0, y: 754 });
     expect(getSpreaderOffset(other)).toEqual({ x: 40, y: 0 });
+  });
+  describe('inset mode', () => {
+    it('should move the recorded offset from the transform to the insets', () => {
+      setSpreaderOffset(spreader, 'y', 754);
+      setSpreaderOffset(spreader, 'x', -320);
+      setSpreaderInsetMode(spreader, true);
+
+      expect(spreader.style.transform).toBe('');
+      expect(spreader.style.top).toBe('754px');
+      expect(spreader.style.left).toBe('-320px');
+    });
+
+    it('should report a zero offset, because the offset chain sees the insets', () => {
+      setSpreaderOffset(spreader, 'y', 754);
+      setSpreaderInsetMode(spreader, true);
+
+      expect(getSpreaderOffset(spreader)).toEqual({ x: 0, y: 0 });
+    });
+
+    it('should write a later offset as insets', () => {
+      setSpreaderInsetMode(spreader, true);
+      setSpreaderOffset(spreader, 'y', 100);
+
+      expect(spreader.style.transform).toBe('');
+      expect(spreader.style.top).toBe('100px');
+      expect(spreader.style.left).toBe('0px');
+    });
+
+    it('should return to the transform and drop the insets when the mode ends', () => {
+      setSpreaderOffset(spreader, 'y', 754);
+      setSpreaderInsetMode(spreader, true);
+      setSpreaderInsetMode(spreader, false);
+
+      expect(spreader.style.transform).toBe('translate(0px, 754px)');
+      expect(spreader.style.top).toBe('');
+      expect(spreader.style.left).toBe('');
+      expect(getSpreaderOffset(spreader)).toEqual({ x: 0, y: 754 });
+    });
+
+    it('should only record the mode while the write is suspended', () => {
+      setSpreaderOffset(spreader, 'y', 754);
+      setSpreaderInsetMode(spreader, true, true);
+
+      expect(spreader.style.transform).toBe('translate(0px, 754px)');
+      expect(spreader.style.top).toBe('');
+    });
+
+    it('should not write when the mode does not change', () => {
+      setSpreaderOffset(spreader, 'y', 754);
+      spreader.style.transform = 'none';
+      setSpreaderInsetMode(spreader, false);
+
+      expect(spreader.style.transform).toBe('none');
+    });
+  });
+
+  describe('placement', () => {
+    it('should report zero for an untouched element', () => {
+      expect(getSpreaderPlacement(spreader)).toEqual({ x: 0, y: 0 });
+    });
+
+    it('should report the recorded offset while it is written as a transform', () => {
+      setSpreaderOffset(spreader, 'y', 754);
+      setSpreaderOffset(spreader, 'x', -320);
+
+      expect(getSpreaderPlacement(spreader)).toEqual({ x: -320, y: 754 });
+    });
+
+    it('should report the recorded offset while it is written as insets', () => {
+      setSpreaderOffset(spreader, 'y', 754);
+      setSpreaderInsetMode(spreader, true);
+      setSpreaderOffset(spreader, 'y', 812);
+
+      expect(getSpreaderOffset(spreader)).toEqual({ x: 0, y: 0 });
+      expect(getSpreaderPlacement(spreader)).toEqual({ x: 0, y: 812 });
+    });
+
+    it('should report zero while the transform is lifted', () => {
+      setSpreaderOffset(spreader, 'y', 754);
+      clearSpreaderTransform(spreader);
+
+      expect(getSpreaderPlacement(spreader)).toEqual({ x: 0, y: 0 });
+
+      applySpreaderTransform(spreader);
+
+      expect(getSpreaderPlacement(spreader)).toEqual({ x: 0, y: 754 });
+    });
+
+    it('should hand out a copy of the record', () => {
+      setSpreaderOffset(spreader, 'y', 754);
+      getSpreaderPlacement(spreader).y = 0;
+
+      expect(getSpreaderPlacement(spreader)).toEqual({ x: 0, y: 754 });
+    });
   });
 });

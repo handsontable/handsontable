@@ -24,6 +24,7 @@ interface SpreaderOffsetRecord {
   x: number;
   y: number;
   lifted: boolean;
+  insets: boolean;
 }
 
 const offsets = new WeakMap<HTMLElement, SpreaderOffsetRecord>();
@@ -36,7 +37,7 @@ function recordFor(spreader: HTMLElement): SpreaderOffsetRecord {
   let record = offsets.get(spreader);
 
   if (!record) {
-    record = { x: 0, y: 0, lifted: false };
+    record = { x: 0, y: 0, lifted: false, insets: false };
     offsets.set(spreader, record);
   }
 
@@ -45,13 +46,34 @@ function recordFor(spreader: HTMLElement): SpreaderOffsetRecord {
 
 /**
  * Returns the offset the transform currently applies, in physical pixels. `x` is negative in RTL,
- * where the spreader moves away from the hider's right edge. Zero while the transform is lifted:
- * the insets position the element then, and the offset chain already accounts for those.
+ * where the spreader moves away from the hider's right edge. Zero while the transform is lifted or
+ * the offset is written as insets (`setSpreaderInsetMode`): the insets position the element then, and
+ * the offset chain already accounts for those.
  *
  * @param {HTMLElement} spreader The spreader element.
  * @returns {{ x: number, y: number }}
  */
 export function getSpreaderOffset(spreader: HTMLElement): { x: number; y: number } {
+  const record = offsets.get(spreader);
+
+  if (!record || record.lifted || record.insets) {
+    return { x: 0, y: 0 };
+  }
+
+  return { x: record.x, y: record.y };
+}
+
+/**
+ * Returns the offset the spreader stands at inside the hider, in physical pixels, whether it is written
+ * as a transform or as insets. Use it where the position is measured from the spreader's own table
+ * (`offsetTop` of a cell stops at the table, so it sees neither the transform nor the insets) and
+ * where the offset itself is the input (the start of a native scrollbar drag). Zero while the
+ * transform is lifted, as `getSpreaderOffset()`.
+ *
+ * @param {HTMLElement} spreader The spreader element.
+ * @returns {{ x: number, y: number }}
+ */
+export function getSpreaderPlacement(spreader: HTMLElement): { x: number; y: number } {
   const record = offsets.get(spreader);
 
   if (!record || record.lifted) {
@@ -89,6 +111,37 @@ export function setSpreaderOffset(
 }
 
 /**
+ * Chooses how the recorded offset is written: as the `top`/`left` insets (`true`) or as a transform
+ * (`false`, the default). A table that holds rows outside its rendered band asks for the insets. A
+ * transform that is not composited makes Chromium paint its whole subtree with no cull rectangle on
+ * every change inside it, so each band step painted every held row (15 ms against 4 ms for 5,000 held
+ * rows). The offset does not change while the rows are held, so the insets move no layout there.
+ * A change of the mode writes the offset again, unless the write is suspended.
+ *
+ * @param {HTMLElement} spreader The spreader element.
+ * @param {boolean} insets `true` to write the offset as insets.
+ * @param {boolean} [suspended=false] When `true` only the record is updated.
+ */
+export function setSpreaderInsetMode(spreader: HTMLElement, insets: boolean, suspended: boolean = false): void {
+  const record = recordFor(spreader);
+
+  if (record.insets === insets) {
+    return;
+  }
+
+  record.insets = insets;
+
+  if (!suspended) {
+    applySpreaderTransform(spreader);
+
+    if (!insets) {
+      spreader.style.top = '';
+      spreader.style.left = '';
+    }
+  }
+}
+
+/**
  * Writes the recorded offset to the element as a transform and marks it applied. A zero offset
  * clears the property so an unscrolled grid carries no transform at all.
  *
@@ -98,6 +151,14 @@ export function applySpreaderTransform(spreader: HTMLElement): void {
   const record = recordFor(spreader);
 
   record.lifted = false;
+
+  if (record.insets) {
+    spreader.style.transform = '';
+    spreader.style.top = `${record.y}px`;
+    spreader.style.left = `${record.x}px`;
+
+    return;
+  }
 
   if (record.x === 0 && record.y === 0) {
     spreader.style.transform = '';

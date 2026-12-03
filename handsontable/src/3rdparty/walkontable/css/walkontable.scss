@@ -150,9 +150,64 @@
   border-inline-start: 1px solid #ccc;
 }
 
-.handsontable tr:first-child th,
-.handsontable tr:first-child td {
+/* The first row is the first child, unless that child is kept outside the rendered band: a persisted
+   row (see the rule at the end of this block) or a row of a row hold. The renderer then marks the
+   band's own first row with `htBandFirstRow`. Only `:first-child` may find a body row by position: a
+   pseudo-class of the `nth` family would make the browser restyle every sibling row on each row
+   insert. */
+.handsontable tr:first-child:where(:not(.htPersistedRow, .htHeldRow, .htHuskRun)) th,
+.handsontable tr:first-child:where(:not(.htPersistedRow, .htHeldRow, .htHuskRun)) td,
+.handsontable tr.htBandFirstRow th,
+.handsontable tr.htBandFirstRow td {
   border-top: 1px solid #ccc;
+}
+
+/* A row kept in the TBODY while its source row is outside the rendered band, because it holds the
+   browser focus. Mirrors the rule in `src/styles/base/_base.scss`; keep the two in sync. */
+.handsontable table.htCore > tbody > tr.htPersistedRow {
+  position: absolute;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.handsontable table.htCore > tbody > tr.htPersistedRow:first-child {
+  bottom: 100%;
+}
+
+.handsontable table.htCore > tbody > tr.htPersistedRow:last-child {
+  top: 100%;
+}
+
+/* The husks of a row hold stand in boxes: a run row with one cell, group boxes in the cell, chunk
+   boxes in a group, and a table of husk rows in a chunk (`src/render/huskBoxes.ts`). Mirrors the
+   rules in `src/styles/base/_base.scss`; keep the two in sync. */
+.handsontable table.htCore > tbody > tr.htHuskRun > td {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.handsontable .htHuskGroup,
+.handsontable .htHuskChunk {
+  contain: strict;
+}
+
+.handsontable table.htHuskTable {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.handsontable table.htHuskTable > tbody > tr > th {
+  box-sizing: border-box;
+  padding: 0;
+}
+
+.handsontable table.htHuskTable > tbody > tr > th > .relative {
+  position: static;
 }
 
 /* Row axis border ownership (DEV-2786), the twin of #6673 above: a head row's `th` keeps its
@@ -160,8 +215,10 @@
    Per-table, because every overlay clone carries its own `thead` and only the ones rendering the head
    row have a non-empty one — the bottom clones' first row keeps its border, which is the
    bottom-freeze seam. `innerBorderTop` / `innerBorderBottom` / `emptyRows` drive no geometry. */
-.handsontable thead:not(:empty) + tbody > tr:first-child > th,
-.handsontable thead:not(:empty) + tbody > tr:first-child > td {
+.handsontable thead:not(:empty) + tbody > tr:first-child:where(:not(.htPersistedRow, .htHeldRow, .htHuskRun)) > th,
+.handsontable thead:not(:empty) + tbody > tr:first-child:where(:not(.htPersistedRow, .htHeldRow, .htHuskRun)) > td,
+.handsontable thead:not(:empty) + tbody > tr.htBandFirstRow > th,
+.handsontable thead:not(:empty) + tbody > tr.htBandFirstRow > td {
   border-top-width: 0;
 }
 

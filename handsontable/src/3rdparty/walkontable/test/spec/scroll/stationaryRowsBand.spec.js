@@ -72,6 +72,7 @@ describe('Walkontable stationary rows band on vertical scroll', () => {
   // verticalScrolling flag the stationary-band path relies on.
   function scrollTo(wt, scrollTop) {
     wt.wtTable.holder.scrollTop = scrollTop;
+    wt.wtOverlays.noteOwnVerticalScroll();
     wt.wtOverlays.syncScrollPositions();
   }
 

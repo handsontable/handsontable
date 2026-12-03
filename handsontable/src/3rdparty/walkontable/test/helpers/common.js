@@ -572,6 +572,8 @@ export function expectWtTable(wt, callb, name) {
 
 /**
  * Moves the table's viewport to the specified y scroll position.
+ * The scroll stands for one the user made: a write of the scroll position that the engine is not told
+ * about reads as a scroll no input explains, and the engine then holds the rows that leave the band.
  *
  * @param {number} y The scroll position.
  */
@@ -591,6 +593,7 @@ export async function scrollViewportVertically(y) {
       scrollableElement.scrollTo(scrollableElement.scrollX, y);
     } else {
       scrollableElement.scrollTop = y;
+      wot().wtOverlays.noteOwnVerticalScroll();
     }
   });
 }

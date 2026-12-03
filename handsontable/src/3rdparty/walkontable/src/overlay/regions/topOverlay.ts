@@ -24,7 +24,7 @@ import {
   TOP_CLONE_TYPES,
 } from '../constants';
 import { throwWithCause } from '../../../../../helpers/errors';
-import { setSpreaderOffset } from '../spreaderOffset';
+import { setSpreaderInsetMode, setSpreaderOffset } from '../spreaderOffset';
 import { getHiderHeightCompensation } from '../../axisSizing/hiderCompensation';
 
 // The first class of each top-band clone's root (`ht_clone_top`, and the two corners).
@@ -158,6 +158,10 @@ export class TopOverlay extends Overlay {
     if (pos !== oldScrollPosition) {
       setScrollPosition(pos);
       result = oldScrollPosition !== getScrollPosition();
+    }
+
+    if (result) {
+      this.deps.getWtOverlays().noteOwnVerticalScroll();
     }
 
     return result;
@@ -353,8 +357,15 @@ export class TopOverlay extends Overlay {
     // the offset is only recorded then, and the transform returns on release.
     const suspended = this.deps.getWtOverlays().isStickyScrollActive();
 
+    setSpreaderInsetMode(this.spreader, this.deps.getWtTable().getHeldRowsHeight() > 0, suspended);
+
     if (typeof rowsRenderCalculator?.startPosition === 'number') {
-      setSpreaderOffset(this.spreader, 'y', rowsRenderCalculator.startPosition, suspended);
+      setSpreaderOffset(
+        this.spreader,
+        'y',
+        rowsRenderCalculator.startPosition - this.deps.getWtTable().getHeldLeadingHeight(),
+        suspended,
+      );
 
     } else if (total === 0 || rowsRenderCalculator === null) {
       // 0 rows, or nothing rendered yet — a `null` calculator is the drawn-but-never-rendered state

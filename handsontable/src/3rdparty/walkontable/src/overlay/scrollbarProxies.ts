@@ -259,6 +259,7 @@ export function createScrollbarProxiesDeps(
   ctx: EngineContext,
   getCandidates: () => ScrollbarProxyCandidates,
   getInsets: () => ScrollbarProxyInput['insets'],
+  noteVerticalWrite: () => void = () => {},
 ) {
   return {
     rootDocument: ctx.rootDocument,
@@ -268,6 +269,7 @@ export function createScrollbarProxiesDeps(
     getWtTable: ctx.getWtTable,
     getCandidates,
     getInsets,
+    noteVerticalWrite,
   };
 }
 
@@ -721,6 +723,10 @@ export class ScrollbarProxies {
     this.#copied[axis] = offset;
     holder[property] = offset;
     this.#written[axis] = holder[property];
+
+    if (axis === 'vertical') {
+      this.#deps.noteVerticalWrite();
+    }
   }
 }
 

@@ -163,7 +163,10 @@
       }
 
       // Fix for the first cell size in the menu
-      tbody tr:first-of-type td:first-child, tbody tr:first-of-type th:first-child {
+      tbody tr:first-child:where(:not(.htPersistedRow, .htHeldRow, .htHuskRun)) td:first-child,
+      tbody tr:first-child:where(:not(.htPersistedRow, .htHeldRow, .htHuskRun)) th:first-child,
+      tbody tr.htBandFirstRow td:first-child,
+      tbody tr.htBandFirstRow th:first-child {
         height: calc(
           var(--ht-cell-vertical-padding) * 2 + var(--ht-line-height) + 1px
         );

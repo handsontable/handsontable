@@ -205,12 +205,12 @@ function applyRowHeightsToRenderedRows(table: Table): void {
   const borderBoxSizing = table.wtSettings.getSetting('stylesHandler').areCellsBorderBox();
   const firstRowTopBorder = firstRowDrawsTopBorder(table.THEAD);
   const firstRowBorderOutsideHeight = firstRowTopBorderOutsideHeight(table.name, table.THEAD, borderBoxSizing);
-  const renderedRows = TBODY.childNodes;
+  const renderedRowsCount = table.getBandRowsCount();
   // Once per call rather than once per row (see `RowUtils#mayHaveExactRows`).
   const mayHaveExactRows = table.rowUtils.mayHaveExactRows();
 
-  for (let renderedRowIndex = 0; renderedRowIndex < renderedRows.length; renderedRowIndex++) {
-    const TR = renderedRows[renderedRowIndex];
+  for (let renderedRowIndex = 0; renderedRowIndex < renderedRowsCount; renderedRowIndex++) {
+    const TR = table.getBandRow(renderedRowIndex);
 
     if (!isHTMLElement(TR)) {
       continue;
@@ -673,7 +673,7 @@ export function markOversizedRows(
   // normal render the TBODY holds exactly that many TRs and the two agree, and a windowed call comes
   // only from the refill, right after such a render. A row wiped but not visited here reads as a
   // shrink and drops the row-height cache — a wasted rebuild, never a wrong height.
-  let rowCount = table.TBODY!.childNodes.length;
+  let rowCount = table.getBandRowsCount();
   // A windowed measure never takes the whole-band fast path below: that path reads the TBODY's
   // height, and the rows before the window are not this call's to judge.
   const measuresWholeBand = fromVisibleRow === 0;
@@ -723,7 +723,8 @@ export function markOversizedRows(
     isExactBand ||
     Math.abs(
       expectedTableHeight -
-      (table.deps.geometryReader.innerHeight(table.TBODY!) - (drawsFirstRowTopBorder ? 1 : 0))
+      (table.deps.geometryReader.innerHeight(table.TBODY!) - table.getHeldRowsHeight() -
+        (drawsFirstRowTopBorder ? 1 : 0))
     ) < 1
   );
 

@@ -228,6 +228,10 @@ const cellAccess = {
       parentElement = this.TBODY;
     }
 
+    if (rowIndex >= 0 && renderedRowIndex !== undefined && this.TBODY !== null) {
+      return (this.getBandRow(renderedRowIndex) as HTMLTableRowElement | undefined) ?? false;
+    }
+
     if (renderedRowIndex !== undefined && renderedRowIndex !== null && parentElement !== null) {
       if (parentElement.childNodes.length < renderedRowIndex + 1) {
         return false;
@@ -296,8 +300,7 @@ const cellAccess = {
 
     const renderedRow = this.rowFilter!.sourceToRendered(row);
     const visibleRow = renderedRow < 0 ? this.rowFilter!.sourceRowToVisibleColHeadedRow(row) : renderedRow;
-    const parentElement = renderedRow < 0 ? this.THEAD : this.TBODY;
-    const TR = parentElement?.childNodes[visibleRow];
+    const TR = renderedRow < 0 ? this.THEAD?.childNodes[visibleRow] : this.getBandRow(visibleRow);
     const TH = TR?.childNodes[level];
 
     return isHTMLElement(TH) ? TH : undefined;
@@ -316,7 +319,7 @@ const cellAccess = {
     const rowHeadersCount = this.getRowHeadersCount();
 
     for (let renderedRowIndex = 0; renderedRowIndex < rowHeadersCount; renderedRowIndex++) {
-      const TR = this.TBODY!.childNodes[this.rowFilter!.sourceToRendered(row)];
+      const TR = this.getBandRow(this.rowFilter!.sourceToRendered(row));
       const TH = TR?.childNodes[renderedRowIndex];
 
       if (TH) {
@@ -358,7 +361,8 @@ const cellAccess = {
       return null;
     }
 
-    let row = isHTMLElement(TR) ? index(TR) : 0;
+    const holdsRows = CONTAINER === this.TBODY && this.tableRenderer.getHeldBand() !== null;
+    let row = !holdsRows && isHTMLElement(TR) ? index(TR) : 0;
     let col = isHTMLTableCellElement(cellElement) ? cellElement.cellIndex : 0;
 
     if (overlayContainsElement(CLONE_TOP_INLINE_START_CORNER, cellElement, this.wtRootElement)
@@ -378,8 +382,17 @@ const cellAccess = {
     } else if (CONTAINER === this.THEAD) {
       row = this.rowFilter!.visibleColHeadedRowToSourceRow(row);
 
+    } else if (holdsRows) {
+      row = this.tableRenderer.getHeldSourceRow(TR);
+
     } else if (this.rowFilter) {
-      row = this.rowFilter!.renderedToSource(row);
+      const persistedRow = CONTAINER === this.TBODY ? this.tableRenderer.getPersistedRow() : null;
+
+      if (persistedRow !== null && persistedRow.element === TR) {
+        row = persistedRow.sourceRow;
+      } else {
+        row = this.rowFilter!.renderedToSource(row - (persistedRow?.leading ? 1 : 0));
+      }
     }
 
     if (overlayContainsElement(CLONE_TOP_INLINE_START_CORNER, cellElement, this.wtRootElement)
@@ -418,7 +431,7 @@ const cellAccess = {
    * @this Table
    */
   getTrForRow(this: Table, row: number): HTMLTableRowElement {
-    return this.TBODY!.childNodes[this.rowFilter!.sourceToRendered(row)] as HTMLTableRowElement;
+    return this.getBandRow(this.rowFilter!.sourceToRendered(row)) as HTMLTableRowElement;
   },
 };
 

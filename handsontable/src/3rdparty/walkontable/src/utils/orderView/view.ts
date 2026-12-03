@@ -53,6 +53,20 @@ export class OrderView {
    * @type {number}
    */
   visualIndex = 0;
+  /**
+   * The number of children at the start of the root node that do not belong to the view. They are
+   * neither counted, reused nor removed.
+   *
+   * @type {number}
+   */
+  reservedLeading = 0;
+  /**
+   * The number of children at the end of the root node that do not belong to the view. They are
+   * neither counted, reused nor removed, and new nodes are added before them.
+   *
+   * @type {number}
+   */
+  reservedTrailing = 0;
 
   /**
    * Creates a new OrderView instance.
@@ -89,6 +103,21 @@ export class OrderView {
    */
   setOffset(offset: number) {
     this.sizeSet.setOffset(offset);
+
+    return this;
+  }
+
+  /**
+   * Sets the number of children at each end of the root node that do not belong to the view. Only a
+   * view that does not share its root node supports them.
+   *
+   * @param {number} leading The number of foreign children at the start of the root node.
+   * @param {number} trailing The number of foreign children at the end of the root node.
+   * @returns {OrderView}
+   */
+  setReserved(leading: number, trailing: number) {
+    this.reservedLeading = leading;
+    this.reservedTrailing = trailing;
 
     return this;
   }
@@ -148,7 +177,7 @@ export class OrderView {
         element = element.nextElementSibling;
       }
     } else {
-      childElementCount = rootNode.childElementCount;
+      childElementCount = rootNode.childElementCount - this.reservedLeading - this.reservedTrailing;
     }
 
     return childElementCount;
@@ -172,7 +201,9 @@ export class OrderView {
     while (childElementCount < nextSize) {
       const newNode = this.nodesPool();
 
-      if (!isShared || sizeSet.isPlaceOn(WORKING_SPACE_BOTTOM)) {
+      if (!isShared) {
+        rootNode.insertBefore(newNode, this.reservedTrailing > 0 ? rootNode.lastElementChild : null);
+      } else if (sizeSet.isPlaceOn(WORKING_SPACE_BOTTOM)) {
         rootNode.appendChild(newNode);
       } else {
         rootNode.insertBefore(newNode, rootNode.firstChild);
@@ -183,7 +214,11 @@ export class OrderView {
     const isSharedPlacedOnTop = isShared && sizeSet.isPlaceOn(WORKING_SPACE_TOP);
 
     while (childElementCount > nextSize) {
-      const childToRemove = isSharedPlacedOnTop ? rootNode.firstChild : rootNode.lastChild;
+      let childToRemove: ChildNode | null = isSharedPlacedOnTop ? rootNode.firstChild : rootNode.lastChild;
+
+      if (!isShared && this.reservedTrailing > 0) {
+        childToRemove = rootNode.children[this.reservedLeading + childElementCount - 1] ?? null;
+      }
 
       if (childToRemove) {
         rootNode.removeChild(childToRemove);
@@ -205,6 +240,10 @@ export class OrderView {
       visualIndex += sizeSet.sharedSize.nextSize;
     }
 
+    if (!this.isSharedViewSet()) {
+      visualIndex += this.reservedLeading;
+    }
+
     // Index by element children only (`children`, not `childNodes`) to stay consistent with the
     // element-based counting in `start()` and `getRenderedChildCount()`; a stray text/comment node
     // in the root would otherwise shift the slot.
@@ -214,7 +253,7 @@ export class OrderView {
       // Defensive guard: `start()` always provisions enough children for this render cycle, so the
       // slot should exist. Recreate it rather than dereferencing `undefined` if that ever breaks.
       node = this.nodesPool();
-      rootNode.appendChild(node);
+      rootNode.insertBefore(node, this.reservedTrailing > 0 ? rootNode.lastElementChild : null);
     } else if (node.tagName !== this.childNodeType) {
       const newNode = this.nodesPool();
 

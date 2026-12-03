@@ -24,6 +24,7 @@ import type Table from './baseTable';
 import type { default as Overlays } from '../overlay/overlays';
 import type Viewport from '../viewport/viewport';
 import type { ViewportBand } from '../viewport/calculatorFactory';
+import type { RowBandHoldDrawPlan } from '../viewport/rowBandHold';
 import type { ColumnsCalculationType, RowsCalculationType } from '../calculator/viewportBase';
 
 /**
@@ -160,9 +161,16 @@ function runMasterDrawCycle(table: Table, ctx: DrawContext): void {
   // recycles its rows.
   wtOverlays.rowRecyclingAllowed = wtViewport.allowsRowRecycling();
 
-  ctx.runFastDraw = wtViewport.createCalculators(ctx.runFastDraw, {
-    stationaryBands: wtOverlays.isScrollDrivenDraw && wtViewport.allowsStationaryBands(),
+  const holdPlan = wtOverlays.rowBandHold.beginDraw({
+    allowed: wtOverlays.rowRecyclingAllowed && !wtSettings.getSetting<boolean>('renderAllRows'),
+    scrollPosition: wtOverlays.topOverlay.getScrollPosition(),
+    renderEpoch: ctx.renderEpochAtDrawStart,
+    totalRows: wtSettings.getSetting<number>('totalRows'),
+    consumeScroll: () => wtOverlays.scrollAttribution.consumeScroll(
+      wtOverlays.topOverlay.getScrollPosition()),
   });
+
+  ctx.runFastDraw = createCalculatorsThroughRowHold(table, holdPlan, ctx.runFastDraw, ctx.renderEpochAtDrawStart);
 
   if (ctx.runFastDraw) {
     snapshotSelectionVisibleRange(table, wtOverlays);
@@ -231,6 +239,9 @@ function runMasterDrawCycle(table: Table, ctx: DrawContext): void {
         wtOverlays.isScrollDrivenDraw,
         wtOverlays.rowRecyclingAllowed,
       );
+
+      wtOverlays.lastRenderedEpoch = ctx.renderEpochAtDrawStart;
+
       const hasExternalRowCalculator = wtSettings.getSetting<boolean>('externalRowCalculator');
 
       // `rowHeightsChanged` alone gates the refill: `markOversizedRows` returns `false` before
@@ -346,11 +357,8 @@ function runCloneDrawCycle(table: Table, ctx: DrawContext): void {
   if (!ctx.runFastDraw) {
     table.tableOffset = table.deps.getParentTableOffset();
 
-    const filters = buildRenderFilters(table, ctx);
-
-    // A clone's render is never gated by `skipRender` (that gate is master-only), so it always runs.
-    // The scroll-direction flags live on the master's overlays, reached via the clone source.
     const cloneSourceOverlays = table.deps.getCloneSource().wtOverlays;
+    const filters = buildRenderFilters(table, ctx);
 
     renderCellBand(
       table,
@@ -483,6 +491,147 @@ function restoreRenderedStateIfSafe(
 }
 
 /**
+ * The rows and columns the master's TBODY holds at the start of a draw, as the row hold compares them
+ * with the band the draw computes.
+ */
+interface HeldRows {
+  /**
+   * The first row the TBODY holds an element for, filled or husk.
+   */
+  startRow: number;
+  /**
+   * The last row the TBODY holds an element for, filled or husk.
+   */
+  endRow: number;
+  /**
+   * The first rendered column.
+   */
+  startColumn: number;
+  /**
+   * The number of rendered columns.
+   */
+  columnsCount: number;
+  /**
+   * The render epoch of the last cell render.
+   */
+  renderEpoch: number;
+}
+
+/**
+ * Captures the rows the master's TBODY holds before the draw computes a new band: every row of a hold
+ * in progress, the rendered band otherwise.
+ *
+ * @param {Table} table The master table.
+ * @returns {HeldRows}
+ */
+function captureHeldRows(table: Table): HeldRows {
+  const heldBand = table.tableRenderer.getHeldBand();
+
+  return {
+    startRow: heldBand === null ? table.getFirstRenderedRow() : heldBand.start,
+    endRow: heldBand === null ? table.getLastRenderedRow() : heldBand.start + heldBand.rows.length - 1,
+    startColumn: table.getFirstRenderedColumn(),
+    columnsCount: table.getRenderedColumnsCount(),
+    renderEpoch: table.deps.getWtOverlays().lastRenderedEpoch,
+  };
+}
+
+/**
+ * Computes the bands of a master draw (`Viewport#createCalculators`) through the row hold.
+ *
+ * While a hold fills extra rows beside the band, the band a draw computes is still compared with, and
+ * sized from, the band the previous draw computed without them (`Overlays#plainRowBand`): the draws
+ * that render, their overscan, and their band size are then the ones a grid that never held would
+ * have. The draw that ends a hold always renders, to drop the husks. When a grid that never held
+ * would have kept its band on that draw, the band it renders is that same band.
+ *
+ * @param {Table} table The master table.
+ * @param {RowBandHoldDrawPlan} holdPlan What the hold answered for the draw.
+ * @param {boolean} fastDraw Whether the draw asked for a fast draw.
+ * @param {number} renderEpoch The host's render epoch at the start of the draw.
+ * @returns {boolean} Whether the draw runs as a fast draw.
+ */
+function createCalculatorsThroughRowHold(
+  table: Table, holdPlan: RowBandHoldDrawPlan, fastDraw: boolean, renderEpoch: number): boolean {
+  const wtViewport = table.deps.getWtViewport();
+  const wtOverlays = table.deps.getWtOverlays();
+  const heldRows = captureHeldRows(table);
+  const bandBeforeDraw = wtViewport.rowsRenderCalculator;
+  const plainRowBand = holdPlan.active || holdPlan.ended ? wtOverlays.plainRowBand : null;
+
+  if (plainRowBand !== null) {
+    wtViewport.rowsRenderCalculator = plainRowBand;
+  }
+
+  const keepsBands = wtViewport.createCalculators(fastDraw, {
+    stationaryBands: wtOverlays.isScrollDrivenDraw && wtViewport.allowsStationaryBands(),
+  });
+
+  if (keepsBands && !holdPlan.ended) {
+    wtViewport.rowsRenderCalculator = bandBeforeDraw;
+
+    return true;
+  }
+
+  wtOverlays.plainRowBand = null;
+  wtOverlays.holdsRowsOnDraw = false;
+  wtOverlays.keepsFilledRowsOnDraw = false;
+
+  if (holdPlan.active) {
+    holdRenderedRows(table, heldRows, renderEpoch);
+  }
+
+  return false;
+}
+
+/**
+ * Applies the row hold to the band a draw just computed (`RowBandHold#resolveBand`). The band the draw
+ * fills becomes the computed one plus the held rows beside it; the computed band is kept aside for the
+ * next draw to compare with (`Overlays#plainRowBand`). The rows renderer then keeps every row element
+ * the TBODY holds, as a husk when its row is outside the filled band. Runs right after
+ * `createCalculators` and before the render filters are built, like the refill's own union.
+ *
+ * A row that stays filled keeps its cells untouched when nothing but the row band moved: the same
+ * columns, the same index-mapper state, a scroll, and no merged cell (single-pass layout is off under
+ * `mergeCells`), whose neighbors take their height from the band.
+ *
+ * @param {Table} table The master table.
+ * @param {HeldRows} heldRows The rows the TBODY held when the draw started.
+ * @param {number} renderEpoch The host's render epoch at the start of the draw.
+ */
+function holdRenderedRows(table: Table, heldRows: HeldRows, renderEpoch: number): void {
+  const wtViewport = table.deps.getWtViewport();
+  const wtOverlays = table.deps.getWtOverlays();
+  const computedBand = wtViewport.rowsRenderCalculator;
+
+  if (
+    heldRows.startRow < 0 || heldRows.endRow < 0 ||
+    !computedBand || computedBand.startRow === null || computedBand.endRow === null
+  ) {
+    return;
+  }
+
+  const band = wtOverlays.rowBandHold.resolveBand(
+    heldRows,
+    { startRow: computedBand.startRow, endRow: computedBand.endRow },
+    table.wtSettings.getSetting<number>('totalRows'),
+  );
+
+  if (band === null) {
+    return;
+  }
+
+  wtOverlays.plainRowBand = Object.assign(
+    Object.create(Object.getPrototypeOf(computedBand) as object) as typeof computedBand, computedBand);
+  wtViewport.extendRenderedRowsBandTo(band.startRow, band.endRow);
+  wtOverlays.holdsRowsOnDraw = true;
+  wtOverlays.keepsFilledRowsOnDraw = wtOverlays.isScrollDrivenDraw && wtViewport.allowsStationaryBands() &&
+    heldRows.startColumn === table.getFirstRenderedColumn() &&
+    heldRows.columnsCount === table.getRenderedColumnsCount() &&
+    heldRows.renderEpoch === renderEpoch;
+}
+
+/**
  * Whether an overlay clone takes part in the row recycling. Only the inline-start and inline-end
  * clones do: their rows are the master's rows, so a vertical scroll moves its band the same way. The top and bottom
  * clones and their corners hold the frozen rows, which never scroll; the bottom clone's band offset
@@ -558,6 +707,24 @@ function renderCellBand(
     ? table.deps.getWtOverlays().ariaTreeLayout
     : table.deps.getCloneSource().wtOverlays.ariaTreeLayout);
 
+  if (table.isMaster) {
+    const wtOverlays = table.deps.getWtOverlays();
+    const wtViewport = table.deps.getWtViewport();
+    const startClone = wtOverlays.inlineStartOverlay?.clone?.wtTable;
+
+    table.tableRenderer.setFocusedRowKeeping(true, startClone?.tableRenderer.getFocusedSourceRow() ?? -1);
+    table.tableRenderer.setRowHold(
+      wtOverlays.holdsRowsOnDraw,
+      wtOverlays.keepsFilledRowsOnDraw,
+      row => wtViewport.getRowBandStartOffset(row),
+      null,
+      wtOverlays.rowBandHold.huskBoxSizes,
+    );
+
+  } else if (table.is(CLONE_INLINE_START)) {
+    mirrorMasterRowHold(table);
+  }
+
   if (table.is(CLONE_BOTTOM) ||
       table.is(CLONE_BOTTOM_INLINE_START_CORNER) ||
       table.is(CLONE_BOTTOM_INLINE_END_CORNER)) {
@@ -590,6 +757,33 @@ function renderCellBand(
   }
 
   return false;
+}
+
+/**
+ * Makes the inline-start clone hold the rows the master holds. The master's own row headers are
+ * hidden, so a screen reader takes the row header of a master cell from the row at the same position
+ * in this clone: the clone needs one row element, with its row headers, for every row element of the
+ * master, husks included. The clone renders after the master, so it reads what the master's render
+ * of this draw decided.
+ *
+ * @param {Table} table The inline-start clone table.
+ */
+function mirrorMasterRowHold(table: Table): void {
+  const cloneSource = table.deps.getCloneSource();
+  const wtViewport = table.deps.getWtViewport();
+  const masterHeldBand = cloneSource.wtTable.tableRenderer.getHeldBand();
+
+  table.tableRenderer.setFocusedRowKeeping(true, cloneSource.wtTable.tableRenderer.getFocusedSourceRow());
+  table.tableRenderer.setRowHold(
+    masterHeldBand !== null,
+    cloneSource.wtOverlays.keepsFilledRowsOnDraw,
+    row => wtViewport.getRowBandStartOffset(row),
+    masterHeldBand === null ? null : {
+      start: masterHeldBand.start,
+      count: masterHeldBand.rows.length,
+    },
+    cloneSource.wtOverlays.rowBandHold.huskBoxSizes,
+  );
 }
 
 /**

@@ -2,7 +2,7 @@ import { isSafari } from '../../../../../helpers/browser';
 import type { EngineContext } from '../../wire';
 import type { default as Overlays } from '../overlays';
 import type { Overlay } from '../regions/_base';
-import { getSpreaderOffset, applySpreaderTransform, clearSpreaderTransform } from '../spreaderOffset';
+import { getSpreaderPlacement, applySpreaderTransform, clearSpreaderTransform } from '../spreaderOffset';
 
 /**
  * Assembles the StickyScrollStrategy's dependencies. Most come from the engine composition context;
@@ -29,6 +29,7 @@ export function createStickyScrollStrategyDeps(ctx: EngineContext, overlays: Ove
     getScrollableElement: () => overlays.scrollableElement,
     isScrollbarProxy: (element: EventTarget | null) => overlays.isScrollbarProxy(element),
     refreshAll: () => overlays.refreshAll(),
+    noteOwnVerticalScroll: () => overlays.noteOwnVerticalScroll(),
     applyToDOM: () => overlays.applyToDOM(),
   };
 }
@@ -197,8 +198,10 @@ export class StickyScrollStrategy {
    */
   #activate() {
     // The spreader is placed with a transform (`../spreaderOffset.ts`); its recorded offset is the
-    // first rendered row/column, which is what the inset formula needs. `x` is negative in RTL.
-    const { x: startLeft, y: startTop } = getSpreaderOffset(this.#deps.wtTable.spreader);
+    // first rendered row/column, which is what the inset formula needs. `x` is negative in RTL. The
+    // placement is read, not the transform: a table that holds rows outside its band writes the offset
+    // as insets, and the transform offset reads zero then.
+    const { x: startLeft, y: startTop } = getSpreaderPlacement(this.#deps.wtTable.spreader);
     const stickyTop = startTop - this.#getScrollTop();
     const stickyLeft = Math.abs(startLeft) - this.#getScrollLeft();
 
@@ -290,6 +293,7 @@ export class StickyScrollStrategy {
     } else {
       this.#deps.wtTable.holder.scrollTop = top;
       this.#deps.wtTable.holder.scrollLeft = this.#isRtl() ? -left : left;
+      this.#deps.noteOwnVerticalScroll();
     }
   }
 
