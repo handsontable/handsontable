@@ -43,11 +43,11 @@
   .ht-license-badge-on.ht-on-hold-indicator .ht-on-hold-corner thead tr:first-child th:first-child {
     &::before {
       inset-inline-start: clamp(0px, calc(100% - var(--ht-license-badge-size, 16px)), 6px);
-      animation: ht-on-hold-spin 0.8s linear infinite, ht-on-hold-swap-spinner 3.2s ease-in-out infinite;
+      animation: ht-on-hold-spin 0.8s linear infinite, ht-on-hold-swap-spinner 4s ease-in-out infinite;
     }
 
     &::after {
-      animation: ht-on-hold-swap-badge 3.2s ease-in-out infinite;
+      animation: ht-on-hold-swap-badge 4s ease-in-out infinite;
     }
   }
 
@@ -87,29 +87,36 @@
     }
   }
 
+  // The two never show together: one shrinks and fades out in 200ms, and only then the other grows and
+  // fades in. `scale`, not `transform`, because the spinner's rotation owns `transform`.
   @keyframes ht-on-hold-swap-spinner {
     0%,
-    65%,
+    5%,
+    70%,
     100% {
       opacity: 0;
+      scale: 0.6;
     }
 
-    8%,
-    55% {
+    10%,
+    65% {
       opacity: 1;
+      scale: 1;
     }
   }
 
   @keyframes ht-on-hold-swap-badge {
     0%,
-    65%,
+    75%,
     100% {
       opacity: 1;
+      scale: 1;
     }
 
-    8%,
-    55% {
+    5%,
+    70% {
       opacity: 0;
+      scale: 0.6;
     }
   }
 }
