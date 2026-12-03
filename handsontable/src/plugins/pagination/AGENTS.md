@@ -322,7 +322,7 @@ with `pageSize: 'auto'` (so on every edit), on a language change and on every `u
 heard the page after actions that did not change it, and the announcer's 100 ms debounce let that message
 replace the one the grid had just announced. Now `#recordPageState()` compares the page and the page count
 (numbers, not the translated label, so a language change stays silent) with the pair stored in
-`#announcedPageState`, and the UI announces only when `updateState()` gets `announcePage: true`. Four rules:
+`#announcedPageState`, and the UI announces only when `updateState()` gets `announcePage: true`. Five rules:
 
 - **The pair lives in the plugin, not in `PaginationUI`.** `updatePlugin()` destroys the UI and builds a new one,
   so a memory in the UI would start over on every update and miss a real change that arrives through settings
@@ -335,7 +335,10 @@ replace the one the grid had just announced. Now `#recordPageState()` compares t
   grid holds until the response brings the total, so that count is provisional: the load stays silent and the
   response's state is recorded as the first one. While the total is known, a page turn announces once, on the
   `setPage()`, and the response that confirms it adds nothing. `enablePlugin()` drops the total on every
-  `updatePlugin()` too, so a turn right after one is announced when its response lands, still once. A view change
+  `updatePlugin()` too, so until the next response the pages are counted from the rows held. Most turns are then
+  clamped back to the page shown (the rows held fill one page), so no fetch starts and nothing is announced. Only
+  an update that lowers `pageSize` below the rows held leaves another page to turn to, and that turn is announced
+  when its response lands, still once. A view change
   drops the total (`_resetDataProviderTotal()`), so the states before the new view's response are skipped too,
   and the response is compared with the pair the previous view left: one announcement when the page or the count
   differs, none when they match. The sheets bar announces the switch in the same assertive region, so whichever
@@ -346,6 +349,17 @@ replace the one the grid had just announced. Now `#recordPageState()` compares t
   is `!view._wt.drawn`, except in the recompute `#onAfterViewRender` makes: Walkontable fires
   `afterViewRender` before it sets `drawn`, so that recompute is told apart by `#internalRenderCall`, which is
   set right before it.
+- **Until a change with a cause of its own is recorded, a recompute that only follows the layout is recorded
+  silently.** A measured count can still move with nobody acting: a grid built hidden (a closed tab, a collapsed
+  panel) and shown later renders first against the root height core wrote while the bar measured 0px, counts the
+  pages, and core's slot observer then subtracts the bar and renders again with one page more. The render-driven
+  recount of an `'auto'` page size and an index cache update that changed no index pass `followsLayout`;
+  `#recordPageState()` stores their pair but reports nothing while `#hasRecordedCause` is `false`. Any other
+  recompute (a page or page size change, a settings update, a filter, sort, hide or trim, a data load, a
+  DataProvider response) sets it, and from then on a layout recompute compares like any other: a page turn whose
+  render recounts the pages still corrects the count it announced, and an edit that makes a row taller and moves the
+  count still announces it. The cost: a grid hidden and shown again AFTER such a change announces a count the
+  reveal moved. The flag lives with the pair, so it survives `updatePlugin()` and clears on a real disable.
 
 Pinned by `tests/e2e/pagination-announcements.spec.ts` and the announcement cases in `__tests__/ui.unit.js`.
 

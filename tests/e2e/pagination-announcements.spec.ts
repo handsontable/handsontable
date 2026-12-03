@@ -22,6 +22,7 @@ interface PagerWindow {
     selectCell(row: number, column: number): void;
     getDataAtCell(row: number, column: number): unknown;
     countRows(): number;
+    refreshDimensions(): void;
   };
   Handsontable: new(element: Element, settings: Record<string, unknown>) => PagerWindow['hot'];
   htTestLicenseKey: string;
@@ -232,6 +233,89 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
     expect(await assertiveAnnouncements(page)).toEqual([]);
 
     await expectPageTurnAnnouncedOnce([]);
+  });
+
+  test('a grid built hidden with the auto page size announces nothing when it is shown', async({ page }) => {
+    await pager.goto();
+    await settleAnnouncements(page);
+
+    // A grid in a closed tab or a collapsed panel: nothing is measured until it is shown, and the renders
+    // after the show measure the rows and count the pages again.
+    await page.evaluate(() => {
+      const win = window as unknown as PagerWindow;
+      const container = document.querySelector<HTMLElement>('[data-testid="grid"]')!;
+      const data = win.hot.getSourceData();
+
+      win.hot.destroy();
+      container.style.display = 'none';
+      win.hot = new win.Handsontable(container, {
+        data,
+        height: 450,
+        autoRowSize: true,
+        pagination: { pageSize: 'auto' },
+        licenseKey: win.htTestLicenseKey,
+      });
+    });
+    await settleAnnouncements(page);
+
+    await page.evaluate(() => {
+      const win = window as unknown as PagerWindow;
+
+      document.querySelector<HTMLElement>('[data-testid="grid"]')!.style.display = '';
+      win.hot.refreshDimensions();
+    });
+    await expect(pager.navigationLabel).toBeVisible();
+
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([]);
+
+    await expectPageTurnAnnouncedOnce([]);
+  });
+
+  test('a page size picked in the select announces the new count once', async({ page }) => {
+    await pager.goto();
+    await settleAnnouncements(page);
+
+    await pager.choosePageSize('20');
+    expect(await pager.paginationData()).toMatchObject({ currentPage: 1, totalPages: 5 });
+
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual(['Page 1 of 5']);
+  });
+
+  test('the auto page size picked in the select announces the count once, after the render counts it',
+    async({ page }) => {
+      await pager.goto();
+      await settleAnnouncements(page);
+
+      // The pick counts the pages, and the render that follows counts them again against the rows it measured.
+      await pager.choosePageSize('auto');
+      await settleAnnouncements(page);
+
+      const { currentPage, totalPages } = await pager.paginationData();
+
+      expect(currentPage).toBe(1);
+      expect(totalPages).not.toBe(10);
+      expect(await assertiveAnnouncements(page)).toEqual([`Page 1 of ${totalPages}`]);
+    });
+
+  test('every pager button announces the page it turns to, once', async({ page }) => {
+    await pager.goto();
+    await settleAnnouncements(page);
+
+    const turns = [['next', 2], ['last', 10], ['prev', 9], ['first', 1]] as const;
+
+    for (const [name, expectedPage] of turns) {
+      await pager.go(name, expectedPage);
+      await settleAnnouncements(page);
+    }
+
+    expect(await assertiveAnnouncements(page)).toEqual([
+      'Page 2 of 10',
+      'Page 10 of 10',
+      'Page 9 of 10',
+      'Page 1 of 10',
+    ]);
   });
 });
 
