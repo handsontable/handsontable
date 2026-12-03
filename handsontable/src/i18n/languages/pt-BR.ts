@@ -151,6 +151,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Marcado',
   [C.CHECKBOX_UNCHECKED]: 'Desmarcado',
 
+  [C.DIALOG_LABEL]: 'Caixa de diálogo',
+  [C.DIALOG_ALERT_TITLE]: 'Alerta',
+  [C.DIALOG_CONFIRM_TITLE]: 'Confirmação',
   [C.LOADING_TITLE]: 'Carregando...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Fechar',
 

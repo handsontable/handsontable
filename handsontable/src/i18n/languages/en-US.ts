@@ -148,6 +148,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Checked',
   [C.CHECKBOX_UNCHECKED]: 'Unchecked',
 
+  [C.DIALOG_LABEL]: 'Dialog',
+  [C.DIALOG_ALERT_TITLE]: 'Alert',
+  [C.DIALOG_CONFIRM_TITLE]: 'Confirm',
   [C.LOADING_TITLE]: 'Loading...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Close',
 
