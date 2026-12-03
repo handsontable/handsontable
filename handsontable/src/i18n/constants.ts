@@ -287,6 +287,7 @@ export const EDITOR_CHOICES_AVAILABLE = `${EDITOR_NAMESPACE}announcement.choices
 export const EDITOR_MULTISELECT_LIST_LABEL = `${EDITOR_NAMESPACE}labels.multiSelectList`;
 export const EDITOR_MULTISELECT_SEARCH_LABEL = `${EDITOR_NAMESPACE}labels.multiSelectSearch`;
 export const EDITOR_MULTISELECT_SEARCH_PLACEHOLDER = `${EDITOR_NAMESPACE}placeholders.multiSelectSearch`;
+export const EDITOR_MULTISELECT_NO_RESULTS = `${EDITOR_NAMESPACE}labels.multiSelectNoResults`;
 
 export const COMMENTS_NAMESPACE = 'Comments:';
 export const COMMENTS_EDITOR_LABEL = `${COMMENTS_NAMESPACE}labels.editor`;

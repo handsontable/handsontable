@@ -260,6 +260,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Выбрать варианты',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Поиск вариантов',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Поиск...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Результаты не найдены',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Комментарий к [column], [row]',
 };
 

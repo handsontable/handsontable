@@ -15,8 +15,12 @@ import { isPrintableChar } from '../../helpers/unicode';
 import { localeLowerCase } from '../../helpers/string';
 import { A11Y_LABEL, A11Y_GROUP } from '../../helpers/a11y';
 import { EDITOR_EDIT_GROUP } from '../../shortcuts/contexts/constants';
+import { announce } from '../../utils/a11yAnnouncer';
 import {
+  EDITOR_CHOICE_AVAILABLE,
+  EDITOR_CHOICES_AVAILABLE,
   EDITOR_MULTISELECT_LIST_LABEL,
+  EDITOR_MULTISELECT_NO_RESULTS,
   EDITOR_MULTISELECT_SEARCH_LABEL,
   EDITOR_MULTISELECT_SEARCH_PLACEHOLDER,
 } from '../../i18n/constants';
@@ -372,9 +376,9 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Writes the dropdown's accessible name and the search input's name and placeholder in the grid's
-   * current language. The elements are built once and reused, so a `language` changed with
-   * `updateSettings()` reaches them here, on the next `prepare()`.
+   * Writes the dropdown's accessible name, the search input's name and placeholder, and the text shown
+   * when a search matches nothing, in the grid's current language. The elements are built once and
+   * reused, so a `language` changed with `updateSettings()` reaches them here, on the next `prepare()`.
    */
   #refreshTexts(): void {
     setAttribute(this.dropdownContainerElement!, [
@@ -384,6 +388,7 @@ export class MultiSelectEditor extends BaseEditor {
       label: String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_SEARCH_LABEL)),
       placeholder: String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_SEARCH_PLACEHOLDER)),
     });
+    this.dropdownController!.setNoResultsText(String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_NO_RESULTS)));
   }
 
   /**
@@ -486,6 +491,8 @@ export class MultiSelectEditor extends BaseEditor {
 
   /**
    * Filters the source entries by the given query string and re-renders the dropdown with matching items.
+   * Both callers answer a keystroke typed into the search, so the result is announced (see
+   * `#announceFilteredList()`), and a query that matches nothing shows the "no results" text.
    */
   #filterEntries(
     query: string,
@@ -508,12 +515,68 @@ export class MultiSelectEditor extends BaseEditor {
       return localeLowerCase(String(value), locale).includes(localeLowerCase(query, locale));
     });
 
+    const previousItemTexts = this.dropdownController!.getItemTexts();
+    const showedNoResults = this.dropdownController!.isNoResultsVisible();
+
     this.dropdownController!.fillDropdown(filteredItems, this.#selectedItems.getItemsArray());
+
+    const itemTexts = this.dropdownController!.getItemTexts();
+    const showsNoResults = itemTexts.length === 0 && query !== '';
+
+    this.dropdownController!.setNoResultsVisibility(showsNoResults);
     // Height-only: `updateDimensions(..., true)` keeps the vertical flip sticky.
     // Pass `false` so the horizontal side chosen on open/scroll cannot jump as
     // the filtered list narrows or widens (develop only called `updateDimensions`).
     this.dropdownController!.updateDimensions(this.#getAvailableSpace(), true);
     this.refreshDimensions(false);
+    this.#announceFilteredList(previousItemTexts, itemTexts, showedNoResults, showsNoResults);
+  }
+
+  /**
+   * Announces, through the polite live region, how many options the filtered list shows and the first
+   * of them, or that the search matched nothing. The focus stays in the search input while the list
+   * narrows, so without this a screen reader user would not learn what is left.
+   *
+   * Silent with `ariaTags: false`, and when the keystroke left what the user sees as it was: the same
+   * options in the same order, or the "no results" text still shown. Each keystroke calls it at most
+   * once, and the announcer replaces a message still pending from a faster keystroke, so a burst of
+   * typing reads as its last result.
+   *
+   * @param {string[]} previousItemTexts The texts of the options the list showed before.
+   * @param {string[]} itemTexts The texts of the options the list shows now.
+   * @param {boolean} showedNoResults Whether the "no results" text was shown before.
+   * @param {boolean} showsNoResults Whether the "no results" text is shown now.
+   */
+  #announceFilteredList(
+    previousItemTexts: string[],
+    itemTexts: string[],
+    showedNoResults: boolean,
+    showsNoResults: boolean,
+  ): void {
+    if (!this.hot.getSettings().ariaTags) {
+      return;
+    }
+
+    if (showsNoResults) {
+      if (!showedNoResults) {
+        announce(String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_NO_RESULTS) ?? ''), 'polite');
+      }
+
+      return;
+    }
+
+    if (itemTexts.length === 0 ||
+        (previousItemTexts.length === itemTexts.length &&
+          itemTexts.every((text, index) => text === previousItemTexts[index]))) {
+      return;
+    }
+
+    const phrase = itemTexts.length === 1 ? EDITOR_CHOICE_AVAILABLE : EDITOR_CHOICES_AVAILABLE;
+
+    announce(String(this.hot.getTranslatedPhrase(phrase, {
+      count: itemTexts.length,
+      first: itemTexts[0],
+    }) ?? ''), 'polite');
   }
 
   /**

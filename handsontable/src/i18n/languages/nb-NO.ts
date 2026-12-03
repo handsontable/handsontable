@@ -262,6 +262,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Velg alternativer',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Søk i alternativer',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Søk...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Ingen resultater funnet',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Kommentar for [column], [row]',
 };
 
