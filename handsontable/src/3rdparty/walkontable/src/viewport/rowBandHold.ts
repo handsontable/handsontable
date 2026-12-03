@@ -1,8 +1,10 @@
 /**
  * The most husk rows a hold keeps in the TBODY. Past it the rows farthest from the filled band are
- * removed, which a screen reader that counts the rows before its cursor does notice.
+ * removed, which a screen reader that counts the rows before its cursor does notice. The value is the
+ * largest measured one at which the slowest band step stays below 8 ms: layout and paint of a step
+ * grow with the rows the TBODY holds, by about 3 ms per 1,000 husks.
  */
-export const ROW_BAND_HOLD_MAX_HUSK_ROWS = 30000;
+export const ROW_BAND_HOLD_MAX_HUSK_ROWS = 500;
 
 /**
  * How many held rows stay filled on each side of the band a draw computed. A reader's cursor stands a

@@ -2741,7 +2741,7 @@ three states:
   that comes back fills the same element.
 - **Removed**: at the end of the hold (an attributed scroll, a jump to a band that does not touch the held
   rows, a render-epoch or row-count change, or a row-height change, below), and past the husk cap
-  (`RowBandHold#maxHuskRows`, `ROW_BAND_HOLD_MAX_HUSK_ROWS` = 30,000 by default), where
+  (`RowBandHold#maxHuskRows`, `ROW_BAND_HOLD_MAX_HUSK_ROWS` = 500 by default), where
   `planHeldRowsTrim()` removes the husks farthest from the band.
 
 Rules:
@@ -2811,9 +2811,15 @@ Rules:
   window `#holdRows` writes; `CellsRenderer` and `RowHeadersRenderer` must both ask it for the same row.
 
 Known limits: layout and paint of a band step, and of any change of a cell's content (`setDataAtCell` forces a
-layout in `markOversizedRows`), still grow with the row count of the two tables that hold husks, about 2.5 ms
-per 1,000 husks per band step on a 10-column grid: a table section lays out and pre-paints all its rows when
-one changes. A static model with the husks in a `tbody` of their own cut the layout time by about four (6.1
+layout in `markOversizedRows`), still grow with the row count of the two tables that hold husks, about 3 ms
+per 1,000 husks per band step: a table section lays out and pre-paints all its rows when
+one changes. The husk cap follows from that. On 40,000 rows by 10 and by 50 columns (minified bundle,
+headless Chromium, three runs) the slowest band step is 5.0 to 7.0 ms on develop and 5.6 to 7.5 ms at 500
+husks, 7.5 to 8.4 ms at 750, 6.6 to 21.2 ms at 1,000, 13.8 to 27.8 ms at 2,000, 60 ms at 10,000 and 138 ms at
+20,000; the 90th percentile is 5.5 to 6.7 ms at 500 and 33 to 36 ms at 10,000. The draw that ends a hold
+takes 15 to 21 ms on develop, 19 to 28 ms at 500 husks, 22 to 33 ms at 1,000 and 58 ms at 10,000. So 500 is
+the largest measured value that keeps the slowest step below 8 ms, and no value keeps the release below
+25 ms in every run. Raise the cap only together with a change that removes the growth. A static model with the husks in a `tbody` of their own cut the layout time by about four (6.1
 to 1.4 ms at 30,000 rows) and the task time by about half, so it reduces the growth and does not remove it;
 it is not implemented, because a row would move between two `tbody` elements when it becomes a husk. The
 draw that ends a hold removes every husk of both tables in one range delete (`#removeHeldRows`), which is
