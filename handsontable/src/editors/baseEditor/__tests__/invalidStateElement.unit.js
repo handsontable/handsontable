@@ -5,6 +5,7 @@ import { registerRenderer, baseRenderer, textRenderer } from 'handsontable/rende
 import { BaseEditor } from 'handsontable/editors/baseEditor';
 import { TextEditor } from 'handsontable/editors/textEditor';
 import { SelectEditor } from 'handsontable/editors/selectEditor';
+import { MultiSelectEditor } from 'handsontable/editors/multiSelectEditor';
 import { announce } from '../../../utils/a11yAnnouncer';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
@@ -83,6 +84,12 @@ describe('BaseEditor#getInvalidStateElement', () => {
     expect(selectEditor.getInvalidStateElement()).toBe(selectEditor.select);
   });
 
+  it('names no element in the multiselect editor before it prepares a cell', () => {
+    core = createHot(container, { data: [['ab']] });
+
+    expect(new MultiSelectEditor(core).getInvalidStateElement()).toBeNull();
+  });
+
   /**
    * Opens the editor of cell (0, 0), types the value and confirms it.
    *
@@ -130,6 +137,47 @@ describe('BaseEditor#getInvalidStateElement', () => {
 
     expect(editor.isOpened()).toBe(false);
     expect(core.getDataAtCell(0, 0)).toBe('x');
+    expect(editor.TEXTAREA.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('marks the field before it takes the focus back', async() => {
+    core = createHot(container, {
+      data: [['ab']],
+      columns: [{ validator: shortValue, allowInvalid: false }],
+    });
+
+    core.selectCell(0, 0);
+
+    const editor = core.getActiveEditor();
+    const markOnFocus = [];
+    const focus = editor.focus.bind(editor);
+
+    editor.focus = () => {
+      markOnFocus.push(editor.TEXTAREA.getAttribute('aria-invalid'));
+      focus();
+    };
+    editor.beginEditing();
+    markOnFocus.length = 0;
+    editor.setValue('abc');
+    editor.finishEditing();
+    await flush();
+
+    expect(markOnFocus).toEqual(['true']);
+  });
+
+  it('clears the mark when the edited cell scrolls out of the rendered rows', async() => {
+    core = createHot(container, {
+      data: [['ab']],
+      columns: [{ validator: shortValue, allowInvalid: false }],
+    });
+
+    const editor = await confirmValue('abc');
+
+    expect(editor.TEXTAREA.getAttribute('aria-invalid')).toBe('true');
+
+    editor.getEditedCell = () => null;
+    editor.refreshDimensions();
+
     expect(editor.TEXTAREA.hasAttribute('aria-invalid')).toBe(false);
   });
 
@@ -207,6 +255,24 @@ describe('BaseEditor#getInvalidStateElement', () => {
     expect(editor.TEXTAREA.getAttribute('aria-invalid')).toBe('false');
   });
 
+  it('replaces an empty aria-invalid for the time of the rejection and puts it back', async() => {
+    core = createHot(container, {
+      data: [['ab']],
+      columns: [{ validator: shortValue, allowInvalid: false }],
+    });
+
+    core.selectCell(0, 0);
+    core.getActiveEditor().TEXTAREA.setAttribute('aria-invalid', '');
+
+    const editor = await confirmValue('abc');
+
+    expect(editor.TEXTAREA.getAttribute('aria-invalid')).toBe('true');
+
+    editor.cancelChanges();
+
+    expect(editor.TEXTAREA.getAttribute('aria-invalid')).toBe('');
+  });
+
   it('leaves any other aria-invalid the application set, and still announces', async() => {
     core = createHot(container, {
       data: [['ab']],
@@ -267,11 +333,11 @@ describe('SelectEditor#prepare while open', () => {
     container.remove();
   });
 
-  it('keeps the picked option, unless the rebuilt list no longer has it', () => {
+  it('keeps the picked option, and shows the stored value when the rebuilt list no longer has it', () => {
     let options = ['Open', 'Closed', 'Archived'];
 
     core = createHot(container, {
-      data: [['Open']],
+      data: [['Closed']],
       columns: [{ editor: SelectEditor, selectOptions: () => options }],
     });
     core.selectCell(0, 0);
@@ -280,13 +346,13 @@ describe('SelectEditor#prepare while open', () => {
 
     editor.beginEditing();
     editor.setValue('Archived');
-    editor.prepare(0, 0, 0, core.getCell(0, 0), 'Open', core.getCellMeta(0, 0));
+    editor.prepare(0, 0, 0, core.getCell(0, 0), 'Closed', core.getCellMeta(0, 0));
 
     expect(editor.getValue()).toBe('Archived');
 
     options = ['Open', 'Closed'];
-    editor.prepare(0, 0, 0, core.getCell(0, 0), 'Open', core.getCellMeta(0, 0));
+    editor.prepare(0, 0, 0, core.getCell(0, 0), 'Closed', core.getCellMeta(0, 0));
 
-    expect(editor.getValue()).toBe('Open');
+    expect(editor.getValue()).toBe('Closed');
   });
 });

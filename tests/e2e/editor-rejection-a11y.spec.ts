@@ -26,7 +26,7 @@ test.describe('A value the validator rejects', () => {
     await grid.goto();
   });
 
-  test('text editor: marks the field invalid and announces it, keyboard only', async({ page }) => {
+  test('text editor: marks the field invalid and announces it, edited from the keyboard', async({ page }) => {
     await grid.selectCell(0, COLUMN.text);
     await page.keyboard.press('Enter');
     await expect(grid.textField()).toBeFocused();

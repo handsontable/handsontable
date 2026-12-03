@@ -231,12 +231,12 @@ A cell that has several of these reads them in the order of the table, separated
 
 ## Values the validator rejects
 
-With [`allowInvalid: false`](@/api/options.md#allowinvalid), a value the [validator](@/guides/cell-functions/cell-validator/cell-validator.md) rejects keeps the editor open. Handsontable then tells a screen reader user why:
+With [`allowInvalid: false`](@/api/options.md#allowinvalid), a value the [validator](@/guides/cell-functions/cell-validator/cell-validator.md) rejects keeps the editor open. Handsontable then tells a screen reader user that the value is invalid:
 
 - The screen reader announces `Invalid value. Correct it, or press Escape to cancel.` It announces it again on each rejected confirm.
-- The editor's field gets `aria-invalid="true"` until the user enters a value the validator accepts or presses <kbd>**Escape**</kbd>.
+- The editor's field gets `aria-invalid="true"` until the user enters a value the validator accepts, presses <kbd>**Escape**</kbd>, or scrolls the cell out of view.
 
-Both need the [`ariaTags`](@/api/options.md#ariatags) option set to `true`, which is its default. To change the message, register a dictionary with the `Editor:announcement.valueRejected` key in the grid [language](@/guides/internationalization/language/language.md). A custom editor gets the announcement without any code. To mark its field too, override [`getInvalidStateElement()`](@/guides/cell-functions/cell-editor/cell-editor.md). The grid shows no visible message next to the cell yet.
+Both need the [`ariaTags`](@/api/options.md#ariatags) option set to `true`, which is its default. To change the message, register a dictionary with the `Editor:announcement.valueRejected` key in the grid [language](@/guides/internationalization/language/language.md). A custom editor gets the announcement without any code. To mark its field too, override [`getInvalidStateElement()`](@/guides/cell-functions/cell-editor/cell-editor.md) in a class that extends `BaseEditor`. A React or Angular component editor gets the announcement only. The grid shows no visible message next to the cell.
 
 ## Work with many cells at once
 

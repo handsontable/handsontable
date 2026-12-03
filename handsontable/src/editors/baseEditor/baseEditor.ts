@@ -19,12 +19,12 @@ import {
   setAttribute,
   removeAttribute,
 } from '../../helpers/dom/element';
-import { A11Y_INVALID } from '../../helpers/a11y';
 import { announce } from '../../utils/a11yAnnouncer';
 import { EDITOR_VALUE_REJECTED } from '../../i18n/constants';
 import { getValueGetterValue } from '../../utils/valueAccessors';
 import { collectSelectionFillChanges, selectionFillsOtherCells } from '../../selection/fillSelection';
 import { markEditorSaveChangeSets } from './editorSaveChangeSets';
+import { clearInvalidMark, markInvalid } from './invalidMark';
 
 export const EDITOR_TYPE = 'base';
 
@@ -33,38 +33,6 @@ export const EDITOR_TYPE = 'base';
  * answer from another validation of the same cell (a `validateCells()` batch) by it.
  */
 const EDIT_SOURCE = 'edit';
-
-/**
- * The element each editor marked with `aria-invalid` on a rejection (`#markRejected()`), with the value the
- * attribute had before the mark (`null` when it had none). Kept here rather than in a `#` field because
- * `prepare()` clears the mark, and `prepare()` runs on objects the constructor never saw: a subclass prototype
- * called on a test double, or an editor built with `Object.create()`. A `#` field throws on those.
- */
-const invalidMarks = new WeakMap<object, { element: HTMLElement, valueBefore: string | null }>();
-
-/**
- * Takes back the `aria-invalid` mark `#markRejected()` wrote, once the rejection no longer stands: the value
- * the element had before comes back. A value something else wrote over the mark in the meantime stays.
- *
- * @param {object} editor The editor whose mark to clear.
- */
-function clearInvalidMark(editor: object): void {
-  const mark = invalidMarks.get(editor);
-
-  if (mark === undefined) {
-    return;
-  }
-
-  invalidMarks.delete(editor);
-
-  if (mark.element.getAttribute('aria-invalid') === 'true') {
-    if (mark.valueBefore === null) {
-      removeAttribute(mark.element, 'aria-invalid');
-    } else {
-      setAttribute(mark.element, 'aria-invalid', mark.valueBefore);
-    }
-  }
-}
 
 /**
  * A wait for the validator that decides whether the editor closes.
@@ -1287,13 +1255,7 @@ export class BaseEditor {
       return;
     }
 
-    const element = this.getInvalidStateElement();
-    const currentValue = element?.getAttribute('aria-invalid') ?? null;
-
-    if (element && (currentValue === null || currentValue === 'false' || currentValue === '')) {
-      setAttribute(element, [A11Y_INVALID()]);
-      invalidMarks.set(this, { element, valueBefore: currentValue });
-    }
+    markInvalid(this, this.getInvalidStateElement());
 
     const message = String(this.hot.getTranslatedPhrase(EDITOR_VALUE_REJECTED) ?? '');
 

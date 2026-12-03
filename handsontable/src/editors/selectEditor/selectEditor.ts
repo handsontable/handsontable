@@ -217,9 +217,12 @@ export class SelectEditor extends BaseEditor {
       });
     }
 
-    // Only an option the rebuilt list still has: an option that is gone would leave the select blank.
-    if (heldValue !== null && Array.from(this.select.options).some(option => option.value === heldValue)) {
-      this.select.value = heldValue;
+    // Only an option the rebuilt list still has. When the pick is gone, the select shows the stored value
+    // again, not whichever option the browser falls back to.
+    if (heldValue !== null) {
+      const isHeldValueListed = Array.from(this.select.options).some(option => option.value === heldValue);
+
+      this.setValue(isHeldValueListed ? heldValue : this.originalValue);
     }
   }
 

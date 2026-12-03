@@ -1,6 +1,6 @@
 {
   "issuesOrigin": "private",
-  "title": "Fixed the missing error identification when a validator rejects a value under `allowInvalid: false`: the open editor's field gets `aria-invalid`, the rejection is announced to screen readers, and the select and multiselect editors keep the user's pick.",
+  "title": "Fixed the missing error identification when a validator rejects a value under `allowInvalid: false`: the open editor's field gets `aria-invalid`, the rejection is announced to screen readers, the select and multiselect editors keep the user's pick, and the new `BaseEditor#getInvalidStateElement()` method lets a custom editor mark its own field.",
   "type": "fixed",
   "issueOrPR": 14550,
   "breaking": false,

@@ -1,6 +1,7 @@
 import type { HotInstance } from '../../core/types';
 import type { CellProperties } from '../../settings';
 import { BaseEditor, EDITOR_STATE } from '../baseEditor';
+import { clearInvalidMark } from '../baseEditor/invalidMark';
 import EventManager from '../../eventManager';
 import { isEdge, isIOS } from '../../helpers/browser';
 import {
@@ -523,6 +524,9 @@ export class TextEditor extends BaseEditor {
       if (!force) {
         // Hide the editor for now; the edit stays alive. A layered editor keeps its list state so it
         // can be re-shown, still populated, once the cell scrolls back (see the tail of this method).
+        // The hidden field stays in the accessibility tree (it is only transparent), so a rejection's
+        // `aria-invalid` mark goes with it; the next rejected confirm marks it again.
+        clearInvalidMark(this);
         this.#hiddenByScroll = this.hideForScroll();
       }
 

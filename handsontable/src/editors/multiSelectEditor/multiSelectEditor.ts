@@ -363,7 +363,12 @@ export class MultiSelectEditor extends BaseEditor {
    * @returns {HTMLElement|null}
    */
   getInvalidStateElement(): HTMLElement | null {
-    return this.#getEditorSetting('searchInput') === false ? null : this.getInputElement();
+    // Before the first `prepare()` there is no edited cell, so there is no field to mark either.
+    if (this.cellProperties === undefined || this.#getEditorSetting('searchInput') === false) {
+      return null;
+    }
+
+    return this.getInputElement();
   }
 
   /**
