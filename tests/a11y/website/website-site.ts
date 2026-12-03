@@ -410,6 +410,49 @@ export async function hydrated(page: Page, selector: string): Promise<void> {
 }
 
 /**
+ * Waits until what a state opened is shown in full and has stopped moving: each element has a box, it and every
+ * ancestor of it are fully opaque, and no finite animation or transition runs on it, on an ancestor of it or inside
+ * it. A state that opens something ends here, on elements only its finished form shows this way (policy:
+ * `tests/AGENTS.md`, "A11y: the website scan").
+ *
+ * `settleWebsite()` cannot stand in. It asks once which animations run and waits for those, and the site makes its
+ * fades by script, which can start one a frame or two after the popup opens: asked in between it finds none, and an
+ * item still at the opacity its fade starts from then passes for a finished one. "Nothing runs" is true before the
+ * first animation starts, so the opacity is what tells the two apart. An endless animation is left running, as in
+ * `settleWebsite()`.
+ *
+ * @param shown The elements the finished state shows in full.
+ * @param what What they are, for the message of a wait that runs out.
+ */
+export async function settled(shown: Locator, what: string): Promise<void> {
+  await expect.poll(() => shown.evaluateAll((elements) => {
+    const running = document.getAnimations()
+      .filter(animation => animation.effect?.getTiming().iterations !== Infinity && animation.playState === 'running')
+      .map(animation => (animation.effect as KeyframeEffect | null)?.target ?? null);
+    const unsettled: string[] = [];
+
+    for (const element of elements) {
+      const name = `${element.tagName.toLowerCase()} "${(element.getAttribute('aria-label') ?? element.textContent ?? '')
+        .replace(/\s+/g, ' ').trim().slice(0, 30)}"`;
+      let opacity = 1;
+
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        opacity *= Number(getComputedStyle(node).opacity);
+      }
+      if (element.getClientRects().length === 0) {
+        unsettled.push(`${name} has no box`);
+      } else if (opacity < 1) {
+        unsettled.push(`${name} is at opacity ${opacity.toFixed(2)}`);
+      } else if (running.some(target => target && (target.contains(element) || element.contains(target)))) {
+        unsettled.push(`${name} is still animated`);
+      }
+    }
+
+    return elements.length === 0 ? ['nothing to show yet'] : unsettled.slice(0, 5);
+  }), { message: `${what}: shown in full and still`, intervals: [100] }).toEqual([]);
+}
+
+/**
  * Fills the page's lead form as a visitor would (`fillForm()`).
  *
  * @param page The page.
@@ -508,7 +551,9 @@ export type WebsiteState = 'none' | 'form-errors' | 'form-sent' | 'booker-detail
 
 /**
  * What a test does before it measures, from the keyboard where a key reaches the state. A state that submits answers the
- * write on the page (`guardSite()`): nothing leaves the runner.
+ * write on the page (`guardSite()`): nothing leaves the runner. A state that opens something returns once what it opened
+ * has stopped moving (`settled()`), and waits for what the popup shows, never for where the focus lands: the keyboard
+ * check measures that.
  */
 export const WEBSITE_STATES: Record<WebsiteState, (page: Page) => Promise<void>> = {
   none: async() => {},
@@ -538,7 +583,12 @@ export const WEBSITE_STATES: Record<WebsiteState, (page: Page) => Promise<void>>
     await hydrated(page, 'button[aria-label="Open menu"]');
     await page.getByRole('button', { name: 'Open menu' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Main menu' })).toBeVisible();
+
+    const menu = page.getByRole('dialog', { name: 'Main menu' });
+
+    await expect(menu).toBeVisible();
+    // The items fade in one after another, and the script that fades them starts a frame or two after the dialog shows.
+    await settled(menu.getByRole('link').or(menu.getByRole('button')), 'the main menu\'s links and buttons');
   },
   'mega-menu': async(page) => {
     const trigger = page.locator('header button[data-trigger]').first();
@@ -546,10 +596,17 @@ export const WEBSITE_STATES: Record<WebsiteState, (page: Page) => Promise<void>>
     await trigger.focus();
     await page.keyboard.press('Enter');
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    // The menu fades in as a whole: its links are opaque once it has.
+    await settled(page.locator(`[id="${await trigger.getAttribute('aria-controls')}"]`).getByRole('link'), 'the links of the menu the trigger opened');
   },
   'ask-ai': async(page) => {
     await page.getByRole('button', { name: 'Ask AI' }).first().focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Ask AI' })).toBeVisible();
+
+    const panel = page.getByRole('dialog', { name: 'Ask AI' });
+
+    await expect(panel).toBeVisible();
+    // The panel holds one line of text at first; the question field arrives with the rest of its content.
+    await settled(panel.getByRole('textbox'), 'the Ask AI panel\'s question field');
   },
 };

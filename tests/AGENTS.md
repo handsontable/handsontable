@@ -2360,9 +2360,23 @@ comparator, the reports and the baseline holds; this section says what differs. 
   running finite animations ended (a paused one never ends, and holds still), and the DOM held still. A page
   that answers with a bot challenge, the wrong status, or a tab its query or hash should select that is not
   selected fails its test.
+- **A state returns only once what it opened has stopped moving.** A state of `WEBSITE_STATES` that opens something
+  (the mobile menu, the mega menu, the Ask AI panel) ends on `settled()`: each element its finished form shows has
+  a box, it and every ancestor are fully opaque, and no finite animation or transition runs on it, on an ancestor or
+  inside it. `settleWebsite()` cannot stand in. It asks once which animations run and waits for those, and the site
+  makes its fades by script, which can start one a frame or two after the popup opens (the mobile menu's items).
+  Asked in between, it finds none, and its wait for a still DOM passes at once, because opening a popup the page
+  already holds adds no element. axe then reads the items half faded, as a contrast failure the next run does not
+  find, and the findings ledger gets a row that resolves itself. "No animation runs" is also true before the first
+  one starts, so a state waits for a fact only the finished popup has: an item still at the opacity its fade starts
+  from is not opaque. A popup whose content arrives after it (the Ask AI panel holds one line of text at first)
+  names an element of that content. A state waits for what the popup shows, never for where the focus lands: the
+  keyboard check measures that, and a state that required it would turn a finding into a tooling failure. A new
+  state that opens something names its own elements and ends the same way.
 - **The width is the theme.** A finding's `theme` is `phone` (390 by 844) or `desktop` (1440 by 900); the site has
-  one color scheme. Reduced motion is on for the scan, so a color is never read half faded, and axe's "needs
-  review" on `scrollable-region-focusable` counts as a violation, as the website's own scan counts it.
+  one color scheme. Reduced motion is on for the scan, as in the website's own. It does not remove every fade, which
+  is why a state waits for what it opened (above). axe's "needs review" on `scrollable-region-focusable` counts as a
+  violation, as the website's own scan counts it.
 - **A pull request is red only for what it caused.** A pull request's run reads production, which changes apart
   from this repository, so the docs scan's drift rule applies with the website's audit (`lib/a11y-docs-drift.mjs`,
   `siteAudit(ledger, 'website')`): a new finding the latest website audit saw, or a grown one it counted at least as
