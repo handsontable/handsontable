@@ -2869,35 +2869,46 @@ that cannot be oversized is not known before a layout.
 
 Known limits: layout and paint of a band step, and of any change of a cell's content, still grow with the row
 count of the two tables that hold husks: a table section lays out and pre-paints all its rows when one
-changes. The husk cap follows from that. **The table below is void**: it was measured while a clone husk
-was an empty `tr`, a state the readers rejected (the row header rule above), so every number in it is lower
-than what the prototype costs with the row headers kept. Measured on 40,000 rows by 10 and by 50 columns, holds that start at
-row 0 and at row 20,000, minified bundle, headless Chromium, 10-row band steps, 30 steps per run after two
-warm-up steps, three runs per level (task time of the step plus two frames):
+changes. The husk cap follows from that. The table this section held
+before was measured while a clone husk was an empty `tr`, a state the readers rejected (the row header rule
+above). **That table is void**: its numbers were lower than what the prototype costs with the row headers
+kept (5,000 husks: step median 9.7 to 11.2 ms there, 14.6 to 16.8 ms here; release draw 12.6 to 14.1 ms
+there, 61 to 65 ms here). Measured again with the row headers kept, on 40,000 rows by 10 and by 50 columns,
+holds that start at row 0 and at row 20,000, minified bundle, headless Chromium, 10-row band steps, 30 steps
+per run after two warm-up steps, three runs per level (task time of the step plus two frames; each cell is the
+range over the four configurations):
 
-| husks | step median (ms) | 90th percentile | slowest step, median of runs | slowest step, all runs | release draw | RSS (MB) |
-|---|---|---|---|---|---|---|
-| develop | 4.7 to 5.9 | 5.0 to 6.4 | 6.4 to 14.7 | 6.7 to 18.2 | 5.5 to 6.9 | 224 to 289 |
-| 500 | 5.0 to 6.1 | 5.7 to 6.4 | 6.7 to 13.9 | 6.9 to 14.4 | 6.8 to 8.5 | 251 to 330 |
-| 1,000 | 5.5 to 6.3 | 6.5 to 6.8 | 7.6 to 15.3 | 7.9 to 21.8 | 7.5 to 8.7 | 278 to 370 |
-| 1,500 | 5.6 to 6.9 | 5.9 to 8.2 | 7.2 to 9.1 | 7.5 to 21.9 | 8.3 to 9.5 | 305 to 407 |
-| 2,000 | 6.2 to 7.3 | 7.6 to 12.4 | 7.7 to 23.8 | 8.4 to 28.1 | 8.3 to 9.8 | 318 to 413 |
-| 3,000 | 7.1 to 8.5 | 7.8 to 14.0 | 9.1 to 18.8 | 10.7 to 35.1 | 10.0 to 11.7 | 372 to 483 |
-| 4,000 | 8.4 to 9.5 | 9.5 to 12.1 | 10.1 to 29.4 | 17.4 to 32.3 | 9.1 to 12.4 | 403 to 522 |
-| 5,000 | 9.7 to 11.2 | 10.7 to 11.7 | 12.0 to 23.6 | 12.7 to 29.4 | 12.6 to 14.1 | 465 to 583 |
-| 7,500 | 13.4 to 14.8 | 14.9 to 16.5 | 16.3 to 36.1 | 20.7 to 38.7 | 16.1 to 16.9 | 535 to 724 |
-| 10,000 | 17.4 to 19.0 | 19.0 to 20.7 | 20.8 to 27.9 | 22.4 to 34.3 | 19.7 to 21.4 | 675 to 858 |
+| husks | step median (ms) | 90th percentile, median of runs | 90th percentile, worst run | slowest step, median of runs | slowest step, all runs | `setDataAtCell` | release draw | RSS (MB) |
+|---|---|---|---|---|---|---|---|---|
+| develop | 4.4 to 5.7 | 5.0 to 6.0 | 5.1 to 6.7 | 6.1 to 12.4 | 6.4 to 12.6 | 10.5 to 23.2 | 5.3 to 6.5 | 225 to 288 |
+| 500 | 5.0 to 6.2 | 6.3 to 6.6 | 6.4 to 7.3 | 6.7 to 13.9 | 7.0 to 14.3 | 17.6 to 23.6 | 12.4 to 14.0 | 257 to 335 |
+| 1,000 | 5.7 to 7.2 | 6.8 to 7.8 | 6.9 to 8.3 | 8.6 to 13.5 | 8.7 to 15.6 | 20.2 to 27.8 | 18.4 to 19.5 | 288 to 382 |
+| 1,500 | 6.7 to 8.0 | 7.4 to 8.5 | 7.5 to 10.3 | 8.2 to 9.3 | 8.3 to 16.6 | 30.0 to 41.0 | 23.0 to 26.0 | 322 to 417 |
+| 2,000 | 7.7 to 8.7 | 8.8 to 10.6 | 9.3 to 10.7 | 9.1 to 14.9 | 9.7 to 19.5 | 35.1 to 44.9 | 27.8 to 29.4 | 339 to 433 |
+| 3,000 | 9.7 to 11.4 | 10.6 to 12.2 | 11.2 to 12.3 | 11.6 to 21.8 | 12.3 to 23.2 | 39.2 to 55.2 | 38.4 to 42.0 | 410 to 518 |
+| 4,000 | 12.2 to 13.7 | 13.7 to 15.2 | 14.6 to 16.1 | 17.2 to 29.7 | 18.0 to 33.1 | 52.3 to 65.8 | 49.3 to 54.9 | 468 to 564 |
+| 5,000 | 14.6 to 16.8 | 17.4 to 19.5 | 20.1 to 20.5 | 23.0 to 37.6 | 23.9 to 44.3 | 59.9 to 75.4 | 61.1 to 64.8 | 535 to 670 |
+| 7,500 | 22.7 to 25.5 | 27.5 to 33.4 | 29.6 to 33.8 | 36.3 to 46.5 | 38.2 to 55.0 | 89.6 to 101.4 | 88.8 to 92.3 | 703 to 822 |
+| 10,000 | 31.1 to 34.7 | 33.8 to 50.3 | 36.0 to 54.7 | 46.3 to 77.7 | 47.1 to 88.8 | 115.7 to 128.0 | 117.7 to 123.3 | 858 to 990 |
 
-The median grows by about 1.0 to 1.1 ms per 1,000 husks up to 5,000 and by about 1.3 to 1.5 ms above. The 90th
-percentile stays at or below 8 ms on both grids and both depths up to 1,000 husks (1,500 misses with 8.2 ms on
-one grid) and at or below 16.7 ms up to 7,500; taken from the worst of the three runs it never stays below
-8 ms and stays below 16.7 ms up to 2,000. The slowest step is not a husk cost alone: develop itself has
-steps of 13 to 18 ms. During a hold each step creates new rows where develop recycles them, so a major
-garbage collection runs about once per 30 to 40 steps, and its pause grows with the node count (4.4 ms at
-2,000 husks, 9.8 ms at 5,000). By the slowest step of all runs only 500 stays below 16.7 ms, and no level,
-develop included, stays below 8 ms. `hot.render()` does not grow (4.7 to 7.0 ms at every level). Firefox and
-WebKit, measured once at 2,000 and 5,000 husks, show the draw script time grow from 5 to 9 ms on develop to 7
-to 9 ms and 9 to 12 ms; a step plus two frames stays on the same frame count as develop (15 ms and 31 ms).
+The median grows by about 2.1 to 2.4 ms per 1,000 husks up to 5,000 and by about 3.3 to 3.6 ms above. The 90th
+percentile stays at or below 8 ms on both grids and both depths up to 1,000 husks as the median of the runs,
+and only at 500 in the worst of the three runs (1,000 misses with 8.3 ms on one configuration). It stays at
+or below 16.7 ms up to 4,000 husks both ways. The slowest step is not a husk cost alone: develop itself has
+steps of 12 ms. By the slowest step of all runs 1,500 husks stay below 16.7 ms, and no level, develop
+included, stays below 8 ms. `hot.render()` does not grow (4.3 to 6.3 ms at every level). Two costs that are
+not a band step grow much faster than with empty clone husks: the draw that ends the hold (12 to 14 ms at
+500 husks, 28 to 29 ms at 2,000, 61 to 65 ms at 5,000, against 5 to 7 ms on develop) and one
+`setDataAtCell` (36 to 45 ms at 2,000, 60 to 75 ms at 5,000). Both equal the state before the clone husks
+were emptied (63 ms and 63 ms at 5,000 there), so they come with the kept row headers, not with a later
+change. Firefox and WebKit, measured once (wall time of a step plus two frames, so a multiple of the frame
+time): Firefox keeps develop's 15 to 16 ms at 500 and 2,000 husks and takes 24 to 31 ms at 5,000 (draw script
+time 6 to 8 ms on develop, 10 to 11 ms at 2,000, 19 to 24 ms at 5,000). WebKit keeps develop's 31 ms at 500
+(draw script time 11 to 12 ms against 6 to 7 ms), takes 43 to 53 ms at 2,000 (28 to 34 ms of draw script
+time) and 96 to 114 ms at 5,000 (65 to 76 ms). With empty clone husks WebKit's draw script time was 10 to
+12 ms at 5,000, so in WebKit the kept row headers cost about 11 ms of script time per 1,000 husks per band
+step; where that time goes is not measured yet. The cap of 500 is the only measured level that keeps
+develop's frame count in all three engines.
 
 The same harness on a static model (rows with one height and no cells, 10 columns) gives 0.31 ms per 1,000
 husks with one table and 0.60 ms with two, so the grid pays 0.4 to 0.5 ms per 1,000 husks more than the
@@ -2907,7 +2918,9 @@ rows) and the task time by about half, so it reduces the growth and does not rem
 implemented, because a row would move between two `tbody` elements when it becomes a husk.
 
 The draw that ends a hold removes the husks of both tables one row at a time, from the last one
-(`#removeHeldRows`). One `Range#deleteContents()` per run took 11 ms at 5,000 husks in Chromium and 181 to
+(`#removeHeldRows`). The numbers of this paragraph were measured with empty clone husks, so they are lower
+than now (the release draw column above); the order of the methods is not measured again. One
+`Range#deleteContents()` per run took 11 ms at 5,000 husks in Chromium and 181 to
 191 ms in WebKit; the loop takes 9 ms and 19 to 21 ms (Firefox 18 to 21 ms against 24 ms, the one engine where
 the loop is slower). `replaceChildren()` with the kept rows and a detached TBODY are faster in script (7 to
 8 ms) but take the band's rows out of the document, which blurs the focused cell. A prepend copies the held
