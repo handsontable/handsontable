@@ -279,6 +279,9 @@ export const EDITOR_INPUT_LABEL = `${EDITOR_NAMESPACE}labels.cellInput`;
 export const EDITOR_INPUT_LABEL_ROW_HEADER = `${EDITOR_NAMESPACE}labels.cellInputWithRowHeader`;
 export const EDITOR_CHOICE_AVAILABLE = `${EDITOR_NAMESPACE}announcement.choiceAvailable`;
 export const EDITOR_CHOICES_AVAILABLE = `${EDITOR_NAMESPACE}announcement.choicesAvailable`;
+export const EDITOR_MULTISELECT_LIST_LABEL = `${EDITOR_NAMESPACE}labels.multiSelectList`;
+export const EDITOR_MULTISELECT_SEARCH_LABEL = `${EDITOR_NAMESPACE}labels.multiSelectSearch`;
+export const EDITOR_MULTISELECT_SEARCH_PLACEHOLDER = `${EDITOR_NAMESPACE}placeholders.multiSelectSearch`;
 
 export const COMMENTS_NAMESPACE = 'Comments:';
 export const COMMENTS_EDITOR_LABEL = `${COMMENTS_NAMESPACE}labels.editor`;

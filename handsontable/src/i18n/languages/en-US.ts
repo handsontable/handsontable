@@ -248,6 +248,9 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: '[count] choice available: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] choices available. First: [first]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Select options',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Search options',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Search...',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Comment for [column], [row]',
 };
 

@@ -244,6 +244,9 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: '선택 항목 [count]개 사용 가능: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '선택 항목 [count]개 사용 가능. 첫 번째: [first]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: '옵션 선택',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '옵션 찾기',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '찾기...',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column], [row] 댓글',
 };
 
