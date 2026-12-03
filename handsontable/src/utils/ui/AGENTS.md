@@ -13,13 +13,15 @@ The data grid itself is out of scope. Nothing here renders cells.
 ## Rules for every module
 
 - **Factories, not classes with a lifecycle.** A factory takes an options object and returns a handle: `{ element, control, ...methods }`. The caller inserts `element` and keeps the handle. Type shapes: `controls/types.ts` (`ControlOptions`, `ControlHandle`).
-- **No global `document` or `window`.** Every factory takes `rootDocument` and builds its nodes there, so a grid in an iframe or a shadow root works.
+- **Every factory takes a `UiContext`** (`types.ts`): `rootDocument`, the owner's `eventManager`, the grid's `ariaTags`, and an optional `iconHost`. Build it once per owner from the instance. No factory reaches for the global `document` or `window`, so a grid in an iframe or a shadow root works.
 - **No HTML strings.** Build nodes with `createElement` or `buildTemplate()` (`helpers/dom/template.ts`). `innerHTML` is a Trusted Types sink.
 - **Text arrives translated.** A factory never reads a language constant. The caller passes `label`, `legend`, `placeholder`, and so on, already resolved through `hot.getTranslatedPhrase()`.
-- **Listeners go through the owner's `EventManager`.** A handle never calls `addEventListener` itself, so the owner's teardown removes everything.
+- **Listeners go through the context's `eventManager`.** A handle never calls `addEventListener` itself, so the owner's teardown removes everything. A handle with a `destroy()` removes its own listeners early through the function `EventManager#addEventListener()` returns.
+- **`ariaTags: false` keeps its meaning.** With it off, a factory writes no `role` and no ARIA state (the full list is on `UiContext#ariaTags`). Names stay: a visible `label` or `legend`, and the `aria-label` of a control with no visible text, as the sheets bar does today (`plugins/sheetsBar/ui/bar.ts`). Native semantics are not affected. A state that behavior depends on is never kept only in ARIA: a focusable disabled button keeps it in `data-ht-disabled`, and `aria-disabled` mirrors it while `ariaTags` is on.
 - **Every control has a name.** A field takes a required `label` and renders a real `label` element; `hideLabel` hides it visually and keeps it in the accessibility tree. A placeholder is never the name. An icon-only button takes the same required `label` as its accessible name.
-- **State lives in attributes, not in classes.** `disabled`, `aria-disabled`, `aria-expanded`, `aria-pressed`, `aria-checked`, `aria-invalid`, `aria-selected`. Styles select on the attribute. No `--disabled` or `--open` modifier class.
-- **One activation path.** A click, a tap, Enter, and Space all reach the same callback (`ButtonHandle#onActivate`, `ListViewOptions#onActivate`).
+- **State lives in attributes, not in classes.** `disabled`, `data-ht-disabled`, and the ARIA states above. Styles select on the attribute; a style that must hold with `ariaTags: false` selects on the native or `data-` attribute, not on the ARIA one. No `--disabled` or `--open` modifier class.
+- **One activation path.** A click, a tap, Enter, and Space all reach the same callback. On a `button` the browser turns all four into a `click` (`ButtonHandle#onActivate`). In a list the view handles the pointer, and the owner's Enter and Space shortcuts call `ListView#activate()`, which runs the same `ListViewOptions#onActivate`.
+- **One definition per value set.** `ButtonType` lives in `helpers/uiButton.ts`; `CheckedState` lives in `controls/types.ts` and the menu library re-exports it as `MenuItemCheckedState`. Do not declare either set again.
 - **No `:has()` in the styles** (`handsontable/no-has-selector`). Drive the style from an attribute the code sets.
 - **No direct imports from plugins.** The dependency points one way: plugins and editors import this layer.
 
@@ -28,7 +30,9 @@ The data grid itself is out of scope. Nothing here renders cells.
 The layer adds **no** second shortcut system and **no** second focus system.
 
 - Keys go through the host grid's shortcut manager. A popup that holds the keyboard names a shortcuts context (`PopupFocusOptions#shortcutsContextName`), and its owner registers the shortcuts there.
-- Focus goes through the focus scope manager. A popup with a focus layer registers one scope whose id is the popup's `id`. Whether that scope inherits the grid's shortcuts follows the rule in `handsontable/AGENTS.md`: a surface that covers the grid may set `fallbackShortcutsContextName: 'grid'`; a modal one must not.
+- Focus goes through the focus scope manager. A popup with a focus layer registers one scope whose id is the popup's `id`. Whether that scope inherits the grid's shortcuts follows the rule in `handsontable/AGENTS.md`: a surface that sits over the grid sets `PopupFocusOptions#fallbackShortcutsContextName` to `'grid'`, or undo, redo, and select all die while it is open (the `emptyDataState` defect); a modal one leaves it unset.
+- **Two core checks read the `htMenu` class, and a popup that takes the focus keeps it until they move.** The grid scope's `contains()` (`focusManager/scopes/grid.ts`) answers `false` for a target inside `.htMenu` and `true` for anything else in `rootPortalElement`, so a popup without the class would count as part of the grid scope and compete with its own. `updateScopesFocusVisibilityState()` (`focusManager/scopeManager.ts`) disarms the focus catchers only while the focus sits inside `.htMenu`. The popup layer's pull request moves both checks to a marker this layer owns, in the same change; until then a focusable popup passes `htMenu` in `PopupOptions#className`.
+- **The focus goes back only if nothing else took it.** On close, `PopupFocusOptions#returnFocus` runs only when the focus is still inside the popup or fell to the document body: a command that moved it to a real element (the comment editor's field, an input outside the grid) keeps it, as `returnFocusToGrid()` does for the menus today (`../menu/AGENTS.md`). `highlighted-cell` goes through the focus manager, which waits for an unrendered cell.
 - "Is the focus inside" is answered by `getDeepActiveElement()` and the scope manager, never by `document.activeElement`.
 - A listbox never takes the focus. The focus stays on its owner (an input, or the button of a list select), which names the current option through `aria-activedescendant`.
 
@@ -49,14 +53,16 @@ Dependencies between modules: `controls` and `list` depend on nothing here. `pop
 ### `controls/`
 
 - One button covers a text button, an icon button, and a button with both. `variant` reuses `ButtonType` from `helpers/uiButton.ts` and resolves through `resolveButtonType()`; do not declare the set again.
-- A disabled button has two models. The default uses the native `disabled` attribute. `keepFocusable` keeps the button in the Tab order and says it is disabled through `aria-disabled`; the activation callback does not run in either model.
+- A disabled button has two models. The default uses the native `disabled` attribute. `keepFocusable` keeps the button in the Tab order, keeps the state in `data-ht-disabled`, and mirrors it in `aria-disabled` while `ariaTags` is on; the activation callback does not run in either model.
 - A checkbox state is `boolean | 'mixed'`. `'mixed'` is the native `indeterminate` property.
 - A radio group is a `fieldset` with a `legend`. The inputs share one `name`, which is what makes the arrow keys move inside the group, so the name must be unique in the document for one grid instance.
 - Ids (`FieldOptions#id`, `RadioGroupOptions#name`) are the caller's job, and must be unique in the document for one grid instance. Get them from `createControlId(hot, prefix)` (`controls/ids.ts`).
-- Files: `button.ts` (`createButton`), `field.ts` (`createField`), `textInput.ts` (`createTextInput`, `createSearchInput`, `createTextarea`), `checkbox.ts` (`createCheckbox`), `radioGroup.ts` (`createRadioGroup`), and the helpers in `state.ts`.
-- **An icon needs the instance to follow the theme.** A control with an icon (a button with `icon`, the search input, the checkbox, the radio) takes `iconHost`, the Handsontable instance whose theme draws it. Without it the icon is the theme's plain glyph class, which ignores a custom icon mapping (`themes/engine/icons.ts`). Pass `iconHost: hot` from a plugin.
+- A checkbox is named by `label` or by `ariaLabel`, exactly one (`CheckboxName`), so a checkbox without a name does not type-check.
+- A radio group's `control` is its `fieldset`, which takes no focus; `focus()` moves it to the checked choice, or to the first one.
+- Files: `button.ts` (`createButton`), `field.ts` (`createField`), `textInput.ts` (`createTextInput`, `createSearchInput`, `createTextarea`), `checkbox.ts` (`createCheckbox`), `radioGroup.ts` (`createRadioGroup`), the helpers in `state.ts`, and `../context.ts` (`createUiContext(hot, eventManager)`, which builds the context from the instance).
+- **An icon needs the instance to follow the theme.** A control with an icon (a button with `icon`, the search input, the checkbox, the radio) reads `iconHost` from the context. Without it the icon is the theme's plain glyph class, which ignores a custom icon mapping (`themes/engine/icons.ts`). `createUiContext()` sets it to the instance.
 - **A button's label moves when it gains an icon.** A text button holds its text directly; with an icon the text sits in `.ht-button__label`. `setIcon()` on a text button moves the text into that element, so read the text through the button's `textContent`, never through its first child.
-- **`setInvalid(message)` owns `aria-invalid` and one `-error` element.** It adds the element's id to `aria-describedby` after the hint's and removes only its own id on `null`, so a description a caller added stays.
+- **`setInvalid(message)` owns one `-error` element and `aria-invalid`.** It adds the element's id to `aria-describedby` after the hint's and removes only its own id on `null`, so a description a caller added stays. The message and the description are written with `ariaTags` off too; `aria-invalid` is not.
 - **A radio group is disabled on the `fieldset`.** The inputs then match `:disabled` while their own `disabled` property stays `false`; style and test with `:disabled`.
 - **A checkbox reports `'mixed'` from the `indeterminate` property**, which the browser clears on a user's click; `getChecked()` then answers `true` or `false`.
 
@@ -64,24 +70,25 @@ Dependencies between modules: `controls` and `list` depend on nothing here. `pop
 
 Both variants take `SelectOptions` and return `SelectHandle`, so a caller moves from one to the other without a change. `onChange` runs for a choice the user made, never for `setValue()`.
 
-`nativeSelect.ts` (`createNativeSelect`) is built; the list variant is not. The native select takes the owner's `eventManager` for its one `change` listener. Both variants must pass `select/__tests__/selectContract.ts`: a variant's unit file calls `describeSelectContract()` with its factory and a way to choose an option as a user does.
+`nativeSelect.ts` (`createNativeSelect`) is built; the list variant is not. The native select adds its one `change` listener through the context's `eventManager`, and `destroy()` removes it with the element. Both variants must pass `select/__tests__/selectContract.ts`: a variant's unit file calls `describeSelectContract()` with its factory and a way to choose an option as a user does.
 
 ### `list/`
 
 - `ActiveItemModel` holds an index and no DOM. `-1` stands for no current item. Every move returns `true` when the current item changed. Whether a list wraps is an option: a menu wraps, a listbox does not.
 - A separator is drawn and is never reachable. A disabled menu item **is** reachable: it stays in the keyboard path and says it is disabled.
 - `ListView#render()` matches elements by `ListItem#key` and updates them in place, so a re-render keeps the focus on the item that had it. The key must be stable across renders; an index is not a key.
-- `Windowing` draws a range. `reveal(index)` reports the new range before the caller focuses the row, so the row exists when the focus moves.
+- `Windowing` draws a range. `reveal(index)` reports the new range and the row is drawn before it returns; the focus, or an owner's `aria-activedescendant`, is written after it, never before, or it names an element that is not in the DOM.
+- A windowed list reports its whole length: with `ListViewOptions#getSetSize` the view writes `aria-setsize` and `aria-posinset` on every drawn item (while `ariaTags` is on), so a screen reader counts the list, not the drawn part.
 
 ### `listbox/`
 
-`Listbox#getOptionId(index)` is the value of the owner's `aria-activedescendant`. `ComboboxConnection` writes the combobox role, `aria-expanded`, `aria-controls`, and `aria-activedescendant` on the owner. It moves no focus.
+`Listbox#getOptionId(index)` is the value of the owner's `aria-activedescendant`. While `ariaTags` is on, `ComboboxConnection` writes on the owner `role="combobox"`, `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls`, `aria-autocomplete` for an `input` owner (`list` for an editor that filters as the user types, as the autocomplete and dropdown editors write today), and `aria-activedescendant`, only after `Listbox#reveal()` has drawn the option. It moves no focus. The owner is a single-line `input` or a `button`: a `textarea` cannot carry the combobox role, which is why the list editors moved to an `input`.
 
 ### `popup/`
 
-- A popup renders into the grid's portal element, or into `PopupOptions#container` for a host that sets `uiContainer`.
+- A popup renders into the grid's portal element by default. `PopupOptions#container` takes another element: the `uiContainer` of a host that sets one, or `hot.rootElement` for a surface that renders inside the grid today (the editor lists and the multi-select list, which leave the grid through `position: fixed`). Moving a surface between the two changes its stacking, its DOM order, and the grid scope's answer, so a pull request keeps the container the surface has today.
 - `PopupOptions#profile` names a placement profile. Each surface gets its own profile, so the position a surface has today is kept. The profile and rule types are **not declared yet**: they arrive with the placement engine, which is extracted from the positioning code the menu and the editor list already have. Do not invent rule names ahead of it.
-- `close(reason)` passes the reason to `onClose`. With a focus layer, the focus returns to the opener, or to the highlighted cell for a popup opened from a cell.
+- `close(reason)` passes the reason to `onClose`. With a focus layer, the focus goes where `returnFocus` says (`opener` by default, `highlighted-cell` for a popup opened from a cell), under the rule above.
 
 ## Class names
 
@@ -96,7 +103,7 @@ New markup uses `ht-<block>__<element>--<modifier>`: lowercase, hyphens inside a
 | `ht-radio-group` | `ht-radio-group__legend` |
 | `ht-list` | `ht-list__item`, `ht-list__separator` |
 | `ht-listbox` | `ht-listbox__option` |
-| `ht-popup` | – |
+| `ht-popup` | – (plus `htMenu` on a focusable popup, see above) |
 
 A class name a customer may target today is public API. A surface that moves onto this layer keeps its old names working (legacy, no warning) through `className`, or documents the change as a step of the 20.0 migration guide in the same pull request. The CSS variables of a surface (`--ht-menu-*` and the others) keep their names.
 
@@ -106,7 +113,7 @@ A class name a customer may target today is public API. A surface that moves ont
 
 ## Tests and docs for a change here
 
-- A factory gets a Jest unit test (`*.unit.ts`) next to it for its DOM, its attributes, and its handle.
+- A factory gets a Jest unit test (`*.unit.ts`) in the `__tests__/` folder of its module, for its DOM, its attributes with `ariaTags` on and off, and its handle. Never beside the source file: the type build and the transpile exclude only `__tests__/` (`tsconfig.build-types.json`, `scripts/swc-transpile.mjs`), so a test there would be published in `tmp/`.
 - A surface that moves onto the layer proves its keyboard path and its accessible names in a Playwright spec (`tests/e2e/`), and follows the `handsontable-a11y` skill.
 - A Jasmine spec that reads the old nested-grid markup is migrated to Playwright in the same series, not patched.
 - A change a customer can see (markup, class names, focus order) adds its step to the 20.0 migration guide in the same pull request.

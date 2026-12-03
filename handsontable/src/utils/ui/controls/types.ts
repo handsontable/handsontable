@@ -1,16 +1,11 @@
-import type EventManager from '../../../eventManager';
 import type { ButtonType } from '../../../helpers/uiButton';
-import type { IconHost } from '../../../themes/engine/icons';
 import type { IconKey } from '../../../themes/types';
+import type { UiContext } from '../types';
 
 /**
  * The options every control factory accepts.
  */
-export interface ControlOptions {
-  /**
-   * The document to build the nodes in (`hot.rootDocument`).
-   */
-  rootDocument: Document;
+export interface ControlOptions extends UiContext {
   /**
    * Extra class names for the control element. Used for legacy names only.
    */
@@ -19,11 +14,6 @@ export interface ControlOptions {
    * The initial disabled state.
    */
   disabled?: boolean;
-  /**
-   * The Handsontable instance whose theme draws the control's icons. Without it an icon is the
-   * theme's plain glyph, which ignores a custom icon mapping.
-   */
-  iconHost?: IconHost;
 }
 
 /**
@@ -35,13 +25,19 @@ export interface ControlHandle<E extends HTMLElement, C extends HTMLElement = E>
    */
   element: E;
   /**
-   * The native control: the element that takes the focus and fires the events.
+   * The native control: the element that fires the events. For a group (a radio group) it is the
+   * element that holds the group's controls, and takes no focus itself; use `focus()`.
    */
   control: C;
   /**
    * Enables or disables the control.
    */
   setDisabled(disabled: boolean): void;
+  /**
+   * Moves the focus to the control. For a radio group, to the checked choice, or to the first one
+   * when none is checked.
+   */
+  focus(): void;
 }
 
 /**
@@ -66,7 +62,8 @@ export interface ButtonOptions extends ControlOptions {
    */
   iconPosition?: 'start' | 'end';
   /**
-   * Show the icon alone. The label is not rendered; it becomes the accessible name.
+   * Show the icon alone. The label is not rendered; it becomes the accessible name, written as
+   * `aria-label` whatever `ariaTags` says.
    */
   iconOnly?: boolean;
   /**
@@ -74,8 +71,9 @@ export interface ButtonOptions extends ControlOptions {
    */
   flipInRtl?: boolean;
   /**
-   * Keep the button in the Tab order while it is disabled. The button then says it is disabled
-   * through `aria-disabled` and does not use the native `disabled` attribute.
+   * Keep the button in the Tab order while it is disabled. The button does not use the native
+   * `disabled` attribute then: the state is kept in `data-ht-disabled`, and `aria-disabled`
+   * mirrors it while `ariaTags` is on.
    */
   keepFocusable?: boolean;
 }
@@ -93,28 +91,27 @@ export interface ButtonHandle extends ControlHandle<HTMLButtonElement> {
    */
   setIcon(icon: IconKey | null): void;
   /**
-   * Marks the button as the trigger of a popup. `null` removes the attribute.
+   * Marks the button as the trigger of a popup. `null` removes the attribute. Written only while
+   * `ariaTags` is on.
    */
   setExpanded(expanded: boolean | null): void;
   /**
-   * Marks the button as a toggle. `null` removes the attribute.
+   * Marks the button as a toggle. `null` removes the attribute. Written only while `ariaTags` is on.
    */
   setPressed(pressed: boolean | null): void;
   /**
-   * Runs the callback when the button is activated by any input method. A disabled button never
-   * runs it, in either disabled model.
+   * Runs the callback when the button is activated: a click, a tap, Enter, or Space. The browser
+   * turns each of them into a `click` on a `button`, so one listener, added through the context's
+   * event manager, covers every input method. A disabled button never runs it, in either disabled
+   * model.
    */
-  onActivate(eventManager: EventManager, callback: (event: MouseEvent) => void): void;
+  onActivate(callback: (event: Event) => void): void;
 }
 
 /**
  * The options of a field: the wrapper that gives a control its label, its hint, and its error text.
  */
-export interface FieldOptions {
-  /**
-   * The document to build the nodes in (`hot.rootDocument`).
-   */
-  rootDocument: Document;
+export interface FieldOptions extends Pick<UiContext, 'rootDocument' | 'ariaTags'> {
   /**
    * The control's id, unique in the document for one grid instance.
    */
@@ -135,21 +132,27 @@ export interface FieldOptions {
 }
 
 /**
- * The options of a text input and of a search input.
+ * The options of a textarea.
  */
-export interface TextInputOptions extends ControlOptions, Omit<FieldOptions, 'rootDocument'> {
-  /**
-   * The native input type, such as `text`, `date`, `time`, `datetime-local`, or `number`.
-   */
-  type?: string;
+export interface TextareaOptions extends ControlOptions, Omit<FieldOptions, 'rootDocument' | 'ariaTags'> {
   /**
    * The initial value.
    */
   value?: string;
   /**
-   * The placeholder text, already translated.
+   * The placeholder text, already translated. It is never the name: the field's label is.
    */
   placeholder?: string;
+}
+
+/**
+ * The options of a text input and of a search input.
+ */
+export interface TextInputOptions extends TextareaOptions {
+  /**
+   * The native input type, such as `text`, `date`, `time`, `datetime-local`, or `number`.
+   */
+  type?: string;
   /**
    * The browser autocomplete token. Defaults to `off`: the grid's own fields hold grid data.
    */
@@ -170,7 +173,8 @@ export interface TextControlHandle<C extends HTMLInputElement | HTMLTextAreaElem
    */
   setValue(value: string): void;
   /**
-   * Marks the value as invalid and attaches the message to the description. `null` clears it.
+   * Shows the message and adds it to the control's description; `null` removes both. The control
+   * is marked `aria-invalid` while `ariaTags` is on.
    */
   setInvalid(message: string | null): void;
 }
@@ -186,28 +190,28 @@ export type TextInputHandle = TextControlHandle<HTMLInputElement>;
 export type TextareaHandle = TextControlHandle<HTMLTextAreaElement>;
 
 /**
- * The state of a checkbox. `'mixed'` is the native `indeterminate` state.
+ * The state of a checkbox, and of a checkable menu item. `'mixed'` is the native `indeterminate`
+ * state of a checkbox and `aria-checked="mixed"` on a menu item. The menu library re-exports this
+ * type as `MenuItemCheckedState`; do not declare the set again.
  */
 export type CheckedState = boolean | 'mixed';
 
 /**
+ * How a checkbox is named: a visible label, or, for a checkbox with no room for one (a header
+ * checkbox), an `aria-label`. Exactly one of the two, so a checkbox without a name does not
+ * type-check.
+ */
+export type CheckboxName = { label: string; ariaLabel?: never } | { ariaLabel: string; label?: never };
+
+/**
  * The options of a checkbox.
  */
-export interface CheckboxOptions extends ControlOptions {
-  /**
-   * The visible label, already translated. It names the checkbox through the `label` element.
-   */
-  label?: string;
-  /**
-   * A name for a checkbox with no visible label (a header checkbox). Ignored when `label` is set,
-   * so a visible label is never overridden.
-   */
-  ariaLabel?: string;
+export type CheckboxOptions = ControlOptions & CheckboxName & {
   /**
    * The initial state.
    */
   checked?: CheckedState;
-}
+};
 
 /**
  * The handle of a checkbox.
@@ -222,7 +226,8 @@ export interface CheckboxHandle extends ControlHandle<HTMLLabelElement, HTMLInpu
    */
   setChecked(checked: CheckedState): void;
   /**
-   * Replaces the visible label.
+   * Replaces the visible label. A checkbox named by `ariaLabel` gets a visible label and loses the
+   * `aria-label`.
    */
   setLabel(label: string): void;
 }
@@ -269,7 +274,8 @@ export interface RadioGroupOptions extends ControlOptions {
 }
 
 /**
- * The handle of a radio group.
+ * The handle of a radio group. `control` is the `fieldset`; the focus goes to a choice through
+ * `focus()`.
  */
 export interface RadioGroupHandle extends ControlHandle<HTMLFieldSetElement> {
   /**

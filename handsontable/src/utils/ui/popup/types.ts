@@ -1,7 +1,23 @@
+import type { HotInstance } from '../../../core/types';
+import type { UiContext } from '../types';
+
 /**
  * Why a popup closed.
  */
 export type PopupCloseReason = 'escape' | 'outside' | 'command' | 'tab' | 'scroll' | 'api';
+
+/**
+ * Where the focus goes when a popup closes:
+ * - `opener`: the element that had the focus when the popup opened,
+ * - `highlighted-cell`: the grid's highlighted cell, through the focus manager, which waits for the
+ *   cell to be rendered when it is not,
+ * - a function: the owner moves the focus itself.
+ *
+ * Whatever is chosen runs only when the focus is still inside the popup or fell to the document
+ * body. A command that moved the focus to a real element (the comment editor's field, an input
+ * outside the grid) keeps it.
+ */
+export type PopupFocusReturn = 'opener' | 'highlighted-cell' | ((reason: PopupCloseReason) => void);
 
 /**
  * The focus layer of a popup: the part that takes the keyboard while the popup is open and gives
@@ -15,27 +31,39 @@ export interface PopupFocusOptions {
    */
   shortcutsContextName: string;
   /**
+   * The context the shortcut manager falls back to for a key the popup's context does not handle.
+   * A popup that sits over the grid (a menu, the filter panel) sets `'grid'`, so undo, redo, and
+   * select all keep working while it is open. A modal popup leaves it unset. Passed to
+   * `registerScope()` as is.
+   */
+  fallbackShortcutsContextName?: string;
+  /**
    * Moves the focus into the popup when it opens.
    */
   focusOnOpen(): void;
   /**
-   * Returns the element that gets the focus back when the popup closes. Defaults to the element
-   * that had the focus when the popup opened; for a popup opened from a cell, the grid's
-   * highlighted cell.
+   * Where the focus goes when the popup closes. Defaults to `opener`.
    */
-  getReturnFocusTarget?(): HTMLElement | null;
+  returnFocus?: PopupFocusReturn;
 }
 
 /**
  * The options of a popup.
  */
-export interface PopupOptions {
+export interface PopupOptions extends UiContext {
+  /**
+   * The grid the popup belongs to: its portal element is the default container, and its focus
+   * scope manager and shortcut manager run the focus layer.
+   */
+  hot: HotInstance;
   /**
    * A name unique in the grid. It is the id of the popup's focus scope.
    */
   id: string;
   /**
-   * Extra class names for the popup element. Used for legacy names only.
+   * Extra class names for the popup element. A popup that takes the focus keeps `htMenu` here
+   * until the two core checks that read that class move to a marker this layer owns (see
+   * `utils/ui/AGENTS.md`).
    */
   className?: string;
   /**
@@ -53,8 +81,9 @@ export interface PopupOptions {
    */
   profile: string;
   /**
-   * Another container for the popup, for a host that sets `uiContainer`. Defaults to the grid's
-   * portal element.
+   * The element the popup is appended to. Defaults to the grid's portal element. A host that sets
+   * `uiContainer` passes it here, and a surface that renders inside the grid today (the editor
+   * lists, in `hot.rootElement`) passes that element, so its stacking and DOM order stay as they are.
    */
   container?: HTMLElement;
   /**
@@ -80,7 +109,8 @@ export interface Popup {
    */
   open(): void;
   /**
-   * Hides the popup. With a focus layer, the focus returns to the opener.
+   * Hides the popup. With a focus layer, the focus goes where `returnFocus` says, but only when it
+   * is still inside the popup or fell to the document body.
    */
   close(reason?: PopupCloseReason): void;
   /**
