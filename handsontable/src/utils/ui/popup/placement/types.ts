@@ -1,0 +1,84 @@
+/**
+ * A box in viewport coordinates.
+ */
+export interface PlacementRect {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * The viewport a placement measures against. `inner*` count the scrollbars, `client*` leave them out.
+ */
+export interface PlacementViewport {
+  innerWidth: number;
+  innerHeight: number;
+  clientWidth: number;
+  clientHeight: number;
+}
+
+/**
+ * The window's scroll offset. In an RTL document `x` is 0 at rest and negative once the window
+ * scrolls toward the inline end.
+ */
+export interface PlacementScroll {
+  x: number;
+  y: number;
+}
+
+/**
+ * The text direction of a box.
+ */
+export type PlacementDirection = 'ltr' | 'rtl';
+
+/**
+ * The point a page-absolute popup is placed against, as its owner hands it over: viewport
+ * coordinates, and the size of the anchor the point stands for. The menus read these values the way
+ * `Cursor` reads a literal: the coordinates are truncated to whole pixels first.
+ */
+export interface PlacementCursor {
+  top: number;
+  left: number;
+  /**
+   * The width the fit test adds to the room the popup needs on the inline end, and the width a
+   * submenu moves past.
+   */
+  width?: number;
+  /**
+   * The height a submenu flipped above its parent row lines its bottom up with.
+   */
+  height?: number;
+}
+
+/**
+ * The offsets a menu owner sets on the positioner, in pixels. `left` is subtracted from the room on
+ * the inline start only when the menu is placed there; the fit test does not read it.
+ */
+export interface PlacementOffsets {
+  above: number;
+  below: number;
+  left: number;
+  right: number;
+}
+
+/**
+ * The insets of a parent menu that a submenu is moved by: the top padding and border of the parent
+ * menu's `.ht_master`, and the inline borders of its `.htCore`.
+ */
+export interface ParentMenuInsets {
+  paddingTop: number;
+  borderTop: number;
+  borderLeft: number;
+  borderRight: number;
+}
+
+/**
+ * Where a page-absolute popup is written: `top` and `left` in page coordinates (the viewport
+ * coordinate plus the window's scroll offset), as `position: absolute` in the initial containing
+ * block reads them.
+ */
+export interface PageAbsolutePosition {
+  top: number;
+  left: number;
+}
