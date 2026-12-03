@@ -560,6 +560,12 @@ export class MultiSelectEditor extends BaseEditor {
 
     this.dropdownController!.updateDimensions(this.#getAvailableSpace(), !noResultsAppeared);
     this.refreshDimensions(noResultsAppeared);
+
+    // A cell that is no longer rendered closes the editor above, and its result describes a closed list.
+    if (!this.isOpened()) {
+      return;
+    }
+
     this.#announceFilteredList(previousItemTexts, itemTexts, showedNoResults, showsNoResults);
   }
 
