@@ -148,6 +148,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: '已勾選',
   [C.CHECKBOX_UNCHECKED]: '未勾選',
 
+  [C.DIALOG_LABEL]: '對話方塊',
+  [C.DIALOG_ALERT_TITLE]: '提示',
+  [C.DIALOG_CONFIRM_TITLE]: '確認',
   [C.LOADING_TITLE]: '載入中...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: '關閉',
 

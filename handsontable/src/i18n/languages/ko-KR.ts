@@ -148,6 +148,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: '선택됨',
   [C.CHECKBOX_UNCHECKED]: '선택 안 됨',
 
+  [C.DIALOG_LABEL]: '대화 상자',
+  [C.DIALOG_ALERT_TITLE]: '알림',
+  [C.DIALOG_CONFIRM_TITLE]: '확인',
   [C.LOADING_TITLE]: '로딩 중...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: '닫기',
 

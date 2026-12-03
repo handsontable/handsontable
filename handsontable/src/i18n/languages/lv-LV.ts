@@ -148,6 +148,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Atzīmēts',
   [C.CHECKBOX_UNCHECKED]: 'Nav atzīmēts',
 
+  [C.DIALOG_LABEL]: 'Dialoglodziņš',
+  [C.DIALOG_ALERT_TITLE]: 'Brīdinājums',
+  [C.DIALOG_CONFIRM_TITLE]: 'Apstiprinājums',
   [C.LOADING_TITLE]: 'Ielādē...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Aizvērt',
 

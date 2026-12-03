@@ -151,6 +151,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'チェック済み',
   [C.CHECKBOX_UNCHECKED]: '未チェック',
 
+  [C.DIALOG_LABEL]: 'ダイアログ',
+  [C.DIALOG_ALERT_TITLE]: '警告',
+  [C.DIALOG_CONFIRM_TITLE]: '確認',
   [C.LOADING_TITLE]: '読み込み中...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: '閉じる',
 

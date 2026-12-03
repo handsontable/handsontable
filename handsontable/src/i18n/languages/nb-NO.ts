@@ -151,6 +151,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Avmerket',
   [C.CHECKBOX_UNCHECKED]: 'Ikke avmerket',
 
+  [C.DIALOG_LABEL]: 'Dialogboks',
+  [C.DIALOG_ALERT_TITLE]: 'Varsel',
+  [C.DIALOG_CONFIRM_TITLE]: 'Bekreftelse',
   [C.LOADING_TITLE]: 'Laster...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Lukk',
 

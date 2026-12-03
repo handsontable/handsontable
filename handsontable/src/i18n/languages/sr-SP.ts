@@ -156,6 +156,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Označeno',
   [C.CHECKBOX_UNCHECKED]: 'Nije označeno',
 
+  [C.DIALOG_LABEL]: 'Dijalog',
+  [C.DIALOG_ALERT_TITLE]: 'Upozorenje',
+  [C.DIALOG_CONFIRM_TITLE]: 'Potvrda',
   [C.LOADING_TITLE]: 'Učitavanje...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Zatvori',
 

@@ -149,6 +149,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'چک شده',
   [C.CHECKBOX_UNCHECKED]: 'چک نشده',
 
+  [C.DIALOG_LABEL]: 'کادر گفتگو',
+  [C.DIALOG_ALERT_TITLE]: 'هشدار',
+  [C.DIALOG_CONFIRM_TITLE]: 'تأیید',
   [C.LOADING_TITLE]: 'در حال بارگذاری...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'بستن',
 

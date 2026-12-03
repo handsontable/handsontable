@@ -155,6 +155,11 @@ export const CHECKBOX_CHECKED = `${CHECKBOX_RENDERER_NAMESPACE}checked`;
 export const CHECKBOX_UNCHECKED = `${CHECKBOX_RENDERER_NAMESPACE}unchecked`;
 export const CHECKBOX_HEADER_CHECK_ALL = `${CHECKBOX_RENDERER_NAMESPACE}headerCheckAll`;
 
+export const DIALOG_NAMESPACE = 'Dialog:';
+export const DIALOG_LABEL = `${DIALOG_NAMESPACE}labels.dialog`;
+export const DIALOG_ALERT_TITLE = `${DIALOG_NAMESPACE}titles.alert`;
+export const DIALOG_CONFIRM_TITLE = `${DIALOG_NAMESPACE}titles.confirm`;
+
 export const LOADING_NAMESPACE = 'Loading:';
 export const LOADING_TITLE = `${LOADING_NAMESPACE}title`;
 

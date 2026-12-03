@@ -151,6 +151,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Aangevinkt',
   [C.CHECKBOX_UNCHECKED]: 'Uitgevinkt',
 
+  [C.DIALOG_LABEL]: 'Dialoogvenster',
+  [C.DIALOG_ALERT_TITLE]: 'Melding',
+  [C.DIALOG_CONFIRM_TITLE]: 'Bevestiging',
   [C.LOADING_TITLE]: 'Laden...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Sluiten',
 
