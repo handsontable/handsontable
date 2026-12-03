@@ -170,6 +170,73 @@ describe('FreezeBar', () => {
     expect(container.querySelectorAll('.ht-freeze-bar').length).toBe(0);
   });
 
+  describe('a wheel over a bar', () => {
+    const wheelOverBar = (deltas) => {
+      const bar = container.querySelector('.ht-freeze-bar');
+      const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...deltas });
+
+      bar.dispatchEvent(event);
+
+      return event;
+    };
+
+    it('should scroll the rows of the grid and tell the view that the grid made the scroll', () => {
+      createGrid({ fixedColumnsStart: 2 });
+      hot.rootElement.style.overflow = 'hidden';
+      hot.render();
+
+      const { holder } = hot.view._wt.wtTable;
+      const scrollTopAtNote = [];
+
+      jest.spyOn(hot.view, 'noteOwnVerticalScroll').mockImplementation(() => scrollTopAtNote.push(holder.scrollTop));
+
+      const event = wheelOverBar({ deltaY: 40 });
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(holder.scrollTop).toBe(40);
+      expect(scrollTopAtNote).toEqual([40]);
+
+      wheelOverBar({ deltaY: 2, deltaMode: 1 });
+
+      expect(scrollTopAtNote).toEqual([40, 72]);
+    });
+
+    it('should not report a vertical scroll for a wheel that scrolls the columns only', () => {
+      createGrid({ fixedColumnsStart: 2 });
+      hot.rootElement.style.overflow = 'hidden';
+      hot.render();
+
+      const { holder } = hot.view._wt.wtTable;
+      const noteOwnVerticalScroll = jest.spyOn(hot.view, 'noteOwnVerticalScroll');
+      const event = wheelOverBar({ deltaX: 30 });
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(holder.scrollLeft).toBe(30);
+      expect(noteOwnVerticalScroll).not.toHaveBeenCalled();
+    });
+
+    it('should leave the wheel to the page, and report nothing, when the root element does not clip the grid', () => {
+      createGrid({ fixedColumnsStart: 2 });
+      hot.render();
+
+      const { holder } = hot.view._wt.wtTable;
+      const { getComputedStyle } = hot.rootWindow;
+      const computedStyle = jest.spyOn(hot.rootWindow, 'getComputedStyle').mockImplementation((element, ...rest) => (
+        element === hot.rootElement
+          ? { overflowX: 'visible', overflowY: 'visible' }
+          : getComputedStyle.call(hot.rootWindow, element, ...rest)
+      ));
+      const noteOwnVerticalScroll = jest.spyOn(hot.view, 'noteOwnVerticalScroll');
+      const event = wheelOverBar({ deltaY: 40 });
+
+      computedStyle.mockRestore();
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(holder.scrollTop).toBe(0);
+      expect(noteOwnVerticalScroll).not.toHaveBeenCalled();
+    });
+  });
+
   it('should expose a separator with the value of the count', () => {
     createGrid({ fixedColumnsStart: 2 });
     hot.render();

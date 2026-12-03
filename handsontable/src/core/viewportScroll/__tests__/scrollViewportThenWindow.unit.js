@@ -24,6 +24,7 @@ function createGrid({ scrolls }) {
   const hot = {
     rootContainer: container,
     view: {
+      noteOwnVerticalScroll: jest.fn(),
       _wt: {
         wtOverlays: {
           topOverlay: { getScrollPosition: () => viewportOffset.top },
@@ -182,5 +183,43 @@ describe('scrollViewportThenWindow', () => {
     grid.fireAfterScroll();
 
     expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('reports its window scroll to the view as a scroll the grid made itself', () => {
+    grid = createGrid({ scrolls: true });
+
+    const { noteOwnVerticalScroll } = grid.hot.view;
+
+    scrollViewportThenWindow(grid.hot, { row: 5 }, () => grid.cell);
+
+    expect(noteOwnVerticalScroll).not.toHaveBeenCalled();
+
+    grid.fireAfterScroll();
+
+    expect(noteOwnVerticalScroll).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports the window scroll after it ran, also when no viewport scroll was needed', async() => {
+    grid = createGrid({ scrolls: false });
+
+    const { noteOwnVerticalScroll } = grid.hot.view;
+    const scrollTopAtNote = [];
+
+    noteOwnVerticalScroll.mockImplementation(() => scrollTopAtNote.push(grid.holder.scrollTop));
+    scrollViewportThenWindow(grid.hot, { row: 5 }, () => grid.cell);
+
+    expect(noteOwnVerticalScroll).not.toHaveBeenCalled();
+
+    await Promise.resolve();
+
+    expect(scrollTopAtNote).toEqual([30]);
+  });
+
+  it('reports nothing when no window target is given', () => {
+    grid = createGrid({ scrolls: true });
+
+    scrollViewportThenWindow(grid.hot, { row: 5 });
+
+    expect(grid.hot.view.noteOwnVerticalScroll).not.toHaveBeenCalled();
   });
 });

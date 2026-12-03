@@ -583,11 +583,13 @@ export class HandsontableAdapter {
 
   /**
    * Returns what the reference drag's edge auto-scroller scrolls, per axis: the element that owns the
-   * axis, or a stand-in for the window's viewport when the window owns it. With one owner for both
-   * axes that owner is returned; with a pixel `width` and no `height` the window scrolls the rows and
-   * the holder the columns, so the target takes its vertical members from the viewport and its
-   * horizontal ones from the holder. The holder alone spans every row there, so a pointer below the
-   * window still sat inside it and the page never scrolled.
+   * axis, or a stand-in for the window's viewport when the window owns it. With a pixel
+   * `width` and no `height` the window scrolls the rows and the holder the columns, so the target
+   * takes its vertical members from the viewport and its horizontal ones from the holder. The holder
+   * alone spans every row there, so a pointer below the window still sat inside it and the page never
+   * scrolled. The target is never a bare element: every write of `scrollTop` also tells the view that
+   * the grid made it (`TableView#noteOwnVerticalScroll()`), or the engine would read the auto-scroll
+   * as a scroll no input explains and hold the rows that leave the viewport.
    *
    * @returns {AutoScrollTarget | null}
    */
@@ -603,9 +605,11 @@ export class HandsontableAdapter {
       return vertical ?? horizontal;
     }
 
-    if (vertical === horizontal) {
+    if (vertical === horizontal && !isHTMLElement(verticalOwner)) {
       return vertical;
     }
+
+    const view = this.#hot.view;
 
     return {
       getBoundingClientRect: () => {
@@ -630,6 +634,7 @@ export class HandsontableAdapter {
       },
       set scrollTop(value: number) {
         vertical.scrollTop = value;
+        view.noteOwnVerticalScroll();
       },
       get clientLeft() {
         return horizontal.clientLeft;
@@ -663,6 +668,8 @@ export class HandsontableAdapter {
       return null;
     }
 
+    const view = this.#hot.view;
+
     return {
       getBoundingClientRect: () => ({ left: 0, top: 0, right: viewport.clientWidth, bottom: viewport.clientHeight }),
       get scrollLeft() {
@@ -676,6 +683,7 @@ export class HandsontableAdapter {
       },
       set scrollTop(value: number) {
         scroller.scrollTop = value;
+        view?.noteOwnVerticalScroll();
       },
       clientLeft: 0,
       clientTop: 0,

@@ -575,6 +575,7 @@ export class FreezeBar extends BasePlugin {
 
     if (scrollsY) {
       holder.scrollTop += event.deltaY * unit;
+      this.hot.view.noteOwnVerticalScroll();
     }
 
     if (scrollsX) {
