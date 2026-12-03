@@ -532,12 +532,15 @@ export class MultiSelectEditor extends BaseEditor {
     const showsNoResults = itemTexts.length === 0 && query !== '';
 
     this.dropdownController!.setNoResultsVisibility(showsNoResults);
-    // Height-only: `updateDimensions(..., true)` keeps the vertical flip sticky. The horizontal side
-    // chosen on open or scroll stays as the filtered list narrows or widens, except when the "no results"
-    // text appears: it can make the container wider than the list it replaces, so the side is decided
-    // again there, or the text runs past the viewport's inline end.
-    this.dropdownController!.updateDimensions(this.#getAvailableSpace(), true);
-    this.refreshDimensions(showsNoResults && !showedNoResults);
+
+    // The sides chosen on open or scroll stay as the filtered list narrows or widens, so the list does
+    // not jump while the user types. The "no results" text is the exception: it can make the container
+    // taller (an empty source opens with the search field alone) and wider than the list it replaces,
+    // so both flips are decided again when it appears, or the text runs past the viewport.
+    const noResultsAppeared = showsNoResults && !showedNoResults;
+
+    this.dropdownController!.updateDimensions(this.#getAvailableSpace(), !noResultsAppeared);
+    this.refreshDimensions(noResultsAppeared);
     this.#announceFilteredList(previousItemTexts, itemTexts, showedNoResults, showsNoResults);
   }
 

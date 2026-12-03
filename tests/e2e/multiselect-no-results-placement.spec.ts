@@ -62,6 +62,61 @@ test.describe('multiselect "no results" placement', { tag: THEMES_TAG }, () => {
     expect(placed.dropdown.bottom).toBeLessThanOrEqual(placed.viewportHeight);
   });
 
+  test('flips above the cell when the "no results" text appears in an open editor', async({ page }) => {
+    const row = 8;
+    const viewport = page.viewportSize();
+
+    if (!viewport) {
+      throw new Error('the project sets no viewport');
+    }
+
+    // An empty source opens with the search field alone, so the text is what makes the list taller.
+    const settings = {
+      height: 'auto',
+      data: Array.from({ length: row + 1 }, () => [[], 'B', []]),
+      columns: [
+        { type: 'multiselect', source: [] },
+        {},
+        { type: 'multiselect', source: [] },
+      ],
+    };
+
+    await grid.rebuild(settings);
+
+    // Measured with room below: the list as tall as it is with the text shown.
+    await grid.openEditorAt(row, 0);
+    await grid.searchForNothing('zzz');
+
+    const roomy = await grid.noResultsGeometry(row, 0);
+    const listHeight = roomy.dropdown.bottom - roomy.dropdown.top;
+
+    await page.keyboard.press('Escape');
+    await expect(grid.dropdown).toBeHidden();
+
+    // Below the cell, room for the search field alone, and half the text short of the list with it.
+    await page.setViewportSize({
+      width: viewport.width,
+      height: Math.floor(roomy.cell.bottom + listHeight - (roomy.noResultsHeight / 2)),
+    });
+
+    await grid.openEditorAt(row, 0);
+    await expect(grid.noResults()).toBeHidden();
+
+    const opened = await grid.noResultsGeometry(row, 0);
+
+    // The precondition: the editor opened below the cell, so only the text can make it flip.
+    expect(opened.dropdown.top).toBeGreaterThanOrEqual(opened.cell.bottom - 1);
+
+    await grid.searchForNothing('z');
+
+    const placed = await grid.noResultsGeometry(row, 0);
+
+    expect(placed.cell.top).toBeGreaterThan((placed.viewportHeight - placed.cell.bottom) +
+      (placed.cell.bottom - placed.cell.top));
+    expect(placed.dropdown.top).toBeGreaterThanOrEqual(0);
+    expect(placed.dropdown.bottom).toBeLessThanOrEqual(placed.viewportHeight);
+  });
+
   test('flips toward the inline start when the "no results" text makes the list too wide', async({ page }) => {
     const col = 2;
     const longPhrase = 'Nothing in this list matches the text you typed so far';
