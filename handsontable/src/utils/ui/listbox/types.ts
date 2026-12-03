@@ -1,10 +1,11 @@
 import type { ActiveItemModel, ListItem } from '../list/types';
 import type { Popup } from '../popup/types';
+import type { UiContext } from '../types';
 
 /**
- * One option of a listbox.
+ * One option of a listbox. A listbox has no separators, so `kind` is not part of it.
  */
-export interface ListboxOption extends ListItem {
+export interface ListboxOption extends Omit<ListItem, 'kind'> {
   /**
    * The visible text. It is also the accessible name of the option.
    */
@@ -23,7 +24,7 @@ export interface ListboxOption extends ListItem {
 /**
  * The options of a listbox.
  */
-export interface ListboxOptions {
+export interface ListboxOptions extends UiContext {
   /**
    * The id of the list element, unique in the document for one grid instance. The ids of the
    * options derive from it.
@@ -38,7 +39,8 @@ export interface ListboxOptions {
    */
   getOptions(): ListboxOption[];
   /**
-   * The number of options shown before the list scrolls.
+   * The number of options shown before the list scrolls. A longer list is windowed, and every
+   * drawn option carries `aria-setsize` and `aria-posinset` while `ariaTags` is on.
    */
   visibleRows?: number;
   /**
@@ -68,6 +70,11 @@ export interface Listbox {
    */
   render(): void;
   /**
+   * Draws the option when the list is windowed and scrolls it into view. Call it before pointing
+   * the owner's `aria-activedescendant` at the option.
+   */
+  reveal(index: number): void;
+  /**
    * Returns the id of the option's element, for `aria-activedescendant`.
    */
   getOptionId(index: number): string;
@@ -80,11 +87,12 @@ export interface Listbox {
 /**
  * The parts a combobox is wired from.
  */
-export interface ComboboxOptions {
+export interface ComboboxOptions extends Pick<UiContext, 'eventManager' | 'ariaTags'> {
   /**
-   * The element that keeps the focus: the editor's field, or the button of a list select.
+   * The element that keeps the focus: a single-line `input` (an editor's field), or the `button`
+   * of a list select. A `textarea` cannot carry the combobox role.
    */
-  owner: HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement;
+  owner: HTMLInputElement | HTMLButtonElement;
   /**
    * The list of options.
    */
@@ -93,11 +101,18 @@ export interface ComboboxOptions {
    * The popup that shows the list.
    */
   popup: Popup;
+  /**
+   * How typing in an `input` owner filters the list, written as `aria-autocomplete`. `list` for
+   * an editor that filters its options as the user types. Ignored for a `button` owner.
+   */
+  autocomplete?: 'list' | 'none';
 }
 
 /**
- * The wiring between a combobox owner and its listbox: the combobox role, the expanded state, the
- * controlled list, and the current option. It moves no focus.
+ * The wiring between a combobox owner and its listbox. While `ariaTags` is on it writes, on the
+ * owner, `role="combobox"`, `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls`,
+ * `aria-autocomplete` for an `input` owner, and `aria-activedescendant` (only after the option is
+ * drawn: `Listbox#reveal()` first). With `ariaTags` off it writes none of them. It moves no focus.
  */
 export interface ComboboxConnection {
   /**

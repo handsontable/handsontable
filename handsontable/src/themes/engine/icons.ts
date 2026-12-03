@@ -16,7 +16,10 @@ export interface IconOptions {
   className?: string;
 }
 
-type IconHost = Pick<HotInstance, 'rootDocument' | 'themeManager'>;
+/**
+ * What `createIcon()` needs from a Handsontable instance.
+ */
+export type IconHost = Pick<HotInstance, 'rootDocument' | 'themeManager'>;
 
 /**
  * Nested Handsontable instances that draw their icons with another instance's theme, keyed by

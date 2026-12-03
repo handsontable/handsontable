@@ -21,7 +21,7 @@ export interface SelectOption {
 /**
  * The options of a select. Both variants take the same options.
  */
-export interface SelectOptions extends ControlOptions, Omit<FieldOptions, 'rootDocument' | 'hint'> {
+export interface SelectOptions extends ControlOptions, Omit<FieldOptions, 'rootDocument' | 'ariaTags' | 'hint'> {
   /**
    * The choices.
    */
@@ -55,9 +55,13 @@ export interface SelectHandle<C extends HTMLSelectElement | HTMLButtonElement = 
   setOptions(options: SelectOption[]): void;
   /**
    * Runs the callback when the user chooses another option. Setting the value from code does not
-   * run it.
+   * run it. The listener goes through the context's event manager.
    */
   onChange(callback: (value: string) => void): void;
+  /**
+   * Removes the listeners, the element, and, for the list variant, its popup and listbox.
+   */
+  destroy(): void;
 }
 
 /**

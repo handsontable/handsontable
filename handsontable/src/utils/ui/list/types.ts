@@ -1,4 +1,4 @@
-import type EventManager from '../../../eventManager';
+import type { UiContext } from '../types';
 
 /**
  * One item of a list.
@@ -90,17 +90,10 @@ export interface ActiveItemModel {
 /**
  * The options of a list view.
  */
-export interface ListViewOptions<T extends ListItem> {
+export interface ListViewOptions<T extends ListItem> extends UiContext {
   /**
-   * The document to build the nodes in (`hot.rootDocument`).
-   */
-  rootDocument: Document;
-  /**
-   * The event manager of the owner. The view adds one delegated listener per event type to it.
-   */
-  eventManager: EventManager;
-  /**
-   * The role of the list element. Omit it for a plain list of native controls.
+   * The role of the list element. Omit it for a plain list of native controls. Written only while
+   * `ariaTags` is on.
    */
   role?: 'menu' | 'listbox';
   /**
@@ -112,13 +105,20 @@ export interface ListViewOptions<T extends ListItem> {
    */
   getItems(): T[];
   /**
+   * Returns the number of items in the whole list when only a range of it is drawn (windowing).
+   * The view then writes `aria-setsize` and `aria-posinset` on every drawn item, while `ariaTags`
+   * is on, so a screen reader counts the whole list and not the drawn part.
+   */
+  getSetSize?(): number;
+  /**
    * Fills one `li`. Called for a new element, and again when its item changed. The view owns the
    * element; the callback owns its content and its attributes.
    */
   renderItem(element: HTMLLIElement, item: T, index: number): void;
   /**
-   * Called when an item is activated by a click or a tap. The owner's keyboard handler calls the
-   * same code for Enter and Space, so every input method takes one path.
+   * Called when an item is activated. A click or a tap reaches it through the view's own
+   * delegated listener; Enter and Space reach it through `ListView#activate()`, which the owner's
+   * shortcuts call. Every input method therefore runs this one callback.
    */
   onActivate?(index: number, event: Event): void;
   /**
@@ -139,6 +139,11 @@ export interface ListView {
    * Reconciles the DOM with the items. Elements are matched by key and updated in place.
    */
   render(): void;
+  /**
+   * Activates the item: runs `onActivate` the way a click does. The owner's Enter and Space
+   * shortcuts call it.
+   */
+  activate(index: number, event: Event): void;
   /**
    * Returns the element of the item, or `null` when the item is not drawn.
    */
@@ -174,9 +179,9 @@ export interface WindowingRange {
 /**
  * The options of the windowing of a long list.
  */
-export interface WindowingOptions {
+export interface WindowingOptions extends Pick<UiContext, 'eventManager'> {
   /**
-   * The scrolling element.
+   * The scrolling element. Its `scroll` listener goes through the event manager.
    */
   scroller: HTMLElement;
   /**
@@ -206,7 +211,9 @@ export interface Windowing {
    */
   getRange(): WindowingRange;
   /**
-   * Scrolls so the row is visible, and reports the new range before the caller focuses the row.
+   * Scrolls so the row is visible, and reports the new range so the row is drawn before the call
+   * returns. Anything that points at the row (the focus, or an owner's `aria-activedescendant`)
+   * is written after `reveal()`, never before, or it names an element that is not in the DOM.
    */
   reveal(index: number): void;
   /**
