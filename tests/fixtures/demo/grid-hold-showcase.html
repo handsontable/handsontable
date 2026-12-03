@@ -7,39 +7,65 @@
   <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
   <script>
     const htParams = new URLSearchParams(location.search);
+    const HT_STORAGE_KEY = 'ht-hold-showcase';
+    const HT_STORED_SETTINGS = ['theme', 'scheme', 'rows', 'formulas', 'chain', 'headers'];
 
-    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
-    if (!window.htTheme) {
-      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    window.htReadSettings = () => {
+      try {
+        const stored = JSON.parse(localStorage.getItem(HT_STORAGE_KEY) ?? '{}');
+
+        return stored && typeof stored === 'object' ? stored : {};
+      } catch (error) {
+        return {};
+      }
+    };
+    window.htWriteSettings = (changes) => {
+      localStorage.setItem(HT_STORAGE_KEY, JSON.stringify({ ...window.htReadSettings(), ...changes }));
+    };
+
+    /**
+     * A link from before the settings moved to local storage carries them in the query. Take them over
+     * once and drop them from the address, so the address and the stored settings cannot disagree.
+     */
+    if (HT_STORED_SETTINGS.some(name => htParams.has(name))) {
+      const fromQuery = {};
+
+      HT_STORED_SETTINGS.forEach((name) => {
+        if (htParams.has(name)) {
+          fromQuery[name] = htParams.get(name);
+          htParams.delete(name);
+        }
+      });
+      window.htWriteSettings(fromQuery);
+      history.replaceState(null, '', location.pathname + (htParams.size ? `?${htParams}` : ''));
     }
+
+    const htStored = window.htReadSettings();
+
+    /**
+     * A stored value outside the allowlist falls back to the default: local storage outlives the page's
+     * versions, so an old value must not stop the page.
+     */
+    const htSetting = (name, allowed, fallback) => {
+      const value = allowed[htStored[name]];
+
+      return value === undefined ? allowed[fallback] : value;
+    };
+
+    window.htTheme = htSetting('theme', { main: 'main', horizon: 'horizon', classic: 'classic' }, 'main');
     document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
     window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
     if (!window.htBundle) {
       throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
     }
-    window.htSchemeParam = ({ auto: 'auto', light: 'light', dark: 'dark' })[htParams.get('scheme') ?? 'auto'];
-    if (!window.htSchemeParam) {
-      throw new Error('Unknown ?scheme= value: ' + JSON.stringify(htParams.get('scheme')));
-    }
+    window.htSchemeParam = htSetting('scheme', { auto: 'auto', light: 'light', dark: 'dark' }, 'auto');
     window.htDark = window.htSchemeParam === 'dark' ||
       (window.htSchemeParam === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.scheme = window.htDark ? 'dark' : 'light';
-    window.htRows = ({ '1000': 1000, '12000': 12000, '100000': 100000 })[htParams.get('rows') ?? '100000'];
-    if (!window.htRows) {
-      throw new Error('Unknown ?rows= value: ' + JSON.stringify(htParams.get('rows')));
-    }
-    window.htFormulas = ({ on: true, off: false })[htParams.get('formulas') ?? 'off'];
-    if (window.htFormulas === undefined) {
-      throw new Error('Unknown ?formulas= value: ' + JSON.stringify(htParams.get('formulas')));
-    }
-    window.htChain = ({ off: false, on: true })[htParams.get('chain') ?? 'off'];
-    if (window.htChain === undefined) {
-      throw new Error('Unknown ?chain= value: ' + JSON.stringify(htParams.get('chain')));
-    }
-    window.htHeaders = ({ on: true, off: false })[htParams.get('headers') ?? 'on'];
-    if (window.htHeaders === undefined) {
-      throw new Error('Unknown ?headers= value: ' + JSON.stringify(htParams.get('headers')));
-    }
+    window.htRows = htSetting('rows', { '1000': 1000, '12000': 12000, '100000': 100000 }, '100000');
+    window.htFormulas = htSetting('formulas', { on: true, off: false }, 'off');
+    window.htChain = htSetting('chain', { off: false, on: true }, 'off');
+    window.htHeaders = htSetting('headers', { on: true, off: false }, 'on');
   </script>
   <style>
     :root {
@@ -142,8 +168,9 @@
 
     .settings .label { color: var(--muted); margin-inline-end: 2px; }
 
-    .settings a {
-      text-decoration: none;
+    .settings button {
+      font: inherit;
+      cursor: pointer;
       padding: 2px 9px;
       border: 1px solid var(--border);
       border-radius: 999px;
@@ -151,7 +178,7 @@
       background: var(--surface-2);
     }
 
-    .settings a[aria-current="true"] {
+    .settings button[aria-pressed="true"] {
       background: var(--accent-soft);
       border-color: var(--accent);
       color: var(--accent);
@@ -1474,18 +1501,20 @@
       const group = document.querySelector(`[data-setting="${name}"]`);
 
       SETTINGS[name].forEach(([value, label]) => {
-        const link = el('a', '', label);
-        const params = new URLSearchParams(location.search);
+        const link = el('button', '', label);
 
-        params.set(name, value);
-        if (name === 'chain' && value === 'on' && ROWS > 12000) {
-          params.set('rows', '12000');
-        }
-        link.href = `?${params}`;
+        link.type = 'button';
         link.dataset.testid = `set-${name}-${value}`;
-        if (current[name] === value) {
-          link.setAttribute('aria-current', 'true');
-        }
+        link.setAttribute('aria-pressed', String(current[name] === value));
+        link.addEventListener('click', () => {
+          const changes = { [name]: value };
+
+          if (name === 'chain' && value === 'on' && ROWS > 12000) {
+            changes.rows = '12000';
+          }
+          window.htWriteSettings(changes);
+          location.reload();
+        });
         group.append(link);
       });
     });
