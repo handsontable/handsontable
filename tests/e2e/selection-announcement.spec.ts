@@ -73,7 +73,8 @@ test.describe('Selection announcements', () => {
     await grid.cell(2, 2).click();
     await grid.corner().click();
     await grid.advance(SETTLE_MS);
-    expect(await grid.announcements()).toEqual(['All cells selected', 'All cells selected']);
+    // The repeat carries a trailing no-break space: VoiceOver says nothing for the text it read last.
+    expect(await grid.announcements()).toEqual(['All cells selected', 'All cells selected\u00A0']);
   });
 
   test('a column header click and Shift+click announce the columns', { tag: CROSS_BROWSER_TAG }, async() => {

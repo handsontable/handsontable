@@ -249,7 +249,8 @@ test.describe('Announcements of a rejected value, counted', () => {
 
     await page.keyboard.press('Enter');
     await settleAnnouncements(page);
-    expect(await assertiveAnnouncements(page)).toEqual([REJECTED, REJECTED]);
+    // The repeat carries a trailing no-break space: VoiceOver says nothing for the text it read last.
+    expect(await assertiveAnnouncements(page)).toEqual([REJECTED, `${REJECTED}\u00A0`]);
     await expect(grid.textField()).toHaveAttribute('aria-invalid', 'true');
   });
 });

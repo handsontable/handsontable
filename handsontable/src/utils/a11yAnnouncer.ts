@@ -10,6 +10,16 @@ let announcementCount = 0;
  * shows an earlier message after a newer one was announced.
  */
 const pendingWrites = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+/**
+ * The text each live region was last given. VoiceOver says nothing when a region gets the text it read last,
+ * even when the region was cleared in between, so a message announced twice in a row (a value rejected twice)
+ * is written the second time with a trailing no-break space, which no reader speaks.
+ */
+const writtenTexts = new WeakMap<HTMLElement, string>();
+/**
+ * The character that tells a repeated message apart from the one written before it.
+ */
+const REPEAT_MARK = '\u00A0';
 
 /**
  * How urgently an announcement interrupts the screen reader. `assertive` interrupts the current
@@ -133,7 +143,10 @@ export function announce(message: string, politeness: AnnouncementPoliteness = '
     pendingWrites.delete(liveRegion);
 
     if (liveRegion === announcerElement || liveRegion === politeAnnouncerElement) {
-      liveRegion.textContent = message;
+      const text = writtenTexts.get(liveRegion) === message ? `${message}${REPEAT_MARK}` : message;
+
+      liveRegion.textContent = text;
+      writtenTexts.set(liveRegion, text);
     }
   }, 100));
 }

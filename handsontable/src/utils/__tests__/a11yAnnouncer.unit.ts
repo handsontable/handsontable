@@ -89,6 +89,26 @@ describe('a11yAnnouncer', () => {
     portalElement.remove();
   });
 
+  it('should write a message repeated in a row with a trailing no-break space, so the text differs', () => {
+    const portalElement = document.createElement('div');
+
+    install(portalElement);
+
+    const internalAnnouncer = portalElement.firstChild as HTMLElement;
+    const written: string[] = [];
+
+    ['Invalid value', 'Invalid value', 'Invalid value', 'Saved', 'Saved'].forEach((message) => {
+      announce(message);
+      jest.runAllTimers();
+      written.push(internalAnnouncer.textContent ?? '');
+    });
+
+    expect(written).toEqual(['Invalid value', 'Invalid value\u00A0', 'Invalid value', 'Saved', 'Saved\u00A0']);
+
+    uninstall();
+    portalElement.remove();
+  });
+
   it('should never write an earlier message once a later one was announced within the timeout', () => {
     const portalElement = document.createElement('div');
 
