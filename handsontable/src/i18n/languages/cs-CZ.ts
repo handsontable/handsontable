@@ -252,6 +252,7 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: 'Dostupná volba: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: 'Počet dostupných voleb: [count]. První: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Neplatná hodnota. Opravte ji, nebo ji stisknutím klávesy Escape zrušte.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Vybrat možnosti',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Hledat možnosti',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Hledat...',

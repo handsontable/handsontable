@@ -355,6 +355,15 @@ export class TextEditor extends BaseEditor {
   }
 
   /**
+   * Returns the text field, which is marked invalid while the validator rejects its value.
+   *
+   * @returns {HTMLElement}
+   */
+  getInvalidStateElement(): HTMLElement {
+    return this.TEXTAREA;
+  }
+
+  /**
    * Creates an editor's elements and adds necessary CSS classnames.
    *
    * @param {string} type The type of the element to create.

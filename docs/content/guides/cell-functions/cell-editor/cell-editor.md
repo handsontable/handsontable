@@ -214,9 +214,10 @@ These methods are already implemented in `BaseEditor`. Override them only when n
 | `prepare()` | Configures the editor for the selected cell. Sets `this.row`, `this.col`, `this.prop`, `this.TD`, and `this.cellProperties`. Parameters: `(row, col, prop, td, originalValue, cellProperties)`. |
 | `beginEditing()` | Sets the initial editor value and calls `open()`. Passes `newInitialValue` to `setValue()` when it is a string. Otherwise passes the cell value after the value getter. Parameters: `(newInitialValue, event)`. |
 | `finishEditing()` | Validates and saves the value, or restores the original when `restoreOriginalValue` is `true`. When `ctrlDown` is `true`, applies the value to all selected cells. Calls `close()` on success or `focus()` when validation fails. Parameters: `(restoreOriginalValue?, ctrlDown?, callback?)`. |
-| `discardEditor()` | Called after validation. If valid, calls `close()`; if invalid, calls `focus()` to keep the editor open. Parameter: `(result)`. |
+| `discardEditor()` | Called after validation. If valid, calls `close()`; if invalid, calls `focus()` to keep the editor open. A value rejected under `allowInvalid: false` is also announced to screen readers, and the element `getInvalidStateElement()` returns gets `aria-invalid="true"` until the editor closes. Parameter: `(result)`. |
 | `saveValue()` | Validates and saves `value`. Applies to all selected cells when `ctrlDown` is `true`. Parameters: `(value, ctrlDown)`. |
 | `isOpened()` | Returns `true` if the editor is currently open. |
+| `getInvalidStateElement()` | Returns the element that holds the value, which gets `aria-invalid="true"` while the validator rejects it under `allowInvalid: false`. Returns `null` by default, so the rejection is only announced. Override it to return your editor's input. An `aria-invalid` of `"false"` or `""` that you set is replaced during the rejection and put back after it. Any other value you set stays, and nothing is written when `ariaTags` is `false`. |
 | `extend()` | Returns a new subclass of the current editor. Overriding methods on the returned class does not affect the original. Useful for ES5 environments; in ES6+ prefer `class MyEditor extends BaseEditor {}`. |
 
 ### Abstract methods
@@ -230,7 +231,7 @@ You must implement all of these in your custom editor class.
 | `setValue()` | Updates the editor to display the new value. `beginEditing()` passes the cell value after the value getter, or the string you passed to `beginEditing()`. When the editor needs a string, use `value == null ? '' : String(value)`. Parameter: `(value)`. |
 | `open()` | Shows the editor. |
 | `close()` | Hides the editor after editing ends. |
-| `focus()` | Focuses the editor input. Called when validation fails and the editor must stay open. |
+| `focus()` | Focuses the editor input. Called when validation fails and the editor must stay open, after the rejection is announced and the field is marked invalid. |
 
 ### Editor instance properties
 

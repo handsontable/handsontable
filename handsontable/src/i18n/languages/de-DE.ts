@@ -254,6 +254,7 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: '[count] Option verfügbar: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] Optionen verfügbar. Erste: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Ungültiger Wert. Korrigieren Sie ihn, oder brechen Sie mit Escape ab.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Optionen auswählen',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Optionen suchen',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Suchen...',

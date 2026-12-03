@@ -143,6 +143,15 @@ export class SelectEditor extends BaseEditor {
   }
 
   /**
+   * Returns the `<select>` element, which is marked invalid while the validator rejects its value.
+   *
+   * @returns {HTMLElement}
+   */
+  getInvalidStateElement(): HTMLElement {
+    return this.select;
+  }
+
+  /**
    * Binds hooks to refresh editor's size after scrolling of the viewport or resizing of columns/rows.
    *
    * @private
@@ -182,6 +191,10 @@ export class SelectEditor extends BaseEditor {
       options = this.prepareOptions(selectOptions);
     }
 
+    // Prepared again while open (a rejected value reselects its cell, or the cell moved while the validator
+    // ran): the option the user picked stays, like the text the other editors hold.
+    const heldValue = this.isOpened() ? this.select.value : null;
+
     empty(this.select);
 
     const sanitizer = getSanitizer(this.hot);
@@ -202,6 +215,11 @@ export class SelectEditor extends BaseEditor {
         fastInnerHTML(optionElement, String(optionValue), sanitizer, 'selectEditor', this.hot.rootElement);
         this.select.appendChild(optionElement);
       });
+    }
+
+    // Only an option the rebuilt list still has: an option that is gone would leave the select blank.
+    if (heldValue !== null && Array.from(this.select.options).some(option => option.value === heldValue)) {
+      this.select.value = heldValue;
     }
   }
 

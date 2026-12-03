@@ -16,7 +16,12 @@ import {
   hasHorizontalScrollbar,
   outerWidth,
   outerHeight,
+  setAttribute,
+  removeAttribute,
 } from '../../helpers/dom/element';
+import { A11Y_INVALID } from '../../helpers/a11y';
+import { announce } from '../../utils/a11yAnnouncer';
+import { EDITOR_VALUE_REJECTED } from '../../i18n/constants';
 import { getValueGetterValue } from '../../utils/valueAccessors';
 import { collectSelectionFillChanges, selectionFillsOtherCells } from '../../selection/fillSelection';
 import { markEditorSaveChangeSets } from './editorSaveChangeSets';
@@ -273,6 +278,16 @@ export class BaseEditor {
   #finishListeners: Set<() => void> = new Set();
 
   /**
+   * The element this editor marked with `aria-invalid` on a rejection (`#markRejected()`), or `null`.
+   */
+  #markedInvalidElement: HTMLElement | null = null;
+  /**
+   * The `aria-invalid` value the marked element had before the mark (`null` when it had none), put back when
+   * the mark is cleared.
+   */
+  #valueBeforeInvalidMark: string | null = null;
+
+  /**
    * Re-arms the unchanged-edit guard after the editor's content has been reloaded from the data
    * source, so the baseline describes what the editor shows now rather than what it showed when it
    * opened. Does nothing while the guard is disarmed.
@@ -380,6 +395,24 @@ export class BaseEditor {
   }
 
   /**
+   * Returns the element that holds the value the user edits: the one that gets `aria-invalid="true"`
+   * while the validator rejects the value under `allowInvalid: false` and the editor stays open.
+   *
+   * Returns `null` by default, so a custom editor marks nothing until it overrides this method. The
+   * rejection is announced to screen readers either way. The element needs a role that supports
+   * `aria-invalid` (a text field, a `<select>`, a combobox). An `aria-invalid` of `"false"` or `""` the
+   * application set is replaced for the time of the rejection and put back after it. Any other value the
+   * application set (`"true"`, `"grammar"`, `"spelling"`) is left alone, and nothing is written when the
+   * `ariaTags` option is `false`.
+   *
+   * @since 20.0.0
+   * @returns {HTMLElement|null}
+   */
+  getInvalidStateElement(): HTMLElement | null {
+    return null;
+  }
+
+  /**
    * Prepares editor's meta data.
    *
    * @param {number} row The visual row index.
@@ -398,6 +431,13 @@ export class BaseEditor {
     this.prop = prop;
     this.originalValue = value;
     this.cellProperties = cellProperties;
+
+    // An editor some other path closed (a `close()` after its cell scrolled out of the viewport, say) still
+    // carries the mark; the field is reused for the next cell, which must not open marked.
+    if (!this.isOpened()) {
+      this.#clearInvalidState();
+    }
+
     this.state = this.isOpened() ? this.state : EDITOR_STATE.VIRGIN;
   }
 
@@ -1185,11 +1225,13 @@ export class BaseEditor {
       }
 
       this.hot.selectCell(row, col);
+      this.#markRejected();
       this.focus();
       this.state = EDITOR_STATE.EDITING;
       this._fireCallbacks(false);
 
     } else {
+      this.#clearInvalidState();
       this.close();
 
       this._opened = false;
@@ -1208,6 +1250,58 @@ export class BaseEditor {
 
       shortcutManager.setActiveContextName('grid');
     }
+  }
+
+  /**
+   * Tells the user that the validator rejected the value and the editor stays open (WCAG 3.3.1): marks the
+   * element `getInvalidStateElement()` returns with `aria-invalid="true"` and announces the rejection
+   * through the assertive live region. Each rejected confirm announces again. Writes and announces nothing
+   * when the `ariaTags` option is `false`.
+   */
+  #markRejected(): void {
+    this.#clearInvalidState();
+
+    if (!this.hot.getSettings().ariaTags) {
+      return;
+    }
+
+    const element = this.getInvalidStateElement();
+    const currentValue = element?.getAttribute('aria-invalid') ?? null;
+
+    if (element && (currentValue === null || currentValue === 'false' || currentValue === '')) {
+      this.#valueBeforeInvalidMark = currentValue;
+      setAttribute(element, [A11Y_INVALID()]);
+      this.#markedInvalidElement = element;
+    }
+
+    const message = String(this.hot.getTranslatedPhrase(EDITOR_VALUE_REJECTED) ?? '');
+
+    if (message !== '') {
+      announce(message, 'assertive');
+    }
+  }
+
+  /**
+   * Takes back the `aria-invalid` mark `#markRejected()` wrote, once the rejection no longer stands: the value
+   * the element had before comes back. A value something else wrote over the mark in the meantime stays.
+   */
+  #clearInvalidState(): void {
+    const element = this.#markedInvalidElement;
+
+    if (element === null) {
+      return;
+    }
+
+    if (element.getAttribute('aria-invalid') === 'true') {
+      if (this.#valueBeforeInvalidMark === null) {
+        removeAttribute(element, 'aria-invalid');
+      } else {
+        setAttribute(element, 'aria-invalid', this.#valueBeforeInvalidMark);
+      }
+    }
+
+    this.#markedInvalidElement = null;
+    this.#valueBeforeInvalidMark = null;
   }
 
   /**

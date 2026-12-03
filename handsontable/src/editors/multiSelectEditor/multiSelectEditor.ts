@@ -142,9 +142,13 @@ export class MultiSelectEditor extends BaseEditor {
     value: unknown,
     cellProperties: CellProperties
   ): void {
+    // Prepared again while open (a rejected value reselects its cell, or the cell moved while the validator
+    // ran): the picks the user made stay, like the text the other editors hold.
+    const heldValues = this.isOpened() ? this.#selectedItems.getItemsArray() : null;
+
     super.prepare(row, col, prop, td, value, cellProperties);
 
-    const parsedValue = parseStringifiedValue(value);
+    const parsedValue = heldValues ?? parseStringifiedValue(value);
     const valuesArray: unknown[] = Array.isArray(parsedValue) ? parsedValue : [parsedValue];
     const valuesIntersection = getValuesIntersection(valuesArray, this.#getSource());
 
@@ -349,6 +353,17 @@ export class MultiSelectEditor extends BaseEditor {
     } else {
       this.dropdownController!.focusSearchInput();
     }
+  }
+
+  /**
+   * Returns the search input, which is marked invalid while the validator rejects the value. Without the
+   * search input the focus sits on one option's checkbox, while the rejection is about the whole set of picks,
+   * so nothing is marked and the rejection is only announced.
+   *
+   * @returns {HTMLElement|null}
+   */
+  getInvalidStateElement(): HTMLElement | null {
+    return this.#getEditorSetting('searchInput') === false ? null : this.getInputElement();
   }
 
   /**
