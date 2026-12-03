@@ -297,7 +297,7 @@ const localeLowerCaseTailoringCache = new Map<string | undefined, boolean>();
  * @returns {boolean} `true` for Turkish (`tr`), Azeri (`az`), and Lithuanian (`lt`);
  *   `false` for everything else.
  */
-function localeAffectsLowerCase(locale?: string): boolean {
+export function localeAffectsLowerCase(locale?: string): boolean {
   const cached = localeLowerCaseTailoringCache.get(locale);
 
   if (cached !== undefined) {

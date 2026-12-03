@@ -678,6 +678,58 @@ when it is already there, so a collapsible header collapses instead of sorting i
 either group, or register the shortcut under another one, and that order breaks:
 `tests/e2e/collapsible-enter-vs-sorting.spec.ts` goes red. Details: `../collapsibleColumns/AGENTS.md`.
 
+## Worker sort: an experiment, off unless `_setWorkerSort(true)`
+
+A proof of concept, not a feature: no option, no public API, no docs. `hot.getPlugin('columnSorting')._setWorkerSort(true)`
+turns it on per instance. While it is on, a sort the **user** starts (`sortByUser()`: a header click, `Enter`)
+compares its values in a web worker and keeps the grid on hold (`hot.hold()`) until the order comes back.
+`sort()`, `setSortConfig()` and `clearSort()` stay synchronous in every case.
+
+- **Files.** `workerSort/workerSource.ts` holds the worker as a string, `workerSort/client.ts` starts it from a
+  Blob URL on first use (`rootWindow.Worker`, `Blob`, `URL`) and matches answers to sorts by id. The flow is
+  `#startWorkerSort()`, `#finishWorkerSort()` and `#applyWorkerSort()` in `columnSorting.ts`.
+- **What qualifies** (`#getWorkerSortKind()`): this plugin only (`pluginKey === 'columnSorting'`), one sorted
+  column, `countRows() >= HEAVY_WORK_ROW_COUNT` (10,000), the built-in root comparator, the built-in default or
+  numeric compare function for the column's type, no `compareFunctionFactory` on the column, no
+  `minSpareRows`, no hold and no worker sort already active, and a worker the page allows. Anything else takes
+  the old path: `_runHeavyUserAction()` and the main thread.
+- **`multiColumnSorting` never uses the worker.** The worker reads `columns[0]` only, and the plugin key check
+  keeps the subclass out.
+- **Fallbacks.** No `Worker`, a content security policy without `worker-src blob:`, or a constructor that throws:
+  the client reports itself as not available and the sort runs on the main thread at once. A worker that fails
+  or answers with an error: the sort runs on the main thread in the same step (`sortByPresetSortStates()`),
+  and `beforeColumnSort` does not fire a second time.
+- **The band is read without moving a row** (`#readWorkerSortBand()` walks the pre-sort order and skips
+  trimmed rows), where the synchronous sort resets the row order first. So a canceled or dropped sort leaves
+  the rows as they are. Keep it that way: resetting the order before the answer shows the unsorted rows during
+  the wait.
+- **A stale answer is dropped, and the sort does not happen.** `#workerSortToken` moves on every `#sort()` and on
+  `afterChange`, `afterSetSourceDataAtCell`, `afterLoadData`, `afterUpdateData`, row creation and removal, row
+  order changes, trimming, and `afterFilter`. The hold blocks the user's input, so only API calls reach these
+  during the wait. The hold ends in a `finally` in every case.
+- **`_cancelWorkerSort()`** terminates the worker, ends the hold and keeps the row order. The next sort starts a
+  new worker. `disablePlugin()` and `destroy()` call it.
+- **Hook order differs from the synchronous sort.** `beforeColumnSort` fires before the wait and outside the
+  `col_sort` operation; the sort states, the row order, `afterColumnSort` and the render follow in one
+  operation when the answer arrives. A `beforeColumnSort` listener that sorts on a server (`setSortConfig()`,
+  then `false`) works as before: the worker never starts.
+- **The compare rules exist twice.** The worker repeats `sortFunction/default.ts` and `sortFunction/numeric.ts`
+  as plain script, because a stringified function can carry compiler helpers a worker does not have.
+  `__tests__/workerSort/workerSource.unit.js` runs the string against the main thread sort; a change to either
+  compare function goes in both places.
+- **What the worker does not move off the main thread.** Reading the values (`_getDataAtColumnForRows()`), the
+  structured clone of the column to the worker, applying the order to the index map, and the render all run on
+  the main thread. Measured in Chromium on an Apple silicon laptop, one text column: at 1,000,000 rows the sort
+  takes about 1.0 s either way, and the longest frame goes from about 1,000 ms to about 85 ms; at 100,000 rows
+  from about 82 ms to about 13 ms. The gain is in frames, not in total time.
+- **Not covered:** formula columns (the values are read on the main thread and sent as they are, and the
+  Formulas plugin still moves its rows there), date, time, checkbox and custom compare functions, more than one
+  sorted column, and `minSpareRows`.
+
+Pinned by `__tests__/workerSort/workerSource.unit.js`, `__tests__/workerSort/workerSortFlow.unit.js` and
+`tests/e2e/column-sorting-worker-sort.spec.ts`. The showcase page `tests/fixtures/demo/grid-hold-showcase.html`
+has a switch for it.
+
 ## Where to look next
 
 - Sort-after-`#REF!` is a known limitation (DEV-917), not a remapping feature: `../formulas/AGENTS.md`.

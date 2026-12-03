@@ -8,7 +8,7 @@
   <script>
     const htParams = new URLSearchParams(location.search);
     const HT_STORAGE_KEY = 'ht-hold-showcase';
-    const HT_STORED_SETTINGS = ['theme', 'scheme', 'rows', 'formulas', 'chain', 'headers', 'badge'];
+    const HT_STORED_SETTINGS = ['theme', 'scheme', 'rows', 'formulas', 'chain', 'headers', 'badge', 'worker'];
 
     window.htReadSettings = () => {
       try {
@@ -61,8 +61,17 @@
     window.htSchemeParam = 'dark';
     window.htDark = true;
     document.documentElement.dataset.scheme = 'dark';
-    window.htRows = htSetting('rows', { '1000': 1000, '12000': 12000, '100000': 100000 }, '100000');
+    window.htRows = htSetting('rows', { '1000': 1000, '12000': 12000, '100000': 100000, '1000000': 1000000 }, '100000');
     window.htFormulas = htSetting('formulas', { on: true, off: false }, 'off');
+    window.htWorker = htSetting('worker', { on: true, off: false }, 'off');
+
+    /**
+     * 1,000,000 rows are for the worker sort on plain data. A stored pair of that size and formulas falls
+     * back to 100,000 rows.
+     */
+    if (window.htRows === 1000000 && window.htFormulas) {
+      window.htRows = 100000;
+    }
     window.htChain = htSetting('chain', { off: false, on: true }, 'off');
     window.htHeaders = htSetting('headers', { on: true, off: false }, 'on');
     window.htBadge = htSetting('badge', { on: true, off: false }, 'off');
@@ -608,6 +617,11 @@
       color: var(--warn);
     }
 
+    [data-testid="note-worker-sort"] {
+      white-space: pre-line;
+      font-variant-numeric: tabular-nums;
+    }
+
     .open-list {
       margin: 0;
       padding: 0 12px 10px 30px;
@@ -643,10 +657,13 @@
       <span class="group" data-setting="chain"><span class="label">Chain column</span></span>
       <span class="group" data-setting="headers"><span class="label">Row headers</span></span>
       <span class="group" data-setting="badge"><span class="label">Trial badge</span></span>
+      <span class="group" data-setting="worker"><span class="label">Sort in worker</span></span>
     </nav>
     <p class="settings-help" data-testid="settings-help">
-      A new row count applies in place, on the grid's own hold. Formulas, chain column, row headers, and trial badge build
-      the grid again; the page shows its own indicator over the grid for that, not a hold.
+      A new row count applies in place, on the grid's own hold. "Sort in worker" applies at once, with no hold.
+      Formulas, chain column, row headers, and trial badge build the grid again; the page shows its own indicator
+      over the grid for that, not a hold. 1,000,000 rows build the grid again with "Formulas" set to "off", fixed
+      column widths, no column size measurement, and no "Hide row" command.
     </p>
     <p class="settings-status" data-testid="settings-status" role="status" aria-live="polite" data-page-status>
       <span class="page-spinner" aria-hidden="true"></span><span data-testid="settings-status-text"></span>
@@ -724,11 +741,14 @@
       chain: window.htChain ? 'on' : 'off',
       headers: window.htHeaders ? 'on' : 'off',
       badge: window.htBadge ? 'on' : 'off',
+      worker: window.htWorker ? 'on' : 'off',
     };
     let ROWS = 0;
     let HAS_FORMULAS = false;
     let HAS_CHAIN = false;
     const HOLD_ROW_GATE = 10000;
+    const HUGE_ROWS = 1000000;
+    const HUGE_COL_WIDTHS = [110, 180, 110, 100, 120, 60, 110, 90, 120, 60, 170];
     const wantsChain = () => wanted.chain === 'on' && wanted.formulas === 'on' && Number(wanted.rows) <= 12000;
     const isDark = () => wanted.scheme === 'dark' ||
       (wanted.scheme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -806,6 +826,10 @@
       pendingCard: null,
       pendingEdit: null,
       cards: new Map(),
+      sortRun: null,
+      sortRuns: { main: null, worker: null },
+      lastFrame: 0,
+      workerDelay: 0,
     };
 
     const buildColumns = hasChain => [
@@ -1083,8 +1107,133 @@
      *
      * @returns {MutationObserver} The observer, for the caller to disconnect before the grid is destroyed.
      */
+    const describeSortRun = (label, run) => {
+      if (!run) {
+        return `${label}: not measured yet.`;
+      }
+
+      return `${label}: "${run.column}", ${run.rows.toLocaleString('en-US')} rows: ${formatMs(run.total)} to the sorted frame, ` +
+        `longest frame ${formatMs(run.longest)}${run.delayed ? ' (the total includes the 3 s this page kept the answer back)' : ''}.`;
+    };
+    const renderSortRuns = (note = '') => {
+      byTestId('note-worker-sort').textContent = [
+        describeSortRun('Main thread', page.sortRuns.main),
+        describeSortRun('Worker', page.sortRuns.worker),
+      ].concat(note ? [note] : []).join('\n');
+    };
+
+    /**
+     * Measures the frames of a sort. A frame callback, not a timer: the gap between two callbacks is the
+     * time the page could not paint. The first callback after the sort marks the frame that shows the
+     * sorted rows. The time is read in the callback: the time the browser passes in is the one the frame
+     * was scheduled at, which is too early after a long task.
+     */
+    const watchFrames = () => {
+      const run = page.sortRun;
+      const now = performance.now();
+
+      if (run) {
+        run.longest = Math.max(run.longest, now - Math.max(page.lastFrame, run.start));
+        if (run.sortedAt !== null && run.paintedAt === null) {
+          run.paintedAt = now;
+        }
+      }
+      page.lastFrame = now;
+      requestAnimationFrame(watchFrames);
+    };
+
+    requestAnimationFrame(watchFrames);
+
+    const finishSortRun = (run) => {
+      if (page.sortRun !== run) {
+        return;
+      }
+      page.sortRun = null;
+      page.sortRuns[run.mode ?? 'main'] = {
+        column: run.column,
+        rows: ROWS,
+        total: (run.paintedAt ?? performance.now()) - run.start,
+        longest: run.longest,
+        delayed: run.mode === 'worker' && run.delayed,
+      };
+      renderSortRuns();
+    };
+
+    /**
+     * Passes every worker of this page through a wrapper that can keep an answer back for a set time, so
+     * a sort in the worker lasts long enough to cancel it by hand. With no delay set, the answer goes
+     * straight through.
+     */
+    const NativeWorker = window.Worker;
+
+    window.Worker = class {
+      constructor(url) {
+        this.onmessage = null;
+        this.onerror = null;
+        this.worker = new NativeWorker(url);
+        this.worker.onmessage = (event) => {
+          if (page.workerDelay > 0) {
+            window.setTimeout(() => this.onmessage?.(event), page.workerDelay);
+          } else {
+            this.onmessage?.(event);
+          }
+        };
+        this.worker.onerror = event => this.onerror?.(event);
+      }
+
+      postMessage(message) {
+        this.worker.postMessage(message);
+      }
+
+      terminate() {
+        this.worker.terminate();
+      }
+    };
+
+    const cancelSort = () => {
+      const run = page.sortRun;
+      const stopped = hot.getPlugin('columnSorting')._cancelWorkerSort();
+
+      if (stopped && run) {
+        page.sortRun = null;
+        renderSortRuns(`Canceled ${formatMs(performance.now() - run.start)} after the click: the worker was stopped and the rows keep their order.`);
+      } else if (!stopped) {
+        renderSortRuns('No sort waits for the worker.');
+      }
+    };
+
     const bindActionHooks = () => {
-    hot.addHook('afterColumnSort', () => setCard('sort'));
+    hot.addHook('beforeColumnSort', (currentSortConfig, destinationSortConfigs) => {
+      if (destinationSortConfigs.length === 0 || page.applying) {
+        return;
+      }
+
+      const run = {
+        start: page.openHold ? page.openHold.start : performance.now(),
+        column: hot.getColHeader(destinationSortConfigs[0].column),
+        mode: null,
+        longest: 0,
+        sortedAt: null,
+        paintedAt: null,
+        delayed: page.workerDelay > 0,
+      };
+
+      page.sortRun = run;
+      queueMicrotask(() => {
+        if (hot && !hot.isDestroyed) {
+          run.mode = hot.getPlugin('columnSorting')._isWorkerSortRunning() ? 'worker' : 'main';
+        }
+      });
+    });
+    hot.addHook('afterColumnSort', () => {
+      const run = page.sortRun;
+
+      if (run) {
+        run.sortedAt = performance.now();
+        nextPaint().then(() => finishSortRun(run));
+      }
+      setCard(run && run.mode === 'worker' ? 'worker-sort' : 'sort');
+    });
     hot.addHook('afterFilter', () => setCard('filter'));
     hot.addHook('afterPaste', () => setCard(page.slowValidator ? 'limit-validator' : 'paste'));
     hot.addHook('afterUndo', () => setCard('undo'));
@@ -1274,6 +1423,43 @@
             steps: ['Select "Tax rate" in row 1. Every formula in "Total" reads the rate at that position, also after a sort.', 'Press Enter, type `0.1`, and press Enter.'],
             see: 'The editor closes at once and the hold covers the recalculation. *Last edit* shows the number of formulas that read the cell.',
             needs: 'formulas',
+          },
+        ],
+      },
+      {
+        title: 'Experiment: sort in a web worker',
+        hint: 'off by default, a proof of concept',
+        cards: [
+          {
+            id: 'worker-sort',
+            title: 'A header sort that compares its values off the main thread',
+            statement: 'With "Sort in worker" on, a header sort of one text or numeric column sends the column to a web worker. The grid stays on hold, and the page keeps painting, until the order comes back.',
+            steps: [
+              'Set "Rows" to 1,000,000 and "Sort in worker" to "off". Click the "Total" header label and watch the spinner: it does not turn.',
+              'Set "Sort in worker" to "on" and click the "Total" header label again. The spinner turns and you can scroll the grid.',
+              'To cancel: turn the option below on, sort again, and select "Cancel sort" while the spinner turns.',
+            ],
+            controls: [
+              { id: 'cancel-sort', label: 'Cancel sort', keepsAction: true, run: cancelSort },
+              { id: 'slow-worker', label: 'Keep the worker\'s answer back for 3 s (this page only)', check: true, run: (event) => { page.workerDelay = event.target.checked ? 3000 : 0; } },
+            ],
+            see: 'The two lines below compare the last sort on the main thread with the last sort in the worker: the time from the click to the frame that shows the sorted rows, and the *longest frame*, which is the longest time the page could not paint.',
+            shows: 'Measured in headless Chromium on an Apple silicon laptop, at 1,000,000 rows. "Total" (numbers): main thread about 770 to 880 ms, all of it one frame; worker about 500 to 520 ms, longest frame about 90 ms. "Customer" (text, 24 names): main thread about 460 ms in one frame; worker about 475 ms, longest frame about 87 ms. At 100,000 rows with this page\'s normal settings there is *no gain*: "Total" takes about 950 ms in one frame on both paths, because the work after the sort stays on the main thread.',
+            output: true,
+            outputText: 'Main thread: not measured yet.\nWorker: not measured yet.',
+          },
+          {
+            id: 'worker-limits',
+            title: 'What the worker does not do',
+            statement: 'The worker only compares. Reading the column, copying it to the worker, applying the order, and the render stay on the main thread, so a frame of about 90 ms remains at 1,000,000 rows.',
+            steps: [
+              'Set "Rows" to 100,000 and sort "Total" with the option off, then on. Below 1,000,000 rows this page measures column sizes after every sort (`autoColumnSize`); that work takes most of the time, on the main thread, on both paths.',
+              'At 1,000,000 rows this page sets fixed column widths and turns `autoColumnSize` and `hiddenRows` off. With them on, each sort is followed by about 8 s of column size work and about 320 ms of row height work, whatever thread compared the values.',
+              'Sort "Order date" or "Paid" with the option on: dates and checkboxes have their own compare functions, so these sorts run on the main thread.',
+              'Set "Formulas" to "on" and sort: the worker gets the computed values, and the formula engine still moves its rows on the main thread.',
+            ],
+            shows: 'Not covered: custom compare functions, date, time and checkbox columns, `multiColumnSorting`, grids with `minSpareRows`, and sorts made through the API (`sort()` stays synchronous). A page whose content security policy blocks a worker from a Blob URL sorts on the main thread. An API call that changes the data during the wait makes the grid drop the answer.',
+            noResult: true,
           },
         ],
       },
@@ -1651,11 +1837,12 @@
     });
 
     const SETTINGS = {
-      rows: [['1000', '1,000'], ['12000', '12,000'], ['100000', '100,000']],
+      rows: [['1000', '1,000'], ['12000', '12,000'], ['100000', '100,000'], ['1000000', '1,000,000']],
       formulas: [['on', 'on'], ['off', 'off']],
       chain: [['off', 'off'], ['on', 'on']],
       headers: [['on', 'on'], ['off', 'off']],
       badge: [['off', 'off'], ['on', 'on']],
+      worker: [['off', 'off'], ['on', 'on']],
     };
     const SETTING_LABELS = {
       rows: value => `${Number(value).toLocaleString('en-US')} rows`,
@@ -1665,6 +1852,7 @@
       chain: value => `the chain column ${value}`,
       headers: value => `row headers ${value}`,
       badge: value => `the trial badge ${value}`,
+      worker: value => `sort in worker ${value}`,
     };
     const settingsNav = document.querySelector('.settings');
     const statusLine = byTestId('settings-status');
@@ -1814,11 +2002,24 @@
 
       window.htShiftClock(wanted.badge === 'on');
 
+      /**
+       * At 1,000,000 rows two things that follow every sort block the page, whatever thread compared the
+       * values: the column size measurement (about 8 s) and the row height work that `hiddenRows` adds
+       * to the render (about 320 ms). The grid of that size gets fixed widths and no `hiddenRows`, so
+       * the instruments show the sort.
+       */
+      if (rows === HUGE_ROWS) {
+        settings.autoColumnSize = false;
+        settings.colWidths = hasChain ? HUGE_COL_WIDTHS.concat(110) : HUGE_COL_WIDTHS;
+        settings.hiddenRows = false;
+      }
+
       if (hasFormulas) {
         settings.formulas = { engine: window.HyperFormula ?? Handsontable.HyperFormula, sheetName: 'Orders' };
       }
       container.className = themeClass();
       hot = new Handsontable(container, settings);
+      hot.getPlugin('columnSorting')._setWorkerSort(wanted.worker === 'on');
       ROWS = rows;
       HAS_FORMULAS = hasFormulas;
       HAS_CHAIN = hasChain;
@@ -1917,7 +2118,17 @@
     const applySetting = async(name, origin) => {
       const start = performance.now();
       const label = SETTING_LABELS[name](wanted[name]);
-      const inPlace = Boolean(hot) && ['rows', 'theme', 'scheme'].includes(name) && wantsChain() === HAS_CHAIN;
+      const isSwitchOnly = Boolean(hot) && name === 'worker';
+      const inPlace = Boolean(hot) && ['rows', 'theme', 'scheme'].includes(name) && wantsChain() === HAS_CHAIN &&
+        (wanted.formulas === 'on') === HAS_FORMULAS && (Number(wanted.rows) === HUGE_ROWS) === (ROWS === HUGE_ROWS);
+
+      if (isSwitchOnly) {
+        hot.getPlugin('columnSorting')._setWorkerSort(wanted.worker === 'on');
+        setStatus(`Applied ${label} at once: the next header sort uses ${wanted.worker === 'on' ? 'the worker' : 'the main thread'}.`, false);
+        syncSwitches();
+
+        return;
+      }
 
       page.applying = true;
       window.htShowcaseReady = false;
@@ -1962,6 +2173,12 @@
           }
           if (name === 'chain' && value === 'on' && Number(wanted.rows) > 12000) {
             changes.rows = '12000';
+          }
+          if (name === 'rows' && value === '1000000') {
+            changes.formulas = 'off';
+          }
+          if (name === 'formulas' && value === 'on' && wanted.rows === '1000000') {
+            changes.rows = '100000';
           }
           window.htWriteSettings(changes);
           Object.assign(wanted, changes);

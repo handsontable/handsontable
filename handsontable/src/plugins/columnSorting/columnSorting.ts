@@ -46,11 +46,18 @@ import {
 import { positionComparator, rootComparator } from './rootComparator';
 import {
   getBuiltInPositionComparator,
+  getCompareFunctionFactory,
   markBuiltInRootComparator,
   registerRootComparator,
   sort,
 } from './sortService';
 import type { PositionComparatorFactory } from './sortService';
+import { compareFunctionFactory as defaultCompareFunctionFactory } from './sortFunction/default';
+import { compareFunctionFactory as numericCompareFunctionFactory } from './sortFunction/numeric';
+import { WorkerSortClient } from './workerSort/client';
+import { HEAVY_WORK_ROW_COUNT } from '../../core/gridHold/gridHold';
+import type { GridHoldRelease } from '../../core/gridHold/gridHold';
+import { localeAffectsLowerCase } from '../../helpers/string';
 import type { HotInstance } from '../../core/types';
 import type { CellChange } from '../../settings';
 import { getWaitingEditorSaveChangeSets } from '../../editors/baseEditor/editorSaveChangeSets';
@@ -184,6 +191,24 @@ export interface SortConfig {
 
 Hooks.getSingleton().register('beforeColumnSort');
 Hooks.getSingleton().register('afterColumnSort');
+
+/**
+ * The sort states as the states manager reports them.
+ */
+type SortStates = ReturnType<ColumnStatesManager['getSortStates']>;
+
+/**
+ * A sort that waits for the answer of the sort worker.
+ */
+interface WorkerSortJob {
+  token: number;
+  column: number;
+  currentSortConfig: SortStates;
+  destinationSortConfigs: SortConfig[];
+  physicalRows: number[];
+  highestPhysicalIndex: number;
+  release: GridHoldRelease;
+}
 
 /**
  * Tracks the conflicts between `columnSorting` and `multiColumnSorting` options.
@@ -326,6 +351,31 @@ export class ColumnSorting extends BasePlugin {
    */
   #clearsUnderConflict = false;
   /**
+   * Whether a sort the user starts may compare its values in a web worker. Off unless `_setWorkerSort()`
+   * turned it on.
+   *
+   * @type {boolean}
+   */
+  #workerSortEnabled = false;
+  /**
+   * The client of the sort worker, created on the first worker sort.
+   *
+   * @type {WorkerSortClient|null}
+   */
+  #workerSortClient: WorkerSortClient | null = null;
+  /**
+   * The worker sort that waits for its answer.
+   *
+   * @type {object|null}
+   */
+  #workerSortJob: WorkerSortJob | null = null;
+  /**
+   * Counts the changes that make the answer of a running worker sort stale.
+   *
+   * @type {number}
+   */
+  #workerSortToken = 0;
+  /**
    * Main settings key designed for the plugin.
    *
    * @private
@@ -453,6 +503,17 @@ export class ColumnSorting extends BasePlugin {
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('afterDataProviderFetch', this.#onAfterDataProviderFetch, -1);
 
+    this.addHook('afterChange', this.#invalidateWorkerSort);
+    this.addHook('afterSetSourceDataAtCell', this.#invalidateWorkerSort);
+    this.addHook('afterLoadData', this.#invalidateWorkerSort);
+    this.addHook('afterUpdateData', this.#invalidateWorkerSort);
+    this.addHook('afterCreateRow', this.#invalidateWorkerSort);
+    this.addHook('afterRemoveRow', this.#invalidateWorkerSort);
+    this.addHook('afterRowSequenceChange', this.#invalidateWorkerSort);
+    this.addHook('afterTrimRow', this.#invalidateWorkerSort);
+    this.addHook('afterUntrimRow', this.#invalidateWorkerSort);
+    this.addHook('afterFilter', this.#invalidateWorkerSort);
+
     this.#settingsSortOwed = true;
 
     this.registerShortcuts();
@@ -463,6 +524,10 @@ export class ColumnSorting extends BasePlugin {
    * Disables the plugin functionality for this Handsontable instance.
    */
   disablePlugin(): void {
+    this._cancelWorkerSort();
+    this.#workerSortClient?.terminate();
+    this.#workerSortClient = null;
+
     if (pluginConflictsState.get(this.hot) === this.pluginKey) {
       pluginConflictsState.delete(this.hot);
     }
@@ -584,8 +649,295 @@ export class ColumnSorting extends BasePlugin {
    * @param {number} column Visual index of the column the gesture acted on.
    */
   sortByUser(sortConfig: SortConfig | SortConfig[] | undefined, column: number): void {
+    if (this.#workerSortEnabled && this.#startWorkerSort(sortConfig, column)) {
+      return;
+    }
+
     this.hot._runHeavyUserAction(() => this.#sortAndAnnounce(sortConfig, column));
   }
+
+  /**
+   * Turns the experimental worker sort on or off. While it is on, a sort the user starts on a grid with many
+   * rows compares the values in a web worker and keeps the grid on hold until the order comes back; every sort
+   * that does not qualify, and every sort through the API, runs as before. Internal; not public API.
+   *
+   * @private
+   * @param {boolean} enabled `true` to turn the worker sort on.
+   */
+  _setWorkerSort(enabled: boolean): void {
+    this.#workerSortEnabled = enabled === true;
+
+    if (!this.#workerSortEnabled) {
+      this._cancelWorkerSort();
+      this.#workerSortClient?.terminate();
+      this.#workerSortClient = null;
+    }
+  }
+
+  /**
+   * Tells whether a worker sort waits for its answer. Internal; not public API.
+   *
+   * @private
+   * @returns {boolean}
+   */
+  _isWorkerSortRunning(): boolean {
+    return this.#workerSortJob !== null;
+  }
+
+  /**
+   * Stops the worker sort that waits for its answer: the worker is terminated, the hold ends, and the rows
+   * keep the order they have. Internal; not public API.
+   *
+   * @private
+   * @returns {boolean} `true` when a sort was stopped.
+   */
+  _cancelWorkerSort(): boolean {
+    const job = this.#workerSortJob;
+
+    if (job === null) {
+      return false;
+    }
+
+    this.#workerSortJob = null;
+    this.#workerSortToken += 1;
+    this.#workerSortClient?.terminate();
+    job.release();
+
+    return true;
+  }
+
+  /**
+   * Starts a worker sort when the sort qualifies for one: a single column that sorts with the built-in
+   * default or numeric compare function, on a grid with many rows, with the built-in root comparator, no
+   * spare rows, and a worker the page allows. The sorted band is read without moving a row, so a canceled
+   * or dropped sort leaves the rows as they are.
+   *
+   * @param {undefined|object|Array} sortConfig The sort configuration the gesture produced.
+   * @param {number} column Visual index of the column the gesture acted on.
+   * @returns {boolean} `true` when the sort was taken over (started, or canceled by `beforeColumnSort`);
+   * `false` when the caller has to sort on the main thread.
+   */
+  #startWorkerSort(sortConfig: SortConfig | SortConfig[] | undefined, column: number): boolean {
+    const destinationSortConfigs = this.getNormalizedSortConfigs(sortConfig);
+    const kind = this.#getWorkerSortKind(destinationSortConfigs);
+
+    if (kind === null) {
+      return false;
+    }
+
+    this.#workerSortClient ??= new WorkerSortClient(this.hot.rootWindow);
+
+    const client = this.#workerSortClient;
+
+    if (!client.isAvailable()) {
+      return false;
+    }
+
+    const currentSortConfig = this.columnStatesManager!.getSortStates();
+    const allowSort = this.hot.runHooks('beforeColumnSort', currentSortConfig, destinationSortConfigs, true);
+
+    if (allowSort === false || !this.enabled) {
+      return true;
+    }
+
+    const [{ column: sortedColumn, sortOrder }] = destinationSortConfigs;
+    const columnMeta = this.getFirstCellSettings(sortedColumn);
+    const columnSettings = columnMeta[this.pluginKey] as { sortEmptyCells?: boolean } | undefined;
+    const locale = columnMeta.locale as string | undefined;
+    const { physicalRows, highestPhysicalIndex } = this.#readWorkerSortBand(currentSortConfig);
+    const values = (this.hot as HotInstanceInternal)._getDataAtColumnForRows(sortedColumn, physicalRows);
+
+    this.#workerSortToken += 1;
+
+    const job: WorkerSortJob = {
+      token: this.#workerSortToken,
+      column,
+      currentSortConfig,
+      destinationSortConfigs,
+      physicalRows,
+      highestPhysicalIndex,
+      release: this.hot.hold({ indicatorDelay: 0 }),
+    };
+
+    this.#workerSortJob = job;
+
+    client.sort({
+      columns: [{
+        values,
+        order: sortOrder as 'asc' | 'desc',
+        kind,
+        sortEmptyCells: columnSettings?.sortEmptyCells === true,
+        locale: localeAffectsLowerCase(locale) ? locale : undefined,
+      }],
+      rowIndexes: Int32Array.from(physicalRows),
+    }).then(
+      rowIndexes => this.#finishWorkerSort(job, rowIndexes),
+      () => this.#finishWorkerSort(job, null),
+    ).catch((error) => {
+      this.hot?._registerTimeout(() => {
+        throw error;
+      });
+    });
+
+    return true;
+  }
+
+  /**
+   * Tells which comparator of the worker a sort takes, or `null` when the sort does not qualify for the
+   * worker. The checks read the grid only; none of them changes it.
+   *
+   * @param {Array} destinationSortConfigs The normalized sort configuration.
+   * @returns {'text'|'numeric'|null}
+   */
+  #getWorkerSortKind(destinationSortConfigs: SortConfig[]): 'text' | 'numeric' | null {
+    const isCandidate = this.pluginKey === PLUGIN_KEY &&
+      this.#workerSortJob === null &&
+      !this.hot.isOnHold() &&
+      destinationSortConfigs.length === 1 &&
+      this.areValidSortConfigs(destinationSortConfigs) &&
+      this.hot.countRows() >= HEAVY_WORK_ROW_COUNT &&
+      !this.hot.getSettings().minSpareRows &&
+      getBuiltInPositionComparator(this.pluginKey) !== undefined;
+
+    if (!isCandidate) {
+      return null;
+    }
+
+    const columnMeta = this.getFirstCellSettings(destinationSortConfigs[0].column);
+    const columnSettings = columnMeta[this.pluginKey] as { compareFunctionFactory?: unknown } | undefined;
+
+    if (columnSettings?.compareFunctionFactory) {
+      return null;
+    }
+
+    const compareFunctionFactory: unknown = getCompareFunctionFactory((columnMeta.type as string | undefined) ?? '');
+
+    if (compareFunctionFactory === defaultCompareFunctionFactory) {
+      return 'text';
+    }
+
+    return compareFunctionFactory === numericCompareFunctionFactory ? 'numeric' : null;
+  }
+
+  /**
+   * Reads the physical rows of the sortable band in the order the sort starts from, without changing the
+   * row order: the synchronous sort resets the rows to that order first and reads the band after, and a
+   * worker sort must leave the rows alone until its answer is applied.
+   *
+   * @param {Array} currentSortConfig The sort states before the sort.
+   * @returns {{ physicalRows: number[], highestPhysicalIndex: number }}
+   */
+  #readWorkerSortBand(currentSortConfig: SortStates): { physicalRows: number[], highestPhysicalIndex: number } {
+    const rowIndexMapper = this.hot.rowIndexMapper;
+    const presortOrder = this.#isPresortOrderStale(currentSortConfig) ?
+      rowIndexMapper.getIndexesSequence() : this.indexesSequenceCache!.getValues();
+    const from = this.#getSortableRowStart();
+    const to = this.getNumberOfRowsToSort(this.hot.countRows());
+    const physicalRows: number[] = [];
+    let highestPhysicalIndex = -1;
+    let visualRow = 0;
+
+    for (let index = 0; index < presortOrder.length && visualRow < to; index += 1) {
+      const physicalRow = presortOrder[index];
+
+      if (!rowIndexMapper.isTrimmed(physicalRow)) {
+        if (visualRow >= from) {
+          physicalRows.push(physicalRow);
+          highestPhysicalIndex = Math.max(highestPhysicalIndex, physicalRow);
+        }
+
+        visualRow += 1;
+      }
+    }
+
+    return { physicalRows, highestPhysicalIndex };
+  }
+
+  /**
+   * Tells whether a sort has to take the order it starts from again, as `#sort()` decides it.
+   *
+   * @param {Array} currentSortConfig The sort states before the sort.
+   * @returns {boolean}
+   */
+  #isPresortOrderStale(currentSortConfig: SortStates): boolean {
+    return this.indexesSequenceCache === null || (currentSortConfig.length === 0 && !this.#rowsShowSortResult());
+  }
+
+  /**
+   * Ends a worker sort. The answer is applied only when nothing changed the rows or the sort since the values
+   * were read; a stale answer is dropped. With no answer (the worker failed or could not take the values) the
+   * sort runs on the main thread. The hold ends in every case.
+   *
+   * @param {object} job The sort that waited for the worker.
+   * @param {Int32Array|null} sortedPhysicalRows The physical rows of the band in sorted order, or `null`.
+   */
+  #finishWorkerSort(job: WorkerSortJob, sortedPhysicalRows: Int32Array | null): void {
+    if (this.#workerSortJob !== job) {
+      return;
+    }
+
+    this.#workerSortJob = null;
+
+    try {
+      if (job.token === this.#workerSortToken && this.enabled && this.hot && !this.hot.isDestroyed) {
+        this.#applyWorkerSort(job, sortedPhysicalRows);
+      }
+
+    } finally {
+      job.release();
+    }
+  }
+
+  /**
+   * Applies the order a worker sort produced, with the steps `#sort()` takes after `beforeColumnSort`.
+   *
+   * @param {object} job The sort that waited for the worker.
+   * @param {Int32Array|null} sortedPhysicalRows The physical rows of the band in sorted order, or `null` to
+   * sort on the main thread.
+   */
+  #applyWorkerSort(job: WorkerSortJob, sortedPhysicalRows: Int32Array | null): void {
+    const { column, currentSortConfig, destinationSortConfigs } = job;
+    const orderBefore = this.columnStatesManager?.getSortOrderOfColumn(column);
+
+    this.runOperation('col_sort', () => {
+      this.hot._getOperationScope().describe({
+        previousSortState: currentSortConfig,
+        nextSortState: destinationSortConfigs,
+      });
+
+      if (this.#isPresortOrderStale(currentSortConfig)) {
+        this.#capturePresortOrder();
+      }
+
+      this.columnStatesManager?.setSortStates(destinationSortConfigs);
+
+      if (sortedPhysicalRows === null) {
+        this.sortByPresetSortStates(destinationSortConfigs);
+
+      } else {
+        this.hot.rowIndexMapper.setIndexesSequence(this.indexesSequenceCache!.getValues());
+        this.#applyBandOrder(job.physicalRows, sortedPhysicalRows, job.highestPhysicalIndex);
+      }
+
+      this.#sortedRowOrder?.setValues(this.hot.rowIndexMapper.getIndexesSequence());
+      this.hot.runHooks('afterColumnSort', currentSortConfig, destinationSortConfigs, true);
+      this.hot.render();
+    });
+
+    const orderAfter = this.columnStatesManager?.getSortOrderOfColumn(column);
+
+    if (orderAfter !== orderBefore && this.hot.getSettings().ariaTags) {
+      this.#announceSortOrder(column, orderAfter);
+    }
+  }
+
+  /**
+   * Marks the answer of a running worker sort as stale: the rows, their values, or the sort changed after
+   * the values were sent to the worker.
+   */
+  #invalidateWorkerSort = (): void => {
+    this.#workerSortToken += 1;
+  };
 
   /**
    * Sorts the rows and announces the new order of the column, as described in `sortByUser()`.
@@ -611,6 +963,8 @@ export class ColumnSorting extends BasePlugin {
    * @param {undefined|object|Array} sortConfig Single column sort configuration or full sort configuration.
    */
   #sort(sortConfig?: SortConfig | SortConfig[]): void {
+    this.#workerSortToken += 1;
+
     const currentSortConfig = this.columnStatesManager!.getSortStates();
 
     // We always pass configs defined as an array to `beforeColumnSort` and `afterColumnSort` hooks.
@@ -1102,6 +1456,18 @@ export class ColumnSorting extends BasePlugin {
       this.#sortRowTuples(sortConfigs, from, to) :
       this.#sortRowPositions(sortConfigs, from, to, positionComparatorFactory);
 
+    this.#applyBandOrder(indexesBefore, indexesAfter, highestPhysicalIndex);
+  }
+
+  /**
+   * Rewrites the row order so the rows of the sorted band take their sorted places. The rows outside the
+   * band keep theirs.
+   *
+   * @param {number[]} indexesBefore The physical rows of the band before the sort.
+   * @param {ArrayLike<number>} indexesAfter The physical rows of the band after the sort.
+   * @param {number} highestPhysicalIndex The highest physical index the band holds.
+   */
+  #applyBandOrder(indexesBefore: number[], indexesAfter: ArrayLike<number>, highestPhysicalIndex: number): void {
     const currentIndexesSequence = this.hot.rowIndexMapper.getIndexesSequence();
     // Physical indexes are dense integers, so the before-to-after remap is an array lookup rather
     // than a hash lookup. The table is indexed BY physical index, and every index it is written at
@@ -2029,6 +2395,9 @@ export class ColumnSorting extends BasePlugin {
     // `BasePlugin.destroy` nulls enumerable own properties, which cannot reach a `#private`
     // field, so drop the queued press here.
     this.#dropHeaderSorts();
+    this._cancelWorkerSort();
+    this.#workerSortClient?.terminate();
+    this.#workerSortClient = null;
 
     this.hot.removeHook('afterGetColHeader', this.#onAfterGetColHeaderWhileDisabled);
 
