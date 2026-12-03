@@ -18,6 +18,11 @@ import type {
  *   on the vertical axis only (`scrollInViewport`, the Filters condition list).
  * - `free`: below and at the inline end of its point, with no flip and no clamp (a menu whose owner
  *   turns `keepInViewport` off).
+ *
+ * The owner maps the positioner's two flags with `keepInViewport` first: a menu with it on is `fit`
+ * whatever `scrollInViewport` says, as `new Positioner(true, true)` places like `fit`. `below` is
+ * for `keepInViewport` off and `scrollInViewport` on only. `Menu` turns `keepInViewport` on by
+ * default, so an owner that maps `scrollInViewport` to `below` first writes other pixels.
  */
 export type MenuPlacementMode = 'fit' | 'below' | 'free';
 

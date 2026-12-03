@@ -2,10 +2,11 @@ import {
   capEditorListHeight,
   capEditorListHeightToRows,
   computeEditorListPosition,
-  decideEditorListSides,
+  decideEditorListInlineSide,
   type EditorListPlacementInput,
 } from '../editorList';
 import { computeWindowScrollInlineMetrics } from '../geometry';
+import { decideSides } from './decideSides';
 
 /**
  * A 100 by 30px cell at (300, 200) in a 1000 by 600px viewport, in a grid whose root starts at the
@@ -29,9 +30,9 @@ function inputOf(overrides: Partial<EditorListPlacementInput> = {}): EditorListP
   };
 }
 
-describe('decideEditorListSides', () => {
+describe('the side an editor list opens on', () => {
   it('opens below and toward the inline end when both fit', () => {
-    expect(decideEditorListSides(inputOf())).toEqual({
+    expect(decideSides(inputOf())).toEqual({
       flipsVertically: false,
       spaceAbove: 200,
       spaceBelow: 370,
@@ -43,7 +44,7 @@ describe('decideEditorListSides', () => {
 
   it('opens above when the list does not fit below and there is more room above', () => {
     const cell = { top: 480, left: 300, width: 100, height: 30 };
-    const sides = decideEditorListSides(inputOf({ cell }));
+    const sides = decideSides(inputOf({ cell }));
 
     // 90px below, 480px above.
     expect(sides.flipsVertically).toBe(true);
@@ -55,7 +56,7 @@ describe('decideEditorListSides', () => {
     // 87px viewport, the cell at 40 to 69: 40px above, 18px below. Above has more room than below
     // (40 > 18), but not more than below plus the cell (18 + 29 = 47).
     const cell = { top: 40, left: 300, width: 100, height: 29 };
-    const sides = decideEditorListSides(inputOf({ cell, viewportHeight: 87 }));
+    const sides = decideSides(inputOf({ cell, viewportHeight: 87 }));
 
     expect(sides.spaceAbove).toBe(40);
     expect(sides.spaceBelow).toBe(18);
@@ -64,26 +65,43 @@ describe('decideEditorListSides', () => {
     // One more pixel above than below plus the cell, and it opens above.
     const higher = { top: 48, left: 300, width: 100, height: 29 };
 
-    expect(decideEditorListSides(inputOf({ cell: higher, viewportHeight: 95 })).flipsVertically).toBe(true);
+    expect(decideSides(inputOf({ cell: higher, viewportHeight: 95 })).flipsVertically).toBe(true);
+  });
+
+  it('stays below a list exactly as tall as the room below', () => {
+    // 90px below, 480px above.
+    const cell = { top: 480, left: 300, width: 100, height: 30 };
+
+    expect(decideSides(inputOf({ cell, list: { width: 200, height: 90 } })).flipsVertically).toBe(false);
+    expect(decideSides(inputOf({ cell, list: { width: 200, height: 91 } })).flipsVertically).toBe(true);
+  });
+
+  it('stays below when the room above equals the room below plus the cell', () => {
+    // 94px viewport, the cell at 47 to 76: 47px above, 18px below, and 18 + 29 = 47.
+    const cell = { top: 47, left: 300, width: 100, height: 29 };
+    const sides = decideSides(inputOf({ cell, viewportHeight: 94 }));
+
+    expect(sides.spaceAbove).toBe(sides.spaceBelow + cell.height);
+    expect(sides.flipsVertically).toBe(false);
   });
 
   it('stays below a list that fits, however much room there is above', () => {
     const cell = { top: 400, left: 300, width: 100, height: 30 };
 
     // 170px below is enough for 150px.
-    expect(decideEditorListSides(inputOf({ cell })).flipsVertically).toBe(false);
+    expect(decideSides(inputOf({ cell })).flipsVertically).toBe(false);
   });
 
   it('measures the vertical room in the visible part of a containing block that scrolls with the page', () => {
     // A transformed ancestor from -300 to 900: only 0 to 600 is on screen.
-    const sides = decideEditorListSides(inputOf({ block: { top: -300, left: 0, width: 1000, height: 1200 } }));
+    const sides = decideSides(inputOf({ block: { top: -300, left: 0, width: 1000, height: 1200 } }));
 
     expect(sides.spaceAbove).toBe(200);
     expect(sides.spaceBelow).toBe(370);
   });
 
   it('opens toward the inline start when the list does not fit toward the inline end', () => {
-    const sides = decideEditorListSides(inputOf({ inline: { cellStart: 850, cellWidth: 100, workspaceWidth: 1000 } }));
+    const sides = decideSides(inputOf({ inline: { cellStart: 850, cellWidth: 100, workspaceWidth: 1000 } }));
 
     // 950px to the cell's inline end; 1000 - 950 + 100 = 150px toward the inline end.
     expect(sides.spaceInlineStart).toBe(950);
@@ -92,22 +110,59 @@ describe('decideEditorListSides', () => {
   });
 
   it('stays toward the inline end when the inline start has no more room', () => {
-    const sides = decideEditorListSides(inputOf({ inline: { cellStart: 0, cellWidth: 100, workspaceWidth: 250 } }));
+    const sides = decideSides(inputOf({ inline: { cellStart: 0, cellWidth: 100, workspaceWidth: 250 } }));
 
     // 100px on the inline start, 250px toward the inline end, which still fits the list.
     expect(sides.flipsHorizontally).toBe(false);
 
-    const narrow = decideEditorListSides(inputOf({ inline: { cellStart: 0, cellWidth: 100, workspaceWidth: 150 } }));
+    const narrow = decideSides(inputOf({ inline: { cellStart: 0, cellWidth: 100, workspaceWidth: 150 } }));
 
     // The list does not fit (150px for 200px), but the inline start has less (100px).
     expect(narrow.spaceInlineEnd).toBe(150);
     expect(narrow.flipsHorizontally).toBe(false);
   });
 
+  it('stays toward the inline end with a list exactly as wide as the room there', () => {
+    // 950px on the inline start, 150px toward the inline end.
+    const inline = { cellStart: 850, cellWidth: 100, workspaceWidth: 1000 };
+
+    expect(decideEditorListInlineSide({ listWidth: 150, inline }).flips).toBe(false);
+    expect(decideEditorListInlineSide({ listWidth: 151, inline }).flips).toBe(true);
+  });
+
+  it('stays toward the inline end when both sides have the same room', () => {
+    // 200px on each side, for a list that fits neither.
+    const even = decideEditorListInlineSide({
+      listWidth: 201, inline: { cellStart: 100, cellWidth: 100, workspaceWidth: 300 },
+    });
+
+    expect(even.spaceInlineStart).toBe(even.spaceInlineEnd);
+    expect(even.flips).toBe(false);
+
+    // One pixel more on the inline start (201px against 199px), and it opens there.
+    expect(decideEditorListInlineSide({
+      listWidth: 201, inline: { cellStart: 101, cellWidth: 100, workspaceWidth: 300 },
+    }).flips).toBe(true);
+  });
+
+  it('decides the inline side with the width the list has after its height was capped', () => {
+    // A list of choices 140px wide fits the 150px toward the inline end. Trimmed, it scrolls and
+    // is 17px wider by its scrollbar: 157px does not fit, and the inline start has more room.
+    const inline = { cellStart: 850, cellWidth: 100, workspaceWidth: 1000 };
+    const beforeCap = inputOf({ inline, list: { width: 140, height: 150 } });
+
+    expect(decideSides(beforeCap).flipsHorizontally).toBe(false);
+    expect(decideSides(beforeCap, 157).flipsHorizontally).toBe(true);
+    // The position is then written with that width: 157 - 100 = 57px back from the holder's edge.
+    expect(computeEditorListPosition(
+      { ...beforeCap, list: { width: 157, height: 150 } }, { flipsVertically: false, flipsHorizontally: true }
+    ).inlineValue).toBe(299 - 57);
+  });
+
   it('measures the viewport when the window scrolls the columns', () => {
     // The grid root starts 3170px left of a 1280px viewport; the cell's inline end is 4300px into it.
     const windowScroll = computeWindowScrollInlineMetrics({ left: -3170, right: -1170 }, 1280, false);
-    const sides = decideEditorListSides(inputOf({
+    const sides = decideSides(inputOf({
       inline: { cellStart: 4200, cellWidth: 100, workspaceWidth: 5000, windowScroll },
     }));
 
@@ -119,7 +174,7 @@ describe('decideEditorListSides', () => {
 
   it('never counts room left of the viewport when the window scrolls the columns', () => {
     const windowScroll = computeWindowScrollInlineMetrics({ left: -3170, right: -1170 }, 1280, false);
-    const sides = decideEditorListSides(inputOf({
+    const sides = decideSides(inputOf({
       inline: { cellStart: 100, cellWidth: 100, workspaceWidth: 5000, windowScroll },
     }));
 
@@ -214,9 +269,11 @@ describe('capEditorListHeight', () => {
 });
 
 describe('capEditorListHeightToRows', () => {
-  it('keeps the height a list wants when it fits, also when it fits exactly', () => {
-    expect(capEditorListHeightToRows(116, 370, 29)).toBe(116);
-    expect(capEditorListHeightToRows(116, 116, 29)).toBe(116);
+  it('has no height for a list that fits, also one that fits exactly', () => {
+    // The editor writes nothing then, or restores the list its own way; never the bare height.
+    expect(capEditorListHeightToRows(116, 370, 29)).toBeNull();
+    expect(capEditorListHeightToRows(116, 116, 29)).toBeNull();
+    expect(capEditorListHeightToRows(116, 115, 29)).toBe(87);
   });
 
   it('shows whole rows and stops one row short of the room', () => {
@@ -231,7 +288,7 @@ describe('capEditorListHeightToRows', () => {
     expect(capEditorListHeightToRows(293, 0, 29)).toBe(29);
   });
 
-  it('leaves the list as it is without a row height', () => {
+  it('has no height without a row height', () => {
     expect(capEditorListHeightToRows(293, 120, 0)).toBeNull();
   });
 });

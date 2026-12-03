@@ -19,6 +19,9 @@ import type { ParentMenuInsets, PlacementDirection, PlacementOffsets } from '../
 
 const VIEWPORT_WIDTH = 320;
 const VIEWPORT_HEIGHT = 390;
+// A vertical scrollbar: `innerWidth` counts it, `clientWidth` does not. The positioner fits and
+// clamps against `clientWidth`, so an engine that read `innerWidth` gives other pixels.
+const VERTICAL_SCROLLBAR = 17;
 const INSETS: ParentMenuInsets = { paddingTop: 4, borderTop: 1, borderLeft: 2, borderRight: 3 };
 const ANCHOR = { width: 40, height: 20 };
 const NO_OFFSETS: PlacementOffsets = { above: 0, below: 0, left: 0, right: 0 };
@@ -102,6 +105,7 @@ function placeWithPositioner(c: Case, parentMenu: HTMLElement) {
   declare(window, 'scrollX', c.scroll.x);
   declare(window, 'scrollY', c.scroll.y);
   declare(window, 'innerHeight', VIEWPORT_HEIGHT);
+  declare(window, 'innerWidth', VIEWPORT_WIDTH + VERTICAL_SCROLLBAR);
   declare(document.documentElement, 'clientWidth', VIEWPORT_WIDTH);
   declare(document.documentElement, 'clientHeight', VIEWPORT_HEIGHT - c.scrollbar);
 
@@ -148,7 +152,7 @@ function toInput(c: Case): MenuPlacementInput {
     offsets: c.offsets,
     popup: { width: c.width, height: c.height, scrollHeight: c.height - 2 },
     viewport: {
-      innerWidth: VIEWPORT_WIDTH,
+      innerWidth: VIEWPORT_WIDTH + VERTICAL_SCROLLBAR,
       innerHeight: VIEWPORT_HEIGHT,
       clientWidth: VIEWPORT_WIDTH,
       clientHeight: VIEWPORT_HEIGHT - c.scrollbar,
@@ -239,6 +243,7 @@ describe('computeMenuPosition against the menu library\'s Positioner', () => {
     declare(window, 'scrollX', 0);
     declare(window, 'scrollY', 0);
     declare(window, 'innerHeight', 768);
+    declare(window, 'innerWidth', 1024);
   });
 
   it('reads the parent menu\'s insets the way this test declares them', () => {
@@ -270,5 +275,31 @@ describe('computeMenuPosition against the menu library\'s Positioner', () => {
 
     expect(cases.length).toBe(20736);
     expect(mismatches.slice(0, 5)).toEqual([]);
+  });
+
+  it('places a menu with both flags on as mode fit, not as mode below', () => {
+    // `keepInViewport` comes first in the positioner, so the vertical-only flag changes nothing.
+    const cases = buildCases().filter(c => c.mode === 'fit');
+    const mismatches: string[] = [];
+    let differsFromBelow = 0;
+
+    cases.forEach((c) => {
+      const expected = placeWithPositioner({ ...c, keepVertically: true }, parentMenu);
+      const fit = computeMenuPosition(toInput(c));
+      const below = computeMenuPosition(toInput({ ...c, mode: 'below' }));
+
+      if (fit.top !== expected.top || fit.left !== expected.left) {
+        mismatches.push(`${JSON.stringify(c)}: fit (${fit.top}, ${fit.left}), ` +
+          `positioner (${expected.top}, ${expected.left})`);
+      }
+
+      if (below.top !== expected.top || below.left !== expected.left) {
+        differsFromBelow += 1;
+      }
+    });
+
+    expect(mismatches.slice(0, 5)).toEqual([]);
+    // The two modes do write different pixels on this grid of inputs, so the check above can fail.
+    expect(differsFromBelow).toBeGreaterThan(1000);
   });
 });

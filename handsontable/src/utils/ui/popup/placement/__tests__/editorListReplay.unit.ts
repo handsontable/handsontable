@@ -2,10 +2,10 @@ import { readFileSync } from 'fs';
 import path from 'path';
 import {
   computeEditorListPosition,
-  decideEditorListSides,
   type EditorListPlacementInput,
 } from '../editorList';
 import { computeWindowScrollInlineMetrics } from '../geometry';
+import { decideSides } from './decideSides';
 import type { PlacementDirection, PlacementRect } from '../types';
 
 /**
@@ -103,7 +103,8 @@ describe('the editor list placement replays the recorded placements', () => {
 
         scenarios.forEach(({ id, reads, result }) => {
           const input = toInput(reads);
-          const sides = decideEditorListSides(input);
+          // The vertical side is decided before the cap, the horizontal one with the width after it.
+          const sides = decideSides(input, result.rect.width);
           const position = computeEditorListPosition({ ...input, list: result.rect }, sides);
           const recordedProperty = result.written.right === '' ? 'left' : 'right';
           const recordedInline = Number.parseFloat(result.written[recordedProperty]);
