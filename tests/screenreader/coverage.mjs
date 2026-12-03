@@ -50,7 +50,7 @@ export const SR_PAGE_COVERAGE = {
   'context-menu-submenu': { scenarios: ['context-menu-submenu'] },
   'dropdown-menu': { scenarios: ['dropdown-menu', 'filters-by-value'] },
   'filters-conditions': { scenarios: ['filters-by-condition'] },
-  'text-editor': { scenarios: ['grid-core', 'grid-core-horizon'] },
+  'text-editor': { scenarios: ['grid-core', 'grid-core-horizon', 'editor-rejection'] },
   'formula-builder': { scenarios: ['formula-builder', 'formula-bar'] },
   'formula-builder-suggestions': { scenarios: ['formula-builder', 'formula-suggestions'] },
   'formula-builder-function-help': { scenarios: ['formula-builder', 'formula-function-help'] },
@@ -156,7 +156,7 @@ export const SR_FEATURE_COVERAGE = {
   numericEditor: { none: 'draws the text editor\'s textarea, which grid-core reads' },
   passwordEditor: { scenarios: ['password-editor'] },
   selectEditor: { scenarios: ['select-editor'] },
-  textEditor: { scenarios: ['grid-core'] },
+  textEditor: { scenarios: ['grid-core', 'editor-rejection'] },
   timeEditor: { scenarios: ['time-editor'] },
 };
 
