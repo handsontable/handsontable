@@ -129,9 +129,14 @@ $control-state-tokens: (
 // The colors of one state (`hover`, `disabled`, `focus`) of a bordered control, from the tokens
 // `--ht-<family>-<state>-<border|foreground|background>-color`. `$family` is an existing token
 // family, such as `input` or `primary-button`. `$properties` lists the properties to write, in
-// the order they are written.
+// the order they are written. A property the map does not know fails the build, because it would
+// otherwise compile to a token with an empty part (`--ht-input-hover--color`).
 @mixin control-state-colors($family, $state, $properties: border-color color background-color) {
   @each $property in $properties {
+    @if not map.has-key($control-state-tokens, $property) {
+      @error "control-state-colors: unsupported property `#{$property}`. Use one of: #{map.keys($control-state-tokens)}.";
+    }
+
     #{$property}: var(--ht-#{$family}-#{$state}-#{map.get($control-state-tokens, $property)}-color);
   }
 }
