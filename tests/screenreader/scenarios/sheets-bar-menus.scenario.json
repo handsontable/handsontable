@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "id": "sheets-bar-menus",
+  "group": "menus",
+  "surface": "The sheets bar menus: the items of the all sheets menu, which marks the sheet in front of the user, and of a tab's sheet menu, with Escape back to the control each opened from.",
+  "page": "sheets-bar",
+  "start": "page",
+  "criteria": ["1.3.1", "2.1.1", "2.4.3", "4.1.2"],
+  "setup": [{"selectCell": [0, 1]}],
+  "steps": [
+    {
+      "id": "tab-add-sheet",
+      "action": {"press": "Tab"},
+      "expect": [["add sheet"]],
+      "note": "Tab leaves the grid for the bar's first control, the add sheet button, as in the sheets-bar scenario."
+    },
+    {
+      "id": "tab-all-sheets",
+      "action": {"press": "Tab"},
+      "expect": [["all sheets"]],
+      "note": "The all sheets button, which opens a menu of the sheets."
+    },
+    {
+      "id": "open-all-sheets",
+      "action": {"press": "Enter"},
+      "expect": [["alpha"], ["checked", "selected"]],
+      "note": "Enter opens the all sheets menu, named `All sheets`, with its first item highlighted: Alpha, the active sheet. Each item is a `menuitemradio` named by its sheet, and the active one carries `aria-checked=\"true\"`. Required: the sheet's name and its checked state. The state group would also pass on `not checked`, which no reader should say for this item."
+    },
+    {
+      "id": "down-beta",
+      "action": {"press": "ArrowDown"},
+      "expect": [["beta"]],
+      "note": "ArrowDown highlights Beta, a sheet that is not active (`aria-checked=\"false\"`). Only the name is required: VoiceOver says no state for an unchecked item (its behavior, as the dropdown-menu scenario records for a checkbox item)."
+    },
+    {
+      "id": "down-gamma",
+      "action": {"press": "ArrowDown"},
+      "expect": [["gamma"]],
+      "note": "The last sheet of the menu."
+    },
+    {
+      "id": "close-all-sheets",
+      "action": {"press": "Escape"},
+      "expect": [["all sheets"]],
+      "note": "Escape closes the menu without a switch, and the focus returns to the all sheets button it opened from."
+    },
+    {
+      "id": "tab-active-sheet",
+      "action": {"press": "Tab"},
+      "expect": [["alpha"]],
+      "note": "The strip is one Tab stop, on the active sheet's tab."
+    },
+    {
+      "id": "open-sheet-menu",
+      "action": {"press": "Enter"},
+      "expect": [["rename"]],
+      "note": "Enter on the active tab opens its sheet menu, named `Sheet actions: Alpha`, with the focus on its first item, Rename."
+    },
+    {
+      "id": "down-duplicate",
+      "action": {"press": "ArrowDown"},
+      "expect": [["duplicate"]]
+    },
+    {
+      "id": "down-delete",
+      "action": {"press": "ArrowDown"},
+      "expect": [["delete"]],
+      "note": "Delete is enabled: the workbook holds three sheets."
+    },
+    {
+      "id": "down-move-right",
+      "action": {"press": "ArrowDown"},
+      "expect": [["move right"]],
+      "note": "ArrowDown skips the separator and Move left, disabled on the first tab, and highlights Move right. A reader that names a position counts the disabled item (`5 of 5`): disabled items stay in the count, separators do not."
+    },
+    {
+      "id": "close-sheet-menu",
+      "action": {"press": "Escape"},
+      "expect": [["alpha"]],
+      "note": "Escape closes the sheet menu, and the focus returns to the tab it opened from, Alpha."
+    }
+  ]
+}
