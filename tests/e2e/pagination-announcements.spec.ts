@@ -4,9 +4,10 @@ import { PaginationPagerPage } from '../fixtures/pages/PaginationPagerPage';
 import { DataProviderSheetsBarPage } from '../fixtures/pages/DataProviderSheetsBarPage';
 import {
   assertiveAnnouncements,
-  recordAssertiveAnnouncements,
+  politeAnnouncements,
+  recordAnnouncements,
   settleAnnouncements,
-} from '../fixtures/assertiveAnnouncements';
+} from '../fixtures/announcements';
 
 /**
  * The slice of the fixture's grid the evaluate callbacks reach. Not an `interface Window` augmentation:
@@ -36,6 +37,9 @@ interface PagerWindow {
  * user hears one message per action, and a redundant one would also replace whatever the grid announced
  * just before it.
  *
+ * The page is a status message, so it goes to the polite live region and never interrupts what the screen
+ * reader is saying: every test also ends with the assertive region empty.
+ *
  * Every test that expects silence ends on a page turn that announces exactly once, the positive control
  * that proves the recorder sees the announcer.
  *
@@ -56,12 +60,17 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
     // Read after the turn: the auto page size counts the pages again for the rows of each page.
     const { totalPages } = await pager.paginationData();
 
-    expect(await assertiveAnnouncements(pager.page)).toEqual([...before, `Page 2 of ${totalPages}`]);
+    expect(await politeAnnouncements(pager.page)).toEqual([...before, `Page 2 of ${totalPages}`]);
   }
 
   test.beforeEach(async({ page, theme, bundle }) => {
     pager = new PaginationPagerPage(page, theme, bundle);
-    await recordAssertiveAnnouncements(page);
+    await recordAnnouncements(page);
+  });
+
+  test.afterEach(async({ page }) => {
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([]);
   });
 
   for (const pageSize of ['10', 'auto'] as const) {
@@ -69,7 +78,7 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
       await pager.goto({ pageSize });
       await settleAnnouncements(page);
 
-      expect(await assertiveAnnouncements(page)).toEqual([]);
+      expect(await politeAnnouncements(page)).toEqual([]);
 
       await expectPageTurnAnnouncedOnce([]);
     });
@@ -94,7 +103,7 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
     expect(await pager.paginationData()).toMatchObject({ currentPage: 1, totalPages: 10 });
 
     await settleAnnouncements(page);
-    expect(await assertiveAnnouncements(page)).toEqual([]);
+    expect(await politeAnnouncements(page)).toEqual([]);
 
     await expectPageTurnAnnouncedOnce([]);
   });
@@ -116,7 +125,7 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
     expect(totalPages).toBeLessThan(10);
 
     await settleAnnouncements(page);
-    expect(await assertiveAnnouncements(page)).toEqual([`Page 1 of ${totalPages}`]);
+    expect(await politeAnnouncements(page)).toEqual([`Page 1 of ${totalPages}`]);
   });
 
   test('an edit with the auto page size announces nothing', async({ page }) => {
@@ -136,7 +145,7 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
     });
 
     await settleAnnouncements(page);
-    expect(await assertiveAnnouncements(page)).toEqual([]);
+    expect(await politeAnnouncements(page)).toEqual([]);
 
     await expectPageTurnAnnouncedOnce([]);
   });
@@ -154,7 +163,7 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
     });
 
     await settleAnnouncements(page);
-    expect(await assertiveAnnouncements(page)).toEqual([]);
+    expect(await politeAnnouncements(page)).toEqual([]);
 
     await expectPageTurnAnnouncedOnce([]);
   });
@@ -172,7 +181,7 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
     expect(await pager.paginationData()).toMatchObject({ currentPage: 1, totalPages: 5 });
 
     await settleAnnouncements(page);
-    expect(await assertiveAnnouncements(page)).toEqual(['Page 1 of 5']);
+    expect(await politeAnnouncements(page)).toEqual(['Page 1 of 5']);
   });
 
   test('turning the plugin off and on again announces nothing', async({ page }) => {
@@ -188,7 +197,7 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
     });
 
     await settleAnnouncements(page);
-    expect(await assertiveAnnouncements(page)).toEqual([]);
+    expect(await politeAnnouncements(page)).toEqual([]);
 
     await expectPageTurnAnnouncedOnce([]);
   });
@@ -202,7 +211,7 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
     await expect(pager.navigationLabel).toHaveText('Page 1 of 10');
 
     await settleAnnouncements(page);
-    expect(await assertiveAnnouncements(page)).toEqual([]);
+    expect(await politeAnnouncements(page)).toEqual([]);
 
     await expectPageTurnAnnouncedOnce([]);
   });
@@ -231,7 +240,7 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
     await expect(pager.navigationLabel).toBeVisible();
 
     await settleAnnouncements(page);
-    expect(await assertiveAnnouncements(page)).toEqual([]);
+    expect(await politeAnnouncements(page)).toEqual([]);
 
     await expectPageTurnAnnouncedOnce([]);
   });
@@ -268,7 +277,7 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
     await expect(pager.navigationLabel).toBeVisible();
 
     await settleAnnouncements(page);
-    expect(await assertiveAnnouncements(page)).toEqual([]);
+    expect(await politeAnnouncements(page)).toEqual([]);
 
     await expectPageTurnAnnouncedOnce([]);
   });
@@ -285,7 +294,7 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
     const { currentPage, totalPages } = await pager.paginationData();
 
     expect(totalPages).not.toBe(countBefore);
-    expect(await assertiveAnnouncements(pager.page)).toEqual([`Page ${currentPage} of ${totalPages}`]);
+    expect(await politeAnnouncements(pager.page)).toEqual([`Page ${currentPage} of ${totalPages}`]);
   }
 
   test('a height change with the auto page size announces the new count once', async({ page }) => {
@@ -342,7 +351,7 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
     expect(await pager.paginationData()).toMatchObject({ currentPage: 1, totalPages: 5 });
 
     await settleAnnouncements(page);
-    expect(await assertiveAnnouncements(page)).toEqual(['Page 1 of 5']);
+    expect(await politeAnnouncements(page)).toEqual(['Page 1 of 5']);
   });
 
   test('the auto page size picked in the select announces the count once, after the render counts it',
@@ -358,7 +367,7 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
 
       expect(currentPage).toBe(1);
       expect(totalPages).not.toBe(10);
-      expect(await assertiveAnnouncements(page)).toEqual([`Page 1 of ${totalPages}`]);
+      expect(await politeAnnouncements(page)).toEqual([`Page 1 of ${totalPages}`]);
     });
 
   test('every pager button announces the page it turns to, once', async({ page }) => {
@@ -372,7 +381,7 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
       await settleAnnouncements(page);
     }
 
-    expect(await assertiveAnnouncements(page)).toEqual([
+    expect(await politeAnnouncements(page)).toEqual([
       'Page 2 of 10',
       'Page 10 of 10',
       'Page 9 of 10',
@@ -382,15 +391,20 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
 });
 
 test.describe('Pagination announcements with a DataProvider', { tag: THEMES_TAG }, () => {
+  test.afterEach(async({ page }) => {
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([]);
+  });
+
   test('loading announces nothing, and a page turn is announced once, not again when its rows arrive',
     async({ page, theme, bundle }) => {
       const grid = new DataProviderSheetsBarPage(page, theme, bundle);
 
-      await recordAssertiveAnnouncements(page);
+      await recordAnnouncements(page);
       await grid.goto();
       await settleAnnouncements(page);
 
-      expect(await assertiveAnnouncements(page)).toEqual([]);
+      expect(await politeAnnouncements(page)).toEqual([]);
 
       await grid.goToPage(2);
       await settleAnnouncements(page);
@@ -398,7 +412,7 @@ test.describe('Pagination announcements with a DataProvider', { tag: THEMES_TAG 
       await expect(grid.cell(0, 0)).toHaveText('ORD-06');
       await settleAnnouncements(page);
 
-      expect(await assertiveAnnouncements(page)).toEqual(['Page 2 of 5']);
+      expect(await politeAnnouncements(page)).toEqual(['Page 2 of 5']);
     });
   /**
    * The page messages in the log: a sheet switch also announces the sheet in the same region.
@@ -407,13 +421,13 @@ test.describe('Pagination announcements with a DataProvider', { tag: THEMES_TAG 
    * @returns {Promise<string[]>}
    */
   async function pageAnnouncements(page: Page): Promise<string[]> {
-    return (await assertiveAnnouncements(page)).filter(message => message.startsWith('Page '));
+    return (await politeAnnouncements(page)).filter(message => message.startsWith('Page '));
   }
 
   test('a switch to a server sheet on the same page and page count announces no page', async({ page, theme, bundle }) => {
     const grid = new DataProviderSheetsBarPage(page, theme, bundle);
 
-    await recordAssertiveAnnouncements(page);
+    await recordAnnouncements(page);
     await grid.goto();
     await settleAnnouncements(page);
 
@@ -435,7 +449,7 @@ test.describe('Pagination announcements with a DataProvider', { tag: THEMES_TAG 
     async({ page, theme, bundle }) => {
       const grid = new DataProviderSheetsBarPage(page, theme, bundle);
 
-      await recordAssertiveAnnouncements(page);
+      await recordAnnouncements(page);
       await grid.goto();
       await grid.goToPage(2);
       await grid.release('ORD');

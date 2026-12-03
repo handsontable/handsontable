@@ -36,7 +36,7 @@
       "id": "enter-switch-sheet",
       "action": {"press": "Enter"},
       "expect": [["sheet beta activated"]],
-      "note": "Enter on an inactive tab switches to its sheet, and the plugin announces it (`Sheet Beta activated`, assertive)."
+      "note": "Enter on an inactive tab switches to its sheet, and the plugin announces it (`Sheet Beta activated`, polite)."
     },
     {
       "id": "enter-sheet-menu",

@@ -1407,9 +1407,12 @@ export class SheetsBar extends BasePlugin {
           const result = this.#commitRename(id, name);
 
           if (result === 'taken') {
-            this.#ui?.announce(this.#ui.translate(C.SHEETS_BAR_RENAME_REJECTED, { name: clampSheetName(name) }));
+            this.#ui?.announce(
+              this.#ui.translate(C.SHEETS_BAR_RENAME_REJECTED, { name: clampSheetName(name) }),
+              'polite',
+            );
           } else if (result === 'refused') {
-            this.#ui?.announce(this.#ui.translate(C.SHEETS_BAR_RENAME_NOT_CHANGED));
+            this.#ui?.announce(this.#ui.translate(C.SHEETS_BAR_RENAME_NOT_CHANGED), 'polite');
           }
 
           if (restoreFocus) {
@@ -2683,7 +2686,10 @@ export class SheetsBar extends BasePlugin {
     // page's doing, and one made from the keyboard already moved the focus onto the tab, whose
     // name the reader speaks.
     if (source === SOURCE_UI) {
-      this.#ui?.announce(this.#ui.translate(C.SHEETS_BAR_SHEET_CHANGED, { name: model.getActiveSheet()!.name }));
+      this.#ui?.announce(
+        this.#ui.translate(C.SHEETS_BAR_SHEET_CHANGED, { name: model.getActiveSheet()!.name }),
+        'polite',
+      );
     }
 
     return true;
