@@ -9,7 +9,7 @@ name: E2E
 # The Puppeteer suite runs ONE leg, UMD × main, on a pull request and a develop
 # push — the e2e and e2e-min scopes decide whether that leg runs at all — and
 # its six legs run only where `jasmine-full-matrix` is set: the E2E nightly, the
-# rc/stable publish path and a master push, the same callers that set
+# rc/stable publish path and a master or release/** push, the same callers that set
 # `full-matrix`. A Jasmine spec red on another theme or on the minified bundle
 # alone therefore first shows on the nightly, with `branch: develop` and the
 # runner's isolation verdict in the flake ledger: `passes alone` is a migration
@@ -139,7 +139,7 @@ jobs:
       # classic 10.1 → 3 by that arithmetic, kept at 2 (its two shards ran 4.8
       # and 4.5 min on the first run). The `-min` legs and the engines job run
       # whole: under 4 minutes on the pull-request shape; the full matrix
-      # (`full-matrix: true`: the nightly, the rc/stable path, a master push)
+      # (`full-matrix: true`: the nightly, the rc/stable path, a master or release/** push)
       # runs every spec on every leg through the same rows, so a horizon or
       # classic shard holds half the suite there and the `-min` legs run whole
       # at 11 to 14 minutes, the nightly's longest jobs, which it can afford.

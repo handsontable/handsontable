@@ -241,9 +241,15 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: '[cell] のエラー: [message]。',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'ほかに [count] 個のセルがエラーになりました。',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'ほかに [count] 個のセルがエラーになりました。',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: '範囲を開始しました。範囲の終わりをクリックしてください。',
   [C.EDITOR_INPUT_LABEL]: '[column]、行 [row]',
   [C.COMMENTS_EDITOR_LABEL]: '[column]、行 [row] のコメント',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column]、[row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: '候補が [count] 件あります: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: '候補が [count] 件あります。最初: [first]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'オプションを選択',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'オプションを検索',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '検索...',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]、[row] のコメント',
 };
 

@@ -1,6 +1,7 @@
 import type { HotInstance } from '../../core/types';
 import { arrayEach } from '../../helpers/array';
 import { normalizeClassNames } from '../../helpers/dom/element';
+import type { CheckedState } from '../ui/controls/types';
 
 interface CellRangeLike {
   forAll(callback: (row: number, col: number) => void | boolean): void;
@@ -16,7 +17,11 @@ const HORIZONTAL_ALIGNMENT_CLASS_NAMES = ['htLeft', 'htCenter', 'htRight', 'htJu
  */
 export const MENU_ITEM_MIXED = 'mixed';
 
-export type MenuItemCheckedState = boolean | typeof MENU_ITEM_MIXED;
+/**
+ * The state of a checkable menu item. One definition for the grid's UI, declared by the shared
+ * layer (`utils/ui/controls/types.ts`), so the checkbox control and the menu item cannot drift.
+ */
+export type MenuItemCheckedState = CheckedState;
 
 /**
  * Swaps the alignment class of one axis, leaving every other class name untouched.

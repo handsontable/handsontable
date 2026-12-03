@@ -420,6 +420,8 @@ Only one Handsontable instance at a time listens to keyboard input on the docume
 
 When the user clicks or tabs to an element outside the table -- an external input, a button, or a custom panel -- the grid stops listening automatically. This is the most common cause of keyboard navigation issues in applications that combine Handsontable with external UI elements.
 
+A click whose own handler moves the focus back into the grid is the exception. When a toolbar button's click handler calls [`selectCell()`](@/api/core.md#selectcell), or opens a [dialog](@/guides/dialog/dialog/dialog.md) that takes the focus, the grid keeps listening, so the arrow keys and the dialog's keys work right after the click. The same holds for a button in the parent page of a grid inside an `iframe`.
+
 To hand keyboard input back to the grid without forcing the user to click a cell, call [`listen()`](@/api/core.md#listen):
 
 ```js

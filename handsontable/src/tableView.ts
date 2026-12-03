@@ -1108,7 +1108,12 @@ class TableView {
 
     while (parentWindow !== null) {
       this.eventManager.addEventListener(parentWindow.document.documentElement, 'click', () => {
-        this.hot.unlisten();
+        // A click in a parent page takes the keyboard from the grid, unless the click's own handler gave the
+        // focus back to it (a button that calls `selectCell()` or opens a dialog): the press moved the focus
+        // to the parent page, so the grid's document holds it again only when the handler put it there.
+        if (!this.hot.rootDocument.hasFocus() || !this.hot.getFocusManager().hasBrowserFocus()) {
+          this.hot.unlisten();
+        }
       });
 
       parentWindow = getParentWindow(parentWindow);

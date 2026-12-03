@@ -15,8 +15,8 @@ The scans catch part of it after the fact; this skill plans, builds, proves and 
 2. **Build** by the rules below. Pick the pattern from `references/patterns.md`.
 3. **Prove** it with the proofs that apply, from `references/proving.md`: a change to something a user
    operates (keys, focus, a control, a name, an announcement) ships a keyboard-only Playwright flow with
-   accessible-name and state assertions; a color or size change proves itself with the axe scan in all
-   three themes; a rule whose check runs weekly only, by running that check on the branch. A new plugin
+   accessible-name and state assertions; a color or size change proves itself with the axe scan in `main`
+   and `horizon`; a rule whose check runs weekly only, by running that check on the branch. A new plugin
    or editor adds its entry to `tests/a11y/coverage.mjs`.
 4. **Review** with the accessibility dimension of the `handsontable-code-review` skill, and read the
    `A11y / axe report` and `A11y / <check> report` check runs on the pushed PR (`tests/AGENTS.md`).
@@ -31,12 +31,11 @@ The scans catch part of it after the fact; this skill plans, builds, proves and 
 - Keyboard: <the keys, the shortcut context they register in, how a keyboard user enters and leaves>
 - Focus: <the focus scope, where focus lands on open, where it returns on close>
 - Announcements: <what changes without a focus move, and the message, polite or assertive>
-- Theme: <tokens for color and size it touches; contrast and target size in all three themes>
+- Theme: <tokens for color and size it touches; contrast and target size in `main` and `horizon`>
 - Proof: <the E2E flow, the scan page in tests/a11y/pages.mjs, the coverage entry>
 ```
 
-Write "none" for a line that does not apply, never leave it out: "Announcements: none, every change
-moves focus" is a decision; a missing line is not.
+Write "none" for a line that does not apply, never leave it out: "none" is a decision, a gap is not.
 
 ## Build rules
 
@@ -82,8 +81,9 @@ Each rule ends with its defect classes (`references/classes.md`: criteria, check
   text changes, and status text is its own element, apart from the value. Core announces a user's
   selection of more than one cell (`src/core/selectionAnnouncer/`) and yields to another; never repeat it. [C12]
 - **Colors and sizes come from theme tokens** (the `handsontable-css-dev` skill), and each pair clears its
-  ratio in `main`, `horizon` and `classic`, light and dark: text 4.5:1 (3:1 from 24px, or 18.66px bold),
-  icons, borders and focus rings 3:1 (1.4.11), pointer targets 24 by 24 CSS pixels (2.5.8). [C08]
+  ratio in `main` and `horizon`, light and dark: text 4.5:1 (3:1 from 24px, or 18.66px bold), icons,
+  borders and focus rings 3:1 (1.4.11), pointer targets 24 by 24 CSS pixels (2.5.8). The legacy `classic`
+  theme is accepted as not fully accessible: its findings are a warning at most. [C08]
 - **A focus indicator is never taken away.** No outline goes without a 3:1 replacement, a control shown
   on hover also shows on `:focus-visible`, and no sticky overlay fully hides the focus (2.4.11). [C07]
 - **Color is never the only signal.** A state a color draws also draws a border, an outline or text,
@@ -95,8 +95,8 @@ Each rule ends with its defect classes (`references/classes.md`: criteria, check
 ## Fixing a finding
 
 **From the axe scan** (`a11y-findings.json`; where to find it: `references/proving.md`, section 2):
-1. `needsAction` has what the PR changed, and `issues[].locations` every place a known issue shows.
-   Reproduce on the fixture (`url` plus `steps`), fix the cause in the product, and re-scan.
+1. `needsAction` has what the PR changed (skip an item with `accepted: true`, on the classic theme), and
+   `issues[].locations` every place a known issue shows. Reproduce (`url` plus `steps`), fix, re-scan.
 2. Delete the entries the fix removed from `tests/a11y/axe-baseline.json`, and the issue with its last
    entry; lower `nodes` where only some elements were fixed.
 3. A finding the PR caused is fixed in the PR, never baselined to quiet the check. Only a finding that

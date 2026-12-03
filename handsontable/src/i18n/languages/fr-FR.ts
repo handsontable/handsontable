@@ -250,9 +250,15 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Erreur dans [cell] : [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: '[count] autre cellule contient maintenant une erreur.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: '[count] autres cellules contiennent maintenant des erreurs.',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Plage commencée. Cliquez là où la plage se termine.',
   [C.EDITOR_INPUT_LABEL]: '[column], ligne [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Commentaire de [column], ligne [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: '[count] choix disponible : [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: '[count] choix disponibles. Premier : [first]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Sélectionner des options',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Chercher des options',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Chercher...',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Commentaire de [column], [row]',
 };
 

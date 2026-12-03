@@ -102,6 +102,30 @@ touching any of them, or the Formulas, NestedHeaders, or DragToScroll mouse path
   Shift+press begins the tracker at that anchor and `extendTo()`s the pressed cell; the drop replaces the
   reference at the caret. Any typing or caret move makes it a plain pick, Ctrl/Cmd wins over Shift
   (append), and `reset()` forgets it. This needs `getValue()` and `getCaretOffset()` on `PickingEditor`.
+  A header pick is remembered too (`#lastPick.anchor` is a cell or a header span), so a Shift+press on a
+  header of the same axis extends it; a press of the other kind (a cell after a header, the other axis)
+  is a plain pick.
+- **A double-click starts a range, and the next plain press ends it: the single-pointer alternative to
+  the drag (WCAG 2.5.7).** The second press of a double-click (`event.detail === 2`, no Shift or Ctrl/Cmd,
+  `isRangeStartPress()`) drops as a plain pick and marks `#lastPick.startsRange`, and the plugin announces
+  it (`announceRangeStart`, the `FormulaBuilder:announce.rangePickStarted` phrase, polite). The next press
+  then extends from that anchor exactly as a Shift+press does, under the same editor-state guard, so typing
+  or a caret move in between cancels it. A plain click after a click keeps replacing the reference: only
+  `detail === 2` starts a range, never a second press on another cell. A tap reports no click count, so a
+  double tap starts nothing. Do not arm on the first press of the double-click or count presses yourself:
+  the browser's `detail` already knows the double-click interval and distance. A double-click on the cell
+  that ends a range keeps the range (`#lastPick.extended`): its first press extends, and its second press
+  extends again from the same anchor instead of replacing the range and starting another. The pointer check
+  proves the gesture (`formula-*-reference` in `tests/a11y/checks/drag-operations.mjs`, the `dblclick` then
+  `click` steps).
+  The claim does not stop the grid's own double-click handling, which runs outside the hooks the pick
+  claims: Walkontable arms its double-click on every press and calls `EditorManager`'s `onCellDblClick`,
+  and EditableHeaders listens to the native `dblclick`. Both return while an editor is open
+  (`EditorManager#onCellDblClick`, `EditableHeaders#onRootDoubleClick`). Without the first, a double-click
+  in an edit started from a range or a second layer reached `openEditor()`, whose double-click default
+  refuses those and dropped the open formula editor from the manager, so Enter saved nothing; with a single
+  cell it switched the edit to full edit mode. Pinned by "formulaBuilder double-click range keeps the formula
+  edit" in `tests/e2e/formula-builder-picking.spec.ts`.
 - **A range pick grows over the merged cells it touches; a cell pick does not.** The grid's own
   selection grows in MergeCells' `beforeSelectionHighlightSet`, which a claimed pick never reaches, so a drag
   from A3 onto a merged A1:B2 inserted `A1:A3`. `HandsontableAdapter#expandRangeOverMerges()` grows the
@@ -376,6 +400,17 @@ touching any of them, or the Formulas, NestedHeaders, or DragToScroll mouse path
   `formatRef`. `getGridSize()` is the physical index count, not `getSheetDimensions()`: the engine reports
   its occupied extent, and the formula bar refuses to navigate at or past that size. A span wider than
   `MAX_HF_INDEX_SCAN` maps only its two ends and walks inward past trimmed ends.
+- **The adapter cuts every HyperFormula span to the grid's indexes before it walks one.** The editor sends
+  indexes as typed, with no upper bound: `=CONCATENATEA1` lexes as column 13205193704424828, past
+  `Number.MAX_SAFE_INTEGER`, where `index + 1 === index`, so a loop stepping from there never ends (the tab
+  hung on that keystroke), and `=AA1:ZZZZZZZ1` walked about 8 billion indexes outside the grid one by one.
+  `#visualRuns()` (highlights) and `#firstVisualIn()` (the address box's `setSelection()`) clamp through
+  `#clampToHfIndexes()` to `[0, getNumberOfIndexes() - 1]` (the axis syncers' HF index space is exactly
+  the index mapper's sequence, so nothing past it has a visual index), and a span with no index left maps
+  to nothing. The whole-axis check stays before the clamp, so `A:A` still reads as the whole axis. A new
+  loop over editor-supplied indexes takes the same clamp; a cap on the iteration count is not the fix.
+  The adapter stub tests therefore give the grid a size (`makeHotStub()` answers `getNumberOfIndexes()`
+  with `countRows()`/`countCols()`), and a mapping stub must keep its HF indexes inside that count.
 - **A bar edit whose text equals the cell's raw text opens the editor with a `null` seed.** `BaseEditor#beginEditing()` treats a string seed as typed text, so its unchanged-value guard never arms and an untouched commit would write `"5"` for `5`, `""` for `null`, and record an undo step. `HandsontableAdapter#editorSeed()` (private) makes that call; a changed or typed seed stays a string.
 - **The bar opens the editor with a synthetic `focus` event, never `undefined`.** `openEditor()` hands the event to `beforeBeginEditing`, and a listener reading `event.type` threw, so the bar stopped opening edits. `HandsontableAdapter#beginEdit()` builds a `FocusEvent` from `rootWindow`. Not a `MouseEvent`: `openEditor()` then applies its double-click default and refuses a range or a second layer, which the bar edits from the active cell.
 - **A drag past the viewport edge resolves through `getCellCoordsFromMousePosition()`.** The pick's edge
