@@ -1,8 +1,0 @@
-{
-  "schema": 1,
-  "id": "probe-band-husk",
-  "surface": "Probe, not a product scenario: the hand-written 200-row ARIA grid of probe-band-remove, where every row that leaves the rendered band stays in the table body as the same row element, with its role and row index, and loses all its cells.",
-  "variantOf": "probe-band-remove",
-  "group": "selection",
-  "query": "mode=husk"
-}

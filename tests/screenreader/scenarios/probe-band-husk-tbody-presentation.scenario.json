@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "probe-band-husk-tbody-presentation",
+  "surface": "Probe, not a product scenario: the read down and back of probe-band-husk-refill-eager, where a row that became a husk moves, the same row element, into a table body of husk rows, and moves back before a refill gives it its cells, with role=\"presentation\" on every table body.",
+  "variantOf": "probe-band-husk-refill-eager",
+  "group": "selection",
+  "query": "mode=husk-tbody-presentation"
+}

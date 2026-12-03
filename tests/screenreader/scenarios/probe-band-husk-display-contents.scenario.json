@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "probe-band-husk-display-contents",
+  "surface": "Probe, not a product scenario: the read down and back of probe-band-husk-refill-eager, where a husk row stays in the one table body and gets display: block next to its height.",
+  "variantOf": "probe-band-husk-refill-eager",
+  "group": "selection",
+  "query": "mode=husk-display-contents"
+}

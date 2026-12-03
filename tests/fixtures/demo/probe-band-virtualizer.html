@@ -22,6 +22,9 @@
       husk: 'husk',
       'husk-refill': 'husk-refill',
       'husk-refill-eager': 'husk-refill-eager',
+      'husk-tbody-move': 'husk-tbody-move',
+      'husk-tbody-presentation': 'husk-tbody-presentation',
+      'husk-display-contents': 'husk-display-contents',
       'husk-header': 'husk-header',
       'empty-cells': 'empty-cells',
       spacer: 'spacer',
@@ -29,6 +32,13 @@
     })[probeParams.get('mode') ?? 'remove'];
     if (!window.probeMode) {
       throw new Error('Unknown ?mode= value: ' + JSON.stringify(probeParams.get('mode')));
+    }
+    window.probeMove = ({ insert: 'insert', moveBefore: 'moveBefore' })[probeParams.get('move') ?? 'insert'];
+    if (!window.probeMove) {
+      throw new Error('Unknown ?move= value: ' + JSON.stringify(probeParams.get('move')));
+    }
+    if (window.probeMove === 'moveBefore' && !('moveBefore' in Element.prototype)) {
+      throw new Error('?move=moveBefore needs Element.moveBefore(), which this browser does not have');
     }
   </script>
   <style>
@@ -40,6 +50,7 @@
     .probe-spreader { position: relative; }
     .probe-table { width: 300px; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
     .probe-table tr { height: 30px; }
+    .probe-table tr.probe-husk-block { display: block; }
     .probe-table th,
     .probe-table td {
       box-sizing: border-box;
@@ -80,6 +91,21 @@
     husk-refill-eager: any scroll up, of any size, refills until four filled rows stand above the first row
     in view, and a trim on the way down leaves the four rows above the last row in view filled, so the
     reader's first scroll back comes while it is still on a filled row.
+
+    Three modes trim and refill as husk-refill-eager does and put the husk rows somewhere else in the
+    layout. husk-tbody-move keeps them in table sections of their own: a tbody for husk rows stands before
+    the tbody of filled rows and one after it, each with the rowgroup role the filled one has. A row that
+    becomes a husk loses its cells and then moves, the same row element, into the husk section next to it,
+    and a refill moves it back before it gets its cells, so only a row with no cells ever moves. The move
+    is insertBefore(); ?move=moveBefore uses Element.moveBefore() where the browser has it. A row moves
+    only where the order of the rows stays the order of their indexes, so the row that holds the focus
+    needs a section boundary behind it: selectCell() gives it one before it moves the focus, by moving the
+    rows that follow it into a new section, with a husk section between the two. husk-tbody-presentation
+    is the same with role="presentation" on every body section, so the rows are children of the treegrid
+    in the accessibility tree wherever they stand. husk-display-contents moves nothing: a husk row stays in
+    the one tbody and gets display: block next to its height, which takes it out of the table's row layout
+    and keeps its place and height in the flow (display: contents would leave a row with no cells no box,
+    and so no height).
   -->
   <div id="toolbar">
     <button data-testid="add-row" type="button">Add row</button>
@@ -114,7 +140,12 @@
     const CELL_CLASS = 'probe-cell';
     const mode = window.probeMode;
     const keepsEveryRow = mode === 'append' || mode === 'rewrite';
-    const eager = mode === 'husk-refill-eager';
+    const huskPlace = ({ 'husk-tbody-move': 'section', 'husk-tbody-presentation': 'section', 'husk-display-contents': 'block' })[mode] ?? 'row';
+    const eager = mode === 'husk-refill-eager' || huskPlace !== 'row';
+    const sectionRole = mode === 'husk-tbody-presentation' ? 'presentation' : 'rowgroup';
+    const ROWS_CLASS = 'probe-rows';
+    const HUSKS_CLASS = 'probe-husks';
+    const HUSK_BLOCK_CLASS = 'probe-husk-block';
     const refills = eager || mode === 'husk-refill';
     const trimForm = refills ? 'husk' : mode;
     const keepsLayout = keepsEveryRow || ['husk', 'husk-header', 'empty-cells', 'spacer'].includes(trimForm);
@@ -123,6 +154,8 @@
     const spreader = document.querySelector('.probe-spreader');
     const thead = document.querySelector('.probe-table thead');
     const tbody = document.querySelector('.probe-table tbody');
+    const rowSections = [tbody];
+    let bandBody = tbody;
     const band = { start: 0, end: -1 };
     const rendered = [];
     const persisted = [];
@@ -134,7 +167,7 @@
     let lastScrollTop = 0;
     let lastFirstVisible = 0;
     const selected = { row: -1, col: -1 };
-    const stats = { updates: 0, created: 0, removed: 0, rotated: 0, rewritten: 0, trimmedCount: 0, refilled: 0 };
+    const stats = { updates: 0, created: 0, removed: 0, rotated: 0, rewritten: 0, trimmedCount: 0, refilled: 0, moved: 0 };
 
     const cellText = (row, col) => `${COLUMNS[col]}${row + 1}`;
 
@@ -187,6 +220,94 @@
       return tr;
     };
 
+    const focusedBodyRow = () => document.activeElement?.closest('.probe-table tbody tr') ?? null;
+
+    const createSection = (className) => {
+      const section = document.createElement('tbody');
+
+      section.className = className;
+      section.setAttribute('role', sectionRole);
+      if (className === ROWS_CLASS) {
+        rowSections.push(section);
+      }
+
+      return section;
+    };
+
+    const moveRow = (section, tr, before) => {
+      if (window.probeMove === 'moveBefore') {
+        section.moveBefore(tr, before);
+      } else {
+        section.insertBefore(tr, before);
+      }
+      stats.moved += 1;
+    };
+
+    const huskSection = (rows, above) => {
+      const sibling = above ? rows.previousElementSibling : rows.nextElementSibling;
+
+      if (sibling?.classList.contains(HUSKS_CLASS)) {
+        return sibling;
+      }
+
+      const section = createSection(HUSKS_CLASS);
+
+      if (above) {
+        rows.before(section);
+      } else {
+        rows.after(section);
+      }
+
+      return section;
+    };
+
+    const settleHusks = () => {
+      rowSections.forEach((rows) => {
+        while (rows.firstElementChild?.cells.length === 0) {
+          moveRow(huskSection(rows, true), rows.firstElementChild, null);
+        }
+        while (rows.lastElementChild?.cells.length === 0) {
+          const section = huskSection(rows, false);
+
+          moveRow(section, rows.lastElementChild, section.firstElementChild);
+        }
+      });
+    };
+
+    const bringBack = (tr) => {
+      const section = tr.parentNode;
+      const up = tr.probeRow < band.start;
+      const rows = up ? section.nextElementSibling : section.previousElementSibling;
+
+      while (tr.parentNode === section) {
+        if (up) {
+          moveRow(rows, section.lastElementChild, rows.firstElementChild);
+        } else {
+          moveRow(rows, section.firstElementChild, null);
+        }
+      }
+    };
+
+    const isolateRow = (tr) => {
+      const section = tr.parentNode;
+      const followers = [];
+
+      for (let next = tr.nextElementSibling; next; next = next.nextElementSibling) {
+        followers.push(next);
+      }
+      if (followers.length === 0 && section !== bandBody) {
+        return;
+      }
+
+      const rest = createSection(ROWS_CLASS);
+
+      section.after(createSection(HUSKS_CLASS), rest);
+      followers.forEach(row => moveRow(rest, row, null));
+      if (section === bandBody) {
+        bandBody = rest;
+      }
+    };
+
     const enterRow = (tr) => {
       const kept = persisted.indexOf(tr);
 
@@ -194,6 +315,10 @@
         persisted.splice(kept, 1);
       }
       if (tr.cells.length === 0) {
+        if (tr.parentNode.classList.contains(HUSKS_CLASS)) {
+          bringBack(tr);
+        }
+        tr.classList.remove(HUSK_BLOCK_CLASS);
         appendCells(tr);
         fillCells(tr, tr.probeRow);
         trimmed.splice(trimmed.indexOf(tr), 1);
@@ -244,6 +369,7 @@
         rows.forEach((tr) => {
           tr.style.height = `${ROW_HEIGHT}px`;
           tr.replaceChildren();
+          tr.classList.toggle(HUSK_BLOCK_CLASS, huskPlace === 'block');
         });
       },
       'husk-header': (rows) => {
@@ -281,7 +407,7 @@
     };
 
     const applyBand = (nextStart, nextEnd) => {
-      const focusedRow = tbody.contains(document.activeElement) ? document.activeElement.closest('tr') : null;
+      const focusedRow = focusedBodyRow();
       const leaving = (keepsEveryRow ? [] : rendered.splice(0, nextStart - band.start)).filter((tr) => {
         if (tr === focusedRow) {
           persisted.push(tr);
@@ -315,7 +441,7 @@
           tr = createRow(row);
         }
         if (!tr.isConnected) {
-          tbody.appendChild(tr);
+          bandBody.appendChild(tr);
         }
         rendered.push(tr);
       }
@@ -328,6 +454,9 @@
       }
       band.start = nextStart;
       band.end = nextEnd;
+      if (huskPlace === 'section') {
+        settleHusks();
+      }
       placeSpreader();
       stats.updates += 1;
     };
@@ -337,7 +466,7 @@
     const firstVisibleRow = () => Math.max(0, Math.floor((holder.scrollTop - HEADER_HEIGHT) / ROW_HEIGHT));
 
     const growBandUp = () => {
-      const focusedRow = tbody.contains(document.activeElement) ? document.activeElement.closest('tr') : null;
+      const focusedRow = focusedBodyRow();
       const nextStart = Math.max(0, band.start - REFILL_ROWS);
       const nextEnd = Math.min(band.end, Math.max(nextStart + FULL_ROWS - 1, lastVisibleRow() + EDGE_DISTANCE + 1));
       const entering = [];
@@ -363,6 +492,9 @@
       rendered.unshift(...entering);
       band.start = nextStart;
       band.end = nextEnd;
+      if (huskPlace === 'section') {
+        settleHusks();
+      }
       stats.updates += 1;
     };
 
@@ -420,6 +552,12 @@
     });
     thead.appendChild(headerRow);
     hider.style.height = `${HEADER_HEIGHT + (ROWS * ROW_HEIGHT)}px`;
+    if (huskPlace === 'section') {
+      tbody.className = ROWS_CLASS;
+      tbody.setAttribute('role', sectionRole);
+      tbody.before(createSection(HUSKS_CLASS));
+      tbody.after(createSection(HUSKS_CLASS));
+    }
     applyBand(0, REST_ROWS - 1);
     stats.updates = 0;
     holder.addEventListener('scroll', () => {
@@ -443,6 +581,12 @@
       husks: rowElements.filter(tr => tr.cells.length === 0).map(tr => tr.probeRow),
       pending: pending.map(tr => tr.probeRow),
       spacerRows: spacer.rows,
+      move: window.probeMove,
+      sections: [...tbody.parentNode.tBodies].map(section => ({
+        husks: section.classList.contains(HUSKS_CLASS),
+        role: section.getAttribute('role'),
+        rows: [...section.rows].map(tr => tr.probeRow),
+      })),
       ...stats,
     });
     window.Handsontable = { probe: true };
@@ -458,6 +602,9 @@
 
         const previous = attached.find(element => element.probeRow === selected.row)?.cells[selected.col];
 
+        if (huskPlace === 'section') {
+          isolateRow(tr);
+        }
         selected.row = row;
         selected.col = col;
         if (previous) {
