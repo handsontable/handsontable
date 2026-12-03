@@ -15,7 +15,7 @@ import { isPrintableChar } from '../../helpers/unicode';
 import { localeLowerCase } from '../../helpers/string';
 import { A11Y_LABEL, A11Y_GROUP } from '../../helpers/a11y';
 import { EDITOR_EDIT_GROUP } from '../../shortcuts/contexts/constants';
-import { announce } from '../../utils/a11yAnnouncer';
+import { announce, cancelAnnouncement, type AnnouncementHandle } from '../../utils/a11yAnnouncer';
 import {
   EDITOR_CHOICE_AVAILABLE,
   EDITOR_CHOICES_AVAILABLE,
@@ -64,6 +64,12 @@ export class MultiSelectEditor extends BaseEditor {
    * The outer wrapper element that positions the dropdown relative to the edited cell.
    */
   #editorContainer: HTMLDivElement | null = null;
+  /**
+   * The last search announcement, kept so `close()` can cancel its write while it is still pending: the
+   * announcer writes 100 ms after the call, and an editor closed meanwhile would be described after it
+   * was gone.
+   */
+  #searchAnnouncement: AnnouncementHandle | null = null;
   /**
    * `true` when the editor wrapper opened the dropdown toward the inline start of the edited cell.
    *
@@ -255,6 +261,8 @@ export class MultiSelectEditor extends BaseEditor {
     const hadFocus = this.#editorContainer!.contains(getDeepActiveElement(this.hot.rootDocument));
 
     this._opened = false;
+    cancelAnnouncement(this.#searchAnnouncement);
+    this.#searchAnnouncement = null;
     this.#hideEditableElement();
     this.#unregisterShortcuts();
     this.dropdownController!.getInputController()!.unlisten();
@@ -524,11 +532,12 @@ export class MultiSelectEditor extends BaseEditor {
     const showsNoResults = itemTexts.length === 0 && query !== '';
 
     this.dropdownController!.setNoResultsVisibility(showsNoResults);
-    // Height-only: `updateDimensions(..., true)` keeps the vertical flip sticky.
-    // Pass `false` so the horizontal side chosen on open/scroll cannot jump as
-    // the filtered list narrows or widens (develop only called `updateDimensions`).
+    // Height-only: `updateDimensions(..., true)` keeps the vertical flip sticky. The horizontal side
+    // chosen on open or scroll stays as the filtered list narrows or widens, except when the "no results"
+    // text appears: it can make the container wider than the list it replaces, so the side is decided
+    // again there, or the text runs past the viewport's inline end.
     this.dropdownController!.updateDimensions(this.#getAvailableSpace(), true);
-    this.refreshDimensions(false);
+    this.refreshDimensions(showsNoResults && !showedNoResults);
     this.#announceFilteredList(previousItemTexts, itemTexts, showedNoResults, showsNoResults);
   }
 
@@ -538,9 +547,10 @@ export class MultiSelectEditor extends BaseEditor {
    * narrows, so without this a screen reader user would not learn what is left.
    *
    * Silent with `ariaTags: false`, and when the keystroke left what the user sees as it was: the same
-   * options in the same order, or the "no results" text still shown. Each keystroke calls it at most
-   * once, and the announcer replaces a message still pending from a faster keystroke, so a burst of
-   * typing reads as its last result.
+   * options in the same order, or the "no results" text still shown. A keystroke announces at most once
+   * (the search input can report one keystroke more than once, and the repeat finds the list unchanged),
+   * and the announcer replaces a message still pending from a faster keystroke, so a burst of typing
+   * reads as its last result.
    *
    * @param {string[]} previousItemTexts The texts of the options the list showed before.
    * @param {string[]} itemTexts The texts of the options the list shows now.
@@ -559,7 +569,8 @@ export class MultiSelectEditor extends BaseEditor {
 
     if (showsNoResults) {
       if (!showedNoResults) {
-        announce(String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_NO_RESULTS) ?? ''), 'polite');
+        this.#searchAnnouncement = announce(
+          String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_NO_RESULTS) ?? ''), 'polite');
       }
 
       return;
@@ -573,7 +584,7 @@ export class MultiSelectEditor extends BaseEditor {
 
     const phrase = itemTexts.length === 1 ? EDITOR_CHOICE_AVAILABLE : EDITOR_CHOICES_AVAILABLE;
 
-    announce(String(this.hot.getTranslatedPhrase(phrase, {
+    this.#searchAnnouncement = announce(String(this.hot.getTranslatedPhrase(phrase, {
       count: itemTexts.length,
       first: itemTexts[0],
     }) ?? ''), 'polite');

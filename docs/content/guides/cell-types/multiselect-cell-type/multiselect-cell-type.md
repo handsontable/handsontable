@@ -153,7 +153,7 @@ The MultiSelect editor is a dropdown with selectable items. You can select items
 
 When the dropdown opens, the initial focus depends on the [**`searchInput`**](@/api/options.md#searchinput) option: if filtering is enabled, the search input is focused by default; if filtering is disabled, the first item in the list is focused.
 
-When you type in the search input, a screen reader announces how many items are left and reads the first one. A search that matches no item shows the "No results found" message below the input.
+When a keystroke in the search input changes the list, a screen reader announces how many items are left and reads the first one. A search that matches no item shows a "No results found" message below the input, and a screen reader announces it once. Both messages use the grid's [`language`](@/api/options.md#language). With [`ariaTags`](@/api/options.md#ariatags) set to `false`, the editor announces nothing, but still shows the message.
 
 - <kbd>**↑**</kbd><kbd>**↓**</kbd> – Move the focus between items in the dropdown list. When the search input is visible, use <kbd>**↓**</kbd> to move focus from the search input into the list, and <kbd>**↑**</kbd> to move focus back into the search input.
 - <kbd>**Space**</kbd> or <kbd>**Enter**</kbd> – Toggle the selection of the focused item. The behavior depends on the [**`enterCommits`**](@/api/options.md#entercommits) option:

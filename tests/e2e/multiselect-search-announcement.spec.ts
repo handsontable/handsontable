@@ -83,6 +83,53 @@ test.describe('multi-select search announcement', { tag: [THEMES_TAG, CROSS_BROW
     ]);
   });
 
+  test('announces nothing when the editor closes before the announcement is written', async({ page }) => {
+    // The announcer writes 100 ms after the keystroke; Escape lands before that, on the stopped clock.
+    await page.keyboard.type('p');
+    await page.keyboard.press('Escape');
+    await page.clock.runFor(1000);
+
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    expect(await grid.announcements()).toEqual([]);
+    await expect(grid.politeRegion).toHaveText('');
+
+    // The positive control: the same keystroke in an editor left open is announced.
+    await grid.openEditorAt(0, 0);
+    await page.clock.runFor(1000);
+    await page.keyboard.type('p');
+    await page.clock.runFor(1000);
+
+    expect(await grid.announcements()).toEqual(['1 choice available: Alpha']);
+  });
+
+  test('shows and announces "No results found" in the grid\'s language', async({ page }) => {
+    await grid.cancelEditor();
+    await page.evaluate(() => {
+      const { languages } = (window as unknown as {
+        Handsontable: { languages: {
+          getLanguageDictionary(code: string): Record<string, unknown>;
+          registerLanguageDictionary(dictionary: Record<string, unknown>): void;
+        } };
+      }).Handsontable;
+
+      languages.registerLanguageDictionary({
+        ...languages.getLanguageDictionary('en-US'),
+        languageCode: 'xx-XX',
+        'Editor:labels.multiSelectNoResults': 'Nothing matches',
+      });
+      (window as unknown as { hot: { updateSettings(settings: object): void } })
+        .hot.updateSettings({ language: 'xx-XX' });
+    });
+    await grid.openEditorAt(0, 0);
+    await page.clock.runFor(1000);
+
+    await page.keyboard.type('z');
+    await page.clock.runFor(1000);
+
+    await expect(grid.multiSelectNoResults()).toHaveText('Nothing matches');
+    expect(await grid.announcements()).toEqual(['Nothing matches']);
+  });
+
   test('hides the "No results found" text when the editor opens again', async({ page }) => {
     await page.keyboard.type('zzz');
     await page.clock.runFor(1000);

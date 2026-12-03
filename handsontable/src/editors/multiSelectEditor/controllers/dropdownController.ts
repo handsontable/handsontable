@@ -497,7 +497,10 @@ export class DropdownController {
   }
 
   /**
-   * Calculates the total pixel height of the dropdown including the item list and search input wrapper.
+   * Calculates the total pixel height of the dropdown: the item list, the search input wrapper, and the
+   * "no results" text while it is shown, so a search that matches nothing still flips the dropdown above
+   * a cell with too little room below it. The text measures 0 while hidden, and while the whole container
+   * is hidden, so the decision that counts is the one made after the container is shown.
    */
   getHeight(maxRowsCalculation = false, outerWidth = false): number {
     if (!this.#rootDocument || !this.#containerElement) {
@@ -508,6 +511,7 @@ export class DropdownController {
     return (
       this.#getListHeight(maxRowsCalculation) +
       this.#getSearchInputWrapperHeight() +
+      (this.#noResultsElement?.offsetHeight ?? 0) +
       (outerWidth === true ? 2 * parseInt(computedStyle.getPropertyValue('--ht-menu-vertical-padding'), 10) : 0)
     );
   }
