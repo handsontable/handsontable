@@ -8,7 +8,7 @@
   <script>
     const htParams = new URLSearchParams(location.search);
     const HT_STORAGE_KEY = 'ht-hold-showcase';
-    const HT_STORED_SETTINGS = ['theme', 'scheme', 'rows', 'formulas', 'chain', 'headers'];
+    const HT_STORED_SETTINGS = ['theme', 'scheme', 'rows', 'formulas', 'chain', 'headers', 'badge'];
 
     window.htReadSettings = () => {
       try {
@@ -65,6 +65,44 @@
     window.htFormulas = htSetting('formulas', { on: true, off: false }, 'off');
     window.htChain = htSetting('chain', { off: false, on: true }, 'off');
     window.htHeaders = htSetting('headers', { on: true, off: false }, 'on');
+    window.htBadge = htSetting('badge', { on: true, off: false }, 'off');
+
+    /**
+     * The fixture trial key of `side-layout-slots.html`. It is valid until 2026-09-26, so the page moves
+     * its clock into that period while the trial badge is on (`htShiftClock()`).
+     */
+    window.htTrialLicenseKey = 'This is a Handsontable license key for Test Fixture, issued on 2026-08-12 for the "Fixture Project" project. It includes 1 license: > 1. Trial license under Handsontable Evaluation License Agreement 4.0 of 2026-03-02, for Handsontable on the Enterprise package, for internal use, valid until 2026-09-26 (UTC). Not licensed for production use. To purchase a license, contact sales@handsontable.com. [eyJwcm9kdWN0cyI6eyJoYW5kc29udGFibGUiOnsiY2FwYWJpbGl0aWVzIjpbImNvcmUiXSwidXNhZ2VfdW50aWwiOiIyMDI2LTA5LTI2Iiwibm90aWNlIjo0NSwiZ3JhY2UiOjE1LCJmbGFncyI6WyJ0cmlhbCJdfX0sInYiOjIsInByb3NlIjoiMzg3MzYxOTE5Yzc1YTQ0NTA4NGZmNmM1MmYwMmM0ZDJjNmMyMTVhYzc2YjFkMGRiYTZiMDkzODFmMDkwNjg1YSJ973a630de3fb4f97dd3d82647b57149489e48114b83ac7d5ca92d370a0be18246eecfedca9c2671de91a39840c8c2b6964b5756bf3fc2b7adbe0718167ea55b50]';
+
+    const HtRealDate = Date;
+    const HT_TRIAL_INSTANT = HtRealDate.UTC(2026, 7, 20, 12);
+
+    /**
+     * Moves the page's clock to a day inside the trial key's period, or back to the real time. The
+     * shifted clock still runs, so durations measured with `Date` stay right.
+     */
+    window.htShiftClock = (isShifted) => {
+      if (!isShifted) {
+        window.Date = HtRealDate;
+
+        return;
+      }
+
+      const offset = HT_TRIAL_INSTANT - HtRealDate.now();
+
+      window.Date = class extends HtRealDate {
+        constructor(...args) {
+          if (args.length === 0) {
+            super(HtRealDate.now() + offset);
+          } else {
+            super(...args);
+          }
+        }
+
+        static now() {
+          return HtRealDate.now() + offset;
+        }
+      };
+    };
   </script>
   <style>
     :root {
@@ -604,9 +642,10 @@
       <span class="group" data-setting="formulas"><span class="label">Formulas</span></span>
       <span class="group" data-setting="chain"><span class="label">Chain column</span></span>
       <span class="group" data-setting="headers"><span class="label">Row headers</span></span>
+      <span class="group" data-setting="badge"><span class="label">Trial badge</span></span>
     </nav>
     <p class="settings-help" data-testid="settings-help">
-      A new row count applies in place, on the grid's own hold. Formulas, chain column, and row headers build
+      A new row count applies in place, on the grid's own hold. Formulas, chain column, row headers, and trial badge build
       the grid again; the page shows its own indicator over the grid for that, not a hold.
     </p>
     <p class="settings-status" data-testid="settings-status" role="status" aria-live="polite" data-page-status>
@@ -684,6 +723,7 @@
       formulas: window.htFormulas ? 'on' : 'off',
       chain: window.htChain ? 'on' : 'off',
       headers: window.htHeaders ? 'on' : 'off',
+      badge: window.htBadge ? 'on' : 'off',
     };
     let ROWS = 0;
     let HAS_FORMULAS = false;
@@ -1367,6 +1407,13 @@
             noResult: true,
           },
           {
+            id: 'variant-badge',
+            title: 'The trial badge shares the corner cell',
+            steps: ['Set "Trial badge" to "on" in the page settings.', 'Select "hold()" in the API group, or sort a column.'],
+            see: 'A trial license draws its badge in the *corner cell*. The spinner uses another pseudo-element of the same cell, so the two show together. The page moves its clock to August 2026 for this, because the fixture trial key ends in September 2026.',
+            noResult: true,
+          },
+          {
             id: 'variant-rows',
             title: 'Grid size',
             steps: ['Switch "Rows" between 1,000, 12,000, and 100,000 in the page settings.'],
@@ -1608,6 +1655,7 @@
       formulas: [['on', 'on'], ['off', 'off']],
       chain: [['off', 'off'], ['on', 'on']],
       headers: [['on', 'on'], ['off', 'off']],
+      badge: [['off', 'off'], ['on', 'on']],
     };
     const SETTING_LABELS = {
       rows: value => `${Number(value).toLocaleString('en-US')} rows`,
@@ -1616,6 +1664,7 @@
       formulas: value => `formulas ${value}`,
       chain: value => `the chain column ${value}`,
       headers: value => `row headers ${value}`,
+      badge: value => `the trial badge ${value}`,
     };
     const settingsNav = document.querySelector('.settings');
     const statusLine = byTestId('settings-status');
@@ -1760,8 +1809,10 @@
         undo: true,
         fillHandle: true,
         copyPaste: true,
-        licenseKey: window.htTestLicenseKey,
+        licenseKey: wanted.badge === 'on' ? window.htTrialLicenseKey : window.htTestLicenseKey,
       };
+
+      window.htShiftClock(wanted.badge === 'on');
 
       if (hasFormulas) {
         settings.formulas = { engine: window.HyperFormula ?? Handsontable.HyperFormula, sheetName: 'Orders' };
