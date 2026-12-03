@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-03T17:18:34.775Z",
+  "generatedAt": "2026-12-03T17:34:51.678Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 492,
     "needsTicket": 5,
     "quarantined": 1,
-    "entries": 2429
+    "entries": 2430
   },
   "rows": [
     {
@@ -120,9 +120,9 @@
       "file": "e2e/comments-editor-resize-alternatives.spec.ts",
       "line": 80,
       "title": "Comment editor resizing without a drag › the size is saved to the comment like the size of a drag",
-      "count7": 1,
-      "count30": 3,
-      "countAll": 3,
+      "count7": 2,
+      "count30": 4,
+      "countAll": 4,
       "runs30": 2,
       "flakyRuns30": 2,
       "branches30": 2,
@@ -137,8 +137,8 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-03T17:17:46Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47152122017",
+        "seenAt": "2026-12-03T17:34:05Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47152122017/attempts/2",
         "branch": "feature/DEV-4256_SD-B01-Page-objects-and-host-fixture",
         "leg": "e2e-classic",
         "status": "flaky",
