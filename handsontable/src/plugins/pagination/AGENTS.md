@@ -349,17 +349,19 @@ replace the one the grid had just announced. Now `#recordPageState()` compares t
   is `!view._wt.drawn`, except in the recompute `#onAfterViewRender` makes: Walkontable fires
   `afterViewRender` before it sets `drawn`, so that recompute is told apart by `#internalRenderCall`, which is
   set right before it.
-- **Until a change with a cause of its own is recorded, a recompute that only follows the layout is recorded
-  silently.** A measured count can still move with nobody acting: a grid built hidden (a closed tab, a collapsed
-  panel) and shown later renders first against the root height core wrote while the bar measured 0px, counts the
-  pages, and core's slot observer then subtracts the bar and renders again with one page more. The render-driven
-  recount of an `'auto'` page size and an index cache update that changed no index pass `followsLayout`;
-  `#recordPageState()` stores their pair but reports nothing while `#hasRecordedCause` is `false`. Any other
-  recompute (a page or page size change, a settings update, a filter, sort, hide or trim, a data load, a
-  DataProvider response) sets it, and from then on a layout recompute compares like any other: a page turn whose
-  render recounts the pages still corrects the count it announced, and an edit that makes a row taller and moves the
-  count still announces it. The cost: a grid hidden and shown again AFTER such a change announces a count the
-  reveal moved. The flag lives with the pair, so it survives `updatePlugin()` and clears on a real disable.
+- **The first state stays open to layout recounts for 100 ms.** A measured first count can still move with nobody
+  acting: a grid built hidden (a closed tab, a collapsed panel) and shown later renders first against the root height
+  core wrote while the bar measured 0px, counts the pages, and core's slot observer subtracts the bar in the same
+  frame and renders again with one page more. So recording the first state opens a window
+  (`#firstStateSettling`, `FIRST_STATE_SETTLE_DELAY`, the announcer's own delay), and a recompute that only follows
+  the layout inside it (the render-driven recount of an `'auto'` page size, an index cache update that changed no
+  index; both pass `followsLayout`) replaces the first state silently. The window closes on its timer or on any
+  recompute with a cause of its own (a page or page size change, a settings update, a filter, sort, hide or trim, a
+  data load, a DataProvider response). After that, every recount compares: a height change, a window resize, or an
+  edit that wraps text announces the new count once. Do not widen it into "silent until the first user action": that
+  version kept a visible grid silent on every one of those changes. The timer checks a token, so a timer left by an
+  earlier enable cannot close a later window. The cost: a recount that lands more than 100 ms after the first state
+  with nobody acting (a slow AutoRowSize pass on a large grid) still announces once.
 
 Pinned by `tests/e2e/pagination-announcements.spec.ts` and the announcement cases in `__tests__/ui.unit.js`.
 

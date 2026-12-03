@@ -20,6 +20,7 @@ interface PagerWindow {
     destroy(): void;
     updateSettings(settings: Record<string, unknown>): void;
     selectCell(row: number, column: number): void;
+    setDataAtCell(changes: [number, number, unknown][]): void;
     getDataAtCell(row: number, column: number): unknown;
     countRows(): number;
     refreshDimensions(): void;
@@ -270,6 +271,67 @@ test.describe('Pagination announcements', { tag: THEMES_TAG }, () => {
     expect(await assertiveAnnouncements(page)).toEqual([]);
 
     await expectPageTurnAnnouncedOnce([]);
+  });
+
+  /**
+   * Expects exactly one announcement, of the page and the count the pager shows now, which must differ from
+   * the count before the change.
+   *
+   * @param {number} countBefore The page count before the change.
+   */
+  async function expectNewCountAnnouncedOnce(countBefore: number): Promise<void> {
+    await settleAnnouncements(pager.page);
+
+    const { currentPage, totalPages } = await pager.paginationData();
+
+    expect(totalPages).not.toBe(countBefore);
+    expect(await assertiveAnnouncements(pager.page)).toEqual([`Page ${currentPage} of ${totalPages}`]);
+  }
+
+  test('a height change with the auto page size announces the new count once', async({ page }) => {
+    await pager.goto({ pageSize: 'auto' });
+    await settleAnnouncements(page);
+
+    const { totalPages } = await pager.paginationData();
+
+    await page.evaluate(() => (window as unknown as PagerWindow).hot.updateSettings({ height: 250 }));
+
+    await expectNewCountAnnouncedOnce(totalPages);
+  });
+
+  test('a window resize with the auto page size announces the new count once', async({ page }) => {
+    await pager.goto({ pageSize: 'auto', size: 'window' });
+    await settleAnnouncements(page);
+
+    const { totalPages } = await pager.paginationData();
+    const viewport = page.viewportSize();
+
+    await page.setViewportSize({ width: viewport!.width, height: 300 });
+    // The resize re-pages on its own, after the event.
+    await expect.poll(async() => {
+      await settleAnnouncements(page);
+
+      return (await pager.paginationData()).totalPages;
+    }).toBeGreaterThan(totalPages);
+
+    await expectNewCountAnnouncedOnce(totalPages);
+  });
+
+  test('an edit that makes rows taller with the auto page size announces the new count once', async({ page }) => {
+    await pager.goto({ pageSize: 'auto' });
+    await settleAnnouncements(page);
+
+    const { totalPages } = await pager.paginationData();
+
+    // Text that wraps in the 160 px first column, on every row of the first page.
+    await page.evaluate(() => {
+      const { hot } = window as unknown as PagerWindow;
+      const text = 'A company name long enough to wrap over several lines of the column';
+
+      hot.setDataAtCell(Array.from({ length: 20 }, (_, row) => [row, 0, text]));
+    });
+
+    await expectNewCountAnnouncedOnce(totalPages);
   });
 
   test('a page size picked in the select announces the new count once', async({ page }) => {

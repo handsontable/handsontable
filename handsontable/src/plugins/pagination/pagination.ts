@@ -24,6 +24,11 @@ export const PLUGIN_KEY = 'pagination';
 export const PLUGIN_PRIORITY = 900;
 const SHORTCUTS_CONTEXT_NAME = `plugin:${PLUGIN_KEY}`;
 const LAYOUT_WEIGHT = 100;
+/**
+ * How long, in milliseconds, the first page state after enable stays open to layout recounts. It matches the
+ * accessibility announcer's delay: a recount that lands within it corrects a count nobody has heard yet.
+ */
+const FIRST_STATE_SETTLE_DELAY = 100;
 
 const AUTO_PAGE_SIZE_WARNING = toSingleLine`The \`auto\` page size setting requires the \`autoRowSize\`\x20
   plugin to be enabled. Set the \`autoRowSize: true\` in the configuration to ensure correct behavior.`;
@@ -295,16 +300,16 @@ export class Pagination extends BasePlugin {
    */
   #announcedPageState: { currentPage: number; totalPages: number } | null = null;
   /**
-   * Whether a recompute with a cause other than the layout (a page or page size change, a settings update, a
-   * filter, a sort, a hidden or trimmed row, a data load, a DataProvider response) has recorded the page state
-   * since the plugin was enabled. Until one has, a recompute that only follows the layout (the render-driven
-   * recount of an `'auto'` page size, an index cache update that changed no index) records its count silently:
-   * that is the grid settling after it was built or shown, not something the user did. Kept across
-   * `updatePlugin()`, cleared on a real disable.
+   * Set while the first page state after enable is still settling, `null` otherwise. For
+   * `FIRST_STATE_SETTLE_DELAY` milliseconds after that state is recorded, a recompute that only follows the layout
+   * (the render-driven recount of an `'auto'` page size, an index cache update that changed no index) replaces it
+   * silently: that is the grid settling after it was built or shown, not something the user did. The timer that
+   * ends the window compares this token, so a timer left by an earlier enable cannot end a later window early.
+   * Cleared by a recompute with a cause of its own, on a real disable, and in `destroy()`.
    *
-   * @type {boolean}
+   * @type {object | null}
    */
-  #hasRecordedCause = false;
+  #firstStateSettling: object | null = null;
   /**
    * Checks if the plugin is enabled in the handsontable settings. This method is executed in {@link Hooks#beforeInit}
    * hook and if it returns `true` than the {@link Pagination#enablePlugin} method is called.
@@ -694,7 +699,7 @@ export class Pagination extends BasePlugin {
     if (!this.#isUpdatingPlugin) {
       this.#appliedInitialPage = undefined;
       this.#announcedPageState = null;
-      this.#hasRecordedCause = false;
+      this.#firstStateSettling = null;
     }
 
     super.disablePlugin();
@@ -1171,7 +1176,7 @@ export class Pagination extends BasePlugin {
    * @param {boolean} [firesExecutionHooks=true] `false` for the recompute an `'auto'` page size does on each
    * render, which stores the paged rows with no execution hooks fired.
    * @param {boolean} [followsLayout=false] `true` for a recompute that only follows the layout, with no cause
-   * of its own (see `#hasRecordedCause`).
+   * of its own (see `#firstStateSettling`).
    */
   #computeAndApplyState(firesExecutionHooks = true, followsLayout = false) {
     this.#internalExecutionCall = true;
@@ -1279,11 +1284,12 @@ export class Pagination extends BasePlugin {
    * and the first render counts them again. That first count runs from `afterViewRender`, which Walkontable
    * fires before it marks the grid drawn, so the recompute `#onAfterViewRender` makes counts as measured.
    *
-   * A measured count can still move before anyone acts: a grid built hidden is shown, and its first render counts
-   * against a root height written while the bar measured nothing, which core corrects on a later render. So a
-   * recompute that only follows the layout records its state silently until a recompute with a cause of its own has
-   * been recorded (`#hasRecordedCause`). After that one, it compares like any other, so a recount that moves the
-   * page or the count (an edit that makes a row taller) still announces.
+   * A measured first count can still move before anyone acts: a grid built hidden is shown, and its first render
+   * counts against a root height written while the bar measured nothing, which core corrects in the same frame. So
+   * the first state stays open for `FIRST_STATE_SETTLE_DELAY` milliseconds (`#firstStateSettling`), and a recompute
+   * that only follows the layout within that time replaces it silently. After it, or after a recompute with a cause
+   * of its own, every recompute compares, so a recount that moves the page or the count (a height change, a window
+   * resize, an edit that makes a row taller) announces.
    *
    * @param {number} currentPage The page shown.
    * @param {number} totalPages The number of pages.
@@ -1309,16 +1315,35 @@ export class Pagination extends BasePlugin {
 
     this.#announcedPageState = { currentPage, totalPages };
 
-    if (followsLayout && !this.#hasRecordedCause) {
+    if (previous === null) {
+      this.#openFirstStateSettling();
+
+      return false;
+    }
+
+    if (followsLayout && this.#firstStateSettling !== null) {
       return false;
     }
 
     if (!followsLayout) {
-      this.#hasRecordedCause = true;
+      this.#firstStateSettling = null;
     }
 
-    return previous !== null &&
-      (previous.currentPage !== currentPage || previous.totalPages !== totalPages);
+    return (previous.currentPage !== currentPage || previous.totalPages !== totalPages);
+  }
+
+  /**
+   * Opens the settle window of the first page state (see `#firstStateSettling`).
+   */
+  #openFirstStateSettling() {
+    const token = {};
+
+    this.#firstStateSettling = token;
+    this.hot._registerTimeout(() => {
+      if (this.#firstStateSettling === token) {
+        this.#firstStateSettling = null;
+      }
+    }, FIRST_STATE_SETTLE_DELAY);
   }
 
   /**
@@ -1625,7 +1650,7 @@ export class Pagination extends BasePlugin {
   destroy() {
     this.#pagedRowsMap = null;
     this.#announcedPageState = null;
-    this.#hasRecordedCause = false;
+    this.#firstStateSettling = null;
     this.#calcStrategy = null;
     this.#ui?.destroy();
     this.#ui = null;
