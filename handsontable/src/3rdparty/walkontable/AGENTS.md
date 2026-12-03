@@ -2222,9 +2222,12 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     part stands for the header and every other part is a covered copy. The parts cannot be told from the DOM:
     a part one column wide carries no `colspan`, and a part that starts where a table's columns start looks
     like a header of its own. So `readHeaderSpans` asks the host where the header over each drawn head cell
-    starts, through the `onBeforeHighlightingColumnHeader` setting with the `header` selection type
-    (NestedHeaders answers the column its header cell is drawn from), and the cells that share a start are one
-    header. Five rules:
+    starts, through the `hasColumnHeaderStarts` and `columnHeaderStart` settings. Handsontable answers them
+    from `TableView#setColumnHeaderStartResolver()`, which NestedHeaders registers in `onGridReady()`
+    (`findLeftMostColumnIndex`) and removes in `disablePlugin()`. The cells that share a start are one header.
+    Do not answer through a public hook: the first version ran `beforeHighlightingColumnHeader` for every
+    header cell on every render, and every listener of that hook ran with it
+    (`__tests__/hooks/beforeHighlightingColumnHeader.spec.js` counts the calls). Five rules:
     - **The widest part stands for the header, not the one whose table owns its first column.** Chromium
       places a row's cells one after another, each over its own `colspan` (`tableCellColumnIndex` in
       `chrome://accessibility`), and ignores `aria-colspan` on a native `th`. NestedHeaders clamps the frozen

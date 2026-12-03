@@ -623,7 +623,21 @@ export class NestedHeaders extends BasePlugin {
     if (this.#stateOwed) {
       this.#buildHeaderState();
     }
+
+    // The grid's single accessibility tree asks where a header starts, to expose a group that crosses a
+    // freeze line once. Through the view, not a hook, so no hook listener runs for every header cell.
+    this.hot.view.setColumnHeaderStartResolver(this.#resolveHeaderStart);
   }
+
+  /**
+   * Answers which visual column the header over a visual column starts in, on one header level.
+   *
+   * @param {number} headerLevel The header level (`0` is the farthest from the cells).
+   * @param {number} visualColumn The visual column.
+   * @returns {number}
+   */
+  #resolveHeaderStart = (headerLevel: number, visualColumn: number): number =>
+    this.#stateManager.findLeftMostColumnIndex(headerLevel, visualColumn);
 
   /**
    * Builds the header tree from the `nestedHeaders` setting against the loaded columns, and marks the column widths
@@ -683,6 +697,8 @@ export class NestedHeaders extends BasePlugin {
       .removeLocalHook('cacheUpdated', this.#onColumnIndexMapperCacheUpdated);
 
     this.clearColspans();
+    // The view does not exist yet when a plugin is turned off during the first settings pass.
+    this.hot.view?.setColumnHeaderStartResolver(null);
     this.#stateManager.clear();
     this.#derivedColumnSequence = null;
     this.#rowspanHeaderNavigationContextRow = null;

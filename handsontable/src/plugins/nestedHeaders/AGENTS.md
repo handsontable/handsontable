@@ -332,6 +332,15 @@ the `fixedColumnsStart` band and reaches past it, and it follows the same rule: 
   control in LTR). Toggle `#renderEndGroupContinuation` off to see the end band header lose the label of a crossing
   group.
 
+## The accessibility tree asks where a group starts, through the view
+
+The grid's single accessibility tree exposes a group that crosses a freeze line once, and needs to know which
+drawn header cells belong to one group (a one-column part of a group carries no `colspan`). `onGridReady()`
+registers `#resolveHeaderStart` (`findLeftMostColumnIndex`) with `TableView#setColumnHeaderStartResolver()`, and
+`disablePlugin()` removes it. Keep it off the hooks: answering through `beforeHighlightingColumnHeader` ran
+every listener of that hook for every header cell on every render. The rules of the tree are in
+`3rdparty/walkontable/AGENTS.md` ("A header that spans columns across a freeze line").
+
 ## A header above the bottom row with no label is a plain cell, not a column header
 
 A group row that covers fewer columns than the grid has (`['Info', { label: 'Details', colspan: 4 }, 'Extra']`

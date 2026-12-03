@@ -1,5 +1,4 @@
 import { A11Y_HIDDEN, A11Y_OWNS } from '../../../../helpers/a11y';
-import { HEADER_TYPE } from '../selection/constants';
 import {
   CLONE_BOTTOM,
   CLONE_BOTTOM_INLINE_END_CORNER,
@@ -855,16 +854,11 @@ export function reconcileAriaTree(
           Number.isInteger(block[3]) ? block[3] : block[1],
         ];
       },
-      (headerLevel, column) => {
-        // The host answers the header cell it highlights for a column, which is the cell the header starts in.
-        const start = wtSettings.getSetting('onBeforeHighlightingColumnHeader', column, headerLevel, {
-          selectionType: HEADER_TYPE,
-          columnCursor: 0,
-          selectionWidth: 1,
-        });
-
-        return Number.isInteger(start) ? start as number : column;
-      },
+      wtSettings.getSetting('hasColumnHeaderStarts')
+        ? (headerLevel: number, column: number) => (
+          wtSettings.getSetting('columnHeaderStart', headerLevel, column) as number
+        )
+        : null,
     );
   }
 }
