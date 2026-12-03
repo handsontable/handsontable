@@ -38,6 +38,12 @@ export interface ControlHandle<E extends HTMLElement, C extends HTMLElement = E>
    * when none is checked.
    */
   focus(): void;
+  /**
+   * Removes the listeners the handle added through the context's event manager, and the element.
+   * A surface that rebuilds its controls calls it for each control it drops, so the owner's event
+   * manager does not keep the detached ones until the owner's teardown.
+   */
+  destroy(): void;
 }
 
 /**
@@ -103,7 +109,7 @@ export interface ButtonHandle extends ControlHandle<HTMLButtonElement> {
    * Runs the callback when the button is activated: a click, a tap, Enter, or Space. The browser
    * turns each of them into a `click` on a `button`, so one listener, added through the context's
    * event manager, covers every input method. A disabled button never runs it, in either disabled
-   * model.
+   * model. Each call adds one more listener; `destroy()` removes them all.
    */
   onActivate(callback: (event: Event) => void): void;
 }
@@ -129,6 +135,28 @@ export interface FieldOptions extends Pick<UiContext, 'rootDocument' | 'ariaTags
    * Extra text read after the name.
    */
   hint?: string;
+}
+
+/**
+ * The parts of a field.
+ */
+export interface FieldHandle {
+  /**
+   * The field element to insert.
+   */
+  element: HTMLDivElement;
+  /**
+   * The `label` element of the control.
+   */
+  label: HTMLLabelElement;
+  /**
+   * Shows the message and adds it to the control's description. `null` or an empty message removes
+   * both. The control is marked `aria-invalid` while `ariaTags` is on.
+   *
+   * A screen reader does not read a description again while the focus stays in the field, so the
+   * owner announces the message itself (`announce()`, assertive for an error).
+   */
+  setInvalid(message: string | null): void;
 }
 
 /**
@@ -173,8 +201,8 @@ export interface TextControlHandle<C extends HTMLInputElement | HTMLTextAreaElem
    */
   setValue(value: string): void;
   /**
-   * Shows the message and adds it to the control's description; `null` removes both. The control
-   * is marked `aria-invalid` while `ariaTags` is on.
+   * See `FieldHandle#setInvalid()`: `null` or an empty message clears, and the owner announces the
+   * message.
    */
   setInvalid(message: string | null): void;
 }
