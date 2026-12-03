@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-03T12:43:17.897Z",
+  "generatedAt": "2026-12-03T13:23:36.536Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 491,
     "needsTicket": 4,
     "quarantined": 1,
-    "entries": 2420
+    "entries": 2421
   },
   "rows": [
     {
@@ -154,14 +154,14 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 7,
-      "count30": 30,
-      "countAll": 30,
-      "runs30": 23,
-      "flakyRuns30": 23,
-      "branches30": 18,
+      "count7": 8,
+      "count30": 31,
+      "countAll": 31,
+      "runs30": 24,
+      "flakyRuns30": 24,
+      "branches30": 19,
       "nightlyRuns30": 0,
-      "openBranches30": 18,
+      "openBranches30": 19,
       "legs": [
         "e2e-webkit"
       ],
@@ -171,9 +171,9 @@
       "isolation": [],
       "quarantine": "DEV-4110 until 2026-12-18 — read before the scroll settles",
       "lastSeen": {
-        "seenAt": "2026-12-03T12:42:21Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47096705698/attempts/2",
-        "branch": "feature/DEV-4301_Multiselect-search-announcement",
+        "seenAt": "2026-12-03T13:22:41Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47107931047",
+        "branch": "feature/DEV-4261_SD-A09-Placement-engine",
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
