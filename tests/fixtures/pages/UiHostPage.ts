@@ -202,6 +202,25 @@ export class UiHostPage {
   }
 
   /**
+   * Selects a cell through the API and opens the context menu with Shift+F10, so the pointer never
+   * rests over the menu. The keyboard open highlights the first item.
+   *
+   * @param {number} row The visual row index.
+   * @param {number} col The visual column index.
+   * @returns {Promise<MenuPage>} The open menu.
+   */
+  async openContextMenuWithKeyboard(row: number, col: number): Promise<MenuPage> {
+    await this.#selectCell(row, col);
+    await this.page.keyboard.press('Shift+F10');
+
+    const menu = this.menu('context');
+
+    await menu.expectOpen();
+
+    return menu;
+  }
+
+  /**
    * Opens the column menu with the button in a column header.
    *
    * @param {number} col The visual column index.
@@ -225,10 +244,20 @@ export class UiHostPage {
    * @param {number} col The visual column index.
    */
   async openEditor(row: number, col: number): Promise<void> {
+    await this.#selectCell(row, col);
+    await this.page.keyboard.press('Enter');
+  }
+
+  /**
+   * Selects a cell through the API.
+   *
+   * @param {number} row The visual row index.
+   * @param {number} col The visual column index.
+   */
+  async #selectCell(row: number, col: number): Promise<void> {
     await this.page.evaluate(([r, c]) => (window as unknown as {
       hot: { selectCell(row: number, column: number): void };
     }).hot.selectCell(r, c), [row, col]);
-    await this.page.keyboard.press('Enter');
   }
 
   /**

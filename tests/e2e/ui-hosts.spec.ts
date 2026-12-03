@@ -55,9 +55,8 @@ for (const host of UI_HOSTS) {
     test('the context menu runs an item from the keyboard', async({ page }) => {
       await grid.buildGrid({ ...SETTINGS, contextMenu: true });
 
-      const menu = await grid.openContextMenu(0, 0);
+      const menu = await grid.openContextMenuWithKeyboard(0, 0);
 
-      await page.keyboard.press('ArrowDown');
       await expect.poll(() => menu.highlightedItem()).toBe('Insert row above');
       await page.keyboard.press('Enter');
       await menu.expectClosed();
