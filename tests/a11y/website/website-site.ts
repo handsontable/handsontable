@@ -328,7 +328,7 @@ export async function settleWebsite(page: Page, requests: ReturnType<typeof watc
 }
 
 // The pages already prepared, with how: `openWebsitePage()` prepares a page once, however often a check opens it.
-const PREPARED = new WeakMap<Page, { setup: string; guard: Guard; requests: ReturnType<typeof watchRequests> }>();
+const PREPARED = new WeakMap<Page, { setup: string; guard: Guard; requests: ReturnType<typeof watchRequests>; calendarBefore: number }>();
 
 /**
  * The request watch of a page `openWebsitePage()` opened, listening since before its first request: a wait after a
@@ -348,19 +348,21 @@ export function requestsOf(page: Page): ReturnType<typeof watchRequests> {
 }
 
 /**
- * The guard of a page `openWebsitePage()` opened: what it blocked, answered and refused since the page's first request.
+ * The reads of the support call's calendar the guard answered since the page's latest `openWebsitePage()`. The guard
+ * lives as long as its context and its list only grows, so a page opened again would otherwise be credited with the
+ * read an earlier load made.
  *
  * @param page The page.
- * @returns The guard.
+ * @returns The reads of the current load.
  */
-export function guardOf(page: Page): Guard {
+function calendarReadsOfLoad(page: Page): string[] {
   const prepared = PREPARED.get(page);
 
   if (!prepared) {
-    throw new Error('guardOf(): the page was not opened by openWebsitePage(), so nothing guards its requests');
+    throw new Error('pickTime(): the page was not opened by openWebsitePage(), so nothing answered its calendar');
   }
 
-  return prepared.guard;
+  return prepared.guard.calendar.slice(prepared.calendarBefore);
 }
 
 /**
@@ -402,13 +404,17 @@ export async function openWebsitePage(page: Page, entry: { route: string; state:
     if (clock) {
       await page.clock.install();
     }
-    prepared = { setup, guard: await guardSite(page.context(), new URL(baseUrl).origin, answers), requests: watchRequests(page) };
+    prepared = { setup, guard: await guardSite(page.context(), new URL(baseUrl).origin, answers), requests: watchRequests(page),
+      calendarBefore: 0 };
     PREPARED.set(page, prepared);
     page.on('pageerror', error => pageErrors.push(String(error.stack ?? error)));
   }
   expect(prepared.setup, 'a page is opened again with the guard and clock it was first opened with').toBe(setup);
 
   const { guard, requests } = prepared;
+
+  // Where this load's reads of the calendar start in the guard's list (`calendarReadsOfLoad()`).
+  prepared.calendarBefore = guard.calendar.length;
 
   const response: Response | null = await page.goto(url, { waitUntil: 'load' });
 
@@ -525,15 +531,16 @@ export async function fillForm(page: Page, form: Locator) {
 
 /**
  * Picks the support call's first open time, which shows the details form. Nothing is booked. The times are the
- * guard's (`supportCallCalendar()`), never the host's: both waits are bounded and say what broke, because a wait for a
- * time the page never draws would otherwise end as a bare test timeout.
+ * guard's (`supportCallCalendar()`), never the host's: the page's latest load must have read them from the guard, and
+ * both waits are bounded and say what broke, because a wait for a time the page never draws would otherwise end as a
+ * bare test timeout.
  *
  * @param page The page.
  */
 export async function pickTime(page: Page): Promise<void> {
   const times = page.getByRole('group', { name: 'Time' });
 
-  await expect.poll(() => guardOf(page).calendar, { timeout: PICK_TIME_MS, message: 'the support call reads its calendar where the guard answers it '
+  await expect.poll(() => calendarReadsOfLoad(page), { timeout: PICK_TIME_MS, message: 'the support call reads its calendar where the guard answers it '
     + '(CALENDAR in a11y/website/calendar.mjs): read anywhere else, the page shows the host\'s own open times, and some weeks have none' })
     .not.toEqual([]);
   await expect(times, 'the support call draws the answered calendar\'s times in a group named "Time"').toBeVisible({ timeout: PICK_TIME_MS });

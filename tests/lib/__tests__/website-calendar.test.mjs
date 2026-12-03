@@ -1,14 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { CALENDAR, CALENDAR_DAYS, CALENDAR_HOURS, supportCallCalendar } from '../../a11y/website/calendar.mjs';
 
 // tests/AGENTS.md, "A11y: the website scan": the support call's calendar is answered on the page, so its states do
-// not depend on the host's open times.
+// not depend on the host's open times. What the guard does with it is proven in a browser, by
+// `a11y/website/website-guard.spec.ts`: the tooling job that runs this file installs no package, so it cannot load the
+// guard, which imports Playwright.
 
-const TESTS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const HALF_HOUR = 30 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 const PER_DAY = (CALENDAR_HOURS.to - CALENDAR_HOURS.from) * 2;
@@ -75,20 +73,4 @@ test('CALENDAR matches the widget\'s read of its calendar and never the booking'
     '/support-call/', '/x/api/meetings/support']) {
     assert.ok(!CALENDAR.test(pathname), pathname);
   }
-});
-
-test('the guard answers the calendar with supportCallCalendar(), and pickTime() checks that it did', () => {
-  const site = readFileSync(path.join(TESTS_ROOT, 'a11y/website/website-site.ts'), 'utf8');
-  const guard = site.slice(site.indexOf('export async function guardSite('), site.indexOf('function bookingBody('));
-  const pick = site.slice(site.indexOf('export async function pickTime('), site.indexOf('export async function pickTimeAndFill('));
-
-  // The answer is a read's alone, recorded apart from the writes: the scan counts `answered` to prove what a state wrote.
-  assert.match(guard, /request\.method\(\) === 'GET' && CALENDAR\.test\(url\.pathname\)/);
-  assert.match(guard, /guard\.calendar\.push\(/);
-  assert.match(guard, /JSON\.stringify\(supportCallCalendar\(\)\)/);
-  // A write is answered or refused before the calendar is looked at, so the booking never falls through to it.
-  assert.ok(guard.indexOf('if (!read) {') < guard.indexOf('CALENDAR.test('), 'writes are settled first');
-  // Without the check, a widget that read its times elsewhere would wait on the host's calendar again, silently.
-  assert.match(pick, /guardOf\(page\)\.calendar/);
-  assert.match(pick, /toBeVisible\(\{ timeout: PICK_TIME_MS \}\)/);
 });

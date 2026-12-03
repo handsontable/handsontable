@@ -2363,10 +2363,16 @@ comparator, the reports and the baseline holds; this section says what differs. 
   (`calendar` on the guard, `answeredReads` in a scan), since a state's write is proven by counting `answered`. The
   scan assumes three things of the widget: it reads its times from that address, it draws them in a group named
   "Time", and the first one opens the details form. `pickTime()` checks the first two within seconds and fails with
-  the reason; a wait for a time the page never draws would otherwise end as a bare test timeout, twice per test. A
+  the reason; a wait for a time the page never draws would otherwise end as a bare test timeout, twice per test. It
+  counts the reads of the page's latest load only (`openWebsitePage()` marks where they start): the guard lives as
+  long as its context and its list only grows, so an earlier load's read would otherwise vouch for this one. A
   change to any of the three on the website is a change to `calendar.mjs` and `pickTime()` here. The sentence of an
   empty calendar and the widget's load error are states no page of the list holds, so the scan says nothing about
-  them.
+  them. `a11y/website/website-guard.spec.ts`, in the scan's config and job, proves the answer, the booking kept
+  apart from it, and that check, on pages with no site behind them: a page route serves each document, and it runs
+  before the context's guard, so nothing there reaches a network. The root `test:tooling` job installs no package and
+  cannot load the guard, which imports Playwright, so a behavior test of the guard is a spec, never a `node --test`
+  file.
 - **A page is measured hydrated and still.** The site's islands hydrate when visible, so an observer that reports
   every island as visible is installed before the first script (`wakeVisibleIslands()`). `settleWebsite()` waits
   until no island is server markup, no request has been in flight for half a second (one request watch per page,
