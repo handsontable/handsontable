@@ -5,17 +5,19 @@
 export const HELD_ROW_CLASSNAME = 'htHeldRow';
 
 /**
- * The class of the first row of the filled band during a row hold. The stylesheet gives it the
- * first-row borders, which a positional selector cannot do while husks stand before the band: a
- * selector that counts the rows without a class walks every husk for every filled row.
+ * The class of the first row of the rendered band while it is not the first child of the TBODY: a
+ * persisted row or rows of a row hold stand before it. The stylesheet gives it the first-row borders
+ * the first child has otherwise. A selector that counts the rows (`:nth-child(1 of …)`) is not used:
+ * a pseudo-class of the `nth` family on a body row makes the browser restyle every sibling row on
+ * each row insert or removal.
  */
-export const HELD_BAND_FIRST_ROW_CLASSNAME = 'htHeldBandFirstRow';
+export const BAND_FIRST_ROW_CLASSNAME = 'htBandFirstRow';
 
 /**
- * The class of the last row of the filled band during a row hold, the twin of
- * {@link HELD_BAND_FIRST_ROW_CLASSNAME} for the last-row borders.
+ * The class of the last row of the rendered band while it is not the last child of the TBODY, the twin of
+ * {@link BAND_FIRST_ROW_CLASSNAME} for the last-row borders.
  */
-export const HELD_BAND_LAST_ROW_CLASSNAME = 'htHeldBandLastRow';
+export const BAND_LAST_ROW_CLASSNAME = 'htBandLastRow';
 
 /**
  * An inclusive range of source rows. Empty when `to < from`.

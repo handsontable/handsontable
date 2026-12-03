@@ -19,8 +19,8 @@ import { dropRowGroupRole, dropRowRole, giveRowGroupRole } from './ariaAttribute
 import { PERSISTED_ROW_CLASSNAME, planKeptRow } from './persistedRow';
 import type { KeptRowPlan, RowGroupChange } from './persistedRow';
 import {
-  HELD_BAND_FIRST_ROW_CLASSNAME,
-  HELD_BAND_LAST_ROW_CLASSNAME,
+  BAND_FIRST_ROW_CLASSNAME,
+  BAND_LAST_ROW_CLASSNAME,
   HELD_ROW_CLASSNAME,
   isEmptyRange,
   isRowPaintSkipped,
@@ -90,14 +90,6 @@ interface HeldRows {
    * children do not tell it from a filled row.
    */
   husks: WeakSet<HTMLElement>;
-  /**
-   * The element marked as the first row of the filled band, `null` before the first held draw.
-   */
-  firstBandRow: HTMLElement | null;
-  /**
-   * The element marked as the last row of the filled band, `null` before the first held draw.
-   */
-  lastBandRow: HTMLElement | null;
 }
 
 /**
@@ -215,6 +207,20 @@ export class RowsRenderer extends BaseRenderer {
    * @type {HeldRows | null}
    */
   #held: HeldRows | null = null;
+
+  /**
+   * The row that carries the first-row class since the last draw, `null` when none does.
+   *
+   * @type {HTMLElement | null}
+   */
+  #firstBandRow: HTMLElement | null = null;
+
+  /**
+   * The row that carries the last-row class since the last draw, `null` when none does.
+   *
+   * @type {HTMLElement | null}
+   */
+  #lastBandRow: HTMLElement | null = null;
 
   /**
    * Creates a new RowsRenderer instance.
@@ -384,12 +390,18 @@ export class RowsRenderer extends BaseRenderer {
     this.#lastSize = rowsToRender;
     this.#lastEpoch = this.table.renderEpoch;
 
+    let firstBandRow: HTMLElement | null = null;
+    let lastBandRow: HTMLElement | null = null;
+
     for (let visibleRowIndex = 0; visibleRowIndex < rowsToRender; visibleRowIndex++) {
       if (!held) {
         this.orderView.render();
       }
 
       const TR = held ? this.getRenderedNode(visibleRowIndex) : this.orderView.getCurrentNode();
+
+      firstBandRow ??= TR;
+      lastBandRow = TR ?? lastBandRow;
 
       if (TR && (rebuildAllRows || !isRowPaintSkipped(this.table, visibleRowIndex))) {
         this.#paintRow(TR, this.table.renderedRowToSource(visibleRowIndex), rowsHoldCells, rebuildAllRows);
@@ -400,6 +412,8 @@ export class RowsRenderer extends BaseRenderer {
       this.orderView.end();
       this.#restoreFocus(focusedElement);
     }
+
+    this.#markBandEdges(firstBandRow, lastBandRow);
   }
 
   /**
@@ -517,7 +531,6 @@ export class RowsRenderer extends BaseRenderer {
     this.#moveHeldBand(held, nextOffset, nextEnd);
     plan.entering.forEach(range => this.#fillEnteringRows(held, range));
     this.#trimHeldRows(held);
-    this.#markHeldBandEdges(held);
 
     const keepsRows = this.table.keepsFilledRows && !isEmptyRange(plan.staying);
 
@@ -564,8 +577,6 @@ export class RowsRenderer extends BaseRenderer {
       trailingHeight: 0,
       pins: new Map(),
       husks: new WeakSet(),
-      firstBandRow: null,
-      lastBandRow: null,
     };
 
     return true;
@@ -776,32 +787,40 @@ export class RowsRenderer extends BaseRenderer {
   }
 
   /**
-   * Marks the first and the last row of the filled band, and takes the marks off the rows that held
-   * them. At most four elements change on a draw, whatever the number of husks.
+   * Marks the first and the last row of the band this draw rendered, while another row stands before
+   * or after them in the TBODY (a persisted row, or rows of a row hold), and takes the marks off the
+   * rows that held them. The stylesheet finds the first and the last row by `:first-child` and
+   * `:last-child`, and by these classes when the child at that end is not a band row (see
+   * `BAND_FIRST_ROW_CLASSNAME`). A TBODY that holds only its band carries no mark. At most four
+   * elements change on a draw, whatever the number of rows the TBODY holds, and a mark that is in
+   * place is written again at no cost, so a host that replaced a row's `className` gets it back on the
+   * next draw.
    *
-   * @param {HeldRows} held The rows of the hold.
+   * @param {HTMLElement | null} firstRow The first row of the band, `null` when the draw renders no row.
+   * @param {HTMLElement | null} lastRow The last row of the band, `null` when the draw renders no row.
    */
-  #markHeldBandEdges(held: HeldRows) {
-    const first = held.rows[held.filledStart - held.start];
-    const last = held.rows[held.filledEnd - held.start];
+  #markBandEdges(firstRow: HTMLElement | null, lastRow: HTMLElement | null) {
+    const first = firstRow !== null && firstRow.previousElementSibling !== null ? firstRow : null;
+    const last = lastRow !== null && lastRow.nextElementSibling !== null ? lastRow : null;
 
-    if (held.firstBandRow !== first) {
-      if (held.firstBandRow !== null) {
-        removeClass(held.firstBandRow, HELD_BAND_FIRST_ROW_CLASSNAME);
-      }
-
-      addClass(first, HELD_BAND_FIRST_ROW_CLASSNAME);
-      held.firstBandRow = first;
+    if (this.#firstBandRow !== null && this.#firstBandRow !== first) {
+      removeClass(this.#firstBandRow, BAND_FIRST_ROW_CLASSNAME);
     }
 
-    if (held.lastBandRow !== last) {
-      if (held.lastBandRow !== null) {
-        removeClass(held.lastBandRow, HELD_BAND_LAST_ROW_CLASSNAME);
-      }
-
-      addClass(last, HELD_BAND_LAST_ROW_CLASSNAME);
-      held.lastBandRow = last;
+    if (this.#lastBandRow !== null && this.#lastBandRow !== last) {
+      removeClass(this.#lastBandRow, BAND_LAST_ROW_CLASSNAME);
     }
+
+    if (first !== null) {
+      addClass(first, BAND_FIRST_ROW_CLASSNAME);
+    }
+
+    if (last !== null) {
+      addClass(last, BAND_LAST_ROW_CLASSNAME);
+    }
+
+    this.#firstBandRow = first;
+    this.#lastBandRow = last;
   }
 
   /**
@@ -987,14 +1006,6 @@ export class RowsRenderer extends BaseRenderer {
     }
 
     this.#held = null;
-
-    if (held.firstBandRow !== null) {
-      removeClass(held.firstBandRow, HELD_BAND_FIRST_ROW_CLASSNAME);
-    }
-
-    if (held.lastBandRow !== null) {
-      removeClass(held.lastBandRow, HELD_BAND_LAST_ROW_CLASSNAME);
-    }
 
     const bandEnd = held.filledEnd - held.start + 1;
     const keptIndex = this.#keptRow !== null && this.#keptOutOfBand && this.#persistedRow === null ?

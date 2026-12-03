@@ -2786,23 +2786,38 @@ Rules:
   with `htHeldRow` and its own height, and is not a husk. It is not made `htPersistedRow` during a hold: an
   out-of-flow row among in-flow husks would be read out of row order. When the cap trims past it, or the hold
   ends with it outside the band, it becomes the persisted row again (`#removeHeldRowsAround`).
-- **The band's first and last row carry a marker class, and no positional selector names `htHeldRow`.**
-  `#markHeldBandEdges` moves `htHeldBandFirstRow` and `htHeldBandLastRow` on each held draw, and the
-  first-row and last-row rules (`_base.scss`, `css/walkontable.scss`) list those classes beside
-  `nth-child(1 of :where(:not(.htPersistedRow)))`. Adding `.htHeldRow` to that `of` list was measured: each
-  filled row then walks every husk on every `tr` insert, 19.7 ms of style recalculation per insert at 4,825
-  rows against 7.2 ms with the marker classes. The positional rule still matches the TBODY's real first and
-  last child, so a husk there gets the rule (it has no cell to style), and a focused row kept at the very
-  start or end of the TBODY gets the first-row or last-row border. No `:has()`.
+- **The first and the last row of a body are found by `:first-child` and `:last-child`, or by a marker class,
+  and never by a counting selector.** The first-row and last-row rules (`_base.scss`, `css/walkontable.scss`,
+  the Formulas empty-cell rule) read `tr:first-child:where(:not(.htPersistedRow, .htHeldRow))` (`$first-row`,
+  `$last-row`) beside `tr.htBandFirstRow` and `tr.htBandLastRow`. `RowsRenderer#markBandEdges` runs at the
+  end of every render of every table and puts a class on the band's first or last row only while another row
+  stands before or after it (a persisted row, or rows of a hold), so a TBODY that holds only its band has the
+  same markup as on develop. The reason is the browser's sibling invalidation. When a row is inserted into or
+  removed from a parent whose children were matched against a pseudo-class of the `nth` family
+  (`:nth-child()`, `:nth-last-child()`, `:first-of-type`, `:last-of-type`, `:only-of-type`), Chromium
+  invalidates the whole subtree of every sibling after the row (forward rules) or before it (backward
+  rules). The prototype had both (`tr:nth-child(1 of :where(:not(.htPersistedRow)))`, its `nth-last-child`
+  twin) and develop has `tr:first-of-type` for the empty first cell, so each `tr` insert restyled every row
+  of the TBODY whichever end it went to: a trace of one band step at 10,000 husks shows one style
+  recalculation of 10,405 elements, each reached through "Invalidation set invalidates subtree" on a sibling
+  `tr`, against 27 elements with the rule above (style time per band step 105 ms to 2 ms). `:first-child` and
+  `:last-child` invalidate only the row that was first or last. Do not write an `nth`-family pseudo-class on
+  a `tbody > tr` of a grid table again, in core, a plugin or a theme: one selector whose subject matches any
+  cell is enough to mark the TBODY. The `:where()` keeps the specificity of a bare `:first-child`. No `:has()`.
 - **A band step mutates only the rows that change state, plus the two rows that lose the marker classes.**
   The summed heights before and after the band are updated from the rows the band's edges passed. With merged
   cells in the band the filled rows are repainted on every step (`keepsFilledRows` is off), as on develop.
 - **Paint skipping is a pure function.** `isRowPaintSkipped(table, visibleRowIndex)` reads the kept-rows
   window `#holdRows` writes; `CellsRenderer` and `RowHeadersRenderer` must both ask it for the same row.
 
-Known limits: a `tr` insert or removal still costs a style recalculation that grows with the TBODY's row
-count (the positional first-row and last-row rules invalidate every sibling), and so does the hold-ending
-draw; a prepend copies the held rows list; nested grids, RTL, shadow DOM, hidden rows and a window-scrolled grid are
+Known limits: layout and paint of a band step, and of any change of a cell's content (`setDataAtCell` forces a
+layout in `markOversizedRows`), still grow with the row count of the two tables that hold husks, about 2.5 ms
+per 1,000 husks per band step on a 10-column grid: a table section lays out and pre-paints all its rows when
+one changes. A static model with the husks in a `tbody` of their own cut the layout time by about four (6.1
+to 1.4 ms at 30,000 rows) and the task time by about half, so it reduces the growth and does not remove it;
+it is not implemented, because a row would move between two `tbody` elements when it becomes a husk. The
+draw that ends a hold removes every husk of both tables in one range delete (`#removeHeldRows`), which is
+the wheel-release cost; a prepend copies the held rows list; nested grids, RTL, shadow DOM, hidden rows and a window-scrolled grid are
 not verified.
 
 Pinned by `test/unit/viewport/rowBandHold.unit.ts`, `test/unit/renderer/heldRows.unit.ts` and

@@ -150,13 +150,15 @@
   border-inline-start: 1px solid #ccc;
 }
 
-/* The first row is counted without `tr.htPersistedRow` (see the rule at the end of this block).
-   During a row hold the rows before the rendered band stay in the table, so the band's first row is
-   marked with `htHeldBandFirstRow`. */
-.handsontable tr:nth-child(1 of :where(:not(.htPersistedRow))) th,
-.handsontable tr:nth-child(1 of :where(:not(.htPersistedRow))) td,
-.handsontable tr.htHeldBandFirstRow th,
-.handsontable tr.htHeldBandFirstRow td {
+/* The first row is the first child, unless that child is kept outside the rendered band: a persisted
+   row (see the rule at the end of this block) or a row of a row hold. The renderer then marks the
+   band's own first row with `htBandFirstRow`. Only `:first-child` may find a body row by position: a
+   pseudo-class of the `nth` family would make the browser restyle every sibling row on each row
+   insert. */
+.handsontable tr:first-child:where(:not(.htPersistedRow, .htHeldRow)) th,
+.handsontable tr:first-child:where(:not(.htPersistedRow, .htHeldRow)) td,
+.handsontable tr.htBandFirstRow th,
+.handsontable tr.htBandFirstRow td {
   border-top: 1px solid #ccc;
 }
 
@@ -183,10 +185,10 @@
    Per-table, because every overlay clone carries its own `thead` and only the ones rendering the head
    row have a non-empty one — the bottom clones' first row keeps its border, which is the
    bottom-freeze seam. `innerBorderTop` / `innerBorderBottom` / `emptyRows` drive no geometry. */
-.handsontable thead:not(:empty) + tbody > tr:nth-child(1 of :where(:not(.htPersistedRow))) > th,
-.handsontable thead:not(:empty) + tbody > tr:nth-child(1 of :where(:not(.htPersistedRow))) > td,
-.handsontable thead:not(:empty) + tbody > tr.htHeldBandFirstRow > th,
-.handsontable thead:not(:empty) + tbody > tr.htHeldBandFirstRow > td {
+.handsontable thead:not(:empty) + tbody > tr:first-child:where(:not(.htPersistedRow, .htHeldRow)) > th,
+.handsontable thead:not(:empty) + tbody > tr:first-child:where(:not(.htPersistedRow, .htHeldRow)) > td,
+.handsontable thead:not(:empty) + tbody > tr.htBandFirstRow > th,
+.handsontable thead:not(:empty) + tbody > tr.htBandFirstRow > td {
   border-top-width: 0;
 }
 
