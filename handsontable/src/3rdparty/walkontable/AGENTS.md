@@ -2828,31 +2828,76 @@ step painted every husk cell of the row header clone: 15.2 ms of paint against 4
 husks, 40,000 by 10, minified bundle, headless Chromium, 10-row band steps). The offset does not change
 during a hold, so the inset moves no layout on a band step; a horizontal scroll during a hold does move the
 `left` inset and is reported as a layout shift. `getSpreaderOffset()` answers zero in that mode, as it does
-for a lifted transform. Not checked: a native scrollbar drag (the sticky-scroll strategy) that starts during a
-hold reads its start offset from `getSpreaderOffset()`. Do not put `contain: paint` on the spreader or the
+for a lifted transform, and that is right only for a reader that walks the offset chain to the document
+(`offset()`), which sees the insets: the editor (`BaseEditor#getEditedCellRect`) and the fill handle
+(`Border#getFillHandleAnchor`). A reader that measures from the spreader's own table does not see them:
+`offsetTop` of a cell stops at the table. `Overlay#getRelativeCellPosition` is that reader, and during a
+hold from row 20,000 it put the row resize handle 579,948 px above its row. It reads
+`getSpreaderPlacement()` now, the recorded offset in both modes (zero only while lifted). The start of a
+native scrollbar drag (`StickyScrollStrategy#activate`) reads the placement too. That drag ends the hold in
+its first draw, in the same task as the scroll event (a scroll with a pointer held is the user's), and
+`syncOffsets()` then writes the sticky inset from the band, so no frame shows the start value. Checked
+headless in Chromium, Firefox and WebKit at 500, 2,000 and 5,000 husks, against develop at the same scroll
+position: the selection border, the area border, both fill handles, the editor, the row and column resize
+handles, and the rows under a pressed scrollbar stand at the same offsets from their cells. No spec pins it
+yet. Do not put `contain: paint` on the spreader or the
 hider to get the same result: both are `width: 0` in some tables, so the rows and the clones are clipped away
 (the cost drops because nothing is painted). What is left grows with the layout objects below the two
-holders: one per master husk and five per clone husk (the row, the `th`, `.relative`, `.rowHeader`, the text).
+holders: one per husk in each table, since a clone husk holds no row header.
 Measured with `display: none` probes at 5,000 husks: about 0.6 ms per 1,000 master husks, 0.56 ms per 1,000
-empty clone rows and 1.2 ms per 1,000 clone header cells. `table-layout: fixed`, `contain` on the cells, rows,
+empty clone rows and 1.2 ms per 1,000 clone header cells (the cost the empty clone husk removed).
+`table-layout: fixed`, `contain` on the cells, rows,
 table or holders, and `content-visibility` did not lower it (`content-visibility: auto` doubled it). The
 engine's own writes and forced layouts are not the cost: the same DOM writes made by hand cost the same.
+That holds for `setDataAtCell` too: `markOversizedRows` reads the TBODY height after the cells changed, and
+that read is the first to force the layout of a table whose row changed. With the read answered from a cached
+number the layout time per write stayed the same (2.4 to 2.7 ms at 2,000 husks and 3.9 to 4.7 ms at 5,000,
+against 1.3 ms on develop): the next read or the frame pays it. So the read is not scoped, and a row count
+that cannot be oversized is not known before a layout.
 
-Known limits: layout and paint of a band step, and of any change of a cell's content (`setDataAtCell` forces a
-layout in `markOversizedRows`), still grow with the row count of the two tables that hold husks, about 3 ms
-per 1,000 husks per band step: a table section lays out and pre-paints all its rows when
-one changes. The husk cap follows from that. On 40,000 rows by 10 and by 50 columns (minified bundle,
-headless Chromium, three runs) the slowest band step is 5.0 to 7.0 ms on develop and 5.6 to 7.5 ms at 500
-husks, 7.5 to 8.4 ms at 750, 6.6 to 21.2 ms at 1,000, 13.8 to 27.8 ms at 2,000, 60 ms at 10,000 and 138 ms at
-20,000; the 90th percentile is 5.5 to 6.7 ms at 500 and 33 to 36 ms at 10,000. The draw that ends a hold
-takes 15 to 21 ms on develop, 19 to 28 ms at 500 husks, 22 to 33 ms at 1,000 and 58 ms at 10,000. So 500 is
-the largest measured value that keeps the slowest step below 8 ms, and no value keeps the release below
-25 ms in every run. Raise the cap only together with a change that removes the growth. A static model with the husks in a `tbody` of their own cut the layout time by about four (6.1
-to 1.4 ms at 30,000 rows) and the task time by about half, so it reduces the growth and does not remove it;
-it is not implemented, because a row would move between two `tbody` elements when it becomes a husk. The
-draw that ends a hold removes every husk of both tables in one range delete (`#removeHeldRows`), which is
-the wheel-release cost; a prepend copies the held rows list; nested grids, RTL, shadow DOM, hidden rows and a window-scrolled grid are
-not verified.
+Known limits: layout and paint of a band step, and of any change of a cell's content, still grow with the row
+count of the two tables that hold husks: a table section lays out and pre-paints all its rows when one
+changes. The husk cap follows from that. Measured on 40,000 rows by 10 and by 50 columns, holds that start at
+row 0 and at row 20,000, minified bundle, headless Chromium, 10-row band steps, 30 steps per run after two
+warm-up steps, three runs per level (task time of the step plus two frames):
+
+| husks | step median (ms) | 90th percentile | slowest step, median of runs | slowest step, all runs | release draw | RSS (MB) |
+|---|---|---|---|---|---|---|
+| develop | 4.7 to 5.9 | 5.0 to 6.4 | 6.4 to 14.7 | 6.7 to 18.2 | 5.5 to 6.9 | 224 to 289 |
+| 500 | 5.0 to 6.1 | 5.7 to 6.4 | 6.7 to 13.9 | 6.9 to 14.4 | 6.8 to 8.5 | 251 to 330 |
+| 1,000 | 5.5 to 6.3 | 6.5 to 6.8 | 7.6 to 15.3 | 7.9 to 21.8 | 7.5 to 8.7 | 278 to 370 |
+| 1,500 | 5.6 to 6.9 | 5.9 to 8.2 | 7.2 to 9.1 | 7.5 to 21.9 | 8.3 to 9.5 | 305 to 407 |
+| 2,000 | 6.2 to 7.3 | 7.6 to 12.4 | 7.7 to 23.8 | 8.4 to 28.1 | 8.3 to 9.8 | 318 to 413 |
+| 3,000 | 7.1 to 8.5 | 7.8 to 14.0 | 9.1 to 18.8 | 10.7 to 35.1 | 10.0 to 11.7 | 372 to 483 |
+| 4,000 | 8.4 to 9.5 | 9.5 to 12.1 | 10.1 to 29.4 | 17.4 to 32.3 | 9.1 to 12.4 | 403 to 522 |
+| 5,000 | 9.7 to 11.2 | 10.7 to 11.7 | 12.0 to 23.6 | 12.7 to 29.4 | 12.6 to 14.1 | 465 to 583 |
+| 7,500 | 13.4 to 14.8 | 14.9 to 16.5 | 16.3 to 36.1 | 20.7 to 38.7 | 16.1 to 16.9 | 535 to 724 |
+| 10,000 | 17.4 to 19.0 | 19.0 to 20.7 | 20.8 to 27.9 | 22.4 to 34.3 | 19.7 to 21.4 | 675 to 858 |
+
+The median grows by about 1.0 to 1.1 ms per 1,000 husks up to 5,000 and by about 1.3 to 1.5 ms above. The 90th
+percentile stays at or below 8 ms on both grids and both depths up to 1,000 husks (1,500 misses with 8.2 ms on
+one grid) and at or below 16.7 ms up to 7,500; taken from the worst of the three runs it never stays below
+8 ms and stays below 16.7 ms up to 2,000. The slowest step is not a husk cost alone: develop itself has
+steps of 13 to 18 ms. During a hold each step creates new rows where develop recycles them, so a major
+garbage collection runs about once per 30 to 40 steps, and its pause grows with the node count (4.4 ms at
+2,000 husks, 9.8 ms at 5,000). By the slowest step of all runs only 500 stays below 16.7 ms, and no level,
+develop included, stays below 8 ms. `hot.render()` does not grow (4.7 to 7.0 ms at every level). Firefox and
+WebKit, measured once at 2,000 and 5,000 husks, show the draw script time grow from 5 to 9 ms on develop to 7
+to 9 ms and 9 to 12 ms; a step plus two frames stays on the same frame count as develop (15 ms and 31 ms).
+
+The same harness on a static model (rows with one height and no cells, 10 columns) gives 0.31 ms per 1,000
+husks with one table and 0.60 ms with two, so the grid pays 0.4 to 0.5 ms per 1,000 husks more than the
+two-table model up to 5,000. Raise the cap only together with a change that removes the growth. A static
+model with the husks in a `tbody` of their own cut the layout time by about four (6.1 to 1.4 ms at 30,000
+rows) and the task time by about half, so it reduces the growth and does not remove it; it is not
+implemented, because a row would move between two `tbody` elements when it becomes a husk.
+
+The draw that ends a hold removes the husks of both tables one row at a time, from the last one
+(`#removeHeldRows`). One `Range#deleteContents()` per run took 11 ms at 5,000 husks in Chromium and 181 to
+191 ms in WebKit; the loop takes 9 ms and 19 to 21 ms (Firefox 18 to 21 ms against 24 ms, the one engine where
+the loop is slower). `replaceChildren()` with the kept rows and a detached TBODY are faster in script (7 to
+8 ms) but take the band's rows out of the document, which blurs the focused cell. A prepend copies the held
+rows list; nested grids, RTL, shadow DOM, hidden rows and a window-scrolled grid are not verified.
 
 Pinned by `test/unit/viewport/rowBandHold.unit.ts`, `test/unit/renderer/heldRows.unit.ts` and
 `test/unit/renderer/mirroredRowHold.unit.ts`.
