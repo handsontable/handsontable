@@ -1,8 +1,29 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-03T07:26:25.251Z",
+  "updatedAt": "2026-12-03T10:19:33.800Z",
   "retentionDays": 90,
   "entries": [
+    {
+      "tier": "playwright",
+      "leg": "e2e-main",
+      "file": "e2e/nested-headers-empty-group-header-role.spec.ts",
+      "line": 87,
+      "title": "nested headers: a group cell with no label › stays a column header when its label is markup only or it reaches the cells, and an authored empty group is a plain cell",
+      "status": "failed",
+      "attempts": 2,
+      "error": "Error: expect(locator).toHaveAttribute(expected) failed",
+      "isolation": null,
+      "quarantine": null,
+      "source": "ci",
+      "runId": "47075881286",
+      "runAttempt": 1,
+      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47075881286",
+      "workflow": "Tests",
+      "branch": "feature/DEV-3652_One-grid-tree-expose-each-cell-once",
+      "headSha": "28993ab486f9c0124c91b6729e7fb8242f0b56fe",
+      "event": "pull_request",
+      "seenAt": "2026-12-03T10:18:37Z"
+    },
     {
       "tier": "jasmine",
       "leg": "UMD (theme: main)",
