@@ -1,7 +1,7 @@
 import { BasePlugin } from '../base';
 import { throwWithCause } from '../../helpers/errors';
 import { isObject } from '../../helpers/object';
-import { isHTMLElement } from '../../helpers/dom/element';
+import { getDeepActiveElement, getShadowHostChain, isHTMLElement } from '../../helpers/dom/element';
 import { randomString } from '../../helpers/string';
 import { resolveButtonType, type ButtonType } from '../../helpers/uiButton';
 import * as C from '../../i18n/constants';
@@ -327,7 +327,8 @@ export class Notification extends BasePlugin {
    * @param {'info' | 'success' | 'warning' | 'error'} [options.variant] Visual variant.
    * @param {string} [options.title] Optional title.
    * @param {string | HTMLElement} options.message Main message body.
-   * @param {number} [options.duration] Auto-dismiss delay in ms. `0` keeps the toast until dismissed manually.
+   * @param {number} [options.duration] Auto-dismiss delay in ms. `0` keeps the toast until dismissed manually. The
+   * countdown pauses while the pointer is over the toast or the focus is in the notification region.
    * @param {'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'} [options.position] Corner stack.
    * @param {boolean} [options.closable] Whether the close control is shown.
    * @param {NotificationActionSpec[]} [options.actions] Action buttons.
@@ -1311,19 +1312,23 @@ export class Notification extends BasePlugin {
   }
 
   /**
-   * Decrements `remainingMs` for timed toasts and calls `hide` when a countdown reaches zero.
+   * Decrements `remainingMs` for timed toasts and calls `hide` when a countdown reaches zero. A toast under
+   * the pointer (`paused`) keeps its time, and every toast keeps its time while the focus is in the
+   * notification region, so a keyboard user moving between toasts loses none of them. The focus is read on
+   * every tick rather than tracked by focus events, so a window blur (which leaves the focus in the region)
+   * or the pointer leaving a focused toast does not resume the countdown.
    */
   #runTick(): void {
     const doc = this.hot.rootDocument;
-    const tabActive = !doc.hidden;
+
+    if (doc.hidden || this.#isFocusInRegion()) {
+      return;
+    }
+
     const toHide: string[] = [];
 
     this.#toasts.forEach((state) => {
-      if (state.durationMs <= 0) {
-        return;
-      }
-
-      if (state.paused || !tabActive) {
+      if (state.durationMs <= 0 || state.paused) {
         return;
       }
 
@@ -1335,6 +1340,23 @@ export class Notification extends BasePlugin {
     });
 
     toHide.forEach(id => this.hide(id));
+  }
+
+  /**
+   * Whether the focus is on an element inside the notification host, including an element rendered in a shadow
+   * root that a toast's message hosts (`contains()` stops at a shadow boundary).
+   *
+   * @returns {boolean}
+   */
+  #isFocusInRegion(): boolean {
+    const host = this.#ui?.getHost();
+    const focused = getDeepActiveElement(this.hot.rootDocument);
+
+    if (!host || !focused) {
+      return false;
+    }
+
+    return host.contains(focused) || getShadowHostChain(focused).some(shadowHost => host.contains(shadowHost));
   }
 
   /**

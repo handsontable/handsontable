@@ -83,6 +83,25 @@ The countdown ticks every `TICK_MS = 200`, and a toast carries a `paused` flag p
 `toastEventDisposers`. Use `hot._registerTimeout`, never a raw `setTimeout` — and null the disposers on
 teardown, or a hidden toast keeps its listeners.
 
+A timed toast stops counting down in three cases: the pointer is over it (`paused`, set by `mouseenter` and
+cleared by `mouseleave`), the focus is in the notification region (any toast, so every timed toast waits while
+a keyboard user moves between them), and the page is hidden. Without the focus case a keyboard user who
+reached an action with F6 lost the toast after its duration, and `hide()` moved the focus on (WCAG 2.2.1,
+DEV-4296). A click focuses the toast too (the toast root has `tabIndex = -1`, and Chromium focuses a clicked
+button), so a clicked toast stays until the focus leaves the region; an action callback does not hide its toast.
+
+`#runTick()` reads the focus on every tick (`#isFocusInRegion()`) instead of keeping a flag from
+`focusin`/`focusout`, for two reasons: a window blur fires `focusout` while the focus stays on the button, so a
+flag would resume the countdown while the user is away; and `mouseleave` on a focused toast must not resume it,
+which one shared `paused` flag gets wrong. Do not fold the focus into `paused`. The check walks the shadow host
+chain (`getShadowHostChain()`), because a `message` element can host a web component whose focused control
+`contains()` cannot see (the same trap as `scopeContains()`, `handsontable/AGENTS.md`). A focused region keeps
+the tick loop running (`#hasActiveCountdowns()` ignores the focus), which is what resumes the countdown once
+the focus leaves, with no listener. Known limit: under Lightning Web Security `getDeepActiveElement()`
+collapses to the outer host, so the region never reads as focused there and the countdown runs. Pinned by
+`tests/e2e/notification-focus-pause.spec.ts` (keyboard, window blur, hover leaving, click); the shadow walk
+has no test.
+
 ## Where to look next
 
 - Sibling overlay surfaces: `../dialog/AGENTS.md`, `../emptyDataState/AGENTS.md`, `../loading/AGENTS.md`.

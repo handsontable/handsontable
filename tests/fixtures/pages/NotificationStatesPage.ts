@@ -143,6 +143,98 @@ export class NotificationStatesPage {
   }
 
   /**
+   * Hides every toast, the fixture's own included, then shows `count` toasts that close on their own after
+   * `duration` ms, each with one action.
+   *
+   * @param {number} duration The toasts' countdown, in ms.
+   * @param {number} count How many toasts to show.
+   * @returns {Promise<string[]>} The toasts' ids, in the order shown.
+   */
+  async showOnlyTimedToasts(duration: number, count: number): Promise<string[]> {
+    return this.page.evaluate(([ms, total]) => {
+      const plugin = (window as unknown as {
+        hot: { getPlugin(name: string): { hideAll(): void; showMessage(options: object): string } };
+      }).hot.getPlugin('notification');
+
+      plugin.hideAll();
+
+      return Array.from({ length: total }, (_, index) => plugin.showMessage({
+        message: `Timed toast ${index + 1}.`,
+        duration: ms,
+        actions: [{ label: 'Undo', callback: () => {} }],
+      }));
+    }, [duration, count]);
+  }
+
+  /**
+   * Which of the given toasts are shown.
+   *
+   * @param {string[]} ids The toasts' ids.
+   * @returns {Promise<boolean[]>}
+   */
+  async shown(ids: string[]): Promise<boolean[]> {
+    return this.page.evaluate(toastIds => toastIds.map(id => (window as unknown as {
+      hot: { getPlugin(name: string): { isVisible(id: string): boolean } };
+    }).hot.getPlugin('notification').isVisible(id)), ids);
+  }
+
+  /**
+   * The toast that shows the given message text.
+   *
+   * @param {string} message The message text.
+   * @returns {Locator}
+   */
+  toastWithMessage(message: string): Locator {
+    return this.toast.filter({ hasText: message });
+  }
+
+  /**
+   * Whether the page's focus is on an element inside the notification region, and the message of the toast
+   * that holds it (`null` when none does).
+   *
+   * @returns {Promise<{inRegion: boolean, toastMessage: string | null}>}
+   */
+  async notificationFocus(): Promise<{ inRegion: boolean; toastMessage: string | null }> {
+    return this.page.evaluate(() => {
+      const host = document.querySelector('.ht-notification');
+      const focused = document.activeElement;
+      const toast = focused?.closest('.ht-notification__toast');
+
+      return {
+        inRegion: !!host && !!focused && host.contains(focused),
+        toastMessage: toast?.querySelector('.ht-notification__message')?.textContent ?? null,
+      };
+    });
+  }
+
+  /**
+   * Fires the `mouseenter` and `mouseleave` the browser fires when the pointer passes over a toast. Like the
+   * browser's, they do not bubble.
+   *
+   * @param {number} index The toast's place in the document.
+   */
+  async pointerEntersAndLeavesToast(index: number): Promise<void> {
+    await this.toast.nth(index).evaluate((toast) => {
+      toast.dispatchEvent(new MouseEvent('mouseenter'));
+      toast.dispatchEvent(new MouseEvent('mouseleave'));
+    });
+  }
+
+  /**
+   * Fires what the browser fires on the focused element and the window when the window loses the focus to
+   * another application, while the element stays the document's active element.
+   */
+  async simulateWindowBlur(): Promise<void> {
+    await this.page.evaluate(() => {
+      const focused = document.activeElement;
+
+      focused?.dispatchEvent(new FocusEvent('blur'));
+      focused?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      window.dispatchEvent(new FocusEvent('blur'));
+    });
+  }
+
+  /**
    * The computed opacity of the toast in a corner, which reaches `1` when its enter animation ends.
    *
    * @param {Corner} position The corner.
