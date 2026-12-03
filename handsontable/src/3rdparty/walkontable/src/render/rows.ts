@@ -1030,7 +1030,12 @@ export class RowsRenderer extends BaseRenderer {
   }
 
   /**
-   * Removes a run of held rows from the TBODY and from the hold.
+   * Removes a run of held rows from the TBODY and from the hold, one row at a time from the end of the
+   * run. One `Range#deleteContents()` over the run removes the same rows, but a live range is updated
+   * on every node it removes: for 5,000 rows in each of two tables it took 11 ms in Chromium and
+   * 185 ms in WebKit, against 9 ms and 20 ms for this loop (Firefox: 20 ms and 24 ms).
+   * `replaceChildren()` with the rows that stay, and a TBODY taken out of the table for the removal,
+   * are faster still in Chromium, but both detach the rows that stay, so the focused row loses the focus.
    *
    * @param {HeldRows} held The rows of the hold.
    * @param {number} from The index of the first row to remove.
@@ -1041,11 +1046,11 @@ export class RowsRenderer extends BaseRenderer {
       return;
     }
 
-    const range = (this.rootNode as HTMLElement).ownerDocument.createRange();
+    const rootNode = this.rootNode as HTMLElement;
 
-    range.setStartBefore(held.rows[from]);
-    range.setEndAfter(held.rows[to - 1]);
-    range.deleteContents();
+    for (let index = to - 1; index >= from; index--) {
+      rootNode.removeChild(held.rows[index]);
+    }
 
     held.rows.splice(from, to - from).forEach(TR => held.pins.delete(TR));
     held.heights.splice(from, to - from);

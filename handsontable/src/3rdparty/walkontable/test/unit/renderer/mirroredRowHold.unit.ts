@@ -297,6 +297,35 @@ describe('a table that mirrors the row hold of the master table', () => {
     expect(clone.sources()).toEqual([30, 31, 32, 33, 34, 35, 36, 37, 38, 39]);
     expect(clone.rootNode.querySelector('.htHeldRow')).toBe(null);
   });
+
+  it('should end the hold without a live range and without detaching a row of the band', () => {
+    for (let offset = 0; offset <= 30; offset += 3) {
+      drawBoth(master, clone, offset, 10);
+    }
+
+    const masterBand = Array.from(master.rootNode.children).slice(30);
+    const cloneBand = Array.from(clone.rootNode.children).slice(30);
+    const createRange = jest.spyOn(document, 'createRange');
+    const detached: Node[] = [];
+    const observer = new MutationObserver((records) => {
+      records.forEach(record => detached.push(...Array.from(record.removedNodes)));
+    });
+
+    observer.observe(master.rootNode, { childList: true });
+    observer.observe(clone.rootNode, { childList: true });
+    drawBoth(master, clone, 30, 10, false);
+    observer.takeRecords().forEach(record => detached.push(...Array.from(record.removedNodes)));
+    observer.disconnect();
+
+    expect(createRange).not.toHaveBeenCalled();
+    expect(Array.from(master.rootNode.children)).toEqual(masterBand);
+    expect(Array.from(clone.rootNode.children)).toEqual(cloneBand);
+    expect(detached.length).toBe(60);
+    expect(detached.some(node => masterBand.includes(node as Element) || cloneBand.includes(node as Element)))
+      .toBe(false);
+
+    createRange.mockRestore();
+  });
 });
 
 describe('the focused row of a row hold', () => {
