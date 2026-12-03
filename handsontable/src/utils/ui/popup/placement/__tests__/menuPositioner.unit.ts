@@ -20,6 +20,7 @@ import type { ParentMenuInsets, PlacementDirection, PlacementOffsets } from '../
 const VIEWPORT_WIDTH = 320;
 const VIEWPORT_HEIGHT = 390;
 const INSETS: ParentMenuInsets = { paddingTop: 4, borderTop: 1, borderLeft: 2, borderRight: 3 };
+const ANCHOR = { width: 40, height: 20 };
 const NO_OFFSETS: PlacementOffsets = { above: 0, below: 0, left: 0, right: 0 };
 const SOME_OFFSETS: PlacementOffsets = { above: -20, below: 3, left: 30, right: 5 };
 
@@ -178,9 +179,13 @@ function buildCases(): Case[] {
         [120, 200, 400].forEach((width) => {
           // Fits below, fits above only, fits neither way, taller than the viewport.
           [100, 290, 372, 500].forEach((height) => {
-            // On the top edge, mid-viewport with a fraction, near the bottom, exactly on the fit boundary.
-            [0, 123.7, 300, VIEWPORT_HEIGHT - height].forEach((top) => {
-              [10, 150.9, 310, width].forEach((left) => {
+            // On the top edge, mid-viewport with a fraction, near the bottom (280 fits below a 100px
+            // menu by `innerHeight` and not by `clientHeight`), and exactly on each fit boundary:
+            // the last top that fits below, and the first that fits above.
+            [0, 123.7, 280, 300, VIEWPORT_HEIGHT - height, height].forEach((top) => {
+              // Near each edge, with a fraction, and exactly on each fit boundary: the first left
+              // that fits on the left, and the last that fits on the right with and without an anchor.
+              [10, 150.9, 310, width, VIEWPORT_WIDTH - width, VIEWPORT_WIDTH - width - ANCHOR.width].forEach((left) => {
                 surfaces.forEach(([offsets, parentInsets]) => {
                   // A scrolled window, with a fraction; an RTL document scrolls to a negative x.
                   const scrolled = { x: documentDirection === 'rtl' ? -1000.5 : 1000.5, y: 500.5 };
@@ -197,11 +202,12 @@ function buildCases(): Case[] {
                         height,
                         top,
                         left,
-                        anchor: parentInsets || asEvent ? { width: 40, height: 20 } : { width: 0, height: 0 },
+                        anchor: parentInsets || asEvent ? ANCHOR : { width: 0, height: 0 },
                         scroll,
                         offsets,
                         parentInsets,
-                        scrollbar: height === 372 ? 17 : 0,
+                        // A horizontal scrollbar: `innerHeight` counts it, `clientHeight` does not.
+                        scrollbar: height === 372 || height === 100 ? 17 : 0,
                         asEvent,
                       });
                     });
@@ -262,7 +268,7 @@ describe('computeMenuPosition against the menu library\'s Positioner', () => {
       }
     });
 
-    expect(cases.length).toBe(9216);
+    expect(cases.length).toBe(20736);
     expect(mismatches.slice(0, 5)).toEqual([]);
   });
 });
