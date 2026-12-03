@@ -14,6 +14,11 @@ export type UiScope = {
 export type MenuKind = 'context' | 'dropdown' | 'sheetsBar';
 
 /**
+ * A box in viewport coordinates, read in the page.
+ */
+export type Box = { top: number, left: number, bottom: number, right: number, width: number, height: number };
+
+/**
  * The state of one menu item, read from its element.
  */
 export type MenuItemState = {
@@ -21,6 +26,27 @@ export type MenuItemState = {
   disabled: boolean;
   checked: boolean | 'mixed' | null;
   ariaLabel: string | null;
+};
+
+/**
+ * What an item exposes to assistive technology beside its role and name: whether it is marked
+ * disabled for assistive technology, whether its submenu is expanded (`null` for an item that opens
+ * no submenu), and its tab index (`null` when it sets none).
+ */
+export type MenuItemAttributes = {
+  ariaDisabled: boolean;
+  expanded: boolean | null;
+  tabIndex: number | null;
+};
+
+/**
+ * What a separator exposes to assistive technology: its role, its accessible label, and whether it
+ * can take the focus.
+ */
+export type MenuSeparatorState = {
+  role: string | null;
+  ariaLabel: string | null;
+  focusable: boolean;
 };
 
 /**
@@ -43,6 +69,19 @@ export const OWN_ITEM_CELLS = ':scope > .ht_master > .wtHolder > .wtHider > .wtS
  * The check mark and the mixed mark a checkable item draws before its label, as text.
  */
 const MARKS = '[\\u2713\\u2013]?';
+
+/**
+ * The selector of a top-level menu's container. A spec that must read the menu and the grid in one
+ * evaluation (where the menu opens against a header) passes it into the page.
+ *
+ * @param {MenuKind} kind Which menu.
+ * @returns {string} The selector.
+ */
+export function menuRootSelector(kind: MenuKind): string {
+  const menuClass = MENU_CLASS[kind];
+
+  return `.${menuClass}:not([class*="${menuClass}Sub_"])`;
+}
 
 /**
  * Escapes a label for an exact-match regular expression.
@@ -114,7 +153,7 @@ export class MenuPage {
     this.kind = kind;
     this.submenuName = submenuName;
     this.root = submenuName === null
-      ? scope.locator(`.${menuClass}:not([class*="${menuClass}Sub_"])`)
+      ? scope.locator(menuRootSelector(kind))
       : scope.locator(`.${menuClass}.${menuClass}Sub_${submenuName.replace(/[^A-Za-z0-9]/g, '_')}`);
     this.items = this.root.locator(`${OWN_ITEM_CELLS}:not(.htSeparator)`);
   }
@@ -240,5 +279,126 @@ export class MenuPage {
    */
   async separatorCount(): Promise<number> {
     return this.root.locator(`${OWN_ITEM_CELLS}.htSeparator`).count();
+  }
+
+  /**
+   * The role of the element that holds the menu's items.
+   *
+   * @returns {Promise<string|null>} The role, or `null` when it has none.
+   */
+  async menuRole(): Promise<string | null> {
+    return this.root.getAttribute('role');
+  }
+
+  /**
+   * Whether the browser focus is on the menu or on an element inside it.
+   *
+   * @returns {Promise<boolean>} `true` when the menu holds the focus.
+   */
+  async hasFocus(): Promise<boolean> {
+    return this.root.evaluate((menu) => {
+      let active = menu.ownerDocument.activeElement;
+
+      while (active?.shadowRoot?.activeElement) {
+        active = active.shadowRoot.activeElement;
+      }
+
+      return active !== null && menu.contains(active);
+    });
+  }
+
+  /**
+   * What one item exposes to assistive technology beside its role and name.
+   *
+   * @param {string} label The item's visible label.
+   * @returns {Promise<MenuItemAttributes>} The item's attributes.
+   */
+  async itemAttributes(label: string): Promise<MenuItemAttributes> {
+    return this.item(label).evaluate((cell) => {
+      const expanded = cell.getAttribute('aria-expanded');
+      const tabIndex = cell.getAttribute('tabindex');
+
+      return {
+        ariaDisabled: cell.getAttribute('aria-disabled') === 'true',
+        expanded: expanded === null ? null : expanded === 'true',
+        tabIndex: tabIndex === null ? null : Number(tabIndex),
+      };
+    });
+  }
+
+  /**
+   * What each separator exposes to assistive technology, top to bottom.
+   *
+   * @returns {Promise<MenuSeparatorState[]>} One entry per separator.
+   */
+  async separatorStates(): Promise<MenuSeparatorState[]> {
+    return this.root.locator(`${OWN_ITEM_CELLS}.htSeparator`).evaluateAll(cells => cells.map(cell => ({
+      role: cell.getAttribute('role'),
+      ariaLabel: cell.getAttribute('aria-label'),
+      focusable: cell.hasAttribute('tabindex'),
+    })));
+  }
+
+  /**
+   * The width of the list that holds the items, in CSS pixels. Padding and borders the menu draws
+   * around the list are not part of it.
+   *
+   * @returns {Promise<number>} The width.
+   */
+  async listWidth(): Promise<number> {
+    return this.root.evaluate(menu => (
+      menu.querySelector(':scope > .ht_master > .wtHolder > .wtHider')?.getBoundingClientRect().width ?? 0
+    ));
+  }
+
+  /**
+   * The labels of the items the browser window shows, read in one evaluation: `partial` holds every
+   * item that is at least partly in the window, `full` only those that are whole in it.
+   *
+   * @returns {Promise<{ partial: string[], full: string[] }>} The labels, top to bottom.
+   */
+  async itemsInWindow(): Promise<{ partial: string[], full: string[] }> {
+    return this.items.evaluateAll((cells) => {
+      const rows = cells
+        .map((cell) => {
+          const { top, bottom } = cell.getBoundingClientRect();
+
+          return { label: (cell.textContent ?? '').trim(), top, bottom };
+        })
+        .filter(({ top, bottom }) => bottom > top && bottom > 0 && top < window.innerHeight)
+        .sort((a, b) => a.top - b.top);
+
+      return {
+        partial: rows.map(({ label }) => label),
+        full: rows.filter(({ top, bottom }) => top >= 0 && bottom <= window.innerHeight).map(({ label }) => label),
+      };
+    });
+  }
+
+  /**
+   * Where the check mark of a checked item is drawn, in one evaluation: the item's box, the mark
+   * glyph's box, and the menu container's box.
+   *
+   * @param {string} label The checked item's label.
+   * @returns {Promise<{ item: Box, mark: Box, menu: Box }>} The boxes.
+   */
+  async checkMarkBoxes(label: string): Promise<{ item: Box, mark: Box, menu: Box }> {
+    return this.item(label).evaluate((item, menuClass) => {
+      const toBox = (element: Element | null, what: string) => {
+        if (!element) {
+          throw new Error(`${what} is not in the DOM.`);
+        }
+
+        const { top, left, bottom, right, width, height } = element.getBoundingClientRect();
+
+        return { top, left, bottom, right, width, height };
+      };
+
+      return {
+        item: toBox(item, 'The item'),
+        mark: toBox(item.querySelector('span.selected .ht-icon'), 'The check mark'),
+        menu: toBox(item.closest(menuClass), 'The menu'),
+      };
+    }, `.${MENU_CLASS[this.kind]}`);
   }
 }

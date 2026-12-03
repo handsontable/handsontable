@@ -727,6 +727,16 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   `hoverItem()`/`submenu()`, `itemState()`, `highlightedItem()` and `separatorCount()`;
   `FilterPanelPage(scope)` the condition selects, the operator, the value list and OK/Cancel;
   `ComboboxPage(scope)` the open editor list and its `input`.
+- `MenuPage` also reads what the menu exposes (`menuRole()`, `hasFocus()`, `itemAttributes()`,
+  `separatorStates()`) and where it draws (`listWidth()`, `itemsInWindow()`, `checkMarkBoxes()`). A
+  page object that must read the menu and the grid in one evaluation takes the menu's container from
+  `menuRootSelector(kind)`, never from a class name of its own.
+- The column menu specs (`e2e/dropdown-menu*.spec.ts`) build their grid through
+  `DropdownMenuGridPage`, the plain host of `UiHostPage`; `buildGridWith()` takes settings that hold
+  functions. A real click on a header's menu button leaves the pointer over the menu, which highlights
+  the item under it, so the next ArrowDown starts from there. A test of the keys from an open menu
+  with nothing highlighted opens it with `openColumnMenuWithoutPointer()`
+  (`DropdownMenuKeyboardPage.ts`); `openColumnMenuWithKeyboard()` highlights the first item.
 - They read the DOM only, and they press no key: keys stay with `page.keyboard` in the spec.
 - `FilterPanelPage.valueLabels()` and `ComboboxPage.optionLabels()` return the drawn rows only: both
   lists are virtualized.
