@@ -11,7 +11,7 @@ import * as windowScrollInlineMetrics from '../windowScrollInlineMetrics';
 const exportedNames = (module: object) => Object.keys(module).filter(name => name !== '__esModule').sort();
 
 describe('the legacy paths of the placement readers', () => {
-  it('expose the same functions as `utils/ui/popup/placement/geometry`', async() => {
+  it('expose the same functions as `utils/ui/popup/placement/geometry`', () => {
     expect(visibleVerticalRange.getVisibleVerticalRange).toBe(geometry.getVisibleVerticalRange);
     expect(visibleVerticalRange.getVerticalRoom).toBe(geometry.getVerticalRoom);
     expect(windowScrollInlineMetrics.getWindowScrollInlineMetrics).toBe(geometry.getWindowScrollInlineMetrics);

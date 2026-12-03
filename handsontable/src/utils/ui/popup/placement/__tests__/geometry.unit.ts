@@ -2,7 +2,7 @@ import { getFixedContainingBlockRect as fromElementHelpers } from '../../../../.
 import { getFixedContainingBlockRect } from '../geometry';
 
 describe('geometry', () => {
-  it('re-exports the fixed containing block reader that `Handsontable.dom` exposes', async() => {
+  it('re-exports the fixed containing block reader that `Handsontable.dom` exposes', () => {
     expect(getFixedContainingBlockRect).toBe(fromElementHelpers);
   });
 });
