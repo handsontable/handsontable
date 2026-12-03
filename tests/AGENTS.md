@@ -280,7 +280,7 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   the ones written in the source.
 - **The nightly is the safety net, and a nightly-only red means an undeclared axis.** `E2E nightly`
   (`.github/workflows/e2e-nightly.yml`, weeknights on develop; the rc/stable publish path and a
-  master push do the same) runs every spec on all six legs with `HOT_E2E_FULL_MATRIX=1`. A test red
+  master or `release/**` push do the same) runs every spec on all six legs with `HOT_E2E_FULL_MATRIX=1`. A test red
   there and green on pull requests runs on a leg its spec did not declare: declare the axis, never
   quarantine it. (The same run expands the frozen Jasmine suite to its six legs, through e2e.yml's
   `jasmine-full-matrix`; a pull request runs that suite on `UMD (theme: main)` alone, so its
@@ -482,7 +482,7 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   fixture-served HyperFormula artifact + `tests/package.json`, the
   `hyperformula-ui` module the formula-builder fixture imports
   (`tests/node_modules/hyperformula-ui/dist/index.js`), and every file under
-  `fixtures/`; rebuilding a bundle or reinstalling either package re-runs
+  `fixtures/` and `placement-fixtures/`; rebuilding a bundle or reinstalling either package re-runs
   affected specs. Do not narrow that hash. `hyperformula-ui` is pinned to one
   exact version in every workspace package that loads it, which
   `lib/__tests__/hyperformula-ui-pin.test.mjs` asserts.
@@ -715,6 +715,69 @@ text instead, `span.colHeader` matched with `getByText(label, { exact: true })`,
   containment with `<=` in one coordinate system, never a strict `<`, from
   editor, cell and holder read in one evaluation.
 
+## Popup placement fixtures
+
+`e2e/popup-placement.spec.ts` records where every popup opens today, and checks it against the record:
+the context menu (opened by the pointer and by Shift+F10), the column menu, the submenu, both sheets bar
+menus, the autocomplete, dropdown, and multi-select lists (also from the grid's last column, where they
+flip, and from the last cell of a grid that scrolls its own holder), the Filters condition list, and the
+comment editor. Each opens in four layouts (both directions,
+and a grid whose direction differs from the page's, both ways), with its anchor at five spots: four in
+the project's viewport, and `cramped`, the anchor centered in a 240 by 64px viewport where the popup fits
+on no side, so the code's clamps decide where it lands. The autocomplete and dropdown lists keep one row there,
+taller than the room below the cell, so their clamp lifts each one until its bottom meets the viewport's. The shared placement engine replays these files to
+prove it places every popup where today's code did, in both directions.
+
+- **One file per theme and popup:** `placement-fixtures/<theme>/<popup>.json`. The file holds the
+  popup's `config` (the constants its code adds and the side it prefers, as data; `IMPLEMENTATION` in the
+  spec is the source, and a recorded `config` that differs fails the check) and `recordedFrom.commit`, the
+  merge base with `develop`, which survives the squash merge. A scenario holds what the placement read
+  (`reads`: the viewport, the window scroll, the three directions, the anchor, the grid's workspace, the
+  containing block the inline style is measured from, `grid`: the root's box, the workspace width the grid
+  reports, whether the window scrolls it on each axis, the edited cell's box when an editor is open, the editor
+  holder's box (the origin of every coordinate the autocomplete and dropdown lists write; the multi-select
+  list starts from the root's box and the edited cell's), and the holder's scroll;
+  `parentMenuInsets`: the parent menu's padding and borders that move a submenu; `commentInputSize`: the
+  comment textarea's size, which the comment editor's placement computes with; and `popupSize`: the popup's box at the `open` spot of the same layout, where it
+  fits whole) and where the popup landed (`result`: its box, the inline style the code wrote, and its
+  `relation` to the anchor). Only the `cramped` spot shortens a popup; the check fails a popup whose box
+  at another spot differs from `popupSize` by more than 1px. The
+  multi-select editor writes its position on a wrapper and its vertical flip on the list, so its
+  scenarios hold both (`written`, `listWritten`). A spec test fails when a theme's folder holds a file
+  for no popup, or lacks one.
+- **Record with `HOT_PLACEMENT_UPDATE_FIXTURES=1`**, on every theme and the `umd` projects only
+  (`--project=e2e-main --project=e2e-horizon --project=e2e-classic`; a `-min` project refuses to record,
+  since both bundles write the same file), and read the diff before committing:
+  a fixture pins what the code does, defects included. Without the switch, a missing file or scenario
+  fails the run. The bundle is not part of the path: both bundles place popups the same way. The spec
+  declares `THEMES_TAG`, so a pull request checks the three `umd` legs and the nightly all six.
+- **The check compares the relation and its gap, within 1px, and the shape of the inline style the code
+  wrote (the position, and whether each side is empty, `auto` or a length), never a box or a written
+  value.** A menu's width follows its text, which the Linux runner's fonts measure differently from macOS,
+  while the side a popup opens on and its gap to the anchor do not depend on its size.
+  `classifyRelation()` in `fixtures/pages/PopupPlacementPage.ts` names the relation: `TOUCH` (8px) decides
+  adjacency and `ALIGN` (20px) alignment. In the `cramped` spot the viewport's edges are tried first:
+  both edges within 1.5px is `viewport-fill`, otherwise the nearer edge within 10px names it. Every
+  recorded relation clears those thresholds by 5px or more on all three themes, except where the code or
+  the theme sets the distance exactly: the Filters condition list fills the cramped viewport to 1.5px, the
+  comment editor's 8px clamp sits 2px inside the 10px and leaves its bottom edge 4px from the viewport's, and on the classic theme the column menu's anchor,
+  the 12px icon in its header button, leaves its relations 3.5 to 4px from `TOUCH`. Check the margins again after a change that moves an offset.
+- **What the fixtures do not cover:** the test browsers draw no classic scrollbars, so `innerWidth` equals
+  `clientWidth` in every scenario, and the notes that set the two against each other describe the code;
+  no scenario proves them.
+- **The anchor is placed by scrolling the window**, never by resizing (the `cramped` spot sets its own
+  viewport and the next spot restores the project's; the holder lists scroll the grid's holder to its end
+  first, and the check asserts their cell still sits at the workspace's block end and inline end): the fixture
+  (`fixtures/demo/popup-placement.html`) is a 4000 by 3000px page with the grid far from its inline start
+  and top. Opening a dropdown or strict autocomplete editor on a cell with a value scrolls the window
+  (its input takes the focus without `preventScroll`), so that anchor misses its spot. The scenario
+  records the cell where it ended up, and the spot names only where it was placed.
+- **The column menu is placed by its whole header cell, and measured by the icon in its button**, the box
+  `DropdownMenu` positions it from. A press on the button of a header the viewport cuts selects the
+  column, the selection scrolls the window, and no menu opens.
+- `e2e/sheets-bar-menu-position.spec.ts` and `e2e/popup-mixed-direction.spec.ts` state the intent the
+  fixtures only record (which side, which edge, which direction wins), through the same page object.
+
 ## Rendering away from 100% (zoom / display scaling)
 
 Reach for **CSS `zoom` on the root element**, applied by the fixture before the grid is
@@ -832,6 +895,14 @@ already. When the test is about what the engine does while a key is **held**,
 wait before `keyboard.up()`: released earlier, the event reaches an engine whose
 key is already up, and the guard under test never runs. With that guard broken,
 the old read failed 116 of 120 runs and the held-key wait failed 120 of 120.
+A `page.mouse.wheel()` is a scroll write too, and a KEY pressed in that gap is
+the worse case: the grid moves the selection on the rows it drew before the
+scroll, scrolls nothing because the target still reads as visible, and the
+redraw then takes the target away for good. On Firefox the gap was about 24 ms,
+and `filters-value-list-semantics.spec.ts` failed its first attempt on three
+runs in one day (DEV-4251). Before a key that follows a wheel, wait for the
+redraw, never for `scrollTop`: an element of the old rows gone, when the scroll
+takes it out of the drawn rows, or a render-state probe otherwise.
 
 **`imeFastEdit` moves the browser focus after the selection, not with it.** The
 grid focuses the selected cell in `afterRender`, and
@@ -1292,19 +1363,22 @@ deletes its entries and the issue; one that fixes some of an issue's nodes lower
 
 **On a pull request the check run judges every entry the pull request adds and every count it
 raises** (`lib/a11y-baseline-guard.mjs`, against the base commit's baseline and page list). Each is
-one of three kinds:
+one of four kinds:
 
 - **Inherited:** the entry's page is new in this pull request (not in the base commit's
   `a11y/pages.mjs`), and the base baseline has the same finding (the same issue, rule, target and
   theme) on another page. A new page shows what every grid has. Allowed.
+- **Accepted:** the entry's theme is an accepted theme (`ACCEPTED_THEMES` in `lib/a11y-baseline.mjs`: the
+  classic theme, a legacy theme the docs call not fully accessible). Allowed with no label, and listed with a
+  notice ("A11y: the verdict of a check run", the accepted-theme bullet).
 - **An approved exception:** the entry's issue names the task that owns the fix in `tracker`, and the
   `a11y-exception-approved` label covers the entry. Allowed, and listed as an exception.
 - **Own:** anything else, a raised count included. The `A11y / axe report` check run is red, whatever
   the finding's severity: a finding left out of the baseline is reported at its severity, and an entry
   must not turn it green.
 
-The match for inherited is strict because an issue alone is too wide: `classic-contrast` holds every
-text contrast failure of the classic theme, so a new page filing its own contrast failure under it
+The match for inherited is strict because an issue alone is too wide: `horizon-contrast` holds every
+text contrast failure of the horizon theme, so a new page filing its own contrast failure under it
 would pass. A new page that shows an old defect on an element no other page shows (a native time
 input the base never scanned) is therefore not inherited either: a person decides that it is old debt.
 
@@ -1373,7 +1447,7 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
   as clean. The check-run step and the comment step both read the baseline at the base commit
   through the REST API (`baseCommit()`, `readBaseBaseline()`), `baselineGrowth()` lists every entry
   the pull request adds and every count it raises, and `baselineGuard()` judges each as inherited,
-  an approved exception or the pull request's own ("Baselining a finding, and fixing one" above).
+  accepted, an approved exception or the pull request's own ("Baselining a finding, and fixing one" above).
   The check run is red on an own entry and annotates it on its baseline line; the comment's headline
   says how many, ❌ when one is the pull request's own (the check run is red then) and ⚠️ otherwise,
   and a section groups them by issue and spells out the first ten, own first, each with its kind. The base commit is the first parent of the
@@ -1385,7 +1459,7 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
   moves all its entries, adds no debt, and gets one line saying where they went. A base file that
   is missing or not JSON is a tooling failure of the check run and, in the comment, a ❌ headline
   and one line saying the growth is unknown, never a failed step. Approving the pull request accepts inherited
-  entries and approved exceptions only. Locally, read the base at the merge base, not at
+  entries, accepted entries and approved exceptions only. Locally, read the base at the merge base, not at
   `origin/develop`, or everything `develop` changed since the branch forked reads as this branch's:
   `git show "$(git merge-base origin/develop HEAD)":tests/a11y/axe-baseline.json > base.json` and
   the same for `tests/a11y/pages.mjs > base-pages.mjs`, then
@@ -1397,7 +1471,8 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
 - **The agent findings** (`a11y-findings.json`, `lib/a11y-findings.mjs`): the same run, concise and
   machine-readable, for an implementer agent. `needsAction` lists each finding that needs action
   with its page, theme, fixture URL, steps, rule, WCAG criteria, element, counts, remedy and up to
-  ten elements (selector, DOM path, box, markup, reason); `issues` lists every known issue with
+  ten elements (selector, DOM path, box, markup, reason), and `accepted`, true for a new or grown
+  finding on an accepted theme (listed, never to fix; "A11y: the verdict of a check run"); `issues` lists every known issue with
   every location, one locator each and the impact the scan gave it (the one the check run counts,
   which the findings ledger reads); `pages` says once how to reach each page's state;
   `reproduce` has the commands. `schema` (`FINDINGS_SCHEMA`) changes when a field is removed or
@@ -1407,9 +1482,10 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
   the visible verdict while the job stays green, by the severity rule ("A11y: the verdict of a
   check run"): on a pull request or a push a new or grown finding counts at its impact (a tracked
   one as a warning at most), on an audit every open finding is listed and one the findings ledger does
-  not hold as open counts (known debt is a warning at most); `failure` on a critical or
+  not hold as open counts (known debt is a warning at most), and one on an accepted theme is a warning at
+  most in both; `failure` on a critical or
   serious one or a tooling failure, `neutral` on a moderate or minor one, `success` otherwise, and
-  `failure` on any finding that needs action in block mode, and on a pull request `failure` on a
+  `failure` on any finding that fails the run in block mode (`blocksRun()`), and on a pull request `failure` on a
   baseline entry the pull request added as its own (the baseline guard above). The counts are in its
   title, the summary and the report link on its page, and an annotation per finding on the line to
   change (`pages.mjs` for new and grown, the baseline for known, improved and fixed, and for an own
@@ -1433,7 +1509,9 @@ to the config is pinned by `.github/scripts/__tests__/a11y-workflow.test.mjs`.
 In `warn` the run's status is Playwright's own and the check run follows the severity rule
 ("A11y: the verdict of a check run"). In `block`
 a new, grown, improved or stale finding fails the run and the check run: the ratchet then holds
-both ways, since a fixed finding whose entry was not updated is a red run too. An unverified
+both ways, since a fixed finding whose entry was not updated is a red run too. A new or grown finding on an
+accepted theme (`ACCEPTED_THEMES`, the classic theme) is the exception: it is reported and fails nothing,
+while its improved and stale entries still fail. An unverified
 entry never changes the status. The flip comes after a replay of the comparator over recent pull
 requests shows it reports what changed and nothing else (precise before blocking); it changes the
 constant, the pinned test and this section together. Both modes are covered by the tooling tests,
@@ -1931,11 +2009,11 @@ counts as lost content.
   grid's own box (the freeze bars on the freeze lines and header corners, the selection handles, the
   links, checkboxes, and pending indicator in cells, and the grid shapes, the right-to-left grid among
   them), which move with the grid when it scrolls in two dimensions; the editors whose control is a
-  native one in the cell (text, password, select, and the date and time editors); the dropdown and
-  handsontable editors, which open the same one-column `.handsontableEditor` list as the autocomplete
-  editor on that fixture; the dark pages, because a color scheme changes no box; and the right-to-left
-  menu, whose fixture lays several wide grids on one page, so the page would scroll sideways for the
-  fixture's sake.
+  native one in the cell (text, password, select, and the date and time editors); the dropdown editor,
+  which opens the same one-column `.handsontableEditor` list as the autocomplete editor on that fixture
+  (the handsontable editor opens a two-column list there, so it is measured); the dark pages, because a
+  color scheme changes no box; and the right-to-left menu, whose fixture lays several wide grids on one
+  page, so the page would scroll sideways for the fixture's sake.
 - **A grid its fixture pins wider than the viewport is measured at the page's width.** A fixture that
   sets a pixel `width` wider than the viewport gets `width: '100%'` before the state is reached (`fitted`
   in the detail). With a pixel width the bars and the overlays follow the grid's own box, so they would
@@ -2571,6 +2649,27 @@ follows its worst check run.
   then means one thing on every check run, a pull request's included: a finding the ledger does not hold as
   open, or a run that did not measure, so the run verdict's table never shows a red check run under a run
   that passed.
+- **A finding on an accepted theme is a warning at most, in every scope.** `ACCEPTED_THEMES` in
+  `lib/a11y-baseline.mjs` lists the themes whose findings are accepted, each with why: today the classic theme,
+  a legacy theme kept for the look of the old styles, which the docs call not fully accessible (the themes
+  guide and the accessibility guide's known limitations, from `docs/content/data/accessibility.json`). Its findings stay listed everywhere (the baseline,
+  the reports, the annotations, the findings ledger, the conformance data) and never raise a check run past a
+  warning: on a change run, on an audit, in the baseline guard (the `accepted` kind) and in block mode
+  (`compareViolations()` lets a new or grown finding on an accepted theme pass; an improved or stale entry still
+  fails, so the baseline stays true). `acceptedTheme()` is the one test: `lib/a11y-check-run.mjs` and
+  `lib/a11y-evidence.mjs` OR it into `warningOnly`, and `blocksRun()` (`lib/a11y-baseline.mjs`) is what every
+  block-mode verdict reads (the status, the headline, the check run, its annotations, the workflow commands, the
+  summary, the comment and the HTML report), never the raw count of findings that need action; `a11y-findings.json`
+  marks such a finding `accepted: true`. In the cluster catalog the theme's contrast findings sit in their own
+  cluster, `classic-theme-contrast`, marked `notDefect: accepted-legacy-theme`, so they hold no fix task open and
+  the ledger counts them apart; the `main` and `horizon` contrast rules carry `themes` so no finding matches both.
+  In the axe baseline every classic `color-contrast` entry sits under `classic-contrast`, so no fix issue waits
+  on one. The split covers contrast only, on purpose: almost every other classic finding has the same shape on
+  `main` or `horizon`, is the same defect, and resolves with the same fix, so it stays in its fix cluster. Nothing is lost for a defect the theme
+  does not cause: the axe scan, the tree snapshots and focus-contrast run every page on `main` and `horizon`
+  too, and the keyboard walker runs on `main` alone, so such a defect counts there. The screen reader report
+  does not read the theme, and no scenario runs on classic today; a scenario that does gets the rule with it.
+  Never accept a theme to make a red run green: an entry here is a product decision the docs state publicly.
 - **Below the target level is a warning at most.** A finding of a check beyond axe that names no WCAG 2.2
   A or AA criterion (an AAA criterion alone, a best-practice record of the discovery run) is a warning
   whatever its severity, because the target is A and AA (root `AGENTS.md`). One that also names an A or AA

@@ -11,8 +11,8 @@
   "steps": {
     "dialog-opens": "cancel button confirm this is a confirm alert dialog",
     "tab-ok": "ok button",
-    "tab-past-ok": "input 2 edit text blank",
-    "shift-tab-ok": "ok button confirm this is a confirm alert dialog",
+    "tab-past-ok": "cancel button",
+    "shift-tab-ok": "ok button",
     "escape-closes": "country country 1 column 2 row company 1 country 1 name 1 1 tree grid 5 columns 31 rows",
     "arrow-down-after-close": "country country 2 column 2 row company 2 country 2 name 2 2",
     "dialog-opens-again": "cancel button confirm this is a confirm alert dialog",

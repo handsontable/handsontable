@@ -19,6 +19,7 @@ import {
 } from '../a11y-check-run.mjs';
 import { AXE_SCAN_CHECK, DOCS_SCAN_CHECK, ISSUES_FILE, compileIssuesCatalog, trackedBy } from '../a11y-issues.mjs';
 import { auditLedgerOf, ledgerIndex, ledgerKey } from '../a11y-pr-ledger.mjs';
+import { renderComment } from '../a11y-pr-comment.mjs';
 import { DOCS_BASELINE_FILE, suiteFor } from '../a11y-suites.mjs';
 import { A11Y_PAGES } from '../../a11y/pages.mjs';
 import { DOCS_PAGES, EXTRA_PAGES } from '../../a11y/docs/pages.mjs';
@@ -108,6 +109,22 @@ test('a new minor or moderate finding on a change run is neutral, with a warning
   assert.deepEqual(grown.annotations.map(item => [item.annotation_level, item.title]), [['warning', 'Grown accessibility finding (moderate): aria-required-children']]);
 });
 
+test('a new finding on the classic theme, a legacy theme, is a warning at most on a change run and on an audit', () => {
+  const classic = finding({ theme: 'classic', rule: 'color-contrast', target: 'a.ht-link', impact: 'serious' });
+  const change = build(comparison([...matchedAll, classic]));
+  const audit = build(comparison([classic]), { scope: 'audit' });
+
+  assert.equal(change.conclusion, 'neutral', 'a change run');
+  assert.deepEqual(change.annotations.map(item => item.annotation_level), ['warning']);
+  assert.equal(audit.conclusion, 'neutral', 'an audit');
+  assert.match(change.summary, /the classic theme is accepted as legacy/);
+
+  const onMain = { ...classic, theme: 'main' };
+
+  assert.equal(build(comparison([...matchedAll, onMain])).conclusion, 'failure', 'the positive control: the same finding on main is red on a change run');
+  assert.equal(build(comparison([onMain]), { scope: 'audit' }).conclusion, 'failure', 'and on an audit');
+});
+
 test('on a change run a new finding whose cluster has a tracker is a warning, never red', () => {
   const seen = [];
   const tracked = (source, check, item) => {
@@ -121,6 +138,7 @@ test('on a change run a new finding whose cluster has a tracker is a warning, ne
   assert.equal(payload.conclusion, 'neutral');
   assert.equal(payload.annotations[0].annotation_level, 'warning');
   assert.match(payload.title, /· 1 warning only ·/);
+  assert.doesNotMatch(payload.summary, /accepted theme|accepted as legacy/, 'a warning for another reason names no accepted theme');
 });
 
 test('an audit run counts every open finding: the known ones too, annotated on their baseline entry', () => {
@@ -206,6 +224,55 @@ test('block mode fails the check when a finding needs action', () => {
   assert.match(payload.title, /^✖ 2 stale \(block mode\)$/);
   assert.ok(payload.annotations.every(item => item.annotation_level === 'failure'));
   assert.match(payload.summary, /\*\*Block mode:\*\*/);
+});
+
+test('in block mode a new or grown classic finding fails nothing, while one on main and a stale classic entry still fail', () => {
+  const classic = finding({ theme: 'classic', rule: 'color-contrast', target: 'a.ht-link', impact: 'serious' });
+  const accepted = build(comparison([...matchedAll, classic], { mode: 'block' }));
+
+  assert.equal(accepted.conclusion, 'neutral', 'a classic finding is a warning at most in block mode too');
+  assert.deepEqual(accepted.annotations.map(item => item.annotation_level), ['warning']);
+  assert.doesNotMatch(accepted.summary, /Verdict: red, block mode/);
+  assert.match(accepted.summary, /\*\*Block mode:\*\* these findings fail nothing, because each is on an accepted theme/);
+  assert.doesNotMatch(accepted.summary, /fails this check and the job/);
+  assert.match(accepted.title, /1 new \(block mode, none blocks: accepted theme\)/);
+
+  const onMain = build(comparison([...matchedAll, { ...classic, theme: 'main' }], { mode: 'block' }));
+
+  assert.equal(onMain.conclusion, 'failure', 'the positive control: the same finding on main fails block mode');
+  assert.match(onMain.summary, /\*\*Block mode:\*\* a finding that needs action fails this check and the job\./);
+  assert.match(onMain.title, /1 new \(block mode\)$/);
+
+  // A clean block run fails nothing too, but not because of a theme: it names none.
+  const clean = build(comparison(matchedAll, { mode: 'block' }));
+
+  assert.match(clean.summary, /\*\*Block mode:\*\* a finding that needs action fails this check and the job\./);
+  assert.doesNotMatch(clean.summary, /accepted theme/);
+
+  const classicEntry = { page: 'grid', theme: 'classic', rule: 'color-contrast', target: 'a.ht-link', impact: 'serious', nodes: 1, issue: 'grid-roles' };
+  const stale = buildCheckRun({
+    comparison: { ...compareViolations({ baseline: [...ENTRIES, classicEntry], issues: ISSUES, violations: matchedAll,
+      scanned: [{ page: 'grid', theme: 'main' }, { page: 'context-menu', theme: 'main' }, { page: 'grid', theme: 'classic' }], mode: 'block' }), problems: [], notes: [] },
+    pages: pageLines(PAGES_SOURCE), baseline: baselineLines(BASELINE_SOURCE),
+  });
+
+  assert.equal(stale.conclusion, 'failure', 'a stale classic entry still fails: the baseline stays true');
+
+  const comment = renderComment(comparison([...matchedAll, classic], { mode: 'block' }));
+
+  assert.match(comment, /Block mode: these findings fail nothing, because each is on an accepted theme \(the classic theme is accepted as legacy/);
+  assert.doesNotMatch(comment.split('\n')[1], /❌/);
+  assert.match(renderComment(comparison([...matchedAll, { ...classic, theme: 'main' }], { mode: 'block' })),
+    /Block mode: these findings fail the job until the code or the baseline changes\./, 'the positive control on main');
+});
+
+test('on an audit with the findings ledger a classic finding the ledger does not hold as open is a warning at most', () => {
+  const classic = finding({ theme: 'classic', rule: 'color-contrast', target: 'a.ht-link', impact: 'serious' });
+  const auditLedger = { classify: () => ({ ledger: 'new' }) };
+
+  assert.equal(build(comparison([classic]), { scope: 'audit', auditLedger }).conclusion, 'neutral');
+  assert.equal(build(comparison([{ ...classic, theme: 'main' }]), { scope: 'audit', auditLedger }).conclusion, 'failure',
+    'the positive control: a new finding on main is red on an audit');
 });
 
 test('a tooling problem fails the check whatever the mode, and a missing comparison does too', () => {

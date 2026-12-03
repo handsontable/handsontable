@@ -137,6 +137,21 @@ test('rebuilding ONLY the settings schema CDN file invalidates the cache (its sp
   }
 });
 
+test('re-recording a placement fixture invalidates the cache (the placement spec compares with it)', () => {
+  const root = fakeRoot();
+  const fixture = path.join(root, 'tests/placement-fixtures/main/context-menu.json');
+
+  mkdirSync(path.dirname(fixture), { recursive: true });
+  writeFileSync(fixture, 'placement-v1');
+  const before = envHash(root);
+
+  recordGreen(root, ['e2e/a.spec.ts']);
+  assert.deepEqual(filterCached(root, ['e2e/a.spec.ts']).toRun, []);
+  writeFileSync(fixture, 'placement-v2');
+  assert.notEqual(envHash(root), before);
+  assert.deepEqual(filterCached(root, ['e2e/a.spec.ts']).toRun, ['e2e/a.spec.ts']);
+});
+
 test('an absent settings schema CDN file does not make the environment incomplete', () => {
   assert.ok(envHash(fakeRoot()).length > 0);
 });

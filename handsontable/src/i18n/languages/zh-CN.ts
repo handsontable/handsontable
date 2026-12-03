@@ -238,9 +238,15 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: '[cell] 中出现错误: [message]。',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: '另有 [count] 个单元格现在包含错误。',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: '另有 [count] 个单元格现在包含错误。',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: '已开始选择范围。请单击范围的结束位置。',
   [C.EDITOR_INPUT_LABEL]: '[column]，第 [row] 行',
   [C.COMMENTS_EDITOR_LABEL]: '[column]，第 [row] 行的批注',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column]，[row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: '有 [count] 个选项可用：[first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: '有 [count] 个选项可用。第一个：[first]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: '选择选项',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '搜索选项',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '搜索...',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]，[row] 的批注',
 };
 

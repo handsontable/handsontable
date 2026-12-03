@@ -320,6 +320,16 @@ export class FormulaBuilderPage {
   }
 
   /**
+   * The grid's own polite live region, in its portal. The formula editor keeps a live region of its
+   * own, so a bare `[role="status"]` locator would find both.
+   *
+   * @returns {Locator}
+   */
+  gridPoliteAnnouncer(): Locator {
+    return this.page.locator('.ht-portal > [role="status"][aria-live="polite"]');
+  }
+
+  /**
    * Assert a cell shows the expected text (web-first, auto-retrying).
    *
    * @param {number} row The visual row index.

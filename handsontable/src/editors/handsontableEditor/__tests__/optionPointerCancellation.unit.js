@@ -14,6 +14,7 @@ describe('HandsontableEditor list option press', () => {
   let optionCells;
   let outside;
   let timeouts;
+  let focusManager;
 
   /**
    * Builds a stand-in for the nested grid that keeps one selection and resolves cells by data attributes.
@@ -114,10 +115,17 @@ describe('HandsontableEditor list option press', () => {
     jest.spyOn(TextEditor.prototype, 'prepare').mockImplementation(() => {});
 
     timeouts = [];
+    focusManager = {
+      getFocusMode: () => 'cell',
+      focusOnHighlightedCell: jest.fn(),
+    };
     editor = new HandsontableEditor({
       rootDocument: document,
       rootWindow: window,
       rootElement: document.createElement('div'),
+      isDestroyed: false,
+      getSettings: () => ({ ariaTags: false }),
+      getFocusManager: () => focusManager,
       addHook: jest.fn(),
       addHookOnce: jest.fn(),
       getCurrentThemeName: () => 'main',
@@ -163,6 +171,32 @@ describe('HandsontableEditor list option press', () => {
     expect(editor.setValue).toHaveBeenCalledWith('Beta');
     expect(editor.hot.destroyEditor).toHaveBeenCalledTimes(1);
     expect(editor.innerSelectionOrigin).toBe('user');
+  });
+
+  it('gives the browser focus to the edited cell after the release commits, in cell focus mode', () => {
+    press(1);
+
+    expect(focusManager.focusOnHighlightedCell).not.toHaveBeenCalled();
+
+    release(optionCells[1]);
+
+    expect(focusManager.focusOnHighlightedCell).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the focus in the field after the release commits, in mixed focus mode (imeFastEdit)', () => {
+    focusManager.getFocusMode = () => 'mixed';
+    press(1);
+    release(optionCells[1]);
+
+    expect(editor.hot.destroyEditor).toHaveBeenCalledTimes(1);
+    expect(focusManager.focusOnHighlightedCell).not.toHaveBeenCalled();
+  });
+
+  it('does not move the focus to the cell when the press is cancelled', () => {
+    press(1);
+    release(optionCells[2]);
+
+    expect(focusManager.focusOnHighlightedCell).not.toHaveBeenCalled();
   });
 
   it('cancels when the pointer is released on another option', () => {

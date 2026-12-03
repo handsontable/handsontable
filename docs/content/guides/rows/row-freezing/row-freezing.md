@@ -31,6 +31,8 @@ Row freezing locks specific rows of a grid in place, keeping them visible while 
 
 This feature is sometimes called "pinned rows".
 
+By default, frozen rows stay out of [sorting](@/guides/rows/rows-sorting/rows-sorting.md#frozen-rows-stay-out-of-the-sort-by-default) but take part in [filtering](@/guides/columns/column-filter/column-filter.md#exclude-rows-from-filtering). You can change both defaults.
+
 ## Example
 
 The following example specifies two fixed rows with `fixedRowsTop: 2`. Horizontal scroll bars are needed, so set a container `width` and `overflow: hidden` in CSS.

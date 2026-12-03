@@ -238,9 +238,15 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: '[cell]의 오류: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: '다른 셀 [count]개에 이제 오류가 있습니다.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: '다른 셀 [count]개에 이제 오류가 있습니다.',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: '범위를 시작했습니다. 범위가 끝나는 곳을 클릭하세요.',
   [C.EDITOR_INPUT_LABEL]: '[column], [row]행',
   [C.COMMENTS_EDITOR_LABEL]: '[column], [row]행 댓글',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: '선택 항목 [count]개 사용 가능: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: '선택 항목 [count]개 사용 가능. 첫 번째: [first]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: '옵션 선택',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '옵션 찾기',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '찾기...',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column], [row] 댓글',
 };
 

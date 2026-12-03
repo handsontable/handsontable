@@ -49,6 +49,27 @@ interface GridCoords {
 }
 
 /**
+ * Where a pick starts, in HyperFormula coordinates: a cell, or the span of the header a header pick
+ * started on (a nested-header group covers several columns).
+ */
+type PickAnchor =
+  | { kind: 'cell'; cell: CellAddress }
+  | { kind: 'header'; axis: HeaderAxis; start: number; end: number };
+
+/**
+ * The last pick of the edit: where it started, the editor text and caret right after it, whether it
+ * started a range (a double-click), which the next plain press ends, and whether it extended the pick
+ * before it into a range.
+ */
+interface LastPick {
+  anchor: PickAnchor;
+  text: string;
+  caret: number;
+  startsRange: boolean;
+  extended: boolean;
+}
+
+/**
  * Handsontable's `beforeOnCellMouseDown`/`beforeOnCellMouseOver` event controller.
  */
 interface SelectionController {
@@ -161,6 +182,10 @@ export interface CellPickControllerDeps {
    * @param {Function} callback The callback.
    */
   deferTask(callback: () => void): void;
+  /**
+   * Tells a screen reader that a double-click started a range and that the next click ends it.
+   */
+  announceRangeStart(): void;
 }
 
 /**
@@ -189,6 +214,21 @@ function isPickPress(event: MouseEvent | undefined): boolean {
  */
 function isAppendPress(event: MouseEvent | undefined): boolean {
   return Boolean(event?.metaKey || event?.ctrlKey);
+}
+
+/**
+ * Whether a press is the second press of a double-click with no modifier held: the single-pointer way
+ * to start a range, which the next plain press ends. A tap reports no click count, so it never starts one.
+ *
+ * @param {MouseEvent | undefined} event The press event.
+ * @returns {boolean}
+ */
+function isRangeStartPress(event: MouseEvent | undefined): boolean {
+  if (event === undefined || hasTouchList(event)) {
+    return false;
+  }
+
+  return event.detail === 2 && !event.shiftKey && !isAppendPress(event);
 }
 
 /**
@@ -298,10 +338,20 @@ export class CellPickController {
    */
   #cellDragAnchor: CellAddress | null = null;
   /**
-   * The anchor of the last cell or range pick of the edit, with the editor text and caret right after
-   * it. A Shift+press extends that pick while the editor still holds exactly that text and caret.
+   * The last pick of the edit (a cell, a range or a header), with the editor text and caret right after
+   * it. A Shift+press, or any plain press after a pick that started a range, extends that pick while the
+   * editor still holds exactly that text and caret.
    */
-  #lastPick: { anchor: CellAddress; text: string; caret: number } | null = null;
+  #lastPick: LastPick | null = null;
+  /**
+   * Whether the press of the active drag starts a range: the second press of a double-click
+   * (`isRangeStartPress()`) that does not extend a pick.
+   */
+  #pressStartsRange = false;
+  /**
+   * Whether the press of the active drag extends the last pick into a range.
+   */
+  #pressExtends = false;
 
   /**
    * `beforeOnCellMouseDown` hook listener.
@@ -432,6 +482,7 @@ export class CellPickController {
     this.#headerDrag = null;
     this.#cellDragAnchor = null;
     this.#lastPick = null;
+    this.#markPress(undefined, false);
 
     if (wasDragging && this.#touchId === null) {
       this.#holdCancelledDrag();
@@ -591,7 +642,8 @@ export class CellPickController {
 
   /**
    * Begins a cell drag. A Shift+press, like the grid's Shift+click, extends the pending pick: the drag
-   * is anchored where that pick was, so it drops as a range that replaces the pick's reference.
+   * is anchored where that pick was, so it drops as a range that replaces the pick's reference. A plain
+   * press after a double-click on a cell does the same, so a range needs no drag and no key held.
    *
    * @param {MouseEvent | undefined} event The press event.
    * @param {GridCoords} anchor The pressed cell, in HyperFormula coordinates.
@@ -600,8 +652,10 @@ export class CellPickController {
   #beginCellDrag(event: MouseEvent | undefined, anchor: GridCoords, editor: PickingEditor): void {
     const append = isAppendPress(event);
     const pressed = { sheet: '', col: anchor.col, row: anchor.row };
-    const extendFrom = !append && event?.shiftKey === true ? this.#pendingPickAnchor(editor) : null;
+    const pending = this.#extendablePick(event, editor);
+    const extendFrom = pending?.kind === 'cell' ? pending.cell : null;
 
+    this.#markPress(event, extendFrom !== null);
     this.#cellDragAnchor = extendFrom ?? pressed;
     this.#tracker.begin(this.#cellDragAnchor, append, readPressPoint(event));
 
@@ -611,29 +665,72 @@ export class CellPickController {
   }
 
   /**
-   * Returns the anchor of the last pick while the editor still holds the text and caret that pick
-   * left, or `null` once anything changed them (typing, a caret move, another edit).
+   * Returns the anchor of the last pick when this press extends it: a Shift+press, a plain press after a
+   * pick that started a range, or the second press of a double-click on the cell or header that just ended
+   * a range (it keeps that range instead of starting another), with no Ctrl/Cmd held (that appends).
    *
+   * @param {MouseEvent | undefined} event The press event.
    * @param {PickingEditor} editor The live formula editor.
-   * @returns {CellAddress | null}
+   * @returns {PickAnchor | null}
    */
-  #pendingPickAnchor(editor: PickingEditor): CellAddress | null {
-    const last = this.#lastPick;
+  #extendablePick(event: MouseEvent | undefined, editor: PickingEditor): PickAnchor | null {
+    if (isAppendPress(event)) {
+      return null;
+    }
 
-    return last && editor.getValue() === last.text && editor.getCaretOffset() === last.caret ?
-      last.anchor : null;
+    const pending = this.#pendingPick(editor);
+
+    if (pending === null) {
+      return null;
+    }
+
+    const repeatsExtension = pending.extended && isRangeStartPress(event);
+
+    return event?.shiftKey === true || pending.startsRange || repeatsExtension ? pending.anchor : null;
   }
 
   /**
-   * Remembers the anchor of a cell or range pick that just dropped, with the editor state it left.
+   * Records what the press of the active drag does to the last pick: extends it, or starts a range.
    *
-   * @param {CellAddress | null} anchor The anchor of the drag that dropped, `null` for a header pick.
+   * @param {MouseEvent | undefined} event The press event.
+   * @param {boolean} extendsPick Whether the press extends the last pick.
    */
-  #rememberPick(anchor: CellAddress | null): void {
-    const editor = this.#deps.getActiveEditor();
+  #markPress(event: MouseEvent | undefined, extendsPick: boolean): void {
+    this.#pressExtends = extendsPick;
+    this.#pressStartsRange = !extendsPick && isRangeStartPress(event);
+  }
 
+  /**
+   * Returns the last pick while the editor still holds the text and caret that pick left, or `null`
+   * once anything changed them (typing, a caret move, another edit).
+   *
+   * @param {PickingEditor} editor The live formula editor.
+   * @returns {LastPick | null}
+   */
+  #pendingPick(editor: PickingEditor): LastPick | null {
+    const last = this.#lastPick;
+
+    return last && editor.getValue() === last.text && editor.getCaretOffset() === last.caret ? last : null;
+  }
+
+  /**
+   * Remembers where a pick that just dropped started, with the editor state it left, and announces a
+   * range the pick started.
+   *
+   * @param {PickAnchor | null} anchor Where the drag that dropped started.
+   */
+  #rememberPick(anchor: PickAnchor | null): void {
+    const editor = this.#deps.getActiveEditor();
+    const startsRange = this.#pressStartsRange;
+    const extended = this.#pressExtends;
+
+    this.#markPress(undefined, false);
     this.#lastPick = anchor && editor ?
-      { anchor, text: editor.getValue(), caret: editor.getCaretOffset() } : null;
+      { anchor, text: editor.getValue(), caret: editor.getCaretOffset(), startsRange, extended } : null;
+
+    if (this.#lastPick?.startsRange) {
+      this.#deps.announceRangeStart();
+    }
   }
 
   /**
@@ -685,22 +782,53 @@ export class CellPickController {
 
     this.#headerAxis = axis;
     this.#listenDrag(event);
-    this.#headerDrag = {
+    this.#beginHeaderDrag(event, coords, {
+      axis,
       start: Math.min(hfStart, hfEnd),
       end: Math.max(hfStart, hfEnd),
-      append: isAppendPress(event),
-      trackerAnchor: Math.min(hfStart, hfEnd),
-    };
-    this.#headerTracker.begin(axis, this.#headerDrag.start, this.#headerDrag.append);
-
-    if (hfEnd !== hfStart) {
-      this.#headerTracker.extendTo(axis, this.#headerDrag.end);
-    }
+    }, editor);
 
     this.#armHeaderClickSwallow();
 
     if (event !== undefined && hasTouchList(event)) {
       this.#finishTouchPick();
+    }
+  }
+
+  /**
+   * Begins a header drag on the pressed header span. A press that extends the last header pick of the same
+   * axis starts the drag on that pick's header instead, then extends it over the pressed one, the way a
+   * drag from there would.
+   *
+   * @param {MouseEvent | undefined} event The press event.
+   * @param {GridCoords} coords The pressed visual coordinates (one axis negative).
+   * @param {object} pressed The pressed header span, in HyperFormula indexes.
+   * @param {HeaderAxis} pressed.axis The header axis.
+   * @param {number} pressed.start The first index the pressed header covers.
+   * @param {number} pressed.end The last index the pressed header covers.
+   * @param {PickingEditor} editor The live formula editor.
+   */
+  #beginHeaderDrag(
+    event: MouseEvent | undefined,
+    coords: GridCoords,
+    pressed: { axis: HeaderAxis; start: number; end: number },
+    editor: PickingEditor,
+  ): void {
+    const { axis } = pressed;
+    const pending = this.#extendablePick(event, editor);
+    const extendFrom = pending?.kind === 'header' && pending.axis === axis ? pending : null;
+    const { start, end } = extendFrom ?? pressed;
+
+    this.#markPress(event, extendFrom !== null);
+    this.#headerDrag = { start, end, append: isAppendPress(event), trackerAnchor: start };
+    this.#headerTracker.begin(axis, start, this.#headerDrag.append);
+
+    if (end !== start) {
+      this.#headerTracker.extendTo(axis, end);
+    }
+
+    if (extendFrom) {
+      this.#extendHeaderDrag(coords, axis === 'row' ? coords.row : coords.col);
     }
   }
 
@@ -908,7 +1036,7 @@ export class CellPickController {
    */
   #handleDocMouseUp(): void {
     const wasActive = this.#tracker.isActive() || this.#headerTracker.isActive();
-    const cellAnchor = this.#tracker.isActive() ? this.#cellDragAnchor : null;
+    const anchor = this.#readDragAnchor();
 
     this.#unlistenDrag();
 
@@ -917,7 +1045,7 @@ export class CellPickController {
 
     // The drop inserted the reference synchronously, so the editor now holds the text it left.
     if (wasActive) {
-      this.#rememberPick(cellAnchor);
+      this.#rememberPick(anchor);
     }
 
     this.#cellDragAnchor = null;
@@ -941,6 +1069,26 @@ export class CellPickController {
     this.#focusBeforePick = null;
     this.#touchId = null;
     this.#headerDrag = null;
+  }
+
+  /**
+   * Returns where the active drag started: its anchor cell, or the header it started on.
+   *
+   * @returns {PickAnchor | null}
+   */
+  #readDragAnchor(): PickAnchor | null {
+    if (this.#tracker.isActive() && this.#cellDragAnchor) {
+      return { kind: 'cell', cell: this.#cellDragAnchor };
+    }
+
+    const axis = this.#headerAxis;
+    const drag = this.#headerDrag;
+
+    if (this.#headerTracker.isActive() && axis !== null && drag !== null) {
+      return { kind: 'header', axis, start: drag.start, end: drag.end };
+    }
+
+    return null;
   }
 
   /**
