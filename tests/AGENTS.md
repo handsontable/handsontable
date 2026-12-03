@@ -3241,7 +3241,13 @@ screen readers (`docs/AGENTS.md` 2.20).
   arguments are JSON values, and a function the page lacks fails the test instead of passing as a silent
   step. It runs in the setup (start a request before the reader settles) and in a step, whose note says
   which host event it stands for. The step's token groups are what a reader should announce for the change,
-  so silence after it is a finding, not a pass by default.
+  so silence after it is a finding, not a pass by default. What the function returns (a JSON value) is kept
+  on the step in the transcript (`returned` in the `.json`, a `returned:` line in the `.log`), so a fixture's
+  probe records page state no announcement carries: `virtualization-reading-boxes` ends on
+  `["huskReport"]`, which `grid.html` defines when the query sets the husk box sizes, and its transcript
+  shows the husks, the boxes and every refill of the walk. A probe goes after the last reading step: on
+  NVDA a `call` runs in focus mode, and a switch of mode between two reading steps is one more thing that
+  can move the reading cursor.
 - **A primitive a lane cannot drive is declared, never skipped silently.** NVDA has no interaction level:
   browse mode reads into a table without entering it, so `read in` and `read out` mean nothing to it. A
   step whose primitive a lane cannot drive carries `unsupported: { "<lane>": "<reason>" }` (`nvda`,
