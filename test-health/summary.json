@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-03T10:19:33.800Z",
+  "generatedAt": "2026-12-03T11:29:13.108Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 491,
     "needsTicket": 4,
     "quarantined": 1,
-    "entries": 2417
+    "entries": 2418
   },
   "rows": [
     {
@@ -154,14 +154,14 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 6,
-      "count30": 28,
-      "countAll": 28,
-      "runs30": 21,
-      "flakyRuns30": 21,
-      "branches30": 16,
+      "count7": 7,
+      "count30": 29,
+      "countAll": 29,
+      "runs30": 22,
+      "flakyRuns30": 22,
+      "branches30": 17,
       "nightlyRuns30": 0,
-      "openBranches30": 16,
+      "openBranches30": 17,
       "legs": [
         "e2e-webkit"
       ],
@@ -171,9 +171,9 @@
       "isolation": [],
       "quarantine": "DEV-4110 until 2026-12-18 — read before the scroll settles",
       "lastSeen": {
-        "seenAt": "2026-12-02T16:47:29Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46921167808",
-        "branch": "develop",
+        "seenAt": "2026-12-03T11:28:25Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47087228142",
+        "branch": "feature/DEV-3652_One-grid-tree-expose-each-cell-once",
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
