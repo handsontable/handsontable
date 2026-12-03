@@ -31,7 +31,10 @@ export interface PointerPress {
  * A scroll is attributed when one of these holds:
  * - the position equals the last position the engine or core wrote (the ledger). A wheel step in a grid
  *   an element scrolls is such a write, and so is every keyboard and API scroll, and every step of a
- *   scrollbar proxy, which the engine copies into the holder;
+ *   scrollbar proxy, which the engine copies into the holder. One kind of write is not the engine's own
+ *   decision: the engine forwards the scroll of another scroll container (a frozen overlay's holder) to
+ *   the element that scrolls the rows. That entry carries the verdict of the scroll it forwards (see
+ *   `classifySourceScroll()`), so a forwarded scroll that no input explains stays unexplained;
  * - a pointer is held down on the grid, or a touch is on it;
  * - the browser's autoscroll mode was started on the grid and no input has ended it;
  * - a gesture is open: the scroll follows a released scrollbar, a lifted touch that had moved, a pointer
@@ -43,11 +46,21 @@ export interface PointerPress {
  */
 export class ScrollAttribution {
   /**
-   * The last vertical scroll position the engine or core wrote, `null` once a scroll moved off it.
+   * The last vertical scroll position the engine or core wrote, `null` once a scroll moved off it, with
+   * the verdict a scroll to it gets: `true` for a write the engine or core decided, the verdict of the
+   * origin for a write that forwards another container's scroll.
    *
-   * @type {number | null}
+   * @type {{ position: number, attributed: boolean } | null}
    */
-  #writtenPosition: number | null = null;
+  #written: { position: number, attributed: boolean } | null = null;
+
+  /**
+   * The vertical positions the engine or core wrote on the scroll containers whose scroll the engine
+   * forwards, by container. An entry lasts until the container's next classified scroll.
+   *
+   * @type {WeakMap<object, number>}
+   */
+  #sourceWrites = new WeakMap<object, number>();
 
   /**
    * Whether a pointer is held down on the grid.
@@ -107,7 +120,57 @@ export class ScrollAttribution {
    * the browser stored it.
    */
   noteEngineWrite(position: number) {
-    this.#writtenPosition = position;
+    this.#written = { position, attributed: true };
+  }
+
+  /**
+   * Records a vertical scroll position the engine wrote to forward the scroll of another scroll
+   * container. A scroll to it gets the verdict of the scroll it forwards.
+   *
+   * @param {number} position The position, read back after the write.
+   * @param {boolean} originAttributed The verdict `classifySourceScroll()` gave the forwarded scroll.
+   */
+  noteForwardedWrite(position: number, originAttributed: boolean) {
+    this.#written = { position, attributed: originAttributed };
+  }
+
+  /**
+   * Records a vertical scroll position the engine or core wrote on a scroll container whose scroll the
+   * engine forwards (core scrolls a frozen cell into view), so the scroll event that follows is not
+   * taken for the browser's own.
+   *
+   * @param {object} source The scroll container.
+   * @param {number} position The position, read back after the write.
+   */
+  noteSourceWrite(source: object, position: number) {
+    this.#sourceWrites.set(source, position);
+  }
+
+  /**
+   * Drops the position recorded for a scroll container: it sits where its scroll events are measured
+   * from, so no write of the engine or core is waiting for its scroll event.
+   *
+   * @param {object} source The scroll container.
+   */
+  forgetSourceWrite(source: object) {
+    this.#sourceWrites.delete(source);
+  }
+
+  /**
+   * Classifies a scroll of a container whose scroll the engine forwards, by the rules a scroll of the
+   * rows gets: the position the engine or core wrote on that container, or an input state. The
+   * container's recorded position is spent.
+   *
+   * @param {object} source The scroll container that was scrolled.
+   * @param {number} position The vertical scroll position it was scrolled to.
+   * @returns {boolean} `true` when the scroll is attributed to a write or an input the grid can see.
+   */
+  classifySourceScroll(source: object, position: number): boolean {
+    const written = this.#sourceWrites.get(source);
+
+    this.#sourceWrites.delete(source);
+
+    return (written !== undefined && Math.abs(position - written) < 1) || this.#isInputOpen();
   }
 
   /**
@@ -212,11 +275,11 @@ export class ScrollAttribution {
    * @returns {boolean}
    */
   isScrollAttributedToInput(position: number): boolean {
-    return this.#matchesWrittenPosition(position) ||
-      this.#pointerHeld ||
-      this.#touchActive ||
-      this.#autoscroll ||
-      this.#gestureOpen;
+    if (this.#written !== null && this.#matchesWrittenPosition(position)) {
+      return this.#written.attributed;
+    }
+
+    return this.#isInputOpen();
   }
 
   /**
@@ -236,7 +299,7 @@ export class ScrollAttribution {
     this.#observedScroll = null;
 
     if (!this.#matchesWrittenPosition(position)) {
-      this.#writtenPosition = null;
+      this.#written = null;
     }
 
     return attributed;
@@ -250,7 +313,17 @@ export class ScrollAttribution {
    * @returns {boolean}
    */
   #matchesWrittenPosition(position: number): boolean {
-    return this.#writtenPosition !== null && Math.abs(position - this.#writtenPosition) < 1;
+    return this.#written !== null && Math.abs(position - this.#written.position) < 1;
+  }
+
+  /**
+   * Whether an input state explains a scroll that arrives now: a held pointer, a touch, the autoscroll
+   * mode, or an open gesture.
+   *
+   * @returns {boolean}
+   */
+  #isInputOpen(): boolean {
+    return this.#pointerHeld || this.#touchActive || this.#autoscroll || this.#gestureOpen;
   }
 
   /**

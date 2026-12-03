@@ -966,6 +966,27 @@ class Overlays {
   }
 
   /**
+   * Scrolls the vertical axis by the distance another scroll container (a frozen overlay's holder) was
+   * scrolled, on whatever owns that axis. Unlike `scrollVertically`, the engine did not decide this
+   * movement, so it is recorded with the attribution of the scroll it forwards: forwarded from a scroll
+   * no input explains, it moves the rows as an unexplained scroll.
+   *
+   * @param {number} delta Relative value to scroll.
+   * @param {boolean} originAttributed The verdict `ScrollAttribution#classifySourceScroll` gave the
+   * forwarded scroll.
+   * @returns {boolean}
+   */
+  forwardVerticalScroll(delta: number, originAttributed: boolean) {
+    const moved = this.#moveAxisOwnerBy(this.topOverlay.mainTableScrollableElement, 'y', delta);
+
+    if (moved) {
+      this.scrollAttribution.noteForwardedWrite(this.topOverlay.getScrollPosition(), originAttributed);
+    }
+
+    return moved;
+  }
+
+  /**
    * Scrolls the horizontal axis by a delta, on whatever owns that axis (the inline-start overlay's
    * scrolling element). See `scrollVertically`.
    *
@@ -992,13 +1013,26 @@ class Overlays {
    * @returns {boolean}
    */
   #scrollAxisOwnerBy(owner: HTMLElement | Window, axis: 'x' | 'y', delta: number): boolean {
+    return this.#noteOwnScroll(axis, this.#moveAxisOwnerBy(owner, axis, delta));
+  }
+
+  /**
+   * Moves one axis of its owner by a delta and reports whether the position changed. Records nothing:
+   * the caller knows whose scroll it is.
+   *
+   * @param {HTMLElement | Window} owner The element (or window) that scrolls the axis.
+   * @param {'x' | 'y'} axis The axis to move.
+   * @param {number} delta Relative value to scroll.
+   * @returns {boolean}
+   */
+  #moveAxisOwnerBy(owner: HTMLElement | Window, axis: 'x' | 'y', delta: number): boolean {
     if (isHTMLElement(owner)) {
       const property = axis === 'x' ? 'scrollLeft' : 'scrollTop';
       const previous = owner[property];
 
       owner[property] += delta;
 
-      return this.#noteOwnScroll(axis, previous !== owner[property]);
+      return previous !== owner[property];
     }
 
     const { rootWindow } = this.#deps;
@@ -1011,15 +1045,18 @@ class Overlays {
       behavior: 'instant',
     });
 
-    return this.#noteOwnScroll(axis, previous !== read());
+    return previous !== read();
   }
 
   /**
    * Records the vertical scroll position as one the engine or core wrote itself. Call it right after a
-   * write that moved the grid, so the scroll that follows is not taken for the browser's own.
+   * write that moved the grid, so the scroll that follows is not taken for the browser's own. A write
+   * that moved a frozen overlay's holder in place of the rows (a cell of that overlay scrolled into
+   * view) is recorded for that holder, and the scroll the engine forwards from it is the grid's own too.
    */
   noteOwnVerticalScroll() {
     this.scrollAttribution.noteEngineWrite(this.topOverlay.getScrollPosition());
+    this.#nativeScrollInput.noteOwnCloneScrolls();
   }
 
   /**

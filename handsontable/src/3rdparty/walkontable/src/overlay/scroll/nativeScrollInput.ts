@@ -2,7 +2,7 @@ import { isKey } from '../../../../../helpers/unicode';
 import { eventTargetEl, isHTMLElement } from '../../../../../helpers/dom/element';
 import { requestAnimationFrame } from '../../../../../helpers/feature';
 import { isMacOS } from '../../../../../helpers/browser';
-import { matchesCloneScrollTarget, measureCloneScrollDrift } from './cloneScrollDrift';
+import { matchesCloneScrollTarget, measureCloneScrollDrift, type CloneScrollDrift } from './cloneScrollDrift';
 import type { EngineContext } from '../../wire';
 import type { default as Overlays } from '../overlays';
 import type { StickyScrollStrategy } from '../strategies/stickyScrollStrategy';
@@ -125,6 +125,9 @@ export function createNativeScrollInputDeps(
     recordClampedCloneScrollTarget: (holder: HTMLElement, offset: { top: number, left: number }) =>
       overlays.recordClampedCloneScrollTarget(holder, offset),
     scrollVertically: (delta: number) => overlays.scrollVertically(delta),
+    forwardVerticalScroll: (delta: number, originAttributed: boolean) =>
+      overlays.forwardVerticalScroll(delta, originAttributed),
+    getScrollAttribution: () => overlays.scrollAttribution,
     scrollHorizontally: (delta: number) => overlays.scrollHorizontally(delta),
     registerStickyScrollListeners: () => stickyScroll.registerListeners(),
     resetStickyScroll: () => stickyScroll.resetForScrollableElementChange(),
@@ -246,6 +249,33 @@ export class NativeScrollInput {
     if (!isScrollOnWindow) {
       this.#deps.observeResize();
     }
+  }
+
+  /**
+   * Records, for every clone holder that scrolls the rows, the position the engine or core just wrote
+   * on it. Called with every note of an own vertical scroll: core scrolls a cell into view, and for a
+   * cell of a frozen overlay the browser moves that overlay's holder and not the rows. The holder then
+   * sits off the offset the engine mirrored onto it until its scroll event forwards the distance, and
+   * that event must read as the grid's own. A holder that sits on its offset has nothing waiting.
+   */
+  noteOwnCloneScrolls() {
+    const attribution = this.#deps.getScrollAttribution();
+
+    this.#deps.getScrollMirroredOverlays().forEach((overlay) => {
+      const holder = overlay.clone?.wtTable.holder;
+
+      if (!holder) {
+        return;
+      }
+
+      const drift = this.#measureCloneDrift(holder);
+
+      if (drift !== null && drift.driftTop !== 0) {
+        attribution.noteSourceWrite(holder, drift.expectedTop + drift.driftTop);
+      } else {
+        attribution.forgetSourceWrite(holder);
+      }
+    });
   }
 
   /**
@@ -398,6 +428,11 @@ export class NativeScrollInput {
    * to the axis owner as a relative scroll; the owner's own scroll event then re-syncs every clone
    * the ordinary way, so a pan over a frozen header scrolls the grid like a wheel over it does.
    *
+   * The vertical drift is forwarded with the attribution of the scroll that made it, taken here, when
+   * its event arrives: a pan, a held pointer, a scroll key or a write core made on the holder explains
+   * it, and nothing explains the scroll a screen reader's cursor makes when it lands on a row header.
+   * The rows then move as that scroll would have moved them, explained or not (`ScrollAttribution`).
+   *
    * The ledger, not the owner's current offset, is the reference on purpose. Scroll events are
    * dispatched a frame after the offset changed, and a clone's pending event can run BEFORE the
    * master's in the same frame: the clone still holds last frame's offset while the master already
@@ -421,11 +456,39 @@ export class NativeScrollInput {
       return;
     }
 
+    const drift = this.#measureCloneDrift(holder);
+
+    if (drift === null) {
+      return;
+    }
+
+    if (drift.driftTop !== 0) {
+      const originAttributed = this.#deps.getScrollAttribution()
+        .classifySourceScroll(holder, drift.expectedTop + drift.driftTop);
+
+      holder.scrollTop = drift.expectedTop;
+      this.#deps.forwardVerticalScroll(drift.driftTop, originAttributed);
+    }
+    if (drift.driftLeft !== 0) {
+      holder.scrollLeft = drift.expectedLeft;
+      this.#deps.scrollHorizontally(drift.driftLeft);
+    }
+  }
+
+  /**
+   * Measures how far a clone holder sits from the offset the engine last wrote to it. A holder that
+   * sits there, or where the browser clamped that write, answers `null`; the clamped offset is handed
+   * back to the ledger.
+   *
+   * @param {HTMLElement} holder The clone holder.
+   * @returns {CloneScrollDrift | null}
+   */
+  #measureCloneDrift(holder: HTMLElement): CloneScrollDrift | null {
     const current = { top: holder.scrollTop, left: holder.scrollLeft };
     const target = this.#deps.getCloneScrollTarget(holder);
 
     if (matchesCloneScrollTarget(current, target)) {
-      return;
+      return null;
     }
 
     const { geometryReader } = this.#deps;
@@ -438,17 +501,10 @@ export class NativeScrollInput {
     if (drift.driftTop === 0 && drift.driftLeft === 0) {
       this.#deps.recordClampedCloneScrollTarget(holder, { top: drift.expectedTop, left: drift.expectedLeft });
 
-      return;
+      return null;
     }
 
-    if (drift.driftTop !== 0) {
-      holder.scrollTop = drift.expectedTop;
-      this.#deps.scrollVertically(drift.driftTop);
-    }
-    if (drift.driftLeft !== 0) {
-      holder.scrollLeft = drift.expectedLeft;
-      this.#deps.scrollHorizontally(drift.driftLeft);
-    }
+    return drift;
   }
 
   /**

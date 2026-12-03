@@ -60,6 +60,96 @@ describe('ScrollAttribution', () => {
     });
   });
 
+  describe('a write that forwards the scroll of another container', () => {
+    it('should give a scroll to the forwarded position the verdict of its origin', () => {
+      attribution.noteForwardedWrite(300, false);
+
+      expect(attribution.isScrollAttributedToInput(300)).toBe(false);
+      expect(attribution.consumeScroll(300)).toBe(false);
+
+      attribution.noteForwardedWrite(360, true);
+
+      expect(attribution.consumeScroll(360)).toBe(true);
+    });
+
+    it('should replace the engine\'s own entry, so the forwarded position is not the engine\'s', () => {
+      attribution.noteEngineWrite(300);
+      attribution.noteForwardedWrite(300, false);
+
+      expect(attribution.consumeScroll(300)).toBe(false);
+    });
+
+    it('should keep the origin\'s verdict when an input starts or ends before the scroll arrives', () => {
+      attribution.noteForwardedWrite(300, false);
+      attribution.noteTouchStart();
+      attribution.noteScroll(300);
+
+      expect(attribution.consumeScroll(300)).toBe(false);
+
+      attribution.noteTouchEnd();
+      attribution.notePointerDown({ onScroller: false, startsAutoscroll: false });
+      attribution.noteForwardedWrite(360, true);
+      attribution.notePointerUp();
+      attribution.noteScroll(360);
+
+      expect(attribution.consumeScroll(360)).toBe(true);
+    });
+
+    it('should classify the origin by an input state', () => {
+      const source = {};
+
+      expect(attribution.classifySourceScroll(source, 40)).toBe(false);
+
+      attribution.noteTouchStart();
+
+      expect(attribution.classifySourceScroll(source, 40)).toBe(true);
+
+      attribution.noteTouchMove();
+      attribution.noteTouchEnd();
+
+      expect(attribution.classifySourceScroll(source, 80)).toBe(true);
+
+      attribution.noteScrollEnd();
+
+      expect(attribution.classifySourceScroll(source, 120)).toBe(false);
+    });
+
+    it('should not classify the origin by the position written on the rows\' scroller', () => {
+      attribution.noteEngineWrite(40);
+
+      expect(attribution.classifySourceScroll({}, 40)).toBe(false);
+    });
+
+    it('should classify the origin by the position written on that container, once', () => {
+      const source = {};
+      const other = {};
+
+      attribution.noteSourceWrite(source, 40);
+
+      expect(attribution.classifySourceScroll(other, 40)).toBe(false);
+      expect(attribution.classifySourceScroll(source, 40.5)).toBe(true);
+      expect(attribution.classifySourceScroll(source, 40)).toBe(false);
+    });
+
+    it('should spend the position written on a container when its scroll went elsewhere', () => {
+      const source = {};
+
+      attribution.noteSourceWrite(source, 40);
+
+      expect(attribution.classifySourceScroll(source, 90)).toBe(false);
+      expect(attribution.classifySourceScroll(source, 40)).toBe(false);
+    });
+
+    it('should forget the position written on a container', () => {
+      const source = {};
+
+      attribution.noteSourceWrite(source, 40);
+      attribution.forgetSourceWrite(source);
+
+      expect(attribution.classifySourceScroll(source, 40)).toBe(false);
+    });
+  });
+
   describe('a scroll event', () => {
     it('should keep its verdict for a draw that runs after the gesture closed', () => {
       attribution.notePointerDown({ onScroller: true, startsAutoscroll: false });

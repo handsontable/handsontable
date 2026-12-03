@@ -2140,6 +2140,24 @@ taken when the `scroll` event arrives and kept for the draw, because the draw ca
   (`core/viewportScroll/utils.ts`), the FreezeBar wheel handler, and the FormulaBuilder auto-scroll
   target, whose `scrollTop` setter notes each step. A new `scrollTop` write on the axis owner that skips
   the note behaves like a reader: the rows that leave stay as husks until the next explained scroll.
+- **A forwarded clone scroll carries the attribution of its origin.** With row headers the grid rows
+  are the rows of the inline-start clone, so a reader's cursor on a row header makes the browser
+  scroll the clone holder, not the master. `NativeScrollInput#onCloneScroll` puts the holder back and
+  moves the axis owner by the same distance. That write goes through
+  `Overlays#forwardVerticalScroll(delta, originAttributed)` and `noteForwardedWrite()`, never through
+  `scrollVertically()`: an engine note there called the reader's scroll the engine's own, so a stop
+  on a row header started no hold and released a running one. The verdict of the origin comes from
+  `ScrollAttribution#classifySourceScroll(holder, position)`: explained while an input state is open
+  (a touch pan or a held pointer over a frozen header, a key the browser scrolls with), or when the
+  position equals what the grid wrote on that holder itself. That second ledger is per container
+  (`noteSourceWrite()`), filled by `NativeScrollInput#noteOwnCloneScrolls()` from
+  `Overlays#noteOwnVerticalScroll()`: core's own `scrollIntoView()` on a frozen or header cell can
+  move a clone holder, and core notes it right after. A wheel over a clone does not scroll the
+  holder (`#onCloneWheel` cancels it and calls `scrollVertically()`), so it keeps the engine note.
+  Both inline holders (`inline_start`, `inline_end`) forward through this one listener; the top and
+  bottom holders scroll sideways only, and the corners are not scroll containers. The horizontal
+  axis has no hold and forwards as before. A new forwarder of a vertical scroll passes the verdict
+  of what it forwards; it never writes `true`.
 - **Do not add a timer, a debounce or a "recent input" window.** A reader's key press reaches the page
   as nothing at all, and a real wheel in a window-scrolled grid as nothing but the scroll, so any window
   is wrong in one direction. The ledger and the input states with a start and an end event are exact.
@@ -2305,12 +2323,13 @@ look at the cells of the body asks the rows that hold cells (`getTreeRows()`, `n
 one by one, as `drawsSpanningCell()` (`overlay/ariaCells.ts`) and `rendersMergedCells()`
 (`table/drawCycle.ts`) do.
 
-Pinned by `test/unit/overlay/scrollAttribution.unit.ts`, `test/unit/viewport/rowBandHold.unit.ts`,
+Pinned by `test/unit/overlay/scrollAttribution.unit.ts`, `test/unit/overlay/cloneScrollAttribution.unit.ts`
+(a clone holder's scroll forwarded with its origin's verdict), `test/unit/viewport/rowBandHold.unit.ts`,
 `test/unit/renderer/heldRows.unit.ts`, `huskBoxes.unit.ts`, `persistedRow.unit.ts`,
 `focusedRowKeeping.unit.ts`, `mirroredRowHold.unit.ts` and `bandEdgeMarks.unit.ts`, the tree-rows cases
 of `test/unit/overlay/ariaCells.unit.ts`, and the reader scenarios `virtualization-reading`,
-`virtualization-reading-long` and `virtualization-reading-boxes` (`tests/screenreader/scenarios/`),
-which are the only proof that a reader keeps its place: no headless check can stand in for them.
+`virtualization-reading-long`, `virtualization-reading-boxes` and `virtualization-reading-sentinel`
+(`tests/screenreader/scenarios/`), which are the only proof that a reader keeps its place: no headless check can stand in for them.
 
 ## A painted element's accessibility attributes are reconciled, never stripped and rewritten
 
