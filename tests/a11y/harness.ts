@@ -308,6 +308,12 @@ export const STATES: Record<A11yState, (page: Page, entry: A11yPage, root: strin
     await page.keyboard.press('Enter');
     await expectEditorOpen(page, root);
   },
+  // A search that matches nothing: the list is empty and the editor shows its "no results" text.
+  'editor-no-match': async(page, entry, root, cell) => {
+    await STATES.editor(page, entry, root, cell);
+    await page.keyboard.type('zzz');
+    await expect(page.locator(`${root} .ht-multi-select-editor-no-results`)).toBeVisible();
+  },
   comment: async(page, _entry, root, cell) => {
     // Ctrl+Alt+M on the grid context shows the comment editor and focuses it, which is the state a
     // keyboard user reaches; `showAtCell()` would only show it.

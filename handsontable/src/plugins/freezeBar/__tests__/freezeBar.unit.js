@@ -490,7 +490,7 @@ describe('FreezeBar', () => {
 
       Object.defineProperty(event, 'isPrimary', { value: true });
       Object.defineProperty(event, 'pointerId', { value: 3 });
-      (type === 'pointerdown' ? bar : document).dispatchEvent(event);
+      (type === 'pointerdown' ? bar : document.documentElement).dispatchEvent(event);
     };
 
     bar.setPointerCapture = () => {
@@ -599,6 +599,108 @@ describe('FreezeBar', () => {
     expect(reached).toHaveBeenCalledTimes(1);
   });
 
+  it('should keep the focus on the separator when Escape cancels a drag of its bar', () => {
+    createGrid({ fixedColumnsStart: 2 });
+    hot.render();
+
+    const bar = container.querySelector('.ht-freeze-bar--start:not(.ht-freeze-bar--segment)');
+    const separator = container.querySelector('[data-ht-freeze-separator="start"]');
+    const refocus = jest.spyOn(hot.getFocusManager(), 'focusOnHighlightedCell').mockImplementation(() => {});
+    const send = (type, target, clientX) => {
+      const event = new MouseEvent(type, { button: 0, bubbles: true, cancelable: true, clientX });
+
+      Object.defineProperty(event, 'isPrimary', { value: true });
+      Object.defineProperty(event, 'pointerId', { value: 5 });
+      target.dispatchEvent(event);
+    };
+
+    send('pointerdown', bar, 0);
+    send('pointermove', document.documentElement, 200);
+
+    expect(hot._getDragController().isDragging()).toBe(true);
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    const reached = jest.fn();
+
+    document.addEventListener('keydown', reached);
+
+    try {
+      separator.dispatchEvent(escape);
+    } finally {
+      document.removeEventListener('keydown', reached);
+    }
+
+    expect(hot._getDragController().isPressed()).toBe(false);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(reached).not.toHaveBeenCalled();
+    expect(refocus).not.toHaveBeenCalled();
+  });
+
+  it('should cancel a press on Escape before the threshold, and let the rest of the press do nothing', () => {
+    const plugin = createGrid({ fixedColumnsStart: 2 });
+
+    hot.render();
+
+    const bar = container.querySelector('.ht-freeze-bar--start:not(.ht-freeze-bar--segment)');
+    const separator = container.querySelector('[data-ht-freeze-separator="start"]');
+    const refocus = jest.spyOn(hot.getFocusManager(), 'focusOnHighlightedCell').mockImplementation(() => {});
+    const after = jest.fn();
+    const reached = jest.fn();
+    const send = (type, target, clientX) => {
+      const event = new MouseEvent(type, { button: 0, bubbles: true, cancelable: true, clientX });
+
+      Object.defineProperty(event, 'isPrimary', { value: true });
+      Object.defineProperty(event, 'pointerId', { value: 5 });
+      target.dispatchEvent(event);
+    };
+
+    hot.addHook('afterFreezeChange', after);
+    send('pointerdown', bar, 0);
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+
+    document.addEventListener('keydown', reached);
+
+    try {
+      separator.dispatchEvent(escape);
+    } finally {
+      document.removeEventListener('keydown', reached);
+    }
+
+    expect(hot._getDragController().isPressed()).toBe(false);
+    expect(bar.classList.contains('ht-freeze-bar--active')).toBe(false);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(reached).not.toHaveBeenCalled();
+    expect(refocus).not.toHaveBeenCalled();
+
+    send('pointermove', document.documentElement, 200);
+    send('pointerup', document.documentElement, 200);
+    bar.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+    expect(after).not.toHaveBeenCalled();
+    expect(plugin.getFreezeCount('start')).toBe(2);
+    expect(bar.classList.contains('ht-freeze-bar--armed')).toBe(false);
+  });
+
+  it('should give the focus back to the grid on an Escape a page listener prevented, with no drag', () => {
+    createGrid({ fixedColumnsStart: 2 });
+    hot.render();
+
+    const separator = container.querySelector('[data-ht-freeze-separator="start"]');
+    const refocus = jest.spyOn(hot.getFocusManager(), 'focusOnHighlightedCell').mockImplementation(() => {});
+    const prevent = event => event.preventDefault();
+
+    document.addEventListener('keydown', prevent, true);
+
+    try {
+      separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    } finally {
+      document.removeEventListener('keydown', prevent, true);
+    }
+
+    expect(refocus).toHaveBeenCalledTimes(1);
+  });
+
   it('should skip a hidden column when a step down unfreezes it', () => {
     const plugin = createGrid({ fixedColumnsStart: 3, hiddenColumns: { columns: [2] } });
 
@@ -632,7 +734,7 @@ describe('FreezeBar', () => {
     // the count changes while the pointer is down, as an undo would do
     plugin.setFreezeCount('start', 3);
     after.mockClear();
-    send('pointerup', document);
+    send('pointerup', document.documentElement);
 
     expect(plugin.getFreezeCount('start')).toBe(3);
     expect(after).not.toHaveBeenCalled();

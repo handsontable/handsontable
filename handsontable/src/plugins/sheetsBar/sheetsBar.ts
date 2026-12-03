@@ -1384,6 +1384,7 @@ export class SheetsBar extends BasePlugin {
         host: this.#ui.getTabStripElement(),
         dragRoot: this.#ui.getContainer(),
         eventManager: this.eventManager,
+        dragController: this.hot._getDragController(),
         translate: (key: string, args?: unknown) => this.#ui!.translate(key, args),
         ariaTags: this.hot.getSettings().ariaTags !== false,
         isRtl: this.hot.isRtl(),

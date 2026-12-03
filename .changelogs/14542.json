@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed every pointer drag (selection, fill handle, resize, row and column move, cell move, selection handles, freeze bar, and sheet tabs) to stop on Escape, a window blur, the context menu, or a data load, keep the current state, and ignore the release click. Only the primary mouse button now starts a resize, a fill, a cell move, or a selection handle drag.",
+  "type": "changed",
+  "issueOrPR": 14542,
+  "breaking": false,
+  "framework": "none"
+}

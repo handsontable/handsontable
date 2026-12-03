@@ -228,7 +228,7 @@ The same rules apply to names typed in the bar and names passed to the API:
 Right-click a tab, or click the chevron on the active tab, to open its menu: **Rename**, **Duplicate**, **Delete**, **Move left**, and **Move right**. On an inactive tab, the first click on the chevron switches sheets.
 
 - Double-click a tab to rename it.
-- Drag a tab to reorder sheets.
+- Drag a tab to reorder sheets. Press <kbd>**Escape**</kbd> during the drag to cancel it and keep the current order.
 - On a touch screen, swipe the tab strip to scroll it. To reorder sheets, press and hold a tab until it lifts, then drag it. To open a tab's menu, press and hold the tab, then lift your finger without moving it.
 - Click the **+** button (Add sheet) to append a sheet.
 - Click the list button (All sheets) to pick a sheet from a list.

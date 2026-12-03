@@ -250,6 +250,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: '옵션 선택',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '옵션 찾기',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '찾기...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: '결과를 찾을 수 없습니다',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column], [row] 댓글',
 };
 

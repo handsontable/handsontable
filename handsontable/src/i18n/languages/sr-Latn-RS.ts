@@ -255,6 +255,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Izaberi opcije',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Pretraga opcija',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Pretraga...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nema pronađenih rezultata',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentar za [column], [row]',
 };
 

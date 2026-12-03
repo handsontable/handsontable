@@ -258,6 +258,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Atlasīt opcijas',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Meklēt opcijas',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Meklēt...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Rezultāti nav atrasti',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentārs: [column], [row]',
 };
 

@@ -254,6 +254,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Select options',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Search options',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Search...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'No results found',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Comment for [column], [row]',
 };
 
