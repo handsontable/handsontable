@@ -279,6 +279,95 @@
 
     .dims-rows-on-hold .ht-on-hold .ht_master tbody td { opacity: .45; transition: opacity .15s; }
 
+    .grid-frame { min-height: 350px; }
+
+    .grid-loading, .grid-error {
+      position: absolute;
+      inset: 0;
+      z-index: 210;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+    }
+
+    .grid-loading[hidden], .grid-error[hidden] { display: none; }
+
+    .grid-loading {
+      background: rgb(127 127 127 / 32%);
+      cursor: progress;
+    }
+
+    .grid-loading .box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-weight: 600;
+      box-shadow: 0 6px 24px rgb(0 0 0 / 18%);
+    }
+
+    .grid-error {
+      align-items: flex-start;
+      justify-content: flex-start;
+      padding: 12px;
+      background: var(--surface);
+      color: var(--warn);
+      overflow: auto;
+      white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+    }
+
+    .page-spinner {
+      flex: none;
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: page-spin .8s linear infinite;
+    }
+
+    @keyframes page-spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .page-spinner { animation: none; }
+    }
+
+    .settings-help {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      max-width: none;
+    }
+
+    .settings-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 22px;
+      margin: 4px 0 0;
+      font-size: 13px;
+      font-weight: 600;
+      max-width: none;
+    }
+
+    .settings-status .page-spinner { display: none; }
+    .settings-status.is-busy .page-spinner { display: block; }
+    .settings-status.is-busy { color: var(--accent); }
+
+    .settings button:disabled {
+      cursor: progress;
+      opacity: .6;
+    }
+
     .instruments {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -519,6 +608,13 @@
       <span class="group" data-setting="chain"><span class="label">Chain column</span></span>
       <span class="group" data-setting="headers"><span class="label">Row headers</span></span>
     </nav>
+    <p class="settings-help" data-testid="settings-help">
+      Rows, theme, and scheme change in place, on the grid's own hold. Formulas, chain column, and row headers build
+      the grid again; the page shows its own indicator over the grid for that, not a hold.
+    </p>
+    <p class="settings-status" data-testid="settings-status" role="status" aria-live="polite" data-page-status>
+      <span class="page-spinner" aria-hidden="true"></span><span data-testid="settings-status-text"></span>
+    </p>
     <p class="notice" data-testid="formula-notice" hidden>
       With formulas on at 100,000 rows, one sort or filter takes minutes, and the hold lasts for all of it.
       Use 12,000 rows to sort or filter a grid with formulas.
@@ -536,6 +632,10 @@
         <div class="grid-frame">
           <div id="grid" data-testid="grid"></div>
           <div class="app-overlay" data-testid="app-overlay"><span>Saving your changes</span></div>
+          <div class="grid-loading" data-testid="grid-loading" hidden>
+            <span class="box"><span class="page-spinner" aria-hidden="true"></span><span data-testid="grid-loading-label"></span></span>
+          </div>
+          <div class="grid-error" data-testid="grid-error" role="alert" hidden></div>
         </div>
         <div class="after-field">
           <input data-testid="field-after" type="text" placeholder="Field after the grid" aria-label="Field after the grid">
@@ -576,10 +676,26 @@
   <script>
     const byTestId = id => document.querySelector(`[data-testid="${id}"]`);
     const container = byTestId('grid');
-    const ROWS = window.htRows;
-    const HAS_FORMULAS = window.htFormulas;
-    const HAS_CHAIN = window.htChain && HAS_FORMULAS && ROWS <= 12000;
+    /**
+     * The settings the switches ask for. `ROWS`, `HAS_FORMULAS` and `HAS_CHAIN` below describe the grid
+     * that is built now, which trails this object while a change applies.
+     */
+    const wanted = {
+      rows: String(window.htRows),
+      theme: window.htTheme,
+      scheme: window.htSchemeParam,
+      formulas: window.htFormulas ? 'on' : 'off',
+      chain: window.htChain ? 'on' : 'off',
+      headers: window.htHeaders ? 'on' : 'off',
+    };
+    let ROWS = 0;
+    let HAS_FORMULAS = false;
+    let HAS_CHAIN = false;
     const HOLD_ROW_GATE = 10000;
+    const wantsChain = () => wanted.chain === 'on' && wanted.formulas === 'on' && Number(wanted.rows) <= 12000;
+    const isDark = () => wanted.scheme === 'dark' ||
+      (wanted.scheme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const themeClass = () => `ht-theme-${wanted.theme}${isDark() ? '-dark' : ''}`;
     const COL = { order: 0, customer: 1, status: 2, region: 3, date: 4, qty: 5, price: 6, rate: 7, total: 8, paid: 9, notes: 10, chain: 11 };
     const STATUSES = ['New', 'Confirmed', 'Packed', 'Shipped', 'Delivered', 'Returned'];
     const REGIONS = ['EMEA', 'Americas', 'APAC'];
@@ -591,45 +707,56 @@
     ];
     const NOTES = ['', '', '', 'Gift wrap', 'Call before delivery', 'Leave at reception', 'Fragile', 'Invoice by email'];
 
-    container.className = `ht-theme-${window.htTheme}${window.htDark ? '-dark' : ''}`;
+    const pad = value => String(value).padStart(2, '0');
 
     /**
-     * A small seeded generator, so every load builds the same ledger.
+     * Builds the ledger with a small seeded generator, so every build of one size gives the same rows.
+     *
+     * @param {number} rows The number of rows.
+     * @param {boolean} hasFormulas Whether "Total" holds formulas.
+     * @param {boolean} hasChain Whether the chain column is present.
+     * @returns {Array[]}
      */
-    let seed = 20261203;
-    const next = (limit) => {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const buildData = (rows, hasFormulas, hasChain) => {
+      let seed = 20261203;
+      const next = (limit) => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
 
-      return seed % limit;
-    };
-    const pad = value => String(value).padStart(2, '0');
-    const data = [];
+        return seed % limit;
+      };
+      const data = [];
 
-    for (let row = 0; row < ROWS; row++) {
-      const line = row + 1;
-      const quantity = 1 + next(40);
-      const price = (500 + next(49500)) / 100;
-      const record = [
-        `SO-${100000 + line}`,
-        CUSTOMERS[next(CUSTOMERS.length)],
-        STATUSES[next(STATUSES.length)],
-        REGIONS[next(REGIONS.length)],
-        `2026-${pad(1 + next(12))}-${pad(1 + next(28))}`,
-        quantity,
-        price,
-        0.08,
-        HAS_FORMULAS ? `=F${line}*G${line}*(1+$H$1)` : Math.round(quantity * price * 108) / 100,
-        next(4) !== 0,
-        NOTES[next(NOTES.length)],
-      ];
+      for (let row = 0; row < rows; row++) {
+        const line = row + 1;
+        const quantity = 1 + next(40);
+        const price = (500 + next(49500)) / 100;
+        const record = [
+          `SO-${100000 + line}`,
+          CUSTOMERS[next(CUSTOMERS.length)],
+          STATUSES[next(STATUSES.length)],
+          REGIONS[next(REGIONS.length)],
+          `2026-${pad(1 + next(12))}-${pad(1 + next(28))}`,
+          quantity,
+          price,
+          0.08,
+          hasFormulas ? `=F${line}*G${line}*(1+$H$1)` : Math.round(quantity * price * 108) / 100,
+          next(4) !== 0,
+          NOTES[next(NOTES.length)],
+        ];
 
-      if (HAS_CHAIN) {
-        record.push(row === 0 ? '=F1' : `=L${row}+F${line}`);
+        if (hasChain) {
+          record.push(row === 0 ? '=F1' : `=L${row}+F${line}`);
+        }
+        data.push(record);
       }
-      data.push(record);
-    }
+
+      return data;
+    };
 
     const page = {
+      applying: false,
+      builds: 0,
+      instanceObservers: 0,
       slowValidator: false,
       holders: [],
       overlayHolders: 0,
@@ -644,7 +771,7 @@
       cards: new Map(),
     };
 
-    const columns = [
+    const buildColumns = hasChain => [
       { type: 'text', readOnly: true },
       { type: 'text' },
       { type: 'dropdown', source: STATUSES },
@@ -666,50 +793,17 @@
       { type: 'numeric', numericFormat: { style: 'currency', currency: 'USD' } },
       { type: 'checkbox', className: 'htCenter' },
       { type: 'text' },
-    ];
-    const colHeaders = ['Order', 'Customer', 'Status', 'Region', 'Order date', 'Qty', 'Unit price', 'Tax rate', 'Total', 'Paid', 'Notes'];
+    ].concat(hasChain ? [{ type: 'numeric' }] : []);
+    const buildColHeaders = hasChain => [
+      'Order', 'Customer', 'Status', 'Region', 'Order date', 'Qty', 'Unit price', 'Tax rate', 'Total', 'Paid', 'Notes',
+    ].concat(hasChain ? ['Running qty'] : []);
 
-    if (HAS_CHAIN) {
-      columns.push({ type: 'numeric' });
-      colHeaders.push('Running qty');
-    }
+    let hot = null;
+    let formulas = null;
 
-    const settings = {
-      data,
-      columns,
-      colHeaders,
-      rowHeaders: window.htHeaders,
-      width: '100%',
-      height: 350,
-      filters: true,
-      dropdownMenu: true,
-      columnSorting: true,
-      contextMenu: true,
-      hiddenRows: true,
-      manualColumnResize: true,
-      undo: true,
-      fillHandle: true,
-      copyPaste: true,
-      licenseKey: window.htTestLicenseKey,
-    };
-
-    if (HAS_FORMULAS) {
-      settings.formulas = { engine: window.HyperFormula ?? Handsontable.HyperFormula, sheetName: 'Orders' };
-    }
-
-    let hot;
-
-    try {
-      hot = new Handsontable(container, settings);
-    } catch (error) {
-      window.htBuildError = String(error && error.stack ? error.stack : error);
-      throw error;
-    }
-    window.hot = hot;
     window.htShowcase = page;
 
     const formatMs = value => `${Math.round(value).toLocaleString('en-US')} ms`;
-    const formulas = HAS_FORMULAS ? hot.getPlugin('formulas') : null;
 
     /**
      * Counts the formulas that read a cell directly. The engine keeps its own row order after a sort or
@@ -803,6 +897,10 @@
     };
 
     const render = () => {
+      if (!hot || hot.isDestroyed) {
+        return;
+      }
+
       const onHold = hot.isOnHold();
       const badge = byTestId('is-on-hold').firstElementChild;
       const action = page.action;
@@ -837,6 +935,10 @@
      * the tile and never gates any page logic.
      */
     const watchSweep = () => {
+      if (!hot || hot.isDestroyed) {
+        return;
+      }
+
       const sweep = hot.getPlugin('autoColumnSize');
 
       render();
@@ -845,6 +947,11 @@
       }
     };
 
+    /**
+     * Registers the three hold hooks on the current instance. The hooks go away with the instance, so a
+     * grid that is built again gets its own set.
+     */
+    const bindHoldHooks = () => {
     hot.addHook('beforeHold', () => {
       const now = performance.now();
       const action = ensureAction();
@@ -880,6 +987,7 @@
       render();
       requestAnimationFrame(watchSweep);
     });
+    };
 
     new PerformanceObserver((list) => {
       list.getEntries().forEach((entry) => {
@@ -913,6 +1021,9 @@
         const madeDuringHold = event.timeStamp >= page.holdWindow.start && event.timeStamp <= page.holdWindow.end;
         const inGrid = event.target instanceof Element && Boolean(event.target.closest('.ht-root-wrapper, .ht-portal'));
 
+        if (!hot || hot.isDestroyed || page.applying) {
+          return;
+        }
         if (hot.isOnHold() || madeDuringHold) {
           if (inGrid) {
             page.inputDuringHold += 1;
@@ -929,6 +1040,13 @@
       }, { capture: true, passive: true });
     });
 
+    /**
+     * Registers the hooks that name the scenario card of an action, and the observer of the grid's
+     * `aria-busy`, on the current instance.
+     *
+     * @returns {MutationObserver} The observer, for the caller to disconnect before the grid is destroyed.
+     */
+    const bindActionHooks = () => {
     hot.addHook('afterColumnSort', () => setCard('sort'));
     hot.addHook('afterFilter', () => setCard('filter'));
     hot.addHook('afterPaste', () => setCard(page.slowValidator ? 'limit-validator' : 'paste'));
@@ -978,14 +1096,19 @@
       render();
     });
 
-    new MutationObserver(() => render()).observe(hot.rootElement, { attributes: true, attributeFilter: ['aria-busy'] });
+    const busyObserver = new MutationObserver(() => render());
+
+    busyObserver.observe(hot.rootElement, { attributes: true, attributeFilter: ['aria-busy'] });
+
+    return busyObserver;
+    };
 
     /**
      * Mirrors the grid's live regions. The grid clears a region before it writes a message, so only a
      * non-empty text replaces the tile.
      */
     new MutationObserver(() => {
-      document.querySelectorAll('[role="status"][aria-live]').forEach((region) => {
+      document.querySelectorAll('[role="status"][aria-live]:not([data-page-status])').forEach((region) => {
         const text = region.textContent.trim();
 
         if (text && region.dataset.showcaseSeen !== text) {
@@ -1431,6 +1554,9 @@
             button.type = 'button';
             button.dataset.testid = control.id;
             button.addEventListener('click', (event) => {
+              if (!hot || hot.isDestroyed || page.applying) {
+                return;
+              }
               if (!control.keepsAction) {
                 setCard(card.id, true);
               }
@@ -1468,7 +1594,7 @@
           result.textContent = missing || 'Not tried yet.';
           node.append(result);
         }
-        page.cards.set(card.id, { node, result });
+        page.cards.set(card.id, { node, result, needs: card.needs ?? null });
         cards.append(node);
       });
       if (group.openItems) {
@@ -1488,36 +1614,318 @@
       chain: [['off', 'off'], ['on', 'on']],
       headers: [['on', 'on'], ['off', 'off']],
     };
-    const current = {
-      rows: String(ROWS),
-      theme: window.htTheme,
-      scheme: window.htSchemeParam,
-      formulas: HAS_FORMULAS ? 'on' : 'off',
-      chain: window.htChain ? 'on' : 'off',
-      headers: window.htHeaders ? 'on' : 'off',
+    const SETTING_LABELS = {
+      rows: value => `${Number(value).toLocaleString('en-US')} rows`,
+      theme: value => `the ${value} theme`,
+      scheme: value => `the ${value} color scheme`,
+      formulas: value => `formulas ${value}`,
+      chain: value => `the chain column ${value}`,
+      headers: value => `row headers ${value}`,
+    };
+    const settingsNav = document.querySelector('.settings');
+    const statusLine = byTestId('settings-status');
+    const loadingLayer = byTestId('grid-loading');
+    const errorLayer = byTestId('grid-error');
+    const switches = [];
+
+    /**
+     * Resolves after the browser painted one frame: the first callback runs before that frame is
+     * painted, the second one after it.
+     *
+     * @returns {Promise<void>}
+     */
+    const nextPaint = () => new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+    const loadScript = src => new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+
+      script.src = src;
+      script.addEventListener('load', () => resolve());
+      script.addEventListener('error', () => reject(new Error(`Could not load ${src}`)));
+      document.head.append(script);
+    });
+    const ensureEngine = () => (window.HyperFormula || Handsontable.HyperFormula ?
+      Promise.resolve() : loadScript('/tests/node_modules/hyperformula/dist/hyperformula.full.min.js'));
+
+    /**
+     * Loads the stylesheet of a theme once and resolves when the browser applied it. A grid measures its
+     * rows and columns from the theme, so nothing may switch to a theme before its stylesheet is in.
+     *
+     * @param {string} theme The theme name.
+     * @returns {Promise<void>}
+     */
+    const ensureThemeStyles = (theme) => {
+      const href = `/handsontable/styles/ht-theme-${theme}.min.css`;
+
+      if (document.querySelector(`link[rel="stylesheet"][href="${href}"]`)) {
+        return Promise.resolve();
+      }
+
+      return new Promise((resolve, reject) => {
+        const link = document.createElement('link');
+
+        link.rel = 'stylesheet';
+        link.href = href;
+        link.addEventListener('load', () => resolve());
+        link.addEventListener('error', () => {
+          link.remove();
+          reject(new Error(`Could not load ${href}`));
+        });
+        document.head.append(link);
+      });
+    };
+
+    const syncSwitches = () => {
+      switches.forEach(({ button, name, value }) => {
+        button.setAttribute('aria-pressed', String(wanted[name] === value));
+        button.disabled = page.applying;
+      });
+      settingsNav.setAttribute('aria-busy', String(page.applying));
+    };
+    const setStatus = (text, isBusy) => {
+      byTestId('settings-status-text').textContent = text;
+      statusLine.classList.toggle('is-busy', isBusy);
+    };
+
+    /**
+     * Sets the result line of every card to its start text. A card that needs a setting the grid does not
+     * have says which one.
+     */
+    const resetCards = () => {
+      page.cards.forEach((card) => {
+        card.node.classList.remove('is-current');
+        if (card.result) {
+          card.result.textContent = (card.needs ? unmet[card.needs]() : '') || 'Not tried yet.';
+          card.result.classList.remove('is-held', 'is-free');
+        }
+      });
+    };
+    const resetInstruments = () => {
+      page.action = null;
+      page.holds = [];
+      page.openHold = null;
+      page.holdWindow = { start: -1, end: -1 };
+      page.inputDuringHold = 0;
+      page.pendingCard = null;
+      page.pendingEdit = null;
+      byTestId('last-duration').textContent = 'none';
+      byTestId('timeline').textContent = 'no hold yet';
+      byTestId('announcement').textContent = 'none';
+      byTestId('edit-log').textContent = 'none';
+      resetCards();
+    };
+    const describeGrid = () => {
+      byTestId('grid-size').textContent = `${hot.countRows().toLocaleString('en-US')} orders` +
+        `${HAS_FORMULAS ? ', totals computed by formulas' : ''}${HAS_CHAIN ? ', with a chain column' : ''}`;
+      byTestId('formula-notice').hidden = !(HAS_FORMULAS && ROWS > 12000);
+    };
+
+    /**
+     * Destroys the current grid, if there is one, with everything this page attached to it.
+     */
+    const destroyGrid = () => {
+      if (!hot) {
+        return;
+      }
+      releaseAll();
+      if (page.busyObserver) {
+        page.busyObserver.disconnect();
+        page.busyObserver = null;
+        page.instanceObservers -= 1;
+      }
+      if (!hot.isDestroyed) {
+        hot.destroy();
+      }
+      hot = null;
+      formulas = null;
+      window.hot = undefined;
+    };
+
+    /**
+     * Builds the grid from the wanted settings and binds the instruments to it.
+     */
+    const createGrid = () => {
+      const hasFormulas = wanted.formulas === 'on';
+      const hasChain = wantsChain();
+      const rows = Number(wanted.rows);
+      const settings = {
+        data: buildData(rows, hasFormulas, hasChain),
+        columns: buildColumns(hasChain),
+        colHeaders: buildColHeaders(hasChain),
+        rowHeaders: wanted.headers === 'on',
+        width: '100%',
+        height: 350,
+        filters: true,
+        dropdownMenu: true,
+        columnSorting: true,
+        contextMenu: true,
+        hiddenRows: true,
+        manualColumnResize: true,
+        undo: true,
+        fillHandle: true,
+        copyPaste: true,
+        licenseKey: window.htTestLicenseKey,
+      };
+
+      if (hasFormulas) {
+        settings.formulas = { engine: window.HyperFormula ?? Handsontable.HyperFormula, sheetName: 'Orders' };
+      }
+      container.className = themeClass();
+      hot = new Handsontable(container, settings);
+      ROWS = rows;
+      HAS_FORMULAS = hasFormulas;
+      HAS_CHAIN = hasChain;
+      formulas = hasFormulas ? hot.getPlugin('formulas') : null;
+      window.hot = hot;
+      page.builds += 1;
+      bindHoldHooks();
+      page.busyObserver = bindActionHooks();
+      page.instanceObservers += 1;
+    };
+
+    /**
+     * Builds the grid again under the page's own indicator. The old grid stays on screen until the frame
+     * with the indicator is painted; the destroy and the build then run in one task.
+     *
+     * @param {string} label What the indicator says.
+     * @returns {Promise<void>}
+     */
+    const rebuildGrid = async(label) => {
+      byTestId('grid-loading-label').textContent = label;
+      errorLayer.hidden = true;
+      loadingLayer.hidden = false;
+      try {
+        await Promise.all([
+          ensureThemeStyles(wanted.theme),
+          wanted.formulas === 'on' ? ensureEngine() : Promise.resolve(),
+        ]);
+        await nextPaint();
+        window.htBuildError = undefined;
+        destroyGrid();
+        document.documentElement.dataset.scheme = isDark() ? 'dark' : 'light';
+        createGrid();
+        resetInstruments();
+        describeGrid();
+        watchSweep();
+      } catch (error) {
+        window.htBuildError = String(error && error.stack ? error.stack : error);
+        destroyGrid();
+        errorLayer.textContent = `The grid was not built.\n\n${window.htBuildError}`;
+        errorLayer.hidden = false;
+        throw error;
+      } finally {
+        loadingLayer.hidden = true;
+      }
+    };
+
+    /**
+     * Changes the rows, the theme, or the color scheme of the grid in place, with the grid on its own
+     * hold for the time of the work.
+     *
+     * @param {string} name The setting that changed.
+     * @returns {Promise<void>}
+     */
+    const changeInPlace = async(name) => {
+      if (name === 'theme') {
+        await ensureThemeStyles(wanted.theme);
+      }
+      startAction(performance.now(), 'setting');
+      await hot.runOnHold(() => {
+        if (name === 'rows') {
+          const rows = Number(wanted.rows);
+
+          hot.getPlugin('columnSorting').clearSort();
+          hot.getPlugin('filters').clearConditions();
+          hot.loadData(buildData(rows, HAS_FORMULAS, HAS_CHAIN));
+          ROWS = rows;
+        } else {
+          const previous = Array.from(container.classList).filter(className => className.startsWith('ht-theme-'));
+
+          document.documentElement.dataset.scheme = isDark() ? 'dark' : 'light';
+          container.classList.remove(...previous);
+          container.classList.add(themeClass());
+          hot.useTheme(themeClass());
+        }
+      });
+
+      /**
+       * The hold outlives the work when the column size sweep that the work started joins it. The change
+       * counts as applied when the grid is free again.
+       */
+      if (hot.isOnHold()) {
+        await new Promise(resolve => hot.addHookOnce('afterRelease', resolve));
+      }
+      resetCards();
+      describeGrid();
+      requestAnimationFrame(watchSweep);
+    };
+
+    /**
+     * Applies the wanted settings after a switch changed one of them.
+     *
+     * @param {string} name The setting that changed.
+     * @param {HTMLElement|null} origin The switch to give the focus back to.
+     * @returns {Promise<void>}
+     */
+    const applySetting = async(name, origin) => {
+      const start = performance.now();
+      const label = SETTING_LABELS[name](wanted[name]);
+      const inPlace = Boolean(hot) && ['rows', 'theme', 'scheme'].includes(name) && wantsChain() === HAS_CHAIN;
+
+      page.applying = true;
+      window.htShowcaseReady = false;
+      syncSwitches();
+      setStatus(inPlace ?
+        `Applying ${label}: the grid is on its own hold.` :
+        `Building the grid again with ${label}: this is the page's indicator, not a hold.`, true);
+      try {
+        if (inPlace) {
+          await changeInPlace(name);
+        } else {
+          await rebuildGrid(`Applying ${label}…`);
+        }
+        setStatus(`Applied ${label} in ${formatMs(performance.now() - start)}, ` +
+          `${inPlace ? 'on the grid\'s own hold' : 'by building the grid again'}.`, false);
+        window.htShowcaseReady = true;
+      } catch (error) {
+        setStatus(`Could not apply ${label}. ${hot ? 'The grid keeps its last state.' : 'Select another setting to build the grid again.'}`, false);
+      } finally {
+        page.applying = false;
+        syncSwitches();
+        render();
+        if (origin && document.activeElement === document.body) {
+          origin.focus({ preventScroll: true });
+        }
+      }
     };
 
     Object.keys(SETTINGS).forEach((name) => {
       const group = document.querySelector(`[data-setting="${name}"]`);
 
       SETTINGS[name].forEach(([value, label]) => {
-        const link = el('button', '', label);
+        const button = el('button', '', label);
 
-        link.type = 'button';
-        link.dataset.testid = `set-${name}-${value}`;
-        link.setAttribute('aria-pressed', String(current[name] === value));
-        link.addEventListener('click', () => {
+        button.type = 'button';
+        button.dataset.testid = `set-${name}-${value}`;
+        button.addEventListener('click', () => {
           const changes = { [name]: value };
 
-          if (name === 'chain' && value === 'on' && ROWS > 12000) {
+          if (page.applying || (wanted[name] === value && hot)) {
+            return;
+          }
+          if (name === 'chain' && value === 'on' && Number(wanted.rows) > 12000) {
             changes.rows = '12000';
           }
           window.htWriteSettings(changes);
-          location.reload();
+          Object.assign(wanted, changes);
+          applySetting(name, button);
         });
-        group.append(link);
+        switches.push({ button, name, value });
+        group.append(button);
       });
     });
+    syncSwitches();
 
     /**
      * On the window in the capture phase: during a hold the grid stops every keydown at the document, so
@@ -1536,11 +1944,8 @@
       }
     });
 
-    byTestId('grid-size').textContent = `${hot.countRows().toLocaleString('en-US')} orders` +
-      `${HAS_FORMULAS ? ', totals computed by formulas' : ''}${HAS_CHAIN ? ', with a chain column' : ''}`;
-    byTestId('formula-notice').hidden = !(HAS_FORMULAS && ROWS > 12000);
-    watchSweep();
-    window.htShowcaseReady = true;
+    window.htShowcaseReady = false;
+    applySetting('rows', null);
   </script>
 </body>
 </html>
