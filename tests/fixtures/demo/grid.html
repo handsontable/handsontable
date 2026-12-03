@@ -80,17 +80,17 @@
     window.hot = hot;
 
     /**
-     * `?rowBandHoldMaxRows=<n>` lowers the cap of the held row band on this instance, so a scenario
-     * crosses the cap in a few dozen reading steps. Absent, the grid keeps the cap it ships with; a
-     * value that is not an integer from 1 to 9999 throws, like an unknown theme or bundle.
+     * `?rowBandHoldMaxHusks=<n>` lowers the cap of the husk rows a row hold keeps on this instance, so
+     * a scenario crosses the cap in a few dozen reading steps. Absent, the grid keeps the cap it ships
+     * with; a value that is not an integer from 1 to 99999 throws, like an unknown theme or bundle.
      */
-    const htRowBandHoldMaxRows = htParams.get('rowBandHoldMaxRows');
+    const htRowBandHoldMaxHusks = htParams.get('rowBandHoldMaxHusks');
 
-    if (htRowBandHoldMaxRows !== null) {
-      if (!/^[1-9]\d{0,3}$/.test(htRowBandHoldMaxRows)) {
-        throw new Error('Unknown ?rowBandHoldMaxRows= value: ' + JSON.stringify(htRowBandHoldMaxRows));
+    if (htRowBandHoldMaxHusks !== null) {
+      if (!/^[1-9]\d{0,4}$/.test(htRowBandHoldMaxHusks)) {
+        throw new Error('Unknown ?rowBandHoldMaxHusks= value: ' + JSON.stringify(htRowBandHoldMaxHusks));
       }
-      hot.view._wt.wtOverlays.rowBandHold.maxRows = Number(htRowBandHoldMaxRows);
+      hot.view._wt.wtOverlays.rowBandHold.maxHuskRows = Number(htRowBandHoldMaxHusks);
     }
 
     document.querySelector('[data-testid="add-row"]').addEventListener('click', () => {

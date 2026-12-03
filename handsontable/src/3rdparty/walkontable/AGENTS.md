@@ -2716,3 +2716,75 @@ The row whose `tr` holds the deep active element in the MASTER table is kept by 
 - **Clones keep the old behavior**: a focused cell in a clone is recycled in place and refocused.
 
 Pinned by `test/unit/renderer/persistedRow.unit.ts` and `test/unit/renderer/focusedRowKeeping.unit.ts`.
+
+## A row hold keeps the rows it passed as husks (prototype)
+
+A scroll that no input explains (`ScrollAttribution`, a screen reader moving its cursor) starts a row hold
+(`viewport/rowBandHold.ts`). During a hold the master's `RowsRenderer` (`render/rows.ts`, plan in
+`render/heldRows.ts`) removes no `tr`, moves none and gives none another source row. A row is in one of
+three states:
+
+```
+            band reaches the row                  band leaves the row
+ (no tr) ───────────────────────────▶ FILLED ◀───────────────────────────▶ HUSK
+    ▲                                    │        band comes back             │
+    │        hold ends: every tr outside the band is removed in that draw     │
+    └────────────────────────────────────┴────────────────────────────────────┘
+                 husk cap passed: the husks farthest from the band are removed
+```
+
+- **Filled** rows are the band a grid that never held would render (overscan included), plus
+  `ROW_BAND_HOLD_MARGIN` rows on each side, clipped to the rows the TBODY already holds. The margin exists
+  because a reader steps from the last filled row to its sibling before any scroll moves the band.
+- **A husk** is the same `tr`: its `role` and `aria-rowindex` stay, its cells are removed, and it carries an
+  inline `height` and the `htHeldRow` class. Husks are contiguous with the filled band, in row order. A band
+  that comes back fills the same element.
+- **Removed**: at the end of the hold (an attributed scroll, a jump to a band that does not touch the held
+  rows, a render-epoch or row-count change, or a row-height change, below), and past the husk cap
+  (`RowBandHold#maxHuskRows`, `ROW_BAND_HOLD_MAX_HUSK_ROWS` = 30,000 by default), where
+  `planHeldRowsTrim()` removes the husks farthest from the band.
+
+Rules:
+
+- **The spreader positions the table, and the husks move it up.** The overlays write
+  `startPosition − Table#getHeldLeadingHeight()` as the spreader's `y`, so the first filled row stands at the
+  band's start offset. `BaseEditor#getEditedCellRect` subtracts the same height. A new reader of
+  `rowsRenderCalculator.startPosition` that places something over a cell must do the same.
+- **A husk's height comes from the row offsets, never from the DOM.** `#emptyLeavingRows` writes
+  `rowOffset(row + 1) − rowOffset(row)` (`Viewport#getRowBandStartOffset`, handed to
+  `TableRenderer#setRowHold`), so a band step costs no forced layout and the filled rows stand where develop
+  puts them. `#heldHeightsAreCurrent` compares the summed husk heights with the offsets on every held draw
+  and ends the hold when they differ (a row height changed): the band cannot be placed over stale husks.
+- **A TBODY child index is not a band index during a hold either.** `Table#getBandRow()`,
+  `getBandRowsCount()` and `getCoords` (`RowsRenderer#getHeldSourceRow`) read the held rows list.
+  `markOversizedRows` subtracts `Table#getHeldRowsHeight()` from the TBODY height.
+- **The calculators never see the hold.** `createCalculatorsThroughRowHold` (`table/drawCycle.ts`) puts the
+  previous plain band (`Overlays#plainRowBand`) back before `createCalculators`, so the fast-draw decision,
+  the overscan and the stabilizer work on the band develop would have. The margin is added after it. The clones
+  mirror the filled band (margin rows included) and hold no husks.
+- **The draw that ends a hold always renders**, and keeps the plain band when develop's fast-draw check
+  would have kept its band, so the TBODY after a release equals develop's.
+- **The focused row keeps its cells in flow during a hold.** Outside the filled band it stays where it is,
+  with `htHeldRow` and its own height, and is not a husk. It is not made `htPersistedRow` during a hold: an
+  out-of-flow row among in-flow husks would be read out of row order. When the cap trims past it, or the hold
+  ends with it outside the band, it becomes the persisted row again (`#removeHeldRowsAround`).
+- **The band's first and last row carry a marker class, and no positional selector names `htHeldRow`.**
+  `#markHeldBandEdges` moves `htHeldBandFirstRow` and `htHeldBandLastRow` on each held draw, and the
+  first-row and last-row rules (`_base.scss`, `css/walkontable.scss`) list those classes beside
+  `nth-child(1 of :where(:not(.htPersistedRow)))`. Adding `.htHeldRow` to that `of` list was measured: each
+  filled row then walks every husk on every `tr` insert, 19.7 ms of style recalculation per insert at 4,825
+  rows against 7.2 ms with the marker classes. The positional rule still matches the TBODY's real first and
+  last child, so a husk there gets the rule (it has no cell to style), and a focused row kept at the very
+  start or end of the TBODY gets the first-row or last-row border. No `:has()`.
+- **A band step mutates only the rows that change state, plus the two rows that lose the marker classes.**
+  The summed heights before and after the band are updated from the rows the band's edges passed. With merged
+  cells in the band the filled rows are repainted on every step (`keepsFilledRows` is off), as on develop.
+- **Paint skipping is a pure function.** `isRowPaintSkipped(table, visibleRowIndex)` reads the kept-rows
+  window `#holdRows` writes; `CellsRenderer` and `RowHeadersRenderer` must both ask it for the same row.
+
+Known limits: a `tr` insert or removal still costs a style recalculation that grows with the TBODY's row
+count (the positional first-row and last-row rules invalidate every sibling), and so does the hold-ending
+draw; a prepend copies the held rows list; nested grids, RTL, shadow DOM, hidden rows and a window-scrolled grid are
+not verified.
+
+Pinned by `test/unit/viewport/rowBandHold.unit.ts` and `test/unit/renderer/heldRows.unit.ts`.

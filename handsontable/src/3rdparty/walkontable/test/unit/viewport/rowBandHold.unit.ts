@@ -1,6 +1,6 @@
 import {
-  ROW_BAND_HOLD_GROW_AHEAD,
-  ROW_BAND_HOLD_MAX_ROWS,
+  ROW_BAND_HOLD_MARGIN,
+  ROW_BAND_HOLD_MAX_HUSK_ROWS,
   RowBandHold,
   type RowBandHoldDrawInput,
 } from '../../../src/viewport/rowBandHold';
@@ -60,25 +60,32 @@ describe('RowBandHold', () => {
     expect(consumeScroll).not.toHaveBeenCalled();
   });
 
-  it('should unite the held band with the computed one, and grow ahead on the growing side only', () => {
+  it('should fill the computed band and the held rows next to it, on both sides', () => {
+    const hold = startHold();
+
+    expect(hold.resolveBand({ startRow: 0, endRow: 60 }, { startRow: 20, endRow: 30 }, 1000))
+      .toEqual({ startRow: 20 - ROW_BAND_HOLD_MARGIN, endRow: 30 + ROW_BAND_HOLD_MARGIN });
+  });
+
+  it('should not fill a row the TBODY does not hold, beyond the computed band', () => {
     const hold = startHold();
 
     expect(hold.resolveBand({ startRow: 0, endRow: 9 }, { startRow: 4, endRow: 12 }, 1000))
-      .toEqual({ startRow: 0, endRow: 12 + ROW_BAND_HOLD_GROW_AHEAD });
-    expect(hold.resolveBand({ startRow: 20, endRow: 40 }, { startRow: 15, endRow: 24 }, 1000))
-      .toEqual({ startRow: 15 - ROW_BAND_HOLD_GROW_AHEAD, endRow: 40 });
-    expect(hold.resolveBand({ startRow: 0, endRow: 40 }, { startRow: 10, endRow: 20 }, 1000))
-      .toEqual({ startRow: 0, endRow: 40 });
+      .toEqual({ startRow: 0, endRow: 12 });
+    expect(hold.resolveBand({ startRow: 18, endRow: 40 }, { startRow: 15, endRow: 24 }, 1000))
+      .toEqual({ startRow: 15, endRow: 24 + ROW_BAND_HOLD_MARGIN });
+    expect(hold.resolveBand({ startRow: 3, endRow: 14 }, { startRow: 5, endRow: 12 }, 1000))
+      .toEqual({ startRow: 3, endRow: 14 });
   });
 
-  it('should clamp the growth to the dataset', () => {
+  it('should clamp the filled rows to the dataset', () => {
     const hold = startHold();
 
-    expect(hold.resolveBand({ startRow: 2, endRow: 9 }, { startRow: 1, endRow: 19 }, 21))
+    expect(hold.resolveBand({ startRow: 0, endRow: 20 }, { startRow: 1, endRow: 19 }, 21))
       .toEqual({ startRow: 0, endRow: 20 });
   });
 
-  it('should end, and ask for a fresh band, when an attributed scroll follows a band that grew', () => {
+  it('should end, and ask for a render, when an attributed scroll follows a draw that resolved a band', () => {
     const hold = startHold();
 
     hold.resolveBand({ startRow: 0, endRow: 9 }, { startRow: 4, endRow: 12 }, 1000);
@@ -87,10 +94,8 @@ describe('RowBandHold', () => {
     expect(draw(hold, { scrollPosition: 90 })).toEqual({ active: false, ended: false });
   });
 
-  it('should end without asking for a fresh band when the held band never differed from the computed one', () => {
+  it('should end without asking for a render when no draw of the hold resolved a band', () => {
     const hold = startHold();
-
-    hold.resolveBand({ startRow: 0, endRow: 9 }, { startRow: 0, endRow: 9 }, 1000);
 
     expect(draw(hold, { scrollPosition: 90, attributed: true })).toEqual({ active: false, ended: false });
   });
@@ -120,19 +125,8 @@ describe('RowBandHold', () => {
     const hold = startHold();
 
     expect(hold.resolveBand({ startRow: 0, endRow: 9 }, { startRow: 10, endRow: 20 }, 1000))
-      .toEqual({ startRow: 0, endRow: 20 + ROW_BAND_HOLD_GROW_AHEAD });
-  });
-
-  it('should end when the union would pass the cap', () => {
-    const hold = startHold();
-    const lastHeldRow = ROW_BAND_HOLD_MAX_ROWS - ROW_BAND_HOLD_GROW_AHEAD - 2;
-
-    expect(hold.resolveBand({ startRow: 0, endRow: lastHeldRow }, { startRow: 280, endRow: lastHeldRow + 1 }, 1000))
-      .toEqual({ startRow: 0, endRow: ROW_BAND_HOLD_MAX_ROWS - 1 });
-    expect(hold.resolveBand(
-      { startRow: 0, endRow: ROW_BAND_HOLD_MAX_ROWS - 1 }, { startRow: 290, endRow: ROW_BAND_HOLD_MAX_ROWS }, 1000
-    )).toBe(null);
-    expect(hold.active).toBe(false);
+      .toEqual({ startRow: 10 - ROW_BAND_HOLD_MARGIN, endRow: 20 });
+    expect(hold.active).toBe(true);
   });
 
   it('should not hold a grid that may not, and release a band it grew before', () => {
@@ -143,13 +137,18 @@ describe('RowBandHold', () => {
     expect(draw(hold, { scrollPosition: 60, allowed: false })).toEqual({ active: false, ended: true });
   });
 
-  it('should read the cap from the instance', () => {
-    const hold = startHold();
+  it('should keep the husk cap on the instance', () => {
+    const hold = new RowBandHold();
 
-    hold.maxRows = 40;
+    expect(hold.maxHuskRows).toBe(ROW_BAND_HOLD_MAX_HUSK_ROWS);
 
-    expect(hold.resolveBand({ startRow: 0, endRow: 30 }, { startRow: 20, endRow: 34 }, 1000))
-      .toEqual({ startRow: 0, endRow: 34 + ROW_BAND_HOLD_GROW_AHEAD });
-    expect(hold.resolveBand({ startRow: 0, endRow: 38 }, { startRow: 30, endRow: 39 }, 1000)).toBe(null);
+    hold.maxHuskRows = 12;
+
+    expect(hold.maxHuskRows).toBe(12);
+    expect(new RowBandHold().maxHuskRows).toBe(ROW_BAND_HOLD_MAX_HUSK_ROWS);
+  });
+
+  it('should resolve no band when no hold is in progress', () => {
+    expect(new RowBandHold().resolveBand({ startRow: 0, endRow: 9 }, { startRow: 4, endRow: 12 }, 1000)).toBe(null);
   });
 });

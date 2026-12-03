@@ -3,7 +3,7 @@ import { ColumnHeaderRowsRenderer } from './columnHeaderRows';
 import { ColumnHeadersRenderer } from './columnHeaders';
 import { ColGroupRenderer } from './colGroup';
 import { RowsRenderer } from './rows';
-import type { PersistedRow } from './rows';
+import type { HeldBand, PersistedRow } from './rows';
 import { CellsRenderer } from './cells';
 import { TableRenderer } from './tableRenderer';
 import type { ShouldPaintCell } from './tableRenderer';
@@ -183,6 +183,41 @@ class Renderer {
    */
   getPersistedRow(): PersistedRow | null {
     return this.renderer.rows?.getPersistedRow() ?? null;
+  }
+
+  /**
+   * Returns the rows of the row hold in progress, `null` outside one (see `RowsRenderer#getHeldBand`).
+   *
+   * @returns {HeldBand | null}
+   */
+  getHeldBand(): HeldBand | null {
+    return this.renderer.rows?.getHeldBand() ?? null;
+  }
+
+  /**
+   * Returns the source row a row element shows during a row hold (see `RowsRenderer#getHeldSourceRow`).
+   *
+   * @param {Node} TR The row element.
+   * @returns {number}
+   */
+  getHeldSourceRow(TR: Node): number {
+    return this.renderer.rows?.getHeldSourceRow(TR) ?? -1;
+  }
+
+  /**
+   * Sets whether the next renders hold the rows of the TBODY (see `TableRenderer#setRowHold`).
+   *
+   * @param {boolean} holdsRows Whether the render holds the rows.
+   * @param {boolean} keepsFilledRows Whether the rows that stay filled may be left unpainted.
+   * @param {number} [maxHuskRows] The most husk rows the hold keeps.
+   * @param {Function} [rowOffset] Answers the offset of a row's top edge.
+   * @returns {Renderer}
+   */
+  setRowHold(
+    holdsRows: boolean, keepsFilledRows: boolean, maxHuskRows?: number, rowOffset?: (row: number) => number) {
+    this.renderer.setRowHold(holdsRows, keepsFilledRows, maxHuskRows, rowOffset);
+
+    return this;
   }
 
   /**

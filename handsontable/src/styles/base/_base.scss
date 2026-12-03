@@ -702,7 +702,8 @@
     }
 
     // First/last row borders — grid rows only, never a nested user table (#4363)
-    :where(#{$grid-sections}) > tr:nth-child(1 of :where(:not(.htPersistedRow))) {
+    :where(#{$grid-sections}) > tr:nth-child(1 of :where(:not(.htPersistedRow))),
+    :where(#{$grid-sections}) > tr.htHeldBandFirstRow {
       > th,
       > td {
         border-top-color: var(--ht-border-color);
@@ -729,14 +730,16 @@
     // row is the one under the header). The bottom clones' `thead` is always empty, so their first
     // row keeps its `border-top` — there it is the bottom-freeze seam, not a header seam. A grid with
     // no column headers keeps the border everywhere for the same reason: it is the grid's top frame.
-    :where(table.htCore, #{$ghost-table}) > thead:not(:empty) + tbody > tr:nth-child(1 of :where(:not(.htPersistedRow))) {
+    :where(table.htCore, #{$ghost-table}) > thead:not(:empty) + tbody > tr:nth-child(1 of :where(:not(.htPersistedRow))),
+    :where(table.htCore, #{$ghost-table}) > thead:not(:empty) + tbody > tr.htHeldBandFirstRow {
       > th,
       > td {
         border-top-width: 0;
       }
     }
 
-    :where(#{$grid-sections}) > tr:nth-last-child(1 of :where(:not(.htPersistedRow))) {
+    :where(#{$grid-sections}) > tr:nth-last-child(1 of :where(:not(.htPersistedRow))),
+    :where(#{$grid-sections}) > tr.htHeldBandLastRow {
       > th,
       > td {
         border-bottom-color: var(--ht-border-color);

@@ -353,7 +353,12 @@ export class TopOverlay extends Overlay {
     const suspended = this.deps.getWtOverlays().isStickyScrollActive();
 
     if (typeof rowsRenderCalculator?.startPosition === 'number') {
-      setSpreaderOffset(this.spreader, 'y', rowsRenderCalculator.startPosition, suspended);
+      setSpreaderOffset(
+        this.spreader,
+        'y',
+        rowsRenderCalculator.startPosition - this.deps.getWtTable().getHeldLeadingHeight(),
+        suspended,
+      );
 
     } else if (total === 0 || rowsRenderCalculator === null) {
       // 0 rows, or nothing rendered yet — a `null` calculator is the drawn-but-never-rendered state

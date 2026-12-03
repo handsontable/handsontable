@@ -23,6 +23,7 @@ import type Table from './baseTable';
 import type { default as Overlays } from '../overlay/overlays';
 import type Viewport from '../viewport/viewport';
 import type { ViewportBand } from '../viewport/calculatorFactory';
+import type { RowBandHoldDrawPlan } from '../viewport/rowBandHold';
 import type { ColumnsCalculationType, RowsCalculationType } from '../calculator/viewportBase';
 
 /**
@@ -167,19 +168,8 @@ function runMasterDrawCycle(table: Table, ctx: DrawContext): void {
     consumeScroll: () => wtOverlays.scrollAttribution.consumeScroll(
       wtOverlays.topOverlay.getScrollPosition()),
   });
-  const heldBand = captureHeldRowBand(table);
 
-  wtOverlays.heldBandPaintFromRow = 0;
-
-  ctx.runFastDraw = wtViewport.createCalculators(holdPlan.ended ? false : ctx.runFastDraw, {
-    stationaryBands: wtOverlays.isScrollDrivenDraw && wtViewport.allowsStationaryBands(),
-    holdsRowBand: holdPlan.active,
-    releasesRowBand: holdPlan.ended,
-  });
-
-  if (!ctx.runFastDraw && holdPlan.active) {
-    wtOverlays.heldBandPaintFromRow = holdRenderedRowsBand(table, heldBand, wtOverlays.isScrollDrivenDraw);
-  }
+  ctx.runFastDraw = createCalculatorsThroughRowHold(table, holdPlan, ctx.runFastDraw, ctx.renderEpochAtDrawStart);
 
   if (ctx.runFastDraw) {
     snapshotSelectionVisibleRange(table, wtOverlays);
@@ -243,7 +233,6 @@ function runMasterDrawCycle(table: Table, ctx: DrawContext): void {
         columnHeadersRenderSkippable,
         wtOverlays.isScrollDrivenDraw,
         wtOverlays.rowRecyclingAllowed,
-        wtOverlays.heldBandPaintFromRow,
       );
 
       wtOverlays.lastRenderedEpoch = ctx.renderEpochAtDrawStart;
@@ -361,7 +350,6 @@ function runCloneDrawCycle(table: Table, ctx: DrawContext): void {
     table.tableOffset = table.deps.getParentTableOffset();
 
     const cloneSourceOverlays = table.deps.getCloneSource().wtOverlays;
-    const paintFromVisibleRow = resolveCloneHeldPaintWindow(table, cloneSourceOverlays.heldBandPaintFromRow);
     const filters = buildRenderFilters(table, ctx);
 
     renderCellBand(
@@ -371,7 +359,6 @@ function runCloneDrawCycle(table: Table, ctx: DrawContext): void {
       isPureVerticalScrollDraw(cloneSourceOverlays),
       cloneSourceOverlays.isScrollDrivenDraw,
       cloneSourceOverlays.rowRecyclingAllowed && recyclesRowsOnClone(table.name),
-      paintFromVisibleRow,
     );
 
     if (table.is(CLONE_BOTTOM)) {
@@ -496,25 +483,45 @@ function restoreRenderedStateIfSafe(
 }
 
 /**
- * The rows and columns the master's DOM holds at the start of a draw, as the row-band hold and its
- * paint window compare them with the band the draw computes.
+ * The rows and columns the master's TBODY holds at the start of a draw, as the row hold compares them
+ * with the band the draw computes.
  */
-interface HeldRowBand extends PreviousRenderedBand {
+interface HeldRows {
+  /**
+   * The first row the TBODY holds an element for, filled or husk.
+   */
   startRow: number;
+  /**
+   * The last row the TBODY holds an element for, filled or husk.
+   */
   endRow: number;
+  /**
+   * The first rendered column.
+   */
+  startColumn: number;
+  /**
+   * The number of rendered columns.
+   */
+  columnsCount: number;
+  /**
+   * The render epoch of the last cell render.
+   */
+  renderEpoch: number;
 }
 
 /**
- * Captures the band the master's DOM holds before the draw computes a new one.
+ * Captures the rows the master's TBODY holds before the draw computes a new band: every row of a hold
+ * in progress, the rendered band otherwise.
  *
  * @param {Table} table The master table.
- * @returns {HeldRowBand}
+ * @returns {HeldRows}
  */
-function captureHeldRowBand(table: Table): HeldRowBand {
+function captureHeldRows(table: Table): HeldRows {
+  const heldBand = table.tableRenderer.getHeldBand();
+
   return {
-    startRow: table.getFirstRenderedRow(),
-    endRow: table.getLastRenderedRow(),
-    rowsCount: table.getRenderedRowsCount(),
+    startRow: heldBand === null ? table.getFirstRenderedRow() : heldBand.start,
+    endRow: heldBand === null ? table.getLastRenderedRow() : heldBand.start + heldBand.rows.length - 1,
     startColumn: table.getFirstRenderedColumn(),
     columnsCount: table.getRenderedColumnsCount(),
     renderEpoch: table.deps.getWtOverlays().lastRenderedEpoch,
@@ -522,71 +529,98 @@ function captureHeldRowBand(table: Table): HeldRowBand {
 }
 
 /**
- * Applies the row-band hold to the band a draw just computed: the rendered band becomes the union of
- * the band the DOM holds and the computed one (`RowBandHold#resolveBand`,
- * `Viewport#extendRenderedRowsBandTo`), so no rendered row leaves the DOM. Runs right after
- * `createCalculators` and before the render filters are built, like the refill's own union.
+ * Computes the bands of a master draw (`Viewport#createCalculators`) through the row hold.
+ *
+ * While a hold fills extra rows beside the band, the band a draw computes is still compared with, and
+ * sized from, the band the previous draw computed without them (`Overlays#plainRowBand`): the draws
+ * that render, their overscan, and their band size are then the ones a grid that never held would
+ * have. The draw that ends a hold always renders, to drop the husks. When a grid that never held
+ * would have kept its band on that draw, the band it renders is that same band.
  *
  * @param {Table} table The master table.
- * @param {HeldRowBand} heldBand The band the DOM held when the draw started.
- * @param {boolean} scrollDrivenDraw Whether the draw was entered as a scroll draw.
- * @returns {number} The visible row the cell render may start painting from: the held band's row
- *   count when a scroll-driven draw only appended rows (see `resolveRefillPaintWindow` for the
- *   fallbacks to a full repaint), `0` otherwise.
+ * @param {RowBandHoldDrawPlan} holdPlan What the hold answered for the draw.
+ * @param {boolean} fastDraw Whether the draw asked for a fast draw.
+ * @param {number} renderEpoch The host's render epoch at the start of the draw.
+ * @returns {boolean} Whether the draw runs as a fast draw.
  */
-function holdRenderedRowsBand(table: Table, heldBand: HeldRowBand, scrollDrivenDraw: boolean): number {
+function createCalculatorsThroughRowHold(
+  table: Table, holdPlan: RowBandHoldDrawPlan, fastDraw: boolean, renderEpoch: number): boolean {
+  const wtViewport = table.deps.getWtViewport();
+  const wtOverlays = table.deps.getWtOverlays();
+  const heldRows = captureHeldRows(table);
+  const bandBeforeDraw = wtViewport.rowsRenderCalculator;
+  const plainRowBand = holdPlan.active || holdPlan.ended ? wtOverlays.plainRowBand : null;
+
+  if (plainRowBand !== null) {
+    wtViewport.rowsRenderCalculator = plainRowBand;
+  }
+
+  const keepsBands = wtViewport.createCalculators(fastDraw, {
+    stationaryBands: wtOverlays.isScrollDrivenDraw && wtViewport.allowsStationaryBands(),
+  });
+
+  if (keepsBands && !holdPlan.ended) {
+    wtViewport.rowsRenderCalculator = bandBeforeDraw;
+
+    return true;
+  }
+
+  wtOverlays.plainRowBand = null;
+  wtOverlays.holdsRowsOnDraw = false;
+  wtOverlays.keepsFilledRowsOnDraw = false;
+
+  if (holdPlan.active) {
+    holdRenderedRows(table, heldRows, renderEpoch);
+  }
+
+  return false;
+}
+
+/**
+ * Applies the row hold to the band a draw just computed (`RowBandHold#resolveBand`). The band the draw
+ * fills becomes the computed one plus the held rows beside it; the computed band is kept aside for the
+ * next draw to compare with (`Overlays#plainRowBand`). The rows renderer then keeps every row element
+ * the TBODY holds, as a husk when its row is outside the filled band. Runs right after
+ * `createCalculators` and before the render filters are built, like the refill's own union.
+ *
+ * A row that stays filled keeps its cells untouched when nothing but the row band moved: the same
+ * columns, the same index-mapper state, a scroll, and no merged cell (single-pass layout is off under
+ * `mergeCells`), whose neighbors take their height from the band.
+ *
+ * @param {Table} table The master table.
+ * @param {HeldRows} heldRows The rows the TBODY held when the draw started.
+ * @param {number} renderEpoch The host's render epoch at the start of the draw.
+ */
+function holdRenderedRows(table: Table, heldRows: HeldRows, renderEpoch: number): void {
   const wtViewport = table.deps.getWtViewport();
   const wtOverlays = table.deps.getWtOverlays();
   const computedBand = wtViewport.rowsRenderCalculator;
 
   if (
-    heldBand.startRow < 0 || heldBand.endRow < 0 ||
+    heldRows.startRow < 0 || heldRows.endRow < 0 ||
     !computedBand || computedBand.startRow === null || computedBand.endRow === null
   ) {
-    return 0;
+    return;
   }
 
   const band = wtOverlays.rowBandHold.resolveBand(
-    heldBand,
+    heldRows,
     { startRow: computedBand.startRow, endRow: computedBand.endRow },
     table.wtSettings.getSetting<number>('totalRows'),
   );
 
   if (band === null) {
-    return 0;
+    return;
   }
 
+  wtOverlays.plainRowBand = Object.assign(
+    Object.create(Object.getPrototypeOf(computedBand) as object) as typeof computedBand, computedBand);
   wtViewport.extendRenderedRowsBandTo(band.startRow, band.endRow);
-
-  if (!scrollDrivenDraw || table.getRenderedRowsCount() <= heldBand.rowsCount) {
-    return 0;
-  }
-
-  return resolveRefillPaintWindow(table, heldBand.startRow, heldBand);
-}
-
-/**
- * Resolves the paint window of a clone that mirrors the master's row band on a draw where the held
- * band only appended rows. The clone takes the master's window when its own TBODY holds exactly the
- * rows before the window, at the same start row, with no merged cell; otherwise it repaints its band.
- *
- * @param {Table} table The overlay-clone table.
- * @param {number} masterPaintFromRow The master's paint window for this draw.
- * @returns {number}
- */
-function resolveCloneHeldPaintWindow(table: Table, masterPaintFromRow: number): number {
-  if (
-    masterPaintFromRow === 0 ||
-    !recyclesRowsOnClone(table.name) ||
-    !table.rowFilter || !table.TBODY ||
-    table.rowFilter.offset !== Math.max(table.getFirstRenderedRow(), 0) ||
-    table.TBODY.childElementCount !== masterPaintFromRow ||
-    rendersMergedCells(table.TBODY)
-  ) {
-    return 0;
-  }
-
-  return masterPaintFromRow;
+  wtOverlays.holdsRowsOnDraw = true;
+  wtOverlays.keepsFilledRowsOnDraw = wtOverlays.isScrollDrivenDraw && wtViewport.allowsStationaryBands() &&
+    heldRows.startColumn === table.getFirstRenderedColumn() &&
+    heldRows.columnsCount === table.getRenderedColumnsCount() &&
+    heldRows.renderEpoch === renderEpoch;
 }
 
 /**
@@ -661,6 +695,19 @@ function renderCellBand(
   table.tableRenderer.setScrollDrivenDraw(scrollDrivenDraw);
   table.tableRenderer.setRowRecyclingAllowed(rowRecyclingAllowed);
   table.tableRenderer.setRenderEpoch(ctx.renderEpochAtDrawStart);
+
+  if (table.isMaster) {
+    const wtOverlays = table.deps.getWtOverlays();
+
+    const wtViewport = table.deps.getWtViewport();
+
+    table.tableRenderer.setRowHold(
+      wtOverlays.holdsRowsOnDraw,
+      wtOverlays.keepsFilledRowsOnDraw,
+      wtOverlays.rowBandHold.maxHuskRows,
+      row => wtViewport.getRowBandStartOffset(row),
+    );
+  }
 
   if (table.is(CLONE_BOTTOM) ||
       table.is(CLONE_BOTTOM_INLINE_START_CORNER) ||

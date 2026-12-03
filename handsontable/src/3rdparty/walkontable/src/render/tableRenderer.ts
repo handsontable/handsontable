@@ -165,6 +165,48 @@ export class TableRenderer {
    */
   paintFromRow: number = 0;
   /**
+   * The first visible row of the run the rows renderer keeps unpainted on this render, during a row
+   * hold: rows that were filled on the previous render and stay filled. Empty when equal to
+   * `keptRowsTo`, which is the state after every `render()`.
+   *
+   * @type {number}
+   */
+  keptRowsFrom: number = 0;
+  /**
+   * The visible row right after the run of kept rows.
+   *
+   * @type {number}
+   */
+  keptRowsTo: number = 0;
+  /**
+   * Whether this render holds the rows of the TBODY: a row that leaves the band becomes a husk and
+   * no row element is removed or given another row (see `RowBandHold`).
+   *
+   * @type {boolean}
+   */
+  holdsRows: boolean = false;
+  /**
+   * Whether a holding render may leave the rows that stay filled unpainted: the draw is a scroll
+   * draw, in the same column band and index-mapper state as the previous render.
+   *
+   * @type {boolean}
+   */
+  keepsFilledRows: boolean = false;
+  /**
+   * The most husk rows a row hold keeps in the TBODY (`RowBandHold#maxHuskRows`).
+   *
+   * @type {number}
+   */
+  maxHuskRows: number = Infinity;
+  /**
+   * Answers the offset of a row's top edge in the hider, from the heights the row band is placed
+   * with (`Viewport#getRowBandStartOffset`). A husk takes its height from it, so the rows around the
+   * husks stand where the band's own offset puts them. `null` outside a row hold.
+   *
+   * @type {Function | null}
+   */
+  rowOffset: ((row: number) => number) | null = null;
+  /**
    * An array of functions to be used as a content factory to row headers.
    *
    * @type {Function[]}
@@ -331,6 +373,30 @@ export class TableRenderer {
    */
   setPaintWindow(fromVisibleRow: number) {
     this.paintFromRow = Math.max(0, fromVisibleRow);
+
+    return this;
+  }
+
+  /**
+   * Sets whether the next renders hold the rows of the TBODY, and whether a holding render may leave
+   * the rows that stay filled unpainted.
+   *
+   * @param {boolean} holdsRows Whether the render holds the rows.
+   * @param {boolean} keepsFilledRows Whether the rows that stay filled may be left unpainted.
+   * @param {number} [maxHuskRows] The most husk rows the hold keeps.
+   * @param {Function} [rowOffset] Answers the offset of a row's top edge, as the row band is placed.
+   * @returns {TableRenderer}
+   */
+  setRowHold(
+    holdsRows: boolean,
+    keepsFilledRows: boolean,
+    maxHuskRows = Infinity,
+    rowOffset: ((row: number) => number) | null = null,
+  ) {
+    this.holdsRows = holdsRows && rowOffset !== null;
+    this.keepsFilledRows = this.holdsRows && keepsFilledRows;
+    this.maxHuskRows = maxHuskRows;
+    this.rowOffset = rowOffset;
 
     return this;
   }
@@ -736,6 +802,8 @@ export class TableRenderer {
       // `finally` so a throwing `cellRenderer` (or an `afterRenderer` hook) cannot leave the window
       // armed and make the next render silently skip the top of the band.
       this.paintFromRow = 0;
+      this.keptRowsFrom = 0;
+      this.keptRowsTo = 0;
     }
   }
 }

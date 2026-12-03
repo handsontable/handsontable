@@ -1,17 +1,20 @@
 /**
- * The most rows a held band may render. A union that would pass it drops the hold, and the draw
- * renders the plain new band.
+ * The most husk rows a hold keeps in the TBODY. Past it the rows farthest from the filled band are
+ * removed, which a screen reader that counts the rows before its cursor does notice.
  */
-export const ROW_BAND_HOLD_MAX_ROWS = 300;
+export const ROW_BAND_HOLD_MAX_HUSK_ROWS = 30000;
 
 /**
- * How many rows a held band grows past the newly computed band on the side it grows toward, so the
- * next reading steps land inside the rendered rows and resolve as fast draws.
+ * How many held rows stay filled on each side of the band a draw computed. A reader's cursor stands a
+ * few rows inside the band, and the rows right behind it must keep their cells. The band's other edge
+ * needs them too once the reader turns back: the cursor can then stand on the band's first row, with
+ * no scroll left to move the band, and the row it steps to next must have cells. The margin only
+ * covers rows the TBODY already holds, so a reader that keeps its direction pays for one side.
  */
-export const ROW_BAND_HOLD_GROW_AHEAD = 4;
+export const ROW_BAND_HOLD_MARGIN = 4;
 
 /**
- * An inclusive range of rendered rows.
+ * An inclusive range of rows.
  */
 export interface RowBand {
   startRow: number;
@@ -38,35 +41,40 @@ export interface RowBandHoldDrawInput {
  * What the hold answers for the draw.
  */
 export interface RowBandHoldDrawPlan {
-  /** The rendered row band may only grow on this draw. */
+  /**
+   * The draw keeps every row element it has: rows that leave the filled band become husks.
+   */
   active: boolean;
-  /** A hold that had grown the band ended on this draw, so the band must be computed and rendered again. */
+  /**
+   * A hold that kept rows ended on this draw, so the draw must render and drop them.
+   */
   ended: boolean;
 }
 
 /**
- * Keeps the rendered row band from moving while the grid is scrolled by something it cannot see.
+ * Keeps the row elements of the master table in place while the grid is scrolled by something it
+ * cannot see.
  *
  * A screen reader in reading mode moves its cursor cell by cell, and the browser scrolls the grid to
- * follow it: a `scroll` with no input before it. When the rendered row band then moves, the rows
- * before the cursor are removed or re-used, and the reader loses its place by exactly those rows. So a
- * draw whose scroll is not attributed to an input (see `ScrollAttribution`) enters a hold: the band is
- * the union of the band it had and the band the draw computed, and no row element is removed, rotated
- * or re-used. Every draw keeps the held band until the hold ends.
+ * follow it: a `scroll` with no input before it. When a row element before the cursor is then removed
+ * or given another row, the reader loses its place. So a draw whose scroll is not attributed to an
+ * input (see `ScrollAttribution`) enters a hold. While it lasts, the filled rows are the band the draw
+ * computed plus {@link ROW_BAND_HOLD_MARGIN} held rows on each side, and every other row that was
+ * rendered since the hold began stays in the TBODY as a husk: the same element, in row order, with its
+ * height and no cells (`RowsRenderer`). A band that moves back over husks fills them again in place.
  *
  * The hold ends when an attributed scroll arrives, when the host's render epoch or the row count
- * changes, when the newly computed band does not touch the held one (a jump), and when the union
- * would pass {@link ROW_BAND_HOLD_MAX_ROWS}.
+ * changes, and when the computed band does not touch the rows the TBODY holds (a jump).
  *
  * @class RowBandHold
  */
 export class RowBandHold {
   /**
-   * The most rows a held band may render. Internal: a measurement may change it on an instance.
+   * The most husk rows the TBODY may hold. Internal: a measurement may change it on an instance.
    *
    * @type {number}
    */
-  maxRows = ROW_BAND_HOLD_MAX_ROWS;
+  maxHuskRows = ROW_BAND_HOLD_MAX_HUSK_ROWS;
 
   /**
    * Whether a hold is in progress.
@@ -76,11 +84,11 @@ export class RowBandHold {
   #active = false;
 
   /**
-   * Whether the hold has grown the band past what a draw without it would render.
+   * Whether a draw of this hold has resolved a band, so the TBODY may hold husks or margin rows.
    *
    * @type {boolean}
    */
-  #grown = false;
+  #engaged = false;
 
   /**
    * The scroll position the previous draw saw, `null` before the first draw.
@@ -113,21 +121,20 @@ export class RowBandHold {
   }
 
   /**
-   * Decides, at the start of a master draw, whether the draw holds the band.
+   * Decides, at the start of a master draw, whether the draw holds its rows.
    *
    * @param {RowBandHoldDrawInput} input The state of the grid at the start of the draw.
    * @returns {RowBandHoldDrawPlan}
    */
   beginDraw(input: RowBandHoldDrawInput): RowBandHoldDrawPlan {
-    const wasGrown = this.#active && this.#grown;
-    const moved = this.#scrollPosition !== null && this.#scrollPosition !== input.scrollPosition;
+    const wasEngaged = this.#active && this.#engaged;
+    const previousPosition = this.#scrollPosition;
+    const moved = previousPosition !== null && previousPosition !== input.scrollPosition;
 
     this.#scrollPosition = input.scrollPosition;
 
     if (!input.allowed) {
-      this.#active = false;
-
-      return { active: false, ended: wasGrown };
+      return this.#end(wasEngaged);
     }
 
     const wasActive = this.#active;
@@ -144,22 +151,27 @@ export class RowBandHold {
 
       } else if (!wasActive) {
         this.#active = true;
-        this.#grown = false;
+        this.#engaged = false;
         this.#renderEpoch = input.renderEpoch;
         this.#totalRows = input.totalRows;
       }
     }
 
-    return { active: this.#active, ended: wasGrown && !this.#active };
+    if (!this.#active) {
+      return this.#end(wasEngaged);
+    }
+
+    return { active: true, ended: false };
   }
 
   /**
-   * Resolves the band a holding draw renders: the union of the band the DOM holds and the band the
-   * draw computed, grown a few rows ahead on the side it grows toward. Answers `null`, and ends the
-   * hold, when the two bands do not touch or the union would pass the cap; the draw then renders the
-   * computed band alone.
+   * Resolves the rows a holding draw fills: the band the draw computed, and the margin on each side
+   * of it. The margin never reaches past the rows the TBODY already holds, so it adds no row element
+   * of its own. Answers `null`, and ends the hold, when the computed band does
+   * not touch the rows the TBODY holds; the draw then renders the computed band alone and drops every
+   * other row.
    *
-   * @param {RowBand} held The band the DOM holds.
+   * @param {RowBand} held The rows the TBODY holds, filled or husk.
    * @param {RowBand} computed The band the draw computed.
    * @param {number} totalRows The number of rows.
    * @returns {RowBand | null}
@@ -171,27 +183,31 @@ export class RowBandHold {
 
     if (computed.startRow > held.endRow + 1 || computed.endRow < held.startRow - 1) {
       this.#active = false;
+      this.#engaged = false;
 
       return null;
     }
 
-    const growsDown = computed.endRow > held.endRow;
-    const growsUp = computed.startRow < held.startRow;
-    const startRow = growsUp ?
-      Math.max(0, computed.startRow - ROW_BAND_HOLD_GROW_AHEAD) : held.startRow;
-    const endRow = growsDown ?
-      Math.min(totalRows - 1, computed.endRow + ROW_BAND_HOLD_GROW_AHEAD) : held.endRow;
+    this.#engaged = true;
 
-    if (endRow - startRow + 1 > this.maxRows) {
-      this.#active = false;
+    return {
+      startRow: Math.max(
+        0, computed.startRow - ROW_BAND_HOLD_MARGIN, Math.min(held.startRow, computed.startRow)),
+      endRow: Math.min(
+        totalRows - 1, computed.endRow + ROW_BAND_HOLD_MARGIN, Math.max(held.endRow, computed.endRow)),
+    };
+  }
 
-      return null;
-    }
+  /**
+   * Ends the hold.
+   *
+   * @param {boolean} wasEngaged Whether the hold had resolved a band.
+   * @returns {RowBandHoldDrawPlan}
+   */
+  #end(wasEngaged: boolean): RowBandHoldDrawPlan {
+    this.#active = false;
+    this.#engaged = false;
 
-    if (growsDown || growsUp || computed.startRow > held.startRow || computed.endRow < held.endRow) {
-      this.#grown = true;
-    }
-
-    return { startRow, endRow };
+    return { active: false, ended: wasEngaged };
   }
 }

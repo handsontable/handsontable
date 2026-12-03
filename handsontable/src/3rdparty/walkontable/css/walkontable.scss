@@ -150,9 +150,13 @@
   border-inline-start: 1px solid #ccc;
 }
 
-/* The first row is counted without `tr.htPersistedRow` (see the rule at the end of this block). */
+/* The first row is counted without `tr.htPersistedRow` (see the rule at the end of this block).
+   During a row hold the rows before the rendered band stay in the table, so the band's first row is
+   marked with `htHeldBandFirstRow`. */
 .handsontable tr:nth-child(1 of :where(:not(.htPersistedRow))) th,
-.handsontable tr:nth-child(1 of :where(:not(.htPersistedRow))) td {
+.handsontable tr:nth-child(1 of :where(:not(.htPersistedRow))) td,
+.handsontable tr.htHeldBandFirstRow th,
+.handsontable tr.htHeldBandFirstRow td {
   border-top: 1px solid #ccc;
 }
 
@@ -180,7 +184,9 @@
    row have a non-empty one — the bottom clones' first row keeps its border, which is the
    bottom-freeze seam. `innerBorderTop` / `innerBorderBottom` / `emptyRows` drive no geometry. */
 .handsontable thead:not(:empty) + tbody > tr:nth-child(1 of :where(:not(.htPersistedRow))) > th,
-.handsontable thead:not(:empty) + tbody > tr:nth-child(1 of :where(:not(.htPersistedRow))) > td {
+.handsontable thead:not(:empty) + tbody > tr:nth-child(1 of :where(:not(.htPersistedRow))) > td,
+.handsontable thead:not(:empty) + tbody > tr.htHeldBandFirstRow > th,
+.handsontable thead:not(:empty) + tbody > tr.htHeldBandFirstRow > td {
   border-top-width: 0;
 }
 

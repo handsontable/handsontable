@@ -3,6 +3,7 @@ import type { EngineContext } from '../wire';
 import type Settings from '../settings';
 import type Table from '../table/baseTable';
 import type { Overlay } from './regions/_base';
+import type { RowsCalculationType } from '../calculator/viewportBase';
 import type { AxisVisibleRange } from '../selection/border/adjustHandlesOwnership';
 import type EventManager from '../../../../eventManager';
 import { debounce } from '../../../../helpers/function';
@@ -184,17 +185,30 @@ class Overlays {
    */
   readonly rowBandHold = new RowBandHold();
   /**
-   * The visible row the master's cell render started painting from on the in-progress draw, when a
-   * held row band only appended rows; `0` otherwise. The clones that mirror the master's row band
-   * read it through the clone source.
+   * Whether the master's cell render of the in-progress draw holds the rows of its TBODY: the rows
+   * outside the band it fills stay as husks (`RowsRenderer`).
    *
-   * @type {number}
+   * @type {boolean}
    */
-  heldBandPaintFromRow: number = 0;
+  holdsRowsOnDraw: boolean = false;
   /**
-   * The host's render epoch the master's last cell render ran in, `-1` before the first one. A held
-   * band's paint window needs it unchanged, because a renderable index names the same row only within
-   * one index-mapper state.
+   * Whether the master's cell render of the in-progress draw may leave the rows that stay filled
+   * untouched (`TableRenderer#setRowHold`).
+   *
+   * @type {boolean}
+   */
+  keepsFilledRowsOnDraw: boolean = false;
+  /**
+   * The row band the last holding draw computed, before the hold added the rows behind it; `null`
+   * outside a hold. The next draw compares its band with this one, as a grid that never held would.
+   *
+   * @type {RowsCalculationType | null}
+   */
+  plainRowBand: RowsCalculationType | null = null;
+  /**
+   * The host's render epoch the master's last cell render ran in, `-1` before the first one. A row
+   * that stays filled during a hold is left untouched only while it is unchanged, because a renderable
+   * index names the same row only within one index-mapper state.
    *
    * @type {number}
    */

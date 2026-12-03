@@ -723,7 +723,8 @@ export function markOversizedRows(
     isExactBand ||
     Math.abs(
       expectedTableHeight -
-      (table.deps.geometryReader.innerHeight(table.TBODY!) - (drawsFirstRowTopBorder ? 1 : 0))
+      (table.deps.geometryReader.innerHeight(table.TBODY!) - table.getHeldRowsHeight() -
+        (drawsFirstRowTopBorder ? 1 : 0))
     ) < 1
   );
 

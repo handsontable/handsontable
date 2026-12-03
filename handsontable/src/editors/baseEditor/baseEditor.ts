@@ -1357,7 +1357,8 @@ export class BaseEditor {
       inlineStartPos += 1;
     }
 
-    const firstRowOffset = wtViewport.rowsRenderCalculator?.startPosition ?? 0;
+    const firstRowOffset = (wtViewport.rowsRenderCalculator?.startPosition ?? 0) -
+      this.hot.view._wt.wtTable.getHeldLeadingHeight();
     const firstColumnOffset = wtViewport.columnsRenderCalculator?.startPosition ?? 0;
     const horizontalScrollPosition = Math.abs(wtOverlays.inlineStartOverlay?.getScrollPosition() ?? 0);
     const verticalScrollPosition = wtOverlays.topOverlay?.getScrollPosition() ?? 0;

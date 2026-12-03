@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "id": "virtualization-reading-cap",
-  "surface": "A 200-row grid in a 120 px viewport whose held row band is capped at 12 rows, read in reading mode from its first cell through row 19 and then six steps back: the band reaches the cap twice, the grid drops the rows above the reading cursor each time, and each row keeps its position.",
+  "surface": "A 200-row grid in a 120 px viewport whose row hold keeps at most 4 husk rows, read in reading mode from its first cell through row 19 and then six steps back: rows that leave the filled band stay as empty husks, the husks reach the cap at least once, the grid removes the oldest ones, and each row keeps its position.",
   "group": "formulas",
   "page": "grid",
-  "query": "rowBandHoldMaxRows=12",
+  "query": "rowBandHoldMaxHusks=4",
   "start": "page",
   "criteria": [
     "1.3.1",
@@ -112,7 +112,7 @@
         "read": "next"
       },
       "expect": [],
-      "note": "The steps of virtualization-reading-long on a grid whose held row band is capped at 12 rows (the rowBandHoldMaxRows query of the page). The band grows under the reading cursor until the next growth would pass the cap, then the grid drops the rows above the cursor once and holds again: twice within these fifty-four steps, near rows 10 and 16. The traversal asks for the first column of rows 2 to 17, each once: a row the cursor skipped, or read twice, fails it."
+      "note": "The steps of virtualization-reading-long on a grid whose row hold keeps at most 4 husk rows (the rowBandHoldMaxHusks query of the page). Rows that leave the filled band above the reading cursor stay in the table as husks, with their row role and index and no cells, from the first band step on. When the next husk would pass the cap, the grid removes the oldest husks and holds again: at least once within these fifty-four steps. The traversal asks for the first column of rows 2 to 17, each once: a row the cursor skipped, or read twice, fails it."
     },
     {
       "id": "read-2",
@@ -491,7 +491,7 @@
         "read": "previous"
       },
       "expect": [],
-      "note": "Six steps back the way the cursor came, over rows the grid still renders after the second trim. They are outside the traversal window: each cell is read a second time here by design, and the transcript shows whether the cursor keeps its place going up."
+      "note": "Six steps back the way the cursor came, over rows the filled band still holds after the husk trim. They are outside the traversal window: each cell is read a second time here by design, and the transcript shows whether the cursor keeps its place going up."
     },
     {
       "id": "back-2",

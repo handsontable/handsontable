@@ -345,7 +345,36 @@ class Table {
       return 0;
     }
 
+    const heldBand = this.tableRenderer.getHeldBand();
+
+    if (heldBand !== null) {
+      return heldBand.filledEnd - heldBand.filledStart + 1;
+    }
+
     return this.TBODY.childNodes.length - (this.tableRenderer.getPersistedRow() === null ? 0 : 1);
+  }
+
+  /**
+   * Returns the summed height of the rows the TBODY holds before the rendered band during a row hold
+   * (`RowsRenderer#getHeldBand`), `0` outside one. The spreader is moved up by it, so the band's first
+   * row stands where the band starts.
+   *
+   * @returns {number}
+   */
+  getHeldLeadingHeight(): number {
+    return this.tableRenderer.getHeldBand()?.leadingHeight ?? 0;
+  }
+
+  /**
+   * Returns the summed height of the rows the TBODY holds outside the rendered band during a row hold,
+   * `0` outside one.
+   *
+   * @returns {number}
+   */
+  getHeldRowsHeight(): number {
+    const heldBand = this.tableRenderer.getHeldBand();
+
+    return heldBand === null ? 0 : heldBand.leadingHeight + heldBand.trailingHeight;
   }
 
   /**
@@ -358,6 +387,13 @@ class Table {
   getBandRow(renderedRowIndex: number): ChildNode | undefined {
     if (renderedRowIndex < 0 || this.TBODY === null) {
       return undefined;
+    }
+
+    const heldBand = this.tableRenderer.getHeldBand();
+
+    if (heldBand !== null) {
+      return heldBand.filledStart + renderedRowIndex > heldBand.filledEnd ?
+        undefined : heldBand.rows[heldBand.filledStart - heldBand.start + renderedRowIndex];
     }
 
     const rows = this.TBODY.childNodes;
