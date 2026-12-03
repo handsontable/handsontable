@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "id": "context-menu-custom-renderer",
+  "surface": "A context menu item drawn by an item renderer: reached with the arrow keys and with the reader's own cursor, then the item after it, and Escape back to the grid.",
+  "group": "menus",
+  "fixture": "screenreader-menus.html",
+  "catalogPages": ["context-menu"],
+  "criteria": ["1.3.1", "2.1.1", "4.1.2"],
+  "setup": [{"selectCell": [0, 0]}],
+  "steps": [
+    {
+      "id": "open-menu",
+      "action": {"press": "Shift+F10"},
+      "after": {"visible": ".htContextMenu .ht_master .htCore tbody td"},
+      "expect": [["insert row above"], ["menu"]],
+      "note": "Shift+F10 on Alice opens the context menu with its first item highlighted. The fixture's menu holds four items: Insert row above, Insert row below, Highlight row (the custom item) and Alignment, with a separator before and after the custom item."
+    },
+    {
+      "id": "down-insert-below",
+      "action": {"press": "ArrowDown"},
+      "expect": [["insert row below"]]
+    },
+    {
+      "id": "down-custom-item",
+      "action": {"press": "ArrowDown"},
+      "expect": [["highlight row"], ["menu item"], ["3 of 4"]],
+      "note": "ArrowDown skips the separator and highlights the custom item. Its renderer draws a color swatch before the label, and the menu renderer still gives the cell `role=\"menuitem\"`, `aria-label` from the item's `name`, and its position among the four items (`aria-posinset` 3, `aria-setsize` 4), so a reader hears what it hears for a built-in item. Required: the name, the role and the position. NVDA names no role when the highlight moves between menu items (grid-core's golden reads `insert row below 2 of 12`), and VoiceOver with Chromium names no position, so those misses are the readers' pattern on every item, not this item's."
+    },
+    {
+      "id": "read-previous",
+      "action": {"read": "previous"},
+      "expect": [],
+      "note": "The reader's own cursor moves back from the custom item. NVDA says the separator; VoiceOver skips it and reads Insert row below (context-menu-checkable records both). Nothing is required: the step only sets up the next one."
+    },
+    {
+      "id": "read-next-custom-item",
+      "action": {"read": "next"},
+      "expect": [["highlight row"]],
+      "note": "The reader's own cursor moves onto the custom item. In this mode a reader can read the renderer's content (the swatch has no text, the label is the item's text) or the cell's `aria-label`; both say `Highlight row`, so the swatch adds nothing to the announcement."
+    },
+    {
+      "id": "down-alignment",
+      "action": {"press": "ArrowDown"},
+      "expect": [["alignment"], ["submenu", "sub menu", "collapsed"]],
+      "note": "ArrowDown moves the menu's highlight from the custom item, which the reader's cursor did not move, past the separator to Alignment, the parent of a submenu."
+    },
+    {
+      "id": "close-menu",
+      "action": {"press": "Escape"},
+      "after": {"hidden": ".htContextMenu .ht_master .htCore tbody td"},
+      "expect": [["alice"]],
+      "note": "Escape closes the context menu and the focus returns to Alice, the cell it opened on."
+    }
+  ]
+}
