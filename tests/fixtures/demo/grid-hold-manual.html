@@ -189,6 +189,33 @@
       });
     });
 
+    let editStart = 0;
+
+    hot.addHook('beforeChange', (changes, source) => {
+      if (source !== 'edit' || !changes || changes.length !== 1) {
+        return;
+      }
+
+      const [row, prop] = changes[0];
+      const column = hot.propToCol(prop);
+      const engine = hot.getPlugin('formulas')?.engine;
+      const readers = engine ? engine.getCellDependents({ sheet: 0, row: hot.toPhysicalRow(row), col: column }).length : 0;
+      const name = `${hot.getColHeader(column)} row ${row + 1}`;
+
+      editStart = performance.now();
+      log(`edit of "${name}": ${readers} formulas read it, on hold: ${hot.isOnHold() ? 'YES' : 'NO'}`);
+    });
+    hot.addHook('afterChange', (changes, source) => {
+      if (source === 'edit' && editStart) {
+        const writeTime = Math.round(performance.now() - editStart);
+
+        requestAnimationFrame(() => {
+          log(`edit done: write ${writeTime} ms, next frame after ${Math.round(performance.now() - editStart)} ms`);
+          editStart = 0;
+        });
+      }
+    });
+
     const releaseAll = () => {
       releases.splice(0).forEach(release => release());
       refresh();
