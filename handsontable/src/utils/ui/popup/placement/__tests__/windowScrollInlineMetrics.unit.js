@@ -1,8 +1,8 @@
-import { getWindowScrollInlineMetrics } from '../windowScrollInlineMetrics';
+import { getWindowScrollInlineMetrics } from '../geometry';
 import {
   getDropdownInlineSpace,
   shouldFlipDropdownHorizontally,
-} from '../../multiSelectEditor/controllers/positioning';
+} from '../../../../../editors/multiSelectEditor/controllers/positioning';
 
 /**
  * A grid instance reduced to the DOM measurements the helper reads, so each case can state the layout it

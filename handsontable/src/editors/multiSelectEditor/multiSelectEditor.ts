@@ -25,8 +25,7 @@ import {
   shouldFlipDropdownHorizontally,
 } from './controllers/positioning';
 import type { CellInlineBox } from './controllers/positioning';
-import { getWindowScrollInlineMetrics } from '../utils/windowScrollInlineMetrics';
-import { getVerticalRoom } from '../utils/visibleVerticalRange';
+import { getVerticalRoom, getWindowScrollInlineMetrics } from '../../utils/ui/popup/placement/geometry';
 
 export const EDITOR_TYPE = 'multiselect';
 

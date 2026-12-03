@@ -1,4 +1,4 @@
-import type { WindowScrollInlineMetrics } from '../../utils/windowScrollInlineMetrics';
+import type { WindowScrollInlineMetrics } from '../../../utils/ui/popup/placement/geometry';
 
 /**
  * Horizontal placement helpers for the `MultiSelectEditor` dropdown.
