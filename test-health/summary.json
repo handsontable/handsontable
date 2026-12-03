@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-03T15:15:25.659Z",
+  "generatedAt": "2026-12-03T16:00:52.202Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 491,
+    "tests": 492,
     "needsTicket": 4,
     "quarantined": 1,
-    "entries": 2425
+    "entries": 2428
   },
   "rows": [
     {
@@ -154,14 +154,14 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 11,
-      "count30": 34,
-      "countAll": 34,
-      "runs30": 27,
-      "flakyRuns30": 27,
-      "branches30": 21,
+      "count7": 12,
+      "count30": 35,
+      "countAll": 35,
+      "runs30": 28,
+      "flakyRuns30": 28,
+      "branches30": 22,
       "nightlyRuns30": 0,
-      "openBranches30": 21,
+      "openBranches30": 22,
       "legs": [
         "e2e-webkit"
       ],
@@ -171,9 +171,9 @@
       "isolation": [],
       "quarantine": "DEV-4110 until 2026-12-18 — read before the scroll settles",
       "lastSeen": {
-        "seenAt": "2026-12-03T14:08:14Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47113714371",
-        "branch": "feature/DEV-4301_Multiselect-search-announcement",
+        "seenAt": "2026-12-03T15:59:43Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47136175780",
+        "branch": "feature/DEV-4256_SD-B01-Page-objects-and-host-fixture",
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
@@ -945,6 +945,40 @@
         "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
         "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
         "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/ui-hosts.spec.ts|menus and lists in the iframe host › the context menu runs an item from the keyboard",
+      "tier": "playwright",
+      "file": "e2e/ui-hosts.spec.ts",
+      "line": 55,
+      "title": "menus and lists in the iframe host › the context menu runs an item from the keyboard",
+      "count7": 2,
+      "count30": 2,
+      "countAll": 2,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-main",
+        "e2e-main-min"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-03T15:59:43Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47136175780",
+        "branch": "feature/DEV-4256_SD-B01-Page-objects-and-host-fixture",
+        "leg": "e2e-main-min",
         "status": "failed",
         "error": "Error: expect(received).toBe(expected) // Object.is equality",
         "source": "ci"
