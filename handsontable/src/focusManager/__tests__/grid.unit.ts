@@ -5,6 +5,16 @@ import { registerAsRootInstance } from '../../utils/rootInstance';
 import { hasCellChangedSinceAnnounced } from '../../helpers/a11y';
 
 /**
+ * The header copies a test marks as hidden, each mapped to the copy the accessibility tree exposes instead.
+ */
+const mockExposedHeaderCopies = new Map<Element, Element>();
+
+jest.mock('../../3rdparty/walkontable/src/overlay/ariaCells', () => ({
+  ...jest.requireActual('../../3rdparty/walkontable/src/overlay/ariaCells'),
+  getExposedCopy: (element: Element) => mockExposedHeaderCopies.get(element) ?? element,
+}));
+
+/**
  * Builds the DOM shape the grid renders: a root wrapper hosting layout slots and
  * the grid's root element (which carries the `handsontable` class).
  *
@@ -648,6 +658,36 @@ describe('FocusGridManager focus on a cell that a reader reads', () => {
 
     expect(log).toEqual([]);
     expect(document.activeElement).toBe(replacement);
+  });
+
+  it('records a header the tree hides on the copy it exposes, so a change in place is read', () => {
+    const grid = makeDeferredFocusGrid();
+    const hiddenCopy = document.createElement('th');
+    const exposedCopy = document.createElement('th');
+
+    for (const th of [hiddenCopy, exposedCopy]) {
+      th.setAttribute('role', 'columnheader');
+      th.tabIndex = -1;
+      th.textContent = 'Group';
+      document.body.append(th);
+    }
+
+    mockExposedHeaderCopies.set(hiddenCopy, exposedCopy);
+    grid.state.highlight = { row: -1, col: 1 };
+    grid.state.rendered = true;
+
+    try {
+      grid.manager.focusOnHighlightedCell(hiddenCopy as HTMLTableCellElement);
+
+      expect(document.activeElement).toBe(exposedCopy);
+
+      exposedCopy.textContent = 'Group, sorted';
+
+      expect(hasCellChangedSinceAnnounced(exposedCopy, -1, 1)).toBe(true);
+
+    } finally {
+      mockExposedHeaderCopies.clear();
+    }
   });
 
   it('does not rebuild a cell of a grid an editor built, but records it so a change in place is read', () => {

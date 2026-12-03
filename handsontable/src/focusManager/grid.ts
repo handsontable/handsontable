@@ -587,7 +587,11 @@ export class FocusGridManager {
       const activeEditor = this.#hot.getActiveEditor() as unknown as ActiveEditorInstance | undefined;
 
       if (!activeEditor?.isOpened?.()) {
-        this.#announceCellFocus(elementToBeFocused as HTMLElement, element);
+        // The highlighted header is compared through its exposed copy too, so a header the tree hides is
+        // still recorded as announced on the copy that takes the focus.
+        const highlightedCell = element?.tagName === 'TH' ? getExposedCopy(element) as HTMLElement : element;
+
+        this.#announceCellFocus(elementToBeFocused as HTMLElement, highlightedCell);
         this.focusElement(elementToBeFocused as HTMLElement, { preventScroll: true });
 
       } else if (activeEditor.isWaiting?.()) {
