@@ -111,6 +111,12 @@ export interface ListViewOptions<T extends ListItem> extends UiContext {
    */
   getSetSize?(): number;
   /**
+   * Returns the 1-based position of the item in the whole list, for `aria-posinset`. Defaults to the
+   * item's position among the drawn items that are not separators. A windowed list passes the
+   * position in the whole list.
+   */
+  getPositionInSet?(index: number): number;
+  /**
    * Fills one `li`. Called for a new element, and again when its item changed. The view owns the
    * element; the callback owns its content and its attributes.
    */
@@ -141,7 +147,7 @@ export interface ListView {
   render(): void;
   /**
    * Activates the item: runs `onActivate` the way a click does. The owner's Enter and Space
-   * shortcuts call it.
+   * shortcuts call it. A separator is never activated.
    */
   activate(index: number, event: Event): void;
   /**
@@ -160,6 +166,47 @@ export interface ListView {
    * Removes the listeners and the element.
    */
   destroy(): void;
+}
+
+/**
+ * The options of the typeahead of a list.
+ */
+export interface TypeaheadOptions {
+  /**
+   * Returns the number of items in the list.
+   */
+  getCount(): number;
+  /**
+   * Returns the text an item is found by: its visible label.
+   */
+  getLabel(index: number): string;
+  /**
+   * Tells whether the item can become current, as `ActiveItemModelOptions#isReachable` does.
+   */
+  isReachable(index: number): boolean;
+  /**
+   * How long, in milliseconds, typed characters keep adding to one search. Defaults to 500.
+   */
+  timeout?: number;
+  /**
+   * Returns the current time in milliseconds. Defaults to `Date.now`; tests pass their own clock.
+   */
+  now?(): number;
+}
+
+/**
+ * Finds a list item by the characters the user types.
+ */
+export interface Typeahead {
+  /**
+   * Adds a typed character to the search and returns the index of the item to move to, or `-1`
+   * when none matches. `from` is the current item (`-1` for none).
+   */
+  search(character: string, from: number): number;
+  /**
+   * Forgets the typed characters.
+   */
+  reset(): void;
 }
 
 /**

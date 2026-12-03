@@ -2,7 +2,7 @@
 
 This is **not a plugin**. It is the layer the surfaces around the grid are built from: the menus, the filter panel, the editor lists, and the controls in the bars and dialogs. A surface built here is plain semantic DOM (`button`, `input`, `label`, `ul`, `li`), not a nested grid.
 
-**Status: interface only.** Each module holds a `types.ts` and nothing else. The types are the contract the implementation pull requests of the Semantic DOM series fill in, one module at a time. Until a module has code, no plugin imports from it. When you add the code of a module, update its section here in the same change.
+**Status: in progress.** `list/` has code (see its section); every other module holds a `types.ts` and nothing else. The types are the contract the implementation pull requests of the Semantic DOM series fill in, one module at a time. Until a module has code, no plugin imports from it. When you add the code of a module, update its section here in the same change.
 
 ## Why the layer exists
 
@@ -66,7 +66,13 @@ Both variants take `SelectOptions` and return `SelectHandle`, so a caller moves 
 
 ### `list/`
 
-- `ActiveItemModel` holds an index and no DOM. `-1` stands for no current item. Every move returns `true` when the current item changed. Whether a list wraps is an option: a menu wraps, a listbox does not.
+Code: `activeItem.ts` (`createActiveItemModel`), `typeahead.ts` (`createTypeahead`), `listView.ts` (`createListView`). Windowing is still a type only.
+
+- `ActiveItemModel` holds an index and no DOM. `-1` stands for no current item. Every move returns `true` when the current item changed, and `onChange` runs then, `clear()` included. Whether a list wraps is an option: a menu wraps, a listbox does not. A page move never wraps: it lands on the reachable item nearest its target on the way back to the current one, and only past the target when none is there, so Page Up in `i---i` from the last item reaches the first.
+- The typeahead matches the start of a label, case-insensitively through `localeLowerCase()`. Characters within `timeout` (500 ms) build one search, which starts at the current item, so typing more letters keeps it while it matches; the same character typed again moves to the next match. It owns no keys and no focus: the owner calls `search()` from its shortcut and moves the model.
+- `ListView#render()` never moves the `li` that holds the focus (`getDeepActiveElement()`): removing a focused element from the DOM and inserting it again drops its focus in every engine, so the other elements are placed around it. Do not "simplify" the reconciliation into one `insertBefore` per index.
+- `renderItem` runs for a new element and again when the item object or its index changed. An owner that changes an item in place without a new object must give it a new object, or the element keeps its old content.
+- The view's `click`, `mouseover`, and `mouseleave` listeners sit on the `ul` and go through the context's `eventManager`; `destroy()` removes all three.
 - A separator is drawn and is never reachable. A disabled menu item **is** reachable: it stays in the keyboard path and says it is disabled.
 - `ListView#render()` matches elements by `ListItem#key` and updates them in place, so a re-render keeps the focus on the item that had it. The key must be stable across renders; an index is not a key.
 - `Windowing` draws a range. `reveal(index)` reports the new range and the row is drawn before it returns; the focus, or an owner's `aria-activedescendant`, is written after it, never before, or it names an element that is not in the DOM.
