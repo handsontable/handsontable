@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed timed notifications closing while the keyboard focus is in the notification region.",
+  "type": "fixed",
+  "issueOrPR": 14546,
+  "breaking": false,
+  "framework": "none"
+}
