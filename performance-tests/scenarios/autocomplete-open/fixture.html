@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Autocomplete Open</title>
+  <link rel="stylesheet" href="../../fixtures/handsontable.css">
+  <script src="../../fixtures/handsontable.full.js"></script>
+  <script src="../../fixtures/test-license-key.js"></script>
+</head>
+<body>
+  <div id="hot"></div>
+  <script>
+    const choices = Array.from({ length: 10000 }, (_, index) => `Choice ${index}`);
+
+    window.__hot = new Handsontable(document.getElementById('hot'), {
+      data: Handsontable.helper.createSpreadsheetData(1000, 5),
+      columns: [
+        { type: 'autocomplete', source: choices, strict: false },
+        {},
+        {},
+        {},
+        {},
+      ],
+      rowHeaders: true,
+      colHeaders: true,
+      width: 1280,
+      height: 600,
+      autoRowSize: false,
+      autoColumnSize: false,
+      licenseKey: window.htTestLicenseKey,
+    });
+  </script>
+</body>
+</html>
