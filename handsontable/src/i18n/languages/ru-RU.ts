@@ -151,6 +151,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Отмечено',
   [C.CHECKBOX_UNCHECKED]: 'Не отмечено',
 
+  [C.DIALOG_LABEL]: 'Диалоговое окно',
+  [C.DIALOG_ALERT_TITLE]: 'Уведомление',
+  [C.DIALOG_CONFIRM_TITLE]: 'Подтверждение',
   [C.LOADING_TITLE]: 'Загрузка...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Закрыть',
 
@@ -258,6 +261,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Выбрать варианты',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Поиск вариантов',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Поиск...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Результаты не найдены',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Комментарий к [column], [row]',
 };
 

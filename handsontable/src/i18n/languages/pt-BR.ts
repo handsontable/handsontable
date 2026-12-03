@@ -151,6 +151,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Marcado',
   [C.CHECKBOX_UNCHECKED]: 'Desmarcado',
 
+  [C.DIALOG_LABEL]: 'Caixa de diálogo',
+  [C.DIALOG_ALERT_TITLE]: 'Alerta',
+  [C.DIALOG_CONFIRM_TITLE]: 'Confirmação',
   [C.LOADING_TITLE]: 'Carregando...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Fechar',
 
@@ -261,6 +264,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Selecionar opções',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Localizar opções',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Localizar...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nenhum resultado encontrado',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Comentário de [column], [row]',
 };
 

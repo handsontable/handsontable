@@ -2,6 +2,7 @@ import {
   install,
   uninstall,
   announce,
+  cancelAnnouncement,
   getAnnouncementCount,
 } from '../a11yAnnouncer';
 
@@ -297,5 +298,97 @@ describe('a11yAnnouncer', () => {
     announce('Nobody hears this', 'polite');
 
     expect(getAnnouncementCount()).toBe(countBefore);
+  });
+  describe('cancelAnnouncement', () => {
+    it('should drop the pending write of its own announcement', () => {
+      const portalElement = document.createElement('div');
+
+      install(portalElement);
+
+      const politeRegion = portalElement.querySelector('[aria-live="polite"]');
+      const handle = announce('Pending message', 'polite');
+
+      cancelAnnouncement(handle);
+      jest.runAllTimers();
+
+      expect(politeRegion.textContent).toBe('');
+
+      uninstall();
+      portalElement.remove();
+    });
+
+    it('should leave a newer announcement in the same region alone', () => {
+      const portalElement = document.createElement('div');
+
+      install(portalElement);
+
+      const politeRegion = portalElement.querySelector('[aria-live="polite"]');
+      const olderHandle = announce('Older message', 'polite');
+
+      announce('Newer message', 'polite');
+      cancelAnnouncement(olderHandle);
+      jest.runAllTimers();
+
+      expect(politeRegion.textContent).toBe('Newer message');
+
+      uninstall();
+      portalElement.remove();
+    });
+
+    it('should leave a pending write in the other region alone', () => {
+      const portalElement = document.createElement('div');
+
+      install(portalElement);
+
+      const assertiveRegion = portalElement.querySelector('[aria-live="assertive"]');
+      const politeHandle = announce('Polite message', 'polite');
+
+      announce('Assertive message');
+      cancelAnnouncement(politeHandle);
+      jest.runAllTimers();
+
+      expect(assertiveRegion.textContent).toBe('Assertive message');
+
+      uninstall();
+      portalElement.remove();
+    });
+
+    it('should not change the announcement count', () => {
+      const portalElement = document.createElement('div');
+
+      install(portalElement);
+
+      const handle = announce('Counted message', 'polite');
+      const countAfterAnnounce = getAnnouncementCount();
+
+      cancelAnnouncement(handle);
+
+      expect(getAnnouncementCount()).toBe(countAfterAnnounce);
+
+      uninstall();
+      portalElement.remove();
+    });
+
+    it('should keep the text an announcement already wrote', () => {
+      const portalElement = document.createElement('div');
+
+      install(portalElement);
+
+      const politeRegion = portalElement.querySelector('[aria-live="polite"]');
+      const handle = announce('Written message', 'polite');
+
+      jest.runAllTimers();
+      cancelAnnouncement(handle);
+
+      expect(politeRegion.textContent).toBe('Written message');
+
+      uninstall();
+      portalElement.remove();
+    });
+
+    it('should do nothing for a null handle', () => {
+      expect(announce('Nobody hears this', 'polite')).toBeNull();
+      expect(() => cancelAnnouncement(null)).not.toThrow();
+    });
   });
 });

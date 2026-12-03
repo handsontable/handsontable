@@ -157,6 +157,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Označeno',
   [C.CHECKBOX_UNCHECKED]: 'Nije označeno',
 
+  [C.DIALOG_LABEL]: 'Dijaloški okvir',
+  [C.DIALOG_ALERT_TITLE]: 'Obavijest',
+  [C.DIALOG_CONFIRM_TITLE]: 'Potvrda',
   [C.LOADING_TITLE]: 'Učitavanje...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Zatvori',
 
@@ -262,6 +265,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Odaberi opcije',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Pretraži opcije',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Pretraži...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nema pronađenih rezultata',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentar za [column], [row]',
 };
 

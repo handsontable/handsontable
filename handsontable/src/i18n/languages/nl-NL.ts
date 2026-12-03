@@ -151,6 +151,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Aangevinkt',
   [C.CHECKBOX_UNCHECKED]: 'Uitgevinkt',
 
+  [C.DIALOG_LABEL]: 'Dialoogvenster',
+  [C.DIALOG_ALERT_TITLE]: 'Melding',
+  [C.DIALOG_CONFIRM_TITLE]: 'Bevestiging',
   [C.LOADING_TITLE]: 'Laden...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Sluiten',
 
@@ -259,6 +262,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Opties selecteren',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Opties zoeken',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Zoeken...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Geen resultaten gevonden',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Opmerking bij [column], [row]',
 };
 

@@ -155,6 +155,11 @@ export const CHECKBOX_CHECKED = `${CHECKBOX_RENDERER_NAMESPACE}checked`;
 export const CHECKBOX_UNCHECKED = `${CHECKBOX_RENDERER_NAMESPACE}unchecked`;
 export const CHECKBOX_HEADER_CHECK_ALL = `${CHECKBOX_RENDERER_NAMESPACE}headerCheckAll`;
 
+export const DIALOG_NAMESPACE = 'Dialog:';
+export const DIALOG_LABEL = `${DIALOG_NAMESPACE}labels.dialog`;
+export const DIALOG_ALERT_TITLE = `${DIALOG_NAMESPACE}titles.alert`;
+export const DIALOG_CONFIRM_TITLE = `${DIALOG_NAMESPACE}titles.confirm`;
+
 export const LOADING_NAMESPACE = 'Loading:';
 export const LOADING_TITLE = `${LOADING_NAMESPACE}title`;
 
@@ -283,6 +288,7 @@ export const EDITOR_VALUE_REJECTED = `${EDITOR_NAMESPACE}announcement.valueRejec
 export const EDITOR_MULTISELECT_LIST_LABEL = `${EDITOR_NAMESPACE}labels.multiSelectList`;
 export const EDITOR_MULTISELECT_SEARCH_LABEL = `${EDITOR_NAMESPACE}labels.multiSelectSearch`;
 export const EDITOR_MULTISELECT_SEARCH_PLACEHOLDER = `${EDITOR_NAMESPACE}placeholders.multiSelectSearch`;
+export const EDITOR_MULTISELECT_NO_RESULTS = `${EDITOR_NAMESPACE}labels.multiSelectNoResults`;
 
 export const COMMENTS_NAMESPACE = 'Comments:';
 export const COMMENTS_EDITOR_LABEL = `${COMMENTS_NAMESPACE}labels.editor`;

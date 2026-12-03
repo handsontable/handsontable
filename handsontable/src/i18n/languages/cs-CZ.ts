@@ -151,6 +151,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Zaškrtnuto',
   [C.CHECKBOX_UNCHECKED]: 'Nezaškrtnuto',
 
+  [C.DIALOG_LABEL]: 'Dialogové okno',
+  [C.DIALOG_ALERT_TITLE]: 'Oznámení',
+  [C.DIALOG_CONFIRM_TITLE]: 'Potvrzení',
   [C.LOADING_TITLE]: 'Načítání...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Zavřít',
 
@@ -256,6 +259,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Vybrat možnosti',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Hledat možnosti',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Hledat...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nebyly nalezeny žádné výsledky',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentář k [column], [row]',
 };
 

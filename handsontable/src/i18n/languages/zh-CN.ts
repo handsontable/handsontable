@@ -148,6 +148,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: '已勾选',
   [C.CHECKBOX_UNCHECKED]: '未勾选',
 
+  [C.DIALOG_LABEL]: '对话框',
+  [C.DIALOG_ALERT_TITLE]: '提示',
+  [C.DIALOG_CONFIRM_TITLE]: '请确认',
   [C.LOADING_TITLE]: '加载中...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: '关闭',
 
@@ -248,6 +251,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: '选择选项',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '搜索选项',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '搜索...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: '未找到结果',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]，[row] 的批注',
 };
 

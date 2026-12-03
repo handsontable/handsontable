@@ -9,7 +9,10 @@ let announcementCount = 0;
  * The pending write of each live region. A later announcement cancels it, so the region never
  * shows an earlier message after a newer one was announced.
  */
-const pendingWrites = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+const pendingWrites = new WeakMap<
+  HTMLElement,
+  { timeout: ReturnType<typeof setTimeout>; handle: AnnouncementHandle }
+>();
 /**
  * The text each live region was last given. VoiceOver says nothing when a region gets the text it read last,
  * even when the region was cleared in between, so a message announced twice in a row (a value rejected twice)
@@ -26,6 +29,12 @@ const REPEAT_MARK = '\u00A0';
  * speech, `polite` waits for the screen reader to finish.
  */
 export type AnnouncementPoliteness = 'assertive' | 'polite';
+
+/**
+ * Identifies one call of `announce()`, so its caller can cancel the write while it is still pending
+ * (`cancelAnnouncement()`) without touching a message another feature announced since.
+ */
+export type AnnouncementHandle = Readonly<{ politeness: AnnouncementPoliteness }>;
 
 /**
  * Creates a visually hidden live region.
@@ -124,12 +133,17 @@ export function uninstall(rootPortalElement?: HTMLElement) {
  * @param {string} message The message to announce.
  * @param {AnnouncementPoliteness} [politeness='assertive'] `polite` waits for the screen reader to
  * finish what it is reading, which suits a confirmation of an action the user just took.
+ * @returns {AnnouncementHandle | null} A handle for `cancelAnnouncement()`, or `null` when no live region
+ * is installed.
  */
-export function announce(message: string, politeness: AnnouncementPoliteness = 'assertive') {
+export function announce(
+  message: string,
+  politeness: AnnouncementPoliteness = 'assertive',
+): AnnouncementHandle | null {
   const liveRegion = politeness === 'polite' ? politeAnnouncerElement : announcerElement;
 
   if (!liveRegion) {
-    return;
+    return null;
   }
 
   announcementCount += 1;
@@ -137,18 +151,48 @@ export function announce(message: string, politeness: AnnouncementPoliteness = '
   // The value needs to be cleared first to ensure that screen readers announce the new message.
   liveRegion.textContent = '';
 
-  clearTimeout(pendingWrites.get(liveRegion));
+  clearTimeout(pendingWrites.get(liveRegion)?.timeout);
 
-  pendingWrites.set(liveRegion, setTimeout(() => {
+  const handle: AnnouncementHandle = Object.freeze({ politeness });
+
+  pendingWrites.set(liveRegion, {
+    handle,
+    timeout: setTimeout(() => {
+      pendingWrites.delete(liveRegion);
+
+      if (liveRegion === announcerElement || liveRegion === politeAnnouncerElement) {
+        const text = writtenTexts.get(liveRegion) === message ? `${message}${REPEAT_MARK}` : message;
+
+        liveRegion.textContent = text;
+        writtenTexts.set(liveRegion, text);
+      }
+    }, 100),
+  });
+
+  return handle;
+}
+
+/**
+ * Cancels the write of an announcement that is still pending, for a feature whose message no longer
+ * holds (the surface it describes closed within the 100 ms). It does nothing once the message was
+ * written, or when a newer announcement already replaced it, so it never silences another feature. It
+ * does not count as an announcement (`getAnnouncementCount()`), so a feature that announces late does
+ * not stand aside because of it.
+ *
+ * @param {AnnouncementHandle | null} handle What `announce()` returned.
+ */
+export function cancelAnnouncement(handle: AnnouncementHandle | null) {
+  if (!handle) {
+    return;
+  }
+
+  const liveRegion = handle.politeness === 'polite' ? politeAnnouncerElement : announcerElement;
+  const pending = liveRegion ? pendingWrites.get(liveRegion) : undefined;
+
+  if (liveRegion && pending?.handle === handle) {
+    clearTimeout(pending.timeout);
     pendingWrites.delete(liveRegion);
-
-    if (liveRegion === announcerElement || liveRegion === politeAnnouncerElement) {
-      const text = writtenTexts.get(liveRegion) === message ? `${message}${REPEAT_MARK}` : message;
-
-      liveRegion.textContent = text;
-      writtenTexts.set(liveRegion, text);
-    }
-  }, 100));
+  }
 }
 
 /**

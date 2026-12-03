@@ -149,6 +149,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'محدد',
   [C.CHECKBOX_UNCHECKED]: 'غير محدد',
 
+  [C.DIALOG_LABEL]: 'مربع حوار',
+  [C.DIALOG_ALERT_TITLE]: 'تنبيه',
+  [C.DIALOG_CONFIRM_TITLE]: 'تأكيد',
   [C.LOADING_TITLE]: 'جاري التحميل...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'إغلاق',
 
@@ -254,6 +257,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'اختر الخيارات',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'البحث في الخيارات',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'البحث...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'لم يتم العثور على نتائج',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'تعليق على [column]، [row]',
 };
 

@@ -149,6 +149,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'چک شده',
   [C.CHECKBOX_UNCHECKED]: 'چک نشده',
 
+  [C.DIALOG_LABEL]: 'کادر گفتگو',
+  [C.DIALOG_ALERT_TITLE]: 'اعلان',
+  [C.DIALOG_CONFIRM_TITLE]: 'درخواست تایید',
   [C.LOADING_TITLE]: 'در حال بارگذاری...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'بستن',
 
@@ -252,6 +255,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'انتخاب گزینه‌ها',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'جستجوی گزینه‌ها',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'جستجو...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'هیچ نتیجه‌ای یافت نشد',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'کامنت [column]، [row]',
 };
 
