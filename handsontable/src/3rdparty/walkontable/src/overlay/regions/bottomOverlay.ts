@@ -17,7 +17,7 @@ import {
   CLONE_BOTTOM,
 } from '../constants';
 import { throwWithCause } from '../../../../../helpers/errors';
-import { setSpreaderOffset } from '../spreaderOffset';
+import { setSpreaderInsetMode, setSpreaderOffset } from '../spreaderOffset';
 
 /**
  * @class BottomOverlay
@@ -416,6 +416,8 @@ export class BottomOverlay extends Overlay {
     // During a native scrollbar drag the sticky-scroll strategy positions the spreader itself;
     // the offset is only recorded then, and the transform returns on release.
     const suspended = this.deps.getWtOverlays().isStickyScrollActive();
+
+    setSpreaderInsetMode(this.spreader, this.deps.getWtTable().getHeldRowsHeight() > 0, suspended);
 
     if (typeof rowsRenderCalculator?.startPosition === 'number') {
       setSpreaderOffset(

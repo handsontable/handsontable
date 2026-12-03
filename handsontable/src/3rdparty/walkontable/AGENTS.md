@@ -2810,6 +2810,25 @@ Rules:
 - **Paint skipping is a pure function.** `isRowPaintSkipped(table, visibleRowIndex)` reads the kept-rows
   window `#holdRows` writes; `CellsRenderer` and `RowHeadersRenderer` must both ask it for the same row.
 
+While a table holds husks, its spreader offset is written as the `top`/`left` insets, not as a transform
+(`setSpreaderInsetMode` in `overlay/spreaderOffset.ts`, called by the top, bottom and inline-start overlays
+before they write the offset). Chromium paints the whole subtree of a transform that is not composited with
+no cull rectangle (`Paint` events with a 16,777,215px clip), so with a hold that started below row 0 each band
+step painted every husk cell of the row header clone: 15.2 ms of paint against 4.3 ms for a hold from row 0, at
+5,000 husks. With the insets a band step costs the same from any start (task median 26.0 to 16.6 ms at 5,000
+husks, 40,000 by 10, minified bundle, headless Chromium, 10-row band steps). The offset does not change
+during a hold, so the inset moves no layout on a band step; a horizontal scroll during a hold does move the
+`left` inset and is reported as a layout shift. `getSpreaderOffset()` answers zero in that mode, as it does
+for a lifted transform. Not checked: a native scrollbar drag (the sticky-scroll strategy) that starts during a
+hold reads its start offset from `getSpreaderOffset()`. Do not put `contain: paint` on the spreader or the
+hider to get the same result: both are `width: 0` in some tables, so the rows and the clones are clipped away
+(the cost drops because nothing is painted). What is left grows with the layout objects below the two
+holders: one per master husk and five per clone husk (the row, the `th`, `.relative`, `.rowHeader`, the text).
+Measured with `display: none` probes at 5,000 husks: about 0.6 ms per 1,000 master husks, 0.56 ms per 1,000
+empty clone rows and 1.2 ms per 1,000 clone header cells. `table-layout: fixed`, `contain` on the cells, rows,
+table or holders, and `content-visibility` did not lower it (`content-visibility: auto` doubled it). The
+engine's own writes and forced layouts are not the cost: the same DOM writes made by hand cost the same.
+
 Known limits: layout and paint of a band step, and of any change of a cell's content (`setDataAtCell` forces a
 layout in `markOversizedRows`), still grow with the row count of the two tables that hold husks, about 3 ms
 per 1,000 husks per band step: a table section lays out and pre-paints all its rows when

@@ -18,7 +18,7 @@ import {
   axisScrollbarClearance,
 } from '../scrollbarClearance';
 import { throwWithCause } from '../../../../../helpers/errors';
-import { setSpreaderOffset } from '../spreaderOffset';
+import { setSpreaderInsetMode, setSpreaderOffset } from '../spreaderOffset';
 
 /**
  * @class InlineStartOverlay
@@ -340,11 +340,14 @@ export class InlineStartOverlay extends Overlay {
       ? rowsRenderCalculator.startPosition : 0;
 
     // The clone is suspended only while the strategy positions the clones itself (element mode).
+    const suspended = this.deps.getWtOverlays().isStickyScrollOwningClones();
+
+    setSpreaderInsetMode(this.clone.wtTable.spreader, this.clone.wtTable.getHeldRowsHeight() > 0, suspended);
     setSpreaderOffset(
       this.clone.wtTable.spreader,
       'y',
       start - this.clone.wtTable.getHeldLeadingHeight(),
-      this.deps.getWtOverlays().isStickyScrollOwningClones(),
+      suspended,
     );
   }
 
