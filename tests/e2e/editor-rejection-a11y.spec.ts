@@ -1,0 +1,291 @@
+import { test, expect } from '../fixtures/test';
+import { EditorRejectionPage, COLUMN } from '../fixtures/pages/EditorRejectionPage';
+import {
+  assertiveAnnouncements,
+  recordAnnouncements,
+  settleAnnouncements,
+} from '../fixtures/announcements';
+
+/**
+ * A value the validator rejects under `allowInvalid: false` keeps the editor open. The user is told why:
+ * the field carries `aria-invalid="true"` while the rejection stands, and the rejection is announced
+ * through the assertive live region. A custom editor names its field through `getInvalidStateElement()`;
+ * one that names none still gets the announcement. Nothing changes with `ariaTags: false`.
+ *
+ * Fixture data: the text and custom columns hold two-character values (`ab`, `cd`, `ef`) and accept fewer
+ * than three characters. Due holds dates, Status `Open` or `Closed`, the two multiselect columns one pick each
+ * (`Red` in row 0) and accept no more, and Qty a number.
+ */
+const REJECTED = 'Invalid value. Correct it, or press Escape to cancel.';
+
+test.describe('A value the validator rejects', () => {
+  let grid: EditorRejectionPage;
+
+  test.beforeEach(async({ page, theme, bundle }) => {
+    grid = new EditorRejectionPage(page, theme, bundle);
+    await grid.goto();
+  });
+
+  test('text editor: marks the field invalid and announces it, edited from the keyboard', async({ page }) => {
+    await grid.selectCell(0, COLUMN.text);
+    await page.keyboard.press('Enter');
+    await expect(grid.textField()).toBeFocused();
+    await expect(grid.textField()).not.toHaveAttribute('aria-invalid');
+
+    await page.keyboard.press('End');
+    await page.keyboard.type('c');
+    await page.keyboard.press('Enter');
+
+    await expect(grid.assertiveAnnouncer()).toHaveText(REJECTED);
+    await expect(grid.textField()).toHaveAttribute('aria-invalid', 'true');
+    await expect(grid.textField()).toBeFocused();
+    expect(await grid.isEditorOpened()).toBe(true);
+    expect(await grid.sourceAt(0, COLUMN.text)).toBe('ab');
+
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('x');
+    await page.keyboard.press('Enter');
+
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    expect(await grid.sourceAt(0, COLUMN.text)).toBe('x');
+    await expect(grid.textField()).not.toHaveAttribute('aria-invalid');
+  });
+
+  test('date editor: a cleared required date marks the field invalid and announces it', async({ page }) => {
+    await grid.selectCell(0, COLUMN.date);
+    await page.keyboard.press('Enter');
+    await expect(grid.dateField()).toBeFocused();
+
+    await grid.dateField().fill('');
+    await page.keyboard.press('Enter');
+
+    await expect(grid.assertiveAnnouncer()).toHaveText(REJECTED);
+    await expect(grid.dateField()).toHaveAttribute('aria-invalid', 'true');
+    expect(await grid.isEditorOpened()).toBe(true);
+    expect(await grid.sourceAt(0, COLUMN.date)).toBe('2024-06-10');
+
+    await page.keyboard.press('Escape');
+
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    await expect(grid.dateField()).not.toHaveAttribute('aria-invalid');
+  });
+
+  test('select editor: a rejected option marks the select invalid and announces it', async({ page }) => {
+    await grid.selectCell(0, COLUMN.select);
+    await page.keyboard.press('Enter');
+    await expect(grid.selectField()).toBeFocused();
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.selectField()).toHaveValue('Archived');
+    await page.keyboard.press('Enter');
+
+    await expect(grid.assertiveAnnouncer()).toHaveText(REJECTED);
+    await expect(grid.selectField()).toHaveAttribute('aria-invalid', 'true');
+    // The select still shows the rejected option, so the mark describes what the user sees.
+    await expect(grid.selectField()).toHaveValue('Archived');
+    expect(await grid.sourceAt(0, COLUMN.select)).toBe('Open');
+
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Enter');
+
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    expect(await grid.sourceAt(0, COLUMN.select)).toBe('Closed');
+    await expect(grid.selectField()).not.toHaveAttribute('aria-invalid');
+  });
+
+  test('Escape clears the state, and the next cell opens without it', async({ page }) => {
+    await grid.selectCell(0, COLUMN.text);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('End');
+    await page.keyboard.type('c');
+    await page.keyboard.press('Enter');
+    await expect(grid.textField()).toHaveAttribute('aria-invalid', 'true');
+
+    await page.keyboard.press('Escape');
+
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    await expect(grid.textField()).not.toHaveAttribute('aria-invalid');
+    expect(await grid.sourceAt(0, COLUMN.text)).toBe('ab');
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(grid.textField()).toBeFocused();
+    await expect(grid.textField()).toHaveValue('cd');
+    await expect(grid.textField()).not.toHaveAttribute('aria-invalid');
+  });
+
+  test('custom editor: the element getInvalidStateElement() names is marked', async({ page }) => {
+    const field = grid.customField('named');
+
+    await grid.selectCell(0, COLUMN.customNamed);
+    await page.keyboard.press('Enter');
+    await expect(field).toBeFocused();
+
+    await field.fill('abc');
+    await page.keyboard.press('Enter');
+
+    await expect(grid.assertiveAnnouncer()).toHaveText(REJECTED);
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+
+    await field.fill('x');
+    await page.keyboard.press('Enter');
+
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    expect(await grid.sourceAt(0, COLUMN.customNamed)).toBe('x');
+    await expect(field).not.toHaveAttribute('aria-invalid');
+  });
+
+  test('custom editor that names no element: the rejection is still announced', async({ page }) => {
+    const field = grid.customField('unnamed');
+
+    await grid.selectCell(0, COLUMN.customUnnamed);
+    await page.keyboard.press('Enter');
+    await expect(field).toBeFocused();
+
+    await field.fill('abc');
+    await page.keyboard.press('Enter');
+
+    await expect(grid.assertiveAnnouncer()).toHaveText(REJECTED);
+    await expect(field).not.toHaveAttribute('aria-invalid');
+    expect(await grid.isEditorOpened()).toBe(true);
+  });
+
+  test('custom editor: an application\'s aria-invalid="false" is replaced, then put back', async({ page }) => {
+    const field = grid.customField('own');
+
+    await grid.selectCell(0, COLUMN.customOwnState);
+    await page.keyboard.press('Enter');
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAttribute('aria-invalid', 'false');
+
+    await field.fill('abc');
+    await page.keyboard.press('Enter');
+
+    await expect(grid.assertiveAnnouncer()).toHaveText(REJECTED);
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+
+    await field.fill('x');
+    await page.keyboard.press('Enter');
+
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    await expect(field).toHaveAttribute('aria-invalid', 'false');
+  });
+
+  test('numeric editor: a value that is not a number marks the field invalid and announces it', async({ page }) => {
+    await grid.selectCell(0, COLUMN.numeric);
+    await page.keyboard.press('Enter');
+    await expect(grid.textField()).toBeFocused();
+
+    await grid.textField().fill('abc');
+    await page.keyboard.press('Enter');
+
+    await expect(grid.assertiveAnnouncer()).toHaveText(REJECTED);
+    await expect(grid.textField()).toHaveAttribute('aria-invalid', 'true');
+    expect(await grid.isEditorOpened()).toBe(true);
+    expect(await grid.sourceAt(0, COLUMN.numeric)).toBe(1);
+  });
+
+  test('multiselect editor: marks the search input, announces, and keeps the picks', async({ page }) => {
+    await grid.selectCell(0, COLUMN.multiselect);
+    await page.keyboard.press('Enter');
+    await expect(grid.multiselectSearch()).toBeFocused();
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Green')).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(grid.multiselectOption('Green')).toBeChecked();
+    await page.keyboard.press('Enter');
+
+    await expect(grid.assertiveAnnouncer()).toHaveText(REJECTED);
+    await expect(grid.multiselectSearch()).toHaveAttribute('aria-invalid', 'true');
+    await expect(grid.multiselectSearch()).toBeFocused();
+    // The list still shows what was rejected, so the mark describes what the user sees.
+    await expect(grid.multiselectOption('Green')).toBeChecked();
+    expect(await grid.editorValue()).toEqual(['Red', 'Green']);
+    expect(await grid.sourceAt(0, COLUMN.multiselect)).toEqual(['Red']);
+
+    await page.keyboard.press('Escape');
+
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    await expect(grid.multiselectSearch()).not.toHaveAttribute('aria-invalid');
+    expect(await grid.sourceAt(0, COLUMN.multiselect)).toEqual(['Red']);
+  });
+
+  test('multiselect editor without the search input: the rejection is announced, nothing is marked', async({
+    page,
+  }) => {
+    await grid.selectCell(0, COLUMN.multiselectNoSearch);
+    await page.keyboard.press('Enter');
+    await expect(grid.multiselectOption('Red')).toBeFocused();
+
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Green')).toBeFocused();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
+
+    await expect(grid.assertiveAnnouncer()).toHaveText(REJECTED);
+    expect(await grid.isEditorOpened()).toBe(true);
+    await expect(grid.multiselectInvalidElements()).toHaveCount(0);
+    await expect(grid.multiselectOption('Green')).toBeChecked();
+  });
+});
+
+test.describe('Announcements of a rejected value, counted', () => {
+  test('one announcement per rejected confirm, and another for the next one', async({ page, theme, bundle }) => {
+    const grid = new EditorRejectionPage(page, theme, bundle);
+
+    await recordAnnouncements(page);
+    await grid.goto();
+    await grid.selectCell(0, COLUMN.text);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('End');
+    await page.keyboard.type('c');
+
+    await page.keyboard.press('Enter');
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([REJECTED]);
+
+    await page.keyboard.press('Enter');
+    await settleAnnouncements(page);
+    // The repeat carries a trailing no-break space: VoiceOver says nothing for the text it read last.
+    expect(await assertiveAnnouncements(page)).toEqual([REJECTED, `${REJECTED}\u00A0`]);
+    await expect(grid.textField()).toHaveAttribute('aria-invalid', 'true');
+  });
+});
+
+test.describe('A value the validator rejects, with ariaTags off', () => {
+  test('keeps the editor open, and writes and announces nothing', async({ page, theme, bundle }) => {
+    const grid = new EditorRejectionPage(page, theme, bundle);
+
+    await recordAnnouncements(page);
+    await grid.goto({ aria: 'off' });
+    await expect(grid.assertiveAnnouncer()).toHaveCount(1);
+
+    // A click, not a selection through the API: with ariaTags off, the editor opened after an API selection stays
+    // on the grid's shortcuts, so its Enter would not confirm and the test would pass without a rejection.
+    await grid.cell(0, COLUMN.text).click();
+    await page.keyboard.press('Enter');
+    await expect(grid.textField()).toBeFocused();
+    await page.keyboard.press('End');
+    await page.keyboard.type('c');
+    await expect(grid.textField()).toHaveValue('abc');
+
+    const answersBefore = await grid.validatedCount();
+
+    await page.keyboard.press('Enter');
+    // The clock is fake: run it, so the validator answers.
+    await settleAnnouncements(page);
+
+    // The positive control: the validator answered, and the editor stayed open on the stored value.
+    await expect.poll(() => grid.validatedCount()).toBeGreaterThan(answersBefore);
+    expect(await grid.isEditorOpened()).toBe(true);
+    expect(await grid.sourceAt(0, COLUMN.text)).toBe('ab');
+
+    // Past the announcer's delay after the answer, so a late write would be in the log.
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([]);
+    await expect(grid.textField()).not.toHaveAttribute('aria-invalid');
+  });
+});

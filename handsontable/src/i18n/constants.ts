@@ -284,6 +284,7 @@ export const EDITOR_INPUT_LABEL = `${EDITOR_NAMESPACE}labels.cellInput`;
 export const EDITOR_INPUT_LABEL_ROW_HEADER = `${EDITOR_NAMESPACE}labels.cellInputWithRowHeader`;
 export const EDITOR_CHOICE_AVAILABLE = `${EDITOR_NAMESPACE}announcement.choiceAvailable`;
 export const EDITOR_CHOICES_AVAILABLE = `${EDITOR_NAMESPACE}announcement.choicesAvailable`;
+export const EDITOR_VALUE_REJECTED = `${EDITOR_NAMESPACE}announcement.valueRejected`;
 export const EDITOR_MULTISELECT_LIST_LABEL = `${EDITOR_NAMESPACE}labels.multiSelectList`;
 export const EDITOR_MULTISELECT_SEARCH_LABEL = `${EDITOR_NAMESPACE}labels.multiSelectSearch`;
 export const EDITOR_MULTISELECT_SEARCH_PLACEHOLDER = `${EDITOR_NAMESPACE}placeholders.multiSelectSearch`;

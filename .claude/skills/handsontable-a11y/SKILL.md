@@ -87,7 +87,9 @@ moves focus" is a decision; a missing line is not.
   within those 100 ms keeps the handle `announce()` returns and passes it to `cancelAnnouncement()` on
   close, or the message describes a surface that is gone (the multiselect editor's search does). The
   cancel drops only that write: a newer message stays, and the count `getAnnouncementCount()` reads
-  does not change. Row selection announces
+  does not change. A message equal to the one the region was given last is written with a trailing
+  no-break space, because VoiceOver says nothing for the text it read last, even after the region was
+  cleared. Row selection announces
   assertively today: a known gap, not the model to copy.
 - **Core announces every user selection politely** (`src/core/selectionAnnouncer/`): a range, whole
   columns or rows, all cells, or a Ctrl/Cmd-added layer, 200 ms after the last key press or the

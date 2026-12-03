@@ -151,9 +151,13 @@ export class MultiSelectEditor extends BaseEditor {
     value: unknown,
     cellProperties: CellProperties
   ): void {
+    // Prepared again while open (a rejected value reselects its cell, or the cell moved while the validator
+    // ran): the picks the user made stay, like the text the other editors hold.
+    const heldValues = this.isOpened() ? this.#selectedItems.getItemsArray() : null;
+
     super.prepare(row, col, prop, td, value, cellProperties);
 
-    const parsedValue = parseStringifiedValue(value);
+    const parsedValue = heldValues ?? parseStringifiedValue(value);
     const valuesArray: unknown[] = Array.isArray(parsedValue) ? parsedValue : [parsedValue];
     const valuesIntersection = getValuesIntersection(valuesArray, this.#getSource());
 
@@ -363,6 +367,22 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
+   * Returns the search input, which is marked invalid while the validator rejects the value. Without the
+   * search input the focus sits on one option's checkbox, while the rejection is about the whole set of picks,
+   * so nothing is marked and the rejection is only announced.
+   *
+   * @returns {HTMLElement|null}
+   */
+  getInvalidStateElement(): HTMLElement | null {
+    // Before the first `prepare()` there is no edited cell, so there is no field to mark either.
+    if (this.cellProperties === undefined || this.#getEditorSetting('searchInput') === false) {
+      return null;
+    }
+
+    return this.getInputElement();
+  }
+
+  /**
    * Returns the underlying search input element from the dropdown's input controller.
    */
   getInputElement(): HTMLInputElement {
@@ -539,7 +559,17 @@ export class MultiSelectEditor extends BaseEditor {
     const noResultsAppeared = showsNoResults && !showedNoResults;
 
     this.dropdownController!.updateDimensions(this.#getAvailableSpace(), !noResultsAppeared);
+    const wasOpened = this.isOpened();
+
     this.refreshDimensions(noResultsAppeared);
+
+    // A cell that is no longer rendered closes the editor above, and its result describes a closed list.
+    // The character that opens the editor is filtered before the editor counts as open, so only a close
+    // made here silences the announcement.
+    if (wasOpened && !this.isOpened()) {
+      return;
+    }
+
     this.#announceFilteredList(previousItemTexts, itemTexts, showedNoResults, showsNoResults);
   }
 

@@ -251,6 +251,7 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column]، [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: '[count] گزینه موجود است: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] گزینه موجود است. اولی: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'مقدار نامعتبر است. آن را اصلاح کنید، یا برای لغو، کلید Escape را فشار دهید.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'انتخاب گزینه‌ها',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'جستجوی گزینه‌ها',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'جستجو...',
