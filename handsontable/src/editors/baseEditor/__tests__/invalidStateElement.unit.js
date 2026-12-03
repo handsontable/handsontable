@@ -159,10 +159,43 @@ describe('BaseEditor#getInvalidStateElement', () => {
     editor.beginEditing();
     markOnFocus.length = 0;
     editor.setValue('abc');
+    editor.TEXTAREA.blur();
     editor.finishEditing();
     await flush();
 
     expect(markOnFocus).toEqual(['true']);
+  });
+
+  it('leaves the field and its caret alone when the field keeps the focus', async() => {
+    core = createHot(container, {
+      data: [['ab']],
+      columns: [{ validator: shortValue, allowInvalid: false }],
+    });
+
+    core.selectCell(0, 0);
+
+    const editor = core.getActiveEditor();
+
+    editor.beginEditing();
+    editor.setValue('abcd');
+    editor.TEXTAREA.focus();
+    editor.TEXTAREA.setSelectionRange(1, 1);
+
+    const focus = jest.spyOn(editor, 'focus');
+    const labelWrites = [];
+    const observer = new MutationObserver(records => labelWrites.push(...records));
+
+    observer.observe(editor.TEXTAREA, { attributes: true, attributeFilter: ['aria-label'] });
+    editor.finishEditing();
+    await flush();
+    labelWrites.push(...observer.takeRecords());
+    observer.disconnect();
+
+    expect(editor.isOpened()).toBe(true);
+    expect(editor.TEXTAREA.getAttribute('aria-invalid')).toBe('true');
+    expect(focus).not.toHaveBeenCalled();
+    expect(editor.TEXTAREA.selectionStart).toBe(1);
+    expect(labelWrites.length).toBe(0);
   });
 
   it('clears the mark when the edited cell scrolls out of the rendered rows', async() => {

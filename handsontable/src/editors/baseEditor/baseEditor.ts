@@ -18,6 +18,7 @@ import {
   outerHeight,
   setAttribute,
   removeAttribute,
+  getDeepActiveElement,
 } from '../../helpers/dom/element';
 import { announce } from '../../utils/a11yAnnouncer';
 import { EDITOR_VALUE_REJECTED } from '../../i18n/constants';
@@ -1216,7 +1217,14 @@ export class BaseEditor {
 
       this.hot.selectCell(row, col);
       this.#markRejected();
-      this.focus();
+
+      // The field the user typed in usually keeps the focus. Focusing it again moves the caret, and VoiceOver
+      // answers that by reading the field's value, which cuts off the announcement above.
+      const field = this.getInvalidStateElement();
+
+      if (field === null || getDeepActiveElement(this.hot.rootDocument) !== field) {
+        this.focus();
+      }
       this.state = EDITOR_STATE.EDITING;
       this._fireCallbacks(false);
 
