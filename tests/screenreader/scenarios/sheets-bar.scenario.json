@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "sheets-bar",
   "group": "status",
-  "surface": "The sheets bar: its buttons, the tab strip, a switch to another sheet and its announcement, the sheet menu, and a rename.",
+  "surface": "The sheets bar: its buttons, the tab strip, a switch to another sheet and its announcement, the sheet menu, a rename, and a rename refused because the name is taken.",
   "page": "sheets-bar",
   "start": "page",
   "criteria": ["2.1.1", "2.4.3", "4.1.2", "4.1.3"],
@@ -61,6 +61,30 @@
       "action": {"press": "Enter"},
       "expect": [["budget"]],
       "note": "Enter commits the name and puts the focus back on the tab, now `Budget`. The plugin announces only a rejected or unchanged name."
+    },
+    {
+      "id": "enter-sheet-menu-again",
+      "action": {"press": "Enter"},
+      "expect": [["rename"]],
+      "note": "The sheet menu again, to try a name another sheet holds."
+    },
+    {
+      "id": "enter-rename-again",
+      "action": {"press": "Enter"},
+      "expect": [["budget"]],
+      "note": "The rename field, holding `Budget` selected."
+    },
+    {
+      "id": "type-taken-name",
+      "action": {"type": "Alpha"},
+      "expect": [],
+      "note": "`Alpha` is the name of the first sheet. Nothing is required: a reader may echo the keys."
+    },
+    {
+      "id": "enter-refused-rename",
+      "action": {"press": "Enter"},
+      "expect": [["budget"], ["already in use"]],
+      "note": "Enter refuses the taken name: the tab keeps `Budget`, the focus returns to it, and the plugin announces `Sheet name not changed: Alpha is already in use` in the polite region, so a reader says it after the tab's name instead of cutting the name off."
     },
     {
       "id": "shift-tab-all-sheets",
