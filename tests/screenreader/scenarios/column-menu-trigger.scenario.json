@@ -25,14 +25,14 @@
       "id": "close-menu",
       "action": {"press": "Escape"},
       "after": {"hidden": ".htDropdownMenu .ht_master .htCore tbody td"},
-      "expect": [["age"]],
-      "note": "Escape closes the menu, and the focus returns to the highlighted cell. On a grid with navigableHeaders the highlight stays on the header row nearest the data, so that is the Age header."
+      "expect": [["age"], ["submenu", "sub menu", "has popup", "menu pop up", "popup"]],
+      "note": "Escape closes the menu, and the focus returns to the highlighted cell. On a grid with navigableHeaders the highlight stays on the header row nearest the data, so that is the Age header. Required: the label and that the header opens a menu, as on `up-to-header`. Both VoiceOver lanes say nothing on `up-to-header`, so this is the step where every lane says the popup state."
     },
     {
       "id": "read-previous-header",
       "action": {"read": "previous"},
       "expect": [["name"]],
-      "note": "The reader's own cursor moves back along the header row to the Name header."
+      "note": "The reader's own cursor moves back along the header row to the Name header. Finding: NVDA with Firefox does not walk the header row after Escape. This read lands on the last data cell, and the next read says the whole header row as one line. The cause is not checked; NVDA with Chromium walks the headers."
     },
     {
       "id": "read-next-header",
@@ -44,7 +44,7 @@
       "id": "read-next-past-button",
       "action": {"read": "next"},
       "expect": [["city"]],
-      "note": "The next read lands on the City header: the hidden button inside the Age header is never an item of its own. A read that stops on an unnamed button or says `button` here means the button reached the tree."
+      "note": "The next read lands on the City header: the hidden button inside the Age header is never an item of its own. A read that stops on an unnamed button or says `button` here means the button reached the tree. Finding: NVDA with Firefox says nothing here, with its cursor off the header row (see `read-previous-header`)."
     },
     {
       "id": "read-previous-back",
@@ -56,7 +56,7 @@
       "id": "activate-header",
       "action": {"activate": true},
       "expect": [["insert column left"], ["menu"]],
-      "note": "The reader's activate gesture on the Age header (NVDA's Enter in browse mode, VoiceOver's VO-Space). The header says it opens a menu, so activating it should open the column menu. Finding: the menu opens only on a click whose target is inside the hidden button (`DropdownMenu#onTableClick` looks for `.changeType` from the event target), and a reader's activation targets the header cell, so the code gives no menu here; a reader then says the header or nothing. This step has no `after`, so the run goes on whatever the activation does."
+      "note": "The reader's activate gesture on the Age header (NVDA's Enter in browse mode, VoiceOver's VO-Space). The header says it opens a menu, so activating it should open the column menu. Finding: the menu opens only on a click whose target is inside the hidden button (`DropdownMenu#onTableClick` looks for `.changeType` from the event target), and a reader's activation targets the header cell, so the code gives no menu here; a reader then says the header or nothing. This step has no `after`, so the run goes on whatever the activation does. Finding: NVDA with Firefox activates the first cell of row 1, not the Age header, so that lane does not check the header activation."
     }
   ]
 }

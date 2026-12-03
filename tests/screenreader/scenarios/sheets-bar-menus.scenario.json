@@ -12,7 +12,7 @@
       "id": "tab-add-sheet",
       "action": {"press": "Tab"},
       "expect": [["add sheet"]],
-      "note": "Tab leaves the grid for the bar's first control, the add sheet button, as in the sheets-bar scenario."
+      "note": "Tab leaves the grid for the bar's first control, the add sheet button, as in the sheets-bar scenario. VoiceOver with Chromium and with WebKit say nothing on this first key, as in the sheets-bar scenario."
     },
     {
       "id": "tab-all-sheets",
@@ -23,8 +23,8 @@
     {
       "id": "open-all-sheets",
       "action": {"press": "Enter"},
-      "expect": [["alpha"], ["checked", "selected"]],
-      "note": "Enter opens the all sheets menu, named `All sheets`, with its first item highlighted: Alpha, the active sheet. Each item is a `menuitemradio` named by its sheet, and the active one carries `aria-checked=\"true\"`. Required: the sheet's name and its checked state. The state group would also pass on `not checked`, which no reader should say for this item."
+      "expect": [["alpha"], ["item checked", "alpha checked"]],
+      "note": "Enter opens the all sheets menu, named `All sheets`, with its first item highlighted: Alpha, the active sheet. Each item is a `menuitemradio` named by its sheet, and the active one carries `aria-checked=\"true\"`. Required: the sheet's name and its checked state. NVDA says `item checked` and VoiceOver says `alpha checked`, so a `not checked` reading fails the group."
     },
     {
       "id": "down-beta",
