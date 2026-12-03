@@ -254,8 +254,10 @@ function updatesGoldens(testInfo: TestInfo): boolean {
  * @param page The page.
  * @param root The grid's root container selector.
  * @param action The action. A reader primitive (`read`, `activate`) never reaches here.
+ * @returns What a `call` returned (a JSON value: the page state a fixture's probe reads), `undefined`
+ * for every other action and for a call that returned nothing.
  */
-async function runAction(page: Page, root: string, action: ScenarioAction | SetupAction): Promise<void> {
+async function runAction(page: Page, root: string, action: ScenarioAction | SetupAction): Promise<unknown> {
   if ('press' in action) {
     await page.keyboard.press(action.press);
   } else if ('type' in action) {
@@ -323,15 +325,15 @@ async function runAction(page: Page, root: string, action: ScenarioAction | Setu
       const target = (window as unknown as Record<string, unknown>)[fn];
 
       if (typeof target !== 'function') {
-        return false;
+        return { called: false, returned: undefined };
       }
 
-      await target(...values);
-
-      return true;
+      return { called: true, returned: await target(...values) };
     }, [name, args] as const);
 
-    expect(called, `window.${name}() is a function the page defines`).toBe(true);
+    expect(called.called, `window.${name}() is a function the page defines`).toBe(true);
+
+    return called.returned ?? undefined;
   } else {
     throw new Error(`The page does not run the reader primitive ${JSON.stringify(action)}.`);
   }
@@ -971,6 +973,7 @@ async function runScenario(page: Page, reader: Reader, scenario: Scenario, testI
       const stepStarted = Date.now();
       const { action } = step;
       let captured: Captured;
+      let returned: unknown;
 
       if ('read' in action) {
         captured = await reader.read(action.read);
@@ -980,7 +983,7 @@ async function runScenario(page: Page, reader: Reader, scenario: Scenario, testI
         await awaitAfter(page, step);
       } else {
         captured = await reader.capture(async() => {
-          await runAction(page, root, action);
+          returned = await runAction(page, root, action);
           await awaitAfter(page, step);
         });
       }
@@ -995,6 +998,7 @@ async function runScenario(page: Page, reader: Reader, scenario: Scenario, testI
         tokens: matchTokenGroups(normalized, step.expect, step.severity),
         durationMs: Date.now() - stepStarted,
         ...(captured.preparing.length > 0 ? { preparing: captured.preparing } : {}),
+        ...(returned !== undefined ? { returned } : {}),
       });
     }
   } catch (error) {

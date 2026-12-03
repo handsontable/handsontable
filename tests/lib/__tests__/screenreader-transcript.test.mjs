@@ -157,6 +157,18 @@ test('the log lists the steps the lane did not drive, what the reader said prepa
   assert.equal(transcriptCounts(transcript({ traversal: { passed: false, steps: [], items: [], outOfOrder: [] } })).traversalFailed, true);
 });
 
+test('the log shows what a call step returned, and no such line for a step that returned nothing', () => {
+  const log = renderTranscriptLog(transcript({
+    steps: [
+      transcript().steps[0],
+      { ...transcript().steps[1], id: 'husk-report', action: { call: ['huskReport'] }, returned: { refillCount: 2, refilledRows: [4, 5] } },
+    ],
+  }));
+
+  assert.match(log, /\[husk-report\] call huskReport\(\) \(2100 ms\)\n {2}spoken: "[^"]*"\n {2}returned: \{"refillCount":2,"refilledRows":\[4,5\]\}\n {2}tokens/);
+  assert.equal(log.match(/returned:/g).length, 1);
+});
+
 test('a traversal reads every item once and in order, and names the twice, the never and the out of order', () => {
   const step = (id, normalized) => ({ id, normalized });
   const traversal = { from: 'b', to: 'd', items: ['A1', 'B1', 'C1', '2'] };

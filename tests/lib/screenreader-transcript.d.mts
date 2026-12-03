@@ -24,6 +24,11 @@ export interface TranscriptStep {
    * outside the step's capture; absent when it said nothing.
    */
   preparing?: string[];
+  /**
+   * What a `call` step's function returned (a JSON value: the page state a fixture's probe reads);
+   * absent when it returned nothing, and on every other step.
+   */
+  returned?: unknown;
 }
 
 /**
