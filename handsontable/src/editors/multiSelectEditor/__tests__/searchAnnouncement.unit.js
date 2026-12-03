@@ -53,6 +53,15 @@ describe('MultiSelectEditor search announcement', () => {
     expect(announce).toHaveBeenCalledWith('2 choices available. First: apple', 'polite');
   });
 
+  it('announces the options the character that opens the editor leaves', () => {
+    core.getActiveEditor().finishEditing(true);
+    announce.mockClear();
+    core.getActiveEditor().beginEditing(null, new KeyboardEvent('keydown', { key: 'p', keyCode: 80 }));
+
+    expect(core.getActiveEditor().isOpened()).toBe(true);
+    expect(announce).toHaveBeenCalledWith('2 choices available. First: apple', 'polite');
+  });
+
   it('announces nothing when the search closes the editor because its cell is no longer rendered', () => {
     const editor = core.getActiveEditor();
 

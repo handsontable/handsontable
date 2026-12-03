@@ -559,10 +559,14 @@ export class MultiSelectEditor extends BaseEditor {
     const noResultsAppeared = showsNoResults && !showedNoResults;
 
     this.dropdownController!.updateDimensions(this.#getAvailableSpace(), !noResultsAppeared);
+    const wasOpened = this.isOpened();
+
     this.refreshDimensions(noResultsAppeared);
 
     // A cell that is no longer rendered closes the editor above, and its result describes a closed list.
-    if (!this.isOpened()) {
+    // The character that opens the editor is filtered before the editor counts as open, so only a close
+    // made here silences the announcement.
+    if (wasOpened && !this.isOpened()) {
       return;
     }
 
