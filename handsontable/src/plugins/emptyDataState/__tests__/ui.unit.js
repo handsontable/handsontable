@@ -48,7 +48,8 @@ describe('EmptyDataStateUI', () => {
       const button = element.querySelector('button');
 
       expect(Array.from(button.classList)).toEqual(['ht-button', 'ht-button--secondary']);
-      expect(button.getAttributeNames()).toEqual(['class']);
+      expect(button.getAttributeNames()).toEqual(['class', 'type']);
+      expect(button.getAttribute('type')).toBe('button');
       expect(element.querySelectorAll('img').length).toBe(0);
       expect(element.querySelectorAll('button').length).toBe(1);
     });

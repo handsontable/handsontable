@@ -252,6 +252,9 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: 'Pieejama izvēle: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: 'Pieejamo izvēļu skaits: [count]. Pirmā: [first]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Atlasīt opcijas',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Meklēt opcijas',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Meklēt...',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentārs: [column], [row]',
 };
 
