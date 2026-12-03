@@ -101,12 +101,6 @@ export interface HeldRowsMirror {
    * focus (its persisted row), `null` when it keeps none.
    */
   persistedRow: number | null;
-  /**
-   * The source row of the row whose cells the mirrored table keeps outside its filled band because
-   * the row holds the focus (a held row or its persisted row), `null` when it keeps none. The husk
-   * of that row keeps its row headers in the table that mirrors.
-   */
-  keptRow: number | null;
 }
 
 /**

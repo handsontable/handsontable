@@ -86,8 +86,8 @@ interface HeldRows {
    */
   pins: Map<HTMLElement, string>;
   /**
-   * The row elements that are husks. One husk of a mirroring table can keep its row headers (see
-   * `RowsRenderer#headerHusk`), so its children do not tell it from a filled row.
+   * The row elements that are husks. A husk of a mirroring table keeps its row headers, so its
+   * children do not tell it from a filled row.
    */
   husks: WeakSet<HTMLElement>;
 }
@@ -209,23 +209,6 @@ export class RowsRenderer extends BaseRenderer {
   #held: HeldRows | null = null;
 
   /**
-   * The husk of a mirroring table that keeps its row headers, `null` when none does. The mirrored
-   * table keeps the cells of the row that holds the browser focus while the band is away from it, and
-   * a reader takes the row header of those cells from this table, so the husk of that one row keeps
-   * its row headers. Every other husk is an empty row element.
-   *
-   * @type {HTMLElement | null}
-   */
-  #headerHusk: HTMLElement | null = null;
-
-  /**
-   * The source row `#headerHusk` shows.
-   *
-   * @type {number}
-   */
-  #headerHuskSourceRow = -1;
-
-  /**
    * The row that carries the first-row class since the last draw, `null` when none does.
    *
    * @type {HTMLElement | null}
@@ -334,17 +317,6 @@ export class RowsRenderer extends BaseRenderer {
    */
   getPersistedRow(): PersistedRow | null {
     return this.#persistedRow;
-  }
-
-  /**
-   * Returns the source row of the row that keeps its cells outside the rendered band because it holds
-   * the browser focus (a row of a row hold the band left, or the persisted row), `null` when no row
-   * does. A table that mirrors this one keeps the row headers of that row.
-   *
-   * @returns {number | null}
-   */
-  getRowKeptOutsideBand(): number | null {
-    return this.#keptRow !== null && this.#keptOutOfBand ? this.#keptSourceRow : null;
   }
 
   /**
@@ -558,7 +530,6 @@ export class RowsRenderer extends BaseRenderer {
 
     this.#moveHeldBand(held, nextOffset, nextEnd);
     plan.entering.forEach(range => this.#fillEnteringRows(held, range));
-    this.#emptyUnmirroredHeaderHusk(held);
     this.#trimHeldRows(held);
 
     const keepsRows = this.table.keepsFilledRows && !isEmptyRange(plan.staying);
@@ -758,63 +729,34 @@ export class RowsRenderer extends BaseRenderer {
   }
 
   /**
-   * Turns a held row into a husk: the element stays, with the height recorded for it, and its
-   * children are removed, the row headers included. The row header renderer gives the row headers
-   * back when the band comes back to the row. In a table that mirrors the master's held rows (the
-   * inline-start clone) the husk of the row whose cells the master keeps for the focus keeps its row
-   * headers: the master's own row headers are hidden, so a reader takes the header of a master cell
-   * from the clone's row at the same position. A master husk holds no cell, so the clone's husk at
-   * its position needs no row header, and each row header a husk kept was four more boxes for the
-   * browser to lay out on every band step.
+   * Turns a held row into a husk: the element stays, with the height recorded for it, and its cells
+   * are removed. In a table that mirrors the master's held rows (the inline-start clone) the husk
+   * keeps its row headers: the master's own row headers are hidden, so a reader takes the header of
+   * a master row from the clone's row at the same position, and that needs a row header for every
+   * row element of the master.
    *
    * @param {HeldRows} held The rows of the hold.
    * @param {number} index The index of the row in the held rows.
    */
   #huskRow(held: HeldRows, index: number) {
     const TR = held.rows[index];
-    const mirrored = this.table.heldRowsMirror;
+    const keptCells = this.table.heldRowsMirror === null ? 0 : this.table.rowHeadersCount;
 
     if (TR.style.height !== '') {
       held.pins.set(TR, TR.style.height);
     }
 
-    if (mirrored !== null && mirrored.keptRow === held.start + index) {
-      while (TR.childNodes.length > this.table.rowHeadersCount) {
-        TR.removeChild(TR.lastChild!);
-      }
-
-      this.#headerHusk = TR;
-      this.#headerHuskSourceRow = held.start + index;
-
-    } else {
+    if (keptCells === 0) {
       TR.textContent = '';
+    }
+
+    while (TR.childNodes.length > keptCells) {
+      TR.removeChild(TR.lastChild!);
     }
 
     held.husks.add(TR);
     TR.style.height = `${held.heights[index]}px`;
     addClass(TR, HELD_ROW_CLASSNAME);
-  }
-
-  /**
-   * Removes the row headers of the husk that kept them, once the mirrored table does not keep the
-   * cells of that row any more (the focus left the row, or the row left the mirrored table). Runs
-   * after the entering rows were filled: a row the band came back to is no husk and keeps its row
-   * header elements.
-   *
-   * @param {HeldRows} held The rows of the hold.
-   */
-  #emptyUnmirroredHeaderHusk(held: HeldRows) {
-    const headerHusk = this.#headerHusk;
-
-    if (headerHusk === null || this.table.heldRowsMirror?.keptRow === this.#headerHuskSourceRow) {
-      return;
-    }
-
-    if (held.husks.has(headerHusk)) {
-      headerHusk.textContent = '';
-    }
-
-    this.#headerHusk = null;
   }
 
   /**
@@ -993,7 +935,7 @@ export class RowsRenderer extends BaseRenderer {
 
   /**
    * Removes the row a mirroring table keeps for the mirrored table's persisted row, once the mirrored
-   * table keeps that row no more. Such a row is a husk, kept so the two tables
+   * table keeps that row no more. Such a row is a husk with its row headers, kept so the two tables
    * hold the same number of row elements in the same order; it never holds the focus.
    */
   #dropUnmirroredPersistedRow() {
@@ -1069,7 +1011,6 @@ export class RowsRenderer extends BaseRenderer {
     }
 
     this.#held = null;
-    this.#headerHusk = null;
 
     const bandEnd = held.filledEnd - held.start + 1;
     const keptIndex = this.#keptRow !== null && this.#keptOutOfBand && this.#persistedRow === null ?

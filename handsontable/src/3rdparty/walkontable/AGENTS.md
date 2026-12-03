@@ -2764,23 +2764,26 @@ Rules:
   mirror the filled band (margin rows included). The top, bottom, inline-end and corner clones hold no husks.
 - **The inline-start clone holds a row element for every row element of the master.** The master's own row
   headers are `visibility: hidden`, so the accessibility tree has no row header in a master row; the `rowheader`
-  cells are the clone's. Nothing relates the two but position: a reader takes the header of a master cell from
-  the clone row with the same ordinal. A clone that held only the band gave rows after the first husks the
-  header of a later row, and rows past the clone's row count none (VoiceOver spoke "14" for row 11 and
-  nothing from row 14 on). `mirrorMasterRowHold()` (`table/drawCycle.ts`) therefore turns the hold on in the
-  inline-start clone with the master's held rows as `TableRenderer#heldRowsMirror`: the clone husks the same
-  rows, the clone trims to the master's rows (`planHeldRowsMirrorTrim()`), not to a cap of its own, and it
-  keeps a husk as `htPersistedRow` while the master keeps a persisted row during the hold
-  (`#dropUnmirroredPersistedRow`). **A clone husk is an empty `tr`, like a master husk**: the pairing needs
-  a row element at every ordinal, and a row header only where the master row holds cells. `#huskRow`
-  removes the `th` children too, and `RowHeadersRenderer` renders them back into the same `tr` when the
-  band (margin included) comes back, on the path every entering row takes. One husk is the exception: the
-  clone row of the row whose cells the master keeps for the focus (`HeldRowsMirror#keptRow`, from
-  `RowsRenderer#getRowKeptOutsideBand()`, a held row or the persisted row) keeps its row headers
-  (`#headerHusk`), and loses them once the master keeps that row no more (`#emptyUnmirroredHeaderHusk`). A
-  husk that kept its row headers cost five layout objects in place of one, and at 5,000 husks the clone's
-  header cells were most of a band step: task median 16.6 to 9.4 ms from row 20,000 and 16.2 to 9.3 ms from
-  row 0 (40,000 by 10, minified bundle, headless Chromium, 10-row steps; develop 4.7 ms).
+  cells are the clone's. Nothing relates the two but position, and the position VoiceOver counts is the order
+  of the ROW HEADER CELLS in the clone, not the order of its row elements: the master row at ordinal `k`
+  gets the `k`-th `rowheader` cell of the clone's TBODY. A clone that held only the band gave rows after the
+  first husks the header of a later row, and rows past the clone's row count none (VoiceOver spoke "14" for
+  row 11 and nothing from row 14 on). `mirrorMasterRowHold()` (`table/drawCycle.ts`) therefore turns the hold
+  on in the inline-start clone with the master's held rows as `TableRenderer#heldRowsMirror`: the clone husks
+  the same rows, the clone trims to the master's rows (`planHeldRowsMirrorTrim()`), not to a cap of its own,
+  and it keeps a husk as `htPersistedRow` while the master keeps a persisted row during the hold
+  (`#dropUnmirroredPersistedRow`). **Every clone husk keeps its row header cells**: `#huskRow` removes only
+  the cells after `rowHeadersCount`, so the `th` elements that were in the row when it became a husk stay in
+  place, with their text and attributes, and the band that comes back finds them there. An earlier state of
+  the prototype made a clone husk an empty `tr` (a row element at every ordinal, a row header only where the
+  master row holds cells). That passed every DOM check that compared the two tables row by row and failed
+  with real readers: VoiceOver on WebKit and on Chromium spoke a row header number 2 too high for data rows
+  11 to 14 and none from row 15 on, while the state with the row headers kept was clean on all four readers.
+  Do not remove, hide or re-create the row header cells of a clone husk to save their layout cost (1.2 ms
+  per 1,000 husks per band step, below); a cheaper husk must keep the same `th` with its role and its name.
+  The headless check of this rule counts row header cells, not rows: for every master row that holds cells,
+  the row header cell at the row's ordinal among the `rowheader` cells of the clone's TBODY carries that
+  row's header text.
   `InlineStartOverlay#syncOverlayOffset` moves the clone's spreader up by the clone's leading husks. Limits:
   outside a hold the master's persisted row still has no row in the clone (as before the husks), a master
   persisted row that exists when a hold starts gets none either, and a persisted row the master drops on
@@ -2843,11 +2846,20 @@ handles, and the rows under a pressed scrollbar stand at the same offsets from t
 yet. Do not put `contain: paint` on the spreader or the
 hider to get the same result: both are `width: 0` in some tables, so the rows and the clones are clipped away
 (the cost drops because nothing is painted). What is left grows with the layout objects below the two
-holders: one per husk in each table, since a clone husk holds no row header.
+holders: one per master husk, and one row plus its row header cells per clone husk.
 Measured with `display: none` probes at 5,000 husks: about 0.6 ms per 1,000 master husks, 0.56 ms per 1,000
-empty clone rows and 1.2 ms per 1,000 clone header cells (the cost the empty clone husk removed).
+empty clone rows and 1.2 to 1.4 ms per 1,000 clone header cells. The header cells are the largest part and
+they stay: the readers need them (the row header rule above).
 `table-layout: fixed`, `contain` on the cells, rows,
-table or holders, and `content-visibility` did not lower it (`content-visibility: auto` doubled it). The
+table or holders, and `content-visibility` did not lower it (`content-visibility: auto` doubled it).
+CSS on the husk's row header (`.ht_clone_inline_start tr.htHeldRow > th`) does not make the cell cheap
+either. Step cost per 1,000 husks, from the step medians at 500 and 5,000 husks (40,000 by 10, hold from
+row 0, three runs, 2.49 ms with no change): `position: static` on the `th` 2.41, on its `.relative` child
+2.29, on both 2.16 (13 % less, the best result); no border 2.48; no background 2.44; no padding 2.52; none of
+the three 2.54; a fixed width with `overflow: hidden` 2.52; `contain: layout paint style` on `.relative`
+3.21; `position: absolute` on the `th` 3.57; `display: block` on the `th` 2.62. The cell's inner wrapper
+taken out with a `display: none` probe gives 2.16 and the whole cell 1.06, so the cost is the cell's own box
+in the table layout, not its position, its paint or its content. No rule was kept: none reaches a 30 % cut. The
 engine's own writes and forced layouts are not the cost: the same DOM writes made by hand cost the same.
 That holds for `setDataAtCell` too: `markOversizedRows` reads the TBODY height after the cells changed, and
 that read is the first to force the layout of a table whose row changed. With the read answered from a cached
@@ -2857,7 +2869,9 @@ that cannot be oversized is not known before a layout.
 
 Known limits: layout and paint of a band step, and of any change of a cell's content, still grow with the row
 count of the two tables that hold husks: a table section lays out and pre-paints all its rows when one
-changes. The husk cap follows from that. Measured on 40,000 rows by 10 and by 50 columns, holds that start at
+changes. The husk cap follows from that. **The table below is void**: it was measured while a clone husk
+was an empty `tr`, a state the readers rejected (the row header rule above), so every number in it is lower
+than what the prototype costs with the row headers kept. Measured on 40,000 rows by 10 and by 50 columns, holds that start at
 row 0 and at row 20,000, minified bundle, headless Chromium, 10-row band steps, 30 steps per run after two
 warm-up steps, three runs per level (task time of the step plus two frames):
 
