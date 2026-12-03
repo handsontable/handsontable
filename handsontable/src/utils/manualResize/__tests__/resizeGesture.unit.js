@@ -383,6 +383,31 @@ describe('ResizeGesture', () => {
       expect(hot.runHooks).not.toHaveBeenCalled();
     });
 
+    it.each([['middle', 1], ['right', 2]])(
+      'should open no step, arm no timer and count no double-click on a %s press of the handle', (_name, button) => {
+        const { hot, th, handle } = createGesture();
+
+        mouse('mouseover', th);
+
+        const press = () => handle().dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button }));
+
+        press();
+        press();
+
+        expect(hot._registerTimeout).not.toHaveBeenCalled();
+        expect(hot.listen).not.toHaveBeenCalled();
+        expect(hot._getDragController().isPressed()).toBe(false);
+
+        mouse('mousedown', handle(), { pageY: 10 });
+
+        expect(hot._registerTimeout).toHaveBeenCalledTimes(1);
+
+        mouse('mouseup', document.documentElement, { pageY: 10 });
+        mouse('mousedown', handle(), { pageY: 10 });
+
+        expect(afterResizeCalls(hot)).toHaveLength(0);
+      });
+
     it('should listen when the handle is pressed', () => {
       const { hot, th, handle } = createGesture();
 

@@ -193,6 +193,11 @@ export class FreezeBar extends BasePlugin {
    */
   #pressBecameDrag = false;
   /**
+   * Whether the press that is being released was cancelled (Escape, a lost window focus, the context menu, a data
+   * load), which makes its click arm nothing: the rest of a cancelled press does nothing.
+   */
+  #pressCancelled = false;
+  /**
    * The measurements of the render being synchronized.
    */
   #frame: Frame | null = null;
@@ -1042,6 +1047,7 @@ export class FreezeBar extends BasePlugin {
     // on another bar it arms that one.
     this.#pressedWhileArmed = this.#pick !== null && this.#pickEdge === edge;
     this.#pressBecameDrag = false;
+    this.#pressCancelled = false;
     this.#pick?.cancel();
 
     event.preventDefault();
@@ -1076,6 +1082,8 @@ export class FreezeBar extends BasePlugin {
       owner: this,
       threshold: DRAG_THRESHOLD,
       capture: false,
+      escapeCancelsPress: true,
+      stopEscapePropagation: true,
       // The rows or columns that get frozen are the first (or last) ones, so they must be in view for the guide to
       // show what the drag will freeze. The grid scrolls to that edge when the pointer starts to move, not when it
       // is pressed: a click that only focuses the bar, or a drag cancelled at once, leaves the grid where it was.
@@ -1102,7 +1110,10 @@ export class FreezeBar extends BasePlugin {
       },
       onRelease: () => finish(true),
       onClick: () => finish(false),
-      onCancel: () => finish(false),
+      onCancel: () => {
+        finish(false);
+        this.#pressCancelled = true;
+      },
     });
 
     if (!pressed) {
@@ -1161,20 +1172,22 @@ export class FreezeBar extends BasePlugin {
 
   /**
    * Arms the "click, then click" gesture, the single-pointer way to do what a drag of the bar does. A click on the bar
-   * that did not drag it arms the gesture, and a second click on the bar, a press on a bar, `Escape` or the next click
-   * on the grid ends it. That click names the last track of the band (`#getPickedCount()`), where the release of a drag
-   * names the boundary after it.
+   * that was neither dragged nor cancelled arms the gesture, and a second click on the bar, a press on a bar, `Escape`
+   * or the next click on the grid ends it. That click names the last track of the band (`#getPickedCount()`), where
+   * the release of a drag names the boundary after it.
    *
    * @param {string} edge The edge.
    */
   #onBarClick(edge: FreezeEdge) {
     const wasArmed = this.#pressedWhileArmed;
     const wasDragged = this.#pressBecameDrag;
+    const wasCancelled = this.#pressCancelled;
 
     this.#pressedWhileArmed = false;
     this.#pressBecameDrag = false;
+    this.#pressCancelled = false;
 
-    if (wasArmed || wasDragged || this.#pick || !this.#isEdgeAvailable(edge)) {
+    if (wasArmed || wasDragged || wasCancelled || this.#pick || !this.#isEdgeAvailable(edge)) {
       return;
     }
 
@@ -1651,10 +1664,6 @@ export class FreezeBar extends BasePlugin {
   #onKeyDown(edge: FreezeEdge, event: KeyboardEvent) {
     // Escape gives the focus back to the grid and goes on to the page, so a modal around the grid still closes on it
     if (event.key === 'Escape') {
-      if (event.defaultPrevented) {
-        return;
-      }
-
       // a bar reached with Tab has an unknown focus source, so the grid does not listen yet
       this.hot.listen();
       this.hot.getFocusManager().focusOnHighlightedCell();

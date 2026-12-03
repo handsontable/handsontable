@@ -58,6 +58,8 @@ function touch(type: string, touches: Array<{ identifier: number; clientX: numbe
 
 describe('DragController', () => {
   let target: HTMLElement;
+  let portal: HTMLElement;
+  let outside: HTMLElement;
   let controller: DragController;
   let dragToScroll: { enabled: boolean; isListening: jest.Mock; unlisten: jest.Mock };
   let active: Map<ListenerKey, number>;
@@ -138,7 +140,9 @@ describe('DragController', () => {
 
   beforeEach(() => {
     target = document.createElement('div');
-    document.body.appendChild(target);
+    portal = document.createElement('div');
+    outside = document.createElement('div');
+    document.body.append(target, portal, outside);
     dragToScroll = {
       enabled: true,
       isListening: jest.fn(() => true),
@@ -148,6 +152,9 @@ describe('DragController', () => {
     const host: DragControllerHost = {
       rootDocument: document,
       rootWindow: window,
+      rootElement: target,
+      rootWrapperElement: target,
+      rootPortalElement: portal,
       getPlugin: jest.fn(() => dragToScroll) as unknown as DragControllerHost['getPlugin'],
     };
 
@@ -179,6 +186,8 @@ describe('DragController', () => {
     addSpy.mockRestore();
     removeSpy.mockRestore();
     target.remove();
+    portal.remove();
+    outside.remove();
   });
 
   describe('press', () => {
@@ -423,6 +432,53 @@ describe('DragController', () => {
       expect(controller.isPressed(first.owner)).toBe(false);
       expect(controller.isPressed(second.owner)).toBe(true);
     });
+
+    it('should keep the session a "replaced" callback pressed, and start no second one', () => {
+      const inner = makeOptions();
+      const outer = makeOptions();
+      const first = makeOptions({
+        onCancel: jest.fn(() => {
+          controller.press(mouse('mousedown'), inner);
+        }),
+      });
+
+      startMouseDrag(first);
+
+      expect(controller.press(mouse('mousedown'), outer)).toBeNull();
+      expect(controller.isPressed(inner.owner)).toBe(true);
+      expect(controller.isPressed(outer.owner)).toBe(false);
+
+      target.dispatchEvent(mouse('mousemove', { clientX: 40, clientY: 10 }));
+      target.dispatchEvent(mouse('mouseup'));
+
+      expect(inner.onRelease).toHaveBeenCalledTimes(1);
+
+      window.dispatchEvent(new FocusEvent('blur'));
+
+      expect(inner.onCancel).not.toHaveBeenCalled();
+      expect(controller.isPressCancelled()).toBe(false);
+    });
+
+    it('should start the session a release callback presses', () => {
+      const next = makeOptions();
+      const first = makeOptions({
+        onRelease: jest.fn(() => {
+          controller.press(mouse('mousedown'), next);
+        }),
+      });
+
+      startMouseDrag(first);
+      target.dispatchEvent(mouse('mouseup'));
+
+      expect(first.onRelease).toHaveBeenCalledTimes(1);
+      expect(controller.isPressed(next.owner)).toBe(true);
+
+      target.dispatchEvent(mouse('mousemove', { clientX: 40, clientY: 10 }));
+      target.dispatchEvent(mouse('mouseup'));
+
+      expect(next.onRelease).toHaveBeenCalledTimes(1);
+      expect(controller.isPressed()).toBe(false);
+    });
   });
 
   describe('cancel triggers', () => {
@@ -456,6 +512,46 @@ describe('DragController', () => {
       expect(options.onCancel).not.toHaveBeenCalled();
       expect(escape.defaultPrevented).toBe(false);
       expect(controller.isPressed()).toBe(true);
+    });
+
+    it('should cancel a pressed session on Escape when the owner asks for it', () => {
+      const options = makeOptions({ threshold: 5, escapeCancelsPress: true });
+
+      controller.press(mouse('mousedown'), options);
+
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+
+      target.dispatchEvent(escape);
+
+      expect(options.onCancel).toHaveBeenCalledWith('escape');
+      expect(escape.defaultPrevented).toBe(true);
+      expect(controller.isPressed()).toBe(false);
+    });
+
+    it('should stop the Escape that cancels the session when the owner asks for it', () => {
+      const options = makeOptions({ stopEscapePropagation: true });
+      const onDocumentEscape = jest.fn();
+      const onTargetEscape = jest.fn();
+
+      document.addEventListener('keydown', onDocumentEscape);
+      target.addEventListener('keydown', onTargetEscape);
+      startMouseDrag(options);
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      document.removeEventListener('keydown', onDocumentEscape);
+
+      expect(options.onCancel).toHaveBeenCalledWith('escape');
+      expect(onTargetEscape).not.toHaveBeenCalled();
+      expect(onDocumentEscape).not.toHaveBeenCalled();
+    });
+
+    it('should not stop an Escape that cancels nothing', () => {
+      const onTargetEscape = jest.fn();
+
+      target.addEventListener('keydown', onTargetEscape);
+      controller.press(mouse('mousedown'), makeOptions({ threshold: 5, stopEscapePropagation: true }));
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+      expect(onTargetEscape).toHaveBeenCalledTimes(1);
     });
 
     it('should cancel on pointercancel of the pressing pointer only', () => {
@@ -523,6 +619,41 @@ describe('DragController', () => {
       target.dispatchEvent(pointer('lostpointercapture', { pointerId: 2 }));
 
       expect(options.onCancel).toHaveBeenCalledWith('lostcapture');
+    });
+
+    it('should not cancel when a child of the captured element loses a capture of the same pointer', () => {
+      const options = makeOptions({ capture: true });
+      const child = document.createElement('span');
+
+      target.appendChild(child);
+      Object.assign(target, { setPointerCapture: jest.fn(), hasPointerCapture: () => false });
+
+      const pressEvent = pointer('pointerdown', { pointerId: 2 });
+
+      target.dispatchEvent(pressEvent);
+      controller.press(pressEvent, options);
+      target.dispatchEvent(pointer('pointermove', { pointerId: 2 }));
+      child.dispatchEvent(pointer('lostpointercapture', { pointerId: 2 }));
+
+      expect(options.onCancel).not.toHaveBeenCalled();
+      expect(controller.isDragging()).toBe(true);
+    });
+
+    it('should cancel on Escape when a document capture listener stops its immediate propagation', () => {
+      const options = makeOptions();
+      const stopEscape = (event: KeyboardEvent) => event.stopImmediatePropagation();
+
+      document.addEventListener('keydown', stopEscape, true);
+      startMouseDrag(options);
+
+      try {
+        target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      } finally {
+        document.removeEventListener('keydown', stopEscape, true);
+      }
+
+      expect(options.onCancel).toHaveBeenCalledWith('escape');
+      expect(controller.isPressed()).toBe(false);
     });
 
     it('should give the pointer capture back on a cancel', () => {
@@ -895,6 +1026,81 @@ describe('DragController', () => {
       startMouseDrag(makeOptions());
       controller.cancel();
       target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      target.click();
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('should keep the wait through a move with the button still down', () => {
+      const onClick = jest.fn();
+
+      target.addEventListener('click', onClick);
+      startMouseDrag(makeOptions());
+      controller.cancel();
+      target.dispatchEvent(mouse('mousemove', { clientX: 40, clientY: 40, buttons: 1 }));
+      target.dispatchEvent(pointer('pointermove', { buttons: 1 }));
+      target.dispatchEvent(mouse('mouseup', { buttons: 0 }));
+      target.click();
+
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a mousemove with no button down', () => target.dispatchEvent(mouse('mousemove', { buttons: 0 }))],
+      ['a pointermove with no button down', () => target.dispatchEvent(pointer('pointermove', { buttons: 0 }))],
+      ['a focusin outside the grid', () => outside.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))],
+    ])('should end the wait on %s, so a later click is left alone', (_name, endWait) => {
+      const onClick = jest.fn();
+
+      target.addEventListener('click', onClick);
+      startMouseDrag(makeOptions());
+      controller.cancel();
+      endWait();
+      target.click();
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['the grid', () => target],
+      ['the portal', () => portal],
+    ])('should keep the wait through a focusin inside %s', (_name, focusTarget) => {
+      const onClick = jest.fn();
+
+      target.addEventListener('click', onClick);
+      startMouseDrag(makeOptions());
+      controller.cancel('dataReplace');
+      focusTarget().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      target.dispatchEvent(mouse('mouseup'));
+      target.click();
+
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it('should keep the wait of a "blur" cancel through any focusin, also outside the grid', () => {
+      const onClick = jest.fn();
+
+      target.addEventListener('click', onClick);
+      startMouseDrag(makeOptions());
+      window.dispatchEvent(new FocusEvent('blur'));
+      target.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      outside.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      target.dispatchEvent(mouse('mouseup'));
+      target.click();
+
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it('should not swallow the click of a newer press that cancelled a leftover session from its own dispatch', () => {
+      const onClick = jest.fn();
+      const cancelLeftover = () => controller.cancel();
+
+      target.addEventListener('click', onClick);
+      startMouseDrag(makeOptions());
+      target.addEventListener('mousedown', cancelLeftover);
+      target.dispatchEvent(mouse('mousedown'));
+      target.removeEventListener('mousedown', cancelLeftover);
+      target.dispatchEvent(mouse('mouseup'));
       target.click();
 
       expect(onClick).toHaveBeenCalledTimes(1);

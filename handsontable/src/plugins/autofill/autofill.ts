@@ -1059,8 +1059,9 @@ export class Autofill extends BasePlugin {
 
   /**
    * Ends the corner gesture without a fill when the drag controller cancels it: Escape, a lost
-   * window focus, a data replace (`loadData()`, a sheet switch, before this plugin's own
-   * `beforeLoadData` listeners), a disable, or another press. A cancel that no render follows
+   * window focus, the browser's context menu (a right press on top of the held button), a data
+   * replace (`loadData()`, a sheet switch, before this plugin's own `beforeLoadData` listeners), a
+   * disable, or another press. A cancel that no render follows
    * draws the grid again, so the fill preview does not stay on screen. A data replace, a newer
    * press and a destroy render on their own, or never again.
    *

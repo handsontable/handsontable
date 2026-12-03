@@ -198,6 +198,8 @@ export class Session implements DragSession {
       kind,
       inputId: this.#inputId,
       isMouseInput: this.#isMouseInput,
+      escapeCancelsPress: this.#options.escapeCancelsPress === true,
+      stopEscapePropagation: this.#options.stopEscapePropagation === true,
       isDragging: () => this.#state === 'dragging',
       cancel: reason => this.cancel(reason),
     }));
@@ -486,12 +488,13 @@ export class Session implements DragSession {
   }
 
   /**
-   * Cancels the drag when the browser takes the captured pointer away.
+   * Cancels the drag when the browser takes the captured pointer away from the captured element. The event
+   * bubbles, so a `lostpointercapture` of a child of that element is not one.
    *
    * @param {PointerEvent} event The `lostpointercapture` event.
    */
   #onLostCapture = (event: PointerEvent): void => {
-    if (event.pointerId === this.#inputId) {
+    if (event.pointerId === this.#inputId && event.target === this.#captureElement) {
       this.#captureElement = null;
       this.cancel('lostcapture');
     }

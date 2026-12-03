@@ -1,6 +1,6 @@
 import { addClass, isHTMLElement, removeClass } from '../../../helpers/dom/element';
 import type EventManager from '../../../eventManager';
-import type { DragController, DragEvent } from '../../../dragController';
+import type { CancelReason, DragController, DragEvent } from '../../../dragController';
 import { LongPressDetector, type LongPressTimers } from '../../../helpers/dom/longPress';
 import { computeDropIndex } from './dropIndex';
 
@@ -726,18 +726,27 @@ export class TabDrag {
    * `pointercancel`, a lost pointer capture, the window losing focus, a data load, another press
    * that replaces this one, `abort()` and the grid's destroy. After the reasons that leave the
    * button down (Escape, `abort()`, the lost focus, a data load) the controller swallows the
-   * `click` of the release, so a canceled drag cannot switch the sheet.
+   * `click` of the release of a drag, so a canceled drag cannot switch the sheet. A data load
+   * also ends a press that never became a drag: the strip then ignores the `click` of its release
+   * itself, so the release cannot switch away from the sheet the load showed.
+   *
+   * @param {CancelReason} reason Why the press ended.
    */
-  #onCancel = (): void => {
+  #onCancel = (reason: CancelReason): void => {
     const tab = this.#tab;
+    const wasDragging = this.#isDragging;
 
-    if (tab && this.#isDragging && tab.parentNode === this.#host) {
+    if (tab && wasDragging && tab.parentNode === this.#host) {
       const tabs = this.#tabs().filter(element => element !== tab);
 
       this.#host.insertBefore(tab, tabs[this.#originIndex] ?? null);
     }
 
     this.#finish();
+
+    if (reason === 'dataReplace' && !wasDragging) {
+      this.#suppressClick = true;
+    }
   };
 
   /**

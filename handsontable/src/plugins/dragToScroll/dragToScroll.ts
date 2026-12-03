@@ -182,7 +182,7 @@ export class DragToScroll extends BasePlugin {
 
       this.#setupListening('cell', event, typedController);
     });
-    this.addHook('afterOnCellCornerMouseDown', (event: MouseEvent) => this.#setupListening('corner', event));
+    this.addHook('afterOnCellCornerMouseDown', this.#onCellCornerMouseDown);
     this.addHook('afterOnSelectionEdgeMouseDown', this.#onSelectionEdgeMouseDown);
     this.addHook('afterOnSelectionHandleMouseDown', this.#onSelectionHandleMouseDown);
     this.addHook('afterSelection', this.#onAfterSelection);
@@ -448,6 +448,24 @@ export class DragToScroll extends BasePlugin {
     }
 
     this.#setupListening('move', event);
+  };
+
+  /**
+   * Starts auto-scrolling for a fill handle drag, but only if Autofill actually began one. Autofill
+   * starts no gesture for a press of another button than the primary one, and its listener runs first
+   * (priority 20 against this plugin's 100), so its session already runs or not when this runs.
+   * Without the check, a middle press on the fill handle scrolled the grid with no fill.
+   *
+   * @param {MouseEvent} event The fill handle mouse event.
+   */
+  #onCellCornerMouseDown = (event: MouseEvent): void => {
+    const autofill = this.hot.getPlugin('autofill');
+
+    if (!autofill?.enabled || !this.hot._getDragController().isPressed(autofill)) {
+      return;
+    }
+
+    this.#setupListening('corner', event);
   };
 
   /**

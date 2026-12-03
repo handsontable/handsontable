@@ -206,6 +206,8 @@ Set the option [`manualRowResize`](@/api/options.md#manualrowresize) to `true` t
 
 You can adjust the size of one or multiple rows simultaneously, even if the selected rows are not placed next to each other.
 
+Only the primary mouse button starts a resize. Press <kbd>**Escape**</kbd> while you drag the handle to cancel the resize and keep the current height. A window blur, the browser's context menu, and a data load also cancel the drag. After a cancel, the grid ignores the click that the button release produces.
+
 To resize without dragging, use one of these ways:
 
 - Click the handle, then click the grid. The height becomes the distance from the top of the row to the point you click. The handle stays highlighted until you click. The click doesn't select the cell. Press <kbd>**Escape**</kbd>, click the handle again, or press outside the grid to cancel. On a touchscreen, tap the handle, then tap the grid.

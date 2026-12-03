@@ -145,9 +145,10 @@ The header press in `#onBeforeOnCellMouseDown` calls `hot._getDragController().p
 with `threshold: isPastPointerDragTolerance`. `onMove` refreshes the guideline, `onRelease` and `onClick` run `#onMouseUp`,
 and `onCancel` runs `#cancelDrag()` (forgets the rows and removes the moving classes). The controller cancels on
 Escape, `blur`, `pointercancel`, `beforeLoadData` (`dataReplace`) and `destroy`, and `disablePlugin()` calls
-`cancelOwner(this)` except inside `updatePlugin()` (`#restarting`), as the column plugin does. One `mouseup`
+`cancelOwner(this)` except inside `updatePlugin()` (`#restarting`), as the column plugin does. `destroy()` calls
+`cancelOwner(this)` too, because the controller outlives the plugin (`__tests__/destroyMidDrag.unit.js`). One `mouseup`
 listener stays in the plugin, `#onDocumentMouseUp`: a release that no session of this plugin holds still sets the
-`after-selection--rows` grab cursor class. The controller binds its own `mouseup` once, when core creates it, so
+`after-selection--rows` grab cursor class, through the `#syncSelectionClass()` that `#onMouseUp` shares. The controller binds its own `mouseup` once, when core creates it, so
 `onRelease` runs before `TableView`'s `documentElement` `mouseup`, as the plugin's old listener did.
 
 ## A drag ends when the data is replaced

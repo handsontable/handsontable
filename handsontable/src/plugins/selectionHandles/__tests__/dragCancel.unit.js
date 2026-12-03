@@ -3,10 +3,17 @@ import { registerPlugin } from '../../registry';
 import { SelectionHandles } from '../selectionHandles';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
+jest.mock('../../../helpers/dom/cellCoords', () => ({
+  ...jest.requireActual('../../../helpers/dom/cellCoords'),
+  getCellCoordsFromMousePosition: (hot, clientX, clientY) => hot._createCellCoords(Math.floor(clientY / 10), 0),
+}));
+
 /**
- * A handle drag runs on the grid's drag controller, and a cancel keeps the range as the drag left it.
+ * A handle drag runs on the grid's drag controller, and a cancel keeps the range as the drag left it. jsdom lays
+ * nothing out, so the pointer is resolved to a cell by its vertical position: row `clientY / 10`.
  */
 describe('selection handle drag cancel', () => {
+  const RESIZED = [[3, 3, 4, 5]];
   let container;
   let hot;
 
@@ -55,7 +62,11 @@ describe('selection handle drag cancel', () => {
     hot.selectCells([[3, 3, 5, 5]]);
     dragBottomHandle();
 
-    expect(hot.getSelected()).not.toEqual([[3, 3, 5, 5]]);
+    expect(hot.getSelected()).toEqual([[3, 3, 4, 5]]);
+
+    mouse('mousemove', 70);
+
+    expect(hot.getSelected()).toEqual([[3, 3, 7, 5]]);
   });
 
   it('should keep the resized range when Escape cancels the drag', () => {
@@ -67,14 +78,14 @@ describe('selection handle drag cancel', () => {
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
 
-    expect(resized).not.toEqual([[5, 5, 3, 3]]);
+    expect(resized).toEqual(RESIZED);
     expect(hot.getSelected()).toEqual(resized);
     expect(hot.getSelectedRangeLast().highlight.toObject()).toEqual(highlight);
     expect(hot.rootElement.classList.contains('ht__resizing-selection--bottom')).toBe(false);
     expect(hot.getPlugin('selectionHandles').isDragActive()).toBe(false);
 
-    mouse('mousemove', 80);
-    mouse('mouseup', 80);
+    mouse('mousemove', 90);
+    mouse('mouseup', 90);
 
     expect(hot.getSelected()).toEqual(resized);
   });
@@ -88,13 +99,13 @@ describe('selection handle drag cancel', () => {
 
     document.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
 
-    expect(resized).not.toEqual([[5, 5, 3, 3]]);
+    expect(resized).toEqual(RESIZED);
     expect(hot.getSelected()).toEqual(resized);
     expect(hot.getSelectedRangeLast().highlight.toObject()).toEqual(highlight);
     expect(hot.getPlugin('selectionHandles').isDragActive()).toBe(false);
 
-    mouse('mousemove', 80);
-    mouse('mouseup', 80);
+    mouse('mousemove', 90);
+    mouse('mouseup', 90);
 
     expect(hot.getSelected()).toEqual(resized);
   });
@@ -103,11 +114,14 @@ describe('selection handle drag cancel', () => {
     hot.selectCells([[3, 3, 5, 5]]);
     dragBottomHandle();
 
-    const resized = hot.getSelected();
+    mouse('mousemove', 70);
+    mouse('mouseup', 70);
 
-    mouse('mouseup', 40);
+    expect(hot.getSelected()).toEqual([[3, 3, 7, 5]]);
 
-    expect(hot.getSelected()).toEqual(resized);
+    mouse('mousemove', 90);
+
+    expect(hot.getSelected()).toEqual([[3, 3, 7, 5]]);
     expect(hot.getPlugin('selectionHandles').isDragActive()).toBe(false);
   });
 });

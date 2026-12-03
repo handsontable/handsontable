@@ -51,6 +51,9 @@ test.describe('moveCells edge move bands', { tag: THEMES_TAG }, () => {
       await expect(grid.movingRoot()).toHaveCount(1);
 
       await page.keyboard.press('Escape');
+
+      await expect(grid.movingRoot()).toHaveCount(0);
+
       await page.mouse.up();
 
       await expect(grid.movingRoot()).toHaveCount(0);
@@ -117,7 +120,6 @@ test.describe('moveCells edge move bands', { tag: THEMES_TAG }, () => {
     // keeps only its cell fill.
     await expect(grid.visibleSelectionBorders()).toHaveCount(0);
 
-    await page.mouse.move(box!.x + 14, box!.y + (box!.height / 2));
     await page.keyboard.press('Escape');
     await page.mouse.up();
 

@@ -347,7 +347,7 @@ the key order differed. Compare object cells by content, never by key order or b
 
 ## Auto-scroll while dragging is a different plugin
 
-The fill handle arms DragToScroll through `afterOnCellCornerMouseDown`, and DragToScroll deliberately does
+The fill handle arms DragToScroll through `afterOnCellCornerMouseDown`, only while this plugin's session runs, and DragToScroll deliberately does
 **not** extend the selection for a corner drag — this plugin owns that continuation via its own
 `afterScroll` listener. See `../dragToScroll/AGENTS.md`.
 
@@ -355,11 +355,11 @@ The fill handle arms DragToScroll through `afterOnCellCornerMouseDown`, and Drag
 
 `#onAfterCellCornerMouseDown` hands the press to `hot._getDragController().press()` with threshold `0` and the
 plugin as the owner (`../../dragController/AGENTS.md`). A press that starts no session (another button than the
-primary one) arms no gesture. `onMove` is `#onMouseMove`, `onRelease` and `onClick` are `#onMouseUp`, `onCancel`
+primary one) arms no gesture (`__tests__/cornerButton.unit.js`). `onMove` is `#onMouseMove`, `onRelease` and `onClick` are `#onMouseUp`, `onCancel`
 is `#onDragCancel`, which runs `#resetDragState()` and, when a fill preview was drawn, `view.render()`: nothing else
 redraws the grid after Escape, a lost window focus or an `api` cancel, so the dashed border stayed on screen
 (`tests/e2e/drag-cancel.spec.ts`). A data replace, a newer press and a destroy skip that render. The gesture is cancelled, with no fill, by Escape while dragging, a lost window focus
-(`blur`), `pointercancel`, a data replace (`dataReplace`, see below), `disablePlugin()` and `destroy()`
+(`blur`), the browser's context menu (a right press on top of the held button), `pointercancel`, a data replace (`dataReplace`, see below), `disablePlugin()` and `destroy()`
 (`cancelOwner(this)`), a reconfiguration that changes the fill rules, and another press (`replaced`).
 `addingStarted` still stays out of the reset (see above).
 

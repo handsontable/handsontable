@@ -83,8 +83,8 @@ then; its `consumedByMove` flag (set by `afterColumnMove`) cancels the sort in t
 
 **One `mouseup` listener stays in the plugin.** `#onDocumentMouseUp` on `documentElement` runs for a release that
 no session of this plugin holds (a plain click that selected column headers) and sets the
-`after-selection--columns` grab cursor class. It skips a release while the controller holds a press, which
-then ends through `onRelease` or `onClick`.
+`after-selection--columns` grab cursor class. It runs after the controller's release listener, so a press of
+this plugin has already ended through `onRelease` or `onClick`; both paths share `#syncSelectionClass()`.
 
 The controller also cancels on Escape, `blur`, `pointercancel`, `beforeLoadData` (`dataReplace`) and
 `destroy`. The controller binds its `mouseup` on `documentElement` once, when core creates it, so `onRelease`
@@ -171,6 +171,8 @@ A same-shape `updateData()` keeps the order (`fitToLength()`, no `'init'`) and t
 
 - **ColumnSorting drops its queued header press on the same change.** A drag starts with a press on the header,
   and the cancel makes `isDragging()` read `false`, so without that the release sorted a column of the new order.
+- **`destroy()` cancels too (`cancelOwner(this)`).** The controller outlives the plugin, so a session left
+  running called the destroyed plugin on the next move and release. Pinned by `__tests__/destroyMidDrag.unit.js`.
 - **`disablePlugin()` cancels too (`cancelOwner(this)`), but not inside `updatePlugin()`.** A drag held while the
   plugin is turned off otherwise kept its state, and the first `mouseup` after it was turned back on moved those
   columns. A restart through `updatePlugin()` (`#restarting`) keeps the controller's session, because the wrappers

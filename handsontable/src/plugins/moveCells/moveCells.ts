@@ -356,6 +356,7 @@ export class MoveCells extends BasePlugin {
     const session = this.hot._getDragController().press(event, {
       owner: this,
       threshold: 0,
+      escapeCancelsPress: true,
       onMove: this.#onDragMove,
       onRelease: this.#onRelease,
       onClick: this.#onRelease,
@@ -452,10 +453,15 @@ export class MoveCells extends BasePlugin {
 
   /**
    * The drag controller's release callback, for a release after a move and for a click alike. Commits the
-   * drag; a release in the pressed cell selects that cell instead (see `#endDrag`).
+   * drag; a release in the pressed cell selects that cell instead (see `#endDrag`). A release in a parent
+   * frame ends the drag with no move: its coordinates belong to another viewport, so they name no cell.
    */
   #onRelease = (event: Event): void => {
-    this.#endDrag(true, event as MouseEvent);
+    const target = event.target as Node | null;
+    const isDocument = target?.nodeType === this.hot.rootWindow.Node.DOCUMENT_NODE;
+    const releaseDocument = isDocument ? target : target?.ownerDocument;
+
+    this.#endDrag(releaseDocument === this.hot.rootDocument, event as MouseEvent);
   };
 
   /**

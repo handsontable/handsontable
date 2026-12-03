@@ -689,15 +689,26 @@ export class ManualRowMove extends BasePlugin {
   };
 
   /**
-   * A `mouseup` on the document element that ends no drag of this plugin. It runs before the drag
-   * controller's release listener, so a held press is left to that one. A release after a header
-   * selection still sets the grab cursor class.
+   * A `mouseup` on the document element. It runs after the drag controller's release listener, which core
+   * adds before the plugins are enabled, so a press this plugin holds has already ended through `onRelease`
+   * or `onClick`. It only sets the grab cursor class for a release that no drag of this plugin held (a click
+   * that selected row headers).
    */
   #onDocumentMouseUp = () => {
-    if (!this.#isPressed()) {
-      this.#onMouseUp(false);
-    }
+    this.#syncSelectionClass();
   };
+
+  /**
+   * Sets the grab cursor class on the selected row headers. It stays off while the selection holds several
+   * ranges, which arm no drag.
+   */
+  #syncSelectionClass() {
+    removeClass(this.hot.rootElement, CSS_AFTER_SELECTION);
+
+    if (this.hot.selection.isSelectedByRowHeader() && !this.hot.selection.isNonContiguous()) {
+      addClass(this.hot.rootElement, CSS_AFTER_SELECTION);
+    }
+  }
 
   /**
    * 'beforeOnCellMouseOver' hook callback. Fired when pointer was over cell.
@@ -757,13 +768,8 @@ export class ManualRowMove extends BasePlugin {
     const target = this.#target.row;
     const rowsLen = this.#rowsToMove.length;
 
-    removeClass(this.hot.rootElement, [CSS_ON_MOVING, CSS_SHOW_UI, CSS_AFTER_SELECTION]);
-
-    // The class draws the grab cursor on the selected headers, so it stays off while the selection
-    // holds several ranges, which arm no drag.
-    if (this.hot.selection.isSelectedByRowHeader() && !this.hot.selection.isNonContiguous()) {
-      addClass(this.hot.rootElement, CSS_AFTER_SELECTION);
-    }
+    removeClass(this.hot.rootElement, [CSS_ON_MOVING, CSS_SHOW_UI]);
+    this.#syncSelectionClass();
 
     // A press that never traveled is a click, not a move, so it fires no move hook.
     if (!wasDragged || rowsLen < 1 || target === undefined) {
@@ -833,6 +839,7 @@ export class ManualRowMove extends BasePlugin {
    * Destroys the plugin instance.
    */
   destroy() {
+    this.hot._getDragController().cancelOwner(this);
     this.#backlight.destroy();
     this.#guideline.destroy();
 

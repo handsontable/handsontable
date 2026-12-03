@@ -160,15 +160,22 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
     is a drag. It prevents the key and does not stop it, so a modal `<dialog>` around the grid does not close on
     it and a page listener still sees it with `defaultPrevented`. A press that never moved keeps the key, and the release is then a click. The bar's
     own focus scope is inactive while a drag started with a fresh press runs (the focus manager activates
-    scopes on the `click` of the release), so its Escape shortcut does not run mid-drag. A host capture listener
-    on the document added before the press runs before the controller's. Pinned by
-    `tests/e2e/sheets-bar-tab-drag-escape.spec.ts`.
+    scopes on the `click` of the release), so its Escape shortcut does not run mid-drag. The controller reads
+    Escape on the window in the capture phase, as the old tab drag listener did, so it runs before every
+    document listener and a host document capture listener that calls `stopImmediatePropagation()` cannot keep
+    the drag running. Do not move it to the document. Pinned by `tests/e2e/sheets-bar-tab-drag-escape.spec.ts`
+    and the drag controller's unit tests.
   - **`abort()` is `cancelOwner(this)`**, and `onCancel` puts the strip back. A repaint, a moved held tab, a
     swipe the long press reads as a scroll, and a detached dragged tab all end the press that way.
   - **A cancel after the first move swallows the next `click`** (the controller's rule for `escape`, `blur`,
     `api` and `dataReplace`): the tab keeps the capture and the button is still down, so the release would
     otherwise switch to that sheet. This is broader than the strip's old rule, which ignored the click only
     for a release outside the strip: a canceled drag released over the strip no longer switches the sheet.
+  - **A data load during a held press leaves no tab activated or moved by the release**, before the threshold
+    too. After the first move the controller's swallow covers it and `onCancel` puts the strip back. Before it
+    the controller swallows nothing, so `#onCancel` sets the strip's own `#suppressClick` for the `dataReplace`
+    reason, and `onTabClick` ignores the release `click`; a lifted touch tab runs no `onHoldRelease`. Other
+    reasons of a press that never moved (`abort()`, a repaint) keep the click. Pinned by `__tests__/tabDrag.unit.js`.
 - **A drag released outside the strip does not switch the sheet (pointer cancellation).** A drag holds the
   pointer capture, so the browser sends the `click` of its release to the dragged tab wherever the pointer
   was let go, and `TabStrip#onTabClick` would switch to that sheet from a release far away from the bar.

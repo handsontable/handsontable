@@ -1,4 +1,5 @@
 import EventManager from '../eventManager';
+import { getComposedEventTargetEl } from '../helpers/dom/element';
 import type { HotInstance } from '../core/types';
 import { Session, getInputKind, isPrimaryPress } from './session';
 import { swallowNextClick } from './triggers';
@@ -7,7 +8,9 @@ import type { CancelReason, DragEvent, DragInputKind, DragOptions, DragSession }
 /**
  * The parts of the grid the controller reads.
  */
-export type DragControllerHost = Pick<HotInstance, 'rootDocument' | 'rootWindow' | 'getPlugin'>;
+export type DragControllerHost = Pick<
+  HotInstance, 'rootDocument' | 'rootWindow' | 'rootElement' | 'rootWrapperElement' | 'rootPortalElement' | 'getPlugin'
+>;
 
 /**
  * The cancel reasons after which the button can still be down, so the click of its release must not
@@ -93,7 +96,8 @@ export class DragController {
   /**
    * Starts a session for a press. A press of another button than the primary one, or of a pointer that is not
    * the primary one, starts nothing and leaves a running session alone. A primary press while another session
-   * runs cancels that session with the `replaced` reason first.
+   * runs cancels that session with the `replaced` reason first. When the owner of that session presses again from
+   * its `onCancel`, the session it pressed runs and this press starts none.
    *
    * @param {Event} event The `mousedown`, `pointerdown` or `touchstart` event.
    * @param {DragOptions} options The owner and the callbacks of the drag.
@@ -107,6 +111,11 @@ export class DragController {
     }
 
     this.cancel('replaced');
+
+    if (this.#session !== null) {
+      return null;
+    }
+
     this.#dropClickSwallow();
     this.#cancelledPress = null;
 
@@ -266,6 +275,22 @@ export class DragController {
   }
 
   /**
+   * Tells whether a `focusin` lands outside the grid: outside its root wrapper, its root element and its portal.
+   * The grid moves the focus itself after a cancel (the sheets bar focuses a tab once a data load re-renders
+   * the strip), and that focus must not end the wait for the click of the held button.
+   *
+   * @param {FocusEvent} event The `focusin` event.
+   * @returns {boolean}
+   */
+  #isFocusOutsideGrid = (event: FocusEvent): boolean => {
+    const target = getComposedEventTargetEl(event);
+    const { rootWrapperElement, rootElement, rootPortalElement } = this.#hot;
+
+    return target === null ||
+      ![rootWrapperElement, rootElement, rootPortalElement].some(element => element?.contains(target));
+  };
+
+  /**
    * Stops the auto-scroll of the DragToScroll plugin, which a drag may have started.
    */
   #stopDragToScroll(): void {
@@ -279,7 +304,9 @@ export class DragController {
   /**
    * Forgets a session that settled, and after a cancel stops the auto-scroll and, when the button can still
    * be down, swallows the click of its release. A `replaced` cancel leaves the auto-scroll alone: the press
-   * that replaced the session may have just armed it.
+   * that replaced the session may have just armed it. A session a newer primary press superseded swallows
+   * nothing: the click that follows belongs to that press. A `focusin` ends the wait only when it lands outside
+   * the grid, and never after a `blur` cancel, whose wait the focus coming back to the window would end.
    *
    * @param {Session} session The session.
    * @param {string|null} cancelReason The reason of a cancel, or `null` for a release.
@@ -308,9 +335,14 @@ export class DragController {
       this.#stopDragToScroll();
     }
 
-    if (wasDragging && SWALLOW_CLICK_REASONS.has(cancelReason)) {
+    if (wasDragging && SWALLOW_CLICK_REASONS.has(cancelReason) && !isSuperseded) {
       this.#dropClickSwallow();
-      this.#stopClickSwallow = swallowNextClick(this.#eventManager, this.#hot.rootDocument);
+      this.#stopClickSwallow = swallowNextClick(
+        this.#eventManager,
+        this.#hot.rootDocument,
+        this.#hot.rootWindow,
+        cancelReason === 'blur' ? null : this.#isFocusOutsideGrid,
+      );
     }
   };
 }

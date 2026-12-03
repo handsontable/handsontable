@@ -2,7 +2,7 @@ import type EventManager from '../eventManager';
 import type { CancelReason, DragInputKind } from './types';
 
 /**
- * What {@link bindCancelTriggers} needs.
+ * What `bindCancelTriggers` needs.
  */
 export interface CancelTriggerOptions {
   /**
@@ -31,6 +31,14 @@ export interface CancelTriggerOptions {
    */
   isMouseInput: boolean;
   /**
+   * Whether Escape also cancels the session before the threshold.
+   */
+  escapeCancelsPress: boolean;
+  /**
+   * Whether the Escape that cancels the session is also stopped.
+   */
+  stopEscapePropagation: boolean;
+  /**
    * Tells whether the session has passed its threshold.
    */
   isDragging(): boolean;
@@ -41,11 +49,14 @@ export interface CancelTriggerOptions {
 }
 
 /**
- * Adds the listeners that cancel a session: Escape (after the threshold only), the browser's context menu
- * (a mouse session only, pressed and dragging), the window losing the focus, and the loss of the session's input: `pointercancel` of its own `pointerId` for a pointer
+ * Adds the listeners that cancel a session: Escape (after the threshold, or also before it with
+ * `escapeCancelsPress`), the browser's context menu (a mouse session only, pressed and dragging), the window
+ * losing the focus, and the loss of the session's input: `pointercancel` of its own `pointerId` for a pointer
  * session, `pointercancel` of a mouse pointer for a mouse session, and `touchcancel` of its own touch for
- * a touch session. Escape is read in the capture phase of the document,
- * and not through the shortcut manager, which runs only while the grid listens. The `contextmenu` event is
+ * a touch session. Escape is read in the capture phase of the window, before any listener on the document, so a
+ * page listener that stops the key cannot keep a drag running, and not through the shortcut manager, which runs
+ * only while the grid listens. The cancelling Escape is prevented, and stopped too with
+ * `stopEscapePropagation`. The `contextmenu` event is
  * neither prevented nor stopped, so the native menu and the grid's own context menu still open: the native menu
  * takes the Escape and the release that would otherwise end the session.
  *
@@ -56,12 +67,17 @@ export function bindCancelTriggers(options: CancelTriggerOptions): Array<() => v
   const { rootDocument, rootWindow, eventManager, kind, inputId } = options;
 
   const removers = [
-    eventManager.addEventListener<KeyboardEvent>(rootDocument, 'keydown', (event) => {
-      if (event.key !== 'Escape' || !options.isDragging()) {
+    eventManager.addEventListener<KeyboardEvent>(rootWindow, 'keydown', (event) => {
+      if (event.key !== 'Escape' || (!options.escapeCancelsPress && !options.isDragging())) {
         return;
       }
 
       event.preventDefault();
+
+      if (options.stopEscapePropagation) {
+        event.stopPropagation();
+      }
+
       options.cancel('escape');
     }, true),
     eventManager.addEventListener(rootWindow, 'blur', (event) => {
@@ -104,16 +120,36 @@ export function bindCancelTriggers(options: CancelTriggerOptions): Array<() => v
 
 /**
  * Swallows the next `click` on the document, so a drag cancelled while the button is still down cannot
- * finish on the click of its release. The next press or key press ends the wait without swallowing
- * anything, so a later click, also one the keyboard makes, is left alone.
+ * finish on the click of its release. The wait ends without swallowing anything on the next press or key press,
+ * on a `focusin` that `endsOnFocusIn` accepts, and on the first `mousemove` or `pointermove` with no button down
+ * (the button was released where the document did not see it), so a later click, also one the keyboard or an
+ * assistive technology makes, is left alone. The key press is read on the window, where the Escape cancel is
+ * read, so the Escape that armed the wait does not end it.
  *
  * @param {EventManager} eventManager The event manager the listeners belong to.
  * @param {Document} rootDocument The document of the grid.
+ * @param {Window} rootWindow The window of the grid.
+ * @param {Function|null} endsOnFocusIn Tells whether a `focusin` ends the wait, or `null` when none does.
  * @returns {Function} A function that ends the wait.
  */
-export function swallowNextClick(eventManager: EventManager, rootDocument: Document): () => void {
+export function swallowNextClick(
+  eventManager: EventManager,
+  rootDocument: Document,
+  rootWindow: Window,
+  endsOnFocusIn: ((event: FocusEvent) => boolean) | null,
+): () => void {
   const removers: Array<() => void> = [];
   const stop = () => removers.splice(0).forEach(remove => remove());
+  const stopWhenNoButton = (event: MouseEvent) => {
+    if (event.buttons === 0) {
+      stop();
+    }
+  };
+  const stopOnFocusIn = (event: FocusEvent) => {
+    if (endsOnFocusIn?.(event)) {
+      stop();
+    }
+  };
 
   removers.push(
     eventManager.addEventListener<MouseEvent>(rootDocument, 'click', (event) => {
@@ -124,7 +160,10 @@ export function swallowNextClick(eventManager: EventManager, rootDocument: Docum
     eventManager.addEventListener(rootDocument, 'pointerdown', stop, true),
     eventManager.addEventListener(rootDocument, 'mousedown', stop, true),
     eventManager.addEventListener(rootDocument, 'touchstart', stop, true),
-    eventManager.addEventListener(rootDocument, 'keydown', stop, true),
+    eventManager.addEventListener(rootWindow, 'keydown', stop, true),
+    eventManager.addEventListener<FocusEvent>(rootDocument, 'focusin', stopOnFocusIn, true),
+    eventManager.addEventListener<MouseEvent>(rootDocument, 'mousemove', stopWhenNoButton, true),
+    eventManager.addEventListener<MouseEvent>(rootDocument, 'pointermove', stopWhenNoButton, true),
   );
 
   return stop;

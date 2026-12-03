@@ -902,14 +902,13 @@ export class ManualColumnMove extends BasePlugin {
   };
 
   /**
-   * A `mouseup` on the document element that ends no drag of this plugin. It runs before the drag
-   * controller's release listener, so a held press is left to that one. A release after a header
-   * selection still sets the grab cursor class.
+   * A `mouseup` on the document element. It runs after the drag controller's release listener, which core
+   * adds before the plugins are enabled, so a press this plugin holds has already ended through `onRelease`
+   * or `onClick`. It only sets the grab cursor class for a release that no drag of this plugin held (a click
+   * that selected column headers).
    */
   #onDocumentMouseUp = () => {
-    if (!this.#isPressed()) {
-      this.#onMouseUp(false);
-    }
+    this.#syncSelectionClass();
   };
 
   /**
@@ -971,13 +970,7 @@ export class ManualColumnMove extends BasePlugin {
     const columnsLen = this.#columnsToMove.length;
 
     this.#endDrag();
-    removeClass(this.hot.rootElement, CSS_AFTER_SELECTION);
-
-    // The class draws the grab cursor on the selected headers, so it stays off while the selection
-    // holds several ranges, which arm no drag.
-    if (this.hot.selection.isSelectedByColumnHeader() && !this.hot.selection.isNonContiguous()) {
-      addClass(this.hot.rootElement, CSS_AFTER_SELECTION);
-    }
+    this.#syncSelectionClass();
 
     // A press that never traveled is a click, not a move. Bailing out here also keeps
     // `beforeColumnMove` / `afterColumnMove` from firing on every header click.
@@ -1000,6 +993,18 @@ export class ManualColumnMove extends BasePlugin {
       const selectionEnd = selectionStart + columnsLen - 1;
 
       this.hot.selectColumns(selectionStart, selectionEnd);
+    }
+  }
+
+  /**
+   * Sets the grab cursor class on the selected column headers. It stays off while the selection holds
+   * several ranges, which arm no drag.
+   */
+  #syncSelectionClass() {
+    removeClass(this.hot.rootElement, CSS_AFTER_SELECTION);
+
+    if (this.hot.selection.isSelectedByColumnHeader() && !this.hot.selection.isNonContiguous()) {
+      addClass(this.hot.rootElement, CSS_AFTER_SELECTION);
     }
   }
 
@@ -1090,6 +1095,7 @@ export class ManualColumnMove extends BasePlugin {
    * Destroys the plugin instance.
    */
   destroy() {
+    this.hot._getDragController().cancelOwner(this);
     this.#backlight.destroy();
     this.#guideline.destroy();
 

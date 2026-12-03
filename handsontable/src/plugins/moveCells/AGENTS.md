@@ -92,8 +92,18 @@ answers from the overlay that draws them. Pinned by the two `frozen` cases of `t
 `#endDrag(true, event)` (the same-cell click rule above decides), and `onCancel` runs `#endDrag(false, null)`. A
 press the controller refuses (a button other than the primary one) starts no drag. The plugin has no
 `mousemove`/`mouseup` listener, no Escape shortcut and no `beforeLoadData` hook of its own: the controller cancels on
-Escape (only after the first move), `blur`, `pointercancel`, `beforeLoadData` and `destroy`, and `disablePlugin()`
-and `destroy()` call `cancelOwner(this)`. `isDragActive()` still reads `#drag`, set from the press to the settle.
+Escape, `blur`, `pointercancel`, `beforeLoadData` and `destroy`, and `disablePlugin()` and `destroy()` call
+`cancelOwner(this)`. `isDragActive()` still reads `#drag`, set from the press to the settle.
+
+- **Escape cancels from the press on (`escapeCancelsPress: true`).** The ghost, `ht__moving` and the grabbing
+  cursor show at press time, so a user who sees them and presses Escape before any move expects the move to end.
+  Without the option the controller ignores Escape until the first move, and the release then ran the click path.
+  Pinned by `__tests__/dragEnd.unit.js` and by "starts a move drag from each edge band and cancels on Escape" in
+  `tests/e2e/move-zone.spec.ts`, which presses Escape right after the press.
+- **A release in a parent frame moves nothing.** The controller also delivers a mouse release from a reachable
+  parent frame document, and its `clientX`/`clientY` belong to that frame's viewport, so reading them as the grid's
+  dropped the block on an unrelated cell. `#onRelease` commits only a release whose target is in the grid's own
+  document; any other ends the drag like a cancel. Pinned by `__tests__/dragEnd.unit.js`.
 
 ## A drag ends when the data is replaced
 
@@ -115,5 +125,5 @@ and passes vacuously. Its E2E coverage is Playwright:
 - `cd tests && npx playwright test e2e/move-cells-api.spec.ts e2e/move-zone.spec.ts e2e/move-cells-undo.spec.ts`
   (plus `e2e/formulas-move-cells.spec.ts` and `e2e/formulas-move-cells-undo.spec.ts` for the engine path)
 - `npm run test:unit --prefix handsontable -- --testPathPattern='moveCells'` — `__tests__/` holds
-  `rangeGuards`, `readOnlyVeto`, `noopMove`, `metaFootprint`, `hookArgumentSafety` and `helpers`, one per
-  rule above
+  `rangeGuards`, `readOnlyVeto`, `noopMove`, `metaFootprint`, `hookArgumentSafety`, `helpers` and `dragEnd`, one
+  per rule above

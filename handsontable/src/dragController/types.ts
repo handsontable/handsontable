@@ -41,6 +41,17 @@ export interface DragOptions {
    */
   trackMove?: boolean;
   /**
+   * `true`: Escape also cancels the session before the threshold. For an owner that shows its drag UI at
+   * press time (MoveCells, the freeze bar). `false` (the default): Escape cancels only a session past the
+   * threshold.
+   */
+  escapeCancelsPress?: boolean;
+  /**
+   * `true`: the Escape that cancels the session is also stopped in the capture phase of the window, so no
+   * document or element listener sees it. `false` (the default): it is only prevented.
+   */
+  stopEscapePropagation?: boolean;
+  /**
    * Runs for every move while the press has not passed the threshold yet, after the threshold check. It
    * never runs once the drag started, nor after a cancel (a cancelled press reports nothing).
    */

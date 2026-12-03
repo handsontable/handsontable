@@ -27,6 +27,8 @@ A draggable move handle appears above the selected row header. You can click and
 
 You can drag one range of rows at a time. When the selection holds several ranges (made with <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+click), a drag on a header moves nothing.
 
+Press <kbd>**Escape**</kbd> while you drag rows to cancel the move. The rows stay in their current order. A window blur, the browser's context menu, and a data load also cancel the drag. After a cancel, the grid ignores the click that the button release produces.
+
 ::: only-for javascript
 
 ::: example #example1 --js 1 --ts 2

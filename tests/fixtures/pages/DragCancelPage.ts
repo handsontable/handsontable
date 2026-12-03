@@ -2,16 +2,42 @@ import { type Page, type Locator, expect } from '@playwright/test';
 import { SelectionFeaturesPage } from './SelectionFeaturesPage';
 
 /**
- * The three ways a running drag ends without a release that the drag controller owns: the Escape key, the
- * window losing the focus, and the private `cancel()` call.
+ * The ways a running drag ends without a release that a user or a host page can trigger: the Escape key, the
+ * window losing the focus, the browser's context menu, the browser taking the pointer away (`pointercancel`),
+ * and a data load through `loadData()`.
  */
-export type CancelPath = 'Escape' | 'window blur' | 'the drag controller API' | 'the context menu';
+export type CancelPath = 'Escape' | 'window blur' | 'the context menu' | 'pointercancel' | 'a data load';
 
-export const CANCEL_PATHS: CancelPath[] = ['Escape', 'window blur', 'the drag controller API', 'the context menu'];
+export const CANCEL_PATHS: CancelPath[] = ['Escape', 'window blur', 'the context menu', 'pointercancel', 'a data load'];
+
+/**
+ * The cancel paths after which the click that the release of the held button makes is swallowed. After the
+ * context menu the button is up once the menu closes, and after `pointercancel` the browser sends no release, so
+ * neither has a click to swallow.
+ */
+export const CLICK_SWALLOWING_PATHS: ReadonlySet<CancelPath> = new Set<CancelPath>([
+  'Escape', 'window blur', 'a data load',
+]);
+
+/**
+ * Records the `pointerId` of every `pointerdown` on the page, so a `pointercancel` can name the pointer the
+ * browser would take away. Call it before the page loads.
+ *
+ * @param {Page} page The page under test.
+ */
+export async function recordPointerIds(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.addEventListener('pointerdown', (event) => {
+      (window as never as { htLastPointerId: number }).htLastPointerId = event.pointerId;
+    }, true);
+  });
+}
 
 /**
  * Ends the running drag by one of the cancel paths, with the pointer button still held. The context menu path
- * presses and releases the right button on top of the held left one, which fires a trusted `contextmenu`.
+ * presses and releases the right button on top of the held left one, which fires a trusted `contextmenu`. The
+ * `pointercancel` path dispatches the event the browser fires when it takes the pointer away, for the pointer
+ * that pressed. The data load path loads the grid's own source data again.
  *
  * @param {Page} page The page under test.
  * @param {CancelPath} path The cancel path.
@@ -24,19 +50,51 @@ export async function cancelDrag(page: Page, path: CancelPath): Promise<void> {
   } else if (path === 'the context menu') {
     await page.mouse.down({ button: 'right' });
     await page.mouse.up({ button: 'right' });
+  } else if (path === 'pointercancel') {
+    await page.evaluate(() => {
+      const { htLastPointerId } = window as never as { htLastPointerId?: number };
+
+      if (htLastPointerId === undefined) {
+        throw new Error('No pointerdown was recorded: call recordPointerIds() before the page loads.');
+      }
+
+      document.dispatchEvent(new PointerEvent('pointercancel', {
+        pointerId: htLastPointerId,
+        pointerType: 'mouse',
+        isPrimary: true,
+        bubbles: true,
+      }));
+    });
   } else {
-    await page.evaluate(() => window.hot._getDragController().cancel());
+    await page.evaluate(() => window.hot.loadData(window.hot.getSourceData()));
   }
 }
 
 /**
- * Whether the grid's drag controller runs a drag past its threshold.
+ * Starts counting the `click` events that reach the page's window. The count is what a host page sees of the
+ * release of the held button.
  *
  * @param {Page} page The page under test.
- * @returns {Promise<boolean>}
  */
-export function isDragging(page: Page): Promise<boolean> {
-  return page.evaluate(() => window.hot._getDragController().isDragging());
+export async function countPageClicks(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const counter = window as never as { htPageClicks: number };
+
+    counter.htPageClicks = 0;
+    window.addEventListener('click', () => {
+      counter.htPageClicks += 1;
+    });
+  });
+}
+
+/**
+ * The number of `click` events that reached the page's window since `countPageClicks()`.
+ *
+ * @param {Page} page The page under test.
+ * @returns {Promise<number>}
+ */
+export function pageClicks(page: Page): Promise<number> {
+  return page.evaluate(() => (window as never as { htPageClicks: number }).htPageClicks);
 }
 
 /**
@@ -89,6 +147,19 @@ export async function sweepHeldPointerOverCells(page: Page): Promise<void> {
 
   for (const point of points) {
     await page.mouse.move(point.x, point.y, { steps: 5 });
+  }
+}
+
+/**
+ * Sweeps the held pointer across the cells after a cancel, on the paths where the browser still sends that
+ * pointer's moves. After a `pointercancel` it sends none, so there is nothing to sweep.
+ *
+ * @param {Page} page The page under test.
+ * @param {CancelPath} path The cancel path the drag ended by.
+ */
+export async function sweepHeldPointerAfterCancel(page: Page, path: CancelPath): Promise<void> {
+  if (path !== 'pointercancel') {
+    await sweepHeldPointerOverCells(page);
   }
 }
 
