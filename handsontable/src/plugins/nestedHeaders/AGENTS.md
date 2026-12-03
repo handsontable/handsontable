@@ -367,6 +367,11 @@ author's own `''` label over a group is the same state and gets the same treatme
   `aria-labelledby` or `title` counts as a name. Counting any element child as a name is wrong the other
   way: an `aria-hidden` icon or an `<img>` with no `alt` names nothing and left a nameless column header.
   A label hidden by `hiddenHeaderText` still has text and stays a column header.
+- **Look for `aria-hidden` inside the label only.** The accessibility tree hides a group's placeholder
+  copies with `aria-hidden="true"` on the `<th>` (`3rdparty/walkontable/src/overlay/ariaCells.ts`), and a
+  recycled placeholder still carries it when the renderer runs, because the tree pass runs after the draw.
+  `element.closest('[aria-hidden="true"]')` walked up to that `<th>`, read `<img alt="Q1">` as hidden, and
+  left a labeled group a `gridcell` until the next render. `isHiddenWithinLabel()` stops at the label.
 
 Pinned by `tests/e2e/nested-headers-empty-group-header-role.spec.ts` and the `rtl-grid` tree golden.
 

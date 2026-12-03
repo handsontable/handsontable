@@ -102,8 +102,28 @@ function hasLabelName(label: Element): boolean {
   }
 
   return Array.from(label.querySelectorAll(NAMING_ATTRIBUTES_SELECTOR)).some(element =>
-    !element.closest('[aria-hidden="true"]') &&
+    !isHiddenWithinLabel(element, label) &&
     NAMING_ATTRIBUTES.some(name => (element.getAttribute(name) ?? '').trim() !== ''));
+}
+
+/**
+ * Checks whether an element of a header label is hidden from assistive technology by the label's own markup.
+ * The walk stops at the label: the header around it can carry `aria-hidden="true"` for a reason of its own
+ * (the accessibility tree hides a copy of a header that another table exposes), which says nothing about
+ * whether the label names its header.
+ *
+ * @param {Element} element An element inside the label.
+ * @param {Element} label The header's `.colHeader` element.
+ * @returns {boolean}
+ */
+function isHiddenWithinLabel(element: Element, label: Element): boolean {
+  for (let node: Element | null = element; node !== null && node !== label; node = node.parentElement) {
+    if (node.getAttribute('aria-hidden') === 'true') {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
