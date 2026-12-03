@@ -3,7 +3,6 @@ import {
   isRowPaintSkipped,
   planHeldRows,
   planHeldRowsMirrorTrim,
-  planHeldRowsTrim,
 } from 'walkontable/render/heldRows';
 import type { HeldRowsState } from 'walkontable/render/heldRows';
 
@@ -90,40 +89,6 @@ describe('planHeldRows', () => {
     expect(plan.leaving).toEqual([{ from: 20, to: 29 }]);
     expect(plan.entering).toEqual([{ from: 30, to: 39 }]);
     expect(isEmptyRange(plan.staying)).toBe(true);
-  });
-});
-
-describe('planHeldRowsTrim', () => {
-  it('should remove nothing up to the cap', () => {
-    expect(planHeldRowsTrim(7, 5, 12)).toEqual({ leading: 0, trailing: 0 });
-    expect(planHeldRowsTrim(0, 0, 0)).toEqual({ leading: 0, trailing: 0 });
-  });
-
-  it('should remove rows down to half the cap once the cap is passed', () => {
-    expect(planHeldRowsTrim(13, 0, 12)).toEqual({ leading: 7, trailing: 0 });
-    expect(planHeldRowsTrim(0, 13, 12)).toEqual({ leading: 0, trailing: 7 });
-  });
-
-  it('should take from the side with more rows first', () => {
-    expect(planHeldRowsTrim(10, 4, 12)).toEqual({ leading: 8, trailing: 0 });
-    expect(planHeldRowsTrim(4, 10, 12)).toEqual({ leading: 0, trailing: 8 });
-  });
-
-  it('should take from the other side when the larger one is not enough', () => {
-    const trim = planHeldRowsTrim(30000, 30000, 30000);
-
-    expect(trim.leading + trim.trailing).toBe(45000);
-    expect(Math.max(trim.leading, trim.trailing)).toBe(30000);
-  });
-
-  it('should never keep more rows than half the cap after a trim', () => {
-    [[13, 0], [9, 9], [1, 40], [100, 3]].forEach(([leading, trailing]) => {
-      const trim = planHeldRowsTrim(leading, trailing, 12);
-
-      expect(leading + trailing - trim.leading - trim.trailing).toBe(6);
-      expect(trim.leading).toBeLessThanOrEqual(leading);
-      expect(trim.trailing).toBeLessThanOrEqual(trailing);
-    });
   });
 });
 

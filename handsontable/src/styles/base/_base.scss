@@ -18,13 +18,14 @@
   $grid-body: "table.htCore > tbody, #{$ghost-table} > tbody";
   $grid-sections: "table.htCore > thead, table.htCore > tbody, #{$ghost-table} > thead, #{$ghost-table} > tbody";
   // The first and the last row of a section are its first and last child, unless that child is a row
-  // kept outside the rendered band (a persisted row, or a row of a row hold). The renderer then marks
+  // kept outside the rendered band (a persisted row, a row of a row hold, or a run of husk boxes). The
+  // renderer then marks
   // the band's own first or last row with `htBandFirstRow` or `htBandLastRow`. Only `:first-child` and
   // `:last-child` may find a body row by position: a pseudo-class of the `nth` family (`:nth-child()`,
   // `:nth-last-child()`, `:first-of-type`) makes the browser restyle every sibling row on each row
   // insert or removal, which costs time in proportion to the rows the body holds.
-  $first-row: ":first-child:where(:not(.htPersistedRow, .htHeldRow))";
-  $last-row: ":last-child:where(:not(.htPersistedRow, .htHeldRow))";
+  $first-row: ":first-child:where(:not(.htPersistedRow, .htHeldRow, .htHuskRun))";
+  $last-row: ":last-child:where(:not(.htPersistedRow, .htHeldRow, .htHuskRun))";
   // Anything a user renders inside a body cell. Used with `:not(:where(...))` to keep grid
   // normalize rules off user content without changing their specificity (`:where()` = 0) (#4363).
   // Two carve-outs keep grid-owned in-cell chrome normalized:
@@ -1064,6 +1065,44 @@
 
       &:last-child {
         top: 100%;
+      }
+    }
+
+    // The husks of a row hold stand in boxes: a run row with one cell, group boxes in the cell, chunk
+    // boxes in a group, and a table of husk rows in a chunk (`walkontable/src/render/huskBoxes.ts`).
+    // The cell adds nothing to the heights the boxes carry. A box has a fixed height and strict
+    // containment, so the browser lays out and paints the husks of a box only when that box changes.
+    // A husk of the row header clone keeps its row headers, and such a header can carry the height
+    // of its row inline: without padding and with the border-box model the husk is as tall as the
+    // height recorded for it. Mirrors the rules in `walkontable/css/walkontable.scss`; keep the two
+    // in sync.
+    table.htCore > tbody > tr.htHuskRun > td {
+      height: auto;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+
+    .htHuskGroup,
+    .htHuskChunk {
+      contain: strict;
+    }
+
+    table.htHuskTable {
+      table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
+
+      > tbody > tr > th {
+        box-sizing: border-box;
+        padding: 0;
+
+        // A positioned box is a paint layer, and the browser visits every paint layer of the scroll
+        // container on each scroll frame: with the wrapper of each kept row header positioned, a band
+        // step cost 0.08 ms more for every 1,000 husks.
+        > .relative {
+          position: static;
+        }
       }
     }
 

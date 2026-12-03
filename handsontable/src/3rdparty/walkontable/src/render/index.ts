@@ -221,7 +221,6 @@ class Renderer {
    *
    * @param {boolean} holdsRows Whether the render holds the rows.
    * @param {boolean} keepsFilledRows Whether the rows that stay filled may be left unpainted.
-   * @param {number} [maxHuskRows] The most husk rows the hold keeps.
    * @param {Function} [rowOffset] Answers the offset of a row's top edge.
    * @param {HeldRowsMirror | null} [heldRowsMirror] The rows of the table this one mirrors.
    * @returns {Renderer}
@@ -229,11 +228,10 @@ class Renderer {
   setRowHold(
     holdsRows: boolean,
     keepsFilledRows: boolean,
-    maxHuskRows?: number,
     rowOffset?: (row: number) => number,
     heldRowsMirror: HeldRowsMirror | null = null,
   ) {
-    this.renderer.setRowHold(holdsRows, keepsFilledRows, maxHuskRows, rowOffset, heldRowsMirror);
+    this.renderer.setRowHold(holdsRows, keepsFilledRows, rowOffset, heldRowsMirror);
 
     return this;
   }

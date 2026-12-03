@@ -49,7 +49,7 @@
     }
 
     // Wins over the first-row guard, which sets `content: ""` on an empty cell (a formula that returns "").
-    tr:first-child:where(:not(.htPersistedRow, .htHeldRow)) > td:first-child:empty[data-ht-formula]::after,
+    tr:first-child:where(:not(.htPersistedRow, .htHeldRow, .htHuskRun)) > td:first-child:empty[data-ht-formula]::after,
     tr.htBandFirstRow > td:first-child:empty[data-ht-formula]::after {
       content: "\00a0" attr(data-ht-formula);
       min-height: 0;

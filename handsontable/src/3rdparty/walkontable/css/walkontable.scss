@@ -155,8 +155,8 @@
    band's own first row with `htBandFirstRow`. Only `:first-child` may find a body row by position: a
    pseudo-class of the `nth` family would make the browser restyle every sibling row on each row
    insert. */
-.handsontable tr:first-child:where(:not(.htPersistedRow, .htHeldRow)) th,
-.handsontable tr:first-child:where(:not(.htPersistedRow, .htHeldRow)) td,
+.handsontable tr:first-child:where(:not(.htPersistedRow, .htHeldRow, .htHuskRun)) th,
+.handsontable tr:first-child:where(:not(.htPersistedRow, .htHeldRow, .htHuskRun)) td,
 .handsontable tr.htBandFirstRow th,
 .handsontable tr.htBandFirstRow td {
   border-top: 1px solid #ccc;
@@ -180,13 +180,43 @@
   top: 100%;
 }
 
+/* The husks of a row hold stand in boxes: a run row with one cell, group boxes in the cell, chunk
+   boxes in a group, and a table of husk rows in a chunk (`src/render/huskBoxes.ts`). Mirrors the
+   rules in `src/styles/base/_base.scss`; keep the two in sync. */
+.handsontable table.htCore > tbody > tr.htHuskRun > td {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.handsontable .htHuskGroup,
+.handsontable .htHuskChunk {
+  contain: strict;
+}
+
+.handsontable table.htHuskTable {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.handsontable table.htHuskTable > tbody > tr > th {
+  box-sizing: border-box;
+  padding: 0;
+}
+
+.handsontable table.htHuskTable > tbody > tr > th > .relative {
+  position: static;
+}
+
 /* Row axis border ownership (DEV-2786), the twin of #6673 above: a head row's `th` keeps its
    `border-bottom` at every scroll position, so a body row directly under one draws no `border-top`.
    Per-table, because every overlay clone carries its own `thead` and only the ones rendering the head
    row have a non-empty one — the bottom clones' first row keeps its border, which is the
    bottom-freeze seam. `innerBorderTop` / `innerBorderBottom` / `emptyRows` drive no geometry. */
-.handsontable thead:not(:empty) + tbody > tr:first-child:where(:not(.htPersistedRow, .htHeldRow)) > th,
-.handsontable thead:not(:empty) + tbody > tr:first-child:where(:not(.htPersistedRow, .htHeldRow)) > td,
+.handsontable thead:not(:empty) + tbody > tr:first-child:where(:not(.htPersistedRow, .htHeldRow, .htHuskRun)) > th,
+.handsontable thead:not(:empty) + tbody > tr:first-child:where(:not(.htPersistedRow, .htHeldRow, .htHuskRun)) > td,
 .handsontable thead:not(:empty) + tbody > tr.htBandFirstRow > th,
 .handsontable thead:not(:empty) + tbody > tr.htBandFirstRow > td {
   border-top-width: 0;

@@ -79,20 +79,6 @@
 
     window.hot = hot;
 
-    /**
-     * `?rowBandHoldMaxHusks=<n>` lowers the cap of the husk rows a row hold keeps on this instance, so
-     * a scenario crosses the cap in a few dozen reading steps. Absent, the grid keeps the cap it ships
-     * with; a value that is not an integer from 1 to 99999 throws, like an unknown theme or bundle.
-     */
-    const htRowBandHoldMaxHusks = htParams.get('rowBandHoldMaxHusks');
-
-    if (htRowBandHoldMaxHusks !== null) {
-      if (!/^[1-9]\d{0,4}$/.test(htRowBandHoldMaxHusks)) {
-        throw new Error('Unknown ?rowBandHoldMaxHusks= value: ' + JSON.stringify(htRowBandHoldMaxHusks));
-      }
-      hot.view._wt.wtOverlays.rowBandHold.maxHuskRows = Number(htRowBandHoldMaxHusks);
-    }
-
     document.querySelector('[data-testid="add-row"]').addEventListener('click', () => {
       hot.alter('insert_row_below', hot.countRows() - 1);
     });

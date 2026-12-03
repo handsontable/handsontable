@@ -1,12 +1,4 @@
 /**
- * The most husk rows a hold keeps in the TBODY. Past it the rows farthest from the filled band are
- * removed, which a screen reader that counts the rows before its cursor does notice. The value is the
- * largest measured one at which the slowest band step stays below 8 ms: layout and paint of a step
- * grow with the rows the TBODY holds, by about 3 ms per 1,000 husks.
- */
-export const ROW_BAND_HOLD_MAX_HUSK_ROWS = 500;
-
-/**
  * How many held rows stay filled on each side of the band a draw computed. A reader's cursor stands a
  * few rows inside the band, and the rows right behind it must keep their cells. The band's other edge
  * needs them too once the reader turns back: the cursor can then stand on the band's first row, with
@@ -63,7 +55,9 @@ export interface RowBandHoldDrawPlan {
  * input (see `ScrollAttribution`) enters a hold. While it lasts, the filled rows are the band the draw
  * computed plus {@link ROW_BAND_HOLD_MARGIN} held rows on each side, and every other row that was
  * rendered since the hold began stays in the TBODY as a husk: the same element, in row order, with its
- * height and no cells (`RowsRenderer`). A band that moves back over husks fills them again in place.
+ * height and no cells (`RowsRenderer`), inside a box of husks (`HuskBoxes`). A band that moves back
+ * over husks fills them again, in the same elements. The hold keeps every husk until it ends: the
+ * boxes keep the cost of a band step from growing with their number.
  *
  * The hold ends when an attributed scroll arrives, when the host's render epoch or the row count
  * changes, and when the computed band does not touch the rows the TBODY holds (a jump).
@@ -71,13 +65,6 @@ export interface RowBandHoldDrawPlan {
  * @class RowBandHold
  */
 export class RowBandHold {
-  /**
-   * The most husk rows the TBODY may hold. Internal: a measurement may change it on an instance.
-   *
-   * @type {number}
-   */
-  maxHuskRows = ROW_BAND_HOLD_MAX_HUSK_ROWS;
-
   /**
    * Whether a hold is in progress.
    *

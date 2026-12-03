@@ -194,12 +194,6 @@ export class TableRenderer {
    */
   keepsFilledRows: boolean = false;
   /**
-   * The most husk rows a row hold keeps in the TBODY (`RowBandHold#maxHuskRows`).
-   *
-   * @type {number}
-   */
-  maxHuskRows: number = Infinity;
-  /**
    * Answers the offset of a row's top edge in the hider, from the heights the row band is placed
    * with (`Viewport#getRowBandStartOffset`). A husk takes its height from it, so the rows around the
    * husks stand where the band's own offset puts them. `null` outside a row hold.
@@ -392,7 +386,6 @@ export class TableRenderer {
    *
    * @param {boolean} holdsRows Whether the render holds the rows.
    * @param {boolean} keepsFilledRows Whether the rows that stay filled may be left unpainted.
-   * @param {number} [maxHuskRows] The most husk rows the hold keeps.
    * @param {Function} [rowOffset] Answers the offset of a row's top edge, as the row band is placed.
    * @param {HeldRowsMirror | null} [heldRowsMirror] The rows of the table this one mirrors.
    * @returns {TableRenderer}
@@ -400,13 +393,11 @@ export class TableRenderer {
   setRowHold(
     holdsRows: boolean,
     keepsFilledRows: boolean,
-    maxHuskRows = Infinity,
     rowOffset: ((row: number) => number) | null = null,
     heldRowsMirror: HeldRowsMirror | null = null,
   ) {
     this.holdsRows = holdsRows && rowOffset !== null;
     this.keepsFilledRows = this.holdsRows && keepsFilledRows;
-    this.maxHuskRows = maxHuskRows;
     this.rowOffset = rowOffset;
     this.heldRowsMirror = this.holdsRows ? heldRowsMirror : null;
 

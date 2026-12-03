@@ -2730,7 +2730,6 @@ three states:
     ▲                                    │        band comes back             │
     │        hold ends: every tr outside the band is removed in that draw     │
     └────────────────────────────────────┴────────────────────────────────────┘
-                 husk cap passed: the husks farthest from the band are removed
 ```
 
 - **Filled** rows are the band a grid that never held would render (overscan included), plus
@@ -2738,11 +2737,10 @@ three states:
   because a reader steps from the last filled row to its sibling before any scroll moves the band.
 - **A husk** is the same `tr`: its `role` and `aria-rowindex` stay, its cells are removed, and it carries an
   inline `height` and the `htHeldRow` class. Husks are contiguous with the filled band, in row order. A band
-  that comes back fills the same element.
-- **Removed**: at the end of the hold (an attributed scroll, a jump to a band that does not touch the held
-  rows, a render-epoch or row-count change, or a row-height change, below), and past the husk cap
-  (`RowBandHold#maxHuskRows`, `ROW_BAND_HOLD_MAX_HUSK_ROWS` = 500 by default), where
-  `planHeldRowsTrim()` removes the husks farthest from the band.
+  that comes back fills the same element. A husk stands in a box (next section), not among the band's rows.
+- **Removed**: only at the end of the hold (an attributed scroll, a jump to a band that does not touch the
+  held rows, a render-epoch or row-count change, or a row-height change, below). A hold has no husk cap: the
+  boxes keep the cost of a band step flat, so no husk is removed while the hold lasts.
 
 Rules:
 
@@ -2770,7 +2768,7 @@ Rules:
   first husks the header of a later row, and rows past the clone's row count none (VoiceOver spoke "14" for
   row 11 and nothing from row 14 on). `mirrorMasterRowHold()` (`table/drawCycle.ts`) therefore turns the hold
   on in the inline-start clone with the master's held rows as `TableRenderer#heldRowsMirror`: the clone husks
-  the same rows, the clone trims to the master's rows (`planHeldRowsMirrorTrim()`), not to a cap of its own,
+  the same rows, drops the rows the master no longer holds (`planHeldRowsMirrorTrim()`),
   and it keeps a husk as `htPersistedRow` while the master keeps a persisted row during the hold
   (`#dropUnmirroredPersistedRow`). **Every clone husk keeps its row header cells**: `#huskRow` removes only
   the cells after `rowHeadersCount`, so the `th` elements that were in the row when it became a husk stay in
@@ -2796,8 +2794,10 @@ Rules:
   would have kept its band, so the TBODY after a release equals develop's.
 - **The focused row keeps its cells in flow during a hold.** Outside the filled band it stays where it is,
   with `htHeldRow` and its own height, and is not a husk. It is not made `htPersistedRow` during a hold: an
-  out-of-flow row among in-flow husks would be read out of row order. When the cap trims past it, or the hold
-  ends with it outside the band, it becomes the persisted row again (`#removeHeldRowsAround`).
+  out-of-flow row among in-flow husks would be read out of row order. It never goes into a box (it holds its
+  cells and the focus): the run of husks ends before it and another run starts after it. In the inline-start
+  clone the row at the same index holds only its row header, so there it is a husk and is boxed. When the hold
+  ends with the focused row outside the band, it becomes the persisted row again (`#removeHeldRowsAround`).
 - **The first and the last row of a body are found by `:first-child` and `:last-child`, or by a marker class,
   and never by a counting selector.** The first-row and last-row rules (`_base.scss`, `css/walkontable.scss`,
   the Formulas empty-cell rule) read `tr:first-child:where(:not(.htPersistedRow, .htHeldRow))` (`$first-row`,
@@ -2860,8 +2860,9 @@ position: the selection border, the area border, both fill handles, the editor, 
 handles, and the rows under a pressed scrollbar stand at the same offsets from their cells. No spec pins it
 yet. Do not put `contain: paint` on the spreader or the
 hider to get the same result: both are `width: 0` in some tables, so the rows and the clones are clipped away
-(the cost drops because nothing is painted). What is left grows with the layout objects below the two
-holders: one per master husk, and one row plus its row header cells per clone husk.
+(the cost drops because nothing is painted). Before the boxes (next section) what was left grew with the layout objects
+below the two holders: one per master husk, and one row plus its row header cells per clone husk. The numbers
+in the rest of this paragraph were taken in that state.
 Measured with `display: none` probes at 5,000 husks: about 0.6 ms per 1,000 master husks, 0.56 ms per 1,000
 empty clone rows and 1.2 to 1.4 ms per 1,000 clone header cells. The header cells are the largest part and
 they stay: the readers need them (the row header rule above).
@@ -2882,64 +2883,95 @@ number the layout time per write stayed the same (2.4 to 2.7 ms at 2,000 husks a
 against 1.3 ms on develop): the next read or the frame pays it. So the read is not scoped, and a row count
 that cannot be oversized is not known before a layout.
 
-Known limits: layout and paint of a band step, and of any change of a cell's content, still grow with the row
-count of the two tables that hold husks: a table section lays out and pre-paints all its rows when one
-changes. The husk cap follows from that. The table this section held
-before was measured while a clone husk was an empty `tr`, a state the readers rejected (the row header rule
-above). **That table is void**: its numbers were lower than what the prototype costs with the row headers
-kept (5,000 husks: step median 9.7 to 11.2 ms there, 14.6 to 16.8 ms here; release draw 12.6 to 14.1 ms
-there, 61 to 65 ms here). Measured again with the row headers kept, on 40,000 rows by 10 and by 50 columns,
-holds that start at row 0 and at row 20,000, minified bundle, headless Chromium, 10-row band steps, 30 steps
-per run after two warm-up steps, three runs per level (task time of the step plus two frames; each cell is the
-range over the four configurations):
+### Husks stand in boxes, so a band step costs the same at any husk count
 
-| husks | step median (ms) | 90th percentile, median of runs | 90th percentile, worst run | slowest step, median of runs | slowest step, all runs | `setDataAtCell` | release draw | RSS (MB) |
+Rows in one `tbody` cost a band step in proportion to their count: a table section lays out and pre-paints all
+its rows when one changes (14.6 to 16.8 ms per step at 5,000 husks, 31 to 35 ms at 10,000, measured before the
+boxes). A husk therefore leaves the band's row list and stands in a box (`render/huskBoxes.ts`, `HuskBoxes`,
+one instance per `RowsRenderer`, used by the master and the inline-start clone):
+
+```
+tbody[role=rowgroup]
+  tr.htHuskRun[role=presentation]              one per run of husks, where the husks stood
+    td[role=presentation]
+      div.htHuskGroup                          <= 50 chunks, contain: strict, explicit height
+        div.htHuskChunk                        <= 500 rows, contain: strict, explicit height
+          table.htHuskTable[role=presentation]
+            tbody[role=presentation]
+              tr.htHeldRow[role=row, aria-rowindex]   the SAME tr the band rendered
+  tr ...                                       the filled band (and the focused row)
+```
+
+- **Only a row with no data cells moves.** `#huskRow` empties the row and then calls `HuskBoxes#box()`. A row
+  that gets its cells back is moved to the TBODY first (`unbox()`), then filled. A filled row and the row that
+  holds the browser focus are never moved, so no focused element is detached. The same `tr` element is kept
+  through husk, box and refill; nothing is cloned or created again.
+- **A row's place is a function of its source index.** Chunk `floor(row / 500)`, group `floor(chunk / 50)`
+  (`huskChunkOf`, `huskGroupOf`, `planHuskBoxes`). Rows stand in index order in a chunk, chunks in a group,
+  groups in a run. A run holds consecutive husks; the focused filled row of the master is a direct TBODY child
+  and splits the husks into two runs. In the inline-start clone the row at that index holds only its `th`, so
+  it is a husk there and is boxed.
+- **Every box carries an explicit height**, the sum of its rows' offsets heights (never a DOM read), written
+  when a row enters or leaves. `contain: strict` needs it: a box with size containment and no height is 0px
+  high. The heights sum to the same total as the husks did in the TBODY, so the spreader placement and the
+  `#heldHeightsAreCurrent` check are unchanged.
+- **No role moved.** The grid role stays on the root wrapper and each table's `tbody` keeps `rowgroup`. The run
+  row, its cell, the two `div`s, the inner table and its `tbody` are `role="presentation"`, so a husk is still
+  an accessibility child of the same `rowgroup`, in row order, between the rows before and after it. No
+  `aria-owns`, no `aria-hidden`. Checked with Chromium's `Accessibility.getFullAXTree` before a hold, with one
+  chunk, with two chunks, and after the band came back: the rows of each table are children of its `rowgroup`
+  in `aria-rowindex` order, a clone husk has one `rowheader` child, and the node id of every row is the same
+  before and after the move in both directions. VoiceOver, NVDA and JAWS are not checked yet; the nightly reader
+  run is the proof.
+- **The first and last row rules skip the run row.** `.htHuskRun` is in the `:where(:not(...))` list of
+  `$first-row` and `$last-row` beside `.htHeldRow`, and `markBandEdges` counts a run as "another row stands
+  before the band". The run's `td` has no border, padding or height of its own.
+- **A kept row header must not open a paint layer.** A body row header holds `div.relative`
+  (`position: relative`), and a positioned box is a paint layer. Chromium's `CullRectUpdate` (in
+  `Blink.Paint.UpdateTime`) visits every paint layer of the document on each scroll frame, containment or not:
+  0.33 ms per band step at 5,000 clone husks and 3.9 ms at 50,000, the one part of a step that still grew with
+  the boxes in place. `table.htHuskTable > tbody > tr > th > .relative { position: static }` (`_base.scss`,
+  `css/walkontable.scss`) removes the layer; the `th`, its role and its text stay. A new rule that makes a husk
+  or its header positioned, transformed, or otherwise a layer brings the growth back. A trace with
+  `disabled-by-default-devtools.timeline` inflates `Layout` to 22 ms per step at 50,000 husks; trace with
+  `blink,cc` only to see the real split.
+- **Rejected:** `content-visibility: auto` on a box (it doubled the step cost and changes what the readers
+  get), `display: block` rows, a `tbody` per chunk (a row would change its `rowgroup`), a husk cap.
+- **Release.** The draw that ends a hold removes each run element whole and then the rows the band does not
+  keep; `HuskBoxes#clear()` drops the maps.
+
+Measured on the minified bundle in headless Chromium, 10 columns with row headers, 10-row band steps, 30 steps
+after two warm-up steps, three runs per level, hold from row 0 (task time of a step; the 50,000 level needs a
+60,000-row grid, so it has its own develop row):
+
+| grid | husks | step median (ms) | step p90 (ms) | slowest step (ms) | layout median (ms) | release draw (ms) | footprint (MB) | DOM nodes |
 |---|---|---|---|---|---|---|---|---|
-| develop | 4.4 to 5.7 | 5.0 to 6.0 | 5.1 to 6.7 | 6.1 to 12.4 | 6.4 to 12.6 | 10.5 to 23.2 | 5.3 to 6.5 | 225 to 288 |
-| 500 | 5.0 to 6.2 | 6.3 to 6.6 | 6.4 to 7.3 | 6.7 to 13.9 | 7.0 to 14.3 | 17.6 to 23.6 | 12.4 to 14.0 | 257 to 335 |
-| 1,000 | 5.7 to 7.2 | 6.8 to 7.8 | 6.9 to 8.3 | 8.6 to 13.5 | 8.7 to 15.6 | 20.2 to 27.8 | 18.4 to 19.5 | 288 to 382 |
-| 1,500 | 6.7 to 8.0 | 7.4 to 8.5 | 7.5 to 10.3 | 8.2 to 9.3 | 8.3 to 16.6 | 30.0 to 41.0 | 23.0 to 26.0 | 322 to 417 |
-| 2,000 | 7.7 to 8.7 | 8.8 to 10.6 | 9.3 to 10.7 | 9.1 to 14.9 | 9.7 to 19.5 | 35.1 to 44.9 | 27.8 to 29.4 | 339 to 433 |
-| 3,000 | 9.7 to 11.4 | 10.6 to 12.2 | 11.2 to 12.3 | 11.6 to 21.8 | 12.3 to 23.2 | 39.2 to 55.2 | 38.4 to 42.0 | 410 to 518 |
-| 4,000 | 12.2 to 13.7 | 13.7 to 15.2 | 14.6 to 16.1 | 17.2 to 29.7 | 18.0 to 33.1 | 52.3 to 65.8 | 49.3 to 54.9 | 468 to 564 |
-| 5,000 | 14.6 to 16.8 | 17.4 to 19.5 | 20.1 to 20.5 | 23.0 to 37.6 | 23.9 to 44.3 | 59.9 to 75.4 | 61.1 to 64.8 | 535 to 670 |
-| 7,500 | 22.7 to 25.5 | 27.5 to 33.4 | 29.6 to 33.8 | 36.3 to 46.5 | 38.2 to 55.0 | 89.6 to 101.4 | 88.8 to 92.3 | 703 to 822 |
-| 10,000 | 31.1 to 34.7 | 33.8 to 50.3 | 36.0 to 54.7 | 46.3 to 77.7 | 47.1 to 88.8 | 115.7 to 128.0 | 117.7 to 123.3 | 858 to 990 |
+| 40,000 | develop | 4.4 to 4.5 | 4.8 to 4.9 | 8.6 to 12.4 | 0.6 | 0.4 | 75 to 76 | 1,611 |
+| 40,000 | 500 | 4.7 to 4.8 | 6.5 to 7.0 | 8.9 to 9.0 | 1.0 | 3.9 | 97 to 99 | 5,619 |
+| 40,000 | 2,000 | 4.6 to 4.8 | 5.9 to 6.7 | 7.1 to 15.8 | 0.9 to 1.0 | 6.1 to 6.6 | 136 to 140 | 14,637 |
+| 40,000 | 5,000 | 4.6 to 4.8 | 5.3 to 5.6 | 6.2 to 6.4 | 1.0 to 1.1 | 10.8 to 11.1 | 193 to 196 | 32,673 |
+| 40,000 | 20,000 | 4.6 to 5.1 | 5.8 to 6.7 | 6.6 to 7.8 | 1.0 to 1.2 | 32.7 to 33.1 | 453 to 476 | 122,853 |
+| 60,000 | develop | 4.4 to 4.5 | 4.7 to 4.8 | 8.1 to 12.1 | 0.6 | 0.4 to 0.5 | 80 to 82 | 1,611 |
+| 60,000 | 50,000 | 4.7 to 4.9 | 5.1 to 5.4 | 6.1 to 6.2 | 1.0 to 1.1 | 76.8 to 81.9 | 992 to 1,162 | 303,215 |
 
-The median grows by about 2.1 to 2.4 ms per 1,000 husks up to 5,000 and by about 3.3 to 3.6 ms above. The 90th
-percentile stays at or below 8 ms on both grids and both depths up to 1,000 husks as the median of the runs,
-and only at 500 in the worst of the three runs (1,000 misses with 8.3 ms on one configuration). It stays at
-or below 16.7 ms up to 4,000 husks both ways. The slowest step is not a husk cost alone: develop itself has
-steps of 12 ms. By the slowest step of all runs 1,500 husks stay below 16.7 ms, and no level, develop
-included, stays below 8 ms. `hot.render()` does not grow (4.3 to 6.3 ms at every level). Two costs that are
-not a band step grow much faster than with empty clone husks: the draw that ends the hold (12 to 14 ms at
-500 husks, 28 to 29 ms at 2,000, 61 to 65 ms at 5,000, against 5 to 7 ms on develop) and one
-`setDataAtCell` (36 to 45 ms at 2,000, 60 to 75 ms at 5,000). Both equal the state before the clone husks
-were emptied (63 ms and 63 ms at 5,000 there), so they come with the kept row headers, not with a later
-change. Firefox and WebKit, measured once (wall time of a step plus two frames, so a multiple of the frame
-time): Firefox keeps develop's 15 to 16 ms at 500 and 2,000 husks and takes 24 to 31 ms at 5,000 (draw script
-time 6 to 8 ms on develop, 10 to 11 ms at 2,000, 19 to 24 ms at 5,000). WebKit keeps develop's 31 ms at 500
-(draw script time 11 to 12 ms against 6 to 7 ms), takes 43 to 53 ms at 2,000 (28 to 34 ms of draw script
-time) and 96 to 114 ms at 5,000 (65 to 76 ms). With empty clone husks WebKit's draw script time was 10 to
-12 ms at 5,000, so in WebKit the kept row headers cost about 11 ms of script time per 1,000 husks per band
-step; where that time goes is not measured yet. The cap of 500 is the only measured level that keeps
-develop's frame count in all three engines.
+Known limits, stated plainly:
 
-The same harness on a static model (rows with one height and no cells, 10 columns) gives 0.31 ms per 1,000
-husks with one table and 0.60 ms with two, so the grid pays 0.4 to 0.5 ms per 1,000 husks more than the
-two-table model up to 5,000. Raise the cap only together with a change that removes the growth. A static
-model with the husks in a `tbody` of their own cut the layout time by about four (6.1 to 1.4 ms at 30,000
-rows) and the task time by about half, so it reduces the growth and does not remove it; it is not
-implemented, because a row would move between two `tbody` elements when it becomes a husk.
+- **A band step is flat; a hold is not free.** The step median stays 0.2 to 0.6 ms above develop from 500 to
+  50,000 husks, and the 90th percentile stays below 8 ms at every level. The 90th percentile at 500 and 2,000
+  is higher than at 5,000 and above in every run; the cause is not measured.
+- **The draw that ends a hold grows with the husk count**: about 1.6 ms per 1,000 husks (77 to 82 ms at
+  50,000; the whole task 111 to 119 ms). It runs once per hold. It is not capped and not split over frames.
+- **Memory grows with the husk count**: about 18 to 19 MB of process footprint per 1,000 husks (one master
+  `tr`, one clone `tr` with its `th`, wrapper and text, plus the free lists the cell churn leaves in the Blink
+  heap, see the references bullet above). 50,000 husks is about 1 GB. After the release the node count equals
+  develop's.
+- Not measured with the boxes: `setDataAtCell` during a hold, a 50-column grid, a hold that starts below row
+  0, and the step cost in Firefox and WebKit (the numbers this section held for them were taken with the
+  husks in the TBODY and are void). The geometry is checked in all three engines (section above); row heights
+  that differ per row only in Chromium.
+- Not verified: nested grids, RTL, shadow DOM, hidden rows, a window-scrolled grid, the `classic` and
+  `horizon` themes, and browser focus that arrives in the `th` of a clone husk that is already in a box (the
+  row is not taken out of its box for it).
 
-The draw that ends a hold removes the husks of both tables one row at a time, from the last one
-(`#removeHeldRows`). The numbers of this paragraph were measured with empty clone husks, so they are lower
-than now (the release draw column above); the order of the methods is not measured again. One
-`Range#deleteContents()` per run took 11 ms at 5,000 husks in Chromium and 181 to
-191 ms in WebKit; the loop takes 9 ms and 19 to 21 ms (Firefox 18 to 21 ms against 24 ms, the one engine where
-the loop is slower). `replaceChildren()` with the kept rows and a detached TBODY are faster in script (7 to
-8 ms) but take the band's rows out of the document, which blurs the focused cell. A prepend copies the held
-rows list; nested grids, RTL, shadow DOM, hidden rows and a window-scrolled grid are not verified.
-
-Pinned by `test/unit/viewport/rowBandHold.unit.ts`, `test/unit/renderer/heldRows.unit.ts` and
-`test/unit/renderer/mirroredRowHold.unit.ts`.
+Pinned by `test/unit/viewport/rowBandHold.unit.ts`, `test/unit/renderer/heldRows.unit.ts`,
+`test/unit/renderer/huskBoxes.unit.ts` and `test/unit/renderer/mirroredRowHold.unit.ts`.

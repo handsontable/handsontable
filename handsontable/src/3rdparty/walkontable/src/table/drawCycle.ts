@@ -704,7 +704,6 @@ function renderCellBand(
     table.tableRenderer.setRowHold(
       wtOverlays.holdsRowsOnDraw,
       wtOverlays.keepsFilledRowsOnDraw,
-      wtOverlays.rowBandHold.maxHuskRows,
       row => wtViewport.getRowBandStartOffset(row),
     );
 
@@ -763,7 +762,6 @@ function mirrorMasterRowHold(table: Table): void {
   table.tableRenderer.setRowHold(
     masterHeldBand !== null,
     cloneSource.wtOverlays.keepsFilledRowsOnDraw,
-    Infinity,
     row => wtViewport.getRowBandStartOffset(row),
     masterHeldBand === null ? null : {
       start: masterHeldBand.start,

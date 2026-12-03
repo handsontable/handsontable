@@ -183,34 +183,6 @@ export function planHeldRows(state: HeldRowsState, nextStart: number, nextEnd: n
 }
 
 /**
- * Plans the removal of husk rows once their number passes the cap. The rows farthest from the filled
- * band go first: the trim takes from the end with more rows outside the band, then from the other
- * one, until half the cap is left. Removing rows in one large step, not one per draw, keeps the
- * number of draws that change the row count before a reader's cursor low.
- *
- * @param {number} leading The number of rows before the filled band.
- * @param {number} trailing The number of rows after the filled band.
- * @param {number} maxHuskRows The cap.
- * @returns {HeldRowsTrim}
- */
-export function planHeldRowsTrim(leading: number, trailing: number, maxHuskRows: number): HeldRowsTrim {
-  const total = leading + trailing;
-
-  if (total <= maxHuskRows) {
-    return { leading: 0, trailing: 0 };
-  }
-
-  let excess = total - Math.floor(maxHuskRows / 2);
-  const fromLarger = Math.min(excess, Math.max(leading, trailing));
-
-  excess -= fromLarger;
-
-  return leading >= trailing ?
-    { leading: fromLarger, trailing: excess } :
-    { leading: excess, trailing: fromLarger };
-}
-
-/**
  * Plans the removal of held rows in a table that mirrors another one: every row the mirrored table
  * does not hold any more goes, so the two tables keep one row element per row, in the same order. A
  * screen reader finds the row header of a master cell at the cell's row position in the inline-start

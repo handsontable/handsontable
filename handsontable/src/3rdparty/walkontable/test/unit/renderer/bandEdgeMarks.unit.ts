@@ -40,7 +40,6 @@ function createFixture(): Fixture {
     keptRowsFrom: 0,
     keptRowsTo: 0,
     renderEpoch: 0,
-    maxHuskRows: Infinity,
     heldRowsMirror: null,
     get rowsToRender() {
       return state.size;
@@ -108,7 +107,8 @@ describe('the first-row and last-row classes of a TBODY', () => {
 
     fixture.draw(6, 10);
 
-    expect(fixture.rootNode.childElementCount).toBe(16);
+    expect(fixture.rootNode.childElementCount).toBe(11);
+    expect(fixture.rootNode.querySelectorAll('tr:not(.htHuskRun)').length).toBe(16);
     expect(fixture.marked(BAND_FIRST_ROW_CLASSNAME)).toEqual([6]);
     expect(fixture.marked(BAND_LAST_ROW_CLASSNAME)).toEqual([]);
   });
@@ -121,7 +121,8 @@ describe('the first-row and last-row classes of a TBODY', () => {
     fixture.draw(12, 10);
     fixture.draw(8, 10);
 
-    expect(fixture.rootNode.childElementCount).toBe(22);
+    expect(fixture.rootNode.childElementCount).toBe(12);
+    expect(fixture.rootNode.querySelectorAll('tr:not(.htHuskRun)').length).toBe(22);
     expect(fixture.marked(BAND_FIRST_ROW_CLASSNAME)).toEqual([8]);
     expect(fixture.marked(BAND_LAST_ROW_CLASSNAME)).toEqual([17]);
   });

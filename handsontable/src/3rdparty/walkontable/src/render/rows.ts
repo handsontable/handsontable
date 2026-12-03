@@ -26,8 +26,8 @@ import {
   isRowPaintSkipped,
   planHeldRows,
   planHeldRowsMirrorTrim,
-  planHeldRowsTrim,
 } from './heldRows';
+import { HuskBoxes } from './huskBoxes';
 import type { HeldRowRange, HeldRowsPlan } from './heldRows';
 
 const ROW_CLASSNAMES = {
@@ -49,8 +49,9 @@ export interface PersistedRow {
 }
 
 /**
- * The state of a row hold. The elements never move: a row leaves the filled band by losing its
- * cells (a husk) and comes back by getting new ones, in the same element.
+ * The state of a row hold. A row leaves the filled band by losing its cells (a husk) and comes back
+ * by getting new ones, in the same element. A husk stands in a box (`HuskBoxes`), in row order among
+ * the rows of the TBODY; a row that holds cells never moves.
  */
 interface HeldRows {
   /**
@@ -223,6 +224,13 @@ export class RowsRenderer extends BaseRenderer {
   #lastBandRow: HTMLElement | null = null;
 
   /**
+   * The boxes the husks of a row hold stand in.
+   *
+   * @type {HuskBoxes}
+   */
+  #huskBoxes: HuskBoxes;
+
+  /**
    * Creates a new RowsRenderer instance.
    *
    * @param {HTMLElement} rootNode - The root node (TBODY element) for managing TR elements.
@@ -235,6 +243,7 @@ export class RowsRenderer extends BaseRenderer {
       () => this.nodesPool!.obtain() as HTMLElement,
       this.nodeType!,
     );
+    this.#huskBoxes = new HuskBoxes(rootNode, () => this.table.isAriaEnabled());
   }
 
   /**
@@ -475,16 +484,18 @@ export class RowsRenderer extends BaseRenderer {
   }
 
   /**
-   * Arranges the TBODY for a draw of a row hold (see `RowBandHold`). No row element is removed, moved
-   * or given another source row. A row that leaves the filled band loses its cells and takes the
-   * height it had: a husk, still a `row` with its `aria-rowindex`, in row order. A husk the band comes
-   * back to gets new cells from the cell renderers, in the same element. Rows the hold has not seen
-   * yet are added at the two ends. The row that holds the browser focus keeps its cells wherever the
-   * band is. Past the husk cap the rows farthest from the band are removed.
+   * Arranges the TBODY for a draw of a row hold (see `RowBandHold`). No row element is removed or
+   * given another source row, and no row that holds cells is moved. A row that leaves the filled band
+   * loses its cells and takes the height it had: a husk, still a `row` with its `aria-rowindex`, in
+   * row order. The husk moves into a box that stands where it stood (`HuskBoxes`), and the hold keeps
+   * every husk until it ends. A husk the band comes back to returns to the TBODY and gets new cells
+   * from the cell renderers, in the same element. Rows the hold has not seen yet are added at the two
+   * ends. The row that holds the browser focus keeps its cells wherever the band is.
    *
-   * The work is proportional to the rows that change state on the draw, not to the rows the TBODY
-   * holds: the elements are found in a list by source row, and the summed heights of the rows before
-   * and after the band are kept up to date from the rows that crossed the band's edges.
+   * The work is proportional to the rows that change state on the draw, not to the rows the hold
+   * keeps: the elements are found in a list by source row, the summed heights of the rows before and
+   * after the band are kept up to date from the rows that crossed the band's edges, and a husk that
+   * enters or leaves a box changes the layout of that box only.
    *
    * @param {number} nextOffset The source row the first band element holds on this draw.
    * @param {number} nextSize The number of rows this draw renders.
@@ -522,7 +533,7 @@ export class RowsRenderer extends BaseRenderer {
 
     this.#growHeldRows(held, plan);
     this.#dropUnmirroredPersistedRow();
-    this.#emptyLeavingRows(held, plan.leaving);
+    this.#emptyLeavingRows(held, plan.leaving, nextEnd);
 
     if (unfocusedRow >= 0 && (unfocusedRow < nextOffset || unfocusedRow > nextEnd)) {
       this.#huskRow(held, unfocusedRow - held.start);
@@ -650,7 +661,7 @@ export class RowsRenderer extends BaseRenderer {
   #growHeldRows(held: HeldRows, plan: HeldRowsPlan) {
     const rootNode = this.rootNode as HTMLElement;
     const prepended: HTMLElement[] = [];
-    let reference = held.rows[0];
+    let reference = this.#huskBoxes.slotOf(held.rows[0]);
 
     for (let row = held.start - 1; row >= held.start - plan.prepend; row--) {
       const TR = this.#adoptPersistedRow(row) ??
@@ -666,7 +677,7 @@ export class RowsRenderer extends BaseRenderer {
       held.start -= prepended.length;
     }
 
-    let last = held.rows[held.rows.length - 1];
+    let last = this.#huskBoxes.slotOf(held.rows[held.rows.length - 1]);
 
     for (let i = 0; i < plan.append; i++) {
       const TR = this.#adoptPersistedRow(held.start + held.rows.length) ??
@@ -703,29 +714,43 @@ export class RowsRenderer extends BaseRenderer {
    * Takes the rows that leave the filled band out of it: each records the height the row band's
    * offsets give it and becomes a husk, except the row that holds the focus, which keeps its cells.
    * The height comes from the offsets and not from the element, so it costs no layout, and the rows
-   * of the band stand where a grid that never held would put them.
+   * of the band stand where a grid that never held would put them. The rows that leave before the
+   * band go in row order and the rows that leave after it in reverse, so each one stands next to the
+   * run of husks it joins.
    *
    * @param {HeldRows} held The rows of the hold.
    * @param {HeldRowRange[]} leaving The rows that leave the band.
+   * @param {number} nextEnd The last source row of the band this draw fills.
    */
-  #emptyLeavingRows(held: HeldRows, leaving: HeldRowRange[]) {
-    const rowOffset = this.table.rowOffset!;
-
+  #emptyLeavingRows(held: HeldRows, leaving: HeldRowRange[], nextEnd: number) {
     leaving.forEach(({ from, to }) => {
-      for (let row = from; row <= to; row++) {
-        const index = row - held.start;
+      const trailing = from > nextEnd;
 
-        held.heights[index] = rowOffset(row + 1) - rowOffset(row);
-
-        if (this.#keptRow === held.rows[index]) {
-          this.#keptOutOfBand = true;
-          addClass(held.rows[index], HELD_ROW_CLASSNAME);
-
-        } else {
-          this.#huskRow(held, index);
-        }
+      for (let step = 0; step <= to - from; step++) {
+        this.#emptyLeavingRow(held, trailing ? to - step : from + step);
       }
     });
+  }
+
+  /**
+   * Takes one row out of the filled band (see `#emptyLeavingRows`).
+   *
+   * @param {HeldRows} held The rows of the hold.
+   * @param {number} row The source row.
+   */
+  #emptyLeavingRow(held: HeldRows, row: number) {
+    const rowOffset = this.table.rowOffset!;
+    const index = row - held.start;
+
+    held.heights[index] = rowOffset(row + 1) - rowOffset(row);
+
+    if (this.#keptRow === held.rows[index]) {
+      this.#keptOutOfBand = true;
+      addClass(held.rows[index], HELD_ROW_CLASSNAME);
+
+    } else {
+      this.#huskRow(held, index);
+    }
   }
 
   /**
@@ -736,7 +761,8 @@ export class RowsRenderer extends BaseRenderer {
    * row element of the master. The order views the cell and row header renderers keep for the row
    * are dropped with the cells: each lists the cells of the row's last render, so the removed cells
    * would stay in memory for as long as the husk does. The row that comes back gets new views, which
-   * count the children the row still holds.
+   * count the children the row still holds. The emptied row then moves into a husk box, next to the
+   * husks before or after it.
    *
    * @param {HeldRows} held The rows of the hold.
    * @param {number} index The index of the row in the held rows.
@@ -763,6 +789,7 @@ export class RowsRenderer extends BaseRenderer {
     held.husks.add(TR);
     TR.style.height = `${held.heights[index]}px`;
     addClass(TR, HELD_ROW_CLASSNAME);
+    this.#huskBoxes.box(TR, held.start + index, held.heights[index]);
   }
 
   /**
@@ -797,7 +824,8 @@ export class RowsRenderer extends BaseRenderer {
    * or after them in the TBODY (a persisted row, or rows of a row hold), and takes the marks off the
    * rows that held them. The stylesheet finds the first and the last row by `:first-child` and
    * `:last-child`, and by these classes when the child at that end is not a band row (see
-   * `BAND_FIRST_ROW_CLASSNAME`). A TBODY that holds only its band carries no mark. At most four
+   * `BAND_FIRST_ROW_CLASSNAME`). A run of husk boxes is such a child too. A TBODY that holds only its
+   * band carries no mark. At most four
    * elements change on a draw, whatever the number of rows the TBODY holds, and a mark that is in
    * place is written again at no cost, so a host that replaced a row's `className` gets it back on the
    * next draw.
@@ -830,16 +858,19 @@ export class RowsRenderer extends BaseRenderer {
   }
 
   /**
-   * Brings the held rows that enter the filled band back into it. A husk loses its fixed height, and
-   * the cell renderers of this draw give it cells; the row that kept its cells for the focus is a
-   * band row again.
+   * Brings the held rows that enter the filled band back into it. A husk leaves its box for its
+   * place in the TBODY and loses its fixed height, and the cell renderers of this draw give it cells;
+   * the row that kept its cells for the focus is a band row again. The rows that end a run of husks
+   * come back from the last one, so no run is split for them.
    *
    * @param {HeldRows} held The rows of the hold.
    * @param {HeldRowRange} range The rows that enter the band.
    */
   #fillEnteringRows(held: HeldRows, range: HeldRowRange) {
-    for (let row = range.from; row <= range.to; row++) {
-      const index = row - held.start;
+    const fromLast = this.#huskBoxes.isLastOfRun(held.rows[range.to - held.start]);
+
+    for (let step = 0; step <= range.to - range.from; step++) {
+      const index = (fromLast ? range.to - step : range.from + step) - held.start;
       const TR = held.rows[index];
 
       held.heights[index] = 0;
@@ -849,6 +880,7 @@ export class RowsRenderer extends BaseRenderer {
         this.#keptOutOfBand = false;
 
       } else if (held.husks.delete(TR)) {
+        this.#huskBoxes.unbox(TR);
         TR.style.height = held.pins.get(TR) ?? '';
         held.pins.delete(TR);
       }
@@ -856,20 +888,22 @@ export class RowsRenderer extends BaseRenderer {
   }
 
   /**
-   * Removes the rows farthest from the filled band once the hold keeps more husks than the cap
-   * allows (`planHeldRowsTrim`). When the row that holds the focus is among them, it stays in the
-   * TBODY as a persisted row, outside the held rows and out of the table's flow.
+   * In a table that mirrors another one, removes the held rows the mirrored table holds no more
+   * (`planHeldRowsMirrorTrim`). The table that owns the hold removes no row before the hold ends.
+   * When the row the mirrored table keeps as its persisted row is among them, it stays in the TBODY as
+   * a persisted row, outside the held rows and out of the table's flow.
    *
    * @param {HeldRows} held The rows of the hold.
    */
   #trimHeldRows(held: HeldRows) {
-    const leading = held.filledStart - held.start;
-    const trailing = held.start + held.rows.length - 1 - held.filledEnd;
     const mirrored = this.table.heldRowsMirror;
-    const trim = mirrored === null ?
-      planHeldRowsTrim(leading, trailing, this.table.maxHuskRows) :
-      planHeldRowsMirrorTrim({ start: held.start, count: held.rows.length }, mirrored);
-    const mirroredPersistedRow = mirrored === null || this.#persistedRow !== null ? null : mirrored.persistedRow;
+
+    if (mirrored === null) {
+      return;
+    }
+
+    const trim = planHeldRowsMirrorTrim({ start: held.start, count: held.rows.length }, mirrored);
+    const mirroredPersistedRow = this.#persistedRow !== null ? null : mirrored.persistedRow;
     let keptIndex = this.#keptRow !== null && this.#keptOutOfBand && this.#persistedRow === null ?
       this.#keptSourceRow - held.start : -1;
 
@@ -914,6 +948,7 @@ export class RowsRenderer extends BaseRenderer {
 
     this.#removeHeldRows(held, keptIndex + 1, to);
     this.#removeHeldRows(held, from, keptIndex);
+    this.#huskBoxes.unbox(keptRow);
     held.rows.splice(from, 1);
     held.heights.splice(from, 1);
     held.pins.delete(keptRow);
@@ -961,8 +996,8 @@ export class RowsRenderer extends BaseRenderer {
    * Takes the focused row of a clone out of a row hold. A clone has no persisted row: outside a hold
    * its focused element is reused in place for another row. When the hold ends, the row therefore
    * takes the place of the band row next to it, which leaves the TBODY, and the render of this draw
-   * paints the band into the elements that stay; the focus stays on its element. When the husk cap
-   * removes the row during a hold, no band row can give up its place, and the row is removed.
+   * paints the band into the elements that stay; the focus stays on its element. When the row leaves
+   * during a hold, no band row can give up its place, and the row is removed.
    *
    * @param {HTMLElement} keptRow The row that holds the focus.
    * @param {boolean} leading Whether the row stands before the band.
@@ -978,8 +1013,9 @@ export class RowsRenderer extends BaseRenderer {
   }
 
   /**
-   * Removes a run of held rows from the TBODY and from the hold, one row at a time from the end of the
-   * run. One `Range#deleteContents()` over the run removes the same rows, but a live range is updated
+   * Removes a run of held rows from the document and from the hold, one row at a time from the end of
+   * the run; a boxed husk leaves its box, and a husk whose boxes are gone already (`HuskBoxes#clear`)
+   * needs no removal. One `Range#deleteContents()` over the run removes the same rows, but a live range is updated
    * on every node it removes: for 5,000 rows in each of two tables it took 11 ms in Chromium and
    * 185 ms in WebKit, against 9 ms and 20 ms for this loop (Firefox: 20 ms and 24 ms).
    * `replaceChildren()` with the rows that stay, and a TBODY taken out of the table for the removal,
@@ -997,7 +1033,14 @@ export class RowsRenderer extends BaseRenderer {
     const rootNode = this.rootNode as HTMLElement;
 
     for (let index = to - 1; index >= from; index--) {
-      rootNode.removeChild(held.rows[index]);
+      const TR = held.rows[index];
+
+      if (this.#huskBoxes.isBoxed(TR)) {
+        this.#huskBoxes.remove(TR);
+
+      } else if (TR.parentNode === rootNode) {
+        rootNode.removeChild(TR);
+      }
     }
 
     held.rows.splice(from, to - from).forEach(TR => held.pins.delete(TR));
@@ -1006,8 +1049,9 @@ export class RowsRenderer extends BaseRenderer {
 
   /**
    * Ends the row hold: every row outside the filled band leaves the TBODY, so it holds the band the
-   * previous render filled and the ordinary path can take over. The row that holds the focus stays,
-   * as a persisted row before or after the band.
+   * previous render filled and the ordinary path can take over. The husks leave with their boxes, one
+   * removal for each run. The row that holds the focus stays, as a persisted row before or after the
+   * band.
    */
   #releaseHeldRows() {
     const held = this.#held;
@@ -1017,6 +1061,7 @@ export class RowsRenderer extends BaseRenderer {
     }
 
     this.#held = null;
+    this.#huskBoxes.clear();
 
     const bandEnd = held.filledEnd - held.start + 1;
     const keptIndex = this.#keptRow !== null && this.#keptOutOfBand && this.#persistedRow === null ?

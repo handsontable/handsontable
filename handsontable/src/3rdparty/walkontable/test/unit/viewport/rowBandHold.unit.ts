@@ -1,6 +1,5 @@
 import {
   ROW_BAND_HOLD_MARGIN,
-  ROW_BAND_HOLD_MAX_HUSK_ROWS,
   RowBandHold,
   type RowBandHoldDrawInput,
 } from '../../../src/viewport/rowBandHold';
@@ -135,17 +134,6 @@ describe('RowBandHold', () => {
     hold.resolveBand({ startRow: 0, endRow: 9 }, { startRow: 4, endRow: 12 }, 1000);
 
     expect(draw(hold, { scrollPosition: 60, allowed: false })).toEqual({ active: false, ended: true });
-  });
-
-  it('should keep the husk cap on the instance', () => {
-    const hold = new RowBandHold();
-
-    expect(hold.maxHuskRows).toBe(ROW_BAND_HOLD_MAX_HUSK_ROWS);
-
-    hold.maxHuskRows = 12;
-
-    expect(hold.maxHuskRows).toBe(12);
-    expect(new RowBandHold().maxHuskRows).toBe(ROW_BAND_HOLD_MAX_HUSK_ROWS);
   });
 
   it('should resolve no band when no hold is in progress', () => {

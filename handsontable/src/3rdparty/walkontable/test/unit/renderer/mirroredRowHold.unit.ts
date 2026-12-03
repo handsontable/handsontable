@@ -9,7 +9,6 @@ interface TableState {
   offset: number;
   size: number;
   holdsRows: boolean;
-  maxHuskRows: number;
   heldRowsMirror: HeldRowsMirror | null;
   cellViews: WeakMap<object, object>;
   rowHeaderViews: WeakMap<object, object>;
@@ -24,7 +23,7 @@ interface HeldTable {
    */
   draw(offset: number, size: number): void;
   /**
-   * The source rows of all the row elements of the TBODY, in DOM order.
+   * The source rows of all the row elements the TBODY holds, the boxed ones included, in DOM order.
    */
   sources(): number[];
   /**
@@ -52,7 +51,6 @@ function createTable(overlay: string, columns: number): HeldTable {
     offset: 0,
     size: 0,
     holdsRows: false,
-    maxHuskRows: Infinity,
     heldRowsMirror: null,
     cellViews: new WeakMap(),
     rowHeaderViews: new WeakMap(),
@@ -74,9 +72,6 @@ function createTable(overlay: string, columns: number): HeldTable {
     },
     get holdsRows() {
       return state.holdsRows;
-    },
-    get maxHuskRows() {
-      return state.maxHuskRows;
     },
     get heldRowsMirror() {
       return state.holdsRows ? state.heldRowsMirror : null;
@@ -118,7 +113,8 @@ function createTable(overlay: string, columns: number): HeldTable {
     rootNode,
     state,
     draw,
-    sources: () => Array.from(rootNode.children).map(tr => Number((tr as HTMLElement).dataset.source)),
+    sources: () => Array.from(rootNode.querySelectorAll('tr[data-source]'))
+      .map(tr => Number((tr as HTMLElement).dataset.source)),
     rowOf: sourceRow => rootNode.querySelector(`tr[data-source="${sourceRow}"]`) as HTMLElement,
   };
 }
@@ -215,7 +211,7 @@ describe('a table that mirrors the row hold of the master table', () => {
       drawBoth(master, clone, offset, 10);
 
       const headers = Array.from(clone.rootNode.querySelectorAll('th'));
-      const masterRows = Array.from(master.rootNode.children) as HTMLElement[];
+      const masterRows = Array.from(master.rootNode.querySelectorAll('tr[data-source]')) as HTMLElement[];
 
       expect(headers.length).toBe(masterRows.length);
 
@@ -239,19 +235,7 @@ describe('a table that mirrors the row hold of the master table', () => {
     expect(row.style.height).toBe('');
   });
 
-  it('should remove the rows the husk cap removed from the master', () => {
-    master.state.maxHuskRows = 5;
-
-    for (let offset = 0; offset <= 30; offset += 3) {
-      drawBoth(master, clone, offset, 10);
-    }
-
-    expect(master.sources().length).toBeLessThan(40);
-    expect(clone.sources()).toEqual(master.sources());
-  });
-
-  it('should keep a row for the focused row the husk cap left in the master as a persisted row', () => {
-    master.state.maxHuskRows = 5;
+  it('should keep the focused row of the master filled and out of a box, and box its row header in the mirror', () => {
     drawBoth(master, clone, 0, 10);
     (master.rowOf(0).lastElementChild as HTMLElement).focus();
 
@@ -259,15 +243,17 @@ describe('a table that mirrors the row hold of the master table', () => {
       drawBoth(master, clone, offset, 10);
     }
 
-    expect(master.rowOf(0).classList.contains(PERSISTED_ROW_CLASSNAME)).toBe(true);
+    expect(master.rowOf(0).parentNode).toBe(master.rootNode);
+    expect(master.rowOf(0).childElementCount).toBe(4);
     expect(master.sources()[0]).toBe(0);
     expect(clone.sources()).toEqual(master.sources());
-    expect(clone.rowOf(0).classList.contains(PERSISTED_ROW_CLASSNAME)).toBe(true);
+    expect(clone.rowOf(0).parentNode).not.toBe(clone.rootNode);
     expect(clone.rowOf(0).childElementCount).toBe(1);
+    expect(master.rowOf(1).parentNode).not.toBe(master.rootNode);
+    expect(clone.rowOf(1).parentNode).not.toBe(clone.rootNode);
   });
 
   it('should take the kept row back into the band when the master does', () => {
-    master.state.maxHuskRows = 5;
     drawBoth(master, clone, 0, 10);
     (master.rowOf(0).lastElementChild as HTMLElement).focus();
 
@@ -302,8 +288,8 @@ describe('a table that mirrors the row hold of the master table', () => {
       drawBoth(master, clone, offset, 10);
     }
 
-    const masterBand = Array.from(master.rootNode.children).slice(30);
-    const cloneBand = Array.from(clone.rootNode.children).slice(30);
+    const masterBand = Array.from(master.rootNode.children).slice(-10);
+    const cloneBand = Array.from(clone.rootNode.children).slice(-10);
     const createRange = jest.spyOn(document, 'createRange');
     const detached: Node[] = [];
     const observer = new MutationObserver((records) => {
@@ -319,7 +305,8 @@ describe('a table that mirrors the row hold of the master table', () => {
     expect(createRange).not.toHaveBeenCalled();
     expect(Array.from(master.rootNode.children)).toEqual(masterBand);
     expect(Array.from(clone.rootNode.children)).toEqual(cloneBand);
-    expect(detached.length).toBe(60);
+    expect(detached.length).toBe(2);
+    expect(detached.every(node => (node as Element).classList.contains('htHuskRun'))).toBe(true);
     expect(detached.some(node => masterBand.includes(node as Element) || cloneBand.includes(node as Element)))
       .toBe(false);
 
