@@ -825,6 +825,11 @@ function mirrorMasterRowHold(table: Table): void {
 const MAX_ROWS_BAND_REFILL_PASSES = 3;
 
 /**
+ * A cell that spans rows.
+ */
+const MERGED_CELL = 'td[rowspan], th[rowspan]';
+
+/**
  * Master-only. Re-renders the cell band when the rows just rendered measured SHORTER than the
  * heights the band was computed from, so the viewport is filled in this draw instead of the next one.
  *
@@ -1057,11 +1062,22 @@ interface PreviousRenderedBand {
  * pass 1 read before this draw's re-measure; a skipped row would keep that stale height until the
  * next draw. One selector query, no per-cell walk, no layout.
  *
- * @param {HTMLTableSectionElement} TBODY The master TBODY as the previous pass left it.
+ * A query on the TBODY visits every descendant, which includes every husk of a row hold. While the
+ * TBODY holds more than the band, the rows that hold cells are asked one by one.
+ *
+ * @param {Table} table The master table as the previous pass left it.
  * @returns {boolean}
  */
-function rendersMergedCells(TBODY: HTMLTableSectionElement): boolean {
-  return TBODY.querySelector('td[rowspan], th[rowspan]') !== null;
+export function rendersMergedCells(
+  table: { TBODY: HTMLElement | null, getTreeRows(): Array<{ row: HTMLElement }> | null },
+): boolean {
+  const treeRows = table.getTreeRows();
+
+  if (treeRows === null) {
+    return table.TBODY!.querySelector(MERGED_CELL) !== null;
+  }
+
+  return treeRows.some(({ row }) => row.querySelector(MERGED_CELL) !== null);
 }
 
 /**
@@ -1107,7 +1123,7 @@ export function resolveRefillPaintWindow(
     return 0;
   }
 
-  if (rendersMergedCells(table.TBODY!)) {
+  if (rendersMergedCells(table)) {
     return 0;
   }
 

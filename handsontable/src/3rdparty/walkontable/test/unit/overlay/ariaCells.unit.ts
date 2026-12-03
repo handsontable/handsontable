@@ -1,5 +1,6 @@
 import {
   getLeadingSegment,
+  drawsSpanningCell,
   getRowBand,
   hasAriaTreeId,
   isGridRowOfTable,
@@ -604,6 +605,39 @@ describe('reconcileAriaCells', () => {
 
     reconcileAriaCells(tables, layout(), 0, GUID, getBlock);
     expect(getBlock).not.toHaveBeenCalled();
+  });
+
+  it('finds a spanning cell through the rows that hold cells, without a query on a body that holds husks', () => {
+    const master = table('master', { rows: [0, 1], columns: [0, 1], rowHeaders: 1 });
+    const body = master.TBODY!;
+    const band = Array.from(body.children) as HTMLElement[];
+    const run = document.createElement('tr');
+
+    run.innerHTML = `<td><div><div><table><tbody>${'<tr></tr>'.repeat(30)}</tbody></table></div></div></td>`;
+    body.insertBefore(run, body.firstChild);
+
+    const held = { ...master, getTreeRows: () => band.map((row, index) => ({ row, gridRow: index })) };
+    const bodySpy = jest.spyOn(body, 'querySelector');
+
+    expect(drawsSpanningCell(held)).toBe(false);
+    band[1].querySelector('td')!.rowSpan = 2;
+    expect(drawsSpanningCell(held)).toBe(true);
+    expect(bodySpy).not.toHaveBeenCalled();
+
+    expect(drawsSpanningCell({ ...master, getTreeRows: () => null })).toBe(true);
+    expect(bodySpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not count a spanning cell of a table inside a cell of a row that holds cells', () => {
+    const master = table('master', { rows: [0, 1], columns: [0, 1], rowHeaders: 1 });
+    const band = Array.from(master.TBODY!.children) as HTMLElement[];
+    const nested = document.createElement('table');
+
+    nested.innerHTML = '<tbody><tr><td rowspan="2" colspan="2">nested</td></tr><tr></tr></tbody>';
+    band[0].querySelector('td')!.appendChild(nested);
+
+    expect(drawsSpanningCell({ ...master, getTreeRows: () => band.map((row, index) => ({ row, gridRow: index })) }))
+      .toBe(false);
   });
 
   it('asks the host about a cell once in a pass, however many tables draw it', () => {

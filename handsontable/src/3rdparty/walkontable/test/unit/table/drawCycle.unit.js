@@ -1,6 +1,7 @@
 import {
   recyclesRowsOnClone,
   refillDisagreesWithFrozenColumnSync,
+  rendersMergedCells,
   resolveRefillPaintWindow,
 } from '../../../src/table/drawCycle';
 import {
@@ -109,6 +110,60 @@ describe('refillDisagreesWithFrozenColumnSync', () => {
   });
 });
 
+describe('rendersMergedCells', () => {
+  /**
+   * Builds a TBODY that holds a box of husks before the rows of the band, as a row hold leaves it.
+   *
+   * @param {number} husks The number of husks in the box.
+   * @param {number} bandRows The number of rows that hold cells.
+   * @returns {{ TBODY: HTMLElement, band: HTMLElement[] }}
+   */
+  function createHeldBody(husks, bandRows) {
+    const TBODY = document.createElement('tbody');
+    const run = document.createElement('tr');
+    const band = [];
+
+    run.innerHTML = `<td><div><div><table><tbody>${'<tr></tr>'.repeat(husks)}</tbody></table></div></div></td>`;
+    TBODY.appendChild(run);
+
+    for (let row = 0; row < bandRows; row++) {
+      const TR = document.createElement('tr');
+
+      TR.innerHTML = '<th></th><td></td><td></td>';
+      TBODY.appendChild(TR);
+      band.push(TR);
+    }
+
+    return { TBODY, band };
+  }
+
+  it('should query the TBODY when it holds exactly the band', () => {
+    const { TBODY, band } = createHeldBody(0, 3);
+    const table = { TBODY, getTreeRows: () => null };
+    const querySpy = jest.spyOn(TBODY, 'querySelector');
+
+    expect(rendersMergedCells(table)).toBe(false);
+    band[1].children[1].rowSpan = 2;
+    expect(rendersMergedCells(table)).toBe(true);
+    expect(querySpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('should ask only the rows that hold cells while the TBODY holds husks', () => {
+    const { TBODY, band } = createHeldBody(40, 3);
+    const table = { TBODY, getTreeRows: () => band.map(row => ({ row })) };
+    const bodySpy = jest.spyOn(TBODY, 'querySelector');
+    const rowSpies = band.map(row => jest.spyOn(row, 'querySelector'));
+
+    expect(rendersMergedCells(table)).toBe(false);
+    expect(bodySpy).not.toHaveBeenCalled();
+    rowSpies.forEach(spy => expect(spy).toHaveBeenCalledTimes(1));
+
+    band[2].children[1].rowSpan = 2;
+    expect(rendersMergedCells(table)).toBe(true);
+    expect(bodySpy).not.toHaveBeenCalled();
+  });
+});
+
 describe('resolveRefillPaintWindow', () => {
   /**
    * Builds the slice of a master table the window decision reads: the band the refill just
@@ -148,6 +203,7 @@ describe('resolveRefillPaintWindow', () => {
 
     return {
       TBODY,
+      getTreeRows: () => null,
       wtSettings: { getSetting: key => ({ renderEpoch })[key] },
       getFirstRenderedRow: () => firstRenderedRow,
       getFirstRenderedColumn: () => firstRenderedColumn,

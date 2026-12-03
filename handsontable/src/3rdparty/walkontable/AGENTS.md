@@ -2265,19 +2265,45 @@ reconciled"). The hold keeps that model:
 The hold has no cap, so know what grows with the number of husks and what does not (headless Chromium,
 40,000 rows by 10 columns with row headers, the browser's accessibility engine on):
 
-- **Flat: the layout and style of a band step**, because a step touches one chunk. The median step is
-  about 1.5 ms above a grid that never held, up to 5,000 husks, and about 0.15 ms more per 1,000 husks
-  past that.
-- **Grows: the browser's own accessibility work.** About one step in ten runs a long accessibility task
-  whose time grows with the rows the grid exposes, about 30 ms per 1,000 husks. It does not exist with
-  the accessibility engine off, and the engine is on exactly when a reader is. A reader that walks
-  20,000 rows without one explained scroll pays it.
+- **Flat: the layout and style of a band step**, because a step touches one chunk.
+- **Flat: the engine's own script.** A step runs the same script time at 500 and at 20,000 husks.
+- **Grows: the browser's own accessibility work**, about 25 ms per 1,000 husks in a task that runs
+  after about one step in ten. It does not exist with the accessibility engine off, and the engine is
+  on exactly when a reader is. The cause is the move of a row into a box, not the number of nodes:
+  Chromium keeps each presentational table element of a box (`tr`, `td`, `table`, `tbody`) in its
+  accessibility tree as an ignored node, so a husk that enters a box gets another parent there. The
+  serializer then writes again every node under the nearest node the old and the new parent share,
+  and that node is the TBODY, which holds every husk. Two structures that look like fixes are not:
+  - Boxes made of `div` elements only (a presentational `div` is left out of that tree, so the husk
+    keeps the TBODY as its parent). The serialization becomes flat, but the TBODY then has every husk
+    as a direct child in that tree, and the browser rebuilds that list on each step: the long task
+    stays as long.
+  - Moving older boxes out of the TBODY. That is a change of parent too, for every husk in the box.
+
+  The cost is flat only when a row is created under a node of that tree that holds a bounded number
+  of rows and its box stands under the same node: a section of its own for each chunk of rows (one
+  TBODY per chunk). That changes where the rows of the band live, so it is a change of the renderer's
+  model and of what a reader sees as row groups, and it needs a reader run.
 - **Grows: memory and DOM nodes.** A husk is one `tr` in the master and, with row headers, one `tr`
-  with its `th` in the clone: about 6 nodes and about 30 kB of renderer memory per held row.
-- **Grows: the release draw**, about 8 ms per 1,000 husks, once.
+  with its `th` in the clone: about 6 nodes and about 27 kB of renderer memory per held row with the
+  accessibility engine off. About 8 kB of it is live objects (5 kB of that are the layout objects of
+  the husk rows, which the accessibility tree needs: a row without a box is no row for a reader). About
+  11 kB is free space in the browser's garbage-collected heap that it cannot give back: each step
+  creates the cells of the entering rows next to the rows that stay, the cells die when the row
+  becomes a husk, and a page with one live husk on it stays committed. The release gives the heap
+  back: after it the node count and the live sizes are those of a grid that never held, and what
+  stays above that (about 10 MB after 5,000 husks) is space the allocators keep committed.
+- **Grows: the release draw**, about 8 ms per 1,000 husks, once. It is the browser's removal of the
+  husk nodes; the engine removes one run per table.
 
 Keep the flat part flat: a new per-draw walk over `held.rows`, or a style rule that makes the browser
-visit every husk, turns a constant step into a linear one, and only a count shows it.
+visit every husk, turns a constant step into a linear one, and only a count shows it. **A selector
+query on the TBODY is such a walk.** `TBODY.querySelector()` visits every descendant, also for a
+selector that names direct children only (`:scope > tr > td[rowspan]`), and during a hold the
+descendants are the husks: the one query of the ARIA pass cost 2.4 ms per step at 20,000 husks. A check that must
+look at the cells of the body asks the rows that hold cells (`getTreeRows()`, `null` outside a hold)
+one by one, as `drawsSpanningCell()` (`overlay/ariaCells.ts`) and `rendersMergedCells()`
+(`table/drawCycle.ts`) do.
 
 Pinned by `test/unit/overlay/scrollAttribution.unit.ts`, `test/unit/viewport/rowBandHold.unit.ts`,
 `test/unit/renderer/heldRows.unit.ts`, `huskBoxes.unit.ts`, `persistedRow.unit.ts`,

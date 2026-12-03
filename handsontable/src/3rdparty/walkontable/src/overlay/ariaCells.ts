@@ -59,6 +59,8 @@ const BAND_TABLES: Readonly<Record<RowBand, readonly string[]>> = {
 const HIDDEN_HEADS: ReadonlySet<string> = new Set([MASTER_TABLE, CLONE_INLINE_START, CLONE_INLINE_END]);
 // A cell of the section itself that spans rows or columns.
 const OWN_SPANNING_CELL = ':scope > tr > td[rowspan], :scope > tr > td[colspan]';
+// A cell of the row itself that spans rows or columns.
+const OWN_SPANNING_CELL_OF_ROW = ':scope > td[rowspan], :scope > td[colspan]';
 
 /**
  * The cells this module hid from assistive technology. The renderers keep the attribute on them
@@ -739,6 +741,30 @@ function writeOwned(row: Element, others: Element[][], guid: string): void {
 }
 
 /**
+ * Tells whether the body of a table draws a cell of its own that spans rows or columns.
+ *
+ * A selector query on the body visits every descendant of the body. While the body holds more than
+ * the rendered band (the husks of a row hold), that is every husk, on every draw. The rows that hold
+ * cells are then asked one by one, so the cost follows the band and not the husks.
+ *
+ * @param {AriaCellsTable} table The table.
+ * @returns {boolean}
+ */
+export function drawsSpanningCell(table: AriaCellsTable): boolean {
+  if (!table.TBODY) {
+    return false;
+  }
+
+  const treeRows = table.getTreeRows?.() ?? null;
+
+  if (treeRows === null) {
+    return table.TBODY.querySelector(OWN_SPANNING_CELL) !== null;
+  }
+
+  return treeRows.some(({ row }) => row.querySelector(OWN_SPANNING_CELL_OF_ROW) !== null);
+}
+
+/**
  * Makes the grid one tree of rows for assistive technology, after every table was drawn.
  *
  * A cell can be drawn by up to four tables at once (the master and the overlay clones over it). The pass
@@ -766,8 +792,7 @@ export function reconcileAriaCells(
   // The host is asked about blocks only when a body draws a spanning cell: one question per cell per draw is
   // a cost a grid without merged cells should not pay. Only the body's own cells count, not a table a cell
   // renderer drew inside one of them (a nested grid with merged cells).
-  const drawsBlocks = getBlock !== null &&
-    tables.some(table => table.TBODY?.querySelector(OWN_SPANNING_CELL));
+  const drawsBlocks = getBlock !== null && tables.some(drawsSpanningCell);
   const byName = new Map(tables.map(table => [table.name, table]));
   const context: ReconcileContext = {
     layout,
