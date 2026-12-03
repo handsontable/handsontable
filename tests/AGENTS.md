@@ -482,7 +482,7 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   fixture-served HyperFormula artifact + `tests/package.json`, the
   `hyperformula-ui` module the formula-builder fixture imports
   (`tests/node_modules/hyperformula-ui/dist/index.js`), and every file under
-  `fixtures/`; rebuilding a bundle or reinstalling either package re-runs
+  `fixtures/` and `placement-fixtures/`; rebuilding a bundle or reinstalling either package re-runs
   affected specs. Do not narrow that hash. `hyperformula-ui` is pinned to one
   exact version in every workspace package that loads it, which
   `lib/__tests__/hyperformula-ui-pin.test.mjs` asserts.
@@ -714,6 +714,69 @@ text instead, `span.colHeader` matched with `getByText(label, { exact: true })`,
   exactly at the holder's client right edge: assert that start and the
   containment with `<=` in one coordinate system, never a strict `<`, from
   editor, cell and holder read in one evaluation.
+
+## Popup placement fixtures
+
+`e2e/popup-placement.spec.ts` records where every popup opens today, and checks it against the record:
+the context menu (opened by the pointer and by Shift+F10), the column menu, the submenu, both sheets bar
+menus, the autocomplete, dropdown, and multi-select lists (also from the grid's last column, where they
+flip, and from the last cell of a grid that scrolls its own holder), the Filters condition list, and the
+comment editor. Each opens in four layouts (both directions,
+and a grid whose direction differs from the page's, both ways), with its anchor at five spots: four in
+the project's viewport, and `cramped`, the anchor centered in a 240 by 64px viewport where the popup fits
+on no side, so the code's clamps decide where it lands. The autocomplete and dropdown lists keep one row there,
+taller than the room below the cell, so their clamp lifts each one until its bottom meets the viewport's. The shared placement engine replays these files to
+prove it places every popup where today's code did, in both directions.
+
+- **One file per theme and popup:** `placement-fixtures/<theme>/<popup>.json`. The file holds the
+  popup's `config` (the constants its code adds and the side it prefers, as data; `IMPLEMENTATION` in the
+  spec is the source, and a recorded `config` that differs fails the check) and `recordedFrom.commit`, the
+  merge base with `develop`, which survives the squash merge. A scenario holds what the placement read
+  (`reads`: the viewport, the window scroll, the three directions, the anchor, the grid's workspace, the
+  containing block the inline style is measured from, `grid`: the root's box, the workspace width the grid
+  reports, whether the window scrolls it on each axis, the edited cell's box when an editor is open, the editor
+  holder's box (the origin of every coordinate the autocomplete and dropdown lists write; the multi-select
+  list starts from the root's box and the edited cell's), and the holder's scroll;
+  `parentMenuInsets`: the parent menu's padding and borders that move a submenu; `commentInputSize`: the
+  comment textarea's size, which the comment editor's placement computes with; and `popupSize`: the popup's box at the `open` spot of the same layout, where it
+  fits whole) and where the popup landed (`result`: its box, the inline style the code wrote, and its
+  `relation` to the anchor). Only the `cramped` spot shortens a popup; the check fails a popup whose box
+  at another spot differs from `popupSize` by more than 1px. The
+  multi-select editor writes its position on a wrapper and its vertical flip on the list, so its
+  scenarios hold both (`written`, `listWritten`). A spec test fails when a theme's folder holds a file
+  for no popup, or lacks one.
+- **Record with `HOT_PLACEMENT_UPDATE_FIXTURES=1`**, on every theme and the `umd` projects only
+  (`--project=e2e-main --project=e2e-horizon --project=e2e-classic`; a `-min` project refuses to record,
+  since both bundles write the same file), and read the diff before committing:
+  a fixture pins what the code does, defects included. Without the switch, a missing file or scenario
+  fails the run. The bundle is not part of the path: both bundles place popups the same way. The spec
+  declares `THEMES_TAG`, so a pull request checks the three `umd` legs and the nightly all six.
+- **The check compares the relation and its gap, within 1px, and the shape of the inline style the code
+  wrote (the position, and whether each side is empty, `auto` or a length), never a box or a written
+  value.** A menu's width follows its text, which the Linux runner's fonts measure differently from macOS,
+  while the side a popup opens on and its gap to the anchor do not depend on its size.
+  `classifyRelation()` in `fixtures/pages/PopupPlacementPage.ts` names the relation: `TOUCH` (8px) decides
+  adjacency and `ALIGN` (20px) alignment. In the `cramped` spot the viewport's edges are tried first:
+  both edges within 1.5px is `viewport-fill`, otherwise the nearer edge within 10px names it. Every
+  recorded relation clears those thresholds by 5px or more on all three themes, except where the code or
+  the theme sets the distance exactly: the Filters condition list fills the cramped viewport to 1.5px, the
+  comment editor's 8px clamp sits 2px inside the 10px and leaves its bottom edge 4px from the viewport's, and on the classic theme the column menu's anchor,
+  the 12px icon in its header button, leaves its relations 3.5 to 4px from `TOUCH`. Check the margins again after a change that moves an offset.
+- **What the fixtures do not cover:** the test browsers draw no classic scrollbars, so `innerWidth` equals
+  `clientWidth` in every scenario, and the notes that set the two against each other describe the code;
+  no scenario proves them.
+- **The anchor is placed by scrolling the window**, never by resizing (the `cramped` spot sets its own
+  viewport and the next spot restores the project's; the holder lists scroll the grid's holder to its end
+  first, and the check asserts their cell still sits at the workspace's block end and inline end): the fixture
+  (`fixtures/demo/popup-placement.html`) is a 4000 by 3000px page with the grid far from its inline start
+  and top. Opening a dropdown or strict autocomplete editor on a cell with a value scrolls the window
+  (its input takes the focus without `preventScroll`), so that anchor misses its spot. The scenario
+  records the cell where it ended up, and the spot names only where it was placed.
+- **The column menu is placed by its whole header cell, and measured by the icon in its button**, the box
+  `DropdownMenu` positions it from. A press on the button of a header the viewport cuts selects the
+  column, the selection scrolls the window, and no menu opens.
+- `e2e/sheets-bar-menu-position.spec.ts` and `e2e/popup-mixed-direction.spec.ts` state the intent the
+  fixtures only record (which side, which edge, which direction wins), through the same page object.
 
 ## Rendering away from 100% (zoom / display scaling)
 
