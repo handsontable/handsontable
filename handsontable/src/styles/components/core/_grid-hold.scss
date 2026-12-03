@@ -36,33 +36,80 @@
     }
   }
 
-  // With the license badge in the corner, the badge and the spinner stand side by side as one centered
-  // pair: the badge moves toward the inline start and the spinner follows it after a 4px gap. Logical
-  // insets on both, so the pair mirrors under RTL with no rule of its own. The doubled corner class
-  // lifts the glyph rule over the RTL rule of `_license-branding.scss`.
-  .ht-license-badge-on.ht-on-hold-indicator .ht-on-hold-corner.ht-on-hold-corner thead tr:first-child th:first-child {
-    --ht-on-hold-pair-start: max(0px, calc(50% - (var(--ht-license-badge-size, 16px) + 18px) / 2));
+  // With the license badge in the corner, the badge and the spinner take turns in one place. The spinner
+  // repeats the insets of the glyph (`_license-branding.scss`), so both have the same center, and the two
+  // fade in opposite phases: the spinner shows first, and the badge, a license notice, comes back in
+  // every cycle.
+  .ht-license-badge-on.ht-on-hold-indicator .ht-on-hold-corner thead tr:first-child th:first-child {
+    &::before {
+      inset-inline-start: clamp(0px, calc(100% - var(--ht-license-badge-size, 16px)), 6px);
+      animation: ht-on-hold-spin 0.8s linear infinite, ht-on-hold-swap-spinner 3.2s ease-in-out infinite;
+    }
 
     &::after {
-      inset-inline: var(--ht-on-hold-pair-start) auto;
-      margin-inline: 0;
+      animation: ht-on-hold-swap-badge 3.2s ease-in-out infinite;
     }
+  }
 
-    &::before {
-      inset-inline: calc(var(--ht-on-hold-pair-start) + var(--ht-license-badge-size, 16px) + 4px) auto;
-      margin-inline: 0;
-    }
+  [dir="rtl"] .ht-license-badge-on.ht-on-hold-indicator .ht-on-hold-corner thead tr:first-child th:first-child::before {
+    inset-inline-start: 0;
+    inset-inline-end: clamp(0px, calc(100% - var(--ht-license-badge-size, 16px)), 6px);
   }
 
   @media (prefers-reduced-motion: reduce) {
     .ht-on-hold-indicator .ht-on-hold-corner thead tr:first-child th:first-child::before {
       animation: none;
     }
+
+    // Without motion the two stand side by side as one centered pair: the badge toward the inline start,
+    // the spinner after a 4px gap. Logical insets on both, so the pair mirrors under RTL. The doubled
+    // corner class lifts these rules over the RTL rules above and in `_license-branding.scss`.
+    .ht-license-badge-on.ht-on-hold-indicator .ht-on-hold-corner.ht-on-hold-corner thead tr:first-child th:first-child {
+      --ht-on-hold-pair-start: max(0px, calc(50% - (var(--ht-license-badge-size, 16px) + 18px) / 2));
+
+      &::after {
+        inset-inline: var(--ht-on-hold-pair-start) auto;
+        margin-inline: 0;
+        animation: none;
+      }
+
+      &::before {
+        inset-inline: calc(var(--ht-on-hold-pair-start) + var(--ht-license-badge-size, 16px) + 4px) auto;
+        margin-inline: 0;
+        animation: none;
+      }
+    }
   }
 
   @keyframes ht-on-hold-spin {
     to {
       transform: rotate(360deg);
+    }
+  }
+
+  @keyframes ht-on-hold-swap-spinner {
+    0%,
+    65%,
+    100% {
+      opacity: 0;
+    }
+
+    8%,
+    55% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes ht-on-hold-swap-badge {
+    0%,
+    65%,
+    100% {
+      opacity: 1;
+    }
+
+    8%,
+    55% {
+      opacity: 0;
     }
   }
 }
