@@ -36,12 +36,18 @@
     }
   }
 
-  // With the license badge in the corner, the spinner moves to the inline-end edge so both stay visible.
+  // With the license badge in the corner, the two share one place: the spinner becomes a ring around
+  // the badge glyph. The insets repeat the glyph's own (`_license-branding.scss`), so both have the same
+  // center in every corner width and in both directions, and the badge stays visible during a hold.
   .ht-license-badge-on.ht-on-hold-indicator .ht-on-hold-corner thead tr:first-child th:first-child::before {
-    inset-inline: auto 2px;
-    inline-size: min(12px, 100%);
-    block-size: min(12px, 100%);
-    margin-inline: 0;
+    inset-inline-start: clamp(0px, calc(100% - var(--ht-license-badge-size, 16px)), 6px);
+    inline-size: min(calc(var(--ht-license-badge-size, 16px) + 8px), 100%);
+    block-size: min(calc(var(--ht-license-badge-size, 16px) + 8px), 100%);
+  }
+
+  [dir="rtl"] .ht-license-badge-on.ht-on-hold-indicator .ht-on-hold-corner thead tr:first-child th:first-child::before {
+    inset-inline-start: 0;
+    inset-inline-end: clamp(0px, calc(100% - var(--ht-license-badge-size, 16px)), 6px);
   }
 
   @media (prefers-reduced-motion: reduce) {

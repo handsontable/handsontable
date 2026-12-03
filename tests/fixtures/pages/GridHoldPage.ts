@@ -363,8 +363,8 @@ export class GridHoldPage {
    * @returns {Promise<object>}
    */
   async cornerPseudoStyles(): Promise<{
-    spinnerContent: string, spinnerAnimation: string, spinnerWidth: number, spinnerEnd: string,
-    glyphContent: string, glyphWidth: number,
+    spinnerContent: string, spinnerAnimation: string, spinnerWidth: number, spinnerStart: string,
+    glyphContent: string, glyphWidth: number, glyphStart: string,
   }> {
     return this.page.evaluate(() => {
       const corner = document.querySelector('.ht-on-hold-corner thead tr:first-child th:first-child')!;
@@ -375,9 +375,10 @@ export class GridHoldPage {
         spinnerContent: spinner.content,
         spinnerAnimation: spinner.animationName,
         spinnerWidth: parseFloat(spinner.width),
-        spinnerEnd: spinner.insetInlineEnd,
+        spinnerStart: spinner.insetInlineStart,
         glyphContent: glyph.content,
         glyphWidth: parseFloat(glyph.width),
+        glyphStart: glyph.insetInlineStart,
       };
     });
   }

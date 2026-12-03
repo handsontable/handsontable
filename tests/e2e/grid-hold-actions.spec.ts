@@ -256,7 +256,7 @@ test.describe('the spinner of the on-hold state', { tag: [THEMES_TAG, BUNDLES_TA
     expect(await grid.cornerPseudoStyles()).toMatchObject({ spinnerContent: '""', spinnerAnimation: 'none' });
   });
 
-  test('shows beside the license badge of a trial, and hides neither', async({ page, theme, bundle }) => {
+  test('shows as a ring around the license badge of a trial, and hides neither', async({ page, theme, bundle }) => {
     const license = new LicenseBrandingPage(page, theme, bundle);
     const grid = new GridHoldPage(page, theme, bundle);
 
@@ -265,9 +265,9 @@ test.describe('the spinner of the on-hold state', { tag: [THEMES_TAG, BUNDLES_TA
 
     const styles = await grid.cornerPseudoStyles();
 
-    expect(styles).toMatchObject({ spinnerContent: '""', glyphContent: '""', spinnerEnd: '2px' });
-    expect(styles.spinnerWidth).toBeGreaterThan(0);
-    expect(styles.spinnerWidth).toBeLessThanOrEqual(12);
+    expect(styles).toMatchObject({ spinnerContent: '""', glyphContent: '""' });
     expect(styles.glyphWidth).toBeGreaterThan(0);
+    expect(styles.spinnerWidth).toBeGreaterThan(styles.glyphWidth);
+    expect(styles.spinnerStart).toBe(styles.glyphStart);
   });
 });
