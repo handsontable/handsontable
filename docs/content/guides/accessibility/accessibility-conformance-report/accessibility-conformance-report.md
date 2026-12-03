@@ -107,7 +107,7 @@ The table below summarizes the count of criteria per conformance level across WC
 
 | Supports | Partially Supports | Does Not Support | Not Applicable | Not Evaluated |
 |---|---|---|---|---|
-| 8 | 8 | 7 | 17 | 15 |
+| 8 | 9 | 7 | 16 | 15 |
 
 Conformance levels used in this report:
 
@@ -204,8 +204,8 @@ Conformance levels used in this report:
     </tr>
     <tr>
       <td><strong>2.2.1 Timing Adjustable</strong></td>
-      <td>Not Applicable</td>
-      <td>No time-limited content in the product.</td>
+      <td>Partially Supports</td>
+      <td>Notification toasts with a <code>duration</code> close on their own after that time (4 seconds by default). Every toast stops counting down while the keyboard focus is in the notification region, while the pointer is over a toast, and while the page is hidden. An application can set <code>duration: 0</code> to keep its own toasts until the user closes them, but the user cannot turn off or extend the time limit before it starts, and the error notifications of the DataProvider plugin for create, update, and remove requests use the default duration. Judged internally after the external audit.</td>
     </tr>
     <tr>
       <td><strong>2.2.2 Pause, Stop, Hide</strong></td>
