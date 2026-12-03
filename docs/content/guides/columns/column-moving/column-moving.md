@@ -319,7 +319,7 @@ You see where the column landed when you untrim the columns. For example, in a g
 
 ### Cancel a drag
 
-Press <kbd>**Escape**</kbd> while you drag columns to cancel the move. The columns stay in their current order. A window blur, the browser's context menu, and a data load also cancel the drag. After a cancel, the grid ignores the click that the button release produces.
+Press <kbd>**Escape**</kbd> while you drag columns to cancel the move. The columns stay in their current order. A window blur, the browser's context menu, and a data load also cancel the drag. After <kbd>**Escape**</kbd>, a window blur, or a data load during a drag, the grid ignores the click that the button release produces.
 
 ## Related API reference
 

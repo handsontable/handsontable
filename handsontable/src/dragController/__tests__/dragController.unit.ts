@@ -1296,7 +1296,10 @@ describe('DragController', () => {
       const frameWindow = iframe.contentWindow!;
       const frameController = createDragController({
         rootDocument: frameWindow.document,
-        rootWindow: frameWindow,
+        rootWindow: frameWindow as DragControllerHost['rootWindow'],
+        rootElement: frameWindow.document.body,
+        rootWrapperElement: frameWindow.document.body,
+        rootPortalElement: frameWindow.document.body,
         getPlugin: jest.fn() as unknown as DragControllerHost['getPlugin'],
       });
       const options = makeOptions();

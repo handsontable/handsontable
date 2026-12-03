@@ -35,7 +35,7 @@ To change the values autofill writes, use the [`beforeAutofill`](@/api/hooks.md#
 
 Using the tiny square known as the 'fill handle' in the corner of the selected cell, you can drag it to copy and repeat the selected values across adjacent cells.
 
-Only the primary mouse button starts a fill. Press <kbd>**Escape**</kbd> while you drag the fill handle to cancel the fill. The selection stays as it is, and no cell changes. A window blur, the browser's context menu, and a data load also cancel the drag. After a cancel, the grid ignores the click that the button release produces.
+Only the primary mouse button starts a fill. Press <kbd>**Escape**</kbd> while you drag the fill handle to cancel the fill. The selection stays as it is, and no cell changes. A window blur, the browser's context menu, and a data load also cancel the drag. After <kbd>**Escape**</kbd>, a window blur, or a data load during a drag, the grid ignores the click that the button release produces.
 
 The fill handle appears only when the selection is a single range. When you select several separate ranges, for example with <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+click, the fill handle is hidden.
 
