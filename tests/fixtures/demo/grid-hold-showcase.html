@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grid on-hold state: showcase</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+    window.htSchemeParam = ({ auto: 'auto', light: 'light', dark: 'dark' })[htParams.get('scheme') ?? 'auto'];
+    if (!window.htSchemeParam) {
+      throw new Error('Unknown ?scheme= value: ' + JSON.stringify(htParams.get('scheme')));
+    }
+    window.htDark = window.htSchemeParam === 'dark' ||
+      (window.htSchemeParam === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.scheme = window.htDark ? 'dark' : 'light';
+    window.htRows = ({ '1000': 1000, '12000': 12000, '100000': 100000 })[htParams.get('rows') ?? '100000'];
+    if (!window.htRows) {
+      throw new Error('Unknown ?rows= value: ' + JSON.stringify(htParams.get('rows')));
+    }
+    window.htFormulas = ({ on: true, off: false })[htParams.get('formulas') ?? 'off'];
+    if (window.htFormulas === undefined) {
+      throw new Error('Unknown ?formulas= value: ' + JSON.stringify(htParams.get('formulas')));
+    }
+    window.htChain = ({ off: false, on: true })[htParams.get('chain') ?? 'off'];
+    if (window.htChain === undefined) {
+      throw new Error('Unknown ?chain= value: ' + JSON.stringify(htParams.get('chain')));
+    }
+    window.htHeaders = ({ on: true, off: false })[htParams.get('headers') ?? 'on'];
+    if (window.htHeaders === undefined) {
+      throw new Error('Unknown ?headers= value: ' + JSON.stringify(htParams.get('headers')));
+    }
+  </script>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --surface: #ffffff;
+      --surface-2: #f9fafb;
+      --border: #d9dde3;
+      --text: #1b1f24;
+      --muted: #5b6470;
+      --accent: #1a42e8;
+      --accent-soft: #e8edfd;
+      --ok: #116b3a;
+      --ok-soft: #e2f4ea;
+      --warn: #8a4b00;
+      --warn-soft: #fdf0d9;
+      --idle: #5b6470;
+      --idle-soft: #eceef1;
+      --code-bg: #eef0f3;
+      --shadow: 0 1px 2px rgb(16 24 40 / 6%);
+    }
+
+    html[data-scheme="dark"] {
+      --bg: #101216;
+      --surface: #181b21;
+      --surface-2: #1e222a;
+      --border: #313742;
+      --text: #e8eaee;
+      --muted: #a3acb9;
+      --accent: #8fa6ff;
+      --accent-soft: #232c4d;
+      --ok: #7fd6a2;
+      --ok-soft: #173224;
+      --warn: #f0bd70;
+      --warn-soft: #3a2a10;
+      --idle: #a3acb9;
+      --idle-soft: #262b34;
+      --code-bg: #262b34;
+      --shadow: none;
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+
+    code, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .92em;
+    }
+
+    code {
+      background: var(--code-bg);
+      border-radius: 4px;
+      padding: .05em .35em;
+    }
+
+    a { color: var(--accent); }
+
+    .top {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px 10px;
+    }
+
+    .top h1 {
+      font-size: 18px;
+      margin: 0 0 4px;
+      font-weight: 650;
+    }
+
+    .top p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 115ch;
+    }
+
+    .settings {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 18px;
+      margin-top: 10px;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .settings .group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .settings .label { color: var(--muted); margin-inline-end: 2px; }
+
+    .settings a {
+      text-decoration: none;
+      padding: 2px 9px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--text);
+      background: var(--surface-2);
+    }
+
+    .settings a[aria-current="true"] {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .top .notice {
+      margin-top: 8px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: var(--warn-soft);
+      color: var(--warn);
+      max-width: none;
+    }
+
+    .layout {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 460px;
+      gap: 16px;
+      padding: 16px 20px;
+    }
+
+    .stage {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow: auto;
+    }
+
+    .app {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      padding: 12px;
+    }
+
+    .app-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .app-bar h2 {
+      font-size: 15px;
+      margin: 0;
+      font-weight: 650;
+    }
+
+    .app-bar .sub { color: var(--muted); font-size: 13px; }
+
+    .app-bar input, .after-field input {
+      font: inherit;
+      color: inherit;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      width: 210px;
+    }
+
+    .app-bar input { margin-inline-start: auto; }
+
+    .after-field {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 10px;
+    }
+
+    .grid-frame { position: relative; }
+
+    .app-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgb(127 127 127 / 28%);
+      border-radius: 4px;
+      cursor: progress;
+    }
+
+    .app-overlay.is-shown { display: flex; }
+
+    .app-overlay span {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-weight: 600;
+      box-shadow: 0 6px 24px rgb(0 0 0 / 18%);
+    }
+
+    .dims-rows-on-hold .ht-on-hold .ht_master tbody td { opacity: .45; transition: opacity .15s; }
+
+    .instruments {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      padding: 10px 12px;
+    }
+
+    .instruments h2 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      margin: 0 0 8px;
+      font-weight: 650;
+    }
+
+    .tiles {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .tile {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      min-width: 0;
+    }
+
+    .tile .k {
+      display: block;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .tile output {
+      display: block;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 1px 9px;
+      border-radius: 999px;
+      background: var(--idle-soft);
+      color: var(--idle);
+      font-weight: 650;
+    }
+
+    .badge.is-on {
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    .tile.in output { color: var(--ok); }
+    .tile.out output { color: var(--warn); }
+
+    .lines {
+      margin-top: 8px;
+      display: grid;
+      gap: 4px;
+      font-size: 12.5px;
+    }
+
+    .lines div {
+      display: grid;
+      grid-template-columns: 120px minmax(0, 1fr);
+      gap: 8px;
+    }
+
+    .lines .k { color: var(--muted); }
+
+    .lines output {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .panel {
+      min-height: 0;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-inline-end: 2px;
+    }
+
+    .panel details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel summary {
+      cursor: pointer;
+      padding: 10px 12px;
+      font-weight: 650;
+      font-size: 14px;
+    }
+
+    .panel summary small {
+      font-weight: 400;
+      color: var(--muted);
+      margin-inline-start: 6px;
+    }
+
+    .cards {
+      display: grid;
+      gap: 8px;
+      padding: 0 10px 10px;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      background: var(--surface-2);
+    }
+
+    .card.is-current { border-color: var(--accent); }
+
+    .card h3 {
+      font-size: 13.5px;
+      margin: 0 0 4px;
+      font-weight: 650;
+    }
+
+    .card p, .card ol {
+      margin: 0 0 5px;
+      font-size: 13px;
+    }
+
+    .card ol { padding-inline-start: 18px; }
+
+    .card .see { color: var(--muted); }
+
+    .card .see b, .card .shows b {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .card .shows { color: var(--muted); }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 6px 0;
+    }
+
+    button {
+      font: inherit;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+
+    button:hover { border-color: var(--accent); }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--surface);
+      font-weight: 600;
+    }
+
+    label.check {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+    }
+
+    .result {
+      display: block;
+      margin-top: 6px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: var(--idle-soft);
+      color: var(--idle);
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .result.is-held {
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+
+    .result.is-free {
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    .open-list {
+      margin: 0;
+      padding: 0 12px 10px 30px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 1100px) {
+      body { height: auto; }
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      .stage, .panel { overflow: visible; }
+    }
+  </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1>Grid on-hold state</h1>
+    <p data-testid="how-it-works">
+      A hold freezes the grid while heavy work runs: the grid drops clicks and keys, and scrolling stays possible.
+      User actions such as a sort, a filter, or a paste raise the hold on a grid with 10,000 rows or more.
+      Data API methods called from code stay synchronous and raise no hold; your app raises one with
+      <code>hold()</code> or <code>runOnHold()</code>. The indicator is a spinner in the corner header cell and the wait cursor.
+    </p>
+    <nav class="settings" aria-label="Page settings">
+      <span class="group" data-setting="rows"><span class="label">Rows</span></span>
+      <span class="group" data-setting="theme"><span class="label">Theme</span></span>
+      <span class="group" data-setting="scheme"><span class="label">Scheme</span></span>
+      <span class="group" data-setting="formulas"><span class="label">Formulas</span></span>
+      <span class="group" data-setting="chain"><span class="label">Chain column</span></span>
+      <span class="group" data-setting="headers"><span class="label">Row headers</span></span>
+    </nav>
+    <p class="notice" data-testid="formula-notice" hidden>
+      With formulas on at 100,000 rows, one sort or filter takes minutes, and the hold lasts for all of it.
+      Use 12,000 rows to sort or filter a grid with formulas.
+    </p>
+  </header>
+
+  <main class="layout">
+    <section class="stage" aria-label="The grid and the live instruments">
+      <div class="app">
+        <div class="app-bar">
+          <h2>Orders ledger</h2>
+          <span class="sub" data-testid="grid-size"></span>
+          <input data-testid="field-before" type="text" placeholder="Field before the grid" aria-label="Field before the grid">
+        </div>
+        <div class="grid-frame">
+          <div id="grid" data-testid="grid"></div>
+          <div class="app-overlay" data-testid="app-overlay"><span>Saving your changes</span></div>
+        </div>
+        <div class="after-field">
+          <input data-testid="field-after" type="text" placeholder="Field after the grid" aria-label="Field after the grid">
+        </div>
+      </div>
+
+      <div class="instruments" aria-label="Live instruments">
+        <h2>Live instruments</h2>
+        <div class="tiles">
+          <div class="tile"><span class="k">On hold</span><output data-testid="is-on-hold"><span class="badge">no</span></output></div>
+          <div class="tile"><span class="k">Holders from this page</span><output data-testid="holders">0</output></div>
+          <div class="tile"><span class="k">Last hold</span><output data-testid="last-duration">none</output></div>
+          <div class="tile"><span class="k"><code>aria-busy</code> on the grid</span><output data-testid="aria-busy">not set</output></div>
+          <div class="tile"><span class="k">Input made during a hold</span><output data-testid="input-during-hold">0</output></div>
+          <div class="tile"><span class="k">Column size sweep</span><output data-testid="sweep">unknown</output></div>
+          <div class="tile in"><span class="k">Last action: blocked during a hold</span><output data-testid="blocked-in">0 ms</output></div>
+          <div class="tile out"><span class="k">Last action: blocked outside a hold</span><output data-testid="blocked-out">0 ms</output></div>
+        </div>
+        <div class="lines">
+          <div><span class="k">Hook timeline</span><output data-testid="timeline">no hold yet</output></div>
+          <div><span class="k">Last announcement</span><output data-testid="announcement">none</output></div>
+          <div><span class="k">Last edit</span><output data-testid="edit-log">none</output></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel" data-testid="panel" aria-label="Scenarios and limits"></aside>
+  </main>
+
+  <script>
+    if (window.htFormulas && window.htBundle === 'handsontable.js') {
+      document.write('<scr' + 'ipt src="/tests/node_modules/hyperformula/dist/hyperformula.full.min.js"></scr' + 'ipt>');
+    }
+  </script>
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    const byTestId = id => document.querySelector(`[data-testid="${id}"]`);
+    const container = byTestId('grid');
+    const ROWS = window.htRows;
+    const HAS_FORMULAS = window.htFormulas;
+    const HAS_CHAIN = window.htChain && HAS_FORMULAS && ROWS <= 12000;
+    const HOLD_ROW_GATE = 10000;
+    const COL = { order: 0, customer: 1, status: 2, region: 3, date: 4, qty: 5, price: 6, rate: 7, total: 8, paid: 9, notes: 10, chain: 11 };
+    const STATUSES = ['New', 'Confirmed', 'Packed', 'Shipped', 'Delivered', 'Returned'];
+    const REGIONS = ['EMEA', 'Americas', 'APAC'];
+    const CUSTOMERS = [
+      'Alder and Finch', 'Brightwater Supply', 'Cobalt Freight', 'Dunmore Outfitters', 'Eastgate Foods', 'Fernhill Labs',
+      'Greyfield Motors', 'Harbor Lane Books', 'Ironbridge Tools', 'Juniper Health', 'Kestrel Optics', 'Larkspur Textiles',
+      'Marlow Ceramics', 'Northgate Paper', 'Oakridge Dairy', 'Pinecrest Hardware', 'Quarry Road Glass', 'Redfern Studio',
+      'Saltmarsh Marine', 'Thornbury Coffee', 'Upland Bicycles', 'Vale Street Pharmacy', 'Westbrook Garden', 'Yarrow Printing',
+    ];
+    const NOTES = ['', '', '', 'Gift wrap', 'Call before delivery', 'Leave at reception', 'Fragile', 'Invoice by email'];
+
+    container.className = `ht-theme-${window.htTheme}${window.htDark ? '-dark' : ''}`;
+
+    /**
+     * A small seeded generator, so every load builds the same ledger.
+     */
+    let seed = 20261203;
+    const next = (limit) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+
+      return seed % limit;
+    };
+    const pad = value => String(value).padStart(2, '0');
+    const data = [];
+
+    for (let row = 0; row < ROWS; row++) {
+      const line = row + 1;
+      const quantity = 1 + next(40);
+      const price = (500 + next(49500)) / 100;
+      const record = [
+        `SO-${100000 + line}`,
+        CUSTOMERS[next(CUSTOMERS.length)],
+        STATUSES[next(STATUSES.length)],
+        REGIONS[next(REGIONS.length)],
+        `2026-${pad(1 + next(12))}-${pad(1 + next(28))}`,
+        quantity,
+        price,
+        0.08,
+        HAS_FORMULAS ? `=F${line}*G${line}*(1+$H$1)` : Math.round(quantity * price * 108) / 100,
+        next(4) !== 0,
+        NOTES[next(NOTES.length)],
+      ];
+
+      if (HAS_CHAIN) {
+        record.push(row === 0 ? '=F1' : `=L${row}+F${line}`);
+      }
+      data.push(record);
+    }
+
+    const page = {
+      slowValidator: false,
+      holders: [],
+      overlayHolders: 0,
+      action: null,
+      holds: [],
+      openHold: null,
+      holdWindow: { start: -1, end: -1 },
+      inputDuringHold: 0,
+      documentKeys: 0,
+      pendingCard: null,
+      pendingEdit: null,
+      cards: new Map(),
+    };
+
+    const columns = [
+      { type: 'text', readOnly: true },
+      { type: 'text' },
+      { type: 'dropdown', source: STATUSES },
+      { type: 'dropdown', source: REGIONS },
+      { type: 'intl-date' },
+      { type: 'numeric' },
+      { type: 'numeric', numericFormat: { style: 'currency', currency: 'USD' } },
+      {
+        type: 'numeric',
+        numericFormat: { style: 'percent', maximumFractionDigits: 2 },
+        validator(value, callback) {
+          if (page.slowValidator) {
+            window.setTimeout(() => callback(true), 3000);
+          } else {
+            callback(true);
+          }
+        },
+      },
+      { type: 'numeric', numericFormat: { style: 'currency', currency: 'USD' } },
+      { type: 'checkbox', className: 'htCenter' },
+      { type: 'text' },
+    ];
+    const colHeaders = ['Order', 'Customer', 'Status', 'Region', 'Order date', 'Qty', 'Unit price', 'Tax rate', 'Total', 'Paid', 'Notes'];
+
+    if (HAS_CHAIN) {
+      columns.push({ type: 'numeric' });
+      colHeaders.push('Running qty');
+    }
+
+    const settings = {
+      data,
+      columns,
+      colHeaders,
+      rowHeaders: window.htHeaders,
+      width: '100%',
+      height: 350,
+      filters: true,
+      dropdownMenu: true,
+      columnSorting: true,
+      contextMenu: true,
+      hiddenRows: true,
+      manualColumnResize: true,
+      undo: true,
+      fillHandle: true,
+      copyPaste: true,
+      licenseKey: window.htTestLicenseKey,
+    };
+
+    if (HAS_FORMULAS) {
+      settings.formulas = { engine: window.HyperFormula ?? Handsontable.HyperFormula, sheetName: 'Orders' };
+    }
+
+    let hot;
+
+    try {
+      hot = new Handsontable(container, settings);
+    } catch (error) {
+      window.htBuildError = String(error && error.stack ? error.stack : error);
+      throw error;
+    }
+    window.hot = hot;
+    window.htShowcase = page;
+
+    const formatMs = value => `${Math.round(value).toLocaleString('en-US')} ms`;
+    const formulas = HAS_FORMULAS ? hot.getPlugin('formulas') : null;
+
+    /**
+     * Counts the formulas that read a cell directly. The engine keeps its own row order after a sort or
+     * a filter, so the address comes from the plugin's axis syncers, as the hold's own check does.
+     *
+     * @param {number} row The visual row index.
+     * @param {number} column The visual column index.
+     * @returns {number}
+     */
+    const countReaders = (row, column) => {
+      if (!formulas || !formulas.engine) {
+        return 0;
+      }
+
+      const engineRow = formulas.rowAxisSyncer?.getHfIndexFromVisualIndex(row) ?? row;
+      const engineColumn = formulas.columnAxisSyncer?.getHfIndexFromVisualIndex(column) ?? column;
+
+      return formulas.engine.getCellDependents({ sheet: formulas.sheetId ?? 0, row: engineRow, col: engineColumn }).length;
+    };
+
+    /**
+     * Turns text with `code` spans into nodes, so no card text passes through `innerHTML`.
+     *
+     * @param {HTMLElement} parent The element that receives the nodes.
+     * @param {string} text The text, with backticks around code and asterisks around what to look at.
+     */
+    const rich = (parent, text) => {
+      text.split(/(`[^`]+`|\*[^*]+\*)/).forEach((part) => {
+        if (part.startsWith('`')) {
+          const code = document.createElement('code');
+
+          code.textContent = part.slice(1, -1);
+          parent.append(code);
+        } else if (part.startsWith('*')) {
+          const strong = document.createElement('b');
+
+          strong.textContent = part.slice(1, -1);
+          parent.append(strong);
+        } else if (part) {
+          parent.append(part);
+        }
+      });
+    };
+    const el = (tag, className, text) => {
+      const node = document.createElement(tag);
+
+      if (className) {
+        node.className = className;
+      }
+      if (text) {
+        rich(node, text);
+      }
+
+      return node;
+    };
+
+    const startAction = (start, card = null) => {
+      page.action = { start, card, held: false, holdMs: null, blockedIn: 0, blockedOut: 0, timeline: [], note: '' };
+    };
+    const ensureAction = () => {
+      if (!page.action) {
+        startAction(performance.now());
+      }
+
+      return page.action;
+    };
+    const setCard = (id, force = false) => {
+      const action = ensureAction();
+
+      if (force || !action.card) {
+        action.card = id;
+      }
+      requestAnimationFrame(render);
+    };
+
+    const describeAction = (action) => {
+      const parts = [];
+
+      if (action.held) {
+        parts.push(action.holdMs === null ? 'Held: yes, the hold is active' : `Held: yes, for ${formatMs(action.holdMs)}`);
+        parts.push(`blocked during the hold ${formatMs(action.blockedIn)}`);
+      } else {
+        parts.push('Held: no');
+      }
+      parts.push(`blocked outside a hold ${formatMs(action.blockedOut)}`);
+      if (action.note) {
+        parts.push(action.note);
+      }
+
+      return parts.join(' · ');
+    };
+
+    const render = () => {
+      const onHold = hot.isOnHold();
+      const badge = byTestId('is-on-hold').firstElementChild;
+      const action = page.action;
+      const sweep = hot.getPlugin('autoColumnSize');
+
+      badge.textContent = onHold ? 'yes' : 'no';
+      badge.classList.toggle('is-on', onHold);
+      byTestId('holders').textContent = String(page.holders.length);
+      byTestId('aria-busy').textContent = hot.rootElement.getAttribute('aria-busy') ?? 'not set';
+      byTestId('input-during-hold').textContent = String(page.inputDuringHold);
+      byTestId('sweep').textContent = sweep && sweep.enabled ? (sweep.inProgress ? 'running' : 'finished') : 'off';
+      byTestId('blocked-in').textContent = formatMs(action ? action.blockedIn : 0);
+      byTestId('blocked-out').textContent = formatMs(action ? action.blockedOut : 0);
+      byTestId('app-overlay').classList.toggle('is-shown', page.overlayHolders > 0);
+      if (action && action.timeline.length > 0) {
+        byTestId('timeline').textContent = action.timeline.map(([hook, at]) => `${hook} +${formatMs(at)}`).join('  →  ');
+      }
+      page.cards.forEach((card, id) => {
+        const isCurrent = Boolean(action) && action.card === id;
+
+        card.node.classList.toggle('is-current', isCurrent);
+        if (isCurrent && card.result) {
+          card.result.textContent = describeAction(action);
+          card.result.classList.toggle('is-held', action.held);
+          card.result.classList.toggle('is-free', !action.held);
+        }
+      });
+    };
+
+    /**
+     * Keeps the sweep tile current while the sweep runs. A frame callback, not a timer: it only repaints
+     * the tile and never gates any page logic.
+     */
+    const watchSweep = () => {
+      const sweep = hot.getPlugin('autoColumnSize');
+
+      render();
+      if (sweep && sweep.inProgress) {
+        requestAnimationFrame(watchSweep);
+      }
+    };
+
+    hot.addHook('beforeHold', () => {
+      const now = performance.now();
+      const action = ensureAction();
+
+      if (page.pendingCard) {
+        action.card = page.pendingCard;
+        page.pendingCard = null;
+      }
+      page.openHold = { start: now, end: Infinity };
+      page.holdWindow = { start: now, end: Infinity };
+      action.held = true;
+      action.holdMs = null;
+      action.timeline = [['beforeHold', now - action.start]];
+      render();
+    });
+    hot.addHook('afterHold', () => {
+      ensureAction().timeline.push(['afterHold', performance.now() - page.action.start]);
+      render();
+    });
+    hot.addHook('afterRelease', () => {
+      const now = performance.now();
+      const action = ensureAction();
+
+      if (page.openHold) {
+        page.openHold.end = now;
+        page.holds.push(page.openHold);
+        action.holdMs = now - page.openHold.start;
+        byTestId('last-duration').textContent = formatMs(action.holdMs);
+        page.openHold = null;
+      }
+      page.holdWindow.end = now;
+      action.timeline.push(['afterRelease', now - action.start]);
+      render();
+      requestAnimationFrame(watchSweep);
+    });
+
+    new PerformanceObserver((list) => {
+      list.getEntries().forEach((entry) => {
+        const action = page.action;
+        const end = entry.startTime + entry.duration;
+
+        if (!action || end <= action.start) {
+          return;
+        }
+
+        let inside = 0;
+
+        page.holds.concat(page.openHold ? [page.openHold] : []).forEach((hold) => {
+          inside += Math.max(0, Math.min(end, hold.end) - Math.max(entry.startTime, hold.start));
+        });
+        inside = Math.min(inside, entry.duration);
+        action.blockedIn += inside;
+        action.blockedOut += entry.duration - inside;
+      });
+      render();
+    }).observe({ entryTypes: ['longtask'] });
+
+    const MODIFIER_KEYS = ['Shift', 'Control', 'Meta', 'Alt'];
+
+    ['keydown', 'mousedown', 'touchstart'].forEach((eventName) => {
+      window.addEventListener(eventName, (event) => {
+        if (!event.isTrusted || MODIFIER_KEYS.includes(event.key)) {
+          return;
+        }
+
+        const madeDuringHold = event.timeStamp >= page.holdWindow.start && event.timeStamp <= page.holdWindow.end;
+        const inGrid = event.target instanceof Element && Boolean(event.target.closest('.ht-root-wrapper, .ht-portal'));
+
+        if (hot.isOnHold() || madeDuringHold) {
+          if (inGrid) {
+            page.inputDuringHold += 1;
+            render();
+          }
+
+          return;
+        }
+        if (performance.now() - event.timeStamp > 100) {
+          return;
+        }
+        startAction(event.timeStamp);
+        render();
+      }, { capture: true, passive: true });
+    });
+
+    hot.addHook('afterColumnSort', () => setCard('sort'));
+    hot.addHook('afterFilter', () => setCard('filter'));
+    hot.addHook('afterPaste', () => setCard(page.slowValidator ? 'limit-validator' : 'paste'));
+    hot.addHook('afterUndo', () => setCard('undo'));
+    hot.addHook('afterRedo', () => setCard('undo'));
+    hot.addHook('afterCreateRow', () => setCard('rows'));
+    hot.addHook('afterRemoveRow', () => setCard('rows'));
+    hot.addHook('afterHideRows', () => setCard('rows'));
+
+    hot.addHook('beforeChange', (changes, source) => {
+      if (source !== 'edit' || !changes || changes.length !== 1) {
+        return;
+      }
+
+      const [row, prop, oldValue, newValue] = changes[0];
+      const column = hot.propToCol(prop);
+      const readers = countReaders(row, column);
+      const isFormula = value => typeof value === 'string' && value.startsWith('=');
+      let card = ROWS >= HOLD_ROW_GATE ? 'limit-normal-edit' : 'limit-small-grid';
+
+      if (page.slowValidator && column === COL.rate) {
+        card = 'limit-validator';
+      } else if (readers >= HOLD_ROW_GATE) {
+        card = 'edit-rate';
+      } else if (HAS_CHAIN && column === COL.qty && row === 0) {
+        card = 'limit-chain';
+      } else if (isFormula(oldValue) || isFormula(newValue)) {
+        card = 'limit-formula-cell';
+      }
+      setCard(card);
+      page.pendingEdit = {
+        name: `${hot.getColHeader(column)}, row ${row + 1}`,
+        readers,
+        onHold: hot.isOnHold(),
+        start: performance.now(),
+      };
+    });
+    hot.addHook('afterChange', (changes, source) => {
+      const edit = page.pendingEdit;
+
+      if (source !== 'edit' || !edit) {
+        return;
+      }
+      page.pendingEdit = null;
+      byTestId('edit-log').textContent = `${edit.name}: ${edit.readers.toLocaleString('en-US')} formulas read it, ` +
+        `on hold: ${edit.onHold ? 'yes' : 'no'}, write ${formatMs(performance.now() - edit.start)}`;
+      render();
+    });
+
+    new MutationObserver(() => render()).observe(hot.rootElement, { attributes: true, attributeFilter: ['aria-busy'] });
+
+    /**
+     * Mirrors the grid's live regions. The grid clears a region before it writes a message, so only a
+     * non-empty text replaces the tile.
+     */
+    new MutationObserver(() => {
+      document.querySelectorAll('[role="status"][aria-live]').forEach((region) => {
+        const text = region.textContent.trim();
+
+        if (text && region.dataset.showcaseSeen !== text) {
+          byTestId('announcement').textContent = `${region.getAttribute('aria-live')}: ${text}`;
+        }
+        region.dataset.showcaseSeen = text;
+      });
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+
+    const addHolder = (options, withOverlay = false) => {
+      const release = hot.hold(options);
+
+      page.holders.push({ release, withOverlay });
+      page.overlayHolders += withOverlay ? 1 : 0;
+      render();
+    };
+    const releaseHolder = () => {
+      const holder = page.holders.pop();
+
+      if (holder) {
+        page.overlayHolders -= holder.withOverlay ? 1 : 0;
+        holder.release();
+      }
+      render();
+    };
+    const releaseAll = () => {
+      while (page.holders.length > 0) {
+        releaseHolder();
+      }
+    };
+    const spin = (duration) => {
+      const end = performance.now() + duration;
+      let turns = 0;
+
+      while (performance.now() < end) {
+        turns += 1;
+      }
+
+      return turns;
+    };
+    const wait = duration => new Promise(resolve => window.setTimeout(resolve, duration));
+    const filterEmeaFromCode = () => {
+      const filters = hot.getPlugin('filters');
+
+      filters.clearConditions();
+      filters.addCondition(COL.region, 'eq', ['EMEA']);
+      filters.filter();
+    };
+    const clearFilterFromCode = () => {
+      const filters = hot.getPlugin('filters');
+
+      filters.clearConditions();
+      filters.filter();
+    };
+    const describeFocusStop = (element) => {
+      if (element.classList.contains('htFocusCatcher')) {
+        return 'the focus catcher of the grid';
+      }
+      if (element.closest('.ht-root-wrapper')) {
+        return 'a grid cell';
+      }
+
+      return element.getAttribute('aria-label') || element.getAttribute('placeholder') || element.textContent.trim().slice(0, 40) ||
+        element.tagName.toLowerCase();
+    };
+    const copyRows = async(output) => {
+      const lines = [];
+
+      for (let row = 0; row < 5000; row++) {
+        lines.push([
+          CUSTOMERS[row % CUSTOMERS.length], STATUSES[row % STATUSES.length], REGIONS[row % REGIONS.length],
+          `2026-${pad(1 + (row % 12))}-${pad(1 + (row % 28))}`, 1 + (row % 9), 10 + (row % 90),
+        ].join('\t'));
+      }
+      try {
+        await navigator.clipboard.writeText(lines.join('\n'));
+        output.textContent = 'Copied 5,000 rows by 6 columns. Select "Customer" in row 2, then paste.';
+      } catch (error) {
+        output.textContent = `The browser refused the clipboard write: ${error.message}`;
+      }
+    };
+
+    const GROUPS = [
+      {
+        title: 'User actions that raise the hold',
+        hint: 'on 10,000 rows or more',
+        cards: [
+          {
+            id: 'sort',
+            title: 'Sort from a header',
+            steps: ['Click the "Customer" header label.'],
+            see: 'The spinner shows in the *corner cell* for the time of the sort. The sort announcement follows the release.',
+          },
+          {
+            id: 'filter',
+            title: 'Filter from the column menu, then clear it',
+            steps: [
+              'Open the menu of "Region" and clear all values but one. Select OK.',
+              'Open the menu again and select all values. Select OK.',
+            ],
+            see: 'The menu closes, then the hold starts. *Last announcement* reads "Rows shown" with the new count.',
+          },
+          {
+            id: 'paste',
+            title: 'Paste a large block',
+            steps: ['Select the button.', 'Select "Customer" in row 2 and press Ctrl+V or Cmd+V.'],
+            controls: [{ id: 'copy-rows', label: 'Copy 5,000 rows to the clipboard', run: (event, output) => copyRows(output), keepsAction: true }],
+            see: 'The paste runs on hold. A block of 10,000 cells or more raises the hold on a grid of any size.',
+            output: true,
+          },
+          {
+            id: 'undo',
+            title: 'Undo and redo from the keyboard',
+            steps: ['After the paste or a sort, press Ctrl+Z or Cmd+Z.', 'Press Ctrl+Y or Cmd+Shift+Z.'],
+            see: 'Each step runs on hold.',
+          },
+          {
+            id: 'rows',
+            title: 'Insert, remove, or hide rows from the context menu',
+            steps: ['Right-click a row header.', 'Select "Insert row above", "Remove row", or "Hide row".'],
+            see: 'The menu closes, then the command runs on hold.',
+          },
+          {
+            id: 'edit-rate',
+            title: 'Edit the cell that every total reads',
+            steps: ['Select "Tax rate" in row 1. Every formula in "Total" reads the rate at that position, also after a sort.', 'Press Enter, type `0.1`, and press Enter.'],
+            see: 'The editor closes at once and the hold covers the recalculation. *Last edit* shows the number of formulas that read the cell.',
+            needs: 'formulas',
+          },
+        ],
+      },
+      {
+        title: 'The public API',
+        hint: 'your app raises the hold',
+        cards: [
+          {
+            id: 'api-hold',
+            title: '`hold()` and its release function',
+            steps: ['Select the first button. The spinner shows after 150 ms.', 'Select it again to add a second holder.', 'Release one holder: the grid stays on hold. Release the other one.'],
+            controls: [
+              { id: 'hold', label: 'hold()', run: () => addHolder() },
+              { id: 'release-one', label: 'Release one holder', run: releaseHolder, keepsAction: true },
+              { id: 'release-all', label: 'Release all', run: releaseAll, keepsAction: true },
+            ],
+            see: '*On hold* stays "yes" while any holder is active. Escape also releases the holders of this page.',
+          },
+          {
+            id: 'api-freeze',
+            title: 'Freeze only: `hold({ indicator: false })`',
+            steps: ['Select the button. This page draws its own overlay over the grid.', 'Select "Release all" on the card above, or press Escape.'],
+            controls: [{ id: 'hold-freeze', label: 'hold({ indicator: false })', run: () => addHolder({ indicator: false }, true) }],
+            see: 'The grid shows *no spinner*. The loading state belongs to the app.',
+          },
+          {
+            id: 'api-sync',
+            title: '`runOnHold()` around synchronous work',
+            steps: ['Select the button.', 'Click cells and type while the 2 seconds run.'],
+            controls: [{ id: 'run-sync', label: 'runOnHold: 2 s synchronous loop', run: () => hot.runOnHold(() => spin(2000)) }],
+            see: 'The frame with the spinner is painted before the loop starts. The clicks and keys you made during the loop are dropped after it: the selection does not move.',
+          },
+          {
+            id: 'api-async',
+            title: '`runOnHold()` around a server save',
+            steps: ['Select the button. It stands for a 3 second request.'],
+            controls: [{ id: 'run-async', label: 'runOnHold: 3 s asynchronous save', run: () => hot.runOnHold(() => wait(3000)) }],
+            see: 'The browser stays free, so the spinner turns and you can scroll. *Blocked during a hold* stays near 0.',
+          },
+          {
+            id: 'api-editor',
+            title: 'A hold that starts while an editor is open',
+            steps: ['Select the button.', 'Within 2 seconds, double-click a "Notes" cell and start to type.'],
+            controls: [{
+              id: 'hold-later',
+              label: 'Start a 4 s hold in 2 s',
+              keepsAction: true,
+              run: (event, output) => {
+                output.textContent = 'The hold starts in 2 seconds. Open an editor now.';
+                window.setTimeout(() => {
+                  page.pendingCard = 'api-editor';
+                  output.textContent = 'The hold is active for 4 seconds.';
+                  hot.runOnHold(() => wait(4000)).then(() => {
+                    output.textContent = 'The hold ended. The editor accepts keys again.';
+                  });
+                }, 2000);
+              },
+            }],
+            see: 'The editor *stays open and read-only*. It accepts keys again after the release, with the text you typed before the hold.',
+            output: true,
+          },
+        ],
+      },
+      {
+        title: 'What a hold blocks and allows',
+        hint: 'use the 3 s save to try these',
+        cards: [
+          {
+            id: 'block-input',
+            title: 'Clicks and keys are dropped',
+            steps: ['Start the 3 second save.', 'Click cells, type, and right-click in the grid.'],
+            controls: [{ id: 'run-async-2', label: 'Start the 3 s save', run: () => hot.runOnHold(() => wait(3000)) }],
+            see: '*Input made during a hold* counts each press. The selection and the data do not change.',
+          },
+          {
+            id: 'block-tab',
+            title: 'Tab has to leave the grid',
+            steps: ['Select the button, then click a cell within 2 seconds, so the focus is in the grid when the hold starts.', 'Press Tab. The design says the focus moves to "Field after the grid".', 'Repeat, and press Shift+Tab. The design says the focus moves to "Field before the grid".'],
+            controls: [{
+              id: 'hold-later-tab',
+              label: 'Start a 4 s hold in 2 s',
+              keepsAction: true,
+              run: (event, output) => {
+                output.textContent = 'The hold starts in 2 seconds. Click a cell now.';
+                window.setTimeout(() => {
+                  const base = 'The hold is active for 4 seconds. Press Tab or Shift+Tab.';
+                  const stops = [];
+                  const onFocus = (focusEvent) => {
+                    stops.push(describeFocusStop(focusEvent.target));
+                    output.textContent = `${base} Focus moved to: ${stops.join(' → ')}.`;
+                  };
+
+                  page.pendingCard = 'block-tab';
+                  output.textContent = base;
+                  document.addEventListener('focusin', onFocus, true);
+                  hot.runOnHold(() => wait(4000)).then(() => {
+                    document.removeEventListener('focusin', onFocus, true);
+                    output.textContent = stops.length ?
+                      `The hold ended. Focus moved to: ${stops.join(' → ')}.` : 'The hold ended. The focus did not move.';
+                  });
+                }, 2000);
+              },
+            }],
+            see: 'The line above names each element the focus moved to. Current fault: after the focus was on a page control, as it is here, Tab reaches the focus catcher of the grid and the focus comes back to the cell. On a page where the focus never left the grid, Tab moves to the next field.',
+            output: true,
+          },
+          {
+            id: 'block-scroll',
+            title: 'Scrolling stays possible',
+            steps: ['Start the save, then scroll the grid with the wheel or the trackpad.'],
+            see: 'The rows move. Wheel and touch scrolling are not guarded.',
+          },
+        ],
+      },
+      {
+        title: 'Variants',
+        cards: [
+          {
+            id: 'variant-dim',
+            title: 'Rows dimmed during a hold',
+            steps: ['Turn the option on, then start a hold.'],
+            controls: [{ id: 'dim-rows', label: 'Dim the rows during a hold', check: true, run: event => document.body.classList.toggle('dims-rows-on-hold', event.target.checked) }],
+            see: 'The dimming is CSS in this page, and it is off by default. The grid ships no dimming.',
+            noResult: true,
+          },
+          {
+            id: 'variant-headers',
+            title: 'A grid with no corner cell',
+            steps: ['Set "Row headers" to "off" in the page settings, then sort a column.'],
+            see: 'The grid has no corner cell, so *no spinner* shows. The wait cursor and the input guard still apply.',
+            noResult: true,
+          },
+          {
+            id: 'variant-rows',
+            title: 'Grid size',
+            steps: ['Switch "Rows" between 1,000, 12,000, and 100,000 in the page settings.'],
+            see: 'Below 10,000 rows a user action runs at once, with no hold. See the limits.',
+            noResult: true,
+          },
+          {
+            id: 'variant-motion',
+            title: 'Reduced motion',
+            steps: ['Turn on "Reduce motion" in your system settings, then start a hold.'],
+            see: 'The spinner does not turn. It shows as a ring that does not move.',
+            noResult: true,
+          },
+        ],
+      },
+      {
+        title: 'Current limits',
+        hint: 'what the experiment does not cover',
+        cards: [
+          {
+            id: 'limit-normal-edit',
+            title: 'An edit of a normal cell blocks with no hold',
+            statement: 'On a large grid, the write of one cell triggers the column size work. No formula reads the cell, so no hold starts.',
+            steps: ['On 100,000 rows, select a "Customer" cell, press Enter, type a name, and press Enter.'],
+            shows: '*Blocked outside a hold* shows the time the page did not respond. *Last edit* reads "on hold: no".',
+            needs: 'large',
+          },
+          {
+            id: 'limit-formula-cell',
+            title: 'An edit of a formula cell that no formula reads',
+            statement: 'The hold looks at the cells that read the edited cell, not at what the cell holds.',
+            steps: ['Select a "Total" cell, press Enter, change the formula to `=F4*G4`, and press Enter.'],
+            shows: '*Last edit* reads "0 formulas read it, on hold: no". One cell recalculates; the blocked time is the column size work.',
+            needs: 'formulas',
+          },
+          {
+            id: 'limit-chain',
+            title: 'Only direct readers count',
+            statement: 'A long chain of formulas behind a small number of direct readers raises no hold.',
+            steps: ['Set "Chain column" to "on" (12,000 rows or fewer). Each "Running qty" cell reads the cell above it.', 'Edit "Qty" in row 1.'],
+            shows: 'Two formulas read the cell directly, so no hold starts, and every cell of the chain recalculates.',
+            needs: 'chain',
+          },
+          {
+            id: 'limit-small-grid',
+            title: 'Below 10,000 rows no user action raises the hold',
+            statement: 'The row count stands in for a measurement of the work. A slow action on a small grid gets no hold.',
+            steps: ['Set "Rows" to 1,000, then sort, filter, or edit a cell.'],
+            shows: 'Each scenario card reads "Held: no".',
+            needs: 'small',
+          },
+          {
+            id: 'limit-api',
+            title: 'Data API calls from code raise no hold',
+            statement: '`filter()` called from code stays synchronous. The page freezes with no spinner, unless the app wraps the call.',
+            steps: ['Select the first button, then "Clear the filter from code".', 'Select the second button and compare.'],
+            controls: [
+              { id: 'filter-direct', label: 'filter() from code', run: () => { setCard('limit-api', true); page.action.note = 'direct call'; filterEmeaFromCode(); } },
+              { id: 'filter-wrapped', label: 'The same in runOnHold()', run: () => { setCard('limit-api', true); page.action.note = 'wrapped in runOnHold()'; hot.runOnHold(filterEmeaFromCode); } },
+              { id: 'filter-clear', label: 'Clear the filter from code', run: () => { setCard('limit-api', true); page.action.note = 'clear, direct call'; clearFilterFromCode(); } },
+            ],
+            shows: 'The direct call reads "Held: no" with its time under *blocked outside a hold*. The wrapped call reads "Held: yes".',
+          },
+          {
+            id: 'limit-sweep',
+            title: 'A hold that begins during the column size sweep lasts until the sweep ends',
+            statement: 'After a data load the grid measures column widths in idle chunks. A hold that begins in that time ends with the sweep.',
+            steps: ['On this page the sweep ends within a second of the load, so use the buttons.', 'Select the first button: it loads the data again and starts a hold with no work in it.', 'Select the second button: the same hold, with no load before it.'],
+            controls: [
+              { id: 'sweep-hold', label: 'Load the data, then hold', run: () => { page.action.note = 'after a data load'; hot.loadData(hot.getSourceDataArray()); hot.runOnHold(() => {}); requestAnimationFrame(watchSweep); } },
+              { id: 'empty-hold', label: 'Hold with no work', run: () => { page.action.note = 'no load before it'; hot.runOnHold(() => {}); } },
+            ],
+            shows: 'The first hold lasts until *Column size sweep* reads "finished". The second one lasts two frames.',
+          },
+          {
+            id: 'limit-validator',
+            title: 'A validator that answers late keeps the grid on hold',
+            statement: 'The hold waits for every pending validator. A validator that never answers keeps the grid on hold until the next data load.',
+            steps: ['Turn the option on. "Tax rate" then validates after 3 seconds.', 'Edit "Tax rate" in row 1.'],
+            controls: [{ id: 'slow-validator', label: 'Validate "Tax rate" after 3 s', check: true, run: (event) => { page.slowValidator = event.target.checked; } }],
+            shows: '*Last hold* is 3 seconds longer than the work.',
+            needs: 'formulas',
+          },
+          {
+            id: 'limit-no-cancel',
+            title: 'A hold has no cancel and no time limit',
+            statement: 'The hold lasts as long as the work. With formulas on, a sort is much slower than on plain data, and the grid stays on hold for all of it.',
+            steps: ['Set "Formulas" to "on" and "Rows" to 12,000, then sort a column.', 'Set "Formulas" to "off" and sort again. Compare *Last hold*.'],
+            shows: 'At 100,000 rows with formulas on, one sort takes minutes. The slow sort is a separate defect; the hold makes it visible.',
+            noResult: true,
+          },
+          {
+            id: 'limit-keys',
+            title: 'Keys outside the grid do not reach document listeners',
+            statement: 'During a hold the grid stops every keydown at the document, also when the focus is outside the grid. A document key listener that your app adds after the grid does not run.',
+            steps: ['Start the 3 second save.', 'Click "Field after the grid" and type.'],
+            controls: [{ id: 'run-async-3', label: 'Start the 3 s save', keepsAction: true, run: () => hot.runOnHold(() => wait(3000)) }],
+            shows: 'The text appears in the field, and the counter below does not go up until the hold ends.',
+            output: true,
+            outputText: "Keys this page's document listener received: 0",
+            noResult: true,
+          },
+          {
+            id: 'limit-indicator',
+            title: 'The indicator is small',
+            statement: 'The grid shows a 14 px spinner in the corner cell and the wait cursor. Rows do not change. With no corner cell there is no spinner.',
+            steps: ['Edit "Tax rate" in row 1 and watch the cell you edit, not the corner.'],
+            shows: 'The cue is far from the place of the action.',
+            noResult: true,
+          },
+          {
+            id: 'limit-delay',
+            title: 'No spinner delay for user actions',
+            statement: 'No timer runs during synchronous work. A user action on a large grid shows the spinner at once; the 150 ms delay applies to `hold()` only.',
+            steps: ['On 12,000 rows, sort a column: the spinner shows for a short time.', 'Select `hold()` and release it within 150 ms: no spinner shows.'],
+            shows: 'A short action on a grid just above the gate makes the spinner show for a moment.',
+            noResult: true,
+          },
+        ],
+        openItems: [
+          'Not verified: the cut-off for queued input in Firefox with real input.',
+          'Not verified: a scrollbar thumb drag during a hold.',
+          'No end-to-end test: autofill on hold, and the date picker during a hold.',
+        ],
+      },
+    ];
+
+    const unmet = {
+      formulas: () => (HAS_FORMULAS ? '' : 'Needs "Formulas" set to "on".'),
+      chain: () => (HAS_CHAIN ? '' : 'Needs "Chain column" set to "on", with 12,000 rows or fewer.'),
+      large: () => (ROWS >= HOLD_ROW_GATE ? '' : 'Needs 12,000 rows or more.'),
+      small: () => (ROWS < HOLD_ROW_GATE ? '' : 'Needs "Rows" set to 1,000.'),
+    };
+    const panel = byTestId('panel');
+
+    GROUPS.forEach((group) => {
+      const details = el('details');
+      const summary = el('summary', '', group.title);
+      const cards = el('div', 'cards');
+
+      details.open = true;
+      if (group.hint) {
+        summary.append(el('small', '', group.hint));
+      }
+      details.append(summary, cards);
+      group.cards.forEach((card) => {
+        const node = el('div', 'card');
+        const list = el('ol');
+        let output = null;
+
+        node.dataset.testid = `card-${card.id}`;
+        node.append(el('h3', '', card.title));
+        if (card.statement) {
+          node.append(el('p', '', card.statement));
+        }
+        card.steps.forEach(step => list.append(el('li', '', step)));
+        node.append(list);
+        if (card.output) {
+          output = el('p', 'see');
+          output.dataset.testid = `note-${card.id}`;
+          output.textContent = card.outputText ?? '';
+        }
+        if (card.controls) {
+          const controls = el('div', 'controls');
+
+          card.controls.forEach((control) => {
+            if (control.check) {
+              const label = el('label', 'check');
+              const input = document.createElement('input');
+
+              input.type = 'checkbox';
+              input.dataset.testid = control.id;
+              input.addEventListener('change', event => control.run(event, output));
+              label.append(input, control.label);
+              controls.append(label);
+
+              return;
+            }
+
+            const button = el('button', '', control.label);
+
+            button.type = 'button';
+            button.dataset.testid = control.id;
+            button.addEventListener('click', (event) => {
+              if (!control.keepsAction) {
+                setCard(card.id, true);
+              }
+              control.run(event, output);
+              render();
+            });
+            controls.append(button);
+          });
+          node.append(controls);
+        }
+        if (output) {
+          node.append(output);
+        }
+        if (card.see) {
+          const see = el('p', 'see');
+
+          see.append('You should see: ');
+          rich(see, card.see);
+          node.append(see);
+        }
+        if (card.shows) {
+          const shows = el('p', 'shows');
+
+          shows.append('The instruments show: ');
+          rich(shows, card.shows);
+          node.append(shows);
+        }
+
+        const missing = card.needs ? unmet[card.needs]() : '';
+        let result = null;
+
+        if (!card.noResult) {
+          result = el('output', 'result');
+          result.dataset.testid = `result-${card.id}`;
+          result.textContent = missing || 'Not tried yet.';
+          node.append(result);
+        }
+        page.cards.set(card.id, { node, result });
+        cards.append(node);
+      });
+      if (group.openItems) {
+        const openList = el('ul', 'open-list');
+
+        group.openItems.forEach(item => openList.append(el('li', '', item)));
+        details.append(openList);
+      }
+      panel.append(details);
+    });
+
+    const SETTINGS = {
+      rows: [['1000', '1,000'], ['12000', '12,000'], ['100000', '100,000']],
+      theme: [['main', 'main'], ['horizon', 'horizon'], ['classic', 'classic']],
+      scheme: [['auto', 'auto'], ['light', 'light'], ['dark', 'dark']],
+      formulas: [['on', 'on'], ['off', 'off']],
+      chain: [['off', 'off'], ['on', 'on']],
+      headers: [['on', 'on'], ['off', 'off']],
+    };
+    const current = {
+      rows: String(ROWS),
+      theme: window.htTheme,
+      scheme: window.htSchemeParam,
+      formulas: HAS_FORMULAS ? 'on' : 'off',
+      chain: window.htChain ? 'on' : 'off',
+      headers: window.htHeaders ? 'on' : 'off',
+    };
+
+    Object.keys(SETTINGS).forEach((name) => {
+      const group = document.querySelector(`[data-setting="${name}"]`);
+
+      SETTINGS[name].forEach(([value, label]) => {
+        const link = el('a', '', label);
+        const params = new URLSearchParams(location.search);
+
+        params.set(name, value);
+        if (name === 'chain' && value === 'on' && ROWS > 12000) {
+          params.set('rows', '12000');
+        }
+        link.href = `?${params}`;
+        link.dataset.testid = `set-${name}-${value}`;
+        if (current[name] === value) {
+          link.setAttribute('aria-current', 'true');
+        }
+        group.append(link);
+      });
+    });
+
+    /**
+     * On the window in the capture phase: during a hold the grid stops every keydown at the document, so
+     * a document listener added after the grid never sees Escape. The limits list shows that with the
+     * counter below.
+     */
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && page.holders.length > 0) {
+        releaseAll();
+      }
+    }, { capture: true });
+    document.addEventListener('keydown', (event) => {
+      if (event.isTrusted) {
+        page.documentKeys += 1;
+        byTestId('note-limit-keys').textContent = `Keys this page's document listener received: ${page.documentKeys}`;
+      }
+    });
+
+    byTestId('grid-size').textContent = `${hot.countRows().toLocaleString('en-US')} orders` +
+      `${HAS_FORMULAS ? ', totals computed by formulas' : ''}${HAS_CHAIN ? ', with a chain column' : ''}`;
+    byTestId('formula-notice').hidden = !(HAS_FORMULAS && ROWS > 12000);
+    watchSweep();
+    window.htShowcaseReady = true;
+  </script>
+</body>
+</html>
