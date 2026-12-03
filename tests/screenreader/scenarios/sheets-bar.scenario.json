@@ -84,7 +84,7 @@
       "id": "enter-refused-rename",
       "action": {"press": "Enter"},
       "expect": [["budget"], ["already in use"]],
-      "note": "Enter refuses the taken name: the tab keeps `Budget`, the focus returns to it, and the plugin announces `Sheet name not changed: Alpha is already in use` in the polite region, so a reader says it after the tab's name instead of cutting the name off."
+      "note": "Enter refuses the taken name: the tab keeps `Budget`, the focus returns to it, and the plugin announces `Sheet name not changed: Alpha is already in use` in the polite region, so a reader says it after the tab's name instead of cutting the name off. Finding: VoiceOver with WebKit says only the message, not the tab's name, as it does after a page turn."
     },
     {
       "id": "shift-tab-all-sheets",

@@ -916,8 +916,8 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   `SHEETS_BAR_RENAME_NOT_CHANGED`). `SheetsBarUI#announce` still defaults to `'assertive'`, so a new call
   states its politeness. A refused rename returns the focus to the tab, and a polite message follows the tab's
   name instead of cutting it off. The switch shares the polite region with Pagination's page message, so when
-  both land within the announcer's 100 ms, the later one is read. Pinned by `tests/e2e/sheets-bar-ui-a11y.spec.ts` and the announcement
-  cases in `__tests__/sheetsBar.unit.js`.
+  both land within the announcer's 100 ms, the later one is read. Pinned by `tests/e2e/sheets-bar-ui-a11y.spec.ts`
+  and the announcement cases in `__tests__/sheetsBar.unit.js`.
 - **The active-tab marker is a `::after` border, not a `box-shadow`**, and the rename edge is an
   `outline`: forced-colors mode drops box shadows and backgrounds, so neither cue showed there. The sliding marker (`.ht-sheets-bar__tab-indicator`) draws its line with a border for the same reason, or no marker showed while it slid.
   Hide the `::after` while the indicator slides and while a tab is renamed, or two markers show.
