@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-03T04:16:07.798Z",
+  "generatedAt": "2026-12-03T07:26:25.251Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 488,
+    "tests": 491,
     "needsTicket": 4,
     "quarantined": 1,
-    "entries": 2413
+    "entries": 2416
   },
   "rows": [
     {
@@ -1153,6 +1153,109 @@
         "leg": "e2e-horizon",
         "status": "flaky",
         "error": "Error: top must be painted on the resting frame",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/__tests__/hooks/beforeHighlightingColumnHeader.spec.js|Hook beforeHighlightingColumnHeader should be fired when the header selection is caused by selected cells",
+      "tier": "jasmine",
+      "file": "handsontable/src/__tests__/hooks/beforeHighlightingColumnHeader.spec.js",
+      "line": null,
+      "title": "Hook beforeHighlightingColumnHeader should be fired when the header selection is caused by selected cells",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "UMD (theme: main)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "fails alone (2 failed)"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-03T07:25:34Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47051895568",
+        "branch": "feature/DEV-3652_One-grid-tree-expose-each-cell-once",
+        "leg": "UMD (theme: main)",
+        "status": "failed",
+        "error": "Expected $.length = 16 to equal 6.",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/__tests__/hooks/beforeHighlightingColumnHeader.spec.js|Hook beforeHighlightingColumnHeader should be fired when the header selection is caused by selected column headers",
+      "tier": "jasmine",
+      "file": "handsontable/src/__tests__/hooks/beforeHighlightingColumnHeader.spec.js",
+      "line": null,
+      "title": "Hook beforeHighlightingColumnHeader should be fired when the header selection is caused by selected column headers",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "UMD (theme: main)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "fails alone (2 failed)"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-03T07:25:34Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47051895568",
+        "branch": "feature/DEV-3652_One-grid-tree-expose-each-cell-once",
+        "leg": "UMD (theme: main)",
+        "status": "failed",
+        "error": "Expected $.length = 26 to equal 16.",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/nested-headers-empty-group-header-role.spec.ts|nested headers: a group cell with no label › stays a column header when its label is markup only or it reaches the cells, and an authored empty group is a plain cell",
+      "tier": "playwright",
+      "file": "e2e/nested-headers-empty-group-header-role.spec.ts",
+      "line": 87,
+      "title": "nested headers: a group cell with no label › stays a column header when its label is markup only or it reaches the cells, and an authored empty group is a plain cell",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-03T07:25:34Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47051895568",
+        "branch": "feature/DEV-3652_One-grid-tree-expose-each-cell-once",
+        "leg": "e2e-main",
+        "status": "failed",
+        "error": "Error: expect(locator).toHaveAttribute(expected) failed",
         "source": "ci"
       },
       "needsTicket": false
