@@ -6,7 +6,8 @@ import { DropdownMenuPositionPage } from '../fixtures/pages/DropdownMenuPosition
  * item's own row, centered on it, at the item's inline end (the right in a left-to-right grid), on
  * the two layouts whose grid is left to right: an LTR page, and an RTL page with an LTR grid. Where
  * a submenu opens is `submenu-position.spec.ts`. The glyph's size and the item's padding come from
- * the theme, so the spec runs on every theme.
+ * the theme, so the spec runs on every theme. The legacy spec measured the mark's wrapper, a box as
+ * wide as the whole item, so it could not tell where the glyph was drawn; this one measures the glyph.
  */
 
 const LAYOUTS = [

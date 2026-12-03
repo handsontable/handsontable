@@ -7,7 +7,9 @@ import { DropdownMenuPositionPage } from '../fixtures/pages/DropdownMenuPosition
  * two layouts whose grid is right to left: an RTL page, and an LTR page with an RTL grid. The grid
  * fits the viewport, so the window does not scroll and the page needs no RTL document for the second
  * layout. Where a submenu opens is `submenu-position.spec.ts`. The glyph's size and the item's
- * padding come from the theme, so the spec runs on every theme.
+ * padding come from the theme, so the spec runs on every theme. The legacy spec measured the mark's
+ * wrapper, a box as wide as the whole item, so it could not tell where the glyph was drawn; this one
+ * measures the glyph.
  */
 
 const LAYOUTS = [

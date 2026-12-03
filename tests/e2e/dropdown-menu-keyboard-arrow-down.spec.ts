@@ -102,10 +102,14 @@ test.describe('column menu: ArrowDown', () => {
 
     const menu = await openColumnMenuWithoutPointer(grid, 0);
 
+    await expect.poll(() => menu.hasFocus()).toBe(true);
     await page.keyboard.press('ArrowDown');
 
     await expect.poll(() => menu.highlightedItem()).toBeNull();
     await expect(menu.root).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await menu.expectClosed();
   });
 
   test('highlights the first item while an input outside the grid has the focus', async({ page }) => {

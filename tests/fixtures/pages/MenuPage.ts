@@ -376,14 +376,14 @@ export class MenuPage {
   }
 
   /**
-   * Where the check mark of a checked item is drawn, in one evaluation: the item's box, the mark
-   * glyph's box, and the menu container's box.
+   * Where the check mark of a checked item is drawn, in one evaluation: the item's box and the mark
+   * glyph's box.
    *
    * @param {string} label The checked item's label.
-   * @returns {Promise<{ item: Box, mark: Box, menu: Box }>} The boxes.
+   * @returns {Promise<{ item: Box, mark: Box }>} The boxes.
    */
-  async checkMarkBoxes(label: string): Promise<{ item: Box, mark: Box, menu: Box }> {
-    return this.item(label).evaluate((item, menuClass) => {
+  async checkMarkBoxes(label: string): Promise<{ item: Box, mark: Box }> {
+    return this.item(label).evaluate((item) => {
       const toBox = (element: Element | null, what: string) => {
         if (!element) {
           throw new Error(`${what} is not in the DOM.`);
@@ -397,8 +397,7 @@ export class MenuPage {
       return {
         item: toBox(item, 'The item'),
         mark: toBox(item.querySelector('span.selected .ht-icon'), 'The check mark'),
-        menu: toBox(item.closest(menuClass), 'The menu'),
       };
-    }, `.${MENU_CLASS[this.kind]}`);
+    });
   }
 }
