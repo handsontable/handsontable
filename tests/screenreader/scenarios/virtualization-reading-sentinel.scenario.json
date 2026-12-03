@@ -1,0 +1,230 @@
+{
+  "schema": 1,
+  "id": "virtualization-reading-sentinel",
+  "surface": "A 200-row grid in a 120 px viewport, entered in reading mode from a control before it, with no cell selected or focused first: the reading cursor walks into the grid and down its first rows, and each row keeps its position.",
+  "group": "keyboard",
+  "page": "grid",
+  "query": "huskReport=1",
+  "start": "page",
+  "criteria": [
+    "1.3.1",
+    "1.3.2",
+    "4.1.2"
+  ],
+  "setup": [
+    {
+      "spreadsheetData": [
+        200,
+        3
+      ]
+    },
+    {
+      "updateSettings": {
+        "height": 120,
+        "colHeaders": [
+          "Alpha",
+          "Bravo",
+          "Charlie"
+        ]
+      }
+    },
+    {
+      "sentinels": true
+    },
+    {
+      "focus": "[data-sr-sentinel=\"before\"]"
+    }
+  ],
+  "traversal": {
+    "from": "to-grid",
+    "to": "read-20",
+    "items": [
+      [
+        "A1",
+        "A 1"
+      ],
+      [
+        "A2",
+        "A 2"
+      ]
+    ]
+  },
+  "steps": [
+    {
+      "id": "to-grid",
+      "action": {
+        "read": "next"
+      },
+      "expect": [
+        [
+          "table",
+          "tree grid",
+          "grid"
+        ]
+      ],
+      "note": "The grid of virtualization-reading, entered the way reading-mode-traversal enters its grid: from the control before it, the reading cursor moves on to the grid, which a reader announces by its role. No cell is selected and the browser focus stays on the control, so nothing but the reading cursor is in the grid."
+    },
+    {
+      "id": "enter-grid",
+      "action": {
+        "read": "in"
+      },
+      "expect": [],
+      "unsupported": {
+        "nvda": "NVDA has no interaction level: browse mode reads into a table without entering it, so there is nothing to enter."
+      },
+      "note": "VoiceOver interacts with the grid (VO-Shift-Down), the way its user reads a table cell by cell."
+    },
+    {
+      "id": "read-1",
+      "action": {
+        "read": "next"
+      },
+      "expect": [],
+      "note": "Twenty steps into the grid: the column headers first, then each row's header and its three cells (four steps a row, five where NVDA reads a blank line after a header), so the cursor ends in row 3 or row 4, at the edge of the rows the 120 px viewport shows. The traversal asks for the first column of rows 1 and 2, each once."
+    },
+    {
+      "id": "read-2",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-3",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-4",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-5",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-6",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-7",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-8",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-9",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-10",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-11",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-12",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-13",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-14",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-15",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-16",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-17",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-18",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-19",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-20",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "husk-report",
+      "action": {
+        "call": [
+          "huskReport"
+        ]
+      },
+      "expect": [],
+      "note": "Not a user action: the fixture's probe, after the last reading step. Its return value is kept on this step of the transcript (`returned`): the husks and boxes there are, the most there were, every refill of the walk with its rows, each vertical scroll with the verdict the grid gave it (`scrolls`), each removal of grid rows (`removals`), and where the browser focus is (`focus`). Here it shows what the grid did for a reading cursor that came in from outside: whether the browser focus is still outside the grid (`focus`), and whether a scroll the cursor caused started a hold."
+    }
+  ]
+}

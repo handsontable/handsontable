@@ -82,20 +82,28 @@
     /**
      * `?huskChunkRows=<n>&huskGroupChunks=<n>` gives this instance smaller husk boxes, so a short walk
      * of a screen reader crosses the edge of a chunk and of a group. For tests only: every other grid
-     * keeps 500 rows in a chunk and 50 chunks in a group.
+     * keeps 500 rows in a chunk and 50 chunks in a group. `?huskReport=1` defines `window.huskReport()`
+     * (below) on a grid that keeps those sizes.
      */
     const htHuskBoxSizes = ['huskChunkRows', 'huskGroupChunks'].map(name => htParams.get(name));
+    const htHuskSizesGiven = htHuskBoxSizes.some(value => value !== null);
 
-    if (htHuskBoxSizes.some(value => value !== null)) {
-      if (!htHuskBoxSizes.every(value => /^[1-9]\d{0,3}$/.test(value ?? ''))) {
+    if (!['1', null].includes(htParams.get('huskReport'))) {
+      throw new Error('Unknown ?huskReport= value: ' + JSON.stringify(htParams.get('huskReport')));
+    }
+
+    if (htHuskSizesGiven || htParams.get('huskReport') === '1') {
+      if (htHuskSizesGiven && !htHuskBoxSizes.every(value => /^[1-9]\d{0,3}$/.test(value ?? ''))) {
         throw new Error('Unknown ?huskChunkRows= or ?huskGroupChunks= value: ' + JSON.stringify(htHuskBoxSizes));
       }
-      const htHuskBoxes = {
-        chunkRows: Number(htHuskBoxSizes[0]),
-        groupChunks: Number(htHuskBoxSizes[1]),
-      };
+      const htHuskOverlays = hot.view._wt.wtOverlays;
+      const htHuskBoxes = htHuskSizesGiven ?
+        { chunkRows: Number(htHuskBoxSizes[0]), groupChunks: Number(htHuskBoxSizes[1]) } :
+        { ...htHuskOverlays.rowBandHold.huskBoxSizes };
 
-      hot.view._wt.wtOverlays.rowBandHold.huskBoxSizes = htHuskBoxes;
+      if (htHuskSizesGiven) {
+        htHuskOverlays.rowBandHold.huskBoxSizes = htHuskBoxes;
+      }
 
       /**
        * What the husks of the grid did since the page loaded, for a test to read at the end of a walk:
@@ -182,14 +190,151 @@
         htHuskObserver.observe(htHuskCloneBody, { subtree: true, childList: true });
       }
 
+      /**
+       * Two more logs, each of its last 200 entries, and both passive (they read, and write nothing to
+       * the grid).
+       *
+       * `scrolls`: every `scroll` event that changed an element's vertical position, as
+       * `[atMs, holder, scrollTop, attributed, holdActive, husks]`. `holder` is `master` (the element
+       * that scrolls the rows), `start` (the inline-start clone's holder, where the row headers are) or
+       * `other`. `attributed` is the verdict the engine gives a scroll of the rows to the position the
+       * master holds, read when the `master` event is dispatched. A `start` scroll that left the
+       * position the master holds is one the browser made (the engine puts the holder back and moves the
+       * master by the same distance); it gets the verdict of the `master` scroll that follows, which is
+       * the one the forwarded scroll carries, and counts as `forwarded` in the totals (`unattributed`
+       * there counts the `master` scrolls no input explains). `null` for any
+       * other scroll: a write of the engine on that holder, or a forward that moved nothing.
+       * `holdActive` and `husks` are read in the animation frame of the event, after the engine's
+       * listeners.
+       *
+       * `removals`: every removal of grid rows from the table that holds them, as
+       * `[atMs, holdActive, rows]`, with the rows as spreadsheet row numbers (`3-6,9`). A row moved
+       * inside the table is not a removal.
+       */
+      const htHuskLogLimit = 200;
+      const htHuskScrolls = [];
+      const htHuskRemovals = [];
+      const htHuskTotals = { master: 0, start: 0, other: 0, forwarded: 0, unattributed: 0, removedRows: 0 };
+      const htHuskPending = [];
+      const htHuskTops = new WeakMap();
+      let htHuskDrift = null;
+      const htHuskMasterHolder = hot.view._wt.wtTable.holder;
+      const htHuskStartHolder = htHuskOverlays.inlineStartOverlay?.clone?.wtTable.holder;
+      const htHuskNow = () => Math.round(performance.now());
+      const htHuskKeep = (list, entry) => {
+        list.push(entry);
+
+        if (list.length > htHuskLogLimit) {
+          list.shift();
+        }
+      };
+      const htHuskHolderOf = (element) => {
+        if (element === htHuskMasterHolder) {
+          return 'master';
+        }
+
+        return element === htHuskStartHolder ? 'start' : 'other';
+      };
+      const htHuskVerdict = () => htHuskOverlays.scrollAttribution.isScrollAttributedToInput(htHuskMasterHolder.scrollTop);
+      const htHuskSettleScrolls = () => {
+        htHuskPending.splice(0).forEach((entry) => {
+          if (entry[1] === 'master' && entry[3] === false) {
+            htHuskTotals.unattributed += 1;
+          }
+          entry[4] = htHuskOverlays.rowBandHold.active;
+          entry[5] = htHuskLog.husks.size;
+        });
+      };
+      const htHuskRanges = (rows) => {
+        const sorted = [...new Set(rows)].sort((a, b) => a - b);
+        const ranges = [];
+
+        sorted.forEach((row) => {
+          const last = ranges[ranges.length - 1];
+
+          if (last && last[1] === row - 1) {
+            last[1] = row;
+          } else {
+            ranges.push([row, row]);
+          }
+        });
+
+        return ranges.map(([from, to]) => (from === to ? `${from}` : `${from}-${to}`)).join(',');
+      };
+
+      [htHuskMasterHolder, htHuskStartHolder].forEach(holder => holder && htHuskTops.set(holder, holder.scrollTop));
+
+      document.addEventListener('scroll', (event) => {
+        const element = event.target === document ? document.scrollingElement : event.target;
+
+        if (!(element instanceof Element) || htHuskTops.get(element) === element.scrollTop) {
+          return;
+        }
+
+        const holder = htHuskHolderOf(element);
+        const before = htHuskTops.get(element);
+        const entry = [htHuskNow(), holder, element.scrollTop, holder === 'master' ? htHuskVerdict() : null, null, null];
+
+        htHuskTops.set(element, element.scrollTop);
+        htHuskTotals[holder] += 1;
+        htHuskKeep(htHuskScrolls, entry);
+
+        if (holder === 'master' && htHuskDrift !== null) {
+          htHuskDrift.entry[3] = entry[3];
+          htHuskTotals.forwarded += 1;
+          htHuskDrift = null;
+        } else if (holder === 'start' && !(htHuskDrift !== null && element.scrollTop === htHuskDrift.before) &&
+            Math.abs(element.scrollTop - htHuskMasterHolder.scrollTop) >= 1) {
+          htHuskDrift = { entry, before };
+        }
+        if (htHuskPending.push(entry) === 1) {
+          requestAnimationFrame(htHuskSettleScrolls);
+        }
+      }, { capture: true, passive: true });
+
+      const htHuskRemovalObserver = new MutationObserver((records) => {
+        const rows = [];
+
+        records.forEach(record => record.removedNodes.forEach((node) => {
+          if (node instanceof Element && !node.isConnected) {
+            [node, ...node.querySelectorAll('tr[aria-rowindex]')]
+              .filter(row => row.matches('tr[aria-rowindex]'))
+              .forEach(row => rows.push(Number(row.getAttribute('aria-rowindex')) - htHuskRowOffset + 1));
+          }
+        }));
+
+        if (rows.length > 0) {
+          htHuskTotals.removedRows += rows.length;
+          htHuskKeep(htHuskRemovals, [htHuskNow(), htHuskOverlays.rowBandHold.active, htHuskRanges(rows)]);
+        }
+      });
+
+      [htHuskBody, htHuskCloneBody].forEach(body => body && htHuskRemovalObserver.observe(body, { subtree: true, childList: true }));
+
+      const htHuskFocus = () => {
+        const active = document.activeElement;
+        const overlay = active?.closest('.ht_master, [class*="ht_clone_"]');
+
+        return {
+          documentHasFocus: document.hasFocus(),
+          tag: active ? active.tagName.toLowerCase() : null,
+          role: active?.getAttribute('role') ?? null,
+          overlay: overlay ? [...overlay.classList].find(name => /^ht_(master|clone_)/.test(name)) : null,
+          inGrid: active ? container.contains(active) : false,
+        };
+      };
+
       window.huskReport = () => {
+        htHuskSettleScrolls();
+
         const state = htHuskState();
 
         return {
           boxSizes: htHuskBoxes,
-          atMs: Math.round(performance.now()),
+          atMs: htHuskNow(),
+          focus: htHuskFocus(),
           rowsReadFrom: htHuskTreeBody() === htHuskBody ? 'master' : 'inline-start clone',
-          holdActive: hot.view._wt.wtOverlays.rowBandHold.active,
+          holdActive: htHuskOverlays.rowBandHold.active,
           unpaired: htHuskLog.unpaired,
           now: state === null ? null :
             { husks: state.husks.size, boxed: state.boxed, chunks: state.chunks, groups: state.groups },
@@ -199,6 +344,9 @@
           refillsAcrossChunkEdge: htHuskLog.refills.filter(refill => refill.acrossChunkEdge).length,
           refillsAcrossGroupEdge: htHuskLog.refills.filter(refill => refill.acrossGroupEdge).length,
           refills: htHuskLog.refills.slice(-40),
+          totals: htHuskTotals,
+          scrolls: htHuskScrolls,
+          removals: htHuskRemovals,
         };
       };
     }

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "virtualization-reading-boxes",
-  "surface": "A 200-row grid in a 120 px viewport with husk boxes of 2 rows and 2 chunks, read in reading mode from its first cell to row 18, back to row 4 and forward to row 7: the way back walks into rows that were husks in a box and got their cells back across a chunk edge and a group edge, and each row keeps its position.",
+  "surface": "A 200-row, one-column grid in a 62 px viewport with husk boxes of 2 rows and 2 chunks, read in reading mode from its first cell past row 12, back to row 4 or above and forward again. A reader stops on each row's header and on its cell: the rows the cursor left become husks in boxes of two groups, the way back walks into rows that got their cells back across a chunk edge and a group edge, and each row keeps its position.",
   "group": "formulas",
   "page": "grid",
   "query": "huskChunkRows=2&huskGroupChunks=2",
@@ -15,15 +15,14 @@
     {
       "spreadsheetData": [
         200,
-        2
+        1
       ]
     },
     {
       "updateSettings": {
-        "height": 120,
+        "height": 62,
         "colHeaders": [
-          "Alpha",
-          "Bravo"
+          "Alpha"
         ]
       }
     },
@@ -36,7 +35,7 @@
   ],
   "traversal": {
     "from": "read-1",
-    "to": "read-34",
+    "to": "read-36",
     "items": [
       [
         "A2",
@@ -77,26 +76,6 @@
       [
         "A11",
         "A 11"
-      ],
-      [
-        "A12",
-        "A 12"
-      ],
-      [
-        "A13",
-        "A 13"
-      ],
-      [
-        "A14",
-        "A 14"
-      ],
-      [
-        "A15",
-        "A 15"
-      ],
-      [
-        "A16",
-        "A 16"
       ]
     ]
   },
@@ -107,7 +86,7 @@
         "read": "next"
       },
       "expect": [],
-      "note": "A 200-row, two-column grid in a 120 px viewport with husk boxes of 2 rows and groups of 2 chunks (4 rows), read from the focused first cell: 34 steps, two a row, end on A18. By then the rows near the top are husks in boxes of at least two groups. The traversal asks for the first column of rows 2 to 16, each once."
+      "note": "A 200-row, one-column grid in a 62 px viewport (one row on screen) with husk boxes of 2 rows and groups of 2 chunks (4 rows), read from the focused first cell. A reader stops on each row's header and then on its cell, and NVDA now and then reads a blank line after a header, so a row takes two or three steps: 36 steps end on A19 (two a row) or A13 (three a row). The grid scrolls to each stop, and the rows the cursor left lose their cells three at a time (row 1 holds the browser focus and keeps its cells): by row 12 rows 2 to 5 are husks, in boxes of two groups, and by row 18 rows 2 to 11. The traversal asks for the cell of rows 2 to 11, each once: a row the cursor skipped, or read twice, fails it."
     },
     {
       "id": "read-2",
@@ -341,12 +320,26 @@
       "expect": []
     },
     {
+      "id": "read-35",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-36",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
       "id": "back-1",
       "action": {
         "read": "previous"
       },
       "expect": [],
-      "note": "28 steps back, from B17 to A4. The grid gives rows 3 or 4 to 7 or 8 their cells back in one draw (a refill that takes rows out of two groups and several chunks) before the cursor reaches them, and the cursor then reads rows 8 to 4, over the chunk edges and the group edge between rows 5 and 4. Each cell is read a second time here by design: the transcript shows whether the cursor keeps its place over rows that left a box."
+      "note": "31 steps back, to the header of row 4 (two steps a row) or of row 3 (three a row). The grid gives rows their cells back three at a time, before the cursor reaches them, and one of those draws takes rows 3, 4 and 5 out of two chunks and two groups (the group edge lies between rows 4 and 5). The cursor then reads the refilled rows, 5 and 4 among them, over that edge. Each row is read a second time here by design: the transcript shows whether the cursor keeps its place over rows that left a box."
     },
     {
       "id": "back-2",
@@ -538,12 +531,33 @@
       "expect": []
     },
     {
+      "id": "back-29",
+      "action": {
+        "read": "previous"
+      },
+      "expect": []
+    },
+    {
+      "id": "back-30",
+      "action": {
+        "read": "previous"
+      },
+      "expect": []
+    },
+    {
+      "id": "back-31",
+      "action": {
+        "read": "previous"
+      },
+      "expect": []
+    },
+    {
       "id": "again-1",
       "action": {
         "read": "next"
       },
       "expect": [],
-      "note": "Six steps forward again, from B4 to A7, over the refilled rows and the same group edge in the other direction."
+      "note": "Five steps forward again over the refilled rows: from the header of row 4 to A6 (two steps a row), or from row 3 to the header of row 5 (three a row), over the same group edge in the other direction."
     },
     {
       "id": "again-2",
@@ -574,13 +588,6 @@
       "expect": []
     },
     {
-      "id": "again-6",
-      "action": {
-        "read": "next"
-      },
-      "expect": []
-    },
-    {
       "id": "husk-report",
       "action": {
         "call": [
@@ -588,7 +595,7 @@
         ]
       },
       "expect": [],
-      "note": "Not a user action: the fixture's probe, after the last reading step. Its return value is kept on this step of the transcript (`returned`): the husks and boxes there are, the most there were, and every refill of the walk with its rows. A run proves the refill when `refillCount` is 1 or more, `refillsAcrossGroupEdge` is 1 or more, and `refilledRows` holds rows the back steps read."
+      "note": "Not a user action: the fixture's probe, after the last reading step. Its return value is kept on this step of the transcript (`returned`): the husks and boxes there are, the most there were, every refill of the walk with its rows, each vertical scroll with the verdict the grid gave it (`scrolls`), each removal of grid rows (`removals`), and where the browser focus is (`focus`). A run proves the refill when `refillsAcrossChunkEdge` and `refillsAcrossGroupEdge` are 1 or more and `refilledRows` holds rows the back steps read, and it proves the hold when the `master` entries of `scrolls` say `attributed` false and `holdActive` true from the first scroll on."
     }
   ]
 }

@@ -3244,8 +3244,11 @@ screen readers (`docs/AGENTS.md` 2.20).
   so silence after it is a finding, not a pass by default. What the function returns (a JSON value) is kept
   on the step in the transcript (`returned` in the `.json`, a `returned:` line in the `.log`), so a fixture's
   probe records page state no announcement carries: `virtualization-reading-boxes` ends on
-  `["huskReport"]`, which `grid.html` defines when the query sets the husk box sizes, and its transcript
-  shows the husks, the boxes and every refill of the walk. A probe goes after the last reading step: on
+  `["huskReport"]`, which `grid.html` defines when the query sets the husk box sizes or says
+  `huskReport=1` (the engine's own box sizes, as `virtualization-reading-sentinel` asks), and its transcript
+  shows the husks, the boxes and every refill of the walk, the last 200 vertical scrolls with the verdict
+  the grid gave each (`scrolls`, with `totals`), the removals of grid rows (`removals`) and where the
+  browser focus is (`focus`). The probe is passive: it reads, and writes nothing to the grid. A probe goes after the last reading step: on
   NVDA a `call` runs in focus mode, and a switch of mode between two reading steps is one more thing that
   can move the reading cursor.
 - **A primitive a lane cannot drive is declared, never skipped silently.** NVDA has no interaction level:

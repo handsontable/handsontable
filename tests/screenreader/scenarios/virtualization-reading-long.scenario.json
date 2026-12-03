@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "virtualization-reading-long",
-  "surface": "A 200-row grid in a 120 px viewport, read in reading mode from its first cell through row 21 and then twelve steps back: the reading cursor crosses the edge of the rendered rows several times, and each row keeps its position.",
+  "surface": "A 200-row grid in a 120 px viewport, read in reading mode from its first cell for sixty steps, to row 13 at least, and then twelve steps back: the reading cursor crosses the edge of the rendered rows several times, and each row keeps its position.",
   "group": "selection",
   "page": "grid",
   "start": "page",
@@ -81,34 +81,6 @@
       [
         "A12",
         "A 12"
-      ],
-      [
-        "A13",
-        "A 13"
-      ],
-      [
-        "A14",
-        "A 14"
-      ],
-      [
-        "A15",
-        "A 15"
-      ],
-      [
-        "A16",
-        "A 16"
-      ],
-      [
-        "A17",
-        "A 17"
-      ],
-      [
-        "A18",
-        "A 18"
-      ],
-      [
-        "A19",
-        "A 19"
       ]
     ]
   },
@@ -119,7 +91,7 @@
         "read": "next"
       },
       "expect": [],
-      "note": "The setup of virtualization-reading, read further: about sixty steps take the reading cursor from the focused first cell through row 21, past the rendered rows several times, so the grid adds rows under the cursor more than once. The traversal asks for the first column of rows 2 to 19, each once: a row the cursor skipped, or read twice, fails it."
+      "note": "The setup of virtualization-reading, read further. A reader stops on each row's header and then on its three cells, and NVDA now and then reads a blank line after a header, so a row takes four or five steps: sixty steps take the reading cursor from the focused first cell to A16 (four a row) or A13 (five a row), past the rendered rows several times, so the grid adds rows under the cursor more than once. The traversal asks for the first column of rows 2 to 12, each once: a row the cursor skipped, or read twice, fails it."
     },
     {
       "id": "read-2",
