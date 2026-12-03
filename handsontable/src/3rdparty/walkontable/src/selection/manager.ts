@@ -466,9 +466,17 @@ export class SelectionManager {
     });
 
     previous.forEach((element) => {
-      if (!next.has(element)) {
-        removeAppliedSelection(element);
+      if (next.has(element)) {
+        return;
       }
+
+      if (wot.wtTable.isRowKeptOutsideBand(element.parentNode)) {
+        next.add(element);
+
+        return;
+      }
+
+      removeAppliedSelection(element);
     });
 
     this.#appliedElements.set(wot, next);

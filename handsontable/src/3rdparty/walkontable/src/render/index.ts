@@ -4,6 +4,7 @@ import { ColumnHeadersRenderer } from './columnHeaders';
 import { ColGroupRenderer } from './colGroup';
 import { RowsRenderer } from './rows';
 import type { HeldBand, PersistedRow } from './rows';
+import type { HeldRowsMirror } from './heldRows';
 import { CellsRenderer } from './cells';
 import { TableRenderer } from './tableRenderer';
 import type { ShouldPaintCell } from './tableRenderer';
@@ -186,6 +187,17 @@ class Renderer {
   }
 
   /**
+   * Tells whether a row element keeps its cells outside the rendered band because it holds the focus
+   * (see `RowsRenderer#isRowKeptOutsideBand`).
+   *
+   * @param {Node | null} TR The row element.
+   * @returns {boolean}
+   */
+  isRowKeptOutsideBand(TR: Node | null): boolean {
+    return this.renderer.rows?.isRowKeptOutsideBand(TR) ?? false;
+  }
+
+  /**
    * Returns the rows of the row hold in progress, `null` outside one (see `RowsRenderer#getHeldBand`).
    *
    * @returns {HeldBand | null}
@@ -211,11 +223,17 @@ class Renderer {
    * @param {boolean} keepsFilledRows Whether the rows that stay filled may be left unpainted.
    * @param {number} [maxHuskRows] The most husk rows the hold keeps.
    * @param {Function} [rowOffset] Answers the offset of a row's top edge.
+   * @param {HeldRowsMirror | null} [heldRowsMirror] The rows of the table this one mirrors.
    * @returns {Renderer}
    */
   setRowHold(
-    holdsRows: boolean, keepsFilledRows: boolean, maxHuskRows?: number, rowOffset?: (row: number) => number) {
-    this.renderer.setRowHold(holdsRows, keepsFilledRows, maxHuskRows, rowOffset);
+    holdsRows: boolean,
+    keepsFilledRows: boolean,
+    maxHuskRows?: number,
+    rowOffset?: (row: number) => number,
+    heldRowsMirror: HeldRowsMirror | null = null,
+  ) {
+    this.renderer.setRowHold(holdsRows, keepsFilledRows, maxHuskRows, rowOffset, heldRowsMirror);
 
     return this;
   }

@@ -355,6 +355,17 @@ class Table {
   }
 
   /**
+   * Tells whether a row element keeps its cells outside the rendered band because it holds the browser
+   * focus. No render pass paints such a row, so what the last pass wrote on its cells stays.
+   *
+   * @param {Node | null} TR The row element.
+   * @returns {boolean}
+   */
+  isRowKeptOutsideBand(TR: Node | null): boolean {
+    return this.tableRenderer.isRowKeptOutsideBand(TR);
+  }
+
+  /**
    * Returns the summed height of the rows the TBODY holds before the rendered band during a row hold
    * (`RowsRenderer#getHeldBand`), `0` outside one. The spreader is moved up by it, so the band's first
    * row stands where the band starts.

@@ -707,6 +707,9 @@ function renderCellBand(
       wtOverlays.rowBandHold.maxHuskRows,
       row => wtViewport.getRowBandStartOffset(row),
     );
+
+  } else if (table.is(CLONE_INLINE_START)) {
+    mirrorMasterRowHold(table);
   }
 
   if (table.is(CLONE_BOTTOM) ||
@@ -741,6 +744,33 @@ function renderCellBand(
   }
 
   return false;
+}
+
+/**
+ * Makes the inline-start clone hold the rows the master holds. The master's own row headers are
+ * hidden, so a screen reader takes the row header of a master cell from the row at the same position
+ * in this clone: the clone needs one row element, with its row headers, for every row element of the
+ * master, husks included. The clone renders after the master, so it reads what the master's render
+ * of this draw decided.
+ *
+ * @param {Table} table The inline-start clone table.
+ */
+function mirrorMasterRowHold(table: Table): void {
+  const cloneSource = table.deps.getCloneSource();
+  const wtViewport = table.deps.getWtViewport();
+  const masterHeldBand = cloneSource.wtTable.tableRenderer.getHeldBand();
+
+  table.tableRenderer.setRowHold(
+    masterHeldBand !== null,
+    cloneSource.wtOverlays.keepsFilledRowsOnDraw,
+    Infinity,
+    row => wtViewport.getRowBandStartOffset(row),
+    masterHeldBand === null ? null : {
+      start: masterHeldBand.start,
+      count: masterHeldBand.rows.length,
+      persistedRow: cloneSource.wtTable.tableRenderer.getPersistedRow()?.sourceRow ?? null,
+    },
+  );
 }
 
 /**

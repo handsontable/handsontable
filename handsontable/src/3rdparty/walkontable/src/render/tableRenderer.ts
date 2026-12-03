@@ -4,6 +4,7 @@ import type { ColumnHeadersRenderer } from './columnHeaders';
 import type { ColGroupRenderer } from './colGroup';
 import type { RowsRenderer } from './rows';
 import type { CellsRenderer } from './cells';
+import type { HeldRowsMirror } from './heldRows';
 import type RowFilter from '../filter/row';
 import type ColumnFilter from '../filter/column';
 import type RowUtils from '../axisSizing/rowUtils';
@@ -207,6 +208,14 @@ export class TableRenderer {
    */
   rowOffset: ((row: number) => number) | null = null;
   /**
+   * The rows another table holds, for a table whose row hold mirrors it: the inline-start clone keeps
+   * one row element for every row element of the master, in the same order. `null` for a table that
+   * decides its held rows itself.
+   *
+   * @type {HeldRowsMirror | null}
+   */
+  heldRowsMirror: HeldRowsMirror | null = null;
+  /**
    * An array of functions to be used as a content factory to row headers.
    *
    * @type {Function[]}
@@ -385,6 +394,7 @@ export class TableRenderer {
    * @param {boolean} keepsFilledRows Whether the rows that stay filled may be left unpainted.
    * @param {number} [maxHuskRows] The most husk rows the hold keeps.
    * @param {Function} [rowOffset] Answers the offset of a row's top edge, as the row band is placed.
+   * @param {HeldRowsMirror | null} [heldRowsMirror] The rows of the table this one mirrors.
    * @returns {TableRenderer}
    */
   setRowHold(
@@ -392,11 +402,13 @@ export class TableRenderer {
     keepsFilledRows: boolean,
     maxHuskRows = Infinity,
     rowOffset: ((row: number) => number) | null = null,
+    heldRowsMirror: HeldRowsMirror | null = null,
   ) {
     this.holdsRows = holdsRows && rowOffset !== null;
     this.keepsFilledRows = this.holdsRows && keepsFilledRows;
     this.maxHuskRows = maxHuskRows;
     this.rowOffset = rowOffset;
+    this.heldRowsMirror = this.holdsRows ? heldRowsMirror : null;
 
     return this;
   }

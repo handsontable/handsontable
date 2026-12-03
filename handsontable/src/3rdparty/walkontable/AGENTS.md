@@ -2761,7 +2761,25 @@ Rules:
 - **The calculators never see the hold.** `createCalculatorsThroughRowHold` (`table/drawCycle.ts`) puts the
   previous plain band (`Overlays#plainRowBand`) back before `createCalculators`, so the fast-draw decision,
   the overscan and the stabilizer work on the band develop would have. The margin is added after it. The clones
-  mirror the filled band (margin rows included) and hold no husks.
+  mirror the filled band (margin rows included). The top, bottom, inline-end and corner clones hold no husks.
+- **The inline-start clone holds a row element for every row element of the master.** The master's own row
+  headers are `visibility: hidden`, so the accessibility tree has no row header in a master row; the `rowheader`
+  cells are the clone's. Nothing relates the two but position: a reader takes the header of a master cell from
+  the clone row with the same ordinal. A clone that held only the band gave rows after the first husks the
+  header of a later row, and rows past the clone's row count none (VoiceOver spoke "14" for row 11 and
+  nothing from row 14 on). `mirrorMasterRowHold()` (`table/drawCycle.ts`) therefore turns the hold on in the
+  inline-start clone with the master's held rows as `TableRenderer#heldRowsMirror`: the clone husks the same
+  rows, a clone husk keeps its row headers (`#huskRow` removes only the cells after `rowHeadersCount`), the
+  clone trims to the master's rows (`planHeldRowsMirrorTrim()`), not to a cap of its own, and it keeps a husk
+  as `htPersistedRow` while the master keeps a persisted row during the hold (`#dropUnmirroredPersistedRow`).
+  `InlineStartOverlay#syncOverlayOffset` moves the clone's spreader up by the clone's leading husks. Limits:
+  outside a hold the master's persisted row still has no row in the clone (as before the husks), a master
+  persisted row that exists when a hold starts gets none either, and a persisted row the master drops on
+  `focusout` leaves the clone's on the next draw.
+- **The selection pass leaves the focused row alone while it is outside the band.** Its cells are not painted
+  or scanned there, so `SelectionManager#applyCollected` used to take `aria-selected` and the highlight
+  classes off the focused cell on the first draw that left it behind (NVDA spoke "not selected").
+  `Table#isRowKeptOutsideBand()` answers for such a row, and the pass keeps what it wrote on it.
 - **The draw that ends a hold always renders**, and keeps the plain band when develop's fast-draw check
   would have kept its band, so the TBODY after a release equals develop's.
 - **The focused row keeps its cells in flow during a hold.** Outside the filled band it stays where it is,
@@ -2787,4 +2805,5 @@ count (the positional first-row and last-row rules invalidate every sibling), an
 draw; a prepend copies the held rows list; nested grids, RTL, shadow DOM, hidden rows and a window-scrolled grid are
 not verified.
 
-Pinned by `test/unit/viewport/rowBandHold.unit.ts` and `test/unit/renderer/heldRows.unit.ts`.
+Pinned by `test/unit/viewport/rowBandHold.unit.ts`, `test/unit/renderer/heldRows.unit.ts` and
+`test/unit/renderer/mirroredRowHold.unit.ts`.

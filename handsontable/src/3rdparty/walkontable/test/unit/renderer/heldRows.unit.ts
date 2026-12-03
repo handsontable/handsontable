@@ -2,6 +2,7 @@ import {
   isEmptyRange,
   isRowPaintSkipped,
   planHeldRows,
+  planHeldRowsMirrorTrim,
   planHeldRowsTrim,
 } from 'walkontable/render/heldRows';
 import type { HeldRowsState } from 'walkontable/render/heldRows';
@@ -144,5 +145,37 @@ describe('isRowPaintSkipped', () => {
 
     expect([0, 1, 2, 4, 5, 6].map(row => isRowPaintSkipped(paintWindow, row)))
       .toEqual([false, false, true, true, false, false]);
+  });
+});
+
+describe('planHeldRowsMirrorTrim', () => {
+  it('should remove nothing while both tables hold the same rows', () => {
+    expect(planHeldRowsMirrorTrim({ start: 10, count: 40 }, { start: 10, count: 40, persistedRow: null }))
+      .toEqual({ leading: 0, trailing: 0 });
+  });
+
+  it('should remove the leading rows the mirrored table holds no more', () => {
+    expect(planHeldRowsMirrorTrim({ start: 10, count: 40 }, { start: 17, count: 33, persistedRow: null }))
+      .toEqual({ leading: 7, trailing: 0 });
+  });
+
+  it('should remove the trailing rows the mirrored table holds no more', () => {
+    expect(planHeldRowsMirrorTrim({ start: 10, count: 40 }, { start: 10, count: 28, persistedRow: null }))
+      .toEqual({ leading: 0, trailing: 12 });
+  });
+
+  it('should remove rows at both ends in one plan', () => {
+    expect(planHeldRowsMirrorTrim({ start: 10, count: 40 }, { start: 15, count: 30, persistedRow: null }))
+      .toEqual({ leading: 5, trailing: 5 });
+  });
+
+  it('should never remove more rows than the table holds', () => {
+    expect(planHeldRowsMirrorTrim({ start: 10, count: 4 }, { start: 100, count: 10, persistedRow: null }).leading)
+      .toBe(4);
+  });
+
+  it('should remove nothing when the mirrored table holds more rows', () => {
+    expect(planHeldRowsMirrorTrim({ start: 10, count: 10 }, { start: 5, count: 30, persistedRow: null }))
+      .toEqual({ leading: 0, trailing: 0 });
   });
 });

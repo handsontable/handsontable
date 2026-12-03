@@ -25,6 +25,7 @@ import {
   isEmptyRange,
   isRowPaintSkipped,
   planHeldRows,
+  planHeldRowsMirrorTrim,
   planHeldRowsTrim,
 } from './heldRows';
 import type { HeldRowRange, HeldRowsPlan } from './heldRows';
@@ -84,6 +85,11 @@ interface HeldRows {
    * The inline height a row element carried before it became a husk, to give back with its cells.
    */
   pins: Map<HTMLElement, string>;
+  /**
+   * The row elements that are husks. A husk of a mirroring table keeps its row headers, so its
+   * children do not tell it from a filled row.
+   */
+  husks: WeakSet<HTMLElement>;
   /**
    * The element marked as the first row of the filled band, `null` before the first held draw.
    */
@@ -285,6 +291,19 @@ export class RowsRenderer extends BaseRenderer {
   }
 
   /**
+   * Tells whether a row element keeps its cells outside the rendered band because it holds the browser
+   * focus: a row of a row hold that the band left, or the persisted row. The selection pass keeps
+   * what it wrote on such a row, because the cells are not painted again while the row is out of the
+   * band, and a state taken off the focused cell is a change a screen reader announces.
+   *
+   * @param {Node | null} TR The row element.
+   * @returns {boolean}
+   */
+  isRowKeptOutsideBand(TR: Node | null): boolean {
+    return TR !== null && TR === this.#keptRow && this.#keptOutOfBand;
+  }
+
+  /**
    * Returns the row that is kept in the TBODY outside the rendered band because it holds the focus.
    * Every reader that resolves a row element from its index in the TBODY has to skip it.
    *
@@ -349,8 +368,7 @@ export class RowsRenderer extends BaseRenderer {
     // appear or go, each row gets a new accessibility object, once, so the reader counts again.
     const rebuildAllRows = this.#hasColumnHeadersCountChanged();
     const nextOffset = rowsToRender > 0 ? this.table.renderedRowToSource(0) : 0;
-    const holds = this.table.holdsRows && rowsToRender > 0 && rowsHoldCells &&
-      this.table.activeOverlayName === 'master';
+    const holds = this.table.holdsRows && rowsToRender > 0 && rowsHoldCells;
 
     if (this.#held !== null && !holds) {
       this.#releaseHeldRows();
@@ -489,6 +507,7 @@ export class RowsRenderer extends BaseRenderer {
     }, nextOffset, nextEnd);
 
     this.#growHeldRows(held, plan);
+    this.#dropUnmirroredPersistedRow();
     this.#emptyLeavingRows(held, plan.leaving);
 
     if (unfocusedRow >= 0 && (unfocusedRow < nextOffset || unfocusedRow > nextEnd)) {
@@ -544,6 +563,7 @@ export class RowsRenderer extends BaseRenderer {
       leadingHeight: 0,
       trailingHeight: 0,
       pins: new Map(),
+      husks: new WeakSet(),
       firstBandRow: null,
       lastBandRow: null,
     };
@@ -699,19 +719,31 @@ export class RowsRenderer extends BaseRenderer {
 
   /**
    * Turns a held row into a husk: the element stays, with the height recorded for it, and its cells
-   * are removed.
+   * are removed. In a table that mirrors the master's held rows (the inline-start clone) the husk
+   * keeps its row headers: the master's own row headers are hidden, so a reader takes the header of
+   * a master row from the clone's row at the same position, and that needs a row header for every
+   * row element of the master.
    *
    * @param {HeldRows} held The rows of the hold.
    * @param {number} index The index of the row in the held rows.
    */
   #huskRow(held: HeldRows, index: number) {
     const TR = held.rows[index];
+    const keptCells = this.table.heldRowsMirror === null ? 0 : this.table.rowHeadersCount;
 
     if (TR.style.height !== '') {
       held.pins.set(TR, TR.style.height);
     }
 
-    TR.textContent = '';
+    if (keptCells === 0) {
+      TR.textContent = '';
+    }
+
+    while (TR.childNodes.length > keptCells) {
+      TR.removeChild(TR.lastChild!);
+    }
+
+    held.husks.add(TR);
     TR.style.height = `${held.heights[index]}px`;
     addClass(TR, HELD_ROW_CLASSNAME);
   }
@@ -791,7 +823,7 @@ export class RowsRenderer extends BaseRenderer {
       if (this.#keptRow === TR) {
         this.#keptOutOfBand = false;
 
-      } else if (TR.firstChild === null) {
+      } else if (held.husks.delete(TR)) {
         TR.style.height = held.pins.get(TR) ?? '';
         held.pins.delete(TR);
       }
@@ -808,9 +840,17 @@ export class RowsRenderer extends BaseRenderer {
   #trimHeldRows(held: HeldRows) {
     const leading = held.filledStart - held.start;
     const trailing = held.start + held.rows.length - 1 - held.filledEnd;
-    const trim = planHeldRowsTrim(leading, trailing, this.table.maxHuskRows);
-    const keptIndex = this.#keptRow !== null && this.#keptOutOfBand && this.#persistedRow === null ?
+    const mirrored = this.table.heldRowsMirror;
+    const trim = mirrored === null ?
+      planHeldRowsTrim(leading, trailing, this.table.maxHuskRows) :
+      planHeldRowsMirrorTrim({ start: held.start, count: held.rows.length }, mirrored);
+    const mirroredPersistedRow = mirrored === null || this.#persistedRow !== null ? null : mirrored.persistedRow;
+    let keptIndex = this.#keptRow !== null && this.#keptOutOfBand && this.#persistedRow === null ?
       this.#keptSourceRow - held.start : -1;
+
+    if (keptIndex < 0 && mirroredPersistedRow !== null) {
+      keptIndex = mirroredPersistedRow - held.start;
+    }
 
     if (trim.trailing > 0) {
       const from = held.rows.length - trim.trailing;
@@ -836,15 +876,16 @@ export class RowsRenderer extends BaseRenderer {
    * @param {number} to The index after the last row to remove.
    * @param {number} keptIndex The index of the row that holds the focus, `-1` when the hold has none
    *   outside the filled band.
+   * @param {boolean} [releasing=false] Whether the hold ends on this draw.
    */
-  #removeHeldRowsAround(held: HeldRows, from: number, to: number, keptIndex: number) {
+  #removeHeldRowsAround(held: HeldRows, from: number, to: number, keptIndex: number, releasing = false) {
     if (keptIndex < from || keptIndex >= to) {
       this.#removeHeldRows(held, from, to);
 
       return;
     }
 
-    const keptRow = this.#keptRow!;
+    const keptRow = held.rows[keptIndex];
 
     this.#removeHeldRows(held, keptIndex + 1, to);
     this.#removeHeldRows(held, from, keptIndex);
@@ -853,10 +894,62 @@ export class RowsRenderer extends BaseRenderer {
     held.pins.delete(keptRow);
 
     removeClass(keptRow, HELD_ROW_CLASSNAME);
+
+    if (this.table.activeOverlayName !== 'master' && keptRow === this.#keptRow) {
+      this.#dropKeptCloneRow(keptRow, from === 0, releasing);
+
+      return;
+    }
+
     addClass(keptRow, PERSISTED_ROW_CLASSNAME);
+
+    if (keptRow !== this.#keptRow) {
+      this.#persistedRow = { element: keptRow, sourceRow: held.start + keptIndex, leading: from === 0 };
+
+      return;
+    }
+
     keptRow.addEventListener('focusout', this.#onFocusOut);
     this.#keptLeading = from === 0;
     this.#persistedRow = { element: keptRow, sourceRow: this.#keptSourceRow, leading: this.#keptLeading };
+  }
+
+  /**
+   * Removes the row a mirroring table keeps for the mirrored table's persisted row, once the mirrored
+   * table keeps that row no more. Such a row is a husk with its row headers, kept so the two tables
+   * hold the same number of row elements in the same order; it never holds the focus.
+   */
+  #dropUnmirroredPersistedRow() {
+    const persistedRow = this.#persistedRow;
+    const mirrored = this.table.heldRowsMirror;
+
+    if (persistedRow === null || persistedRow.element === this.#keptRow ||
+        (mirrored !== null && mirrored.persistedRow === persistedRow.sourceRow)) {
+      return;
+    }
+
+    this.#persistedRow = null;
+    persistedRow.element.remove();
+  }
+
+  /**
+   * Takes the focused row of a clone out of a row hold. A clone has no persisted row: outside a hold
+   * its focused element is reused in place for another row. When the hold ends, the row therefore
+   * takes the place of the band row next to it, which leaves the TBODY, and the render of this draw
+   * paints the band into the elements that stay; the focus stays on its element. When the husk cap
+   * removes the row during a hold, no band row can give up its place, and the row is removed.
+   *
+   * @param {HTMLElement} keptRow The row that holds the focus.
+   * @param {boolean} leading Whether the row stands before the band.
+   * @param {boolean} releasing Whether the hold ends on this draw.
+   */
+  #dropKeptCloneRow(keptRow: HTMLElement, leading: boolean, releasing: boolean) {
+    const rootNode = this.rootNode as HTMLElement;
+    const neighbor = leading ? keptRow.nextElementSibling : keptRow.previousElementSibling;
+
+    this.#keptRow = null;
+    this.#keptOutOfBand = false;
+    rootNode.removeChild(releasing && neighbor !== null ? neighbor : keptRow);
   }
 
   /**
@@ -907,8 +1000,9 @@ export class RowsRenderer extends BaseRenderer {
     const keptIndex = this.#keptRow !== null && this.#keptOutOfBand && this.#persistedRow === null ?
       this.#keptSourceRow - held.start : -1;
 
-    this.#removeHeldRowsAround(held, bandEnd, held.rows.length, keptIndex);
-    this.#removeHeldRowsAround(held, 0, held.filledStart - held.start, keptIndex);
+    this.#removeHeldRowsAround(held, bandEnd, held.rows.length, keptIndex, true);
+    this.#removeHeldRowsAround(held, 0, held.filledStart - held.start, keptIndex, true);
+    this.#dropUnmirroredPersistedRow();
   }
 
   /**

@@ -83,6 +83,25 @@ export interface HeldRowsTrim {
 }
 
 /**
+ * The rows another table holds during a row hold, as a table that mirrors it sees them.
+ */
+export interface HeldRowsMirror {
+  /**
+   * The source row of the mirrored table's first row element.
+   */
+  start: number;
+  /**
+   * The number of row elements the mirrored table holds, filled and husk.
+   */
+  count: number;
+  /**
+   * The source row of the row the mirrored table keeps outside its held rows because it holds the
+   * focus (its persisted row), `null` when it keeps none.
+   */
+  persistedRow: number | null;
+}
+
+/**
  * The rows of a band a render leaves as the previous render left them.
  */
 export interface RowPaintWindow {
@@ -187,4 +206,24 @@ export function planHeldRowsTrim(leading: number, trailing: number, maxHuskRows:
   return leading >= trailing ?
     { leading: fromLarger, trailing: excess } :
     { leading: excess, trailing: fromLarger };
+}
+
+/**
+ * Plans the removal of held rows in a table that mirrors another one: every row the mirrored table
+ * does not hold any more goes, so the two tables keep one row element per row, in the same order. A
+ * screen reader finds the row header of a master cell at the cell's row position in the inline-start
+ * clone, so a row the master holds and the clone does not would shift every header after it.
+ *
+ * @param {HeldRowsMirror} own The rows this table holds.
+ * @param {HeldRowsMirror} mirrored The rows the mirrored table holds.
+ * @returns {HeldRowsTrim}
+ */
+export function planHeldRowsMirrorTrim(
+  own: Pick<HeldRowsMirror, 'start' | 'count'>,
+  mirrored: HeldRowsMirror,
+): HeldRowsTrim {
+  return {
+    leading: Math.min(own.count, Math.max(0, mirrored.start - own.start)),
+    trailing: Math.min(own.count, Math.max(0, (own.start + own.count) - (mirrored.start + mirrored.count))),
+  };
 }
