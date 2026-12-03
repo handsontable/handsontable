@@ -314,6 +314,57 @@ DataProvider calls the internal `_resetDataProviderTotal()` (`@private`, not API
 
 The page and page size describe a view too. After a view change to a view that has no response yet, DataProvider calls the internal `_resetDataProviderPage()` (`@private`, a no-op while disabled), which puts `#currentPage` and `#pageSize` back on the configured `initialPage` and `pageSize` so the view's first fetch asks for those. It fires no page hook (`afterPageChange`/`afterPageSizeChange` would make DataProvider fetch at once with the query of the view that was left), and it recomputes the pages: `#setPageSizeValue()` replaces the strategy, and an uncalculated one reports 0 pages. The recompute clamps the page against the rows the grid holds before the response (none, so page 1 of 1), which is why it returns the configured `initialPage` and DataProvider puts that page into the query itself, the same split a plain grid's first fetch has (its query is derived before Pagination's `init` recompute clamps the pager). The response then brings the page, page size, and total in through `afterDataProviderFetch`.
 
+## The pager announces a page change, not a recompute
+
+`#computeAndApplyState()` runs on load, on every index cache update (a filter, a hidden row), on every render
+with `pageSize: 'auto'` (so on every edit), on a language change and on every `updatePlugin()` (any
+`updateSettings()` that carries `pagination`). It used to announce "Page X of Y" (assertive) every time, so a screen reader
+heard the page after actions that did not change it, and the announcer's 100 ms debounce let that message
+replace the one the grid had just announced. Now `#recordPageState()` compares the page and the page count
+(numbers, not the translated label, so a language change stays silent) with the pair stored in
+`#announcedPageState`, and the UI announces only when `updateState()` gets `announcePage: true`. Five rules:
+
+- **The pair lives in the plugin, not in `PaginationUI`.** `updatePlugin()` destroys the UI and builds a new one,
+  so a memory in the UI would start over on every update and miss a real change that arrives through settings
+  (a React app changing its `pageSize` prop). The pair survives `updatePlugin()` and is cleared on a real disable
+  (`!#isUpdatingPlugin`, the same split as `#appliedInitialPage`) and in `destroy()`.
+- **The first state after enable is recorded silently**, so the rows present when the plugin is enabled announce
+  nothing (the tree goldens of `pagination`, `select-editor` and `data-provider-sheets-bar` hold an empty live
+  region at rest). Data loaded later that changes the page count is a change, and announces once.
+- **With a DataProvider and no row total yet, the state is not recorded.** The pages are counted from the rows the
+  grid holds until the response brings the total, so that count is provisional: the load stays silent and the
+  response's state is recorded as the first one. While the total is known, a page turn announces once, on the
+  `setPage()`, and the response that confirms it adds nothing. `enablePlugin()` drops the total on every
+  `updatePlugin()` too, so until the next response the pages are counted from the rows held. Most turns are then
+  clamped back to the page shown (the rows held fill one page), so no fetch starts and nothing is announced. Only
+  an update that lowers `pageSize` below the rows held leaves another page to turn to, and that turn is announced
+  when its response lands, still once. A view change
+  drops the total (`_resetDataProviderTotal()`), so the states before the new view's response are skipped too,
+  and the response is compared with the pair the previous view left: one announcement when the page or the count
+  differs, none when they match. The sheets bar announces the switch in the same assertive region, so whichever
+  of the two is written last is the one read.
+- **With `pageSize: 'auto'`, a count taken before the first render is not recorded either.** An index cache
+  update at init (an initial `columnSorting` config) recomputes against a viewport nobody measured, and the
+  first render counts the pages again; recorded, the first count made the load announce on `horizon`. The test
+  is `!view._wt.drawn`, except in the recompute `#onAfterViewRender` makes: Walkontable fires
+  `afterViewRender` before it sets `drawn`, so that recompute is told apart by `#internalRenderCall`, which is
+  set right before it.
+- **The first state stays open to layout recounts for 100 ms.** A measured first count can still move with nobody
+  acting: a grid built hidden (a closed tab, a collapsed panel) and shown later renders first against the root height
+  core wrote while the bar measured 0px, counts the pages, and core's slot observer subtracts the bar in the same
+  frame and renders again with one page more. So recording the first state opens a window
+  (`#firstStateSettling`, `FIRST_STATE_SETTLE_DELAY`, the announcer's own delay), and a recompute that only follows
+  the layout inside it (the render-driven recount of an `'auto'` page size, an index cache update that changed no
+  index; both pass `followsLayout`) replaces the first state silently. The window closes on its timer or on any
+  recompute with a cause of its own (a page or page size change, a settings update, a filter, sort, hide or trim, a
+  data load, a DataProvider response). After that, every recount compares: a height change, a window resize, or an
+  edit that wraps text announces the new count once. Do not widen it into "silent until the first user action": that
+  version kept a visible grid silent on every one of those changes. The timer checks a token, so a timer left by an
+  earlier enable cannot close a later window. The cost: a recount that lands more than 100 ms after the first state
+  with nobody acting (a slow AutoRowSize pass on a large grid) still announces once.
+
+Pinned by `tests/e2e/pagination-announcements.spec.ts` and the announcement cases in `__tests__/ui.unit.js`.
+
 ## Where to look next
 
 - The plugins it hard-conflicts with: `../nestedRows/AGENTS.md`, `../mergeCells/AGENTS.md`.
