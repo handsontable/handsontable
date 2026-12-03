@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-03T16:00:52.202Z",
+  "generatedAt": "2026-12-03T16:19:26.859Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -120,7 +120,7 @@
       "file": "e2e/manual-row-move-zoom-after-build.spec.ts",
       "line": 86,
       "title": "row move guideline after a zoom made while the grid was hidden › the grid is measured once it is shown, not while it renders no row",
-      "count7": 1,
+      "count7": 0,
       "count30": 2,
       "countAll": 2,
       "runs30": 2,
