@@ -1,0 +1,366 @@
+{
+  "schema": 1,
+  "id": "probe-band-husk-drop-below",
+  "surface": "Probe, not a product scenario: the hand-written 200-row ARIA grid of probe-band-husk-refill-eager in its husk-drop-below form (a scroll up refills the husk rows above the band and removes the rows that leave the band at its lower end, and a later scroll down makes new row elements for them), read down past two trims, back up over the rows that were husks, and down again into rows that were removed and made again.",
+  "group": "selection",
+  "fixture": "probe-band-virtualizer.html",
+  "catalogPages": ["grid"],
+  "query": "mode=husk-drop-below",
+  "start": "page",
+  "criteria": ["1.3.1", "1.3.2", "4.1.2"],
+  "setup": [{"selectCell": [0,0]}],
+  "traversal": {"from": "read-1", "to": "read-34", "items": [["A2", "A 2"], ["A3", "A 3"], ["A4", "A 4"], ["A5", "A 5"], ["A6", "A 6"], ["A7", "A 7"], ["A8", "A 8"], ["A9", "A 9"], ["A10", "A 10"], ["A11", "A 11"], ["A12", "A 12"]]},
+  "steps": [
+    {
+      "id": "read-1",
+      "action": {"read": "next"},
+      "expect": [],
+      "note": "Probe. The husk-drop-below mode of probe-band-virtualizer.html, read down, back, and down again. On the way down it is husk-refill-eager: a row that leaves the rendered band at its upper end stays as the same row element and loses its cells, and a trim leaves the four rows above the last row in view filled. On a scroll up the rows above the band are refilled as in husk-refill-eager, and a row that leaves the band at its lower end is removed from the document: it is a row after the reading position, and no husk is kept for it. A later scroll down makes a new row element for it. The first 50 steps are those of probe-band-husk-refill-eager, with the same band and the same scrolls at every step. 34 read-next steps end on B12: the band is rows 8 to 17, rows 2 to 7 are husk rows, row 1 holds the focus. 16 read-previous steps ask for A12, C11 back to A9 (steps 1 to 10, no scroll), C8 to A8 (steps 11 to 13) and C7 to A7 (steps 14 to 16): step 11 refills rows 4 to 7 and removes rows 14 to 17, two rows below the last row in view and five below the row of the cursor, and step 14 refills rows 2 and 3 and removes row 13. Rows 1 to 12 are then all the rows in the document. 20 more read-next steps ask for B7, C7, A8 to C8, A9 to C9, A10 to C10, A11 (step 12), B11, C11, A12 to C12 and A13 to C13 (steps 18 to 20): step 12 scrolls row 11 into view, the band becomes rows 5 to 16, rows 13 to 16 are new row elements at the end of the table body and rows 2 to 4 become husks, so the last three steps read a row that was removed and made again. The traversal asks for the first column of rows 2 to 12 on the way down, each once and in order. That window is the first way down only; the way down again asks for A8 to A13 a second time. The scenario has the selection group to itself: 70 steps and one retry need 30 of the run step's 40 minutes."
+    },
+    {
+      "id": "read-2",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-3",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-4",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-5",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-6",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-7",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-8",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-9",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-10",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-11",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-12",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-13",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-14",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-15",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-16",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-17",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-18",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-19",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-20",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-21",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-22",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-23",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-24",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-25",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-26",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-27",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-28",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-29",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-30",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-31",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-32",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-33",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "read-34",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "back-1",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "back-2",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "back-3",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "back-4",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "back-5",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "back-6",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "back-7",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "back-8",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "back-9",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "back-10",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "back-11",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "back-12",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "back-13",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "back-14",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "back-15",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "back-16",
+      "action": {"read": "previous"},
+      "expect": []
+    },
+    {
+      "id": "again-1",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-2",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-3",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-4",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-5",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-6",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-7",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-8",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-9",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-10",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-11",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-12",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-13",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-14",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-15",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-16",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-17",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-18",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-19",
+      "action": {"read": "next"},
+      "expect": []
+    },
+    {
+      "id": "again-20",
+      "action": {"read": "next"},
+      "expect": []
+    }
+  ]
+}

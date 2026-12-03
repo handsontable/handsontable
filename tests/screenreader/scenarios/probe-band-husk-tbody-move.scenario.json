@@ -1,8 +1,0 @@
-{
-  "schema": 1,
-  "id": "probe-band-husk-tbody-move",
-  "surface": "Probe, not a product scenario: the read down and back of probe-band-husk-refill-eager, where a row that became a husk moves, the same row element, into a table body of husk rows with the rowgroup role, and moves back before a refill gives it its cells.",
-  "variantOf": "probe-band-husk-refill-eager",
-  "group": "formulas",
-  "query": "mode=husk-tbody-move"
-}

@@ -25,6 +25,10 @@
       'husk-tbody-move': 'husk-tbody-move',
       'husk-tbody-presentation': 'husk-tbody-presentation',
       'husk-display-contents': 'husk-display-contents',
+      'husk-box-cv': 'husk-box-cv',
+      'husk-box-strict': 'husk-box-strict',
+      'husk-div-block': 'husk-div-block',
+      'husk-drop-below': 'husk-drop-below',
       'husk-header': 'husk-header',
       'empty-cells': 'empty-cells',
       spacer: 'spacer',
@@ -51,6 +55,12 @@
     .probe-table { width: 300px; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
     .probe-table tr { height: 30px; }
     .probe-table tr.probe-husk-block { display: block; }
+    .probe-no-anchor { overflow-anchor: none; }
+    .probe-husk-box { width: 300px; }
+    .probe-husk-cv { content-visibility: auto; }
+    .probe-husk-strict { contain: strict; }
+    .probe-husk-table { width: 300px; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+    .probe-husk-blocks > tr { display: block; height: 30px; }
     .probe-table th,
     .probe-table td {
       box-sizing: border-box;
@@ -106,6 +116,25 @@
     the one tbody and gets display: block next to its height, which takes it out of the table's row layout
     and keeps its place and height in the flow (display: contents would leave a row with no cells no box,
     and so no height).
+
+    Three modes trim and refill as husk-refill-eager does and keep the husk rows out of every table that
+    holds filled rows, so no table with cells lays the husk rows out. The filled rows stand in tables of
+    their own (the first one holds the column headers and the row that has the focus, the next one the
+    band), and a block box for husk rows stands before and after each of them, all children of the
+    spreader in the order of the rows. Every table, table body and box has role="presentation", so the
+    rows are children of the treegrid wherever they stand. A row moves as in husk-tbody-move: after it
+    lost its cells, before it gets them back, the same row element, and the row that holds the focus
+    never moves. A box has the height of its rows as an inline height, which a table of rows with no cells
+    does not give it in every browser. husk-box-cv: the box is a div with content-visibility: auto and
+    contain-intrinsic-size: auto <its height>, and holds one presentational table for its rows.
+    husk-box-strict: the same box with contain: strict and no content-visibility. husk-div-block: the box
+    is a div that holds the husk rows as its children, each with display: block, and no table at all.
+    The scroll container has overflow-anchor: none in these modes: a row that moves from one table to a
+    box keeps its place, and scroll anchoring would move the scroll position all the same.
+
+    husk-drop-below is husk-refill-eager with one change: on a scroll up, a row that leaves the band at
+    its lower end is removed from the document and not kept as a husk. A scroll down that reaches it
+    again makes a new row element. The rows above the band stay husks as before.
   -->
   <div id="toolbar">
     <button data-testid="add-row" type="button">Add row</button>
@@ -140,9 +169,23 @@
     const CELL_CLASS = 'probe-cell';
     const mode = window.probeMode;
     const keepsEveryRow = mode === 'append' || mode === 'rewrite';
-    const huskPlace = ({ 'husk-tbody-move': 'section', 'husk-tbody-presentation': 'section', 'husk-display-contents': 'block' })[mode] ?? 'row';
-    const eager = mode === 'husk-refill-eager' || huskPlace !== 'row';
-    const sectionRole = mode === 'husk-tbody-presentation' ? 'presentation' : 'rowgroup';
+    const huskPlace = ({
+      'husk-tbody-move': 'section',
+      'husk-tbody-presentation': 'section',
+      'husk-display-contents': 'block',
+      'husk-box-cv': 'box',
+      'husk-box-strict': 'box',
+      'husk-div-block': 'box',
+    })[mode] ?? 'row';
+    const huskBox = ({
+      'husk-box-cv': { table: true, className: 'probe-husk-cv', intrinsic: true },
+      'husk-box-strict': { table: true, className: 'probe-husk-strict', intrinsic: false },
+      'husk-div-block': { table: false, className: 'probe-husk-blocks', intrinsic: false },
+    })[mode] ?? null;
+    const sectioned = huskPlace === 'section' || huskPlace === 'box';
+    const dropsBelow = mode === 'husk-drop-below';
+    const eager = mode === 'husk-refill-eager' || dropsBelow || huskPlace !== 'row';
+    const sectionRole = mode === 'husk-tbody-presentation' || huskPlace === 'box' ? 'presentation' : 'rowgroup';
     const ROWS_CLASS = 'probe-rows';
     const HUSKS_CLASS = 'probe-husks';
     const HUSK_BLOCK_CLASS = 'probe-husk-block';
@@ -155,6 +198,7 @@
     const thead = document.querySelector('.probe-table thead');
     const tbody = document.querySelector('.probe-table tbody');
     const rowSections = [tbody];
+    const huskHomes = [];
     let bandBody = tbody;
     const band = { start: 0, end: -1 };
     const rendered = [];
@@ -222,11 +266,47 @@
 
     const focusedBodyRow = () => document.activeElement?.closest('.probe-table tbody tr') ?? null;
 
+    const presentational = (tagName, className) => {
+      const element = document.createElement(tagName);
+
+      element.className = className;
+      element.setAttribute('role', 'presentation');
+
+      return element;
+    };
+
+    const sizeHuskBox = (section) => {
+      const height = `${section.childElementCount * ROW_HEIGHT}px`;
+
+      section.probeBox.style.height = height;
+      if (huskBox.intrinsic) {
+        section.probeBox.style.containIntrinsicSize = `auto ${height}`;
+      }
+    };
+
     const createSection = (className) => {
-      const section = document.createElement('tbody');
+      const husks = className === HUSKS_CLASS;
+      const section = document.createElement(huskBox && husks && !huskBox.table ? 'div' : 'tbody');
 
       section.className = className;
       section.setAttribute('role', sectionRole);
+      section.probeBox = section;
+      if (huskBox && section.nodeName === 'TBODY') {
+        section.probeBox = presentational('table', husks ? 'probe-husk-table' : 'probe-table');
+        section.probeBox.appendChild(section);
+        if (husks) {
+          const table = section.probeBox;
+
+          section.probeBox = presentational('div', '');
+          section.probeBox.appendChild(table);
+        }
+      }
+      section.probeBox.probeHome = section;
+      if (huskBox && husks) {
+        section.probeBox.classList.add('probe-husk-box', huskBox.className);
+        huskHomes.push(section);
+        sizeHuskBox(section);
+      }
       if (className === ROWS_CLASS) {
         rowSections.push(section);
       }
@@ -244,7 +324,7 @@
     };
 
     const huskSection = (rows, above) => {
-      const sibling = above ? rows.previousElementSibling : rows.nextElementSibling;
+      const sibling = (above ? rows.probeBox.previousElementSibling : rows.probeBox.nextElementSibling)?.probeHome;
 
       if (sibling?.classList.contains(HUSKS_CLASS)) {
         return sibling;
@@ -253,9 +333,9 @@
       const section = createSection(HUSKS_CLASS);
 
       if (above) {
-        rows.before(section);
+        rows.probeBox.before(section.probeBox);
       } else {
-        rows.after(section);
+        rows.probeBox.after(section.probeBox);
       }
 
       return section;
@@ -272,12 +352,15 @@
           moveRow(section, rows.lastElementChild, section.firstElementChild);
         }
       });
+      if (huskBox) {
+        huskHomes.forEach(sizeHuskBox);
+      }
     };
 
     const bringBack = (tr) => {
       const section = tr.parentNode;
       const up = tr.probeRow < band.start;
-      const rows = up ? section.nextElementSibling : section.previousElementSibling;
+      const rows = (up ? section.probeBox.nextElementSibling : section.probeBox.previousElementSibling).probeHome;
 
       while (tr.parentNode === section) {
         if (up) {
@@ -301,7 +384,7 @@
 
       const rest = createSection(ROWS_CLASS);
 
-      section.after(createSection(HUSKS_CLASS), rest);
+      section.probeBox.after(createSection(HUSKS_CLASS).probeBox, rest.probeBox);
       followers.forEach(row => moveRow(rest, row, null));
       if (section === bandBody) {
         bandBody = rest;
@@ -406,6 +489,24 @@
       placeSpreader();
     };
 
+    const firstRowAfter = (row) => {
+      let after = null;
+
+      for (let tr = bandBody.lastElementChild; tr && tr.probeRow > row; tr = tr.previousElementSibling) {
+        after = tr;
+      }
+
+      return after;
+    };
+
+    const dropRows = (rows) => {
+      rows.forEach((tr) => {
+        tr.remove();
+        delete rowElements[tr.probeRow];
+      });
+      stats.removed += rows.length;
+    };
+
     const applyBand = (nextStart, nextEnd) => {
       const focusedRow = focusedBodyRow();
       const leaving = (keepsEveryRow ? [] : rendered.splice(0, nextStart - band.start)).filter((tr) => {
@@ -441,7 +542,7 @@
           tr = createRow(row);
         }
         if (!tr.isConnected) {
-          bandBody.appendChild(tr);
+          bandBody.insertBefore(tr, dropsBelow ? firstRowAfter(row) : null);
         }
         rendered.push(tr);
       }
@@ -454,7 +555,7 @@
       }
       band.start = nextStart;
       band.end = nextEnd;
-      if (huskPlace === 'section') {
+      if (sectioned) {
         settleHusks();
       }
       placeSpreader();
@@ -484,7 +585,9 @@
           leaving.unshift(tr);
         }
       }
-      if (leaving.length > 0) {
+      if (leaving.length > 0 && dropsBelow) {
+        dropRows(leaving);
+      } else if (leaving.length > 0) {
         TRIMS.husk(leaving);
         trimmed.push(...leaving);
         stats.trimmedCount += leaving.length;
@@ -492,7 +595,7 @@
       rendered.unshift(...entering);
       band.start = nextStart;
       band.end = nextEnd;
-      if (huskPlace === 'section') {
+      if (sectioned) {
         settleHusks();
       }
       stats.updates += 1;
@@ -552,11 +655,16 @@
     });
     thead.appendChild(headerRow);
     hider.style.height = `${HEADER_HEIGHT + (ROWS * ROW_HEIGHT)}px`;
-    if (huskPlace === 'section') {
+    if (sectioned) {
       tbody.className = ROWS_CLASS;
       tbody.setAttribute('role', sectionRole);
-      tbody.before(createSection(HUSKS_CLASS));
-      tbody.after(createSection(HUSKS_CLASS));
+      tbody.probeBox = huskBox ? tbody.parentNode : tbody;
+      tbody.probeBox.probeHome = tbody;
+      tbody.probeBox.before(createSection(HUSKS_CLASS).probeBox);
+      tbody.probeBox.after(createSection(HUSKS_CLASS).probeBox);
+    }
+    if (huskBox) {
+      holder.classList.add('probe-no-anchor');
     }
     applyBand(0, REST_ROWS - 1);
     stats.updates = 0;
@@ -582,10 +690,10 @@
       pending: pending.map(tr => tr.probeRow),
       spacerRows: spacer.rows,
       move: window.probeMove,
-      sections: [...tbody.parentNode.tBodies].map(section => ({
+      sections: (huskBox ? [...spreader.children].map(box => box.probeHome) : [...tbody.parentNode.tBodies]).map(section => ({
         husks: section.classList.contains(HUSKS_CLASS),
         role: section.getAttribute('role'),
-        rows: [...section.rows].map(tr => tr.probeRow),
+        rows: [...section.children].map(tr => tr.probeRow),
       })),
       ...stats,
     });
@@ -602,7 +710,7 @@
 
         const previous = attached.find(element => element.probeRow === selected.row)?.cells[selected.col];
 
-        if (huskPlace === 'section') {
+        if (sectioned) {
           isolateRow(tr);
         }
         selected.row = row;

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "probe-band-husk-box-cv",
+  "surface": "Probe, not a product scenario: the read down and back of probe-band-husk-refill-eager, where a row that became a husk moves, the same row element, out of the table of filled rows into a block box of husk rows with content-visibility: auto and its height set, which holds one table for them, and moves back before a refill gives it its cells, with role=\"presentation\" on every table, table body and box.",
+  "variantOf": "probe-band-husk-refill-eager",
+  "group": "structure",
+  "query": "mode=husk-box-cv"
+}
