@@ -37,9 +37,9 @@ describe('NumericRenderer with ContextMenu', () => {
 
     menu.simulate('mouseover');
 
-    await waitUntil(() => getMenuItemLabels(document.querySelector('.htContextMenuSub_Alignment')).length > 0);
+    await waitUntil(() => (getMenuItemLabels(getSubMenuRoot('Alignment')) ?? []).length > 0);
 
-    const subMenuRoot = document.querySelector('.htContextMenuSub_Alignment');
+    const subMenuRoot = getSubMenuRoot('Alignment');
 
     expect(getMenuItemLabels(subMenuRoot).slice(0, 4)).toEqual(['Left', 'Center', 'Right', 'Justify']);
     expect(getMenuItemState('Left', subMenuRoot).disabled).toBe(false);

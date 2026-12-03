@@ -3,7 +3,8 @@
  *
  * Today these surfaces are nested Handsontable grids. A spec that reads them through these helpers,
  * instead of querying `.ht_master .htCore td` itself, keeps working when they are rebuilt as semantic
- * DOM: only this file changes. The Playwright suite has the same readers as page objects
+ * DOM. A reader that finds no open surface returns `null`, so a negative assertion cannot pass when the
+ * surface never opened. The Playwright suite has the same readers as page objects
  * (`tests/fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts`, `ComboboxPage.ts`).
  */
 
@@ -45,7 +46,8 @@ function defaultMenuRoot() {
  * @returns {string}
  */
 function itemLabel(cell) {
-  const wrapper = (cell.querySelector('.htItemWrapper') ?? cell).cloneNode(true);
+  const isCustom = cell.classList.contains('htCustomMenuRenderer');
+  const wrapper = (isCustom ? cell : (cell.querySelector('.htItemWrapper') ?? cell)).cloneNode(true);
 
   wrapper.querySelectorAll('span.selected, span.htMixed, .htSubmenuIcon').forEach(mark => mark.remove());
 
@@ -71,13 +73,30 @@ function visibleItemCells(menuRoot) {
 }
 
 /**
+ * Returns the open submenu container of the item with this label.
+ *
+ * @param {string} label The label of the item that opens the submenu.
+ * @param {string} [menuClass] The menu container class, `htContextMenu` or `htDropdownMenu`.
+ * @returns {HTMLElement|null}
+ */
+export function getSubMenuRoot(label, menuClass = 'htContextMenu') {
+  const container = document.querySelector(`.${menuClass}Sub_${label.replace(/[^A-Za-z0-9]/g, '_')}`);
+
+  return container?.checkVisibility() ? container : null;
+}
+
+/**
  * Returns the labels of a menu's visible items, top to bottom.
  *
- * @param {HTMLElement} [menuRoot] The menu container. Defaults to the open context menu, else the open
- *   dropdown menu. Pass a submenu container (`.htContextMenuSub_<name>`) to read a submenu.
- * @returns {string[]}
+ * @param {HTMLElement|null} [menuRoot] The menu container. Defaults to the open context menu, else the
+ *   open dropdown menu. Pass `getSubMenuRoot()` to read a submenu.
+ * @returns {string[]|null} The labels, or `null` when there is no menu to read.
  */
 export function getMenuItemLabels(menuRoot = defaultMenuRoot()) {
+  if (!menuRoot) {
+    return null;
+  }
+
   return visibleItemCells(menuRoot)
     .map(itemLabel)
     .filter(label => label.length > 0);
@@ -87,7 +106,7 @@ export function getMenuItemLabels(menuRoot = defaultMenuRoot()) {
  * Returns the element of the menu item with this label.
  *
  * @param {string} label The item's visible label.
- * @param {HTMLElement} [menuRoot] The menu container. Defaults as in `getMenuItemLabels()`.
+ * @param {HTMLElement|null} [menuRoot] The menu container. Defaults as in `getMenuItemLabels()`.
  * @returns {HTMLElement|undefined}
  */
 export function getMenuItemByLabel(label, menuRoot = defaultMenuRoot()) {
@@ -98,7 +117,7 @@ export function getMenuItemByLabel(label, menuRoot = defaultMenuRoot()) {
  * Returns what a menu item says about itself.
  *
  * @param {string} label The item's visible label.
- * @param {HTMLElement} [menuRoot] The menu container. Defaults as in `getMenuItemLabels()`.
+ * @param {HTMLElement|null} [menuRoot] The menu container. Defaults as in `getMenuItemLabels()`.
  * @returns {{ role: string|null, disabled: boolean, checked: boolean|'mixed'|null, ariaLabel: string|null }|undefined}
  */
 export function getMenuItemState(label, menuRoot = defaultMenuRoot()) {
@@ -131,13 +150,13 @@ export function getMenuItemState(label, menuRoot = defaultMenuRoot()) {
  * Returns the labels of the drawn rows of the open Filters value list. The list is virtualized, so a
  * long list has values this does not return.
  *
- * @returns {string[]}
+ * @returns {string[]|null} The labels, or `null` when the Filters panel is not open.
  */
 export function getFilterValueLabels() {
   const panel = openTopLevelMenu('htDropdownMenu');
 
   if (!panel) {
-    return [];
+    return null;
   }
 
   return Array.from(panel.querySelectorAll('.htUIMultipleSelect .ht_master .htCore tbody label'))
@@ -147,40 +166,65 @@ export function getFilterValueLabels() {
 /**
  * Returns the labels of an open condition list of the Filters panel.
  *
+ * Each condition select builds its list container once, with the panel, so the DOM order is the
+ * condition order.
+ *
  * @param {1|2} n Which condition select: the first, or the second one under the operator.
- * @returns {string[]}
+ * @returns {string[]|null} The labels, or `null` when that list is not open.
  */
 export function getFilterConditionLabels(n) {
-  const menus = Array.from(document.querySelectorAll('.htFiltersConditionsMenu'));
+  const menu = document.querySelectorAll('.htFiltersConditionsMenu')[n - 1];
 
-  return getMenuItemLabels(menus[n - 1]);
+  if (!menu?.checkVisibility()) {
+    return null;
+  }
+
+  return getMenuItemLabels(menu);
+}
+
+/**
+ * Finds the list of the open `autocomplete`, `dropdown` or `handsontable` editor.
+ *
+ * @returns {HTMLElement|null}
+ */
+function openComboboxList() {
+  return document.querySelector('.handsontableInputHolder:not(.ht_editor_hidden) .handsontableEditor');
+}
+
+/**
+ * The label of one editor list option: its cells joined with a tab.
+ *
+ * @param {HTMLElement} row The option row.
+ * @returns {string}
+ */
+function optionLabel(row) {
+  return Array.from(row.querySelectorAll('td')).map(cell => cell.textContent.trim()).join('\t');
 }
 
 /**
  * Returns the labels of the drawn options of the open `autocomplete`, `dropdown` or `handsontable`
  * editor list. An option with several columns reads as its cells joined with a tab.
  *
- * @returns {string[]}
+ * @returns {string[]|null} The labels, or `null` when no editor list is open.
  */
 export function getComboboxOptionLabels() {
-  const list = document.querySelector('.handsontableInputHolder:not(.ht_editor_hidden) .handsontableEditor');
+  const list = openComboboxList();
 
   if (!list) {
-    return [];
+    return null;
   }
 
-  return Array.from(list.querySelectorAll('.ht_master .htCore tbody tr'))
-    .map(row => Array.from(row.querySelectorAll('td')).map(cell => cell.textContent.trim()).join('\t'));
+  return Array.from(list.querySelectorAll('.ht_master .htCore tbody tr')).map(optionLabel);
 }
 
 /**
- * Returns the label of the highlighted option of the open editor list, or `null`.
+ * Returns the label of the highlighted option of the open editor list. An option with several columns
+ * reads as its cells joined with a tab, as in `getComboboxOptionLabels()`.
  *
- * @returns {string|null}
+ * @returns {string|null} The label, or `null` when no list is open or no option is highlighted.
  */
 export function getComboboxHighlightedOption() {
-  const list = document.querySelector('.handsontableInputHolder:not(.ht_editor_hidden) .handsontableEditor');
-  const highlighted = list?.querySelector('.ht_master .htCore tbody td.current');
+  const highlighted = openComboboxList()?.querySelector('.ht_master .htCore tbody td.current');
 
-  return highlighted ? highlighted.textContent.trim() : null;
+  return highlighted ? optionLabel(highlighted.parentElement) : null;
 }
