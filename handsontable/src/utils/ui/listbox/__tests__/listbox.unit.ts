@@ -353,9 +353,12 @@ describe('createListbox', () => {
       const { listbox } = listboxOf(manyOptions(2000), { visibleRows: 5 });
       const { element } = listbox;
 
-      // Still hidden: a scroll event must not draw every option.
+      // Still hidden: a scroll event must not draw every option, not even for a moment.
+      const createElement = jest.spyOn(document, 'createElement');
+
       element.dispatchEvent(new Event('scroll'));
 
+      expect(createElement.mock.calls.filter(([tagName]) => tagName === 'li').length).toBe(0);
       expect(element.children.length).toBe(10);
 
       layOut(100);
