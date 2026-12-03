@@ -82,18 +82,17 @@
             &:disabled {
               opacity: 0.4;
               cursor: default;
-              color: var(--ht-input-disabled-foreground-color);
-              border-color: var(--ht-input-disabled-border-color);
+
+              @include mixins.control-state-colors(input, disabled, color border-color);
             }
 
             &:hover:not(:disabled) {
-              color: var(--ht-input-hover-foreground-color);
-              border-color: var(--ht-input-hover-border-color);
+              @include mixins.control-state-colors(input, hover, color border-color);
             }
 
             &:focus {
-              color: var(--ht-input-focus-foreground-color);
-              border-color: var(--ht-input-focus-border-color);
+              @include mixins.control-state-colors(input, focus, color border-color);
+
               outline: none;
             }
           }
@@ -145,22 +144,18 @@
           &--disabled {
             cursor: default;
             pointer-events: none;
-            color: var(--ht-pagination-button-disabled-foreground-color);
-            background-color: var(--ht-pagination-button-disabled-background-color);
-            border-color: var(--ht-pagination-button-disabled-border-color);
+
+            @include mixins.control-state-colors(pagination-button, disabled, color background-color border-color);
           }
 
           &:hover:not(:disabled) {
-            border-color: var(--ht-pagination-button-hover-border-color);
-            color: var(--ht-pagination-button-hover-foreground-color);
-            background-color: var(--ht-pagination-button-hover-background-color);
+            @include mixins.control-state-colors(pagination-button, hover);
           }
 
           &:focus {
             outline: none;
-            border-color: var(--ht-pagination-button-focus-border-color);
-            color: var(--ht-pagination-button-focus-foreground-color);
-            background-color: var(--ht-pagination-button-focus-background-color);
+
+            @include mixins.control-state-colors(pagination-button, focus);
           }
         }
 
