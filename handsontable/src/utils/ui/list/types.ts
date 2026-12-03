@@ -246,6 +246,12 @@ export interface WindowingOptions extends Pick<UiContext, 'eventManager'> {
    */
   getRowHeight(): number;
   /**
+   * Returns the height of the part of the scroller that shows rows, in the units of `scrollTop`.
+   * Defaults to the scroller's `clientHeight`. An owner that knows the height it is going to have
+   * passes it, because a scroller that is not shown yet measures 0.
+   */
+  getViewportHeight?(): number;
+  /**
    * The number of rows drawn above and below the visible ones.
    */
   overscan?: number;

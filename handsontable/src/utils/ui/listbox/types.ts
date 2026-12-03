@@ -74,7 +74,9 @@ export interface Listbox {
   render(): void;
   /**
    * Draws the option when the list is windowed and scrolls it into view. Call it before pointing
-   * the owner's `aria-activedescendant` at the option.
+   * the owner's `aria-activedescendant` at the option. A list that was never shown has no row
+   * height yet and draws its first rows only: an option past them is not drawn until `render()`
+   * runs with the list shown, so the owner renders after it opens the popup, then reveals.
    */
   reveal(index: number): void;
   /**

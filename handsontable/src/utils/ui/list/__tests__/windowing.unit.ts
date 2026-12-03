@@ -89,6 +89,17 @@ describe('createWindowing', () => {
     expect(windowing.getRange()).toEqual({ first: 0, last: 9 });
   });
 
+  it('takes the viewport height from the owner when it gives one', () => {
+    // The scroller is not shown yet and measures 0; the owner knows it is going to be 200px tall.
+    const { windowing } = windowingOf({ viewport: 0 }, { getViewportHeight: () => 200 });
+
+    expect(windowing.getRange()).toEqual({ first: 0, last: 11 });
+
+    windowing.reveal(30);
+
+    expect(windowing.getRange()).toEqual({ first: 19, last: 32 });
+  });
+
   it('has an empty range for an empty list', () => {
     const { windowing } = windowingOf({ count: 0 });
 

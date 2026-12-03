@@ -204,8 +204,13 @@ export function createListbox(options: ListboxOptions): Listbox {
     scroller: element,
     getCount: () => (isWindowed() ? all.length : 0),
     getRowHeight: () => rowHeight,
+    // A list that is not shown yet measures 0 and is going to be `visibleRows` tall.
+    getViewportHeight: () => element.clientHeight || visibleRows! * rowHeight,
     onRangeChange: (next) => {
-      if (!isRendering) {
+      // Only a measured, windowed list follows the scroll. Without the check a scroll event that
+      // arrives after the list got short draws the windowing's empty range, and one that arrives
+      // before the row height is known draws every option.
+      if (!isRendering && isWindowed() && rowHeight > 0) {
         draw(next);
       }
     },
@@ -217,15 +222,33 @@ export function createListbox(options: ListboxOptions): Listbox {
   });
 
   /**
-   * Reads the row height from the first drawn option. A hidden list measures 0 and keeps the
-   * height it had.
+   * Reads the row height from the first drawn option, in the units of `scrollTop`. A hidden list
+   * measures 0 and keeps the height it had.
+   *
+   * The rectangle keeps the fraction of a pixel that `offsetHeight` rounds away, and that fraction
+   * adds up over thousands of rows. But a rectangle is scaled by an ancestor's `transform` or
+   * `zoom` (a popup that opens with a scale animation), while `scrollTop` is not, so when the two
+   * differ by a pixel or more the layout height is the one to use.
    */
   const measureRowHeight = () => {
-    const height = view.getItemElement(0)?.getBoundingClientRect().height ?? 0;
+    const li = view.getItemElement(0);
+    const rectHeight = li?.getBoundingClientRect().height ?? 0;
+    const layoutHeight = li?.offsetHeight ?? 0;
+    const height = Math.abs(rectHeight - layoutHeight) < 1 ? rectHeight : layoutHeight;
 
     if (height > 0) {
       rowHeight = height;
     }
+  };
+
+  /**
+   * Keeps the windowing's own range in step with a draw it did not ask for, so its next scroll
+   * event compares with what is on screen.
+   */
+  const syncWindowing = () => {
+    isRendering = true;
+    windowing.refresh();
+    isRendering = false;
   };
 
   const render = () => {
@@ -234,6 +257,7 @@ export function createListbox(options: ListboxOptions): Listbox {
     if (!isWindowed()) {
       setLength(element, 'max-height', 0);
       draw({ first: 0, last: all.length - 1 });
+      syncWindowing();
 
       return;
     }
@@ -245,15 +269,23 @@ export function createListbox(options: ListboxOptions): Listbox {
     measureRowHeight();
 
     if (rowHeight <= 0) {
+      syncWindowing();
+
       return;
     }
 
     setLength(element, 'max-height', visibleRows! * rowHeight);
-    isRendering = true;
-    windowing.refresh();
-    isRendering = false;
+    syncWindowing();
     draw(windowing.getRange());
   };
+
+  // A list rendered while hidden and shown without another `render()` has no row height yet. Its
+  // first scroll is the first moment it can be measured.
+  const removeScrollListener = eventManager.addEventListener(element, 'scroll', () => {
+    if (isWindowed() && rowHeight <= 0) {
+      render();
+    }
+  });
 
   return {
     element,
@@ -270,6 +302,7 @@ export function createListbox(options: ListboxOptions): Listbox {
     },
     destroy: () => {
       windowing.destroy();
+      removeScrollListener();
       removePressListener();
       view.destroy();
       all = [];

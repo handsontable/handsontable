@@ -21,7 +21,10 @@ const DEFAULT_OVERSCAN = 5;
  * @returns {Windowing}
  */
 export function createWindowing(options: WindowingOptions): Windowing {
-  const { eventManager, scroller, getCount, getRowHeight, overscan = DEFAULT_OVERSCAN, onRangeChange } = options;
+  const {
+    eventManager, scroller, getCount, getRowHeight, overscan = DEFAULT_OVERSCAN, onRangeChange,
+    getViewportHeight = () => scroller.clientHeight,
+  } = options;
 
   /**
    * Works out the range for the scroller's current scroll position.
@@ -43,7 +46,7 @@ export function createWindowing(options: WindowingOptions): Windowing {
     const firstVisible = Math.min(count - 1, Math.max(0, Math.floor(scroller.scrollTop / rowHeight)));
     const lastVisible = Math.max(
       firstVisible,
-      Math.ceil((scroller.scrollTop + scroller.clientHeight) / rowHeight) - 1
+      Math.ceil((scroller.scrollTop + getViewportHeight()) / rowHeight) - 1
     );
 
     return {
@@ -81,8 +84,8 @@ export function createWindowing(options: WindowingOptions): Windowing {
 
         if (top < scroller.scrollTop) {
           scroller.scrollTop = top;
-        } else if (bottom > scroller.scrollTop + scroller.clientHeight) {
-          scroller.scrollTop = bottom - scroller.clientHeight;
+        } else if (bottom > scroller.scrollTop + getViewportHeight()) {
+          scroller.scrollTop = bottom - getViewportHeight();
         }
       }
 

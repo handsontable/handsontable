@@ -41,6 +41,7 @@ function listboxOf(initial: ListboxOption[], options: Partial<ListboxOptions> = 
 function layOut(viewport: number) {
   jest.spyOn(HTMLLIElement.prototype, 'getBoundingClientRect')
     .mockReturnValue({ top: 0, height: ROW_HEIGHT } as DOMRect);
+  jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(ROW_HEIGHT);
   jest.spyOn(HTMLUListElement.prototype, 'clientHeight', 'get').mockReturnValue(viewport);
 }
 
@@ -332,6 +333,94 @@ describe('createListbox', () => {
       expect((element.lastElementChild as HTMLElement).style.marginBottom).toBe(`${990 * ROW_HEIGHT}px`);
     });
 
+    it('keeps a short list drawn when a scroll event arrives after the list got short', () => {
+      layOut(100);
+
+      const { listbox, state } = listboxOf(manyOptions(100), { visibleRows: 5 });
+
+      listbox.element.scrollTop = 1000;
+      listbox.element.dispatchEvent(new Event('scroll'));
+      state.options = state.options.slice(0, 3);
+      listbox.render();
+      // The browser clamps the scroll position of the shorter list and reports it.
+      listbox.element.scrollTop = 0;
+      listbox.element.dispatchEvent(new Event('scroll'));
+
+      expect(drawnLabels(listbox.element)).toEqual(['o0', 'o1', 'o2']);
+    });
+
+    it('windows on the first scroll of a list that was shown without another render', () => {
+      const { listbox } = listboxOf(manyOptions(2000), { visibleRows: 5 });
+      const { element } = listbox;
+
+      // Still hidden: a scroll event must not draw every option.
+      element.dispatchEvent(new Event('scroll'));
+
+      expect(element.children.length).toBe(10);
+
+      layOut(100);
+      element.scrollTop = 400;
+      element.dispatchEvent(new Event('scroll'));
+
+      // Rows 20 to 24 are visible; 5 more are drawn on each side.
+      expect(element.children.length).toBe(15);
+      expect(element.children[0].textContent).toBe('o15');
+      expect(element.style.maxHeight).toBe('100px');
+    });
+
+    it('draws a full viewport of rows when it renders hidden with a row height it measured before', () => {
+      layOut(100);
+
+      const { listbox } = listboxOf(manyOptions(100), { visibleRows: 5 });
+
+      // The popup closes: the list measures nothing, and the owner renders it before it reopens.
+      jest.restoreAllMocks();
+      listbox.render();
+
+      // `visibleRows` rows and the 5 after them, not the single row a viewport of 0 gives.
+      expect(listbox.element.children.length).toBe(10);
+      expect(listbox.element.style.maxHeight).toBe('100px');
+    });
+
+    it('measures the row in the units of the scroll position under a scaled ancestor', () => {
+      // A popup at `transform: scale(0.5)`: the rectangle is halved, the layout height is not.
+      jest.spyOn(HTMLLIElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ top: 0, height: ROW_HEIGHT / 2 } as DOMRect);
+      jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(ROW_HEIGHT);
+      jest.spyOn(HTMLUListElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
+
+      const { listbox } = listboxOf(manyOptions(100), { visibleRows: 5 });
+
+      listbox.reveal(70);
+
+      expect(listbox.element.style.maxHeight).toBe('100px');
+      expect(listbox.element.scrollTop).toBe(1320);
+    });
+
+    it('keeps the fraction of a pixel of a row that is not scaled', () => {
+      jest.spyOn(HTMLLIElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ top: 0, height: 20.4 } as DOMRect);
+      jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20);
+      jest.spyOn(HTMLUListElement.prototype, 'clientHeight', 'get').mockReturnValue(102);
+
+      const { listbox } = listboxOf(manyOptions(1000), { visibleRows: 5 });
+
+      expect(listbox.element.style.maxHeight).toBe('102px');
+      expect((listbox.element.lastElementChild as HTMLElement).style.marginBottom).toBe(`${990 * 20.4}px`);
+    });
+
+    it('windows with ariaTags off and writes no set attributes', () => {
+      layOut(100);
+
+      const { listbox } = listboxOf(manyOptions(100), { visibleRows: 5, ariaTags: false });
+      const first = listbox.element.children[0];
+
+      expect(listbox.element.children.length).toBe(10);
+      expect(first.hasAttribute('aria-setsize')).toBe(false);
+      expect(first.hasAttribute('aria-posinset')).toBe(false);
+      expect(first.id).toBe('ht-1-list-option-0');
+    });
+
     it('drops the windowing when the list gets short enough', () => {
       layOut(100);
 
@@ -371,8 +460,9 @@ describe('createListbox', () => {
       const li = element.children[0] as HTMLElement;
       const listeners = () => (eventManager.context?.eventListeners ?? []).filter(entry => entry.element === element);
 
-      // The view's click, mouseover, and mouseleave; the windowing's scroll; the press guard.
-      expect(listeners().length).toBe(5);
+      // The view's click, mouseover, and mouseleave; the windowing's scroll; the listbox's own
+      // scroll and press listeners.
+      expect(listeners().length).toBe(6);
 
       listbox.destroy();
       li.click();
