@@ -134,11 +134,21 @@ function notAutomatedOf(item) {
 }
 
 /**
+ * The example of a rule, as the document lists it: `after` always, `before` only when the rule has one.
+ *
+ * @param {import('./types.mjs').RuleExample} example The example of the rule.
+ * @returns {{before?: string, after: string}} The example.
+ */
+function exampleOf(example) {
+  return { ...(typeof example.before === 'string' ? { before: example.before } : {}), after: example.after };
+}
+
+/**
  * One report entry, as the document lists it. A note that holds for every file (`scope: "run"`) has no `file` and
  * lists its `files`.
  *
  * @param {import('./types.mjs').ReportEntry} entry The stored entry.
- * @returns {object} The entry.
+ * @returns {object} The entry. It has an `example` (`before`, `after`) only when the rule that made it has one.
  */
 function entryOf(entry) {
   const run = entry.scope === 'run';
@@ -152,6 +162,7 @@ function entryOf(entry) {
     message: entry.message,
     guideUrl: entry.guideUrl ?? null,
     marker: entry.marked === true,
+    ...(entry.example ? { example: exampleOf(entry.example) } : {}),
     ...(run ? { scope: 'run', files: [...(entry.files ?? [])].sort().map(spelled) } : {}),
   };
 }

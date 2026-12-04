@@ -116,6 +116,8 @@ The console report groups the entries by rule and lists each location as `file:l
 
 The file from `--report` is a Markdown checklist with one checkbox per entry. The spots to review are in their own section, "To review".
 
+Where a rule cannot rewrite your code, its group can show a short example: the code before the change and the code after it. The example appears once per rule, next to the guide link, in the console, in the report file, and in the `--json` document. It shows the shape to aim for, so adapt it to your code.
+
 ### Use the codemod in a script
 
 Pass `--json` to print one JSON document on standard output and nothing else. It holds the counts, the changed files, every report entry, the changes the guides list that no rule covers, and, with `--dry-run`, the diff of each file. The notes and warnings stay on standard error. The exit codes do not change.

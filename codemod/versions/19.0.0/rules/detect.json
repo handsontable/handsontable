@@ -19,6 +19,10 @@
       "files": ["js", "template"],
       "requires": "option-object",
       "guide": "height-auto-no-longer-clips-the-grid",
+      "example": {
+        "before": "const hot = new Handsontable(container, {\n  width: 'stretch',\n  height: 'fit-content',\n});",
+        "after": "const hot = new Handsontable(container, {\n  width: '100%',\n  height: 'auto',\n});"
+      },
       "match": {
         "property": ["width", "height"],
         "valueMatches": "^\\s*(?:inherit|initial|unset|revert|revert-layer|none|normal|min-content|max-content|fit-content(?:\\(.*)?|stretch|-webkit-fill-available|-moz-available)\\s*$",
@@ -60,6 +64,10 @@
       "files": ["js"],
       "requires": "hot-file",
       "guide": "splicecol-and-splicerow-are-deprecated",
+      "example": {
+        "before": "// Remove the cell in column 1 at row 1, shifting the cells below it up.\nhot.spliceCol(1, 1, 1);",
+        "after": "const column = hot.getDataAtCol(1);\nconst shifted = column.slice(2);\nshifted.push(null);\nhot.populateFromArray(1, 1, shifted.map(value => [value]));"
+      },
       "match": { "call": ["spliceCol", "spliceRow"], "receiver": "instance" },
       "message": "Replace this call before 20.0 removes it. spliceCol() and spliceRow() are deprecated since 19.0, still work, and log a warning once. Read the column or row, run Array.prototype.splice() on it, and write the shifted tail back with populateFromArray(), or use alter() to add or remove whole rows and columns."
     },
@@ -71,6 +79,10 @@
       "files": ["js"],
       "requires": "hot-file",
       "guide": "coltoprop-and-proptocol-return-null-for-an-unknown-column",
+      "example": {
+        "before": "const column = hot.propToCol(prop);\n\nhot.selectCell(0, column);",
+        "after": "const column = hot.propToCol(prop);\n\nif (Number.isInteger(column)) {\n  hot.selectCell(0, column);\n}"
+      },
       "match": {
         "anyOf": [
           { "call": ["colToProp", "propToCol", "getDataAtProp"], "receiver": "instance" },
@@ -87,6 +99,10 @@
       "files": ["js", "template"],
       "requires": "hot-file",
       "guide": "undo-and-redo-restore-a-recorded-state",
+      "example": {
+        "before": "const hot = new Handsontable(container, {\n  undo: false,\n});\n\nundoButton.addEventListener('click', () => hot.getPlugin('undoRedo').undo());",
+        "after": "const hot = new Handsontable(container, {\n  undo: true,\n});\n\nconst gridContext = hot.getShortcutManager().getContext('grid');\n\ngridContext.removeShortcutsByKeys(['control/meta', 'z']);\ngridContext.removeShortcutsByKeys(['control/meta', 'y']);\ngridContext.removeShortcutsByKeys(['control/meta', 'shift', 'z']);"
+      },
       "match": { "property": "undo", "valueIs": false, "in": "option-object" },
       "message": "Check this undo: false setting. With it, 19.0 records nothing, so the undo() and redo() methods of the UndoRedo plugin do nothing. Before, only the keyboard shortcuts were off, and an app could undo from its own buttons. To keep those buttons working, set undo: true and remove the shortcuts you do not want with removeShortcutsByKeys() on the grid shortcut context."
     },
@@ -114,6 +130,10 @@
         "message": "Check that this selector targets the Handsontable grid. If it does, replace this pseudo-element selector with the matching .ht-icon-<name> class. The stylesheet names nothing else of Handsontable, and these class names are common words. Handsontable 19.0 renders every built-in icon as an <i class=\"ht-icon ht-icon-<name>\"> element, so a ::before or ::after rule on the old host paints nothing. The migration guide lists each old selector with its replacement."
       },
       "guide": "icons-are-rendered-as-i-elements",
+      "example": {
+        "before": ".changeType::before { background-color: blue; }",
+        "after": ".changeType .ht-icon-menu { background-color: blue; }"
+      },
       "match": {
         "selector": "^(?=[\\s\\S]*::?(?:before|after)(?![\\w-]))(?=[\\s\\S]*(?:\\.(?:changeType|htAutocompleteArrow|htUISelectCaption|ht-page-first|ht-page-prev|ht-page-next|ht-page-last|ht-page-size-section__select-wrapper|ht-multi-select-chip-remove|ht-notification__close|htCheckboxRendererInput|htUIRadio|ht-multi-select-editor-item-selected|collapsibleIndicator|ht_nestingButton)|\\.columnSorting\\.sortAction|\\.htItemWrapper\\s+span\\.selected|\\.htSubmenu\\s+\\.htItemWrapper|\\b(?:before|after)Hidden(?:Column|Row))(?![\\w-]))"
       },
@@ -138,6 +158,10 @@
       "files": ["js", "template"],
       "requires": "option-object",
       "guide": "editor-false-is-honored-by-typed-and-checkbox-columns",
+      "example": {
+        "before": "editor: false,\ncolumns: [\n  // 18.1: editable. 19.0: non-editable.\n  { type: 'numeric' }\n]",
+        "after": "editor: false,\ncolumns: [\n  // Editable again, and still rendered and validated as numeric:\n  { type: 'numeric', editor: true }\n]"
+      },
       "match": {
         "anyOf": [
           { "property": "editor", "valueIs": false },
@@ -154,6 +178,10 @@
       "files": ["js", "template"],
       "requires": "hot-file",
       "guide": "a-string-dataproviderrowid-reads-a-property-with-a-dot-in-its-name",
+      "example": {
+        "before": "// row: { 'meta.id': 'SKU-4821', meta: { id: 'legacy-17' } }\ndataProvider: {\n  rowId: 'meta.id', // 18.1: 'legacy-17'; 19.0: 'SKU-4821'\n  // ...\n},",
+        "after": "// Keep reading the nested value:\ndataProvider: {\n  rowId: (row) => row.meta?.id ?? null,\n  // ...\n},"
+      },
       "match": { "property": "dataProvider.rowId", "valueMatches": "\\." },
       "message": "Check this rowId, which has a dot in it. In 19.0 a property named exactly like the string wins, dots included, so 'meta.id' reads row['meta.id'] before it reads row.meta.id. A row without such a property still reads the nested one. To keep reading the nested value when a row has both, pass a function, such as (row) => row.meta?.id ?? null."
     },
@@ -182,6 +210,10 @@
       "files": ["js"],
       "requires": "hot-file",
       "guide": "the-copy-cut-and-paste-shortcuts-are-registered-in-the-grid-context",
+      "example": {
+        "before": "const gridContext = hot.getShortcutManager().getContext('grid');\n\ngridContext.addShortcuts([{\n  keys: [['control/meta', 'v']],\n  callback: () => customPaste(),\n  group: 'myPaste',\n}]);\n\n// Later, to get the native paste back\ngridContext.removeShortcutsByKeys(['control/meta', 'v']);",
+        "after": "const gridContext = hot.getShortcutManager().getContext('grid');\n\ngridContext.addShortcuts([{\n  keys: [['control/meta', 'v']],\n  callback: () => customPaste(),\n  group: 'myPaste',\n}]);\n\n// Later, to get the native paste back\ngridContext.removeShortcutsByGroup('myPaste');"
+      },
       "match": {
         "call": ["removeShortcutsByKeys", "getShortcuts", "hasShortcut"],
         "argMatches": "^(?:c|x|v)$",
@@ -337,6 +369,10 @@
       "files": ["js", "template"],
       "requires": "hot-file",
       "guide": "a-dropdown-column-with-strict-false-validates-strictly",
+      "example": {
+        "before": "columns: [{\n  type: 'dropdown',\n  source: ['Open', 'In progress', 'Closed'],\n  strict: false\n}]",
+        "after": "columns: [{\n  type: 'autocomplete',\n  source: ['Open', 'In progress', 'Closed'],\n  strict: false\n}]"
+      },
       "match": {
         "allOf": [
           { "property": "strict", "valueIs": false },
@@ -353,6 +389,10 @@
       "files": ["js", "template"],
       "requires": "hot-file",
       "guide": "a-dataschema-with-non-null-values-creates-a-column-for-each-value",
+      "example": {
+        "before": "const hot = new Handsontable(container, {\n  data: [{ isNew: true, id: 1, name: 'Ted' }],\n  dataSchema: { isNew: true, id: null, name: null },\n});",
+        "after": "const hot = new Handsontable(container, {\n  data: [{ isNew: true, id: 1, name: 'Ted' }],\n  dataSchema: { isNew: true, id: null, name: null },\n  columns: [{ data: 'id' }, { data: 'name' }],\n});"
+      },
       "match": { "missingOption": "columns", "whenAnyKey": ["dataSchema"] },
       "message": "Check the column order of this grid, which sets dataSchema and no columns. Handsontable 19.0 creates a column property for every schema value except an array, a function, and a non-plain object, whatever its default, and the columns follow the key order of the schema. A setting or call that addresses a column by index, such as an array colHeaders, hiddenColumns, or getDataAtCol(), can now reach another column. Set columns and name each property, or use null for every value in the schema. Changing dataSchema later with updateSettings() resets the index state of the grid."
     },
@@ -394,6 +434,10 @@
       "files": ["js", "template"],
       "requires": "option-object",
       "guide": "a-hook-set-to-null-through-updatesettings-is-removed",
+      "example": {
+        "before": "const hot = new Handsontable(container, {\n  afterChange: logChange,\n});\n\n// 18.1: `logChange` keeps running\n// 19.0: `logChange` is removed\nhot.updateSettings({ afterChange: null });",
+        "after": "const hot = new Handsontable(container, {\n  afterChange: logChange,\n});\n\n// Leave the hook out of the call, or pass the callback again.\nhot.updateSettings({ afterChange: logChange });"
+      },
       "match": { "property": "<hook>", "valueIs": null },
       "message": "Leave the hook out of the settings, or pass the callback again, if it has to keep running. Handsontable 19.0 removes every callback that the settings passed for a hook set to null, including the ones of an array passed earlier, and getSettings() returns null for it. In 18.1 null did nothing and the callback kept running. A wrapper prop such as afterChange={tracking ? logChange : null} does the same when it turns null."
     },

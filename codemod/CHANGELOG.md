@@ -16,6 +16,10 @@ How versions are chosen:
 
 ### Added
 
+- A rule can carry an optional `example`, `{ before, after }`, that shows the code before the change and the code after
+  it. The console report and the Markdown report print it once per rule, below the guide link, and `--json` adds it to
+  each entry of the rule as `example`. 22 rules that only report carry one, taken from the migration guides. It never
+  holds a sanitizer call, a license key, or a Browserslist edit. `schemaVersion` stays 1.
 - The README and the guide page say what the tool does on your machine: no network request, no telemetry, `git` as the
   only program it starts, the files it reads and writes, no lifecycle script, and the exact versions of its five runtime
   dependencies.

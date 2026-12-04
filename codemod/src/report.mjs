@@ -1,4 +1,4 @@
-import { codeSpan, markdownText, plainName, plainText } from './lib/markdown.mjs';
+import { codeBlock, codeSpan, markdownText, plainName, plainText } from './lib/markdown.mjs';
 import { redact } from './lib/redact.mjs';
 
 /**
@@ -210,7 +210,9 @@ export class Report {
    *
    * @param {(entry: import('./types.mjs').ReportEntry) => boolean} [select] Keeps the entries the groups are made of.
    * The console and Markdown reports ask for the `review` entries apart from the others.
-   * @returns {Array<{ruleId: string, guideUrl: string|null, entries: import('./types.mjs').ReportEntry[]}>} Groups.
+   * @returns {Array<{ruleId: string, guideUrl: string|null, example: import('./types.mjs').RuleExample|null,
+   * entries: import('./types.mjs').ReportEntry[]}>} Groups. `example` is the example of the rule, which the renderers
+   * print once per group.
    */
   byRule(select = () => true) {
     const groups = new Map();
@@ -218,7 +220,12 @@ export class Report {
     this.entries.filter(entry => entry.scope !== 'run' && entry.ruleId !== SKIPPED_RULE_ID && select(entry))
       .forEach((entry) => {
         if (!groups.has(entry.ruleId)) {
-          groups.set(entry.ruleId, { ruleId: entry.ruleId, guideUrl: entry.guideUrl, entries: [] });
+          groups.set(entry.ruleId, {
+            ruleId: entry.ruleId,
+            guideUrl: entry.guideUrl,
+            example: entry.example ?? null,
+            entries: [],
+          });
         }
 
         groups.get(entry.ruleId).entries.push(entry);
@@ -394,6 +401,46 @@ function markdownFileList(files) {
 }
 
 /**
+ * The lines of the example of a rule for a terminal: a label, then the code before and after it, indented below it.
+ * A blank line of the code stays empty, so no line ends in white space.
+ *
+ * @param {import('./types.mjs').RuleExample} example The example of the rule.
+ * @returns {string[]} The lines, each indented by two spaces for the group they belong to.
+ */
+function consoleExample(example) {
+  const lines = ['  Example:'];
+
+  [['before', 'Before'], ['after', 'After']].forEach(([key, label]) => {
+    if (typeof example[key] === 'string') {
+      lines.push(`    ${label}:`);
+      plainText(example[key]).replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
+        .forEach(line => lines.push(line === '' ? '' : `      ${line}`));
+    }
+  });
+
+  return lines;
+}
+
+/**
+ * The lines of the example of a rule for the Markdown report: a label, then a fenced block for the code before and
+ * after it.
+ *
+ * @param {import('./types.mjs').RuleExample} example The example of the rule.
+ * @returns {string[]} The lines, each block followed by a blank line.
+ */
+function markdownExample(example) {
+  const lines = ['Example:', ''];
+
+  [['before', 'Before'], ['after', 'After']].forEach(([key, label]) => {
+    if (typeof example[key] === 'string') {
+      lines.push(`${label}:`, '', codeBlock(example[key]), '');
+    }
+  });
+
+  return lines;
+}
+
+/**
  * Render the report for a terminal, grouped by rule (ordered by version, then rule). A rule lists at most
  * `limit` locations and then the number of the others, because the full list is in the `--report` file. After the
  * rules come the notes that apply to the whole run ("Read once") and the files that were not analyzed. The last
@@ -449,6 +496,10 @@ export function renderConsole(report, {
 
       if (group.guideUrl) {
         lines.push(`  Guide: ${group.guideUrl}`);
+      }
+
+      if (group.example) {
+        lines.push(...consoleExample(group.example));
       }
 
       lines.push('');
@@ -536,6 +587,10 @@ export function renderMarkdown(report, {
 
       if (group.guideUrl) {
         lines.push(`Guide: ${group.guideUrl}`, '');
+      }
+
+      if (group.example) {
+        lines.push(...markdownExample(group.example));
       }
 
       clusterByMessage(group.entries).forEach((cluster) => {

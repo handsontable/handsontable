@@ -39,6 +39,17 @@
  * @property {'run'} [scope] `run` marks a note that holds for every file. The `Report` keeps it once and lists the
  * files it came from in `files`.
  * @property {string[]} [files] Files a `run` entry applies to. Set by the `Report`.
+ * @property {RuleExample} [example] The before and after example of the rule that made the entry, when it has one. The
+ * runner fills it from the rule, like `guideUrl`.
+ */
+
+/**
+ * A concrete example in a rule: the code before the migration and the code after it. Both are plain text that may hold
+ * line breaks. A rule shows it where it cannot rewrite the code.
+ *
+ * @typedef {object} RuleExample
+ * @property {string} [before] Code as it stood before the migration.
+ * @property {string} after Code as it should read after the migration.
  */
 
 /**
@@ -93,6 +104,8 @@
  * @property {string} [advice] Text for TODO comments and manual entries.
  * @property {string[]} [twins] Ids of the rules of earlier migrations that report the same spot. The earliest owns the
  * marker and the entry (see `createContext()` in `runner.mjs`).
+ * @property {RuleExample} [example] A before and after example that the report shows once per rule, next to the guide
+ * link (see `exampleProblems()` in `manifest.mjs`).
  * @property {string} [modulePath] Absolute path of the module of a `custom` rule.
  */
 

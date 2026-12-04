@@ -245,6 +245,14 @@ the rules:
   such a file as it is), files above `--max-file-size`, and files with a line of more than 20,000 characters (a minified
   or generated file costs a full parse and is no source to migrate; a `package.json` is exempt). Check them by hand.
 
+A rule that only reports can carry an example: the code before the change and the code after it, taken from the
+migration guide. Both renderers print it once per rule, below the guide link, and not once per location, so a rule that
+matched a hundred times shows it once. The console indents it under "Example:", with "Before:" and "After:" labels
+(a rule with only a target shape has just "After:"). The Markdown report writes each part as a fenced code block, with
+a fence longer than any run of backticks in the code. The example shows the shape to aim for and is never a rewrite of
+your code. It holds no sanitizer call, no license key, and no change to a Browserslist target. The `--list` output
+does not print it.
+
 A package whose `handsontable` range is below `--from` is not raised, because the steps from its own version were not
 selected. The tool warns once for that `package.json` (also on standard error, with exit code 0) and names the `--from`
 to use on the package. Source files under it still get the selected rules.
@@ -304,7 +312,7 @@ is not a new version.
 | `interrupted` | `true` when Ctrl-C stopped the run. The entries then describe a part of the project. |
 | `counts` | `changed`, `manual`, `review`, and `warning`: the number of entries of each severity, as the summary line counts them (a skipped file is a warning). `notes`: the notes for the whole run (`scope: "run"`), each counted once and in none of the other numbers. `marked` and `markedReview`: how many manual entries and how many entries to review have a marker in the code (in a dry run, a marker that the diff shows). `filesChanged`: the number of files the run changed, or would change. |
 | `changedFiles` | The files the run changed, or would change, relative to the project, with forward slashes, sorted. |
-| `entries` | Every report entry, ordered by rule, file, and line. Fields: `ruleId`; `severity` (`changed`, `manual`, `review`, or `warning`); `file` (`null` for a note for the whole run); `line` (`null` when the entry has none); `lines` (every line of an entry that stands for several matches, else `[]`); `message`; `guideUrl` (`null` when the rule has no guide link); `marker` (`true` when the code has, or after this run would have, a `TODO(handsontable-codemod ...)` comment for the entry). A note for the whole run has `scope: "run"` and `files`, the files it applies to. Its `severity` is the one its rule gives (`review` for a type rename), and `counts` counts it in `notes` whatever the severity, never in `review`. |
+| `entries` | Every report entry, ordered by rule, file, and line. Fields: `ruleId`; `severity` (`changed`, `manual`, `review`, or `warning`); `file` (`null` for a note for the whole run); `line` (`null` when the entry has none); `lines` (every line of an entry that stands for several matches, else `[]`); `message`; `guideUrl` (`null` when the rule has no guide link); `marker` (`true` when the code has, or after this run would have, a `TODO(handsontable-codemod ...)` comment for the entry). `example` (`{ before, after }`, two strings that may hold line breaks, present only when the rule of the entry has an example; `before` is left out when the example shows only the target shape). Every entry of the rule carries the same `example`. A note for the whole run has `scope: "run"` and `files`, the files it applies to. Its `severity` is the one its rule gives (`review` for a type rename), and `counts` counts it in `notes` whatever the severity, never in `review`. |
 | `notAutomated` | The changes of the guides in the range that no rule covers: `version`, `guide` (the anchor, or `null`), `title` (for a change with no section, else `null`), `guideUrl`, `reason`. |
 | `skipped` | The files the run did not analyze: `file` and `reason`. They are warnings in `entries` too. |
 | `notes` | The notes about the run, the same lines the tool prints on standard error. |

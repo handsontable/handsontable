@@ -74,6 +74,22 @@ export function codeSpan(text) {
 }
 
 /**
+ * Write text as a fenced code block, whatever it holds. The fence is at least three backticks and one longer than the
+ * longest run of backticks anywhere in the text, so no line of the text can close it early. Control characters are
+ * spelled out, a CRLF or a lone CR becomes a line feed, and the trailing line breaks are dropped.
+ *
+ * @param {string} text The code, which may hold line breaks.
+ * @returns {string} The block, from the opening fence to the closing one, with no line break at its end.
+ */
+export function codeBlock(text) {
+  const code = plainText(text).replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  const runs = code.match(/`+/g) ?? [];
+  const fence = '`'.repeat(Math.max(3, 1 + Math.max(0, ...runs.map(run => run.length))));
+
+  return `${fence}\n${code}\n${fence}`;
+}
+
+/**
  * A code span as CommonMark reads it: a backtick string, a text without a backtick string of that length, and a
  * closing backtick string of the same length.
  */

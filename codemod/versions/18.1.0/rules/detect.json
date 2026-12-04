@@ -24,6 +24,10 @@
       "files": ["js"],
       "requires": "none",
       "guide": "update-code-that-reacts-to-a-column-header-click",
+      "example": {
+        "before": "const header = hot.rootElement.querySelector('thead th:nth-child(2)');\n\nheader.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));",
+        "after": "const header = hot.rootElement.querySelector('thead th:nth-child(2)');\nconst sortLabel = header.querySelector('.colHeader.sortAction');\n\nsortLabel.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));\nsortLabel.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));"
+      },
       "match": {
         "allOf": [
           {
@@ -46,6 +50,10 @@
       "files": ["js"],
       "requires": "hot-file",
       "guide": "update-code-that-reacts-to-a-column-header-click",
+      "example": {
+        "before": "const hot = new Handsontable(container, {\n  afterColumnMove(movedColumns, finalIndex, dropIndex, movePossible, orderChanged) {\n    // ran on a plain header click too\n    trackHeaderInteraction();\n  },\n});",
+        "after": "const hot = new Handsontable(container, {\n  afterColumnSort(currentSortConfig, destinationSortConfigs) {\n    trackHeaderInteraction();\n  },\n});"
+      },
       "match": { "hook": ["beforeColumnMove", "afterColumnMove"] },
       "message": "Move header-click logic from this hook to afterColumnSort or afterOnCellMouseUp, if the hook detects a header click. In 18.1 beforeColumnMove and afterColumnMove run only when the pointer drags a column, and no longer on a plain header click. A hook that reacts to column moves only needs no change."
     },
@@ -57,6 +65,10 @@
       "files": ["js"],
       "requires": "option-object",
       "guide": "expect-markup-in-the-loading-plugins-title-and-description-to-render-as-text",
+      "example": {
+        "before": "const hot = new Handsontable(container, {\n  loading: {\n    title: 'Loading <strong>sales data</strong>',\n    description: 'Step 1 of 3<br>This can take a minute',\n  },\n});",
+        "after": "const hot = new Handsontable(container, {\n  loading: {\n    title: 'Loading sales data',\n    description: 'Step 1 of 3. This can take a minute.',\n  },\n});"
+      },
       "match": {
         "anyOf": [
           { "property": "loading.title", "valueMatches": "<[A-Za-z/!]" },

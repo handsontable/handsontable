@@ -8,6 +8,10 @@
       "files": ["js", "template"],
       "requires": "hot-file",
       "guide": "migrate-numeric-format-from-numbrojs-pattern-and-culture-to-intlnumberformat",
+      "example": {
+        "before": "columns: [{\n  type: 'numeric',\n  numericFormat: {\n    pattern: '0,0.00 $',\n    culture: 'de-DE'\n  }\n}]",
+        "after": "columns: [{\n  type: 'numeric',\n  locale: 'de-DE',\n  numericFormat: {\n    style: 'currency',\n    currency: 'EUR',\n    minimumFractionDigits: 2\n  }\n}]"
+      },
       "emitsFact": "uses-numbro-pattern",
       "match": {
         "anyOf": [
@@ -27,6 +31,10 @@
       "files": ["js", "template"],
       "requires": "option-object",
       "guide": "migrate-date-and-time-cells-to-iso-8601-format",
+      "example": {
+        "before": "columns: [{\n  type: 'date',\n  dateFormat: 'DD/MM/YYYY'\n}]\n\n// Data (old format)\ndata: [\n  { date: '15/05/2023' },\n  { date: '22/09/2024' }\n]",
+        "after": "columns: [{\n  type: 'intl-date',\n  locale: 'en-GB',\n  dateFormat: {\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit'\n  }\n}]\n\n// Data must be ISO 8601\ndata: [\n  { date: '2023-05-15' },\n  { date: '2024-09-22' }\n]"
+      },
       "match": { "property": "dateFormat", "valueMatches": ".", "viaReference": true },
       "variableMessage": "Check the dateFormat value, because it comes from a variable. If it is a Moment format string, replace it with an Intl.DateTimeFormat object. Handsontable 18.0 removed Moment.js, so a string no longer works with the built-in date cell types. Use, for example, { year: 'numeric', month: '2-digit', day: '2-digit' }, and the locale option picks the order. The source data must be ISO 8601 (YYYY-MM-DD).",
       "message": "Replace the string dateFormat with an Intl.DateTimeFormat object. Handsontable 18.0 removed Moment.js, so a string no longer works with the built-in date cell types. Use, for example, { year: 'numeric', month: '2-digit', day: '2-digit' }, and the locale option picks the order. The source data must be ISO 8601 (YYYY-MM-DD)."
@@ -39,6 +47,10 @@
       "files": ["js", "template"],
       "requires": "option-object",
       "guide": "migrate-date-and-time-cells-to-iso-8601-format",
+      "example": {
+        "before": "columns: [{\n  type: 'time',\n  timeFormat: 'h:mm:ss a'\n}]\n\n// Data (old format)\ndata: [{ start: '2:30:00 PM' }]",
+        "after": "columns: [{\n  type: 'intl-time',\n  locale: 'en-US',\n  timeFormat: {\n    hour: 'numeric',\n    minute: '2-digit',\n    second: '2-digit',\n    hour12: true\n  }\n}]\n\n// Data must be 24-hour format\ndata: [{ start: '14:30:00' }]"
+      },
       "match": { "property": "timeFormat", "valueMatches": ".", "viaReference": true },
       "variableMessage": "Check the timeFormat value, because it comes from a variable. If it is a Moment format string, replace it with an Intl.DateTimeFormat object. Handsontable 18.0 removed Moment.js, so a string no longer works with the built-in time cell types. Use, for example, { hour: 'numeric', minute: '2-digit', hour12: true }, and the locale option picks the style. The source data must be in 24-hour format, such as '14:30:00'.",
       "message": "Replace the string timeFormat with an Intl.DateTimeFormat object. Handsontable 18.0 removed Moment.js, so a string no longer works with the built-in time cell types. Use, for example, { hour: 'numeric', minute: '2-digit', hour12: true }, and the locale option picks the style. The source data must be in 24-hour format, such as '14:30:00'."
@@ -101,6 +113,10 @@
       "files": ["css", "js", "template"],
       "requires": "hot-file",
       "guide": "update-css-selectors-and-dom-queries-for-the-new-wrapper-structure",
+      "example": {
+        "before": ".ht-root-wrapper > .ht-grid > .handsontable {\n  border: 1px solid #a0aec0;\n}\n\nconst grid = wrapper.querySelector('.ht-grid').firstElementChild;",
+        "after": ".ht-grid-content > .handsontable {\n  border: 1px solid #a0aec0;\n}\n\nconst grid = wrapper.querySelector('.ht-wrapper.handsontable');"
+      },
       "match": {
         "anyOf": [
           {

@@ -61,8 +61,42 @@ export const COMMON_FIELDS = {
     advice: 'string',
     twins: 'strings',
     severity: 'string',
+    example: 'example',
   },
 };
+
+/**
+ * The keys of the `example` field of a rule: the code before the migration (optional) and the code after it.
+ */
+const EXAMPLE_KEYS = ['before', 'after'];
+
+/**
+ * Check the `example` field of a rule: a plain object with a non-empty string `after`, an optional non-empty string
+ * `before`, and no other key. Both strings may hold line breaks.
+ *
+ * @param {unknown} example The value of the field.
+ * @returns {string[]} Problem descriptions, empty when the value is valid.
+ */
+export function exampleProblems(example) {
+  if (example === null || typeof example !== 'object' || Array.isArray(example)) {
+    return ['field "example" must be an object with the string fields "before" (optional) and "after"'];
+  }
+
+  const problems = Object.keys(example).filter(key => !EXAMPLE_KEYS.includes(key))
+    .map(key => `field "example" has the unknown key "${key}" (allowed: ${EXAMPLE_KEYS.join(', ')})`);
+
+  for (const key of EXAMPLE_KEYS) {
+    if (key in example && (typeof example[key] !== 'string' || example[key].trim() === '')) {
+      problems.push(`field "example.${key}" must be a non-empty string`);
+    }
+  }
+
+  if (!('after' in example)) {
+    problems.push('field "example" needs an "after" string: the shape the code should have');
+  }
+
+  return problems;
+}
 
 /**
  * The classes of work a report entry of a rule can belong to, in the field `severity` of a rule that only reports:
@@ -238,7 +272,11 @@ export function validateRule(rule, version) {
   }
 
   for (const [field, type] of Object.entries(optional)) {
-    if (field in rule && !FIELD_TYPES[type](rule[field])) {
+    if (type === 'example') {
+      if (field in rule) {
+        problems.push(...exampleProblems(rule[field]));
+      }
+    } else if (field in rule && !FIELD_TYPES[type](rule[field])) {
       problems.push(`field "${field}" must be of type ${type}`);
     }
   }

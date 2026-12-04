@@ -443,6 +443,7 @@ function createContext({
       line: Number.isInteger(entry.line) ? entry.line + part.lineOffset : null,
       message: entry.message,
       guideUrl: plan.rulesById.get(entry.ruleId)?.guideUrl ?? null,
+      ...(owner?.example ? { example: owner.example } : {}),
       ...(entry.scope === 'run' ? { scope: 'run' } : {}),
       ...(Array.isArray(entry.quoted) ? { quoted: entry.quoted } : {}),
       ...(Array.isArray(entry.lines) ? { lines: entry.lines.map(line => line + part.lineOffset) } : {}),

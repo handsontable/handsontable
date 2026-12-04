@@ -189,6 +189,13 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
   `test/helpers/literals.mjs`, a plain parser walk that does not use `src/lib/literals.mjs`.
 - `test/indirect-sites.test.mjs` pins the code that holds options without showing it: the one-hop resolver, the custom renderer and file-read guards of `numericFormat.culture`, references and spreads as the value, the unrecognized-holder reports, wrapped selectors, indirect column-move hooks, dates from variables, and the marker of an entry inside a template literal.
 - A rule for a change that the migration guide does not describe sets `"inGuide": false`. Its entries and TODO comments then carry no guide link (`18.0.0/core-undo-methods`, `18.0.0/export-column-headers`). A rule with neither `guide` nor `inGuide: false` links the guide page without an anchor. A rule that sets both is a manifest error (`validateRule()`).
+- `test/rule-example.test.mjs` pins the `example` field of a rule: `exampleProblems()` (valid, wrong type, empty, missing
+  `after`, unknown key, and the parity with the schema), the runner passing it to every entry of the rule, the console and
+  Markdown reports (once per group, also when the group is cut at the limit, a fence that no line of the example can close,
+  a rule without an example unchanged), the `--json` entry (present with `before` and `after`, `before` left out when
+  absent, no key without an example, `SCHEMA_VERSION` still 1), the content of every shipped example (no `sanitize(`,
+  `licenseKey`, evaluation key, or Browserslist; none on a never-insert rule; none on a rule that rewrites), and the
+  command line (console, `--report`, `--json`, the real executable).
 - `test/manifest.test.mjs` checks every rule's `guide` anchor against the headings of the guide page with
   `checkAnchors()` in `test/helpers/guide-anchors.mjs`, which owns the one slug function of the tests (`anchorsOf()`,
   `anchorListOf()`), and checks the `notAutomated` entries too. `slugOf()` strips inline tags and turns a double hyphen
@@ -261,11 +268,11 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/transforms/dependencies.mjs` | The `dependency` kind: range bumps, `add`, `reportMissing`, `reportPresent`, `replaced`, and `facts` (item fields in "Rule fields by kind"). `matchesWhen(j, root, when)` is the fact matcher. |
 | `src/json-output.mjs` | `--json`: `wantsJson()` and `wantsList()` (the token `--json` or `--list`, bare or with a value (`--json=1`), before a `--`, in the raw arguments, so a `parseArgs` error honors it and gets the document of its mode: `--json=1` is a usage error that says the flag takes no value, and it comes as the document), `runDocument()` (its `error` says how many files could not be read or written), `listDocument()`, `errorDocument()` (one shape per mode, nothing found for an error), `cleanDeep()` and `serialize()` (every string through `redact()` and `plainText()`, then `JSON.stringify`). File names in the document (`file`, `files`, `changedFiles`, `skipped[].file`, `changes[].file`) go through `plainName()` first, so a name reads `a\x0ab.js` in every output (the console, the Markdown report, JSON). The diff keeps the quoting of git, which `git apply` reads. Fields are documented in the README. |
 | `src/lib/browserslist.mjs` | The `browserslist` check of `dependencies.mjs`: `queriesOfRc()`, `queriesOfPackage()`, `splitQueries()`, `judgeQueries()`, and `findBrowserslistrc()` (the runner's read of the file next to a `package.json`, no link followed; a file it cannot use comes back with `skipped`, the reason, and the transform reports it as a `skipped-file` warning). |
-| `src/report.mjs` | `Report` (dedupe, `scope: 'run'` entries kept once with their `files`, ordering by version then rule id, `notes` for the top of the report), `renderConsole()`, `renderMarkdown()` (title with the versions and the date), `summaryLine()` (both renderers print it), `clusterByMessage()` (a message that several locations share is printed once, then the locations), `SKIPPED_RULE_ID`, `BELOW_FROM_RULE_ID`, `REVIEW_NOTE`, `compareRuleIds()`, and `counts()` (`changed`, `manual`, `review`, `warning`, `notes`, `marked`, `markedReview`: an entry with `scope: 'run'` is a note and is counted as one, whatever its severity, in none of the others). `byRule(select)` makes the groups of the console and Markdown reports: the entries that are not `review` first, then a group "To review"; the notes are not in a group, they stand under "Read once". `failedFiles()` names the files with a read, parse, or transform failure and the files with a `write-error`. |
+| `src/report.mjs` | `Report` (dedupe, `scope: 'run'` entries kept once with their `files`, ordering by version then rule id, `notes` for the top of the report), `renderConsole()`, `renderMarkdown()` (title with the versions and the date), `summaryLine()` (both renderers print it), `clusterByMessage()` (a message that several locations share is printed once, then the locations), `SKIPPED_RULE_ID`, `BELOW_FROM_RULE_ID`, `REVIEW_NOTE`, `compareRuleIds()`, and `counts()` (`changed`, `manual`, `review`, `warning`, `notes`, `marked`, `markedReview`: an entry with `scope: 'run'` is a note and is counted as one, whatever its severity, in none of the others). `byRule(select)` makes the groups of the console and Markdown reports (each group carries the `example` of its rule, printed once under the guide link by `consoleExample()` and `markdownExample()`, never once per entry): the entries that are not `review` first, then a group "To review"; the notes are not in a group, they stand under "Read once". `failedFiles()` names the files with a read, parse, or transform failure and the files with a `write-error`. |
 | `src/discover.mjs`, `git.mjs`, `diff.mjs` | Support modules. `git.mjs` resolves git once per `PATH` through `gitExecutable()`, lists the dirty paths with `--untracked-files=all`, and answers `isIgnored()`. |
 | `src/lib/find-executable.mjs` | `findExecutable(name, { env, platform, isFile })`: the first match in the absolute entries of `PATH` (an empty or relative entry and the current directory are never searched; on Windows only `.exe` and `.com`, `Path` in any case). |
 | `src/lib/safe-write.mjs` | `writeFileSafely(path, expected, output)`: temporary file, a last read of the target against `expected`, `rename`, the mode kept. `StaleFileError`. |
-| `src/lib/markdown.mjs` | `codeSpan()` (a fence that fits the text), `markdownText(text, quoted)` (the message of an entry as Markdown that renders as text), and `plainText()` / `plainName()` (every Cc, Cf, Zl, and Zp character, and a lone CR, as `\x1b`, `\u202e`, or `\u{e0041}`: one rule for every output; `plainName()` also spells the line feed and the tab). A user-typed value that a message quotes (a path argument, an option, a command, a `--report` path, an unknown rule id, a version) goes through `plainName()` first, so a line break in it never reaches a message raw. |
+| `src/lib/markdown.mjs` | `codeSpan()` (a fence that fits the text), `codeBlock()` (a fenced block for the `example` of a rule: at least three backticks and one more than the longest run in the text, so no line can close it), `markdownText(text, quoted)` (the message of an entry as Markdown that renders as text), and `plainText()` / `plainName()` (every Cc, Cf, Zl, and Zp character, and a lone CR, as `\x1b`, `\u202e`, or `\u{e0041}`: one rule for every output; `plainName()` also spells the line feed and the tab). A user-typed value that a message quotes (a path argument, an option, a command, a `--report` path, an unknown rule id, a version) goes through `plainName()` first, so a line break in it never reaches a message raw. |
 | `src/lib/line-endings.mjs` | `restoreLineEndings(source, printed, working)`, `dominantBreak()`, `splitLines()`: the line endings of a printed js part (see Traps). |
 | `src/lib/leading-trivia.mjs` | `splitBom()`, `maskShebang()` and `unmaskShebang()`, and `assertLeadingTrivia()`: what stands before the first statement of a printed js part (see Traps). |
 | `src/lib/unreached-package.mjs` | `unreachedPackageNotes()`: the note for the `package.json` above a folder of the run, which phase 2 never reads. |
@@ -485,7 +492,7 @@ Rules for transforms:
 ## Rule kinds and manifest fields
 
 `RULE_KINDS` in `src/manifest.mjs` is the validator's table: required and optional fields per kind, on top of
-the common fields (`id`, `kind`, optional `guide`, `safe`, `minConfidence`, `message`, `advice`, `twins`, `severity`). `safe` is
+the common fields (`id`, `kind`, optional `guide`, `safe`, `minConfidence`, `message`, `advice`, `twins`, `severity`, `example`). `safe` is
 required for every kind except `detect` and `exportRemoved` (see "The `safe` contract"). The field sets
 are provisional. The author of a kind's transform owns its row: add the fields the transform reads and mirror the
 change in `src/manifest.schema.json`. Extra properties on a rule are allowed. `test/manifest.test.mjs` pins the
@@ -777,6 +784,31 @@ range, and prints no "Next:" advice about release candidates, because it has no 
 
 Add an object to `rules`, pick an existing `kind`, fill its required fields, and add a fixture. A rule of a kind
 with no registered transform is listed as "not implemented" by `--list` and skipped silently by a normal run.
+
+### Add an example to a report rule
+
+A rule that only reports can say what the code should look like. Add `"example": { "before": "<code>", "after": "<code>" }`
+to the rule, next to `guide`. `after` is required and `before` is optional (leave it out when only the target shape
+matters). Both are non-empty strings that may hold line breaks (`\n` in the JSON), and the object takes no other key
+(`exampleProblems()` in `manifest.mjs`, mirrored in `manifest.schema.json`). Take the code from the matching step of the
+migration guide, so the report and the guide agree, and keep the rule's `message` readable: where the message already
+holds a short snippet, do not repeat a long one in the example.
+
+- **Where it renders.** The runner copies it from the rule to every entry, like `guideUrl`. The console and Markdown
+  reports print it once per rule group, below the `Guide:` line, so the collapse of many matches is unaffected (the console
+  indents it, the Markdown report uses `codeBlock()`). `--json` puts it on each entry of the rule as `example`
+  (`{ before?, after }`, no key for a rule without one). `--list` and the TODO comment in the code do not carry it. Adding
+  the field is not a `schemaVersion` bump, because the document grows and no field changes its meaning.
+- **What it must never hold.** No sanitizer call (`DOMPurify.sanitize(...)`, `Handsontable.helper.sanitize(...)`), no
+  license key value or `licenseKey` option, no `non-commercial-and-evaluation` key, and no edit to a Browserslist target.
+  The tool never inserts these, and an example is advice a reader copies. The seven rules that never insert code carry no
+  example (`helper-sanitize`, `html-without-sanitizer`, `license-key-missing`, `non-commercial-license-key`,
+  `sanitizer-source`, `sanitizer-new-sources`, `browserslist-targets`). `test/rule-example.test.mjs` fails on a match in the
+  shipped manifests and on an example in a rule that rewrites.
+- **Plain text only.** `renderMarkdown()` collapses three line breaks in a row into two, so a run of two blank lines in an
+  example would lose one inside its fence. Keep at most one blank line in a row.
+- **Only on a rule that reports.** An example shows a target shape the tool did not write. A rule with `safe: true` has
+  nothing to show.
 
 ## How to add a rule kind or a transform
 
