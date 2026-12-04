@@ -244,9 +244,24 @@
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 460px;
+      grid-template-columns: minmax(0, 1fr);
       gap: 16px;
       padding: 16px 20px;
+    }
+
+    .layout > .panel { display: none; }
+
+    .worker-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .worker-bar output {
+      white-space: pre-line;
+      font-variant-numeric: tabular-nums;
     }
 
     .stage {
@@ -654,14 +669,14 @@
     <nav class="settings" aria-label="Page settings">
       <span class="group" data-setting="rows"><span class="label">Rows</span></span>
       <span class="group" data-setting="formulas"><span class="label">Formulas</span></span>
-      <span class="group" data-setting="chain"><span class="label">Chain column</span></span>
-      <span class="group" data-setting="headers"><span class="label">Row headers</span></span>
+      <span class="group" data-setting="chain" style="display: none"><span class="label">Chain column</span></span>
+      <span class="group" data-setting="headers" style="display: none"><span class="label">Row headers</span></span>
       <span class="group" data-setting="badge"><span class="label">Trial badge</span></span>
       <span class="group" data-setting="worker"><span class="label">Sort in worker</span></span>
     </nav>
     <p class="settings-help" data-testid="settings-help">
       A new row count applies in place, on the grid's own hold. "Sort in worker" applies at once, with no hold.
-      Formulas, chain column, row headers, and trial badge build the grid again; the page shows its own indicator
+      Formulas and trial badge build the grid again; the page shows its own indicator
       over the grid for that, not a hold. 1,000,000 rows build the grid again with "Formulas" set to "off", fixed
       column widths, no column size measurement, and no "Hide row" command.
     </p>
@@ -692,6 +707,14 @@
         </div>
         <div class="after-field">
           <input data-testid="field-after" type="text" placeholder="Field after the grid" aria-label="Field after the grid">
+        </div>
+        <div class="worker-bar" aria-label="Sort in a web worker">
+          <button data-testid="bar-hold" type="button">Hold</button>
+          <button data-testid="bar-release" type="button">Release</button>
+          <button data-testid="bar-cancel-sort" type="button">Cancel sort</button>
+          <label><input data-testid="bar-slow-worker" type="checkbox"> Keep the worker's answer back for 3 s</label>
+          <output data-testid="bar-sort-runs">Main thread: not measured yet.
+Worker: not measured yet.</output>
         </div>
       </div>
 
@@ -738,8 +761,8 @@
       theme: window.htTheme,
       scheme: window.htSchemeParam,
       formulas: window.htFormulas ? 'on' : 'off',
-      chain: window.htChain ? 'on' : 'off',
-      headers: window.htHeaders ? 'on' : 'off',
+      chain: 'off',
+      headers: 'on',
       badge: window.htBadge ? 'on' : 'off',
       worker: window.htWorker ? 'on' : 'off',
     };
@@ -1116,10 +1139,16 @@
         `longest frame ${formatMs(run.longest)}${run.delayed ? ' (the total includes the 3 s this page kept the answer back)' : ''}.`;
     };
     const renderSortRuns = (note = '') => {
-      byTestId('note-worker-sort').textContent = [
+      const text = [
         describeSortRun('Main thread', page.sortRuns.main),
         describeSortRun('Worker', page.sortRuns.worker),
       ].concat(note ? [note] : []).join('\n');
+      const cardNote = byTestId('note-worker-sort');
+
+      if (cardNote) {
+        cardNote.textContent = text;
+      }
+      byTestId('bar-sort-runs').textContent = text;
     };
 
     /**
@@ -1201,6 +1230,13 @@
         renderSortRuns('No sort waits for the worker.');
       }
     };
+
+    byTestId('bar-hold').addEventListener('click', () => addHolder());
+    byTestId('bar-release').addEventListener('click', () => releaseAll());
+    byTestId('bar-cancel-sort').addEventListener('click', cancelSort);
+    byTestId('bar-slow-worker').addEventListener('change', (event) => {
+      page.workerDelay = event.target.checked ? 3000 : 0;
+    });
 
     const bindActionHooks = () => {
     hot.addHook('beforeColumnSort', (currentSortConfig, destinationSortConfigs) => {
@@ -1987,7 +2023,8 @@
         colHeaders: buildColHeaders(hasChain),
         rowHeaders: wanted.headers === 'on',
         width: '100%',
-        height: 350,
+        height: Math.max(350, window.innerHeight - 520),
+        stretchH: 'all',
         filters: true,
         dropdownMenu: true,
         columnSorting: true,
