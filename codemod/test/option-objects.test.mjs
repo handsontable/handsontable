@@ -604,7 +604,10 @@ describe('findOptionObjects: an optional call is read like a plain one', () => {
     ['updateSettings on a confirmed instance', `const hot = new Handsontable(el);\nPLAIN.updateSettings(${OBJECT});\n`,
       ['high grid updateSettings [correctFormat,columns]', 'high column columns [type]']],
     ['updateSettings on a global', `PLAIN.updateSettings(${OBJECT});\n`,
-      ['medium grid updateSettings:identifier [correctFormat,columns]', 'medium column columns [type]']],
+      ['medium grid updateSettings [correctFormat,columns]', 'medium column columns [type]']],
+    ['updateSettings on a confirmed instance with a variable',
+      'const hot = new Handsontable(el);\nconst opts = { a: 1 };\nPLAIN.updateSettings(opts);\n',
+      ['high grid updateSettings:identifier [a]']],
     ['updateSettings on a local object',
       `const hot = { updateSettings() {} };\nPLAIN.updateSettings(${OBJECT});\n`, []],
     ['setCellMetaObject on a confirmed instance',
@@ -620,9 +623,7 @@ describe('findOptionObjects: an optional call is read like a plain one', () => {
         const plain = describeObjects(`${IMPORT}${template.replaceAll('PLAIN', 'hot')}`, parser);
         const optional = describeObjects(`${IMPORT}${template.replaceAll('PLAIN', 'hot?')}`, parser);
 
-        const bare = lines => lines.map(line => line.replace(':identifier', ''));
-
-        assert.deepEqual(bare(plain), bare(expected));
+        assert.deepEqual(plain, expected);
         assert.deepEqual(optional, plain);
       });
     }
