@@ -32,6 +32,12 @@ export class DateEditor extends TextEditor {
   #openedByTyping = false;
 
   /**
+   * The finish listener that announces the dropped date once the editor has closed, while an edit that
+   * dropped one has not finished yet.
+   */
+  #pendingDropAnnouncement: (() => void) | null = null;
+
+  /**
    * Returns the unique editor type identifier for the date editor.
    */
   static get EDITOR_TYPE() {
@@ -107,6 +113,7 @@ export class DateEditor extends TextEditor {
       this.#dateSeeded = false;
       // A typed key opens the editor with an empty initial value; Enter, F2 and a double click pass none.
       this.#openedByTyping = newInitialValue === '';
+      this.#cancelDropAnnouncement();
     }
 
     super.beginEditing(newInitialValue, event);
@@ -120,11 +127,13 @@ export class DateEditor extends TextEditor {
    * Every way out of the editor takes this path, so leaving it by a click, Tab, or Ctrl+Enter restores the
    * date too, and a Ctrl+Enter fill then writes nothing.
    *
-   * The user is told that the typed date was dropped (WCAG 3.3.1): the assertive live region announces it.
-   * That holds for an empty cell too, where the editor saves the empty value, which changes nothing. A
-   * Ctrl+Enter fill from an empty cell is not announced unless the cell's date is kept, because the fill
-   * then writes the empty value over the other selected cells. Escape drops the entry on purpose, so it
-   * announces nothing.
+   * The user is told that the typed date was dropped (WCAG 3.3.1): the assertive live region announces it
+   * once the editor has closed. That holds for an empty cell too, where the editor saves the empty value,
+   * which changes nothing. A validator that rejects the empty value under `allowInvalid: false` keeps the
+   * editor open with the typed date, maybe only after an asynchronous answer, so nothing was dropped and
+   * nothing is announced. A Ctrl+Enter fill from an empty cell is not announced unless the cell's date is
+   * kept, because the fill then writes the empty value over the other selected cells. Escape drops the
+   * entry on purpose, so it announces nothing.
    *
    * @param {boolean} restoreOriginalValue If true, then closes editor without saving value from the editor into a cell.
    * @param {boolean} ctrlDown If true, then saveValue will save editor's value to each cell in every selected range.
@@ -136,10 +145,40 @@ export class DateEditor extends TextEditor {
     const announcesDrop = isEditing && !restoreOriginalValue && (keepCellDate || ctrlDown !== true) &&
       this.#holdsDroppedEntry();
 
-    super.finishEditing(restoreOriginalValue || keepCellDate, ctrlDown, callback);
-
     if (announcesDrop) {
-      this.#announceDiscardedDate();
+      this.#announceDropOnClose();
+    }
+
+    super.finishEditing(restoreOriginalValue || keepCellDate, ctrlDown, callback);
+  }
+
+  /**
+   * Announces the dropped date when the edit finishes with the editor closed. The edit can finish inside
+   * `finishEditing()` or later, when the validator answers; a rejection reopens the editor, and then the
+   * typed date is still there.
+   */
+  #announceDropOnClose(): void {
+    this.#cancelDropAnnouncement();
+
+    const listener = () => {
+      this.#cancelDropAnnouncement();
+
+      if (!this.isOpened()) {
+        this.#announceDiscardedDate();
+      }
+    };
+
+    this.#pendingDropAnnouncement = listener;
+    this._addFinishListener(listener);
+  }
+
+  /**
+   * Drops the announcement of an edit that has not finished yet.
+   */
+  #cancelDropAnnouncement(): void {
+    if (this.#pendingDropAnnouncement !== null) {
+      this._removeFinishListener(this.#pendingDropAnnouncement);
+      this.#pendingDropAnnouncement = null;
     }
   }
 
@@ -203,8 +242,7 @@ export class DateEditor extends TextEditor {
    *
    * Unlike `#isIncomplete()`, an input that was never given the cell's date counts only when a typed key
    * opened the editor: a cell whose value is not an ISO date leaves the input empty when Enter opens it,
-   * and the user typed nothing there. A column with `allowEmpty: false` and `allowInvalid: false` keeps the
-   * editor open, and the validator announces the rejection.
+   * and the user typed nothing there.
    *
    * @returns {boolean}
    */
@@ -212,10 +250,6 @@ export class DateEditor extends TextEditor {
     const input = this.TEXTAREA as HTMLInputElement;
 
     if (input.value !== '') {
-      return false;
-    }
-
-    if (this.cellProperties.allowEmpty === false && this.cellProperties.allowInvalid === false) {
       return false;
     }
 

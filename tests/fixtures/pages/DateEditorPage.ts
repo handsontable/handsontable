@@ -36,10 +36,13 @@ export class DateEditorPage {
    * Navigate to the fixture and wait for the grid to render, with a web-first wait on the first cell.
    *
    * @param options.aria `off` builds the grid with `ariaTags: false`.
+   * @param options.validator `later` adds column 7, whose validator answers 300 ms later and rejects an
+   * empty value.
    */
-  async goto(options: { aria?: 'on' | 'off' } = {}): Promise<void> {
+  async goto(options: { aria?: 'on' | 'off', validator?: 'none' | 'later' } = {}): Promise<void> {
     await this.page.goto(
-      `/tests/fixtures/demo/date-editor.html?theme=${this.theme}&bundle=${this.bundle}&aria=${options.aria ?? 'on'}`);
+      `/tests/fixtures/demo/date-editor.html?theme=${this.theme}&bundle=${this.bundle}&aria=${options.aria ?? 'on'}` +
+      `&validator=${options.validator ?? 'none'}`);
     await awaitBundle(this.page);
     await expect(this.cell(0, 1)).toBeVisible();
   }

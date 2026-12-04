@@ -244,7 +244,7 @@ A native date input can hold a date the user did not finish typing, for example 
 
 <kbd>**Ctrl**</kbd>+<kbd>**Enter**</kbd> from a cell with a date fills nothing. From an empty cell, it fills nothing only when the browser reports the date as incomplete. Otherwise, for example in Firefox or when the user typed only the key that opened the editor, it writes the empty value to the selected cells and announces nothing.
 
-In a column with both `allowEmpty: false` and `allowInvalid: false`, the editor stays open instead, and the screen reader announces that the value is invalid (see [Values the validator rejects](#values-the-validator-rejects)).
+When the validator rejects the empty value and `allowInvalid` is `false`, for example in a column with both `allowEmpty: false` and `allowInvalid: false`, the editor stays open with the typed date instead. The screen reader then announces that the value is invalid, and not that the date was discarded (see [Values the validator rejects](#values-the-validator-rejects)).
 
 The announcement needs the [`ariaTags`](@/api/options.md#ariatags) option set to `true`, which is its default. To change the message, register a dictionary with the `Editor:announcement.incompleteDateDiscarded` key in the grid [language](@/guides/internationalization/language/language.md).
 

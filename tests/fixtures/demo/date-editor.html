@@ -31,6 +31,11 @@
     if (window.htAriaTags === undefined) {
       throw new Error('Unknown ?aria= value: ' + JSON.stringify(htParams.get('aria')));
     }
+    // ?validator=later adds column 7, whose validator answers later and rejects an empty value.
+    window.htCheckedLater = ({ none: false, later: true })[htParams.get('validator') ?? 'none'];
+    if (window.htCheckedLater === undefined) {
+      throw new Error('Unknown ?validator= value: ' + JSON.stringify(htParams.get('validator')));
+    }
   </script>
   <style> body { font-family: sans-serif; margin: 1rem; } </style>
   <script src="/tests/fixtures/demo/test-license-key.js"></script>
@@ -55,11 +60,11 @@
 
     window.hot = new Handsontable(container, {
       data: [
-        ['Conference', '2024-06-10', '2024-06-10', '2024-06-10', '09:30', '2024-06-10T09:30:00', '2024-06-10'],
-        ['Kickoff', '2024-01-05', '2024-01-05', '2024-01-05', '10:15', '2024-01-05T10:15:00', '2024-01-05'],
-        ['Review', '', '', '', '', '', ''],
+        ['Conference', '2024-06-10', '2024-06-10', '2024-06-10', '09:30', '2024-06-10T09:30:00', '2024-06-10', '2024-06-10'],
+        ['Kickoff', '2024-01-05', '2024-01-05', '2024-01-05', '10:15', '2024-01-05T10:15:00', '2024-01-05', '2024-01-05'],
+        ['Review', '', '', '', '', '', '', ''],
       ],
-      colHeaders: ['Event', 'Start', 'Required', 'Required lenient', 'Time', 'Datetime', 'Intl date'],
+      colHeaders: ['Event', 'Start', 'Required', 'Required lenient', 'Time', 'Datetime', 'Intl date', ...(window.htCheckedLater ? ['Checked later'] : [])],
       rowHeaders: true,
       columns: [
         { type: 'text' },
@@ -69,6 +74,15 @@
         { type: 'time' },
         { type: 'intl-datetime', locale: 'en-US' },
         { type: 'intl-date', locale: 'en-US' },
+        ...(window.htCheckedLater ? [{
+          type: 'date',
+          locale: 'en-US',
+          dateFormat: { dateStyle: 'short' },
+          allowInvalid: false,
+          validator(value, callback) {
+            setTimeout(() => callback(value !== '' && value !== null && value !== undefined), 300);
+          },
+        }] : []),
       ],
       ariaTags: window.htAriaTags,
       afterRenderer(td, row, col) {
