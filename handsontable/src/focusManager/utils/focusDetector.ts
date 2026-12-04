@@ -1,5 +1,5 @@
 import type { HotInstance } from '../../core/types';
-import { getDeepActiveElement, isHTMLElement } from '../../helpers/dom/element';
+import { isHTMLElement } from '../../helpers/dom/element';
 import { FOCUS_SOURCES } from '../constants';
 
 /**
@@ -44,7 +44,7 @@ export function installFocusDetector(hot: HotInstance, wrapperElement: HTMLEleme
 
   const rootElement = hot.rootElement;
   const topEntry = isHTMLElement(rootElement) && inputTrapTop.nextElementSibling === rootElement ?
-    createRootEntry(hot, rootElement) :
+    createRootEntry(rootElement) :
     createCatcherEntry(inputTrapTop);
   const bottomEntry = createCatcherEntry(inputTrapBottom);
 
@@ -97,46 +97,53 @@ function createCatcherEntry(catcher: HTMLElement): TabEntry {
 /**
  * Creates the Tab entry from above that is the grid's root element. Armed, the root is a Tab stop
  * (`tabindex="0"`) that names its focus source (`data-ht-focus-source="tab_from_above"`), so the scope
- * manager reads it the way it reads a catcher. Disarmed, the root gets back the `tabindex` it had before
- * (none by default) and loses the focus source, so a click or a programmatic focus is never a Tab entry,
- * and Shift+Tab from a cell skips it. A root that holds the focus while it is disarmed keeps
- * `tabindex="-1"`, because removing the attribute from the focused element would drop the focus.
+ * manager reads it the way it reads a catcher. Disarmed, the root is out of the Tab order
+ * (`tabindex="-1"`, or the `tabindex` it had before) and loses the focus source, so a click or a
+ * programmatic focus is never a Tab entry, and Shift+Tab from a cell skips it.
  *
- * @param {Handsontable} hot The Handsontable instance.
+ * The root carries a `tabindex` from the install to the destroy, and only its value changes. The entry
+ * arms and disarms in the same task as the focus crosses the edge of the grid, and the root is the
+ * `treegrid` itself: adding or removing the attribute there changes the focusable state of the grid's
+ * node in the accessibility tree at the moment a screen reader follows the focus, which a change
+ * between `0` and `-1` does not.
+ *
  * @param {HTMLElement} rootElement The grid's root element.
  * @returns {TabEntry}
  */
-function createRootEntry(hot: HotInstance, rootElement: HTMLElement): TabEntry {
+function createRootEntry(rootElement: HTMLElement): TabEntry {
   const initialTabIndex = rootElement.getAttribute('tabindex');
+  const disarmedTabIndex = initialTabIndex ?? '-1';
 
   /**
-   * Gives the root back the `tabindex` attribute it had before the detector was installed.
+   * Writes the root's `tabindex`, unless the root has that value already.
+   *
+   * @param {string} value The `tabindex` value.
    */
-  const restoreTabIndex = () => {
-    if (initialTabIndex === null) {
-      rootElement.removeAttribute('tabindex');
-    } else {
-      rootElement.setAttribute('tabindex', initialTabIndex);
+  const setTabIndex = (value: string) => {
+    if (rootElement.getAttribute('tabindex') !== value) {
+      rootElement.setAttribute('tabindex', value);
     }
   };
 
+  setTabIndex(disarmedTabIndex);
+
   return {
     arm: () => {
-      rootElement.tabIndex = 0;
+      setTabIndex('0');
       rootElement.dataset.htFocusSource = FOCUS_SOURCES.TAB_FROM_ABOVE;
     },
     disarm: () => {
       delete rootElement.dataset.htFocusSource;
-
-      if (initialTabIndex === null && getDeepActiveElement(hot.rootDocument) === rootElement) {
-        rootElement.tabIndex = -1;
-      } else {
-        restoreTabIndex();
-      }
+      setTabIndex(disarmedTabIndex);
     },
     destroy: () => {
       delete rootElement.dataset.htFocusSource;
-      restoreTabIndex();
+
+      if (initialTabIndex === null) {
+        rootElement.removeAttribute('tabindex');
+      } else {
+        rootElement.setAttribute('tabindex', initialTabIndex);
+      }
     },
   };
 }

@@ -447,7 +447,7 @@ describe('FocusScopeManager with the grid root as the Tab entry from above', () 
     document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
 
     expect(topCatcher().hasAttribute('tabindex')).toBe(false);
-    expect(root.hasAttribute('tabindex')).toBe(false);
+    expect(root.getAttribute('tabindex')).toBe('-1');
     expect(root.hasAttribute('data-ht-focus-source')).toBe(false);
     expect(bottomCatcher().tabIndex).toBe(-1);
   });
@@ -636,7 +636,7 @@ describe('FocusScopeManager with the grid root as the Tab entry from above', () 
     item.focus();
     manager.deactivateScope('grid');
 
-    expect(root.hasAttribute('tabindex')).toBe(false);
+    expect(root.getAttribute('tabindex')).toBe('-1');
     expect(root.hasAttribute('data-ht-focus-source')).toBe(false);
     expect(topCatcher().hasAttribute('tabindex')).toBe(false);
   });
