@@ -461,14 +461,21 @@ certain, and report every other spot of the same rule:
   null })`, `jspreadsheet(...)`, `<Table colWidths={null} />`) and a plain object of your project get no entry.
 - `19.0.0/loading-without-dialog` adds `Dialog` to the import of `Loading` and a `registerPlugin(Dialog)` statement
   before each `registerPlugin(Loading)` statement that is a whole statement with one argument, unless a registration of
-  `Dialog` at the top of the module or in the same block covers it. The order of the two registrations does not
+  `Dialog` covers it: one at the top of the module, in the same block, or in a block around it up to the function.
+  The order of the two registrations does not
   matter, because 19.0 throws when a grid is created and not when `Loading` is registered, so `registerPlugin(Loading);
   new Handsontable(...); registerPlugin(Dialog)` is not reported. A plugin that another file registers is harmless:
-  `registerPlugin()` ignores a plugin that is registered already. The tool reports a registration inside a
-  braceless `if`, with several arguments, through a member callee, in a file that calls `registerAllPlugins()` or imports
-  the full `handsontable` package, and where the name `Dialog` belongs to another import, to another block of a Vue file,
-  to a `<Dialog>` or `<dialog>` element of its template, or to a local, a parameter, or a catch parameter of the scope
-  where the call would stand.
+  `registerPlugin()` ignores a plugin that is registered already. A file that calls `registerAllPlugins()` or
+  `registerAllModules()` of Handsontable, or runs the full `handsontable` package (an import whose name the code reads,
+  `import 'handsontable'`, or `require('handsontable')`), registers `Dialog` with `Loading` and gets no entry. The
+  tool reports a registration inside a braceless `if`, with several arguments (the legacy `registerPlugin('loading',
+  Loading)` too), through a member callee, taken with `require()` (a CommonJS file is reported and never rewritten), in
+  a file that imports the full package and never reads it (a bundler may drop that import), with a comment between
+  the call and its end or after it on its line (`registerPlugin(Loading) /* note */;`, `registerPlugin(Loading); // note`),
+  and where the name `Dialog` belongs to another import, to another block of a Vue file, to a `<Dialog>` or `<dialog>`
+  element of its template, or to a local, a parameter, or a catch parameter of the scope where the call would stand.
+  A comment above the registration moves above the two new lines, and a comment inside the parentheses stays with the
+  argument. The rewrite never drops a comment.
 
 It reports the rest: sizes that 19.0 reads differently, the deprecated `sr-SP` language code (the language file, the
 `srSP` dictionary, `language: 'sr-SP'`, and the `<script src>` and `language` attribute of a page or a template; the

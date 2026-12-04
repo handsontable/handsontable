@@ -241,7 +241,7 @@
       "requires": "hot-file",
       "guide": "the-loading-plugin-needs-the-dialog-plugin-registered",
       "match": { "pluginRegistration": "Loading", "withoutPlugin": "Dialog" },
-      "message": "Add the Dialog plugin next to Loading. Handsontable 19.0 throws when you create a grid with Loading registered and Dialog not, because Loading shows its overlay through Dialog. Call registerPlugin(Dialog) beside the call that registers Loading, and import Dialog from the module that exports Loading. registerAllModules() and the full handsontable package register both. Ignore this entry if another file registers Dialog."
+      "message": "Add the Dialog plugin next to Loading. Handsontable 19.0 throws when you create a grid with Loading registered and Dialog not, because Loading shows its overlay through Dialog. Call registerPlugin(Dialog) beside the call that registers Loading, and import Dialog from the module that exports Loading. Ignore this entry if another file registers Dialog, calls registerAllPlugins() or registerAllModules(), or imports the full handsontable package."
     },
     {
       "id": "19.0.0/row-heights-exact",

@@ -669,19 +669,35 @@ Traps of this migration:
   on `autoColumnSize`, which keeps the key.
 - `19.0.0/loading-without-dialog` is a `custom` rule (`custom/loading-dialog.mjs`). Its `match` is the
   `pluginRegistration` matcher: the `registerPlugin()` calls (any callee named `registerPlugin`, or a local name of that
-  import) whose argument is `Loading` imported from `handsontable/plugins` or `handsontable/plugins/loading` under any
-  local name, or a member of a namespace import of either, and no such call for `Dialog` in the part (`withoutPlugin`).
-  A `require()` of the plugin is not followed, and neither is a dynamic import. The rewrite adds `Dialog` where the file
+  import or of a destructured `require()`) with an argument that is `Loading` imported or required from
+  `handsontable/plugins` or `handsontable/plugins/loading` under any local name, a member of a namespace import or of a
+  `require()` of either, or `require('handsontable/plugins').Loading` written inline, and no such call for `Dialog` in the
+  part (`withoutPlugin`). Any argument counts, so the legacy `registerPlugin('loading', Loading)` is a registration. A
+  dynamic import is not followed. The matcher goes quiet for the whole part when `registersEverything()` of
+  `transforms/detect.mjs` says so: a call of `registerAllPlugins()` or `registerAllModules()` that is Handsontable's (a
+  named import or a destructured `require()` of a Handsontable module, under any local name, or a member of a namespace or
+  default import of one; verified at the 19.0.0 tag: `registerAllPlugins()` registers `Dialog` and `Loading`,
+  `registerAllModules()` calls it, and `src/index.ts` calls `registerAllModules()` when the entry runs), a `require` or a
+  bare `import` of `handsontable`, or a value import of `handsontable` whose name the code reads (found with
+  `findReferences()` and `referenceSpace()`). An import of the full package that no code reads is `importsFullPackage()`:
+  a bundler may drop it (the package `sideEffects` list does not name the entry), so the rule reports and never rewrites
+  there. The rewrite adds `Dialog` where the file
   imports `Loading` (the same declaration for `handsontable/plugins`, a declaration for `handsontable/plugins/dialog` for
   the own entry, `ns.Dialog` for a namespace of `handsontable/plugins`) and a `registerPlugin(Dialog)` statement before
   the `Loading` one, only when the call is a whole statement of a statement list, has one argument, has a plain
   identifier callee that is the import of `registerPlugin` from a Handsontable module or a global (a `registerPlugin` of
-  another module, a function, or a parameter is reported, `calleeIsHandsontable()`), and has no comment after it, and the file does not call `registerAllPlugins()` or
-  `registerAllModules()` or import the full `handsontable` package (which registers both), and the name `Dialog` is free
+  another module, a function, or a parameter is reported, `calleeIsHandsontable()`), is a `Loading` from an `import` (a
+  `require()` is reported, never rewritten, because `loadingOrigin()` reads import bindings only), and has no comment
+  that the rewrite would lose (`hasLooseComment()`: one after the statement, one between the call and its semicolon, or
+  one among the callee and the parentheses. A comment above the statement, and one the parser attaches to the argument,
+  move with the new nodes; any other is reported and the statement stays, so the tool never drops a comment). The name
+  `Dialog` is free
   (or already imports the plugin: then only the call is added). In a Vue file the name is free only when no other block
   mentions `Dialog` and the template uses no `<Dialog>` or `<dialog>` element (`ctx.fileSource` holds the whole file).
-  Every placeable registration gets its own pair, unless a `Dialog` registration at the top of the module, or in the same
-  statement list (one the file has, or one the pass added), covers it, which also keeps a second run quiet. **Order does
+  Every placeable registration gets its own pair, unless a `Dialog` registration covers it: one at the top of the module,
+  one in the same statement list, or one in a statement list around it up to the nearest function (`enclosingLists()`; a
+  block of the same function runs inside the call, a nested function or a static block does not), one the file has or
+  one the pass added, which also keeps a second run quiet. **Order does
   not matter:** `new Handsontable()` throws when a grid is created (`initializePlugins()` in `plugins/base/base.ts` checks
   `PLUGIN_DEPS`; `registerPlugin()` in `plugins/registry.ts` only stores the class), so `Dialog` covers `Loading` when both
   run before the first grid, whatever their order. The tool cannot see the first grid, so `registerPlugin(Loading);

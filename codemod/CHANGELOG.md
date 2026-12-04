@@ -211,6 +211,22 @@ How versions are chosen:
 
 ### Fixed
 
+- `19.0.0/loading-without-dialog` no longer drops a comment. A registration with a comment between the call and its
+  semicolon, or after it on its line, is reported and left as it was, as a trailing line comment already was; a comment
+  above it moves above the two new lines, and one inside the parentheses stays with the argument.
+- `19.0.0/loading-without-dialog` reports a registration that `require()` takes (`const { registerPlugin, Loading } =
+  require('handsontable/plugins')`, a namespace, or an inline `require(...).Loading`) and the legacy form with the
+  plugin second (`registerPlugin('loading', Loading)`). Both were silent, so a project that registered `Loading` without
+  `Dialog` got no entry and 19.0 threw when it created a grid. A `Dialog` registered the same way counts as a
+  registration of `Dialog`.
+- `19.0.0/loading-without-dialog` gives no entry for a file that registers every plugin: a call of `registerAllPlugins()`
+  or `registerAllModules()` of Handsontable (under any local name), `import 'handsontable'`, `require('handsontable')`,
+  or an import of the full package whose name the code reads. The 19.0.0 tag registers `Dialog` in all of them, so the
+  manual step made `--fail-on-manual` fail on code that works. An import of the full package that no code reads, and a
+  `registerAllModules` that is not Handsontable's, are still reported.
+- `19.0.0/loading-without-dialog` does not add a second `registerPlugin(Dialog)` in a block that sits inside a block
+  that registers `Dialog`, up to the function that holds them.
+
 - The tool no longer starts a `git` from an absolute `PATH` entry inside the project or inside a `node_modules`
   directory. `npm exec`, `pnpm exec`, and `npx` put `<project>/node_modules/.bin` first on `PATH` as an absolute entry,
   and a program a dependency planted there ran before. The entries of the directory you run the tool in, a link to one,

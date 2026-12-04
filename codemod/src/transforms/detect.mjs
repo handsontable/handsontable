@@ -27,7 +27,7 @@ import { GENERIC_OPTIONS, KNOWN_OPTIONS, analyzeOptionObjects, isClaimed } from 
 import { dynamicOptionSites, optionOfAttribute, templateOptionSites } from '../lib/option-sites.mjs';
 import { printTree } from '../lib/print.mjs';
 import { createHop, isReference } from '../lib/resolve.mjs';
-import { lookup } from '../lib/scope.mjs';
+import { findReferences, lookup, referenceSpace } from '../lib/scope.mjs';
 import { blankCodeComments, blankHtmlComments, blankToolComments } from '../lib/tool-comments.mjs';
 import { CSS_PRECHECK } from '../adapters/css.mjs';
 import { TEMPLATE_PRECHECK } from '../adapters/template.mjs';
@@ -46,6 +46,7 @@ const JS_ONLY_MATCHERS = ['import', 'property', 'call', 'hook', 'string', 'missi
   'annotatedObject', 'pluginRegistration'];
 const ANY_MATCHERS = ['regex', 'selector'];
 const VALUE_KINDS = [true, false, null, 'array', 'function', 'object'];
+const REGISTER_ALL = new Set(['registerAllPlugins', 'registerAllModules']);
 
 /**
  * The fields each matcher may carry besides its own key. A field with no entry here is a typo.
@@ -1549,8 +1550,59 @@ function matchCall(env, node) {
 }
 
 /**
- * The local names under which a file imports a plugin from the `handsontable/plugins` entry point or from the plugin's
- * own entry point (`handsontable/plugins/loading`), and the local names of a namespace import of either.
+ * Whether a module name is a Handsontable package or a subpath of one.
+ *
+ * @param {string} source Module name.
+ * @returns {boolean} `true` for `handsontable` and `handsontable/...`.
+ */
+function isHandsontableModule(source) {
+  return source === 'handsontable' || source.startsWith('handsontable/');
+}
+
+/**
+ * The names a CommonJS file takes from a module with `require()`: `const { Loading, registerPlugin: reg } =
+ * require('handsontable/plugins')` gives `Loading` and `registerPlugin` with their local names, and `const plugins =
+ * require('handsontable/plugins')` a namespace.
+ *
+ * @param {Env} env Part state.
+ * @param {string|((moduleName: string) => boolean)} source Module name, or a test on it.
+ * @returns {{named: Array<{imported: string, local: string}>, namespaces: Set<string>}} The destructured names, and
+ * the names that hold the whole module.
+ */
+function requireBindings(env, source) {
+  const named = [];
+  const namespaces = new Set();
+
+  findRequires(env.j, env.root, source).forEach((path) => {
+    const declarator = path.parent.node;
+
+    if (declarator.type !== 'VariableDeclarator' || declarator.init !== path.node) {
+      return;
+    }
+
+    if (declarator.id.type === 'Identifier') {
+      namespaces.add(declarator.id.name);
+
+      return;
+    }
+
+    for (const property of declarator.id.type === 'ObjectPattern' ? declarator.id.properties : []) {
+      const target = property.value?.type === 'AssignmentPattern' ? property.value.left : property.value;
+
+      if ((property.type === 'ObjectProperty' || property.type === 'Property') && !property.computed
+        && property.key.type === 'Identifier' && target?.type === 'Identifier') {
+        named.push({ imported: property.key.name, local: target.name });
+      }
+    }
+  });
+
+  return { named, namespaces };
+}
+
+/**
+ * The local names under which a file takes a plugin from the `handsontable/plugins` entry point or from the plugin's
+ * own entry point (`handsontable/plugins/loading`), with `import` or `require()`, and the local names of a namespace
+ * import of either.
  *
  * @param {Env} env Part state.
  * @param {string} name The plugin export, such as `Loading`.
@@ -1558,21 +1610,40 @@ function matchCall(env, node) {
  */
 function pluginAliases(env, name) {
   const own = `handsontable/plugins/${name.charAt(0).toLowerCase()}${name.slice(1)}`;
-  const imports = getImportedBindings(env.j, env.root, source => source === 'handsontable/plugins' || source === own)
-    .filter(binding => binding.kind === 'value');
+  const isEntry = source => source === 'handsontable/plugins' || source === own;
+  const imports = getImportedBindings(env.j, env.root, isEntry).filter(binding => binding.kind === 'value');
+  const required = requireBindings(env, isEntry);
 
   return {
-    named: new Set(imports.filter(binding => binding.form === 'named' && binding.imported === name)
-      .map(binding => binding.local)),
-    namespaces: new Set(imports.filter(binding => binding.form === 'namespace').map(binding => binding.local)),
+    named: new Set([...imports.filter(binding => binding.form === 'named' && binding.imported === name)
+      .map(binding => binding.local), ...required.named.filter(item => item.imported === name)
+      .map(item => item.local)]),
+    namespaces: new Set([...imports.filter(binding => binding.form === 'namespace').map(binding => binding.local),
+      ...required.namespaces]),
   };
 }
 
 /**
- * Find the `registerPlugin()` calls of one plugin, by what the file imports, whatever the local name is: `registerPlugin(
- * Loading)`, `registerPlugin(LoadingPlugin)` after `import { Loading as LoadingPlugin }`, and `registerPlugin(plugins.Loading)`
- * after `import * as plugins`. The callee is any call named `registerPlugin`, or a local name of that import. Whether the
- * callee is the real `registerPlugin` of Handsontable is not decided here: a rule that edits asks `placeable()`.
+ * Whether an expression is `require('handsontable/plugins')` or `require('handsontable/plugins/<name>')`.
+ *
+ * @param {object} node An expression node.
+ * @param {string} own The module of the plugin's own entry point.
+ * @returns {boolean} `true` for such a call.
+ */
+function isPluginModuleRequire(node, own) {
+  const target = unwrapNode(node);
+
+  return target.type === 'CallExpression' && target.callee.type === 'Identifier' && target.callee.name === 'require'
+    && ['handsontable/plugins', own].includes(stringValue(target.arguments[0]));
+}
+
+/**
+ * Find the `registerPlugin()` calls of one plugin, by what the file imports or requires, whatever the local name is:
+ * `registerPlugin(Loading)`, `registerPlugin(LoadingPlugin)` after `import { Loading as LoadingPlugin }`,
+ * `registerPlugin(plugins.Loading)` after `import * as plugins` or `const plugins = require('handsontable/plugins')`,
+ * and the legacy form that puts the plugin second (`registerPlugin('loading', Loading)`). The callee is any call named
+ * `registerPlugin`, or a local name of that import. Whether the callee is the real `registerPlugin` of Handsontable
+ * is not decided here: a rule that edits asks `placeable()`.
  *
  * @param {Env} env Part state.
  * @param {string} name The plugin export.
@@ -1581,30 +1652,36 @@ function pluginAliases(env, name) {
 function findPluginRegistrations(env, name) {
   const { j, root } = env;
   const aliases = pluginAliases(env, name);
-  const registrars = new Set(['registerPlugin', ...getImportedBindings(j, root,
-    source => source === 'handsontable' || source.startsWith('handsontable/'))
+  const own = `handsontable/plugins/${name.charAt(0).toLowerCase()}${name.slice(1)}`;
+  const registrars = new Set(['registerPlugin', ...getImportedBindings(j, root, isHandsontableModule)
     .filter(binding => binding.form === 'named' && binding.imported === 'registerPlugin')
-    .map(binding => binding.local)]);
+    .map(binding => binding.local), ...requireBindings(env, isHandsontableModule).named
+    .filter(item => item.imported === 'registerPlugin').map(item => item.local)]);
   const matches = [];
   const seen = new Set();
 
   [j.CallExpression, j.OptionalCallExpression].filter(Boolean).forEach(type => env.find(type).forEach((path) => {
-    const [argument] = path.node.arguments;
-
     // An optional call is a `CallExpression` of the first type and an `OptionalCallExpression` of the second.
-    if (!argument || seen.has(path.node) || !registrars.has(calleeName(path.node.callee))) {
+    if (path.node.arguments.length === 0 || seen.has(path.node) || !registrars.has(calleeName(path.node.callee))) {
       return;
     }
 
     seen.add(path.node);
 
-    const target = unwrapNode(argument);
-    const isPlugin = target.type === 'Identifier'
-      ? aliases.named.has(target.name)
-      : MEMBERS.has(target.type) && memberName(target) === name && target.object.type === 'Identifier'
-        && aliases.namespaces.has(target.object.name);
+    const isPlugin = path.node.arguments.some((argument, index) => {
+      const target = unwrapNode(argument);
 
-    if (isPlugin || env.bindings().resolveNamespaceMember(path.get('arguments', 0)) === `plugins.${name}`) {
+      if (target.type === 'Identifier' ? aliases.named.has(target.name)
+        : MEMBERS.has(target.type) && memberName(target) === name
+          && ((target.object.type === 'Identifier' && aliases.namespaces.has(target.object.name))
+            || isPluginModuleRequire(target.object, own))) {
+        return true;
+      }
+
+      return env.bindings().resolveNamespaceMember(path.get('arguments', index)) === `plugins.${name}`;
+    });
+
+    if (isPlugin) {
       matches.push({ line: lineOfNode(path.node), path });
     }
   }));
@@ -1613,9 +1690,89 @@ function findPluginRegistrations(env, name) {
 }
 
 /**
+ * Whether a call to `registerAllPlugins()` or `registerAllModules()` is Handsontable's: the name is a named import or
+ * a destructured `require()` of a Handsontable module, or the call is a member of a namespace or default import of one
+ * (`Handsontable.registerAllModules()`). A function of the same name that the file declares or imports from another
+ * module may do anything, and a name no declaration explains does not exist.
+ *
+ * @param {Env} env Part state.
+ * @param {object} path NodePath of a call.
+ * @returns {boolean} `true` for a call of the Handsontable function.
+ */
+function isRegisterAllCall(env, path) {
+  const callee = unwrapNode(path.node.callee);
+  const imports = getImportedBindings(env.j, env.root, isHandsontableModule).filter(item => item.kind === 'value');
+  const required = requireBindings(env, isHandsontableModule);
+
+  if (callee.type === 'Identifier') {
+    const bound = lookup(path.get('callee'), callee.name);
+
+    return bound !== null && (imports.some(item => item.form === 'named' && item.specifier.node.local === bound.idNode
+      && REGISTER_ALL.has(item.imported))
+      || required.named.some(item => item.local === callee.name && REGISTER_ALL.has(item.imported)));
+  }
+
+  const holder = MEMBERS.has(callee.type) && callee.object.type === 'Identifier' ? callee.object.name : null;
+
+  return holder !== null && REGISTER_ALL.has(calleeName(callee))
+    && (imports.some(item => item.local === holder && item.form !== 'named')
+      || required.namespaces.has(holder) || (holder === 'Handsontable' && lookup(path.get('callee'), holder) === null));
+}
+
+/**
+ * Whether the part registers every plugin in some other way than `registerPlugin()` calls: it calls
+ * `registerAllPlugins()` or `registerAllModules()` of Handsontable (the first registers `Dialog` and `Loading` together,
+ * the second calls the first), or it loads the full `handsontable` package, whose entry point calls
+ * `registerAllModules()` when it runs. A value import of the package counts only when the code reads the name it binds
+ * (an import that no code uses is dropped by a bundler, because the package does not declare its entry point as a side
+ * effect: see `importsFullPackage()`), and `import 'handsontable'` and `require('handsontable')` always run the entry
+ * point.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of a `js` part.
+ * @returns {boolean} `true` when every plugin is registered whatever the `registerPlugin()` calls say.
+ */
+export function registersEverything(ctx) {
+  const env = createEnv(ctx);
+  const { j, root } = env;
+  const calls = [j.CallExpression, j.OptionalCallExpression].filter(Boolean)
+    .flatMap(type => env.find(type).paths());
+
+  if (calls.some(path => isRegisterAllCall(env, path)) || findRequires(j, root, 'handsontable').length > 0) {
+    return true;
+  }
+
+  if (findImports(j, root, 'handsontable').some(declaration => declaration.node.specifiers.length === 0
+    && declaration.node.importKind !== 'type')) {
+    return true;
+  }
+
+  return getImportedBindings(j, root, 'handsontable').filter(binding => binding.kind === 'value').some((binding) => {
+    const declared = lookup(binding.declaration, binding.local);
+
+    return declared !== null
+      && findReferences(j, root, declared).some(reference => referenceSpace(reference) === 'value');
+  });
+}
+
+/**
+ * Whether the part imports the full `handsontable` package as a value, whether or not code reads the name. A bundler
+ * may keep such an import and so register every plugin, or drop it, so a rule that cannot tell reports and does not
+ * rewrite.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of a `js` part.
+ * @returns {boolean} `true` for a value import of `handsontable`.
+ */
+export function importsFullPackage(ctx) {
+  const env = createEnv(ctx);
+
+  return getImportedBindings(env.j, env.root, 'handsontable').some(binding => binding.kind === 'value');
+}
+
+/**
  * Find the places that register a plugin when another plugin it needs is not registered in the same part.
  * `pluginRegistration` names the plugin export (`Loading`), `withoutPlugin` the one that must be registered next to it
- * (`Dialog`). The matches are the registrations of the first, and none when the part also registers the second.
+ * (`Dialog`). The matches are the registrations of the first, and none when the part also registers the second, or
+ * registers every plugin (see `registersEverything()`).
  *
  * @param {Env} env Part state.
  * @param {Compiled} node The compiled matcher.
@@ -1628,7 +1785,7 @@ function matchPluginRegistration(env, node) {
     return [];
   }
 
-  if (withoutPlugin && findPluginRegistrations(env, withoutPlugin).length > 0) {
+  if (withoutPlugin && (findPluginRegistrations(env, withoutPlugin).length > 0 || registersEverything(env.ctx))) {
     return [];
   }
 

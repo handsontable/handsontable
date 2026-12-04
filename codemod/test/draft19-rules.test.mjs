@@ -355,27 +355,228 @@ register(Own);
     assert.deepEqual(lines(rewritten, RULE), ['changed:5']);
   });
 
-  it('leaves a registration it cannot place, and one in a file that registers every plugin', async() => {
-    const braceless = `${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';
+  it('leaves a registration it cannot place, and one in a file that imports the full package without using it',
+    async() => {
+      const braceless = `${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';
 if (window.useLoading) registerPlugin(Loading);
 `;
-    const all = `${BASE}import { registerAllPlugins, registerPlugin, Loading } from 'handsontable/plugins';
-registerAllPlugins();
+      const unused = `import Handsontable from 'handsontable';
+import { registerPlugin, Loading } from 'handsontable/plugins';
 registerPlugin(Loading);
 `;
-    const taken = `import { Dialog } from '@mui/material';
+      const taken = `import { Dialog } from '@mui/material';
 ${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';
 registerPlugin(Loading);
 `;
 
-    for (const [source, expected] of [[braceless, ['manual:3']], [all, ['manual:4']], [taken, ['manual:4']]]) {
-      const results = await runs('a.js', source, [RULE]);
+      for (const [source, expected] of [[braceless, ['manual:3']], [unused, ['manual:3']], [taken, ['manual:4']]]) {
+        const results = await runs('a.js', source, [RULE]);
 
-      assert.equal(results[0].output.includes('registerPlugin(Dialog)'), false, source);
-      assert.deepEqual(lines(results[0], RULE), expected, source);
+        assert.equal(results[0].output.includes('registerPlugin(Dialog)'), false, source);
+        assert.deepEqual(lines(results[0], RULE), expected, source);
+        assertStable(results, RULE);
+      }
+    });
+
+  it('reports nothing in a file that registers every plugin: registerAllPlugins(), registerAllModules(), the full '
+    + 'package in use', async() => {
+    const sources = {
+      all: `${BASE}import { registerAllPlugins, registerPlugin, Loading } from 'handsontable/plugins';
+registerAllPlugins();
+registerPlugin(Loading);
+`,
+      modules: `${BASE}import { registerAllModules } from 'handsontable/registry';
+import { registerPlugin, Loading } from 'handsontable/plugins';
+registerPlugin(Loading);
+registerAllModules();
+`,
+      member: `import * as ht from 'handsontable/registry';
+import { registerPlugin, Loading } from 'handsontable/plugins';
+registerPlugin(Loading);
+ht.registerAllModules();
+`,
+      aliased: `import { registerAllModules as everything } from 'handsontable/registry';
+import { registerPlugin, Loading } from 'handsontable/plugins';
+everything();
+registerPlugin(Loading);
+`,
+      full: `import Handsontable from 'handsontable';
+import { registerPlugin, Loading } from 'handsontable/plugins';
+registerPlugin(Loading);
+new Handsontable(document.body, { loading: true });
+`,
+      sideEffect: 'import \'handsontable\';\nimport { registerPlugin, Loading } from \'handsontable/plugins\';\n'
+        + 'registerPlugin(Loading);\n',
+      required: 'const Handsontable = require(\'handsontable\');\n'
+        + 'const { registerPlugin, Loading } = require(\'handsontable/plugins\');\nregisterPlugin(Loading);\n',
+    };
+
+    for (const [name, source] of Object.entries(sources)) {
+      for (const reportOnly of [false, true]) {
+        const results = await runs('a.js', source, [RULE], { reportOnly });
+
+        assert.deepEqual(lines(results[0], RULE), [], `${name}, report only: ${reportOnly}`);
+        assert.equal(results[0].output, source, `${name} stays as it was`);
+      }
+    }
+  });
+
+  it('still reports a registerAll function that is not the one of Handsontable, and a type-only import of the package',
+    async() => {
+      const sources = {
+        local: `${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';
+function registerAllPlugins() {}
+registerAllPlugins();
+registerPlugin(Loading);
+`,
+        other: `${BASE}import { registerAllPlugins } from 'my-registry';
+import { registerPlugin, Loading } from 'handsontable/plugins';
+registerAllPlugins();
+registerPlugin(Loading);
+`,
+        typeOnly: `import type Core from 'handsontable';
+${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';
+registerPlugin(Loading);
+export const grid: Core | null = null;
+`,
+      };
+
+      for (const [name, source] of Object.entries(sources)) {
+        const results = await runs(name === 'typeOnly' ? 'a.ts' : 'a.js', source, [RULE]);
+
+        assert.equal(results[0].changed, true, name);
+        assert.match(results[0].output, /registerPlugin\(Dialog\)/, name);
+        assertStable(results, RULE);
+      }
+    });
+
+  it('keeps every comment of a registration: one above it moves with the pair, any other reports and stays',
+    async() => {
+      const head = `${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';\n\n`;
+      const kept = {
+        above: ['// the spinner\nregisterPlugin(Loading);\n',
+          /\/\/ the spinner\nregisterPlugin\(Dialog\);\n\s*registerPlugin\(Loading\);/],
+        inside: ['registerPlugin(/* which plugin */ Loading);\n',
+          /registerPlugin\(Dialog\);\n\s*registerPlugin\(\/\* which plugin \*\/ Loading\);/],
+      };
+      const loose = {
+        beforeSemicolon: 'registerPlugin(Loading) /* keep me */;\n',
+        endOfLine: 'registerPlugin(Loading) // keep me\n',
+        afterStatement: 'registerPlugin(Loading); // keep me\n',
+        twoBlocks: 'registerPlugin(Loading); /* one */ /* two */\n',
+        beforeCall: '/* one */ registerPlugin(Loading); // two\n',
+        afterCallee: 'registerPlugin /* keep me */ (Loading);\n',
+        beforeParen: 'registerPlugin(Loading /* keep me */);\n',
+      };
+
+      for (const [name, [body, expected]] of Object.entries(kept)) {
+        const results = await runs('a.js', head + body, [RULE]);
+
+        assert.match(results[0].output, expected, name);
+        assert.equal(results[0].output.split('the spinner').length - 1, name === 'above' ? 1 : 0, name);
+        assert.deepEqual(lines(results[0], RULE), [name === 'above' ? 'changed:5' : 'changed:4'], name);
+        assertStable(results, RULE);
+      }
+
+      for (const [name, body] of Object.entries(loose)) {
+        const results = await runs('a.js', head + body, [RULE]);
+        const comment = /\/[*/] ?keep me|\/\* one \*\/|\/\* two \*\/|\/\/ two/.exec(body)[0];
+
+        if (name === 'beforeParen') {
+          // The comment is attached to the argument, which moves to the new call with it.
+          assert.match(results[0].output, /registerPlugin\(Loading \/\* keep me \*\/\)/, name);
+        } else if (name === 'afterCallee') {
+          // The parser attaches the comment to the argument, so it moves with it and stays in the call.
+          assert.match(results[0].output, /registerPlugin\(\/\* keep me \*\/ Loading\)/, name);
+        } else {
+          assert.equal(results[0].output.includes('registerPlugin(Dialog)'), false, name);
+          assert.deepEqual(lines(results[0], RULE), ['manual:4'], name);
+        }
+
+        assert.equal(results[0].output.includes(comment.trim()), true, `${name}: the comment is still there`);
+        assertStable(results, RULE);
+      }
+    });
+
+  it('reports a registration taken with require(), and one with the plugin as the second argument', async() => {
+    const IMPORT = 'import { registerPlugin, Loading } from \'handsontable/plugins\';\n';
+    const sources = {
+      destructured: 'const { registerPlugin, Loading } = require(\'handsontable/plugins\');\n'
+        + 'registerPlugin(Loading);\n',
+      renamed: 'const { registerPlugin: add, Loading: Spinner } = require(\'handsontable/plugins/loading\');\n'
+        + 'add(Spinner);\n',
+      namespace: 'const plugins = require(\'handsontable/plugins\');\nplugins.registerPlugin(plugins.Loading);\n',
+      inline: 'const { registerPlugin } = require(\'handsontable/registry\');\n'
+        + 'registerPlugin(require(\'handsontable/plugins\').Loading);\n',
+      legacy: `${IMPORT}registerPlugin('loading', Loading);\n`,
+      legacyOther: `${IMPORT}registerPlugin(Loading, 'loading');\n`,
+    };
+
+    for (const [name, source] of Object.entries(sources)) {
+      const input = name === 'inline' ? `${BASE}${source}` : source;
+      const results = await runs('a.js', input, [RULE]);
+
+      assert.equal(results[0].output.includes('registerPlugin(Dialog)'), false, name);
+      assert.equal(results[0].output.includes('Dialog }'), false, name);
+      assert.deepEqual(lines(results[0], RULE).map(item => item.replace(/:\d+$/, '')), ['manual'], name);
       assertStable(results, RULE);
     }
   });
+
+  it('counts a Dialog registered with require() or with two arguments as a registration of Dialog', async() => {
+    const sources = [
+      'const { registerPlugin, Loading, Dialog } = require(\'handsontable/plugins\');\nregisterPlugin(Dialog);\n'
+        + 'registerPlugin(Loading);\n',
+      'import { registerPlugin, Loading, Dialog } from \'handsontable/plugins\';\nregisterPlugin(\'dialog\', Dialog);\n'
+        + 'registerPlugin(Loading);\n',
+    ];
+
+    for (const source of sources) {
+      const results = await runs('a.js', `${BASE}${source}`, [RULE]);
+
+      assert.deepEqual(lines(results[0], RULE), [], source);
+      assert.equal(results[0].output, `${BASE}${source}`);
+    }
+  });
+
+  it('lets a registration of Dialog cover the Loading registrations of the blocks inside it, up to a function',
+    async() => {
+      const head = `${BASE}import { registerPlugin, Loading, Dialog } from 'handsontable/plugins';\n\n`;
+      const nested = `${head}function boot() {
+  registerPlugin(Dialog);
+  if (window.ready) {
+    registerPlugin(Loading);
+  }
+}
+`;
+      const sibling = `${head}function boot() {
+  if (window.ready) {
+    registerPlugin(Dialog);
+  }
+  registerPlugin(Loading);
+}
+`;
+      const callback = `${head}function boot() {
+  registerPlugin(Dialog);
+  window.onload = () => {
+    registerPlugin(Loading);
+  };
+}
+`;
+
+      const covered = await runs('a.js', nested, [RULE]);
+
+      assert.equal(covered[0].output, nested);
+      assert.deepEqual(lines(covered[0], RULE), []);
+
+      // A Dialog in a block that does not enclose the call is no cover, and neither is one outside the function.
+      for (const source of [sibling, callback]) {
+        const results = await runs('a.js', source, [RULE]);
+
+        assert.equal(results[0].output.split('registerPlugin(Dialog)').length - 1, 2, source);
+        assertStable(results, RULE);
+      }
+    });
 
   it('adds the two lines in the line ending and the indentation of the file', async() => {
     const lf = `${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';\n\n`
