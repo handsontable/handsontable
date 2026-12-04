@@ -1,0 +1,76 @@
+@use "../../utils/mixins";
+
+// The list and the listbox of the shared UI layer (`utils/ui/list/listView.ts`,
+// `utils/ui/listbox/listbox.ts`). Only what every list needs is here; the look of a surface's
+// items (a menu item, a value of the Filters list) is that surface's own.
+
+@mixin output {
+  .handsontable {
+    .ht-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .ht-list__item,
+    .ht-list__separator {
+      margin: 0;
+    }
+
+    // The windowing counts rows from the top of the scroll content, so the list has no block
+    // padding (padding belongs on the popup), and the space for the rows not drawn is a margin the
+    // listbox writes on the options: no option has a margin of its own.
+    .ht-listbox {
+      padding-block: 0;
+      overflow-y: auto;
+      color: var(--ht-foreground-color);
+      background-color: var(--ht-background-color);
+    }
+
+    // One height for every option, also for one with an empty label: the row height is measured
+    // from the first drawn option, and an option that measures 0 stops the windowing.
+    .ht-listbox__option {
+      box-sizing: border-box;
+      // As tall as a row of the nested grid it replaces: the line, the cell's padding, and the 1px
+      // of the cell's border, which stays transparent in a list.
+      min-block-size: calc(var(--ht-line-height) + 2 * var(--ht-cell-vertical-padding) + 1px);
+      padding-block: var(--ht-cell-vertical-padding);
+      border-block-end: 1px solid transparent;
+      padding-inline: var(--ht-cell-horizontal-padding);
+      line-height: var(--ht-line-height);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+      transition: var(--ht-table-transition) background ease-in-out;
+
+      &:hover {
+        background-color: color-mix(in srgb, var(--ht-menu-item-hover-color) var(--ht-menu-item-hover-color-opacity, 100%), transparent);
+      }
+
+      // The current option: the one the owner's `aria-activedescendant` names.
+      &[data-ht-active] {
+        box-shadow: inset 0 0 0 1px var(--ht-accent-color);
+      }
+
+      &:hover,
+      &[data-ht-active] {
+        @include mixins.forced-colors-item-mark;
+      }
+
+      // Reachable, never chosen.
+      &[data-ht-disabled] {
+        cursor: default;
+
+        &:not(:hover) {
+          background-color: inherit;
+        }
+      }
+    }
+
+    .ht-listbox__match {
+      font-weight: bold;
+      color: inherit;
+    }
+  }
+}

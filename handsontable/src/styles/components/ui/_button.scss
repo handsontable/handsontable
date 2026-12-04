@@ -1,0 +1,54 @@
+@use "../../utils/mixins";
+
+// What the button of the shared UI layer (`utils/ui/controls/button.ts`) adds to the `ht-button`
+// classes (`form-elements/_button.scss`): an icon beside the text, an icon alone, and the disabled
+// state of a button that stays focusable.
+
+@mixin output {
+  .handsontable {
+    // The icon is shorter than a line of the label. Aligned to the top and padded to the line's
+    // height by its margins, it is centered on the label and does not make the button taller than
+    // a button without an icon.
+    .ht-button__label,
+    .ht-button__icon {
+      vertical-align: top;
+    }
+
+    .ht-button__icon {
+      margin-block: calc((var(--ht-line-height) - var(--ht-icon-size)) / 2);
+    }
+
+    // The icon stands before the label, or after it.
+    .ht-button__icon + .ht-button__label,
+    .ht-button__label + .ht-button__icon {
+      margin-inline-start: var(--ht-gap-size);
+    }
+
+    .ht-button--icon-only {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-inline-size: 0;
+      padding: var(--ht-button-vertical-padding);
+
+      .ht-button__icon {
+        margin-block: 0;
+      }
+    }
+
+    // A disabled button that stays in the Tab order has no `disabled` attribute, so `:disabled`
+    // does not match it. Its state is `data-ht-disabled`. These rules come after the hover and the
+    // focus rules of the same weight, so a disabled button does not answer the pointer.
+    .ht-button[data-ht-disabled] {
+      cursor: default;
+    }
+
+    .ht-button--primary[data-ht-disabled] {
+      @include mixins.control-state-colors(primary-button, disabled, border-color background-color color);
+    }
+
+    .ht-button--secondary[data-ht-disabled] {
+      @include mixins.control-state-colors(secondary-button, disabled, border-color background-color color);
+    }
+  }
+}

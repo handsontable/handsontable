@@ -150,6 +150,13 @@ export interface FieldHandle {
    */
   label: HTMLLabelElement;
   /**
+   * The element around the control (`ht-field__control`). An icon drawn over the control goes in
+   * here, so it is placed against the control and not against the label, the hint, or the error.
+   * A native `select` also needs it for its fill: a `select` clips its own background to a radius
+   * smaller than its `border-radius`.
+   */
+  controlBox: HTMLDivElement;
+  /**
    * Shows the message and adds it to the control's description. `null` or an empty message removes
    * both. The control is marked `aria-invalid` while `ariaTags` is on.
    *

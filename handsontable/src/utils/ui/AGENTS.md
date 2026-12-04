@@ -2,7 +2,7 @@
 
 This is **not a plugin**. It is the layer the surfaces around the grid are built from: the menus, the filter panel, the editor lists, and the controls in the bars and dialogs. A surface built here is plain semantic DOM (`button`, `input`, `label`, `ul`, `li`), not a nested grid.
 
-**Status: `controls/`, the native select, `list/`, and the listbox are built, and `popup/` holds the placement engine (`popup/placement/`); the rest is interface only.** The rest of `popup/`, the list select, and the combobox wiring of `listbox/` hold types only: the types are the contract the later pull requests of the Semantic DOM series fill in. No plugin imports the layer yet; the editors import the placement readers, and nothing calls the placement engine yet. The button classes (`ht-button`, `ht-button--primary`, `ht-button--secondary`) are styled already (`styles/components/form-elements/_button.scss`); the other new classes are not yet: `ht-field*`, `ht-input`, `ht-input--search`, `ht-textarea`, `ht-select`, `ht-checkbox*`, `ht-radio*`, `ht-radio-group*`, `ht-button__label`, `ht-button__icon`, and `ht-button--icon-only`. Until they land, `ht-field__label--hidden` and `ht-radio-group__legend--hidden` do not hide anything, so a `hideLabel` label shows. When you add the code of a module, update its section here in the same change.
+**Status: `controls/`, the native select, `list/`, and the listbox are built, and `popup/` holds the placement engine (`popup/placement/`); the rest is interface only.** The rest of `popup/`, the list select, and the combobox wiring of `listbox/` hold types only: the types are the contract the later pull requests of the Semantic DOM series fill in. No plugin imports the layer yet; the editors import the placement readers, and nothing calls the placement engine yet. The layer's classes are styled (`styles/components/ui/`, see "Styles" below); the look of a surface's own items is not, and arrives with the surface. When you add the code of a module, update its section here in the same change.
 
 ## Why the layer exists
 
@@ -60,6 +60,7 @@ Dependencies between modules: `controls` and `list` depend on nothing here. `pop
 - A checkbox is named by `label` or by `ariaLabel`, exactly one (`CheckboxName`), so a checkbox without a name does not type-check.
 - A radio group's `control` is its `fieldset`, which takes no focus; `focus()` moves it to the checked choice, or to the first one.
 - **Every handle has `destroy()`**: it removes the listeners the handle added through the context's event manager, and the element. A surface that rebuilds its controls (a re-rendered toolbar, the pagination bar) calls it for each control it drops, or the owner's event manager keeps the detached ones until the owner's teardown. `ButtonHandle#onActivate()` adds one more listener on each call.
+- **A field keeps its control in a box**, `ht-field__control`, between the label and the hint and error (`FieldHandle#controlBox`). An icon drawn over a control goes in that box (the search icon before the input, the select's arrow after it), so it is centered on the control and not on a field with a visible label. Read a control's neighbors through the handle, never as children of the field.
 - Files: `button.ts` (`createButton`), `field.ts` (`createField`), `textInput.ts` (`createTextInput`, `createSearchInput`, `createTextarea`), `checkbox.ts` (`createCheckbox`), `radioGroup.ts` (`createRadioGroup`), the helpers in `state.ts`, and `../context.ts` (`createUiContext(hot, eventManager)`, which builds the context from the instance).
 - **An icon needs the instance to follow the theme.** A control with an icon (a button with `icon`, the search input, the checkbox, the radio) reads `iconHost` from the context. Without it the icon is the theme's plain glyph class, which ignores a custom icon mapping (`themes/engine/icons.ts`). `createUiContext()` sets it to the instance, and reads `ariaTags` as truthy, the way core does (`TableView`), so a grid with `ariaTags: null` writes ARIA in neither place.
 - **A button's label moves when it gains an icon.** A text button holds its text directly; with an icon the text sits in `.ht-button__label`. `setIcon()` on a text button moves the text into that element, so read the text through the button's `textContent`, never through its first child.
@@ -71,7 +72,7 @@ Dependencies between modules: `controls` and `list` depend on nothing here. `pop
 
 Both variants take `SelectOptions` and return `SelectHandle`, so a caller moves from one to the other without a change. `onChange` runs for a choice the user made, never for `setValue()`.
 
-`nativeSelect.ts` (`createNativeSelect`) is built; the list variant is not. The native select adds its one `change` listener through the context's `eventManager`, and `destroy()` removes it with the element. Both variants must pass `select/__tests__/selectContract.ts`: a variant's unit file calls `describeSelectContract()` with its factory and a way to choose an option as a user does. That harness follows the browser: it picks no disabled option and fires no change for the option already chosen. The contract pins the cases where two variants drift: no `value` (the first enabled option), `setOptions()` that drops the value (the first enabled option, no `onChange`), `setValue()` outside the options (`''`), `focus()`, `ariaTags: false`, and `destroy()` removing the listener from the event manager.
+`nativeSelect.ts` (`createNativeSelect`) is built; the list variant is not. The native select hides its own arrow, so the factory adds the theme's `arrowDown` icon after it, and marks the box `ht-field__control--select`: the stylesheet fills the box, because a `select` leaves its rounded corners unfilled. The native select adds its one `change` listener through the context's `eventManager`, and `destroy()` removes it with the element. Both variants must pass `select/__tests__/selectContract.ts`: a variant's unit file calls `describeSelectContract()` with its factory and a way to choose an option as a user does. That harness follows the browser: it picks no disabled option and fires no change for the option already chosen. The contract pins the cases where two variants drift: no `value` (the first enabled option), `setOptions()` that drops the value (the first enabled option, no `onChange`), `setValue()` outside the options (`''`), `focus()`, `ariaTags: false`, and `destroy()` removing the listener from the event manager.
 
 ### `list/`
 
@@ -129,6 +130,19 @@ Code: `listbox.ts` (`createListbox`). The combobox wiring (`ComboboxConnection`)
 - `PopupOptions#profile` names a placement profile. Each surface gets its own profile, so the position a surface has today is kept. The profile type is **not declared yet**: it arrives when the menu and the editor list are moved onto the engine, and names the function and the inputs a surface uses. Do not invent profile names ahead of it.
 - `close(reason)` passes the reason to `onClose`. With a focus layer, the focus goes where `returnFocus` says (`opener` by default, `highlighted-cell` for a popup opened from a cell), under the rule above.
 
+## Styles
+
+The layer's styles are in `styles/components/ui/`, one file per block, included after the form elements (`styles/components/_index.scss`). The button's own classes stay in `form-elements/_button.scss`; `ui/_button.scss` adds the icon, the icon-only shape, and `data-ht-disabled`, and relies on coming later for rules of the same weight.
+
+- **Every control renders as a control of today does**, from the same tokens and with no new token: the inputs as the Filters panel's, the checkbox as a checkbox cell's, the radio as the Filters operators', the native select as the pagination bar's page size select (it keeps the browser's control font, as that one does), an option of the listbox as tall as a row of the nested grid it replaces. That was measured, not assumed: computed styles and boxes of each pair compared in the three themes with no difference. A change here is checked the same way.
+- **Selectors use the layer's class names and state attributes only**, under `.handsontable`. No legacy class (`htUI*`), no ancestor of a surface.
+- **Logical properties only.** Stylelint bans every property and value that names the left or the right side in this folder (`stylelint.config.js`, the override for `styles/components/ui/`), and `width` with them. The block axis is not banned.
+- **The mark of a checkbox or a radio is the icon after the input**, out of flow at its static position, as the Filters radio's is. The label is a flex row; the icon is no flex item, so the row's `gap` does not move it.
+- **`ht-field__label--hidden` and `ht-radio-group__legend--hidden`** use the `visually-hidden` mixin (`styles/utils/_mixins.scss`): out of flow, so the field's `gap` skips them.
+- **The list and the listbox get only what every list needs** (`ui/_list.scss`): the reset, one height per option that an empty label keeps, the current option's mark with its forced-colors outline, `overflow-y: auto`, and no block padding. The look of a menu item or of a value of the Filters list belongs to that surface.
+- **Not covered yet:** the new elements are not in the host guard (`styles/base/_host-guards.scss`), so a host page rule on a bare `input`, `span`, `label`, or `select` can still reach a property these rules do not set. Each surface adds its elements to the guard, with its case in `tests/e2e/host-span-styles.spec.ts`, when it moves onto the layer.
+- **After an SCSS edit, build `build:styles` and then `build:umd` before you look at a page.** The bundle injects its own copy of the core stylesheet at init, after the linked one, and a stale copy wins.
+
 ## Class names
 
 New markup uses `ht-<block>__<element>--<modifier>`: lowercase, hyphens inside a part. A modifier is for a variant that never changes at runtime (`ht-button--primary`). State is an attribute (see above).
@@ -136,7 +150,7 @@ New markup uses `ht-<block>__<element>--<modifier>`: lowercase, hyphens inside a
 | Block | Element examples |
 |---|---|
 | `ht-button` | `ht-button__icon`, `ht-button__label` |
-| `ht-field` | `ht-field__label`, `ht-field__hint`, `ht-field__error` |
+| `ht-field` | `ht-field__label`, `ht-field__control`, `ht-field__icon`, `ht-field__hint`, `ht-field__error` |
 | `ht-input`, `ht-textarea`, `ht-select` | – |
 | `ht-checkbox`, `ht-radio` | `ht-checkbox__input`, `ht-checkbox__label` |
 | `ht-radio-group` | `ht-radio-group__legend` |

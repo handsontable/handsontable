@@ -1,0 +1,65 @@
+@use "../../utils/mixins";
+
+// The native select of the shared UI layer (`utils/ui/select/nativeSelect.ts`). It renders as the
+// page size select of the pagination bar does today.
+
+@mixin output {
+  .handsontable {
+    .ht-select {
+      margin: 0;
+      padding-block: var(--ht-gap-size);
+      padding-inline-start: var(--ht-gap-size);
+      padding-inline-end: calc(var(--ht-gap-size) + var(--ht-icon-size));
+      // No `font-family`: the select keeps the browser's control font, as the page size select does.
+      font-size: inherit;
+      line-height: calc(var(--ht-line-height) - 4px);
+      border-radius: var(--ht-input-border-radius);
+      box-sizing: border-box;
+      border: 1px solid var(--ht-input-border-color);
+      color: var(--ht-input-foreground-color);
+      // The fill is on the box around the select (see below).
+      background-color: transparent;
+      appearance: none;
+      cursor: pointer;
+
+      &:disabled {
+        @include mixins.control-state-colors(input, disabled, color border-color);
+
+        opacity: 0.4;
+        cursor: default;
+      }
+
+      &:hover:not(:disabled) {
+        @include mixins.control-state-colors(input, hover, color border-color);
+      }
+
+      &:focus {
+        @include mixins.control-state-colors(input, focus, color border-color);
+
+        outline: none;
+      }
+
+      // The arrow sits in the box, after the select.
+      ~ .ht-field__icon--end {
+        inset-inline-end: var(--ht-gap-size);
+        color: var(--ht-foreground-color);
+      }
+    }
+
+    // A native `select` clips its own background to a radius smaller than its `border-radius` and
+    // leaves the corners unfilled; a `div` fills them. The select fills its box exactly, so the
+    // box's `:focus-within` and `:hover` stand for the select's own states. `:hover` is last, so
+    // it wins while a focused select is hovered, as it does on the select itself.
+    .ht-field__control--select {
+      background-color: var(--ht-input-background-color);
+
+      &:focus-within {
+        background-color: var(--ht-input-focus-background-color);
+      }
+
+      &:hover {
+        background-color: var(--ht-input-hover-background-color);
+      }
+    }
+  }
+}

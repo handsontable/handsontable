@@ -1,0 +1,114 @@
+// The checkbox of the shared UI layer (`utils/ui/controls/checkbox.ts`): a `label` around the
+// input, the theme's icon, and the text. The box and the mark render as the checkbox of a
+// checkbox cell does today, from the same tokens.
+
+// The colors of one state: the box (the input's `::before`) and the mark (the icon after it).
+@mixin state($state) {
+  &::before {
+    border-color: var(--ht-checkbox-#{$state}-border-color);
+    background-color: var(--ht-checkbox-#{$state}-background-color);
+  }
+
+  + .ht-icon {
+    color: var(--ht-checkbox-#{$state}-icon-color);
+  }
+}
+
+@mixin output {
+  .handsontable {
+    .ht-checkbox {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--ht-gap-size);
+      margin: 0;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    .ht-checkbox__label {
+      color: inherit;
+
+      // A checkbox named by `aria-label` has no text, and must not keep the gap for it.
+      &:empty {
+        display: none;
+      }
+    }
+
+    .ht-checkbox__input {
+      position: relative;
+      flex: none;
+      inline-size: var(--ht-checkbox-size);
+      block-size: var(--ht-checkbox-size);
+      margin: 0;
+      cursor: pointer;
+      outline: none;
+      appearance: none;
+
+      // The box.
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: var(--ht-checkbox-border-radius);
+        border: 1px solid var(--ht-checkbox-border-color);
+        background-color: var(--ht-checkbox-background-color);
+        box-sizing: border-box;
+        pointer-events: none;
+        transition: all var(--ht-table-transition) ease-in-out;
+      }
+
+      // The mark is the icon after the input: an `input` holds no children. Out of flow and with
+      // no insets it stays at its static position, which in a flex row is the start of the
+      // content box, centered on the cross axis: exactly where the input, the first item, is. An
+      // out-of-flow child is no flex item, so the row's `gap` does not move it. Its own layer puts
+      // it above the box; `.ht-icon` lets a press through to the input (`_icon.scss`).
+      + .ht-icon {
+        position: absolute;
+        z-index: 1;
+        inline-size: var(--ht-checkbox-size);
+        block-size: var(--ht-checkbox-size);
+        color: var(--ht-checkbox-icon-color);
+      }
+
+      &:checked {
+        @include state(checked);
+
+        &:disabled {
+          @include state(checked-disabled);
+        }
+
+        &:focus {
+          @include state(checked-focus);
+        }
+      }
+
+      &:focus {
+        @include state(focus);
+
+        &::before {
+          outline: 1px solid var(--ht-checkbox-focus-ring-color);
+        }
+      }
+
+      &:disabled {
+        @include state(disabled);
+
+        cursor: initial;
+        pointer-events: none;
+      }
+
+      &:indeterminate {
+        @include state(indeterminate);
+
+        &:disabled {
+          @include state(indeterminate-disabled);
+        }
+
+        &:focus {
+          @include state(indeterminate-focus);
+        }
+      }
+    }
+  }
+}

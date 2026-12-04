@@ -33,6 +33,29 @@ module.exports = {
       },
     },
     {
+      // The styles of the shared UI layer use logical properties only, so one rule serves LTR and
+      // RTL with no `[dir="rtl"]` override. Banned: every property and value that names the left
+      // or the right side. The block axis (`top`, `bottom`, `height`) is not banned: the grid is
+      // never laid out in a vertical writing mode.
+      files: ['**/styles/components/ui/**/*.scss'],
+      rules: {
+        'property-disallowed-list': [
+          [
+            'left', 'right', 'float', 'clear', 'width', 'min-width', 'max-width',
+            '/^(margin|padding)-(left|right)$/',
+            '/^border-(left|right)(-.+)?$/',
+            '/^border-(top|bottom)-(left|right)-radius$/',
+            '/^scroll-(margin|padding)-(left|right)$/',
+          ],
+          { message: 'Use the logical property (inline-start / inline-end, inline-size) in the shared UI layer styles.' },
+        ],
+        'declaration-property-value-disallowed-list': [
+          { 'text-align': ['left', 'right'], '/^(caption-side|resize)$/': ['left', 'right'] },
+          { message: 'Use `start` or `end` in the shared UI layer styles.' },
+        ],
+      },
+    },
+    {
       files: ['**/*.css'],
       extends: ['stylelint-config-standard'],
     },

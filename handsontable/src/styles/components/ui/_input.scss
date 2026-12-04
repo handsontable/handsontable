@@ -1,0 +1,60 @@
+@use "../../utils/mixins";
+
+// The text input, the search input, and the textarea of the shared UI layer
+// (`utils/ui/controls/textInput.ts`). They render as the inputs of the Filters panel do today.
+
+@mixin output {
+  .handsontable {
+    .ht-input,
+    .ht-textarea {
+      inline-size: 100%;
+      margin: 0;
+      padding-block: var(--ht-input-vertical-padding);
+      padding-inline: var(--ht-input-horizontal-padding);
+      font-family: inherit;
+      font-size: var(--ht-font-size);
+      line-height: var(--ht-line-height);
+      font-weight: var(--ht-font-weight);
+      border-radius: var(--ht-input-border-radius);
+      box-sizing: border-box;
+      outline: none;
+      border: var(--ht-input-border-width) solid var(--ht-input-border-color);
+      color: var(--ht-input-foreground-color);
+      background-color: var(--ht-input-background-color);
+      transition: var(--ht-table-transition) all ease-in-out;
+
+      &:hover {
+        @include mixins.control-state-colors(input, hover);
+      }
+
+      &:disabled {
+        @include mixins.control-state-colors(input, disabled);
+      }
+
+      &:focus {
+        @include mixins.control-state-colors(input, focus);
+      }
+    }
+
+    .ht-input {
+      cursor: pointer;
+    }
+
+    // Room for the search icon, which lies over the input's inline start.
+    .ht-input--search {
+      padding-inline-start: calc(2 * var(--ht-input-horizontal-padding) + var(--ht-icon-size));
+      // The browser's own search field look and its clear button are not part of the design.
+      appearance: none;
+
+      &::-webkit-search-cancel-button,
+      &::-webkit-search-decoration {
+        appearance: none;
+      }
+    }
+
+    .ht-textarea {
+      display: block;
+      resize: vertical;
+    }
+  }
+}

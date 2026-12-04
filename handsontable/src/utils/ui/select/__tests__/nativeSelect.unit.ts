@@ -31,6 +31,21 @@ describe('createNativeSelect', () => {
     ],
   });
 
+  it('puts the select in a box marked for a select, with the arrow icon after it', async() => {
+    const { control, element } = create();
+    const box = control.parentElement as HTMLElement;
+    const icon = control.nextElementSibling as HTMLElement;
+
+    // The stylesheet fills the box, not the select, and draws the arrow the select hides.
+    expect(box.className).toBe('ht-field__control ht-field__control--select');
+    expect(box.parentElement).toBe(element);
+    expect(Array.from(box.children)).toEqual([control, icon]);
+    expect(icon.classList.contains('ht-icon')).toBe(true);
+    expect(icon.classList.contains('ht-field__icon')).toBe(true);
+    expect(icon.classList.contains('ht-field__icon--end')).toBe(true);
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('builds a native select with one option element per choice', async() => {
     const { control } = create();
     const options = Array.from(control.options);

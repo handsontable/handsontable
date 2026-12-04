@@ -1,5 +1,5 @@
 import { createField } from '../controls/field';
-import { joinClassNames, setControlDisabled } from '../controls/state';
+import { createControlIcon, joinClassNames, setControlDisabled } from '../controls/state';
 import type { NativeSelectHandle, SelectOption, SelectOptions } from './types';
 
 /**
@@ -43,6 +43,14 @@ export function createNativeSelect(options: SelectOptions): NativeSelectHandle {
   }
 
   const field = createField(select, { rootDocument, ariaTags, id, label, hideLabel });
+
+  // The select hides its own arrow (`appearance: none`), so the theme's icon stands in for it: the
+  // one the page size select of the pagination bar has. The box carries the fill, because a
+  // `select` leaves its rounded corners unfilled.
+  field.controlBox.classList.add('ht-field__control--select');
+  field.controlBox.appendChild(
+    createControlIcon(options, 'arrowDown', { className: 'ht-field__icon ht-field__icon--end' })
+  );
 
   setControlDisabled(select, disabled, disabledModel);
 
