@@ -196,7 +196,7 @@
       "leftover": "review",
       "unlessFileMentions": "modifyColWidth|getColWidth",
       "files": ["js", "template"],
-      "requires": "hot-file",
+      "requires": "option-object",
       "guide": "colwidths-null-sizes-columns-like-undefined",
       "match": { "property": "colWidths", "valueIs": null },
       "changedMessage": "Changed colWidths from null to 50, the width Handsontable 18.1 drew for null. Handsontable 19.0 treats colWidths: null like undefined, so AutoColumnSize sizes the columns, and colWidths: 50 keeps fixed 50px columns. Check a modifyColWidth callback or a getColWidth() read in another file: 18.1 gave them null for these columns, and they get 50 now.",
@@ -286,7 +286,7 @@
           { "regex": "\\bNON_COMMERCIAL_LICENSE\\b" }
         ]
       },
-      "message": "Replace this license key with your own before you upgrade. Handsontable 19.0 reads the non-commercial-and-evaluation key, in any letter case, and the second key of the same kind as invalid, so a lock screen covers the grid. The Angular NON_COMMERCIAL_LICENSE constant holds the first key and is deprecated. Get a trial key to evaluate, apply for a sponsored license for non-commercial use, or buy a commercial license. The codemod never inserts or changes a license key."
+      "message": "Replace this license key with your own before you upgrade. Handsontable 19.0 reads the non-commercial-and-evaluation key, in any letter case, and the second key of the same kind as invalid, so a lock screen covers the grid. The Angular NON_COMMERCIAL_LICENSE constant holds the first key and is deprecated. To evaluate Handsontable, get a trial key. For a non-commercial project, such as teaching or academic research, you may qualify for a free license: contact the sales team and tell them about your project. For commercial use, buy a commercial license. The codemod never inserts or changes a license key."
     },
     {
       "id": "19.0.0/sr-sp-language-code",

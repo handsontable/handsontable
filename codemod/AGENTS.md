@@ -1757,7 +1757,7 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   longer matches, and a spot that was left alone gets the entry it always had, with its marker. A rule that is
   `safe: false` (the flip of `safety.test.mjs`) edits nothing, and the same call reports every spot. The class of the
   entries is the argument (`leftover: "review"` for `optionValue`; a rule that says `safe: true` may not carry
-  `severity`, so `col-widths-null` passes `review` itself). `--list` counts the rule as `rewrite` (`modeOf()`), and
+  `severity`, so `col-widths-null` passes `review` itself). `col-widths-null` has `requires: "option-object"`, so its report part skips an object of another library or of the project in a file that has a grid (`option-object-gate.test.mjs` pins it). `--list` counts the rule as `rewrite` (`modeOf()`), and
   `review-class.test.mjs` lists only the rules that do not rewrite. `custom` runs after `detect` in `KIND_ORDER`, so
   another `detect` rule sees the code before the edit of `loading-without-dialog` (none of 19.0 reads what it writes);
   `optionValue` runs before it.

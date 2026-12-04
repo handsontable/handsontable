@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import { VERSIONS_DIR, buildPlan, loadManifests } from '../src/manifest.mjs';
 import { transformFile } from '../src/runner.mjs';
 import { blankCodeComments, blankToolComments } from '../src/lib/tool-comments.mjs';
 import { validateDetectRule } from '../src/transforms/detect.mjs';
+import { guidePath, skipWithoutFile } from './helpers/guide-source.mjs';
 
 const migration19 = (await loadManifests(VERSIONS_DIR)).filter(manifest => manifest.version === '19.0.0');
 const LICENSE = '19.0.0/non-commercial-license-key';
@@ -169,6 +171,25 @@ describe('19.0.0/non-commercial-license-key', () => {
     assert.equal(count(runs[1]), expected, 'run 2 reports another number of entries');
     assert.equal(count(runs[2]), expected, 'run 3 reports another number of entries');
   }
+
+  it('says what the released guide says about a free license, and inserts no key', async(context) => {
+    const manifest = migration19.find(item => item.version === '19.0.0');
+    const { message } = manifest.rules.find(rule => rule.id === LICENSE);
+    const guide = guidePath(manifest);
+
+    assert.doesNotMatch(message, /sponsor/i);
+    assert.match(message, /you may qualify for a free license: contact the sales team/);
+    assert.match(message, /The codemod never inserts or changes a license key\.$/);
+
+    if (!skipWithoutFile(context, guide, 'The 18.1 to 19.0 migration guide')) {
+      // The same offer, in the words of the guide: a trial key, a free license for a non-commercial project, a purchase.
+      const text = (await readFile(guide, 'utf8')).replace(/\s+/g, ' ');
+
+      assert.match(text, /you may qualify for a free license\. To apply, \[contact our sales team\]/);
+      assert.match(text, /such as teaching or academic research/);
+      assert.match(message, /such as teaching or academic research/);
+    }
+  });
 
   it('reports a key once, and its own marker is not a second key, in a js file', async() => {
     const source = `import Handsontable from 'handsontable';\nnew Handsontable(el, { licenseKey: '${KEY}' });\n`;

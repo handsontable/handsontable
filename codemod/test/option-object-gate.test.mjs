@@ -63,6 +63,10 @@ const SAMPLES = {
     positive: 'new Handsontable(el, { colWidths: [100, 120] });',
     negative: 'export const card = { colWidths: [100, 120] };',
   },
+  '19.0.0/col-widths-null': {
+    positive: 'new Handsontable(el, { colWidths: null });',
+    negative: 'export const card = { colWidths: null };\nnew Table(el, { colWidths: null });',
+  },
   '19.0.0/hook-set-to-null': {
     positive: 'new Handsontable(el, { afterChange: null });',
     negative: 'export const callbacks = { afterChange: null };',

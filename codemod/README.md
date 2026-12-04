@@ -455,7 +455,9 @@ certain, and report every other spot of the same rule:
   that other code shares or reads, an object it only guesses to be a grid (`--aggressive` changes the last), and every
   value in a file that mentions `modifyColWidth` or `getColWidth`, because 18.1 passed `null` to that hook and returned
   it from `getColWidth()`, and `50` changes what they see. It reports those spots for review. A hook or a read in
-  another file is not seen, so the entry of a changed spot says to check them.
+  another file is not seen, so the entry of a changed spot says to check them. The report part reads only grid option
+  objects (`requires: "option-object"`), so an object of another library in the same file (`new Table(el, { colWidths:
+  null })`, `jspreadsheet(...)`, `<Table colWidths={null} />`) and a plain object of your project get no entry.
 - `19.0.0/loading-without-dialog` adds `Dialog` to the import of `Loading` and a `registerPlugin(Dialog)` statement
   before each `registerPlugin(Loading)` statement that is a whole statement with one argument, unless a registration of
   `Dialog` at the top of the module or in the same block covers it. The order of the two registrations does not
