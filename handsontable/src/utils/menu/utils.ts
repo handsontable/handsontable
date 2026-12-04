@@ -1,6 +1,6 @@
 import type { HotInstance } from '../../core/types';
 import { arrayEach } from '../../helpers/array';
-import { normalizeClassNames } from '../../helpers/dom/element';
+import { getFrameElement, getParentWindow, normalizeClassNames } from '../../helpers/dom/element';
 import type { CheckedState } from '../ui/controls/types';
 
 interface CellRangeLike {
@@ -272,8 +272,12 @@ export function checkSelectionConsistency(ranges: CellRangeLike[], comparator: (
 }
 
 /**
- * Returns document offset based on the passed element. If the document objects between element and the
- * base document are not the same the offset as top and left properties will be returned.
+ * Returns the offset that moves a viewport coordinate of the base document into the viewport of the
+ * element's document. The two documents differ when the grid lives in a frame and the element (a menu
+ * rendered in a `uiContainer`) lives in a window above it. The offset then sums, for every frame
+ * between the two windows, the frame element's box in its parent's viewport and its border, where the
+ * frame's content starts. The walk stops when the chain of frames ends (the top window, or a parent
+ * the script cannot read) before it reaches the element's window.
  *
  * @param {Element} elementToCheck The element to compare with Document object.
  * @param {Document} baseDocument The base Document object.
@@ -281,16 +285,55 @@ export function checkSelectionConsistency(ranges: CellRangeLike[], comparator: (
  */
 export function getDocumentOffsetByElement(elementToCheck: HTMLElement, baseDocument: Document) {
   const offset = { top: 0, left: 0 };
+  const targetDocument = elementToCheck.ownerDocument;
+  let frameWindow: Window | null = baseDocument.defaultView;
 
-  if (baseDocument !== elementToCheck.ownerDocument) {
-    const { frameElement } = baseDocument.defaultView as Window;
-    const { top, left } = (frameElement as HTMLElement).getBoundingClientRect();
+  while (frameWindow && frameWindow.document !== targetDocument) {
+    const frameElement = getFrameElement(frameWindow);
 
-    offset.top = top;
-    offset.left = left;
+    if (!frameElement) {
+      break;
+    }
+
+    const { top, left } = frameElement.getBoundingClientRect();
+
+    offset.top += top + frameElement.clientTop;
+    offset.left += left + frameElement.clientLeft;
+    frameWindow = getParentWindow(frameWindow);
   }
 
   return offset;
+}
+
+/**
+ * Returns the box of an element in the viewport of another element's document. A menu compares the
+ * box of its anchor with its own box, and the two can live in different documents (a grid in a frame,
+ * its menus in a `uiContainer` of a window above it). A frame between them can move while the menu is
+ * open (a scrolled box holds both the frame and the `uiContainer`), so the offset is read on every call.
+ *
+ * @param {Element} element The element to measure (the anchor).
+ * @param {HTMLElement} viewportElement An element of the document whose viewport the box is given in (the menu).
+ * @returns {DOMRect}
+ */
+export function getRectInViewportOf(element: Element, viewportElement: HTMLElement): DOMRect {
+  const rect = element.getBoundingClientRect();
+  const { top, left } = getDocumentOffsetByElement(viewportElement, element.ownerDocument);
+
+  if (top === 0 && left === 0) {
+    return rect;
+  }
+
+  return {
+    top: rect.top + top,
+    bottom: rect.bottom + top,
+    left: rect.left + left,
+    right: rect.right + left,
+    x: rect.x + left,
+    y: rect.y + top,
+    width: rect.width,
+    height: rect.height,
+    toJSON: () => ({}),
+  };
 }
 
 /**

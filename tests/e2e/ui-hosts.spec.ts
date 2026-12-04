@@ -15,13 +15,6 @@ const SETTINGS = {
   columns: [{}, {}, { type: 'autocomplete', source: CODES, strict: false }],
 };
 
-/**
- * Why the tests that click a menu item are parked in the `ui-container` host: a pointer press on an
- * item of a menu rendered in another document highlights and runs nothing. The keyboard test below
- * runs there.
- */
-const POINTER_PRESS_DEFECT = 'A pointer press on a menu item rendered in another document runs nothing.';
-
 for (const host of UI_HOSTS) {
   test.describe(`menus and lists in the ${host} host`, { tag: BUNDLES_TAG }, () => {
     let grid: UiHostPage;
@@ -36,8 +29,6 @@ for (const host of UI_HOSTS) {
     });
 
     test('the context menu lists its items and inserts a row', async() => {
-      // eslint-disable-next-line no-restricted-syntax -- DEV-4281: pointer press on a menu item in another document
-      test.fixme(host === 'ui-container', POINTER_PRESS_DEFECT);
       await grid.buildGrid({ ...SETTINGS, contextMenu: true });
 
       const menu = await grid.openContextMenu(0, 0);
@@ -82,8 +73,6 @@ for (const host of UI_HOSTS) {
     });
 
     test('the Filters panel sets a condition in its own select after the other list was open', async({ page }) => {
-      // eslint-disable-next-line no-restricted-syntax -- DEV-4281: pointer press on a menu item in another document
-      test.fixme(host === 'ui-container', POINTER_PRESS_DEFECT);
       await grid.buildGrid({ ...SETTINGS, dropdownMenu: true, filters: true });
       await grid.openColumnMenu(0);
 
@@ -159,6 +148,7 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     const menu = await grid.openContextMenu(0, 0);
 
     expect(await menu.separatorCount()).toBeGreaterThan(0);
+    expect(await menu.elementsFromAnotherRealm()).toBe(0);
     expect(await menu.itemState('Read only')).toEqual({
       role: 'menuitemcheckbox',
       disabled: false,

@@ -67,6 +67,21 @@ function declare(target: object, name: string, value: number) {
 }
 
 /**
+ * A box as `getBoundingClientRect()` returns it. jsdom has no `DOMRect`.
+ *
+ * @param {number} left The left edge in viewport coordinates.
+ * @param {number} top The top edge in viewport coordinates.
+ * @param {number} width The width.
+ * @param {number} height The height.
+ * @returns {DOMRect}
+ */
+function viewportBox(left: number, top: number, width: number, height: number): DOMRect {
+  return {
+    left, top, width, height, x: left, y: top, right: left + width, bottom: top + height, toJSON: () => ({}),
+  };
+}
+
+/**
  * Builds a parent menu container with the two elements the positioner reads the insets from.
  *
  * @returns {HTMLElement}
@@ -100,6 +115,12 @@ function placeWithPositioner(c: Case, parentMenu: HTMLElement) {
   const positioner = new Positioner(c.keepInViewport, c.keepVertically);
 
   document.body.appendChild(container);
+  container.getBoundingClientRect = () => viewportBox(
+    Number.parseFloat(container.style.left) - window.scrollX,
+    Number.parseFloat(container.style.top) - window.scrollY,
+    c.width,
+    c.height,
+  );
   container.dir = c.containerDirection;
   document.documentElement.style.direction = c.documentDirection;
   declare(container, 'offsetWidth', c.width);
