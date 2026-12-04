@@ -7,6 +7,9 @@ import {
 } from '../../helpers/a11y';
 import { htmlToPlainText } from '../../helpers/string';
 import { resolveButtonType } from '../../helpers/uiButton';
+import { createButton } from '../../utils/ui/controls/button';
+import type { ButtonHandle } from '../../utils/ui/controls/types';
+import type EventManager from '../../eventManager';
 import type { default as ViewInstance } from '../../tableView';
 
 const EMPTY_DATA_STATE_CLASS_NAME = 'ht-empty-data-state';
@@ -98,12 +101,7 @@ const templateContent = (
       ref: 'emptyDataStateButtons',
       className: `${EMPTY_DATA_STATE_CLASS_NAME}__buttons${
         hasButtons ? ` ${EMPTY_DATA_STATE_CLASS_NAME}__buttons--has-buttons` : ''}`,
-      children: !isLoading && hasButtons ? buttons!.map(button => ({
-        tag: 'button',
-        className: `ht-button ht-button--${resolveButtonType(button.type)}`,
-        attrs: { type: 'button' },
-        text: htmlToPlainText(button.text),
-      })) : [],
+      // The buttons are built by `EmptyDataStateUI#updateContent` with the shared button control.
     },
   ].filter(Boolean) as TemplateSpec[];
 };
@@ -245,6 +243,15 @@ export class EmptyDataStateUI {
    * @type {HTMLElement}
    */
   #placeholderElement: HTMLElement | null = null;
+  /**
+   * The owner's event manager. The buttons add their listeners through it.
+   */
+  #eventManager: EventManager;
+  /**
+   * The handles of the rendered buttons. Each content update replaces the buttons, so it destroys these
+   * first, which removes their listeners from the owner's event manager.
+   */
+  #buttonHandles: ButtonHandle[] = [];
 
   /**
    * Initializes the empty data state UI with the grid container and document, then builds and inserts the DOM structure.
@@ -254,8 +261,13 @@ export class EmptyDataStateUI {
     rootDocument,
     idPrefix,
     ariaTags = true,
-  }: { gridContainer: HTMLElement, rootDocument: Document, idPrefix: string, ariaTags?: boolean }) {
+    eventManager,
+  }: {
+    gridContainer: HTMLElement, rootDocument: Document, idPrefix: string, ariaTags?: boolean,
+    eventManager: EventManager,
+  }) {
     this.#gridContainer = gridContainer;
+    this.#eventManager = eventManager;
     this.#rootDocument = rootDocument;
     this.#idPrefix = idPrefix;
     this.#ariaTags = ariaTags;
@@ -382,14 +394,49 @@ export class EmptyDataStateUI {
 
     this.#syncMessageSemantics(emptyDataStateInner, content, isLoading);
 
+    this.#destroyButtonHandles();
     empty(emptyDataStateInner);
     emptyDataStateInner.appendChild(template.fragment);
 
     if (!isLoading && content.buttons?.length && content.buttons.length > 0) {
-      Array.from(this.#refs.emptyDataStateButtons.children).forEach((button, index) => {
-        (button as HTMLElement).addEventListener('click', content.buttons![index].callback as EventListener);
-      });
+      this.#renderButtons(content.buttons);
     }
+  }
+
+  /**
+   * Builds the message buttons with the shared button control and wires their callbacks.
+   *
+   * @param {MessageButton[]} buttons The buttons of the message.
+   */
+  #renderButtons(buttons: MessageButton[]) {
+    const container = this.#refs!.emptyDataStateButtons;
+
+    this.#buttonHandles = buttons.map(({ text, type, callback }) => {
+      const handle = createButton({
+        rootDocument: this.#rootDocument,
+        eventManager: this.#eventManager,
+        ariaTags: this.#ariaTags,
+        label: htmlToPlainText(text),
+        variant: resolveButtonType(type),
+      });
+
+      if (typeof callback === 'function') {
+        // The callback runs with the button as `this`, as it did when it was a plain `click` listener.
+        handle.onActivate(event => (callback as EventListener).call(handle.element, event));
+      }
+
+      container.appendChild(handle.element);
+
+      return handle;
+    });
+  }
+
+  /**
+   * Destroys the handles of the rendered buttons, which removes their listeners from the owner's event
+   * manager.
+   */
+  #destroyButtonHandles() {
+    this.#buttonHandles.splice(0).forEach(handle => handle.destroy());
   }
 
   /**
@@ -499,6 +546,7 @@ export class EmptyDataStateUI {
    * Removes the emptyDataState UI elements from the DOM and clears the refs.
    */
   destroy() {
+    this.#destroyButtonHandles();
     this.#refs?.emptyDataStateElement?.remove();
     this.#placeholderElement?.remove();
     this.#placeholderElement = null;

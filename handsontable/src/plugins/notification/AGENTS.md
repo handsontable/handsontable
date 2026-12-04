@@ -68,6 +68,11 @@ Unlike `../dialog/` and `../emptyDataState/`, this plugin has **no button-type e
 Render sites still go through `isButtonType()` / `resolveButtonType()` from `helpers/uiButton.ts` — never
 inline `['primary', 'secondary']`. The reasoning is in `../dialog/AGENTS.md`.
 
+Action buttons come from `createButton()` (`utils/ui/controls/button.ts`) with no `onActivate()`: the toast's
+delegated click handler (`#onToastClick()`, keyed on `data-ht-notification-action`) still runs the action, and
+the region's Tab model still sets `tabIndex`. The close button stays the plugin's own markup, because
+`createButton()` would draw it as a bordered button.
+
 ## `#lastEffectiveNotificationOptions` skips needless rebuilds
 
 `SETTING_KEYS` includes the plugin key, so `updateSettings({ ...getSettings(), somethingElse })` reaches

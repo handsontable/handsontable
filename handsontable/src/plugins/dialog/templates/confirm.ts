@@ -2,7 +2,6 @@ import { DIALOG_CLASS_NAME } from '../constants';
 import { throwWithCause } from '../../../helpers/errors';
 import { htmlToPlainText } from '../../../helpers/string';
 import { buildTemplate, type TemplateSpec } from '../../../helpers/dom/template';
-import { resolveButtonType } from '../../../helpers/uiButton';
 
 /**
  * The `confirmTemplate` function returns the confirm dialog template.
@@ -11,17 +10,15 @@ import { resolveButtonType } from '../../../helpers/uiButton';
  * @param {string} vars.id The ID of the confirm.
  * @param {string} vars.title The title of the confirm.
  * @param {string} vars.description The description of the confirm.
- * @param {object[]} vars.buttons The buttons to display in the confirm.
- *   - `text`: The text of the button.
- *   - `type`: The type of the button ('primary' | 'secondary').
- *   - `callback`: The callback to trigger when the button is clicked.
+ * @param {object[]} vars.buttons The buttons to display in the confirm. The template reads only their count and
+ *   reserves an empty `__buttons` container; `DialogUI` builds the buttons (`text`, `type`, `callback`) into it.
  * @returns {object} The template.
  */
 export function confirmTemplate({ id = '', title = '', description = '', buttons = [] }: {
   id?: string, title?: string, description?: string,
-  // `type` is `unknown`, not `ButtonType`: the value arrives from a plugin setting, and the whole
-  // point of `resolveButtonType()` below is that this function does not trust it. Declaring the
-  // narrow type here would let a caller assume the check had already happened.
+  // `type` is `unknown`, not `ButtonType`: the value arrives from a plugin setting, and the button
+  // control resolves it (`resolveButtonType()`) where it builds the button. Declaring the narrow
+  // type here would let a caller assume the check had already happened.
   buttons?: Array<{ type: unknown, text: string, callback?: Function }>
 }) {
   /**
@@ -54,16 +51,12 @@ export function confirmTemplate({ id = '', title = '', description = '', buttons
             },
           ],
         },
+        // The buttons themselves are built by `DialogUI` with the shared button control, which needs the
+        // owner's event manager. The template only holds their place.
         buttons.length > 0 && {
           tag: 'div',
           ref: 'buttonsContainer',
           className: `${DIALOG_CLASS_NAME}__buttons`,
-          children: buttons.map(button => ({
-            tag: 'button',
-            className: `ht-button ht-button--${resolveButtonType(button.type)}`,
-            attrs: { type: 'button' },
-            text: htmlToPlainText(button.text),
-          })),
         },
       ],
     };
