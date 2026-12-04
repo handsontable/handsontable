@@ -35,6 +35,7 @@ import {
 import addEditCommentItem from './contextMenuItem/addEditComment';
 import removeCommentItem from './contextMenuItem/removeComment';
 import readOnlyCommentItem from './contextMenuItem/readOnlyComment';
+import { createPopupFollower } from '../../utils/ui/popup/follower';
 import { registerMenuEntries } from '../../utils/menu/menuEntries';
 import { returnFocusToGrid } from '../../utils/menu/menu/utils';
 import type { default as CellCoords } from '../../3rdparty/walkontable/src/cell/coords';
@@ -384,7 +385,16 @@ export class Comments extends BasePlugin {
       (TD: HTMLTableCellElement, row: number, col: number, prop: string | number,
        value: unknown, cellProperties: Record<string, unknown>) =>
         this.#onAfterRenderer(TD, cellProperties));
-    this.addHook('afterScroll', this.#onAfterScroll);
+    // The editor hides on the grid's own scroll and follows nothing else: a page scroll carries it
+    // along, because it is placed in page coordinates.
+    createPopupFollower({
+      hot: this.hot,
+      eventManager: this.eventManager,
+      gridScroll: {
+        addHook: (name, callback) => this.addHook(name, callback),
+        onScroll: this.#onAfterScroll,
+      },
+    });
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('beforeUndo', this.#onBeforeUndoRedo);
     this.addHook('beforeRedo', this.#onBeforeUndoRedo);
