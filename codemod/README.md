@@ -744,8 +744,8 @@ the tool reads the version from `package.json`, which the run raised, and answer
   your formatter, or add the braces first.
 - A receiver it cannot confirm as a grid instance is not rewritten. A name that holds a grid on one path and something
   else on another is not confirmed either, and neither is a `this.x` inside a function, an object method, or a nested
-  class, or in a class that assigns members by a computed key. A generic name such as `editor.undo()` is
-  silent. The same holds for a plugin: it rewrites `saveManualColumnWidths()` and `downloadFile({ columnHeaders })`
+  class, or in a class that assigns members by a computed key. Such a name is reported, whatever it is called (`hot`,
+  `board`). A generic name such as `editor.undo()` that the file never sets from a grid is silent. The same holds for a plugin: it rewrites `saveManualColumnWidths()` and `downloadFile({ columnHeaders })`
   only on `hot.getPlugin('<key>')` (on an instance the file shows) or a variable the file sets from it, and a call on
   any other receiver is reported or left alone. A call whose receiver or arguments can have effects of their own is kept, with a TODO. An
   optional call (`hot.undo?.()`) is reported, not moved, because the plugin method always exists.

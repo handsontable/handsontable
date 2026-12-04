@@ -211,6 +211,10 @@ How versions are chosen:
 
 ### Fixed
 
+- A method rule that moves or removes a call on a grid instance (`hot.undo()` and the others) reports a name that holds a
+  grid on one path and something else on another (`let board = new Handsontable(...); board = mock; board.undo()`),
+  whatever it is called. Only a name like `hot` was reported before, and `board` was silent. The call is reported and
+  never rewritten, as before.
 - `19.0.0/update-settings-data-provider` and `19.0.0/update-settings-data-schema` report an `updateSettings()` call only
   when it passes a key that 19.0 reacts to (`data`, `dataProvider`, `pagination`, `columnSorting`, `filters`, `columns`,
   and `dataSchema` for the second rule), or an argument the tool cannot read. `hot.updateSettings({ colHeaders: true })`

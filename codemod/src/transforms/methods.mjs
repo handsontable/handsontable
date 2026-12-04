@@ -214,7 +214,23 @@ function decide(spec, name, receiver, bindings, declared) {
     return declared.has(name) ? 'skip' : 'rewrite';
   }
 
-  return isGridNamed(receiver) ? 'manual' : 'skip';
+  // A name that holds a grid on one path and something else on another is not confirmed, and it is still a grid
+  // sometimes, so it is reported whatever it is called, as a name like `hot` is.
+  return isGridNamed(receiver) || isPartlyInstance(receiver, bindings) ? 'manual' : 'skip';
+}
+
+/**
+ * Whether a name or `this` member is set from a grid instance on at least one path, without being one on every path
+ * (`let hot2 = new Handsontable(...); hot2 = mock;`).
+ *
+ * @param {object} receiver The receiver NodePath.
+ * @param {{valuesOf: Function, isInstance: Function}} bindings Bindings of the file.
+ * @returns {boolean} `true` when some value of the name is an instance.
+ */
+function isPartlyInstance(receiver, bindings) {
+  const history = bindings.valuesOf(receiver);
+
+  return Boolean(history?.variable) && history.values.some(value => bindings.isInstance(value));
 }
 
 /**

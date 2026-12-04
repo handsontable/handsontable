@@ -1276,7 +1276,10 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   or the plugin of another key. `18.0.0/resize-state-methods` uses it, so `storage.saveManualColumnWidths()` and
   `super.loadManualRowHeights()` stay untouched. `receiver: "any"` remains for a `methodRemove` rule whose names are
   unique to Handsontable, and it skips a name the file declares itself. A name that is a listed plugin on one path and
-  something else on another (`isPartlyPlugin()`) is reported, like an unresolved receiver.
+  something else on another (`isPartlyPlugin()`) is reported, like an unresolved receiver. The same holds for an
+  instance: `decide()` of `transforms/methods.mjs` reports a name or `this` member that holds a grid on some path and not
+  on every path (`isPartlyInstance()`: `valuesOf()` with a value that `isInstance()` confirms) whatever it is called, where
+  only a name on the `GRID_NAME` list was reported before (`let hot2 = new Handsontable(); hot2 = mock; hot2.undo()`).
 - **A name is a receiver only when every value it can hold qualifies (`lib/hot-bindings.mjs`).** `isInstance()`,
   `isPluginReceiver()`, and the holders of a `useRef` read the whole history of a name: the initializer and every
   later write anywhere in the file, in any scope (`valuesOf()` gives it). A plain, `||=`, `&&=`, or `??=` assignment adds
