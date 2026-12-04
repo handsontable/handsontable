@@ -238,6 +238,8 @@ With [`allowInvalid: false`](@/api/options.md#allowinvalid), a value the [valida
 
 Both need the [`ariaTags`](@/api/options.md#ariatags) option set to `true`, which is its default. To change the message, register a dictionary with the `Editor:announcement.valueRejected` key in the grid [language](@/guides/internationalization/language/language.md). A custom editor gets the announcement without any code. To mark its field too, override [`getInvalidStateElement()`](@/guides/cell-functions/cell-editor/cell-editor.md) in a class that extends `BaseEditor`. A React or Angular component editor gets the announcement only. The grid shows no visible message next to the cell.
 
+A [multiselect](@/guides/cell-types/multiselect-cell-type/multiselect-cell-type.md) cell saves each selection right away. Handsontable announces a selection the validator rejects as soon as the user makes it, without a confirm, and marks the search input when the editor shows one. The selection stays in the list.
+
 ## Incomplete dates
 
 A native date input can hold a date the user did not finish typing, for example only the month. When the user leaves the [`date`](@/guides/cell-types/date-cell-type/date-cell-type.md) or `intl-date` editor with <kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, <kbd>**Ctrl**</kbd>+<kbd>**Enter**</kbd>, or a click on another cell, the editor closes without saving the incomplete date. A cell with a date keeps it, and an empty cell stays empty. Once the screen reader has read the cell, it announces `Incomplete date discarded. Nothing was changed.` <kbd>**Escape**</kbd> cancels the edit without the announcement.

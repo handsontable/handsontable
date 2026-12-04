@@ -1,13 +1,18 @@
 import { EmptyDataStateUI } from '../ui';
+import EventManager from '../../../eventManager';
 
 describe('EmptyDataStateUI', () => {
   let gridContainer;
+  let owner;
   let ui;
 
   beforeEach(() => {
     gridContainer = document.createElement('div');
     document.body.appendChild(gridContainer);
-    ui = new EmptyDataStateUI({ gridContainer, rootDocument: document, idPrefix: 'ht_test' });
+    owner = {};
+    ui = new EmptyDataStateUI({
+      gridContainer, rootDocument: document, idPrefix: 'ht_test', eventManager: new EventManager(owner),
+    });
   });
 
   afterEach(() => {
@@ -48,7 +53,7 @@ describe('EmptyDataStateUI', () => {
       const button = element.querySelector('button');
 
       expect(Array.from(button.classList)).toEqual(['ht-button', 'ht-button--secondary']);
-      expect(button.getAttributeNames()).toEqual(['class', 'type']);
+      expect(button.getAttributeNames().sort()).toEqual(['class', 'type']);
       expect(button.getAttribute('type')).toBe('button');
       expect(element.querySelectorAll('img').length).toBe(0);
       expect(element.querySelectorAll('button').length).toBe(1);
@@ -121,7 +126,7 @@ describe('EmptyDataStateUI', () => {
       document.body.appendChild(otherContainer);
 
       const other = new EmptyDataStateUI({
-        gridContainer: otherContainer, rootDocument: document, idPrefix: 'ht_other'
+        gridContainer: otherContainer, rootDocument: document, idPrefix: 'ht_other', eventManager: new EventManager({}),
       });
 
       try {
@@ -147,7 +152,9 @@ describe('EmptyDataStateUI', () => {
 
     it('should write none of it when `ariaTags` is off', () => {
       ui.destroy();
-      ui = new EmptyDataStateUI({ gridContainer, rootDocument: document, idPrefix: 'ht_test', ariaTags: false });
+      ui = new EmptyDataStateUI({
+        gridContainer, rootDocument: document, idPrefix: 'ht_test', ariaTags: false, eventManager: new EventManager({}),
+      });
       ui.updateContent({ title: 'Title', description: 'Description' });
 
       expect(inner().hasAttribute('role')).toBe(false);
@@ -169,6 +176,80 @@ describe('EmptyDataStateUI', () => {
       expect(element.querySelector('p').textContent).toBe('Description');
       expect(element.querySelector('button').textContent).toBe('Reset');
       expect(element.querySelectorAll('img').length).toBe(0);
+    });
+  });
+
+  describe('buttons', () => {
+    const message = callback => ({
+      title: 'Title',
+      buttons: [
+        { text: 'Reset', type: 'primary', callback },
+        { text: 'Cancel', type: 'not-a-type', callback() {} },
+      ],
+    });
+
+    it('should render them with the markup of the shared button control', () => {
+      ui.updateContent(message(() => {}));
+
+      // Attribute order is not observable, so the markup is compared as a tag, a set of attributes, and a text.
+      expect(Array.from(ui.getElement().querySelectorAll('.ht-empty-data-state__buttons > *'), button => ({
+        tag: button.tagName,
+        attributes: Object.fromEntries(Array.from(button.attributes, ({ name, value }) => [name, value])),
+        text: button.innerHTML,
+      }))).toEqual([
+        { tag: 'BUTTON', attributes: { type: 'button', class: 'ht-button ht-button--primary' }, text: 'Reset' },
+        { tag: 'BUTTON', attributes: { type: 'button', class: 'ht-button ht-button--secondary' }, text: 'Cancel' },
+      ]);
+    });
+
+    it('should run the button callback once per click', () => {
+      const callback = jasmine.createSpy('callback');
+
+      ui.updateContent(message(callback));
+      ui.getElement().querySelector('.ht-button--primary').click();
+
+      expect(callback).toHaveBeenCalledTimes(1);
+    });
+
+    it('should run the button callback with the button as `this`', () => {
+      let receiver = null;
+
+      ui.updateContent(message(function() {
+        receiver = this;
+      }));
+
+      const button = ui.getElement().querySelector('.ht-button--primary');
+
+      button.click();
+
+      expect(receiver).toBe(button);
+    });
+
+    it('should add its listeners through the owner\'s event manager and drop them on a re-render and on destroy', () => {
+      ui.updateContent(message(() => {}));
+
+      expect(owner.eventListeners.length).toBe(2);
+
+      ui.updateContent(message(() => {}));
+
+      expect(owner.eventListeners.length).toBe(2);
+
+      ui.updateContent({ title: 'No buttons' });
+
+      expect(owner.eventListeners.length).toBe(0);
+
+      ui.updateContent(message(() => {}));
+      ui.destroy();
+
+      expect(owner.eventListeners.length).toBe(0);
+    });
+
+    it('should render no buttons and keep no listeners while loading', () => {
+      ui.updateContent(message(() => {}));
+      ui.updateContent(message(() => {}), true);
+
+      expect(ui.getElement().querySelectorAll('.ht-empty-data-state__buttons > *').length).toBe(0);
+      expect(owner.eventListeners.length).toBe(0);
     });
   });
 });

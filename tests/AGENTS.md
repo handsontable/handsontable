@@ -715,6 +715,66 @@ text instead, `span.colHeader` matched with `getByText(label, { exact: true })`,
   containment with `<=` in one coordinate system, never a strict `<`, from
   editor, cell and holder read in one evaluation.
 
+## Menus, the filter panel and editor lists: read them through MenuPage, FilterPanelPage, ComboboxPage
+
+The context, column and sheets bar menus, the Filters panel and the `autocomplete`, `dropdown` and
+`handsontable` editor lists are nested grids today and will be rebuilt as semantic DOM. A new spec reads
+them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPage.ts`, never through
+`.ht_master td` selectors of its own, so the rebuild changes those three files and no spec.
+
+- Each takes a scope: where the surface renders (a `Page`, a `FrameLocator`, or the `uiContainer`
+  element as a `Locator`). `MenuPage(scope, kind)` covers `itemLabels()`, `item()`, `clickItem()`,
+  `hoverItem()`/`submenu()`, `itemState()`, `highlightedItem()` and `separatorCount()`;
+  `FilterPanelPage(scope)` the condition selects, the operator, the value list and OK/Cancel;
+  `ComboboxPage(scope)` the open editor list and its `input`.
+- They read the DOM only, and they press no key: keys stay with `page.keyboard` in the spec.
+- They expose no element of today's DOM except the text inputs (`ComboboxPage.input`,
+  `FilterPanelPage.conditionInput()`) and a menu `item()`. A spec asserts a state through the page
+  object (`expectValueChecked()`, `expectCondition()`, `expectConditionListClosed()`), never with
+  `toBeChecked()` or `toHaveText()` on a node it got from one.
+- An option's label is one thing in `ComboboxPage`: its cells joined with a tab, for `optionLabels()`,
+  `highlightedOption()` and `pickOption()`. `pickOption()` fails when no drawn option, or more than one,
+  has the label.
+- A menu root and the Filters panel are the visible container, so two grids in one scope work while only
+  one menu is open. The Filters condition lists are read by their order in the scope: give each grid
+  that uses Filters a scope of its own.
+- `e2e/ui-hosts.spec.ts` calls every method once in the `plain` host. A new method gets a call there.
+- `FilterPanelPage.valueLabels()` and `ComboboxPage.optionLabels()` return the drawn rows only: both
+  lists are virtualized.
+- An editor list renders inside the grid's root, so `ComboboxPage` takes the grid's scope even when the
+  menus render elsewhere.
+- The older helpers (`menuItems.ts`, `filtersMenuKeyboard.ts`) and the per-fixture page objects still
+  work; moving their specs is separate work.
+- The Jasmine suite has the same readers as globals: `handsontable/test/helpers/uiSurfaces.js`.
+
+## Running a spec across hosts: UiHostPage and UI_HOSTS
+
+`fixtures/pages/UiHostPage.ts` builds one grid in each host the grid supports, from
+`fixtures/demo/ui-host.html` (`?host=`) and `ui-host-trusted-types.html`, which share `ui-host.js`.
+Loop over `UI_HOSTS` with one `test.describe` per host (`e2e/ui-hosts.spec.ts`). `goto()` builds no grid;
+`buildGrid(settings)` does, with plain JSON settings, the test key and `data-testid` cells and headers.
+
+| Host | The grid | Menus render in (`popupScope`) |
+|---|---|---|
+| `plain` | the page | the page |
+| `shadow` | an open shadow root on `[data-testid=shadow-host]` | the page's body (the portal); the page loads the core CSS too |
+| `iframe` | a same-origin iframe, built with the parent's Handsontable, styles injected | the iframe |
+| `ui-container` | the same iframe, `contextMenu.uiContainer` and `dropdownMenu.uiContainer` set | `[data-testid=ui-container]` in the page |
+| `trusted-types` | the page, under `require-trusted-types-for 'script'` with no Handsontable policy | the page |
+
+- Read cells through `gridScope` (`cell()`, `header()`, `columnCells()`, `cellText()`) and popups through
+  `menu()`, `filterPanel()` and `combobox()`, which are bound to the right scope.
+- In the `trusted-types` host `goto()` first writes a string through `innerHTML` and fails unless the
+  page throws, then clears the violation it raised. A typo in the fixture's `<meta>` would otherwise turn
+  the host into a second `plain` one while `expectNoViolations()` stays green.
+- A spec that loops over the hosts declares `BUNDLES_TAG`: a shadow root, an iframe and Trusted Types
+  are load surfaces the minified bundle changes ("Declaring the legs").
+- In the `ui-container` host a pointer press on an item of a menu (the context menu, a Filters condition
+  list) highlights and runs nothing, while the keyboard works. `e2e/ui-hosts.spec.ts` parks the tests
+  that click a menu item there with a tracked `test.fixme`, and runs a keyboard test in every host.
+- `FilterPanelPage` throws when one condition's list is open and a step opens the other select: the open
+  list can cover that select (it does in the `iframe` host). Close it in the spec first (Escape).
+
 ## Popup placement fixtures
 
 `e2e/popup-placement.spec.ts` records where every popup opens today, and checks it against the record:
@@ -2343,8 +2403,8 @@ comparator, the reports and the baseline holds; this section says what differs. 
 - **It reads production, and writes nothing to it.** `WEBSITE_A11Y_BASE_URL` names another deploy (a plain https
   origin, or `http://localhost` for a local preview; `websiteBaseUrl()` refuses the rest). `guardSite()` in
   `a11y/website/website-site.ts` routes every request the context starts and closes every WebSocket it opens: every
-  other origin is aborted (consent, analytics, error reporting, the chat), the site's own reads go through, and every
-  write is aborted except the one a state makes,
+  other origin is aborted (consent, analytics, error reporting, the chat), the site's own reads go through (all but
+  the support call's calendar, below), and every write is aborted except the one a state makes,
   which the runner answers on the page: the lead form's HubSpot submit (`form-sent`) and the support call's booking
   (`booker-booked`). No form is sent and no call is booked. The scan asserts that exactly that write was answered
   (the guard's positive control) and records every aborted write (`refusedWrites`) and blocked host. A state that
@@ -2352,6 +2412,27 @@ comparator, the reports and the baseline holds; this section says what differs. 
   reading its fields (`fillForm()`: production's fields come from the live HubSpot schema and change). A route sees
   only a request's first hop, so a read the site redirects to another origin reaches it; a write never gets that
   far, and the configs block service workers, whose requests no route sees.
+- **The support call's open times are the runner's, never the host's.** The booking widget reads its open times
+  from the site's Worker (`GET /api/meetings/<key>`, a month per request), which passes on the host's HubSpot
+  calendar. That calendar is a person's diary, not the site: it holds no open time while the host is away, and the
+  widget then draws one sentence where the picker was. A state that picks a time would pass or fail with the diary,
+  and the page at rest would be measured as a picker one week and as that sentence the next. So `guardSite()`
+  answers every read of the calendar on the page with three days of open times from the day after the run
+  (`supportCallCalendar()` in `a11y/website/calendar.mjs`, the calendar the website's own browser tests answer
+  with), for every page and every check, the page at rest included. The answer is recorded apart from the writes
+  (`calendar` on the guard, `answeredReads` in a scan), since a state's write is proven by counting `answered`. The
+  scan assumes three things of the widget: it reads its times from that address, it draws them in a group named
+  "Time", and the first one opens the details form. `pickTime()` checks the first two within seconds and fails with
+  the reason; a wait for a time the page never draws would otherwise end as a bare test timeout, twice per test. It
+  counts the reads of the page's latest load only (`openWebsitePage()` marks where they start): the guard lives as
+  long as its context and its list only grows, so an earlier load's read would otherwise vouch for this one. A
+  change to any of the three on the website is a change to `calendar.mjs` and `pickTime()` here. The sentence of an
+  empty calendar and the widget's load error are states no page of the list holds, so the scan says nothing about
+  them. `a11y/website/website-guard.spec.ts`, in the scan's config and job, proves the answer, the booking kept
+  apart from it, and that check, on pages with no site behind them: a page route serves each document, and it runs
+  before the context's guard, so nothing there reaches a network. The root `test:tooling` job installs no package and
+  cannot load the guard, which imports Playwright, so a behavior test of the guard is a spec, never a `node --test`
+  file.
 - **A page is measured hydrated and still.** The site's islands hydrate when visible, so an observer that reports
   every island as visible is installed before the first script (`wakeVisibleIslands()`). `settleWebsite()` waits
   until no island is server markup, no request has been in flight for half a second (one request watch per page,

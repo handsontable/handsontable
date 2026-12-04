@@ -25,7 +25,7 @@ import { EDITOR_VALUE_REJECTED } from '../../i18n/constants';
 import { getValueGetterValue } from '../../utils/valueAccessors';
 import { collectSelectionFillChanges, selectionFillsOtherCells } from '../../selection/fillSelection';
 import { markEditorSaveChangeSets } from './editorSaveChangeSets';
-import { clearInvalidMark, markInvalid } from './invalidMark';
+import { clearRejection, markInvalid, recordRejectionAnnouncement } from './invalidMark';
 
 export const EDITOR_TYPE = 'base';
 
@@ -426,7 +426,7 @@ export class BaseEditor {
     // An editor some other path closed (a `close()` after its cell scrolled out of the viewport, say) still
     // carries the mark; the field is reused for the next cell, which must not open marked.
     if (!this.isOpened()) {
-      clearInvalidMark(this);
+      clearRejection(this);
     }
 
     this.state = this.isOpened() ? this.state : EDITOR_STATE.VIRGIN;
@@ -1229,7 +1229,7 @@ export class BaseEditor {
       this._fireCallbacks(false);
 
     } else {
-      clearInvalidMark(this);
+      clearRejection(this);
       this.close();
 
       this._opened = false;
@@ -1255,9 +1255,14 @@ export class BaseEditor {
    * element `getInvalidStateElement()` returns with `aria-invalid="true"` and announces the rejection
    * through the assertive live region. Each rejected confirm announces again. Writes and announces nothing
    * when the `ariaTags` option is `false`.
+   *
+   * A rejected confirm runs it. An editor that saves while it stays open, without a confirm (the multiselect
+   * editor saves each check), calls `_markRejected()` for a rejected save, and `_clearRejection()` for an
+   * accepted one. The announcement is kept until `clearRejection()` takes the rejection back, which cancels it
+   * while it is still pending.
    */
   #markRejected(): void {
-    clearInvalidMark(this);
+    clearRejection(this);
 
     if (!this.hot.getSettings().ariaTags) {
       return;
@@ -1267,9 +1272,44 @@ export class BaseEditor {
 
     const message = String(this.hot.getTranslatedPhrase(EDITOR_VALUE_REJECTED) ?? '');
 
-    if (message !== '') {
-      announce(message, 'assertive');
-    }
+    recordRejectionAnnouncement(this, message === '' ? null : announce(message, 'assertive'));
+  }
+
+  /**
+   * Marks the field and announces the rejection, as a rejected confirm does (`#markRejected()`), for an editor
+   * that saves without a confirm. The confirm path calls the private method, so a subclass that defines a method
+   * of this name does not take over the confirm's mark and announcement.
+   *
+   * @private
+   */
+  protected _markRejected(): void {
+    this.#markRejected();
+  }
+
+  /**
+   * Takes back the standing rejection, from a confirm or from `_markRejected()`: clears the `aria-invalid` mark
+   * and cancels the announcement if it is not made yet (`clearRejection()`). For an editor that saves without a
+   * confirm: an accepted save, or the editor closing without a confirm.
+   *
+   * @private
+   */
+  protected _clearRejection(): void {
+    clearRejection(this);
+  }
+
+  /**
+   * Tells whether a validation hook (`beforeValidate` or `postAfterValidate`) is for a value this editor saved
+   * into the cell it edits: the edited cell (`#isEditedCell()`), validated with the editor's source, and not an
+   * answer to a validator call made before the last `loadData()`.
+   *
+   * @private
+   * @param {number} row The visual row the hook names.
+   * @param {number|string} col The column property the hook names, or the visual column for an accessor.
+   * @param {string} [source] The validation source.
+   * @returns {boolean}
+   */
+  protected _isEditedCellValidation(row: number, col: number | string, source?: string): boolean {
+    return source === EDIT_SOURCE && this.#isEditedCell(row, col) && !this.hot._isAnsweringStaleValidation();
   }
 
   /**

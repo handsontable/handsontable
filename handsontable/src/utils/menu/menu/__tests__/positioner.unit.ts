@@ -259,4 +259,77 @@ describe('Positioner', () => {
       expect(leftAfterOpeningAt(new Positioner(true), 150)).toBe(0);
     });
   });
+
+  describe('reading the viewport after the menu is placed', () => {
+    const SCROLLBAR = 15;
+
+    /**
+     * Makes the viewport's client size depend on whether the menu has its top yet, as a page with
+     * space-taking scrollbars does: a menu that was just shown sits below the page's content and
+     * makes the document overflow, so both scrollbars are drawn until the menu's top is written.
+     */
+    function growScrollbarsUntilTheMenuIsPlaced() {
+      const isUnplaced = () => container.style.top === '';
+
+      Object.defineProperty(document.documentElement, 'clientWidth', {
+        get: () => VIEWPORT_WIDTH - (isUnplaced() ? SCROLLBAR : 0),
+        configurable: true,
+      });
+      Object.defineProperty(document.documentElement, 'clientHeight', {
+        get: () => VIEWPORT_HEIGHT - (isUnplaced() ? SCROLLBAR : 0),
+        configurable: true,
+      });
+      Object.defineProperty(window, 'innerHeight', { value: VIEWPORT_HEIGHT, configurable: true, writable: true });
+    }
+
+    it('should pick the inline side from the width the viewport has once the top is written', () => {
+      Object.defineProperty(container, 'offsetWidth', { value: 200, configurable: true });
+      Object.defineProperty(container, 'offsetHeight', { value: 100, configurable: true });
+      growScrollbarsUntilTheMenuIsPlaced();
+
+      // 110 + 200 fits the 320px viewport, and does not fit the 305px one the scrollbar leaves.
+      new Positioner(true).setElement(container).updatePosition({ top: 100, left: 110 });
+
+      expect(Number.parseFloat(container.style.left)).toBe(110);
+    });
+
+    it('should clamp to the edges the viewport has once the top is written', () => {
+      Object.defineProperty(container, 'offsetWidth', { value: 200, configurable: true });
+      Object.defineProperty(container, 'offsetHeight', { value: 372, configurable: true });
+      growScrollbarsUntilTheMenuIsPlaced();
+
+      // The menu fits on no side of the point, so both clamps decide where it lands.
+      new Positioner(true).setElement(container).updatePosition({ top: 123, left: 150 });
+
+      expect(Number.parseFloat(container.style.top)).toBe(VIEWPORT_HEIGHT - 372);
+      expect(Number.parseFloat(container.style.left)).toBe(0);
+    });
+
+    it('should clamp a vertically kept menu to the height the viewport has once the top is written', () => {
+      Object.defineProperty(container, 'offsetWidth', { value: 200, configurable: true });
+      Object.defineProperty(container, 'offsetHeight', { value: 200, configurable: true });
+      growScrollbarsUntilTheMenuIsPlaced();
+
+      new Positioner(false, true).setElement(container).updatePosition({ top: 350, left: 10 });
+
+      expect(Number.parseFloat(container.style.top)).toBe(VIEWPORT_HEIGHT - 200);
+    });
+
+    it('should keep the scroll offset of the placement for a side set afterwards', () => {
+      Object.defineProperty(container, 'offsetWidth', { value: 200, configurable: true });
+      Object.defineProperty(container, 'offsetHeight', { value: 100, configurable: true });
+      Object.defineProperty(document.documentElement, 'clientWidth', { value: VIEWPORT_WIDTH, configurable: true });
+      Object.defineProperty(document.documentElement, 'clientHeight', { value: VIEWPORT_HEIGHT, configurable: true });
+      Object.defineProperty(window, 'scrollY', { value: 1000, configurable: true, writable: true });
+
+      const positioner = new Positioner(true).setElement(container);
+
+      positioner.updatePosition({ top: 100, left: 10 });
+      // The window scrolls on; the point was read at 1000.
+      Object.defineProperty(window, 'scrollY', { value: 1400, configurable: true, writable: true });
+      positioner.setPositionBelowCursor();
+
+      expect(Number.parseFloat(container.style.top)).toBe(1000 + 100 + 1);
+    });
+  });
 });

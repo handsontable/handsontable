@@ -197,6 +197,7 @@ describe('MyPlugin', () => {
 - `it()` callbacks must be `async` in `*.spec.js` (ESLint enforced)
 - All HOT API calls must be `await`-ed (ESLint enforced)
 - No imports needed for test helpers -- they are global
+- Read menus, the Filters panel and editor lists through `test/helpers/uiSurfaces.js` (`getMenuItemLabels`, `getMenuItemByLabel`, `getMenuItemState`, `getSubMenuRoot`, `getFilterValueLabels`, `getFilterConditionLabels`, `getComboboxOptionLabels`, `getComboboxHighlightedOption`), not through `.ht_master td` selectors. A reader returns `null` when its surface is not open; `getMenuItemByLabel()` and `getMenuItemState()` return `undefined` when the open menu has no such item. `getSubMenuRoot(label, kind)` takes `'context'` or `'dropdown'`. The module only reads. To pick an item, keep using the menu helpers in `test/helpers/common.js` (`selectContextMenuOption`, `openContextSubmenuOption`, `selectDropdownMenuOption`) or simulate events on `getMenuItemByLabel()`. Those click helpers and the Filters spec helpers (`byValueBoxRootElement` and others) still read the nested grid, so a rebuild of these surfaces changes them too. A new helper module under `test/helpers/` must also be listed in `ALLOWED_E2E_MODULES` (`.config/test-e2e.js`).
 
 **Unit Test Structure (Jest):**
 ```javascript

@@ -162,6 +162,8 @@ When a keystroke in the search input changes the list, a screen reader announces
 
 Each selection (or deselection) immediately updates the underlying cell data.
 
+With a [validator](@/guides/cell-functions/cell-validator/cell-validator.md) and [`allowInvalid: false`](@/api/options.md#allowinvalid), the cell doesn't store a selection the validator rejects. The item stays selected in the list. With [`ariaTags`](@/api/options.md#ariatags) set to `true` (default), a screen reader announces the rejection, and the search input, when shown, gets `aria-invalid="true"`. <kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, and a click outside the list validate the selection again and keep the list open while the validator rejects it. Change the selection until the validator accepts it, or press <kbd>**Escape**</kbd> to close the list. The cell keeps the last selection the validator accepted, and its chips show that selection, with no sign of the rejection.
+
 For the full list of default keyboard shortcuts, see [keyboard shortcuts](@/guides/navigation/keyboard-shortcuts/keyboard-shortcuts.md#multiselect-editor-keyboard-shortcuts).
 
 ## Other options
