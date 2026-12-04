@@ -18,6 +18,9 @@ import { getDeepActiveElement, getParentWindow } from '../helpers/dom/element';
  * @param {function(Event)} hooks.onClickCapture A callback function for click events, run in the capture phase
  * on the window, before the clicked element's own handlers.
  * @param {function(Event)} hooks.onTabKeyDown A callback function for tab key down events.
+ * @param {function(Event)} hooks.onTabKeyDownCapture A callback function for tab key down events, run in the
+ * capture phase on the window, before the page's own handlers and before the browser moves the focus.
+ * @param {function(Event)} hooks.onWindowBlur A callback function for the owner window losing the focus.
  * @returns {{mount: function(), unmount: function()}}
  */
 export function useEventListener(ownerWindow: Window, hooks: {
@@ -25,6 +28,8 @@ export function useEventListener(ownerWindow: Window, hooks: {
   onClick?: (event: Event) => void;
   onClickCapture?: (event: Event) => void;
   onTabKeyDown?: (event: Event) => void;
+  onTabKeyDownCapture?: (event: Event) => void;
+  onWindowBlur?: (event: Event) => void;
 } = {}) {
   let mouseDown = false;
   /**
@@ -67,6 +72,10 @@ export function useEventListener(ownerWindow: Window, hooks: {
    */
   function handleKeyDownCapture(event: KeyboardEvent) {
     isTabKeyDown = event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey;
+
+    if (event.key === 'Tab') {
+      hooks.onTabKeyDownCapture?.(event);
+    }
   }
 
   /**
@@ -89,6 +98,7 @@ export function useEventListener(ownerWindow: Window, hooks: {
     isTabKeyDown = false;
     wasWindowBlurred = true;
     focusedAtWindowBlur = getDeepActiveElement(ownerWindow.document);
+    hooks.onWindowBlur?.(event);
   }
 
   /**

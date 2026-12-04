@@ -367,6 +367,19 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
     }
 
     activeScope.activate(focusSource);
+    disarmEntriesOfEnteredScope(scope);
+  }
+
+  /**
+   * Takes the Tab entries of a scope out of the Tab order when its activation left the focus inside it,
+   * so the grid's root element is not focusable while the focus is in the grid.
+   *
+   * @param {object} scope The scope that was activated.
+   */
+  function disarmEntriesOfEnteredScope(scope: ReturnType<typeof createFocusScope>): void {
+    if (activeScope === scope && scopeContains(scope, getDeepActiveElement(hotInstance.rootDocument))) {
+      scope.deactivateFocusCatchers();
+    }
   }
 
   /**
@@ -439,8 +452,12 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
   /**
    * Updates the focus scopes state by enabling or disabling them or their focus catchers to make sure
    * that the next native focus move won't be disturbed.
+   *
+   * @param {boolean} [isTabEntryExpected=false] Whether a Tab entry is expected now: a Tab key is down, or
+   * the window lost the focus. The grid's root element, as the Tab entry from above, arms only then, and
+   * never in the focus move that takes the focus out of the grid.
    */
-  function updateScopesFocusVisibilityState(): void {
+  function updateScopesFocusVisibilityState(isTabEntryExpected: boolean = false): void {
     const scopes = SCOPES.getValues() as ReturnType<typeof createFocusScope>[];
     const focusedElement = getDeepActiveElement(hotInstance.rootDocument);
     // The menu of THIS instance only: its menus render into its own portal, and another grid's menu says
@@ -474,11 +491,11 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
         if (scopeContains(scope, focusedElement)) {
           scope.deactivateFocusCatchers();
         } else {
-          scope.activateFocusCatchers();
+          scope.activateFocusCatchers(isTabEntryExpected);
         }
 
       } else if (scope.runOnlyIf()) {
-        scope.activateFocusCatchers();
+        scope.activateFocusCatchers(isTabEntryExpected);
 
       } else {
         scope.deactivateFocusCatchers();
@@ -647,11 +664,17 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
       onTabKeyDown: () => {
         updateScopesFocusVisibilityState();
       },
+      onTabKeyDownCapture: () => {
+        updateScopesFocusVisibilityState(true);
+      },
+      onWindowBlur: () => {
+        updateScopesFocusVisibilityState(true);
+      },
     }
   );
 
   eventListener.mount();
-  catcherRefreshers.set(hotInstance, updateScopesFocusVisibilityState);
+  catcherRefreshers.set(hotInstance, () => updateScopesFocusVisibilityState());
 
   return {
     getActiveScopeId,

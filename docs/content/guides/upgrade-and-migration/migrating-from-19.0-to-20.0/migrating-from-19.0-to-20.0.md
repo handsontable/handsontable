@@ -217,28 +217,32 @@ the data rows. The value updates when the grid renders. `aria-colcount` and `ari
 
 The grid has a tab stop above its rows and one below them. In 19.0, both were `.htFocusCatcher` elements, and the one
 above the rows was an empty focusable element that assistive technology met before the grid. In 20.0, the grid's root
-element is the tab stop above the rows. While the focus is outside the grid, the root element has `tabindex="0"` and
-`data-ht-focus-source="tab_from_above"`, and the top `.htFocusCatcher` has no `tabindex`. While the focus is inside
-the grid, the root element has `tabindex="-1"` and no `data-ht-focus-source`. A <kbd>**Tab**</kbd> key press that
-brings the focus to the grid selects a cell, as in 19.0.
+element is the tab stop above the rows, and the top `.htFocusCatcher` has no `tabindex`. The root element has
+`tabindex="0"` and `data-ht-focus-source="tab_from_above"` in three cases: when the grid is created with the focus
+outside it, from a <kbd>**Tab**</kbd> or <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> key down outside the grid, and from
+the moment the browser window loses the focus while the focus is outside the grid. While the focus is inside the
+grid, and after the focus leaves the grid until one of those events, the root element has no `tabindex` and no
+`data-ht-focus-source`. A <kbd>**Tab**</kbd> key press that brings the focus to the grid selects a cell, as in 19.0.
 
 **Affects:** Code and tests that:
 
 - Select `.htFocusCatcher[tabindex="0"]` and expect two matches, or take the first match as the tab stop above the
   rows. The selector now matches only the bottom focus catcher.
 - Call `focus()` on the top focus catcher to move into the grid.
-- Expect the grid's root element to have no `tabindex`.
+- Expect the grid's root element to never have a `tabindex`.
 
 **Do:**
 
-1. To find the tab stop above the rows, select it by its focus source.
+1. To find the tab stop above the rows, use the grid's root element. It matches
+   `[data-ht-focus-source="tab_from_above"][tabindex="0"]` only while it is in the tab order.
 
    ```js
    // Before
    const topStop = document.querySelector('.htFocusCatcher[tabindex="0"]');
 
    // After
-   const topStop = document.querySelector('[data-ht-focus-source="tab_from_above"][tabindex="0"]');
+   const topStop = hot.rootElement;
+   const isInTabOrder = topStop.matches('[data-ht-focus-source="tab_from_above"][tabindex="0"]');
    ```
 
 2. To select a cell from your code, call [`selectCell()`](@/api/core.md#selectcell). Do not focus the tab stop.

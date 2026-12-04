@@ -98,10 +98,10 @@ The following table provides more details about these two scenarios:
 
 ### Move the focus into the grid
 
-The grid's root element is the tab stop above the rows. While the focus is outside the grid, the root element has `tabindex="0"`. While the focus is inside the grid, it has `tabindex="-1"`.
+The grid's root element is the tab stop above the rows. It has `tabindex="0"` when the grid is created with the focus outside it, from a <kbd>**Tab**</kbd> or <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> key down outside the grid, and from the moment the browser window loses the focus while the focus is outside the grid. While the focus is inside the grid, and after the focus leaves the grid until one of those events, it has no `tabindex`.
 
 - A <kbd>**Tab**</kbd> key press that brings the focus to the grid selects a cell.
-- A focus that arrives another way stays on the root element and selects no cell. Assistive technology can move the focus this way, and so can a script that calls `focus()` on the root element. The root element shows a focus ring while it holds the focus. Press <kbd>**Tab**</kbd>, <kbd>**Enter**</kbd>, or an arrow key to select a cell. Press <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> to leave the grid.
+- A focus that arrives another way stays on the root element and selects no cell. Assistive technology can move the focus this way, and so can a script that calls `focus()` on the root element, while the root element has `tabindex="0"`. The root element shows a focus ring while it holds the focus. Press <kbd>**Tab**</kbd>, <kbd>**Enter**</kbd>, or an arrow key to select a cell. Press <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> to leave the grid.
 
 ## Navigation shortcuts
 

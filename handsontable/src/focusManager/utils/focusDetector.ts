@@ -1,21 +1,23 @@
 import type { HotInstance } from '../../core/types';
-import { isHTMLElement } from '../../helpers/dom/element';
+import { getDeepActiveElement, getShadowHostChain, isHTMLElement } from '../../helpers/dom/element';
 import { FOCUS_SOURCES } from '../constants';
 
 /**
  * @typedef {object} FocusDetector
- * @property {function(): void} activate Activates the focus detector.
+ * @property {function(boolean): void} activate Activates the focus detector. The argument says whether a
+ * Tab entry is expected now (a Tab key is down outside the scope, or the window lost the focus).
  * @property {function(): void} deactivate Deactivates the focus detector.
  * @property {function(): void} destroy Destroys the focus detector.
  */
 /**
  * @typedef {object} TabEntry
- * @property {function(): void} arm Makes the entry a Tab stop.
+ * @property {function(boolean): void} arm Makes the entry a Tab stop. The argument says whether a Tab entry
+ * is expected now; an entry that arms only then stays as it is otherwise.
  * @property {function(): void} disarm Takes the entry out of the Tab order.
  * @property {function(): void} destroy Gives back what the entry changed on an element that stays.
  */
 type TabEntry = {
-  arm: () => void;
+  arm: (isTabEntryExpected: boolean) => void;
   disarm: () => void;
   destroy: () => void;
 };
@@ -29,7 +31,8 @@ type TabEntry = {
  * When the top catcher sits right before the grid's root element, the root element takes the Tab entry
  * from above instead, and the top catcher is never focusable. Chromium exposes every focusable element to
  * assistive technology, so an armed catcher in front of the grid was read as an empty item ("blank" in
- * NVDA's browse mode) where the table should be.
+ * NVDA's browse mode) where the table should be. The root arms later than a catcher does, see
+ * `createRootEntry()`.
  *
  * @param {Handsontable} hot The Handsontable instance.
  * @param {HTMLElement} wrapperElement The wrapper element to install the focus detector into.
@@ -44,17 +47,21 @@ export function installFocusDetector(hot: HotInstance, wrapperElement: HTMLEleme
 
   const rootElement = hot.rootElement;
   const topEntry = isHTMLElement(rootElement) && inputTrapTop.nextElementSibling === rootElement ?
-    createRootEntry(rootElement) :
+    createRootEntry(hot, rootElement, wrapperElement) :
     createCatcherEntry(inputTrapTop);
   const bottomEntry = createCatcherEntry(inputTrapBottom);
 
   return {
     /**
-     * Activates the detector by making both entries Tab stops.
+     * Activates the detector by making both entries Tab stops. The grid's root element, as the entry from
+     * above, becomes one only when a Tab entry is expected now.
+     *
+     * @param {boolean} [isTabEntryExpected=false] Whether a Tab key is down outside the scope, or the
+     * window lost the focus.
      */
-    activate() {
-      topEntry.arm();
-      bottomEntry.arm();
+    activate(isTabEntryExpected: boolean = false) {
+      topEntry.arm(isTabEntryExpected);
+      bottomEntry.arm(isTabEntryExpected);
     },
     /**
      * Deactivates the detector by taking both entries out of the Tab order.
@@ -97,53 +104,90 @@ function createCatcherEntry(catcher: HTMLElement): TabEntry {
 /**
  * Creates the Tab entry from above that is the grid's root element. Armed, the root is a Tab stop
  * (`tabindex="0"`) that names its focus source (`data-ht-focus-source="tab_from_above"`), so the scope
- * manager reads it the way it reads a catcher. Disarmed, the root is out of the Tab order
- * (`tabindex="-1"`, or the `tabindex` it had before) and loses the focus source, so a click or a
- * programmatic focus is never a Tab entry, and Shift+Tab from a cell skips it.
+ * manager reads it the way it reads a catcher. Disarmed, the root gets back the `tabindex` it had before
+ * (none by default) and loses the focus source, so a click or a programmatic focus is never a Tab entry,
+ * and Shift+Tab from a cell skips it. A root that holds the focus while it is disarmed keeps
+ * `tabindex="-1"`, because removing the attribute from the focused element would drop the focus.
  *
- * The root carries a `tabindex` from the install to the destroy, and only its value changes. The entry
- * arms and disarms in the same task as the focus crosses the edge of the grid, and the root is the
- * `treegrid` itself: adding or removing the attribute there changes the focusable state of the grid's
- * node in the accessibility tree at the moment a screen reader follows the focus, which a change
- * between `0` and `-1` does not.
+ * The root is the `treegrid` itself, and a focusable `treegrid` at the moment the focus leaves the grid
+ * stops VoiceOver with Chromium from following the focus to the control after the grid. So the root does
+ * not arm when the focus leaves the grid. It arms only when a Tab entry is expected: at the install with
+ * the focus outside the grid, on a Tab key down outside the grid, and when the window loses the focus
+ * with the focus outside the grid. The browser picks the target of a Tab key press after the `keydown`
+ * listeners ran, so a root armed in that `keydown` takes that same key press.
  *
+ * @param {Handsontable} hot The Handsontable instance.
  * @param {HTMLElement} rootElement The grid's root element.
+ * @param {HTMLElement} wrapperElement The scope's container, which holds the root.
  * @returns {TabEntry}
  */
-function createRootEntry(rootElement: HTMLElement): TabEntry {
+function createRootEntry(hot: HotInstance, rootElement: HTMLElement, wrapperElement: HTMLElement): TabEntry {
   const initialTabIndex = rootElement.getAttribute('tabindex');
-  const disarmedTabIndex = initialTabIndex ?? '-1';
 
   /**
-   * Writes the root's `tabindex`, unless the root has that value already.
+   * Writes the root's `tabindex` attribute, or removes it for `null`, unless the root has that state already.
    *
-   * @param {string} value The `tabindex` value.
+   * @param {string|null} value The `tabindex` value.
    */
-  const setTabIndex = (value: string) => {
-    if (rootElement.getAttribute('tabindex') !== value) {
+  const setTabIndex = (value: string | null) => {
+    if (rootElement.getAttribute('tabindex') === value) {
+      return;
+    }
+
+    if (value === null) {
+      rootElement.removeAttribute('tabindex');
+    } else {
       rootElement.setAttribute('tabindex', value);
     }
   };
 
-  setTabIndex(disarmedTabIndex);
+  /**
+   * Makes the root the Tab stop that names its focus source.
+   */
+  const arm = () => {
+    setTabIndex('0');
+
+    if (rootElement.dataset.htFocusSource !== FOCUS_SOURCES.TAB_FROM_ABOVE) {
+      rootElement.dataset.htFocusSource = FOCUS_SOURCES.TAB_FROM_ABOVE;
+    }
+  };
+
+  /**
+   * Takes the root out of the Tab order.
+   */
+  const disarm = () => {
+    delete rootElement.dataset.htFocusSource;
+
+    if (initialTabIndex === null && getDeepActiveElement(hot.rootDocument) === rootElement) {
+      setTabIndex('-1');
+    } else {
+      setTabIndex(initialTabIndex);
+    }
+  };
+
+  const focusedElement = getDeepActiveElement(hot.rootDocument);
+  const isFocusInside = isHTMLElement(focusedElement) && (
+    wrapperElement.contains(focusedElement) ||
+    getShadowHostChain(focusedElement).some((host: HTMLElement) => wrapperElement.contains(host))
+  );
+
+  if (!isFocusInside) {
+    arm();
+  }
 
   return {
-    arm: () => {
-      setTabIndex('0');
-      rootElement.dataset.htFocusSource = FOCUS_SOURCES.TAB_FROM_ABOVE;
+    arm: (isTabEntryExpected: boolean) => {
+      if (isTabEntryExpected) {
+        arm();
+
+      } else if (rootElement.dataset.htFocusSource !== FOCUS_SOURCES.TAB_FROM_ABOVE) {
+        disarm();
+      }
     },
-    disarm: () => {
-      delete rootElement.dataset.htFocusSource;
-      setTabIndex(disarmedTabIndex);
-    },
+    disarm,
     destroy: () => {
       delete rootElement.dataset.htFocusSource;
-
-      if (initialTabIndex === null) {
-        rootElement.removeAttribute('tabindex');
-      } else {
-        rootElement.setAttribute('tabindex', initialTabIndex);
-      }
+      setTabIndex(initialTabIndex);
     },
   };
 }

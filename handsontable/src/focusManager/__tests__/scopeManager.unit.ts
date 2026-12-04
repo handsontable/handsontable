@@ -380,6 +380,7 @@ describe('FocusScopeManager with the grid root as the Tab entry from above', () 
   let container: HTMLElement;
   let portal: HTMLElement;
   let root: HTMLElement;
+  let hot: HotInstance;
   let onActivate: jest.Mock;
 
   const topCatcher = () => container.firstElementChild as HTMLElement;
@@ -418,6 +419,7 @@ describe('FocusScopeManager with the grid root as the Tab entry from above', () 
     container = made.container;
     portal = made.portal;
     root = made.root;
+    hot = made.hot;
     onActivate = jest.fn();
     container.appendChild(root);
     manager.registerScope('grid', container, { onActivate });
@@ -428,26 +430,140 @@ describe('FocusScopeManager with the grid root as the Tab entry from above', () 
     document.body.replaceChildren();
   });
 
-  it('should arm the root, not the top catcher, while the focus is outside the grid', () => {
-    manager.activateScope('grid');
+  it('should arm the root, not the top catcher, when the scope is registered with the focus outside the ' +
+    'grid', () => {
+    expect(topCatcher().hasAttribute('tabindex')).toBe(false);
+    expect(root.getAttribute('tabindex')).toBe('0');
+    expect(root.dataset.htFocusSource).toBe('tab_from_above');
+  });
+
+  it('should take the root out of the Tab order when the focus enters the grid', () => {
+    focusCell();
+
+    expect(manager.getActiveScopeId()).toBe('grid');
+    expect(root.hasAttribute('tabindex')).toBe(false);
+    expect(root.hasAttribute('data-ht-focus-source')).toBe(false);
+    expect(bottomCatcher().tabIndex).toBe(-1);
+  });
+
+  it('should leave the root out of the Tab order when the focus leaves the grid', () => {
+    focusCell();
     focusOutside();
+
+    expect(manager.getActiveScopeId()).toBe(null);
+    expect(topCatcher().hasAttribute('tabindex')).toBe(false);
+    expect(root.hasAttribute('tabindex')).toBe(false);
+    expect(root.hasAttribute('data-ht-focus-source')).toBe(false);
+    expect(bottomCatcher().tabIndex).toBe(0);
+  });
+
+  it('should leave the root out of the Tab order when the focus moves between two controls outside the ' +
+    'grid', () => {
+    focusCell();
+    focusOutside();
+    focusOutside();
+
+    expect(root.hasAttribute('tabindex')).toBe(false);
+    expect(root.hasAttribute('data-ht-focus-source')).toBe(false);
+  });
+
+  it('should leave the root out of the Tab order when the scope is deactivated or the catchers are ' +
+    'refreshed with the focus outside the grid', () => {
+    focusCell();
+    focusOutside();
+    manager.activateScope('grid');
     manager.deactivateScope('grid');
+    refreshFocusCatchers(hot);
+
+    expect(root.hasAttribute('tabindex')).toBe(false);
+    expect(root.hasAttribute('data-ht-focus-source')).toBe(false);
+  });
+
+  it.each([
+    ['Tab', {}],
+    ['Shift+Tab', { shiftKey: true }],
+  ])('should arm the root on the next %s key down with the focus outside the grid', (name, modifiers) => {
+    focusCell();
+    focusOutside();
+
+    pressKey('Tab', modifiers);
 
     expect(topCatcher().hasAttribute('tabindex')).toBe(false);
     expect(root.getAttribute('tabindex')).toBe('0');
     expect(root.dataset.htFocusSource).toBe('tab_from_above');
-    expect(bottomCatcher().tabIndex).toBe(0);
   });
 
-  it('should take the root out of the Tab order when Tab is pressed with the focus inside the grid', () => {
-    manager.activateScope('grid');
-    focusOutside();
-    manager.deactivateScope('grid');
+  it('should arm the root in the capture phase of the Tab key down, before a listener of the page', () => {
+    const outside = focusOutside();
+    const seen: (string | null)[] = [];
+
     focusCell();
-    document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
+    outside.focus();
+    outside.addEventListener('keydown', () => seen.push(root.getAttribute('tabindex')));
+    outside.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+
+    expect(seen).toEqual(['0']);
+  });
+
+  it('should not arm the root on a key down of another key with the focus outside the grid', () => {
+    focusCell();
+    focusOutside();
+
+    pressKey('ArrowDown');
+    pressKey('Enter');
+
+    expect(root.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('should arm the root when the window loses the focus with the focus outside the grid', () => {
+    focusCell();
+    focusOutside();
+
+    window.dispatchEvent(new FocusEvent('blur'));
+
+    expect(root.getAttribute('tabindex')).toBe('0');
+    expect(root.dataset.htFocusSource).toBe('tab_from_above');
+  });
+
+  it('should not arm the root when the window loses the focus with the focus inside the grid', () => {
+    focusCell();
+
+    window.dispatchEvent(new FocusEvent('blur'));
+
+    expect(root.hasAttribute('tabindex')).toBe(false);
+    expect(root.hasAttribute('data-ht-focus-source')).toBe(false);
+  });
+
+  it('should not move the focus to a root that is out of the Tab order when a script focuses it', () => {
+    focusCell();
+
+    const outside = focusOutside();
+
+    onActivate.mockClear();
+    root.focus();
+
+    expect(document.activeElement).toBe(outside);
+    expect(onActivate).not.toHaveBeenCalled();
+  });
+
+  it('should select the entry cell when Tab moves the focus to the root it armed in the same key press', () => {
+    focusCell();
+    focusOutside();
+    onActivate.mockClear();
+
+    pressKey('Tab');
+    root.focus();
+
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onActivate).toHaveBeenCalledWith('tab_from_above');
+  });
+
+  it('should keep the root out of the Tab order when Tab is pressed with the focus inside the grid', () => {
+    focusCell();
+    pressKey('Tab', { shiftKey: true });
 
     expect(topCatcher().hasAttribute('tabindex')).toBe(false);
-    expect(root.getAttribute('tabindex')).toBe('-1');
+    expect(root.hasAttribute('tabindex')).toBe(false);
     expect(root.hasAttribute('data-ht-focus-source')).toBe(false);
     expect(bottomCatcher().tabIndex).toBe(-1);
   });
@@ -636,7 +752,7 @@ describe('FocusScopeManager with the grid root as the Tab entry from above', () 
     item.focus();
     manager.deactivateScope('grid');
 
-    expect(root.getAttribute('tabindex')).toBe('-1');
+    expect(root.hasAttribute('tabindex')).toBe(false);
     expect(root.hasAttribute('data-ht-focus-source')).toBe(false);
     expect(topCatcher().hasAttribute('tabindex')).toBe(false);
   });

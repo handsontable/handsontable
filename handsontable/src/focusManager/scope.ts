@@ -15,7 +15,7 @@ import { SCOPE_TYPES, FOCUS_SOURCES, DEFAULT_SHORTCUTS_CONTEXT } from './constan
  * @property {function(): boolean} contains Whether the target element is within the scope.
  * @property {function(): void} activate Activates the scope.
  * @property {function(): void} deactivate Deactivates the scope.
- * @property {function(): void} activateFocusCatchers Activates the focus catchers.
+ * @property {function(boolean): void} activateFocusCatchers Activates the focus catchers.
  * @property {function(): void} deactivateFocusCatchers Deactivates the focus catchers.
  * @property {function(): void} enable Enables the scope.
  * @property {function(): void} disable Disables the scope.
@@ -101,9 +101,12 @@ export function createFocusScope(
 
   /**
    * Enables the focus catchers.
+   *
+   * @param {boolean} [isTabEntryExpected=false] Whether a Tab entry is expected now. The grid's root
+   * element, as the Tab entry from above, arms only then.
    */
-  const activateFocusCatchers = () => {
-    focusCatchers?.activate();
+  const activateFocusCatchers = (isTabEntryExpected: boolean = false) => {
+    focusCatchers?.activate(isTabEntryExpected);
   };
 
   /**

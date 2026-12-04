@@ -126,6 +126,26 @@ export class TabMovesVerticalPage {
   }
 
   /**
+   * Tells the page that its window lost the focus, as a move to the browser UI or to another window does.
+   */
+  async loseWindowFocus(): Promise<void> {
+    await this.page.evaluate(() => {
+      window.dispatchEvent(new FocusEvent('blur'));
+    });
+  }
+
+  /**
+   * Tells the page that its window lost the focus and got it back: the browser then gives the focus
+   * back to the element that held it.
+   */
+  async loseWindowFocusAndReturn(): Promise<void> {
+    await this.page.evaluate(() => {
+      window.dispatchEvent(new FocusEvent('blur'));
+      document.activeElement?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    });
+  }
+
+  /**
    * The number of rows the grid has.
    *
    * @returns {Promise<number>}

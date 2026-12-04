@@ -55,8 +55,10 @@ function isFocusable(node: AXNode): boolean {
  * The Tab entry into the grid from the control before it is the grid's `treegrid` root, not the hidden
  * focus catcher in front of it. Chromium exposes every focusable element to assistive technology, so the
  * armed catcher was an empty item where the table should be, and NVDA's browse mode read it as "blank".
- * The catcher stays in the DOM, but it is never focusable; the root is a Tab stop only while the focus is
- * outside the grid, and it hands the focus on to a cell right away.
+ * The catcher stays in the DOM, but it is never focusable. The root hands the focus on to a cell right
+ * away. It is not a Tab stop while the focus is in the grid, and not right after the focus left the grid:
+ * a focusable treegrid at that moment stops VoiceOver with Chromium from following the focus. It becomes
+ * one on the next Tab key down outside the grid, and when the window loses the focus.
  */
 test.describe('Tab entry into the grid from above', { tag: CROSS_BROWSER_TAG }, () => {
   let grid: TabMovesVerticalPage;
@@ -110,7 +112,7 @@ test.describe('Tab entry into the grid from above', { tag: CROSS_BROWSER_TAG }, 
     await expect.poll(() => grid.selected()).toBeUndefined();
   });
 
-  test('the root is a Tab stop only while the focus is outside the grid', async() => {
+  test('the root is a Tab stop when the grid is built, and not while the focus is in the grid', async() => {
     await grid.goto({});
     await grid.beforeInput.focus();
 
@@ -119,41 +121,163 @@ test.describe('Tab entry into the grid from above', { tag: CROSS_BROWSER_TAG }, 
 
     await grid.press('Tab');
     await expect(grid.cell(0, 0)).toBeFocused();
-    await grid.press('ArrowRight');
-    await expect.poll(() => grid.selected()).toEqual([[0, 1, 0, 1]]);
-    await grid.press('Tab');
 
-    await expect(root()).toHaveAttribute('tabindex', '-1');
+    await expect(root()).not.toHaveAttribute('tabindex');
     await expect(root()).not.toHaveAttribute('data-ht-focus-source');
   });
 
-  test('the root keeps its tabindex attribute while Tab takes the focus into the grid and out of it', async() => {
+  test('the root has no tabindex right after Tab leaves the grid for the control after it', async() => {
     await grid.goto({});
-    await grid.beforeInput.focus();
-
-    const presence = await root().evaluateHandle((element) => {
-      const record = [element.hasAttribute('tabindex')];
-
-      new MutationObserver(() => record.push(element.hasAttribute('tabindex')))
-        .observe(element, { attributes: true, attributeFilter: ['tabindex'] });
-
-      return record;
-    });
-
-    await grid.press('Tab');
-    await expect(grid.cell(0, 0)).toBeFocused();
-    await grid.press('Shift+Tab');
-    await expect(grid.beforeInput).toBeFocused();
-    await grid.press('Tab');
-    await expect(grid.cell(0, 0)).toBeFocused();
     await grid.selectCell(LAST_ROW, LAST_COLUMN);
     await expect(grid.cell(LAST_ROW, LAST_COLUMN)).toBeFocused();
     await grid.press('Tab');
     await expect(grid.afterInput).toBeFocused();
 
-    await expect(root()).toHaveAttribute('tabindex', '0');
-    expect((await presence.jsonValue()).filter(present => !present)).toEqual([]);
+    await expect(root()).not.toHaveAttribute('tabindex');
+    await expect(root()).not.toHaveAttribute('data-ht-focus-source');
+
+    const rootTakesScriptFocus = await root().evaluate((element: HTMLElement) => {
+      element.focus();
+
+      return document.activeElement === element;
+    });
+
+    expect(rootTakesScriptFocus).toBe(false);
+    await expect(grid.afterInput).toBeFocused();
   });
+
+  test('the next Tab key down outside the grid makes the root a Tab stop before the focus moves', async() => {
+    await grid.goto({});
+    await grid.cell(2, 1).click();
+    await expect.poll(() => grid.selected()).toEqual([[2, 1, 2, 1]]);
+    await grid.beforeInput.click();
+    await expect(grid.beforeInput).toBeFocused();
+
+    await expect(root()).not.toHaveAttribute('tabindex');
+
+    const seenAtKeyDown = await grid.beforeInput.evaluateHandle((input) => {
+      const seen: (string | null)[] = [];
+      const treegrid = document.querySelector('[role="treegrid"]');
+
+      input.addEventListener('keydown', () => seen.push(treegrid?.getAttribute('tabindex') ?? null));
+
+      return seen;
+    });
+
+    await grid.press('Tab');
+
+    await expect(grid.cell(2, 1)).toBeFocused();
+    await expect.poll(() => grid.selected()).toEqual([[2, 1, 2, 1]]);
+    expect(await seenAtKeyDown.jsonValue()).toEqual(['0']);
+    await expect(root()).not.toHaveAttribute('tabindex');
+  });
+
+  test('Shift+Tab from the control after the grid enters at the last cell after Tab left the grid', async() => {
+    await grid.goto({});
+    await grid.selectCell(LAST_ROW, 0);
+    await expect(grid.cell(LAST_ROW, 0)).toBeFocused();
+    await grid.selectCell(LAST_ROW, LAST_COLUMN);
+    await expect(grid.cell(LAST_ROW, LAST_COLUMN)).toBeFocused();
+    await grid.press('Tab');
+    await expect(grid.afterInput).toBeFocused();
+    await expect(root()).not.toHaveAttribute('tabindex');
+
+    await grid.press('Shift+Tab');
+
+    await expect.poll(() => grid.selected()).toEqual([[LAST_ROW, LAST_COLUMN, LAST_ROW, LAST_COLUMN]]);
+    await expect(grid.cell(LAST_ROW, LAST_COLUMN)).toBeFocused();
+    await expect(root()).not.toHaveAttribute('tabindex');
+  });
+
+  test('Tab re-enters the grid after Shift+Tab left it from the first cell', async() => {
+    await grid.goto({});
+    await grid.beforeInput.focus();
+    await grid.press('Tab');
+    await expect(grid.cell(0, 0)).toBeFocused();
+    await grid.press('Shift+Tab');
+    await expect(grid.beforeInput).toBeFocused();
+
+    await expect(root()).not.toHaveAttribute('tabindex');
+
+    await grid.press('Tab');
+
+    await expect(grid.cell(0, 0)).toBeFocused();
+    await expect.poll(() => grid.selected()).toEqual([[0, 0, 0, 0]]);
+  });
+
+  test('Tab enters the grid after a script moved the focus out of it', async() => {
+    await grid.goto({});
+    await grid.selectCell(3, 2);
+    await expect(grid.cell(3, 2)).toBeFocused();
+    await grid.beforeInput.focus();
+    await expect(grid.beforeInput).toBeFocused();
+
+    await expect(root()).not.toHaveAttribute('tabindex');
+
+    await grid.press('Tab');
+
+    await expect(grid.cell(3, 2)).toBeFocused();
+  });
+
+  test('the root becomes a Tab stop when the window loses the focus with the focus outside the grid', async() => {
+    await grid.goto({});
+    await grid.selectCell(LAST_ROW, LAST_COLUMN);
+    await expect(grid.cell(LAST_ROW, LAST_COLUMN)).toBeFocused();
+    await grid.press('Tab');
+    await expect(grid.afterInput).toBeFocused();
+    await expect(root()).not.toHaveAttribute('tabindex');
+
+    await grid.loseWindowFocus();
+
+    await expect(root()).toHaveAttribute('tabindex', '0');
+    await expect(root()).toHaveAttribute('data-ht-focus-source', 'tab_from_above');
+  });
+
+  test('the root stays out of the Tab order when the window loses the focus with the focus in the grid', async() => {
+    await grid.goto({});
+    await grid.selectCell(1, 1);
+    await expect(grid.cell(1, 1)).toBeFocused();
+
+    await grid.loseWindowFocus();
+
+    await expect(root()).not.toHaveAttribute('tabindex');
+  });
+
+  test('the root changes its tabindex only when the focus enters the grid and on a Tab key down outside it',
+    async() => {
+      await grid.goto({});
+      await grid.beforeInput.focus();
+      await expect(root()).toHaveAttribute('tabindex', '0');
+
+      const previousValues = await root().evaluateHandle((element) => {
+        const values: (string | null)[] = [];
+
+        new MutationObserver(records => records.forEach(record => values.push(record.oldValue)))
+          .observe(element, { attributes: true, attributeFilter: ['tabindex'], attributeOldValue: true });
+
+        return values;
+      });
+
+      await grid.press('Tab');
+      await expect(grid.cell(0, 0)).toBeFocused();
+      expect(await previousValues.jsonValue()).toEqual(['0']);
+
+      await grid.press('Shift+Tab');
+      await expect(grid.beforeInput).toBeFocused();
+      expect(await previousValues.jsonValue()).toEqual(['0']);
+
+      await grid.press('Tab');
+      await expect(grid.cell(0, 0)).toBeFocused();
+      expect(await previousValues.jsonValue()).toEqual(['0', null, '0']);
+
+      await grid.selectCell(LAST_ROW, LAST_COLUMN);
+      await expect(grid.cell(LAST_ROW, LAST_COLUMN)).toBeFocused();
+      await grid.press('Tab');
+      await expect(grid.afterInput).toBeFocused();
+
+      expect(await previousValues.jsonValue()).toEqual(['0', null, '0']);
+      await expect(root()).not.toHaveAttribute('tabindex');
+    });
 
   test('the top focus catcher stays in the DOM and is never focusable', async() => {
     await grid.goto({});
@@ -192,7 +316,9 @@ test.describe('Tab entry into the grid from above', { tag: CROSS_BROWSER_TAG }, 
  * The root is a real element with a role, so a screen reader's cursor and a script can give it the focus
  * with no Tab key press: VoiceOver moves the keyboard focus to the table when its cursor reaches it. Such
  * a focus is not a Tab entry. The root keeps the focus and no cell is selected, and Tab, Enter or an arrow
- * key then enters the grid the way a Tab from above does.
+ * key then enters the grid the way a Tab from above does. The root takes such a focus only while it is a
+ * Tab stop: when the grid is built, and after a Tab key down outside the grid or after the window lost
+ * the focus.
  */
 test.describe('focus on the grid root that no Tab key press brought', { tag: CROSS_BROWSER_TAG }, () => {
   let grid: TabMovesVerticalPage;
@@ -241,9 +367,20 @@ test.describe('focus on the grid root that no Tab key press brought', { tag: CRO
     await grid.cell(2, 1).click();
     await expect.poll(() => grid.selected()).toEqual([[2, 1, 2, 1]]);
     await grid.beforeInput.focus();
+    await grid.loseWindowFocusAndReturn();
 
     expect(await focusRootByScript()).toEqual({ rootFocused: true, selected: [[2, 1, 2, 1]] });
     await expect(root()).toBeFocused();
+  });
+
+  test('a script focus does not reach the root right after the focus left the grid', async() => {
+    await grid.goto({ outsideClickDeselects: false });
+    await grid.cell(2, 1).click();
+    await expect.poll(() => grid.selected()).toEqual([[2, 1, 2, 1]]);
+    await grid.beforeInput.focus();
+
+    expect(await focusRootByScript()).toEqual({ rootFocused: false, selected: [[2, 1, 2, 1]] });
+    await expect(grid.beforeInput).toBeFocused();
   });
 
   test('the focused root keeps its role, its name and its row count', async() => {
@@ -284,6 +421,7 @@ test.describe('focus on the grid root that no Tab key press brought', { tag: CRO
     await expect.poll(() => grid.selected()).toEqual([[2, 1, 2, 1]]);
     await grid.beforeInput.click();
     await expect.poll(() => grid.selected()).toBeUndefined();
+    await grid.loseWindowFocusAndReturn();
     await focusRootByScript();
     await expect(root()).toBeFocused();
 
@@ -300,7 +438,7 @@ test.describe('focus on the grid root that no Tab key press brought', { tag: CRO
     await grid.press('Tab');
     await expect(grid.cell(0, 0)).toBeFocused();
 
-    await expect(root()).toHaveAttribute('tabindex', '-1');
+    await expect(root()).not.toHaveAttribute('tabindex');
     await expect(root()).not.toHaveAttribute('data-ht-focus-source');
 
     await grid.press('Shift+Tab');
@@ -404,33 +542,37 @@ test.describe('Tab entry into the grid from above, in the accessibility tree', (
       expect(isFocusable(ordered[treegridIndex])).toBe(true);
     });
 
-  test('the treegrid stays focusable in the accessibility tree while the focus crosses the edge of the grid',
-    async({ page }) => {
-      await grid.goto({});
-      await grid.beforeInput.focus();
+  test('the treegrid is not focusable in the accessibility tree while the focus is in the grid and right ' +
+    'after Tab leaves it', async({ page }) => {
+    await grid.goto({});
+    await grid.beforeInput.focus();
 
-      const cdp = await page.context().newCDPSession(page);
-      const treegridIsFocusable = async() => {
-        const { nodes } = await cdp.send('Accessibility.getFullAXTree') as { nodes: AXNode[] };
-        const treegrid = nodes.find(node => !node.ignored && node.role?.value === 'treegrid');
+    const cdp = await page.context().newCDPSession(page);
+    const treegridIsFocusable = async() => {
+      const { nodes } = await cdp.send('Accessibility.getFullAXTree') as { nodes: AXNode[] };
+      const treegrid = nodes.find(node => !node.ignored && node.role?.value === 'treegrid');
 
-        return treegrid !== undefined && isFocusable(treegrid);
-      };
+      expect(treegrid).toBeDefined();
 
-      expect(await treegridIsFocusable()).toBe(true);
+      return isFocusable(treegrid!);
+    };
 
-      await grid.press('Tab');
-      await expect(grid.cell(0, 0)).toBeFocused();
-      await grid.press('Tab');
-      await expect(grid.cell(0, 1)).toBeFocused();
+    expect(await treegridIsFocusable()).toBe(true);
 
-      expect(await treegridIsFocusable()).toBe(true);
+    await grid.press('Tab');
+    await expect(grid.cell(0, 0)).toBeFocused();
 
-      await grid.selectCell(LAST_ROW, LAST_COLUMN);
-      await expect(grid.cell(LAST_ROW, LAST_COLUMN)).toBeFocused();
-      await grid.press('Tab');
-      await expect(grid.afterInput).toBeFocused();
+    expect(await treegridIsFocusable()).toBe(false);
 
-      expect(await treegridIsFocusable()).toBe(true);
-    });
+    await grid.selectCell(LAST_ROW, LAST_COLUMN);
+    await expect(grid.cell(LAST_ROW, LAST_COLUMN)).toBeFocused();
+    await grid.press('Tab');
+    await expect(grid.afterInput).toBeFocused();
+
+    expect(await treegridIsFocusable()).toBe(false);
+
+    await grid.loseWindowFocus();
+
+    expect(await treegridIsFocusable()).toBe(true);
+  });
 });
