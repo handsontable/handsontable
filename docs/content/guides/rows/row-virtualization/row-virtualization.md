@@ -91,8 +91,9 @@ The example below presents a data grid displaying 1 million cells (1000 rows x 1
 Using row virtualization has the following side effects:
 
 - The browser's native search will work only for the visible part of the grid.
-- Screen readers may announce the wrong total number of rows. Read more in the
-  [Accessibility](@/guides/accessibility/accessibility/accessibility.md#disabling-dom-virtualization-for-improved-accessibility) guide.
+- A screen reader reads only the rows that are in the DOM. The grid states the number of rows in `aria-rowcount` and
+  keeps the rows that a screen reader already read, within limits. Read more in the
+  [Accessibility](@/guides/accessibility/accessibility/accessibility.md#screen-readers-and-row-virtualization) guide.
 
 ## Related articles
 

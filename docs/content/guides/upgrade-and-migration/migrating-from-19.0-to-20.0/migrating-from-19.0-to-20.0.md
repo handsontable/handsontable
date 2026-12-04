@@ -34,6 +34,8 @@ code, styles, and tests that select the grid's elements.
 | --- | --- | --- |
 | [Top overlays stand before the main table](#the-top-overlays-stand-before-the-main-table-in-the-dom) | Code, styles, and tests that take the first `.wtHolder`, `.htCore`, `thead`, `.wtBorder`, or body row of the grid | Select through `.ht_master`, or call `getCell()` |
 | [One row and one cell per grid row and cell for screen readers](#each-grid-row-and-each-cell-is-exposed-to-screen-readers-once) | Code and tests that select rows by `role` or `aria-rowindex`, or read `aria-hidden` on cells | Read the row that has `role="row"`, and call `getCell()` with `topmost` |
+| [`aria-rowcount` states the number of rows](#aria-rowcount-states-the-number-of-rows) | Code and tests that read `aria-rowcount` as `-1`, or select `[aria-rowcount="-1"]` | Remove the `-1` check, and get the root element from `hot.rootElement` |
+| [The grid root is the tab stop above the rows](#the-grid-root-is-the-tab-stop-above-the-rows) | Code and tests that select `.htFocusCatcher[tabindex="0"]`, or focus the top focus catcher | Select `[data-ht-focus-source="tab_from_above"][tabindex="0"]`, and call `selectCell()` to select a cell |
 
 ### 1. The top overlays stand before the main table in the DOM
 
@@ -166,6 +168,97 @@ markup that carries the ARIA attributes changes for that.
   [`deselectCell()`](@/api/core.md#deselectcell), loses the focus instead.
 - **`ariaTags: false`.** A grid that writes no ARIA attributes gets none of the above. The order of the overlays in
   the DOM still changes.
+:::
+
+### 3. `aria-rowcount` states the number of rows
+
+In 19.0, the grid's root element always had `aria-rowcount="-1"`, which tells assistive technology that the number
+of rows is unknown. In 20.0, the attribute holds the number of rows the grid can show: the column header rows plus
+the data rows. The value updates when the grid renders. `aria-colcount` and `aria-rowindex` do not change.
+
+**Affects:** Code, styles, and tests that:
+
+- Read `aria-rowcount` from the grid's root element and expect `-1`.
+- Select the grid's root element with `[aria-rowcount="-1"]`.
+
+**Do:**
+
+1. Remove a check that compares the attribute with `-1`. In a test, expect the number of rows. The example is for a
+   grid with one column header row and 100 data rows.
+
+   ```js
+   // Before
+   expect(hot.rootElement.getAttribute('aria-rowcount')).toBe('-1');
+
+   // After
+   expect(hot.rootElement.getAttribute('aria-rowcount')).toBe('101');
+   ```
+
+2. To get the grid's root element, read `hot.rootElement`.
+
+   ```js
+   // Before
+   const root = document.querySelector('[aria-rowcount="-1"]');
+
+   // After
+   const root = hot.rootElement;
+   ```
+
+::: details Details: `aria-rowcount` states the number of rows
+- **Rows that do not count.** Hidden, trimmed, filtered-out, and collapsed rows are not in the number.
+  [`maxRows`](@/api/options.md#maxrows) caps it.
+- **Pagination and server-side data.** With pagination or a server-side data provider, the attribute counts the rows
+  of the current page.
+- **Before the first render.** The attribute is `-1` until the grid renders for the first time.
+- **`ariaTags: false`.** A grid that writes no ARIA attributes has no `aria-rowcount`.
+:::
+
+### 4. The grid root is the tab stop above the rows
+
+The grid has a tab stop above its rows and one below them. In 19.0, both were `.htFocusCatcher` elements, and the one
+above the rows was an empty focusable element that assistive technology met before the grid. In 20.0, the grid's root
+element is the tab stop above the rows. While the focus is outside the grid, the root element has `tabindex="0"` and
+`data-ht-focus-source="tab_from_above"`, and the top `.htFocusCatcher` has no `tabindex`. A <kbd>**Tab**</kbd> key
+press that brings the focus to the grid selects a cell, as in 19.0.
+
+**Affects:** Code and tests that:
+
+- Select `.htFocusCatcher[tabindex="0"]` and expect two matches, or take the first match as the tab stop above the
+  rows. The selector now matches only the bottom focus catcher.
+- Call `focus()` on the top focus catcher to move into the grid.
+- Expect the grid's root element to have no `tabindex`.
+
+**Do:**
+
+1. To find the tab stop above the rows, select it by its focus source.
+
+   ```js
+   // Before
+   const topStop = document.querySelector('.htFocusCatcher[tabindex="0"]');
+
+   // After
+   const topStop = document.querySelector('[data-ht-focus-source="tab_from_above"][tabindex="0"]');
+   ```
+
+2. To select a cell from your code, call [`selectCell()`](@/api/core.md#selectcell). Do not focus the tab stop.
+
+   ```js
+   // Before
+   document.querySelector('.htFocusCatcher').focus();
+
+   // After
+   hot.selectCell(0, 0);
+   ```
+
+::: details Details: The grid root is the tab stop above the rows
+- **A focus that no Tab key press brings.** When assistive technology moves the focus to the root element, or a
+  script calls `focus()` on it, the focus stays on the root element and the grid selects no cell. Then
+  <kbd>**Tab**</kbd>, <kbd>**Enter**</kbd>, or an arrow key selects a cell, and
+  <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> leaves the grid.
+- **Focus ring.** The root element shows a focus ring while it holds the focus.
+- **The bottom focus catcher.** The tab stop below the rows is a `.htFocusCatcher` element with `tabindex="0"`, as in
+  19.0.
+- **The top focus catcher.** The element stays in the DOM with its `htFocusCatcher` class.
 :::
 
 ## Changes in specific features
