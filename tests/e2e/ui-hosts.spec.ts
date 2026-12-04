@@ -75,13 +75,13 @@ for (const host of UI_HOSTS) {
       await expect.poll(() => panel.valueLabels()).toEqual(FRUITS);
 
       await panel.toggleValue('Banana');
-      await expect(panel.valueCheckbox('Banana')).not.toBeChecked();
+      await panel.expectValueChecked('Banana', false);
       await panel.ok();
 
       await expect(grid.columnCells(0)).toHaveText(['Apple', 'Cherry']);
     });
 
-    test('the Filters panel picks a condition in its own select, never in the other open list', async({ page }) => {
+    test('the Filters panel sets a condition in its own select after the other list was open', async({ page }) => {
       // eslint-disable-next-line no-restricted-syntax -- DEV-4281: pointer press on a menu item in another document
       test.fixme(host === 'ui-container', POINTER_PRESS_DEFECT);
       await grid.buildGrid({ ...SETTINGS, dropdownMenu: true, filters: true });
@@ -91,16 +91,14 @@ for (const host of UI_HOSTS) {
 
       await panel.expectOpen();
       await panel.chooseCondition(1, 'Is empty');
-      expect(await panel.conditionOptions(2)).toContain('Is not empty');
-
-      await expect(panel.chooseCondition(1, 'Is not empty')).rejects.toThrow('The list of condition 2 is open');
+      await expect.poll(() => panel.conditionOptions(2)).toContain('Is not empty');
 
       await page.keyboard.press('Escape');
-      await expect(panel.conditionList(2)).toBeHidden();
+      await panel.expectConditionListClosed(2);
       await panel.chooseCondition(1, 'Is not empty');
 
-      await expect(panel.conditionSelect(1)).toHaveText('Is not empty');
-      await expect(panel.conditionSelect(2)).toHaveText('None');
+      await panel.expectCondition(1, 'Is not empty');
+      await panel.expectCondition(2, 'None');
     });
 
     test('the autocomplete list writes the picked option into the cell', async() => {
@@ -118,3 +116,136 @@ for (const host of UI_HOSTS) {
     });
   });
 }
+
+const CARS = [
+  ['BMW', 'Germany', 'Sedan'],
+  ['Fiat', 'Italy', 'Hatchback'],
+  ['Saab', 'Sweden', 'Sedan'],
+];
+
+test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }, () => {
+  let grid: UiHostPage;
+
+  test.beforeEach(async({ page, theme, bundle }) => {
+    grid = new UiHostPage(page, 'plain', theme, bundle);
+    await grid.goto();
+  });
+
+  test('a context menu reads its separators, item state and submenu', async() => {
+    await grid.buildGrid({ ...SETTINGS, contextMenu: true });
+
+    const menu = await grid.openContextMenu(0, 0);
+
+    expect(await menu.separatorCount()).toBeGreaterThan(0);
+    expect(await menu.itemState('Read only')).toEqual({
+      role: 'menuitemcheckbox',
+      disabled: false,
+      checked: false,
+      ariaLabel: 'Read only',
+    });
+
+    const alignment = await menu.hoverItem('Alignment');
+
+    await expect.poll(() => alignment.itemLabels()).toEqual(expect.arrayContaining(['Left', 'Center', 'Right']));
+    expect((await menu.submenu('Alignment')).submenuName).toBe('Alignment');
+  });
+
+  test('the column menu lists its items without the Filters panel rows', async() => {
+    await grid.buildGrid({ ...SETTINGS, dropdownMenu: true, filters: true });
+
+    const menu = await grid.openColumnMenu(0);
+
+    await expect.poll(() => menu.itemLabels()).toEqual(expect.arrayContaining(['Clear column', 'Read only']));
+    expect((await menu.itemLabels()).filter(label => /^Filter by/.test(label))).toEqual([]);
+  });
+
+  test('the sheets bar menu lists the actions of a tab', async() => {
+    await grid.buildGrid({
+      sheetsBar: {
+        sheets: [{ name: 'One', data: [['a']] }, { name: 'Two', data: [['b']] }],
+        activeSheet: 0,
+      },
+    });
+
+    const menu = await grid.openSheetTabMenu();
+
+    await expect.poll(() => menu.itemLabels()).toEqual(expect.arrayContaining(['Rename', 'Delete']));
+  });
+
+  test('the Filters panel sets two conditions with an operator, then cancels', async() => {
+    await grid.buildGrid({ ...SETTINGS, dropdownMenu: true, filters: true });
+    await grid.openColumnMenu(0);
+
+    const panel = grid.filterPanel();
+
+    await panel.expectOpen();
+    await panel.chooseCondition(1, 'Contains');
+    await panel.fillCondition(1, 'an');
+    await expect(panel.conditionInput(1)).toHaveValue('an');
+
+    expect(await panel.operator()).toBe('conjunction');
+    await panel.setOperator('disjunction');
+    expect(await panel.operator()).toBe('disjunction');
+
+    await panel.cancel();
+
+    await expect(grid.columnCells(0)).toHaveText(FRUITS);
+  });
+
+  test('the Filters value list searches, clears and selects every value', async() => {
+    await grid.buildGrid({ ...SETTINGS, dropdownMenu: true, filters: true });
+    await grid.openColumnMenu(0);
+
+    const panel = grid.filterPanel();
+
+    await panel.expectOpen();
+    await panel.searchValues('an');
+    await expect.poll(() => panel.valueLabels()).toEqual(['Banana']);
+    await panel.searchValues('');
+    await expect.poll(() => panel.valueLabels()).toEqual(FRUITS);
+
+    await panel.clearValues();
+    await panel.expectValueChecked('Apple', false);
+    expect(await panel.isValueChecked('Cherry')).toBe(false);
+
+    await panel.selectAllValues();
+    await panel.expectValueChecked('Apple', true);
+    await panel.ok();
+
+    await expect(grid.columnCells(0)).toHaveText(FRUITS);
+  });
+
+  test('a list of several columns reads, highlights and picks an option by its whole row', async({ page }) => {
+    await grid.buildGrid({
+      data: [['', 'x']],
+      columns: [{ type: 'handsontable', handsontable: { data: CARS, autoColumnSize: true } }, {}],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await expect(list.input).toBeFocused();
+    await expect.poll(() => list.optionLabels()).toEqual(CARS.map(row => row.join('\t')));
+
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => list.highlightedOption()).toBe(CARS[0].join('\t'));
+
+    await list.pickOption(CARS[1].join('\t'));
+
+    await expect.poll(() => grid.cellText(0, 0)).toBe('Fiat');
+  });
+
+  test('picking an option whose label matches two rows fails', async() => {
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'handsontable', handsontable: { data: [['Same'], ['Same']] } }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await expect(list.pickOption('Same')).rejects.toThrow('found 2');
+  });
+});

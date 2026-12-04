@@ -93,7 +93,10 @@ export class UiHostPage {
   }
 
   /**
-   * Opens the fixture of the host and waits for the bundle. The page builds no grid on load.
+   * Opens the fixture of the host and waits for the bundle. The page builds no grid on load. In the
+   * `trusted-types` host it first proves the page enforces Trusted Types: a raw `innerHTML` write must
+   * throw and raise its violation, which is then cleared, so a typo in the policy cannot turn the host
+   * into a second plain one.
    */
   async goto(): Promise<void> {
     assertKnownBundle(this.bundle, '(page, host, theme, bundle)');
@@ -107,6 +110,32 @@ export class UiHostPage {
 
     await this.page.goto(`/tests/fixtures/demo/${file}?${query}`);
     await awaitBundle(this.page);
+
+    if (this.host === 'trusted-types') {
+      await this.#expectTrustedTypesEnforced();
+    }
+  }
+
+  /**
+   * Writes a string through `innerHTML`, which an enforcing page refuses, waits for the violation it
+   * raises, and clears the recorded violations.
+   */
+  async #expectTrustedTypesEnforced(): Promise<void> {
+    const threw = await this.page.evaluate(() => {
+      try {
+        document.createElement('div').innerHTML = '<b>probe</b>';
+      } catch (error) {
+        return error instanceof TypeError;
+      }
+
+      return false;
+    });
+
+    expect(threw, 'The trusted-types host must refuse a string written through innerHTML').toBe(true);
+    await expect.poll(() => this.violations()).toEqual([expect.stringMatching(/^require-trusted-types-for/)]);
+    await this.page.evaluate(() => {
+      (window as unknown as { htViolations: unknown[] }).htViolations.length = 0;
+    });
   }
 
   /**
@@ -230,6 +259,21 @@ export class UiHostPage {
     await this.header(col).locator('.changeType').click();
 
     const menu = this.menu('dropdown');
+
+    await menu.expectOpen();
+
+    return menu;
+  }
+
+  /**
+   * Opens the menu of the active sheet tab with the button on the tab.
+   *
+   * @returns {Promise<MenuPage>} The open menu.
+   */
+  async openSheetTabMenu(): Promise<MenuPage> {
+    await this.gridScope.locator('.ht-sheets-bar__tab--active .ht-sheets-bar__tab-chevron').click();
+
+    const menu = this.menu('sheetsBar');
 
     await menu.expectOpen();
 
