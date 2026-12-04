@@ -178,35 +178,95 @@ function pickInlineSide(cursor: ReadCursor, input: MenuPlacementInput, width: nu
 }
 
 /**
+ * Computes one coordinate of a menu placed on a given side of its point, with no fit test and no
+ * clamp: `top` for `above` and `below`, `left` for `left` and `right`. `computeMenuPosition()` picks
+ * the sides and clamps; this is for an owner that places a side itself, as the positioner's
+ * `setPosition…OfCursor()` methods do.
+ *
+ * @param {MenuPlacementInput} input The placement input.
+ * @param {'above' | 'below' | 'left' | 'right'} side The side of the point.
+ * @returns {number} The coordinate in page coordinates.
+ */
+export function computeMenuSidePosition(
+  input: MenuPlacementInput, side: 'above' | 'below' | 'left' | 'right'
+): number {
+  const cursor = readCursor(input.cursor, input.scroll);
+
+  switch (side) {
+    case 'above': return topAbove(cursor, input);
+    case 'below': return topBelow(cursor, input);
+    case 'left': return leftOnLeft(cursor, input, input.popup.width);
+    default: return leftOnRight(cursor, input);
+  }
+}
+
+/**
+ * Computes the `top` of a menu before the clamp into the viewport: below its point, or, in mode
+ * `fit`, above it when it fits there and not below.
+ *
+ * It reads the viewport's `innerHeight` only, which a scrollbar does not change. An owner whose
+ * unplaced menu makes the document overflow (and so grow scrollbars) writes this value first, and
+ * reads the viewport's client size for the clamp only afterwards.
+ *
+ * @param {MenuPlacementInput} input The placement input.
+ * @returns {number} The top in page coordinates.
+ */
+export function computeMenuUnclampedTop(input: MenuPlacementInput): number {
+  const cursor = readCursor(input.cursor, input.scroll);
+  const { height } = input.popup;
+
+  if (input.mode !== 'fit') {
+    return topBelow(cursor, input);
+  }
+
+  const fitsBelow = cursor.topRelative + height <= input.viewport.innerHeight;
+  const fitsAbove = cursor.topRelative >= height;
+
+  return !fitsBelow && fitsAbove ? topAbove(cursor, input) : topBelow(cursor, input);
+}
+
+/**
+ * Computes the `left` of a menu before the clamp into the viewport: on the right of its point, or,
+ * in mode `fit`, on the side its container's direction prefers when it fits there, else the other.
+ *
+ * The fit test of an LTR container reads the viewport's `clientWidth`, which a vertical scrollbar
+ * narrows, so an owner reads it after the menu's `top` is written.
+ *
+ * @param {MenuPlacementInput} input The placement input.
+ * @returns {number} The left in page coordinates.
+ */
+export function computeMenuUnclampedLeft(input: MenuPlacementInput): number {
+  const cursor = readCursor(input.cursor, input.scroll);
+  const { width } = input.popup;
+
+  if (input.mode !== 'fit' || pickInlineSide(cursor, input, width) === 'right') {
+    return leftOnRight(cursor, input);
+  }
+
+  return leftOnLeft(cursor, input, width);
+}
+
+/**
  * Computes where a page-absolute menu opens: the side it takes on each axis and its clamp into the
- * viewport. A pure port of `Positioner#updatePosition` and `Cursor`, so the same inputs give the
- * same pixels.
+ * viewport, from one set of reads.
+ *
+ * The menu library's `Positioner` does not call this: it writes in stages and reads the viewport
+ * again between them (see `computeMenuUnclampedTop()`), through the same functions this one
+ * composes. With one set of reads the stages give this result, which is what the fixture replay
+ * and the comparison with the `Positioner` check.
  *
  * @param {MenuPlacementInput} input The placement input.
  * @returns {PageAbsolutePosition} The menu's `top` and `left` in page coordinates.
  */
 export function computeMenuPosition(input: MenuPlacementInput): PageAbsolutePosition {
-  const { viewport, scroll } = input;
-  const cursor = readCursor(input.cursor, scroll);
+  const { viewport, scroll, mode } = input;
   const { width, height } = input.popup;
-
-  if (input.mode !== 'fit') {
-    const top = topBelow(cursor, input);
-
-    return {
-      top: input.mode === 'below' ? clampTopToViewport(top, height, scroll.y, viewport.clientHeight) : top,
-      left: leftOnRight(cursor, input),
-    };
-  }
-
-  const fitsBelow = cursor.topRelative + height <= viewport.innerHeight;
-  const fitsAbove = cursor.topRelative >= height;
-  const top = !fitsBelow && fitsAbove ? topAbove(cursor, input) : topBelow(cursor, input);
-  const left = pickInlineSide(cursor, input, width) === 'right' ?
-    leftOnRight(cursor, input) : leftOnLeft(cursor, input, width);
+  const top = computeMenuUnclampedTop(input);
+  const left = computeMenuUnclampedLeft(input);
 
   return {
-    top: clampTopToViewport(top, height, scroll.y, viewport.clientHeight),
-    left: clampLeftToViewport(left, width, scroll.x, viewport.clientWidth, input.documentDirection === 'rtl'),
+    top: mode === 'free' ? top : clampTopToViewport(top, height, scroll.y, viewport.clientHeight),
+    left: mode === 'fit' ?
+      clampLeftToViewport(left, width, scroll.x, viewport.clientWidth, input.documentDirection === 'rtl') : left,
   };
 }
