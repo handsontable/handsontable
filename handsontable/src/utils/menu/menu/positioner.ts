@@ -12,6 +12,22 @@ import type {
 } from '../../ui/popup/placement/types';
 
 /**
+ * Reads an inline length written in pixels.
+ *
+ * @param {string} value The inline style value.
+ * @returns {number|null} The number of pixels, or `null` for any other value (empty, `auto`, another unit).
+ */
+function readPixels(value: string): number | null {
+  if (!value.endsWith('px')) {
+    return null;
+  }
+
+  const pixels = Number.parseFloat(value);
+
+  return Number.isFinite(pixels) ? pixels : null;
+}
+
+/**
  * Helper class for positioning the menu and submenus in the correct place relative to the
  * cursor position (DOM element or mouse coordinates).
  *
@@ -267,24 +283,32 @@ export class Positioner {
 
   /**
    * Measures the page coordinates of the point the container's inline `left` and `top` are measured
-   * from. The container is moved to `0, 0` of that point, and its border box then sits there, shifted
-   * by its own margins.
+   * from: its border box, less its own margins and the inline position it holds. A menu placed before
+   * holds a pixel position, so its box is read where it is. A menu not placed yet is moved to `0, 0`
+   * first. Moving a placed menu there would be wrong: a menu that makes the page scrollable can clamp the
+   * window's scroll when it moves, and the scroll was read before.
    *
    * @returns {PlacementScroll} The origin in page coordinates.
    */
   #readOrigin(): PlacementScroll {
     const container = this.#container!;
     const rootWindow = container.ownerDocument.defaultView as Window;
+    let inlineLeft = readPixels(container.style.left);
+    let inlineTop = readPixels(container.style.top);
 
-    container.style.left = '0px';
-    container.style.top = '0px';
+    if (inlineLeft === null || inlineTop === null) {
+      container.style.left = '0px';
+      container.style.top = '0px';
+      inlineLeft = 0;
+      inlineTop = 0;
+    }
 
     const { left, top } = container.getBoundingClientRect();
     const { marginLeft, marginTop } = rootWindow.getComputedStyle(container);
 
     return {
-      x: left + this.#scroll.x - (Number.parseFloat(marginLeft) || 0),
-      y: top + this.#scroll.y - (Number.parseFloat(marginTop) || 0),
+      x: left + this.#scroll.x - (Number.parseFloat(marginLeft) || 0) - inlineLeft,
+      y: top + this.#scroll.y - (Number.parseFloat(marginTop) || 0) - inlineTop,
     };
   }
 

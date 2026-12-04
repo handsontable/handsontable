@@ -410,5 +410,28 @@ describe('Positioner', () => {
       expect(Number.parseFloat(container.style.top)).toBe(100 + 1 - 300);
       expect(Number.parseFloat(container.style.left)).toBe(10 - 20);
     });
+
+    it('should read the origin of a placed menu from its position, without moving it to 0, 0', () => {
+      layOutVertically(100);
+      layOut(200);
+      placeContainingBlockAt({ x: 20, y: 300 });
+
+      const positioner = new Positioner(false).setElement(container);
+
+      positioner.updatePosition({ top: 100, left: 10 });
+
+      const observer = new MutationObserver(() => {});
+
+      observer.observe(container, { attributes: true, attributeFilter: ['style'], attributeOldValue: true });
+      positioner.updatePosition({ top: 150, left: 60 });
+
+      const states = observer.takeRecords().map(record => record.oldValue ?? '');
+
+      observer.disconnect();
+
+      expect(states.slice(1).filter(state => /left: 0px|top: 0px/.test(state))).toEqual([]);
+      expect(Number.parseFloat(container.style.top)).toBe(150 + 1 - 300);
+      expect(Number.parseFloat(container.style.left)).toBe(60 - 20);
+    });
   });
 });

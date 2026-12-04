@@ -395,10 +395,12 @@ and ran 105px past the bottom. `#clampHorizontally()` and `#clampVertically()` n
   spec shows it). A clamp against `0` passes at rest and
   breaks on a scrolled window. In an RTL document `scrollX` is `0` at rest and goes negative as the
   window scrolls toward the inline end. The positioner computes and clamps in page coordinates, and writes
-  `style.left` and `style.top` relative to the container's containing block: `updatePosition()` first
-  writes `0px` to both, reads the container's box, adds the window's scroll, subtracts the container's
-  own margins, and keeps that point as the origin every write subtracts (`#readOrigin()`, `#writeLeft()`,
-  `#writeTop()`). With the default portal on the body the origin is `0, 0`. A custom `uiContainer` inside a
+  `style.left` and `style.top` relative to the container's containing block: `updatePosition()` reads the
+  container's box, adds the window's scroll, subtracts the container's own margins and the pixel position
+  it holds, and keeps that point as the origin every write subtracts (`#readOrigin()`, `#writeLeft()`,
+  `#writeTop()`). Only a container with no pixel position yet is moved to `0px, 0px` first. Do not probe a
+  placed menu that way: the scroll is read before the origin, and a menu that makes the page scrollable
+  can clamp the window's scroll when it jumps to `0, 0`, which shifts the origin by the clamp. With the default portal on the body the origin is `0, 0`. A custom `uiContainer` inside a
   positioned, transformed or scrolled ancestor gets that ancestor's padding box as the origin, so the menu
   still lands at the page coordinate. A scaled transform is not handled. `getDocumentOffsetByElement()`
   does the same job across frames: it sums every frame's box and border between the grid's window and the
