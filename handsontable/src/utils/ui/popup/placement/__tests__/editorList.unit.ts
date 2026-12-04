@@ -1,7 +1,10 @@
 import {
   capEditorListHeight,
   capEditorListHeightToRows,
+  computeEditorListInline,
   computeEditorListPosition,
+  computeEditorListTop,
+  decideEditorListBlockSide,
   decideEditorListInlineSide,
   type EditorListPlacementInput,
 } from '../editorList';
@@ -299,5 +302,37 @@ describe('computeWindowScrollInlineMetrics', () => {
       .toEqual({ inlineStartOffset: -3170, viewportWidth: 1280 });
     expect(computeWindowScrollInlineMetrics({ left: 3770, right: 4450 }, 1280, true))
       .toEqual({ inlineStartOffset: -3170, viewportWidth: 1280 });
+  });
+});
+
+describe('the placement of one axis at a time', () => {
+  // An editor decides and writes each axis on its own, and reads only what that axis measures.
+  const cell = { top: 480, left: 850, width: 100, height: 30 };
+  const input = inputOf({ cell, inline: { cellStart: 850, cellWidth: 100, workspaceWidth: 1000 } });
+  const { holder, block, viewportHeight, direction, list, inline } = input;
+  const position = computeEditorListPosition(input, { flipsVertically: true, flipsHorizontally: true });
+
+  it('decides each side from what that axis reads', () => {
+    expect(decideEditorListBlockSide({ cell, holder, block, viewportHeight, listHeight: list.height }))
+      .toEqual({ flips: true, spaceAbove: 480, spaceBelow: 90 });
+    expect(decideEditorListInlineSide({ listWidth: list.width, inline }))
+      .toEqual({ flips: true, spaceInlineStart: 950, spaceInlineEnd: 150 });
+  });
+
+  it('writes each axis as the whole placement does', () => {
+    // A write does not read the cell: the holder is the origin.
+    const noCell = { top: 0, height: 0 };
+
+    expect(computeEditorListTop({ cell: noCell, holder, block, viewportHeight, listHeight: list.height }, true))
+      .toBe(position.top);
+    expect(computeEditorListInline({ holder, block, direction, listWidth: list.width, inline }, true))
+      .toEqual({ property: position.inlineProperty, value: position.inlineValue });
+  });
+
+  it('needs only the cell\'s width to write the inline position', () => {
+    const write = { cellStart: 0, cellWidth: 100, workspaceWidth: 0 };
+
+    expect(computeEditorListInline({ holder, block, direction, listWidth: list.width, inline: write }, true).value)
+      .toBe(position.inlineValue);
   });
 });
