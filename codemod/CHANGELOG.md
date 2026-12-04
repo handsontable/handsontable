@@ -16,6 +16,9 @@ How versions are chosen:
 
 ### Added
 
+- The README and the guide page say what the tool does on your machine: no network request, no telemetry, `git` as the
+  only program it starts, the files it reads and writes, no lifecycle script, and the exact versions of its five runtime
+  dependencies.
 - The `optionValue` rule kind changes the `null` value of an option (`from`, `to`, with `levels` and
   `unlessFileMentions`) in the grid option objects and on the wrapper elements that the engine trusts, with the checks of
   an option rename: the confidence bar, a shared object, a read of the option, and a duplicate key. A rule can carry the

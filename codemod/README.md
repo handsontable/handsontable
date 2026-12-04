@@ -33,6 +33,32 @@ a `--ht-` CSS variable, which counts as Handsontable usage for the CSS variable 
 - It does not format code. A rewritten one-line object or JSX element can print on more lines than before (see
   "Limitations"). Run your formatter afterwards.
 
+### What it does on your machine
+
+This is the list for a security review. Each line holds in the code of this package.
+
+- It makes no network request and sends no telemetry. The package imports no network module, and it has no code that
+  contacts a host.
+- The only program it starts is `git`, found on `PATH` and never in the project. It runs `git rev-parse`, `git ls-files`,
+  `git status`, and `git check-ignore` to list the files and to check for uncommitted changes (git itself still applies the clean
+  filters that your repository configures, as for any git command there, so run the tool only in a repository you
+  trust: see "Limitations"). Without git, and with no `.git` entry at or above the directory, it reads the
+  files by walking the directory and warns before it writes. With a `.git` entry and no git, it refuses to write unless you
+  pass `--allow-dirty`.
+- It writes only the files it migrates, which are under the paths you pass, and the `--report` file you name. Each write
+  goes through a temporary file next to the target and a rename. `--dry-run` changes no project file and prints the diff;
+  it still writes the `--report` file when you ask for one. Without `--allow-dirty`, it refuses to write into a git tree
+  that has uncommitted changes.
+- It reads the files under the paths you pass, and, to find versions and dependencies, the `package.json` files above
+  them up to the directory you run it in, the `.browserslistrc` and `pnpm-workspace.yaml` that belong to them, and
+  `node_modules/handsontable/package.json`.
+- It parses your files as text. It never runs them, never loads them as modules, and never evaluates code from your
+  project. The rules are data files in the package (`versions/<version>/manifest.json` and its `rules/*.json` files). The
+  only modules it loads are the `custom/*.mjs` files that ship with the package.
+- It installs no lifecycle script: the `package.json` has no `preinstall`, `install`, `postinstall`, or `prepare` script.
+  Its five runtime dependencies are pinned to exact versions: `@vue/compiler-sfc` 3.5.43, `diff` 9.0.0, `jscodeshift`
+  17.4.0, `postcss` 8.5.23, and `postcss-scss` 4.0.9.
+
 ## Requirements
 
 - Node.js 20 or later.

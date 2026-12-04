@@ -50,6 +50,10 @@ The codemod has no type information. It reports a spot it cannot confirm instead
 - It does not convert Numbro.js patterns or Moment.js date formats. It reports each pattern that no longer works, because the replacement depends on what the pattern meant.
 - It does not format code or install packages. Run your formatter and your package manager afterward.
 
+### What the codemod does on your machine
+
+The codemod makes no network request and sends no telemetry. The only program it starts is `git`, to list your files and to check for uncommitted changes. It writes only the files it migrates and the `--report` file you name, and `--dry-run` changes no project file. It installs no lifecycle script and never runs code from your project. Git applies the filters your repository configures, so run the codemod only in a repository you trust. The [codemod README](https://github.com/handsontable/handsontable/tree/develop/codemod) lists the details for a security review.
+
 ## Supported migrations and file types
 
 The codemod covers these migrations:
