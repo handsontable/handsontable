@@ -3,7 +3,7 @@ import { BasePlugin } from '../base';
 import { arrayEach } from '../../helpers/array';
 import { objectEach } from '../../helpers/object';
 import { CommandExecutor } from '../../utils/menu/commandExecutor';
-import { getDocumentOffsetByElement } from '../../utils/menu/utils';
+import { getDocumentOffsetByElement, getRectInViewportOf } from '../../utils/menu/utils';
 import { returnFocusToGrid } from '../../utils/menu/menu/utils';
 import {
   addClass, eventTargetEl, hasClass, isBottomMostColumnHeader, isHTMLElement, removeClass, setAttribute
@@ -481,7 +481,7 @@ export class DropdownMenu extends BasePlugin {
           const headerCell = this.hot.getCell(anchorRow, anchorColumn, true);
           const button = headerCell?.querySelector(`.${BUTTON_CLASS_NAME}`);
 
-          return button ? button.getBoundingClientRect() : null;
+          return button ? getRectInViewportOf(button, this.menu?.container ?? this.hot.rootElement) : null;
         });
         // Make sure the first item is selected (role=menuitem). Otherwise, screen readers
         // will block the Esc key for the whole menu.
@@ -715,7 +715,7 @@ export class DropdownMenu extends BasePlugin {
         const headerCell = this.hot.getCell(headerRowIndex, visualColumn, true);
         const button = headerCell?.querySelector(`.${BUTTON_CLASS_NAME}`);
 
-        return button ? button.getBoundingClientRect() : null;
+        return button ? getRectInViewportOf(button, this.menu?.container ?? this.hot.rootElement) : null;
       });
     }
   }

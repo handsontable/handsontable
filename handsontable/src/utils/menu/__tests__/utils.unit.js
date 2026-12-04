@@ -4,6 +4,7 @@ import {
   getAlignmentClassNames,
   getAlignmentComparatorByClass,
   getDocumentOffsetByElement,
+  getRectInViewportOf,
   getSelectionCheckState,
   MENU_ITEM_MIXED,
   prepareHorizontalAlignClass,
@@ -451,6 +452,45 @@ describe('utils/menu/utils', () => {
       outer.contentDocument.body.appendChild(menu);
 
       expect(getDocumentOffsetByElement(menu, inner.contentDocument)).toEqual({ top: 28, left: 18 });
+    });
+
+    it('should give an anchor\'s box in the menu\'s viewport, read where the frame is now', () => {
+      const frame = appendFrame(document, { left: 40, top: 30, border: 2 });
+      const anchor = frame.contentDocument.createElement('div');
+      const menu = document.createElement('div');
+
+      frame.contentDocument.body.appendChild(anchor);
+      document.body.appendChild(menu);
+      anchor.getBoundingClientRect = () => ({
+        left: 10, top: 20, right: 60, bottom: 45, x: 10, y: 20, width: 50, height: 25,
+      });
+
+      expect(getRectInViewportOf(anchor, menu)).toMatchObject({
+        left: 52, top: 52, right: 102, bottom: 77, width: 50, height: 25,
+      });
+
+      frame.getBoundingClientRect = () => ({
+        left: 40, top: -10, right: 340, bottom: 190, width: 300, height: 200,
+      });
+
+      expect(getRectInViewportOf(anchor, menu)).toMatchObject({ left: 52, top: 12, bottom: 37 });
+
+      menu.remove();
+    });
+
+    it('should give an anchor\'s own box when it shares the menu\'s document', () => {
+      const anchor = document.createElement('div');
+      const menu = document.createElement('div');
+      const rect = { left: 10, top: 20, right: 60, bottom: 45, x: 10, y: 20, width: 50, height: 25 };
+
+      document.body.appendChild(anchor);
+      document.body.appendChild(menu);
+      anchor.getBoundingClientRect = () => rect;
+
+      expect(getRectInViewportOf(anchor, menu)).toBe(rect);
+
+      anchor.remove();
+      menu.remove();
     });
   });
 });

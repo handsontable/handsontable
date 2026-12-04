@@ -306,6 +306,37 @@ export function getDocumentOffsetByElement(elementToCheck: HTMLElement, baseDocu
 }
 
 /**
+ * Returns the box of an element in the viewport of another element's document. A menu compares the
+ * box of its anchor with its own box, and the two can live in different documents (a grid in a frame,
+ * its menus in a `uiContainer` of a window above it). A frame between them can move while the menu is
+ * open (a scrolled box holds both the frame and the `uiContainer`), so the offset is read on every call.
+ *
+ * @param {Element} element The element to measure (the anchor).
+ * @param {HTMLElement} viewportElement An element of the document whose viewport the box is given in (the menu).
+ * @returns {DOMRect}
+ */
+export function getRectInViewportOf(element: Element, viewportElement: HTMLElement): DOMRect {
+  const rect = element.getBoundingClientRect();
+  const { top, left } = getDocumentOffsetByElement(viewportElement, element.ownerDocument);
+
+  if (top === 0 && left === 0) {
+    return rect;
+  }
+
+  return {
+    top: rect.top + top,
+    bottom: rect.bottom + top,
+    left: rect.left + left,
+    right: rect.right + left,
+    x: rect.x + left,
+    y: rect.y + top,
+    width: rect.width,
+    height: rect.height,
+    toJSON: () => ({}),
+  };
+}
+
+/**
  * Prepares comparator function consumable by checkSelectionConsistency
  * Comparator function checks if the cell has the provided class name.
  *

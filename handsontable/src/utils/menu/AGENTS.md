@@ -406,7 +406,15 @@ and ran 105px past the bottom. `#clampHorizontally()` and `#clampVertically()` n
   (`tests/e2e/menu-ui-container-placement.spec.ts`). The walk goes through `getFrameElement()`, which
   tests the frame element by its node name, never with `instanceof`: an iframe one document created and
   another holds keeps the first document's prototype (the legacy `contextMenu/__tests__/positioning.spec.js`
-  builds its inner frame that way), and a realm check stopped the walk at it.
+  builds its inner frame that way), and a realm check stopped the walk at it. **An anchor rect a caller
+  hands `setPosition()` through its provider is in the menu document's viewport too**, never the grid's:
+  scroll follow (`#captureScrollFollowBaseline()`, `#followAnchor()`) and the re-placement (`#placeAgain()`)
+  compare it with `this.container.getBoundingClientRect()`. The callers measure through
+  `getRectInViewportOf(anchor, menu.container)`, which adds the frame offset read on that call: a box that
+  holds both the grid's frame and the `uiContainer` scrolls the frame in the menu's viewport while the cell
+  stays put in its own, and a provider returning the raw cell rect cancelled that scroll (the menu stayed
+  40px off its anchor after a 40px scroll). A submenu's anchor and the Filters select are already in the
+  menu's document, so their providers stay as they are.
 - **A menu larger than the viewport keeps the edge the window cannot scroll to.** That is the top edge,
   and the left edge in an LTR document or the right edge in an RTL one, so the menu overflows the way the
   page can still scroll. The edge comes from the DOCUMENT's computed `direction`, not from the menu's

@@ -70,6 +70,30 @@ for (const layoutDirection of ['ltr', 'rtl'] as const) {
             .toEqual(['Insert column left', 'Insert column right', 'Remove column']);
           expectMenuTouches(menu, anchor);
         });
+
+        if (layout === 'transformed') {
+          test('the context menu stays at its pointer when the box that holds the frame scrolls', async() => {
+            const point = await grid.openContextMenu(1, 1);
+            const before = await grid.boxes('context', { cell: [1, 1] });
+
+            await grid.scrollBox(40);
+
+            const { menu, anchor: cell } = await grid.boxes('context', { cell: [1, 1] });
+            const moved = cell.top - before.anchor.top;
+
+            expect(moved).toBeCloseTo(-40, 0);
+            expectMenuTouches(menu, { left: point.x, right: point.x, top: point.y + moved, bottom: point.y + moved });
+          });
+
+          test('the column menu stays at its button when the box that holds the frame scrolls', async() => {
+            await grid.openColumnMenu(1);
+            await grid.scrollBox(40);
+
+            const { menu, anchor } = await grid.boxes('dropdown', { headerButton: 1 });
+
+            expectMenuTouches(menu, anchor);
+          });
+        }
       });
     }
   });

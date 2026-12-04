@@ -135,6 +135,32 @@ export class MenuUiContainerPlacementPage {
   }
 
   /**
+   * Scrolls the box that holds the grid's frame and the uiContainer (the `transformed` layout) and
+   * waits two animation frames, so the scroll event has reached the menu.
+   *
+   * @param {number} by How far to scroll the box down, in pixels.
+   */
+  async scrollBox(by: number): Promise<void> {
+    await this.page.evaluate(async(distance) => {
+      const box = document.querySelector<HTMLElement>('[data-testid="scroll-box"]');
+
+      if (!box) {
+        throw new Error('The layout has no scroll box');
+      }
+
+      const before = box.scrollTop;
+
+      box.scrollTop = before + distance;
+
+      if (box.scrollTop === before) {
+        throw new Error('The scroll box did not scroll');
+      }
+
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }, by);
+  }
+
+  /**
    * Reads, in one evaluation, the box of an open menu and the box of its anchor, both in the top
    * page's viewport coordinates. The anchor is a cell, or the icon in a column header's menu button
    * (the box `DropdownMenu` places its menu from).
