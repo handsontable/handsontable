@@ -48,6 +48,35 @@ const OTHER_RECEIVERS = [
   ['a getPlugin() call', 'const hot = new Handsontable(document.body, {});', 'hot.getPlugin(\'filters\')'],
 ];
 
+describe('an optional call on a receiver is read like a plain one, in every parser', () => {
+  const BODY = '{ correctFormat: true, columns: [{ type: \'date\', correctFormat: true }] }';
+  const calls = receiver => `hot${receiver}updateSettings(${BODY});\n`
+    + `hot${receiver}setCellMeta(0, 0, 'correctFormat', true);\n`
+    + `hot${receiver}setCellMetaObject(0, 0, { correctFormat: true });\n`;
+
+  for (const filePath of ['grid.js', 'grid.ts', 'grid.tsx']) {
+    it(`rewrites and reports through ?. as through . on a confirmed grid (${filePath})`, async() => {
+      const head = `${IMPORTS}const hot = new Handsontable(document.body, {});\n`;
+      const plain = await threeRuns(`${head}${calls('.')}`, everyRule, filePath);
+      const optional = await threeRuns(`${head}${calls('?.')}`, everyRule, filePath);
+
+      assert.ok(plain.entries.some(entry => entry.severity === 'changed'), JSON.stringify(plain.entries));
+      assert.equal(optional.output, plain.output.replaceAll('hot.', 'hot?.'));
+      assert.deepEqual(optional.entries.map(entry => [entry.ruleId, entry.severity, entry.line]),
+        plain.entries.map(entry => [entry.ruleId, entry.severity, entry.line]));
+    });
+
+    it(`ignores an optional call on another receiver than the grid (${filePath})`, async() => {
+      const local = 'const hot = { updateSettings() {}, setCellMeta() {}, setCellMetaObject() {} };\n';
+      const source = `${IMPORTS}${local}${calls('?.')}`;
+      const result = await threeRuns(source, everyRule, filePath);
+
+      assert.deepEqual(result.entries, []);
+      assert.equal(result.output, source);
+    });
+  }
+});
+
 describe('an object that another receiver than the grid takes is not Handsontable options', () => {
   for (const [label, setup, receiver] of OTHER_RECEIVERS) {
     it(`ignores numericFormat.culture on updateSettings() of ${label}`, async() => {

@@ -13,6 +13,7 @@ import {
   getProperties,
   hasSpread,
 } from '../src/lib/option-objects.mjs';
+import { dynamicOptionSites } from '../src/lib/option-sites.mjs';
 import { skipWithoutFile } from './helpers/guide-source.mjs';
 import { parse, print } from './helpers/parse.mjs';
 
@@ -595,6 +596,71 @@ describe('findOptionObjects: the receiver of updateSettings', () => {
 
     assert.deepEqual(found, ['medium grid updateSettings:identifier [a]']);
   });
+});
+
+describe('findOptionObjects: an optional call is read like a plain one', () => {
+  const OBJECT = '{ correctFormat: true, columns: [{ type: \'date\' }] }';
+  const SHAPES = [
+    ['updateSettings on a confirmed instance', `const hot = new Handsontable(el);\nPLAIN.updateSettings(${OBJECT});\n`,
+      ['high grid updateSettings [correctFormat,columns]', 'high column columns [type]']],
+    ['updateSettings on a global', `PLAIN.updateSettings(${OBJECT});\n`,
+      ['medium grid updateSettings:identifier [correctFormat,columns]', 'medium column columns [type]']],
+    ['updateSettings on a local object',
+      `const hot = { updateSettings() {} };\nPLAIN.updateSettings(${OBJECT});\n`, []],
+    ['setCellMetaObject on a confirmed instance',
+      'const hot = new Handsontable(el);\nPLAIN.setCellMetaObject(0, 0, { correctFormat: true });\n',
+      ['high cell setCellMetaObject [correctFormat]']],
+    ['setCellMetaObject on a local object',
+      'const hot = { setCellMetaObject() {} };\nPLAIN.setCellMetaObject(0, 0, { correctFormat: true });\n', []],
+  ];
+
+  for (const parser of ALL_PARSERS) {
+    for (const [name, template, expected] of SHAPES) {
+      it(`gives the same objects for ${name} with ?. as with . (${parser})`, () => {
+        const plain = describeObjects(`${IMPORT}${template.replaceAll('PLAIN', 'hot')}`, parser);
+        const optional = describeObjects(`${IMPORT}${template.replaceAll('PLAIN', 'hot?')}`, parser);
+
+        const bare = lines => lines.map(line => line.replace(':identifier', ''));
+
+        assert.deepEqual(bare(plain), bare(expected));
+        assert.deepEqual(optional, plain);
+      });
+    }
+  }
+
+  for (const parser of TS_PARSERS) {
+    it(`reads a type argument of an optional call as an annotation (${parser})`, () => {
+      const source = 'import type { GridSettings } from \'handsontable/settings\';\n'
+        + 'export const a = useState?.<GridSettings>({ ii: 1 });\n'
+        + 'export const b = hooks?.useState<GridSettings>({ jj: 1 });\n'
+        + 'export const c = useState<GridSettings>({ kk: 1 });\n';
+
+      assert.deepEqual(describeObjects(source, parser), [
+        'high grid annotation [ii]',
+        'high grid annotation [jj]',
+        'high grid annotation [kk]',
+      ]);
+    });
+  }
+});
+
+describe('dynamicOptionSites: an optional call is read like a plain one', () => {
+  const SOURCE = 'hot.setCellMeta(0, 0, \'a\', 1);\nhot.setCellMetaObject(0, 0, { b: 2, c: 3 });\n';
+
+  for (const parser of ALL_PARSERS) {
+    it(`finds setCellMeta and setCellMetaObject sites through ?. as through . (${parser})`, () => {
+      const describeSites = (source) => {
+        const { j, root } = parse(source, parser);
+
+        return dynamicOptionSites(j, root).map(({ form, name, receiver }) => `${form} ${name} ${receiver.node.name}`);
+      };
+
+      assert.deepEqual(describeSites(SOURCE),
+        ['setCellMeta a hot', 'setCellMetaObject b hot', 'setCellMetaObject c hot']);
+      assert.deepEqual(describeSites(SOURCE.replaceAll('hot.', 'hot?.')), describeSites(SOURCE));
+      assert.deepEqual(describeSites(SOURCE.replaceAll('hot.', 'hot?.').replaceAll('(0', '?.(0')).length, 3);
+    });
+  }
 });
 
 describe('findOptionObjects: the highest confidence wins', () => {

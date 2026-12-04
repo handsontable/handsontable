@@ -312,6 +312,21 @@ describe('vue adapter with the real 18.0.0 rules', () => {
     ]);
   });
 
+  it('reads a component whose script names Handsontable in lowercase and that uses no wrapper tag', async() => {
+    const manifest = await loadManifest(join(VERSIONS_DIR, '18.0.0'));
+    const source = '<template>\n  <div ref="el" />\n</template>\n<script>\nimport Handsontable from \'handsontable\';\n'
+      + 'export default {\n  mounted() {\n    new Handsontable(this.$refs.el, { correctFormat: true });\n  },\n};\n'
+      + '</script>\n';
+    const plan = buildPlan([manifest], ['18.0.0/correct-format-removed']);
+    const result = await transformFile({ filePath: 'Grid.vue', source, plan });
+
+    assert.equal(vueAdapter.precheck.test(source), true);
+    assert.equal(result.skipped, null);
+    assert.deepEqual(result.entries.map(({ ruleId, severity }) => [ruleId, severity]),
+      [['18.0.0/correct-format-removed', 'changed']]);
+    assert.doesNotMatch(result.output, /correctFormat: true/);
+  });
+
   it('still skips a component that neither names Handsontable nor uses a wrapper tag', async() => {
     const manifest = await loadManifest(join(VERSIONS_DIR, '18.0.0'));
     const source = '<template>\n  <my-table date-format="MM/DD/YYYY" :correct-format="true" />\n</template>\n';
