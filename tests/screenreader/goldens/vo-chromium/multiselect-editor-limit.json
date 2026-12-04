@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "multiselect-editor-limit",
+  "project": "vo-chromium",
+  "recorded": {
+    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "browser": "chromium 151.0.7922.34",
+    "platform": "darwin 25.6.0",
+    "at": "2026-12-04T13:24:49.833Z"
+  },
+  "steps": {
+    "open-editor": "search options search edit text select options group",
+    "arrow-down-checked": "alpha checked checkbox list 3 items",
+    "arrow-down-blocked": "alfa dimmed unchecked checkbox list 3 items",
+    "space-on-blocked": "",
+    "arrow-up-checked": "alpha checked checkbox list 3 items",
+    "space-uncheck": "unchecked alpha checkbox",
+    "space-check-limit": "checked alpha checkbox selection limit of 1 reached uncheck an option to select another"
+  }
+}

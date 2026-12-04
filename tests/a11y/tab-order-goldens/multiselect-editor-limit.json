@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "page": "multiselect-editor-limit",
+  "theme": "main",
+  "walks": {
+    "popup": [
+      {
+        "region": "grid",
+        "role": "textbox",
+        "name": "Search options"
+      },
+      {
+        "region": "grid",
+        "role": "gridcell",
+        "name": "Alpha",
+        "cell": [
+          0,
+          1
+        ]
+      },
+      {
+        "region": "end"
+      }
+    ]
+  }
+}

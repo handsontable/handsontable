@@ -3564,8 +3564,8 @@ screen readers (`docs/AGENTS.md` 2.20).
   scenario names its `group` (`SCENARIO_GROUPS` in `lib/screenreader-scenario.mjs`: `keyboard` for what
   a keyboard user does in the grid itself, `reading` for the reading-mode traversals, `menus` for the
   menus and the filters inside them, the comment editor, the column summary row and the links autoLink
-  draws, `editors` for the cell editors and the checkbox cell, `selection` for row selection and the
-  check all header, `structure` for nested and collapsible headers, merged cells and the freeze bars,
+  draws, `editors` for the cell editors, `selection` for row selection, the checkbox cell and the
+  check all header (the `editors` group filled the NVDA run step's 40 minutes), `structure` for nested and collapsible headers, merged cells and the freeze bars,
   `status` for the status messages and the bars around the grid: pagination, the sheets bar, a dialog, a
   notification, the loading and empty data overlays, and a value that resolves later, `formulas` for the
   formula bar, its suggestions and function help, and a cell that shows a formula's result), each group is a
