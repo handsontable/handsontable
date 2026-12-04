@@ -16,9 +16,11 @@ import { localeLowerCase } from '../../helpers/string';
 import { A11Y_LABEL, A11Y_GROUP } from '../../helpers/a11y';
 import { EDITOR_EDIT_GROUP } from '../../shortcuts/contexts/constants';
 import { announce, cancelAnnouncement, type AnnouncementHandle } from '../../utils/a11yAnnouncer';
+import { isControlDisabled } from '../../utils/ui/controls/state';
 import {
   EDITOR_CHOICE_AVAILABLE,
   EDITOR_CHOICES_AVAILABLE,
+  EDITOR_MULTISELECT_LIMIT_REACHED,
   EDITOR_MULTISELECT_LIST_LABEL,
   EDITOR_MULTISELECT_NO_RESULTS,
   EDITOR_MULTISELECT_SEARCH_LABEL,
@@ -81,6 +83,11 @@ export class MultiSelectEditor extends BaseEditor {
    * was gone.
    */
   #searchAnnouncement: AnnouncementHandle | null = null;
+  /**
+   * The last "selection limit reached" announcement, kept so `close()` can cancel its write while it is
+   * still pending, for the same reason as the search announcement.
+   */
+  #limitAnnouncement: AnnouncementHandle | null = null;
   /**
    * `true` when the editor wrapper opened the dropdown toward the inline start of the edited cell.
    *
@@ -174,6 +181,7 @@ export class MultiSelectEditor extends BaseEditor {
     const valuesIntersection = getValuesIntersection(valuesArray, this.#getSource());
 
     this.dropdownController!.reset();
+    this.dropdownController!.setAriaTags(Boolean(this.hot.getSettings().ariaTags));
 
     if (valuesIntersection.length >= this.#getEditorSetting<number>('maxSelections')) {
       this.#blockNewSelections();
@@ -211,8 +219,11 @@ export class MultiSelectEditor extends BaseEditor {
       (selectedKey: string, selectedValue: string) => {
         this.#addSelectedValue(selectedKey, selectedValue);
 
-        if (this.#selectedItems.getSize() >= (this.#getEditorSetting<number>('maxSelections'))) {
+        const maxSelections = this.#getEditorSetting<number>('maxSelections');
+
+        if (this.#selectedItems.getSize() >= maxSelections) {
           this.#blockNewSelections();
+          this.#announceLimitReached(maxSelections);
         }
       }
     );
@@ -283,6 +294,8 @@ export class MultiSelectEditor extends BaseEditor {
     this._clearRejection();
     cancelAnnouncement(this.#searchAnnouncement);
     this.#searchAnnouncement = null;
+    cancelAnnouncement(this.#limitAnnouncement);
+    this.#limitAnnouncement = null;
     this.#hideEditableElement();
     this.#unregisterShortcuts();
     this.dropdownController!.getInputController()!.unlisten();
@@ -470,7 +483,11 @@ export class MultiSelectEditor extends BaseEditor {
       callback: (event: Event) => {
         const activeElement = getDeepActiveElement(this.hot.rootDocument);
 
-        if (activeElement instanceof HTMLInputElement && activeElement.type === 'checkbox') {
+        if (
+          activeElement instanceof HTMLInputElement &&
+          activeElement.type === 'checkbox' &&
+          !isControlDisabled(activeElement)
+        ) {
           activeElement.checked = !activeElement.checked;
           activeElement.dispatchEvent(new Event('change'));
         }
@@ -524,9 +541,28 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Re-enables all checkboxes in the dropdown when the selection count drops below the maximum.
+   * Says, through the polite live region, that a check has just filled the editor to `maxSelections`, so the
+   * other options are now unavailable. Only a check calls it, so an editor that opens full says nothing.
+   *
+   * @param {number} maxSelections The limit the check reached.
+   */
+  #announceLimitReached(maxSelections: number): void {
+    if (!this.hot.getSettings().ariaTags) {
+      return;
+    }
+
+    this.#limitAnnouncement = announce(String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_LIMIT_REACHED, {
+      count: maxSelections,
+    }) ?? ''), 'polite');
+  }
+
+  /**
+   * Re-enables all checkboxes in the dropdown when the selection count drops below the maximum. A limit
+   * message still waiting to be written is dropped: it would describe options that are available again.
    */
   #unblockNewSelections(): void {
+    cancelAnnouncement(this.#limitAnnouncement);
+    this.#limitAnnouncement = null;
     this.dropdownController!.enableCheckboxes();
   }
 

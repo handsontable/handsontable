@@ -252,6 +252,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '搜尋選項',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '搜尋...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: '未找到結果',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '已達到選取上限 [count] 項。取消選取一個選項以選取其他選項。',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]，[row] 的評論',
 };
 

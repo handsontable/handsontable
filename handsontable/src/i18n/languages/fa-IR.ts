@@ -256,6 +256,9 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'جستجوی گزینه‌ها',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'جستجو...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'هیچ نتیجه‌ای یافت نشد',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'به حد انتخاب [count] رسیدید. برای انتخاب گزینه‌ای دیگر، تیک یک گزینه را ' +
+    'بردارید.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'کامنت [column]، [row]',
 };
 

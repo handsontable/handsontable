@@ -2,6 +2,7 @@ import type { HotInstance } from '../../../core/types';
 import { addClass, removeClass, setAttribute } from '../../../helpers/dom/element';
 import { A11Y_LABEL } from '../../../helpers/a11y';
 import { createIcon, syncIcon } from '../../../themes/engine/icons';
+import { setControlDisabled } from '../../../utils/ui/controls/state';
 import { getCheckboxElement } from '../utils/utils';
 
 const classPrefix = 'ht-multi-select-editor';
@@ -216,13 +217,29 @@ export function focusItemAt({
 }
 
 /**
+ * Sets whether an option's checkbox is blocked by the `maxSelections` limit. A blocked checkbox stays
+ * focusable, so the arrow keys still reach it and a screen reader says it is unavailable: the state goes
+ * into `data-ht-disabled`, and `aria-disabled` mirrors it while `ariaTags` is on. The legacy
+ * `data-disabled` attribute is still written, as a hook for custom stylesheets.
+ *
+ * @param {HTMLInputElement} checkbox The option's checkbox.
+ * @param {boolean} disabled The new state.
+ * @param {boolean} ariaTags Whether ARIA states may be written.
+ */
+export function setItemCheckboxDisabled(checkbox: HTMLInputElement, disabled: boolean, ariaTags: boolean): void {
+  checkbox.dataset.disabled = disabled ? 'true' : 'false';
+  setControlDisabled(checkbox, disabled, { ariaTags, keepFocusable: true });
+}
+
+/**
  * Disables the unchecked checkboxes in the dropdown.
  */
 export function disableUncheckedCheckboxes({
   dropdownListElement,
-}: { dropdownListElement: HTMLUListElement }): void {
+  ariaTags,
+}: { dropdownListElement: HTMLUListElement; ariaTags: boolean }): void {
   dropdownListElement.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:not(:checked)').forEach((checkbox) => {
-    checkbox.dataset.disabled = 'true';
+    setItemCheckboxDisabled(checkbox, true, ariaTags);
   });
 }
 
@@ -231,9 +248,10 @@ export function disableUncheckedCheckboxes({
  */
 export function enableAllCheckboxes({
   dropdownListElement,
-}: { dropdownListElement: HTMLUListElement }): void {
+  ariaTags,
+}: { dropdownListElement: HTMLUListElement; ariaTags: boolean }): void {
   dropdownListElement.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((checkbox) => {
-    checkbox.dataset.disabled = 'false';
+    setItemCheckboxDisabled(checkbox, false, ariaTags);
   });
 }
 
@@ -245,6 +263,7 @@ export interface CreateListItemElementOptions {
   indexWithinList: number;
   checked?: boolean;
   disabled?: boolean;
+  ariaTags?: boolean;
   hotInstance: Pick<HotInstance, 'rootDocument' | 'themeManager'>;
 }
 
@@ -259,6 +278,7 @@ export function createListItemElement({
   indexWithinList,
   checked = false,
   disabled = false,
+  ariaTags = true,
   hotInstance,
 }: CreateListItemElementOptions): HTMLLIElement {
   const itemElement = rootDocument.createElement('li');
@@ -270,7 +290,7 @@ export function createListItemElement({
   checkboxElement.type = 'checkbox';
   checkboxElement.dataset.value = itemValue;
   checkboxElement.dataset.index = String(indexWithinList);
-  checkboxElement.dataset.disabled = (disabled && !checked) ? 'true' : 'false';
+  setItemCheckboxDisabled(checkboxElement, disabled && !checked, ariaTags);
   // Makes the element recognizable by Handsontable as its own component's element.
   checkboxElement.dataset.hotInput = '';
 

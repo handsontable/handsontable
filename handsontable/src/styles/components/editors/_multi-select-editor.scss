@@ -207,6 +207,24 @@
               &:checked + .ht-icon {
                 color: var(--ht-checkbox-checked-icon-color);
               }
+
+              // An option the `maxSelections` limit blocks. It keeps its focus, so its state is
+              // `data-ht-disabled` rather than `:disabled` (`setItemCheckboxDisabled()`,
+              // `controllers/utils.ts`), and the look selects on that attribute, not on `aria-disabled`,
+              // so it holds with `ariaTags: false`. Only an unchecked option is ever blocked.
+              &[data-ht-disabled] {
+                cursor: default;
+
+                &::before {
+                  border-color: var(--ht-checkbox-disabled-border-color);
+                  background: var(--ht-checkbox-disabled-background-color);
+                }
+
+                & ~ label {
+                  color: var(--ht-disabled-color);
+                  cursor: default;
+                }
+              }
             }
 
             label {
