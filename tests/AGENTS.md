@@ -780,9 +780,10 @@ Loop over `UI_HOSTS` with one `test.describe` per host (`e2e/ui-hosts.spec.ts`).
   the host into a second `plain` one while `expectNoViolations()` stays green.
 - A spec that loops over the hosts declares `BUNDLES_TAG`: a shadow root, an iframe and Trusted Types
   are load surfaces the minified bundle changes ("Declaring the legs").
-- In the `ui-container` host a pointer press on an item of a menu (the context menu, a Filters condition
-  list) highlights and runs nothing, while the keyboard works. `e2e/ui-hosts.spec.ts` parks the tests
-  that click a menu item there with a tracked `test.fixme`, and runs a keyboard test in every host.
+- In the `ui-container` host the menus render in the parent page while the grid lives in the iframe, so a
+  node the menu builds through the iframe's document keeps the iframe's realm and the menu grid cannot
+  find the cell a press lands on. `MenuPage.elementsFromAnotherRealm()` counts such nodes, and
+  `e2e/menu-ui-container-pointer.spec.ts` pins it with real presses, in both directions.
 - `FilterPanelPage` throws when one condition's list is open and a step opens the other select: the open
   list can cover that select (it does in the `iframe` host). Close it in the spec first (Escape).
 

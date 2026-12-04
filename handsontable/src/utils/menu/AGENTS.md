@@ -59,6 +59,21 @@ Both menus now rebuild their item list on every `open()` (`prepareMenuItems()`),
 
 One thing a rebuild does **not** cover: `CommandExecutor` never evicts a command it registered, and `execute()` gates on `disabled`, not `hidden`. So an item contributed by a plugin that is now off is still reachable through `plugin.executeCommand(key)`. An item whose availability depends on its plugin being enabled needs that check on **both** `hidden()` and `disabled()`.
 
+## The renderer builds every node in the menu cell's document, not the host grid's
+
+With `uiContainer` in another document (a grid in an iframe, its menus in the parent page), the menu
+grid lives in the container's document while the host grid lives in its own. A node built with the
+host's `rootDocument` keeps that document's realm after it is appended, and `isHTMLElement()` (which tests
+against the node's current `ownerDocument`) rejects it, so Walkontable's `parentCell()` found no cell
+under a press: a pointer press on an item highlighted and ran nothing, while the keyboard worked.
+`menuItemRenderer.ts` therefore builds its nodes with `TD.ownerDocument` and imports the icons
+`createIcon(mainTableHot, …)` returns into that document (`toMenuDocument()`). The icons still come from
+the main grid, because the theme's icon mapping lives on its theme manager. A custom item `renderer`
+that returns a node built by the host's document has the same problem, and the menu cannot fix it.
+The Filters UI parts (`plugins/filters/ui/`) still build their nodes with the host's `rootDocument`; their
+condition lists are `Menu` grids and go through this renderer. Pinned by
+`tests/e2e/menu-ui-container-pointer.spec.ts`.
+
 ## `executeCommand()` passes no `selection`: a menu item reads the selection off the instance
 
 A menu click hands every item callback `(key, selection, event)`. `DropdownMenu#executeCommand(name, ...params)` (and `ContextMenu`'s) forwards only what the caller passes, so `selection` is `undefined` unless the caller supplies it. An item callback that reads `selection[0]` throws `Cannot read properties of undefined` on every programmatic call: `clear_column` did. A predefined item reads `this.getSelectedRange()` itself and treats the `selection` argument as an optional override (`utils/menu/predefinedItems/clearColumn.ts`). `executeCommand()` also runs the item's `disabled()` first, so a command that needs a column selection does nothing for a cell selection, and a key the menu did not register throws `Menu command '<key>' not exists.` The default dropdown items are `col_left`, `col_right`, `remove_col`, `clear_column`, `make_read_only` and `alignment`; `undo`, `redo` and the row items work only when the `dropdownMenu` setting lists them. The shared rule, for `ContextMenu` too: an item callback treats `selection` as an optional override. `clear_column` does not import `normalizeSelection()` because `menu/utils.ts` imports `predefinedItems`, which would close an import cycle. Pinned by `tests/e2e/menu-execute-command.spec.ts`.
