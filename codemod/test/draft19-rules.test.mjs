@@ -409,6 +409,46 @@ registerPlugin(Loading);
     }
   });
 
+  it('does not count a registerPlugin that the file takes from another module or declares itself', async() => {
+    const own = [
+      'import { registerPlugin } from \'my-registry\';\nregisterPlugin(Loading);',
+      'function registerPlugin() {}\nregisterPlugin(Loading);',
+      'const configure = registerPlugin => registerPlugin(Loading);',
+    ];
+
+    for (const line of own) {
+      const source = `${BASE}import { Loading } from 'handsontable/plugins';\n${line}\n`;
+      const results = await runs('a.js', source, [RULE]);
+
+      assert.equal(results[0].changed, false, line);
+      assert.equal(results[0].output.includes('Dialog'), false, line);
+      assertStable(results, RULE);
+    }
+  });
+
+  it('reports an optional registerPlugin call and keeps the ?. (the call may do nothing)', async() => {
+    const source = `${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';\n`
+      + 'registerPlugin?.(Loading);\n';
+    const results = await runs('a.js', source, [RULE]);
+
+    assert.equal(results[0].output.includes('registerPlugin(Dialog)'), false);
+    assert.equal(results[0].output.includes('registerPlugin?.(Loading);'), true);
+    assert.deepEqual(lines(results[0], RULE), ['manual:3']);
+    assertStable(results, RULE);
+  });
+
+  it('checks the name the Dialog import will get when Dialog is also imported under an alias', async() => {
+    const source = `${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';\n`
+      + 'import { Dialog as HotDialog } from \'handsontable/plugins/dialog\';\n'
+      + 'export function f(Dialog) {\n  registerPlugin(Loading);\n}\n';
+    const results = await runs('a.js', source, [RULE]);
+
+    assert.equal(results[0].output.includes('registerPlugin(Dialog)'), false);
+    assert.equal(results[0].output.includes('Loading, Dialog'), false);
+    assert.deepEqual(lines(results[0], RULE), ['manual:5']);
+    assertStable(results, RULE);
+  });
+
   it('places the call in a function that does not shadow the name, and checks the namespace name too', async() => {
     const ok = `${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';\n`
       + 'function a() {\n  registerPlugin(Loading);\n}\n';

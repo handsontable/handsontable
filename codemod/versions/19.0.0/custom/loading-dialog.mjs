@@ -71,7 +71,8 @@ function placeable(ctx, registration) {
   const statement = call.parent;
   const origin = call.node.arguments.length === 1 ? loadingOrigin(ctx, call.node.arguments[0]) : null;
 
-  if (!origin || call.node.callee.type !== 'Identifier' || statement.node.type !== 'ExpressionStatement'
+  if (!origin || call.node.callee.type !== 'Identifier' || call.node.type === 'OptionalCallExpression'
+    || call.node.optional || statement.node.type !== 'ExpressionStatement'
     || statement.node.expression !== call.node || !LISTS.has(statement.parent?.node.type)
     || !Array.isArray(statement.parent.node.body) || statement.node.comments?.some(item => !item.leading)) {
     return null;
@@ -122,18 +123,28 @@ function nameIsFree(ctx) {
 }
 
 /**
+ * The module the `Dialog` import of a registration is added to: `handsontable/plugins` for a `Loading` that came from
+ * it, else the own entry of the plugin.
+ *
+ * @param {{source: string}} origin Where `Loading` came from.
+ * @returns {string} The module name.
+ */
+function dialogSource(origin) {
+  return origin.source === PLUGINS ? PLUGINS : DIALOG_ENTRY;
+}
+
+/**
  * Whether a binding of another kind owns a name at the place of a statement: a local, a parameter, a catch parameter,
  * a function, or a class in a scope below the module. The name the call would use (`Dialog`, the local name of the
- * import the file has, or the namespace of `ns.Dialog`) would then mean something else there. A binding at the top of
- * the module is the import itself or a collision that `addNamedImport()` reports.
+ * import `addNamedImport()` finds in the module it adds to, or the namespace of `ns.Dialog`) would then mean something
+ * else there. A binding at the top of the module is the import itself or a collision that `addNamedImport()` reports.
  *
  * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `js` part.
  * @param {{path: object, origin: object}} target The place and where `Loading` came from.
  * @returns {boolean} `true` when a nearer scope declares the name.
  */
 function isShadowed(ctx, { path, origin }) {
-  const existing = origin.namespace ? null : getImportedBindings(ctx.j, ctx.root,
-    source => source === PLUGINS || source === DIALOG_ENTRY)
+  const existing = origin.namespace ? null : getImportedBindings(ctx.j, ctx.root, dialogSource(origin))
     .find(binding => binding.form === 'named' && binding.imported === 'Dialog' && binding.kind === 'value');
   const name = origin.namespace ?? existing?.local ?? 'Dialog';
   const bound = lookup(path.get('expression'), name);
@@ -202,7 +213,7 @@ function addDialog(ctx, rule) {
       how = `${origin.namespace}.Dialog`;
     } else {
       const result = addNamedImport(j, root, {
-        source: origin.source === PLUGINS ? PLUGINS : DIALOG_ENTRY,
+        source: dialogSource(origin),
         imported: 'Dialog',
         anchor: origin.binding.declaration,
       });
