@@ -1,5 +1,5 @@
 import { type Page, type FrameLocator, type Locator, expect } from '@playwright/test';
-import { type Bundle, assertKnownBundle, awaitBundle } from '../bundle';
+import { type Bundle, BUNDLE_POLLING_MS, assertKnownBundle, awaitBundle } from '../bundle';
 import { type MenuKind, type UiScope, MenuPage } from './MenuPage';
 import { FilterPanelPage } from './FilterPanelPage';
 import { ComboboxPage } from './ComboboxPage';
@@ -28,6 +28,14 @@ export type UiHost = typeof UI_HOSTS[number];
  * Settings for `buildGrid()`. They cross `page.evaluate()` as JSON, so they hold plain data only.
  */
 export type UiHostSettings = Record<string, unknown>;
+
+/**
+ * The page's `window` as a `buildGridWith()` callback sees it: `buildGrid()` builds the grid from
+ * settings that may hold functions.
+ */
+export interface UiHostWindow {
+  buildGrid(settings: UiHostSettings): Promise<void>;
+}
 
 /**
  * Page object for `demo/ui-host.html` and `demo/ui-host-trusted-types.html`: one grid, built in the
@@ -165,6 +173,33 @@ export class UiHostPage {
   }
 
   /**
+   * Builds the grid from settings that hold functions (a `source` callback, a validator, a hook).
+   * The callback runs in the page: it calls and awaits `window.buildGrid(settings)` itself. A
+   * constructor error fails with its message.
+   *
+   * @param {Function} build The in-page builder.
+   * @param {unknown} [arg] A serializable argument passed to the builder.
+   */
+  async buildGridWith<A>(build: (arg: A) => Promise<void>, arg?: A): Promise<void> {
+    await this.page.evaluate(build as (value: unknown) => Promise<void>, arg);
+    // A builder that does not await `buildGrid()` returns before the grid is built in the hosts that
+    // wait for their container, so wait for the build to end either way.
+    await this.page.waitForFunction(() => {
+      const win = window as unknown as { hot?: unknown, htBuildError?: string };
+
+      return win.hot !== undefined || win.htBuildError !== undefined;
+    }, null, { polling: BUNDLE_POLLING_MS });
+
+    const buildError = await this.page.evaluate(() => (window as unknown as { htBuildError?: string }).htBuildError ?? null);
+
+    if (buildError !== null) {
+      throw new Error(`Handsontable constructor threw in the ${this.host} host:\n${buildError}`);
+    }
+
+    await expect(this.cell(0, 0)).toBeVisible();
+  }
+
+  /**
    * One data cell, by visual row and column.
    *
    * @param {number} row The visual row index.
@@ -239,7 +274,7 @@ export class UiHostPage {
    * @returns {Promise<MenuPage>} The open menu.
    */
   async openContextMenuWithKeyboard(row: number, col: number): Promise<MenuPage> {
-    await this.#selectCell(row, col);
+    await this.selectCell(row, col);
     await this.page.keyboard.press('Shift+F10');
 
     const menu = this.menu('context');
@@ -288,7 +323,7 @@ export class UiHostPage {
    * @param {number} col The visual column index.
    */
   async openEditor(row: number, col: number): Promise<void> {
-    await this.#selectCell(row, col);
+    await this.selectCell(row, col);
     await this.page.keyboard.press('Enter');
   }
 
@@ -298,7 +333,7 @@ export class UiHostPage {
    * @param {number} row The visual row index.
    * @param {number} col The visual column index.
    */
-  async #selectCell(row: number, col: number): Promise<void> {
+  async selectCell(row: number, col: number): Promise<void> {
     await this.page.evaluate(([r, c]) => (window as unknown as {
       hot: { selectCell(row: number, column: number): void };
     }).hot.selectCell(r, c), [row, col]);
