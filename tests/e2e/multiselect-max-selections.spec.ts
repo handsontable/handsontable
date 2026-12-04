@@ -22,6 +22,27 @@ async function setCellOption(page: Page, key: string, value: unknown): Promise<v
   }, [key, value]);
 }
 
+/**
+ * Counts the `change` events of the option with the given value, from now on. The listener sits on the
+ * document, so it keeps counting when the list draws its rows again.
+ */
+async function countOptionChanges(page: Page, value: string): Promise<void> {
+  await page.evaluate((optionValue) => {
+    const counter = window as unknown as { optionChanges: number };
+
+    counter.optionChanges = 0;
+    document.addEventListener('change', (event) => {
+      if ((event.target as HTMLElement).dataset?.value === optionValue) {
+        counter.optionChanges += 1;
+      }
+    }, true);
+  }, value);
+}
+
+async function optionChanges(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as { optionChanges: number }).optionChanges);
+}
+
 test.describe('multi-select maxSelections', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
   let grid: EditorListA11yPage;
 
@@ -112,10 +133,13 @@ test.describe('multi-select maxSelections', { tag: [THEMES_TAG, CROSS_BROWSER_TA
     await page.keyboard.press('ArrowDown');
     await expect(alto).toBeFocused();
     await expect(alto).toBeDisabled();
+    await countOptionChanges(page, 'Alto');
 
     await page.keyboard.press('Enter');
     await page.clock.runFor(1000);
     await expect(alto).not.toBeChecked();
+    // Enter never toggles a blocked option, so no `change` reaches it to be reverted.
+    expect(await optionChanges(page)).toBe(0);
 
     // Space has no effect in this mode, a blocked option included.
     await page.keyboard.press('Space');
@@ -163,6 +187,35 @@ test.describe('multi-select maxSelections', { tag: [THEMES_TAG, CROSS_BROWSER_TA
 
     await page.keyboard.press('Space');
     await page.keyboard.press('Escape');
+    await page.clock.runFor(1000);
+
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    expect(await grid.announcements()).toEqual([]);
+  });
+
+  test('announces nothing when the check that reaches the limit closes the editor', async({ page }) => {
+    await openAtAlfa(page, 2);
+    await page.evaluate(() => {
+      const { hot } = window as unknown as {
+        hot: {
+          setCellMeta(row: number, col: number, key: string, value: unknown): void;
+          addHookOnce(name: string, callback: () => void): void;
+          alter(action: string, index: number): void;
+          setDataAtCell(row: number, col: number, value: unknown): void;
+        };
+      };
+
+      // No validator, so the write and its `beforeChange` run at once, inside the check.
+      hot.setCellMeta(0, 0, 'validator', null);
+      // Row 1 takes the edited cell's place, and the editor is prepared for it inside the removal. It holds
+      // as many values as its limit, so the check that is still running would find the limit reached.
+      hot.setCellMeta(1, 0, 'maxSelections', 2);
+      hot.setDataAtCell(1, 0, ['Alpha', 'Alto']);
+      // Removing the edited row closes the editor before the check reaches the limit.
+      hot.addHookOnce('beforeChange', () => hot.alter('remove_row', 0));
+    });
+
+    await page.keyboard.press('Space');
     await page.clock.runFor(1000);
 
     await expect.poll(() => grid.isEditorOpened()).toBe(false);

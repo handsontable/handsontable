@@ -13,6 +13,7 @@ const NO_RESULTS_CLASS = `${classPrefix}-no-results`;
 const CHECKBOX_ID_PREFIX = `${classPrefix}-item-`;
 
 export const SELECTED_ITEM_CLASS = `${classPrefix}-item-selected`;
+export const DISABLED_ITEM_CLASS = `${classPrefix}-item-disabled`;
 
 /**
  * Applies visual selection state and checks the checkbox.
@@ -229,6 +230,13 @@ export function focusItemAt({
 export function setItemCheckboxDisabled(checkbox: HTMLInputElement, disabled: boolean, ariaTags: boolean): void {
   checkbox.dataset.disabled = disabled ? 'true' : 'false';
   setControlDisabled(checkbox, disabled, { ariaTags, keepFocusable: true });
+
+  // The row's own class drives its cursor and hover look, because core styles cannot use `:has()`.
+  const itemElement = checkbox.closest('li');
+
+  if (itemElement) {
+    itemElement.classList.toggle(DISABLED_ITEM_CLASS, disabled);
+  }
 }
 
 /**
@@ -290,7 +298,6 @@ export function createListItemElement({
   checkboxElement.type = 'checkbox';
   checkboxElement.dataset.value = itemValue;
   checkboxElement.dataset.index = String(indexWithinList);
-  setItemCheckboxDisabled(checkboxElement, disabled && !checked, ariaTags);
   // Makes the element recognizable by Handsontable as its own component's element.
   checkboxElement.dataset.hotInput = '';
 
@@ -310,6 +317,8 @@ export function createListItemElement({
   innerContainer.appendChild(createIcon(hotInstance, 'checkbox'));
   innerContainer.appendChild(labelElement);
   itemElement.appendChild(innerContainer);
+  // After the row is built, so the row gets its disabled class too.
+  setItemCheckboxDisabled(checkboxElement, disabled && !checked, ariaTags);
 
   return itemElement;
 }

@@ -178,17 +178,50 @@ describe('DropdownController blocked options', () => {
     controller.disableCheckboxes();
 
     const alfa = container.querySelector<HTMLInputElement>('input[data-value="Alfa"]')!;
+    const changes = jest.fn();
 
-    alfa.click();
+    alfa.addEventListener('change', changes);
 
+    // `dispatchEvent()` returns `false` once a listener cancelled the event. Without the cancel, the
+    // checkbox would toggle and fire `change`, and only the `change` listener's fallback would revert it.
+    const clickBlocked = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+    expect(alfa.dispatchEvent(clickBlocked)).toBe(false);
+    expect(clickBlocked.defaultPrevented).toBe(true);
     expect(alfa.checked).toBe(false);
+    expect(changes).not.toHaveBeenCalled();
     expect(checked).not.toHaveBeenCalled();
 
     controller.enableCheckboxes();
-    alfa.click();
 
+    const clickEnabled = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+    expect(alfa.dispatchEvent(clickEnabled)).toBe(true);
     expect(alfa.checked).toBe(true);
+    expect(changes).toHaveBeenCalledTimes(1);
     expect(checked).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the row of a blocked option, so the row drops its pointer cursor and hover tint', () => {
+    const { controller, container } = createController();
+    const rowOf = (value: string) => container
+      .querySelector<HTMLInputElement>(`input[data-value="${value}"]`)!.closest('li')!;
+
+    controller.fillDropdown(['Alpha', 'Alfa'], ['Alpha']);
+    controller.disableCheckboxes();
+
+    expect(rowOf('Alpha').classList.contains('ht-multi-select-editor-item-disabled')).toBe(false);
+    expect(rowOf('Alfa').classList.contains('ht-multi-select-editor-item-disabled')).toBe(true);
+
+    controller.enableCheckboxes();
+
+    expect(rowOf('Alfa').classList.contains('ht-multi-select-editor-item-disabled')).toBe(false);
+
+    // A list drawn while full marks the rows as it builds them.
+    controller.disableCheckboxes();
+    controller.fillDropdown(['Alpha', 'Alto'], ['Alpha']);
+
+    expect(rowOf('Alto').classList.contains('ht-multi-select-editor-item-disabled')).toBe(true);
   });
 
   it('reverts a change that checked a blocked option', () => {

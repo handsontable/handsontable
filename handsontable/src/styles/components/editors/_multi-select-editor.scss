@@ -224,6 +224,18 @@
                   color: var(--ht-disabled-color);
                   cursor: default;
                 }
+
+                // Forced colors replace the theme's disabled tokens, so the box and the label take the
+                // system color for unavailable text.
+                @media (forced-colors: active) {
+                  &::before {
+                    border-color: GrayText;
+                  }
+
+                  & ~ label {
+                    color: GrayText;
+                  }
+                }
               }
             }
 
@@ -249,6 +261,21 @@
 
           &:hover {
             background: color-mix(in srgb, var(--ht-menu-item-hover-color) var(--ht-menu-item-hover-color-opacity, 100%), transparent);
+          }
+
+          // A row the `maxSelections` limit blocks (`setItemCheckboxDisabled()`, `controllers/utils.ts`)
+          // reacts to no pointer, so it shows neither the pointer cursor nor the hover tint. The focus
+          // tint below stays: it is the row's only focus indicator.
+          &.ht-multi-select-editor-item-disabled {
+            cursor: default;
+
+            * {
+              cursor: default;
+            }
+
+            &:hover:not(:focus-within) {
+              background: var(--ht-background-color);
+            }
           }
 
           // stylelint-disable-next-line handsontable/no-has-selector -- focus state on the open multi-select editor; does not re-render on scroll, so the :has() invalidation cost is not on any hot path.

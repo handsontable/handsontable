@@ -219,6 +219,12 @@ export class MultiSelectEditor extends BaseEditor {
       (selectedKey: string, selectedValue: string) => {
         this.#addSelectedValue(selectedKey, selectedValue);
 
+        // A `beforeChange` listener can close the editor during the write (by removing its row), and a
+        // closed editor must not block its list or announce a limit nobody can see.
+        if (!this.isOpened()) {
+          return;
+        }
+
         const maxSelections = this.#getEditorSetting<number>('maxSelections');
 
         if (this.#selectedItems.getSize() >= maxSelections) {
