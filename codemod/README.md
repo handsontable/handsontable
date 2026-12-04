@@ -514,7 +514,10 @@ The minimums are data in the manifest of the migration, not code. The tool reads
   Handsontable, and the entry names the file once. A link is not followed, and a file the tool cannot use is listed under
   "Skipped files": a link, a file above `--max-file-size`, a file that is not UTF-8, a file you cannot read. A file takes
   a comment after `#`, a `[section]` line, one query per line, and several queries on a line separated by `,` or `or`.
-  The queries of every section count. When a directory holds both files, the tool checks both, because it does not know
+  Browserslist evaluates one environment at a time, and so does the tool: the queries before any `[section]` line are the
+  `defaults` ones, a header such as `[production staging]` gives its queries to each environment it names, and a `not`
+  in `[development]`, or under the `development` key of a `package.json`, never takes out a query of `production` or
+  of another section. When a directory holds both files, the tool checks both, because it does not know
   which one Browserslist reads.
 
 It judges the queries that name a browser and a version: `chrome >= 110`, `Safari 14.1`, `ios_saf 15`, `firefox > 100`,
@@ -525,10 +528,14 @@ and Firefox have whole versions, so `> n` starts at the next whole version (`chr
 the last minor before it: `safari > 18` and `safari > 18.0` select 18.1 and are reported, `safari > 18.1` is fine. `<` and
 `<=` always take in older versions. A query that can only name a browser the guide gives no minimum for (`ie 11`,
 `samsung 12`, `node 18`, `op_mini all`, `dead`, `maintained node versions`, `current node`) and a query with `not`, which
-only removes browsers, are not checked and not listed. One exception: a `not` query that names a browser with a minimum
-and comes after a query of the same browser that is below it may take those versions out again (`chrome >= 100` then
-`not chrome < 130` selects Chrome 130 and up). The tool does not evaluate Browserslist, so it lists both queries as a
-spot to review and not as a manual step.
+only removes browsers, are not checked and not listed. One exception: a later `not` query of the same environment that provably takes out every version of that
+browser below its minimum cancels the query before it. Two forms are proven: `not <browser> < V` with `V` at the minimum or above
+(`not chrome < 130`, `not safari < 18.2`), and `not <browser> <= V` with `V` at the last version below it (`not
+chrome <= 129`, `not safari <= 18.1`). `chrome >= 100` then `not chrome < 130` selects Chrome 130 and up, so the tool
+lists both queries as a spot to review and not as a manual step. Every other `not` leaves versions in, and the query
+before it stays a manual step: `not chrome 110`, `not chrome > 100`, `not chrome <= 109`, a range, and `not last 2 chrome
+versions` (`chrome >= 100` with any of them still selects Chrome 100 to 109). When the tool cannot prove a `not`, the
+query stays a manual step. The tool does not evaluate Browserslist.
 
 For each configuration file the tool reports:
 

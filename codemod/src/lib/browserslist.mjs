@@ -127,6 +127,37 @@ export function splitQueries(text) {
 }
 
 /**
+ * The environments a `.browserslistrc` line belongs to, the way Browserslist reads the file: the queries before any
+ * `[section]` line are the `defaults` ones, a section line names one or more environments separated by spaces, and a
+ * query belongs to every environment of the section it stands in. A comma ends a line, as it does there, so a section
+ * header is recognized after the split.
+ *
+ * @param {string} text The file text.
+ * @returns {Array<{query: string, line: number, envs: string[]}>} Each query with its one-based line and the names of
+ * the environments it belongs to.
+ */
+function readRc(text) {
+  const found = [];
+  let envs = ['defaults'];
+
+  text.split(/\r\n|\r|\n/).forEach((raw, index) => {
+    raw.replace(/#.*/, '').split(',').map(part => part.trim()).filter(Boolean).forEach((part) => {
+      const section = /^\[(.*)\]$/.exec(part);
+
+      if (section) {
+        envs = section[1].split(/\s+/).filter(Boolean);
+
+        return;
+      }
+
+      splitQueries(part).forEach(query => found.push({ query, line: index + 1, envs }));
+    });
+  });
+
+  return found;
+}
+
+/**
  * The queries of a `.browserslistrc`: one or more per line, `#` starts a comment, and a `[section]` line names an
  * environment, so the queries of every section count.
  *
@@ -134,19 +165,25 @@ export function splitQueries(text) {
  * @returns {Array<{query: string, line: number}>} Each query with its one-based line.
  */
 export function queriesOfRc(text) {
-  const found = [];
+  return readRc(text).map(({ query, line }) => ({ query, line }));
+}
 
-  text.split(/\r\n|\r|\n/).forEach((raw, index) => {
-    const line = raw.replace(/#.*/, '').trim();
+/**
+ * The queries of a `.browserslistrc` by environment. Browserslist evaluates one environment at a time: the queries of
+ * the section of that environment, or the `defaults` ones when it has no section. So a `[development]` section never
+ * changes what `[production]` selects, and a section line that names several environments gives the same queries to each.
+ *
+ * @param {string} text The file text.
+ * @returns {string[][]} One list of queries per environment name the file mentions, in the order of first appearance.
+ */
+export function scopesOfRc(text) {
+  const scopes = new Map();
 
-    if (line === '' || /^\[.*\]$/.test(line)) {
-      return;
-    }
-
-    splitQueries(line).forEach(query => found.push({ query, line: index + 1 }));
+  readRc(text).forEach(({ query, envs }) => {
+    envs.forEach(env => scopes.set(env, [...(scopes.get(env) ?? []), query]));
   });
 
-  return found;
+  return [...scopes.values()];
 }
 
 /**
@@ -157,16 +194,27 @@ export function queriesOfRc(text) {
  * @returns {string[]} The queries.
  */
 export function queriesOfPackage(value) {
+  return scopesOfPackage(value).flat();
+}
+
+/**
+ * The queries of the `browserslist` key of a `package.json` by environment: a string or a list is one environment (the
+ * `defaults` one), and each key of an object is its own. See `scopesOfRc()`.
+ *
+ * @param {unknown} value The value of the key.
+ * @returns {string[][]} One list of queries per environment.
+ */
+export function scopesOfPackage(value) {
   if (typeof value === 'string') {
-    return splitQueries(value);
+    return [splitQueries(value)];
   }
 
   if (Array.isArray(value)) {
-    return value.filter(item => typeof item === 'string').flatMap(splitQueries);
+    return [value.filter(item => typeof item === 'string').flatMap(splitQueries)];
   }
 
   if (value !== null && typeof value === 'object') {
-    return Object.values(value).flatMap(queriesOfPackage);
+    return Object.values(value).flatMap(scopesOfPackage);
   }
 
   return [];
@@ -274,21 +322,75 @@ function selectsBelow(minimum, operator, version) {
 }
 
 /**
- * The browsers with a minimum that a `not` query names: `not chrome < 130`, `not safari 17`, `not last 2 chrome
- * versions`. Such a query can take out the versions an earlier query of the same browser selected.
+ * `not chrome < 130`, `not safari <= 18.1`: a browser name, `<` or `<=`, and a version.
+ */
+const NOT_BELOW = new RegExp(`^not\\s+([a-z_]+)\\s*(<=|<)\\s*(${VERSION})$`, 'i');
+
+/**
+ * Whether `not <browser> <operator> <version>` takes out every version of the browser below its minimum. Only the
+ * two forms that cover all of them are proven, and every other `not` (`not chrome 110`, `not chrome > 100`, a range, `not
+ * last 2 chrome versions`) is left to the user.
+ *
+ * Browserslist compares versions as floats (`parseFloat()`: `18.10` is 18.1), and the tool compares them as numbers
+ * (see `selectsBelow()`). The query is proven only when both agree, so a spelling that the two read differently
+ * (`not safari < 18.10`, which leaves Safari 18.1 in the result) is never proven.
+ *
+ * - `<` takes out every version below `V`, so it covers when `V` is at the minimum or above. A browser with whole
+ *   versions has nothing between `129` and `130`, so `< 129.5` covers too, and `< 129` does not.
+ * - `<=` takes out every version up to `V`, so it covers when `V` is at the last version below the minimum (`129`,
+ *   `18.1`). A minimum with no known version before it (a minor of 0, or more than two numbers) needs `V` at the minimum.
+ *
+ * @param {string} minimum The minimum version text of the browser.
+ * @param {string} operator `<` or `<=`.
+ * @param {string} version The version text of the `not` query.
+ * @returns {boolean} `true` when the query removes every version below the minimum.
+ */
+function removesAllBelow(minimum, operator, version) {
+  const wanted = partsOf(minimum);
+  const written = partsOf(version);
+  const whole = wanted.length === 1;
+  let lastText = null;
+
+  if (whole) {
+    lastText = String(wanted[0] - 1);
+  } else if (wanted.length === 2 && wanted[1] > 0) {
+    lastText = `${wanted[0]}.${wanted[1] - 1}`;
+  }
+
+  const last = lastText === null ? wanted : partsOf(lastText);
+  const floatOf = Number.parseFloat(version);
+
+  if (lastText === null) {
+    return compareParts(written, wanted) >= 0 && floatOf >= Number.parseFloat(minimum);
+  }
+
+  if (operator === '<=') {
+    return compareParts(written, last) >= 0 && floatOf >= Number.parseFloat(lastText);
+  }
+
+  return whole ? compareParts(written, last) > 0 && floatOf > Number.parseFloat(lastText)
+    : compareParts(written, wanted) >= 0 && floatOf >= Number.parseFloat(minimum);
+}
+
+/**
+ * The browser whose every version below the minimum a `not` query provably takes out (`removesAllBelow()`).
  *
  * @param {string} query One query, trimmed.
  * @param {{minimums: Record<string, string>, aliases?: Record<string, string>}} spec The minimums and the aliases.
- * @returns {Set<string>} The Browserslist names, empty for a query without `not` or one that names no listed browser.
+ * @returns {string|null} The Browserslist name of the browser, or `null` for any other query.
  */
-function negatedBrowsers(query, spec) {
-  if (!/^not\s/i.test(query)) {
-    return new Set();
+function removalOf(query, spec) {
+  const match = NOT_BELOW.exec(query);
+
+  if (!match) {
+    return null;
   }
 
-  const words = (query.toLowerCase().match(/[a-z_]+/g) ?? []).slice(1).map(word => spec.aliases?.[word] ?? word);
+  const lower = match[1].toLowerCase();
+  const name = spec.aliases?.[lower] ?? lower;
+  const minimum = Object.hasOwn(spec.minimums, name) ? spec.minimums[name] : undefined;
 
-  return new Set(words.filter(name => Object.hasOwn(spec.minimums, name)));
+  return minimum !== undefined && removesAllBelow(minimum, match[2], match[3]) ? name : null;
 }
 
 /**
@@ -333,39 +435,97 @@ function judgeQuery(query, spec) {
  * from the first release above `n`, `<` and `<=` always).
  *
  * A query with `not` only removes browsers, so it can never lower a target and is left out of both lists, with one
- * exception: a `not` query that names a listed browser and comes after a query of the same browser that is below the
- * minimum may take that version out again (`chrome >= 100` then `not chrome < 130` selects nothing below 130). The tool
- * does not evaluate Browserslist, so it moves that query, and the `not` query, to `unchecked`. A query that names only
+ * exception: a `not` query that provably takes out every version of a browser below its minimum (`removalOf()`:
+ * `not chrome < 130`, `not chrome <= 129`) and comes after a query of the same browser that is below the minimum
+ * cancels that query (`chrome >= 100` then `not chrome < 130` selects nothing below 130). The tool does not evaluate
+ * Browserslist, so it moves both queries to `unchecked`. Any other `not` of a listed browser (`not chrome 110`, `not
+ * chrome > 100`, `not chrome <= 109`, `not last 2 chrome versions`) leaves versions in, so the query before it stays
+ * below. A query that names only
  * browsers with no minimum (`ie 11`, `samsung 12`, `node 18`, `op_mini all`, `dead`, `maintained node versions`) cannot
  * select a browser the minimums cover and is left out too. A query with `and` is an intersection that the tool cannot
  * judge, and any other form (`defaults`, `last 2 versions`, `> 0.5%`, `extends x`) needs the data of Browserslist: those
  * are in `unchecked`.
  *
- * @param {string[]} queries The queries.
+ * @param {string[]} queries The queries of one environment.
  * @param {{minimums: Record<string, string>, aliases?: Record<string, string>}} spec The minimums by Browserslist
  * name, and the other names of a browser.
  * @returns {{below: string[], unchecked: string[]}} The queries below the minimum and the queries not checked, in the
  * order they were given.
  */
 export function judgeQueries(queries, spec) {
-  const verdicts = queries.map(query => judgeQuery(query, spec));
-  const negations = queries.map(query => negatedBrowsers(query, spec));
-  const below = [];
-  const unchecked = [];
+  return judgeScopes([queries], spec);
+}
 
-  queries.forEach((query, index) => {
-    const { kind, browser } = verdicts[index];
-    // A `not` of a listed browser may take out what an earlier query of that browser selected: the two go to `unchecked`.
-    const cancelled = kind === 'below' && negations.slice(index + 1).some(names => names.has(browser));
-    const cancels = [...negations[index]].some(name => verdicts.slice(0, index)
-      .some(item => item.kind === 'below' && item.browser === name));
+/**
+ * Read the queries of one environment: the verdict of each, and the position of the last `not` that takes out a browser.
+ *
+ * @param {string[]} queries The queries of one environment, in order.
+ * @param {{minimums: Record<string, string>, aliases?: Record<string, string>}} spec The minimums and the aliases.
+ * @returns {{items: Array<{query: string, kind: string, browser?: string, removes: string|null}>, lastRemoval: Map}}
+ * The items in order, and the index of the last provable `not` by browser.
+ */
+function readScope(queries, spec) {
+  const lastRemoval = new Map();
+  const items = queries.map((query, index) => {
+    const removes = removalOf(query, spec);
 
-    if (kind === 'below' && !cancelled) {
-      below.push(query);
-    } else if (kind === 'unchecked' || cancelled || cancels) {
-      unchecked.push(query);
+    if (removes !== null) {
+      lastRemoval.set(removes, index);
     }
+
+    return { query, removes, ...judgeQuery(query, spec) };
   });
 
-  return { below, unchecked };
+  return { items, lastRemoval };
+}
+
+/**
+ * Judge the queries of every environment of one configuration. Browserslist selects the browsers of one environment at a
+ * time, so a `not` takes out only what an earlier query of its own environment selected (`judgeQueries()` describes the
+ * rule). A query that stands in several environments is below the minimum when it is not cancelled in one of them, and
+ * is reported once.
+ *
+ * @param {string[][]} scopes The queries of each environment, as `scopesOfRc()` and `scopesOfPackage()` give them.
+ * @param {{minimums: Record<string, string>, aliases?: Record<string, string>}} spec The minimums by Browserslist
+ * name, and the other names of a browser.
+ * @returns {{below: string[], unchecked: string[]}} The queries below the minimum and the queries not checked, each
+ * once, in the order of the environments and then of the queries.
+ */
+export function judgeScopes(scopes, spec) {
+  const read = scopes.map(queries => readScope(queries, spec));
+  const cancelled = ({ items, lastRemoval }, index) => items[index].kind === 'below'
+    && (lastRemoval.get(items[index].browser) ?? -1) > index;
+  const standing = new Set();
+
+  read.forEach((scope) => {
+    scope.items.forEach((item, index) => {
+      if (item.kind === 'below' && !cancelled(scope, index)) {
+        standing.add(item.query);
+      }
+    });
+  });
+
+  const below = new Set();
+  const unchecked = new Set();
+
+  read.forEach((scope) => {
+    // The first query of each browser that a `not` of this environment took out for good.
+    const firstCancelled = new Map();
+
+    scope.items.forEach((item, index) => {
+      if (item.kind === 'below' && !standing.has(item.query) && !firstCancelled.has(item.browser)) {
+        firstCancelled.set(item.browser, index);
+      }
+    });
+    scope.items.forEach((item, index) => {
+      if (item.kind === 'below' && standing.has(item.query)) {
+        below.add(item.query);
+      } else if (item.kind === 'below' || item.kind === 'unchecked'
+        || (item.removes !== null && (firstCancelled.get(item.removes) ?? Infinity) < index)) {
+        unchecked.add(item.query);
+      }
+    });
+  });
+
+  return { below: [...below], unchecked: [...unchecked] };
 }

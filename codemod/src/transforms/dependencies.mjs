@@ -1,5 +1,7 @@
 import { attributeName, findOf, propertyName } from '../lib/ast.mjs';
-import { judgeQueries, queriesOfPackage, queriesOfRc } from '../lib/browserslist.mjs';
+import {
+  judgeScopes, queriesOfPackage, queriesOfRc, scopesOfPackage, scopesOfRc,
+} from '../lib/browserslist.mjs';
 import { isRemoteSource, parseCatalogSpec, planRange, rangeAdmits } from '../lib/dependency-range.mjs';
 import { addFact, dirOf, factSite, hasFactFor } from '../lib/facts.mjs';
 import { memberPosition, scanJson } from '../lib/json-edit.mjs';
@@ -870,14 +872,15 @@ const MAX_QUERIES_LISTED = 10;
  * @param {object} found What the configuration holds.
  * @param {string} found.file The file the configuration is in.
  * @param {Array<{query: string, line?: number}>} found.queries Its queries, with their lines when it has them.
+ * @param {string[][]} found.scopes The same queries by environment, which Browserslist evaluates one at a time.
  * @param {number} [found.line] The line of the configuration, for a `package.json`.
  * @returns {void}
  */
-function reportConfig(ctx, rule, { file, queries, line }) {
+function reportConfig(ctx, rule, { file, queries, scopes, line }) {
   const spec = rule.browserslist;
   const names = spec.names ?? {};
   const minimums = listOf(Object.entries(spec.minimums).map(([key, version]) => `${names[key] ?? key} ${version}`));
-  const judged = judgeQueries(queries.map(item => item.query), spec);
+  const judged = judgeScopes(scopes, spec);
   // A file can repeat a query many times. Each one is said once, and a long list is cut, so the message stays short.
   const below = [...new Set(judged.below)];
   const unchecked = [...new Set(judged.unchecked)];
@@ -944,6 +947,7 @@ function reportBrowserslist(ctx, rule) {
     reportConfig(ctx, rule, {
       file: ctx.filePath,
       queries: queriesOfPackage(ctx.root.browserslist).map(query => ({ query })),
+      scopes: scopesOfPackage(ctx.root.browserslist),
       line: lineOfKey(ctx, 'browserslist'),
     });
   }
@@ -953,7 +957,11 @@ function reportBrowserslist(ctx, rule) {
       // The file exists and the tool could not use it. Say so as for any other file it skipped.
       ctx.report({ ruleId: SKIPPED_RULE_ID, severity: 'warning', file: config.file, message: config.skipped });
     } else {
-      reportConfig(ctx, rule, { file: config.file, queries: queriesOfRc(config.text) });
+      reportConfig(ctx, rule, {
+        file: config.file,
+        queries: queriesOfRc(config.text),
+        scopes: scopesOfRc(config.text),
+      });
     }
   }
 
@@ -965,6 +973,7 @@ function reportBrowserslist(ctx, rule) {
     reportConfig(ctx, rule, {
       file: above.file,
       queries: queriesOfPackage(above.manifest.browserslist).map(query => ({ query })),
+      scopes: scopesOfPackage(above.manifest.browserslist),
     });
   }
 }

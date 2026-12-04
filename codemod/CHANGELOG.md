@@ -46,8 +46,10 @@ How versions are chosen:
 - The Browserslist check finds the configuration the way Browserslist does. It reads the extensionless `browserslist`
   file too, and for a package with no configuration of its own it reads the nearest one above it, up to the directory you
   run the tool in: a `.browserslistrc`, a `browserslist` file, or the `browserslist` key of a `package.json`. A `not`
-  query of a browser, after a query of the same browser that is below the minimum, moves both to the spots to review,
-  because it may take those versions out.
+  query moves a query of the same browser that is below the minimum to the spots to review only when it provably takes
+  out every version below the minimum (`not chrome < 130`, `not chrome <= 129`, `not safari <= 18.1`) and stands in the
+  same environment, so `chrome >= 100` with `not chrome 110`, `not chrome > 100`, `not chrome <= 109`, or `not last 2
+  chrome versions` stays a manual step, and so does a `not` under `[development]` for a query of `production`.
 - A `.browserslistrc` that the tool cannot use (a link, a directory, a file above `--max-file-size`, a file that is not
   UTF-8, a file with no permission to read) is a `skipped-file` warning that names the file and the reason, as for any
   other file the tool skips.

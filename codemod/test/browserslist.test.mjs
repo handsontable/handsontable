@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import {
-  compareParts, findBrowserslistFiles, judgeQueries, queriesOfPackage, queriesOfRc, splitQueries,
+  compareParts, findBrowserslistFiles, judgeQueries, judgeScopes, queriesOfPackage, queriesOfRc, scopesOfPackage,
+  scopesOfRc, splitQueries,
 } from '../src/lib/browserslist.mjs';
 import { loadManifest, VERSIONS_DIR, buildPlan } from '../src/manifest.mjs';
 import { transformFile } from '../src/runner.mjs';
@@ -58,6 +59,22 @@ describe('splitQueries() and the readers of a configuration', () => {
       ['chrome 100', 'firefox 90', 'safari 15']);
     assert.deepEqual(queriesOfPackage(undefined), []);
     assert.deepEqual(queriesOfPackage(7), []);
+  });
+
+  it('groups the queries by environment the way Browserslist reads them', () => {
+    // Before any section line the queries are the `defaults` ones. A section line may name several environments, and
+    // each of them gets the queries below it. A comma ends a line, so a header is read after the split.
+    assert.deepEqual(scopesOfRc('a 1\n[production staging]\nb 2\nc 3, d 4\n[development]\ne 5\n'),
+      [['a 1'], ['b 2', 'c 3', 'd 4'], ['b 2', 'c 3', 'd 4'], ['e 5']]);
+    assert.deepEqual(scopesOfRc('[production], chrome 100\n# c\nfirefox 90 or safari 14'),
+      [['chrome 100', 'firefox 90', 'safari 14']]);
+    assert.deepEqual(scopesOfRc(''), []);
+    assert.deepEqual(queriesOfRc('[production], chrome 100\n'), [{ query: 'chrome 100', line: 1 }]);
+    assert.deepEqual(scopesOfPackage(['chrome 100', 'safari 14, ios 15']), [['chrome 100', 'safari 14', 'ios 15']]);
+    assert.deepEqual(scopesOfPackage('chrome 100, safari 14'), [['chrome 100', 'safari 14']]);
+    assert.deepEqual(scopesOfPackage({ production: ['chrome 100'], test: 'firefox 90, safari 15', odd: [1, null] }),
+      [['chrome 100'], ['firefox 90', 'safari 15'], []]);
+    assert.deepEqual(scopesOfPackage(undefined), []);
   });
 
   it('compares versions number by number, a missing number being 0', () => {
@@ -132,19 +149,147 @@ describe('judgeQueries()', () => {
     assert.deepEqual(judge(...queries), { below: [], unchecked: [] });
   });
 
-  it('moves a query to unchecked when a later "not" of the same browser may take its versions out', () => {
-    assert.deepEqual(judge('chrome >= 100', 'not chrome < 130'),
-      { below: [], unchecked: ['chrome >= 100', 'not chrome < 130'] });
-    assert.deepEqual(judge('safari >= 17', 'not safari < 18.2'),
-      { below: [], unchecked: ['safari >= 17', 'not safari < 18.2'] });
-    assert.deepEqual(judge('ios 15', 'chrome 100', 'not ios_saf 15'),
-      { below: ['chrome 100'], unchecked: ['ios 15', 'not ios_saf 15'] });
-    assert.deepEqual(judge('chrome >= 100', 'not last 2 chrome versions'),
-      { below: [], unchecked: ['chrome >= 100', 'not last 2 chrome versions'] });
-    // A `not` before the query, or for another browser, or for none the minimums cover, takes nothing out of it.
+  it('moves a query to unchecked only when a later "not" provably takes out everything below the minimum', () => {
+    const cancelled = (...queries) => ({ below: [], unchecked: queries });
+
+    assert.deepEqual(judge('chrome >= 100', 'not chrome < 130'), cancelled('chrome >= 100', 'not chrome < 130'));
+    assert.deepEqual(judge('safari >= 17', 'not safari < 18.2'), cancelled('safari >= 17', 'not safari < 18.2'));
+    assert.deepEqual(judge('ios 15', 'not ios_saf <= 18.1'), cancelled('ios 15', 'not ios_saf <= 18.1'));
+    assert.deepEqual(judge('ios 15', 'chrome 100', 'not ios <= 18.1'),
+      { below: ['chrome 100'], unchecked: ['ios 15', 'not ios <= 18.1'] });
+    // Browserslist reads the `not` after the queries it removes from, so a `not` before them takes nothing out, nor does
+    // one for another browser, or for none the minimums cover.
     assert.deepEqual(judge('not chrome < 130', 'chrome >= 100'), { below: ['chrome >= 100'], unchecked: [] });
     assert.deepEqual(judge('chrome >= 100', 'not firefox < 130', 'not ie 11', 'not dead'),
       { below: ['chrome >= 100'], unchecked: [] });
+    // A query that comes back after the `not` is below again.
+    assert.deepEqual(judge('chrome >= 100', 'not chrome < 130', 'chrome 105'),
+      { below: ['chrome 105'], unchecked: ['chrome >= 100', 'not chrome < 130'] });
+    // The browsers are told apart: the `not` of Chrome takes nothing out of Edge.
+    assert.deepEqual(judge('chrome >= 100', 'edge >= 100', 'not chrome < 130'),
+      { below: ['edge >= 100'], unchecked: ['chrome >= 100', 'not chrome < 130'] });
+  });
+
+  it('leaves a query below when the "not" after it does not take out everything below the minimum', () => {
+    // [not query, whether it takes out all of Chrome below 130 (`chrome >= 100` is then cancelled)]. A `not` that leaves
+    // any version in (a single version, `>`, `<=` below the last one, a range, a `last` query) proves nothing.
+    const table = [
+      ['not chrome < 130', true], ['not chrome < 131', true], ['not chrome < 200', true], ['not chrome <= 129', true],
+      ['not chrome <= 130', true], ['not chrome <= 129.5', true], ['not chrome < 129.5', true],
+      ['NOT Chrome  <  130', true], ['not chrome<130', true],
+      ['not chrome < 129', false], ['not chrome <= 128', false], ['not chrome <= 128.9', false],
+      ['not chrome < 128.9', false], ['not chrome 110', false], ['not chrome 129', false], ['not chrome > 100', false],
+      ['not chrome >= 100', false], ['not chrome > 129', false], ['not chrome <= 109', false],
+      ['not chrome 100-129', false], ['not chrome 100-130', false], ['not last 2 chrome versions', false],
+      ['not last 200 chrome versions', false], ['not chrome > 100 and not chrome < 130', false],
+      ['not chrome < 130 and chrome > 100', false], ['not chrome', false], ['not chrome all', false],
+      ['not dead', false], ['not defaults', false], ['not chrome < ', false],
+    ];
+
+    for (const [query, covers] of table) {
+      const result = judge('chrome >= 100', query);
+
+      assert.deepEqual(result.below, covers ? [] : ['chrome >= 100'], query);
+      assert.deepEqual(result.unchecked, covers ? ['chrome >= 100', query] : [], query);
+    }
+  });
+
+  it('proves the boundary of "<" and "<=" at the last version below the minimum, for a browser with minors', () => {
+    // Safari 18.2: the last version below it is 18.1. `<` covers from 18.2, `<=` from 18.1. Browserslist reads `18.10`
+    // as the number 18.1, so `not safari < 18.10` leaves Safari 18.1 in the result and proves nothing.
+    const table = [
+      ['not safari < 18.2', true], ['not safari < 18.3', true], ['not safari < 19', true], ['not safari < 26', true],
+      ['not safari < 18.1', false], ['not safari < 18', false], ['not safari < 18.1.9', false],
+      ['not safari < 18.10', false], ['not safari < 18.20', true], ['not safari < 18.2.0', true],
+      ['not safari <= 18.1', true], ['not safari <= 18.1.5', true], ['not safari <= 18.2', true],
+      ['not safari <= 19', true], ['not safari <= 18', false], ['not safari <= 18.0', false],
+      ['not safari <= 17.9', false], ['not safari <= 18.10', true], ['not safari <= 18.01', false],
+      ['not ff < 132', false], ['not edge < 130', false],
+    ];
+
+    for (const [query, covers] of table) {
+      const result = judge('safari >= 17', 'ios >= 17', query);
+      const proven = covers && query.includes('safari');
+
+      assert.equal(result.below.includes('safari >= 17'), !proven, query);
+      assert.equal(result.below.includes('ios >= 17'), true, query);
+    }
+
+    // iOS Safari has the same minimum, under two names.
+    for (const [query, covers] of [['not ios_saf <= 18.1', true], ['not ios <= 18.1', true], ['not ios < 18.2', true],
+      ['not ios_saf < 18.10', false], ['not ios <= 18', false], ['not ios 18.1', false]]) {
+      assert.equal(judge('ios >= 17', query).below.length === 0, covers, query);
+    }
+  });
+
+  it('proves a "not" for the other whole-version browsers and the minimum of Firefox', () => {
+    assert.deepEqual(judge('firefox >= 100', 'not firefox < 132'),
+      { below: [], unchecked: ['firefox >= 100', 'not firefox < 132'] });
+    assert.deepEqual(judge('fx >= 100', 'not ff <= 131'), { below: [], unchecked: ['fx >= 100', 'not ff <= 131'] });
+    assert.deepEqual(judge('firefox >= 100', 'not firefox <= 130').below, ['firefox >= 100']);
+    assert.deepEqual(judge('edge >= 100', 'not edge <= 129'),
+      { below: [], unchecked: ['edge >= 100', 'not edge <= 129'] });
+    assert.deepEqual(judge('edge >= 100', 'not chrome <= 129').below, ['edge >= 100']);
+  });
+
+  it('keeps the environments apart: a "not" of one never takes out a query of another', () => {
+    const cancelled = { below: [], unchecked: ['chrome >= 100', 'not chrome < 130'] };
+    const scopes = lists => judgeScopes(lists, SPEC);
+
+    assert.deepEqual(scopes([['chrome >= 100', 'not chrome < 130']]), cancelled);
+    assert.deepEqual(scopes([['chrome >= 100'], ['not chrome < 130']]), { below: ['chrome >= 100'], unchecked: [] });
+    assert.deepEqual(scopes([['not chrome < 130'], ['chrome >= 100']]), { below: ['chrome >= 100'], unchecked: [] });
+    // The same query in two environments stays below while one of them keeps it, and is reported once.
+    assert.deepEqual(scopes([['chrome >= 100', 'not chrome < 130'], ['chrome >= 100']]),
+      { below: ['chrome >= 100'], unchecked: [] });
+    assert.deepEqual(scopes([['chrome >= 100'], ['chrome >= 100', 'not chrome < 130']]),
+      { below: ['chrome >= 100'], unchecked: [] });
+    assert.deepEqual(scopes([['chrome >= 100', 'not chrome < 130'], ['chrome >= 100', 'not chrome < 130']]), cancelled);
+    assert.deepEqual(scopes([['chrome >= 100', 'safari 14', 'not chrome < 130'], ['safari 14']]),
+      { below: ['safari 14'], unchecked: ['chrome >= 100', 'not chrome < 130'] });
+    assert.deepEqual(scopes([]), { below: [], unchecked: [] });
+  });
+
+  it('reads the sections of a .browserslistrc as environments', () => {
+    const judgeRc = text => judgeScopes(scopesOfRc(text), SPEC);
+    const cancelled = { below: [], unchecked: ['chrome >= 100', 'not chrome < 130'] };
+
+    // The `not` in [development] does not touch production, which has no section of its own and reads the defaults.
+    assert.deepEqual(judgeRc('chrome >= 100\n[development]\nnot chrome < 130\n').below, ['chrome >= 100']);
+    assert.deepEqual(judgeRc('[production]\nchrome >= 100\n[development]\nnot chrome < 130\n').below,
+      ['chrome >= 100']);
+    assert.deepEqual(judgeRc('[development]\nnot chrome < 130\n[production]\nchrome >= 100\n').below,
+      ['chrome >= 100']);
+    assert.deepEqual(judgeRc('[production]\nchrome >= 100\n[staging]\nchrome >= 100\nnot chrome < 130\n').below,
+      ['chrome >= 100']);
+    // The same section holds both.
+    assert.deepEqual(judgeRc('[production]\nchrome >= 100\nnot chrome < 130\n'), cancelled);
+    assert.deepEqual(judgeRc('chrome >= 100\nnot chrome < 130\n[development]\nsafari 14\n').unchecked,
+      ['chrome >= 100', 'not chrome < 130']);
+    // A header that names several environments gives each of them the queries below it.
+    assert.deepEqual(judgeRc('[production staging]\nchrome >= 100\nnot chrome < 130\n'), cancelled);
+    assert.deepEqual(judgeRc('[production staging]\nchrome >= 100\n[development]\nnot chrome < 130\n').below,
+      ['chrome >= 100']);
+    // A comma ends a line, so the query after a header belongs to that section.
+    assert.deepEqual(judgeRc('[production], chrome >= 100\n[development], not chrome < 130\n').below,
+      ['chrome >= 100']);
+    // The `not` of the defaults does not reach a query of a section, which does not read the defaults.
+    assert.deepEqual(judgeRc('not chrome < 130\n[production]\nchrome >= 100\n').below, ['chrome >= 100']);
+    assert.deepEqual(judgeRc('chrome >= 100\n[production]\nnot chrome < 130\n').below, ['chrome >= 100']);
+  });
+
+  it('reads the environments of the browserslist key of a package.json', () => {
+    const judgeKey = value => judgeScopes(scopesOfPackage(value), SPEC);
+
+    assert.deepEqual(judgeKey({ production: ['chrome >= 100'], development: ['not chrome < 130'] }).below,
+      ['chrome >= 100']);
+    assert.deepEqual(judgeKey({ defaults: ['chrome >= 100'], development: 'not chrome < 130' }).below,
+      ['chrome >= 100']);
+    assert.deepEqual(judgeKey({ production: ['chrome >= 100', 'not chrome < 130'] }),
+      { below: [], unchecked: ['chrome >= 100', 'not chrome < 130'] });
+    assert.deepEqual(judgeKey(['chrome >= 100', 'not chrome < 130']),
+      { below: [], unchecked: ['chrome >= 100', 'not chrome < 130'] });
+    assert.deepEqual(judgeKey('chrome >= 100, not chrome 110').below, ['chrome >= 100']);
   });
 
   it('leaves out a query that names only browsers with no minimum, and keeps the ones it cannot place', () => {
@@ -424,16 +569,72 @@ describe('the rule in a run', () => {
     });
   });
 
-  it('reports a review entry, not a manual step, for a query that a later "not" may cancel', async() => {
+  it('reports a review entry, not a manual step, for a query that a later "not" takes out for good', async() => {
+    const cases = [
+      ['"browserslist": ["chrome >= 100", "not chrome < 130"]'],
+      ['"browserslist": ["chrome >= 100", "not chrome <= 129"]'],
+      ['"browserslist": ["safari >= 17", "not safari < 18.2"]'],
+      ['"browserslist": ["ios_saf >= 17", "not ios_saf <= 18.1"]'],
+      ['"browserslist": { "production": ["chrome >= 100", "not chrome < 130"] }'],
+    ];
+
+    for (const [key] of cases) {
+      const files = { 'package.json': `{ "dependencies": { "handsontable": "^18.1.0" }, ${key} }\n` };
+
+      await inPlainProject(files, async(dir) => {
+        const { stdout, status } = await migrate(dir, [...FROM, '--json', '--fail-on-manual']);
+
+        assert.equal(status, 0, key);
+        assert.deepEqual(JSON.parse(stdout).entries.map(entry => entry.severity), ['review'], key);
+      });
+    }
+
     await inPlainProject({
-      'package.json': '{ "dependencies": { "handsontable": "^18.1.0" }, '
-        + '"browserslist": ["chrome >= 100", "not chrome < 130"] }\n',
+      'package.json': '{ "dependencies": { "handsontable": "^18.1.0" } }\n',
+      '.browserslistrc': '[production staging]\nchrome >= 100\nnot chrome < 130\n',
     }, async(dir) => {
       const { stdout, status } = await migrate(dir, [...FROM, '--json', '--fail-on-manual']);
 
       assert.equal(status, 0);
       assert.deepEqual(JSON.parse(stdout).entries.map(entry => entry.severity), ['review']);
     });
+  });
+
+  it('keeps a manual step, and the exit code 3, when the "not" leaves versions in or stands in another environment', async() => {
+    const keys = [
+      '"browserslist": ["chrome >= 100", "not chrome 110"]',
+      '"browserslist": ["chrome >= 100", "not chrome > 100"]',
+      '"browserslist": ["chrome >= 100", "not chrome <= 109"]',
+      '"browserslist": ["chrome >= 100", "not last 2 chrome versions"]',
+      '"browserslist": ["safari >= 17", "not safari < 18.10"]',
+      '"browserslist": { "production": ["chrome >= 100"], "development": ["not chrome < 130"] }',
+      '"browserslist": { "defaults": ["chrome >= 100"], "development": ["not chrome < 130"] }',
+    ];
+
+    for (const key of keys) {
+      const files = { 'package.json': `{ "dependencies": { "handsontable": "^18.1.0" }, ${key} }\n` };
+
+      await inPlainProject(files, async(dir) => {
+        const { stdout, status } = await migrate(dir, [...FROM, '--json', '--fail-on-manual']);
+
+        assert.equal(status, 3, key);
+        assert.deepEqual(JSON.parse(stdout).entries.map(entry => entry.severity), ['manual'], key);
+      });
+    }
+
+    for (const text of ['chrome >= 100\n[development]\nnot chrome < 130\n',
+      '[production staging]\nchrome >= 100\n[development]\nnot chrome < 130\n']) {
+      await inPlainProject({
+        'package.json': '{ "dependencies": { "handsontable": "^18.1.0" } }\n',
+        '.browserslistrc': text,
+      }, async(dir) => {
+        const { stdout, status } = await migrate(dir, [...FROM, '--json', '--fail-on-manual']);
+
+        assert.equal(status, 3, text);
+        assert.deepEqual(JSON.parse(stdout).entries.map(entry => `${entry.severity} ${entry.file}`),
+          ['manual .browserslistrc'], text);
+      });
+    }
   });
 
   it('reports the same on the second run, and a run that migrates leaves the configuration as it was', async() => {
