@@ -248,10 +248,12 @@ const dictionary = {
   [C.EDITOR_CHOICE_AVAILABLE]: '有 [count] 个选项可用：[first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '有 [count] 个选项可用。第一个：[first]',
   [C.EDITOR_VALUE_REJECTED]: '值无效。请更正，或按 Esc 键取消。',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: '已丢弃不完整的日期。未做任何更改。',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: '选择选项',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '搜索选项',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '搜索...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: '未找到结果',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '已达到选择上限 [count] 项。取消选择一个选项以选择其他选项。',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]，[row] 的批注',
 };
 

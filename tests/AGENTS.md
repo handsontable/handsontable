@@ -715,6 +715,85 @@ text instead, `span.colHeader` matched with `getByText(label, { exact: true })`,
   containment with `<=` in one coordinate system, never a strict `<`, from
   editor, cell and holder read in one evaluation.
 
+## Menus, the filter panel and editor lists: read them through MenuPage, FilterPanelPage, ComboboxPage
+
+The context, column and sheets bar menus, the Filters panel and the `autocomplete`, `dropdown` and
+`handsontable` editor lists are nested grids today and will be rebuilt as semantic DOM. A new spec reads
+them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPage.ts`, never through
+`.ht_master td` selectors of its own, so the rebuild changes those three files and no spec.
+
+- Each takes a scope: where the surface renders (a `Page`, a `FrameLocator`, or the `uiContainer`
+  element as a `Locator`). `MenuPage(scope, kind)` covers `itemLabels()`, `item()`, `clickItem()`,
+  `hoverItem()`/`submenu()`, `itemState()`, `highlightedItem()` and `separatorCount()`;
+  `FilterPanelPage(scope)` the condition selects, the operator, the value list and OK/Cancel;
+  `ComboboxPage(scope)` the open editor list and its `input`.
+- `MenuPage` also reads what the menu exposes (`menuRole()`, `hasFocus()`, `itemAttributes()`,
+  `separatorStates()`) and where it draws (`listWidth()`, `itemsInWindow()`, `checkMarkBoxes()`). A
+  page object that must read the menu and the grid in one evaluation takes the menu's container from
+  `menuRootSelector(kind)`, never from a class name of its own.
+- The column menu specs (`e2e/dropdown-menu*.spec.ts`) build their grid through
+  `DropdownMenuGridPage`, and the autocomplete and dropdown a11y, key/value and nested-dialog specs
+  through `ListEditorGridPage`,
+  both the plain host of `UiHostPage`; `UiHostPage.buildGridWith()` takes settings that hold
+  functions. A real click on a header's menu button can leave the pointer over the menu (when the
+  menu opens over the button), which moves the keyboard position to the item under it without
+  highlighting it, so the next ArrowDown starts from there. A test of the keys from an open menu
+  with nothing highlighted opens it with `openColumnMenuWithoutPointer()`
+  (`DropdownMenuKeyboardPage.ts`); `openColumnMenuWithKeyboard()` highlights the first item.
+- They read the DOM only, and they press no key: keys stay with `page.keyboard` in the spec.
+- They expose no element of today's DOM except the text inputs (`ComboboxPage.input`,
+  `FilterPanelPage.conditionInput()`) and a menu `item()`. A spec asserts a state through the page
+  object (`expectValueChecked()`, `expectCondition()`, `expectConditionListClosed()`), never with
+  `toBeChecked()` or `toHaveText()` on a node it got from one.
+- An option's label is one thing in `ComboboxPage`: its cells joined with a tab, for `optionLabels()`,
+  `highlightedOption()` and `pickOption()`. `pickOption()` fails when no drawn option, or more than one,
+  has the label.
+- `ComboboxPage` reads what the list exposes too: `references()` follows the input's `aria-controls`
+  and `aria-activedescendant` to the elements they name, `listAria()` reads the list root's role and
+  live region attributes, and `optionAria()` each drawn option's `id`, role, `aria-selected`,
+  `aria-setsize` and `aria-posinset`. A spec asserts what a reference resolves to, never the id it holds: today's ids
+  encode the nested grid's coordinates. The input's attributes while the editor is closed come from
+  `ListEditorGridPage.fieldAria()`, which reads the active editor's input through the API.
+- A menu root and the Filters panel are the visible container, so two grids in one scope work while only
+  one menu is open. The Filters condition lists are read by their order in the scope: give each grid
+  that uses Filters a scope of its own.
+- `e2e/ui-hosts.spec.ts` calls every method once in the `plain` host. A new method gets a call there.
+- `FilterPanelPage.valueLabels()` and `ComboboxPage.optionLabels()` return the drawn rows only: both
+  lists are virtualized.
+- An editor list renders inside the grid's root, so `ComboboxPage` takes the grid's scope even when the
+  menus render elsewhere.
+- The older helpers (`menuItems.ts`, `filtersMenuKeyboard.ts`) and the per-fixture page objects still
+  work; moving their specs is separate work.
+- The Jasmine suite has the same readers as globals: `handsontable/test/helpers/uiSurfaces.js`.
+
+## Running a spec across hosts: UiHostPage and UI_HOSTS
+
+`fixtures/pages/UiHostPage.ts` builds one grid in each host the grid supports, from
+`fixtures/demo/ui-host.html` (`?host=`) and `ui-host-trusted-types.html`, which share `ui-host.js`.
+Loop over `UI_HOSTS` with one `test.describe` per host (`e2e/ui-hosts.spec.ts`). `goto()` builds no grid;
+`buildGrid(settings)` does, with plain JSON settings, the test key and `data-testid` cells and headers.
+
+| Host | The grid | Menus render in (`popupScope`) |
+|---|---|---|
+| `plain` | the page | the page |
+| `shadow` | an open shadow root on `[data-testid=shadow-host]` | the page's body (the portal); the page loads the core CSS too |
+| `iframe` | a same-origin iframe, built with the parent's Handsontable, styles injected | the iframe |
+| `ui-container` | the same iframe, `contextMenu.uiContainer` and `dropdownMenu.uiContainer` set | `[data-testid=ui-container]` in the page |
+| `trusted-types` | the page, under `require-trusted-types-for 'script'` with no Handsontable policy | the page |
+
+- Read cells through `gridScope` (`cell()`, `header()`, `columnCells()`, `cellText()`) and popups through
+  `menu()`, `filterPanel()` and `combobox()`, which are bound to the right scope.
+- In the `trusted-types` host `goto()` first writes a string through `innerHTML` and fails unless the
+  page throws, then clears the violation it raised. A typo in the fixture's `<meta>` would otherwise turn
+  the host into a second `plain` one while `expectNoViolations()` stays green.
+- A spec that loops over the hosts declares `BUNDLES_TAG`: a shadow root, an iframe and Trusted Types
+  are load surfaces the minified bundle changes ("Declaring the legs").
+- In the `ui-container` host a pointer press on an item of a menu (the context menu, a Filters condition
+  list) highlights and runs nothing, while the keyboard works. `e2e/ui-hosts.spec.ts` parks the tests
+  that click a menu item there with a tracked `test.fixme`, and runs a keyboard test in every host.
+- `FilterPanelPage` throws when one condition's list is open and a step opens the other select: the open
+  list can cover that select (it does in the `iframe` host). Close it in the spec first (Escape).
+
 ## Popup placement fixtures
 
 `e2e/popup-placement.spec.ts` records where every popup opens today, and checks it against the record:
@@ -2381,9 +2460,30 @@ comparator, the reports and the baseline holds; this section says what differs. 
   running finite animations ended (a paused one never ends, and holds still), and the DOM held still. A page
   that answers with a bot challenge, the wrong status, or a tab its query or hash should select that is not
   selected fails its test.
+- **A state returns only once what it opened has stopped moving.** A state of `WEBSITE_STATES` that opens something
+  (the mobile menu, the mega menu, the Ask AI panel) ends on `settled()`: an element its finished form shows has a
+  box, no finite animation or transition runs on such an element, on an ancestor of it or inside it, and every one
+  kept its opacity over `STILL_READS` reads in a row. `settleWebsite()` cannot stand in. It asks once which
+  animations run and waits for those, and the site makes its fades by script, in the task after the one that opens
+  the popup (the mobile menu's items). Asked in between, it finds none, and its wait for a still DOM passes at once,
+  because opening a popup the page already holds adds no element. axe then reads the items half faded, as a contrast
+  failure the next run does not find, and the findings ledger gets a row that resolves itself. "No animation runs"
+  and "nothing changed" are both true before the first animation starts, so one still read proves nothing: the reads
+  span several times the gap they must outlast. An item that fades in after the others has its animation from the
+  start, held back by a delay, so a stagger adds nothing to that gap. Still, not opaque: an element the site keeps
+  below full opacity (a muted link, the items of a submenu folded with `opacity: 0`) holds still like any other. A
+  wait for full opacity would fail every run after such a style change on the site, and would report as a tooling
+  failure the low contrast axe is there to find. A popup whose content arrives after it (the Ask AI panel holds one
+  line of text at first) names an element of that content. A state waits for what the popup shows, never for where
+  the focus lands: the keyboard check measures that, and a state that required it would turn a finding into a tooling
+  failure. A new state that opens something names its own elements and ends the same way.
+  `a11y/website/website-settled.spec.ts`, in the scan's config and job, proves the wait on pages of its own. Each
+  page counts the wait's reads and changes right after the read a test names, so no case waits on a clock or depends
+  on production's markup.
 - **The width is the theme.** A finding's `theme` is `phone` (390 by 844) or `desktop` (1440 by 900); the site has
-  one color scheme. Reduced motion is on for the scan, so a color is never read half faded, and axe's "needs
-  review" on `scrollable-region-focusable` counts as a violation, as the website's own scan counts it.
+  one color scheme. Reduced motion is on for the scan, as in the website's own. It does not remove every fade, which
+  is why a state waits for what it opened (above). axe's "needs review" on `scrollable-region-focusable` counts as a
+  violation, as the website's own scan counts it.
 - **A pull request is red only for what it caused.** A pull request's run reads production, which changes apart
   from this repository, so the docs scan's drift rule applies with the website's audit (`lib/a11y-docs-drift.mjs`,
   `siteAudit(ledger, 'website')`): a new finding the latest website audit saw, or a grown one it counted at least as
@@ -2799,7 +2899,7 @@ the nightly rule, the caps) are in `.ai/CI.md`; this section is the policy.
   different times and in no fixed order, and a cluster's trend on the page has one series per nightly for the same reason.
 - **The catalog sorts every row into one root-cause cluster, and every merge re-sorts.** `a11y/issues.json`
   extends the axe baseline's issue catalog: a cluster has a stable kebab-case `id`, a `title` that says what
-  the problem is, an optional `tracker` (a task id, or a list when several tasks own parts of the fix; code,
+  the problem is, a `defectClass` (next bullet), an optional `tracker` (a task id, or a list when several tasks own parts of the fix; code,
   never printed on the page, which says only that a cluster is tracked), or instead an optional `notDefect`
   (the class that says why its findings are not a defect), optional `formerIds` (the ids it had before a
   rename, so its history follows it: "A11y: fix progress over time" below), and `match` rules. A rule names its
@@ -2826,11 +2926,26 @@ the nightly rule, the caps) are in `.ai/CI.md`; this section is the policy.
       {
         "id": "dialogs-leak-tab",
         "title": "Tab walks out of an open modal dialog to the content behind it",
+        "defectClass": "C06",
         "match": [{ "source": "checks", "checks": ["keyboard-walker"], "kinds": ["focus-leaves-modal"] }]
       }
     ]
   }
   ```
+
+- **Every cluster names its defect class, the rule its findings break.** `defectClass` is a class id of the
+  accessibility skill (`.claude/skills/handsontable-a11y/rules.json`, read as a table in its
+  `references/classes.md`): the mechanism that produces the defect, the build rule against it, and the check
+  that enforces that rule and where it runs. A fix reads the class to find the rule and the proof, and the
+  learning routine counts new findings by class. A cluster with `notDefect` takes a `record-only` class, so
+  every cluster has exactly one and the routine counts what no rule can prevent too. A class is not a cluster:
+  the classes are few and stable, the clusters many and renamed, so the skill binds its rules to classes,
+  never to cluster ids. The field is never called `class`, which is what `notDefect` holds. `lib/a11y-issues.mjs`
+  checks only its shape (`C` and two digits) and keeps it optional, because the ledger's test fixtures carry
+  none and this folder never reads the skill (the verdict jobs check out `tests/lib` alone); the root
+  `test:tooling` test `scripts/__tests__/a11y-skill-rules.test.mjs` fails on a committed cluster without one,
+  on one the skill does not list, and on a `notDefect` cluster whose class is not record-only, or the other
+  way round. A new cluster therefore picks its class in the change that adds it.
 
 - **One cluster per finding, and the triage count is exact.** A finding no rule matches lands in
   `needs-triage`, which the page lists by shape (check, kind, rule and where, widest first). A finding that
@@ -3449,8 +3564,8 @@ screen readers (`docs/AGENTS.md` 2.20).
   scenario names its `group` (`SCENARIO_GROUPS` in `lib/screenreader-scenario.mjs`: `keyboard` for what
   a keyboard user does in the grid itself, `reading` for the reading-mode traversals, `menus` for the
   menus and the filters inside them, the comment editor, the column summary row and the links autoLink
-  draws, `editors` for the cell editors and the checkbox cell, `selection` for row selection and the
-  check all header, `structure` for nested and collapsible headers, merged cells and the freeze bars,
+  draws, `editors` for the cell editors, `selection` for row selection, the checkbox cell and the
+  check all header (the `editors` group filled the NVDA run step's 40 minutes), `structure` for nested and collapsible headers, merged cells and the freeze bars,
   `status` for the status messages and the bars around the grid: pagination, the sheets bar, a dialog, a
   notification, the loading and empty data overlays, and a value that resolves later, `formulas` for the
   formula bar, its suggestions and function help, and a cell that shows a formula's result), each group is a

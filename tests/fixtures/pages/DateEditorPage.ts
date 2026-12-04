@@ -4,8 +4,8 @@ import { awaitBundle } from '../bundle';
 /**
  * Page Object for the native date editor fixture.
  *
- * Wraps the grid seeded with a `date` column that has `allowInvalid: false` (see
- * `tests/fixtures/demo/date-editor.html`). Cells carry a `data-testid` stamped by the fixture's
+ * Wraps the grid seeded with a `date` column that has `allowInvalid: false`, and an `intl-date` column
+ * last (see `tests/fixtures/demo/date-editor.html`). Cells carry a `data-testid` stamped by the fixture's
  * afterRenderer hook; the native `<input type="date">` is located by its stable type/class hooks
  * because Handsontable renders it without a test id.
  */
@@ -18,6 +18,10 @@ export class DateEditorPage {
    * The visible native input of whichever editor is open, whatever its type (date, time, datetime-local).
    */
   readonly openInput: Locator;
+  /**
+   * The native input that has the focus: the one of the open editor, when several editors have a date input.
+   */
+  readonly focusedInput: Locator;
 
   constructor(page: Page, theme = 'main', bundle = 'umd') {
     this.page = page;
@@ -25,13 +29,20 @@ export class DateEditorPage {
     this.bundle = bundle;
     this.editorInput = page.locator('input[type="date"].handsontableInput');
     this.openInput = page.locator('input.handsontableInput').filter({ visible: true });
+    this.focusedInput = page.locator('input.handsontableInput:focus');
   }
 
   /**
    * Navigate to the fixture and wait for the grid to render, with a web-first wait on the first cell.
+   *
+   * @param options.aria `off` builds the grid with `ariaTags: false`.
+   * @param options.validator `later` adds column 7, whose validator answers 300 ms later and rejects an
+   * empty value.
    */
-  async goto(): Promise<void> {
-    await this.page.goto(`/tests/fixtures/demo/date-editor.html?theme=${this.theme}&bundle=${this.bundle}`);
+  async goto(options: { aria?: 'on' | 'off', validator?: 'none' | 'later' } = {}): Promise<void> {
+    await this.page.goto(
+      `/tests/fixtures/demo/date-editor.html?theme=${this.theme}&bundle=${this.bundle}&aria=${options.aria ?? 'on'}` +
+      `&validator=${options.validator ?? 'none'}`);
     await awaitBundle(this.page);
     await expect(this.cell(0, 1)).toBeVisible();
   }

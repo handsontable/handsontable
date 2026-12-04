@@ -238,6 +238,20 @@ With [`allowInvalid: false`](@/api/options.md#allowinvalid), a value the [valida
 
 Both need the [`ariaTags`](@/api/options.md#ariatags) option set to `true`, which is its default. To change the message, register a dictionary with the `Editor:announcement.valueRejected` key in the grid [language](@/guides/internationalization/language/language.md). A custom editor gets the announcement without any code. To mark its field too, override [`getInvalidStateElement()`](@/guides/cell-functions/cell-editor/cell-editor.md) in a class that extends `BaseEditor`. A React or Angular component editor gets the announcement only. The grid shows no visible message next to the cell.
 
+A [multiselect](@/guides/cell-types/multiselect-cell-type/multiselect-cell-type.md) cell saves each selection right away. Handsontable announces a selection the validator rejects as soon as the user makes it, without a confirm, and marks the search input when the editor shows one. The selection stays in the list.
+
+## Incomplete dates
+
+A native date input can hold a date the user did not finish typing, for example only the month. When the user leaves the [`date`](@/guides/cell-types/date-cell-type/date-cell-type.md) or `intl-date` editor with <kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, <kbd>**Ctrl**</kbd>+<kbd>**Enter**</kbd>, or a click on another cell, the editor closes without saving the incomplete date. A cell with a date keeps it, and an empty cell stays empty. Once the screen reader has read the cell, it announces `Incomplete date discarded. Nothing was changed.` <kbd>**Escape**</kbd> cancels the edit without the announcement.
+
+<kbd>**Ctrl**</kbd>+<kbd>**Enter**</kbd> from a cell with a date fills nothing. From an empty cell, it fills nothing only when the browser reports the date as incomplete. Otherwise, for example in Firefox or when the user typed only the key that opened the editor, it writes the empty value to the selected cells and announces nothing.
+
+When the validator rejects the empty value and `allowInvalid` is `false`, for example in a column with both `allowEmpty: false` and `allowInvalid: false`, the editor stays open with the typed date instead. The screen reader then announces that the value is invalid, and not that the date was discarded (see [Values the validator rejects](#values-the-validator-rejects)).
+
+The announcement is made only when the cell still holds the value it had. An edit that changes the stored value announces nothing, for example when an empty cell that held `null` is saved as an empty string, or when a custom validator accepts the empty value in a column with `allowEmpty: false` and `allowInvalid: false`.
+
+The announcement needs the [`ariaTags`](@/api/options.md#ariatags) option set to `true`, which is its default. To change the message, register a dictionary with the `Editor:announcement.incompleteDateDiscarded` key in the grid [language](@/guides/internationalization/language/language.md).
+
 ## Work with many cells at once
 
 A user selects a range with <kbd>**Shift**</kbd> and the arrow keys, and a screen reader announces it, for example `Selection from column A, row 1 to column C, row 3`. Reading, comparing, or checking many values one cell at a time still takes a long time with a screen reader. For these tasks, let your users export the data to CSV. They can open the file in a tool they already use with their assistive technology, such as a spreadsheet application or a text editor.

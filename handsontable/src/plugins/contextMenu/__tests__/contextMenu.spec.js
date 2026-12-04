@@ -3235,4 +3235,60 @@ describe('ContextMenu', () => {
       expect(items.text()).toContain('Insert row above');
     });
   });
+
+  describe('menu readers of the test helpers', () => {
+    it('should read `null` from `getMenuItemLabels()` when no menu is open', async() => {
+      handsontable({
+        contextMenu: ['row_above', 'row_below'],
+      });
+
+      expect(getMenuItemLabels()).toBeNull();
+      expect(getMenuItemLabels(getSubMenuRoot('Alignment'))).toBeNull();
+
+      await contextMenu();
+
+      expect(getMenuItemLabels()).toEqual(['Insert row above', 'Insert row below']);
+    });
+
+    it('should read `null` for an item when no menu is open, and `undefined` for a missing item', async() => {
+      handsontable({
+        contextMenu: ['row_above', 'row_below'],
+      });
+
+      expect(getMenuItemByLabel('Insert row above')).toBeNull();
+      expect(getMenuItemState('Insert row above')).toBeNull();
+      expect(getSubMenuRoot('Alignment', 'dropdown')).toBeNull();
+      expect(() => getSubMenuRoot('Alignment', 'htContextMenu')).toThrowError(/Unknown menu kind/);
+
+      await contextMenu();
+
+      expect(getMenuItemByLabel('Remove row')).toBeUndefined();
+      expect(getMenuItemState('Remove row')).toBeUndefined();
+      expect(getMenuItemState('Insert row above').disabled).toBe(false);
+    });
+
+    it('should read the label of an item drawn by a custom renderer', async() => {
+      handsontable({
+        contextMenu: {
+          items: {
+            custom: {
+              name: 'ignored',
+              renderer() {
+                const element = document.createElement('span');
+
+                element.textContent = 'Custom item';
+
+                return element;
+              },
+            },
+          },
+        },
+      });
+
+      await contextMenu();
+
+      expect(getMenuItemLabels()).toEqual(['Custom item']);
+      expect(getMenuItemByLabel('Custom item')).toBeDefined();
+    });
+  });
 });

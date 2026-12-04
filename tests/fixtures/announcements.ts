@@ -54,6 +54,18 @@ export async function recordAnnouncements(page: Page): Promise<void> {
 }
 
 /**
+ * Stops the clock `recordAnnouncements()` installed. An installed clock still runs in real time, so a step
+ * that takes longer than the announcer's delay lets a pending message be written. A spec that proves a
+ * message taken back is never written stops the clock first: a message is then written only when
+ * {@link settleAnnouncements} runs the clock forward.
+ *
+ * @param {Page} page The page.
+ */
+export async function pauseAnnouncementClock(page: Page): Promise<void> {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()));
+}
+
+/**
  * Runs the clock past the announcer's delay, so an announcement already made lands in the log.
  *
  * @param {Page} page The page.
