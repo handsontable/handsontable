@@ -24,7 +24,6 @@ import {
   EDITOR_MULTISELECT_SEARCH_LABEL,
   EDITOR_MULTISELECT_SEARCH_PLACEHOLDER,
 } from '../../i18n/constants';
-import { clearInvalidMark } from '../baseEditor/invalidMark';
 import {
   getValuesIntersection,
   parseStringifiedValue,
@@ -67,11 +66,6 @@ export class MultiSelectEditor extends BaseEditor {
    * the validator one shared object for every save, so the count tells the answers of those saves apart.
    */
   #latestSaveValidation: { value: unknown, pending: number } | null = null;
-  /**
-   * The announcement of the latest check-time rejection, cancelled when the rejection stops standing before it is
-   * made (an accepted save, the editor closed, a chip removed).
-   */
-  #rejectionAnnouncement: AnnouncementHandle | null = null;
   /**
    * The outer wrapper element that positions the dropdown relative to the edited cell.
    */
@@ -281,8 +275,7 @@ export class MultiSelectEditor extends BaseEditor {
 
     this._opened = false;
     this.#latestSaveValidation = null;
-    cancelAnnouncement(this.#rejectionAnnouncement);
-    this.#rejectionAnnouncement = null;
+    this._clearRejection();
     cancelAnnouncement(this.#searchAnnouncement);
     this.#searchAnnouncement = null;
     this.#hideEditableElement();
@@ -867,10 +860,9 @@ export class MultiSelectEditor extends BaseEditor {
     }
 
     if (isValid) {
-      this.#clearRejection();
+      this._clearRejection();
     } else {
-      cancelAnnouncement(this.#rejectionAnnouncement);
-      this.#rejectionAnnouncement = this._markRejected();
+      this._markRejected();
     }
   }
 
@@ -900,15 +892,6 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Takes back a check-time rejection: clears the mark and cancels its announcement if it is not made yet.
-   */
-  #clearRejection(): void {
-    cancelAnnouncement(this.#rejectionAnnouncement);
-    this.#rejectionAnnouncement = null;
-    clearInvalidMark(this);
-  }
-
-  /**
    * Handles the `afterChange` hook to re-sync the dropdown when the renderer removes a chip from the edited cell.
    */
   #onAfterChange(changes: unknown[][] | null, source: string): void {
@@ -924,7 +907,7 @@ export class MultiSelectEditor extends BaseEditor {
       // The picks are the stored ones again, so a rejection the field was marked for no longer stands, and a late
       // answer to the save made before the removal describes picks no longer shown.
       this.#latestSaveValidation = null;
-      this.#clearRejection();
+      this._clearRejection();
       this.dropdownController!.fillDropdown(this.#getSource(), this.#selectedItems.getItemsArray());
       this.dropdownController!.focusItem(0);
 

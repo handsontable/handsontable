@@ -20,7 +20,7 @@ import {
   removeAttribute,
   getDeepActiveElement,
 } from '../../helpers/dom/element';
-import { announce, type AnnouncementHandle } from '../../utils/a11yAnnouncer';
+import { announce, cancelAnnouncement, type AnnouncementHandle } from '../../utils/a11yAnnouncer';
 import { EDITOR_VALUE_REJECTED } from '../../i18n/constants';
 import { getValueGetterValue } from '../../utils/valueAccessors';
 import { collectSelectionFillChanges, selectionFillsOtherCells } from '../../selection/fillSelection';
@@ -279,6 +279,13 @@ export class BaseEditor {
   #finishListeners: Set<() => void> = new Set();
 
   /**
+   * The announcement of the standing rejection (`#markRejected()`), kept so `#clearRejection()` can cancel its
+   * write while it is still pending: a rejection taken back or an editor closed within the announcer's delay
+   * would otherwise be announced after it stopped standing.
+   */
+  #rejectionAnnouncement: AnnouncementHandle | null = null;
+
+  /**
    * Re-arms the unchanged-edit guard after the editor's content has been reloaded from the data
    * source, so the baseline describes what the editor shows now rather than what it showed when it
    * opened. Does nothing while the guard is disarmed.
@@ -426,7 +433,7 @@ export class BaseEditor {
     // An editor some other path closed (a `close()` after its cell scrolled out of the viewport, say) still
     // carries the mark; the field is reused for the next cell, which must not open marked.
     if (!this.isOpened()) {
-      clearInvalidMark(this);
+      this.#clearRejection();
     }
 
     this.state = this.isOpened() ? this.state : EDITOR_STATE.VIRGIN;
@@ -1229,7 +1236,7 @@ export class BaseEditor {
       this._fireCallbacks(false);
 
     } else {
-      clearInvalidMark(this);
+      this.#clearRejection();
       this.close();
 
       this._opened = false;
@@ -1257,24 +1264,33 @@ export class BaseEditor {
    * when the `ariaTags` option is `false`.
    *
    * A rejected confirm runs it. An editor that saves while it stays open, without a confirm (the multiselect
-   * editor saves each check), calls `_markRejected()` for a rejected save, and `clearInvalidMark()` for an
-   * accepted one.
-   *
-   * @returns {AnnouncementHandle|null} The handle of the announcement, for `cancelAnnouncement()`, or `null`
-   * when nothing was announced.
+   * editor saves each check), calls `_markRejected()` for a rejected save, and `_clearRejection()` for an
+   * accepted one. The announcement is kept until `#clearRejection()` takes the rejection back, which cancels it
+   * while it is still pending.
    */
-  #markRejected(): AnnouncementHandle | null {
-    clearInvalidMark(this);
+  #markRejected(): void {
+    this.#clearRejection();
 
     if (!this.hot.getSettings().ariaTags) {
-      return null;
+      return;
     }
 
     markInvalid(this, this.getInvalidStateElement());
 
     const message = String(this.hot.getTranslatedPhrase(EDITOR_VALUE_REJECTED) ?? '');
 
-    return message === '' ? null : announce(message, 'assertive');
+    this.#rejectionAnnouncement = message === '' ? null : announce(message, 'assertive');
+  }
+
+  /**
+   * Takes back the standing rejection: clears the `aria-invalid` mark and cancels the rejection's announcement
+   * if it is not made yet. Runs when the editor closes, when a closed editor is prepared for the next cell, and
+   * before each new rejection.
+   */
+  #clearRejection(): void {
+    cancelAnnouncement(this.#rejectionAnnouncement);
+    this.#rejectionAnnouncement = null;
+    clearInvalidMark(this);
   }
 
   /**
@@ -1283,11 +1299,19 @@ export class BaseEditor {
    * of this name does not take over the confirm's mark and announcement.
    *
    * @private
-   * @returns {AnnouncementHandle|null} The handle of the announcement, so the editor can cancel it when the
-   * rejection stops standing before the announcement is made, or `null` when nothing was announced.
    */
-  protected _markRejected(): AnnouncementHandle | null {
-    return this.#markRejected();
+  protected _markRejected(): void {
+    this.#markRejected();
+  }
+
+  /**
+   * Takes back the standing rejection, from a confirm or from `_markRejected()` (`#clearRejection()`), for an
+   * editor that saves without a confirm: an accepted save, or the editor closing without a confirm.
+   *
+   * @private
+   */
+  protected _clearRejection(): void {
+    this.#clearRejection();
   }
 
   /**

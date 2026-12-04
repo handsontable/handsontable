@@ -620,6 +620,52 @@ test.describe('Announcements of a rejected value, counted', () => {
     expect(await assertiveAnnouncements(page)).toEqual([REJECTED]);
   });
 
+  test('a rejected confirm taken back before it is announced is not announced', async({ page, theme, bundle }) => {
+    const grid = new EditorRejectionPage(page, theme, bundle);
+
+    await recordAnnouncements(page);
+    await grid.goto();
+
+    // A rejected Enter in the text editor, then Escape before the announcement is made.
+    await grid.selectCell(0, COLUMN.text);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('End');
+    await page.keyboard.type('c');
+    await page.keyboard.press('Enter');
+    await expect(grid.textField()).toHaveAttribute('aria-invalid', 'true');
+    await page.keyboard.press('Escape');
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([]);
+
+    // A rejected check, announced; then a rejected confirm, and an accepted uncheck before its announcement.
+    await grid.selectCell(0, COLUMN.multiselectNoSearch);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Green')).toBeFocused();
+    await page.keyboard.press('Space');
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([REJECTED]);
+
+    await page.keyboard.press('Enter');
+    await expect.poll(() => grid.isEditorOpened()).toBe(true);
+    // The rejected confirm focuses the editor again, on its first option.
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Green')).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(grid.multiselectOption('Green')).not.toBeChecked();
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([REJECTED]);
+    expect(await grid.sourceAt(0, COLUMN.multiselectNoSearch)).toEqual(['Red']);
+
+    // The positive control: a rejected check and a rejected confirm left standing are both announced.
+    await page.keyboard.press('Space');
+    await settleAnnouncements(page);
+    await page.keyboard.press('Enter');
+    await settleAnnouncements(page);
+    expect((await assertiveAnnouncements(page)).length).toBe(3);
+  });
+
   test('multiselect: validations of another cell, with another source, or by validateCells() leave the field alone',
     async({ page, theme, bundle }) => {
       const grid = new EditorRejectionPage(page, theme, bundle);
