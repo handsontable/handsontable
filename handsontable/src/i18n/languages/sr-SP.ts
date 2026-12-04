@@ -266,8 +266,8 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Pretraga...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nema pronađenih rezultata',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
-    'Достигнуто је ограничење избора од [count]. Поништите избор једне опције да бисте изабрали ' +
-    'другу.',
+    'Dostignuto je ograničenje izbora od [count]. Poništite izbor jedne opcije da biste izabrali ' +
+    'drugu.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentar za [column], [row]',
 };
 
