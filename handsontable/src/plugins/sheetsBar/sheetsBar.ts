@@ -6669,9 +6669,10 @@ export class SheetsBar extends BasePlugin {
   /**
    * Keeps the keys typed inside the bar away from the grid. A press on the bar keeps the grid's
    * selection, and the editor manager opens the cell editor on any printable key while the grid
-   * listens and has a selection, whatever shortcut context is active - so without this a letter
-   * typed into the rename input, or pressed on a focused tab, would start editing the selected
-   * cell. Registered ahead of the editor manager's own listener, which skips an event marked this
+   * listens and has a selection, whatever shortcut context is active. It skips a key only while a
+   * focus scope other than the grid's holds the keyboard, and the bar's scope stands aside while
+   * its menu is open - so without this a letter typed into the rename input, or pressed on a
+   * focused tab, could start editing the selected cell. Registered ahead of the editor manager's own listener, which skips an event marked this
    * way. Only the mark is set: `stopImmediatePropagation()` from `helpers/dom/event` also sets
    * `cancelBubble`, and the grid's key listener sits on the `documentElement`, so the host page's
    * own `document` and `window` listeners would stop seeing every key pressed in the bar.

@@ -23,6 +23,12 @@ put them back on `.ht-notification`, the inline box would override them anyway.
 - **F6** moves focus into the notification region. **Tab / Shift+Tab** move between controls, **Escape**
   leaves, and a programmatic `hide()` of the last toast while focus is in the region returns the focus to
   where it was before the region (with no fallback to the grid, unlike Escape).
+- **A key typed in the region belongs to the focused control, not to the grid.** F6 calls `hot.listen()` and the
+  selection stays, so before the fix `EditorManager#onAfterDocumentKeyDown` (a document listener no shortcut guard
+  reaches) opened the selected cell's editor on a printable key, and Space on an action opened the editor instead of
+  running it. It now returns while another focus scope holds the keyboard (`isKeyboardInOtherScope()` in
+  `shortcuts/guards.ts`). Pinned by `tests/e2e/overlay-surface-buttons.spec.ts` (Enter and Space on an action, a
+  letter on an action with a positive control back in the grid).
 
 ### The multi-instance F6 rule
 
