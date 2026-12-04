@@ -29,6 +29,11 @@ describe('computeCommentEditorPosition', () => {
     expect(computeCommentEditorPosition({ ...input, spansColumns: true }).x).toBe(349);
   });
 
+  it('opens at the cell\'s own left edge when the anchor column comes before the rendered ones', () => {
+    // 200 + 50 + 0
+    expect(computeCommentEditorPosition({ ...input, anchorWidth: 0 }).x).toBe(250);
+  });
+
   it('moves down by the anchor row when it is anchored at the row above a hidden one', () => {
     expect(computeCommentEditorPosition({ ...input, anchorRowOffset: 30 }).y).toBe(200);
   });
@@ -63,6 +68,21 @@ describe('computeCommentEditorPosition', () => {
     it('flips to the right of the anchor, 1px past it, only when it would start before the window\'s scroll offset', () => {
       // 200 + 50 + 100 - 340 = 10, which is before 50.
       expect(computeCommentEditorPosition(rtl).x).toBe(351);
+    });
+
+    it('keeps the 1px of a block that spans columns, except when it flips', () => {
+      const spanning = { ...rtl, spansColumns: true };
+      const roomy = { ...spanning, cell: { ...input.cell, left: 500 }, scroll: { x: 0, y: 70 } };
+
+      // 500 + 0 + 100 - 1 - (240 + 100)
+      expect(computeCommentEditorPosition(roomy).x).toBe(259);
+      // A flip writes x again: 200 + 50 + 100 + 1.
+      expect(computeCommentEditorPosition(spanning).x).toBe(351);
+    });
+
+    it('flips to 1px past the cell\'s own left edge when the anchor column comes before the rendered ones', () => {
+      // 200 + 50 + 0 - 240 = 10, which is before 50: 200 + 50 + 0 + 1.
+      expect(computeCommentEditorPosition({ ...rtl, anchorWidth: 0 }).x).toBe(251);
     });
 
     it('does not flip an editor that starts exactly at the window\'s scroll offset', () => {
@@ -118,5 +138,7 @@ describe('computeSelectionBorderReach', () => {
   it('reaches the selection border, never above the window\'s top edge', () => {
     expect(computeSelectionBorderReach(1, 170, 70)).toBe(1);
     expect(computeSelectionBorderReach(1, 70, 70)).toBe(0);
+    // 1px below the window's top edge, the editor reaches up by that 1px of a 3px overhang.
+    expect(computeSelectionBorderReach(3, 71, 70)).toBe(1);
   });
 });
