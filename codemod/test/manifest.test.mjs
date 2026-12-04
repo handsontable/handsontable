@@ -216,6 +216,7 @@ describe('validateRule', () => {
           stringOrObject: 'a',
           object: { a: 1 },
           boolean: true,
+          scalar: 'a',
         }[type];
       });
 

@@ -137,13 +137,16 @@ For the 17.x to 18.0 migration, the codemod rewrites:
 
 For the 18.0 to 18.1 migration, the codemod raises the `handsontable` and wrapper ranges in `package.json`.
 
-For the 18.1 to 19.0 migration, the codemod rewrites six kinds of change:
+For the 18.1 to 19.0 migration, the codemod rewrites these kinds of change:
 
 - The `handsontable` and wrapper ranges in `package.json`, which it raises to `^19.0.0`.
 - The `Settings` type of `handsontable/plugins/exportFile`, which is now `ExportFileSettings`, and the `DataProviderOptions` type of `handsontable/plugins/dataProvider`, which is now `DataProviderFetchOptions`.
 - `columnHeaders` to `colHeaders` in the arguments of the export methods.
 - Calls to the four resize-state methods (`saveManualColumnWidths()`, `loadManualColumnWidths()`, `saveManualRowHeights()`, and `loadManualRowHeights()`) that do nothing now. The codemod removes a call that is a whole statement on a receiver it can confirm.
 - Calls to the `registerShortcuts()` and `unregisterShortcuts()` methods of the `Formulas` plugin, which do nothing now.
+- `colWidths: null` to `colWidths: 50`. In 18.1, `null` drew 50px columns, and 19.0 treats it like `undefined`, so `50` keeps the width. The codemod changes the value in a grid settings object and on a wrapper element. It leaves a value that can be `null` and a template binding, and reports them.
+- The `Loading` plugin without the `Dialog` plugin. When you register `Loading` with `registerPlugin(Loading)` as a whole statement, the codemod adds `Dialog` to the import and a `registerPlugin(Dialog)` call before it. It reports a registration it cannot place, for example one inside an `if` without braces.
+- The deprecated `sr-SP` language code. The codemod replaces it with `sr-Latn-RS`: the language file in imports and `<script>` tags, the `srSP` dictionary, and `language: 'sr-SP'` in settings, on wrapper elements, and in Vue and HTML templates. It never changes `Intl` calls, `toLocaleString()`, or the `locale` option. The `sr-Latn-RS` file ships from 19.0, so the codemod rewrites only in a project that has 19.0 once the run is done. It reports the spots in any other project. Search your code for a language that the codemod cannot see, such as `language: LANG` or a value from a configuration file.
 
 ## What the codemod only reports
 
@@ -164,17 +167,17 @@ For the 18.0 to 18.1 migration, the codemod reports:
 - Loading markup.
 - Pikaday styles that are left in a theme, a stylesheet, or an HTML page.
 
-For the 18.1 to 19.0 migration, the codemod reports 38 rules. They fall into these groups:
+For the 18.1 to 19.0 migration, the codemod reports 33 rules. They fall into these groups:
 
 - The license key. 19.0 rejects the `non-commercial-and-evaluation` key. The codemod reports it and never inserts or changes a key.
-- Sizes. This covers CSS keywords in `width` and `height`, `height: 'auto'`, `colWidths: null`, exact `rowHeights`, arrays or functions that size columns and rows by physical index, and the `useHeaders` key of `autoRowSize`.
+- Sizes. This covers CSS keywords in `width` and `height`, `height: 'auto'`, a `colWidths: null` that the codemod does not change, exact `rowHeights`, arrays or functions that size columns and rows by physical index, and the `useHeaders` key of `autoRowSize`.
 - Editors, the clipboard, and shortcuts. This covers `editor: false`, the `setValue()` method of a custom editor, the result of `getCopyableData()` and `getCopyableSourceData()`, and shortcuts that your code removes by their keys.
 - Settings and hooks. This covers a hook set to `null`, a `beforeInit` callback, `updateSettings()` calls on a grid with a `dataProvider` or a `dataSchema`, a `dataSchema` with no `columns`, a `rowId` with a dot in it, and `undo: false`.
-- Deprecated and removed APIs. This covers `spliceCol()` and `spliceRow()`, the methods of the merged cells collection, the `sr-SP` language code, the `iconsMap()` helper, icon pseudo-element selectors, `colToProp()` and `propToCol()` results that can be `null`, and `Handsontable.helper.sanitize()` calls.
-- Other behavior changes. This covers the `Loading` plugin without the `Dialog` plugin, the frozen column drag and unfreeze hooks, a `checked` menu item property, the color of custom borders, and the `handsontable` and `getValue` props of the Vue 3 wrapper.
+- Deprecated and removed APIs. This covers `spliceCol()` and `spliceRow()`, the methods of the merged cells collection, an `sr-SP` language code that the codemod does not change, the `iconsMap()` helper, icon pseudo-element selectors, `colToProp()` and `propToCol()` results that can be `null`, and `Handsontable.helper.sanitize()` calls.
+- Other behavior changes. This covers a `Loading` plugin without the `Dialog` plugin that the codemod does not fix, the frozen column drag and unfreeze hooks, a `checked` menu item property, the color of custom borders, and the `handsontable` and `getValue` props of the Vue 3 wrapper.
 - Browser targets. The codemod compares the Browserslist configuration of your project with the minimum versions of 19.0: Chrome 130, Edge 130, Firefox 132, Safari 18.2, and iOS Safari 18.2. It reads the `browserslist` key of `package.json` and the `.browserslistrc` file.
 
-Most of these reports are manual steps, for example a CSS keyword in `width` or a `Loading` plugin without `Dialog`. The others are spots to review, for example `colWidths: null` or the result of `getCopyableData()`.
+Most of these reports are manual steps, for example a CSS keyword in `width` or a `Loading` plugin without `Dialog` in a place the codemod cannot edit. The others are spots to review, for example a `colWidths: null` that can come from a variable, or the result of `getCopyableData()`.
 
 The guide lists 29 more changes that no pattern in your code shows, so the codemod has no rule for them. `migrate --list` prints how many there are. The `--json` document lists each one with the reason it has no rule and a link to its guide section. Read the guide for these changes.
 

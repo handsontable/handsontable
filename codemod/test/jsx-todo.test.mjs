@@ -187,9 +187,9 @@ describe('a TODO next to a JSX element leaves the text of its parent as it was',
 describe('every flagged JSX child on a line of its own gets a marker of its own', () => {
   const plan19 = buildPlan(manifests.filter(manifest => manifest.version === '19.0.0'), ['19.0.0/col-widths-null']);
   const lines = [
-    '    <HotTable data={[]} colWidths={null} />',
-    '    {ok && <HotTable data={[]} colWidths={null} />}',
-    '    {list.map(i => <HotTable data={[]} colWidths={null} />)}',
+    '    <HotTable data={[]} colWidths={ok ? null : 1} />',
+    '    {ok && <HotTable data={[]} colWidths={ok ? null : 1} />}',
+    '    {list.map(i => <HotTable data={[]} colWidths={ok ? null : 1} />)}',
   ];
   const source = `${IMPORT}export const a = (\n  <div>\n${lines.join('\n')}\n  </div>\n);\n`;
 
@@ -234,8 +234,8 @@ describe('every flagged JSX child on a line of its own gets a marker of its own'
   });
 
   it('marks a child that shares its line with a sibling', async() => {
-    const text = `${IMPORT}export const a = (\n  <div>\n    <b>x</b>{ok && <HotTable data={[]} colWidths={null} />}\n`
-      + '  </div>\n);\n';
+    const text = `${IMPORT}export const a = (\n  <div>\n    <b>x</b>`
+      + '{ok && <HotTable data={[]} colWidths={ok ? null : 1} />}\n  </div>\n);\n';
     const { output } = await stable(text);
 
     assert.equal(output.split(TODO).length - 1, 1, output);
@@ -244,7 +244,7 @@ describe('every flagged JSX child on a line of its own gets a marker of its own'
 
 describe('every flagged JSX child of one line gets a marker of its own', () => {
   const plan19 = buildPlan(manifests.filter(manifest => manifest.version === '19.0.0'), ['19.0.0/col-widths-null']);
-  const flagged = '<HotTable data={[]} colWidths={null} />';
+  const flagged = '<HotTable data={[]} colWidths={ok ? null : 1} />';
   const clean = '<HotTable data={[]} />';
   const wrap = body => `${IMPORT}export const a = (\n  <div>\n    ${body}\n  </div>\n);\n`;
 
@@ -277,7 +277,8 @@ describe('every flagged JSX child of one line gets a marker of its own', () => {
 
   it('puts a marker in front of each of two siblings on one line', async() => {
     const { output, entries } = await stable(wrap(`${flagged}${flagged}`));
-    const [row] = output.split('\n').filter(line => line.includes('<HotTable data={[]} colWidths={null} />{/*'));
+    const [row] = output.split('\n')
+      .filter(line => line.includes('<HotTable data={[]} colWidths={ok ? null : 1} />{/*'));
 
     assert.equal(todosIn(output), 2, output);
     assert.ok(row, output);
@@ -301,7 +302,9 @@ describe('every flagged JSX child of one line gets a marker of its own', () => {
   });
 
   it('leaves one marker for two flagged attributes of one element', async() => {
-    const { output } = await stable(wrap('<HotTable colWidths={null} data={[]} licenseKey="k" colWidths={null} />'));
+    const { output } = await stable(wrap(
+      '<HotTable colWidths={ok ? null : 1} data={[]} licenseKey="k" colWidths={ok ? null : 1} />',
+    ));
 
     assert.equal(todosIn(output), 1, output);
   });

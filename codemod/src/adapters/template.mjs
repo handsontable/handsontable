@@ -9,17 +9,16 @@ import { createLineCounter, hasAttribute, scanScripts } from '../lib/inline-scri
 export const TEMPLATE_PRECHECK = /--ht-|\bht-|\bht[A-Z]|[Hh]andsontable|hot-table|HotTable|HotColumn|hot-column|pika-/;
 
 /**
- * Adapter for HTML templates: Angular component templates and plain pages. `parse` returns one read-only
+ * Adapter for HTML templates: Angular component templates and plain pages. `parse` returns one
  * `template` part whose `root` is `{ content }`, the same shape the Vue adapter gives its `<template>` block, and
  * whose line numbers are the file's own (`lineOffset` is `0`). The text is never parsed: a transform reads
- * `ctx.source` and reports. Inline `<script>` and `<style>` elements are not split into `js` and `css` parts, so
+ * `ctx.source` and reports, or edits the text by offset. Inline `<script>` and `<style>` elements are not split into `js` and `css` parts, so
  * only rules that read raw template text reach them.
  *
  * `skipNotes` tells the runner about code the adapter cannot analyze: an inline `<script>` that mentions Handsontable.
  *
- * No transform rewrites a template in this release. A transform that does assigns the new text to
- * `root.content` and calls `markChanged()`, and `print` then returns it. A part that never changed prints the
- * original file, byte for byte.
+ * The `19.0.0/sr-sp-language-*` rules edit a page: a transform assigns the new text to `root.content` and calls
+ * `markChanged()`, and `print` then returns it. A part that never changed prints the original file, byte for byte.
  *
  * @type {import('../types.mjs').Adapter}
  */

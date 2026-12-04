@@ -35,6 +35,7 @@ const KINDS = [
   { kind: 'detect', fixture: 'detect-numbro-pattern' },
   { kind: 'exportRemoved', fixture: 'plugin-settings-removed' },
   { kind: 'custom', fixture: 'sanitizer-source-report', version: '18.1.0' },
+  { kind: 'optionValue', fixture: 'col-widths-null-rewrite', version: '19.0.0' },
 ];
 
 /**

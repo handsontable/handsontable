@@ -28,6 +28,7 @@ export const KIND_ORDER = [
   'optionRename',
   'optionMove',
   'optionRemove',
+  'optionValue',
   'methodRemove',
   'methodMove',
   'callUnwrap',

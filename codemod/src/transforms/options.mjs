@@ -27,7 +27,9 @@ import { createHop, isReference } from '../lib/resolve.mjs';
 import { invalidateScope } from '../lib/scope.mjs';
 import { reportInstead, rewrites } from '../lib/safety.mjs';
 import { removalAdvice, renameKey } from '../lib/rename-key.mjs';
+import { replaceStringLiteral } from '../lib/string-literal.mjs';
 import { problemsOf } from '../lib/validate.mjs';
+import { reportMatches, validateDetectRule } from './detect.mjs';
 
 const REPORT_BELOW_BAR = 'This object only looks like a Handsontable options object, so it was not changed. '
   + 'Re-run with --aggressive or edit by hand.';
@@ -93,6 +95,16 @@ function mentions(source, rule) {
 }
 
 /**
+ * The text of a `to` value for the message of a rewrite.
+ *
+ * @param {string|number|boolean|null} value A scalar value of a rule.
+ * @returns {string} `null`, a number, or a quoted string.
+ */
+function shown(value) {
+  return typeof value === 'string' ? `'${value}'` : String(value);
+}
+
+/**
  * Check the fields of a rule that the manifest validator cannot express.
  *
  * @param {import('../types.mjs').Rule} rule The rule.
@@ -100,6 +112,20 @@ function mentions(source, rule) {
  * @throws {Error} When the rule has a shape this transform cannot run.
  */
 function assertRule(rule) {
+  if (rule.kind === 'optionValue') {
+    if (rule.leftover !== undefined && !['manual', 'review'].includes(rule.leftover)) {
+      throw new Error(`Rule ${rule.id}: "leftover" must be "manual" or "review".`);
+    }
+
+    if (rule.match !== undefined) {
+      const problems = validateDetectRule({ ...rule, kind: 'detect' });
+
+      if (problems.length > 0) {
+        throw new Error(`Rule ${rule.id}: ${problems.join('; ')}.`);
+      }
+    }
+  }
+
   if (rule.kind === 'optionMove' && (rule.from.split('.').length !== 2 || rule.to.includes('.'))) {
     throw new Error(`Rule ${rule.id}: "from" must be "<option>.<key>" and "to" a sibling option name.`);
   }
@@ -1931,7 +1957,225 @@ function reportDynamicOptions(ctx, rules) {
 }
 
 /**
- * Renames, moves, and removes options (`optionRename`, `optionMove`, `optionRemove`).
+ * Whether a value node is the value an `optionValue` rule replaces: the `null` literal, or a string literal equal to
+ * `from` (in any letter case with `ignoreCase`). A value inside a type assertion, a template literal, and every other
+ * expression is not.
+ *
+ * @param {import('../types.mjs').Rule} rule An `optionValue` rule.
+ * @param {object} node The value node.
+ * @returns {boolean} `true` when the value is the one to replace.
+ */
+function isFromValue(rule, node) {
+  if (rule.from === null) {
+    return node.type === 'NullLiteral' || (node.type === 'Literal' && node.value === null && !node.regex);
+  }
+
+  const isString = node.type === 'StringLiteral' || (node.type === 'Literal' && typeof node.value === 'string');
+
+  return isString && (rule.ignoreCase ? node.value.toLowerCase() === rule.from.toLowerCase()
+    : node.value === rule.from);
+}
+
+/**
+ * Replace the value of an option with the `to` value of an `optionValue` rule. A string keeps its quotes.
+ *
+ * @param {Env} env The state.
+ * @param {object} valuePath NodePath of the value.
+ * @returns {void}
+ */
+function setValue(env, valuePath) {
+  const { j, rule } = env;
+
+  if (typeof rule.to === 'string' && typeof valuePath.node.value === 'string') {
+    const pattern = new RegExp(rule.from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), rule.ignoreCase ? 'i' : '');
+
+    replaceStringLiteral(j, valuePath, text => text.replace(pattern, () => rule.to));
+
+    return;
+  }
+
+  const literal = rule.to === null ? j.nullLiteral() : j.literal(rule.to);
+
+  literal.comments = valuePath.node.comments;
+  valuePath.replace(literal);
+}
+
+/**
+ * Report that an `optionValue` rule changed a value.
+ *
+ * @param {Env} env The state.
+ * @param {object} node The node that holds the value.
+ * @returns {void}
+ */
+function reportValueChange(env, node) {
+  const { ctx, rule } = env;
+
+  ctx.markChanged();
+  ctx.report({
+    ruleId: rule.id,
+    severity: 'changed',
+    line: lineOfNode(node),
+    message: rule.changedMessage ?? `Changed ${rule.name} from ${shown(rule.from)} to ${shown(rule.to)}.`,
+  });
+}
+
+/**
+ * Handle `optionValue` for one options object. The value changes only when the key is set once with the `from`
+ * value, the object clears the bar of the rule, it sits at one of the rule's `levels`, no other consumer shares it, and
+ * the file never reads the option. Every other spot is left to the report of the rule (`match`).
+ *
+ * @param {Env} env The state.
+ * @param {object} objectPath NodePath of the `ObjectExpression`.
+ * @param {'high'|'medium'} confidence Confidence of the object.
+ * @returns {void}
+ */
+function setInObject(env, objectPath, confidence) {
+  const { rule } = env;
+  const named = getProperties(objectPath).filter(property => property.name === rule.name);
+
+  if (named.length !== 1) {
+    return;
+  }
+
+  const [{ path: property }] = named;
+  const { node } = property;
+
+  if (node.type !== 'ObjectProperty' || node.shorthand || node.computed || !isFromValue(rule, node.value)
+    || (rule.levels && !rule.levels.includes(env.level)) || !clearsBar(env, confidence)) {
+    return;
+  }
+
+  const held = env.holders.heldBy(objectPath);
+
+  if ((held && held.other !== null) || env.readers.reads(rule.name)) {
+    return;
+  }
+
+  setValue(env, property.get('value'));
+  reportValueChange(env, node);
+}
+
+/**
+ * Handle `optionValue` for one wrapper component element: `colWidths={null}` and `language="sr-SP"`.
+ *
+ * @param {Env} env The state.
+ * @param {object} openingPath NodePath of the `JSXOpeningElement`.
+ * @returns {void}
+ */
+function setOnElement(env, openingPath) {
+  const { rule } = env;
+  const named = openingPath.node.attributes.map((item, index) => ({ item, index }))
+    .filter(({ item }) => attributeName(item) === rule.name);
+
+  if (named.length !== 1 || (rule.levels && !rule.levels.includes(env.level)) || env.readers.reads(rule.name)) {
+    return;
+  }
+
+  const [{ item, index }] = named;
+  const container = item.value?.type === 'JSXExpressionContainer';
+  const value = container ? item.value.expression : item.value;
+
+  if (!value || !isFromValue(rule, value)) {
+    return;
+  }
+
+  setValue(env, container ? openingPath.get('attributes', index, 'value', 'expression')
+    : openingPath.get('attributes', index, 'value'));
+  reportValueChange(env, item);
+}
+
+/**
+ * Collect everything the handlers of a part read: the option objects and elements, the one-hop resolver, the finder
+ * of code that reads an option, and what else holds an options object.
+ *
+ * @param {import('../types.mjs').Ctx} ctx Context of a `js` part.
+ * @returns {object} The targets, the claimed objects, the handled object nodes, and the helpers of an `Env`.
+ */
+function surveyPart(ctx) {
+  const { j } = ctx;
+  const aggressive = Boolean(ctx.options?.aggressive);
+  const bindings = hotBindingsOf(ctx);
+  const { targets, claimed } = collectTargets(j, ctx.root, bindings);
+  const handled = new Set(targets.filter(target => target.type === 'object').map(target => target.path.node));
+  const resolver = createHop(j, ctx.root);
+  const readers = createReaderFinder({ j, root: ctx.root, resolver, optionNodes: new Set(handled) });
+  const annotated = new Set(targets.filter(target => target.type === 'object' && target.annotated)
+    .map(target => target.path.node));
+  const holders = createHolders({
+    j,
+    root: ctx.root,
+    bindings,
+    isOptionObject: node => handled.has(node),
+    isAnnotated: node => annotated.has(node),
+    aggressive,
+  });
+
+  return { aggressive, bindings, targets, claimed, handled, resolver, readers, holders };
+}
+
+/**
+ * Change the values `optionValue` rules replace, in the option objects and on the wrapper elements of a `js` part. A
+ * rule that does not rewrite (`safe: false`) changes nothing. A rule of another kind that wants the same edit
+ * (`19.0.0/sr-sp-language-code`, a `custom` rule) passes the rule it needs as an `optionValue` rule.
+ *
+ * @param {import('../types.mjs').Ctx} ctx Context of a `js` part.
+ * @param {import('../types.mjs').Rule[]} rules `optionValue` rules.
+ * @returns {void}
+ */
+export function rewriteOptionValues(ctx, rules) {
+  const editing = rules.filter(rule => rewrites(rule) && ctx.source.includes(rule.name));
+
+  if (ctx.fileKind !== 'js' || editing.length === 0 || !hotBindingsOf(ctx).isHotFile) {
+    return;
+  }
+
+  editing.forEach(assertRule);
+  invalidateScope();
+
+  const survey = surveyPart(ctx);
+
+  for (const rule of editing) {
+    const env = { ctx, j: ctx.j, rule, aggressive: survey.aggressive, keys: null, level: null, ...survey };
+
+    for (const target of survey.targets) {
+      env.level = target.level ?? null;
+
+      if (target.type === 'object') {
+        env.keys = target.keys ?? null;
+        setInObject(env, target.path, target.confidence);
+        env.keys = null;
+      } else {
+        setOnElement(env, target.path);
+      }
+
+      env.level = null;
+    }
+  }
+}
+
+/**
+ * Apply the `optionValue` rules of one part. A rule that rewrites changes the value where it is certain, then, with a
+ * `match`, reports what it left alone with the matchers of a `detect` rule (see `reportMatches()`). The wrapper
+ * attributes of a template are never edited: they get the report only.
+ *
+ * @param {import('../types.mjs').Ctx} ctx Context of a `js` or `template` part.
+ * @param {import('../types.mjs').Rule[]} rules `optionValue` rules of one version.
+ * @returns {void}
+ */
+function applyValueRules(ctx, rules) {
+  // A template names an option in kebab case too (`:col-widths`).
+  const names = rule => (ctx.fileKind === 'template'
+    ? [rule.name, rule.name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)] : [rule.name]);
+  const active = rules.filter(rule => names(rule).some(name => ctx.source.includes(name)));
+
+  active.forEach(assertRule);
+  rewriteOptionValues(ctx, active);
+  active.filter(rule => rule.match).forEach(rule => reportMatches(ctx, rule, { severity: rule.leftover ?? 'manual' }));
+}
+
+/**
+ * Renames, moves, and removes options (`optionRename`, `optionMove`, `optionRemove`), and replaces the value of one
+ * (`optionValue`).
  *
  * Where it acts: object literals that `findOptionObjects` recognizes as Handsontable options (grid, column, and
  * cell level, reached through `new Handsontable()`, `updateSettings()`, `settings={...}`, type annotations, and
@@ -1967,6 +2211,14 @@ function reportDynamicOptions(ctx, rules) {
  *   comment is never written twice. Comments on the removed property go with it, except a section header
  *   (followed by a blank line) and a TODO of this tool, which move to the anchor.
  *
+ * - `optionValue` (`name`, `from`, `to`, `levels`, `ignoreCase`, `match`, `leftover`, `changedMessage`): the value
+ *   `from` (`null`, or a string) of the option `name` becomes `to`, in an option object that clears the bar and sits at
+ *   one of the `levels`, and on a wrapper element. The key must be set once, with a plain literal. The value stays when
+ *   another consumer shares the object (`heldBy()`), or the file reads the option (`readers.reads()`). Every spot the
+ *   rule leaves alone is reported through `match`, the matcher of a `detect` rule, which reads the tree after the edit,
+ *   so a rewritten spot is not found again. `leftover` is the class of those entries (`manual` by default). A template
+ *   attribute is never edited.
+ *
  * Two places that cannot be rewritten are reported as `manual` entries from the same rules: the attributes of
  * `<hot-table>`, `<hot-column>`, `<HotTable>`, and `<HotColumn>` in a `template` part (Vue, Angular, and HTML
  * templates, kebab-case and camel-case names, with `:`, `v-bind:`, and `[...]` prefixes, and `settings` bindings that
@@ -1984,7 +2236,7 @@ function reportDynamicOptions(ctx, rules) {
  * @type {import('../types.mjs').Transform}
  */
 const options = {
-  kinds: ['optionRename', 'optionMove', 'optionRemove'],
+  kinds: ['optionRename', 'optionMove', 'optionRemove', 'optionValue'],
   fileKinds: ['js', 'template'],
 
   /**
@@ -1997,10 +2249,14 @@ const options = {
 
   /**
    * @param {import('../types.mjs').Ctx} ctx Context of a `js` or `template` part.
-   * @param {import('../types.mjs').Rule[]} rules Option rules of one version in manifest order.
+   * @param {import('../types.mjs').Rule[]} allRules Option rules of one version in manifest order.
    * @returns {void}
    */
-  apply(ctx, rules) {
+  apply(ctx, allRules) {
+    const rules = allRules.filter(rule => rule.kind !== 'optionValue');
+
+    applyValueRules(ctx, allRules.filter(rule => rule.kind === 'optionValue'));
+
     if (ctx.fileKind === 'template') {
       reportTemplateOptions(ctx, rules);
 
@@ -2018,29 +2274,8 @@ const options = {
     active.forEach(assertRule);
     invalidateScope();
 
+    const { aggressive, bindings, targets, claimed, handled, resolver, readers, holders } = surveyPart(ctx);
     const { j } = ctx;
-    const aggressive = Boolean(ctx.options?.aggressive);
-    const bindings = hotBindingsOf(ctx);
-    const { targets, claimed } = collectTargets(j, ctx.root, bindings);
-    const handled = new Set(targets.filter(target => target.type === 'object').map(target => target.path.node));
-    const resolver = createHop(j, ctx.root);
-    const readers = createReaderFinder({
-      j,
-      root: ctx.root,
-      resolver,
-      optionNodes: new Set(targets.filter(target => target.type === 'object').map(target => target.path.node)),
-    });
-
-    const annotated = new Set(targets.filter(target => target.type === 'object' && target.annotated)
-      .map(target => target.path.node));
-    const holders = createHolders({
-      j,
-      root: ctx.root,
-      bindings,
-      isOptionObject: node => handled.has(node),
-      isAnnotated: node => annotated.has(node),
-      aggressive,
-    });
 
     for (const rule of active) {
       const env = { ctx, j, rule, aggressive, keys: null, level: null, resolver, readers, holders };

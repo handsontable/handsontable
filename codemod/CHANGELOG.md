@@ -16,6 +16,15 @@ How versions are chosen:
 
 ### Added
 
+- The `optionValue` rule kind changes the value of an option (`from`, `to`, with `levels` and `ignoreCase`) in the option
+  objects and on the wrapper elements that the engine trusts, with the checks of an option rename: the confidence bar, a
+  shared object, a read of the option, and a duplicate key. A rule can carry the `match` of a `detect` rule, and then
+  reports every spot it left alone. `19.0.0/col-widths-null` uses it.
+- A rule that has a `needsVersion` rewrites only in a project that has that Handsontable version once the run is done: the
+  nearest `package.json` that declares Handsontable or a wrapper needs it already, or holds a plain range that the
+  `dependency` rule of the run raises (`lib/target-reach.mjs`, the `hot-reaches:<version>@<dir>` facts). The three
+  `19.0.0/sr-sp-language-*` rules use it, because `sr-Latn-RS` ships from 19.0.
+
 - `19.0.0/sr-sp-language-script` reports the `<script src>` of a page that loads a published `sr-SP` language file (the
   `dist` file from a CDN or `node_modules`, with or without `.min`, with a query string or a fragment, and with an
   unquoted `src=`). A `<script>` inside an HTML comment is not reported.
@@ -105,6 +114,21 @@ How versions are chosen:
   the theme functions from `handsontable/themes`, which the two theme registry rules link.
 
 ### Changed
+
+- `19.0.0/col-widths-null` changes `colWidths: null` to `colWidths: 50`, the width 18.1 drew for `null`, in a grid settings
+  object and on a wrapper element. It reports the other spots for review as before: a value that may be `null`, a
+  template binding, a column or cell object, and an object that other code shares or reads.
+- `19.0.0/loading-without-dialog` adds `Dialog` to the import of `Loading` and a `registerPlugin(Dialog)` statement before
+  the `registerPlugin(Loading)` statement, and reports a registration it cannot place (a braceless `if`, several
+  arguments, a member callee, a file that calls `registerAllPlugins()`, a `Dialog` name that another import owns).
+- `19.0.0/sr-sp-language-code`, `19.0.0/sr-sp-language-script`, and `19.0.0/sr-sp-language-attribute` replace `sr-SP` with
+  `sr-Latn-RS`: the language file in an import, a re-export, `require()`, and `import()`, the `srSP` dictionary of the
+  language index modules, `language: 'sr-SP'` in a grid settings object, on a wrapper element, and in a Vue or an HTML
+  template, and the `src` of a `<script>` that loads the file. They never touch `Intl.*('sr-SP')`,
+  `toLocaleString('sr-SP')`, or the `locale` option, and they rewrite only in a project that has 19.0 once the run is
+  done. `19.0.0/sr-sp-language-code` no longer reports the word `srSP` when it is only the local name of an import.
+- An HTML page and a Vue `<template>` can be edited now: a transform assigns the new text to `root.content`. The part of
+  an Angular inline template in a `.ts` file is still never printed, and a rule that edits templates leaves it alone.
 
 - The 19.0 migration is released: `versions/19.0.0/` has `status: "released"` and no `published` flag, its `guide`
   anchors and the snapshot of the guide headings were checked against the guide in the repository and the live page, and

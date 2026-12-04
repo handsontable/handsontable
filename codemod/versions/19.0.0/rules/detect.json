@@ -159,13 +159,18 @@
     },
     {
       "id": "19.0.0/col-widths-null",
-      "kind": "detect",
-      "safe": false,
-      "severity": "review",
+      "kind": "optionValue",
+      "safe": true,
+      "name": "colWidths",
+      "from": null,
+      "to": 50,
+      "levels": ["grid"],
+      "leftover": "review",
       "files": ["js", "template"],
       "requires": "hot-file",
       "guide": "colwidths-null-sizes-columns-like-undefined",
       "match": { "property": "colWidths", "valueIs": null },
+      "changedMessage": "Changed colWidths from null to 50, the width Handsontable 18.1 drew for null. Handsontable 19.0 treats colWidths: null like undefined, so AutoColumnSize sizes the columns, and colWidths: 50 keeps fixed 50px columns. Also check a modifyColWidth callback that compares the width with null: it now receives undefined for a column with no width.",
       "message": "Set colWidths to 50 to keep fixed 50px columns. Handsontable 19.0 treats colWidths: null like undefined, so AutoColumnSize sizes the columns, where 18.1 drew every column at the default 50px width. Also check a modifyColWidth callback that compares the width with null: it now receives undefined for a column with no width."
     },
     {
@@ -196,14 +201,14 @@
     },
     {
       "id": "19.0.0/loading-without-dialog",
-      "kind": "detect",
-      "safe": false,
-      "severity": "manual",
+      "kind": "custom",
+      "safe": true,
+      "module": "custom/loading-dialog.mjs",
       "files": ["js"],
       "requires": "hot-file",
       "guide": "the-loading-plugin-needs-the-dialog-plugin-registered",
       "match": { "pluginRegistration": "Loading", "withoutPlugin": "Dialog" },
-      "message": "Add the Dialog plugin next to Loading. Handsontable 19.0 throws when you create a grid with Loading registered and Dialog not, because Loading shows its overlay through Dialog. Call registerPlugin(Dialog) beside the call that registers Loading. registerAllModules() and the full handsontable package register both. Ignore this entry if another file registers Dialog."
+      "message": "Add the Dialog plugin next to Loading. Handsontable 19.0 throws when you create a grid with Loading registered and Dialog not, because Loading shows its overlay through Dialog. Call registerPlugin(Dialog) beside the call that registers Loading, and import Dialog from the module that exports Loading. registerAllModules() and the full handsontable package register both. Ignore this entry if another file registers Dialog."
     },
     {
       "id": "19.0.0/row-heights-exact",
@@ -252,12 +257,31 @@
     },
     {
       "id": "19.0.0/sr-sp-language-code",
-      "kind": "detect",
-      "safe": false,
-      "severity": "manual",
+      "kind": "custom",
+      "safe": true,
+      "module": "custom/sr-sp-language.mjs",
+      "mode": "code",
+      "needsVersion": "19.0.0",
       "guide": "the-sr-sp-language-code-is-deprecated",
       "files": ["js"],
       "requires": "hot-file",
+      "matchAfterRewrite": {
+        "anyOf": [
+          { "property": "language", "valueMatches": "^sr-SP$", "flags": "i" },
+          {
+            "import": [
+              "handsontable/i18n/languages/sr-SP",
+              "handsontable/i18n/languages/sr-SP.js",
+              "handsontable/i18n/languages/sr-SP.mjs",
+              "handsontable/languages/sr-SP",
+              "handsontable/languages/sr-SP.js",
+              "handsontable/languages/sr-SP.mjs",
+              "handsontable/dist/languages/sr-SP.js",
+              "handsontable/dist/languages/sr-SP.min.js"
+            ]
+          }
+        ]
+      },
       "match": {
         "anyOf": [
           { "property": "language", "valueMatches": "^sr-SP$", "flags": "i" },
@@ -280,9 +304,11 @@
     },
     {
       "id": "19.0.0/sr-sp-language-script",
-      "kind": "detect",
-      "safe": false,
-      "severity": "manual",
+      "kind": "custom",
+      "safe": true,
+      "module": "custom/sr-sp-language.mjs",
+      "mode": "script",
+      "needsVersion": "19.0.0",
       "guide": "the-sr-sp-language-code-is-deprecated",
       "files": ["template"],
       "match": {
@@ -295,9 +321,11 @@
     },
     {
       "id": "19.0.0/sr-sp-language-attribute",
-      "kind": "detect",
-      "safe": false,
-      "severity": "manual",
+      "kind": "custom",
+      "safe": true,
+      "module": "custom/sr-sp-language.mjs",
+      "mode": "attribute",
+      "needsVersion": "19.0.0",
       "guide": "the-sr-sp-language-code-is-deprecated",
       "files": ["template"],
       "match": {

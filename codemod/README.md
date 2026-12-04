@@ -301,7 +301,7 @@ Each migration follows one page of the Handsontable migration guide, and each ru
 |---|---|---|---|
 | 17.x to 18.0 | 106 | 41 | 65 |
 | 18.0 to 18.1 | 8 | 1 | 7 |
-| 18.1 to 19.0 | 44 | 6 | 38 |
+| 18.1 to 19.0 | 44 | 11 | 33 |
 
 `npm run test --prefix codemod` fails when these numbers differ from the output of `--list`. A rule is a `rewrite`
 rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
@@ -315,14 +315,15 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 | `optionRename` | 2 | 0 | An option that changed its name. |
 | `optionMove` | 1 | 0 | An option that moved, such as `numericFormat.culture` to `locale`. |
 | `optionRemove` | 2 | 0 | An option that Handsontable ignores. The tool deletes it and leaves a TODO. |
+| `optionValue` | 1 | 0 | A value of an option that means something else now, such as `colWidths: null`. The tool changes the value where it is certain, and reports the other spots. |
 | `methodRemove` | 3 | 0 | Methods that do nothing now. |
 | `methodMove` | 1 | 0 | Methods that moved to a plugin. |
 | `callUnwrap` | 0 | 2 | A call that is a pass-through now. The 17.x call did work, so it is reported. |
 | `cssVariable` | 1 | 2 | CSS custom properties that were renamed or removed. |
 | `themeToken` | 1 | 2 | Theme tokens that were renamed or removed. |
-| `detect` | 0 | 50 | Code that needs a decision. It only reports. |
+| `detect` | 0 | 45 | Code that needs a decision. It only reports. |
 | `dependency` | 4 | 4 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
-| `custom` | 0 | 2 | Checks that a rule file implements in code. Both report. |
+| `custom` | 4 | 2 | Rules that a file implements in code. The `sr-SP` and `Loading` rules of 19.0 rewrite where the change is certain and report the rest. The two sanitizer rules of 18.1 only report. |
 
 ### Draft migrations
 
@@ -403,7 +404,35 @@ styles that are left in a theme, in a stylesheet, or in the inline `<style>` of 
 The tool raises the ranges of `handsontable` and the three wrappers in `package.json` to `^19.0.0`. It renames
 `columnHeaders` to `colHeaders` in the export calls, removes the calls of the four resize-state methods and the two
 `Formulas` shortcut methods that do nothing now, and renames the types `Settings` of `handsontable/plugins/exportFile`
-and `DataProviderOptions` of `handsontable/plugins/dataProvider`. It reports the rest: sizes that 19.0 reads differently, deprecated
+and `DataProviderOptions` of `handsontable/plugins/dataProvider`. Three more rules rewrite the spots where the change is
+certain, and report every other spot of the same rule:
+
+- `19.0.0/col-widths-null` changes `colWidths: null` to `colWidths: 50` in a grid settings object and on a wrapper
+  element. 18.1 drew 50px columns for `null`, and 19.0 treats `null` like `undefined`, so `50` keeps the width. The tool
+  leaves a value that may be `null` (a conditional, a variable), a template binding, a column or cell object, an object
+  that other code shares or reads, and an object it only guesses to be a grid (`--aggressive` changes the last). It
+  reports those spots for review, with the `modifyColWidth` check.
+- `19.0.0/loading-without-dialog` adds `Dialog` to the import of `Loading` and a `registerPlugin(Dialog)` statement
+  before the `registerPlugin(Loading)` statement, when that call is a whole statement with one argument. A plugin that
+  another file registers is harmless: `registerPlugin()` ignores a plugin that is registered already. The tool reports a
+  registration inside a braceless `if`, with several arguments, through a member callee, in a file that calls
+  `registerAllPlugins()`, or where the name `Dialog` belongs to another import.
+- `19.0.0/sr-sp-language-code`, `19.0.0/sr-sp-language-script`, and `19.0.0/sr-sp-language-attribute` replace the
+  `sr-SP` language code with `sr-Latn-RS`: the language file in an import, a re-export, `require()`, and `import()`
+  (the extension and the folder stay), the `srSP` dictionary of `handsontable/i18n/languages` and
+  `handsontable/languages` (renamed to `srLatnRS` with its references), `language: 'sr-SP'` in a grid settings object,
+  on a wrapper element, and in a Vue or an HTML template, and the `src` of a `<script>` that loads the file. The tool
+  never touches `Intl.*('sr-SP')`, `toLocaleString('sr-SP')`, or the `locale` option. The `sr-Latn-RS` file ships from
+  19.0 and not in 18.1, so these rules rewrite only in a project that has 19.0 once the run is done: the nearest
+  `package.json` that declares `handsontable` or a wrapper must either need 19.0 already, or hold a plain range in
+  `dependencies`, `devDependencies`, or `optionalDependencies` that the `19.0.0/dependencies` rule raises in this run. A
+  `catalog:` spec, a peer range, a remote source, a range that still allows 18.x, or a run that leaves the dependency
+  rule out (`--only`) keeps the old code, and the tool reports it instead. A `<script src>` that pins a version below 19
+  (`handsontable@18.1.3`) stays. The tool reads one file at a time, so a selection it cannot see (`language: LANG`, a
+  config file) keeps `sr-SP`: search for it after the run. A template that is part of a `.ts` file (an Angular inline
+  template) is reported, never edited.
+
+It reports the rest: sizes that 19.0 reads differently, deprecated
 methods, a hook set to `null`, the frozen column drag and the unfreeze hooks, `updateSettings()` calls in a file with a
 `dataProvider` or a `dataSchema`, a `sanitize` helper call, the `non-commercial-and-evaluation` license key that 19.0 rejects (the tool never
 inserts or changes a license key), and the other changes that have a pattern in your code. The changes of the guide

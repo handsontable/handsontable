@@ -11,7 +11,8 @@ import { StaleFileError, writeFileSafely } from './lib/safe-write.mjs';
 import { redact } from './lib/redact.mjs';
 import { GitError, GitNotFoundError, dirtyPaths, hiddenPaths, isGitRepo, isTracked } from './git.mjs';
 import { findBrowserslistrc } from './lib/browserslist.mjs';
-import { packageFilesAbove, registerPackageDir } from './lib/facts.mjs';
+import { dirOf, packageFilesAbove, registerPackageDir } from './lib/facts.mjs';
+import { reachFacts } from './lib/target-reach.mjs';
 import { findCatalog } from './lib/pnpm-catalog.mjs';
 import { NotUtf8Error, formatSize, readUtf8, stripBom } from './lib/text-file.mjs';
 import { unreachedPackageNotes } from './lib/unreached-package.mjs';
@@ -1653,6 +1654,23 @@ export async function run({
   const manifests = new Map();
 
   /**
+   * One `package.json`, parsed. A leading byte order mark is read past, as npm does.
+   *
+   * @param {string} file Project-relative path of a `package.json`.
+   * @returns {Promise<object|null>} The manifest, or `null` for a file that cannot be read or is not an object.
+   */
+  const manifestOf = async(file) => {
+    if (!manifests.has(file)) {
+      manifests.set(file, await readUtf8(join(cwd, file)).then(text => JSON.parse(stripBom(text)))
+        .catch(() => null));
+    }
+
+    const manifest = manifests.get(file);
+
+    return manifest !== null && typeof manifest === 'object' && !Array.isArray(manifest) ? manifest : null;
+  };
+
+  /**
    * The `package.json` files above one, parsed, nearest first. A leading byte order mark is read past, as npm does.
    * One that cannot be read or parsed stays in the list with `manifest: null`, so a rule that depends on what the
    * files above declare can tell that it does not know.
@@ -1665,17 +1683,7 @@ export async function run({
     const found = [];
 
     for (const above of packageFilesAbove(facts, file, listing)) {
-      if (!manifests.has(above)) {
-        manifests.set(above, await readUtf8(join(cwd, above)).then(text => JSON.parse(stripBom(text)))
-          .catch(() => null));
-      }
-
-      const manifest = manifests.get(above);
-
-      found.push({
-        file: above,
-        manifest: manifest !== null && typeof manifest === 'object' && !Array.isArray(manifest) ? manifest : null,
-      });
+      found.push({ file: above, manifest: await manifestOf(above) });
     }
 
     return found;
@@ -1810,6 +1818,30 @@ export async function run({
   const packageFiles = files.filter(candidate => basename(candidate) === 'package.json');
 
   packageFiles.forEach(file => registerPackageDir(facts, file));
+
+  // A rule that rewrites only for a project that has a Handsontable version says which one (`needsVersion`). The
+  // projects that have it once this run did its work are facts, because a js file is visited before the `package.json`
+  // that raises the range.
+  const needed = [...new Set(resolved.plan.versions.flatMap(({ rules }) => rules)
+    .map(rule => rule.needsVersion).filter(version => typeof version === 'string'))];
+
+  if (needed.length > 0) {
+    const bumps = {};
+
+    for (const { rules } of resolved.plan.versions) {
+      rules.filter(rule => rule.kind === 'dependency' && rule.bump && typeof rule.bump === 'object')
+        .forEach(rule => Object.assign(bumps, rule.bump));
+    }
+
+    const packages = [];
+
+    for (const file of packageFiles) {
+      packages.push({ dir: dirOf(file), manifest: await manifestOf(file) });
+    }
+
+    reachFacts({ packages, versions: needed, bumps, fromText: resolved.plan.fromText })
+      .forEach(fact => facts.add(fact));
+  }
 
   if (paths.length > 0 && orderSteps(resolved.plan, registry, 2).length > 0) {
     // The `package.json` above a folder of the run is not in it, so phase 2 never reads it.

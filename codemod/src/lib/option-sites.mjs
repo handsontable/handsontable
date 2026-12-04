@@ -31,6 +31,8 @@ const SETTINGS_ATTRIBUTES = new Set(['settings', 'v-bind', 'bind']);
  * @property {string} tag The tag name as written (`hot-column`).
  * @property {string} attribute The attribute name as written (`:numeric-format`).
  * @property {string|null} value The attribute value without its quotes, or `null` for a bare attribute.
+ * @property {number|null} valueStart Offset of the value text, after its opening quote, or `null` for a bare attribute.
+ * @property {number|null} valueEnd Offset after the value text, before its closing quote.
  */
 
 /**
@@ -70,15 +72,22 @@ export function templateOptionSites(source, names) {
       const [text] = attribute;
       const split = /^([^\s=]+)(?:\s*=\s*(.*))?$/s.exec(text);
       const written = split[1];
-      const value = split[2] === undefined ? null : split[2].replace(/^(["'])([\s\S]*)\1$/, '$2');
+      const raw = split[2];
+      const value = raw === undefined ? null : raw.replace(/^(["'])([\s\S]*)\1$/, '$2');
       const name = optionOfAttribute(written);
       const line = lineAt(attributesStart + attribute.index);
+      const quoted = raw !== undefined && /^(["'])[\s\S]*\1$/.test(raw);
+      const valueStart = raw === undefined ? null
+        : attributesStart + attribute.index + text.length - raw.length + (quoted ? 1 : 0);
+      const valueEnd = raw === undefined ? null : valueStart + value.length;
 
       if (wanted.has(name)) {
-        sites.push({ name, line, tag: tag[1], attribute: written, value });
+        sites.push({ name, line, tag: tag[1], attribute: written, value, valueStart, valueEnd });
       } else if ((SETTINGS_ATTRIBUTES.has(name) || SETTINGS_ATTRIBUTES.has(written)) && value) {
         [...wanted].filter(option => new RegExp(`(?<![\\w$])${option}(?![\\w$])`).test(value))
-          .forEach(option => sites.push({ name: option, line, tag: tag[1], attribute: written, value }));
+          .forEach(option => sites.push({
+            name: option, line, tag: tag[1], attribute: written, value, valueStart, valueEnd,
+          }));
       }
     }
   }

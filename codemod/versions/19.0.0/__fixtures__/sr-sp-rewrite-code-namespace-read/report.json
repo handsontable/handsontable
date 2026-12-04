@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "19.0.0/sr-sp-language-code",
+      "severity": "manual",
+      "line": 4
+    }
+  ]
+}

@@ -1600,7 +1600,7 @@ function findPluginRegistrations(env, name) {
         && aliases.namespaces.has(target.object.name);
 
     if (isPlugin || env.bindings().resolveNamespaceMember(path.get('arguments', 0)) === `plugins.${name}`) {
-      matches.push({ line: lineOfNode(path.node) });
+      matches.push({ line: lineOfNode(path.node), path });
     }
   }));
 
@@ -2544,6 +2544,58 @@ function applyRule(env, rule) {
       ? shown.variableMessage : shown.message} `
       + `This part has ${matches.length} matches.`,
   });
+}
+
+/**
+ * The `registerPlugin()` calls of one plugin in a `js` part, the way the `pluginRegistration` matcher finds them: by
+ * what the file imports, under any local name. A rule that rewrites uses it to place an edit.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of a `js` part.
+ * @param {string} name The plugin export, such as `Loading`.
+ * @returns {Array<{line: number, path: object}>} One entry per call, with the NodePath of the call.
+ */
+export function findRegistrations(ctx, name) {
+  return findPluginRegistrations(createEnv(ctx), name);
+}
+
+/**
+ * The detect form of a rule that is not a `detect` rule, per rule and severity, so `compileRule()` compiles it once.
+ *
+ * @type {WeakMap<object, Map<string, object>>}
+ */
+const reportForms = new WeakMap();
+
+/**
+ * Report the spots a rule that rewrites could not rewrite. A rule of another kind (`optionValue`, a `custom` module)
+ * keeps the `match`, `files`, `requires`, and `message` of a `detect` rule, edits the tree first, and then calls this
+ * function: every spot it rewrote no longer matches, and every spot it left alone is reported as the `detect` rule
+ * did. A rule that does not rewrite (`safe: false`) calls it without editing anything, so all its spots are reported.
+ *
+ * The matchers read the text the part had when it was parsed (`ctx.source`) and the tree as it is now. A caller that
+ * edited the text of a `template` part (`root.content`) passes that text as `text`, so a rewritten spot is not found
+ * again.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of a `js` or `template` part.
+ * @param {import('../types.mjs').Rule} rule A rule with the fields of a `detect` rule.
+ * @param {object} [options] Options.
+ * @param {string} [options.severity] The class of the entries, `manual` by default (`review`, or `warning`).
+ * @param {string} [options.text] The current text of a `template` part.
+ * @returns {void}
+ */
+export function reportMatches(ctx, rule, { severity = 'manual', text } = {}) {
+  if (!reportForms.has(rule)) {
+    reportForms.set(rule, new Map());
+  }
+
+  const forms = reportForms.get(rule);
+
+  if (!forms.has(severity)) {
+    forms.set(severity, { ...rule, kind: 'detect', safe: false, severity });
+  }
+
+  const shown = text === undefined || text === ctx.source ? ctx : Object.create(ctx, { source: { value: text } });
+
+  applyRule(createEnv(shown), forms.get(severity));
 }
 
 /**

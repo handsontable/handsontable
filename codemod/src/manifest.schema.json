@@ -81,6 +81,7 @@
             "optionRename",
             "optionMove",
             "optionRemove",
+            "optionValue",
             "methodRemove",
             "methodMove",
             "callUnwrap",
@@ -247,6 +248,26 @@
                 "type": "string",
                 "description": "Asks for the custom reader check. When custom code may read the option (a custom editor, renderer, or validator, a cell type that is not built in, an unreadable spread, or a read of the option in the file), the option stays and this text is added to the TODO."
               }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "optionValue" } } },
+          "then": {
+            "required": ["name", "from", "to"],
+            "properties": {
+              "name": { "type": "string", "description": "Option name whose value changes." },
+              "from": { "type": ["string", "number", "boolean", "null"], "description": "The value to replace: null, or a string. Only a plain literal is replaced." },
+              "to": { "type": ["string", "number", "boolean", "null"], "description": "The new value." },
+              "levels": { "type": "array", "items": { "enum": ["grid", "column", "cell"] }, "minItems": 1, "description": "The levels at which the value may change. Any other level is reported through match." },
+              "ignoreCase": { "type": "boolean", "description": "Match a string from in any letter case." },
+              "changedMessage": { "type": "string", "description": "Text of the changed entry. Defaults to a sentence that names the option and both values." },
+              "leftover": { "enum": ["manual", "review"], "description": "The class of the entries for the spots the rule leaves alone. Defaults to manual." },
+              "match": { "type": "object", "description": "The matcher of a detect rule. The rule reports every spot it matches after the edit, which are the spots the rule left alone. Goes with files, requires, and message." },
+              "files": { "type": "array", "items": { "enum": ["js", "css", "template"] }, "minItems": 1 },
+              "requires": { "enum": ["hot-file", "option-object", "none"] },
+              "unlessFileMatches": { "type": "string" },
+              "variableMessage": { "type": "string" }
             }
           }
         },

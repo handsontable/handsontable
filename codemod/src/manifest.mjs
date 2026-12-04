@@ -27,6 +27,7 @@ export const VERSIONS_DIR = join(PACKAGE_ROOT, 'versions');
  * - `stringOrStrings`: a non-empty string or an array of non-empty strings.
  * - `stringOrObject`: a non-empty string or a plain object.
  * - `index`: a non-negative integer.
+ * - `scalar`: a string, a number, a boolean, or `null`.
  */
 const FIELD_TYPES = {
   string: value => typeof value === 'string' && value.length > 0,
@@ -40,6 +41,7 @@ const FIELD_TYPES = {
   stringOrObject: value => (typeof value === 'string' && value.length > 0)
     || (value !== null && typeof value === 'object' && !Array.isArray(value)),
   index: value => Number.isInteger(value) && value >= 0,
+  scalar: value => value === null || ['string', 'number', 'boolean'].includes(typeof value),
 };
 
 /**
@@ -121,6 +123,20 @@ export const RULE_KINDS = {
     },
   },
   optionRemove: { required: { name: 'string' }, optional: { todo: 'boolean', readerAdvice: 'string' } },
+  optionValue: {
+    required: { name: 'string', from: 'scalar', to: 'scalar' },
+    optional: {
+      levels: 'strings',
+      ignoreCase: 'boolean',
+      changedMessage: 'string',
+      leftover: 'string',
+      match: 'object',
+      files: 'strings',
+      requires: 'string',
+      unlessFileMatches: 'string',
+      variableMessage: 'string',
+    },
+  },
   methodRemove: { required: { methods: 'strings', receiver: 'stringOrObject' }, optional: {} },
   methodMove: {
     required: { methods: 'object', via: 'object', receiver: 'stringOrObject' },

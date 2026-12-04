@@ -39,7 +39,6 @@ const REVIEW = [
   '19.0.0/undo-false',
   '19.0.0/editor-false',
   '19.0.0/data-provider-row-id-dot',
-  '19.0.0/col-widths-null',
   '19.0.0/vue-handsontable-get-value-props',
   '19.0.0/row-heights-exact',
   '19.0.0/checked-menu-item-property',

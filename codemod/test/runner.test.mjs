@@ -141,6 +141,7 @@ describe('transformFile with the default registry', () => {
       'optionRename',
       'optionMove',
       'optionRemove',
+      'optionValue',
       'methodRemove',
       'methodMove',
       'callUnwrap',

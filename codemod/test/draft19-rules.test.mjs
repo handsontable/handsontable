@@ -15,10 +15,13 @@ const HOT = 'import Handsontable from \'handsontable\';\n';
  * @param {string} filePath File name.
  * @param {string} source Starting text.
  * @param {string[]} only Rule ids.
+ * @param {{reportOnly?: boolean}} [options] `reportOnly` runs the rules as if every one said `safe: false`.
  * @returns {Promise<Array<{output: string, changed: boolean, entries: object[]}>>} The three results.
  */
-async function runs(filePath, source, only) {
-  const plan = buildPlan(manifests, only);
+async function runs(filePath, source, only, { reportOnly = false } = {}) {
+  const plan = buildPlan(reportOnly
+    ? manifests.map(manifest => ({ ...manifest, rules: manifest.rules.map(rule => ({ ...rule, safe: false })) }))
+    : manifests, only);
   const results = [];
   let text = source;
 
@@ -319,15 +322,21 @@ describe('19.0.0/loading-without-dialog follows what the file imports, not the l
   const RULE = '19.0.0/loading-without-dialog';
   const BASE = 'import Handsontable from \'handsontable/base\';\n';
 
-  it('reports a Loading plugin imported under another name and registered without Dialog', async() => {
+  it('adds Dialog for a Loading plugin imported under another name, and reports it when the rule only reports', async() => {
     const source = `${BASE}import { registerPlugin, Loading as LoadingPlugin } from 'handsontable/plugins';
 registerPlugin(LoadingPlugin);
 new Handsontable(document.body, { loading: true });
 `;
     const results = await runs('a.js', source, [RULE]);
+    const reported = await runs('a.js', source, [RULE], { reportOnly: true });
 
-    assert.deepEqual(lines(results[0], RULE), ['manual:3']);
+    assert.deepEqual(lines(results[0], RULE), ['changed:3']);
+    assert.match(results[0].output, /import \{ registerPlugin, Loading as LoadingPlugin, Dialog \}/);
+    assert.match(results[0].output, /registerPlugin\(Dialog\);\nregisterPlugin\(LoadingPlugin\);/);
     assertStable(results, RULE);
+    assert.deepEqual(lines(reported[0], RULE), ['manual:3']);
+    assert.equal(reported[0].output.includes('registerPlugin(Dialog)'), false);
+    assertStable(reported, RULE);
   });
 
   it('reports the plain name, a namespace import, a plugin entry point, and a renamed registerPlugin', async() => {
@@ -338,9 +347,45 @@ register(Loading);
 plugins.registerPlugin(plugins.Loading);
 register(Own);
 `;
-    const [first] = await runs('a.js', source, [RULE]);
+    const [first] = await runs('a.js', source, [RULE], { reportOnly: true });
+    const [rewritten] = await runs('a.js', source, [RULE]);
 
     assert.deepEqual(lines(first, RULE), ['manual:5', 'manual:6', 'manual:7']);
+    // One registration of Dialog covers the others: the file registers Dialog after the first edit.
+    assert.deepEqual(lines(rewritten, RULE), ['changed:5']);
+  });
+
+  it('leaves a registration it cannot place, and one in a file that registers every plugin', async() => {
+    const braceless = `${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';
+if (window.useLoading) registerPlugin(Loading);
+`;
+    const all = `${BASE}import { registerAllPlugins, registerPlugin, Loading } from 'handsontable/plugins';
+registerAllPlugins();
+registerPlugin(Loading);
+`;
+    const taken = `import { Dialog } from '@mui/material';
+${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';
+registerPlugin(Loading);
+`;
+
+    for (const [source, expected] of [[braceless, ['manual:3']], [all, ['manual:4']], [taken, ['manual:4']]]) {
+      const results = await runs('a.js', source, [RULE]);
+
+      assert.equal(results[0].output.includes('registerPlugin(Dialog)'), false, source);
+      assert.deepEqual(lines(results[0], RULE), expected, source);
+      assertStable(results, RULE);
+    }
+  });
+
+  it('adds the two lines in the line ending and the indentation of the file', async() => {
+    const lf = `${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';\n\n`
+      + 'function setup() {\n\tregisterPlugin(Loading);\n}\n';
+    const crlf = lf.replace(/\n/g, '\r\n');
+    const results = await runs('a.js', crlf, [RULE]);
+
+    assert.equal(results[0].output, crlf.replace('Loading }', 'Loading, Dialog }')
+      .replace('\tregisterPlugin(Loading);', '\tregisterPlugin(Dialog);\r\n\tregisterPlugin(Loading);'));
+    assertStable(results, RULE);
   });
 
   it('is silent when the file registers Dialog, under any local name', async() => {
@@ -374,7 +419,7 @@ registerPlugin(Loading);
 
     assert.deepEqual(lines((await runs('a.js', other, [RULE]))[0], RULE), []);
     assert.deepEqual(lines((await runs('a.js', decoy, [RULE]))[0], RULE), ['manual:4']);
-    assert.deepEqual(lines((await runs('a.js', text, [RULE]))[0], RULE), ['manual:4']);
+    assert.deepEqual(lines((await runs('a.js', text, [RULE]))[0], RULE), ['changed:4']);
   });
 });
 
@@ -786,5 +831,47 @@ describe('an HTML page with no mark of Handsontable is judged only in a project 
 
     assert.deepEqual(await entriesOf({ 'package.json': '{ "dependencies": { "react": "^18" } }\n', 'a.html': page }),
       ['manual:a.html:3']);
+  });
+});
+
+describe('the five rules that rewrite and report', () => {
+  const IDS = ['19.0.0/col-widths-null', '19.0.0/loading-without-dialog', '19.0.0/sr-sp-language-code',
+    '19.0.0/sr-sp-language-script', '19.0.0/sr-sp-language-attribute'];
+  const rules = IDS.map(id => manifests.flatMap(manifest => manifest.rules).find(rule => rule.id === id));
+
+  it('rewrite by default, so --list counts them as rewrites, and keep a valid detect matcher for the rest', async() => {
+    const { validateDetectRule } = await import('../src/transforms/detect.mjs');
+
+    for (const rule of rules) {
+      assert.equal(rule.safe, true, rule.id);
+      assert.deepEqual(validateDetectRule({ ...rule, kind: 'detect' }), [], rule.id);
+
+      if (rule.matchAfterRewrite) {
+        assert.deepEqual(validateDetectRule({ ...rule, kind: 'detect', match: rule.matchAfterRewrite }), [], rule.id);
+      }
+    }
+  });
+
+  it('say what they changed in the entry of a rewritten spot, and keep the old message for the spots they leave', () => {
+    for (const rule of rules) {
+      assert.match(rule.message, /^[A-Z][a-z]+ /, `${rule.id}: the report of a spot left alone starts with a verb`);
+    }
+
+    assert.match(rules[0].changedMessage, /^Changed colWidths from null to 50/);
+  });
+
+  it('keeps Intl, toLocaleString(), and the locale option out of the sr-SP rules, with the gate open', async() => {
+    const source = `${HOT}const a = new Intl.NumberFormat('sr-SP');\nconst b = (1).toLocaleString('sr-SP');\n`
+      + 'new Handsontable(el, { data: [[1]], locale: \'sr-SP\', language: \'sr-SP\' });\n';
+    const plan = buildPlan(manifests, ['19.0.0/sr-sp-language-code']);
+    const result = await transformFile({
+      filePath: 'a.js',
+      source,
+      plan,
+      facts: new Set(['package-json@.', 'hot-reaches:19.0.0@.']),
+      options: { markers: false },
+    });
+
+    assert.equal(result.output, source.replace('language: \'sr-SP\'', 'language: \'sr-Latn-RS\''));
   });
 });
