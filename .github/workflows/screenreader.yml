@@ -67,8 +67,8 @@ jobs:
     # matrix (every entry is a known group of both lanes), so it needs no guard here.
     if: ${{ inputs.projects == '' || contains(format(',{0},', inputs.projects), ',nvda-chromium,') || contains(format(',{0},', inputs.projects), ',nvda-firefox,') }}
     runs-on: windows-2025
-    # The backstop above the step timeouts below (5 + 5 + 5 + 40 minutes).
-    timeout-minutes: 60
+    # The backstop above the step timeouts below (5 + 5 + 5 + 60 minutes).
+    timeout-minutes: 80
     # Report-only: a red job here would show as a failure on the run, and the run is a report.
     continue-on-error: true
     strategy:
@@ -148,7 +148,7 @@ jobs:
       # x each scenario's test budget) end here, not at the backstop.
       - name: Run the scenarios
         id: scenarios
-        timeout-minutes: 40
+        timeout-minutes: 60
         env:
           HOT_SR_UPDATE_GOLDENS: ${{ inputs.update-goldens && '1' || '' }}
           HOT_SR_GROUP: ${{ matrix.group }}
@@ -205,9 +205,9 @@ jobs:
     # The NVDA job's subset guard, on the VoiceOver projects.
     if: ${{ inputs.projects == '' || contains(format(',{0},', inputs.projects), ',vo-webkit,') || contains(format(',{0},', inputs.projects), ',vo-chromium,') }}
     runs-on: macos-26
-    # The backstop above the step timeouts below (12 + 5 + 5 + 40 minutes). A hung step fails on its own
+    # The backstop above the step timeouts below (12 + 5 + 5 + 60 minutes). A hung step fails on its own
     # timeout first, so the evidence still uploads; this only stops a runner that hangs outside them.
-    timeout-minutes: 70
+    timeout-minutes: 90
     # Report-only: a red job here would show as a failure on the run, and the run is a report.
     continue-on-error: true
     strategy:
@@ -304,7 +304,7 @@ jobs:
       # cancels them and leaves no evidence.
       - name: Run the scenarios
         id: scenarios
-        timeout-minutes: 40
+        timeout-minutes: 60
         env:
           HOT_SR_UPDATE_GOLDENS: ${{ inputs.update-goldens && '1' || '' }}
           HOT_SR_GROUP: ${{ matrix.group }}

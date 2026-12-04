@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "probe-v2-license-missing-features",
+  "variantOf": "license-missing-features",
+  "group": "status",
+  "surface": "Probe, not for merge: the license-missing-features scenario on a page where the top focus catcher is the Tab entry above the rows, so the grid root is never focusable and carries no focus source (probe=v2 of fixtures/demo/root-focus-probe.js).",
+  "query": "probe=v2"
+}

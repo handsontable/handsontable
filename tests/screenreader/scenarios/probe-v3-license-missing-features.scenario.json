@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "probe-v3-license-missing-features",
+  "variantOf": "license-missing-features",
+  "group": "status",
+  "surface": "Probe, not for merge: the license-missing-features scenario on a page where the grid root is the Tab entry and its focus source is kept off the DOM, so only its tabindex changes when the focus crosses the grid edge (probe=v3 of fixtures/demo/root-focus-probe.js).",
+  "query": "probe=v3"
+}

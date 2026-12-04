@@ -28,6 +28,7 @@
     }
   </script>
   <style> body { font-family: sans-serif; margin: 1rem; } </style>
+  <script src="/tests/fixtures/demo/root-focus-probe.js"></script>
 </head>
 <body>
   <!--
@@ -52,6 +53,8 @@
 
     const widthParam = parseInt(new URLSearchParams(location.search).get('width'), 10);
     const gridWidth = Number.isInteger(widthParam) && widthParam > 0 ? widthParam : 150;
+
+    window.htApplyRootFocusProbe();
 
     const hot = new Handsontable(container, {
       data: [

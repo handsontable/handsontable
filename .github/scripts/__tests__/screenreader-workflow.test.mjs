@@ -115,7 +115,7 @@ test('the NVDA job: Windows, one browser per job, report-only, running the scree
     `${LANE}: the job's scenario group reaches the spec as HOT_SR_GROUP, which runs that group's scenarios only. ${DOC}`);
   assert.match(nvda, /^ {6}SCREENREADER_GROUP: \$\{\{ matrix\.group \}\}$/m,
     `${LANE}: the report names the check run after the group and expects that group's transcripts. ${DOC}`);
-  assert.match(step('Run the scenarios'), /^ {8}timeout-minutes: 40$/m,
+  assert.match(step('Run the scenarios'), /^ {8}timeout-minutes: 60$/m,
     `${LANE}: the run step times out before the job does: a step timeout is a step failure, so the transcripts, the summary and the check run still come, where the job's timeout would cancel them. ${DOC}`);
 
   const goldens = step('Upload the recorded goldens');
@@ -193,7 +193,7 @@ test('the VoiceOver job: macOS, two browsers at most two at a time, report-only,
   assert.match(step('Run the scenarios'), /^ {10}HOT_SR_UPDATE_GOLDENS: \$\{\{ inputs\.update-goldens && '1' \|\| '' \}\}$/m,
     `${LANE}: the update-goldens input reaches the spec as HOT_SR_UPDATE_GOLDENS, '1' or empty. ${DOC}`);
   assert.match(step('Run the scenarios'), /^ {10}HOT_SR_GROUP: \$\{\{ matrix\.group \}\}$/m);
-  assert.match(step('Run the scenarios'), /^ {8}timeout-minutes: 40$/m,
+  assert.match(step('Run the scenarios'), /^ {8}timeout-minutes: 60$/m,
     `${LANE}: the run step times out on its own: a step timeout is a step failure, so the transcripts, the recording, the summary and the check run still come. ${DOC}`);
 
   [
@@ -253,8 +253,8 @@ test('every lane job bounds each step that downloads, under a job timeout above 
     const jobTimeout = Number(body.match(/^ {4}timeout-minutes: (\d+)$/m)?.[1]);
     const stepTimeouts = named.reduce((sum, { entry }) => sum + (minutes(entry) || 0), 0);
 
-    assert.equal(minutes(named.find(({ name }) => name === 'Run the scenarios').entry), 40,
-      `${LANE} ${id}: the run step's 40 minutes bound a hung screen reader. ${DOC}`);
+    assert.equal(minutes(named.find(({ name }) => name === 'Run the scenarios').entry), 60,
+      `${LANE} ${id}: the run step's 60 minutes bound a hung screen reader. ${DOC}`);
     assert.ok(jobTimeout > stepTimeouts,
       `${LANE} ${id}: the job's timeout (${jobTimeout}) is a backstop above its steps' own (${stepTimeouts} in all), so a step times out first and the evidence still uploads. ${DOC}`);
   });

@@ -28,6 +28,7 @@
     }
   </script>
   <style> body { font-family: sans-serif; margin: 1rem; } </style>
+  <script src="/tests/fixtures/demo/root-focus-probe.js"></script>
 </head>
 <body>
   <!--
@@ -95,6 +96,7 @@
     try {
       // Before the grid is built: a key's tiers are resolved against the plugins' LICENSE when it is first read.
       applyPresets();
+      window.htApplyRootFocusProbe();
       window.hot = new Handsontable(container, {
         data: [
           ['Alpha', 10],

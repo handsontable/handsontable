@@ -51,6 +51,7 @@
     }
   </style>
   <script src="/tests/fixtures/demo/test-license-key.js"></script>
+  <script src="/tests/fixtures/demo/root-focus-probe.js"></script>
 </head>
 <body>
   <!--
@@ -91,6 +92,8 @@
       { name: 'Beta', data: [['B1', 'B2'], ['B3', 'B4']] },
       { name: 'Gamma', data: [['G1', 'G2'], ['G3', 'G4']] },
     ];
+
+    window.htApplyRootFocusProbe();
 
     const hot = new Handsontable(container, {
       colHeaders: true,
