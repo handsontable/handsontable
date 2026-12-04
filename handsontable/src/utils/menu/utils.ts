@@ -286,7 +286,7 @@ export function checkSelectionConsistency(ranges: CellRangeLike[], comparator: (
 export function getDocumentOffsetByElement(elementToCheck: HTMLElement, baseDocument: Document) {
   const offset = { top: 0, left: 0 };
   const targetDocument = elementToCheck.ownerDocument;
-  let frameWindow = baseDocument.defaultView;
+  let frameWindow: Window | null = baseDocument.defaultView;
 
   while (frameWindow && frameWindow.document !== targetDocument) {
     const frameElement = getFrameElement(frameWindow);
