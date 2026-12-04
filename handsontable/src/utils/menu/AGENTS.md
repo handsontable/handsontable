@@ -344,6 +344,19 @@ once it has. Pinned by `__tests__/utils.unit.js`.
 
 ## The positioner clamps to the viewport AFTER it picks a side (DEV-3623)
 
+**The arithmetic below lives in the placement engine now.** `Positioner` is an adapter: it reads the
+DOM, calls the engine (`../ui/popup/placement/compute.ts`), and writes `style.top` and `style.left`, in
+the order it always did: the top first, then the clamp, then the inline side and its clamp, reading the
+viewport again before each (a menu that is not placed yet can give the document scrollbars, which narrow
+the viewport; `../ui/AGENTS.md` has the measurement). Its public methods and the `Cursor` class keep their
+names (both are reachable through the legacy paths under `plugins/contextMenu/menu/`), but `Positioner`
+no longer uses `Cursor`: the engine reads the point itself. One thing differs for a caller that places
+with a stale style: when a computed position is not a number (a parent menu with no computed border),
+nothing is written, where the old clamp could still move the value a previous placement left. What this section says about the order (pick a side, then clamp) and
+about the frames still holds, for the engine's functions of the same names in spirit: `pickInlineSide()`,
+`clampTopToViewport()`, `clampLeftToViewport()`. Change a rule there, and prove it with the fixture
+replay and `utils/ui/popup/placement/__tests__/menuPositioner.unit.ts`.
+
 `Positioner` chooses a side from the room around the cursor: below or above it (`Cursor#fitsBelow()`,
 `fitsAbove()`), then to the right or left (`fitsOnRight()`, `fitsOnLeft()`, mirrored in RTL). When the
 first side does not fit, it falls back to the other. It never asked whether the fallback fits, so a menu

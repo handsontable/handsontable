@@ -41,6 +41,7 @@ import { debounce } from '../../helpers/function';
 import { isPlainObject } from '../../helpers/object';
 import { announce } from '../../utils/a11yAnnouncer';
 import { EDITOR_CHOICE_AVAILABLE, EDITOR_CHOICES_AVAILABLE } from '../../i18n/constants';
+import { capEditorListHeightToRows } from '../../utils/ui/popup/placement/editorList';
 
 export const EDITOR_TYPE = 'autocomplete';
 
@@ -963,8 +964,8 @@ export class AutocompleteEditor extends HandsontableEditor {
       // own budget, is what bounds the visible row, so the extra pixel only pushes the holder
       // further past the clip (main 31->32px holder, 28px of option visible either way; classic
       // 28->29 and 25; horizon 37->38 and 37).
-      const rowsThatFit = Math.max(Math.ceil(spaceAvailable / rowHeight) - 1, 1);
-      const height = rowsThatFit * rowHeight;
+      // The arithmetic is the placement engine's (`capEditorListHeightToRows()`).
+      const height = capEditorListHeightToRows(dropdownHeight, spaceAvailable, rowHeight) as number;
 
       this.setDropdownHeight(height);
 
