@@ -30,6 +30,8 @@ These changes apply only if you use the feature, option, or API the change names
 | Change | Affects | Do |
 | --- | --- | --- |
 | [The multi-select search field has an `id` per grid](#the-multi-select-editors-search-field-has-an-id-per-grid) | CSS, code, or tests that select the `multiselect` editor's search field by its `id` | Select the field by its `.ht-multi-select-editor-search-input` class, in a selector more specific than the Handsontable stylesheet's |
+| [List editors use an `<input>`](#the-list-editors-edit-in-a-single-line-input) | CSS, code, or tests that treat the `autocomplete`, `dropdown`, or `handsontable` editor field as a `<textarea>`; values with line breaks | Target `.handsontableInput`; keep values on one line |
+| [<kbd>**←**</kbd> <kbd>**→**</kbd> move across `handsontable` list columns](#left-and-right-arrow-keys-move-across-the-columns-of-the-handsontable-editor-list) | `handsontable` editors with a multi-column list | Press <kbd>**↑**</kbd> to clear the highlight, or set `ariaTags: false` in `handsontable` |
 
 ### 1. The multi-select editor's search field has an `id` per grid
 
@@ -75,6 +77,108 @@ After:
 ```js
 const searchField = hot.rootElement.querySelector('.ht-multi-select-editor-search-input');
 ```
+
+### 2. The list editors edit in a single-line input
+
+The [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md),
+[`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md), and
+[`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell editors used to edit in a
+`<textarea>`. In 20.0 they edit in an `<input type="text">`, the element the combobox pattern is defined for (ARIA in
+HTML doesn't allow `role="combobox"` on a `<textarea>`). The [`text`](@/guides/cell-types/text-cell-type/text-cell-type.md)
+editor and the editors built on it keep the `<textarea>`.
+
+The field keeps its class, `handsontableInput`, its `data-hot-input` and `tabindex="-1"` attributes, and its place in
+the `handsontableInputHolder` element. It covers the edited cell as before, and the editor's `TEXTAREA` property keeps
+its name, but holds an `HTMLInputElement`.
+
+**Affects:** CSS that targets `textarea.handsontableInput`; code or tests that read the field of an open
+`autocomplete`, `dropdown`, or `handsontable` editor as a `<textarea>`; subclasses of `AutocompleteEditor`,
+`DropdownEditor`, or `HandsontableEditor` that assign a `<textarea>` to `TEXTAREA`; and cells or `source` labels whose
+values hold line breaks.
+
+**Do:** Target the field by its class, not by its tag. In TypeScript, type it as `HTMLInputElement`. Keep the values
+of these cells on one line, or use a [`text`](@/guides/cell-types/text-cell-type/text-cell-type.md) cell, whose editor
+keeps line breaks.
+
+Before:
+
+```css
+.handsontable textarea.handsontableInput {
+  font-weight: 600;
+}
+```
+
+After:
+
+```css
+.handsontable .handsontableInput {
+  font-weight: 600;
+}
+```
+
+::: details Details: The list editors edit in a single-line input
+- The field grows with long text in width only, up to the same limit as before. It stays as tall as the cell, and
+  text longer than that width scrolls on one line instead of wrapping into a taller box.
+- Queries in code and tests work the same way: `.handsontableInput`, or `input.handsontableInput` for these three
+  editors only.
+- Both elements have `value`, `selectionStart`, `selectionEnd`, `select()`, and `setSelectionRange()`, so code that
+  uses only those works unchanged. Textarea properties such as `rows`, `cols`, or `wrap` are gone.
+- A stored value with a line break opens without the line break. If you confirm it without typing, nothing is
+  written, the value keeps its line break, and no undo step is recorded. If you edit the text, the saved value has no
+  line break.
+- <kbd>**Alt**</kbd> + <kbd>**Enter**</kbd>, and <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd> + <kbd>**Enter**</kbd> on a
+  single cell, no longer add a line break in these editors. The editor stays open, as before.
+  <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd> + <kbd>**Enter**</kbd> on a selection of several cells still fills them.
+
+:::
+
+### 3. Left and right arrow keys move across the columns of the `handsontable` editor list
+
+In the [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell editor,
+<kbd>**←**</kbd> and <kbd>**→**</kbd> used to move the caret in the editor's input, or close the editor when you
+opened it by typing. In 20.0, after you highlight a row of the list with <kbd>**↓**</kbd> or <kbd>**↑**</kbd>, and
+while the list is shown and has more than one column, they move the highlight to the previous or next column. The
+highlight stops at the first and the last column. In a right-to-left layout, <kbd>**←**</kbd> moves to the next column
+and <kbd>**→**</kbd> to the previous one. The focus and the caret stay in the input.
+
+With [`ariaTags`](@/api/options.md#ariatags) on, the editor's input is also a combobox with a grid popup now: the
+list is a `grid` named after the edited cell, and the input names the highlighted cell through
+`aria-activedescendant`. The list follows the main grid's `ariaTags` setting, where it used to be built with
+`ariaTags: false`. Its root has the role `grid`, not `treegrid`, and its cells and scroll holders carry no `tabindex`,
+because the focus stays in the input.
+
+**Affects:** Users who press <kbd>**←**</kbd> or <kbd>**→**</kbd> in a `handsontable` editor with a multi-column list
+after highlighting a row; `beforeKeyDown` hooks or custom shortcuts that expect those keys to reach the grid then;
+code or CSS that relies on the nested grid having no ARIA roles, or queries `[role="treegrid"]` or `td[tabindex]` in
+it; and subclasses of `HandsontableEditor`, which inherit the combobox role, the grid popup, and the two keys.
+
+**Do:** To move the caret or leave the cell with <kbd>**←**</kbd> and <kbd>**→**</kbd>, press <kbd>**↑**</kbd> above
+the first row to clear the highlight first, or use a list of one column. To build the nested grid without ARIA roles,
+as before, set `ariaTags: false` in the cell's `handsontable` option. The input stays a combobox, and it no longer
+points at the list.
+
+```js
+columns: [{
+  type: 'handsontable',
+  handsontable: {
+    data: products,
+    ariaTags: false,
+  },
+}],
+```
+
+::: details Details: Left and right arrow keys move across the columns of the handsontable editor list
+- With no row highlighted, or in a list of one column, <kbd>**←**</kbd> and <kbd>**→**</kbd> work as before.
+- A row the editor highlights by itself doesn't count: with [`strict`](@/api/options.md#strict) on, the list opens
+  with its first row highlighted, and <kbd>**←**</kbd> and <kbd>**→**</kbd> work as before until you press
+  <kbd>**↓**</kbd> or <kbd>**↑**</kbd>.
+- The [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md) and
+  [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) editors keep the caret keys.
+- <kbd>**↑**</kbd> and <kbd>**↓**</kbd> keep the highlighted column instead of going back to the first one.
+- <kbd>**Enter**</kbd> and <kbd>**Tab**</kbd> write the value of the highlighted cell, as a click on that cell always
+  did. With a cell of the first column highlighted, they write what they wrote before.
+
+:::
 
 ## TypeScript-only changes
 
