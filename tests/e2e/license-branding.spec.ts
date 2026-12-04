@@ -202,6 +202,29 @@ test.describe('entitlement license key branding', { tag: THEMES_TAG }, () => {
       await expect(license.popover).toBeVisible();
     });
 
+    test('gives the close button a pointer target of at least 24 by 24 px', async ({ page }) => {
+      await license.goto(INSTANT.trialSoftStop);
+
+      await expect(license.popover).toBeVisible();
+
+      const box = await license.popoverClose.boundingBox();
+
+      expect(box).not.toBeNull();
+
+      // The visible button is smaller than 24 px, so a press just outside it, still within a 24 px
+      // square centered on it, must reach the button (WCAG 2.5.8).
+      const centerY = box!.y + (box!.height / 2);
+      // One pixel outside the visible box and one pixel inside the 24 px square, so a box placed on a
+      // fractional pixel still lands on the invisible ring.
+      const outsideStart = box!.x - ((24 - box!.width) / 2) + 1;
+
+      expect(outsideStart).toBeLessThan(box!.x);
+
+      await page.mouse.click(outsideStart, centerY);
+
+      await expect(license.popover).not.toHaveClass(/is-open/);
+    });
+
     test('keeps the corner select-all click working underneath the badge', async () => {
       await license.goto(INSTANT.trialSoftStop);
 

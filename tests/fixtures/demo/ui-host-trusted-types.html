@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture - grid host under Trusted Types</title>
+  <!--
+    The `trusted-types` host of `ui-host.html`: a plain grid on a page that enforces
+    `require-trusted-types-for 'script'`. The allowlist names only this page's `e2e-bootstrap`
+    policy, which loads the bundle chosen by `?bundle=`; there is no `default` policy and no
+    Handsontable policy, as in `trusted-types.html`. `ui-host.js` is a parser-inserted script, which
+    needs no policy, and builds the grid with `window.buildGrid(settings)`.
+  -->
+  <meta http-equiv="Content-Security-Policy"
+        content="require-trusted-types-for 'script'; trusted-types e2e-bootstrap">
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    window.htViolations = [];
+    document.addEventListener('securitypolicyviolation', (event) => {
+      window.htViolations.push({
+        directive: event.violatedDirective,
+        sample: event.sample,
+      });
+    });
+
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+    window.htHost = 'trusted-types';
+
+    const themeLink = document.createElement('link');
+
+    themeLink.rel = 'stylesheet';
+    themeLink.href = '/handsontable/styles/ht-theme-' + window.htTheme + '.min.css';
+    document.head.appendChild(themeLink);
+
+    const bootstrapPolicy = window.trustedTypes.createPolicy('e2e-bootstrap', {
+      createScriptURL: url => url,
+    });
+    const bundleScript = document.createElement('script');
+
+    bundleScript.src = bootstrapPolicy.createScriptURL('/handsontable/dist/' + window.htBundle);
+    document.head.appendChild(bundleScript);
+  </script>
+  <style> body { font-family: sans-serif; margin: 1rem; } </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <div data-testid="host-mount"></div>
+  <script src="/tests/fixtures/demo/ui-host.js"></script>
+</body>
+</html>

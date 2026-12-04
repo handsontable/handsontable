@@ -1,0 +1,58 @@
+import { computeMenuSidePosition, type MenuPlacementInput } from '../compute';
+
+/**
+ * A 200 by 100px menu placed against the point (300.9, 150.9) with a 40 by 20px anchor, in a
+ * window scrolled by (1000, 500). Each case changes what it measures.
+ *
+ * @param {object} [overrides] Fields to replace.
+ * @returns {MenuPlacementInput}
+ */
+function inputOf(overrides: Partial<MenuPlacementInput> = {}): MenuPlacementInput {
+  return {
+    mode: 'fit',
+    cursor: { top: 150.9, left: 300.9, width: 40, height: 20 },
+    offsets: { above: -7, below: 3, left: 11, right: 5 },
+    popup: { width: 200, height: 100, scrollHeight: 98 },
+    viewport: { innerWidth: 1280, innerHeight: 720, clientWidth: 1280, clientHeight: 720 },
+    scroll: { x: 1000, y: 500 },
+    containerDirection: 'ltr',
+    documentDirection: 'ltr',
+    parentInsets: null,
+    ...overrides,
+  };
+}
+
+describe('computeMenuSidePosition', () => {
+  it('places a menu on each side of its point, in page coordinates, with the offset of that side', () => {
+    // The point is truncated to (300, 150), which is (1300, 650) in the page.
+    expect(computeMenuSidePosition(inputOf(), 'below')).toBe(650 + 3 + 1);
+    expect(computeMenuSidePosition(inputOf(), 'above')).toBe(650 - 7 - 100);
+    expect(computeMenuSidePosition(inputOf(), 'right')).toBe(1300 + 5);
+    expect(computeMenuSidePosition(inputOf(), 'left')).toBe(1300 + 11 - 200);
+  });
+
+  it('places a submenu by its parent row and the parent menu\'s insets, without the offsets', () => {
+    const input = inputOf({ parentInsets: { paddingTop: 4, borderTop: 1, borderLeft: 2, borderRight: 3 } });
+
+    expect(computeMenuSidePosition(input, 'below')).toBe(650 - 4 - 1);
+    // Lined up with the bottom of the parent row, by the submenu's scroll height.
+    expect(computeMenuSidePosition(input, 'above')).toBe(650 + 20 - 98 + 4 + 1);
+    expect(computeMenuSidePosition(input, 'right')).toBe(1300 + 40 + 3);
+    // The one side that keeps an offset: `left` is added before the parent's border is taken off.
+    expect(computeMenuSidePosition(input, 'left')).toBe(1300 + 11 - 200 - 2);
+  });
+
+  it('does not test the fit and does not clamp', () => {
+    const input = inputOf({ cursor: { top: 5, left: 5 }, popup: { width: 4000, height: 3000 } });
+
+    expect(computeMenuSidePosition(input, 'above')).toBe(505 - 7 - 3000);
+    expect(computeMenuSidePosition(input, 'left')).toBe(1005 + 11 - 4000);
+  });
+
+  it('reads an event\'s page coordinates as they are', () => {
+    const input = inputOf({ cursor: { top: 650.9, left: 1300.9, coordinates: 'page' } });
+
+    expect(computeMenuSidePosition(input, 'below')).toBe(650 + 3 + 1);
+    expect(computeMenuSidePosition(input, 'right')).toBe(1300 + 5);
+  });
+});

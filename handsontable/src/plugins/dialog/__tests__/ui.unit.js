@@ -1,19 +1,22 @@
 import { DialogUI } from '../ui';
 import { DIALOG_CLASS_NAME } from '../constants';
+import EventManager from '../../../eventManager';
 
 describe('DialogUI', () => {
   /**
    * Builds a UI instance the way the plugin does.
    *
    * @param {HTMLElement|null} overlayContainer The overlays element to install into.
+   * @param {EventManager} [eventManager] The event manager the buttons' listeners are counted on.
    * @returns {DialogUI} The UI instance.
    */
-  function buildUI(overlayContainer) {
+  function buildUI(overlayContainer, eventManager = new EventManager({})) {
     return new DialogUI({
       overlayContainer,
       isRtl: false,
       sanitizer: content => content,
       warnScope: document.createElement('div'),
+      uiContext: { rootDocument: document, eventManager, ariaTags: true },
     });
   }
 
@@ -108,6 +111,134 @@ describe('DialogUI', () => {
       overlayContainer.remove();
 
       expect(errors).toEqual([]);
+    });
+  });
+
+  describe('confirm template buttons', () => {
+    const DIALOG_STATE = {
+      isVisible: true,
+      customClassName: '',
+      background: '',
+      contentBackground: false,
+      animation: false,
+      a11y: {},
+    };
+
+    /**
+     * Builds a UI with an event manager whose listeners the test can count, and shows a confirm
+     * dialog with two buttons.
+     *
+     * @param {Function} onOk The callback of the OK button.
+     * @returns {{ ui: DialogUI, owner: object, overlayContainer: HTMLElement }}
+     */
+    function showConfirm(onOk) {
+      const owner = {};
+      const overlayContainer = document.createElement('div');
+      const ui = buildUI(overlayContainer, new EventManager(owner));
+
+      document.body.appendChild(overlayContainer);
+      ui.useTemplate('confirm', {
+        id: 'grid',
+        title: 'Title',
+        description: 'Description',
+        buttons: [
+          { text: 'OK', type: 'primary', callback: onOk },
+          { text: 'Cancel', type: 'not-a-type' },
+        ],
+      });
+      ui.updateDialog(DIALOG_STATE);
+
+      return { ui, owner, overlayContainer };
+    }
+
+    it('should render the buttons with the markup of the shared button control', () => {
+      const { ui, overlayContainer } = showConfirm(() => {});
+      const buttons = ui.getContainer().querySelectorAll(`.${DIALOG_CLASS_NAME}__buttons > *`);
+
+      // Attribute order is not observable, so the markup is compared as a tag, a set of attributes, and a text.
+      expect(Array.from(buttons, button => ({
+        tag: button.tagName,
+        attributes: Object.fromEntries(Array.from(button.attributes, ({ name, value }) => [name, value])),
+        text: button.innerHTML,
+      }))).toEqual([
+        { tag: 'BUTTON', attributes: { type: 'button', class: 'ht-button ht-button--primary' }, text: 'OK' },
+        { tag: 'BUTTON', attributes: { type: 'button', class: 'ht-button ht-button--secondary' }, text: 'Cancel' },
+      ]);
+
+      overlayContainer.remove();
+    });
+
+    it('should run the button callback once per click', () => {
+      const onOk = jasmine.createSpy('onOk');
+      const { ui, overlayContainer } = showConfirm(onOk);
+
+      ui.getContainer().querySelector('.ht-button--primary').click();
+
+      expect(onOk).toHaveBeenCalledTimes(1);
+
+      overlayContainer.remove();
+    });
+
+    it('should run the button callback with the button as `this`', () => {
+      let receiver = null;
+      const { ui, overlayContainer } = showConfirm(function() {
+        receiver = this;
+      });
+      const button = ui.getContainer().querySelector('.ht-button--primary');
+
+      button.click();
+
+      expect(receiver).toBe(button);
+
+      overlayContainer.remove();
+    });
+
+    it('should keep working when a button\'s own callback re-renders the dialog', () => {
+      const calls = [];
+      let ui;
+
+      function onOk() {
+        calls.push(this.textContent);
+        // The handle of this button is destroyed while its own listener is dispatching.
+        ui.useTemplate('confirm', {
+          id: 'grid',
+          title: 'Second',
+          buttons: [{ text: 'Again', type: 'primary', callback: onOk }],
+        });
+        ui.updateDialog(DIALOG_STATE);
+      }
+
+      const shown = showConfirm(onOk);
+      const { owner, overlayContainer } = shown;
+
+      ui = shown.ui;
+      ui.getContainer().querySelector('.ht-button--primary').click();
+
+      expect(calls).toEqual(['OK']);
+      expect(owner.eventListeners.length).toBe(1);
+
+      ui.getContainer().querySelector('.ht-button--primary').click();
+
+      expect(calls).toEqual(['OK', 'Again']);
+      expect(owner.eventListeners.length).toBe(1);
+
+      overlayContainer.remove();
+    });
+
+    it('should add its listeners through the owner\'s event manager and drop them on a re-render and on destroy', () => {
+      const { ui, owner, overlayContainer } = showConfirm(() => {});
+
+      expect(owner.eventListeners.length).toBe(1);
+
+      ui.updateDialog(DIALOG_STATE);
+
+      expect(owner.eventListeners.length).toBe(1);
+
+      ui.destroyDialog();
+
+      expect(owner.eventListeners.length).toBe(0);
+
+      overlayContainer.remove();
     });
   });
 });

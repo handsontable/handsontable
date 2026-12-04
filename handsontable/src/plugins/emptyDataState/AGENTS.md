@@ -117,6 +117,10 @@ only the screen reader run shows.
 rule as `../dialog/AGENTS.md`, which spells out why duplicating `['primary', 'secondary']` inline caused a
 drift between the two.
 
+The template leaves `emptyDataStateButtons` empty: `updateContent()` appends one `createButton()` handle per
+button, wired with `onActivate()`, and destroys the handles it drops on every update and in `destroy()`: the
+plugin's `EventManager` keeps each listener in its owner's `eventListeners` list until it is removed.
+
 Titles go through `htmlToPlainText()` (`helpers/string.ts`) and are set as `text:` on a `TemplateSpec` in
 `ui.ts` — DEV-2617 removed this plugin's HTML sinks. The helper is `stripTags()` plus character-reference
 decoding, so the surface renders what it rendered when it still wrote through `innerHTML`, and it inherits

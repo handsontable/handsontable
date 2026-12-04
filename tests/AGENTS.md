@@ -715,6 +715,77 @@ text instead, `span.colHeader` matched with `getByText(label, { exact: true })`,
   containment with `<=` in one coordinate system, never a strict `<`, from
   editor, cell and holder read in one evaluation.
 
+## Menus, the filter panel and editor lists: read them through MenuPage, FilterPanelPage, ComboboxPage
+
+The context, column and sheets bar menus, the Filters panel and the `autocomplete`, `dropdown` and
+`handsontable` editor lists are nested grids today and will be rebuilt as semantic DOM. A new spec reads
+them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPage.ts`, never through
+`.ht_master td` selectors of its own, so the rebuild changes those three files and no spec.
+
+- Each takes a scope: where the surface renders (a `Page`, a `FrameLocator`, or the `uiContainer`
+  element as a `Locator`). `MenuPage(scope, kind)` covers `itemLabels()`, `item()`, `clickItem()`,
+  `hoverItem()`/`submenu()`, `itemState()`, `highlightedItem()` and `separatorCount()`;
+  `FilterPanelPage(scope)` the condition selects, the operator, the value list and OK/Cancel;
+  `ComboboxPage(scope)` the open editor list and its `input`.
+- `MenuPage` also reads what the menu exposes (`menuRole()`, `hasFocus()`, `itemAttributes()`,
+  `separatorStates()`) and where it draws (`listWidth()`, `itemsInWindow()`, `checkMarkBoxes()`). A
+  page object that must read the menu and the grid in one evaluation takes the menu's container from
+  `menuRootSelector(kind)`, never from a class name of its own.
+- The column menu specs (`e2e/dropdown-menu*.spec.ts`) build their grid through
+  `DropdownMenuGridPage`, the plain host of `UiHostPage`; `buildGridWith()` takes settings that hold
+  functions. A real click on a header's menu button can leave the pointer over the menu (when the
+  menu opens over the button), which moves the keyboard position to the item under it without
+  highlighting it, so the next ArrowDown starts from there. A test of the keys from an open menu
+  with nothing highlighted opens it with `openColumnMenuWithoutPointer()`
+  (`DropdownMenuKeyboardPage.ts`); `openColumnMenuWithKeyboard()` highlights the first item.
+- They read the DOM only, and they press no key: keys stay with `page.keyboard` in the spec.
+- They expose no element of today's DOM except the text inputs (`ComboboxPage.input`,
+  `FilterPanelPage.conditionInput()`) and a menu `item()`. A spec asserts a state through the page
+  object (`expectValueChecked()`, `expectCondition()`, `expectConditionListClosed()`), never with
+  `toBeChecked()` or `toHaveText()` on a node it got from one.
+- An option's label is one thing in `ComboboxPage`: its cells joined with a tab, for `optionLabels()`,
+  `highlightedOption()` and `pickOption()`. `pickOption()` fails when no drawn option, or more than one,
+  has the label.
+- A menu root and the Filters panel are the visible container, so two grids in one scope work while only
+  one menu is open. The Filters condition lists are read by their order in the scope: give each grid
+  that uses Filters a scope of its own.
+- `e2e/ui-hosts.spec.ts` calls every method once in the `plain` host. A new method gets a call there.
+- `FilterPanelPage.valueLabels()` and `ComboboxPage.optionLabels()` return the drawn rows only: both
+  lists are virtualized.
+- An editor list renders inside the grid's root, so `ComboboxPage` takes the grid's scope even when the
+  menus render elsewhere.
+- The older helpers (`menuItems.ts`, `filtersMenuKeyboard.ts`) and the per-fixture page objects still
+  work; moving their specs is separate work.
+- The Jasmine suite has the same readers as globals: `handsontable/test/helpers/uiSurfaces.js`.
+
+## Running a spec across hosts: UiHostPage and UI_HOSTS
+
+`fixtures/pages/UiHostPage.ts` builds one grid in each host the grid supports, from
+`fixtures/demo/ui-host.html` (`?host=`) and `ui-host-trusted-types.html`, which share `ui-host.js`.
+Loop over `UI_HOSTS` with one `test.describe` per host (`e2e/ui-hosts.spec.ts`). `goto()` builds no grid;
+`buildGrid(settings)` does, with plain JSON settings, the test key and `data-testid` cells and headers.
+
+| Host | The grid | Menus render in (`popupScope`) |
+|---|---|---|
+| `plain` | the page | the page |
+| `shadow` | an open shadow root on `[data-testid=shadow-host]` | the page's body (the portal); the page loads the core CSS too |
+| `iframe` | a same-origin iframe, built with the parent's Handsontable, styles injected | the iframe |
+| `ui-container` | the same iframe, `contextMenu.uiContainer` and `dropdownMenu.uiContainer` set | `[data-testid=ui-container]` in the page |
+| `trusted-types` | the page, under `require-trusted-types-for 'script'` with no Handsontable policy | the page |
+
+- Read cells through `gridScope` (`cell()`, `header()`, `columnCells()`, `cellText()`) and popups through
+  `menu()`, `filterPanel()` and `combobox()`, which are bound to the right scope.
+- In the `trusted-types` host `goto()` first writes a string through `innerHTML` and fails unless the
+  page throws, then clears the violation it raised. A typo in the fixture's `<meta>` would otherwise turn
+  the host into a second `plain` one while `expectNoViolations()` stays green.
+- A spec that loops over the hosts declares `BUNDLES_TAG`: a shadow root, an iframe and Trusted Types
+  are load surfaces the minified bundle changes ("Declaring the legs").
+- In the `ui-container` host a pointer press on an item of a menu (the context menu, a Filters condition
+  list) highlights and runs nothing, while the keyboard works. `e2e/ui-hosts.spec.ts` parks the tests
+  that click a menu item there with a tracked `test.fixme`, and runs a keyboard test in every host.
+- `FilterPanelPage` throws when one condition's list is open and a step opens the other select: the open
+  list can cover that select (it does in the `iframe` host). Close it in the spec first (Escape).
+
 ## Popup placement fixtures
 
 `e2e/popup-placement.spec.ts` records where every popup opens today, and checks it against the record:
@@ -2343,8 +2414,8 @@ comparator, the reports and the baseline holds; this section says what differs. 
 - **It reads production, and writes nothing to it.** `WEBSITE_A11Y_BASE_URL` names another deploy (a plain https
   origin, or `http://localhost` for a local preview; `websiteBaseUrl()` refuses the rest). `guardSite()` in
   `a11y/website/website-site.ts` routes every request the context starts and closes every WebSocket it opens: every
-  other origin is aborted (consent, analytics, error reporting, the chat), the site's own reads go through, and every
-  write is aborted except the one a state makes,
+  other origin is aborted (consent, analytics, error reporting, the chat), the site's own reads go through (all but
+  the support call's calendar, below), and every write is aborted except the one a state makes,
   which the runner answers on the page: the lead form's HubSpot submit (`form-sent`) and the support call's booking
   (`booker-booked`). No form is sent and no call is booked. The scan asserts that exactly that write was answered
   (the guard's positive control) and records every aborted write (`refusedWrites`) and blocked host. A state that
@@ -2352,6 +2423,27 @@ comparator, the reports and the baseline holds; this section says what differs. 
   reading its fields (`fillForm()`: production's fields come from the live HubSpot schema and change). A route sees
   only a request's first hop, so a read the site redirects to another origin reaches it; a write never gets that
   far, and the configs block service workers, whose requests no route sees.
+- **The support call's open times are the runner's, never the host's.** The booking widget reads its open times
+  from the site's Worker (`GET /api/meetings/<key>`, a month per request), which passes on the host's HubSpot
+  calendar. That calendar is a person's diary, not the site: it holds no open time while the host is away, and the
+  widget then draws one sentence where the picker was. A state that picks a time would pass or fail with the diary,
+  and the page at rest would be measured as a picker one week and as that sentence the next. So `guardSite()`
+  answers every read of the calendar on the page with three days of open times from the day after the run
+  (`supportCallCalendar()` in `a11y/website/calendar.mjs`, the calendar the website's own browser tests answer
+  with), for every page and every check, the page at rest included. The answer is recorded apart from the writes
+  (`calendar` on the guard, `answeredReads` in a scan), since a state's write is proven by counting `answered`. The
+  scan assumes three things of the widget: it reads its times from that address, it draws them in a group named
+  "Time", and the first one opens the details form. `pickTime()` checks the first two within seconds and fails with
+  the reason; a wait for a time the page never draws would otherwise end as a bare test timeout, twice per test. It
+  counts the reads of the page's latest load only (`openWebsitePage()` marks where they start): the guard lives as
+  long as its context and its list only grows, so an earlier load's read would otherwise vouch for this one. A
+  change to any of the three on the website is a change to `calendar.mjs` and `pickTime()` here. The sentence of an
+  empty calendar and the widget's load error are states no page of the list holds, so the scan says nothing about
+  them. `a11y/website/website-guard.spec.ts`, in the scan's config and job, proves the answer, the booking kept
+  apart from it, and that check, on pages with no site behind them: a page route serves each document, and it runs
+  before the context's guard, so nothing there reaches a network. The root `test:tooling` job installs no package and
+  cannot load the guard, which imports Playwright, so a behavior test of the guard is a spec, never a `node --test`
+  file.
 - **A page is measured hydrated and still.** The site's islands hydrate when visible, so an observer that reports
   every island as visible is installed before the first script (`wakeVisibleIslands()`). `settleWebsite()` waits
   until no island is server markup, no request has been in flight for half a second (one request watch per page,
@@ -2778,7 +2870,7 @@ the nightly rule, the caps) are in `.ai/CI.md`; this section is the policy.
   different times and in no fixed order, and a cluster's trend on the page has one series per nightly for the same reason.
 - **The catalog sorts every row into one root-cause cluster, and every merge re-sorts.** `a11y/issues.json`
   extends the axe baseline's issue catalog: a cluster has a stable kebab-case `id`, a `title` that says what
-  the problem is, an optional `tracker` (a task id, or a list when several tasks own parts of the fix; code,
+  the problem is, a `defectClass` (next bullet), an optional `tracker` (a task id, or a list when several tasks own parts of the fix; code,
   never printed on the page, which says only that a cluster is tracked), or instead an optional `notDefect`
   (the class that says why its findings are not a defect), optional `formerIds` (the ids it had before a
   rename, so its history follows it: "A11y: fix progress over time" below), and `match` rules. A rule names its
@@ -2805,11 +2897,26 @@ the nightly rule, the caps) are in `.ai/CI.md`; this section is the policy.
       {
         "id": "dialogs-leak-tab",
         "title": "Tab walks out of an open modal dialog to the content behind it",
+        "defectClass": "C06",
         "match": [{ "source": "checks", "checks": ["keyboard-walker"], "kinds": ["focus-leaves-modal"] }]
       }
     ]
   }
   ```
+
+- **Every cluster names its defect class, the rule its findings break.** `defectClass` is a class id of the
+  accessibility skill (`.claude/skills/handsontable-a11y/rules.json`, read as a table in its
+  `references/classes.md`): the mechanism that produces the defect, the build rule against it, and the check
+  that enforces that rule and where it runs. A fix reads the class to find the rule and the proof, and the
+  learning routine counts new findings by class. A cluster with `notDefect` takes a `record-only` class, so
+  every cluster has exactly one and the routine counts what no rule can prevent too. A class is not a cluster:
+  the classes are few and stable, the clusters many and renamed, so the skill binds its rules to classes,
+  never to cluster ids. The field is never called `class`, which is what `notDefect` holds. `lib/a11y-issues.mjs`
+  checks only its shape (`C` and two digits) and keeps it optional, because the ledger's test fixtures carry
+  none and this folder never reads the skill (the verdict jobs check out `tests/lib` alone); the root
+  `test:tooling` test `scripts/__tests__/a11y-skill-rules.test.mjs` fails on a committed cluster without one,
+  on one the skill does not list, and on a `notDefect` cluster whose class is not record-only, or the other
+  way round. A new cluster therefore picks its class in the change that adds it.
 
 - **One cluster per finding, and the triage count is exact.** A finding no rule matches lands in
   `needs-triage`, which the page lists by shape (check, kind, rule and where, widest first). A finding that

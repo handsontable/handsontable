@@ -171,13 +171,20 @@ export class DialogStatesPage {
 
   /**
    * Hides the dialog the fixture shows on load and clicks a cell, so the grid listens and the next dialog
-   * takes the focus, then shows an alert through `showAlert()` with no callback: its OK button does nothing
-   * when pressed.
+   * takes the focus.
    */
-  async showAlertWithoutCallback(): Promise<void> {
+  async prepareForNextDialog(): Promise<void> {
     await this.page.evaluate(() => (window as unknown as { htHideDialog(): void }).htHideDialog());
     await expect(this.dialog).toBeHidden();
     await this.cell(1, 1).click();
+  }
+
+  /**
+   * Prepares the grid for the next dialog (`prepareForNextDialog()`), then shows an alert through
+   * `showAlert()` with no callback: its OK button does nothing when pressed.
+   */
+  async showAlertWithoutCallback(): Promise<void> {
+    await this.prepareForNextDialog();
     await this.page.evaluate(() => (window as unknown as {
       hot: { getPlugin(name: string): { showAlert(message: string): void } };
     }).hot.getPlugin('dialog').showAlert('Saved'));

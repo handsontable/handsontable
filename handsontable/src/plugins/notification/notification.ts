@@ -24,6 +24,7 @@ import {
   type NotificationVariant,
 } from './constants';
 import { LICENSE } from './feature.generated';
+import { createUiContext } from '../../utils/ui/context';
 
 export type { NotificationPosition, NotificationVariant } from './constants';
 
@@ -249,6 +250,7 @@ export class Notification extends BasePlugin {
 
     if (!this.#ui) {
       this.#ui = new NotificationUI({
+        uiContext: createUiContext(this.hot, this.eventManager),
         overlayElement: this.hot.rootOverlaysElement,
         sanitizer: getSanitizer(this.hot),
         warnScope: this.hot.rootElement,
