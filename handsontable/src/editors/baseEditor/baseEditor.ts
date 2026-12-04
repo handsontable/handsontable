@@ -20,7 +20,7 @@ import {
   removeAttribute,
   getDeepActiveElement,
 } from '../../helpers/dom/element';
-import { announce } from '../../utils/a11yAnnouncer';
+import { announce, type AnnouncementHandle } from '../../utils/a11yAnnouncer';
 import { EDITOR_VALUE_REJECTED } from '../../i18n/constants';
 import { getValueGetterValue } from '../../utils/valueAccessors';
 import { collectSelectionFillChanges, selectionFillsOtherCells } from '../../selection/fillSelection';
@@ -1216,7 +1216,7 @@ export class BaseEditor {
       }
 
       this.hot.selectCell(row, col);
-      this._markRejected();
+      this.#markRejected();
 
       // The field the user typed in usually keeps the focus. Focusing it again moves the caret, and VoiceOver
       // answers that by reading the field's value, which cuts off the announcement above.
@@ -1256,25 +1256,38 @@ export class BaseEditor {
    * through the assertive live region. Each rejected confirm announces again. Writes and announces nothing
    * when the `ariaTags` option is `false`.
    *
-   * A rejected confirm calls it. An editor that saves while it stays open, without a confirm (the multiselect
-   * editor saves each check), calls it for a rejected save, and `clearInvalidMark()` for an accepted one.
+   * A rejected confirm runs it. An editor that saves while it stays open, without a confirm (the multiselect
+   * editor saves each check), calls `_markRejected()` for a rejected save, and `clearInvalidMark()` for an
+   * accepted one.
    *
-   * @private
+   * @returns {AnnouncementHandle|null} The handle of the announcement, for `cancelAnnouncement()`, or `null`
+   * when nothing was announced.
    */
-  protected _markRejected(): void {
+  #markRejected(): AnnouncementHandle | null {
     clearInvalidMark(this);
 
     if (!this.hot.getSettings().ariaTags) {
-      return;
+      return null;
     }
 
     markInvalid(this, this.getInvalidStateElement());
 
     const message = String(this.hot.getTranslatedPhrase(EDITOR_VALUE_REJECTED) ?? '');
 
-    if (message !== '') {
-      announce(message, 'assertive');
-    }
+    return message === '' ? null : announce(message, 'assertive');
+  }
+
+  /**
+   * Marks the field and announces the rejection, as a rejected confirm does (`#markRejected()`), for an editor
+   * that saves without a confirm. The confirm path calls the private method, so a subclass that defines a method
+   * of this name does not take over the confirm's mark and announcement.
+   *
+   * @private
+   * @returns {AnnouncementHandle|null} The handle of the announcement, so the editor can cancel it when the
+   * rejection stops standing before the announcement is made, or `null` when nothing was announced.
+   */
+  protected _markRejected(): AnnouncementHandle | null {
+    return this.#markRejected();
   }
 
   /**

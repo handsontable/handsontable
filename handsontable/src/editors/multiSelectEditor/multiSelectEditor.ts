@@ -61,10 +61,17 @@ export class MultiSelectEditor extends BaseEditor {
    */
   #selectedItems = new SelectedItemsController();
   /**
-   * The value the validator got for the edited cell from the editor's latest save, or `null` when that save
-   * asked for no validation of it. An answer counts only for this value, by identity.
+   * The value the validator got for the edited cell from the editor's latest save, and how many answers for that
+   * value are still to come, or `null` when that save asked for no validation of it. An answer counts only for
+   * this value, by identity, and only when it is the last one outstanding: a `beforeValidate` listener can hand
+   * the validator one shared object for every save, so the count tells the answers of those saves apart.
    */
-  #latestSaveValidation: { value: unknown } | null = null;
+  #latestSaveValidation: { value: unknown, pending: number } | null = null;
+  /**
+   * The announcement of the latest check-time rejection, cancelled when the rejection stops standing before it is
+   * made (an accepted save, the editor closed, a chip removed).
+   */
+  #rejectionAnnouncement: AnnouncementHandle | null = null;
   /**
    * The outer wrapper element that positions the dropdown relative to the edited cell.
    */
@@ -274,6 +281,8 @@ export class MultiSelectEditor extends BaseEditor {
 
     this._opened = false;
     this.#latestSaveValidation = null;
+    cancelAnnouncement(this.#rejectionAnnouncement);
+    this.#rejectionAnnouncement = null;
     cancelAnnouncement(this.#searchAnnouncement);
     this.#searchAnnouncement = null;
     this.#hideEditableElement();
@@ -762,15 +771,23 @@ export class MultiSelectEditor extends BaseEditor {
     const value = this.#selectedItems.getItemsArray();
     // Runs after every other `beforeValidate` listener, so it records the value the validator gets after any
     // listener rewrote it. A validator can answer before `saveValue()` returns, so it is recorded here.
+    let validatesEditedCell = false;
     const onBeforeValidate = (cellValue: unknown, row: number, col: number | string, source?: string) => {
       if (this._isEditedCellValidation(row, col, source)) {
-        this.#latestSaveValidation = { value: cellValue };
+        const latest = this.#latestSaveValidation;
+
+        validatesEditedCell = true;
+
+        if (latest !== null && latest.value === cellValue) {
+          latest.pending += 1;
+        } else {
+          this.#latestSaveValidation = { value: cellValue, pending: 1 };
+        }
       }
 
       return cellValue;
     };
 
-    this.#latestSaveValidation = null;
     this.hot.addHook('beforeValidate', onBeforeValidate, Number.MAX_SAFE_INTEGER);
 
     try {
@@ -779,6 +796,10 @@ export class MultiSelectEditor extends BaseEditor {
       if (!this.hot.isDestroyed) {
         this.hot.removeHook('beforeValidate', onBeforeValidate);
       }
+    }
+
+    if (!validatesEditedCell) {
+      this.#latestSaveValidation = null;
     }
   }
 
@@ -831,30 +852,60 @@ export class MultiSelectEditor extends BaseEditor {
    * each one without a confirm, so the rejection path of `finishEditing()` never runs for it. Under
    * `allowInvalid: false` the cell keeps its stored value, and the picks stay as the user left them, so a
    * validator that needs more than one pick can still be satisfied: a rejected set marks the search input and is
-   * announced, an accepted one clears the mark. Only the answer to the editor's latest save counts: its value is
-   * the object the validator got (`#saveCurrentSelection()`), so a late answer to an earlier save, or to a save
-   * made before the editor closed, is ignored, and so is any answer while a confirm waits for its own. That holds
-   * because this listener is added in `bindEvents()`, before the one a confirm adds, so it runs first and still
-   * sees the editor waiting.
+   * announced, an accepted one clears the mark and cancels a rejection not yet announced. Only the answer to the
+   * editor's latest save counts (`#takeLatestSaveAnswer()`), and no answer while a confirm waits for its own. That
+   * holds because this listener is added in `bindEvents()`, before the one a confirm adds, so it runs first and
+   * still sees the editor waiting.
    */
   #onPostAfterValidate(isValid: boolean, value: unknown, row: number, col: number | string, source?: string): void {
     if (
-      this.hot.isDestroyed ||
-      !this.isOpened() ||
+      !this.#takeLatestSaveAnswer(value, row, col, source) ||
       this.isWaiting() ||
-      this.cellProperties.allowInvalid !== false ||
-      !this._isEditedCellValidation(row, col, source) ||
-      this.#latestSaveValidation === null ||
-      value !== this.#latestSaveValidation.value
+      this.cellProperties.allowInvalid !== false
     ) {
       return;
     }
 
     if (isValid) {
-      clearInvalidMark(this);
+      this.#clearRejection();
     } else {
-      this._markRejected();
+      cancelAnnouncement(this.#rejectionAnnouncement);
+      this.#rejectionAnnouncement = this._markRejected();
     }
+  }
+
+  /**
+   * Counts an answer to the editor's latest save and tells whether it is the last one outstanding. The answer's
+   * value must be the object the validator got for that save (`#saveCurrentSelection()`), so a late answer to an
+   * earlier save, or to a save made before the editor closed or a chip was removed, is ignored. Every answer for
+   * that object is counted, also while a confirm waits, so the count stays right for the answers after it.
+   */
+  #takeLatestSaveAnswer(value: unknown, row: number, col: number | string, source?: string): boolean {
+    const latest = this.#latestSaveValidation;
+
+    if (
+      this.hot.isDestroyed ||
+      !this.isOpened() ||
+      latest === null ||
+      latest.pending === 0 ||
+      value !== latest.value ||
+      !this._isEditedCellValidation(row, col, source)
+    ) {
+      return false;
+    }
+
+    latest.pending -= 1;
+
+    return latest.pending === 0;
+  }
+
+  /**
+   * Takes back a check-time rejection: clears the mark and cancels its announcement if it is not made yet.
+   */
+  #clearRejection(): void {
+    cancelAnnouncement(this.#rejectionAnnouncement);
+    this.#rejectionAnnouncement = null;
+    clearInvalidMark(this);
   }
 
   /**
@@ -873,7 +924,7 @@ export class MultiSelectEditor extends BaseEditor {
       // The picks are the stored ones again, so a rejection the field was marked for no longer stands, and a late
       // answer to the save made before the removal describes picks no longer shown.
       this.#latestSaveValidation = null;
-      clearInvalidMark(this);
+      this.#clearRejection();
       this.dropdownController!.fillDropdown(this.#getSource(), this.#selectedItems.getItemsArray());
       this.dropdownController!.focusItem(0);
 

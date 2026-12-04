@@ -456,18 +456,19 @@ test.describe('Announcements of a rejected value, counted', () => {
     await page.keyboard.press('Escape');
     await expect.poll(() => grid.isEditorOpened()).toBe(false);
 
-    // The same pick again, in a new editor session: the picks equal the first save's, the save does not.
+    // The answer arrives in a new editor session, before that session saved anything.
     await page.keyboard.press('Enter');
+    await expect(grid.multiselectSearch()).toBeFocused();
+    await grid.releaseHeldAnswer(0);
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([]);
+    await expect(grid.multiselectSearch()).not.toHaveAttribute('aria-invalid');
+
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await expect(grid.multiselectOption('Green')).toBeFocused();
     await page.keyboard.press('Space');
     expect(await grid.heldAnswerCount()).toBe(2);
-
-    await grid.releaseHeldAnswer(0);
-    await settleAnnouncements(page);
-    expect(await assertiveAnnouncements(page)).toEqual([]);
-    await expect(grid.multiselectSearch()).not.toHaveAttribute('aria-invalid');
 
     // The positive control: the answer to the save on screen is announced, once.
     await grid.releaseHeldAnswer(1);
@@ -517,10 +518,11 @@ test.describe('Announcements of a rejected value, counted', () => {
     await grid.goto();
     await page.evaluate(() => {
       const { hot } = window as unknown as {
-        hot: { addHook(key: string, callback: (value: unknown) => unknown): void };
+        hot: { addHook(key: string, callback: (value: unknown) => unknown, orderIndex?: number): void };
       };
 
-      hot.addHook('beforeValidate', value => (Array.isArray(value) ? value.slice().reverse() : value));
+      // A high order index, so the rewrite runs after listeners added later with the default one.
+      hot.addHook('beforeValidate', value => (Array.isArray(value) ? value.slice().reverse() : value), 100);
     });
     await grid.selectCell(0, COLUMN.multiselect);
     await page.keyboard.press('Enter');
@@ -533,6 +535,89 @@ test.describe('Announcements of a rejected value, counted', () => {
     expect(await assertiveAnnouncements(page)).toEqual([REJECTED]);
     await expect(grid.multiselectSearch()).toHaveAttribute('aria-invalid', 'true');
     expect(await grid.sourceAt(0, COLUMN.multiselect)).toEqual(['Red']);
+  });
+
+  test('multiselect: one shared validated object still tells the answers of two saves apart', async({
+    page,
+    theme,
+    bundle,
+  }) => {
+    const grid = new EditorRejectionPage(page, theme, bundle);
+
+    await recordAnnouncements(page);
+    await grid.goto();
+    await page.evaluate(() => {
+      const { hot } = window as unknown as {
+        hot: { addHook(key: string, callback: (value: unknown) => unknown): void };
+      };
+      // Every save hands the validator this one array, which it rejects.
+      const shared = ['Red', 'Green'];
+
+      hot.addHook('beforeValidate', value => (Array.isArray(value) ? shared : value));
+    });
+    await grid.selectCell(0, COLUMN.multiselectHeld);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Green')).toBeFocused();
+
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Space');
+    await expect(grid.multiselectOption('Green')).not.toBeChecked();
+    expect(await grid.heldAnswerCount()).toBe(2);
+
+    // The answer to the check arrives after the uncheck: the same object, but not the latest save's answer.
+    await grid.releaseHeldAnswer(0);
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([]);
+    await expect(grid.multiselectSearch()).not.toHaveAttribute('aria-invalid');
+
+    // The positive control: the answer to the uncheck is the validator's verdict on the latest save.
+    await grid.releaseHeldAnswer(1);
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([REJECTED]);
+    await expect(grid.multiselectSearch()).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  test('multiselect: a rejection taken back before it is announced is not announced', async({
+    page,
+    theme,
+    bundle,
+  }) => {
+    const grid = new EditorRejectionPage(page, theme, bundle);
+
+    await recordAnnouncements(page);
+    await grid.goto();
+    await grid.selectCell(0, COLUMN.multiselect);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Green')).toBeFocused();
+
+    // Check Green (rejected), then uncheck it (accepted) before the announcement is made.
+    await page.keyboard.press('Space');
+    await expect(grid.multiselectSearch()).toHaveAttribute('aria-invalid', 'true');
+    await page.keyboard.press('Space');
+    await expect(grid.multiselectSearch()).not.toHaveAttribute('aria-invalid');
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([]);
+
+    // Check Green again (rejected), then close the editor before the announcement is made.
+    await page.keyboard.press('Space');
+    await expect(grid.multiselectSearch()).toHaveAttribute('aria-invalid', 'true');
+    await page.keyboard.press('Escape');
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([]);
+
+    // The positive control: a rejection left standing is announced.
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Green')).toBeFocused();
+    await page.keyboard.press('Space');
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([REJECTED]);
   });
 
   test('multiselect: validations of another cell, with another source, or by validateCells() leave the field alone',
