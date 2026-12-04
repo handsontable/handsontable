@@ -64,6 +64,12 @@ value containing a space.
 `emptyDataState` and `notification` share this helper; `notification` has no button-type validator and
 normalizes action types in `#normalizeOptions` instead.
 
+The confirm template leaves its `__buttons` container empty: `DialogUI#updateDialog()` fills it with
+`createButton()` (`utils/ui/controls/button.ts`) and wires each callback with `onActivate()`, so the listener
+lives on the plugin's `EventManager`. That manager keeps every listener in its owner's `eventListeners` list,
+which holds the button until the listener is removed, so `DialogUI` keeps the handles and destroys them before
+every re-render and in `destroyDialog()`. Dropping `#destroyButtonHandles()` leaks one entry per button per show.
+
 ## Each show describes one complete dialog
 
 The plugin keeps two option sets apart, and the base plugin's settings are only ever the composition of the two

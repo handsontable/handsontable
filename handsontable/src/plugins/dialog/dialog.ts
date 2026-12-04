@@ -20,6 +20,7 @@ import { isSameDialogDescription } from './description';
 import { focusStopFrom, getTabStops, hasActionControl, resolveWrapTarget } from './focusCycle';
 import { LICENSE } from './feature.generated';
 import { DEFAULT_ARIA_LABEL, FALLBACK_ALERT_TITLE, FALLBACK_CONFIRM_TITLE } from './constants';
+import { createUiContext } from '../../utils/ui/context';
 
 export const PLUGIN_KEY = 'dialog';
 export const PLUGIN_PRIORITY = 360;
@@ -351,6 +352,7 @@ export class Dialog extends BasePlugin {
         sanitizer: getSanitizer(this.hot),
         warnScope: this.hot.rootElement,
         isRtl: this.hot.isRtl(),
+        uiContext: createUiContext(this.hot, this.eventManager),
       });
     }
 

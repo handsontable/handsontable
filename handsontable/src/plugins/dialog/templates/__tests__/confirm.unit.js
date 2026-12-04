@@ -1,16 +1,37 @@
 import { confirmTemplate } from '../confirm';
+import { DialogUI } from '../../ui';
+import EventManager from '../../../../eventManager';
 
 /**
- * Renders the confirm template and returns the compiled fragment.
+ * Renders a confirm dialog the way the plugin does: the template builds the content and `DialogUI`
+ * builds the buttons with the shared button control. Returns the rendered dialog element.
  *
  * @param {object} vars The template variables.
- * @returns {DocumentFragment}
+ * @returns {HTMLElement}
  */
 function render(vars) {
-  return confirmTemplate(vars).compile(document).fragment;
+  const ui = new DialogUI({
+    overlayContainer: document.createElement('div'),
+    isRtl: false,
+    sanitizer: content => content,
+    warnScope: document.createElement('div'),
+    uiContext: { rootDocument: document, eventManager: new EventManager({}), ariaTags: true },
+  });
+
+  ui.useTemplate('confirm', vars);
+  ui.updateDialog({
+    isVisible: true,
+    customClassName: '',
+    background: '',
+    contentBackground: false,
+    animation: false,
+    a11y: {},
+  });
+
+  return ui.getContainer();
 }
 
-describe('confirmTemplate', () => {
+describe('confirm dialog (template and DialogUI buttons)', () => {
   describe('button type', () => {
     it('should render the supported types as they are', () => {
       const fragment = render({
@@ -44,7 +65,7 @@ describe('confirmTemplate', () => {
       // the exact attribute set is the point: an escaped payload shows up here as an extra
       // attribute. If a legitimate change adds one, update the expected list rather than
       // loosening the assertion.
-      expect(button.getAttributeNames()).toEqual(['class', 'type']);
+      expect(button.getAttributeNames().sort()).toEqual(['class', 'type']);
       expect(button.getAttribute('type')).toBe('button');
       expect(fragment.querySelectorAll('img').length).toBe(0);
       expect(fragment.querySelectorAll('button').length).toBe(1);
