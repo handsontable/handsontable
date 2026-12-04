@@ -27,6 +27,11 @@ export class DateEditor extends TextEditor {
   #dateSeeded = false;
 
   /**
+   * Whether a typed key opened the editor (fast edit mode). The date input cannot take that key.
+   */
+  #openedByTyping = false;
+
+  /**
    * Returns the unique editor type identifier for the date editor.
    */
   static get EDITOR_TYPE() {
@@ -100,6 +105,8 @@ export class DateEditor extends TextEditor {
     if (this.state === EDITOR_STATE.VIRGIN) {
       this.#inputEventFired = false;
       this.#dateSeeded = false;
+      // A typed key opens the editor with an empty initial value; Enter, F2 and a double click pass none.
+      this.#openedByTyping = newInitialValue === '';
     }
 
     super.beginEditing(newInitialValue, event);
@@ -114,29 +121,35 @@ export class DateEditor extends TextEditor {
    * date too, and a Ctrl+Enter fill then writes nothing.
    *
    * The user is told that the typed date was dropped (WCAG 3.3.1): the assertive live region announces it.
-   * Escape drops the entry on purpose, so it announces nothing.
+   * That holds for an empty cell too, where the editor saves the empty value, which changes nothing. A
+   * Ctrl+Enter fill from an empty cell is not announced unless the cell's date is kept, because the fill
+   * then writes the empty value over the other selected cells. Escape drops the entry on purpose, so it
+   * announces nothing.
    *
    * @param {boolean} restoreOriginalValue If true, then closes editor without saving value from the editor into a cell.
    * @param {boolean} ctrlDown If true, then saveValue will save editor's value to each cell in every selected range.
    * @param {Function} callback The callback function, fired after editor closing.
    */
   finishEditing(restoreOriginalValue?: boolean, ctrlDown?: boolean, callback?: Function): void {
-    const keepCellDate = this.state === EDITOR_STATE.EDITING && this.#isIncomplete(ctrlDown);
+    const isEditing = this.state === EDITOR_STATE.EDITING;
+    const keepCellDate = isEditing && this.#isIncomplete(ctrlDown);
+    const announcesDrop = isEditing && !restoreOriginalValue && (keepCellDate || ctrlDown !== true) &&
+      this.#holdsDroppedEntry();
 
     super.finishEditing(restoreOriginalValue || keepCellDate, ctrlDown, callback);
 
-    if (keepCellDate && !restoreOriginalValue) {
+    if (announcesDrop) {
       this.#announceDiscardedDate();
     }
   }
 
   /**
-   * Announces that the incomplete date was discarded and the cell kept its value. The announcer writes the
+   * Announces that the incomplete date was discarded and nothing was changed. The announcer writes the
    * message after a short delay, so it lands after the focus went back to the cell, and the screen reader's
    * reading of the cell does not cut it off. Announces nothing when the `ariaTags` option is `false`.
    */
   #announceDiscardedDate(): void {
-    if (!this.hot.getSettings().ariaTags) {
+    if (this.hot.isDestroyed || !this.hot.getSettings().ariaTags) {
       return;
     }
 
@@ -182,6 +195,31 @@ export class DateEditor extends TextEditor {
     }
 
     return input.validity.badInput || (!this.#dateSeeded && !this.#inputEventFired);
+  }
+
+  /**
+   * Checks whether the input dropped something the user typed: the native input flags an incomplete date,
+   * or (in Firefox, which does not flag it) a typed key opened the editor and the input took nothing.
+   *
+   * Unlike `#isIncomplete()`, an input that was never given the cell's date counts only when a typed key
+   * opened the editor: a cell whose value is not an ISO date leaves the input empty when Enter opens it,
+   * and the user typed nothing there. A column with `allowEmpty: false` and `allowInvalid: false` keeps the
+   * editor open, and the validator announces the rejection.
+   *
+   * @returns {boolean}
+   */
+  #holdsDroppedEntry(): boolean {
+    const input = this.TEXTAREA as HTMLInputElement;
+
+    if (input.value !== '') {
+      return false;
+    }
+
+    if (this.cellProperties.allowEmpty === false && this.cellProperties.allowInvalid === false) {
+      return false;
+    }
+
+    return input.validity.badInput || (this.#openedByTyping && !this.#dateSeeded && !this.#inputEventFired);
   }
 
   /**

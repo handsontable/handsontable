@@ -240,9 +240,11 @@ Both need the [`ariaTags`](@/api/options.md#ariatags) option set to `true`, whic
 
 ### Incomplete dates
 
-A native date input can hold a date the user did not finish typing, for example only the month. When the user leaves the [`date`](@/guides/cell-types/date-cell-type/date-cell-type.md) or `intl-date` editor with <kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, or a click on another cell, the editor closes and the cell keeps its previous date. The screen reader then announces `Incomplete date discarded. The cell keeps its previous value.` <kbd>**Escape**</kbd> cancels the edit without the announcement.
+A native date input can hold a date the user did not finish typing, for example only the month. When the user leaves the [`date`](@/guides/cell-types/date-cell-type/date-cell-type.md) or `intl-date` editor with <kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, <kbd>**Ctrl**</kbd>+<kbd>**Enter**</kbd>, or a click on another cell, the editor closes without saving the incomplete date. A cell with a date keeps it, an empty cell stays empty, and <kbd>**Ctrl**</kbd>+<kbd>**Enter**</kbd> fills nothing. The screen reader then announces `Incomplete date discarded. Nothing was changed.` <kbd>**Escape**</kbd> cancels the edit without the announcement.
 
-The announcement needs the [`ariaTags`](@/api/options.md#ariatags) option set to `true`. To change the message, register a dictionary with the `Editor:announcement.incompleteDateDiscarded` key in the grid [language](@/guides/internationalization/language/language.md).
+In a column with both `allowEmpty: false` and `allowInvalid: false`, the editor stays open instead, and the screen reader announces that the value is invalid (see [Values the validator rejects](#values-the-validator-rejects)).
+
+The announcement needs the [`ariaTags`](@/api/options.md#ariatags) option set to `true`, which is its default. To change the message, register a dictionary with the `Editor:announcement.incompleteDateDiscarded` key in the grid [language](@/guides/internationalization/language/language.md).
 
 ## Work with many cells at once
 

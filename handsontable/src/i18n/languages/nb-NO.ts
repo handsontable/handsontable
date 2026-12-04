@@ -260,7 +260,7 @@ const dictionary = {
   [C.EDITOR_CHOICE_AVAILABLE]: '[count] valg tilgjengelig: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] valg tilgjengelige. Første: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Ugyldig verdi. Rett den, eller trykk Escape for å avbryte.',
-  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Ufullstendig dato forkastet. Cellen beholder den forrige verdien.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Ufullstendig dato forkastet. Ingenting ble endret.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Velg alternativer',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Søk i alternativer',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Søk...',
