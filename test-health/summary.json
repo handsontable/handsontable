@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-04T15:47:03.359Z",
+  "generatedAt": "2026-12-04T15:56:28.004Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 494,
     "needsTicket": 5,
     "quarantined": 1,
-    "entries": 2439
+    "entries": 2440
   },
   "rows": [
     {
@@ -985,6 +985,39 @@
       "needsTicket": false
     },
     {
+      "key": "playwright|e2e/ui-hosts.spec.ts|every page object method in the plain host › the list exposes its references, its own attributes and each option's position",
+      "tier": "playwright",
+      "file": "e2e/ui-hosts.spec.ts",
+      "line": 261,
+      "title": "every page object method in the plain host › the list exposes its references, its own attributes and each option's position",
+      "count7": 2,
+      "count30": 2,
+      "countAll": 2,
+      "runs30": 1,
+      "flakyRuns30": 1,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-main-min"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-04T15:55:34Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47360020874/attempts/2",
+        "branch": "feature/DEV-4300_Multiselect-maxSelections-disabled-options",
+        "leg": "e2e-main-min",
+        "status": "flaky",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
       "key": "playwright|e2e/editor-rejection-a11y.spec.ts|Announcements of a rejected value, counted › a rejected confirm taken back before it is announced is not announced",
       "tier": "playwright",
       "file": "e2e/editor-rejection-a11y.spec.ts",
@@ -1220,39 +1253,6 @@
         "leg": "js/chromium-theme-main-dark",
         "status": "failed",
         "error": "differs from base/develop (pr tier); render sha256 601bcab03d12",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/ui-hosts.spec.ts|every page object method in the plain host › the list exposes its references, its own attributes and each option's position",
-      "tier": "playwright",
-      "file": "e2e/ui-hosts.spec.ts",
-      "line": 261,
-      "title": "every page object method in the plain host › the list exposes its references, its own attributes and each option's position",
-      "count7": 1,
-      "count30": 1,
-      "countAll": 1,
-      "runs30": 1,
-      "flakyRuns30": 1,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-main-min"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-04T15:46:04Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47360020874",
-        "branch": "feature/DEV-4300_Multiselect-maxSelections-disabled-options",
-        "leg": "e2e-main-min",
-        "status": "flaky",
-        "error": "Error: expect(received).toBe(expected) // Object.is equality",
         "source": "ci"
       },
       "needsTicket": false
