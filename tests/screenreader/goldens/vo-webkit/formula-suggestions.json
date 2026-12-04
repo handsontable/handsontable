@@ -6,16 +6,16 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-23T11:43:05.427Z"
+    "at": "2026-12-04T08:41:37.154Z"
   },
   "steps": {
-    "open-editor": "",
-    "select-all": "",
-    "type-su": "su",
+    "open-editor": "a1 b1 formula editor list box pop up collapsed combo box table 4 columns",
+    "select-all": "a1 b1 selected",
+    "type-su": "u su",
     "down-to-subtotal": "subtotal selected 2 of 14",
     "down-to-sum": "sum selected 3 of 14",
     "accept-sum": "sum collapsed sum",
     "close-help": "",
-    "cancel-edit": "c 3 formula a1 b1"
+    "cancel-edit": "c 3 formula a1 b1 table 4 columns"
   }
 }

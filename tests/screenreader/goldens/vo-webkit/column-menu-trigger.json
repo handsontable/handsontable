@@ -6,16 +6,16 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-03T11:56:23.266Z"
+    "at": "2026-12-04T08:05:38.126Z"
   },
   "steps": {
-    "up-to-header": "",
+    "up-to-header": "age menu pop up",
     "open-menu": "insert column left menu item group 1 of 6 menu column menu 6 items",
     "close-menu": "age menu pop up table 4 columns",
     "read-previous-header": "name column 2 of 4 menu pop up",
     "read-next-header": "age column 3 of 4 menu pop up",
     "read-next-past-button": "city column 4 of 4 menu pop up",
     "read-previous-back": "age column 3 of 4 menu pop up",
-    "activate-header": "age button selected column age selected"
+    "activate-header": "column age selected"
   }
 }

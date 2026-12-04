@@ -6,18 +6,18 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-25T11:27:00.456Z"
+    "at": "2026-12-04T08:15:58.654Z"
   },
   "steps": {
-    "open-menu": "",
-    "tab-to-condition": "none list item menu column menu 9 items",
+    "open-menu": "insert column left menu item group 1 of 9 menu column menu 9 items",
+    "tab-to-condition": "none list item",
     "tab-to-search": "filter by value search filter by value edit text",
     "type-search": "e re",
-    "arrow-into-list": "green checked and 1 more item table 1 column",
-    "arrow-down-next": "red checked and 1 more item",
-    "space-uncheck": "red unchecked and 1 more item",
-    "tab-to-ok": "ok button menu column menu 9 items",
+    "arrow-into-list": "green checked checkbox",
+    "arrow-down-next": "red checked checkbox",
+    "space-uncheck": "red unchecked checkbox",
+    "tab-to-ok": "ok selected button",
     "apply-filter": "color green table 3 columns",
-    "arrow-down-filtered": "color blue"
+    "arrow-down-filtered": "color blue table 3 columns"
   }
 }

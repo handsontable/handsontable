@@ -6,15 +6,15 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-23T12:17:35.120Z"
+    "at": "2026-12-04T09:17:06.085Z"
   },
   "steps": {
-    "open-editor": "search options search edit text select options group",
+    "open-editor": "",
     "arrow-down-first": "alpha checked checkbox list 3 items",
     "arrow-down-second": "alfa unchecked checkbox list 3 items",
     "space-check": "checked alfa checkbox",
     "arrow-down-third": "alto unchecked checkbox list 3 items",
-    "commit-selection": "a alpha column 1 row alpha alpha",
-    "back-to-committed": "a alpha alfa column 1 row alpha alfa alpha"
+    "commit-selection": "a alpha column 2 row 2 alpha alpha",
+    "back-to-committed": "a alpha alfa column 2 row 1 alpha alfa alpha"
   }
 }

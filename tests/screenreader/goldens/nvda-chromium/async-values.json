@@ -6,14 +6,14 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-11-05T13:51:30.082Z"
+    "at": "2026-12-04T07:53:51.139Z"
   },
   "steps": {
-    "arrow-right-pending": "old a loading busy name row 2 sku column 3",
-    "value-resolves": "",
-    "arrow-down-pending": "old b loading busy name row 3 sku column 3",
-    "request-fails": "invalid entry price service unavailable",
-    "arrow-up-resolved": "new a name row 2 sku column 3",
-    "arrow-down-failed": "old b price service unavailable invalid entry name row 3 sku column 3"
+    "arrow-right-pending": "old a busy name loading 1 row 2 name column 3",
+    "value-resolves": "name",
+    "arrow-down-pending": "old b busy name loading 2 row 3 name column 3",
+    "request-fails": "name invalid entry price service unavailable",
+    "arrow-up-resolved": "new a name 1 row 2 name column 3",
+    "arrow-down-failed": "old b price service unavailable invalid entry name 2 row 3 name column 3"
   }
 }

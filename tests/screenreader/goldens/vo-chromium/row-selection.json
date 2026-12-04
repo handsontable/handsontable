@@ -3,18 +3,18 @@
   "scenario": "row-selection",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.6.2)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-05T08:44:03.534Z"
+    "at": "2026-12-04T09:20:57.891Z"
   },
   "steps": {
-    "arrow-up-unchecked": "",
+    "arrow-up-unchecked": "select all rows 1 of 5 selected done unchecked column 3 row 1 task 0 unchecked",
     "space-select-row": "row 1 selected",
     "arrow-up-to-header": "select all rows 2 of 5 selected done column 3 row task select all rows 2 of 5 selected done",
     "space-select-all": "5 of 5 rows selected",
     "space-clear-all": "0 of 5 rows selected",
-    "arrow-down-cleared": "select all rows 0 of 5 selected done unchecked column 2 row task 0 unchecked",
-    "arrow-down-cleared-next": "select all rows 0 of 5 selected done unchecked column 2 row task 1 unchecked"
+    "arrow-down-cleared": "select all rows 0 of 5 selected done unchecked column 3 row 1 task 0 unchecked",
+    "arrow-down-cleared-next": "select all rows 0 of 5 selected done unchecked column 3 row 2 task 1 unchecked"
   }
 }

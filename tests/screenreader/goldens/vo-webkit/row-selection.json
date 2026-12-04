@@ -3,13 +3,13 @@
   "scenario": "row-selection",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.6.2)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-05T08:43:44.184Z"
+    "at": "2026-12-04T08:25:58.273Z"
   },
   "steps": {
-    "arrow-up-unchecked": "",
+    "arrow-up-unchecked": "select all rows 1 of 5 selected done unchecked",
     "space-select-row": "row 1 selected",
     "arrow-up-to-header": "select all rows 2 of 5 selected done",
     "space-select-all": "5 of 5 rows selected",

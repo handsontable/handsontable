@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-03T11:58:14.489Z"
+    "at": "2026-12-04T07:58:20.512Z"
   },
   "steps": {
     "open-menu": "insert row above 1 of 4 context menu menu",
@@ -14,6 +14,6 @@
     "open-submenu": "left 1 of 7 alignment menu",
     "down-to-center": "center 2 of 7",
     "close-submenu": "alignment collapsed 4 of 4",
-    "close-menu": "table alice name row 2 column 2"
+    "close-menu": "table alice selected name row 2 column 2"
   }
 }

@@ -6,14 +6,14 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-11-05T08:40:56.476Z"
+    "at": "2026-12-04T07:53:49.677Z"
   },
   "steps": {
-    "arrow-up-to-header": "check all 1 of 5 checked done column header row 8 column 3",
+    "arrow-up-to-header": "check all 1 of 5 checked done column header row 1 column 3",
     "space-check-all": "",
     "space-uncheck-all": "",
-    "arrow-down-to-cell": "unchecked check all 0 of 5 checked done row 2 task column 3",
+    "arrow-down-to-cell": "unchecked check all 0 of 5 checked done 1 row 2 check all 0 of 5 checked done column 3",
     "space-check-one": "check all 1 of 5 checked done",
-    "arrow-up-header-mixed": "check all 1 of 5 checked done column header row 8 column 3"
+    "arrow-up-header-mixed": "check all 1 of 5 checked done column header row 1 column 3"
   }
 }

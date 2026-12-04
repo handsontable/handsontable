@@ -3,15 +3,15 @@
   "scenario": "grid-core-single-tab-stop",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.6.2)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-03T19:29:13.977Z"
+    "at": "2026-12-04T07:56:53.366Z"
   },
   "steps": {
-    "tab-out-forward": "",
-    "shift-tab-back-in": "age 28",
-    "arrow-left": "name bruno",
+    "tab-out-forward": "after the grid button",
+    "shift-tab-back-in": "age 28 table 4 columns",
+    "arrow-left": "name bruno table 4 columns",
     "tab-out-backward": "before the grid button",
     "tab-back-in": "name bruno table 4 columns"
   }

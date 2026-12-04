@@ -6,14 +6,14 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-24T11:27:33.707Z"
+    "at": "2026-12-04T08:29:37.814Z"
   },
   "steps": {
-    "arrow-right-pending": "name old aloading website cell busy table 4 columns",
-    "value-resolves": "name new a",
-    "arrow-down-pending": "name old bloading website cell busy",
+    "arrow-right-pending": "name loading old a website cell busy table 4 columns",
+    "value-resolves": "name new a table 4 columns",
+    "arrow-down-pending": "name old b website cell busy table 4 columns",
     "request-fails": "price service unavailable",
-    "arrow-up-resolved": "name new a",
-    "arrow-down-failed": "price service unavailable name old bprice service unavailable invalid data"
+    "arrow-up-resolved": "name new a table 4 columns",
+    "arrow-down-failed": "price service unavailable name old b price service unavailable invalid data table 4 columns"
   }
 }

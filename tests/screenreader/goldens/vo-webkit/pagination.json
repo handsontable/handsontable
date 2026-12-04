@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-05T13:59:17.791Z"
+    "at": "2026-12-04T08:39:51.852Z"
   },
   "steps": {
-    "tab-page-size": "",
+    "tab-page-size": "10 page size collapsed pop up button",
     "tab-next-page": "go to next page button pagination navigation",
     "enter-next-page": "page 2 of 10",
     "tab-last-page": "go to last page button",

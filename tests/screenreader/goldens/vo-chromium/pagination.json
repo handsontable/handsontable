@@ -3,10 +3,10 @@
   "scenario": "pagination",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.6.2)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-05T13:58:35.067Z"
+    "at": "2026-12-04T09:32:41.864Z"
   },
   "steps": {
     "tab-page-size": "10 page size menu pop up collapsed button",
@@ -18,6 +18,6 @@
     "shift-tab-first-page": "go to first page button",
     "enter-first-page": "go to next page button page 1 of 10",
     "shift-tab-page-size": "10 page size menu pop up collapsed button",
-    "shift-tab-grid": "country united kingdom column 9 row tagcat classic vest 10 11 20 checked 172 01 2331942 united kingdom tree grid 10 columns 23 rows"
+    "shift-tab-grid": "country united kingdom column 10 row 1 tagcat classic vest 10 11 20 checked 172 01 2331942 united kingdom tree grid 10 columns 11 rows"
   }
 }

@@ -6,13 +6,13 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-23T07:34:55.244Z"
+    "at": "2026-12-04T08:19:02.917Z"
   },
   "steps": {
     "open-editor": "expanded table a row 1 5 items level 2",
-    "arrow-down-first": "alpha a row 1 level 2 table 2 columns 3 rows",
-    "arrow-down-second": "alfa a row 1 level 2 table 2 columns 3 rows",
-    "arrow-down-third": "alto a row 1 level 2 table 2 columns 3 rows",
+    "arrow-down-first": "read only alpha a row 1 level 2 table 2 columns 3 rows",
+    "arrow-down-second": "read only alfa a row 1 level 2 table 2 columns 3 rows",
+    "arrow-down-third": "read only alto a row 1 level 2 table 2 columns 3 rows",
     "commit-row": "a al",
     "back-to-committed": "a alto"
   }
