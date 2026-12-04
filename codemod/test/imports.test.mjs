@@ -404,13 +404,21 @@ describe('moveNamedImport', () => {
     });
   }
 
-  it('refuses a default or namespace specifier', () => {
-    const { j, root } = parse('import H from \'old\';\n');
-    const [binding] = getImportedBindings(j, root, 'old');
+  for (const [label, source] of [
+    ['a default specifier', 'import H from \'old\';\n'],
+    ['a namespace specifier', 'import * as ns from \'old\';\n'],
+    ['a default specifier next to a named one', 'import H, { A } from \'old\';\n'],
+  ]) {
+    it(`refuses ${label}, and changes nothing`, () => {
+      const { j, root } = parse(source);
+      const [binding] = getImportedBindings(j, root, 'old').filter(({ form }) => form !== 'named');
 
-    assert.deepEqual(moveNamedImport(j, root, binding.declaration, binding.specifier, 'new'),
-      { moved: false, reason: 'not-named' });
-  });
+      assert.ok(binding, 'the import has a default or namespace binding');
+      assert.deepEqual(moveNamedImport(j, root, binding.declaration, binding.specifier, 'new'),
+        { moved: false, reason: 'not-named' });
+      assert.equal(print(root), source);
+    });
+  }
 });
 
 describe('renameBinding', () => {

@@ -67,11 +67,11 @@ describe('an import that merged into another declaration is cut out, and its nei
   });
 
   it('cuts the last line of a file that has no line break at its end', async() => {
-    const source = `export const g = Handsontable;\n${MAIN}\n${COMMON}`;
     const output = await run(`${MAIN}\nexport const g: RowObject[] = [];\n${COMMON}`);
 
     assert.equal(output, `${MERGED}\nexport const g: RowObject[] = [];`);
-    assert.ok(source.length > 0);
+    assert.equal(await run(`export const g = Handsontable;\n${MAIN}\n${COMMON}`),
+      `export const g = Handsontable;\n${MERGED}`);
   });
 
   it('moves a comment that stands above the removed import to the declaration that took its name', async() => {

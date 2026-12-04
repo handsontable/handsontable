@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { constants } from 'node:fs';
 import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -653,7 +654,7 @@ describe('bin', () => {
 
     assert.ok(source.startsWith('#!/usr/bin/env node\n'));
     assert.doesNotMatch(source, /process\.exit\(/);
-    await access(BIN);
+    await access(BIN, constants.X_OK);
   });
 
   it('runs as a process and forwards the exit code', () => {

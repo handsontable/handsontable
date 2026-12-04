@@ -50,6 +50,18 @@ const grid = (column, after = '') => `${IMPORT}${bare(column, after)}`;
  */
 const deleted = (result, name) => !new RegExp(`${name}\\s*[:=]`).test(result.output.replace(/\/\/ TODO.*$/gm, ''));
 
+/**
+ * Whether the output still holds the name of a JSX attribute, outside the comments of the tool. A shorthand attribute
+ * (`<HotColumn correctFormat />`) has no `:` or `=` after its name, which `deleted()` reads, so a test of a JSX attribute
+ * asks this instead.
+ *
+ * @param {{output: string}} result The run.
+ * @param {string} name The attribute name.
+ * @returns {boolean} `true` when the name still stands in the code.
+ */
+const keepsAttribute = (result, name) => new RegExp(`\\b${name}\\b`)
+  .test(result.output.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\/ TODO.*$/gm, ''));
+
 describe('a cells option or a meta hook of the same settings that may set a reader', () => {
   const COLUMN = '{ type: \'date\', correctFormat: true }';
   const settings = hook => `${IMPORT}new Handsontable(el, {\n  columns: [${COLUMN}],\n  ${hook},\n});\n`;
@@ -175,7 +187,9 @@ describe('a cells option or a meta hook of the same settings that may set a read
 
     assert.ok(keep.output.includes('correctFormat'));
     assert.equal(keep.entries.filter(entry => entry.severity === 'manual').length, 1);
-    assert.equal(deleted(drop, 'correctFormat'), true, drop.output);
+    // The helper must see an attribute that has no `:` or `=` after its name, or the drop check below proves nothing.
+    assert.equal(keepsAttribute(keep, 'correctFormat'), true, keep.output);
+    assert.equal(keepsAttribute(drop, 'correctFormat'), false, drop.output);
   });
 });
 
@@ -383,7 +397,7 @@ describe('a removal that nothing can read still deletes the option', () => {
 
   for (const [label, column] of PLAIN) {
     it(`deletes correctFormat in ${label}`, async() => {
-      const result = await run(grid(column.replace('type: wide ? \'date\' : \'time\'', 'type: \'date\'')), REMOVALS);
+      const result = await run(grid(column), REMOVALS);
 
       assert.ok(deleted(result, 'correctFormat'), result.output);
       assert.equal(result.entries.filter(entry => entry.severity === 'changed').length, 1);

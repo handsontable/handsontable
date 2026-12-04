@@ -17,19 +17,21 @@ function headingsOf(text) {
   let fence = null;
 
   text.split('\n').forEach((line, index) => {
-    const opening = /^\s*(`{3,}|~{3,})/.exec(line);
+    const marker = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
 
-    if (opening) {
-      if (fence === null) {
-        fence = opening[1][0];
-      } else if (opening[1][0] === fence) {
+    if (fence === null) {
+      // A backtick fence takes no backtick in its info string, so a line like ```a``` is inline code.
+      if (marker && !(marker[1][0] === '`' && marker[2].includes('`'))) {
+        fence = { character: marker[1][0], length: marker[1].length };
+
+        return;
+      }
+    } else {
+      // Only a bare fence of the same character, at least as long as the opening one, closes the block.
+      if (marker && marker[1][0] === fence.character && marker[1].length >= fence.length && marker[2].trim() === '') {
         fence = null;
       }
 
-      return;
-    }
-
-    if (fence !== null) {
       return;
     }
 
@@ -95,6 +97,30 @@ describe('the Markdown files of the package', () => {
     const text = ['# Title', '', '## Part', '', '```md', '## Part', '```', ''].join('\n');
 
     assert.deepEqual(repeatedHeadings(text), []);
+  });
+
+  it('keeps a block open at a fence with an info string, or a shorter fence, inside it', () => {
+    const text = [
+      '# Title', '', '## Part', '',
+      '````md', '```js', 'const a = 1;', '```', '## Part', '````',
+      '',
+      '```md', '```js', '## Part', '```',
+      '',
+      '~~~', '```', '## Part', '~~~',
+      '',
+    ].join('\n');
+
+    assert.deepEqual(headingsOf(text).map(heading => heading.title), ['Title', 'Part']);
+    assert.deepEqual(repeatedHeadings(text), []);
+  });
+
+  it('closes a block at a bare fence at least as long as the opening one, and reads the headings after it', () => {
+    const text = [
+      '# Title', '', '````', '```', '## Part', '`````', '', '## Part', '', '```js', 'x', '```  ', '## Part', '',
+    ].join('\n');
+
+    assert.deepEqual(headingsOf(text).map(heading => heading.line), [1, 8, 13]);
+    assert.equal(repeatedHeadings(text).length, 1);
   });
 
   it('finds a title that was spliced into the middle of a line', () => {

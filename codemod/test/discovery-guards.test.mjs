@@ -20,6 +20,9 @@ const CSS = 'a {\n  border-radius: var(--ht-wrapper-border-radius);\n}\n';
 const CSS_DONE = 'a {\n  border-radius: var(--ht-border-radius);\n}\n';
 const RANGE = { from: '17.1', to: '18.0' };
 const POSIX = process.platform !== 'win32';
+// A call of child_process that starts git by name, in any quote style: the file must isolate git from the user's own
+// configuration. A program found through a variable, or a command that only starts with the letters, is not matched.
+const SPAWNS_GIT = /(?:execFileSync|execSync|spawnSync|execFile|exec|spawn)\(\s*(['"`])git\b/;
 
 /**
  * Create a git repository with one commit under the temporary directory.
@@ -628,6 +631,32 @@ describe('the clean-tree guard does not depend on the user\'s git configuration'
     }
   });
 
+  it('is enforced: the check sees every way a file starts git', () => {
+    for (const code of [
+      'execFileSync(\'git\', [\'status\'])',
+      'execFileSync("git", ["status"])',
+      'execFileSync(\n  \'git\',\n  [\'status\'])',
+      'spawnSync(\'git\', [])',
+      'spawn("git", [])',
+      'execFile(\'git\', [], cb)',
+      'execSync(\'git status\')',
+      'execSync("git status", { cwd })',
+      'exec(\'git init\', cb)',
+      'exec(`git commit -m "a"`)',
+    ]) {
+      assert.match(code, SPAWNS_GIT, code);
+    }
+
+    for (const code of [
+      'execFileSync(process.execPath, [\'git\'])',
+      'execSync(\'gitk\')',
+      'spawnSync(\'node\', [])',
+      'const exec = promisify(execFile);',
+    ]) {
+      assert.doesNotMatch(code, SPAWNS_GIT, code);
+    }
+  });
+
   it('is enforced: a test file that spawns git imports the isolation helper', async() => {
     const files = [
       ...(await readdir(new URL('.', import.meta.url))).filter(name => name.endsWith('.mjs')).map(name => ['.', name]),
@@ -639,7 +668,7 @@ describe('the clean-tree guard does not depend on the user\'s git configuration'
     for (const [folder, name] of files) {
       const text = await readFile(new URL(`${folder}/${name}`, import.meta.url), 'utf8');
 
-      const spawnsGit = /(?:execFileSync|spawnSync|execFile|spawn)\(\s*'git'/.test(text);
+      const spawnsGit = SPAWNS_GIT.test(text);
 
       if (spawnsGit && !/git-env\.mjs|isolatedGitEnv/.test(text)) {
         missing.push(`${folder}/${name}`);

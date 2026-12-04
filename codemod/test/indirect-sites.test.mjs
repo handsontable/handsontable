@@ -176,12 +176,31 @@ describe('numeric-format-culture: a value the tool cannot read', () => {
     assert.ok(result.entries.every(entry => entry.severity === 'manual'));
   });
 
-  it('does not read a let, a var, or a parameter', async() => {
-    const result = await move('{ numericFormat: letFormat }',
-      'let letFormat = { style: \'percent\' };\n// culture is set elsewhere.');
+  it('follows a const that holds an object with no culture, and says nothing', async() => {
+    const result = await move('{ numericFormat: constFormat }',
+      'const constFormat = { style: \'percent\' };\n// culture is set elsewhere.');
 
-    assert.equal(result.entries.length, 1);
+    assert.equal(result.changed, false);
+    assert.deepEqual(result.entries, []);
   });
+
+  for (const [label, source] of [
+    ['a let', 'let format = { style: \'percent\' };\n// culture is set elsewhere.\n'
+      + 'new Handsontable(el, { columns: [{ numericFormat: format }] });\n'],
+    ['a var', 'var format = { style: \'percent\' };\n// culture is set elsewhere.\n'
+      + 'new Handsontable(el, { columns: [{ numericFormat: format }] });\n'],
+    ['a parameter', 'function make(format) {\n'
+      + '  return new Handsontable(el, { columns: [{ numericFormat: format }] });\n}\n// culture is set elsewhere.\n'],
+    ['a parameter with a default', 'function make(format = { style: \'percent\' }) {\n'
+      + '  return new Handsontable(el, { columns: [{ numericFormat: format }] });\n}\n// culture is set elsewhere.\n'],
+  ]) {
+    it(`does not read the value of ${label}, so it reports where a const would stay silent`, async() => {
+      const result = await run('18.0.0', 'grid.js', `${IMPORT}${source}`, [CULTURE]);
+
+      assert.equal(result.changed, false);
+      assert.deepEqual(result.entries.map(entry => entry.severity), ['manual']);
+    });
+  }
 
   it('reports the pair in an object that no option rule recognizes, in a Handsontable file only', async() => {
     const hot = await run('18.0.0', 'a.js',
