@@ -66,9 +66,12 @@ grid lives in the container's document while the host grid lives in its own. A n
 host's `rootDocument` keeps that document's realm after it is appended, and `isHTMLElement()` (which tests
 against the node's current `ownerDocument`) rejects it, so Walkontable's `parentCell()` found no cell
 under a press: a pointer press on an item highlighted and ran nothing, while the keyboard worked.
-`menuItemRenderer.ts` therefore builds its nodes with `TD.ownerDocument` and imports the icons
-`createIcon(mainTableHot, …)` returns into that document (`toMenuDocument()`). The icons still come from
-the main grid, because the theme's icon mapping lives on its theme manager. A custom item `renderer`
+`menuItemRenderer.ts` therefore builds its nodes with `TD.ownerDocument`, and asks
+`createIcon(mainTableHot, name, { document: TD.ownerDocument })` for its icons. The icons still come from
+the main grid, because the theme's icon mapping lives on its theme manager, but the `document` option makes
+the manager create the element in the menu's document. Never build the icon in the host's document and
+`importNode()` it: an `icons` renderer that fills its element later (a React root, a custom element) fills
+the original, and the menu shows an empty copy. A custom item `renderer`
 that returns a node built by the host's document has the same problem, and the menu cannot fix it.
 The Filters UI parts (`plugins/filters/ui/`) still build their nodes with the host's `rootDocument`; their
 condition lists are `Menu` grids and go through this renderer. Pinned by

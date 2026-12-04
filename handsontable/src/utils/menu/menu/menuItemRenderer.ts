@@ -56,18 +56,6 @@ const SEPARATOR_DROPPED_ATTRIBUTES = [
 ];
 
 /**
- * Returns the node as a node of the given document. A node built by another document keeps that
- * document's realm after it is appended, so the realm checks in the menu grid would not see it.
- *
- * @param {Document} doc The document the menu cell belongs to.
- * @param {HTMLElement} node The node to place in the menu cell.
- * @returns {HTMLElement}
- */
-function toMenuDocument(doc: Document, node: HTMLElement): HTMLElement {
-  return node.ownerDocument === doc ? node : doc.importNode(node, true);
-}
-
-/**
  * Creates the menu renderer function.
  *
  * @private
@@ -181,9 +169,7 @@ export function createMenuItemRenderer(mainTableHot: HotInstance) {
 
         checkMark.className = isMixed ? 'htMixed' : 'selected';
         checkMark.textContent = isMixed ? MIXED_MARK : CHECK_MARK;
-        const checkIcon = createIcon(mainTableHot, isMixed ? 'collapseOff' : 'check');
-
-        checkMark.appendChild(toMenuDocument(menuDocument, checkIcon));
+        checkMark.appendChild(createIcon(mainTableHot, isMixed ? 'collapseOff' : 'check', { document: menuDocument }));
 
         wrapper.insertBefore(checkMark, wrapper.firstChild);
       }
@@ -197,10 +183,11 @@ export function createMenuItemRenderer(mainTableHot: HotInstance) {
 
     } else if (isItemSubMenu(item)) {
       addClass(TD, 'htSubmenu');
-      wrapper.appendChild(toMenuDocument(
-        menuDocument,
-        createIcon(mainTableHot, 'arrowRight', { flipInRtl: true, className: 'htSubmenuIcon' }),
-      ));
+      wrapper.appendChild(createIcon(mainTableHot, 'arrowRight', {
+        flipInRtl: true,
+        className: 'htSubmenuIcon',
+        document: menuDocument,
+      }));
     }
   };
 }
