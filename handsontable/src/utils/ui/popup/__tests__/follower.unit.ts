@@ -268,6 +268,20 @@ describe('createPopupFollower', () => {
       expect(onScroll).toHaveBeenCalledTimes(1);
     });
 
+    it('skips a scroll inside a grid built in another frame, whose nodes come from another realm', () => {
+      const onScroll = jest.fn();
+      const inner = frameGrid.rootDocument.createElement('div');
+
+      frameGrid.rootElement!.appendChild(inner);
+      createPopupFollower({
+        hot: frameGrid, eventManager, frames: 'own', scrollInsideGrid: 'skip', onScroll,
+      }).start();
+      scroll(inner);
+
+      expect(inner).not.toBeInstanceOf(Node);
+      expect(onScroll).not.toHaveBeenCalled();
+    });
+
     it('listens on the document of every parent frame too with `ancestors`', () => {
       const onScroll = jest.fn();
 
