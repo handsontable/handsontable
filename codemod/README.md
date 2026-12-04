@@ -105,9 +105,11 @@ older version stops with exit code 2 and a message that names the earlier migrat
 `migration-from-16.2-to-17.0`. Follow those guides first. To run the covered migrations anyway, pass
 `--allow-uncovered`: the report then starts with the guides of the steps the tool does not cover.
 
-`--to` above the newest migration the tool knows (`--to 21`, `--to 19.2`) is not an error. The tool migrates up to
-the newest one, prints "No migration for 21 is known. Migrated up to 19.0.0.", and puts the same line at the top of
-the report. The `handsontable` ranges in `package.json` go to that newest known version, never beyond it. When the
+`--to` above the newest migration the tool knows (`--to 21`, `--to 19.2`) is not an error when a migration is left to
+run. The tool migrates up to the newest one, prints "No migration for 21 is known. Migrated up to 19.0.0.", and puts the
+same line at the top of the report, with exit code 0. When none is left (`--from 19.0 --to 19.1`, a project that is on the
+newest migration already), the run is a "Nothing to migrate" refusal with exit code 2, as it is for any `--to` that no
+migration lies below. A job that passes a `--to` it never reaches gets 0 from an older project and 2 from a current one. The `handsontable` ranges in `package.json` go to that newest known version, never beyond it. When the
 line `--to` names holds only a draft migration and you did not pass `--include-draft`, the line says so instead
 ("20 is a draft migration (20.0.0) and was skipped. The run stops at 19.0.0."). A draft with no rules (the
 next release, 20.0) changes and reports nothing, so a run never ends at it: with `--include-draft` and no `--to` the run
@@ -492,6 +494,10 @@ methods, a hook set to `null`, the frozen column drag and the unfreeze hooks, `u
 inserts or changes a license key), and the other changes that have a pattern in your code. The changes of the guide
 that no pattern shows are counted by `--list` and listed in the `--json` document (`notAutomated`), with the reason each one has no rule.
 
+A rule that only reports still leaves its `TODO(handsontable-codemod <rule id>)` comment in a script or a stylesheet (see
+"After the run"), so a run adds comment lines to those files and changes no line of code for such a rule. The `sr-SP` rules
+are an example. With `--no-todo` no file changes for a rule that only reports.
+
 ### Browser targets
 
 Handsontable 19.0 raised the minimum browsers to Chrome 130, Edge 130, Firefox 132, Safari 18.2, and iOS Safari 18.2. The
@@ -791,6 +797,10 @@ the tool reads the version from `package.json`, which the run raised, and answer
   keeps its layout. When only white space and block comments precede the element on its line (`/* fx */ { ... },`),
   the marker goes on a line above that line and the comment stays with the element. When the element is also
   rewritten, is wrapped in parentheses, or spans several lines, the printer reprints it as described above.
+- A statement the printer prints again can change in small ways that do not change its meaning: it gets a `;` when the
+  file wrote none (the changed `import` and the statements that stand next to an added call), a directive such as
+  `'use client'` gets a `;` too, and a multi-line `import` that gets a name is joined into one line. The tool does not
+  change the printer for these, so run your formatter afterwards.
 - A tab-indented file keeps its tabs: a statement the printer prints again, next to a removed call or a changed
   object, is indented with tabs, and so is every added line. The width of a space indent comes from the file.
 - A string or template literal that a rule did not edit keeps its bytes, even when the printer reprints the object

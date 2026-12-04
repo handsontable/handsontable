@@ -52,7 +52,7 @@
       "guide": "update-code-that-reacts-to-a-column-header-click",
       "example": {
         "before": "const hot = new Handsontable(container, {\n  afterColumnMove(movedColumns, finalIndex, dropIndex, movePossible, orderChanged) {\n    // ran on a plain header click too\n    trackHeaderInteraction();\n  },\n});",
-        "after": "const hot = new Handsontable(container, {\n  afterColumnSort(currentSortConfig, destinationSortConfigs) {\n    trackHeaderInteraction();\n  },\n});"
+        "after": "const hot = new Handsontable(container, {\n  afterColumnSort(currentSortConfig, destinationSortConfigs) {\n    trackHeaderInteraction();\n  },\n});\n\n// Keep beforeColumnMove and afterColumnMove for an actual column move."
       },
       "match": { "hook": ["beforeColumnMove", "afterColumnMove"] },
       "message": "Move header-click logic from this hook to afterColumnSort or afterOnCellMouseUp, if the hook detects a header click. In 18.1 beforeColumnMove and afterColumnMove run only when the pointer drags a column, and no longer on a plain header click. A hook that reacts to column moves only needs no change."

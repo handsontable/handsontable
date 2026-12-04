@@ -211,6 +211,13 @@ How versions are chosen:
 
 ### Fixed
 
+- The examples of `19.0.0/dropdown-strict-false`, `18.1.0/column-move-hooks`, `18.0.0/theme-token-wrapper-border-width`,
+  and `18.0.0/theme-token-wrapper-border-color` carry the caveat that the guide gives next to the code: keep the dropdown
+  column and leave `allowInvalid` at `true`, keep `beforeColumnMove` and `afterColumnMove` for an actual column move, and
+  draw the border with a `box-shadow` on the root wrapper.
+- The README states that `--to` above the newest migration exits 0 from an older project and 2 ("Nothing to migrate")
+  from a project on the newest migration, that a rule that only reports still adds its comment line (`--no-todo` adds
+  none), and that a reprinted statement can gain a `;` or have a multi-line import joined.
 - `19.0.0/sizes-physical-index` no longer reports `colWidths: undefined` (or `rowHeights: undefined`) as a size variable
   the tool could not follow. `undefined` means no size, the same as leaving the key out.
 - `19.0.0/col-widths-null` reports `colWidths` set from a name: a `const` that holds `null`, or a conditional or `?? null`
@@ -220,7 +227,6 @@ How versions are chosen:
 - `19.0.0/col-widths-null` reports a column `width: null` (an object of `columns`, `<HotColumn>`, `<hot-column>`), which
   the guide lists with `colWidths: null`: the column falls back to `colWidths`. The `width: null` of the grid is another
   change and is not reported. The rule is the same one, so `--list` counts do not change.
-
 - `19.0.0/loading-without-dialog` no longer drops a comment. A registration with a comment between the call and its
   semicolon, or after it on its line, is reported and left as it was, as a trailing line comment already was; a comment
   above it moves above the two new lines, and one inside the parentheses stays with the argument.
@@ -236,12 +242,10 @@ How versions are chosen:
   `registerAllModules` that is not Handsontable's, are still reported.
 - `19.0.0/loading-without-dialog` does not add a second `registerPlugin(Dialog)` in a block that sits inside a block
   that registers `Dialog`, up to the function that holds them.
-
 - The tool no longer starts a `git` from an absolute `PATH` entry inside the project or inside a `node_modules`
   directory. `npm exec`, `pnpm exec`, and `npx` put `<project>/node_modules/.bin` first on `PATH` as an absolute entry,
   and a program a dependency planted there ran before. The entries of the directory you run the tool in, a link to one,
   and every `node_modules` directory are skipped, as empty and relative entries were. The README states the exact rule.
-
 - `19.0.0/loading-without-dialog` reports and does not rewrite when it is not sure: a `registerPlugin` that the file
   imports from another module, declares, or takes as a parameter is reported and not edited, an optional call
   (`registerPlugin?.(Loading)`) keeps its `?.` and is reported, and a parameter or local named like the name the new

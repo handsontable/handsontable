@@ -52,7 +52,7 @@
       "guide": "update-theme-wrapper-border-variables",
       "example": {
         "before": "registerTheme('my-theme', {\n  tokens: {\n    wrapperBorderRadius: '8px',\n    wrapperBorderWidth: '1px',\n    wrapperBorderColor: ['colors.palette.200', 'colors.palette.700']\n  }\n});",
-        "after": "registerTheme('my-theme', {\n  tokens: {\n    borderRadius: '8px'\n  }\n});"
+        "after": "registerTheme('my-theme', {\n  tokens: {\n    borderRadius: '8px'\n  }\n});\n\n// To keep a visible border, draw it with a box-shadow on the root wrapper:\n// .ht-theme-my-theme.ht-root-wrapper { box-shadow: 0 0 0 1px #a0aec0; }"
       },
       "from": "wrapperBorderWidth",
       "removed": true,
@@ -65,7 +65,7 @@
       "guide": "update-theme-wrapper-border-variables",
       "example": {
         "before": "registerTheme('my-theme', {\n  tokens: {\n    wrapperBorderRadius: '8px',\n    wrapperBorderWidth: '1px',\n    wrapperBorderColor: ['colors.palette.200', 'colors.palette.700']\n  }\n});",
-        "after": "registerTheme('my-theme', {\n  tokens: {\n    borderRadius: '8px'\n  }\n});"
+        "after": "registerTheme('my-theme', {\n  tokens: {\n    borderRadius: '8px'\n  }\n});\n\n// To keep a visible border, draw it with a box-shadow on the root wrapper:\n// .ht-theme-my-theme.ht-root-wrapper { box-shadow: 0 0 0 1px #a0aec0; }"
       },
       "from": "wrapperBorderColor",
       "removed": true,

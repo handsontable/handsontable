@@ -377,7 +377,7 @@
       "guide": "a-dropdown-column-with-strict-false-validates-strictly",
       "example": {
         "before": "columns: [{\n  type: 'dropdown',\n  source: ['Open', 'In progress', 'Closed'],\n  strict: false\n}]",
-        "after": "columns: [{\n  type: 'autocomplete',\n  source: ['Open', 'In progress', 'Closed'],\n  strict: false\n}]"
+        "after": "columns: [{\n  type: 'autocomplete',\n  source: ['Open', 'In progress', 'Closed'],\n  strict: false\n}]\n\n// Or keep type: 'dropdown' and leave allowInvalid at its default of true: the value is stored and the cell is marked invalid."
       },
       "match": {
         "allOf": [

@@ -325,6 +325,20 @@ describe('the examples of the shipped rules', () => {
     }
   });
 
+  it('carry the caveat of the guide that belongs to the decision they show', async() => {
+    const rules = new Map((await allRules()).map(rule => [rule.id, rule]));
+    const caveats = {
+      '19.0.0/dropdown-strict-false': /keep type: 'dropdown' and leave allowInvalid at its default of true/,
+      '18.1.0/column-move-hooks': /Keep beforeColumnMove and afterColumnMove for an actual column move/,
+      '18.0.0/theme-token-wrapper-border-width': /\.ht-root-wrapper \{ box-shadow: 0 0 0 1px #a0aec0; \}/,
+      '18.0.0/theme-token-wrapper-border-color': /\.ht-root-wrapper \{ box-shadow: 0 0 0 1px #a0aec0; \}/,
+    };
+
+    for (const [id, caveat] of Object.entries(caveats)) {
+      assert.match(rules.get(id).example.after, caveat, id);
+    }
+  });
+
   it('are not on a rule that never inserts code', async() => {
     const rules = await allRules();
 
