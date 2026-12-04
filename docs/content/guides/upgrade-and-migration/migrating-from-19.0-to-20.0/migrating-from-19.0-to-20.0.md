@@ -29,56 +29,11 @@ These changes apply only if you use the feature, option, or API the change names
 
 | Change | Affects | Do |
 | --- | --- | --- |
-| [The multi-select search field has an `id` per grid](#the-multi-select-editors-search-field-has-an-id-per-grid) | CSS, code, or tests that select the `multiselect` editor's search field by its `id` | Select the field by its `.ht-multi-select-editor-search-input` class, in a selector more specific than the Handsontable stylesheet's |
 | [List editors use an `<input>`](#the-list-editors-edit-in-a-single-line-input) | CSS, code, or tests that treat the `autocomplete`, `dropdown`, or `handsontable` editor field as a `<textarea>`; values with line breaks | Target `.handsontableInput`; keep values on one line |
+| [The multi-select search field has an `id` per grid](#the-multi-select-editors-search-field-has-an-id-per-grid) | CSS, code, or tests that select the `multiselect` editor's search field by its `id` | Select the field by its `.ht-multi-select-editor-search-input` class, in a selector more specific than the Handsontable stylesheet's |
 | [<kbd>**←**</kbd> <kbd>**→**</kbd> move across `handsontable` list columns](#left-and-right-arrow-keys-move-across-the-columns-of-the-handsontable-editor-list) | `handsontable` editors with a multi-column list | Press <kbd>**↑**</kbd> to clear the highlight, or set `ariaTags: false` in `handsontable` |
 
-### 1. The multi-select editor's search field has an `id` per grid
-
-In 19.0, the search field of the `multiselect` editor had the same `id`, `ht-multi-select-editor-search-input`, in
-every grid. A page with two grids that use the editor had two elements with one `id`, which HTML does not allow, and
-`document.getElementById()` found only the first. In 20.0, the `id` starts with the grid's own id (`hot.guid`), for
-example `ht_1a2b3c4d5e6f7a8b-ht-multi-select-editor-search-input`, so it is unique on the page. The field keeps its
-`ht-multi-select-editor-search-input` class.
-
-**Affects:** Stylesheets, scripts, and tests that find the `multiselect` editor's search field with
-`#ht-multi-select-editor-search-input` or `getElementById('ht-multi-select-editor-search-input')`. Such a selector
-now matches nothing.
-
-**Do:** Select the field by its class. The `id` selector outranked every rule in the Handsontable stylesheet, and the
-class alone does not: the stylesheet styles the field with
-`.handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input`, and again for `:hover` and
-`:focus`, so a `color` or `border-color` rule on the class alone changes nothing. Put `.handsontable`, the class of the
-grid's root element, in front of that selector, and repeat it for each state you style. In a script, query the grid's
-root element, so a page with more than one grid finds the right field.
-
-Before:
-
-```css
-#ht-multi-select-editor-search-input {
-  color: #1a42e8;
-}
-```
-
-```js
-const searchField = document.getElementById('ht-multi-select-editor-search-input');
-```
-
-After:
-
-```css
-.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input,
-.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input:hover,
-.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input:focus {
-  color: #1a42e8;
-}
-```
-
-```js
-const searchField = hot.rootElement.querySelector('.ht-multi-select-editor-search-input');
-```
-
-### 2. The list editors edit in a single-line input
+### 1. The list editors edit in a single-line input
 
 The [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md),
 [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md), and
@@ -132,6 +87,51 @@ After:
 
 :::
 
+### 2. The multi-select editor's search field has an `id` per grid
+
+In 19.0, the search field of the `multiselect` editor had the same `id`, `ht-multi-select-editor-search-input`, in
+every grid. A page with two grids that use the editor had two elements with one `id`, which HTML does not allow, and
+`document.getElementById()` found only the first. In 20.0, the `id` starts with the grid's own id (`hot.guid`), for
+example `ht_1a2b3c4d5e6f7a8b-ht-multi-select-editor-search-input`, so it is unique on the page. The field keeps its
+`ht-multi-select-editor-search-input` class.
+
+**Affects:** Stylesheets, scripts, and tests that find the `multiselect` editor's search field with
+`#ht-multi-select-editor-search-input` or `getElementById('ht-multi-select-editor-search-input')`. Such a selector
+now matches nothing.
+
+**Do:** Select the field by its class. The `id` selector outranked every rule in the Handsontable stylesheet, and the
+class alone does not: the stylesheet styles the field with
+`.handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input`, and again for `:hover` and
+`:focus`, so a `color` or `border-color` rule on the class alone changes nothing. Put `.handsontable`, the class of the
+grid's root element, in front of that selector, and repeat it for each state you style. In a script, query the grid's
+root element, so a page with more than one grid finds the right field.
+
+Before:
+
+```css
+#ht-multi-select-editor-search-input {
+  color: #1a42e8;
+}
+```
+
+```js
+const searchField = document.getElementById('ht-multi-select-editor-search-input');
+```
+
+After:
+
+```css
+.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input,
+.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input:hover,
+.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input:focus {
+  color: #1a42e8;
+}
+```
+
+```js
+const searchField = hot.rootElement.querySelector('.ht-multi-select-editor-search-input');
+```
+
 ### 3. Left and right arrow keys move across the columns of the `handsontable` editor list
 
 In the [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell editor,
@@ -182,12 +182,14 @@ columns: [{
 
 ## TypeScript-only changes
 
-These changes affect type checking only. Your app runs the same.
+These changes affect type checking only. Your app runs the same. The table also links the type change that comes with
+a change in another group.
 
 | Change | Affects | Do |
 | --- | --- | --- |
 | [A validator function gets `this: CellProperties`](#a-validator-function-gets-this-typed-as-cellproperties) | TypeScript code that declares another `this` on a validator, or calls a validator it reads back from the settings | Accept `CellProperties` as `this`; call the validator with the cell properties |
 | [A `cells` or `source` function gets `this: CellProperties`](#a-cells-or-source-function-gets-this-typed-as-cellproperties) | TypeScript code that declares another `this` on a `cells` or `source` function, calls one it reads back from the settings, or relied on `this` being `any` there | Accept `CellProperties` as `this`; call the function with the cell properties; fix the code the stricter `this` now checks |
+| [List editors' `TEXTAREA` is an `HTMLInputElement`](#the-list-editors-edit-in-a-single-line-input) | TypeScript subclasses of `AutocompleteEditor`, `DropdownEditor`, or `HandsontableEditor` that type or assign `TEXTAREA` as an `HTMLTextAreaElement` | Type it as `HTMLInputElement` |
 
 ### 1. A validator function gets `this` typed as `CellProperties`
 
