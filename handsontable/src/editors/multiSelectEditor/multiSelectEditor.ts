@@ -15,8 +15,12 @@ import { isPrintableChar } from '../../helpers/unicode';
 import { localeLowerCase } from '../../helpers/string';
 import { A11Y_LABEL, A11Y_GROUP } from '../../helpers/a11y';
 import { EDITOR_EDIT_GROUP } from '../../shortcuts/contexts/constants';
+import { announce, cancelAnnouncement, type AnnouncementHandle } from '../../utils/a11yAnnouncer';
 import {
+  EDITOR_CHOICE_AVAILABLE,
+  EDITOR_CHOICES_AVAILABLE,
   EDITOR_MULTISELECT_LIST_LABEL,
+  EDITOR_MULTISELECT_NO_RESULTS,
   EDITOR_MULTISELECT_SEARCH_LABEL,
   EDITOR_MULTISELECT_SEARCH_PLACEHOLDER,
 } from '../../i18n/constants';
@@ -59,6 +63,12 @@ export class MultiSelectEditor extends BaseEditor {
    * The outer wrapper element that positions the dropdown relative to the edited cell.
    */
   #editorContainer: HTMLDivElement | null = null;
+  /**
+   * The last search announcement, kept so `close()` can cancel its write while it is still pending: the
+   * announcer writes 100 ms after the call, and an editor closed meanwhile would be described after it
+   * was gone.
+   */
+  #searchAnnouncement: AnnouncementHandle | null = null;
   /**
    * `true` when the editor wrapper opened the dropdown toward the inline start of the edited cell.
    *
@@ -141,9 +151,13 @@ export class MultiSelectEditor extends BaseEditor {
     value: unknown,
     cellProperties: CellProperties
   ): void {
+    // Prepared again while open (a rejected value reselects its cell, or the cell moved while the validator
+    // ran): the picks the user made stay, like the text the other editors hold.
+    const heldValues = this.isOpened() ? this.#selectedItems.getItemsArray() : null;
+
     super.prepare(row, col, prop, td, value, cellProperties);
 
-    const parsedValue = parseStringifiedValue(value);
+    const parsedValue = heldValues ?? parseStringifiedValue(value);
     const valuesArray: unknown[] = Array.isArray(parsedValue) ? parsedValue : [parsedValue];
     const valuesIntersection = getValuesIntersection(valuesArray, this.#getSource());
 
@@ -250,6 +264,8 @@ export class MultiSelectEditor extends BaseEditor {
     const hadFocus = this.#editorContainer!.contains(getDeepActiveElement(this.hot.rootDocument));
 
     this._opened = false;
+    cancelAnnouncement(this.#searchAnnouncement);
+    this.#searchAnnouncement = null;
     this.#hideEditableElement();
     this.#unregisterShortcuts();
     this.dropdownController!.getInputController()!.unlisten();
@@ -351,6 +367,22 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
+   * Returns the search input, which is marked invalid while the validator rejects the value. Without the
+   * search input the focus sits on one option's checkbox, while the rejection is about the whole set of picks,
+   * so nothing is marked and the rejection is only announced.
+   *
+   * @returns {HTMLElement|null}
+   */
+  getInvalidStateElement(): HTMLElement | null {
+    // Before the first `prepare()` there is no edited cell, so there is no field to mark either.
+    if (this.cellProperties === undefined || this.#getEditorSetting('searchInput') === false) {
+      return null;
+    }
+
+    return this.getInputElement();
+  }
+
+  /**
    * Returns the underlying search input element from the dropdown's input controller.
    */
   getInputElement(): HTMLInputElement {
@@ -371,9 +403,9 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Writes the dropdown's accessible name and the search input's name and placeholder in the grid's
-   * current language. The elements are built once and reused, so a `language` changed with
-   * `updateSettings()` reaches them here, on the next `prepare()`.
+   * Writes the dropdown's accessible name, the search input's name and placeholder, and the text shown
+   * when a search matches nothing, in the grid's current language. The elements are built once and
+   * reused, so a `language` changed with `updateSettings()` reaches them here, on the next `prepare()`.
    */
   #refreshTexts(): void {
     setAttribute(this.dropdownContainerElement!, [
@@ -383,6 +415,7 @@ export class MultiSelectEditor extends BaseEditor {
       label: String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_SEARCH_LABEL)),
       placeholder: String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_SEARCH_PLACEHOLDER)),
     });
+    this.dropdownController!.setNoResultsText(String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_NO_RESULTS)));
   }
 
   /**
@@ -485,6 +518,8 @@ export class MultiSelectEditor extends BaseEditor {
 
   /**
    * Filters the source entries by the given query string and re-renders the dropdown with matching items.
+   * Both callers answer a keystroke typed into the search, so the result is announced (see
+   * `#announceFilteredList()`), and a query that matches nothing shows the "no results" text.
    */
   #filterEntries(
     query: string,
@@ -507,12 +542,84 @@ export class MultiSelectEditor extends BaseEditor {
       return localeLowerCase(String(value), locale).includes(localeLowerCase(query, locale));
     });
 
+    const previousItemTexts = this.dropdownController!.getItemTexts();
+    const showedNoResults = this.dropdownController!.isNoResultsVisible();
+
     this.dropdownController!.fillDropdown(filteredItems, this.#selectedItems.getItemsArray());
-    // Height-only: `updateDimensions(..., true)` keeps the vertical flip sticky.
-    // Pass `false` so the horizontal side chosen on open/scroll cannot jump as
-    // the filtered list narrows or widens (develop only called `updateDimensions`).
-    this.dropdownController!.updateDimensions(this.#getAvailableSpace(), true);
-    this.refreshDimensions(false);
+
+    const itemTexts = this.dropdownController!.getItemTexts();
+    const showsNoResults = itemTexts.length === 0 && query !== '';
+
+    this.dropdownController!.setNoResultsVisibility(showsNoResults);
+
+    // The sides chosen on open or scroll stay as the filtered list narrows or widens, so the list does
+    // not jump while the user types. The "no results" text is the exception: it can make the container
+    // taller (an empty source opens with the search field alone) and wider than the list it replaces,
+    // so both flips are decided again when it appears, or the text runs past the viewport.
+    const noResultsAppeared = showsNoResults && !showedNoResults;
+
+    this.dropdownController!.updateDimensions(this.#getAvailableSpace(), !noResultsAppeared);
+    const wasOpened = this.isOpened();
+
+    this.refreshDimensions(noResultsAppeared);
+
+    // A cell that is no longer rendered closes the editor above, and its result describes a closed list.
+    // The character that opens the editor is filtered before the editor counts as open, so only a close
+    // made here silences the announcement.
+    if (wasOpened && !this.isOpened()) {
+      return;
+    }
+
+    this.#announceFilteredList(previousItemTexts, itemTexts, showedNoResults, showsNoResults);
+  }
+
+  /**
+   * Announces, through the polite live region, how many options the filtered list shows and the first
+   * of them, or that the search matched nothing. The focus stays in the search input while the list
+   * narrows, so without this a screen reader user would not learn what is left.
+   *
+   * Silent with `ariaTags: false`, and when the keystroke left what the user sees as it was: the same
+   * options in the same order, or the "no results" text still shown. A keystroke announces at most once
+   * (the search input can report one keystroke more than once, and the repeat finds the list unchanged),
+   * and the announcer replaces a message still pending from a faster keystroke, so a burst of typing
+   * reads as its last result.
+   *
+   * @param {string[]} previousItemTexts The texts of the options the list showed before.
+   * @param {string[]} itemTexts The texts of the options the list shows now.
+   * @param {boolean} showedNoResults Whether the "no results" text was shown before.
+   * @param {boolean} showsNoResults Whether the "no results" text is shown now.
+   */
+  #announceFilteredList(
+    previousItemTexts: string[],
+    itemTexts: string[],
+    showedNoResults: boolean,
+    showsNoResults: boolean,
+  ): void {
+    if (!this.hot.getSettings().ariaTags) {
+      return;
+    }
+
+    if (showsNoResults) {
+      if (!showedNoResults) {
+        this.#searchAnnouncement = announce(
+          String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_NO_RESULTS) ?? ''), 'polite');
+      }
+
+      return;
+    }
+
+    if (itemTexts.length === 0 ||
+        (previousItemTexts.length === itemTexts.length &&
+          itemTexts.every((text, index) => text === previousItemTexts[index]))) {
+      return;
+    }
+
+    const phrase = itemTexts.length === 1 ? EDITOR_CHOICE_AVAILABLE : EDITOR_CHOICES_AVAILABLE;
+
+    this.#searchAnnouncement = announce(String(this.hot.getTranslatedPhrase(phrase, {
+      count: itemTexts.length,
+      first: itemTexts[0],
+    }) ?? ''), 'polite');
   }
 
   /**

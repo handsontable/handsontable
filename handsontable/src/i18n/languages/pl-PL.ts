@@ -257,9 +257,11 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: 'Dostępna opcja: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: 'Liczba dostępnych opcji: [count]. Pierwsza: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Nieprawidłowa wartość. Popraw ją lub naciśnij Escape, aby anulować.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Wybierz opcje',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Szukaj opcji',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Szukaj...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nie znaleziono wyników',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentarz do [column], [row]',
 };
 

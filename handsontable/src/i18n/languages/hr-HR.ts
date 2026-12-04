@@ -261,9 +261,11 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: 'Dostupan izbor: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: 'Broj dostupnih izbora: [count]. Prvi: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Nevažeća vrijednost. Ispravite je ili pritisnite Escape za otkazivanje.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Odaberi opcije',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Pretraži opcije',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Pretraži...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nema pronađenih rezultata',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentar za [column], [row]',
 };
 

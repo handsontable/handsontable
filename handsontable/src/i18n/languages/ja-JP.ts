@@ -250,9 +250,11 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column]、[row]',
   [C.EDITOR_CHOICE_AVAILABLE]: '候補が [count] 件あります: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '候補が [count] 件あります。最初: [first]',
+  [C.EDITOR_VALUE_REJECTED]: '無効な値です。修正するか、キャンセルするには Esc キーを押します。',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'オプションを選択',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'オプションを検索',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '検索...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: '結果が見つかりません',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]、[row] のコメント',
 };
 

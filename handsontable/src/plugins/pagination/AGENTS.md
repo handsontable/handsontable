@@ -318,7 +318,7 @@ The page and page size describe a view too. After a view change to a view that h
 
 `#computeAndApplyState()` runs on load, on every index cache update (a filter, a hidden row), on every render
 with `pageSize: 'auto'` (so on every edit), on a language change and on every `updatePlugin()` (any
-`updateSettings()` that carries `pagination`). It used to announce "Page X of Y" (assertive) every time, so a screen reader
+`updateSettings()` that carries `pagination`). It used to announce "Page X of Y" every time, so a screen reader
 heard the page after actions that did not change it, and the announcer's 100 ms debounce let that message
 replace the one the grid had just announced. Now `#recordPageState()` compares the page and the page count
 (numbers, not the translated label, so a language change stays silent) with the pair stored in
@@ -341,8 +341,8 @@ replace the one the grid had just announced. Now `#recordPageState()` compares t
   when its response lands, still once. A view change
   drops the total (`_resetDataProviderTotal()`), so the states before the new view's response are skipped too,
   and the response is compared with the pair the previous view left: one announcement when the page or the count
-  differs, none when they match. The sheets bar announces the switch in the same assertive region, so whichever
-  of the two is written last is the one read.
+  differs, none when they match. The sheets bar announces the switch in the same polite region, so when both
+  land within the announcer's 100 ms, the one written last is read.
 - **With `pageSize: 'auto'`, a count taken before the first render is not recorded either.** An index cache
   update at init (an initial `columnSorting` config) recomputes against a viewport nobody measured, and the
   first render counts the pages again; recorded, the first count made the load announce on `horizon`. The test
@@ -363,7 +363,30 @@ replace the one the grid had just announced. Now `#recordPageState()` compares t
   earlier enable cannot close a later window. The cost: a recount that lands more than 100 ms after the first state
   with nobody acting (a slow AutoRowSize pass on a large grid) still announces once.
 
-Pinned by `tests/e2e/pagination-announcements.spec.ts` and the announcement cases in `__tests__/ui.unit.js`.
+**The page goes to the polite live region** (`announce(…, 'polite')` in the UI's `a11yAnnouncer` closure): it is a
+status message, and an assertive one cut off whatever the screen reader was saying. The polite region is shared
+with every other status message, and a later write inside the announcer's 100 ms replaces the earlier one. So when
+the page message and another status message land in one window, only the later one is read. The known cases (in
+the first two the page message is the one lost):
+
+- A DataProvider response that ends a loading state EmptyDataState announced. This plugin's
+  `afterDataProviderFetch` listener runs first (`orderIndex` -1) and announces the page; EmptyDataState's runs
+  after it and writes "Data loaded".
+- With `pageSize: 'auto'`, a keyboard row resize (`utils/manualResize/resizeGesture.ts`, the new size), a sort
+  made by the user (ColumnSorting's sort order) or a column group collapse that rewraps rows
+  (CollapsibleColumns). Each renders first, `#onAfterViewRender` recounts and announces the page, and the
+  feature then announces its own result. Only a change of row heights that moves the page count makes the
+  page message at all, so the sort and the collapse cases are rare.
+- A page turn written within 100 ms after core's selection announcer (`core/selectionAnnouncer/`) wrote a
+  selection: here the page message comes second and replaces the selection message. It needs a pager the user
+  reaches without moving the selection (another grid's, or one in a `uiContainer`), so it is rare.
+
+That is accepted (one message per window, and the pager's label and the selected cells still show what was not
+read). Do not move the page back to the assertive region to keep both.
+
+Pinned by `tests/e2e/pagination-announcements.spec.ts` (every case also asserts the assertive region stays empty),
+`__tests__/announcePoliteness.unit.js` (the politeness the plugin passes to `announce()`) and the announcement
+cases in `__tests__/ui.unit.js`.
 
 ## Where to look next
 

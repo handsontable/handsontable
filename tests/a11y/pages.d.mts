@@ -4,6 +4,7 @@ export type A11yState =
   | 'context-menu-submenu'
   | 'dropdown-menu'
   | 'editor'
+  | 'editor-no-match'
   | 'comment'
   | 'data-provider'
   | 'selection'

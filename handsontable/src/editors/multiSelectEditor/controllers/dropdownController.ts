@@ -15,6 +15,7 @@ import {
   applySearchInputTexts,
   createSeparatorElement,
   createListElement,
+  createNoResultsElement,
   getDropdownWidth,
   deselectAllItems,
   defocusItem,
@@ -61,6 +62,15 @@ export class DropdownController {
    * The `<ul>` element that holds the individual checkbox list items.
    */
   #dropdownListElement: HTMLUListElement | null = null;
+  /**
+   * The text shown under the search input when a search matches no entry. Hidden otherwise.
+   */
+  #noResultsElement: HTMLDivElement | null = null;
+  /**
+   * The text of each item the list shows, in the order shown: after the sort function, as each item's
+   * label reads.
+   */
+  #itemTexts: string[] = [];
   /**
    * The `<input>` element used for filtering dropdown entries.
    */
@@ -154,12 +164,14 @@ export class DropdownController {
 
     this.#searchInputWrapper = createSearchInputWrapper({ root: this.#rootDocument });
     this.#separatorElement = createSeparatorElement({ root: this.#rootDocument });
+    this.#noResultsElement = createNoResultsElement({ root: this.#rootDocument });
 
     this.#searchInputWrapper!.appendChild(createSearchIcon({ hotInstance: this.#hotInstance }));
     this.#searchInputWrapper!.appendChild(this.#searchInputElement);
     this.#containerElement.appendChild(this.#searchInputWrapper);
     this.#containerElement.appendChild(this.#separatorElement);
     this.#containerElement.appendChild(this.#dropdownListElement);
+    this.#containerElement.appendChild(this.#noResultsElement);
 
     this.#inputController = new InputController({
       input: this.#searchInputElement,
@@ -180,6 +192,49 @@ export class DropdownController {
     if (this.#searchInputElement) {
       applySearchInputTexts(this.#searchInputElement, texts);
     }
+  }
+
+  /**
+   * Writes the text shown when a search matches no entry. Like the search input's texts, the editor
+   * writes it from `prepare()`, in the grid's current language.
+   *
+   * @param {string} text The translated text.
+   */
+  setNoResultsText(text: string): void {
+    if (this.#noResultsElement) {
+      this.#noResultsElement.textContent = text;
+    }
+  }
+
+  /**
+   * Shows or hides the text that says a search matched no entry. `fillDropdown()` hides it, so it
+   * shows only after the editor asked for it for the list it just filled.
+   *
+   * @param {boolean} visible Whether to show the text.
+   */
+  setNoResultsVisibility(visible: boolean): void {
+    if (this.#noResultsElement) {
+      this.#noResultsElement.hidden = !visible;
+    }
+  }
+
+  /**
+   * Tells whether the text that says a search matched no entry is shown.
+   *
+   * @returns {boolean}
+   */
+  isNoResultsVisible(): boolean {
+    return this.#noResultsElement?.hidden === false;
+  }
+
+  /**
+   * Returns a copy of the text of each item the list shows, in the order shown. A copy, so a caller can
+   * keep it across the next fill and compare.
+   *
+   * @returns {string[]}
+   */
+  getItemTexts(): string[] {
+    return this.#itemTexts.slice();
   }
 
   /**
@@ -228,6 +283,7 @@ export class DropdownController {
    */
   fillDropdown(entries: DropdownEntry[], checkedValues: unknown[] = []): void {
     this.removeAllDropdownItems();
+    this.setNoResultsVisibility(false);
     this.#cache.currentlySelectedItemIndex = 0;
 
     if (!Array.isArray(checkedValues)) {
@@ -244,19 +300,22 @@ export class DropdownController {
       return;
     }
 
-    sortedEntries.forEach((elem, indexWithinList) => {
+    this.#itemTexts = sortedEntries.map((elem, indexWithinList) => {
       const itemValue = typeof elem === 'object' && elem !== null && 'value' in elem
         ? (elem as { value?: string }).value
         : elem;
+      const itemText = String(itemValue ?? elem);
 
       this.#addDropdownItem({
         rootDocument: this.#rootDocument!,
         itemKey: typeof elem === 'object' && elem !== null && 'key' in elem ? elem.key : undefined,
-        itemValue: String(itemValue ?? elem),
+        itemValue: itemText,
         indexWithinList,
         checked: includesValue(checkedValues as unknown[], elem),
         disabled: this.#cache.areCheckboxesDisabled,
       });
+
+      return itemText;
     });
 
     this.#cache.entriesCount = sortedEntries.length;
@@ -405,6 +464,7 @@ export class DropdownController {
    */
   reset(): void {
     this.removeAllDropdownItems();
+    this.setNoResultsVisibility(false);
     this.#resetCache();
 
     if (this.#searchInputElement) {
@@ -437,7 +497,10 @@ export class DropdownController {
   }
 
   /**
-   * Calculates the total pixel height of the dropdown including the item list and search input wrapper.
+   * Calculates the total pixel height of the dropdown: the item list, the search input wrapper, and the
+   * "no results" text while it is shown, so a search that matches nothing still flips the dropdown above
+   * a cell with too little room below it. The text measures 0 while hidden, and while the whole container
+   * is hidden, so the decision that counts is the one made after the container is shown.
    */
   getHeight(maxRowsCalculation = false, outerWidth = false): number {
     if (!this.#rootDocument || !this.#containerElement) {
@@ -448,6 +511,7 @@ export class DropdownController {
     return (
       this.#getListHeight(maxRowsCalculation) +
       this.#getSearchInputWrapperHeight() +
+      (this.#noResultsElement?.offsetHeight ?? 0) +
       (outerWidth === true ? 2 * parseInt(computedStyle.getPropertyValue('--ht-menu-vertical-padding'), 10) : 0)
     );
   }
@@ -470,6 +534,7 @@ export class DropdownController {
       this.#unregisterEvents(itemElement as HTMLLIElement)
     );
     this.#cache.checkboxChangeListeners.clear();
+    this.#itemTexts = [];
     // `replaceChildren()`, not `empty()`: this list holds one `li` per distinct value, so a
     // multi-select over a few hundred of them sits well past the ~30-child crossover where
     // removing children one at a time starts losing. It is not a Trusted Types sink either.

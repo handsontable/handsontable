@@ -16,10 +16,16 @@ import {
   hasHorizontalScrollbar,
   outerWidth,
   outerHeight,
+  setAttribute,
+  removeAttribute,
+  getDeepActiveElement,
 } from '../../helpers/dom/element';
+import { announce } from '../../utils/a11yAnnouncer';
+import { EDITOR_VALUE_REJECTED } from '../../i18n/constants';
 import { getValueGetterValue } from '../../utils/valueAccessors';
 import { collectSelectionFillChanges, selectionFillsOtherCells } from '../../selection/fillSelection';
 import { markEditorSaveChangeSets } from './editorSaveChangeSets';
+import { clearInvalidMark, markInvalid } from './invalidMark';
 
 export const EDITOR_TYPE = 'base';
 
@@ -380,6 +386,24 @@ export class BaseEditor {
   }
 
   /**
+   * Returns the element that holds the value the user edits: the one that gets `aria-invalid="true"`
+   * while the validator rejects the value under `allowInvalid: false` and the editor stays open.
+   *
+   * Returns `null` by default, so a custom editor marks nothing until it overrides this method. The
+   * rejection is announced to screen readers either way. The element needs a role that supports
+   * `aria-invalid` (a text field, a `<select>`, a combobox). An `aria-invalid` of `"false"` or `""` the
+   * application set is replaced for the time of the rejection and put back after it. Any other value the
+   * application set (`"true"`, `"grammar"`, `"spelling"`) is left alone, and nothing is written when the
+   * `ariaTags` option is `false`.
+   *
+   * @since 20.0.0
+   * @returns {HTMLElement|null}
+   */
+  getInvalidStateElement(): HTMLElement | null {
+    return null;
+  }
+
+  /**
    * Prepares editor's meta data.
    *
    * @param {number} row The visual row index.
@@ -398,6 +422,13 @@ export class BaseEditor {
     this.prop = prop;
     this.originalValue = value;
     this.cellProperties = cellProperties;
+
+    // An editor some other path closed (a `close()` after its cell scrolled out of the viewport, say) still
+    // carries the mark; the field is reused for the next cell, which must not open marked.
+    if (!this.isOpened()) {
+      clearInvalidMark(this);
+    }
+
     this.state = this.isOpened() ? this.state : EDITOR_STATE.VIRGIN;
   }
 
@@ -1185,11 +1216,20 @@ export class BaseEditor {
       }
 
       this.hot.selectCell(row, col);
-      this.focus();
+      this.#markRejected();
+
+      // The field the user typed in usually keeps the focus. Focusing it again moves the caret, and VoiceOver
+      // answers that by reading the field's value, which cuts off the announcement above.
+      const field = this.getInvalidStateElement();
+
+      if (field === null || getDeepActiveElement(this.hot.rootDocument) !== field) {
+        this.focus();
+      }
       this.state = EDITOR_STATE.EDITING;
       this._fireCallbacks(false);
 
     } else {
+      clearInvalidMark(this);
       this.close();
 
       this._opened = false;
@@ -1207,6 +1247,28 @@ export class BaseEditor {
       const shortcutManager = this.hot.getShortcutManager();
 
       shortcutManager.setActiveContextName('grid');
+    }
+  }
+
+  /**
+   * Tells the user that the validator rejected the value and the editor stays open (WCAG 3.3.1): marks the
+   * element `getInvalidStateElement()` returns with `aria-invalid="true"` and announces the rejection
+   * through the assertive live region. Each rejected confirm announces again. Writes and announces nothing
+   * when the `ariaTags` option is `false`.
+   */
+  #markRejected(): void {
+    clearInvalidMark(this);
+
+    if (!this.hot.getSettings().ariaTags) {
+      return;
+    }
+
+    markInvalid(this, this.getInvalidStateElement());
+
+    const message = String(this.hot.getTranslatedPhrase(EDITOR_VALUE_REJECTED) ?? '');
+
+    if (message !== '') {
+      announce(message, 'assertive');
     }
   }
 
