@@ -164,6 +164,26 @@
 
   .ht-grid-content {
     height: 100%;
+
+    // The grid's root element holds the keyboard focus, with no cell selected, after a focus that no Tab
+    // key press brought (assistive technology that moves the focus with its own cursor, a script). The
+    // ring is drawn inside the root, because the ancestors of the root clip what is drawn outside it,
+    // and as a pseudo-element above the frozen overlays (the top corners are at 180,
+    // `base/_z-index-map.scss`) and below an open editor (200), because the tables paint over an
+    // outline of the root itself. The child combinator keeps the ring off the nested grids a menu or
+    // an editor builds, whose root takes the focus too.
+    > .ht-wrapper:focus-visible {
+      outline: none;
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 190;
+        border: 2px solid var(--ht-accent-color);
+        pointer-events: none;
+      }
+    }
   }
 
   .ht-slot-top, .ht-slot-bottom {
