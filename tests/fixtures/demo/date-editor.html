@@ -26,6 +26,11 @@
     if (!window.htBundle) {
       throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
     }
+    // ?aria=off builds the grid with ariaTags: false.
+    window.htAriaTags = ({ on: true, off: false })[htParams.get('aria') ?? 'on'];
+    if (window.htAriaTags === undefined) {
+      throw new Error('Unknown ?aria= value: ' + JSON.stringify(htParams.get('aria')));
+    }
   </script>
   <style> body { font-family: sans-serif; margin: 1rem; } </style>
   <script src="/tests/fixtures/demo/test-license-key.js"></script>
@@ -50,11 +55,11 @@
 
     window.hot = new Handsontable(container, {
       data: [
-        ['Conference', '2024-06-10', '2024-06-10', '2024-06-10', '09:30', '2024-06-10T09:30:00'],
-        ['Kickoff', '2024-01-05', '2024-01-05', '2024-01-05', '10:15', '2024-01-05T10:15:00'],
-        ['Review', '', '', '', '', ''],
+        ['Conference', '2024-06-10', '2024-06-10', '2024-06-10', '09:30', '2024-06-10T09:30:00', '2024-06-10'],
+        ['Kickoff', '2024-01-05', '2024-01-05', '2024-01-05', '10:15', '2024-01-05T10:15:00', '2024-01-05'],
+        ['Review', '', '', '', '', '', ''],
       ],
-      colHeaders: ['Event', 'Start', 'Required', 'Required lenient', 'Time', 'Datetime'],
+      colHeaders: ['Event', 'Start', 'Required', 'Required lenient', 'Time', 'Datetime', 'Intl date'],
       rowHeaders: true,
       columns: [
         { type: 'text' },
@@ -63,7 +68,9 @@
         { type: 'date', locale: 'en-US', dateFormat: { dateStyle: 'short' }, allowEmpty: false },
         { type: 'time' },
         { type: 'intl-datetime', locale: 'en-US' },
+        { type: 'intl-date', locale: 'en-US' },
       ],
+      ariaTags: window.htAriaTags,
       afterRenderer(td, row, col) {
         td.setAttribute('data-testid', `cell-${row}-${col}`);
       },

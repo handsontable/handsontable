@@ -1,5 +1,6 @@
 import { test, expect, CROSS_BROWSER_TAG } from '../fixtures/test';
 import { DateEditorPage } from '../fixtures/pages/DateEditorPage';
+import { assertiveAnnouncements, recordAnnouncements, settleAnnouncements } from '../fixtures/announcements';
 
 /**
  * A native `<input type="date">` reports `''` whenever its content is incomplete, which is
@@ -8,8 +9,8 @@ import { DateEditorPage } from '../fixtures/pages/DateEditorPage';
  * deliberate clear erases it.
  *
  * Columns of the fixture, all `date` columns: 1 has `allowInvalid: false`, 2 adds `allowEmpty: false`,
- * and 3 has `allowEmpty: false` with the default `allowInvalid`. Row 0 holds 2024-06-10, row 1 holds
- * 2024-01-05, and row 2 is empty.
+ * and 3 has `allowEmpty: false` with the default `allowInvalid`. Column 6 is an `intl-date` column. Row 0
+ * holds 2024-06-10, row 1 holds 2024-01-05, and row 2 is empty.
  */
 test.describe('the date editor and an incomplete date', { tag: CROSS_BROWSER_TAG }, () => {
   let grid: DateEditorPage;
@@ -242,5 +243,148 @@ test.describe('the date editor and a segment cleared from the open input', () =>
     await expect.poll(() => grid.isEditorOpened()).toBe(false);
     expect(await grid.sourceAt(0, 3)).toBe('2024-06-10');
     await expect(grid.cell(0, 3)).toHaveText('6/10/24');
+  });
+});
+
+/**
+ * The editor that keeps the cell's date over an incomplete one tells the user so (WCAG 3.3.1): the
+ * assertive live region says the typed date was dropped. One drop is one announcement. Escape, a complete
+ * date and a deliberate clear drop nothing, and with `ariaTags: false` nothing is announced.
+ */
+const DROPPED = 'Incomplete date discarded. The cell keeps its previous value.';
+
+test.describe('the date editor announces an incomplete date it drops', { tag: CROSS_BROWSER_TAG }, () => {
+  let grid: DateEditorPage;
+
+  test.beforeEach(async({ page, theme, bundle }) => {
+    await recordAnnouncements(page);
+    grid = new DateEditorPage(page, theme, bundle);
+    await grid.goto();
+  });
+
+  test('announces the drop when a typed letter opens the editor and Enter commits it', async({ page }) => {
+    await grid.selectCell(0, 1);
+    await page.keyboard.press('a');
+    await expect.poll(() => grid.isEditorOpened()).toBe(true);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    await settleAnnouncements(page);
+
+    expect(await assertiveAnnouncements(page)).toEqual([DROPPED]);
+    expect(await grid.sourceAt(0, 1)).toBe('2024-06-10');
+  });
+});
+
+/**
+ * A partly typed date in the open input. Chromium only, like the segment cases above: headless Firefox
+ * reports no incomplete date for a partly typed one.
+ */
+test.describe('the date editor announces a partly typed date it drops', () => {
+  let grid: DateEditorPage;
+
+  test.beforeEach(async({ page, theme, bundle }) => {
+    await recordAnnouncements(page);
+    grid = new DateEditorPage(page, theme, bundle);
+    await grid.goto();
+  });
+
+  /**
+   * Opens the editor on a cell, clears the input, and types the start of a date.
+   */
+  async function typePartialDate(page: import('@playwright/test').Page, row: number, col: number): Promise<void> {
+    await grid.openEditorWithEnter(row, col);
+    await grid.focusedInput.fill('');
+    await page.keyboard.type('01');
+
+    await expect(grid.focusedInput).toHaveValue('');
+    expect(await grid.focusedInput.evaluate(input => (input as HTMLInputElement).validity.badInput)).toBe(true);
+  }
+
+  /**
+   * Leaves the editor with a key and runs the announcer's delay out.
+   */
+  async function leaveWith(page: import('@playwright/test').Page, key: string): Promise<void> {
+    await page.keyboard.press(key);
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    await settleAnnouncements(page);
+  }
+
+  test('announces the drop when Enter commits it', async({ page }) => {
+    await typePartialDate(page, 0, 1);
+    await leaveWith(page, 'Enter');
+
+    expect(await assertiveAnnouncements(page)).toEqual([DROPPED]);
+    expect(await grid.sourceAt(0, 1)).toBe('2024-06-10');
+  });
+
+  test('announces the drop in an intl-date column', async({ page }) => {
+    await typePartialDate(page, 0, 6);
+    await leaveWith(page, 'Enter');
+
+    expect(await assertiveAnnouncements(page)).toEqual([DROPPED]);
+    expect(await grid.sourceAt(0, 6)).toBe('2024-06-10');
+  });
+
+  test('announces the drop when Tab leaves the editor', async({ page }) => {
+    await typePartialDate(page, 0, 1);
+    await leaveWith(page, 'Tab');
+
+    expect(await assertiveAnnouncements(page)).toEqual([DROPPED]);
+    expect(await grid.sourceAt(0, 1)).toBe('2024-06-10');
+  });
+
+  test('announces the drop when another cell is clicked', async({ page }) => {
+    await typePartialDate(page, 0, 1);
+    await grid.selectCell(1, 0);
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    await settleAnnouncements(page);
+
+    expect(await assertiveAnnouncements(page)).toEqual([DROPPED]);
+    expect(await grid.sourceAt(0, 1)).toBe('2024-06-10');
+  });
+
+  test('announces nothing when Escape cancels the edit', async({ page }) => {
+    await typePartialDate(page, 0, 1);
+    await leaveWith(page, 'Escape');
+
+    // The drop on the next row is the positive control: it is the only announcement.
+    await typePartialDate(page, 1, 1);
+    await leaveWith(page, 'Enter');
+
+    expect(await assertiveAnnouncements(page)).toEqual([DROPPED]);
+  });
+
+  test('announces nothing for a complete date or a deliberate clear', async({ page }) => {
+    await grid.openEditorWithEnter(0, 1);
+    await grid.focusedInput.fill('2021-06-15');
+    await leaveWith(page, 'Enter');
+    expect(await grid.sourceAt(0, 1)).toBe('2021-06-15');
+
+    await grid.openEditorWithEnter(1, 1);
+    await grid.focusedInput.fill('');
+    await leaveWith(page, 'Enter');
+    expect(await grid.sourceAt(1, 1)).toBe('');
+
+    // The drop on the intl-date column is the positive control: it is the only announcement.
+    await typePartialDate(page, 0, 6);
+    await leaveWith(page, 'Enter');
+
+    expect(await assertiveAnnouncements(page)).toEqual([DROPPED]);
+  });
+
+  test('announces nothing with ariaTags: false', async({ page }) => {
+    // The positive control: the same drop is announced while ariaTags is on.
+    await typePartialDate(page, 0, 1);
+    await leaveWith(page, 'Enter');
+    expect(await assertiveAnnouncements(page)).toEqual([DROPPED]);
+
+    // A new page load starts a new announcement log.
+    await grid.goto({ aria: 'off' });
+
+    await typePartialDate(page, 0, 1);
+    await leaveWith(page, 'Enter');
+
+    expect(await grid.sourceAt(0, 1)).toBe('2024-06-10');
+    expect(await assertiveAnnouncements(page)).toEqual([]);
   });
 });

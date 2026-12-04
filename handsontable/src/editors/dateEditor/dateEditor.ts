@@ -6,6 +6,8 @@ import { warn, warnOnce } from '../../helpers/console';
 import { toSingleLine } from '../../helpers/templateLiteralTag';
 import { isEmpty } from '../../helpers/mixed';
 import { hideNativePicker, showNativePicker } from '../utils/showNativePicker';
+import { announce } from '../../utils/a11yAnnouncer';
+import { EDITOR_INCOMPLETE_DATE_DISCARDED } from '../../i18n/constants';
 
 export const EDITOR_TYPE = 'date';
 
@@ -111,6 +113,9 @@ export class DateEditor extends TextEditor {
    * Every way out of the editor takes this path, so leaving it by a click, Tab, or Ctrl+Enter restores the
    * date too, and a Ctrl+Enter fill then writes nothing.
    *
+   * The user is told that the typed date was dropped (WCAG 3.3.1): the assertive live region announces it.
+   * Escape drops the entry on purpose, so it announces nothing.
+   *
    * @param {boolean} restoreOriginalValue If true, then closes editor without saving value from the editor into a cell.
    * @param {boolean} ctrlDown If true, then saveValue will save editor's value to each cell in every selected range.
    * @param {Function} callback The callback function, fired after editor closing.
@@ -119,6 +124,27 @@ export class DateEditor extends TextEditor {
     const keepCellDate = this.state === EDITOR_STATE.EDITING && this.#isIncomplete(ctrlDown);
 
     super.finishEditing(restoreOriginalValue || keepCellDate, ctrlDown, callback);
+
+    if (keepCellDate && !restoreOriginalValue) {
+      this.#announceDiscardedDate();
+    }
+  }
+
+  /**
+   * Announces that the incomplete date was discarded and the cell kept its value. The announcer writes the
+   * message after a short delay, so it lands after the focus went back to the cell, and the screen reader's
+   * reading of the cell does not cut it off. Announces nothing when the `ariaTags` option is `false`.
+   */
+  #announceDiscardedDate(): void {
+    if (!this.hot.getSettings().ariaTags) {
+      return;
+    }
+
+    const message = String(this.hot.getTranslatedPhrase(EDITOR_INCOMPLETE_DATE_DISCARDED) ?? '');
+
+    if (message !== '') {
+      announce(message, 'assertive');
+    }
   }
 
   /**

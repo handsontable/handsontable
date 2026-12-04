@@ -238,6 +238,12 @@ With [`allowInvalid: false`](@/api/options.md#allowinvalid), a value the [valida
 
 Both need the [`ariaTags`](@/api/options.md#ariatags) option set to `true`, which is its default. To change the message, register a dictionary with the `Editor:announcement.valueRejected` key in the grid [language](@/guides/internationalization/language/language.md). A custom editor gets the announcement without any code. To mark its field too, override [`getInvalidStateElement()`](@/guides/cell-functions/cell-editor/cell-editor.md) in a class that extends `BaseEditor`. A React or Angular component editor gets the announcement only. The grid shows no visible message next to the cell.
 
+### Incomplete dates
+
+A native date input can hold a date the user did not finish typing, for example only the month. When the user leaves the [`date`](@/guides/cell-types/date-cell-type/date-cell-type.md) or `intl-date` editor with <kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, or a click on another cell, the editor closes and the cell keeps its previous date. The screen reader then announces `Incomplete date discarded. The cell keeps its previous value.` <kbd>**Escape**</kbd> cancels the edit without the announcement.
+
+The announcement needs the [`ariaTags`](@/api/options.md#ariatags) option set to `true`. To change the message, register a dictionary with the `Editor:announcement.incompleteDateDiscarded` key in the grid [language](@/guides/internationalization/language/language.md).
+
 ## Work with many cells at once
 
 A user selects a range with <kbd>**Shift**</kbd> and the arrow keys, and a screen reader announces it, for example `Selection from column A, row 1 to column C, row 3`. Reading, comparing, or checking many values one cell at a time still takes a long time with a screen reader. For these tasks, let your users export the data to CSV. They can open the file in a tool they already use with their assistive technology, such as a spreadsheet application or a text editor.
