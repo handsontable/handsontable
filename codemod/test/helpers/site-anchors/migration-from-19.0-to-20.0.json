@@ -1,0 +1,41 @@
+{
+  "page": "migration-from-19.0-to-20.0",
+  "note": "Headings of the guide as written in Markdown, with the id the docs build gives each one. The guide of 20.0 is a draft that is not published yet, so these ids come from slugOf() applied to the Markdown, the rule the 18.1 to 19.0 snapshot was checked against, and not from the rendered page. Refresh this file from the rendered page (the h2 to h6 ids) once the guide is published. test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
+  "headings": [
+    {
+      "level": 2,
+      "markdown": "Changes in specific features",
+      "id": "changes-in-specific-features"
+    },
+    {
+      "level": 3,
+      "markdown": "1. The list editors edit in a single-line input",
+      "id": "the-list-editors-edit-in-a-single-line-input"
+    },
+    {
+      "level": 3,
+      "markdown": "2. The multi-select editor's search field has an `id` per grid",
+      "id": "the-multi-select-editors-search-field-has-an-id-per-grid"
+    },
+    {
+      "level": 3,
+      "markdown": "3. Left and right arrow keys move across the columns of the `handsontable` editor list",
+      "id": "left-and-right-arrow-keys-move-across-the-columns-of-the-handsontable-editor-list"
+    },
+    {
+      "level": 2,
+      "markdown": "TypeScript-only changes",
+      "id": "typescript-only-changes"
+    },
+    {
+      "level": 3,
+      "markdown": "1. A validator function gets `this` typed as `CellProperties`",
+      "id": "a-validator-function-gets-this-typed-as-cellproperties"
+    },
+    {
+      "level": 3,
+      "markdown": "2. A `cells` or `source` function gets `this` typed as `CellProperties`",
+      "id": "a-cells-or-source-function-gets-this-typed-as-cellproperties"
+    }
+  ]
+}
