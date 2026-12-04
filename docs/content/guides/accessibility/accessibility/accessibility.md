@@ -323,7 +323,7 @@ The grid does not reuse the row that holds the cell with the browser focus. That
 
 ### Limits
 
-- While a screen reader reads continuously down a long grid, each row it passed stays in memory. In headless Chromium with the accessibility tree turned on, 1,000 passed rows take about 27 MB. About one step in ten pauses, and the pause grows by about 27 ms per 1,000 passed rows (about 156 ms at 5,000 passed rows). A scroll with the wheel, a key, a pointer, or touch frees the rows. Without assistive technology, the cost of a step does not grow with the number of passed rows.
+- While a screen reader reads continuously down a long grid, each row it passed stays in memory. In headless Chromium with the accessibility tree turned on, 1,000 passed rows take about 27 MB. About one step in ten pauses, and the pause grows by about 27 ms per 1,000 passed rows (about 0.5 s at 20,000 passed rows). A scroll with the wheel, a key, a pointer, or touch frees the rows. Without assistive technology, the cost of a step does not grow with the number of passed rows.
 - A grid whose container has no height scrolls with the window. Such a grid does not keep the rows that a screen reader already read.
 - One scroll by a script that moves the grid far from the rendered rows does not keep them.
 
