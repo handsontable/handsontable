@@ -13,7 +13,7 @@
     const choices = Array.from({ length: 10000 }, (_, index) => `Choice ${index}`);
 
     window.__hot = new Handsontable(document.getElementById('hot'), {
-      data: Handsontable.helper.createSpreadsheetData(1000, 5),
+      data: Handsontable.helper.createSpreadsheetData(1000, 5).map(row => ['', ...row.slice(1)]),
       columns: [
         { type: 'autocomplete', source: choices, strict: false },
         {},
