@@ -476,6 +476,36 @@ test.describe('Announcements of a rejected value, counted', () => {
     await expect(grid.multiselectSearch()).toHaveAttribute('aria-invalid', 'true');
   });
 
+  test('multiselect: an answer to a save made before a chip removal is ignored', async({ page, theme, bundle }) => {
+    const grid = new EditorRejectionPage(page, theme, bundle);
+
+    await recordAnnouncements(page);
+    await grid.goto();
+    await grid.selectCell(0, COLUMN.multiselectHeld);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Green')).toBeFocused();
+    await page.keyboard.press('Space');
+    expect(await grid.heldAnswerCount()).toBe(1);
+
+    // The cell still shows the stored pick. Removing its chip writes an empty set, which the validator accepts.
+    await grid.cell(0, COLUMN.multiselectHeld).locator('.ht-multi-select-chip-remove').click();
+    await expect.poll(() => grid.heldAnswerCount()).toBe(2);
+    await grid.releaseHeldAnswer(1);
+    await expect.poll(() => grid.sourceAt(0, COLUMN.multiselectHeld)).toEqual([]);
+    await expect(grid.multiselectOption('Green')).not.toBeChecked();
+
+    // The rejection of Red and Green arrives after the list went back to the stored, empty set.
+    const answersBefore = await grid.validatedCount();
+
+    await grid.releaseHeldAnswer(0);
+    await expect.poll(() => grid.validatedCount()).toBeGreaterThan(answersBefore);
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([]);
+    await expect(grid.multiselectSearch()).not.toHaveAttribute('aria-invalid');
+  });
+
   test('multiselect: a rejected check is identified when a beforeValidate listener rewrites the value', async({
     page,
     theme,

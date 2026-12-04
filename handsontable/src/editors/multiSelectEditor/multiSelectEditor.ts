@@ -870,7 +870,9 @@ export class MultiSelectEditor extends BaseEditor {
       this.hot.propToCol(changes[0][1] as string | number) === this.cellProperties.visualCol
     ) {
       this.#syncSelectedValues(changes[0][3] as unknown[]);
-      // The picks are the stored ones again, so a rejection the field was marked for no longer stands.
+      // The picks are the stored ones again, so a rejection the field was marked for no longer stands, and a late
+      // answer to the save made before the removal describes picks no longer shown.
+      this.#latestSaveValidation = null;
       clearInvalidMark(this);
       this.dropdownController!.fillDropdown(this.#getSource(), this.#selectedItems.getItemsArray());
       this.dropdownController!.focusItem(0);
