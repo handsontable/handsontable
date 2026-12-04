@@ -107,6 +107,8 @@ export function getComposedEventTargetEl(event: Event): HTMLElement | null {
 
 /**
  * Gets `frameElement` of the specified frame. Returns null if it is a top frame or if script has no access to read property.
+ * The element belongs to the parent window's realm, so it is tested against that realm's constructors, never
+ * against the frame's own: a bundle loaded inside the iframe would otherwise never find its parent windows.
  *
  * @param {Window} frame Frame from which should be get frameElement in safe way.
  * @returns {HTMLIFrameElement|null}
@@ -116,8 +118,11 @@ export function getFrameElement(frame: Window): HTMLIFrameElement | null {
 
   // `frame.parent` can be null when the iframe has been detached from the DOM. Guard before
   // passing to Object.getPrototypeOf(), which throws on null/undefined.
-  return frame.parent && Object.getPrototypeOf(frame.parent) &&
-    frameElement instanceof HTMLIFrameElement ? frameElement : null;
+  if (!frame.parent || !Object.getPrototypeOf(frame.parent) || !isHTMLElement(frameElement)) {
+    return null;
+  }
+
+  return frameElement.nodeName === 'IFRAME' ? frameElement as HTMLIFrameElement : null;
 }
 
 /**

@@ -505,6 +505,13 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   review, because every assertion read columns and the top clone's rows, and
   nothing asked the master where its band was. Reference:
   `e2e/iframe-cross-realm-scroll.spec.ts` (`masterRowBand()`).
+- **The other cross-realm shape loads the bundle INSIDE the iframe**
+  (`demo/grid-in-iframe.html`, which frames `grid.html`). There the grid's realm is the iframe's and
+  every parent window is another realm, so an `instanceof` against the grid's own constructors rejects
+  the parent's `frameElement`. `getFrameElement()` once did exactly that, and every parent-window
+  listener (menus closing, `unlisten()` on an outside press) went dead with no spec noticing.
+  `e2e/grid-in-iframe-parent-window.spec.ts` presses the parent page and asserts both;
+  `GridInIframePage` reads the grid through the iframe's own frame.
 - **The xlsx license fixture reaches into the core package's Jest helpers.**
   `fixtures/xlsxLicenseKeys.ts` imports
   `handsontable/src/utils/entitlementLicenseKey/__tests__/xlsxLicenseKeys.js`

@@ -32,6 +32,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [List editors use an `<input>`](#the-list-editors-edit-in-a-single-line-input) | CSS, code, or tests that treat the `autocomplete`, `dropdown`, or `handsontable` editor field as a `<textarea>`; values with line breaks | Target `.handsontableInput`; keep values on one line |
 | [The multi-select search field has an `id` per grid](#the-multi-select-editors-search-field-has-an-id-per-grid) | CSS, code, or tests that select the `multiselect` editor's search field by its `id` | Select the field by its `.ht-multi-select-editor-search-input` class, in a selector more specific than the Handsontable stylesheet's |
 | [<kbd>**←**</kbd> <kbd>**→**</kbd> move across `handsontable` list columns](#left-and-right-arrow-keys-move-across-the-columns-of-the-handsontable-editor-list) | `handsontable` editors with a multi-column list | Press <kbd>**↑**</kbd> to clear the highlight, or set `ariaTags: false` in `handsontable` |
+| [A grid in an iframe listens to the parent page again](#a-grid-loaded-inside-an-iframe-listens-to-its-parent-page-again) | Pages that load Handsontable inside an iframe | Nothing, unless your code expects the grid to keep the keyboard after a press outside the iframe |
 
 ### 1. The list editors edit in a single-line input
 
@@ -179,6 +180,18 @@ columns: [{
   did. With a cell of the first column highlighted, they write what they wrote before.
 
 :::
+
+### 4. A grid loaded inside an iframe listens to its parent page again
+
+Since 18.0, a grid whose page was loaded inside an iframe did not find the windows above it. A press in the
+parent page did not close an open context menu or column menu, and the grid kept the keyboard. In 20.0 the
+grid finds every parent window again, as it did before 18.0: a press in the parent page closes the open
+menus, and the grid stops listening to the keyboard.
+
+**Affects:** Pages that load Handsontable inside an iframe, and code that expects the grid to keep the
+keyboard after a press outside the iframe.
+
+**Do:** To give the keyboard back to the grid, call [`listen()`](@/api/core.md#listen) after the press.
 
 ## TypeScript-only changes
 
