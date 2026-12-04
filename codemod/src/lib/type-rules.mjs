@@ -290,6 +290,22 @@ function destructuresWanted(pattern, wanted) {
 }
 
 /**
+ * The first name of a qualifier: the export that `import('m').Name.Sub` reads from the module.
+ *
+ * @param {object|null|undefined} qualifier An `Identifier` or `TSQualifiedName` node.
+ * @returns {string|undefined} The leftmost identifier name, or `undefined` when there is no qualifier.
+ */
+function leftmostName(qualifier) {
+  let current = qualifier;
+
+  while (current?.type === 'TSQualifiedName') {
+    current = current.left;
+  }
+
+  return current?.name;
+}
+
+/**
  * Whether code reads a wanted name from a binding: a member read `local.Name` of the binding that `idNode` declares.
  *
  * @param {object} j The jscodeshift API.
@@ -424,7 +440,8 @@ export function reportJsdocImportTypes(ctx, { ruleId, matches, names, text }) {
  * With `all` (the module is gone) every such reference counts: `import * as ns` and default imports, `export ...
  * from` and `export *`, dynamic `import()`, and `require()`. Without it (the module still exists and only some
  * names left) a reference counts only when it names one of `names`: a member read of a namespace import
- * (`ns.Name`, `ns.Name` in a type), an `export { Name } from`, a `require` destructured to `Name`, and a dynamic
+ * (`ns.Name`, `ns.Name` in a type), an `export { Name } from`, a `require` destructured to `Name`, read as
+ * `require('module').Name`, or held by a name that is read as `ns.Name`, and a dynamic
  * import that is read for `Name`: `import('module').Name`, `(await import('module')).Name`, `const { Name } = await
  * import('module')`, a name that holds the awaited module and is read as `ns.Name`, and a `.then()` callback that
  * destructures `Name` or reads it from its parameter. A wildcard re-export (`export * from 'm'`, `export * as ns from
@@ -511,7 +528,7 @@ export function reportOpaqueReferences(ctx, { ruleId, sources, hint, names, all 
 
     if (runtimeAdvice && all && node.type !== 'TSImportType') {
       ctx.report({ ruleId, severity: 'manual', line: node.loc?.start?.line, message: runtimeAdvice });
-    } else if (all || (node.type === 'TSImportType' && wanted.has(node.qualifier?.name))
+    } else if (all || (node.type === 'TSImportType' && wanted.has(leftmostName(node.qualifier)))
       || (node.type !== 'TSImportType' && readsWantedName(j, root, path, wanted))) {
       report(node, 'This code loads', String(value));
     }
@@ -519,7 +536,7 @@ export function reportOpaqueReferences(ctx, { ruleId, sources, hint, names, all 
 
   findRequires(j, root, matches).forEach((path) => {
     const pattern = path.parent.node.type === 'VariableDeclarator' ? path.parent.node.id : null;
-    const destructured = destructuresWanted(pattern, wanted);
+    const destructured = destructuresWanted(pattern, wanted) || readsWantedName(j, root, path, wanted);
 
     if (runtimeAdvice && all) {
       ctx.report({ ruleId, severity: 'manual', line: path.node.loc?.start?.line, message: runtimeAdvice });

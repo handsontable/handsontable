@@ -952,6 +952,25 @@ describe('type rule transforms', () => {
     for (const [label, source, reported] of [
       ['an import type with a qualifier', `export type A = import('${RENAMED}').Config;\n`, true],
       ['an import type of another name', `export type A = import('${RENAMED}').Other;\n`, false],
+      ['an import type with a dotted qualifier that starts with the name',
+        `export type A = import('${RENAMED}').Config.Sub;\n`, true],
+      ['a typeof import type with a dotted qualifier that starts with the name',
+        `export type A = typeof import('${RENAMED}').Config.Sub;\n`, true],
+      ['an import type with a dotted qualifier that only ends with the name',
+        `export type A = import('${RENAMED}').Other.Config;\n`, false],
+      ['an import type with a dotted qualifier of another name',
+        `export type A = import('${RENAMED}').Other.Sub;\n`, false],
+      ['a require held by a name that is read as a member',
+        `const ns = require('${RENAMED}');\nexport const c = ns.Config;\n`, true],
+      ['a require held by a name that is read as a member of another name',
+        `const ns = require('${RENAMED}');\nexport const c = ns.Other;\n`, false],
+      ['a require held by a name that is never read for the name',
+        `const ns = require('${RENAMED}');\nexport { ns };\n`, false],
+      ['a require held by a name that a parameter shadows',
+        `const ns = require('${RENAMED}');\nexport const f = ns => ns.Config;\n`, false],
+      ['a member read straight off a require', `export const c = require('${RENAMED}').Config;\n`, true],
+      ['a member read of another name straight off a require',
+        `export const c = require('${RENAMED}').Other;\n`, false],
       ['a destructured require', `const { Config } = require('${RENAMED}');\nexport { Config };\n`, true],
       ['a destructured require of another name',
         `const { Other } = require('${RENAMED}');\nexport { Other };\n`, false],
@@ -979,6 +998,29 @@ describe('type rule transforms', () => {
         if (reported) {
           assert.match(entries[0].message, /This code loads "handsontable\/plugins\/columnSorting"/);
         }
+      });
+    }
+  });
+
+  describe('a read through a require binding or a dotted import type is marked once, then left alone', () => {
+    const RENAMED = 'handsontable/plugins/columnSorting';
+
+    for (const [label, filePath, source] of [
+      ['a name that holds a require, read as a member', 'a.js',
+        `const ns = require('${RENAMED}');\nexport const c = ns.Config;\n`],
+      ['a member read straight off a require', 'a.ts', `export const c = require('${RENAMED}').Config;\n`],
+      ['an import type with a dotted qualifier', 'a.ts', `export type A = import('${RENAMED}').Config.Sub;\n`],
+    ]) {
+      it(`marks ${label} once`, async() => {
+        const options = { markers: true };
+        const first = await transformFile({ filePath, source, plan, options });
+        const second = await transformFile({ filePath, source: first.output, plan, options });
+        const third = await transformFile({ filePath, source: second.output, plan, options });
+
+        assert.equal(first.entries.filter(entry => entry.ruleId === '18.0.0/type-columnsorting-config').length, 1);
+        assert.equal(first.output.split('TODO(handsontable-codemod 18.0.0/type-columnsorting-config)').length, 2);
+        assert.equal(second.changed, false);
+        assert.equal(third.changed, false);
       });
     }
   });
