@@ -421,7 +421,8 @@ export class EmptyDataStateUI {
       });
 
       if (typeof callback === 'function') {
-        handle.onActivate(callback as EventListener);
+        // The callback runs with the button as `this`, as it did when it was a plain `click` listener.
+        handle.onActivate(event => (callback as EventListener).call(handle.element, event));
       }
 
       container.appendChild(handle.element);

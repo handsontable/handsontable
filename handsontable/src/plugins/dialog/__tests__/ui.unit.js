@@ -179,6 +179,52 @@ describe('DialogUI', () => {
       overlayContainer.remove();
     });
 
+    it('should run the button callback with the button as `this`', () => {
+      let receiver = null;
+      const { ui, overlayContainer } = showConfirm(function() {
+        receiver = this;
+      });
+      const button = ui.getContainer().querySelector('.ht-button--primary');
+
+      button.click();
+
+      expect(receiver).toBe(button);
+
+      overlayContainer.remove();
+    });
+
+    it('should keep working when a button\'s own callback re-renders the dialog', () => {
+      const calls = [];
+      let ui;
+
+      function onOk() {
+        calls.push(this.textContent);
+        // The handle of this button is destroyed while its own listener is dispatching.
+        ui.useTemplate('confirm', {
+          id: 'grid',
+          title: 'Second',
+          buttons: [{ text: 'Again', type: 'primary', callback: onOk }],
+        });
+        ui.updateDialog(DIALOG_STATE);
+      }
+
+      const shown = showConfirm(onOk);
+      const { owner, overlayContainer } = shown;
+
+      ui = shown.ui;
+      ui.getContainer().querySelector('.ht-button--primary').click();
+
+      expect(calls).toEqual(['OK']);
+      expect(owner.eventListeners.length).toBe(1);
+
+      ui.getContainer().querySelector('.ht-button--primary').click();
+
+      expect(calls).toEqual(['OK', 'Again']);
+      expect(owner.eventListeners.length).toBe(1);
+
+      overlayContainer.remove();
+    });
+
     it('should add its listeners through the owner\'s event manager and drop them on a re-render and on destroy', () => {
       const { ui, owner, overlayContainer } = showConfirm(() => {});
 

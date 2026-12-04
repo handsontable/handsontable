@@ -30,11 +30,7 @@ test.describe('overlay surface buttons', { tag: THEMES_TAG }, () => {
       const dialogPage = new DialogStatesPage(page, theme, bundle);
 
       await dialogPage.goto({ dir });
-      // The fixture shows a dialog on load; hide it and click a cell, so the grid listens and the next
-      // dialog takes the focus.
-      await page.evaluate(() => (window as unknown as { htHideDialog(): void }).htHideDialog());
-      await expect(dialogPage.dialog).toBeHidden();
-      await dialogPage.cell(1, 1).click();
+      await dialogPage.prepareForNextDialog();
       await page.evaluate(() => {
         const win = window as unknown as CountingWindow & {
           hot: { getPlugin(name: string): { showConfirm(message: string, onOk: () => void, onCancel: () => void): void } };
@@ -62,23 +58,36 @@ test.describe('overlay surface buttons', { tag: THEMES_TAG }, () => {
     });
   }
 
-  test('the empty data state\'s button is named by its text and runs from the keyboard', async({
-    page, theme, bundle,
-  }) => {
-    const edsPage = new EmptyDataStateLayoutPage(page, theme, bundle);
+  const EMPTY_DATA_STATE_TEXT = {
+    ltr: { reset: 'Reset filters', noResults: 'No results found', noData: 'No data available' },
+    rtl: { reset: 'إعادة تعيين المرشحات', noResults: 'لم يتم العثور على نتائج', noData: 'لا توجد بيانات متاحة' },
+  } as const;
 
-    await edsPage.goto();
-    await edsPage.filterOutEveryValue();
-    await expect(edsPage.title).toHaveText('No results found');
+  for (const dir of ['ltr', 'rtl'] as const) {
+    test(`the empty data state's button is named by its text and runs from the keyboard alone (${dir})`, async({
+      page, theme, bundle,
+    }) => {
+      const edsPage = new EmptyDataStateLayoutPage(page, theme, bundle);
+      const text = EMPTY_DATA_STATE_TEXT[dir];
 
-    const reset = edsPage.button('Reset filters');
+      await edsPage.goto({ dir });
+      await edsPage.filterOutEveryValue();
+      await expect(edsPage.title).toHaveText(text.noResults);
 
-    await reset.focus();
-    await page.keyboard.press('Space');
+      const reset = edsPage.button(text.reset);
 
-    await expect(edsPage.title).toHaveText('No data available');
-    expect(await edsPage.filterConditions()).toEqual([]);
-  });
+      // The button's accessible name is its visible text.
+      await expect(reset).toHaveAccessibleName(text.reset);
+      await expect(reset).toHaveText(text.reset);
+
+      // Tab walks the header stops and reaches the button.
+      await edsPage.tabTo(reset);
+      await page.keyboard.press('Space');
+
+      await expect(edsPage.title).toHaveText(text.noData);
+      expect(await edsPage.filterConditions()).toEqual([]);
+    });
+  }
 
   for (const dir of ['ltr', 'rtl'] as const) {
     test(`a toast's action is named by its text and runs once on Enter (${dir})`, async({

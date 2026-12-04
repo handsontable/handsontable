@@ -211,6 +211,20 @@ describe('EmptyDataStateUI', () => {
       expect(callback).toHaveBeenCalledTimes(1);
     });
 
+    it('should run the button callback with the button as `this`', () => {
+      let receiver = null;
+
+      ui.updateContent(message(function() {
+        receiver = this;
+      }));
+
+      const button = ui.getElement().querySelector('.ht-button--primary');
+
+      button.click();
+
+      expect(receiver).toBe(button);
+    });
+
     it('should add its listeners through the owner\'s event manager and drop them on a re-render and on destroy', () => {
       ui.updateContent(message(() => {}));
 
