@@ -249,6 +249,16 @@ function unknownFields(entry, allowed, label) {
 }
 
 /**
+ * Whether a value is a JSON object: not `null`, not a list, not a scalar.
+ *
+ * @param {unknown} value The value.
+ * @returns {boolean} The verdict.
+ */
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
  * Whether a value is text a table cell can hold: not empty, and with no pipe, which would split the cell.
  *
  * @param {unknown} value The value.
@@ -267,7 +277,7 @@ function isCellText(value) {
  * @returns {string[]} The problems.
  */
 function enforcedByProblems(entry, label, checks) {
-  if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+  if (!isRecord(entry)) {
     return [`${label} is not an object with "check" and "runs"`];
   }
 
@@ -498,6 +508,8 @@ function strayRuleLineProblems(text, heading) {
   const end = lines.findIndex((line, index) => index > start && /^#{1,2} /.test(line));
   const section = lines.slice(start + 1, end === -1 ? undefined : end);
   const firstRule = section.findIndex(line => line.startsWith('- '));
+  // A section with no rule yet is all introduction: its prose stays allowed, and a list item is still stray.
+  const introEnd = firstRule === -1 ? section.length : firstRule;
   const problems = [];
 
   section.forEach((line, index) => {
@@ -505,7 +517,7 @@ function strayRuleLineProblems(text, heading) {
     const isListItem = /^-\s/.test(trimmed) || OTHER_LIST_MARKER.test(trimmed);
 
     if (line.trim() === '' || line.startsWith('- ') || (line !== trimmed && !isListItem)
-      || (index < firstRule && !isListItem)) {
+      || (index < introEnd && !isListItem)) {
       return;
     }
     problems.push(`${SKILL_FILE}: the line "${line.trim().slice(0, 60)}…" in "${heading}" is not a rule the budget `
@@ -835,10 +847,12 @@ export function reasonRecordProblems(notPreventable) {
  * @returns {string[]} The problems.
  */
 export function collectSkillProblems({ rules, skill, classesDoc, homes, catalog, pointers }) {
-  // The checks after the first read only the classes whose lists are lists, so a malformed class is reported once.
+  // The checks after the first read only the classes whose lists are lists, and of `enforcedBy` only the entries that
+  // are objects, so a malformed class or entry is reported once, by `rulesProblems()`, and never stops the others.
   const classes = (Array.isArray(rules?.classes) ? rules.classes : [])
-    .filter(entry => entry && typeof entry === 'object' && Array.isArray(entry.wcag)
-      && Array.isArray(entry.enforcedBy) && Array.isArray(entry.strikes));
+    .filter(entry => isRecord(entry) && Array.isArray(entry.wcag)
+      && Array.isArray(entry.enforcedBy) && Array.isArray(entry.strikes))
+    .map(entry => ({ ...entry, enforcedBy: entry.enforcedBy.filter(isRecord) }));
 
   return [
     ...rulesProblems(rules),

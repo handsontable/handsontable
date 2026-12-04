@@ -143,6 +143,21 @@ test('SKILL.md stays within its line budget and its build-rule budget, and rules
   assert.ok(missing.some(problem => problem.includes('has no "## Build rules" section')), missing.join('\n'));
   assert.ok(!missing.some(problem => problem.includes('is not a rule')), missing.join('\n'));
 
+  // A section with no rule yet is all introduction: its prose is not stray, and another list marker still is.
+  const withSection = body => (inputs) => {
+    const lines = inputs.skill.split('\n');
+    const start = lines.findIndex(line => line.trim() === BUILD_RULES);
+    const end = lines.findIndex((line, index) => index > start && /^#{1,2} /.test(line));
+
+    lines.splice(start + 1, end - start - 1, '', ...body, '');
+    inputs.skill = lines.join('\n');
+  };
+  const noRules = plantedProblems(withSection(['An introduction.', 'A second line of it.']));
+
+  assert.ok(!noRules.some(problem => problem.includes('is not a rule')), noRules.join('\n'));
+  assertPlanted(withSection(['An introduction.', '* Star rule.']),
+    /the line "\* Star rule\.…" in "## Build rules" is not a rule/);
+
   // The routine may edit rules.json, never this test's module: a raised budget there is refused.
   assertPlanted((inputs) => {
     inputs.rules.budget.skillLines = 200;
@@ -192,6 +207,17 @@ test('every enforcing check is a known check id, and runs where the class says i
   assertPlanted((inputs) => {
     classOf(inputs, 'C09').enforcedBy = [];
   }, /class C09: "enforcedBy" must list at least one check/);
+
+  // An entry that is not an object is reported once, as itself, and never stops the other checks.
+  for (const entry of [null, 'pointer', ['pointer']]) {
+    const problems = plantedProblems((inputs) => {
+      classOf(inputs, 'C09').enforcedBy.push(entry);
+    });
+
+    assert.ok(problems.some(problem => /^class C09, enforcedBy \d+ is not an object/.test(problem)),
+      `${JSON.stringify(entry)}:\n${problems.join('\n')}`);
+    assert.equal(problems.length, 1, `${JSON.stringify(entry)}:\n${problems.join('\n')}`);
+  }
 });
 
 test('classes.md and rules.json list the same classes, row for row', () => {
