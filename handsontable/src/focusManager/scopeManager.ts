@@ -607,13 +607,36 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
     }
   }
 
+  /**
+   * Returns the focus source of a `focusin`: the one the focused element names, or `unknown`.
+   *
+   * The grid's root element names a Tab source while it is the Tab entry from above, and unlike a focus
+   * catcher it is a real element that assistive technology and scripts can focus: VoiceOver moves the
+   * keyboard focus to it when its cursor reaches the table. Its source therefore counts only for a focus a
+   * key press brought. Any other focus on it is an `unknown` one: the root keeps the focus, and no cell is
+   * selected.
+   *
+   * @param {HTMLElement} target The focused element.
+   * @param {boolean} isKeyboardEntry Whether a Tab key press, or a move into the window, brought the focus.
+   * @returns {string}
+   */
+  function resolveFocusSource(target: HTMLElement, isKeyboardEntry: boolean): string {
+    const focusSource = target.dataset.htFocusSource ?? FOCUS_SOURCES.UNKNOWN;
+
+    if (target === hotInstance.rootElement && !isKeyboardEntry) {
+      return FOCUS_SOURCES.UNKNOWN;
+    }
+
+    return focusSource;
+  }
+
   const eventListener = useEventListener(
     hotInstance.rootWindow,
     {
-      onFocus: (event) => {
+      onFocus: (event, isKeyboardEntry) => {
         const target = getComposedEventTargetEl(event)!;
 
-        processScopes(target, target.dataset.htFocusSource ?? FOCUS_SOURCES.UNKNOWN);
+        processScopes(target, resolveFocusSource(target, isKeyboardEntry));
       },
       onClickCapture: () => {
         recordClickStart();

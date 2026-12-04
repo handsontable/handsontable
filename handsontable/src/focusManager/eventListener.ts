@@ -1,11 +1,19 @@
-import { getParentWindow } from '../helpers/dom/element';
+import { getDeepActiveElement, getParentWindow } from '../helpers/dom/element';
 
 /**
  * An event listener, used for tracking focus-related and click events necessary for focus management.
  *
+ * It also attributes each `focusin` to what caused it. A focus is a keyboard entry while a Tab or Shift+Tab
+ * key is down (its `keydown` was the last key event, with no pointer press or window `blur` since), or when
+ * it is the first focus after the owner window was without the focus and it lands on another element than
+ * the one that held the focus then (a Tab from the browser UI or from a frame sends no `keydown` here). Any
+ * other focus was moved by something else: a script calling `focus()`, or assistive technology that moves
+ * the keyboard focus with its own cursor.
+ *
  * @param {Window} ownerWindow Current window object.
  * @param {object} hooks A callback functions.
- * @param {function(Event)} hooks.onFocus A callback function for focusin events.
+ * @param {function(Event, boolean)} hooks.onFocus A callback function for focusin events. The second argument
+ * says whether the focus is a keyboard entry.
  * @param {function(Event)} hooks.onClick A callback function for click events.
  * @param {function(Event)} hooks.onClickCapture A callback function for click events, run in the capture phase
  * on the window, before the clicked element's own handlers.
@@ -13,12 +21,27 @@ import { getParentWindow } from '../helpers/dom/element';
  * @returns {{mount: function(), unmount: function()}}
  */
 export function useEventListener(ownerWindow: Window, hooks: {
-  onFocus?: (event: Event) => void;
+  onFocus?: (event: Event, isKeyboardEntry: boolean) => void;
   onClick?: (event: Event) => void;
   onClickCapture?: (event: Event) => void;
   onTabKeyDown?: (event: Event) => void;
 } = {}) {
   let mouseDown = false;
+  /**
+   * Whether the last key event was a Tab or Shift+Tab `keydown`, so that key is still down. It stays set
+   * through every focus the press causes: a control may move the focus itself in its own `keydown` or
+   * `blur` handler before the browser moves it on (the formula bar's editor closes that way).
+   */
+  let isTabKeyDown = false;
+  /**
+   * Whether the owner window was without the focus since the last `focusin`.
+   */
+  let wasWindowBlurred = !ownerWindow.document.hasFocus();
+  /**
+   * The element that held the focus when the owner window lost it. The browser gives the focus back to it
+   * when the window is active again, and that is not an entry.
+   */
+  let focusedAtWindowBlur: Element | null = null;
 
   /**
    * A callback function for focusin events.
@@ -26,9 +49,46 @@ export function useEventListener(ownerWindow: Window, hooks: {
    * @param {Event} event The event object.
    */
   function handleFocus(event: Event) {
+    const isKeyboardEntry = isTabKeyDown || (wasWindowBlurred && event.target !== focusedAtWindowBlur);
+
+    wasWindowBlurred = false;
+    focusedAtWindowBlur = null;
+
     if (!mouseDown) {
-      hooks.onFocus?.(event);
+      hooks.onFocus?.(event, isKeyboardEntry);
     }
+  }
+
+  /**
+   * A callback function for keydown events in the capture phase on the window. A Tab or Shift+Tab press
+   * is remembered until the key is released or another event ends it.
+   *
+   * @param {KeyboardEvent} event The event object.
+   */
+  function handleKeyDownCapture(event: KeyboardEvent) {
+    isTabKeyDown = event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey;
+  }
+
+  /**
+   * A callback function for keyup events in the capture phase on the window.
+   */
+  function handleKeyUpCapture() {
+    isTabKeyDown = false;
+  }
+
+  /**
+   * A callback function for the owner window's blur event.
+   *
+   * @param {Event} event The event object.
+   */
+  function handleWindowBlur(event: Event) {
+    if (event.target !== ownerWindow) {
+      return;
+    }
+
+    isTabKeyDown = false;
+    wasWindowBlurred = true;
+    focusedAtWindowBlur = getDeepActiveElement(ownerWindow.document);
   }
 
   /**
@@ -65,6 +125,7 @@ export function useEventListener(ownerWindow: Window, hooks: {
    */
   function handleMouseDown() {
     mouseDown = true;
+    isTabKeyDown = false;
   }
 
   /**
@@ -89,8 +150,12 @@ export function useEventListener(ownerWindow: Window, hooks: {
       documentElement.addEventListener('mousedown', handleMouseDown);
       documentElement.addEventListener('mouseup', handleMouseUp);
       frameWindow.addEventListener('click', handleClickCapture, true);
+      frameWindow.addEventListener('keydown', handleKeyDownCapture, true);
+      frameWindow.addEventListener('keyup', handleKeyUpCapture, true);
       frameWindow = getParentWindow(frameWindow);
     }
+
+    ownerWindow.addEventListener('blur', handleWindowBlur);
   };
 
   /**
@@ -108,8 +173,12 @@ export function useEventListener(ownerWindow: Window, hooks: {
       documentElement.removeEventListener('mousedown', handleMouseDown);
       documentElement.removeEventListener('mouseup', handleMouseUp);
       frameWindow.removeEventListener('click', handleClickCapture, true);
+      frameWindow.removeEventListener('keydown', handleKeyDownCapture, true);
+      frameWindow.removeEventListener('keyup', handleKeyUpCapture, true);
       frameWindow = getParentWindow(frameWindow);
     }
+
+    ownerWindow.removeEventListener('blur', handleWindowBlur);
   };
 
   return {

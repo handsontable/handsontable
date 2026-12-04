@@ -161,6 +161,190 @@ test.describe('Tab entry into the grid from above', { tag: CROSS_BROWSER_TAG }, 
 });
 
 /**
+ * The root is a real element with a role, so a screen reader's cursor and a script can give it the focus
+ * with no Tab key press: VoiceOver moves the keyboard focus to the table when its cursor reaches it. Such
+ * a focus is not a Tab entry. The root keeps the focus and no cell is selected, and Tab, Enter or an arrow
+ * key then enters the grid the way a Tab from above does.
+ */
+test.describe('focus on the grid root that no Tab key press brought', { tag: CROSS_BROWSER_TAG }, () => {
+  let grid: TabMovesVerticalPage;
+
+  const root = () => grid.grid.locator('.ht-wrapper.handsontable[role="treegrid"]');
+
+  /**
+   * Focuses the root from a script and reads, in the same task, what the grid did with that focus.
+   *
+   * @returns {Promise<{ rootFocused: boolean, selected: number[][] | null }>}
+   */
+  const focusRootByScript = () => root().evaluate((element: HTMLElement) => {
+    element.focus();
+
+    const { hot } = window as unknown as { hot: { getSelected(): number[][] | undefined } };
+
+    return { rootFocused: document.activeElement === element, selected: hot.getSelected() ?? null };
+  });
+
+  /**
+   * Whether the grid has an open cell editor.
+   *
+   * @returns {Promise<boolean>}
+   */
+  const editorOpened = () => grid.page.evaluate(() => {
+    const { hot } = window as unknown as { hot: { getActiveEditor(): { isOpened(): boolean } | undefined } };
+
+    return hot.getActiveEditor()?.isOpened() === true;
+  });
+
+  test.beforeEach(async({ page, theme, bundle }) => {
+    grid = new TabMovesVerticalPage(page, theme, bundle);
+  });
+
+  test('a script focus on the root selects no cell and leaves the focus on the root', async() => {
+    await grid.goto({});
+    await grid.beforeInput.focus();
+
+    expect(await focusRootByScript()).toEqual({ rootFocused: true, selected: null });
+    await expect(root()).toBeFocused();
+    await expect.poll(() => grid.selected()).toBeUndefined();
+  });
+
+  test('a script focus on the root keeps the selection the grid has', async() => {
+    await grid.goto({ outsideClickDeselects: false });
+    await grid.cell(2, 1).click();
+    await expect.poll(() => grid.selected()).toEqual([[2, 1, 2, 1]]);
+    await grid.beforeInput.focus();
+
+    expect(await focusRootByScript()).toEqual({ rootFocused: true, selected: [[2, 1, 2, 1]] });
+    await expect(root()).toBeFocused();
+  });
+
+  test('the focused root keeps its role, its name and its row count', async() => {
+    await grid.goto({});
+    await grid.beforeInput.focus();
+
+    const nameBefore = await root().getAttribute('aria-label');
+
+    await focusRootByScript();
+
+    await expect(root()).toBeFocused();
+    await expect(root()).toHaveRole('treegrid');
+    await expect(root()).toHaveAttribute('aria-rowcount', String(LAST_ROW + 2));
+    expect(await root().getAttribute('aria-label')).toBe(nameBefore);
+  });
+
+  for (const key of ['Tab', 'Enter', 'ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft']) {
+    test(`${key} on the focused root enters the grid at the first cell`, async() => {
+      await grid.goto({});
+      await grid.beforeInput.focus();
+      await focusRootByScript();
+      await expect(root()).toBeFocused();
+
+      await grid.press(key);
+
+      await expect(grid.cell(0, 0)).toBeFocused();
+      await expect.poll(() => grid.selected()).toEqual([[0, 0, 0, 0]]);
+      expect(await editorOpened()).toBe(false);
+
+      await grid.press('ArrowRight');
+      await expect.poll(() => grid.selected()).toEqual([[0, 1, 0, 1]]);
+    });
+  }
+
+  test('Tab on the focused root enters the grid at the cell the grid remembers', async() => {
+    await grid.goto({});
+    await grid.cell(2, 1).click();
+    await expect.poll(() => grid.selected()).toEqual([[2, 1, 2, 1]]);
+    await grid.beforeInput.click();
+    await expect.poll(() => grid.selected()).toBeUndefined();
+    await focusRootByScript();
+    await expect(root()).toBeFocused();
+
+    await grid.press('Tab');
+
+    await expect(grid.cell(2, 1)).toBeFocused();
+    await expect.poll(() => grid.selected()).toEqual([[2, 1, 2, 1]]);
+  });
+
+  test('the root leaves the Tab order once a key on it entered the grid', async() => {
+    await grid.goto({});
+    await grid.beforeInput.focus();
+    await focusRootByScript();
+    await grid.press('Tab');
+    await expect(grid.cell(0, 0)).toBeFocused();
+
+    await expect(root()).not.toHaveAttribute('tabindex');
+    await expect(root()).not.toHaveAttribute('data-ht-focus-source');
+
+    await grid.press('Shift+Tab');
+
+    await expect(grid.beforeInput).toBeFocused();
+    await expect.poll(() => grid.selected()).toBeUndefined();
+  });
+
+  test('Shift+Tab on the focused root goes to the control before the grid and selects no cell', async() => {
+    await grid.goto({});
+    await grid.beforeInput.focus();
+    await focusRootByScript();
+    await expect(root()).toBeFocused();
+
+    await grid.press('Shift+Tab');
+
+    await expect(grid.beforeInput).toBeFocused();
+    await expect.poll(() => grid.selected()).toBeUndefined();
+
+    await grid.press('Tab');
+
+    await expect(grid.cell(0, 0)).toBeFocused();
+    await expect.poll(() => grid.selected()).toEqual([[0, 0, 0, 0]]);
+  });
+
+  test('a key with no entry role leaves the focus on the root and selects no cell', async() => {
+    await grid.goto({});
+    await grid.beforeInput.focus();
+    await focusRootByScript();
+    await expect(root()).toBeFocused();
+
+    await grid.press('a');
+    await grid.press('Escape');
+    await grid.press('Space');
+
+    await expect(root()).toBeFocused();
+    expect(await grid.selected()).toBeUndefined();
+
+    await grid.press('Tab');
+
+    await expect(grid.cell(0, 0)).toBeFocused();
+  });
+
+  test('Tab on the focused root goes on to the control after the grid when a hook refuses the entry', async() => {
+    await grid.goto({});
+    await grid.page.evaluate(() => {
+      const { hot } = window as unknown as { hot: { addHook(name: string, callback: () => boolean): void } };
+
+      hot.addHook('modifyFocusOnTabNavigation', () => false);
+    });
+    await grid.beforeInput.focus();
+    await focusRootByScript();
+    await expect(root()).toBeFocused();
+
+    await grid.press('Tab');
+
+    await expect(grid.afterInput).toBeFocused();
+    await expect.poll(() => grid.selected()).toBeUndefined();
+  });
+
+  test('the first focus on the root after the window was without the focus is a Tab entry', async() => {
+    await grid.goto({});
+    await grid.beforeInput.focus();
+    await grid.page.evaluate(() => window.dispatchEvent(new FocusEvent('blur')));
+    await root().evaluate((element: HTMLElement) => element.focus());
+
+    await expect(grid.cell(0, 0)).toBeFocused();
+    await expect.poll(() => grid.selected()).toEqual([[0, 0, 0, 0]]);
+  });
+});
+
+/**
  * The accessibility tree is read through the Chromium DevTools protocol, so this block carries no engine
  * tag and runs on the Chromium legs only.
  */

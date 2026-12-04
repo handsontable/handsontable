@@ -8,6 +8,18 @@ import { GRID_SCOPE, GRID_GROUP, GRID_TAB_NAVIGATION_GROUP } from '../../shortcu
 import { hasRenderedCells } from '../../shortcuts/guards';
 import { getTabReentryCoords, setTabReentryCoords, setLeftByTab } from '../tabReentry';
 import { createTabWrapState } from '../../shortcuts/contexts/commands/tabWrapState';
+import { stopImmediatePropagation } from '../../helpers/dom/event';
+import { getDeepActiveElement } from '../../helpers/dom/element';
+import { FOCUS_SOURCES } from '../constants';
+import { refreshFocusCatchers } from '../scopeManager';
+
+/**
+ * The keys that take the keyboard from the focused grid root into the grid, at the cell a Tab from above
+ * enters on.
+ */
+const ROOT_ENTRY_KEYS: ReadonlySet<string> = new Set([
+  'Tab', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+]);
 
 /**
  * @param {Handsontable} hot The Handsontable instance.
@@ -97,6 +109,71 @@ export function focusGridScope(hot: HotInstance) {
 
   const container = hot.rootGridContentElement ?? hot.rootElement;
 
+  /**
+   * Whether the grid scope takes the focus: the grid has cells, or headers the keyboard can reach.
+   *
+   * @returns {boolean}
+   */
+  const isScopeEnabled = () => {
+    const { navigableHeaders } = hot.getSettings();
+
+    if (
+      (isEmptyDataStateActive || !navigableHeaders) &&
+      // Deliberately NOT `!hasRenderedCells()`: this asks whether BOTH counts are exactly zero, which
+      // is narrower - the negation would also be true with one axis drawn and the other empty.
+      hot.countRenderedRows() === 0 && hot.countRenderedCols() === 0 &&
+      hot.countRowHeaders() > 0 && hot.countColHeaders() > 0
+    ) {
+      // When the corner is only rendered, and the EmptyDataState is active, deactivate the scope.
+      return false;
+    }
+
+    return !!(
+      (!navigableHeaders && hasRenderedCells(hot)) ||
+      (navigableHeaders && (hot.countRowHeaders() > 0 || hot.countColHeaders() > 0))
+    );
+  };
+
+  const rootElement = hot.rootElement;
+
+  /**
+   * Takes the keyboard from the grid's root element into the grid. The root holds the focus, with no
+   * cell selected, after a focus that no Tab key press brought (assistive technology that moves the
+   * keyboard focus with its own cursor, a script calling `focus()`). Tab, Enter and the arrow keys then
+   * enter the grid the way a Tab from above does; Shift+Tab is left to the browser and goes to the
+   * control before the grid. A key is taken only when the entry moved the focus to a cell: when it did
+   * not (`modifyFocusOnTabNavigation` returned `false`), the key keeps its default, so Tab goes on to the
+   * next control and the root never holds the keyboard.
+   *
+   * @param {KeyboardEvent} event The `keydown` event.
+   */
+  const onRootKeyDown = (event: KeyboardEvent) => {
+    if (
+      event.target !== rootElement ||
+      !ROOT_ENTRY_KEYS.has(event.key) ||
+      event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
+      event.isComposing ||
+      !isScopeEnabled()
+    ) {
+      return;
+    }
+
+    hot.getFocusScopeManager().activateScope(GRID_SCOPE, FOCUS_SOURCES.TAB_FROM_ABOVE);
+
+    if (getDeepActiveElement(hot.rootDocument) === rootElement) {
+      return;
+    }
+
+    event.preventDefault();
+    stopImmediatePropagation(event);
+    refreshFocusCatchers(hot);
+  };
+
+  rootElement.addEventListener('keydown', onRootKeyDown);
+  hot.addHookOnce('afterDestroy', () => {
+    rootElement.removeEventListener('keydown', onRootKeyDown);
+  });
+
   hot.getFocusScopeManager().registerScope('grid', container, {
     contains: (target: HTMLElement) => {
       if (container === target || container.contains(target)) {
@@ -112,25 +189,7 @@ export function focusGridScope(hot: HotInstance) {
 
       return hot.rootPortalElement.contains(target);
     },
-    runOnlyIf: () => {
-      const { navigableHeaders } = hot.getSettings();
-
-      if (
-        (isEmptyDataStateActive || !navigableHeaders) &&
-        // Deliberately NOT `!hasRenderedCells()`: this asks whether BOTH counts are exactly zero, which
-        // is narrower - the negation would also be true with one axis drawn and the other empty.
-        hot.countRenderedRows() === 0 && hot.countRenderedCols() === 0 &&
-        hot.countRowHeaders() > 0 && hot.countColHeaders() > 0
-      ) {
-        // When the corner is only rendered, and the EmptyDataState is active, deactivate the scope.
-        return false;
-      }
-
-      return !!(
-        (!navigableHeaders && hasRenderedCells(hot)) ||
-        (navigableHeaders && (hot.countRowHeaders() > 0 || hot.countColHeaders() > 0))
-      );
-    },
+    runOnlyIf: isScopeEnabled,
     onActivate: (focusSource: string) => {
       if (focusSource === 'tab_from_above') {
         const mostTopStartCoords = clampCoordsIfNeeded(getTabReentryCoords(hot))

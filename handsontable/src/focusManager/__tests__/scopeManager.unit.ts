@@ -392,6 +392,15 @@ describe('FocusScopeManager with the grid root as the Tab entry from above', () 
 
     return outside;
   };
+  const pressKey = (key: string, modifiers: KeyboardEventInit = {}) => {
+    document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...modifiers }));
+  };
+  const leaveGrid = () => {
+    manager.activateScope('grid');
+    focusOutside();
+    manager.deactivateScope('grid');
+    onActivate.mockClear();
+  };
   const focusCell = () => {
     const cell = document.createElement('div');
 
@@ -443,16 +452,148 @@ describe('FocusScopeManager with the grid root as the Tab entry from above', () 
     expect(bottomCatcher().tabIndex).toBe(-1);
   });
 
-  it('should activate the grid scope with the `tab_from_above` source when the armed root takes the focus', () => {
-    manager.activateScope('grid');
-    focusOutside();
-    manager.deactivateScope('grid');
-    onActivate.mockClear();
+  it('should activate the grid scope with the `tab_from_above` source when a Tab press moves the focus to ' +
+    'the armed root', () => {
+    leaveGrid();
 
+    pressKey('Tab');
     root.focus();
 
     expect(onActivate).toHaveBeenCalledTimes(1);
     expect(onActivate).toHaveBeenCalledWith('tab_from_above');
+  });
+
+  it('should read the root\'s source for a Shift+Tab press that moves the focus to the armed root', () => {
+    leaveGrid();
+
+    pressKey('Tab', { shiftKey: true });
+    root.focus();
+
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onActivate).toHaveBeenCalledWith('tab_from_above');
+  });
+
+  it('should not read a focus that no key press brought to the armed root as a Tab entry', () => {
+    leaveGrid();
+
+    root.focus();
+
+    expect(document.activeElement).toBe(root);
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onActivate).toHaveBeenCalledWith('unknown');
+  });
+
+  it('should not read a focus on the armed root as a Tab entry once the Tab key is released', () => {
+    leaveGrid();
+
+    pressKey('Tab');
+    document.documentElement.dispatchEvent(new KeyboardEvent('keyup', { key: 'Tab', bubbles: true }));
+    root.focus();
+
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onActivate).toHaveBeenCalledWith('unknown');
+  });
+
+  it('should not read a focus on the armed root as a Tab entry after another key follows the Tab press', () => {
+    leaveGrid();
+
+    pressKey('Tab');
+    pressKey('a');
+    root.focus();
+
+    expect(onActivate).toHaveBeenCalledWith('unknown');
+  });
+
+  it('should read a focus on the armed root as a Tab entry when a handler of the same Tab press moved the ' +
+    'focus somewhere else first', () => {
+    leaveGrid();
+
+    pressKey('Tab');
+    focusOutside();
+    root.focus();
+
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onActivate).toHaveBeenCalledWith('tab_from_above');
+  });
+
+  it('should not read a focus on the armed root as a Tab entry after a pointer press follows the Tab press', () => {
+    leaveGrid();
+
+    pressKey('Tab');
+    document.documentElement.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    document.documentElement.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    root.focus();
+
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onActivate).toHaveBeenCalledWith('unknown');
+  });
+
+  it('should not read a focus on the armed root as a Tab entry after the window lost the focus during ' +
+    'the Tab press and got it back on the same element', () => {
+    leaveGrid();
+    root.focus();
+    onActivate.mockClear();
+
+    pressKey('Tab');
+    window.dispatchEvent(new FocusEvent('blur'));
+    root.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+    expect(onActivate).not.toHaveBeenCalledWith('tab_from_above');
+  });
+
+  it.each([
+    ['Control', { ctrlKey: true }],
+    ['Alt', { altKey: true }],
+    ['Meta', { metaKey: true }],
+  ])('should not read a focus on the armed root after %s+Tab as a Tab entry', (name, modifiers) => {
+    leaveGrid();
+
+    pressKey('Tab', modifiers);
+    root.focus();
+
+    expect(onActivate).toHaveBeenCalledWith('unknown');
+  });
+
+  it('should read the first focus on the armed root after the window was without the focus as a Tab entry', () => {
+    leaveGrid();
+
+    window.dispatchEvent(new FocusEvent('blur'));
+    root.focus();
+
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onActivate).toHaveBeenCalledWith('tab_from_above');
+  });
+
+  it('should not read the focus the browser gives back to the root, when the window is active again, as ' +
+    'a Tab entry', () => {
+    leaveGrid();
+    root.focus();
+    onActivate.mockClear();
+
+    window.dispatchEvent(new FocusEvent('blur'));
+    root.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+    expect(onActivate).not.toHaveBeenCalledWith('tab_from_above');
+  });
+
+  it('should not read a blur of an element as the window losing the focus', () => {
+    leaveGrid();
+
+    focusOutside().blur();
+    root.focus();
+
+    expect(onActivate).toHaveBeenCalledWith('unknown');
+  });
+
+  it('should keep the root focused, and the scope active, on a second focus that no key press brought', () => {
+    leaveGrid();
+
+    root.focus();
+    root.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+    expect(document.activeElement).toBe(root);
+    expect(manager.getActiveScopeId()).toBe('grid');
+    expect(onActivate).toHaveBeenCalledTimes(1);
   });
 
   it('should re-enter the active scope when the armed root takes the focus', () => {
