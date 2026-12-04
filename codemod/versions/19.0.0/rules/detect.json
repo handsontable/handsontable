@@ -166,12 +166,12 @@
       "to": 50,
       "levels": ["grid"],
       "leftover": "review",
-      "unlessFileMentions": "modifyColWidth",
+      "unlessFileMentions": "modifyColWidth|getColWidth",
       "files": ["js", "template"],
       "requires": "hot-file",
       "guide": "colwidths-null-sizes-columns-like-undefined",
       "match": { "property": "colWidths", "valueIs": null },
-      "changedMessage": "Changed colWidths from null to 50, the width Handsontable 18.1 drew for null. Handsontable 19.0 treats colWidths: null like undefined, so AutoColumnSize sizes the columns, and colWidths: 50 keeps fixed 50px columns. Also check a modifyColWidth callback that compares the width with null: it now receives undefined for a column with no width.",
+      "changedMessage": "Changed colWidths from null to 50, the width Handsontable 18.1 drew for null. Handsontable 19.0 treats colWidths: null like undefined, so AutoColumnSize sizes the columns, and colWidths: 50 keeps fixed 50px columns. Check a modifyColWidth callback or a getColWidth() read in another file: 18.1 gave them null for these columns, and they get 50 now.",
       "message": "Set colWidths to 50 to keep fixed 50px columns. Handsontable 19.0 treats colWidths: null like undefined, so AutoColumnSize sizes the columns, where 18.1 drew every column at the default 50px width. Also check a modifyColWidth callback that compares the width with null: it now receives undefined for a column with no width."
     },
     {

@@ -411,15 +411,19 @@ certain, and report every other spot of the same rule:
   element. 18.1 drew 50px columns for `null`, and 19.0 treats `null` like `undefined`, so `50` keeps the width. The tool
   leaves a value that may be `null` (a conditional, a variable), a template binding, a column or cell object, an object
   that other code shares or reads, an object it only guesses to be a grid (`--aggressive` changes the last), and every
-  value in a file that mentions `modifyColWidth`, because 18.1 passed `null` to that hook and `50` changes what it sees.
-  It reports those spots for review, with the `modifyColWidth` check.
+  value in a file that mentions `modifyColWidth` or `getColWidth`, because 18.1 passed `null` to that hook and returned
+  it from `getColWidth()`, and `50` changes what they see. It reports those spots for review. A hook or a read in
+  another file is not seen, so the entry of a changed spot says to check them.
 - `19.0.0/loading-without-dialog` adds `Dialog` to the import of `Loading` and a `registerPlugin(Dialog)` statement
   before each `registerPlugin(Loading)` statement that is a whole statement with one argument, unless a registration of
-  `Dialog` at the top of the module or earlier in the same block covers it. A plugin that another file registers is
-  harmless: `registerPlugin()` ignores a plugin that is registered already. The tool reports a registration inside a
+  `Dialog` at the top of the module or in the same block covers it. The order of the two registrations does not
+  matter, because 19.0 throws when a grid is created and not when `Loading` is registered, so `registerPlugin(Loading);
+  new Handsontable(...); registerPlugin(Dialog)` is not reported. A plugin that another file registers is harmless:
+  `registerPlugin()` ignores a plugin that is registered already. The tool reports a registration inside a
   braceless `if`, with several arguments, through a member callee, in a file that calls `registerAllPlugins()` or imports
   the full `handsontable` package, and where the name `Dialog` belongs to another import, to another block of a Vue file,
-  or to a `<Dialog>` or `<dialog>` element of its template.
+  to a `<Dialog>` or `<dialog>` element of its template, or to a local, a parameter, or a catch parameter of the scope
+  where the call would stand.
 - `19.0.0/sr-sp-language-code`, `19.0.0/sr-sp-language-script`, and `19.0.0/sr-sp-language-attribute` replace the
   `sr-SP` language code with `sr-Latn-RS`: the language file in an import, a re-export, `require()`, and `import()`
   (the extension and the folder stay), the `srSP` dictionary of `handsontable/i18n`, `handsontable/i18n/languages`, and

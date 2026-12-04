@@ -388,6 +388,38 @@ registerPlugin(Loading);
     assertStable(results, RULE);
   });
 
+  it('does not place a call where another binding owns the name Dialog (a local, a parameter, a catch)', async() => {
+    const bad = {
+      local: 'async function setup() {\n  const Dialog = (await import(\'./Dialog.js\')).default;\n'
+        + '  registerPlugin(Loading);\n}\n',
+      parameter: 'function configure(Dialog) {\n  registerPlugin(Loading);\n}\n',
+      destructured: 'const Grid = ({ Dialog }) => {\n  registerPlugin(Loading);\n};\n',
+      catching: 'try { run(); } catch (Dialog) {\n  registerPlugin(Loading);\n}\n',
+    };
+
+    for (const [name, body] of Object.entries(bad)) {
+      const source = `${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';\n${body}`;
+      const results = await runs('a.js', source, [RULE]);
+
+      assert.equal(results[0].output.includes('registerPlugin(Dialog)'), false, name);
+      assert.equal(results[0].output.includes('{ registerPlugin, Loading, Dialog }'), false, name);
+      assert.equal(lines(results[0], RULE).length, 1, name);
+      assert.match(lines(results[0], RULE)[0], /^manual:/, name);
+      assertStable(results, RULE);
+    }
+  });
+
+  it('places the call in a function that does not shadow the name, and checks the namespace name too', async() => {
+    const ok = `${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';\n`
+      + 'function a() {\n  registerPlugin(Loading);\n}\n';
+    const namespaced = `${BASE}import * as plugins from 'handsontable/plugins';\n`
+      + 'import { registerPlugin } from \'handsontable/plugins\';\n'
+      + 'function a(plugins) {\n  registerPlugin(plugins.Loading);\n}\n';
+
+    assert.deepEqual(lines((await runs('a.js', ok, [RULE]))[0], RULE), ['changed:4']);
+    assert.match(lines((await runs('a.js', namespaced, [RULE]))[0], RULE)[0] ?? '', /^(?!changed)/);
+  });
+
   it('is silent when the file registers Dialog, under any local name', async() => {
     const alias = `${BASE}import { registerPlugin, Loading, Dialog as DialogPlugin } from 'handsontable/plugins';
 registerPlugin(Loading);
@@ -875,5 +907,31 @@ describe('the five rules that rewrite and report', () => {
     });
 
     assert.equal(result.output, source.replace('language: \'sr-SP\'', 'language: \'sr-Latn-RS\''));
+  });
+});
+
+describe('19.0.0/col-widths-null says what a rewrite leaves to check', () => {
+  const RULE = '19.0.0/col-widths-null';
+  const SOURCE = `${HOT}new Handsontable(el, { data: [[1]], colWidths: null });\n`;
+
+  it('tells the truth about a hook in another file after the value became 50', async() => {
+    const [first] = await runs('a.js', SOURCE, [RULE]);
+    const [changed] = first.entries.filter(entry => entry.severity === 'changed');
+
+    assert.doesNotMatch(changed.message, /receives undefined/);
+    assert.match(changed.message, /modifyColWidth callback or a getColWidth\(\) read in another file/);
+    assert.match(changed.message, /18\.1 gave them null[^.]*and they get 50 now/);
+  });
+
+  it('keeps the value, and the old text, when the file reads the width or hooks it by name', async() => {
+    for (const body of ['hot.addHook(\'modifyColWidth\', width => width ?? 80);\n', 'hot.getColWidth(0) === null;\n']) {
+      const source = `${HOT}const hot = new Handsontable(el, { data: [[1]], colWidths: null });\n${body}`;
+      const [first] = await runs('a.js', source, [RULE]);
+      const [entry] = first.entries;
+
+      assert.equal(first.output.includes('colWidths: null'), true, body);
+      assert.equal(entry.severity, 'review');
+      assert.match(entry.message, /now receives undefined for a column with no width/);
+    }
   });
 });

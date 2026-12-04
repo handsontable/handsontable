@@ -524,7 +524,7 @@ across kinds. Every kind also takes the common fields, and `safe` is required ex
 | `optionRename` | `from*`, `to*`, `context: { callArg: [methods], receiver?: { plugin } }` |
 | `optionMove` | `from*` (`<option>.<key>`), `to*` (a sibling), `report`, `reportWithout`, `readerAdvice`, `levels`, `levelAdvice` |
 | `optionRemove` | `name*`, `todo`, `advice` |
-| `optionValue` | `name*`, `from*` (`null` or a string), `to*` (a scalar), `levels`, `ignoreCase`, `unlessFileMentions` (a regular expression on the text of the part: a file that matches keeps its values and the rule reports them, `col-widths-null` says `modifyColWidth`, because 18.1.3 passed `null` to that hook), `changedMessage`, `leftover` (`manual` or `review`, the class of the entries for the spots the rule leaves), `match`, `files`, `requires`, `unlessFileMatches`, `variableMessage` (the last four go with `match`) |
+| `optionValue` | `name*`, `from*` (`null` or a string), `to*` (a scalar), `levels`, `ignoreCase`, `unlessFileMentions` (a regular expression on the text of the part: a file that matches keeps its values and the rule reports them, `col-widths-null` says `modifyColWidth|getColWidth`, because 18.1.3 passed `null` to that hook and returned it from `getColWidth()`; a hook written in another file, or under a key built at run time, is not seen, and the changed message says so), `changedMessage`, `leftover` (`manual` or `review`, the class of the entries for the spots the rule leaves), `match`, `files`, `requires`, `unlessFileMatches`, `variableMessage` (the last four go with `match`) |
 | `methodRemove` | `methods*`, `receiver*` (`"any"`, `"instance"`, or `{ plugin: key or keys }`), `advice` |
 | `methodMove` | `methods*` (old to new name), `via*` (`{ method, args }`), `receiver*` (`"instance"` or `{ plugin }`), `properties` |
 | `callUnwrap` | `callee*` (dotted path), `arg` |
@@ -671,8 +671,17 @@ Traps of this migration:
   `registerAllModules()` or import the full `handsontable` package (which registers both), and the name `Dialog` is free
   (or already imports the plugin: then only the call is added). In a Vue file the name is free only when no other block
   mentions `Dialog` and the template uses no `<Dialog>` or `<dialog>` element (`ctx.fileSource` holds the whole file).
-  Every placeable registration gets its own pair, unless a `Dialog` registration at the top of the module, or earlier in
-  the same statement list (one the file has, or one the pass added), covers it, which also keeps a second run quiet. A
+  Every placeable registration gets its own pair, unless a `Dialog` registration at the top of the module, or in the same
+  statement list (one the file has, or one the pass added), covers it, which also keeps a second run quiet. **Order does
+  not matter:** `new Handsontable()` throws when a grid is created (`initializePlugins()` in `plugins/base/base.ts` checks
+  `PLUGIN_DEPS`; `registerPlugin()` in `plugins/registry.ts` only stores the class), so `Dialog` covers `Loading` when both
+  run before the first grid, whatever their order. The tool cannot see the first grid, so `registerPlugin(Loading);
+  new Handsontable(...); registerPlugin(Dialog)` stays silent, and so does a registration in another file. A call is not
+  placed where another scope binds the name it would use (`isShadowed()`: a local, a parameter, a catch parameter, a
+  function, or a class below the module, found with `lookup()` from `lib/scope.mjs`; also the namespace name of
+  `ns.Dialog`), and is reported instead. Known gaps, both pre-existing: `Loading` imported from a module of the project
+  that re-exports it (`import { Loading } from './plugins'`), and a registration through an array
+  (`[Loading].forEach(p => registerPlugin(p))`), get no entry. A
   registration that is not placeable and not covered is reported by the rule itself, because the `pluginRegistration`
   matcher goes quiet for the whole part once any `Dialog` registration stands in it.
   **Scope choice:** a file that registers `Dialog` elsewhere cannot be known, and the rule does not try: `registerPlugin()`

@@ -1,6 +1,7 @@
 import { calleeName, unwrapNode } from '../../../src/lib/ast.mjs';
 import { hotBindingsOf } from '../../../src/lib/hot-bindings.mjs';
 import { addNamedImport, getImportedBindings } from '../../../src/lib/imports.mjs';
+import { lookup } from '../../../src/lib/scope.mjs';
 import { rewrites } from '../../../src/lib/safety.mjs';
 import { findRegistrations, reportMatches } from '../../../src/transforms/detect.mjs';
 
@@ -121,12 +122,35 @@ function nameIsFree(ctx) {
 }
 
 /**
+ * Whether a binding of another kind owns a name at the place of a statement: a local, a parameter, a catch parameter,
+ * a function, or a class in a scope below the module. The name the call would use (`Dialog`, the local name of the
+ * import the file has, or the namespace of `ns.Dialog`) would then mean something else there. A binding at the top of
+ * the module is the import itself or a collision that `addNamedImport()` reports.
+ *
+ * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `js` part.
+ * @param {{path: object, origin: object}} target The place and where `Loading` came from.
+ * @returns {boolean} `true` when a nearer scope declares the name.
+ */
+function isShadowed(ctx, { path, origin }) {
+  const existing = origin.namespace ? null : getImportedBindings(ctx.j, ctx.root,
+    source => source === PLUGINS || source === DIALOG_ENTRY)
+    .find(binding => binding.form === 'named' && binding.imported === 'Dialog' && binding.kind === 'value');
+  const name = origin.namespace ?? existing?.local ?? 'Dialog';
+  const bound = lookup(path.get('expression'), name);
+
+  return bound !== null && bound.scope?.type !== 'Program';
+}
+
+/**
  * Add the `Dialog` plugin next to the registration of `Loading`: the import (into the declaration that imports
  * `Loading` from `handsontable/plugins`, or a declaration of its own after the one that imports it from
  * `handsontable/plugins/loading`) and a `registerPlugin(Dialog)` statement before the `Loading` one. Every `Loading`
  * registration that stands where it can be edited gets one, unless a registration of `Dialog` at the top of the module
  * (one that the file has, or one this pass adds) already covers it. A registration that cannot be edited and is not
- * covered is reported.
+ * covered is reported. The order of the two registrations does not matter: 19.0 throws when a grid is created
+ * (`initializePlugins()` checks `PLUGIN_DEPS`), not when `Loading` is registered, so `Dialog` covers `Loading` when both
+ * run before the first grid. The tool cannot see the first grid, so `registerPlugin(Loading); new Handsontable(...);
+ * registerPlugin(Dialog)` in one block stays silent.
  *
  * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `js` part.
  * @param {import('../../../src/types.mjs').Rule} rule The rule.
@@ -142,8 +166,8 @@ function addDialog(ctx, rule) {
   }
 
   const dialogs = findRegistrations(ctx, 'Dialog');
-  // A registration of `Dialog` covers the `Loading` registrations after it in the same statement list, and every one in
-  // the file when it stands at the top of the module.
+  // A registration of `Dialog` covers the `Loading` registrations of the same statement list, before or after it, and
+  // every one in the file when it stands at the top of the module.
   const lists = new Set(dialogs.map(item => listOf(item.path)).filter(Boolean));
   let atTop = dialogs.some(item => isModuleLevel(item.path));
   const edits = [];
@@ -158,7 +182,7 @@ function addDialog(ctx, rule) {
 
     const target = placeable(ctx, registration);
 
-    if (target && nameIsFree(ctx)) {
+    if (target && nameIsFree(ctx) && !isShadowed(ctx, target)) {
       edits.push(target);
       lists.add(list);
       atTop = atTop || isModuleLevel(registration.path);

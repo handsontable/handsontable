@@ -119,6 +119,10 @@ How versions are chosen:
 
 ### Changed
 
+- `19.0.0/col-widths-null` keeps the value in a file that mentions `getColWidth` too, and its changed entry says that a
+  `modifyColWidth` callback or a `getColWidth()` read in another file got `null` in 18.1 and gets `50` now.
+- `19.0.0/loading-without-dialog` places no call where a local, a parameter, or a catch parameter owns the name
+  `Dialog`, and reports that registration instead.
 - `19.0.0/col-widths-null` changes `colWidths: null` to `colWidths: 50`, the width 18.1 drew for `null`, in a grid settings
   object and on a wrapper element. It reports the other spots for review as before: a value that may be `null`, a
   template binding, a column or cell object, and an object that other code shares or reads.
