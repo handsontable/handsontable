@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-04T15:57:30.349Z",
+  "generatedAt": "2026-12-04T16:05:46.654Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 494,
     "needsTicket": 5,
     "quarantined": 1,
-    "entries": 2441
+    "entries": 2442
   },
   "rows": [
     {
@@ -20,9 +20,9 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 493,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
-      "count7": 6,
-      "count30": 14,
-      "countAll": 14,
+      "count7": 7,
+      "count30": 15,
+      "countAll": 15,
       "runs30": 11,
       "flakyRuns30": 11,
       "branches30": 10,
@@ -37,8 +37,8 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-04T15:31:28Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47357555066",
+        "seenAt": "2026-12-04T16:04:46Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47357555066/attempts/2",
         "branch": "feature/DEV-4273_SD-C09-One-scroll-and-resize-follower",
         "leg": "e2e-webkit",
         "status": "flaky",
@@ -86,7 +86,7 @@
       "file": "e2e/filters-value-list-semantics.spec.ts",
       "line": 97,
       "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
-      "count7": 9,
+      "count7": 8,
       "count30": 9,
       "countAll": 9,
       "runs30": 6,
@@ -187,7 +187,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 17,
+      "count7": 16,
       "count30": 41,
       "countAll": 41,
       "runs30": 33,
