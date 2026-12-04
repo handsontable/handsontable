@@ -102,12 +102,15 @@ export class DropdownMenuPluginPage extends DropdownMenuGridPage {
   }
 
   /**
-   * Turns the column menu plugin on or off through its API, then renders the grid.
+   * Turns the column menu plugin on or off through its API, then renders the grid. With
+   * `render: false` the grid is not rendered, so the header buttons drawn before stay in the DOM.
    *
    * @param {boolean} enabled Whether to turn it on.
+   * @param {object} [options] The options.
+   * @param {boolean} [options.render] Whether to render the grid afterwards (the default).
    */
-  async setPluginEnabled(enabled: boolean): Promise<void> {
-    await this.page.evaluate((on) => {
+  async setPluginEnabled(enabled: boolean, { render = true }: { render?: boolean } = {}): Promise<void> {
+    await this.page.evaluate(([on, rerender]) => {
       const { hot } = window as unknown as HostWindow;
       const plugin = hot.getPlugin('dropdownMenu');
 
@@ -117,8 +120,10 @@ export class DropdownMenuPluginPage extends DropdownMenuGridPage {
         plugin.disablePlugin();
       }
 
-      hot.render();
-    }, enabled);
+      if (rerender) {
+        hot.render();
+      }
+    }, [enabled, render] as const);
   }
 
   /**

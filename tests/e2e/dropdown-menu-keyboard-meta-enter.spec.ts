@@ -177,6 +177,7 @@ test.describe('column menu: Ctrl/Cmd+Enter', { tag: THEMES_TAG }, () => {
     await page.keyboard.press('ControlOrMeta+Enter');
 
     await grid.columnMenu().expectOpen();
+    expect(await grid.hasActiveEditor()).toBe(false);
     expect(await grid.isEditorOpened()).toBe(false);
   });
 

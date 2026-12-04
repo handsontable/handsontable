@@ -73,14 +73,21 @@ test.describe('column menu', () => {
       await expect(grid.menuButton(0)).toHaveCount(1);
     });
 
-    test('opens the menu again after the plugin is turned off and on', async() => {
+    test('a header button drawn before the plugin is turned off opens the menu only once it is on again', async() => {
       await grid.buildGrid({ dropdownMenu: true, colHeaders: true, height: 100 });
-      await grid.setPluginEnabled(false);
+      await grid.setPluginEnabled(false, { render: false });
 
-      await expect(grid.menuButton(0)).toHaveCount(0);
+      await expect(grid.menuButton(0)).toHaveCount(1);
 
-      await grid.setPluginEnabled(true);
-      await grid.openColumnMenu(0);
+      await grid.menuButton(0).click();
+      await grid.settleTwoFrames();
+
+      await grid.columnMenu().expectClosed();
+
+      await grid.setPluginEnabled(true, { render: false });
+      await grid.menuButton(0).click();
+
+      await grid.columnMenu().expectOpen();
     });
 
     test('updateSettings() turns on a menu the constructor turned off', async() => {
@@ -198,8 +205,7 @@ test.describe('column menu', () => {
 
       const scrolled = await grid.inlineScrollPosition();
 
-      expect(scrolled).toBeGreaterThan(600);
-      expect(scrolled).toBeLessThan(700);
+      expect(scrolled).toBe(650);
 
       await grid.openColumnMenu(6);
 
@@ -214,6 +220,7 @@ test.describe('column menu', () => {
       const menu = await grid.openColumnMenu(1);
 
       await menu.item('Remove column').hover();
+      await grid.settleTwoFrames();
 
       expect(await menu.highlightedItem()).toBeNull();
 
@@ -239,6 +246,7 @@ test.describe('column menu', () => {
       const menu = await grid.openColumnMenu(1);
 
       expect(await menu.itemLabels()).toEqual(['Clear column']);
+      expect(await menu.separatorCount()).toBe(0);
     });
 
     for (const { label, col, expected } of [
@@ -347,6 +355,7 @@ test.describe('column menu', () => {
       let menu = await grid.openColumnMenu(0);
 
       expect(await menu.itemLabels()).toEqual(['CustomItem1', 'CustomItem2']);
+      expect(await menu.separatorCount()).toBe(0);
 
       await menu.clickItem('CustomItem1');
       await menu.expectClosed();
@@ -443,6 +452,7 @@ test.describe('column menu', () => {
       const menu = await grid.openColumnMenu(0);
 
       expect(await menu.itemLabels()).toEqual(['Remove column', 'CLEAR']);
+      expect(await menu.separatorCount()).toBe(0);
 
       await menu.clickItem('Remove column');
       await menu.expectClosed();

@@ -733,9 +733,9 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   `menuRootSelector(kind)`, never from a class name of its own.
 - The column menu specs (`e2e/dropdown-menu*.spec.ts`) build their grid through
   `DropdownMenuGridPage`, the plain host of `UiHostPage`; `buildGridWith()` takes settings that hold
-  functions. A real click on a header's menu button leaves the pointer over the menu, which moves the
-  keyboard position to the item under it without highlighting it, so the next ArrowDown starts from
-  there. A test of the keys from an open menu
+  functions. A real click on a header's menu button can leave the pointer over the menu (when the
+  menu opens over the button), which moves the keyboard position to the item under it without
+  highlighting it, so the next ArrowDown starts from there. A test of the keys from an open menu
   with nothing highlighted opens it with `openColumnMenuWithoutPointer()`
   (`DropdownMenuKeyboardPage.ts`); `openColumnMenuWithKeyboard()` highlights the first item.
 - They read the DOM only, and they press no key: keys stay with `page.keyboard` in the spec.

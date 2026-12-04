@@ -1,6 +1,7 @@
 import { test, expect } from '../fixtures/test';
 import { type MenuPage } from '../fixtures/pages/MenuPage';
 import { DropdownMenuGridPage } from '../fixtures/pages/DropdownMenuGridPage';
+import { openColumnMenuWithoutPointer } from '../fixtures/pages/DropdownMenuKeyboardPage';
 
 /**
  * The labels of the menu's items whose submenu is collapsed.
@@ -117,7 +118,7 @@ test.describe('column menu: ARIA attributes', () => {
   test('aria-expanded follows the submenu opened and closed by the keyboard', async({ page }) => {
     await grid.buildGrid({ colHeaders: true, dropdownMenu: ['remove_col', 'alignment'] });
 
-    const menu = await grid.openColumnMenu(0);
+    const menu = await openColumnMenuWithoutPointer(grid, 0);
 
     expect(await collapsedItems(menu)).toEqual(['Alignment']);
 

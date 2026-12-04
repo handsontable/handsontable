@@ -1,5 +1,6 @@
 import { test, expect } from '../fixtures/test';
 import { DropdownMenuGridPage } from '../fixtures/pages/DropdownMenuGridPage';
+import { openColumnMenuWithoutPointer } from '../fixtures/pages/DropdownMenuKeyboardPage';
 
 test.describe('column menu: ArrowRight', () => {
   let grid: DropdownMenuGridPage;
@@ -17,7 +18,7 @@ test.describe('column menu: ArrowRight', () => {
       height: 100,
     });
 
-    const menu = await grid.openColumnMenuWithKeyboard(0, 0);
+    const menu = await openColumnMenuWithoutPointer(grid, 0);
 
     await page.keyboard.press('ArrowDown');
     await expect.poll(() => menu.highlightedItem()).toBe('Alignment');

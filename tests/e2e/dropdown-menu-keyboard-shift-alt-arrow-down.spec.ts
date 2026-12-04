@@ -116,12 +116,13 @@ test.describe('column menu: Shift+Alt+ArrowDown', { tag: THEMES_TAG }, () => {
     expect(errors).toEqual([]);
   });
 
-  test('opens the menu after an updateSettings() call', async() => {
-    await grid.buildGrid(GRID);
+  test('opens the menu after an updateSettings() call turns the plugin on', async({ page }) => {
+    await grid.buildGrid({ ...GRID, dropdownMenu: false });
     await grid.selectCells(1, 1);
     await grid.updateSettings({ dropdownMenu: true });
+    await page.keyboard.press('Shift+Alt+ArrowDown');
 
-    await grid.openColumnMenuWithKeyboard(1, 1);
+    await grid.columnMenu().expectOpen();
   });
 
   test('moves the focus to the first item and highlights it', async() => {
@@ -232,6 +233,7 @@ test.describe('column menu: Shift+Alt+ArrowDown', { tag: THEMES_TAG }, () => {
     await page.keyboard.press('Shift+Alt+ArrowDown');
 
     await grid.columnMenu().expectOpen();
+    expect(await grid.hasActiveEditor()).toBe(false);
     expect(await grid.isEditorOpened()).toBe(false);
 
     await page.keyboard.press('Escape');
@@ -274,6 +276,10 @@ test.describe('column menu: Shift+Alt+ArrowDown', { tag: THEMES_TAG }, () => {
 
     await grid.columnMenu().expectOpen();
     expect(await grid.menuButtonCount(0)).toBe(1);
-    await grid.expectMenuBelowIcon(0);
+    await grid.expectMenuBelowIcon(0, { pinned: false });
+
+    const { menu, header } = await grid.menuAnchorBoxes(0);
+
+    expect(Math.abs(menu.top - header.bottom), JSON.stringify({ menu, header })).toBeLessThanOrEqual(2);
   });
 });

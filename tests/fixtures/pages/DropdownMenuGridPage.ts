@@ -62,7 +62,7 @@ export class DropdownMenuGridPage extends UiHostPage {
   }
 
   /**
-   * Selects a range through the API, with the focus on its `focusRow`, `focusCol` corner when given.
+   * Selects a range through the API (`hot.selectCell()`), with the focus on its start corner.
    *
    * @param {number} fromRow The start row (negative for a header).
    * @param {number} fromCol The start column (negative for a header).
@@ -73,6 +73,16 @@ export class DropdownMenuGridPage extends UiHostPage {
     await this.page.evaluate(([r1, c1, r2, c2]) => (window as unknown as {
       hot: { selectCell(r1: number, c1: number, r2: number, c2: number): void };
     }).hot.selectCell(r1, c1, r2, c2), [fromRow, fromCol, toRow, toCol]);
+  }
+
+  /**
+   * Waits for two animation frames of the page, in one evaluation: a bounded settle before a
+   * negative read, used only beside a positive control in the same test.
+   */
+  async settleTwoFrames(): Promise<void> {
+    await this.page.evaluate(() => new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    }));
   }
 
   /**
