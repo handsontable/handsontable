@@ -127,13 +127,14 @@ export class DateEditor extends TextEditor {
    * Every way out of the editor takes this path, so leaving it by a click, Tab, or Ctrl+Enter restores the
    * date too, and a Ctrl+Enter fill then writes nothing.
    *
-   * The user is told that the typed date was dropped (WCAG 3.3.1): the assertive live region announces it
-   * once the editor has closed. That holds for an empty cell too, where the editor saves the empty value,
-   * which changes nothing. A validator that rejects the empty value under `allowInvalid: false` keeps the
-   * editor open with the typed date, maybe only after an asynchronous answer, so nothing was dropped and
-   * nothing is announced. A Ctrl+Enter fill from an empty cell is not announced unless the cell's date is
-   * kept, because the fill then writes the empty value over the other selected cells. Escape drops the
-   * entry on purpose, so it announces nothing.
+   * The user is told that the typed date was dropped (WCAG 3.3.1): the polite live region announces it once
+   * the editor has closed, if the cell still holds the value it had. That holds for an empty cell too, where
+   * the editor saves the empty value, which changes nothing. Nothing is announced when the edit changed the
+   * cell (a `null` cell saved as `''`, or a validator that accepts the empty value), or when a validator
+   * that rejects the empty value under `allowInvalid: false` keeps the editor open with the typed date,
+   * maybe only after an asynchronous answer. A Ctrl+Enter fill from an empty cell is not announced unless
+   * the cell's date is kept, because the fill then writes the empty value over the other selected cells.
+   * Escape drops the entry on purpose, so it announces nothing.
    *
    * @param {boolean} restoreOriginalValue If true, then closes editor without saving value from the editor into a cell.
    * @param {boolean} ctrlDown If true, then saveValue will save editor's value to each cell in every selected range.
@@ -153,19 +154,31 @@ export class DateEditor extends TextEditor {
   }
 
   /**
-   * Announces the dropped date when the edit finishes with the editor closed. The edit can finish inside
-   * `finishEditing()` or later, when the validator answers; a rejection reopens the editor, and then the
-   * typed date is still there.
+   * Announces the dropped date when the edit finishes with the editor closed and the cell unchanged. The
+   * edit can finish inside `finishEditing()` or later, when the validator answers; a rejection reopens the
+   * editor, and then the typed date is still there. The validator's answer finishes the edit before the
+   * grid writes the value, so the cell is read one task later, by its physical row, which a sort or a move
+   * made while the validator waits does not change.
    */
   #announceDropOnClose(): void {
     this.#cancelDropAnnouncement();
 
+    const physicalRow = this.hot.toPhysicalRow(this.row as number);
+    const column = this.col as number;
+    const originalValue = this.originalValue;
+
     const listener = () => {
       this.#cancelDropAnnouncement();
 
-      if (!this.isOpened()) {
-        this.#announceDiscardedDate();
+      if (this.isOpened()) {
+        return;
       }
+
+      this.hot._registerTimeout(() => {
+        if (this.hot.getSourceDataAtCell(physicalRow, column) === originalValue) {
+          this.#announceDiscardedDate();
+        }
+      }, 0);
     };
 
     this.#pendingDropAnnouncement = listener;
@@ -183,9 +196,9 @@ export class DateEditor extends TextEditor {
   }
 
   /**
-   * Announces that the incomplete date was discarded and nothing was changed. The announcer writes the
-   * message after a short delay, so it lands after the focus went back to the cell, and the screen reader's
-   * reading of the cell does not cut it off. Announces nothing when the `ariaTags` option is `false`.
+   * Announces that the incomplete date was discarded and nothing was changed. The editor has closed and the
+   * focus has moved to a cell, so the message is a status: the polite live region lets the screen reader
+   * finish reading that cell first. Announces nothing when the `ariaTags` option is `false`.
    */
   #announceDiscardedDate(): void {
     if (this.hot.isDestroyed || !this.hot.getSettings().ariaTags) {
@@ -195,7 +208,7 @@ export class DateEditor extends TextEditor {
     const message = String(this.hot.getTranslatedPhrase(EDITOR_INCOMPLETE_DATE_DISCARDED) ?? '');
 
     if (message !== '') {
-      announce(message, 'assertive');
+      announce(message, 'polite');
     }
   }
 
