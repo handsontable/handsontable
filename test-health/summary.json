@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-04T17:30:08.889Z",
+  "generatedAt": "2026-12-04T19:33:58.824Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -54,7 +54,7 @@
       "line": 701,
       "title": "formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page when the holder scrolls only the columns",
       "count7": 0,
-      "count30": 12,
+      "count30": 11,
       "countAll": 12,
       "runs30": 7,
       "flakyRuns30": 7,
