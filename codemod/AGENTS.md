@@ -157,8 +157,9 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
   existing file of a handled type, a link on the path), and a project reached through another spelling of its path (a link).
   `test/report-target.test.mjs` also holds that a file git tracks, in any directory and spelling, is never the report. `hooks.discover` and `hooks.beforeRename(file)` of `run()` are
   the injection points of these tests and exist for nothing else.
-  `test/discovery-guards.test.mjs` pins `findExecutable()` with an injected `PATH`, `PATHEXT`, and file system, git
-  started from `PATH` and never from the project, the clean-tree guard under `status.showUntrackedFiles=no`, the ignore
+  `test/discovery-guards.test.mjs` pins `findExecutable()` with an injected `PATH`, `PATHEXT`, and file system (an entry
+  inside the project, a link to one, and any `node_modules` directory is skipped, and a file system root as the project
+  excludes nothing), git started from `PATH` and never from the project or an absolute entry of `PATH` inside it, the clean-tree guard under `status.showUntrackedFiles=no`, the ignore
   rules of git as the file list (the global file included), the "No files to migrate." note and its reasons, a project
   that an outer repository ignores, submodules and embedded repositories, the walk's skipped directories outside git,
   and that discovery drops a link on its own. `test/report-text.test.mjs` pins `src/lib/markdown.mjs` and the report
@@ -185,8 +186,9 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 - `test/detect-comments.test.mjs` pins the comments the tool writes (never matched by a `regex` or an
   `unlessFileMatches`), the `regex` modifiers `in: "strings"` and `code: true`, and the license key rule on every
   shape. `test/draft19-rules.test.mjs` pins the rule-level behavior of the 19.0 migration that a fixture cannot show in
-  three runs: variables passed to an export call, aliases of `helper.sanitize`, imports of `Loading` and `Dialog`, the
-  menu item places, template attributes, and the names in a TODO.
+  three runs: variables passed to an export call, aliases of `helper.sanitize`, imports of `Loading` and `Dialog` (with
+  `registerAll*` calls, `require()`, comments, and nested blocks), the menu item places, template attributes, and the names
+  in a TODO.
 - `test/literals.test.mjs` pins the literal invariant (see Traps): a matrix of literal shapes in files indented with
   spaces, tabs, and CRLF, the deliberate-edit cases, `guardLiterals()` itself, and a sweep that compares the template
   literals and multi-line strings of every fixture input with its output. It reads literals through
