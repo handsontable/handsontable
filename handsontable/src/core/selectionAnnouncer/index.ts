@@ -1,6 +1,6 @@
 import type { HotInstance } from '../types';
 import type { default as CellRange } from '../../3rdparty/walkontable/src/cell/range';
-import { announce, getAnnouncementCount } from '../../utils/a11yAnnouncer';
+import { announce, getAnnouncementCount, hasPendingAnnouncement } from '../../utils/a11yAnnouncer';
 import { getColumnLabel, getRowLabel } from '../../utils/headerLabel';
 import {
   SELECTION_ANNOUNCEMENT_ADDED,
@@ -64,7 +64,8 @@ const ADDED_MANY_PHRASES: Partial<Record<SelectedRangeKind, string>> = {
  * to be released, so one user action makes one announcement. When another feature announces for the same
  * action (a header click that also sorts), that announcement wins and the selection is not announced. The count
  * of announcements is read before each selection change, so an announcement made for an earlier key press does
- * not silence a later one.
+ * not silence a later one. It also stands aside while a polite message is still waiting for its write, because
+ * its own message would replace that one.
  *
  * The delay is set and cleared with the `setTimeout()` and `clearTimeout()` of the realm the bundle runs in, not
  * with `hot._registerTimeout()` and `hot.rootWindow.clearTimeout()`: for a grid built in an iframe from the parent
@@ -105,7 +106,13 @@ export function installSelectionAnnouncer(hot: HotInstance) {
 
     announcedLayerCount = layerCount;
 
-    if (getAnnouncementCount() !== announcementCountAtStart || !hot.getSettings().ariaTags) {
+    // A polite message still waiting for its write (one that does not count, such as the date editor's
+    // dropped date) would be replaced by the selection's, so the selection stands aside for it too.
+    if (
+      getAnnouncementCount() !== announcementCountAtStart ||
+      hasPendingAnnouncement('polite') ||
+      !hot.getSettings().ariaTags
+    ) {
       return;
     }
 

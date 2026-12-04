@@ -256,6 +256,7 @@ const dictionary = {
   [C.EDITOR_CHOICE_AVAILABLE]: 'Pieejama izvēle: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: 'Pieejamo izvēļu skaits: [count]. Pirmā: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Nederīga vērtība. Izlabojiet to vai nospiediet Escape, lai atceltu.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Nepilnīgs datums atmests. Nekas netika mainīts.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Atlasīt opcijas',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Meklēt opcijas',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Meklēt...',
