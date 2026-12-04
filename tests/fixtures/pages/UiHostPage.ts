@@ -1,5 +1,5 @@
 import { type Page, type FrameLocator, type Locator, expect } from '@playwright/test';
-import { type Bundle, assertKnownBundle, awaitBundle } from '../bundle';
+import { type Bundle, BUNDLE_POLLING_MS, assertKnownBundle, awaitBundle } from '../bundle';
 import { type MenuKind, type UiScope, MenuPage } from './MenuPage';
 import { FilterPanelPage } from './FilterPanelPage';
 import { ComboboxPage } from './ComboboxPage';
@@ -174,14 +174,21 @@ export class UiHostPage {
 
   /**
    * Builds the grid from settings that hold functions (a `source` callback, a validator, a hook).
-   * The callback runs in the page: it calls `window.buildGrid(settings)` itself. A constructor error
-   * fails with its message.
+   * The callback runs in the page: it calls and awaits `window.buildGrid(settings)` itself. A
+   * constructor error fails with its message.
    *
    * @param {Function} build The in-page builder.
    * @param {unknown} [arg] A serializable argument passed to the builder.
    */
-  async buildGridWith<A>(build: (arg: A) => Promise<void> | void, arg?: A): Promise<void> {
-    await this.page.evaluate(build as (value: unknown) => Promise<void> | void, arg);
+  async buildGridWith<A>(build: (arg: A) => Promise<void>, arg?: A): Promise<void> {
+    await this.page.evaluate(build as (value: unknown) => Promise<void>, arg);
+    // A builder that does not await `buildGrid()` returns before the grid is built in the hosts that
+    // wait for their container, so wait for the build to end either way.
+    await this.page.waitForFunction(() => {
+      const win = window as unknown as { hot?: unknown, htBuildError?: string };
+
+      return win.hot !== undefined || win.htBuildError !== undefined;
+    }, null, { polling: BUNDLE_POLLING_MS });
 
     const buildError = await this.page.evaluate(() => (window as unknown as { htBuildError?: string }).htBuildError ?? null);
 

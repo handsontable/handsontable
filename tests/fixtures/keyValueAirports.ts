@@ -11,7 +11,7 @@ export interface AirportChoice {
 
 /**
  * The key/value `source` of the `autocomplete` and `dropdown` key/value specs: twenty airports, twice
- * the ten rows (`visibleRows`) the list shows by default, so the list is longer than what it draws.
+ * the ten rows (`visibleRows`) a list shows by default.
  */
 export const AIRPORT_CHOICES: AirportChoice[] = [
   { key: 'LAX', value: 'Los Angeles International Airport' },
@@ -37,9 +37,16 @@ export const AIRPORT_CHOICES: AirportChoice[] = [
 ];
 
 /**
- * The rows an editor list draws at least, by default (`visibleRows`).
+ * The `visibleRows` of the airport columns: one more than the entries, so the list draws every entry and
+ * a spec reads the whole list, not only the rows a default list draws.
  */
-export const DEFAULT_VISIBLE_ROWS = 10;
+export const AIRPORT_VISIBLE_ROWS = AIRPORT_CHOICES.length + 1;
+
+/**
+ * A viewport tall enough for the whole airport list below the first cell on every theme: the list is
+ * trimmed to the room the viewport leaves, and a `horizon` row is the tallest.
+ */
+export const AIRPORT_VIEWPORT = { width: 1280, height: 1000 };
 
 /**
  * The airports whose `value` contains a phrase, ignoring case, in source order: the list a typed phrase
@@ -57,24 +64,14 @@ export function airportValuesContaining(phrase: string): string[] {
 }
 
 /**
- * Waits until the open list shows an expected list. The list is virtualized and the viewport trims it,
- * so a list longer than the default rows draws only part of it, and how much depends on the theme. The
- * check therefore reads the drawn rows in one pass and asks for three things: at least the default
- * rows (or the whole list, when it is shorter), the labels being the start of the expected list, in
- * order, and every drawn option announcing the whole list's length as its set size.
+ * Waits until the open list shows exactly an expected list, every option announcing the list's length
+ * as its set size. The airport columns draw every entry (`AIRPORT_VISIBLE_ROWS`), so the whole list is
+ * read.
  *
  * @param {ComboboxPage} list The open list.
  * @param {string[]} values The labels the list holds, in order.
  */
 export async function expectListedValues(list: ComboboxPage, values: string[]): Promise<void> {
-  await expect.poll(async() => {
-    const options = await list.optionAria();
-    const labels = options.map(option => option.label);
-
-    return {
-      drawnEnough: labels.length >= Math.min(values.length, DEFAULT_VISIBLE_ROWS),
-      labelsAreStartOfList: labels.every((label, index) => label === values[index]),
-      setSizes: [...new Set(options.map(option => option.setSize))],
-    };
-  }).toEqual({ drawnEnough: true, labelsAreStartOfList: true, setSizes: [String(values.length)] });
+  await expect.poll(async() => (await list.optionAria()).map(({ label, setSize }) => ({ label, setSize })))
+    .toEqual(values.map(label => ({ label, setSize: String(values.length) })));
 }

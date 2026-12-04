@@ -271,17 +271,21 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     await page.keyboard.press('ArrowDown');
     await expect.poll(() => list.highlightedOption()).toBe('Alpha');
 
-    expect(await list.references()).toEqual({
+    // The list is drawn by a query the editor defers, so each read is polled.
+    await expect.poll(() => list.references()).toEqual({
       controls: { role: 'listbox', isList: true },
       activeDescendant: { role: 'option', selected: 'true', label: 'Alpha', inList: true },
     });
     expect(await list.listAria()).toEqual({ role: 'listbox', live: null, relevant: null });
-    expect(await list.optionAria()).toEqual(['Alpha', 'Alfa', 'Alto'].map((label, index) => ({
+    await expect.poll(() => list.optionAria()).toEqual(['Alpha', 'Alfa', 'Alto'].map((label, index) => ({
       label,
+      id: expect.any(String),
       role: 'option',
+      selected: label === 'Alpha',
       setSize: '3',
       posInSet: `${index + 1}`,
     })));
+    expect(new Set((await list.optionAria()).map(option => option.id)).size).toBe(3);
   });
 
   test('picking an option whose label matches two rows fails', async() => {

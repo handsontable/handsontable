@@ -72,10 +72,13 @@ test.describe('dropdown editor: ARIA attributes', () => {
     expect(await list.listAria()).toEqual({ role: 'listbox', live: null, relevant: null });
     await expect.poll(() => list.optionAria()).toEqual(CHOICES.map((label, index) => ({
       label,
+      id: expect.any(String),
       role: 'option',
+      selected: label === 'red',
       setSize: `${CHOICES.length}`,
       posInSet: `${index + 1}`,
     })));
+    expect(new Set((await list.optionAria()).map(option => option.id)).size).toBe(CHOICES.length);
   });
 
   test('the list scrolled to the best choice marks that choice as selected', async() => {
@@ -125,10 +128,13 @@ test.describe('dropdown editor: ARIA attributes', () => {
     expect(await list.listAria()).toEqual({ role: 'listbox', live: null, relevant: null });
     await expect.poll(() => list.optionAria()).toEqual(CHOICES.map(label => ({
       label,
+      id: expect.any(String),
       role: 'option',
+      selected: label === 'red',
       setSize: null,
       posInSet: null,
     })));
+    expect(new Set((await list.optionAria()).map(option => option.id)).size).toBe(CHOICES.length);
   });
 
   test('an empty value leaves the field without an active option', async() => {

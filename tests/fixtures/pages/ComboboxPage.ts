@@ -32,7 +32,9 @@ export interface ComboboxListAria {
  */
 export interface ComboboxOptionAria {
   label: string;
+  id: string | null;
   role: string | null;
+  selected: boolean;
   setSize: string | null;
   posInSet: string | null;
 }
@@ -166,8 +168,8 @@ export class ComboboxPage {
   }
 
   /**
-   * Each drawn option's label, read as `optionLabels()` reads it, and its ARIA attributes, top to
-   * bottom, in one read. The list is virtualized, so a long list has options this does not return.
+   * Each drawn option's label, read as `optionLabels()` reads it, its `id`, and its ARIA attributes
+   * (`selected` is `aria-selected="true"`), top to bottom, in one read. The list is virtualized, so a long list has options this does not return.
    *
    * @returns {Promise<ComboboxOptionAria[]>} One entry per drawn option.
    */
@@ -177,7 +179,9 @@ export class ComboboxPage {
 
       return {
         label: Array.from(row.querySelectorAll('td')).map(cell => (cell.textContent ?? '').trim()).join('\t'),
+        id: option?.getAttribute('id') || null,
         role: option?.getAttribute('role') ?? null,
+        selected: option?.getAttribute('aria-selected') === 'true',
         setSize: option?.getAttribute('aria-setsize') ?? null,
         posInSet: option?.getAttribute('aria-posinset') ?? null,
       };

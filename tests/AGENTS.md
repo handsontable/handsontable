@@ -732,7 +732,8 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   page object that must read the menu and the grid in one evaluation takes the menu's container from
   `menuRootSelector(kind)`, never from a class name of its own.
 - The column menu specs (`e2e/dropdown-menu*.spec.ts`) build their grid through
-  `DropdownMenuGridPage`, and the autocomplete and dropdown editor specs through `ListEditorGridPage`,
+  `DropdownMenuGridPage`, and the autocomplete and dropdown a11y, key/value and nested-dialog specs
+  through `ListEditorGridPage`,
   both the plain host of `UiHostPage`; `UiHostPage.buildGridWith()` takes settings that hold
   functions. A real click on a header's menu button can leave the pointer over the menu (when the
   menu opens over the button), which moves the keyboard position to the item under it without
@@ -749,8 +750,8 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   has the label.
 - `ComboboxPage` reads what the list exposes too: `references()` follows the input's `aria-controls`
   and `aria-activedescendant` to the elements they name, `listAria()` reads the list root's role and
-  live region attributes, and `optionAria()` each drawn option's role, `aria-setsize` and
-  `aria-posinset`. A spec asserts what a reference resolves to, never the id it holds: today's ids
+  live region attributes, and `optionAria()` each drawn option's `id`, role, `aria-selected`,
+  `aria-setsize` and `aria-posinset`. A spec asserts what a reference resolves to, never the id it holds: today's ids
   encode the nested grid's coordinates. The input's attributes while the editor is closed come from
   `ListEditorGridPage.fieldAria()`, which reads the active editor's input through the API.
 - A menu root and the Filters panel are the visible container, so two grids in one scope work while only

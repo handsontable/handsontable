@@ -67,10 +67,13 @@ test.describe('autocomplete editor: ARIA attributes', () => {
     expect(await list.listAria()).toEqual({ role: 'listbox', live: null, relevant: null });
     await expect.poll(() => list.optionAria()).toEqual(CHOICES.map((label, index) => ({
       label,
+      id: expect.any(String),
       role: 'option',
+      selected: label === 'yellow',
       setSize: `${CHOICES.length}`,
       posInSet: `${index + 1}`,
     })));
+    expect(new Set((await list.optionAria()).map(option => option.id)).size).toBe(CHOICES.length);
   });
 
   test('a function source leaves out the size and the position of each option', async() => {
@@ -98,9 +101,12 @@ test.describe('autocomplete editor: ARIA attributes', () => {
     expect(await list.listAria()).toEqual({ role: 'listbox', live: null, relevant: null });
     await expect.poll(() => list.optionAria()).toEqual(CHOICES.map(label => ({
       label,
+      id: expect.any(String),
       role: 'option',
+      selected: label === 'yellow',
       setSize: null,
       posInSet: null,
     })));
+    expect(new Set((await list.optionAria()).map(option => option.id)).size).toBe(CHOICES.length);
   });
 });

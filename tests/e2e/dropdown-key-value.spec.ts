@@ -1,7 +1,9 @@
-import { expect, test } from '../fixtures/test';
+import { expect, test, THEMES_TAG } from '../fixtures/test';
 import { ListEditorGridPage } from '../fixtures/pages/ListEditorGridPage';
 import {
   AIRPORT_CHOICES,
+  AIRPORT_VIEWPORT,
+  AIRPORT_VISIBLE_ROWS,
   airportValuesContaining,
   expectListedValues,
 } from '../fixtures/keyValueAirports';
@@ -19,6 +21,7 @@ function airportColumn(extra: Record<string, unknown> = {}) {
   return {
     type: 'dropdown',
     source: AIRPORT_CHOICES,
+    visibleRows: AIRPORT_VISIBLE_ROWS,
     ...extra,
   };
 }
@@ -27,8 +30,11 @@ function airportColumn(extra: Record<string, unknown> = {}) {
  * A `dropdown` column whose `source` holds key/value entries: the list shows each entry's `value`,
  * a pick stores the whole entry, and the cell shows the `value`.
  */
-test.describe('dropdown editor with a key/value source', () => {
+test.describe('dropdown editor with a key/value source', { tag: THEMES_TAG }, () => {
   let grid: ListEditorGridPage;
+
+  // Whether the whole list fits below its cell depends on the theme's row height.
+  test.use({ viewport: AIRPORT_VIEWPORT });
 
   test.beforeEach(async({ page, theme, bundle }) => {
     grid = new ListEditorGridPage(page, theme, bundle);
