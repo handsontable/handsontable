@@ -232,6 +232,136 @@ export function nameFindings(nodes) {
   return [...found.values()];
 }
 
+// The roles of the text nodes. A node's name is usually built from them, and then they are left out.
+const TEXT_ROLES = new Set(['StaticText', 'InlineTextBox', 'LineBreak', 'ListMarker']);
+// The nodes whose text is never written. A live status region's message is transient. A native date or time
+// field draws its segments and separators in the browser's own locale (`dd/mm/yyyy` or `mm/dd/yyyy`), and
+// its value, which is written, is what a screen reader reads.
+const UNREAD_TEXT_ROLES = new Set(['status', 'Date', 'DateTime', 'InputTime', 'spinbutton']);
+
+/**
+ * The flattened tree as text, one node per line, indented by its depth: what the goldens keep. It is
+ * written from Chromium's own accessibility tree, the tree a screen reader gets, so it shows what
+ * `aria-owns` moves and what `aria-hidden` removes; a snapshot computed from the DOM shows neither. A node
+ * with no role (a generic container) is left out, and its children are kept in its place. Each root (the
+ * grid, every portal) starts with a header line. A node's states follow its name (`[checked]`,
+ * `[expanded=false]`, `[level=2]`), and a text field's value follows them. A link's address (`/url:`) and
+ * a field's placeholder (`/placeholder:`) are written on a line of their own under the node.
+ *
+ * A text node is written (`- text: "…"`) only when a screen reader reads it on its own: its text is no
+ * part of the name or the value of the nearest named node above it, nor of a control beside it. So a
+ * cell's text, which is the cell's name, is not written twice, and a message that names nothing (a
+ * pager's "1 - 10 of 100", a license notice) is kept. A live status region is written without its message,
+ * which is transient, and a native date or time field without its segments (`UNREAD_TEXT_ROLES`).
+ *
+ * @param {object[]} nodes The flattened tree, in reading order.
+ * @returns {string} The snapshot.
+ */
+export function serializeTree(nodes) {
+  const byId = new Map(nodes.map(item => [item.id, item]));
+  const isWritten = item => !NO_ROLE.has(item.role) && !TEXT_ROLES.has(item.role);
+  const depths = new Map();
+  const depthOf = (item) => {
+    if (!depths.has(item.id)) {
+      const parent = byId.get(item.parent);
+
+      depths.set(item.id, parent ? depthOf(parent) + (isWritten(parent) ? 1 : 0) : 0);
+    }
+
+    return depths.get(item.id);
+  };
+  const writtenAncestorOf = (item) => {
+    let ancestor = byId.get(item.parent);
+
+    while (ancestor && !isWritten(ancestor)) {
+      ancestor = byId.get(ancestor.parent);
+    }
+
+    return ancestor;
+  };
+  const hasAncestor = (item, roles) => {
+    for (let ancestor = byId.get(item.parent); ancestor; ancestor = byId.get(ancestor.parent)) {
+      if (roles.has(ancestor.role)) {
+        return true;
+      }
+    }
+
+    return false;
+  };
+  const says = (item, text) => String(item.name ?? '').includes(text) || String(item.value ?? '').includes(text);
+  // The written nodes directly under each written node (generic containers between them left out).
+  const writtenChildren = new Map();
+
+  for (const item of nodes.filter(isWritten)) {
+    const owner = writtenAncestorOf(item);
+
+    if (owner) {
+      writtenChildren.set(owner.id, [...(writtenChildren.get(owner.id) ?? []), item]);
+    }
+  }
+
+  // The text a screen reader reads on its own: not what a node around it is already named or valued with.
+  const ownTextOf = (item) => {
+    const text = String(item.name ?? '').trim();
+
+    if (item.role !== 'StaticText' || text === '' || hasAncestor(item, UNREAD_TEXT_ROLES)) {
+      return '';
+    }
+
+    let owner = writtenAncestorOf(item);
+
+    // A label's text names the control beside it (a `label` that wraps a checkbox).
+    if (owner && (writtenChildren.get(owner.id) ?? []).some(sibling => says(sibling, text))) {
+      return '';
+    }
+    // A container with no name of its own (a `label`, a paragraph) passes the question to the node above.
+    while (owner && String(owner.name ?? '').trim() === '' && String(owner.value ?? '').trim() === '') {
+      owner = writtenAncestorOf(owner);
+    }
+
+    return owner && says(owner, text) ? '' : text;
+  };
+  const lines = [];
+  let previousRoot;
+
+  for (const item of nodes) {
+    // One header per root the tree was read from. A root Chromium ignores (a plain portal container) leaves
+    // each of its children without a parent, so a header per parentless node would depend on that.
+    const root = item.root ?? (item.parent === null ? item.id : previousRoot);
+    const indent = '  '.repeat(depthOf(item));
+
+    if (root !== previousRoot) {
+      lines.push(`# ${item.region}`);
+      previousRoot = root;
+    }
+    if (isWritten(item)) {
+      const name = item.role === 'status' ? '' : String(item.name ?? '').trim();
+      const states = (item.states ?? []).map(state => ` [${state}]`).join('');
+      const value = String(item.value ?? '').trim();
+      const url = item.role === 'link' ? String(item.attrs?.href ?? '').trim() : '';
+      const placeholder = String(item.attrs?.placeholder ?? '').trim();
+
+      lines.push(`${indent}- ${item.role}${name ? ` ${JSON.stringify(name)}` : ''}${states}`
+        + `${value && value !== name ? `: ${JSON.stringify(value)}` : ''}`);
+
+      if (url) {
+        lines.push(`${indent}  - /url: ${JSON.stringify(url)}`);
+      }
+      if (placeholder && placeholder !== name) {
+        lines.push(`${indent}  - /placeholder: ${JSON.stringify(placeholder)}`);
+      }
+    } else {
+      const text = ownTextOf(item);
+
+      if (text) {
+        lines.push(`${indent}- text: ${JSON.stringify(text)}`);
+      }
+    }
+  }
+
+  return `${lines.join('\n')}\n`;
+}
+
 /**
  * The first line where an accessibility snapshot differs from its golden, or `null` when they match.
  *

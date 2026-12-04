@@ -1,5 +1,7 @@
 import { type Page, type Locator } from '@playwright/test';
-import { awaitBundle, awaitFixtureBuilt, type Bundle } from '../bundle';
+import { awaitBundle, awaitFixtureBuilt, BUNDLE_POLLING_MS, type Bundle } from '../bundle';
+import { flattenAxTree } from '../../a11y/checks/ax-tree';
+import { gridRows, structureFindings } from '../../lib/aria-tree.mjs';
 
 /**
  * Which edges of the grid are frozen, as the fixture's `?edges=` allowlist spells them.
@@ -62,10 +64,12 @@ export class FrozenEdgesPage {
    *
    * @param edges The frozen edges.
    * @param headers Whether the grid has row and column headers.
+   * @param aria Whether the grid writes accessibility attributes (`ariaTags`).
    */
-  async goto(edges: FrozenEdges = 'none', headers: 'on' | 'off' = 'on'): Promise<void> {
+  async goto(edges: FrozenEdges = 'none', headers: 'on' | 'off' = 'on', aria: 'on' | 'off' = 'on'): Promise<void> {
     await this.page.goto(
-      `/tests/fixtures/demo/frozen-edges.html?theme=${this.theme}&bundle=${this.bundle}&edges=${edges}&headers=${headers}`
+      `/tests/fixtures/demo/frozen-edges.html?theme=${this.theme}&bundle=${this.bundle}`
+      + `&edges=${edges}&headers=${headers}&aria=${aria}`
     );
     await awaitBundle(this.page);
     await awaitFixtureBuilt(this.page);
@@ -125,6 +129,214 @@ export class FrozenEdgesPage {
     await this.page.evaluate((value) => {
       (window as unknown as { hot: { loadData(data: unknown[][]): void } }).hot.loadData(value);
     }, data);
+  }
+
+  /**
+   * The grid's row groups in DOM order, which is the order the accessibility tree keeps, each as
+   * `table section` (`top head`, `master body`) with the section's row count.
+   *
+   * @returns The row groups.
+   */
+  async rowGroups(): Promise<Array<{ name: string, rows: number }>> {
+    return this.page.evaluate(() => {
+      const root = (window as unknown as { hot: { rootElement: HTMLElement } }).hot.rootElement;
+
+      return Array.from(root.querySelectorAll('thead[role="rowgroup"], tbody[role="rowgroup"]'), (section) => {
+        const holder = section.closest('.ht_master, [class*="ht_clone_"]');
+        const table = Array.from(holder?.classList ?? []).find(item => item === 'ht_master' || item.startsWith('ht_clone_'));
+
+        return {
+          name: `${(table ?? 'unknown').replace(/^ht_(clone_)?/, '')} ${section.tagName === 'THEAD' ? 'head' : 'body'}`,
+          rows: section.querySelectorAll(':scope > tr').length,
+        };
+      });
+    });
+  }
+
+  /**
+   * The `aria-owns` attribute of the grid's root element (the element that carries the grid role).
+   *
+   * @returns The attribute, or `null` when the root has none.
+   */
+  async rootOwns(): Promise<string | null> {
+    return this.page.evaluate(
+      () => (window as unknown as { hot: { rootElement: HTMLElement } }).hot.rootElement.getAttribute('aria-owns')
+    );
+  }
+
+  /**
+   * The grid as Chromium's accessibility tree holds it, which is what a screen reader gets: the cell
+   * roles and the cell names of each row that holds cells in reading order, the number of rows that hold
+   * none, the number of cells that sit in no row, and the kinds of the structural findings of the tree
+   * check. A row with no cell is counted and not listed, so a spec that compares the rows also has to
+   * assert `emptyRows`.
+   *
+   * @returns The rows, the empty row count, the orphan count and the finding kinds.
+   */
+  async accessibilityTree(): Promise<{
+    rows: string[][], names: string[][], emptyRows: number, orphanCells: number, findings: string[],
+  }> {
+    const cdp = await this.page.context().newCDPSession(this.page);
+
+    try {
+      await cdp.send('Accessibility.enable');
+
+      const nodes = await flattenAxTree(this.page, cdp, '[data-testid="grid"]');
+
+      const allRows = gridRows(nodes);
+      const rows = allRows.filter(row => row.cells.length > 0);
+      const cellRoles = new Set(['gridcell', 'columnheader', 'rowheader']);
+      const roleOf = new Map(nodes.map(item => [item.id, item.role]));
+
+      return {
+        rows: rows.map(row => row.cells.map(cell => cell.role)),
+        names: rows.map(row => row.cells.map(cell => cell.name)),
+        emptyRows: allRows.length - rows.length,
+        orphanCells: nodes.filter(item => cellRoles.has(item.role) && roleOf.get(item.parent ?? '') !== 'row').length,
+        findings: structureFindings(nodes).map(item => item.kind),
+      };
+    } finally {
+      await cdp.detach();
+    }
+  }
+
+  /**
+   * The cells Chromium places on a column other than the one their `aria-colindex` names, row by row of the
+   * grid's tree. Chromium builds one table of the grid's rows (`AXTableInfo`) and places a row's cells one
+   * after another, each over as many columns as its own `colspan` and on as many rows as its own `rowspan`
+   * (it ignores `aria-colspan` and `aria-rowspan` on a native cell), skipping the columns a cell of an
+   * earlier row still spans. So a header part narrower than its header moves every cell after it in the
+   * row, and a merged block moves the cells beside it in every row it spans.
+   *
+   * @returns One entry per misplaced cell: its name, the column it lands on, and the column it names.
+   */
+  async misplacedCells(): Promise<string[]> {
+    const cdp = await this.page.context().newCDPSession(this.page);
+
+    try {
+      await cdp.send('Accessibility.enable');
+
+      const nodes = await flattenAxTree(this.page, cdp, '[data-testid="grid"]');
+      const misplaced: string[] = [];
+
+      // Per grid: the columns each later row of it has taken by a cell that spans rows, by the row's place.
+      const spannedFromAbove = new Map<string, Array<Set<number>>>();
+
+      gridRows(nodes).forEach((row: {
+        grid: string | null,
+        cells: Array<{ name: string, attrs: Record<string, string> }>,
+      }) => {
+        const grid = row.grid ?? '';
+        const taken = spannedFromAbove.get(grid) ?? [];
+        const own = taken.shift() ?? new Set<number>();
+        let column = 1;
+
+        spannedFromAbove.set(grid, taken);
+        row.cells.forEach((cell) => {
+          const named = Number(cell.attrs['aria-colindex']);
+          const colspan = Number(cell.attrs.colspan ?? 1);
+          const rowspan = Number(cell.attrs.rowspan ?? 1);
+
+          while (own.has(column)) {
+            column += 1;
+          }
+          if (named !== column) {
+            misplaced.push(`${cell.name} at ${column}, names ${named}`);
+          }
+          for (let below = 0; below < rowspan - 1; below++) {
+            taken[below] ??= new Set<number>();
+
+            for (let offset = 0; offset < colspan; offset++) {
+              taken[below].add(column + offset);
+            }
+          }
+          column += colspan;
+        });
+      });
+
+      return misplaced;
+    } finally {
+      await cdp.detach();
+    }
+  }
+
+  /**
+   * Replaces the data with a grid of the given size in a viewport that scrolls both ways, and scrolls to
+   * the given cell. Ends when the cell is rendered.
+   *
+   * @param rows The number of rows.
+   * @param columns The number of columns.
+   * @param target The cell to scroll to.
+   * @param target.row The row.
+   * @param target.col The column.
+   */
+  async makeScrollableAndScrollTo(rows: number, columns: number, target: { row: number, col: number }): Promise<void> {
+    await this.page.evaluate(([rowCount, columnCount, cell]) => {
+      const { hot, Handsontable } = window as unknown as {
+        hot: { updateSettings(settings: object): void, scrollViewportTo(cell: object): void },
+        Handsontable: { helper: { createSpreadsheetData(rows: number, columns: number): unknown[][] } },
+      };
+
+      hot.updateSettings({
+        data: Handsontable.helper.createSpreadsheetData(rowCount as number, columnCount as number), width: 600, height: 320,
+      });
+      hot.scrollViewportTo(cell as object);
+    }, [rows, columns, target] as const);
+    await this.page.waitForFunction(
+      cell => (window as unknown as { hot: { getCell(row: number, col: number): unknown } }).hot.getCell(cell.row, cell.col) !== null,
+      target,
+      { polling: BUNDLE_POLLING_MS },
+    );
+  }
+
+  /**
+   * Selects a cell through the API, so the keyboard acts on the grid from it.
+   *
+   * @param row The row.
+   * @param col The column.
+   */
+  async selectCell(row: number, col: number): Promise<void> {
+    await this.page.evaluate(
+      ([cellRow, cellCol]) => (window as unknown as { hot: { selectCell(row: number, col: number): void } }).hot.selectCell(cellRow, cellCol),
+      [row, col] as const,
+    );
+  }
+
+  /**
+   * The element that holds the browser focus: its text, and whether it or an ancestor is hidden from
+   * assistive technology.
+   *
+   * @returns The focused element's text and hidden state.
+   */
+  async focused(): Promise<{ text: string, hidden: boolean }> {
+    return this.page.evaluate(() => {
+      const element = document.activeElement;
+
+      return { text: element?.textContent ?? '', hidden: element?.closest('[aria-hidden="true"]') !== null };
+    });
+  }
+
+  /**
+   * The tag name of the element that holds the browser focus.
+   *
+   * @returns The tag name, or `null` when nothing holds the focus.
+   */
+  async focusedTag(): Promise<string | null> {
+    return this.page.evaluate(() => document.activeElement?.tagName ?? null);
+  }
+
+  /**
+   * The overlay table that holds the browser focus, by its first class (`ht_master`, `ht_clone_top`), or
+   * `null` when the focus is outside the grid.
+   *
+   * @returns The class name.
+   */
+  async focusedTable(): Promise<string | null> {
+    return this.page.evaluate(() => {
+      const overlay = document.activeElement?.closest('.ht_master, [class*="ht_clone_"]');
+
+      return overlay ? [...overlay.classList].find(name => name.startsWith('ht_')) ?? null : null;
+    });
   }
 
   /**

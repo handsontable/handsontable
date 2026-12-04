@@ -1060,7 +1060,7 @@ export class AutocompleteEditor extends HandsontableEditor {
     let borderCompensation = 0;
 
     if (!this.hot.getCurrentThemeName()) {
-      const htCoreElement = this.htContainer.querySelector('.htCore');
+      const htCoreElement = this.htContainer.querySelector('.ht_master > .wtHolder .htCore');
 
       if (htCoreElement) {
         const containerStyle = this.hot.rootWindow.getComputedStyle(htCoreElement);
@@ -1092,7 +1092,7 @@ export class AutocompleteEditor extends HandsontableEditor {
     let borderCompensation = 0;
 
     if (!this.hot.getCurrentThemeName()) {
-      const htCoreElement = this.htContainer.querySelector('.htCore');
+      const htCoreElement = this.htContainer.querySelector('.ht_master > .wtHolder .htCore');
 
       if (htCoreElement) {
         const containerStyle = this.hot.rootWindow.getComputedStyle(htCoreElement);

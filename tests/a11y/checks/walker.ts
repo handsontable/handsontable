@@ -449,7 +449,7 @@ export async function snapshot(page: Page, root: string): Promise<GridSnapshot> 
       hash = Math.imul(31, hash) + data.charCodeAt(index) | 0;
     }
 
-    const holder = container?.querySelector('.ht_master .wtHolder');
+    const holder = container?.querySelector('.ht_master > .wtHolder');
     const range = hot?.getSelectedRangeActive?.() ?? hot?.getSelectedRangeLast?.();
     const comments = plugin('comments');
     const nestedRows = plugin('nestedRows');

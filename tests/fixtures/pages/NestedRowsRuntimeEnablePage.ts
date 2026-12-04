@@ -225,7 +225,7 @@ export class NestedRowsRuntimeEnablePage {
     return this.page.evaluate((target) => {
       window.hot.scrollViewportTo({ row: target });
 
-      const holder = window.hot.rootElement.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = window.hot.rootElement.querySelector('.ht_master > .wtHolder') as HTMLElement;
 
       return holder.scrollTop;
     }, row);
@@ -234,7 +234,7 @@ export class NestedRowsRuntimeEnablePage {
   /** The master holder's current vertical scroll offset. */
   scrollTop(): Promise<number> {
     return this.page.evaluate(() => {
-      const holder = window.hot.rootElement.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = window.hot.rootElement.querySelector('.ht_master > .wtHolder') as HTMLElement;
 
       return holder.scrollTop;
     });

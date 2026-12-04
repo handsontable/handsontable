@@ -28,7 +28,7 @@ export class RowSizeAlignmentPage {
     this.page = page;
     this.theme = theme;
     this.bundle = bundle;
-    this.holder = page.locator('.ht_master .wtHolder');
+    this.holder = page.locator('.ht_master > .wtHolder');
   }
 
   /**
@@ -65,7 +65,7 @@ export class RowSizeAlignmentPage {
       firstRow: (window as unknown as {
         hot: { view: { getFirstRenderedVisibleRow(): number } };
       }).hot.view.getFirstRenderedVisibleRow(),
-      masterScrollTop: (document.querySelector('.ht_master .wtHolder') as HTMLElement).scrollTop,
+      masterScrollTop: (document.querySelector('.ht_master > .wtHolder') as HTMLElement).scrollTop,
       cloneScrollTop: (document.querySelector('.ht_clone_inline_start .wtHolder') as HTMLElement).scrollTop,
     }));
   }
@@ -103,7 +103,7 @@ export class RowSizeAlignmentPage {
    */
   async visibleRowPairs(): Promise<RowPair[]> {
     return this.page.evaluate(() => {
-      const holder = (document.querySelector('.ht_master .wtHolder') as HTMLElement).getBoundingClientRect();
+      const holder = (document.querySelector('.ht_master > .wtHolder') as HTMLElement).getBoundingClientRect();
       const headerRows = [...document.querySelectorAll('.ht_clone_inline_start tbody tr')] as HTMLElement[];
       const masterRows = [...document.querySelectorAll('.ht_master tbody tr')] as HTMLElement[];
       const masterByRow = new Map(masterRows.map((tr) => {

@@ -144,7 +144,7 @@ export class FixedColumnsEndPage {
   async pressInOneTask(key: 'ArrowLeft' | 'ArrowRight', times: number): Promise<{ firstVisibleColumn: number }> {
     return this.page.evaluate(async ([name, count]) => {
       const { hot } = window as unknown as HotWindow;
-      const holder = document.querySelector('.ht_master .wtHolder')!;
+      const holder = document.querySelector('.ht_master > .wtHolder')!;
       const scrollBefore = holder.scrollLeft;
       const keyCode = name === 'ArrowLeft' ? 37 : 39;
 
@@ -265,7 +265,7 @@ export class FixedColumnsEndPage {
       };
       const td = (window as unknown as HotWindow).hot.getCell(r, c, true);
       const editor = root.querySelector('textarea.handsontableInput');
-      const master = root.querySelector('.ht_master .wtHolder');
+      const master = root.querySelector('.ht_master > .wtHolder');
       const holder = td?.closest('.wtHolder');
 
       if (!td || !editor || !master || !holder) {

@@ -172,7 +172,7 @@ export class DropdownEditorClipPage {
           }
         });
       };
-      const holder = list.querySelector('.wtHolder');
+      const holder = list.querySelector('.ht_master > .wtHolder');
 
       if (!holder) {
         collect();

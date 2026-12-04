@@ -168,8 +168,8 @@ describe('Selection', () => {
 
     mainHolder.scrollTop = 0;
 
-    spec().$container.find('thead tr:eq(0) th:eq(2)').simulate('mousedown');
-    spec().$container.find('thead tr:eq(0) th:eq(2)').simulate('mouseup');
+    spec().$container.find('.ht_master thead tr:eq(0) th:eq(2)').simulate('mousedown');
+    spec().$container.find('.ht_master thead tr:eq(0) th:eq(2)').simulate('mouseup');
 
     mainHolder.scrollTop = 120;
 
@@ -339,7 +339,7 @@ describe('Selection', () => {
       fixedColumnsStart: 2
     });
 
-    spec().$container.find('tr:eq(2) th:eq(0)').simulate('mousedown');
+    spec().$container.find('.ht_master tr:eq(2) th:eq(0)').simulate('mousedown');
     expect(getSelected()).toEqual([[1, -1, 1, 4]]);
     expect(`
     |   ║ - : - | - : - : - |
@@ -352,7 +352,7 @@ describe('Selection', () => {
     |   ║   :   |   :   :   |
     `).toBeMatchToSelectionPattern();
 
-    spec().$container.find('tr:eq(3) th:eq(0)').simulate('mousedown');
+    spec().$container.find('.ht_master tr:eq(3) th:eq(0)').simulate('mousedown');
     expect(getSelected()).toEqual([[2, -1, 2, 4]]);
     expect(`
     |   ║ - : - | - : - : - |
@@ -571,14 +571,14 @@ describe('Selection', () => {
     await scrollViewportVertically(2);
 
     cellVerticalPosition = getCell(5, 5).offsetTop;
-    topBorder = $('.wtBorder.current')[0];
+    topBorder = $('.ht_master .wtBorder.current')[0];
 
     expect(topBorder.offsetTop).toEqual(cellVerticalPosition - borderOffsetInPixels);
 
     await scrollViewportVertically(0);
 
     cellVerticalPosition = getCell(5, 5).offsetTop;
-    topBorder = $('.wtBorder.current')[0];
+    topBorder = $('.ht_master .wtBorder.current')[0];
 
     expect(topBorder.offsetTop).toEqual(cellVerticalPosition - borderOffsetInPixels);
   });
@@ -603,14 +603,14 @@ describe('Selection', () => {
     await scrollViewportVertically(5);
 
     cellVerticalPosition = getCell(1, 0).offsetTop;
-    topBorder = $('.wtBorder.current')[0];
+    topBorder = $('.ht_master .wtBorder.current')[0];
 
     expect(topBorder.offsetTop).toEqual(cellVerticalPosition - borderOffsetInPixels);
 
     await scrollViewportVertically(0);
 
     cellVerticalPosition = getCell(1, 0).offsetTop;
-    topBorder = $('.wtBorder.current')[0];
+    topBorder = $('.ht_master .wtBorder.current')[0];
 
     expect(topBorder.offsetTop).toEqual(cellVerticalPosition - borderOffsetInPixels);
   });
@@ -1813,7 +1813,7 @@ describe('Selection', () => {
 
       await waitForNextAnimationFrames(2);
 
-      expect(spec().$iframeContainer.find('.wtBorder.current')[0].style.top).toEqual(
+      expect(spec().$iframeContainer.find('.ht_master .wtBorder.current')[0].style.top).toEqual(
         `${getThemeLayout().defaultDataRowHeight}px`
       );
     });

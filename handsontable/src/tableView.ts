@@ -351,6 +351,11 @@ class TableView {
    */
   #plainTextHeaderResolver: ((axis: 'column' | 'row', visualIndex: number) => boolean) | null = null;
   /**
+   * Answers which visual column the header over a visual column starts in, on one header level (a NestedHeaders
+   * group). `null` while no plugin registered one.
+   */
+  #columnHeaderStartResolver: ((headerLevel: number, visualColumn: number) => number) | null = null;
+  /**
    * Whether a check of the frozen counts is queued after a column width change that did not render.
    *
    * @type {boolean}
@@ -2323,6 +2328,9 @@ class TableView {
 
         return newVisualRow;
       },
+      hasColumnHeaderStarts: () => this.#columnHeaderStartResolver !== null,
+      columnHeaderStart: (headerLevel: number, renderableColumn: number) =>
+        this.#resolveColumnHeaderStart(headerLevel, renderableColumn),
       onBeforeHighlightingColumnHeader: (
         renderableColumn: number, headerLevel: number, highlightMeta: Record<string, unknown>
       ) => {
@@ -3547,6 +3555,47 @@ class TableView {
    */
   setPlainTextHeaderResolver(resolver: ((axis: 'column' | 'row', visualIndex: number) => boolean) | null) {
     this.#plainTextHeaderResolver = resolver;
+  }
+
+  /**
+   * Registers the function that answers which visual column the header over a visual column starts in, or
+   * removes it with `null`. The accessibility tree reads it to expose a header that spans columns across a
+   * freeze line once (`walkontable/overlay/ariaCells.ts`, `readHeaderSpans`). It is not a hook, so no listener
+   * of a public hook runs for every header cell on every render.
+   *
+   * @private
+   * @param {Function|null} resolver Called with the header level (`0` is the farthest from the cells) and the
+   * visual column.
+   */
+  setColumnHeaderStartResolver(resolver: ((headerLevel: number, visualColumn: number) => number) | null) {
+    this.#columnHeaderStartResolver = resolver;
+  }
+
+  /**
+   * Answers which renderable column the header over a renderable column starts in, through the registered
+   * resolver. A start column that is hidden resolves to the first column of the header that is not.
+   *
+   * @param {number} headerLevel The header level (`0` is the farthest from the cells).
+   * @param {number} renderableColumn The renderable column.
+   * @returns {number}
+   */
+  #resolveColumnHeaderStart(headerLevel: number, renderableColumn: number): number {
+    const columnMapper = this.hot.columnIndexMapper;
+    const visualColumn = columnMapper.getVisualFromRenderableIndex(renderableColumn);
+
+    if (this.#columnHeaderStartResolver === null || visualColumn === null) {
+      return renderableColumn;
+    }
+
+    const visualStart = this.#columnHeaderStartResolver(headerLevel, visualColumn);
+
+    if (visualStart === visualColumn) {
+      return renderableColumn;
+    }
+
+    const nearestShown = columnMapper.getNearestNotHiddenIndex(visualStart, 1);
+
+    return (nearestShown === null ? null : columnMapper.getRenderableFromVisualIndex(nearestShown)) ?? renderableColumn;
   }
 
   /**

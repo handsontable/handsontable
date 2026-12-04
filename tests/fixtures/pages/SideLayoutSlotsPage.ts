@@ -538,7 +538,7 @@ export class SideLayoutSlotsPage {
         return { top, bottom, left, right, width, height };
       };
       const wrapper = document.querySelector('.ht-root-wrapper');
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
 
       if (!wrapper || !holder) {
         throw new Error('the fixture is not rendered');

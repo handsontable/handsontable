@@ -57,7 +57,7 @@ export class IframeWidthWindowScrollPage {
     return this.page.evaluate(() => {
       const win = (window as unknown as { frameWin: Window }).frameWin;
       const holder = (window as unknown as { frameDoc: Document }).frameDoc
-        .querySelector('.ht_master .wtHolder');
+        .querySelector('.ht_master > .wtHolder');
 
       if (!holder) {
         throw new Error('holder is not rendered inside the iframe');
@@ -93,7 +93,7 @@ export class IframeWidthWindowScrollPage {
     await this.page.evaluate((dx) => {
       const win = (window as unknown as { frameWin: Window }).frameWin;
       const holder = (window as unknown as { frameDoc: Document }).frameDoc
-        .querySelector('.ht_master .wtHolder');
+        .querySelector('.ht_master > .wtHolder');
 
       if (!holder) {
         throw new Error('holder is not rendered inside the iframe');

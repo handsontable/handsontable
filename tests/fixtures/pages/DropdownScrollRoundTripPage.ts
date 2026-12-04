@@ -77,10 +77,10 @@ export class DropdownScrollRoundTripPage {
    * The outer grid's master vertical scroll holder, whose `scrollTop` moves the viewport the way a
    * user's wheel or scrollbar drag does — firing the `afterScrollVertically` hook the editor listens
    * on. Scoped with `.first()`: the open layered editor is itself a nested Handsontable with its own
-   * `.ht_master .wtHolder`, appended after the grid's tables, so the outer holder is first in the DOM.
+   * `.ht_master > .wtHolder`, appended after the grid's tables, so the outer holder is first in the DOM.
    */
   #masterHolder(): Locator {
-    return this.page.getByTestId('grid').locator('.ht_master .wtHolder').first();
+    return this.page.getByTestId('grid').locator('.ht_master > .wtHolder').first();
   }
 
   /**

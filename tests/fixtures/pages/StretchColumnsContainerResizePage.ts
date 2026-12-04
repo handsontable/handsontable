@@ -26,7 +26,7 @@ interface StretchFixtureHot {
 export interface StretchGeometry {
   /** The wrapper's rendered width — what the grid is expected to fill. */
   containerWidth: number;
-  /** `.ht_master .wtHider` inline width — the width the engine believes the columns sum to. */
+  /** `.ht_master > .wtHolder > .wtHider` inline width — the width the engine believes the columns sum to. */
   hiderWidth: number;
   /** `.ht_clone_top` root inline width — the box the column headers are clipped to. */
   topCloneRootWidth: number;
@@ -183,8 +183,8 @@ export class StretchColumnsContainerResizePage {
     return this.page.evaluate(() => {
       const grid = document.querySelector('[data-testid="grid"]') as HTMLElement;
       const wrap = document.getElementById('wrap') as HTMLElement;
-      const hider = grid.querySelector('.ht_master .wtHider') as HTMLElement;
-      const holder = grid.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const hider = grid.querySelector('.ht_master > .wtHolder > .wtHider') as HTMLElement;
+      const holder = grid.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const topCloneRoot = grid.querySelector('.ht_clone_top') as HTMLElement;
       const firstRowCells = Array.from(grid.querySelectorAll('.ht_master table.htCore tbody tr:first-child td'));
       const headerCells = Array.from(grid.querySelectorAll('.ht_clone_top thead tr:first-child th'));

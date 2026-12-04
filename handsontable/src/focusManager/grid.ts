@@ -10,6 +10,7 @@ import {
   isOutsideInput,
 } from '../helpers/dom/element';
 import { debounce } from '../helpers/function';
+import { getExposedCopy, isHiddenByAriaTree } from '../3rdparty/walkontable/src/overlay/ariaCells';
 import { isRootInstance } from '../utils/rootInstance';
 
 /**
@@ -536,7 +537,13 @@ export class FocusGridManager {
 
     // The element shows the selected cell when it is the one the grid renders for the highlight. The `current` class
     // says the same, but a grid with `disableVisualSelection` never gets it.
-    if (coords === null || this.#hot.getCell(coords.row, coords.col, true) !== activeElement) {
+    if (coords === null) {
+      return;
+    }
+
+    const shownCell = this.#hot.getCell(coords.row, coords.col, true);
+
+    if (shownCell === null || getExposedCopy(shownCell) !== activeElement) {
       return;
     }
 
@@ -571,10 +578,20 @@ export class FocusGridManager {
         return;
       }
 
+      // A header part the accessibility tree hides (a nested header across a freeze line) hands the focus to
+      // the part it exposes, so a screen reader never lands on a hidden copy.
+      if (isHTMLElement(elementToBeFocused) && elementToBeFocused.tagName === 'TH') {
+        elementToBeFocused = getExposedCopy(elementToBeFocused) as HTMLElement;
+      }
+
       const activeEditor = this.#hot.getActiveEditor() as unknown as ActiveEditorInstance | undefined;
 
       if (!activeEditor?.isOpened?.()) {
-        this.#announceCellFocus(elementToBeFocused as HTMLElement, element);
+        // The highlighted header is compared through its exposed copy too, so a header the tree hides is
+        // still recorded as announced on the copy that takes the focus.
+        const highlightedCell = element?.tagName === 'TH' ? getExposedCopy(element) as HTMLElement : element;
+
+        this.#announceCellFocus(elementToBeFocused as HTMLElement, highlightedCell);
         this.focusElement(elementToBeFocused as HTMLElement, { preventScroll: true });
 
       } else if (activeEditor.isWaiting?.()) {
@@ -956,6 +973,8 @@ export class FocusGridManager {
     const suspended = this.#pendingFocus;
 
     if (suspended === null) {
+      this.#refocusHiddenCopy();
+
       return;
     }
 
@@ -964,6 +983,37 @@ export class FocusGridManager {
     this.#pendingFocus = null;
     this.#pendingKeepsForeignFocus = false;
     this.#focusCell(suspended, keepsForeignFocus);
+  }
+
+  /**
+   * Moves the browser focus off a copy of a cell the render hid from assistive technology. A cell can be
+   * drawn by up to four tables, and only the copy in the table that owns it stays exposed; a change of the
+   * frozen layout (`fixedRowsTop` raised while a cell holds the focus) gives the cell to another table, so
+   * the focused copy turns `aria-hidden` while the selection stays where it was. The focus goes to the copy
+   * the selection names now, the same one a new selection would focus. The focus can sit inside the cell
+   * and not on it (`modifyFocusedElement` can name a control the cell holds), so the cell is resolved first.
+   */
+  #refocusHiddenCopy() {
+    const activeElement = getDeepActiveElement(this.#hot.rootDocument);
+    const cell = isHTMLElement(activeElement) ? activeElement.closest<HTMLElement>('td, th') : null;
+
+    if (
+      cell !== null &&
+      // The pass's own record, not the attribute: a renderer can write `aria-hidden` on a cell it draws,
+      // and that cell keeps the focus.
+      isHiddenByAriaTree(cell) &&
+      // A cell of this grid's own tables, not of a grid rendered inside one of its cells.
+      isInternalElement(cell, this.#hot.rootElement)
+    ) {
+      if (this.#hot.getSelectedRangeActive()?.highlight) {
+        this.focusOnHighlightedCell();
+
+      } else {
+        // No selection names a copy to move to (the cell kept the focus after `deselectCell()`), and a
+        // focused element must not be hidden from assistive technology, so the focus leaves the cell.
+        (activeElement as HTMLElement).blur();
+      }
+    }
   }
 
   /**

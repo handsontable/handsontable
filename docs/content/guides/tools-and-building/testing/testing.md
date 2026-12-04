@@ -289,7 +289,7 @@ Test these in a real browser, with a tool such as Playwright. Use Jest or Vitest
 
 Grids with features such as `fillHandle` build fine in jsdom with the setup above.
 
-In Playwright, scope a locator to the overlay that owns the cell. `.ht_master` holds the main body, and each frozen area has its own `.ht_clone_*` element, such as `.ht_clone_top` for frozen top rows and `.ht_clone_inline_start` for frozen start columns. To find a cell without relying on the DOM structure, add a test id to it in an `afterRenderer` hook.
+In Playwright, scope a locator to the overlay that owns the cell. `.ht_master` holds the main body, and each frozen area has its own `.ht_clone_*` element, such as `.ht_clone_top` for frozen top rows and `.ht_clone_inline_start` for frozen start columns. The overlays of the top band (`.ht_clone_top` and its two corners) stand before `.ht_master` in the DOM, so an unscoped locator such as `.htCore` or `tbody td` finds an overlay's element first. A locator by role, such as `getByRole('gridcell', { name: 'Tesla' })`, finds each cell once: the grid hides every other copy of a cell from the accessibility tree. To find a cell without relying on the DOM structure, add a test id to it in an `afterRenderer` hook. A renderer runs for every copy of a cell, so scope that locator to an overlay too.
 
 ### Fix common errors
 

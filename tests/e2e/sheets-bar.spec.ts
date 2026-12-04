@@ -848,7 +848,7 @@ test.describe('sheets bar', { tag: THEMES_TAG }, () => {
     await bar.goto();
 
     const metrics = () => page.evaluate(() => {
-      const holder = document.querySelector('.htSheetsBarMenu .ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.htSheetsBarMenu .ht_master > .wtHolder') as HTMLElement;
       const row = document.querySelector('.htSheetsBarMenu .ht_master tbody tr') as HTMLElement;
       const style = getComputedStyle(holder);
       // The menu's vertical padding lives inside the holder, so the scrollbar spans the menu's
@@ -896,7 +896,7 @@ test.describe('sheets bar', { tag: THEMES_TAG }, () => {
     // Vertical only: a scrollbar that takes width from the holder must not leave the menu
     // reachable sideways.
     const sideways = await page.evaluate(() => {
-      const holder = document.querySelector('.htSheetsBarMenu .ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.htSheetsBarMenu .ht_master > .wtHolder') as HTMLElement;
 
       holder.scrollLeft = 500;
 
@@ -1077,7 +1077,7 @@ test.describe('sheets bar', { tag: THEMES_TAG }, () => {
     }
 
     const marked = () => page.evaluate(() => {
-      const holder = document.querySelector('.htSheetsBarMenu .ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.htSheetsBarMenu .ht_master > .wtHolder') as HTMLElement;
       const mark = document.querySelector('.htSheetsBarMenu .htItemWrapper .selected');
       const row = mark?.closest('td');
 

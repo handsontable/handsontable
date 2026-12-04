@@ -214,7 +214,7 @@ describe('RowHeader', () => {
       rowHeaderWidth: 150
     });
 
-    expect(spec().$container.find('th').eq(0).outerWidth()).toEqual(150);
+    expect(spec().$container.find('.ht_master th').eq(0).outerWidth()).toEqual(150);
     expect(spec().$container.find('col').first().css('width')).toEqual('150px');
   });
 

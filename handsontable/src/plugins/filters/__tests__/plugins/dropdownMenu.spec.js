@@ -77,7 +77,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     await openDropdownByConditionMenu();
     await selectDropdownByConditionMenuOption('Begins with');
 
-    const widthOfMenu = $(dropdownMenuRootElement()).find('table.htCore').width();
+    const widthOfMenu = $(dropdownMenuRootElement()).find('.ht_master table.htCore').width();
     const inputEl = $(dropdownMenuRootElement()).find('input')[0];
     const widthOfInput = $(inputEl).width();
     const tdEl = $(inputEl).closest('td')[0];
@@ -107,7 +107,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await dropdownMenu(1);
 
-    const widthOfMenu = $(dropdownMenuRootElement()).find('table.htCore').width();
+    const widthOfMenu = $(dropdownMenuRootElement()).find('.ht_master table.htCore').width();
     const selectEl = $(conditionSelectRootElements().first)[0];
     const widthOfSelect = $(selectEl).width();
     const tdEl = $(selectEl).closest('td')[0];
@@ -137,7 +137,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await dropdownMenu(1);
 
-    const widthOfMenu = $(dropdownMenuRootElement()).find('table.htCore').width();
+    const widthOfMenu = $(dropdownMenuRootElement()).find('.ht_master table.htCore').width();
     const inputEl = $(dropdownMenuRootElement()).find('.htUIMultipleSelectSearch input')[0];
     const widthOfInput = $(inputEl).width();
     const tdEl = $(inputEl).closest('td')[0];
@@ -172,7 +172,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
       .simulate('mousedown')
       .simulate('mouseup');
 
-    const widthOfMenu = $(dropdownMenuRootElement()).find('table.htCore').width();
+    const widthOfMenu = $(dropdownMenuRootElement()).find('.ht_master table.htCore').width();
     const widthOfValueBox = $(byValueBoxRootElement()).width();
 
     expect(widthOfValueBox).toEqual(widthOfMenu);
@@ -204,8 +204,8 @@ describe('Filters UI cooperation with DropdownMenu', () => {
       .simulate('mousedown')
       .simulate('mouseup');
 
-    const widthOfValueBoxWithoutScroll = $(byValueBoxRootElement()).find('.wtHolder')[0].scrollWidth;
-    const widthOfSingleValue = $(byValueBoxRootElement()).find('table.htCore tr:eq(0)').width();
+    const widthOfValueBoxWithoutScroll = $(byValueBoxRootElement()).find('.ht_master .wtHolder')[0].scrollWidth;
+    const widthOfSingleValue = $(byValueBoxRootElement()).find('.ht_master table.htCore tr:eq(0)').width();
 
     expect(widthOfSingleValue).toEqual(widthOfValueBoxWithoutScroll);
   });
@@ -235,7 +235,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const firstWidth = $menu.find('.wtHider').width();
+    const firstWidth = $menu.find('.ht_master .wtHider').width();
 
     await updateSettings({ dropdownMenu: true });
 
@@ -243,7 +243,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const nextWidth = $menu.find('.wtHider').width();
+    const nextWidth = $menu.find('.ht_master .wtHider').width();
 
     expect(nextWidth).toBeLessThan(firstWidth);
   });
@@ -262,7 +262,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const firstWidth = $menu.find('.wtHider').width();
+    const firstWidth = $menu.find('.ht_master .wtHider').width();
 
     await mouseDown(this.$container);
 
@@ -270,7 +270,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const nextWidth = $menu.find('.wtHider').width();
+    const nextWidth = $menu.find('.ht_master .wtHider').width();
 
     expect(nextWidth).toEqual(firstWidth);
   });
@@ -290,7 +290,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     await waitForNextAnimationFrames(2);
 
     const $conditionalMenu = $('.htFiltersConditionsMenu');
-    const firstWidth = $conditionalMenu.find('.wtHider').width();
+    const firstWidth = $conditionalMenu.find('.ht_master .wtHider').width();
 
     await updateSettings({ language: 'en-US' });
 
@@ -300,7 +300,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const nextWidth = $conditionalMenu.find('.wtHider').width();
+    const nextWidth = $conditionalMenu.find('.ht_master .wtHider').width();
 
     expect(nextWidth).toBeLessThanOrEqual(firstWidth);
   });
@@ -328,8 +328,8 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     await waitForNextAnimationFrames(2);
 
     const $multipleSelect = $('.htUIMultipleSelectHot');
-    const wtHolderWidth = $multipleSelect.find('.wtHolder').width();
-    const wtHiderWidth = $multipleSelect.find('.wtHider').width();
+    const wtHolderWidth = $multipleSelect.find('.ht_master .wtHolder').width();
+    const wtHiderWidth = $multipleSelect.find('.ht_master .wtHider').width();
 
     expect(wtHiderWidth).toBeLessThan(wtHolderWidth);
   });
@@ -346,7 +346,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await dropdownMenu(0);
 
-    const firstWidth = $menu.find('.wtHider').width();
+    const firstWidth = $menu.find('.ht_master .wtHider').width();
 
     await openDropdownByConditionMenu();
 
@@ -357,7 +357,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     $conditionalMenuItems.eq(1).simulate('mousedown').simulate('mouseup');
 
-    const nextWidth = $menu.find('.wtHider').width();
+    const nextWidth = $menu.find('.ht_master .wtHider').width();
 
     expect(nextWidth).toBe(firstWidth);
   });

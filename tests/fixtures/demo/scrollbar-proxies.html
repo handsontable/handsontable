@@ -55,9 +55,9 @@
     // cannot copy a pseudo-element rule, so its own bar keeps the theme's width.
     if (window.htShape.host === 'holder') {
       document.write('<style>' +
-        '.handsontable .ht_master .wtHolder { scrollbar-color: auto !important; }' +
-        '.handsontable .ht_master .wtHolder::-webkit-scrollbar { width: 30px; height: 30px; }' +
-        '.handsontable .ht_master .wtHolder::-webkit-scrollbar-thumb { background: rgb(0, 136, 255); }' +
+        '.handsontable .ht_master > .wtHolder { scrollbar-color: auto !important; }' +
+        '.handsontable .ht_master > .wtHolder::-webkit-scrollbar { width: 30px; height: 30px; }' +
+        '.handsontable .ht_master > .wtHolder::-webkit-scrollbar-thumb { background: rgb(0, 136, 255); }' +
         '</style>');
     }
   </script>

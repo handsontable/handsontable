@@ -5,7 +5,8 @@ import { FixedColumnsEndReview4Page } from '../fixtures/pages/FixedColumnsEndRev
  * Review 4 follow-ups for `fixedColumnsEnd`:
  *
  * - a collapsible group keeps the same toggle answer whether it is collapsed or expanded,
- * - the overlay clones the grid had before the end ones keep their places in the DOM,
+ * - the clones of the top band stand before the master table in the DOM, and the other clones follow it in the
+ *   order they had before the end ones, which come after the start ones,
  * - the lookup of the overlay that holds a header cell still finds the owner, and is cheaper than walking all of
  *   them.
  *
@@ -54,34 +55,36 @@ test.describe('fixedColumnsEnd overlay clones in the DOM (LTR)', { tag: ['@core'
     grid = new FixedColumnsEndReview4Page(page, theme, bundle);
   });
 
-  test('adds the end clones after the start ones, so the first five keep their places', async () => {
+  test('puts the top clones before the master and adds the end clones after the start ones', async () => {
     await grid.goto({ scenario: 'order' });
 
     const order = await grid.cloneOrder();
 
-    // The master, then the five clones every grid had before `fixedColumnsEnd`, then the three end clones.
-    expect(order).toHaveLength(9);
-    expect(order[0]).toBe('ht_master');
-    expect(order.slice(1, 6)).toEqual([
+    // The clones of the top band stand before the master, from the inline start to the inline end, so the
+    // accessibility tree meets the column headers and the frozen top rows first. The other clones follow the
+    // master in the order they had before, the end ones after the start ones.
+    expect(order).toEqual([
+      'ht_clone_top_inline_start_corner',
       'ht_clone_top',
+      'ht_clone_top_inline_end_corner',
+      'ht_master',
       'ht_clone_bottom',
       'ht_clone_inline_start',
-      'ht_clone_top_inline_start_corner',
       'ht_clone_bottom_inline_start_corner',
-    ]);
-    expect(order.slice(6)).toEqual([
       'ht_clone_inline_end',
-      'ht_clone_top_inline_end_corner',
       'ht_clone_bottom_inline_end_corner',
     ]);
   });
 
-  test('keeps the list of the overlays in the order of the clones in the DOM', async () => {
+  test('lists every clone in the DOM as an overlay', async () => {
     await grid.goto({ scenario: 'order' });
 
     const order = await grid.cloneOrder();
+    const clones = order.filter(name => name !== 'ht_master');
 
-    expect(await grid.overlayTableNames()).toEqual(order.slice(1));
+    // The control: the page has all eight clones.
+    expect(clones).toHaveLength(8);
+    expect([...await grid.overlayTableNames()].sort()).toEqual([...clones].sort());
   });
 });
 
