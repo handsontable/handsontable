@@ -457,6 +457,84 @@ export async function hydrated(page: Page, selector: string): Promise<void> {
 }
 
 /**
+ * How many reads in a row must find what a state opened unchanged, and how far apart they are: 300 ms from the first
+ * read to the last. One read that finds a popup still proves nothing, because a fade the site has yet to start leaves
+ * it just as still. The site makes a popup's fades together, in the script task after the one that opens it: tens of
+ * milliseconds later even on an overloaded machine. An item that fades in after the others has its animation from
+ * then too, held back by a delay. So the reads outlast that gap several times over.
+ */
+const STILL_READS = 4;
+const STILL_INTERVAL_MS = 100;
+
+/**
+ * Waits until what a state opened has stopped moving: an element of it has a box, no finite animation or transition
+ * runs on an element, on an ancestor of it or inside it, and every element kept its opacity (its own times its
+ * ancestors') over `STILL_READS` reads in a row. A state that opens something ends here, on elements its finished
+ * form shows (policy: `tests/AGENTS.md`, "A11y: the website scan").
+ *
+ * `settleWebsite()` cannot stand in. It asks once which animations run and waits for those, and the site makes its
+ * fades by script, which can start one after the popup opens: asked in between it finds none. "Nothing runs" and
+ * "nothing changed" are both true before the first animation starts, which is why one still read never passes.
+ *
+ * Still, not opaque. An element the site keeps below full opacity (a muted link, the items of a collapsed submenu)
+ * holds still like any other, and whether its text can be read is a finding for axe to make, never a wait that runs
+ * out. An endless animation is left running, as in `settleWebsite()`; one that fades a named element would keep it
+ * from ever holding still, so a state names elements outside it.
+ *
+ * @param shown The elements the finished state shows.
+ * @param what What they are, for the message of a wait that runs out.
+ */
+export async function settled(shown: Locator, what: string): Promise<void> {
+  let before: string[] | null = null;
+  let still = 0;
+
+  await expect.poll(async() => {
+    const { look, moving, boxes } = await shown.evaluateAll((elements) => {
+      const running = document.getAnimations()
+        .filter(animation => animation.effect?.getTiming().iterations !== Infinity && animation.playState === 'running')
+        .map(animation => (animation.effect as KeyframeEffect | null)?.target ?? null);
+      const read = { look: [] as string[], moving: [] as string[], boxes: 0 };
+
+      for (const element of elements) {
+        const name = `${element.tagName.toLowerCase()} "${(element.getAttribute('aria-label') ?? element.textContent ?? '')
+          .replace(/\s+/g, ' ').trim().slice(0, 30)}"`;
+        const box = element.getClientRects().length > 0;
+        let opacity = 1;
+
+        for (let node: Element | null = element; node; node = node.parentElement) {
+          opacity *= Number(getComputedStyle(node).opacity);
+        }
+        read.boxes += Number(box);
+        read.look.push(`${name} ${box ? 'at' : 'with no box, at'} opacity ${opacity.toFixed(3)}`);
+        if (running.some(target => target && (target.contains(element) || element.contains(target)))) {
+          read.moving.push(`${name} is still animated`);
+        }
+      }
+
+      return read;
+    });
+    const last = before;
+    const same = last !== null && look.length === last.length && look.every((item, index) => item === last[index]);
+
+    before = look;
+    if (boxes === 0 || moving.length > 0) {
+      still = 0;
+
+      return boxes === 0 ? ['nothing to show yet'] : moving.slice(0, 5);
+    }
+    // A read that differs from the one before it starts the count again, as one after something ran does.
+    still = same ? still + 1 : 1;
+    if (still >= STILL_READS) {
+      return [];
+    }
+
+    return [last !== null && !same
+      ? `changed since the last read: ${look.find((item, index) => item !== last[index]) ?? `${look.length} elements, from ${last.length}`}`
+      : `still for ${still} of ${STILL_READS} reads`];
+  }, { message: `${what}: stopped moving`, intervals: [STILL_INTERVAL_MS] }).toEqual([]);
+}
+
+/**
  * Fills the page's lead form as a visitor would (`fillForm()`).
  *
  * @param page The page.
@@ -564,7 +642,9 @@ export type WebsiteState = 'none' | 'form-errors' | 'form-sent' | 'booker-detail
 
 /**
  * What a test does before it measures, from the keyboard where a key reaches the state. A state that submits answers the
- * write on the page (`guardSite()`): nothing leaves the runner.
+ * write on the page (`guardSite()`): nothing leaves the runner. A state that opens something returns once what it opened
+ * has stopped moving (`settled()`), and waits for what the popup shows, never for where the focus lands: the keyboard
+ * check measures that.
  */
 export const WEBSITE_STATES: Record<WebsiteState, (page: Page) => Promise<void>> = {
   none: async() => {},
@@ -594,7 +674,12 @@ export const WEBSITE_STATES: Record<WebsiteState, (page: Page) => Promise<void>>
     await hydrated(page, 'button[aria-label="Open menu"]');
     await page.getByRole('button', { name: 'Open menu' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Main menu' })).toBeVisible();
+
+    const menu = page.getByRole('dialog', { name: 'Main menu' });
+
+    await expect(menu).toBeVisible();
+    // The items fade in one after another, and the script that fades them starts a frame or two after the dialog shows.
+    await settled(menu.getByRole('link').or(menu.getByRole('button')), 'the main menu\'s links and buttons');
   },
   'mega-menu': async(page) => {
     const trigger = page.locator('header button[data-trigger]').first();
@@ -602,10 +687,19 @@ export const WEBSITE_STATES: Record<WebsiteState, (page: Page) => Promise<void>>
     await trigger.focus();
     await page.keyboard.press('Enter');
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    // Without the menu's id the wait below would look for no menu, and run out without saying so.
+    await expect(trigger, 'the trigger names the menu it opened (aria-controls)').toHaveAttribute('aria-controls', /.+/);
+    // The menu fades in as a whole, and its links with it.
+    await settled(page.locator(`[id="${await trigger.getAttribute('aria-controls')}"]`).getByRole('link'), 'the links of the menu the trigger opened');
   },
   'ask-ai': async(page) => {
     await page.getByRole('button', { name: 'Ask AI' }).first().focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Ask AI' })).toBeVisible();
+
+    const panel = page.getByRole('dialog', { name: 'Ask AI' });
+
+    await expect(panel).toBeVisible();
+    // The panel holds one line of text at first; the question field arrives with the rest of its content.
+    await settled(panel.getByRole('textbox'), 'the Ask AI panel\'s question field');
   },
 };
