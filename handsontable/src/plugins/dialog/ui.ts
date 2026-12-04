@@ -26,6 +26,11 @@ import {
 import { TEMPLATES } from './templates';
 import { DIALOG_CLASS_NAME } from './constants';
 import type { SanitizerFn } from '../../utils/sanitizer';
+import { resolveButtonType } from '../../helpers/uiButton';
+import { htmlToPlainText } from '../../helpers/string';
+import { createButton } from '../../utils/ui/controls/button';
+import type { ButtonHandle } from '../../utils/ui/controls/types';
+import type { UiContext } from '../../utils/ui/types';
 
 /**
  * Represents the compiled template object returned by template factory functions.
@@ -35,6 +40,15 @@ export interface DialogTemplateResult {
   dialogA11YOptions(): Record<string, string | undefined>;
   compile(rootDocument: Document): { fragment: DocumentFragment; refs: Record<string, HTMLElement> };
   focusableElements(): HTMLElement[];
+}
+
+/**
+ * A button of a template, as the template variables describe it.
+ */
+interface TemplateButton {
+  text: string;
+  type: unknown;
+  callback?: unknown;
 }
 
 /**
@@ -123,11 +137,18 @@ export class DialogUI {
    */
   #template: DialogTemplateResult = TEMPLATES.get('base')!() as DialogTemplateResult;
   /**
-   * The callbacks of the template buttons to trigger when the button is clicked.
-   *
-   * @type {Array<function(MouseEvent)>}
+   * The buttons of the template: their text, type, and the callback to trigger when the button is clicked.
    */
-  #templateButtonCallbacks: EventListener[] = [];
+  #templateButtons: TemplateButton[] = [];
+  /**
+   * The handles of the rendered template buttons. A render replaces the buttons, so it destroys these
+   * first, which removes their listeners from the owner's event manager.
+   */
+  #buttonHandles: ButtonHandle[] = [];
+  /**
+   * What the shared button control needs from the owner: its event manager and the `ariaTags` setting.
+   */
+  #uiContext: UiContext;
   /**
    * The template buttons rendered without a callback, which do nothing when clicked.
    */
@@ -146,11 +167,12 @@ export class DialogUI {
   /**
    * Initializes the dialog UI with an overlay container, RTL layout flag, and an HTML sanitizer, then installs the DOM structure.
    */
-  constructor({ overlayContainer, isRtl, sanitizer, warnScope }: {
+  constructor({ overlayContainer, isRtl, sanitizer, warnScope, uiContext }: {
     overlayContainer: HTMLElement | null; isRtl: boolean; sanitizer: boolean | SanitizerFn;
-    warnScope: HTMLElement;
+    warnScope: HTMLElement; uiContext: UiContext;
   }) {
     this.#overlayContainer = overlayContainer;
+    this.#uiContext = uiContext;
     this.#isRtl = isRtl;
     this.#sanitizer = sanitizer;
     this.#warnScope = warnScope;
@@ -175,8 +197,7 @@ export class DialogUI {
     }
 
     this.#template = TEMPLATES.get(templateName)!(templateVars);
-    this.#templateButtonCallbacks = ((templateVars.buttons ?? []) as Array<Record<string, unknown>>)
-      .map(button => button.callback as EventListener);
+    this.#templateButtons = (templateVars.buttons ?? []) as TemplateButton[];
   }
 
   /**
@@ -184,7 +205,7 @@ export class DialogUI {
    */
   useDefaultTemplate() {
     this.#template = TEMPLATES.get('base')!();
-    this.#templateButtonCallbacks = [];
+    this.#templateButtons = [];
   }
 
   /**
@@ -278,6 +299,8 @@ export class DialogUI {
   updateDialog({
     isVisible, content, customClassName, background, contentBackground, animation, a11y, ariaLabel,
   }: Record<string, unknown>) {
+    this.#destroyButtonHandles();
+
     const elements = this.#template.compile(this.#ownerDocument);
     const { dialogElement, dialogWrapperElement } = this.#refs!;
     const typedA11y = a11y as DialogA11ySettings;
@@ -368,17 +391,7 @@ export class DialogUI {
       }
 
     } else if (buttonsContainer) {
-      Array.from(buttonsContainer.children).forEach((button, index) => {
-        const callback = this.#templateButtonCallbacks[index];
-
-        if (callback) {
-          button.addEventListener('click', callback as EventListener);
-        }
-
-        if (!callback || NO_ACTION_CALLBACKS.has(callback)) {
-          this.#actionlessButtons.add(button);
-        }
-      });
+      this.#renderTemplateButtons(buttonsContainer);
     }
 
     return this;
@@ -466,8 +479,45 @@ export class DialogUI {
    * Removes the dialog UI elements from the DOM and clears the refs.
    */
   destroyDialog() {
+    this.#destroyButtonHandles();
     this.#refs?.dialogElement.remove();
     this.#refs = undefined;
+  }
+
+  /**
+   * Builds the template buttons with the shared button control and wires their callbacks.
+   *
+   * @param {HTMLElement} buttonsContainer The element that holds the buttons.
+   */
+  #renderTemplateButtons(buttonsContainer: HTMLElement) {
+    this.#buttonHandles = this.#templateButtons.map(({ text, type, callback }) => {
+      const handle = createButton({
+        ...this.#uiContext,
+        rootDocument: this.#ownerDocument,
+        label: htmlToPlainText(text),
+        variant: resolveButtonType(type),
+      });
+
+      if (typeof callback === 'function') {
+        handle.onActivate(callback as EventListener);
+      }
+
+      if (typeof callback !== 'function' || NO_ACTION_CALLBACKS.has(callback)) {
+        this.#actionlessButtons.add(handle.element);
+      }
+
+      buttonsContainer.appendChild(handle.element);
+
+      return handle;
+    });
+  }
+
+  /**
+   * Destroys the handles of the rendered template buttons, which removes their listeners from the owner's
+   * event manager.
+   */
+  #destroyButtonHandles() {
+    this.#buttonHandles.splice(0).forEach(handle => handle.destroy());
   }
 
   /**

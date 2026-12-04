@@ -380,6 +380,7 @@ export class EmptyDataState extends BasePlugin {
         rootDocument: this.hot.rootDocument,
         idPrefix: this.hot.guid,
         ariaTags: this.hot.getSettings().ariaTags !== false,
+        eventManager: this.eventManager,
       });
 
       this.#registerFocusScope();
