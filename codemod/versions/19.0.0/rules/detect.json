@@ -258,32 +258,12 @@
     },
     {
       "id": "19.0.0/sr-sp-language-code",
-      "kind": "custom",
-      "safe": true,
-      "module": "custom/sr-sp-language.mjs",
-      "mode": "code",
-      "needsVersion": "19.0.0",
-      "joint": "sr-sp",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
       "guide": "the-sr-sp-language-code-is-deprecated",
       "files": ["js"],
       "requires": "hot-file",
-      "matchAfterRewrite": {
-        "anyOf": [
-          { "property": "language", "valueMatches": "^sr-SP$", "flags": "i" },
-          {
-            "import": [
-              "handsontable/i18n/languages/sr-SP",
-              "handsontable/i18n/languages/sr-SP.js",
-              "handsontable/i18n/languages/sr-SP.mjs",
-              "handsontable/languages/sr-SP",
-              "handsontable/languages/sr-SP.js",
-              "handsontable/languages/sr-SP.mjs",
-              "handsontable/dist/languages/sr-SP.js",
-              "handsontable/dist/languages/sr-SP.min.js"
-            ]
-          }
-        ]
-      },
       "match": {
         "anyOf": [
           { "property": "language", "valueMatches": "^sr-SP$", "flags": "i" },
@@ -306,12 +286,9 @@
     },
     {
       "id": "19.0.0/sr-sp-language-script",
-      "kind": "custom",
-      "safe": true,
-      "module": "custom/sr-sp-language.mjs",
-      "mode": "script",
-      "needsVersion": "19.0.0",
-      "joint": "sr-sp",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
       "guide": "the-sr-sp-language-code-is-deprecated",
       "files": ["template"],
       "match": {
@@ -324,12 +301,9 @@
     },
     {
       "id": "19.0.0/sr-sp-language-attribute",
-      "kind": "custom",
-      "safe": true,
-      "module": "custom/sr-sp-language.mjs",
-      "mode": "attribute",
-      "needsVersion": "19.0.0",
-      "joint": "sr-sp",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
       "guide": "the-sr-sp-language-code-is-deprecated",
       "files": ["template"],
       "match": {

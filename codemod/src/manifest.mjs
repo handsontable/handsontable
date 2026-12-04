@@ -28,7 +28,7 @@ export const VERSIONS_DIR = join(PACKAGE_ROOT, 'versions');
  * - `stringOrObject`: a non-empty string or a plain object.
  * - `index`: a non-negative integer.
  * - `scalar`: a string, a number, a boolean, or `null`.
- * - `nullOrString`: `null` or a non-empty string.
+ * - `isNull`: `null`.
  */
 const FIELD_TYPES = {
   string: value => typeof value === 'string' && value.length > 0,
@@ -42,7 +42,7 @@ const FIELD_TYPES = {
   stringOrObject: value => (typeof value === 'string' && value.length > 0)
     || (value !== null && typeof value === 'object' && !Array.isArray(value)),
   index: value => Number.isInteger(value) && value >= 0,
-  nullOrString: value => value === null || (typeof value === 'string' && value.length > 0),
+  isNull: value => value === null,
   scalar: value => value === null || ['string', 'number', 'boolean'].includes(typeof value),
 };
 
@@ -126,10 +126,9 @@ export const RULE_KINDS = {
   },
   optionRemove: { required: { name: 'string' }, optional: { todo: 'boolean', readerAdvice: 'string' } },
   optionValue: {
-    required: { name: 'string', from: 'nullOrString', to: 'scalar' },
+    required: { name: 'string', from: 'isNull', to: 'scalar' },
     optional: {
       levels: 'strings',
-      ignoreCase: 'boolean',
       changedMessage: 'string',
       leftover: 'string',
       unlessFileMentions: 'string',
@@ -180,16 +179,7 @@ export const RULE_KINDS = {
   },
   custom: {
     required: { module: 'string' },
-    optional: {
-      mode: 'string',
-      needsVersion: 'string',
-      joint: 'string',
-      match: 'object',
-      matchAfterRewrite: 'object',
-      files: 'strings',
-      requires: 'string',
-      unlessFileMatches: 'string',
-    },
+    optional: { match: 'object', files: 'strings', requires: 'string' },
   },
 };
 

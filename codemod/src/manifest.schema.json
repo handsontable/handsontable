@@ -257,10 +257,9 @@
             "required": ["name", "from", "to"],
             "properties": {
               "name": { "type": "string", "description": "Option name whose value changes." },
-              "from": { "type": ["string", "null"], "description": "The value to replace: null, or a string. Only a plain literal is replaced." },
+              "from": { "type": "null", "description": "The value to replace. Only the null literal is replaced." },
               "to": { "type": ["string", "number", "boolean", "null"], "description": "The new value." },
               "levels": { "type": "array", "items": { "enum": ["grid", "column", "cell"] }, "minItems": 1, "description": "The levels at which the value may change. Any other level is reported through match." },
-              "ignoreCase": { "type": "boolean", "description": "Match a string from in any letter case." },
               "changedMessage": { "type": "string", "description": "Text of the changed entry. Defaults to a sentence that names the option and both values." },
               "unlessFileMentions": { "type": "string", "description": "Regular expression on the text of the part. A file that matches it keeps its values, and the rule reports them: code in the file may read the old value." },
               "leftover": { "enum": ["manual", "review"], "description": "The class of the entries for the spots the rule leaves alone. Defaults to manual." },
@@ -407,14 +406,9 @@
             "required": ["module"],
             "properties": {
               "module": { "type": "string" },
-              "mode": { "type": "string", "description": "Which spots a module that serves several rules handles." },
-              "needsVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "description": "The Handsontable version a project must have once the run is done for the rule to rewrite." },
-              "joint": { "type": "string", "description": "Name of a group of rules that move their uses together or not at all. The module of the group decides for the whole run before any file is edited, and needs needsVersion and mode." },
-              "match": { "type": "object", "description": "The matcher of a detect rule, used for the spots the rule did not rewrite." },
-              "matchAfterRewrite": { "type": "object", "description": "The matcher to report with after a rewrite pass, in the place of match." },
+              "match": { "type": "object", "description": "The matcher of a detect rule, for a module that reports the spots it did not rewrite." },
               "files": { "type": "array", "items": { "enum": ["js", "css", "template"] } },
-              "requires": { "enum": ["hot-file", "option-object", "none"] },
-              "unlessFileMatches": { "type": "string" }
+              "requires": { "enum": ["hot-file", "option-object", "none"] }
             }
           }
         }

@@ -183,10 +183,6 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
   shape. `test/draft19-rules.test.mjs` pins the rule-level behavior of the 19.0 migration that a fixture cannot show in
   three runs: variables passed to an export call, aliases of `helper.sanitize`, imports of `Loading` and `Dialog`, the
   menu item places, template attributes, and the names in a TODO.
-- `test/target-reach.test.mjs` pins `reachFacts()` (a range the dependency rule raises, one that needs the version, every
-  form that stays: no `bump`, a compound range, a peer range, `catalog:`, `workspace:`, a remote source, a dist-tag, below
-  `--from`, an unreadable `package.json`, a monorepo that hoists) and the `sr-SP` rules in a real run (registration,
-  selection, and range in one run, no rewrite for a range the run does not raise, `--only`, a second run).
 - `test/literals.test.mjs` pins the literal invariant (see Traps): a matrix of literal shapes in files indented with
   spaces, tabs, and CRLF, the deliberate-edit cases, `guardLiterals()` itself, and a sweep that compares the template
   literals and multi-line strings of every fixture input with its output. It reads literals through
@@ -230,7 +226,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/manifest.mjs`, `src/manifest.schema.json` | Manifest loading and validation, `RULE_KINDS`. `loadManifests()` also fails for a directory of the versions directory that is not named for a full semver version (a dot-directory is ignored) and for a `twins` id that is no rule of any manifest. |
 | `src/types.mjs` | JSDoc typedefs for the contracts below. No runtime code. |
 | `src/transforms/index.mjs` | The registry: `KIND_ORDER`, `PHASE_TWO_KINDS`, the module list. |
-| `src/adapters/*.mjs` | File type to parts and back (`css.mjs` also exports `CSS_PRECHECK` and `COMMON_NAME_PRECHECK`). `js.mjs` also gives a read-only `template` part to each inline Angular template (see Traps). `template.mjs` gives an `.html` or `.htm` file one `template` part, which a transform may edit through `root.content`. `vue.mjs` splits a `.vue` file (see Traps). |
+| `src/adapters/*.mjs` | File type to parts and back (`css.mjs` also exports `CSS_PRECHECK` and `COMMON_NAME_PRECHECK`). `js.mjs` also gives a read-only `template` part to each inline Angular template (see Traps). `template.mjs` gives an `.html` or `.htm` file one read-only `template` part. `vue.mjs` splits a `.vue` file (see Traps). |
 | `src/transforms/detect.mjs` | The `detect` kind: report-only matchers (vocabulary in Traps). `validateDetectRule()` checks a rule. |
 | `versions/18.1.0/custom/sanitizer-source.mjs` | Two `custom` rules for the `sanitizer` option, picked by the rule's `mode` (see Traps). |
 | `src/transforms/css-variables.mjs`, `theme-tokens.mjs` | `cssVariable` (css, js strings, template report) and `themeToken` kinds. |
@@ -254,7 +250,6 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/lib/holders.mjs` | `createHolders()`: `heldBy(objectPath)`, the other uses of the variable, member, or export that holds an options object, and the objects that spread it (see Traps). |
 | `src/lib/custom-reader.mjs` | `createReaderFinder()`: the one check "could custom code read this option of this object or element" behind `readerAdvice` (see Traps). |
 | `src/lib/facts.mjs` | `addFact(ctx, name, line)`, `hasFactFor(ctx, name)`, and `factSite(ctx, name)`: facts keyed by name and directory, with the file and line of the first sighting (see Traps). |
-| `src/lib/target-reach.mjs` | `reachFacts()` (the facts `hot-reaches:<version>@<dir>` of the projects that have a Handsontable version once the run is done) and `projectReaches(ctx, version)`. The runner records them before phase 1 for a plan with a rule that says `needsVersion`. |
 | `src/lib/marker.mjs` | Where a generic TODO marker goes: `createMarkerIndex()` (a report line to its anchor and the nodes above it, `anchorsAbove()`), `markerTargets()` (the climb from a node to a property, array element, statement, or JSX element), and `cssTargetAt()`. |
 | `src/lib/carrier.mjs` | `MarkerCarriers` and `spliceCarriers()`: the edits that recast would lay out again are made as text after printing. A marker on an untouched one-line array element, a marker on an untouched one-line statement, and the removal of an expression statement (see "TODO comments"). |
 | `src/lib/dependency-range.mjs` | `planRange(spec, target)`: rewrite, keep, skip, or report a `package.json` range. `isSourceSpec()` (a path, URL, git, `workspace:`, `catalog:` spec: no version in it), `parseCatalogSpec()`, and `aliasRange()` are shared with `versions.mjs`. |
@@ -524,14 +519,14 @@ across kinds. Every kind also takes the common fields, and `safe` is required ex
 | `optionRename` | `from*`, `to*`, `context: { callArg: [methods], receiver?: { plugin } }` |
 | `optionMove` | `from*` (`<option>.<key>`), `to*` (a sibling), `report`, `reportWithout`, `readerAdvice`, `levels`, `levelAdvice` |
 | `optionRemove` | `name*`, `todo`, `advice` |
-| `optionValue` | `name*`, `from*` (`null` or a string), `to*` (a scalar), `levels`, `ignoreCase`, `unlessFileMentions` (a regular expression on the text of the part: a file that matches keeps its values and the rule reports them, `col-widths-null` says `modifyColWidth|getColWidth`, because 18.1.3 passed `null` to that hook and returned it from `getColWidth()`; a hook written in another file, or under a key built at run time, is not seen, and the changed message says so), `changedMessage`, `leftover` (`manual` or `review`, the class of the entries for the spots the rule leaves), `match`, `files`, `requires`, `unlessFileMatches`, `variableMessage` (the last four go with `match`) |
+| `optionValue` | `name*`, `from*` (`null`), `to*` (a scalar), `levels`, `unlessFileMentions` (a regular expression on the text of the part: a file that matches keeps its values and the rule reports them, `col-widths-null` says `modifyColWidth|getColWidth`, because 18.1.3 passed `null` to that hook and returned it from `getColWidth()`; a hook written in another file, or under a key built at run time, is not seen, and the changed message says so), `changedMessage`, `leftover` (`manual` or `review`, the class of the entries for the spots the rule leaves), `match`, `files`, `requires`, `unlessFileMatches`, `variableMessage` (the last four go with `match`) |
 | `methodRemove` | `methods*`, `receiver*` (`"any"`, `"instance"`, or `{ plugin: key or keys }`), `advice` |
 | `methodMove` | `methods*` (old to new name), `via*` (`{ method, args }`), `receiver*` (`"instance"` or `{ plugin }`), `properties` |
 | `callUnwrap` | `callee*` (dotted path), `arg` |
 | `cssVariable`, `themeToken` | `from*`, then `to` or `removed` + `advice`; `themeToken` also `callees` |
 | `dependency` | `bump`, `replaced`, `add`, `reportMissing`, `reportPresent`, `facts`, `browserslist` (item fields below) |
 | `detect` | `match*`, `files`, `message`, `severity`, `requires`, `precheck` (regex source, tested without case, only with `requires: "none"` or with `unmarked`: a file the adapter's precheck rejects still runs this rule when it matches), `unmarked` (`{ severity: "review" | "warning", message }`, a stylesheet only: see the traps of the 19.0 migration), `emitsFact`, `unlessFileMatches` (regex on the part text: the rule skips a part that matches), `mergeKey` (rules of other versions with the same key report a spot once, the earliest one wins), `todo` (`false` leaves no marker for the rule) |
-| `custom` | `module*`, plus whatever the module reads (`mode`, `needsVersion`, `match`, `matchAfterRewrite`, `files`, `requires`). `joint` names a group of rules that move their uses together: the module of the group exports `scan()`, the runner calls it before phase 1, and the rule needs `needsVersion` and `mode` (`validate()` of `custom.mjs` checks the shared fields) |
+| `custom` | `module*`, plus whatever the module reads (`mode`, `match`, `files`, `requires`) |
 
 `dependency` item fields: `bump` maps a package name to a target version. `replaced` maps a package name to the
 manual text that names its replacement. `add` items take `name*`, `range*`, `onlyIfDependsOn*` (a package
@@ -609,10 +604,10 @@ The 19.0 scope is frozen, so a new change in the guide is a fix and not new scop
 
 - **Rewrites (`safe: true`):** the four package ranges, `columnHeaders` to `colHeaders` in the export calls, the four
   resize-state methods (removed in 19.0), the two `Formulas` shortcut methods (no-ops), and the two type aliases
-  `Settings` of `handsontable/plugins/exportFile` and `DataProviderOptions` of `handsontable/plugins/dataProvider`. Five
+  `Settings` of `handsontable/plugins/exportFile` and `DataProviderOptions` of `handsontable/plugins/dataProvider`. Two
   more rules rewrite where the change is certain and report every other spot of the same rule (see "A rule that rewrites
-  and reports" below): `19.0.0/col-widths-null` (`optionValue`), `19.0.0/loading-without-dialog`, and the three
-  `19.0.0/sr-sp-language-*` rules (`custom`). `--list --from 18.1` counts 11 rewrites.
+  and reports" below): `19.0.0/col-widths-null` (`optionValue`) and `19.0.0/loading-without-dialog` (`custom`).
+  `--list --from 18.1` counts 8 rewrites.
 - **Reports:** one `detect` rule per change that has a pattern in user code (a hook set to `null`, the frozen column
   drag and the unfreeze hooks, an `updateSettings()` call on a grid (`receiver: "grid"`) in a file with a `dataProvider` or a `dataSchema` among them; the matcher does not read the arguments, so every
   `updateSettings()` call of a grid in such a file is reported), and
@@ -739,56 +734,13 @@ Traps of this migration:
   `:language="'sr-SP'"` and `[language]="'sr-SP'"`). `export ... from` of a module of the package and a TypeScript
   `import x = require()` count as a use of it (`collectHotBindings()` notes the re-export, `matchImport()` reads the
   `TSImportEqualsDeclaration`), so a file that only re-exports the language file is read.
-- **The three `19.0.0/sr-sp-language-*` rules move every use in the run or none (`joint: "sr-sp"`).** The `sr-Latn-RS`
-  file and dictionary are not in 18.1.3 (it ships only `sr-SP`), and `sr-SP` and `sr-Latn-RS` are not aliases at run time
-  (`getValidLanguageCode()` falls back to `en-US` for a code nobody registered). So a project with the registration moved
-  and the selection not shows English, and a wrong rewrite is worse than a missed one. Before phase 1 the runner asks
-  the module of each `joint` group (`scan()` of `custom/sr-sp-language.mjs`, loaded through `loadCustomModule()`) whether
-  the run can move every use. Every discovered file whose text matches `sr-SP|srSP` (case-insensitive) is read, and:
-  a file the run skips (above the size limit, a line over the limit, not UTF-8) blocks; a project that does not have 19.0
-  once the run is done blocks (below); every other file is rewritten in memory with the selected rules of the group
-  (`simulate()`, a `transformFile()` of the group's rules with the group's fact), and any use left in the output blocks.
-  A use is a string that is `sr-SP` or the path of a published language file (`PATH_MENTION`), the name `srSP` (except the
-  local name of an import of anything else, which a renamed default import keeps), and, in a template or a page, a
-  grid wrapper element that names `sr-SP` in any attribute, an attribute of a `<script>` element, and the text of an inline
-  `<script>`, read as text. `Intl.*('sr-SP')`, `toLocaleString()` and its relatives, and the `locale` option are no use
-  (`isLocaleContext()`, and the same shapes as text for an inline script). With `--only` on some of the three rules the
-  unselected modes leave their uses behind, so the run is blocked. When nothing blocks, the runner records the fact
-  `joint:sr-sp`; otherwise it adds one run note (`result.notes` and the report) that names up to five blocking spots, and
-  the rules report every spot as they did before they rewrote: the old `match` (including the bare `srSP` word), plus a
-  `manual` entry for each use the old matchers do not find (`reportMentions()`: a constant, a dictionary lookup, a mock of
-  the file, a custom dictionary under the old code, a comparison, a conditional, a binding expression). A file that the
-  adapter's `precheck` rejects (a js file that never says Handsontable) blocks without an entry of its own, so the note is
-  where it is named. The fact `joint:sr-sp` and a project that reaches 19.0 are the two conditions of `mayRewrite()`, so a
-  fixture says `"facts": ["package-json@.", "hot-reaches:19.0.0@.", "joint:sr-sp"]` in `options.json`.
-- **A project has 19.0 once the run is done (`needsVersion: "19.0.0"`, `lib/target-reach.mjs`).** A js file is visited
-  before the `package.json` that raises the range, so the runner reads every discovered `package.json` before phase 1
-  (`reachFacts()`) and records `hot-reaches:<version>@<dir>` for each project that has the version once the run is done:
-  the nearest `package.json` that declares `handsontable` or a wrapper (one that declares none takes the answer of the
-  nearest one above it that does) needs the version already (`minimumOfRange()`), or holds a range that the plan's
-  `dependency` rule writes (`planRange()` says `rewrite`, in `dependencies`, `devDependencies`, or
-  `optionalDependencies`, not `catalog:`, not a source, not below `--from`, the same spots `bump()` writes), and no pin
-  holds it below (`findPins()` of `transforms/dependencies.mjs`, the check behind `reportPins()`: `overrides`,
-  `resolutions`, `pnpm.overrides`, and an alias; a pin in a `package.json` covers that package and, at a workspace root,
-  every package below it). `projectReaches(ctx, version)` asks for the nearest `package.json` of the file.
-- **What the rewrite changes (module `custom/sr-sp-language.mjs`, `mode`: `code`, `script`, `attribute`).** `code` (js):
-  the language file in an `import`, an `export ... from`, `require()`, `import()`, and `import x = require()`, by the
-  exact names the packages publish (`renamedModule()`), keeping the folder, `.min`, and the extension, and the local name
-  of a default import (`srSP` stays: the file it loads holds the dictionary); the `srSP` named import of
-  `handsontable/i18n`, `handsontable/i18n/languages`, and `handsontable/languages` through the `exportRename` transform
-  with a synthetic rule (references follow, a collision keeps the local name, a re-export, a namespace read, `require`, and
-  a dynamic import are reported by `reportOpaqueReferences()`); and `language: 'sr-SP'` (any letter case) at grid level,
-  through `rewriteOptionValues()` with a synthetic `optionValue` rule (`levels: ['grid']`: a column or cell object and a
-  `<HotColumn>` stay), so the bar, a shared object, and a read of `language` apply. `script` (template, `.html`): the `src`
-  of a `<script>` element outside HTML comments and outside `<textarea>`, `<title>`, `<style>`, and `<xmp>`, by
-  `scanScripts()`; a URL with `@<major>` below 19 stays, a URL with `@19` or later changes on any host, and a URL with no
-  version (or a tag such as `@latest`) changes only when it follows the installed package (`followsPackage()`: a path
-  below `node_modules`, `cdn.jsdelivr.net/npm`, `unpkg.com`), never a vendored or server path. `attribute` (template,
-  `.html`, `.htm`, and Vue only): `language="sr-SP"` on `<hot-table>` and `<HotTable>`, and a bound attribute that holds one
-  string literal (`:language="'sr-SP'"`, `[language]="'sr-SP'"`), found by `templateOptionSites()` (its sites carry
-  `valueStart` and `valueEnd`), outside `<script>` bodies, the text elements, and HTML comments. After a rewrite the rule
-  reports with `matchAfterRewrite` (`property` of `language` and `import` of the exact names, with no `srSP` word, because
-  that word is still the local name of a rewritten import) and with `reportMentions()`, so a use that stays is never silent.
+- **The sr-SP rules stay report-only:** the language code is a plain string, the registration and the selection can sit
+  in different files, config or templates, and a half-moved project falls back to English with no error. A rewrite was
+  tried and dropped for that reason, so nobody should retry it blindly. The `sr-Latn-RS` file also ships only from 19.0
+  (18.1.3 has none), `sr-SP` and `sr-Latn-RS` are not aliases at run time (`getValidLanguageCode()` falls back to `en-US`
+  for a code nobody registered), and a rule that moves one half needs to know every use in the project, which a tool that
+  reads one file at a time and sees no configuration file cannot. The bare `srSP` matcher of `19.0.0/sr-sp-language-code`
+  covers `srSP` imported from `handsontable/i18n` and a destructured `require()`, and `draft19-rules.test.mjs` pins both.
 - A wrapper whose major differs from `handsontable`'s has no rule of its own. The `dependency` bump raises
   `handsontable` and the wrappers of one `package.json` to `^19.0.0` together, and each spot it skips (a catalog, a peer
   range, a remote source, a range below `--from`) already has its own entry that says what to set. A check on the majors
@@ -1760,20 +1712,19 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
 - Detect negative fixtures must pass the adapter precheck, or they prove nothing: put the word Handsontable in a
   comment. `report.json` is matched as a subset, so `test/detect.test.mjs` asserts the empty reports.
 
-- **A rule that rewrites and reports keeps its id, and the report is the `detect` matcher run after the edit.** Five rules of 19.0
-  (`col-widths-null`, `loading-without-dialog`, the three `sr-sp-language-*`) keep the `match`, `files`, `requires`, and
-  `message` of the `detect` rule they were, and are `safe: true` of the kind `optionValue` or `custom`. Each edits the
-  tree where the change is certain (`ctx.markChanged()`, a `changed` entry), then calls `reportMatches(ctx, rule,
-  { severity, text })` of `transforms/detect.mjs`, which runs the rule as a `detect` rule on the tree as it is now: a spot
-  that was rewritten no longer matches, and a spot that was left alone gets the entry it always had, with its marker. A
-  rule that is `safe: false` (the flip of `safety.test.mjs`, a gate that is closed) edits nothing, and the same call
-  reports every spot. The class of the entries is the argument (`leftover: "review"` for `optionValue`; a rule that says
-  `safe: true` may not carry `severity`, so `col-widths-null` passes `review` itself). `text` is the current text of a
-  `template` part that the module edited through `root.content`: the matchers read `ctx.source`, which is the text
-  the part had when it was parsed. `--list` counts the rule as `rewrite` (`modeOf()`), and `review-class.test.mjs`
-  lists only the rules that do not rewrite. `custom` runs after `detect` in `KIND_ORDER`, so another `detect` rule sees
-  the code before these edits (none of 19.0 reads what they write); `optionValue` runs before it.
-- **`optionValue` (`transforms/options.mjs`).** `from` is `null` or a string, `to` a scalar. It acts on an option object
+- **A rule that rewrites and reports keeps its id, and the report is the `detect` matcher run after the edit.** Two rules
+  of 19.0 (`col-widths-null`, `loading-without-dialog`) keep the `match`, `files`, `requires`, and `message` of the
+  `detect` rule they were, and are `safe: true` of the kind `optionValue` or `custom`. Each edits the tree where the
+  change is certain (`ctx.markChanged()`, a `changed` entry), then calls `reportMatches(ctx, rule, { severity })` of
+  `transforms/detect.mjs`, which runs the rule as a `detect` rule on the tree as it is now: a spot that was rewritten no
+  longer matches, and a spot that was left alone gets the entry it always had, with its marker. A rule that is
+  `safe: false` (the flip of `safety.test.mjs`) edits nothing, and the same call reports every spot. The class of the
+  entries is the argument (`leftover: "review"` for `optionValue`; a rule that says `safe: true` may not carry
+  `severity`, so `col-widths-null` passes `review` itself). `--list` counts the rule as `rewrite` (`modeOf()`), and
+  `review-class.test.mjs` lists only the rules that do not rewrite. `custom` runs after `detect` in `KIND_ORDER`, so
+  another `detect` rule sees the code before the edit of `loading-without-dialog` (none of 19.0 reads what it writes);
+  `optionValue` runs before it.
+- **`optionValue` (`transforms/options.mjs`).** `from` is `null`, `to` a scalar. It acts on an option object
   of `findOptionObjects` that clears the bar (`--aggressive` lowers it), a wrapper element, and nothing else: the key must
   be set once with a plain literal (no wrapper such as `as`), not shorthand, not computed, at one of `levels` when the
   rule lists them (`colWidths` is grid level: the same key in a column object stays), in an object that no other consumer
@@ -1786,14 +1737,6 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   `50` turns AutoColumnSize off, as any `colWidths` value does, where the plugin was enabled but ignored for `null`. The same
   applies to `updateSettings({ colWidths: null })`, which 18.1 handled like the option: the guide does not say its
   meaning differs, so it is rewritten.
-- **A transform may now edit a `template` part, and only for a file the adapter prints.** The `.html` adapter, and the Vue
-  adapter for its `<template>`, print `root.content` when the part says `markChanged()`. The inline Angular template
-  of a `.ts` file is a `template` part too, but `js.mjs` prints `parts[0]` only, so an edit there would be reported as
-  `changed` and never written: a module checks the extension of `ctx.filePath` (`/\.(?:vue|html?)$/`) before it edits.
-  Edit by offset (`templateOptionSites()` gives `valueStart` and `valueEnd` of an attribute value, `scanScripts()` the
-  elements) on the text without HTML comments (`blankHtmlComments()` keeps every offset), skip the bodies of `<script>`
-  elements, and apply the edits last to first.
-
 - **Two classes of work left to the user: `manual` and `review`.** `manual` is code that stops working, throws, is
   removed, or is deprecated, so the user must change it. `review` is a spot where the behavior changed and the code may
   already be right, so the user must look and may change nothing. When in doubt a rule is `manual`: a wrong `review` hides a

@@ -8,7 +8,7 @@ const moduleCache = new Map();
  * @param {import('../types.mjs').Rule} rule A `custom` rule with `modulePath`.
  * @returns {Promise<{fileKinds: string[], apply: Function}>} The module's default export.
  */
-export async function loadCustomModule(rule) {
+async function loadCustomModule(rule) {
   if (!moduleCache.has(rule.modulePath)) {
     const imported = await import(pathToFileURL(rule.modulePath).href);
     const custom = imported.default;
@@ -33,35 +33,6 @@ export async function loadCustomModule(rule) {
 const custom = {
   kinds: ['custom'],
   fileKinds: ['js', 'css', 'vue', 'json', 'template'],
-
-  /**
-   * Check the fields that the rules of a `custom` module share. A rule that moves several things together (`joint`)
-   * needs the version it moves them to (`needsVersion`) and the `mode` that says which of them it moves.
-   *
-   * @param {import('../types.mjs').Rule} rule A `custom` rule.
-   * @returns {string[]} The problems of the rule.
-   */
-  validate(rule) {
-    const problems = [];
-
-    if (rule.needsVersion !== undefined && !/^\d+\.\d+\.\d+$/.test(String(rule.needsVersion))) {
-      problems.push('"needsVersion" must be a full version such as 19.0.0');
-    }
-
-    if (rule.joint !== undefined && rule.needsVersion === undefined) {
-      problems.push('"joint" needs "needsVersion": the rule moves its uses only for a project that has that version');
-    }
-
-    if (rule.joint !== undefined && rule.mode === undefined) {
-      problems.push('"joint" needs a "mode" that says which uses the rule moves');
-    }
-
-    if (rule.matchAfterRewrite !== undefined && rule.match === undefined) {
-      problems.push('"matchAfterRewrite" goes with "match"');
-    }
-
-    return problems;
-  },
 
   /**
    * @param {import('../types.mjs').Ctx} ctx Context of any part.

@@ -27,7 +27,6 @@ import { createHop, isReference } from '../lib/resolve.mjs';
 import { invalidateScope } from '../lib/scope.mjs';
 import { reportInstead, rewrites } from '../lib/safety.mjs';
 import { removalAdvice, renameKey } from '../lib/rename-key.mjs';
-import { replaceStringLiteral } from '../lib/string-literal.mjs';
 import { problemsOf } from '../lib/validate.mjs';
 import { reportMatches, validateDetectRule } from './detect.mjs';
 
@@ -1957,44 +1956,25 @@ function reportDynamicOptions(ctx, rules) {
 }
 
 /**
- * Whether a value node is the value an `optionValue` rule replaces: the `null` literal, or a string literal equal to
- * `from` (in any letter case with `ignoreCase`). A value inside a type assertion, a template literal, and every other
- * expression is not.
+ * Whether a value node is the value an `optionValue` rule replaces: the `null` literal. A value inside a type assertion
+ * and every other expression is not.
  *
- * @param {import('../types.mjs').Rule} rule An `optionValue` rule.
  * @param {object} node The value node.
- * @returns {boolean} `true` when the value is the one to replace.
+ * @returns {boolean} `true` when the value is the `null` literal.
  */
-function isFromValue(rule, node) {
-  if (rule.from === null) {
-    return node.type === 'NullLiteral' || (node.type === 'Literal' && node.value === null && !node.regex);
-  }
-
-  const isString = node.type === 'StringLiteral' || (node.type === 'Literal' && typeof node.value === 'string');
-
-  return isString && (rule.ignoreCase ? node.value.toLowerCase() === rule.from.toLowerCase()
-    : node.value === rule.from);
+function isNullLiteral(node) {
+  return node.type === 'NullLiteral' || (node.type === 'Literal' && node.value === null && !node.regex);
 }
 
 /**
- * Replace the value of an option with the `to` value of an `optionValue` rule. A string keeps its quotes.
+ * Replace the value of an option with the `to` value of an `optionValue` rule.
  *
  * @param {Env} env The state.
  * @param {object} valuePath NodePath of the value.
  * @returns {void}
  */
 function setValue(env, valuePath) {
-  const { j, rule } = env;
-
-  if (typeof rule.to === 'string' && typeof valuePath.node.value === 'string') {
-    const pattern = new RegExp(rule.from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), rule.ignoreCase ? 'i' : '');
-
-    replaceStringLiteral(j, valuePath, text => text.replace(pattern, () => rule.to));
-
-    return;
-  }
-
-  const literal = rule.to === null ? j.nullLiteral() : j.literal(rule.to);
+  const literal = env.j.literal(env.rule.to);
 
   literal.comments = valuePath.node.comments;
   valuePath.replace(literal);
@@ -2040,7 +2020,7 @@ function setInObject(env, objectPath, confidence) {
   const [{ path: property }] = named;
   const { node } = property;
 
-  if (node.type !== 'ObjectProperty' || node.shorthand || node.computed || !isFromValue(rule, node.value)
+  if (node.type !== 'ObjectProperty' || node.shorthand || node.computed || !isNullLiteral(node.value)
     || (rule.levels && !rule.levels.includes(env.level)) || !clearsBar(env, confidence)) {
     return;
   }
@@ -2056,7 +2036,7 @@ function setInObject(env, objectPath, confidence) {
 }
 
 /**
- * Handle `optionValue` for one wrapper component element: `colWidths={null}` and `language="sr-SP"`.
+ * Handle `optionValue` for one wrapper component element: `colWidths={null}`.
  *
  * @param {Env} env The state.
  * @param {object} openingPath NodePath of the `JSXOpeningElement`.
@@ -2075,7 +2055,7 @@ function setOnElement(env, openingPath) {
   const container = item.value?.type === 'JSXExpressionContainer';
   const value = container ? item.value.expression : item.value;
 
-  if (!value || !isFromValue(rule, value)) {
+  if (!value || !isNullLiteral(value)) {
     return;
   }
 
@@ -2115,14 +2095,13 @@ function surveyPart(ctx) {
 
 /**
  * Change the values `optionValue` rules replace, in the option objects and on the wrapper elements of a `js` part. A
- * rule that does not rewrite (`safe: false`) changes nothing. A rule of another kind that wants the same edit
- * (`19.0.0/sr-sp-language-code`, a `custom` rule) passes the rule it needs as an `optionValue` rule.
+ * rule that does not rewrite (`safe: false`) changes nothing.
  *
  * @param {import('../types.mjs').Ctx} ctx Context of a `js` part.
  * @param {import('../types.mjs').Rule[]} rules `optionValue` rules.
  * @returns {void}
  */
-export function rewriteOptionValues(ctx, rules) {
+function rewriteOptionValues(ctx, rules) {
   const editing = rules.filter(rule => rewrites(rule) && ctx.source.includes(rule.name)
     && !(rule.unlessFileMentions && new RegExp(rule.unlessFileMentions).test(ctx.source)));
 
@@ -2212,10 +2191,11 @@ function applyValueRules(ctx, rules) {
  *   comment is never written twice. Comments on the removed property go with it, except a section header
  *   (followed by a blank line) and a TODO of this tool, which move to the anchor.
  *
- * - `optionValue` (`name`, `from`, `to`, `levels`, `ignoreCase`, `match`, `leftover`, `changedMessage`): the value
- *   `from` (`null`, or a string) of the option `name` becomes `to`, in an option object that clears the bar and sits at
+ * - `optionValue` (`name`, `from`, `to`, `levels`, `unlessFileMentions`, `match`, `leftover`, `changedMessage`): the
+ *   `null` value (`from`) of the option `name` becomes `to`, in an option object that clears the bar and sits at
  *   one of the `levels`, and on a wrapper element. The key must be set once, with a plain literal. The value stays when
- *   another consumer shares the object (`heldBy()`), or the file reads the option (`readers.reads()`). Every spot the
+ *   another consumer shares the object (`heldBy()`), the file reads the option (`readers.reads()`), or the text of the
+ *   file matches `unlessFileMentions`. Every spot the
  *   rule leaves alone is reported through `match`, the matcher of a `detect` rule, which reads the tree after the edit,
  *   so a rewritten spot is not found again. `leftover` is the class of those entries (`manual` by default). A template
  *   attribute is never edited.

@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { access, lstat, open, readFile, realpath, stat } from 'node:fs/promises';
+import { access, lstat, open, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, parse, posix, relative, resolve, sep } from 'node:path';
 import { adapterFor, isCandidate } from './adapters/index.mjs';
 import { unifiedDiff } from './diff.mjs';
@@ -11,8 +11,7 @@ import { StaleFileError, writeFileSafely } from './lib/safe-write.mjs';
 import { redact } from './lib/redact.mjs';
 import { GitError, GitNotFoundError, dirtyPaths, hiddenPaths, isGitRepo, isTracked } from './git.mjs';
 import { findBrowserslistrc } from './lib/browserslist.mjs';
-import { dirOf, packageFilesAbove, registerPackageDir } from './lib/facts.mjs';
-import { projectReaches, reachFacts } from './lib/target-reach.mjs';
+import { packageFilesAbove, registerPackageDir } from './lib/facts.mjs';
 import { findCatalog } from './lib/pnpm-catalog.mjs';
 import { NotUtf8Error, formatSize, readUtf8, stripBom } from './lib/text-file.mjs';
 import { unreachedPackageNotes } from './lib/unreached-package.mjs';
@@ -25,7 +24,6 @@ import {
 } from './lib/todo.mjs';
 import { VERSIONS_DIR, buildPlan, loadManifests, matchesOnly } from './manifest.mjs';
 import { REPORT_TITLE, Report, SKIPPED_RULE_ID, plural } from './report.mjs';
-import { loadCustomModule } from './transforms/custom.mjs';
 import { registry as defaultRegistry } from './transforms/index.mjs';
 import {
   compareVersions,
@@ -1659,23 +1657,6 @@ export async function run({
   const manifests = new Map();
 
   /**
-   * One `package.json`, parsed. A leading byte order mark is read past, as npm does.
-   *
-   * @param {string} file Project-relative path of a `package.json`.
-   * @returns {Promise<object|null>} The manifest, or `null` for a file that cannot be read or is not an object.
-   */
-  const manifestOf = async(file) => {
-    if (!manifests.has(file)) {
-      manifests.set(file, await readUtf8(join(cwd, file)).then(text => JSON.parse(stripBom(text)))
-        .catch(() => null));
-    }
-
-    const manifest = manifests.get(file);
-
-    return manifest !== null && typeof manifest === 'object' && !Array.isArray(manifest) ? manifest : null;
-  };
-
-  /**
    * The `package.json` files above one, parsed, nearest first. A leading byte order mark is read past, as npm does.
    * One that cannot be read or parsed stays in the list with `manifest: null`, so a rule that depends on what the
    * files above declare can tell that it does not know.
@@ -1688,7 +1669,17 @@ export async function run({
     const found = [];
 
     for (const above of packageFilesAbove(facts, file, listing)) {
-      found.push({ file: above, manifest: await manifestOf(above) });
+      if (!manifests.has(above)) {
+        manifests.set(above, await readUtf8(join(cwd, above)).then(text => JSON.parse(stripBom(text)))
+          .catch(() => null));
+      }
+
+      const manifest = manifests.get(above);
+
+      found.push({
+        file: above,
+        manifest: manifest !== null && typeof manifest === 'object' && !Array.isArray(manifest) ? manifest : null,
+      });
     }
 
     return found;
@@ -1823,113 +1814,6 @@ export async function run({
   const packageFiles = files.filter(candidate => basename(candidate) === 'package.json');
 
   packageFiles.forEach(file => registerPackageDir(facts, file));
-
-  // A rule that rewrites only for a project that has a Handsontable version says which one (`needsVersion`). The
-  // projects that have it once this run did its work are facts, because a js file is visited before the `package.json`
-  // that raises the range.
-  const needed = [...new Set(resolved.plan.versions.flatMap(({ rules }) => rules)
-    .map(rule => rule.needsVersion).filter(version => typeof version === 'string'))];
-
-  if (needed.length > 0) {
-    const bumps = {};
-
-    for (const { rules } of resolved.plan.versions) {
-      rules.filter(rule => rule.kind === 'dependency' && rule.bump && typeof rule.bump === 'object')
-        .forEach(rule => Object.assign(bumps, rule.bump));
-    }
-
-    const packages = [];
-
-    for (const file of packageFiles) {
-      packages.push({ dir: dirOf(file), manifest: await manifestOf(file) });
-    }
-
-    reachFacts({ packages, versions: needed, bumps, fromText: resolved.plan.fromText })
-      .forEach(fact => facts.add(fact));
-  }
-
-  // A rule that moves two things that only work together (`joint`: the registration and the selection of a language)
-  // says so, and its module decides before any file is edited whether the run can move all of them (`scan()`).
-  const joints = new Map();
-
-  for (const { rules } of resolved.plan.versions) {
-    rules.filter(rule => typeof rule.joint === 'string').forEach((rule) => {
-      joints.set(rule.joint, [...(joints.get(rule.joint) ?? []), rule]);
-    });
-  }
-
-  for (const [name, rules] of joints) {
-    const loaded = await loadCustomModule(rules[0]);
-
-    if (typeof loaded.scan !== 'function') {
-      continue;
-    }
-
-    const fact = `joint:${name}`;
-    const rulesById = new Map(rules.map(rule => [rule.id, rule]));
-    const versions = [...new Set(rules.map(rule => rule.version))]
-      .map(version => ({ version, rules: rules.filter(rule => rule.version === version) }));
-    const jointPlan = { ...resolved.plan, versions, rulesById };
-    const verdict = await loaded.scan({
-      files: files.filter(file => basename(file) !== 'package.json'),
-      reaches: file => projectReaches({ facts, filePath: file }, rules[0].needsVersion),
-      read: async(file) => {
-        try {
-          const { size } = await stat(join(cwd, file));
-          const text = await readUtf8(join(cwd, file));
-
-          if (size > maxFileSize) {
-            return { text, usable: false, reason: `is above the size limit of ${formatSize(maxFileSize)}` };
-          }
-
-          return hasVeryLongLine(text)
-            ? { text, usable: false, reason: 'has a line so long that the tool skips the file' }
-            : { text, usable: true, reason: null };
-        } catch (error) {
-          const bytes = await readFile(join(cwd, file)).catch(() => Buffer.alloc(0));
-
-          return {
-            text: bytes.toString('latin1'),
-            usable: false,
-            reason: error instanceof NotUtf8Error ? 'is not valid UTF-8, so the tool skips it'
-              : `could not be read (${error.message})`,
-          };
-        }
-      },
-      simulate: async(file, text) => {
-        facts.add(fact);
-
-        try {
-          return await transformFile({
-            filePath: file,
-            source: text,
-            plan: jointPlan,
-            options: { aggressive, dryRun: true, todo: false, markers: false },
-            facts,
-            registry,
-            phase: 1,
-            projectFiles,
-          });
-        } finally {
-          facts.delete(fact);
-        }
-      },
-    });
-
-    if (verdict.apply) {
-      facts.add(fact);
-    } else {
-      const shown = verdict.blockers.slice(0, 5).join('; ');
-      const more = verdict.blockers.length > 5 ? `, and ${verdict.blockers.length - 5} more` : '';
-      const note = `The ${rules.map(rule => rule.id.split('/')[1]).join(', ')} rules did not rewrite anything in this `
-        + 'run. They move every use of the language together or none, because the registration and the selection '
-        + `are not aliases and a half-moved project falls back to English. Blocked by: ${shown}${more}. Move these `
-        + 'by hand, then run again, or move every use by hand.';
-
-      result.notes.push(note);
-      report.notes.push(note);
-    }
-  }
 
   if (paths.length > 0 && orderSteps(resolved.plan, registry, 2).length > 0) {
     // The `package.json` above a folder of the run is not in it, so phase 2 never reads it.

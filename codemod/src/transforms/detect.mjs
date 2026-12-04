@@ -2571,18 +2571,15 @@ const reportForms = new WeakMap();
  * function: every spot it rewrote no longer matches, and every spot it left alone is reported as the `detect` rule
  * did. A rule that does not rewrite (`safe: false`) calls it without editing anything, so all its spots are reported.
  *
- * The matchers read the text the part had when it was parsed (`ctx.source`) and the tree as it is now. A caller that
- * edited the text of a `template` part (`root.content`) passes that text as `text`, so a rewritten spot is not found
- * again.
+ * The matchers read the tree as it is now, so a caller edits the tree of a `js` part, not the text of a template.
  *
  * @param {import('../types.mjs').Ctx} ctx The transform context of a `js` or `template` part.
  * @param {import('../types.mjs').Rule} rule A rule with the fields of a `detect` rule.
  * @param {object} [options] Options.
  * @param {string} [options.severity] The class of the entries, `manual` by default (`review`, or `warning`).
- * @param {string} [options.text] The current text of a `template` part.
  * @returns {void}
  */
-export function reportMatches(ctx, rule, { severity = 'manual', text } = {}) {
+export function reportMatches(ctx, rule, { severity = 'manual' } = {}) {
   if (!reportForms.has(rule)) {
     reportForms.set(rule, new Map());
   }
@@ -2593,9 +2590,7 @@ export function reportMatches(ctx, rule, { severity = 'manual', text } = {}) {
     forms.set(severity, { ...rule, kind: 'detect', safe: false, severity });
   }
 
-  const shown = text === undefined || text === ctx.source ? ctx : Object.create(ctx, { source: { value: text } });
-
-  applyRule(createEnv(shown), forms.get(severity));
+  applyRule(createEnv(ctx), forms.get(severity));
 }
 
 /**

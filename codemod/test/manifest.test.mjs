@@ -217,7 +217,7 @@ describe('validateRule', () => {
           object: { a: 1 },
           boolean: true,
           scalar: 'a',
-          nullOrString: 'a',
+          isNull: null,
         }[type];
       });
 
@@ -225,27 +225,14 @@ describe('validateRule', () => {
     }
   });
 
-  it('checks the fields of an optionValue rule and of a custom rule that moves uses together', () => {
+  it('checks the fields of an optionValue rule', () => {
     const value = { id: '19.0.0/x', kind: 'optionValue', safe: true, name: 'colWidths', from: null, to: 50 };
-    const joint = { id: '19.0.0/x',
-      kind: 'custom',
-      safe: true,
-      module: 'custom/a.mjs',
-      joint: 'g',
-      mode: 'code',
-      needsVersion: '19.0.0' };
     const problems = rule => [...validateRule(rule, '19.0.0'), ...registry.validate(rule)];
 
     assert.deepEqual(problems(value), []);
-    assert.match(problems({ ...value, from: 5 })[0], /"from" must be of type nullOrString/);
-    assert.match(problems({ ...value, from: true })[0], /"from" must be of type nullOrString/);
+    assert.match(problems({ ...value, from: 5 })[0], /"from" must be of type isNull/);
+    assert.match(problems({ ...value, from: 'null' })[0], /"from" must be of type isNull/);
     assert.match(problems({ ...value, leftover: 'warning' }).join(), /"leftover" must be "manual" or "review"/);
-    assert.deepEqual(problems(joint), []);
-    assert.match(problems({ ...joint, needsVersion: undefined }).join(), /"joint" needs "needsVersion"/);
-    assert.match(problems({ ...joint, mode: undefined }).join(), /"joint" needs a "mode"/);
-    assert.match(problems({ ...joint, needsVersion: '19' }).join(), /"needsVersion" must be a full version/);
-    assert.match(problems({ ...joint, matchAfterRewrite: { import: 'a' } }).join(),
-      /"matchAfterRewrite" goes with "match"/);
   });
 
   it('reports unknown kinds, missing fields, wrong types, and bad ids', () => {

@@ -726,15 +726,13 @@ describe('19.0.0/sr-sp-language-code and the files of the language', () => {
     for (const src of ['https://cdn.jsdelivr.net/npm/handsontable/dist/languages/sr-SP.min.js',
       'https://cdn.jsdelivr.net/npm/handsontable@18.1.3/dist/languages/sr-SP.js',
       'https://unpkg.com/handsontable/dist/languages/sr-SP.js', '/node_modules/handsontable/languages/sr-SP.mjs',
-      'node_modules/handsontable/i18n/languages/sr-SP.js',
-      // The file names the old code, so it is reported too: a map of the file does not register anything, but the
-      // tool cannot tell a file of the project from the published one by its name.
-      'https://cdn.jsdelivr.net/npm/handsontable/dist/languages/sr-SP.min.js.map']) {
+      'node_modules/handsontable/i18n/languages/sr-SP.js']) {
       assert.deepEqual(await report(src), [1], src);
     }
 
     for (const src of ['https://cdn.jsdelivr.net/npm/handsontable/dist/languages/sr-Latn-RS.min.js',
-      './languages/sr-SP.js', 'https://example.com/handsontable/dist/handsontable.js']) {
+      './languages/sr-SP.js', 'https://cdn.jsdelivr.net/npm/handsontable/dist/languages/sr-SP.min.js.map',
+      'https://example.com/handsontable/dist/handsontable.js']) {
       assert.deepEqual(await report(src), [], src);
     }
   });
@@ -868,9 +866,8 @@ describe('an HTML page with no mark of Handsontable is judged only in a project 
   });
 });
 
-describe('the five rules that rewrite and report', () => {
-  const IDS = ['19.0.0/col-widths-null', '19.0.0/loading-without-dialog', '19.0.0/sr-sp-language-code',
-    '19.0.0/sr-sp-language-script', '19.0.0/sr-sp-language-attribute'];
+describe('the two rules that rewrite and report', () => {
+  const IDS = ['19.0.0/col-widths-null', '19.0.0/loading-without-dialog'];
   const rules = IDS.map(id => manifests.flatMap(manifest => manifest.rules).find(rule => rule.id === id));
 
   it('rewrite by default, so --list counts them as rewrites, and keep a valid detect matcher for the rest', async() => {
@@ -879,10 +876,6 @@ describe('the five rules that rewrite and report', () => {
     for (const rule of rules) {
       assert.equal(rule.safe, true, rule.id);
       assert.deepEqual(validateDetectRule({ ...rule, kind: 'detect' }), [], rule.id);
-
-      if (rule.matchAfterRewrite) {
-        assert.deepEqual(validateDetectRule({ ...rule, kind: 'detect', match: rule.matchAfterRewrite }), [], rule.id);
-      }
     }
   });
 
@@ -893,20 +886,30 @@ describe('the five rules that rewrite and report', () => {
 
     assert.match(rules[0].changedMessage, /^Changed colWidths from null to 50/);
   });
+});
 
-  it('keeps Intl, toLocaleString(), and the locale option out of the sr-SP rules, with the gate open', async() => {
-    const source = `${HOT}const a = new Intl.NumberFormat('sr-SP');\nconst b = (1).toLocaleString('sr-SP');\n`
-      + 'new Handsontable(el, { data: [[1]], locale: \'sr-SP\', language: \'sr-SP\' });\n';
+describe('the sr-SP rules only report', () => {
+  const IDS = ['19.0.0/sr-sp-language-code', '19.0.0/sr-sp-language-script', '19.0.0/sr-sp-language-attribute'];
+
+  it('are detect rules that never edit, with the manual class', () => {
+    for (const id of IDS) {
+      const rule = manifests.flatMap(manifest => manifest.rules).find(item => item.id === id);
+
+      assert.equal(rule.kind, 'detect', id);
+      assert.equal(rule.safe, false, id);
+    }
+  });
+
+  it('report srSP imported from handsontable/i18n, by name or by destructuring a require', async() => {
     const plan = buildPlan(manifests, ['19.0.0/sr-sp-language-code']);
-    const result = await transformFile({
-      filePath: 'a.js',
-      source,
-      plan,
-      facts: new Set(['package-json@.', 'hot-reaches:19.0.0@.', 'joint:sr-sp']),
-      options: { markers: false },
-    });
 
-    assert.equal(result.output, source.replace('language: \'sr-SP\'', 'language: \'sr-Latn-RS\''));
+    for (const source of [`${HOT}import { srSP, registerLanguageDictionary } from 'handsontable/i18n';\n`,
+      `${HOT}const { srSP } = require('handsontable/i18n');\n`]) {
+      const result = await transformFile({ filePath: 'a.js', source, plan, options: { markers: false } });
+
+      assert.deepEqual(result.entries.map(entry => `${entry.severity}:${entry.line}`), ['manual:2'], source);
+      assert.equal(result.output, source);
+    }
   });
 });
 

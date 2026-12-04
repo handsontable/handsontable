@@ -178,8 +178,8 @@ function blockToPart(block, type, filePath, fileMentions, hotComponent = false) 
  * - one `js` part per `<script>` and `<script setup>` block, with a jscodeshift `j` bound to the parser for
  *   the block's `lang` (`ts`, `tsx`, otherwise `babylon`);
  * - one `css` part per `<style>` block whose `lang` is `css` (the default), `postcss`, or `scss`;
- * - one `template` part for the `<template>` block, whose `root` is `{ content }`. A transform edits a
- *   template by assigning the new text to `root.content` and calling `markChanged()`.
+ * - one `template` part for the `<template>` block, whose `root` is `{ content }`. No transform edits a
+ *   template yet. A transform that does assigns the new text to `root.content` and calls `markChanged()`.
  *
  * Every part keeps `start` and `end`, the offsets of the block content in the file, and `lineOffset`, the
  * zero-based line where the content starts. The content starts right after the opening tag, so line 1 of a

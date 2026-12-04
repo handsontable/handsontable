@@ -544,22 +544,20 @@ function overriddenPackage(key, names) {
 }
 
 /**
- * The pins in a `package.json` that hold a package below its target version: an entry of `overrides`, `resolutions`, or
- * `pnpm.overrides` that names Handsontable or a wrapper (`kind: 'below'`, or `'remote'` when it installs from a
- * repository or a URL, whose version the tool cannot tell), and an `npm:` alias to one of them under another name
- * (`kind: 'alias'`).
+ * Report the pins that hold a package below the target version: an entry of `overrides`, `resolutions`, or
+ * `pnpm.overrides` that names Handsontable or a wrapper, and an `npm:` alias to one of them under another name.
+ * The tool never edits them: each is one `manual` entry, and two migration steps report it once.
  *
- * @param {object} root The parsed `package.json`.
- * @param {Record<string, string>} bumps Package name to target version.
- * @returns {Array<{kind: 'below'|'remote'|'alias', label: string, name: string, value: string, key?: string,
- * section?: string}>} The pins.
+ * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
+ * @param {import('../types.mjs').Rule} rule A rule with a `bump` map of package name to target version.
+ * @returns {void}
  */
-export function findPins(root, bumps) {
+function reportPins(ctx, rule) {
+  const bumps = isObject(rule.bump) ? rule.bump : {};
   const names = Object.keys(bumps);
-  const found = [];
 
   if (names.length === 0) {
-    return found;
+    return;
   }
 
   const below = (spec, name) => {
@@ -583,15 +581,28 @@ export function findPins(root, bumps) {
     }
 
     if (name && typeof value === 'string' && isRemoteSource(value)) {
-      found.push({ kind: 'remote', label, name, value });
+      ctx.report({
+        ruleId: rule.id,
+        severity: 'manual',
+        mergeKey: `pin:${label}`,
+        message: `${label} pins ${name} to "${redact(value)}", which installs from a repository or a URL, so the tool `
+          + `cannot tell its version. Point it at ${bumps[name]} by hand. `
+          + `The tool does not edit ${label.replace(/\[.*$/s, '')}.`,
+      });
     } else if (name && below(value, name)) {
-      found.push({ kind: 'below', label, name, value });
+      ctx.report({
+        ruleId: rule.id,
+        severity: 'manual',
+        mergeKey: `pin:${label}`,
+        message: `${label} pins ${name} to "${redact(value)}", which does not allow ${bumps[name]}. `
+          + `Update or remove it by hand. The tool does not edit ${label.replace(/\[.*$/s, '')}.`,
+      });
     }
   };
   const containers = [
-    ['overrides', root.overrides],
-    ['resolutions', root.resolutions],
-    ['pnpm.overrides', isObject(root.pnpm) ? root.pnpm.overrides : undefined],
+    ['overrides', ctx.root.overrides],
+    ['resolutions', ctx.root.resolutions],
+    ['pnpm.overrides', isObject(ctx.root.pnpm) ? ctx.root.pnpm.overrides : undefined],
   ];
 
   containers.filter(([, value]) => isObject(value)).forEach(([label, value]) => {
@@ -599,56 +610,19 @@ export function findPins(root, bumps) {
   });
 
   for (const section of SECTIONS) {
-    for (const [key, spec] of Object.entries(sectionOf(root, section))) {
+    for (const [key, spec] of Object.entries(sectionOf(ctx.root, section))) {
       const alias = typeof spec === 'string' ? NPM_ALIAS.exec(spec.trim()) : null;
 
       // A package that is its own alias is reported by the range bump.
       if (alias && names.includes(alias[1]) && alias[1] !== key && below(spec, alias[1])) {
-        found.push({ kind: 'alias', label: `${key} in ${section}`, name: alias[1], value: alias[2], key, section });
+        ctx.report({
+          ruleId: rule.id,
+          severity: 'manual',
+          mergeKey: `alias:${section}:${key}`,
+          message: `${key} in ${section} is an alias of ${alias[1]}@${redact(alias[2])}, which does not allow `
+            + `${bumps[alias[1]]}. Update it by hand.`,
+        });
       }
-    }
-  }
-
-  return found;
-}
-
-/**
- * Report the pins that hold a package below the target version (see `findPins()`). The tool never edits them: each is
- * one `manual` entry, and two migration steps report it once.
- *
- * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
- * @param {import('../types.mjs').Rule} rule A rule with a `bump` map of package name to target version.
- * @returns {void}
- */
-function reportPins(ctx, rule) {
-  const bumps = isObject(rule.bump) ? rule.bump : {};
-
-  for (const pin of findPins(ctx.root, bumps)) {
-    if (pin.kind === 'alias') {
-      ctx.report({
-        ruleId: rule.id,
-        severity: 'manual',
-        mergeKey: `alias:${pin.section}:${pin.key}`,
-        message: `${pin.key} in ${pin.section} is an alias of ${pin.name}@${redact(pin.value)}, which does not allow `
-          + `${bumps[pin.name]}. Update it by hand.`,
-      });
-    } else if (pin.kind === 'remote') {
-      ctx.report({
-        ruleId: rule.id,
-        severity: 'manual',
-        mergeKey: `pin:${pin.label}`,
-        message: `${pin.label} pins ${pin.name} to "${redact(pin.value)}", which installs from a repository or a URL, `
-          + `so the tool cannot tell its version. Point it at ${bumps[pin.name]} by hand. `
-          + `The tool does not edit ${pin.label.replace(/\[.*$/s, '')}.`,
-      });
-    } else {
-      ctx.report({
-        ruleId: rule.id,
-        severity: 'manual',
-        mergeKey: `pin:${pin.label}`,
-        message: `${pin.label} pins ${pin.name} to "${redact(pin.value)}", which does not allow ${bumps[pin.name]}. `
-          + `Update or remove it by hand. The tool does not edit ${pin.label.replace(/\[.*$/s, '')}.`,
-      });
     }
   }
 }

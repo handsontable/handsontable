@@ -25,16 +25,6 @@
       "ruleId": "19.0.0/sr-sp-language-script",
       "severity": "manual",
       "line": 8
-    },
-    {
-      "ruleId": "19.0.0/sr-sp-language-script",
-      "severity": "manual",
-      "line": 15
-    },
-    {
-      "ruleId": "19.0.0/sr-sp-language-script",
-      "severity": "manual",
-      "line": 16
     }
   ]
 }
