@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-04T16:05:46.654Z",
+  "generatedAt": "2026-12-04T16:19:47.901Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 494,
+    "tests": 496,
     "needsTicket": 5,
     "quarantined": 1,
-    "entries": 2442
+    "entries": 2444
   },
   "rows": [
     {
@@ -1253,6 +1253,74 @@
         "leg": "js/chromium-theme-main-dark",
         "status": "failed",
         "error": "differs from base/develop (pr tier); render sha256 601bcab03d12",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/__tests__/core/getCellValidator.spec.js|Core.getCellValidator should return correct type validators defined as `type` according to column settings",
+      "tier": "jasmine",
+      "file": "handsontable/src/__tests__/core/getCellValidator.spec.js",
+      "line": null,
+      "title": "Core.getCellValidator should return correct type validators defined as `type` according to column settings",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "UMD (theme: main)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "fails alone (1 failed)"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-04T16:18:36Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47364297585",
+        "branch": "feature/DEV-4315_Text-cell-keeps-column-formatter",
+        "leg": "UMD (theme: main)",
+        "status": "failed",
+        "error": "Expected undefined to be Function.",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/date-editor-incomplete-input.spec.ts|the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
+      "tier": "playwright",
+      "file": "e2e/date-editor-incomplete-input.spec.ts",
+      "line": 505,
+      "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 1,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-main"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-04T16:18:36Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47364297585",
+        "branch": "feature/DEV-4315_Text-cell-keeps-column-formatter",
+        "leg": "e2e-main",
+        "status": "flaky",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
       },
       "needsTicket": false
