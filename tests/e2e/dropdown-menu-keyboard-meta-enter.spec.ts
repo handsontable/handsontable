@@ -48,7 +48,7 @@ test.describe('column menu: Ctrl/Cmd+Enter', { tag: THEMES_TAG }, () => {
 
     await page.keyboard.press('ControlOrMeta+Enter');
 
-    await expect(grid.columnMenu().root).toBeHidden();
+    await grid.columnMenu().expectClosed();
 
     await grid.selectCells(-1, 3);
     await page.keyboard.press('ControlOrMeta+Enter');
@@ -62,7 +62,7 @@ test.describe('column menu: Ctrl/Cmd+Enter', { tag: THEMES_TAG }, () => {
     await grid.selectCells(0, 1);
     await page.keyboard.press('ControlOrMeta+Enter');
 
-    await expect(grid.columnMenu().root).toBeHidden();
+    await grid.columnMenu().expectClosed();
     expect(await grid.selectedRanges()).toEqual([{ highlight: [0, 1], from: [0, 1], to: [0, 1] }]);
 
     await page.keyboard.press('Shift+Alt+ArrowDown');
@@ -160,7 +160,7 @@ test.describe('column menu: Ctrl/Cmd+Enter', { tag: THEMES_TAG }, () => {
       await grid.selectCells(row, col);
       await page.keyboard.press('ControlOrMeta+Enter');
 
-      await expect(menu.root).toBeHidden();
+      await menu.expectClosed();
       expect(await grid.selectedRanges()).toEqual([{ highlight: [row, col], from: [row, col], to: [row, col] }]);
     }
 

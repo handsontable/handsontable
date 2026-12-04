@@ -63,7 +63,7 @@ const MENU_CLASS: Record<MenuKind, string> = {
  * The path from a menu container to its own item cells. It is written out to the cell, so the cells
  * of a grid nested in an item (the Filters value list in the column menu) never match.
  */
-export const OWN_ITEM_CELLS = ':scope > .ht_master > .wtHolder > .wtHider > .wtSpreader > table.htCore > tbody > tr > td';
+const OWN_ITEM_CELLS = ':scope > .ht_master > .wtHolder > .wtHider > .wtSpreader > table.htCore > tbody > tr > td';
 
 /**
  * The check mark and the mixed mark a checkable item draws before its label, as text.
@@ -128,14 +128,17 @@ export async function readMenuLabels(root: Locator): Promise<string[]> {
  * is a second container, and the highlighted item carries `current`. This class hides that DOM from
  * the specs. When the menus are rebuilt as semantic DOM, only this file changes.
  *
+ * Every grid keeps its own menu containers, hidden while closed, so the root is the visible one: with
+ * several grids in one scope it reads whichever menu of that kind is open.
+ *
  * Keys stay with `page.keyboard` in the spec: nothing here presses a key.
  */
 export class MenuPage {
   readonly scope: UiScope;
   readonly kind: MenuKind;
   readonly submenuName: string | null;
-  readonly root: Locator;
-  readonly items: Locator;
+  readonly #root: Locator;
+  readonly #items: Locator;
 
   /**
    * Builds the page object for one menu.
@@ -152,25 +155,26 @@ export class MenuPage {
     this.scope = scope;
     this.kind = kind;
     this.submenuName = submenuName;
-    this.root = submenuName === null
+    this.#root = (submenuName === null
       ? scope.locator(menuRootSelector(kind))
-      : scope.locator(`.${menuClass}.${menuClass}Sub_${submenuName.replace(/[^A-Za-z0-9]/g, '_')}`);
-    this.items = this.root.locator(`${OWN_ITEM_CELLS}:not(.htSeparator)`);
+      : scope.locator(`.${menuClass}.${menuClass}Sub_${submenuName.replace(/[^A-Za-z0-9]/g, '_')}`))
+      .filter({ visible: true });
+    this.#items = this.#root.locator(`${OWN_ITEM_CELLS}:not(.htSeparator)`);
   }
 
   /**
    * Waits for the menu to be open, with its items drawn.
    */
   async expectOpen(): Promise<void> {
-    await expect(this.root).toBeVisible();
-    await expect(this.items.first()).toBeVisible();
+    await expect(this.#root).toBeVisible();
+    await expect(this.#items.first()).toBeVisible();
   }
 
   /**
    * Waits for the menu to be closed.
    */
   async expectClosed(): Promise<void> {
-    await expect(this.root).toBeHidden();
+    await expect(this.#root).toBeHidden();
   }
 
   /**
@@ -180,7 +184,7 @@ export class MenuPage {
    * @returns {Promise<string[]>} The labels.
    */
   async itemLabels(): Promise<string[]> {
-    return readMenuLabels(this.root);
+    return readMenuLabels(this.#root);
   }
 
   /**
@@ -190,7 +194,7 @@ export class MenuPage {
    * @returns {Locator} The item.
    */
   item(label: string): Locator {
-    return this.items.filter({ hasText: new RegExp(`^${MARKS}${escapeLabel(label)}$`) });
+    return this.#items.filter({ hasText: new RegExp(`^${MARKS}${escapeLabel(label)}$`) });
   }
 
   /**
@@ -263,7 +267,7 @@ export class MenuPage {
    * @returns {Promise<string|null>} The label.
    */
   async highlightedItem(): Promise<string | null> {
-    const highlighted = this.root.locator(`${OWN_ITEM_CELLS}.current`);
+    const highlighted = this.#root.locator(`${OWN_ITEM_CELLS}.current`);
 
     if (await highlighted.count() === 0) {
       return null;
@@ -278,7 +282,7 @@ export class MenuPage {
    * @returns {Promise<number>} The count.
    */
   async separatorCount(): Promise<number> {
-    return this.root.locator(`${OWN_ITEM_CELLS}.htSeparator`).count();
+    return this.#root.locator(`${OWN_ITEM_CELLS}.htSeparator`).count();
   }
 
   /**
@@ -287,7 +291,7 @@ export class MenuPage {
    * @returns {Promise<string|null>} The role, or `null` when it has none.
    */
   async menuRole(): Promise<string | null> {
-    return this.root.getAttribute('role');
+    return this.#root.getAttribute('role');
   }
 
   /**
@@ -296,7 +300,7 @@ export class MenuPage {
    * @returns {Promise<boolean>} `true` when the menu holds the focus.
    */
   async hasFocus(): Promise<boolean> {
-    return this.root.evaluate((menu) => {
+    return this.#root.evaluate((menu) => {
       let active = menu.ownerDocument.activeElement;
 
       while (active?.shadowRoot?.activeElement) {
@@ -332,7 +336,7 @@ export class MenuPage {
    * @returns {Promise<MenuSeparatorState[]>} One entry per separator.
    */
   async separatorStates(): Promise<MenuSeparatorState[]> {
-    return this.root.locator(`${OWN_ITEM_CELLS}.htSeparator`).evaluateAll(cells => cells.map(cell => ({
+    return this.#root.locator(`${OWN_ITEM_CELLS}.htSeparator`).evaluateAll(cells => cells.map(cell => ({
       role: cell.getAttribute('role'),
       ariaLabel: cell.getAttribute('aria-label'),
       focusable: cell.hasAttribute('tabindex'),
@@ -346,7 +350,7 @@ export class MenuPage {
    * @returns {Promise<number>} The width.
    */
   async listWidth(): Promise<number> {
-    return this.root.evaluate(menu => (
+    return this.#root.evaluate(menu => (
       menu.querySelector(':scope > .ht_master > .wtHolder > .wtHider')?.getBoundingClientRect().width ?? 0
     ));
   }
@@ -358,7 +362,7 @@ export class MenuPage {
    * @returns {Promise<{ partial: string[], full: string[] }>} The labels, top to bottom.
    */
   async itemsInWindow(): Promise<{ partial: string[], full: string[] }> {
-    return this.items.evaluateAll((cells) => {
+    return this.#items.evaluateAll((cells) => {
       const rows = cells
         .map((cell) => {
           const { top, bottom } = cell.getBoundingClientRect();

@@ -107,7 +107,7 @@ test.describe('column menu: Shift+Alt+ArrowDown', { tag: THEMES_TAG }, () => {
 
     await page.keyboard.press('Shift+Alt+ArrowDown');
 
-    await expect(grid.columnMenu().root).toBeHidden();
+    await grid.columnMenu().expectClosed();
 
     await grid.selectCells(1, 3);
     await page.keyboard.press('Shift+Alt+ArrowDown');
@@ -216,7 +216,7 @@ test.describe('column menu: Shift+Alt+ArrowDown', { tag: THEMES_TAG }, () => {
       await grid.selectCells(row, col);
       await page.keyboard.press('Shift+Alt+ArrowDown');
 
-      await expect(menu.root).toBeHidden();
+      await menu.expectClosed();
       expect(await grid.selectedRanges()).toEqual([layer([row, col], [row, col], [row, col])]);
     }
 

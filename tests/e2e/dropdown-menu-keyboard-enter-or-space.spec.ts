@@ -65,7 +65,7 @@ for (const key of ['Enter', 'Space']) {
       await page.keyboard.press('ArrowDown');
 
       await expect.poll(() => menu.highlightedItem()).not.toBeNull();
-      await expect(menu.root).toBeVisible();
+      await menu.expectOpen();
       expect(pageErrors).toEqual([]);
     });
 

@@ -19,15 +19,19 @@ export type FilterOperator = 'conjunction' | 'disjunction';
  * menu grid, and the value list is a nested grid of checkboxes. This class hides that DOM from the
  * specs. When the panel is rebuilt as semantic DOM, only this file changes.
  *
+ * The panel is the visible column menu. The condition lists are read by their order in the scope, so
+ * with several grids in one scope that use Filters, they are the first grid's lists: give each such
+ * grid a scope of its own.
+ *
  * Keys stay with `page.keyboard` in the spec: nothing here presses a key.
  */
 export class FilterPanelPage {
   readonly scope: UiScope;
-  readonly panel: Locator;
-  readonly valueSearch: Locator;
-  readonly valueRows: Locator;
-  readonly okButton: Locator;
-  readonly cancelButton: Locator;
+  readonly #panel: Locator;
+  readonly #valueSearch: Locator;
+  readonly #valueRows: Locator;
+  readonly #okButton: Locator;
+  readonly #cancelButton: Locator;
 
   /**
    * Builds the page object for the Filters panel.
@@ -37,26 +41,26 @@ export class FilterPanelPage {
    */
   constructor(scope: UiScope) {
     this.scope = scope;
-    this.panel = scope.locator('.htDropdownMenu:not([class*="htDropdownMenuSub_"])');
-    this.valueSearch = this.panel.locator('.htUIMultipleSelectSearch input');
-    this.valueRows = this.panel.locator('.htUIMultipleSelect .ht_master .htCore tbody tr');
-    this.okButton = this.panel.locator('.htUIButtonOK input');
-    this.cancelButton = this.panel.locator('.htUIButtonCancel input');
+    this.#panel = scope.locator('.htDropdownMenu:not([class*="htDropdownMenuSub_"])').filter({ visible: true });
+    this.#valueSearch = this.#panel.locator('.htUIMultipleSelectSearch input');
+    this.#valueRows = this.#panel.locator('.htUIMultipleSelect .ht_master .htCore tbody tr');
+    this.#okButton = this.#panel.locator('.htUIButtonOK input');
+    this.#cancelButton = this.#panel.locator('.htUIButtonCancel input');
   }
 
   /**
    * Waits for the panel to be open, with its value list drawn.
    */
   async expectOpen(): Promise<void> {
-    await expect(this.panel).toBeVisible();
-    await expect(this.panel.locator('.htUIMultipleSelect')).toBeVisible();
+    await expect(this.#panel).toBeVisible();
+    await expect(this.#panel.locator('.htUIMultipleSelect')).toBeVisible();
   }
 
   /**
    * Waits for the panel to be closed.
    */
   async expectClosed(): Promise<void> {
-    await expect(this.panel).toBeHidden();
+    await expect(this.#panel).toBeHidden();
   }
 
   /**
@@ -66,7 +70,7 @@ export class FilterPanelPage {
    * @returns {Locator} The row.
    */
   #conditionRow(n: ConditionIndex): Locator {
-    return this.panel.locator('td.htFiltersMenuCondition').nth(n - 1);
+    return this.#panel.locator('td.htFiltersMenuCondition').nth(n - 1);
   }
 
   /**
@@ -76,7 +80,7 @@ export class FilterPanelPage {
    * @param {ConditionIndex} n Which condition.
    * @returns {Locator} The list.
    */
-  conditionList(n: ConditionIndex): Locator {
+  #conditionList(n: ConditionIndex): Locator {
     return this.scope.locator('.htFiltersConditionsMenu').nth(n - 1);
   }
 
@@ -86,21 +90,24 @@ export class FilterPanelPage {
    * @param {ConditionIndex} n Which condition.
    * @returns {Locator} The caption.
    */
-  conditionSelect(n: ConditionIndex): Locator {
+  #conditionSelect(n: ConditionIndex): Locator {
     return this.#conditionRow(n).locator('.htUISelectCaption');
   }
 
   /**
-   * Opens a condition select and reads the conditions it offers. The list stays open, so the next
-   * step can pick one (`chooseCondition()`) or close it with a key the spec presses.
+   * Opens a condition select, unless its list is open already, and reads the conditions it offers.
+   * The list stays open, so the next step can pick one (`chooseCondition()`) or close it with a key
+   * the spec presses. Calling it again reads the open list, so it can be polled.
    *
    * @param {ConditionIndex} n Which condition.
    * @returns {Promise<string[]>} The condition labels, top to bottom.
    */
   async conditionOptions(n: ConditionIndex): Promise<string[]> {
-    await this.#openConditions(n);
+    if (!(await this.#conditionList(n).isVisible())) {
+      await this.#openConditions(n);
+    }
 
-    return readMenuLabels(this.conditionList(n));
+    return readMenuLabels(this.#conditionList(n));
   }
 
   /**
@@ -111,7 +118,7 @@ export class FilterPanelPage {
    * @param {string} label The condition's visible label, e.g. `Contains`.
    */
   async chooseCondition(n: ConditionIndex, label: string): Promise<void> {
-    const list = this.conditionList(n);
+    const list = this.#conditionList(n);
 
     if (!(await list.isVisible())) {
       await this.#openConditions(n);
@@ -119,7 +126,26 @@ export class FilterPanelPage {
 
     await list.locator('td').filter({ hasText: new RegExp(`^${escapeLabel(label)}$`) }).click();
     await expect(list).toBeHidden();
-    await expect(this.conditionSelect(n)).toHaveText(label);
+    await expect(this.#conditionSelect(n)).toHaveText(label);
+  }
+
+  /**
+   * Waits for the list of a condition select to be closed.
+   *
+   * @param {ConditionIndex} n Which condition.
+   */
+  async expectConditionListClosed(n: ConditionIndex): Promise<void> {
+    await expect(this.#conditionList(n)).toBeHidden();
+  }
+
+  /**
+   * Waits for a condition select to show this condition as chosen.
+   *
+   * @param {ConditionIndex} n Which condition.
+   * @param {string} label The condition's visible label, e.g. `None`.
+   */
+  async expectCondition(n: ConditionIndex, label: string): Promise<void> {
+    await expect(this.#conditionSelect(n)).toHaveText(label);
   }
 
   /**
@@ -130,13 +156,13 @@ export class FilterPanelPage {
   async #openConditions(n: ConditionIndex): Promise<void> {
     const other: ConditionIndex = n === 1 ? 2 : 1;
 
-    if (await this.conditionList(other).isVisible()) {
+    if (await this.#conditionList(other).isVisible()) {
       throw new Error(`The list of condition ${other} is open, and it can cover the select of condition ${n}. ` +
         'Close it in the spec first (Escape).');
     }
 
-    await this.conditionSelect(n).click();
-    await expect(this.conditionList(n)).toBeVisible();
+    await this.#conditionSelect(n).click();
+    await expect(this.#conditionList(n)).toBeVisible();
   }
 
   /**
@@ -170,7 +196,7 @@ export class FilterPanelPage {
    * @returns {Promise<FilterOperator>} The checked operator.
    */
   async operator(): Promise<FilterOperator> {
-    return await this.panel
+    return await this.#panel
       .locator('td.htFiltersMenuOperators input[type="radio"]:checked')
       .getAttribute('value') as FilterOperator;
   }
@@ -181,7 +207,7 @@ export class FilterPanelPage {
    * @param {FilterOperator} operator The operator to check.
    */
   async setOperator(operator: FilterOperator): Promise<void> {
-    const operators = this.panel.locator('td.htFiltersMenuOperators');
+    const operators = this.#panel.locator('td.htFiltersMenuOperators');
     const radio = operators.locator(`input[type="radio"][value="${operator}"]`);
 
     await operators.locator(`label[for="${operator}"]`).click();
@@ -194,7 +220,7 @@ export class FilterPanelPage {
    * @param {string} text The term. An empty string clears the box.
    */
   async searchValues(text: string): Promise<void> {
-    await this.valueSearch.fill(text);
+    await this.#valueSearch.fill(text);
   }
 
   /**
@@ -204,7 +230,7 @@ export class FilterPanelPage {
    * @returns {Promise<string[]>} The labels.
    */
   async valueLabels(): Promise<string[]> {
-    const labels = await this.valueRows.locator('label').allInnerTexts();
+    const labels = await this.#valueRows.locator('label').allInnerTexts();
 
     return labels.map(label => label.trim());
   }
@@ -215,8 +241,8 @@ export class FilterPanelPage {
    * @param {string} label The value's visible label.
    * @returns {Locator} The checkbox.
    */
-  valueCheckbox(label: string): Locator {
-    return this.valueRows
+  #valueCheckbox(label: string): Locator {
+    return this.#valueRows
       .filter({ hasText: new RegExp(`^\\s*${escapeLabel(label)}\\s*$`) })
       .locator('input[type="checkbox"]');
   }
@@ -228,7 +254,17 @@ export class FilterPanelPage {
    * @returns {Promise<boolean>} `true` when checked.
    */
   async isValueChecked(label: string): Promise<boolean> {
-    return this.valueCheckbox(label).isChecked();
+    return this.#valueCheckbox(label).isChecked();
+  }
+
+  /**
+   * Waits for a drawn value to be checked, or unchecked.
+   *
+   * @param {string} label The value's visible label.
+   * @param {boolean} checked The state to wait for.
+   */
+  async expectValueChecked(label: string, checked: boolean): Promise<void> {
+    await expect(this.#valueCheckbox(label)).toBeChecked({ checked });
   }
 
   /**
@@ -237,7 +273,7 @@ export class FilterPanelPage {
    * @param {string} label The value's visible label.
    */
   async toggleValue(label: string): Promise<void> {
-    const checkbox = this.valueCheckbox(label);
+    const checkbox = this.#valueCheckbox(label);
     const wasChecked = await checkbox.isChecked();
 
     await checkbox.click();
@@ -253,21 +289,21 @@ export class FilterPanelPage {
    * Checks every value with the "Select all" link.
    */
   async selectAllValues(): Promise<void> {
-    await this.panel.locator('.htUIMultipleSelect .htUISelectAll a').click();
+    await this.#panel.locator('.htUIMultipleSelect .htUISelectAll a').click();
   }
 
   /**
    * Unchecks every value with the "Clear" link.
    */
   async clearValues(): Promise<void> {
-    await this.panel.locator('.htUIMultipleSelect .htUIClearAll a').click();
+    await this.#panel.locator('.htUIMultipleSelect .htUIClearAll a').click();
   }
 
   /**
    * Applies the filter with the OK button, and waits for the column menu to close.
    */
   async ok(): Promise<void> {
-    await this.okButton.click();
+    await this.#okButton.click();
     await this.expectClosed();
   }
 
@@ -275,7 +311,7 @@ export class FilterPanelPage {
    * Leaves the filter as it was with the Cancel button, and waits for the column menu to close.
    */
   async cancel(): Promise<void> {
-    await this.cancelButton.click();
+    await this.#cancelButton.click();
     await this.expectClosed();
   }
 }

@@ -107,7 +107,7 @@ test.describe('column menu: ArrowUp', () => {
     await page.keyboard.press('ArrowUp');
 
     await expect.poll(() => menu.highlightedItem()).toBeNull();
-    await expect(menu.root).toBeVisible();
+    await menu.expectOpen();
 
     await page.keyboard.press('Escape');
     await menu.expectClosed();
