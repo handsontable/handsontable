@@ -40,6 +40,30 @@ export interface ComboboxOptionAria {
 }
 
 /**
+ * How the open list's box fits its options.
+ */
+export interface ComboboxListFit {
+  /**
+   * How many options lie whole inside the list's visible box.
+   */
+  wholeOptions: number;
+  /**
+   * Whether the options are taller than the box, so the list scrolls vertically.
+   */
+  scrollsVertically: boolean;
+  /**
+   * Whether the options are wider than the box, so the list scrolls horizontally.
+   */
+  scrollsHorizontally: boolean;
+  /**
+   * The free space below the last whole option inside the box, in whole pixels: 0 when the box ends where
+   * that option does, a row or more when the box is taller than the options it holds (the list reserves
+   * room for options it does not draw).
+   */
+  slack: number;
+}
+
+/**
  * Page object for the option list of the `autocomplete`, `dropdown` and `handsontable` editors.
  *
  * Today the list is a nested Handsontable grid inside the editor's holder: each option is a table row,
@@ -206,5 +230,79 @@ export class ComboboxPage {
 
     await this.#options.nth(matches[0]).locator('td').first().click();
     await this.expectClosed();
+  }
+
+  /**
+   * How the list's visible box fits its options, read in one evaluation: how many options show whole
+   * (within half a pixel), how much room is left below the last of them, and whether the list overflows
+   * vertically or horizontally.
+   *
+   * @returns {Promise<ComboboxListFit>} The fit.
+   */
+  async listFit(): Promise<ComboboxListFit> {
+    return this.#list.evaluate((list) => {
+      const holder = list.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const box = holder.getBoundingClientRect();
+      const rows = Array.from(list.querySelectorAll('.ht_master .htCore tbody tr'));
+      const whole = rows.filter((row) => {
+        const rect = row.getBoundingClientRect();
+
+        return rect.top >= box.top - 0.5 && rect.bottom <= box.bottom + 0.5;
+      });
+
+      const lastWhole = whole.length > 0 ? whole[whole.length - 1].getBoundingClientRect().bottom : box.top;
+
+      return {
+        wholeOptions: whole.length,
+        slack: Math.round(box.bottom - lastWhole),
+        scrollsVertically: holder.scrollHeight > holder.clientHeight + 1,
+        scrollsHorizontally: holder.scrollWidth > holder.clientWidth + 1,
+      };
+    });
+  }
+
+  /**
+   * The width of the scrollbar the list's box draws, in pixels: the box's outer width minus the width of
+   * its content area. It is 0 when the browser draws no scrollbar (a headless launch hides them) or the
+   * scrollbar overlays the content.
+   *
+   * @returns {Promise<number>} The width.
+   */
+  async listScrollbarWidth(): Promise<number> {
+    return this.#list.evaluate((list) => {
+      const holder = list.querySelector('.ht_master .wtHolder') as HTMLElement;
+
+      return holder.offsetWidth - holder.clientWidth;
+    });
+  }
+
+  /**
+   * Scrolls the list with the mouse wheel over it and waits until the drawn options change, which is
+   * the list answering the scroll. The list has to be longer than its box, and the distance has to
+   * move it past a whole option.
+   *
+   * @param {number} deltaY The wheel distance in pixels.
+   */
+  async scrollListBy(deltaY: number): Promise<void> {
+    // The list can be drawn after this call: a scroll needs its options first.
+    await expect(this.#options.first()).toBeVisible();
+
+    const before = await this.optionLabels();
+
+    await this.#list.hover();
+    await this.#list.page().mouse.wheel(0, deltaY);
+    await expect.poll(() => this.optionLabels()).not.toEqual(before);
+  }
+
+  /**
+   * The tag names of the elements drawn inside each option, top to bottom, in document order, so an
+   * option written as markup reads as its elements and one written as text reads as none. The list is
+   * virtualized, so a long list has options this does not return.
+   *
+   * @returns {Promise<string[][]>} One list of tag names per drawn option.
+   */
+  async optionElementTags(): Promise<string[][]> {
+    return this.#options.evaluateAll(rows => rows.map(row => Array.from(row.querySelectorAll('td *'))
+      .map(element => element.localName)));
   }
 }
