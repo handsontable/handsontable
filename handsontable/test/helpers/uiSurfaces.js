@@ -4,7 +4,7 @@
  * Today these surfaces are nested Handsontable grids. A spec that reads them through these helpers,
  * instead of querying `.ht_master .htCore td` itself, keeps working when they are rebuilt as semantic
  * DOM. A reader that finds no open surface returns `null`, so a negative assertion cannot pass when the
- * surface never opened. The Playwright suite has the same readers as page objects
+ * surface never opened; a reader of one item returns `undefined` when the open menu has no such item. The Playwright suite has the same readers as page objects
  * (`tests/fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts`, `ComboboxPage.ts`).
  */
 
@@ -73,13 +73,27 @@ function visibleItemCells(menuRoot) {
 }
 
 /**
+ * The container class of each menu kind a reader takes.
+ */
+const MENU_CLASS = {
+  context: 'htContextMenu',
+  dropdown: 'htDropdownMenu',
+};
+
+/**
  * Returns the open submenu container of the item with this label.
  *
  * @param {string} label The label of the item that opens the submenu.
- * @param {string} [menuClass] The menu container class, `htContextMenu` or `htDropdownMenu`.
+ * @param {'context'|'dropdown'} [kind] Which menu: the context menu or the column (dropdown) menu.
  * @returns {HTMLElement|null}
  */
-export function getSubMenuRoot(label, menuClass = 'htContextMenu') {
+export function getSubMenuRoot(label, kind = 'context') {
+  const menuClass = MENU_CLASS[kind];
+
+  if (!menuClass) {
+    throw new Error(`Unknown menu kind ${JSON.stringify(kind)}: use 'context' or 'dropdown'.`);
+  }
+
   const container = document.querySelector(`.${menuClass}Sub_${label.replace(/[^A-Za-z0-9]/g, '_')}`);
 
   return container?.checkVisibility() ? container : null;
@@ -107,9 +121,14 @@ export function getMenuItemLabels(menuRoot = defaultMenuRoot()) {
  *
  * @param {string} label The item's visible label.
  * @param {HTMLElement|null} [menuRoot] The menu container. Defaults as in `getMenuItemLabels()`.
- * @returns {HTMLElement|undefined}
+ * @returns {HTMLElement|null|undefined} The item, `undefined` when the menu has no such item, or `null`
+ *   when there is no menu to read.
  */
 export function getMenuItemByLabel(label, menuRoot = defaultMenuRoot()) {
+  if (!menuRoot) {
+    return null;
+  }
+
   return visibleItemCells(menuRoot).find(cell => itemLabel(cell) === label);
 }
 
@@ -118,9 +137,14 @@ export function getMenuItemByLabel(label, menuRoot = defaultMenuRoot()) {
  *
  * @param {string} label The item's visible label.
  * @param {HTMLElement|null} [menuRoot] The menu container. Defaults as in `getMenuItemLabels()`.
- * @returns {{ role: string|null, disabled: boolean, checked: boolean|'mixed'|null, ariaLabel: string|null }|undefined}
+ * @returns {{ role: string|null, disabled: boolean, checked: boolean|'mixed'|null, ariaLabel: string|null }|null|undefined}
+ *   The state, `undefined` when the menu has no such item, or `null` when there is no menu to read.
  */
 export function getMenuItemState(label, menuRoot = defaultMenuRoot()) {
+  if (!menuRoot) {
+    return null;
+  }
+
   const cell = getMenuItemByLabel(label, menuRoot);
 
   if (!cell) {
