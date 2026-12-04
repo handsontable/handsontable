@@ -187,6 +187,24 @@ describe('setCellInputName', () => {
     expect(input.getAttribute('aria-label')).toBe('Metric, Q2');
   });
 
+  it('writes no attribute when the control already carries the name', () => {
+    const input = document.createElement('textarea');
+    const hot = createHot({ renderedHeaders: ['Name', 'Age'] });
+    const observer = new MutationObserver(() => {});
+
+    setCellInputName(hot, input, CELL_EDITOR_PHRASES, 2, 1);
+    observer.observe(input, { attributes: true });
+    setCellInputName(hot, input, CELL_EDITOR_PHRASES, 2, 1);
+
+    expect(observer.takeRecords().length).toBe(0);
+
+    setCellInputName(hot, input, CELL_EDITOR_PHRASES, 3, 1);
+
+    expect(observer.takeRecords().length).toBe(1);
+    expect(input.getAttribute('aria-label')).toBe('Age, row 4');
+    observer.disconnect();
+  });
+
   it('uses the phrases it is given', () => {
     const input = document.createElement('textarea');
     const hot = createHot({ renderedHeaders: ['Name'] });

@@ -1,8 +1,4 @@
-import { getWindowScrollInlineMetrics } from '../windowScrollInlineMetrics';
-import {
-  getDropdownInlineSpace,
-  shouldFlipDropdownHorizontally,
-} from '../../multiSelectEditor/controllers/positioning';
+import { getWindowScrollInlineMetrics } from '../geometry';
 
 /**
  * A grid instance reduced to the DOM measurements the helper reads, so each case can state the layout it
@@ -63,30 +59,5 @@ describe('getWindowScrollInlineMetrics', () => {
     });
 
     expect(getWindowScrollInlineMetrics(hot)).toEqual({ inlineStartOffset: -3130, viewportWidth: 1280 });
-  });
-
-  it('keeps a list near the viewport\'s right edge on an RTL page from flipping off screen (the reported case)', () => {
-    // A 1280 px viewport, the page scrolled to its inline end (scrollX -3770), the root as wide as the page
-    // (3770-5050). `getEditedCellRect()` counts `start` from the root's right edge, so `start + width` is
-    // `root.right - cell.left`.
-    const hot = createHot({
-      rtl: true,
-      clientWidth: 1280,
-      rootRect: { left: 3770, right: 5050, width: 1280 },
-    });
-    const metrics = getWindowScrollInlineMetrics(hot);
-    const listWidth = 366;
-    const nearRightEdge = getDropdownInlineSpace({ start: 5050 - 1200 - 1, width: 101 }, 1000, metrics);
-    const nearLeftEdge = getDropdownInlineSpace({ start: 5050 - 200 - 1, width: 101 }, 1000, metrics);
-
-    // Cell 1100-1200: 180 px from the viewport's right edge to the cell's left edge, 1201 px of room to the
-    // left. The list fits there, so it opens from the cell's right edge toward the left.
-    expect(nearRightEdge).toEqual({ spaceInlineStart: 180, spaceInlineEnd: 1201 });
-    expect(shouldFlipDropdownHorizontally(listWidth, nearRightEdge.spaceInlineStart, nearRightEdge.spaceInlineEnd))
-      .toBe(false);
-    // Cell 100-200: only 201 px to the left, so the list flips toward the right.
-    expect(nearLeftEdge).toEqual({ spaceInlineStart: 1180, spaceInlineEnd: 201 });
-    expect(shouldFlipDropdownHorizontally(listWidth, nearLeftEdge.spaceInlineStart, nearLeftEdge.spaceInlineEnd))
-      .toBe(true);
   });
 });

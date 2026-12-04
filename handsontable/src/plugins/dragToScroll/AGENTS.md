@@ -57,13 +57,24 @@ The guards exist because those hooks fire unconditionally from `TableView`, whil
 
 `#onAfterSelection` sets `preventScrolling.value = true` while listening and outside the viewport, so `setRangeEnd` does not scroll-into-view and undo the auto-scroll. It is deliberately limited to the active-drag window, or ordinary `selectCell` calls would stop scrolling into view.
 
-## A data load ends the auto-scroll of a drag its owner ended
+## A data load ends the auto-scroll of a drag
 
-MoveCells and Autofill end a held drag on `beforeLoadData` (a sheets bar switch, a DataProvider fetch), but the
-button is still down, so this plugin kept scrolling the data that replaced it until the release. `#onBeforeLoadData`
-calls `unlisten()` for the `move` and `corner` kinds; it runs after both owners' listeners, which are enabled first
-(priorities 25 and 20 against 100). A plain cell drag-select (`cell`) and a handle drag (`handle`) keep scrolling:
-their owners do not end on a load. Pinned by `__tests__/selectionDragOwnership.unit.js`.
+The drag controller cancels the running session on `beforeLoadData` (`dataReplace`, a sheets bar switch, a
+DataProvider fetch), and every cancel except `replaced` calls `unlisten()` here (`../../dragController/AGENTS.md`).
+So a load ends the auto-scroll of every drag the controller runs: the range selection drag (`cell`), MoveCells
+(`move`), Autofill (`corner`) and the handle drags. Without it the held button kept scrolling the data that replaced
+the drag until the release. `#onBeforeLoadData` still calls `unlisten()` for the `move` and `corner` kinds; with the
+controller in place it is a second stop for the same case. Only a `cell` auto-scroll armed with no session (a
+`beforeOnCellMouseDown` run with no press behind it) keeps scrolling across a load. Pinned by
+`__tests__/selectionDragOwnership.unit.js` and `../../dragController/__tests__/dragController.unit.ts`.
+
+## The fill handle auto-scroll follows the Autofill session
+
+`afterOnCellCornerMouseDown` fires for any button that is not the right one, while Autofill starts a session for the
+primary button only. `#onCellCornerMouseDown` arms the `corner` auto-scroll only while the controller holds an
+Autofill session (`isPressed(autofill)`, read after Autofill's own listener, priority 20 against 100), as the `move`
+and `handle` kinds ask `isDragActive()`. A middle press on the fill handle therefore scrolls nothing. Pinned by
+`__tests__/selectionDragOwnership.unit.js`.
 
 ## Where to look next
 

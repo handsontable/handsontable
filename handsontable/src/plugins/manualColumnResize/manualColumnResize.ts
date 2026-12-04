@@ -103,6 +103,7 @@ export class ManualColumnResize extends BasePlugin {
     super(hotInstance);
 
     this.#gesture = new ResizeGesture(this.hot, COLUMN_RESIZE_AXIS, {
+      plugin: this,
       isActive: () => this.enabled,
       clampSize: width => this.#clampSize(width),
       setManualSize: (column, width) => this.#setManualSize(column, width),

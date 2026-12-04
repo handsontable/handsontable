@@ -73,7 +73,8 @@ test.describe('Selection announcements', () => {
     await grid.cell(2, 2).click();
     await grid.corner().click();
     await grid.advance(SETTLE_MS);
-    expect(await grid.announcements()).toEqual(['All cells selected', 'All cells selected']);
+    // The repeat carries a trailing no-break space: VoiceOver says nothing for the text it read last.
+    expect(await grid.announcements()).toEqual(['All cells selected', 'All cells selected\u00A0']);
   });
 
   test('a column header click and Shift+click announce the columns', { tag: CROSS_BROWSER_TAG }, async() => {
@@ -253,9 +254,13 @@ test.describe('Selection announcements', () => {
       await page.keyboard.press('Shift+ArrowRight');
       await grid.advance(SETTLE_MS);
 
-      await expect(grid.assertiveAnnouncer()).toHaveText('Page 2 of 3');
+      // The other grid's page is a polite message too, written before the range.
       expect(await grid.selected()).toEqual([[1, 1, 1, 3]]);
-      expect((await grid.announcements()).at(-1)).toBe('Selection from column B, row 2 to column D, row 2');
+      expect((await grid.announcements()).slice(-2)).toEqual([
+        'Page 2 of 3',
+        'Selection from column B, row 2 to column D, row 2',
+      ]);
+      await expect(grid.assertiveAnnouncer()).toBeEmpty();
     });
 
   test('a selection made through the API announces nothing', async() => {

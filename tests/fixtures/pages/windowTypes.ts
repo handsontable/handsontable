@@ -307,6 +307,10 @@ export interface FixtureHotInstance {
   columnIndexMapper: { getIndexesSequence(): number[] };
   _createCellCoords(row: number, col: number): unknown;
   _createCellRange(highlight: unknown, from: unknown, to: unknown): unknown;
+  /**
+   * The grid's private drag controller, which owns every pointer drag and its one cancel path.
+   */
+  _getDragController(): { cancel(): boolean, isDragging(): boolean };
 }
 
 /**

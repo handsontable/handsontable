@@ -143,6 +143,224 @@ export class NotificationStatesPage {
   }
 
   /**
+   * Hides every toast, the fixture's own included, then shows `count` toasts that close on their own after
+   * `duration` ms, each with one action.
+   *
+   * @param {number} duration The toasts' countdown, in ms.
+   * @param {number} count How many toasts to show.
+   * @returns {Promise<string[]>} The toasts' ids, in the order shown.
+   */
+  async showOnlyTimedToasts(duration: number, count: number): Promise<string[]> {
+    return this.page.evaluate(([ms, total]) => {
+      const plugin = (window as unknown as {
+        hot: { getPlugin(name: string): { hideAll(): void; showMessage(options: object): string } };
+      }).hot.getPlugin('notification');
+
+      plugin.hideAll();
+
+      return Array.from({ length: total }, (_, index) => plugin.showMessage({
+        message: `Timed toast ${index + 1}.`,
+        duration: ms,
+        actions: [{ label: 'Undo', callback: () => {} }],
+      }));
+    }, [duration, count]);
+  }
+
+  /**
+   * Hides every toast, then shows one toast that closes on its own after `duration` ms and whose message is an
+   * element hosting an open shadow root with a button, the way a web component in a toast would.
+   *
+   * @param {number} duration The toast's countdown, in ms.
+   * @returns {Promise<string>} The toast's id.
+   */
+  async showOnlyTimedToastWithShadowButton(duration: number): Promise<string> {
+    return this.page.evaluate((ms) => {
+      const plugin = (window as unknown as {
+        hot: { getPlugin(name: string): { hideAll(): void; showMessage(options: object): string } };
+      }).hot.getPlugin('notification');
+      const message = document.createElement('div');
+      const button = document.createElement('button');
+
+      button.type = 'button';
+      button.textContent = 'Inside a shadow root';
+      message.attachShadow({ mode: 'open' }).appendChild(button);
+      plugin.hideAll();
+
+      return plugin.showMessage({ message, duration: ms });
+    }, duration);
+  }
+
+  /**
+   * Focuses the button inside the shadow root of the toast message `showOnlyTimedToastWithShadowButton()` built.
+   *
+   * @returns {Promise<boolean>} Whether the button holds the focus inside its shadow root.
+   */
+  async focusShadowButton(): Promise<boolean> {
+    return this.toast.locator('.ht-notification__message > div').evaluate((message) => {
+      const button = message.shadowRoot?.querySelector('button');
+
+      button?.focus();
+
+      return !!button && message.shadowRoot?.activeElement === button;
+    });
+  }
+
+  /**
+   * Builds a second grid on the page, so the fixture's grid is no longer the only one, and draws a widget in cell
+   * (0, 0) of the fixture's grid: an element hosting an open shadow root with a button, the way a renderer that draws a
+   * web component would. The renderer keeps the widget it drew, so a render does not take the focus from its button.
+   */
+  async addSecondGridAndShadowWidgetInCell(): Promise<void> {
+    await this.page.evaluate(() => {
+      const win = window as unknown as {
+        Handsontable: new (element: HTMLElement, settings: object) => unknown;
+        htTestLicenseKey: string;
+        hot: { updateSettings(settings: object): void };
+      };
+      const container = document.createElement('div');
+
+      container.setAttribute('data-testid', 'second-grid');
+      document.body.appendChild(container);
+      // eslint-disable-next-line no-new
+      new win.Handsontable(container, { data: [['A'], ['B']], licenseKey: win.htTestLicenseKey });
+
+      win.hot.updateSettings({
+        cells(row: number, column: number) {
+          if (row !== 0 || column !== 0) {
+            return {};
+          }
+
+          return {
+            renderer(_instance: unknown, td: HTMLTableCellElement) {
+              if (td.querySelector('.shadow-widget')) {
+                return;
+              }
+
+              const widget = document.createElement('div');
+              const button = document.createElement('button');
+
+              widget.className = 'shadow-widget';
+              button.type = 'button';
+              button.textContent = 'Widget';
+              widget.attachShadow({ mode: 'open' }).appendChild(button);
+              td.replaceChildren(widget);
+            },
+          };
+        },
+      });
+    });
+  }
+
+  /**
+   * Focuses the button inside the shadow root of the widget `addSecondGridAndShadowWidgetInCell()` drew.
+   *
+   * @returns {Promise<boolean>} Whether the button holds the focus inside its shadow root.
+   */
+  async focusCellShadowWidget(): Promise<boolean> {
+    return this.page.locator('[data-testid="grid"] .ht_master .shadow-widget').evaluate((widget) => {
+      const button = widget.shadowRoot?.querySelector('button');
+
+      button?.focus();
+
+      return !!button && widget.shadowRoot?.activeElement === button;
+    });
+  }
+
+  /**
+   * Replaces the grid's data with an empty array, so the grid has no cell to select.
+   */
+  async loadEmptyData(): Promise<void> {
+    await this.page.evaluate(() => (window as unknown as { hot: { loadData(data: unknown[]): void } })
+      .hot.loadData([]));
+  }
+
+  /**
+   * Moves the pointer onto a data cell of the grid, away from every toast, without leaving the page's body (in
+   * WebKit a pointer that leaves the body runs the CopyPaste plugin's Safari copy workaround, which moves the focus).
+   */
+  async parkPointerOnGrid(): Promise<void> {
+    await this.page.locator('[data-testid="grid"] .ht_master .htCore tbody td').first().hover();
+  }
+
+  /**
+   * Whether the page's focus is inside the grid's root element.
+   *
+   * @returns {Promise<boolean>}
+   */
+  async focusInGrid(): Promise<boolean> {
+    return this.page.evaluate(() => (window as unknown as { hot: { rootElement: HTMLElement } })
+      .hot.rootElement.contains(document.activeElement));
+  }
+
+  /**
+   * Which of the given toasts are shown.
+   *
+   * @param {string[]} ids The toasts' ids.
+   * @returns {Promise<boolean[]>}
+   */
+  async shown(ids: string[]): Promise<boolean[]> {
+    return this.page.evaluate(toastIds => toastIds.map(id => (window as unknown as {
+      hot: { getPlugin(name: string): { isVisible(id: string): boolean } };
+    }).hot.getPlugin('notification').isVisible(id)), ids);
+  }
+
+  /**
+   * The toast that shows the given message text.
+   *
+   * @param {string} message The message text.
+   * @returns {Locator}
+   */
+  toastWithMessage(message: string): Locator {
+    return this.toast.filter({ hasText: message });
+  }
+
+  /**
+   * Whether the page's focus is on an element inside the notification region, and the message of the toast
+   * that holds it (`null` when none does).
+   *
+   * @returns {Promise<{inRegion: boolean, toastMessage: string | null}>}
+   */
+  async notificationFocus(): Promise<{ inRegion: boolean; toastMessage: string | null }> {
+    return this.page.evaluate(() => {
+      const host = document.querySelector('.ht-notification');
+      const focused = document.activeElement;
+      const toast = focused?.closest('.ht-notification__toast');
+
+      return {
+        inRegion: !!host && !!focused && host.contains(focused),
+        toastMessage: toast?.querySelector('.ht-notification__message')?.textContent ?? null,
+      };
+    });
+  }
+
+  /**
+   * Fires the `mouseenter` and `mouseleave` the browser fires when the pointer passes over a toast. Like the
+   * browser's, they do not bubble.
+   *
+   * @param {number} index The toast's place in the document.
+   */
+  async pointerEntersAndLeavesToast(index: number): Promise<void> {
+    await this.toast.nth(index).evaluate((toast) => {
+      toast.dispatchEvent(new MouseEvent('mouseenter'));
+      toast.dispatchEvent(new MouseEvent('mouseleave'));
+    });
+  }
+
+  /**
+   * Fires what the browser fires on the focused element and the window when the window loses the focus to
+   * another application, while the element stays the document's active element.
+   */
+  async simulateWindowBlur(): Promise<void> {
+    await this.page.evaluate(() => {
+      const focused = document.activeElement;
+
+      focused?.dispatchEvent(new FocusEvent('blur'));
+      focused?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      window.dispatchEvent(new FocusEvent('blur'));
+    });
+  }
+
+  /**
    * The computed opacity of the toast in a corner, which reaches `1` when its enter animation ends.
    *
    * @param {Corner} position The corner.

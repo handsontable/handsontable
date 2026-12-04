@@ -1,4 +1,4 @@
-import { getVerticalRoom, getVisibleVerticalRange } from '../visibleVerticalRange';
+import { getVerticalRoom, getVisibleVerticalRange } from '../geometry';
 
 describe('getVisibleVerticalRange', () => {
   it('returns the viewport when the box is the viewport (no transformed ancestor)', () => {

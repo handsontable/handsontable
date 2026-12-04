@@ -88,6 +88,11 @@ export function setCellInputName(
     row: rowLabel,
   }) ?? '');
 
-  setAttribute(element, [A11Y_LABEL(name)]);
+  // A rewrite of an unchanged name still counts as a change for VoiceOver, which reads the focused field again
+  // and cuts off an announcement made at the same time (the rejection of a value keeps the editor on its cell).
+  if (element.getAttribute('aria-label') !== name) {
+    setAttribute(element, [A11Y_LABEL(name)]);
+  }
+
   writtenNames.set(element, name);
 }

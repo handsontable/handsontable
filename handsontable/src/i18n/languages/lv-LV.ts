@@ -148,6 +148,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Atzīmēts',
   [C.CHECKBOX_UNCHECKED]: 'Nav atzīmēts',
 
+  [C.DIALOG_LABEL]: 'Dialoglodziņš',
+  [C.DIALOG_ALERT_TITLE]: 'Paziņojums',
+  [C.DIALOG_CONFIRM_TITLE]: 'Apstiprinājums',
   [C.LOADING_TITLE]: 'Ielādē...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Aizvērt',
 
@@ -252,9 +255,11 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: 'Pieejama izvēle: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: 'Pieejamo izvēļu skaits: [count]. Pirmā: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Nederīga vērtība. Izlabojiet to vai nospiediet Escape, lai atceltu.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Atlasīt opcijas',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Meklēt opcijas',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Meklēt...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Rezultāti nav atrasti',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentārs: [column], [row]',
 };
 

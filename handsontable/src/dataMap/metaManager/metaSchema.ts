@@ -528,7 +528,7 @@ export default (): Record<string, unknown> => {
      * | Setting          | Description                                                                                                                                                                        |
      * | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
      * | `true` (default) | - Accept `invalid` values<br>- Allow the user to close the [cell editor](@/guides/cell-functions/cell-editor/cell-editor.md) with `invalid` values<br>- Save `invalid` values into the data source                   |
-     * | `false`          | - Don't accept `invalid` values<br>- Don't allow the user to close the [cell editor](@/guides/cell-functions/cell-editor/cell-editor.md) with `invalid` values<br>- Don't save `invalid` values into the data source |
+     * | `false`          | - Don't accept `invalid` values<br>- Don't allow the user to close the [cell editor](@/guides/cell-functions/cell-editor/cell-editor.md) with `invalid` values<br>- Don't save `invalid` values into the data source<br>- Announce each rejected value to screen readers and mark the editor's field with `aria-invalid="true"` (with [`ariaTags`](#ariatags) on) |
      *
      * Setting the `allowInvalid` option to `false` can be useful when used with the [Autocomplete strict mode](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md#autocomplete-strict-mode).
      *
@@ -718,7 +718,8 @@ export default (): Record<string, unknown> => {
      * It defaults to `true`. Set it to `false` only when you add your own ARIA markup. The option also
      * removes the `tabindex` the grid puts on cells, headers, and menu items, so browser focus no longer
      * moves onto them. The menu styles read `aria-expanded` too, so a menu item keeps its focus outline
-     * while its submenu is open.
+     * while its submenu is open. With the option off, a value the validator rejects under
+     * [`allowInvalid: false`](#allowinvalid) is neither announced nor marked with `aria-invalid` either.
      *
      * You can set the `ariaTags` option only at Handsontable's [initialization](@/guides/getting-started/installation/installation.md#initialize-handsontable). Any change of it after the initialization (e.g. using the [`updateSettings()`](@/api/core.md#updatesettings) method) throws an error, even when you didn't set the option at initialization.
      *
@@ -3002,7 +3003,7 @@ export default (): Record<string, unknown> => {
      * | `closable`               | Boolean (default: `false`)                                                                                                      | Whether to make the dialog closable     |
      * | `a11y`                   | Object with accessibility options (default: `{ role: 'dialog', ariaLabel: 'Dialog', ariaLabelledby: '', ariaDescribedby: '' }`) | Accessibility options for the dialog    |
      * | `a11y.role`              | The role of the dialog (`'dialog'` \| `'alertdialog'`)                                                                          | The role of the dialog                  |
-     * | `a11y.ariaLabel`         | The label of the dialog                                                                                                         | The label of the dialog                 |
+     * | `a11y.ariaLabel`         | The label of the dialog. The default `'Dialog'` is translated to the grid's [`language`](#language)                             | The label of the dialog                 |
      * | `a11y.ariaLabelledby`    | The ID of the element that labels the dialog                                                                                    | The ID of the element that labels the dialog |
      * | `a11y.ariaDescribedby`   | The ID of the element that describes the dialog                                                                                 | The ID of the element that describes the dialog |
      *

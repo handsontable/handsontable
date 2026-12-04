@@ -5,8 +5,11 @@ import { EDITOR_STATE } from '../baseEditor';
 import {
   setCaretPosition, getFixedContainingBlockRect, isHTMLElement, setAttribute, removeAttribute,
 } from '../../helpers/dom/element';
-import { getWindowScrollInlineMetrics } from '../utils/windowScrollInlineMetrics';
-import { getVerticalRoom, getVisibleVerticalRange } from '../utils/visibleVerticalRange';
+import {
+  getVerticalRoom,
+  getVisibleVerticalRange,
+  getWindowScrollInlineMetrics,
+} from '../../utils/ui/popup/placement/geometry';
 import {
   stopImmediatePropagation,
   isLeftClick,
