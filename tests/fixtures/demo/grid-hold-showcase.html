@@ -649,7 +649,19 @@
       outline-offset: 2px;
     }
 
+    .stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      align-items: start;
+      gap: 16px;
+    }
+
+    .stage .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .stage .lines div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+
     @media (max-width: 1100px) {
+      .stage { grid-template-columns: minmax(0, 1fr); }
       body { height: auto; }
       .layout { grid-template-columns: minmax(0, 1fr); }
       .stage, .panel { overflow: visible; }
@@ -2023,7 +2035,7 @@ Worker: not measured yet.</output>
         colHeaders: buildColHeaders(hasChain),
         rowHeaders: wanted.headers === 'on',
         width: '100%',
-        height: Math.max(350, window.innerHeight - 520),
+        height: Math.max(350, window.innerHeight - 420),
         stretchH: 'all',
         filters: true,
         dropdownMenu: true,
