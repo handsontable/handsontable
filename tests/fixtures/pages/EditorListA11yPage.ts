@@ -5,9 +5,10 @@ export type ListEditorCellType = 'autocomplete' | 'dropdown';
 
 /**
  * The cell types whose commit moves the browser focus the same way: the two list editors, and the
- * `handsontable` and `text` editors they are compared with.
+ * `handsontable` and `text` editors they are compared with, and the `multiselect` editor, whose search
+ * field narrows its list the way typing narrows the autocomplete list.
  */
-export type EditorCellType = ListEditorCellType | 'handsontable' | 'text' | 'select';
+export type EditorCellType = ListEditorCellType | 'handsontable' | 'text' | 'select' | 'multiselect';
 
 /**
  * The element holding the browser focus: a data cell by its coordinates, the active editor's field, or
@@ -196,6 +197,27 @@ export class EditorListA11yPage {
    */
   get editorInput(): Locator {
     return this.page.locator('.handsontableInputHolder:not(.ht_editor_hidden) .handsontableInput');
+  }
+
+  /**
+   * The multi-select editor's search field, by its accessible name.
+   */
+  multiSelectSearch(): Locator {
+    return this.page.getByRole('textbox', { name: 'Search options', exact: true });
+  }
+
+  /**
+   * The options the open multi-select editor lists, one `li` each.
+   */
+  multiSelectOptions(): Locator {
+    return this.page.locator('.ht-multi-select-editor ul > li');
+  }
+
+  /**
+   * The text the multi-select editor shows when its search matches no option.
+   */
+  multiSelectNoResults(): Locator {
+    return this.page.locator('.ht-multi-select-editor .ht-multi-select-editor-no-results');
   }
 
   /**

@@ -82,6 +82,19 @@
         }
       }
 
+      // Shown in place of the list when a search matches no option. Full opacity, unlike the
+      // placeholder: it is the only text left, so it keeps the body text contrast.
+      .ht-multi-select-editor-no-results {
+        padding: var(--ht-menu-item-vertical-padding) var(--ht-menu-item-horizontal-padding);
+        color: var(--ht-foreground-color);
+        font-size: var(--ht-font-size);
+        line-height: var(--ht-line-height);
+
+        &[hidden] {
+          display: none;
+        }
+      }
+
       .ht-multi-select-editor-separator {
         width: 100%;
         height: 1px;

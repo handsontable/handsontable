@@ -148,6 +148,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Checked',
   [C.CHECKBOX_UNCHECKED]: 'Unchecked',
 
+  [C.DIALOG_LABEL]: 'Dialog',
+  [C.DIALOG_ALERT_TITLE]: 'Alert',
+  [C.DIALOG_CONFIRM_TITLE]: 'Confirm',
   [C.LOADING_TITLE]: 'Loading...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Close',
 
@@ -248,9 +251,11 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: '[count] choice available: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] choices available. First: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Invalid value. Correct it, or press Escape to cancel.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Select options',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Search options',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Search...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'No results found',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Comment for [column], [row]',
 };
 

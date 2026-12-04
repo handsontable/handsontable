@@ -58,5 +58,5 @@
   - button "Go to next page"
   - button "Go to last page"
 # portal
-- status: <announcement>
+- status
 - status

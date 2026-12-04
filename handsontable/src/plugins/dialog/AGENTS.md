@@ -142,6 +142,29 @@ an accepted trade for a phrase the library or a language pack authors, and it is
 user's header or cell value — those go through `textExtractor`. `emptyDataState` uses the same helper for
 the same reason; keep the two together, and treat a change as a behavior change.
 
+## The plugin's own phrases are translated at the render site, and the defaults stay English
+
+Three phrases are the plugin's own: the default `a11y.ariaLabel` (`DEFAULT_ARIA_LABEL` in `constants.ts`, the
+name of a content dialog) and the default titles of `showAlert()` and `showConfirm()`. They come from the
+`Dialog:` phrases in `i18n/constants.ts`.
+
+- `DEFAULT_SETTINGS.a11y.ariaLabel` stays `'Dialog'`, and `getSetting('a11y')` returns it: a default value never
+  changes. `#applyOptions()` passes the translated label to `DialogUI#updateDialog` as a separate `ariaLabel`
+  argument only while the option equals that default, so a custom label (even an empty one) is shown as given.
+  Never write the translated label into the `a11y` settings object: the next comparison with the default would
+  fail, and a later language change would keep the old language.
+- A language change (`afterLanguageChange`) replaces only the attribute (`DialogUI#refreshAriaLabel`), on a hidden
+  dialog too, because the next `show()` of an unchanged description does not render. Do not re-render there: a
+  render rebuilds the controls, and a `DocumentFragment` content (the export progress dialog) is empty after its
+  first render.
+- A phrase can be missing: `registerLanguageDictionary()` with an `en-US` dictionary replaces the built-in one without
+  filling its gaps, and `getTranslatedPhrase()` then returns `null`. The titles fall back to `FALLBACK_ALERT_TITLE` /
+  `FALLBACK_CONFIRM_TITLE` (a `null` title fails the template validator), and the label falls back to the setting's value.
+- The titles are resolved when `showAlert()` / `showConfirm()` run. An alert or confirm already on screen keeps
+  its title and button labels after a language change, as the OK and Cancel labels always did.
+
+Pinned by `__tests__/translatedPhrases.unit.js` and `tests/e2e/dialog-translated-phrases.spec.ts`.
+
 ## Show forces a reflow before the transition class
 
 `display: block` is set first, then a style/layout read forces a synchronous reflow, and only then is

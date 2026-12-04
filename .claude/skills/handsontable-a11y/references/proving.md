@@ -31,6 +31,8 @@ contract and the leg tags). The accessibility part of a spec:
   selection of more than one cell, unless another announcement came for the same action: wait for
   your own message, and never assert that the region holds nothing else. Two calls into one region
   less than 100 ms apart reach the reader as the second only, so assert the message the action ends on.
+  A message announced twice in a row is written the second time with a trailing no-break space, so a
+  recording of the region reads `'Message\u00A0'` the second time (`tests/e2e/selection-announcement.spec.ts`).
 - **Declare the legs.** A flow whose keys or focus an engine could get wrong carries
   `CROSS_BROWSER_TAG`; one whose result depends on the theme (a focus ring, a target size) carries
   `THEMES_TAG`.

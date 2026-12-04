@@ -76,10 +76,10 @@ Each rule ends with its defect classes (`references/classes.md`: criteria, check
 - **Only the user moves focus.** `updateSettings()`, `render()` and enabling or disabling a plugin call
   `focus()` only if the grid held the focus when the call began (3.2.1, 3.2.2). [C05]
 - **A change without a focus move is announced** through `announce()` (`src/utils/a11yAnnouncer.ts`):
-  `'polite'` for a status (the default `'assertive'` is for errors), once per user action, and a newer
-  call into the same region within 100 ms replaces the pending one. The live region exists before its
-  text changes, and status text is its own element, apart from the value. Core announces a user's
-  selection of more than one cell (`src/core/selectionAnnouncer/`) and yields to another; never repeat it. [C12]
+  `'polite'` for a status (`'assertive'`, the default, for errors), once per user action. A newer call into
+  the region within 100 ms replaces the pending one, and a surface that can close sooner cancels its own
+  (`cancelAnnouncement()`). The live region exists before its text changes; status text is its own element,
+  apart from the value. Core announces a multi-cell selection and yields to another; never repeat it. [C12]
 - **Colors and sizes come from theme tokens** (the `handsontable-css-dev` skill), and each pair clears its
   ratio in `main` and `horizon`, light and dark: text 4.5:1 (3:1 from 24px, or 18.66px bold), icons,
   borders and focus rings 3:1 (1.4.11), pointer targets 24 by 24 CSS pixels (2.5.8). The legacy `classic`

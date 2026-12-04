@@ -1,5 +1,6 @@
 import { addClass, isHTMLElement, removeClass } from '../../../helpers/dom/element';
 import type EventManager from '../../../eventManager';
+import type { CancelReason, DragController, DragEvent } from '../../../dragController';
 import { LongPressDetector, type LongPressTimers } from '../../../helpers/dom/longPress';
 import { computeDropIndex } from './dropIndex';
 
@@ -28,9 +29,10 @@ export const PRESSING_CLASS = 'ht-sheets-bar-pressing';
 export const LIFTED_CLASS = 'ht-sheets-bar__tab--lifted';
 
 /**
- * Pointer travel, in pixels, before a press on a tab becomes a drag. Below it the gesture stays
- * a click, so activating a sheet and opening the rename editor keep working with an unsteady
- * hand or a finger.
+ * Horizontal pointer travel, in pixels, before a press on a tab becomes a drag. Below it the
+ * gesture stays a click, so activating a sheet and opening the rename editor keep working with an
+ * unsteady hand or a finger. Only the x axis counts. The drag controller asks
+ * `#isPastDragThreshold`, so its dragging state is the strip's.
  *
  * @type {number}
  */
@@ -99,10 +101,16 @@ export class TabDrag {
    */
   readonly #dragRoot: HTMLElement;
   /**
-   * The plugin's event manager, which owns the document-level listeners of a gesture the way
-   * it owns every other listener the plugin installs: they go when the plugin does.
+   * The plugin's event manager, which owns the touch listeners of a gesture the way it owns every
+   * other listener the plugin installs: they go when the plugin does.
    */
   readonly #eventManager: EventManager;
+  /**
+   * The grid's drag controller. It tracks the moves and the release of a press, captures the
+   * pointer, and ends the press on Escape, `pointercancel`, a lost capture, a lost window focus
+   * and a data load.
+   */
+  readonly #dragController: DragController;
   /**
    * Reports a finished drag: the sheet that moved and the index it landed on.
    */
@@ -144,18 +152,18 @@ export class TabDrag {
    */
   #id = -1;
   /**
-   * The pointer id the live gesture belongs to. Events carrying any other id are ignored, so a
-   * second pointer cannot hijack or abandon a gesture already in progress.
-   */
-  #pointerId = -1;
-  /**
-   * The pointer whose release the watch after an Escape waits for.
-   */
-  #releaseWatchPointerId = -1;
-  /**
    * Pointer coordinate the gesture started at, used for the threshold and the offset.
    */
   #originX = 0;
+  /**
+   * Where the press landed, in client coordinates. The drag controller's threshold gets the distance
+   * from this point.
+   */
+  #pressX = 0;
+  /**
+   * Where the press landed, in client coordinates.
+   */
+  #pressY = 0;
   /**
    * Distance between the pointer and the tab's leading edge when the gesture started. Keeping it
    * constant is what makes the tab stay under the point it was grabbed by. The edge is the tab's
@@ -168,7 +176,8 @@ export class TabDrag {
    */
   #originIndex = 0;
   /**
-   * Whether the gesture has passed the threshold and become a drag.
+   * Whether the gesture has passed the horizontal threshold and become a drag. It is set in the
+   * drag controller's `onStart`, so it equals the controller's dragging state for this press.
    */
   #isDragging = false;
   /**
@@ -188,7 +197,8 @@ export class TabDrag {
   /**
    * Whether the `click` the browser sends after the release in progress must be ignored. A drag
    * holds the pointer capture, so the `click` of its release goes to the tab wherever the pointer
-   * was let go. A release outside the strip is a cancel, not a click on the tab.
+   * was let go. A release outside the strip is a cancel, not a click on the tab. The click after a
+   * drag that was canceled while the pointer was down is swallowed by the drag controller.
    */
   #suppressClick = false;
 
@@ -196,7 +206,8 @@ export class TabDrag {
    * Binds the controller to a strip.
    *
    * @param {object} options The strip, the element that wears the dragging class, the event
-   *   manager the document listeners register with, and an optional drag-start callback.
+   *   manager the touch listeners register with, the grid's drag controller, and an optional
+   *   drag-start callback.
    * @param {Function} onCommit Called with the sheet id and the index it landed on.
    */
   constructor(
@@ -204,6 +215,7 @@ export class TabDrag {
       host: HTMLElement,
       dragRoot: HTMLElement,
       eventManager: EventManager,
+      dragController: DragController,
       onDragStart?: () => void,
       timers?: LongPressTimers,
       onHoldRelease?: (id: number) => void,
@@ -213,6 +225,7 @@ export class TabDrag {
     this.#host = options.host;
     this.#dragRoot = options.dragRoot;
     this.#eventManager = options.eventManager;
+    this.#dragController = options.dragController;
     this.#onDragStart = options.onDragStart ?? (() => {});
     this.#onHoldRelease = options.onHoldRelease ?? (() => {});
     this.#onCommit = onCommit;
@@ -236,29 +249,32 @@ export class TabDrag {
     }
 
     this.#suppressClick = false;
-    this.#stopWatchingReleaseAfterCancel();
+
+    const session = this.#dragController.press(event, {
+      owner: this,
+      capture: true,
+      threshold: this.#isPastDragThreshold,
+      onStart: this.#onPointerDragStart,
+      onMove: this.#onPointerMove,
+      onRelease: this.#onPointerUp,
+      onClick: this.#onPointerUp,
+      onCancel: this.#onCancel,
+    });
+
+    if (session === null) {
+      return;
+    }
+
     this.#tab = tab;
     this.#id = id;
-    this.#pointerId = event.pointerId;
     this.#originX = event.clientX;
+    this.#pressX = event.clientX;
+    this.#pressY = event.clientY;
     this.#grabOffset = event.clientX - (tab.getBoundingClientRect().left - translationOf(tab));
     this.#originIndex = this.#indexOf(tab);
     this.#isDragging = false;
 
     addClass(this.#dragRoot, PRESSING_CLASS);
-
-    const ownerDocument = this.#host.ownerDocument;
-    const view = ownerDocument.defaultView;
-
-    this.#eventManager.addEventListener(ownerDocument, 'pointermove', this.#onPointerMove);
-    this.#eventManager.addEventListener(ownerDocument, 'pointerup', this.#onPointerUp);
-    this.#eventManager.addEventListener(ownerDocument, 'pointercancel', this.#onCancel);
-    this.#eventManager.addEventListener(tab, 'lostpointercapture', this.#onLostCapture);
-
-    if (view) {
-      this.#eventManager.addEventListener(view, 'keydown', this.#onKeyDown, true);
-      this.#eventManager.addEventListener(view, 'blur', this.#onWindowBlur);
-    }
 
     this.#detachTouch();
     this.#isTouchPress = event.pointerType === 'touch' || event.pointerType === 'pen';
@@ -330,12 +346,12 @@ export class TabDrag {
   }
 
   /**
-   * Stops any gesture in progress, restoring the original tab order, without detaching the
-   * listeners. Safe to call whenever the host is about to be rebuilt out from under the
-   * gesture — the listeners re-attach on the next `start()`.
+   * Stops any gesture in progress, restoring the original tab order. Safe to call whenever the
+   * host is about to be rebuilt out from under the gesture. It cancels the press on the drag
+   * controller, whose `onCancel` puts the strip back.
    */
   abort(): void {
-    this.#cancel(true);
+    this.#dragController.cancelOwner(this);
   }
 
   /**
@@ -343,50 +359,83 @@ export class TabDrag {
    */
   destroy(): void {
     this.abort();
-    this.#stopWatchingReleaseAfterCancel();
-    this.#detach();
     this.#detachTouch();
   }
 
   /**
-   * Follows the pointer: starts the drag once past the threshold, then keeps the tab under the
-   * pointer and the strip reordered around it.
+   * The drag controller's threshold for a press on a tab. It runs for every move while the press is not
+   * a drag yet. A touch press timing its hold reads the move for the long press (a drift past the
+   * detector's slop ends the press) and is never a drag; once lifted, or for a mouse press, the press
+   * becomes a drag when the pointer moved `DRAG_THRESHOLD` px on the x axis from the drag origin. A tab
+   * that left the strip ends the press.
    *
-   * @param {PointerEvent} event The pointermove event.
+   * @param {number} dx The distance from the press on the x axis, in client pixels.
+   * @param {number} dy The distance from the press on the y axis, in client pixels.
+   * @returns {boolean} `true` once the press is a drag.
    */
-  #onPointerMove = (event: PointerEvent): void => {
+  #isPastDragThreshold = (dx: number, dy: number): boolean => {
     const tab = this.#tab;
 
-    if (!tab || event.pointerId !== this.#pointerId) {
+    if (!tab) {
+      return false;
+    }
+
+    if (tab.parentNode !== this.#host) {
+      this.abort();
+
+      return false;
+    }
+
+    const clientX = this.#pressX + dx;
+
+    if (this.#isTouchPress && !this.#isLifted) {
+      if (this.#longPress.move(clientX, this.#pressY + dy)) {
+        this.abort();
+      } else {
+        this.#holdX = clientX;
+      }
+
+      return false;
+    }
+
+    return Math.abs(clientX - this.#originX) >= DRAG_THRESHOLD;
+  };
+
+  /**
+   * Turns the press into a drag. The drag controller calls it once, when the threshold passed.
+   */
+  #onPointerDragStart = (): void => {
+    const tab = this.#tab;
+
+    if (!tab) {
+      return;
+    }
+
+    this.#isDragging = true;
+    this.#onDragStart();
+    addClass(tab, 'ht-sheets-bar__tab--dragging');
+    addClass(this.#dragRoot, DRAGGING_CLASS);
+  };
+
+  /**
+   * Follows the pointer: keeps the tab under the pointer and the strip reordered around it. The drag
+   * controller calls it for every move once the press is a drag, and has taken the pointer capture on
+   * the pressed element by then.
+   *
+   * @param {Event} dragEvent The pointermove event.
+   */
+  #onPointerMove = (dragEvent: DragEvent): void => {
+    const event = dragEvent as PointerEvent;
+    const tab = this.#tab;
+
+    if (!tab) {
       return;
     }
 
     if (tab.parentNode !== this.#host) {
-      this.#finish();
+      this.abort();
 
       return;
-    }
-
-    if (this.#isTouchPress && !this.#isLifted) {
-      if (this.#longPress.move(event.clientX, event.clientY)) {
-        this.#finish();
-      } else {
-        this.#holdX = event.clientX;
-      }
-
-      return;
-    }
-
-    if (!this.#isDragging) {
-      if (Math.abs(event.clientX - this.#originX) < DRAG_THRESHOLD) {
-        return;
-      }
-
-      this.#isDragging = true;
-      this.#onDragStart();
-      addClass(tab, 'ht-sheets-bar__tab--dragging');
-      addClass(this.#dragRoot, DRAGGING_CLASS);
-      tab.setPointerCapture?.(event.pointerId);
     }
 
     this.#lastClientX = event.clientX;
@@ -575,13 +624,13 @@ export class TabDrag {
   }
 
   /**
-   * Ends the gesture, reporting the move when the tab changed slot.
+   * Ends the gesture, reporting the move when the tab changed slot. The drag controller calls it
+   * for the release of the press, moved or not.
+   *
+   * @param {Event} dragEvent The pointerup event.
    */
-  #onPointerUp = (event: PointerEvent): void => {
-    if (event.pointerId !== this.#pointerId) {
-      return;
-    }
-
+  #onPointerUp = (dragEvent: DragEvent): void => {
+    const event = dragEvent as PointerEvent;
     const tab = this.#tab;
     const wasDragging = this.#isDragging;
     const wasHeld = this.#isLifted && !wasDragging;
@@ -659,75 +708,6 @@ export class TabDrag {
   };
 
   /**
-   * Aborts the gesture on Escape, putting the strip back the way it was.
-   *
-   * It listens on the window in the capture phase, ahead of the listeners on the document and
-   * below it, so a page that stops Escape there cannot keep a drag alive. A window capture listener
-   * the page added before the press still runs first. While a drag started with a fresh press runs,
-   * the bar's focus scope is inactive, so the bar's own Escape shortcut does not run, and this
-   * listener is the only one that cancels it. A canceled drag prevents the key's default, as the
-   * bar's shortcut does, so the same press does not also close a dialog the grid sits in.
-   *
-   * @param {KeyboardEvent} event The keydown event.
-   */
-  #onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape') {
-      return;
-    }
-
-    if (this.#isDragging) {
-      event.preventDefault();
-    }
-
-    this.#cancel(true);
-  };
-
-  /**
-   * Waits for the release of a drag that was canceled while the pointer was still down (Escape, a
-   * repaint, the window losing focus). The tab still holds the pointer capture, so the `click` of that
-   * release lands on it: when the release is outside the strip, the click is ignored like the one of a
-   * drag released there.
-   *
-   * @param {PointerEvent} event The pointerup or pointercancel event.
-   */
-  #onReleaseAfterCancel = (event: PointerEvent): void => {
-    // Another pointer (a second finger, a pen) is not the drag's pointer, and must not end the watch.
-    if (event.pointerId !== this.#releaseWatchPointerId) {
-      return;
-    }
-
-    this.#stopWatchingReleaseAfterCancel();
-
-    if (event.type === 'pointerup' && this.#isOutsideHost(event)) {
-      this.#suppressClick = true;
-    }
-  };
-
-  /**
-   * Starts waiting for the release of a drag that is being canceled. Called by `#cancel()` before it
-   * clears the pointer id.
-   */
-  #watchReleaseAfterCancel(): void {
-    const ownerDocument = this.#host.ownerDocument;
-
-    // Read before the cancel clears it: the watch outlives the gesture's own pointer id.
-    this.#releaseWatchPointerId = this.#pointerId;
-
-    this.#eventManager.addEventListener(ownerDocument, 'pointerup', this.#onReleaseAfterCancel);
-    this.#eventManager.addEventListener(ownerDocument, 'pointercancel', this.#onReleaseAfterCancel);
-  }
-
-  /**
-   * Stops waiting for the release of a canceled drag.
-   */
-  #stopWatchingReleaseAfterCancel(): void {
-    const ownerDocument = this.#host.ownerDocument;
-
-    this.#eventManager.removeEventListener(ownerDocument, 'pointerup', this.#onReleaseAfterCancel as EventListener);
-    this.#eventManager.removeEventListener(ownerDocument, 'pointercancel', this.#onReleaseAfterCancel as EventListener);
-  }
-
-  /**
    * Whether the pointer of the event is outside the strip's box.
    *
    * @param {PointerEvent} event The pointer event.
@@ -741,68 +721,33 @@ export class TabDrag {
   }
 
   /**
-   * Aborts the gesture when the browser takes the pointer away — a `pointercancel`, or the
-   * capture lost to a pointer released over another document.
-   */
-  #onCancel = (event: PointerEvent): void => {
-    if (event.pointerId !== this.#pointerId) {
-      return;
-    }
-
-    this.#cancel();
-  };
-
-  /**
-   * Gives the gesture up when the browser takes the pointer capture away mid-drag.
+   * Restores the original order and ends the gesture without reporting anything. The drag
+   * controller calls it for every way a press ends without a release: Escape after the first move,
+   * `pointercancel`, a lost pointer capture, the window losing focus, a data load, another press
+   * that replaces this one, `abort()` and the grid's destroy. After the reasons that leave the
+   * button down (Escape, `abort()`, the lost focus, a data load) the controller swallows the
+   * `click` of the release of a drag, so a canceled drag cannot switch the sheet. A data load
+   * also ends a press that never became a drag: the strip then ignores the `click` of its release
+   * itself, so the release cannot switch away from the sheet the load showed.
    *
-   * A reorder never moves the dragged tab itself (`#moveAround`), so the capture is lost only
-   * when the pointer is gone for good — released over another document, say — and no release
-   * will ever reach the strip.
-   *
-   * The event bubbles, and a touch press captures the pointer on the element under the finger,
-   * often the tab's label. Taking the capture onto the tab when the drag starts makes the label
-   * lose it, so only a loss on the tab itself ends the gesture.
-   *
-   * @param {PointerEvent} event The lostpointercapture event.
+   * @param {CancelReason} reason Why the press ended.
    */
-  #onLostCapture = (event: PointerEvent): void => {
-    if (!this.#tab || event.target !== this.#tab || event.pointerId !== this.#pointerId || !this.#isDragging) {
-      return;
-    }
-
-    this.#cancel();
-  };
-
-  /**
-   * Aborts the gesture when the window loses focus mid-drag, since no release will ever reach
-   * the document then.
-   */
-  #onWindowBlur = (): void => {
-    this.#cancel(true);
-  };
-
-  /**
-   * Restores the original order and ends the gesture without reporting anything.
-   *
-   * @param {boolean} [watchRelease] Whether the pointer is still down and still holds the capture
-   *   on the tab (Escape, a repaint, the window losing focus), so the `click` of its release will
-   *   land on the tab. A `pointercancel` and a lost capture mean the pointer is gone: no click comes.
-   */
-  #cancel(watchRelease = false): void {
+  #onCancel = (reason: CancelReason): void => {
     const tab = this.#tab;
+    const wasDragging = this.#isDragging;
 
-    if (watchRelease && this.#isDragging) {
-      this.#watchReleaseAfterCancel();
-    }
-
-    if (tab && this.#isDragging && tab.parentNode === this.#host) {
+    if (tab && wasDragging && tab.parentNode === this.#host) {
       const tabs = this.#tabs().filter(element => element !== tab);
 
       this.#host.insertBefore(tab, tabs[this.#originIndex] ?? null);
     }
 
     this.#finish();
-  }
+
+    if (reason === 'dataReplace' && !wasDragging) {
+      this.#suppressClick = true;
+    }
+  };
 
   /**
    * Clears the drag state and its visual marker.
@@ -819,16 +764,13 @@ export class TabDrag {
     if (this.#tab) {
       removeClass(this.#tab, ['ht-sheets-bar__tab--dragging', LIFTED_CLASS]);
       this.#tab.style.transform = '';
-      this.#eventManager.removeEventListener(this.#tab, 'lostpointercapture', this.#onLostCapture as EventListener);
     }
 
     removeClass(this.#dragRoot, DRAGGING_CLASS);
     removeClass(this.#dragRoot, PRESSING_CLASS);
 
     this.#tab = null;
-    this.#pointerId = -1;
     this.#isDragging = false;
-    this.#detach();
   }
 
   /**
@@ -842,23 +784,6 @@ export class TabDrag {
     this.#eventManager.removeEventListener(this.#host, 'touchmove', this.#onTouchMove as EventListener);
     this.#eventManager.removeEventListener(this.#host, 'touchend', this.#onTouchEnd as EventListener);
     this.#eventManager.removeEventListener(this.#host, 'touchcancel', this.#onTouchCancel as EventListener);
-  }
-
-  /**
-   * Detaches the document-level listeners the gesture installed.
-   */
-  #detach(): void {
-    const ownerDocument = this.#host.ownerDocument;
-    const view = ownerDocument.defaultView;
-
-    this.#eventManager.removeEventListener(ownerDocument, 'pointermove', this.#onPointerMove as EventListener);
-    this.#eventManager.removeEventListener(ownerDocument, 'pointerup', this.#onPointerUp as EventListener);
-    this.#eventManager.removeEventListener(ownerDocument, 'pointercancel', this.#onCancel as EventListener);
-
-    if (view) {
-      this.#eventManager.removeEventListener(view, 'keydown', this.#onKeyDown as EventListener);
-      this.#eventManager.removeEventListener(view, 'blur', this.#onWindowBlur);
-    }
   }
 
   /**

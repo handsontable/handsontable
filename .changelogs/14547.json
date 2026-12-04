@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the Dialog plugin showing its default accessible name and the default titles of `showAlert()` and `showConfirm()` in English on grids set to another language.",
+  "type": "fixed",
+  "issueOrPR": 14547,
+  "breaking": false,
+  "framework": "none"
+}

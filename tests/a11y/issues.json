@@ -932,15 +932,6 @@
       ]
     },
     {
-      "id": "website-clients-band-contrast",
-      "title": "The \"Trusted by\" label of the clients band falls below 4.5:1 on the support call page at the phone width",
-      "defectClass": "C08",
-      "tracker": "DEV-3979",
-      "match": [
-        { "source": "website", "axeIssues": ["clients-band-label-contrast"] }
-      ]
-    },
-    {
       "id": "website-focus-indicator-missing",
       "title": "Links, menu triggers, post tags and the slider on handsontable.com show no focus indicator, and none in forced colors",
       "defectClass": "C07",

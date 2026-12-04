@@ -317,6 +317,10 @@ When some columns are trimmed, a moved column lands next to the visible column a
 
 You see where the column landed when you untrim the columns. For example, in a grid of six columns where the last two columns are trimmed, moving the first column to the last visible position leaves it in front of the two trimmed columns.
 
+### Cancel a drag
+
+Press <kbd>**Escape**</kbd> while you drag columns to cancel the move. The columns stay in their current order. A window blur, the browser's context menu, and a data load also cancel the drag. After <kbd>**Escape**</kbd>, a window blur, or a data load during a drag, the grid ignores the click that the button release produces.
+
 ## Related API reference
 
 **Configuration options**

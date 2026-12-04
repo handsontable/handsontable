@@ -229,6 +229,15 @@ A cell that has several of these reads them in the order of the table, separated
 - A screen reader that already says `link` for an anchor in the cell says it twice.
 - Each phrase is translated with the grid [language](@/guides/internationalization/language/language.md). To change one, register a dictionary with the `CellDescription:readOnly`, `CellDescription:link`, or `CellDescription:merged` key. The `CellDescription:merged` phrase uses the `[row]` and `[column]` placeholders.
 
+## Values the validator rejects
+
+With [`allowInvalid: false`](@/api/options.md#allowinvalid), a value the [validator](@/guides/cell-functions/cell-validator/cell-validator.md) rejects keeps the editor open. Handsontable then tells a screen reader user that the value is invalid:
+
+- The screen reader announces `Invalid value. Correct it, or press Escape to cancel.` It announces it again on each rejected confirm.
+- The editor's field gets `aria-invalid="true"` until the user enters a value the validator accepts, presses <kbd>**Escape**</kbd>, or scrolls the cell out of view.
+
+Both need the [`ariaTags`](@/api/options.md#ariatags) option set to `true`, which is its default. To change the message, register a dictionary with the `Editor:announcement.valueRejected` key in the grid [language](@/guides/internationalization/language/language.md). A custom editor gets the announcement without any code. To mark its field too, override [`getInvalidStateElement()`](@/guides/cell-functions/cell-editor/cell-editor.md) in a class that extends `BaseEditor`. A React or Angular component editor gets the announcement only. The grid shows no visible message next to the cell.
+
 ## Work with many cells at once
 
 A user selects a range with <kbd>**Shift**</kbd> and the arrow keys, and a screen reader announces it, for example `Selection from column A, row 1 to column C, row 3`. Reading, comparing, or checking many values one cell at a time still takes a long time with a screen reader. For these tasks, let your users export the data to CSV. They can open the file in a tool they already use with their assistive technology, such as a spreadsheet application or a text editor.

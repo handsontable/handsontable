@@ -12,7 +12,8 @@ name: Website a11y
 # site's own reads go through, and every write is aborted except the ones a state answers on the page: a
 # HubSpot form submit and the support call's booking are answered by the runner, so no form is sent and no
 # call is booked (tests/a11y/website/website-site.ts, `guardSite()`), and the scan asserts that only the
-# write the state makes was answered.
+# write the state makes was answered. One read is answered by the runner too: the support call's open
+# times, which are the host's calendar and not the site (tests/a11y/website/calendar.mjs).
 #
 # Report-only: a finding never turns a scan or a check job red. Each posts its check run by the severity
 # rule (`A11y / website-axe report`, one `A11y / website-<check> report` per check), and the `verdict` job

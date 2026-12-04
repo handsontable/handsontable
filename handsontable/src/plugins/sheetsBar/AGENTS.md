@@ -115,10 +115,11 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   neighbors, never the dragged tab** (`#moveAround`). Re-inserting the captured tab drops its
   pointer capture, and taking it back from the `lostpointercapture` handler crashes the desktop
   WebKit content process, so do not reintroduce `insertBefore(tab, …)` mid-drag and do not
-  re-capture from that handler. A capture loss on the tab therefore means the pointer is gone, and
-  the gesture is canceled. The handler ignores a loss bubbled up from a child: a touch press
-  captures the pointer on the label under the finger, and the drag's own `setPointerCapture`
-  takes it from there. Pinned by `tests/e2e/sheets-bar-tab-drag.spec.ts` (tagged
+  re-capture from that handler. The drag controller captures the pointer on the PRESSED element
+  (`capture: true`, the label or the chevron under the pointer, often not the tab itself) on the
+  first move of the press, and a loss of that capture cancels the gesture (`lostcapture`): the pointer
+  is gone. A touch press already holds an implicit capture on that same element, so nothing moves the
+  capture during a drag. Pinned by `tests/e2e/sheets-bar-tab-drag.spec.ts` (tagged
   `@cross-browser`, so the WebKit leg runs it) and the reorder cases in `__tests__/tabDrag.unit.js`.
   Moving a neighbor blurs a focused element inside it, so a press that starts a drag first ends an
   open rename by focusing the pressed tab (the `pointerdown` handler in `tabStrip.ts`). A mouse
@@ -141,35 +142,53 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   13px wider than its committed tab, and a press near the next tab's end edge then released on the tab
   after it. Pinned by the "during a rename that widens/narrows the tab", "during a rename to a taken
   name" and "a press near the end of the next tab" cases in `tests/e2e/sheets-bar-ui-a11y.spec.ts`.
-- **A drag's Escape listener sits on the window in the capture phase** (`TabDrag#start`). While a
-  drag started with a fresh press runs, the bar's focus scope is inactive: the focus manager skips
-  `focusin` while the mouse is down and activates scopes on the `click` that follows. That click
-  comes only at the release (the dragged tab holds the pointer capture, so a committed drag ends
-  with a `click` on it, measured in Chromium, Firefox and WebKit), after any Escape. The bar's
-  Escape shortcut therefore does not run mid-drag, and `TabDrag`'s own listener is the only thing
-  that cancels it. It used to sit on the document in the bubble phase, added at `pointerdown`, so a
-  host `keydown` listener on the document that stopped Escape ran first and the release moved the
-  tab. Do not move it back to the document. It wins against listeners on the document and below
-  only: a host `window` capture listener added before the press still runs first. It ends the drag
-  before the bar's shortcut sees the key, so it also prevents the key's default, as that shortcut
-  does, or the same press closed a modal `<dialog>` the grid sits in. Pinned by
-  `tests/e2e/sheets-bar-tab-drag-escape.spec.ts`.
+- **The tab drag runs on the core drag controller** (`hot._getDragController()`, passed to `TabStrip` and
+  `TabDrag` as `dragController`; contract in `../../dragController/AGENTS.md`). `TabDrag#start` presses with
+  `owner: this`, `threshold: #isPastDragThreshold` and `capture: true`; the controller owns the move and release listeners, the
+  Escape, `pointercancel`, lost capture and window `blur` cancels, the `beforeLoadData` cancel, and the click
+  swallow after a cancel. `TabDrag` keeps the parts that are the strip's own: the X-only `DRAG_THRESHOLD`, the
+  long press (`LongPressDetector`) and the touch listeners that block the pan of a lifted tab, the reorder, the
+  auto-scroll, `onCommit` and `onHoldRelease`. Four rules ride along.
+  - **`TabDrag#isDragging()` equals the controller's dragging state.** The press passes a threshold function
+    (`#isPastDragThreshold`): the press becomes a drag at `DRAG_THRESHOLD` px on the x axis from the drag
+    origin, and `onStart` sets the strip's flag. The function also reads the moves of a touch press timing its
+    hold (the long press drift and `#holdX`) and answers `false` until the tab is lifted, and it aborts a press
+    whose tab left the strip. `TabStrip#isDragging()`, the repaint abort in `render()` and the bar's Escape
+    shortcut (`runOnlyIf`) read the strip's flag, so a vertical wobble is still a click, and the controller's
+    Escape and click swallow see the same state.
+  - **Escape is the controller's**, read in the capture phase of the grid's document, and only once the press
+    is a drag. It prevents the key and does not stop it, so a modal `<dialog>` around the grid does not close on
+    it and a page listener still sees it with `defaultPrevented`. A press that never moved keeps the key, and the release is then a click. The bar's
+    own focus scope is inactive while a drag started with a fresh press runs (the focus manager activates
+    scopes on the `click` of the release), so its Escape shortcut does not run mid-drag. The controller reads
+    Escape on the window in the capture phase, as the old tab drag listener did, so it runs before every
+    document listener and a host document capture listener that calls `stopImmediatePropagation()` cannot keep
+    the drag running. Do not move it to the document. Pinned by `tests/e2e/sheets-bar-tab-drag-escape.spec.ts`
+    and the drag controller's unit tests.
+  - **`abort()` is `cancelOwner(this)`**, and `onCancel` puts the strip back. A repaint, a moved held tab, a
+    swipe the long press reads as a scroll, and a detached dragged tab all end the press that way.
+  - **A cancel after the first move swallows the next `click`** (the controller's rule for `escape`, `blur`,
+    `api` and `dataReplace`): the tab keeps the capture and the button is still down, so the release would
+    otherwise switch to that sheet. This is broader than the strip's old rule, which ignored the click only
+    for a release outside the strip: a canceled drag released over the strip no longer switches the sheet.
+  - **A data load during a held press leaves no tab activated or moved by the release**, before the threshold
+    too. After the first move the controller's swallow covers it and `onCancel` puts the strip back. Before it
+    the controller swallows nothing, so `#onCancel` sets the strip's own `#suppressClick` for the `dataReplace`
+    reason, and `onTabClick` ignores the release `click`; a lifted touch tab runs no `onHoldRelease`. Other
+    reasons of a press that never moved (`abort()`, a repaint) keep the click. Pinned by `__tests__/tabDrag.unit.js`.
 - **A drag released outside the strip does not switch the sheet (pointer cancellation).** A drag holds the
   pointer capture, so the browser sends the `click` of its release to the dragged tab wherever the pointer
   was let go, and `TabStrip#onTabClick` would switch to that sheet from a release far away from the bar.
   `TabDrag#onPointerUp` therefore sets a one-shot `#suppressClick` when a real drag (past the threshold) is
   released outside the strip's rect (`#isOutsideHost`); `TabStrip#onTabClick` asks
   `TabDrag#consumeSuppressedClick()` first and returns when it answers `true`, and `start()` clears the flag so
-  a click that never came cannot swallow a later one. Every way the gesture can end while the pointer is
-  still down does the same, because the tab keeps the capture and its `click` still comes: Escape, `abort()`
-  (a repaint of the strip mid-drag) and the window losing focus. `#cancel(true)` arms a one-shot `pointerup`
-  listener (`#onReleaseAfterCancel`) for a real drag, reading the pointer id BEFORE `#finish()` clears it and
-  ignoring any other pointer; `destroy()` removes it. A `pointercancel` and a lost capture do not arm it: the
-  pointer is gone and no click comes. Only the sheet switch is cancelled: a drag that was not cancelled and is
-  released outside the strip still commits its reorder, as before. A release back over the strip keeps
-  reordering and activating, and a press under the threshold, a touch tap and keyboard activation
-  (`activateFocusedTab()`
-  calls the hook directly) are unchanged. Pinned by `__tests__/tabDrag.unit.js` and
+  a click that never came cannot swallow a later one. A gesture that ends while the pointer is still down
+  (Escape, `abort()`, the window losing focus, a data load) is covered by the controller's click swallow
+  instead (above). A `pointercancel` and a lost capture swallow nothing: the pointer is gone and no click
+  comes. Only the sheet switch is cancelled: a drag that was not cancelled and is released outside the strip
+  still commits its reorder, as before. A release back over the strip keeps reordering and activating, and a
+  press under the threshold, a touch tap and keyboard activation (`activateFocusedTab()` calls the hook
+  directly) are unchanged. Pinned by `__tests__/tabDrag.unit.js` and
   `tests/e2e/sheets-bar-tab-pointer-cancellation.spec.ts`.
 - **Every tab is its own stacking context (`isolation: isolate`).** The chevron glyph carries
   `z-index: 1` to stay above its `::before` hover surface. Without the isolation that z-index
@@ -910,9 +929,14 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   `hot.rootElement`, `#syncGridName`), and follows a rename and a switch. A name the host set
   (`aria-label` or its own `aria-labelledby`) wins: the bar then removes only its own id, and
   restores nothing it did not write on teardown. A host can only name the grid after it is built, so the bar watches the root's two attributes (`#gridNameObserver`, a `MutationObserver`); without it the bar's `aria-labelledby`, which wins over an `aria-label`, named the grid after the sheet until the next repaint. The watch stays connected while the host's name is on the root, and when that name goes away the bar names the grid after the sheet again (`#releaseGridName()` drops only the bar's own name, `#clearGridName()` also disconnects and runs on teardown, `ariaTags: false`, or no active tab). Disconnecting it with the name left the grid with no name at all once the host cleared its own: the grid's `ariaLabel` and `ariaLabelledby` options document an empty value as removing their attribute, and only the next sheet action named the grid again. While a rename is open the label is out of the DOM, so a hidden span holding the saved name takes the label's `id`, and the grid keeps its saved name instead of pointing at a missing node. It stays until the tab is rebuilt, so an Escape leaves no moment without the node; the mirror that measures the input carries no `id`, or the grid's name would follow the unsaved text. **That hand-back is a trap in Firefox.** When the rebuilt tab's label takes the `id` back from the hidden span, the attribute does not change, and Firefox keeps the name it read from the span: after renaming Beta to Budget, NVDA with Firefox named the grid "Beta" (Chromium read "Budget"). So `#syncGridName` remembers which element held the `id` (`#gridNameTarget`, from `TabStrip#getActiveLabelElement()`) and, when another element holds it, removes the attribute and sets it back in one task. Writing the same value alone does nothing, because the browser skips a write that changes nothing. A rename updated in place (the API, `#updateTab`) changes only the label's text, which Firefox follows, so it writes nothing. Playwright computes accessible names from the DOM, so `toHaveAccessibleName` cannot see this; `tests/e2e/sheets-bar-grid-name-rename.spec.ts` pins the re-write instead. The strip's `focusout` tells a move within the strip with `isHTMLElement()`, never `instanceof Node`, which is `false` for a grid built in another realm (an iframe) and gave the Tab stop back to the active tab on every arrow.
-- **A move and a duplicate made in the bar are announced politely** (`SHEETS_BAR_SHEET_MOVED`,
-  `SHEETS_BAR_SHEET_DUPLICATED`, `SOURCE_UI` only); the switch announcement keeps its assertive
-  politeness.
+- **Every message the bar announces is a status message, so every call passes `'polite'`**: a move and a
+  duplicate made in the bar (`SHEETS_BAR_SHEET_MOVED`, `SHEETS_BAR_SHEET_DUPLICATED`), a switch made in the
+  bar (`SHEETS_BAR_SHEET_CHANGED`), all `SOURCE_UI` only, and a refused rename (`SHEETS_BAR_RENAME_REJECTED`,
+  `SHEETS_BAR_RENAME_NOT_CHANGED`). `SheetsBarUI#announce` still defaults to `'assertive'`, so a new call
+  states its politeness. A refused rename returns the focus to the tab, and a polite message follows the tab's
+  name instead of cutting it off. The switch shares the polite region with Pagination's page message, so when
+  both land within the announcer's 100 ms, the later one is read. Pinned by `tests/e2e/sheets-bar-ui-a11y.spec.ts`
+  and the announcement cases in `__tests__/sheetsBar.unit.js`.
 - **The active-tab marker is a `::after` border, not a `box-shadow`**, and the rename edge is an
   `outline`: forced-colors mode drops box shadows and backgrounds, so neither cue showed there. The sliding marker (`.ht-sheets-bar__tab-indicator`) draws its line with a border for the same reason, or no marker showed while it slid.
   Hide the `::after` while the indicator slides and while a tab is renamed, or two markers show.

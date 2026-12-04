@@ -1,0 +1,83 @@
+import type { Page } from '@playwright/test';
+
+/**
+ * How long the announcer waits before it writes a message into its live region (`announce()` in
+ * `handsontable/src/utils/a11yAnnouncer.ts`), plus a margin.
+ */
+const ANNOUNCER_SETTLE_MS = 200;
+
+/**
+ * The two live regions the announcer writes to.
+ */
+type Politeness = 'polite' | 'assertive';
+
+/**
+ * The logs the recorder keeps in the page, one per live region.
+ */
+interface AnnouncementLogWindow {
+  announcementLog: Record<Politeness, string[]>;
+}
+
+/**
+ * Installs a clock and a recorder of every message written to the announcer's polite and assertive live
+ * regions (the two `role="status"` children of the portal, so a notification toast is not recorded), before
+ * the page loads, so the announcements a grid makes while it is built are recorded too. Call it
+ * before `goto()`.
+ *
+ * The announcer clears a region at once and writes the message 100 ms later, and a second announcement
+ * into the same region inside that window replaces the first. A spec therefore runs the clock forward with
+ * {@link settleAnnouncements} after each action, so an announcement it made cannot be hidden by the next
+ * one.
+ *
+ * @param {Page} page The page.
+ */
+export async function recordAnnouncements(page: Page): Promise<void> {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const log: Record<'polite' | 'assertive', string[]> = { polite: [], assertive: [] };
+
+    (window as unknown as { announcementLog: typeof log }).announcementLog = log;
+
+    new MutationObserver((records) => {
+      records.forEach((record) => {
+        const node = record.target;
+        const element = node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement;
+        const region = element?.closest('.ht-portal > [role="status"][aria-live]');
+        const politeness = region?.getAttribute('aria-live');
+
+        if (region?.textContent && (politeness === 'polite' || politeness === 'assertive')) {
+          log[politeness].push(region.textContent);
+        }
+      });
+    }).observe(document, { childList: true, characterData: true, subtree: true });
+  });
+}
+
+/**
+ * Runs the clock past the announcer's delay, so an announcement already made lands in the log.
+ *
+ * @param {Page} page The page.
+ */
+export async function settleAnnouncements(page: Page): Promise<void> {
+  await page.clock.runFor(ANNOUNCER_SETTLE_MS);
+}
+
+/**
+ * Every message written to the polite live region since the page loaded.
+ *
+ * @param {Page} page The page.
+ * @returns {Promise<string[]>}
+ */
+export function politeAnnouncements(page: Page): Promise<string[]> {
+  return page.evaluate(() => [...(window as unknown as AnnouncementLogWindow).announcementLog.polite]);
+}
+
+/**
+ * Every message written to the assertive live region since the page loaded.
+ *
+ * @param {Page} page The page.
+ * @returns {Promise<string[]>}
+ */
+export function assertiveAnnouncements(page: Page): Promise<string[]> {
+  return page.evaluate(() => [...(window as unknown as AnnouncementLogWindow).announcementLog.assertive]);
+}

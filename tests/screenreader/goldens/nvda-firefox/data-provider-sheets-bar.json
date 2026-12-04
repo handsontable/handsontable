@@ -6,18 +6,18 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-11-05T13:51:55.945Z"
+    "at": "2026-12-03T09:28:17.495Z"
   },
   "steps": {
-    "tab-loading-overlay": "section busy",
+    "tab-loading-overlay": "loading data please wait grouping busy",
     "tab-add-sheet": "add sheet button",
     "tab-all-sheets": "all sheets button collapsed sub menu",
     "tab-active-sheet": "sheets grouping orders button collapsed sub menu current",
     "end-last-sheet": "customers button",
-    "enter-switch-sheet": "collapsed sub menu current page 1 of 1 page 1 of 1 sheet customers activated",
+    "enter-switch-sheet": "collapsed sub menu current sheet customers activated loading data",
     "server-fails": "alert could not load data cus failed refetch button close button",
     "f6-refetch": "alert could not load data cus failed refetch button",
-    "enter-refetch": "sheets grouping customers button collapsed sub menu current",
-    "server-answers": "customers table cus 01 id row 2 column 2 page 1 of 5"
+    "enter-refetch": "sheets grouping customers button collapsed sub menu current loading data",
+    "server-answers": "customers table cus 01 id row 2 column 2 data loaded"
   }
 }
