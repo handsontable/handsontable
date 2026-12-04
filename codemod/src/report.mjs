@@ -1,4 +1,4 @@
-import { codeBlock, codeSpan, markdownText, plainName, plainText } from './lib/markdown.mjs';
+import { codeBlock, codeSpan, collapseBlankLines, markdownText, plainName, plainText } from './lib/markdown.mjs';
 import { redact } from './lib/redact.mjs';
 
 /**
@@ -647,5 +647,5 @@ export function renderMarkdown(report, {
     lines.push('');
   }
 
-  return redact(plainText(lines.join('\n')).replace(/\n{3,}/g, '\n\n'));
+  return redact(collapseBlankLines(plainText(lines.join('\n'))));
 }

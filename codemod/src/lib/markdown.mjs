@@ -90,6 +90,45 @@ export function codeBlock(text) {
 }
 
 /**
+ * Cut every run of blank lines down to one, outside the fenced code blocks. A run of two or more blank lines is three
+ * or more line breaks in a row, and a fenced block keeps them: the code in it is what the reader should write.
+ * A fence follows CommonMark: up to three spaces, then three or more backticks or tildes, and a closing fence of the same
+ * character that is at least as long as the opening one and has nothing after it. A backtick fence has no backtick in
+ * its info string, so a line that holds a code span is not a fence. A block that is never closed runs to the end.
+ *
+ * @param {string} text Markdown text with `\n` line breaks.
+ * @returns {string} The text with each run of three or more line breaks outside a fence cut to two.
+ */
+export function collapseBlankLines(text) {
+  // The line breaks that stand inside a block: from the end of the opening line to the start of the closing one.
+  const kept = [];
+  let open = null;
+  let offset = 0;
+
+  for (const line of text.split('\n')) {
+    const fence = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+
+    if (open === null) {
+      if (fence && !(fence[1][0] === '`' && fence[2].includes('`'))) {
+        open = { character: fence[1][0], length: fence[1].length, from: offset + line.length };
+      }
+    } else if (fence && fence[1][0] === open.character && fence[1].length >= open.length && fence[2].trim() === '') {
+      kept.push([open.from, offset]);
+      open = null;
+    }
+
+    offset += line.length + 1;
+  }
+
+  if (open !== null) {
+    kept.push([open.from, text.length]);
+  }
+
+  return text.replace(/\n{3,}/g, (run, start) => (kept.some(([from, to]) => start >= from && start + run.length <= to)
+    ? run : '\n\n'));
+}
+
+/**
  * A code span as CommonMark reads it: a backtick string, a text without a backtick string of that length, and a
  * closing backtick string of the same length.
  */

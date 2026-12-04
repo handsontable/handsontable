@@ -221,6 +221,27 @@ describe('the example in the Markdown report', () => {
     assert.ok(block.includes(`${after}\n${open}\n`));
   });
 
+  it('keeps every blank line of the code, in a fence of three backticks and in a longer one', () => {
+    const plain = 'a();\n\n\nb();\n\n\n\nc();';
+    const longer = 'x();\n\n\n````\n\n\n\ny();\n\n\nz();';
+
+    for (const [label, after] of [['three backticks', plain], ['five backticks', longer]]) {
+      const text = renderMarkdown(threeEntries({ example: { before: after, after } }));
+      const fence = label === 'three backticks' ? '```' : '`````';
+
+      assert.equal(text.split(`${fence}\n${after}\n${fence}\n`).length, 3,
+        `${label}: before and after keep their text`);
+      // Outside the blocks the report still has at most one blank line in a row.
+      assert.doesNotMatch(text.split(fence).filter((part, index) => index % 2 === 0).join('|'), /\n\n\n/);
+    }
+  });
+
+  it('keeps every blank line of the code in the console report too', () => {
+    const text = renderConsole(threeEntries({ example: { after: 'a();\n\n\nb();' } }));
+
+    assert.ok(text.includes('      a();\n\n\n      b();\n'), text);
+  });
+
   it('writes a block with a fence of three backticks when the code has none', () => {
     assert.equal(codeBlock('a();\nb();\n'), '```\na();\nb();\n```');
     assert.equal(codeBlock('`a`'), '```\n`a`\n```');

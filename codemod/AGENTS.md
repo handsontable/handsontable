@@ -165,14 +165,16 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
   `GIT_CONFIG_GLOBAL` to an empty file, `GIT_CONFIG_NOSYSTEM=1`, and `HOME`, `XDG_CONFIG_HOME`, and `USERPROFILE` to a
   directory with nothing in it, for the test process and its children (`isolatedGitEnv()` for an explicit `env`). A
   developer's `core.excludesFile` or `status.showUntrackedFiles` otherwise fails ten tests. A test in
-  `discovery-guards.test.mjs` fails for a file that spawns git without it.
+  `discovery-guards.test.mjs` fails for a file that spawns git without it (`exec`, `execSync`, `execFile`, `execFileSync`,
+  `spawn`, or `spawnSync` of `'git'`, in any quote style).
 - A test that reads a file of the monorepo (a guide, a core source) calls `skipWithoutFile()` or `skipWithoutGuides()` of
   `test/helpers/guide-source.mjs`: it skips outside the monorepo and **fails** inside it, where `IN_MONOREPO` is the
   presence of the root `pnpm-workspace.yaml`. A moved guide must never turn its anchor checks into skips.
   `test/helpers/code-text.mjs` (`withoutComments()`) reads comments the way the language does (the parser of the tool,
   postcss, and the SFC blocks), and `safety.test.mjs` and the fixture sweep for a license key or a sanitizer use it.
 - `test/docs-structure.test.mjs` fails on a repeated `# ` title or a repeated `## ` heading in `AGENTS.md` and
-  `README.md` (the file was once spliced into itself). `test/docs-page-guard.test.mjs` ties the guide page of the
+  `README.md` (the file was once spliced into itself); it reads fenced blocks as CommonMark does, so a shorter fence, or one with an info string, inside a block does not end it.
+  `test/docs-page-guard.test.mjs` ties the guide page of the
   codemod to `package.json`: while `private` is `true` the page must open with the "not on npm yet" warning and the
   command that works from the repository, and once `private` is gone the warning must be gone. **Publishing the package
   means removing that warning from `docs/content/guides/upgrade-and-migration/migration-codemod/migration-codemod.md`.**
@@ -272,7 +274,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/discover.mjs`, `git.mjs`, `diff.mjs` | Support modules. `git.mjs` resolves git once per `PATH` through `gitExecutable()`, lists the dirty paths with `--untracked-files=all`, and answers `isIgnored()`. |
 | `src/lib/find-executable.mjs` | `findExecutable(name, { env, platform, isFile })`: the first match in the absolute entries of `PATH` (an empty or relative entry and the current directory are never searched; on Windows only `.exe` and `.com`, `Path` in any case). |
 | `src/lib/safe-write.mjs` | `writeFileSafely(path, expected, output)`: temporary file, a last read of the target against `expected`, `rename`, the mode kept. `StaleFileError`. |
-| `src/lib/markdown.mjs` | `codeSpan()` (a fence that fits the text), `codeBlock()` (a fenced block for the `example` of a rule: at least three backticks and one more than the longest run in the text, so no line can close it), `markdownText(text, quoted)` (the message of an entry as Markdown that renders as text), and `plainText()` / `plainName()` (every Cc, Cf, Zl, and Zp character, and a lone CR, as `\x1b`, `\u202e`, or `\u{e0041}`: one rule for every output; `plainName()` also spells the line feed and the tab). A user-typed value that a message quotes (a path argument, an option, a command, a `--report` path, an unknown rule id, a version) goes through `plainName()` first, so a line break in it never reaches a message raw. |
+| `src/lib/markdown.mjs` | `codeSpan()` (a fence that fits the text), `codeBlock()` (a fenced block for the `example` of a rule: at least three backticks and one more than the longest run in the text, so no line can close it), `collapseBlankLines()` (the one blank line of the Markdown report, cut as CommonMark reads fences: nothing inside a fenced block changes), `markdownText(text, quoted)` (the message of an entry as Markdown that renders as text), and `plainText()` / `plainName()` (every Cc, Cf, Zl, and Zp character, and a lone CR, as `\x1b`, `\u202e`, or `\u{e0041}`: one rule for every output; `plainName()` also spells the line feed and the tab). A user-typed value that a message quotes (a path argument, an option, a command, a `--report` path, an unknown rule id, a version) goes through `plainName()` first, so a line break in it never reaches a message raw. |
 | `src/lib/line-endings.mjs` | `restoreLineEndings(source, printed, working)`, `dominantBreak()`, `splitLines()`: the line endings of a printed js part (see Traps). |
 | `src/lib/leading-trivia.mjs` | `splitBom()`, `maskShebang()` and `unmaskShebang()`, and `assertLeadingTrivia()`: what stands before the first statement of a printed js part (see Traps). |
 | `src/lib/unreached-package.mjs` | `unreachedPackageNotes()`: the note for the `package.json` above a folder of the run, which phase 2 never reads. |
@@ -805,8 +807,9 @@ holds a short snippet, do not repeat a long one in the example.
   example (`helper-sanitize`, `html-without-sanitizer`, `license-key-missing`, `non-commercial-license-key`,
   `sanitizer-source`, `sanitizer-new-sources`, `browserslist-targets`). `test/rule-example.test.mjs` fails on a match in the
   shipped manifests and on an example in a rule that rewrites.
-- **Plain text only.** `renderMarkdown()` collapses three line breaks in a row into two, so a run of two blank lines in an
-  example would lose one inside its fence. Keep at most one blank line in a row.
+- **Plain text.** `renderMarkdown()` cuts a run of blank lines to one (`collapseBlankLines()` in `lib/markdown.mjs`),
+  except inside a fenced block, so the blank lines of an example reach the report as written, also in a fence longer than
+  three backticks. Keep the example short anyway: it is advice a reader copies.
 - **Only on a rule that reports.** An example shows a target shape the tool did not write. A rule with `safe: true` has
   nothing to show.
 

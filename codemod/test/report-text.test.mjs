@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { codeSpan, markdownText, plainName, plainText } from '../src/lib/markdown.mjs';
+import { codeSpan, collapseBlankLines, markdownText, plainName, plainText } from '../src/lib/markdown.mjs';
 import { Report, renderConsole, renderMarkdown } from '../src/report.mjs';
 import { buildPlan } from '../src/manifest.mjs';
 import { transformFile } from '../src/runner.mjs';
@@ -33,6 +33,37 @@ function markupLeft(markdown) {
     .map(line => line.replace(/^- \[[ x]\] /, '').replace(/\\[\\`*_[\]<>&|~]/g, '').replace(/&(?:amp|lt|gt);/g, ''))
     .filter(line => /[<>*_[\]|~]|&/.test(line) && !/^Guide: https?:\/\//.test(line));
 }
+
+describe('collapseBlankLines()', () => {
+  it('cuts a run of blank lines to one, anywhere outside a fence', () => {
+    assert.equal(collapseBlankLines('a\n\n\nb\n\n\n\n\nc\n'), 'a\n\nb\n\nc\n');
+    assert.equal(collapseBlankLines('a\n\nb\nc\n'), 'a\n\nb\nc\n');
+    assert.equal(collapseBlankLines('a\n\n\n'), 'a\n\n');
+    assert.equal(collapseBlankLines(''), '');
+  });
+
+  it('keeps the blank lines inside a fenced block, from the opening line to the closing one', () => {
+    const block = '```js\n\n\na\n\n\n\nb\n\n\n```';
+
+    assert.equal(collapseBlankLines(`x\n\n\n${block}\n\n\ny\n`), `x\n\n${block}\n\ny\n`);
+  });
+
+  it('closes only at a bare fence of the same character that is at least as long', () => {
+    const open = '````\na\n\n\n```\n\n\n```js\n\n\n~~~~\n\n\n';
+
+    assert.equal(collapseBlankLines(`${open}\`\`\`\`\`\n\n\n\nz`), `${open}\`\`\`\`\`\n\nz`);
+    assert.equal(collapseBlankLines('~~~\na\n\n\n```\n\n\n~~~\n\n\nb'), '~~~\na\n\n\n```\n\n\n~~~\n\nb');
+  });
+
+  it('keeps the rest of the text as it is when a fence is never closed', () => {
+    assert.equal(collapseBlankLines('a\n\n\n```\nb\n\n\nc'), 'a\n\n```\nb\n\n\nc');
+  });
+
+  it('does not take a line with a code span, or an indented code line, for a fence', () => {
+    assert.equal(collapseBlankLines('```a```\n\n\nb'), '```a```\n\nb');
+    assert.equal(collapseBlankLines('    ```\n\n\nb'), '    ```\n\nb');
+  });
+});
 
 describe('codeSpan()', () => {
   it('uses a fence one backtick longer than the longest run, and pads a text that touches the fence', () => {
