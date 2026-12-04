@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-04T15:56:28.004Z",
+  "generatedAt": "2026-12-04T15:57:30.349Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 494,
     "needsTicket": 5,
     "quarantined": 1,
-    "entries": 2440
+    "entries": 2441
   },
   "rows": [
     {
@@ -187,11 +187,11 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 16,
-      "count30": 40,
-      "countAll": 40,
-      "runs30": 32,
-      "flakyRuns30": 32,
+      "count7": 17,
+      "count30": 41,
+      "countAll": 41,
+      "runs30": 33,
+      "flakyRuns30": 33,
       "branches30": 24,
       "nightlyRuns30": 0,
       "openBranches30": 24,
@@ -204,9 +204,9 @@
       "isolation": [],
       "quarantine": "DEV-4110 until 2026-12-18 — read before the scroll settles",
       "lastSeen": {
-        "seenAt": "2026-12-04T14:19:39Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47344611836",
-        "branch": "feature/DEV-4323_Notification-region-printable-key",
+        "seenAt": "2026-12-04T15:56:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47359716989",
+        "branch": "feature/DEV-3995_Migration-Codemod-MVP",
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
