@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed a printable key typed on a toast in the notification region opening the selected cell's editor, so Space now runs a toast's action.",
+  "type": "fixed",
+  "issueOrPR": 14570,
+  "breaking": false,
+  "framework": "none"
+}
