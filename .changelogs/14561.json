@@ -1,6 +1,6 @@
 {
   "issuesOrigin": "private",
-  "title": "Fixed the multiselect editor staying silent when the validator rejects a checked item under `allowInvalid: false`. The search input is now marked invalid, and the rejection is announced right away.",
+  "title": "Fixed the multiselect editor staying silent when the validator rejects a check or an uncheck under `allowInvalid: false`. The search input is now marked invalid, and the rejection is announced right away.",
   "type": "fixed",
   "issueOrPR": 14561,
   "breaking": false,

@@ -27,7 +27,6 @@ import {
 import { clearInvalidMark } from '../baseEditor/invalidMark';
 import {
   getValuesIntersection,
-  isSameSelection,
   parseStringifiedValue,
 } from './utils/utils';
 import {
@@ -61,6 +60,11 @@ export class MultiSelectEditor extends BaseEditor {
    * Controller managing the set of currently selected values in the editor.
    */
   #selectedItems = new SelectedItemsController();
+  /**
+   * The value the validator got for the edited cell from the editor's latest save, or `null` when that save
+   * asked for no validation of it. An answer counts only for this value, by identity.
+   */
+  #latestSaveValidation: { value: unknown } | null = null;
   /**
    * The outer wrapper element that positions the dropdown relative to the edited cell.
    */
@@ -269,6 +273,7 @@ export class MultiSelectEditor extends BaseEditor {
     const hadFocus = this.#editorContainer!.contains(getDeepActiveElement(this.hot.rootDocument));
 
     this._opened = false;
+    this.#latestSaveValidation = null;
     cancelAnnouncement(this.#searchAnnouncement);
     this.#searchAnnouncement = null;
     this.#hideEditableElement();
@@ -755,8 +760,26 @@ export class MultiSelectEditor extends BaseEditor {
    */
   #saveCurrentSelection(): void {
     const value = this.#selectedItems.getItemsArray();
+    // Runs after every other `beforeValidate` listener, so it records the value the validator gets after any
+    // listener rewrote it. A validator can answer before `saveValue()` returns, so it is recorded here.
+    const onBeforeValidate = (cellValue: unknown, row: number, col: number | string, source?: string) => {
+      if (this._isEditedCellValidation(row, col, source)) {
+        this.#latestSaveValidation = { value: cellValue };
+      }
 
-    this.saveValue([[value]]);
+      return cellValue;
+    };
+
+    this.#latestSaveValidation = null;
+    this.hot.addHook('beforeValidate', onBeforeValidate, Number.MAX_SAFE_INTEGER);
+
+    try {
+      this.saveValue([[value]]);
+    } finally {
+      if (!this.hot.isDestroyed) {
+        this.hot.removeHook('beforeValidate', onBeforeValidate);
+      }
+    }
   }
 
   /**
@@ -808,9 +831,11 @@ export class MultiSelectEditor extends BaseEditor {
    * each one without a confirm, so the rejection path of `finishEditing()` never runs for it. Under
    * `allowInvalid: false` the cell keeps its stored value, and the picks stay as the user left them, so a
    * validator that needs more than one pick can still be satisfied: a rejected set marks the search input and is
-   * announced, an accepted one clears the mark. An answer for a different set of picks than the one the editor holds
-   * now is ignored, and so is any answer while a confirm waits for its own. That holds because this listener is
-   * added in `bindEvents()`, before the one a confirm adds, so it runs first and still sees the editor waiting.
+   * announced, an accepted one clears the mark. Only the answer to the editor's latest save counts: its value is
+   * the object the validator got (`#saveCurrentSelection()`), so a late answer to an earlier save, or to a save
+   * made before the editor closed, is ignored, and so is any answer while a confirm waits for its own. That holds
+   * because this listener is added in `bindEvents()`, before the one a confirm adds, so it runs first and still
+   * sees the editor waiting.
    */
   #onPostAfterValidate(isValid: boolean, value: unknown, row: number, col: number | string, source?: string): void {
     if (
@@ -818,8 +843,9 @@ export class MultiSelectEditor extends BaseEditor {
       !this.isOpened() ||
       this.isWaiting() ||
       this.cellProperties.allowInvalid !== false ||
-      !this._isEditedCellAnswer(row, col, source) ||
-      !isSameSelection(value, this.#selectedItems.getItemsArray())
+      !this._isEditedCellValidation(row, col, source) ||
+      this.#latestSaveValidation === null ||
+      value !== this.#latestSaveValidation.value
     ) {
       return;
     }

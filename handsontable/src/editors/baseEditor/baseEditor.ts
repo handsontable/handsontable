@@ -1278,17 +1278,17 @@ export class BaseEditor {
   }
 
   /**
-   * Tells whether a `postAfterValidate` answer is for a value this editor saved into the cell it edits: the
-   * edited cell (`#isEditedCell()`), validated with the editor's source, and not an answer to a validator call
-   * made before the last `loadData()`.
+   * Tells whether a validation hook (`beforeValidate` or `postAfterValidate`) is for a value this editor saved
+   * into the cell it edits: the edited cell (`#isEditedCell()`), validated with the editor's source, and not an
+   * answer to a validator call made before the last `loadData()`.
    *
    * @private
-   * @param {number} row The visual row the answer is for.
-   * @param {number|string} col The column property the answer is for, or the visual column for an accessor.
+   * @param {number} row The visual row the hook names.
+   * @param {number|string} col The column property the hook names, or the visual column for an accessor.
    * @param {string} [source] The validation source.
    * @returns {boolean}
    */
-  protected _isEditedCellAnswer(row: number, col: number | string, source?: string): boolean {
+  protected _isEditedCellValidation(row: number, col: number | string, source?: string): boolean {
     return source === EDIT_SOURCE && this.#isEditedCell(row, col) && !this.hot._isAnsweringStaleValidation();
   }
 

@@ -55,22 +55,3 @@ export function includesValue(array: unknown[], element: unknown): boolean {
 
   return array.includes(element);
 }
-
-/**
- * Tells whether a validated value is the set of picks the editor holds, in the same order. Each pick is compared
- * by its key: the cell type's `valueSetter` can turn a plain value into a `{ key, value }` entry, and the write
- * path can store a copy, so neither the form nor the identity of the validated value says which save it answers.
- *
- * @param {*} value The value the validator answered for.
- * @param {Array} selectedItems The picks the editor holds.
- * @returns {boolean}
- */
-export function isSameSelection(value: unknown, selectedItems: unknown[]): boolean {
-  if (!Array.isArray(value) || value.length !== selectedItems.length) {
-    return false;
-  }
-
-  const toKey = (item: unknown): unknown => (isKeyValueObject(item) ? (item as { key: unknown }).key : item);
-
-  return isObjectEqual(value.map(toKey), selectedItems.map(toKey));
-}
