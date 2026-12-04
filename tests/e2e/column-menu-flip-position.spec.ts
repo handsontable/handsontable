@@ -4,6 +4,7 @@ import {
   PopupPlacementPage,
   type Observation,
 } from '../fixtures/pages/PopupPlacementPage';
+import { DropdownMenuPositionPage } from '../fixtures/pages/DropdownMenuPositionPage';
 
 /**
  * Where the column menu opens when its header button has no room below it: above the button, with a gap of
@@ -90,5 +91,76 @@ test.describe('the column menu opens above its button without covering it', { ta
       expect(open.result.relation.block, `${label}: room below`).toBe('below');
       await fixture.close('column-menu');
     }
+  });
+});
+
+/**
+ * The boxes a flipped menu of a header spanning two rows is checked against, read in one evaluation: the
+ * menu, the header button, and the header cell that holds it.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @returns {Promise<object>} The boxes and the viewport's height.
+ */
+async function readRowspannedBoxes(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const toBox = (element: Element | null | undefined) => {
+      const { top, bottom, left, width, height } = element!.getBoundingClientRect();
+
+      return { top, bottom, left, width, height };
+    };
+    const button = document.querySelector('.ht_clone_top th[rowspan="2"] .changeType');
+
+    return {
+      menu: toBox(document.querySelector('.htDropdownMenu')),
+      button: toBox(button),
+      header: toBox(button?.closest('th')),
+      viewportHeight: document.documentElement.clientHeight,
+    };
+  });
+}
+
+test.describe('the column menu of a header spanning two rows opens above its button without covering it', {
+  tag: THEMES_TAG,
+}, () => {
+  test('opened by Shift+Alt+ArrowDown', async({ page, theme, bundle }) => {
+    const grid = new DropdownMenuPositionPage(page, theme, bundle);
+
+    await grid.goto();
+    await grid.buildGrid({
+      data: [['A1', 'B1'], ['A2', 'B2'], ['A3', 'B3']],
+      colHeaders: true,
+      rowHeaders: true,
+      dropdownMenu: true,
+      nestedHeaders: [
+        [{ label: 'A', rowspan: 2 }, 'B'],
+        ['B2'],
+      ],
+    });
+    await grid.openColumnMenuWithKeyboard(0, 0);
+
+    const { menu: openBelow, button: unplacedButton } = await readRowspannedBoxes(page);
+
+    await page.keyboard.press('Escape');
+    await grid.columnMenu().expectClosed();
+    await grid.selectCells(0, 0);
+    await page.evaluate((padding) => {
+      (document.querySelector('[data-testid="host-mount"]') as HTMLElement).style.paddingTop = `${padding}px`;
+    }, Math.ceil(openBelow.height + 60 - unplacedButton.top));
+
+    const placed = await readRowspannedBoxes(page);
+
+    await page.setViewportSize({ width: 1280, height: Math.ceil(placed.header.bottom + 80) });
+    await page.keyboard.press('Shift+Alt+ArrowDown');
+    await grid.columnMenu().expectOpen();
+
+    await expect(async() => {
+      const { menu, button, header, viewportHeight } = await readRowspannedBoxes(page);
+      const boxes = JSON.stringify({ menu, button, header, viewportHeight });
+
+      expect(viewportHeight - header.bottom, `no room below: ${boxes}`).toBeLessThan(menu.height);
+      expect(button.top - menu.bottom, `the gap above the button: ${boxes}`).toBeGreaterThanOrEqual(GAP.min);
+      expect(button.top - menu.bottom, `the gap above the button: ${boxes}`).toBeLessThanOrEqual(GAP.max);
+      expect(menu.top, `the menu starts inside the viewport: ${boxes}`).toBeGreaterThanOrEqual(0);
+    }).toPass();
   });
 });
