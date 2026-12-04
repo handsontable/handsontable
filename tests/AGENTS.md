@@ -727,6 +727,17 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   `hoverItem()`/`submenu()`, `itemState()`, `highlightedItem()` and `separatorCount()`;
   `FilterPanelPage(scope)` the condition selects, the operator, the value list and OK/Cancel;
   `ComboboxPage(scope)` the open editor list and its `input`.
+- `MenuPage` also reads what the menu exposes (`menuRole()`, `hasFocus()`, `itemAttributes()`,
+  `separatorStates()`) and where it draws (`listWidth()`, `itemsInWindow()`, `checkMarkBoxes()`). A
+  page object that must read the menu and the grid in one evaluation takes the menu's container from
+  `menuRootSelector(kind)`, never from a class name of its own.
+- The column menu specs (`e2e/dropdown-menu*.spec.ts`) build their grid through
+  `DropdownMenuGridPage`, the plain host of `UiHostPage`; `buildGridWith()` takes settings that hold
+  functions. A real click on a header's menu button can leave the pointer over the menu (when the
+  menu opens over the button), which moves the keyboard position to the item under it without
+  highlighting it, so the next ArrowDown starts from there. A test of the keys from an open menu
+  with nothing highlighted opens it with `openColumnMenuWithoutPointer()`
+  (`DropdownMenuKeyboardPage.ts`); `openColumnMenuWithKeyboard()` highlights the first item.
 - They read the DOM only, and they press no key: keys stay with `page.keyboard` in the spec.
 - They expose no element of today's DOM except the text inputs (`ComboboxPage.input`,
   `FilterPanelPage.conditionInput()`) and a menu `item()`. A spec asserts a state through the page
