@@ -16,8 +16,8 @@ How versions are chosen:
 
 ### Added
 
-- The `--dry-run` diff of a `package.json` shows the value of every dependency that installs from a URL or a repository as
-  `***`, because a secret can stand in the path of a URL. A secret in a message about a Handsontable package that is
+- The `--dry-run` diff of a `package.json` shows every string value that is a URL or a repository address (a dependency
+  spec, but also `homepage` or `repository.url`) as `***`, because a secret can stand in the path of a URL. A secret in a message about a Handsontable package that is
   installed from a URL is hidden only in its user information and in a query or fragment parameter.
 - Git runs with `--no-optional-locks`. `git status` no longer refreshes `.git/index` when the stat data of a file is
   stale, so the `post-index-change` hook of the repository does not run, and the tool writes nothing under `.git`.
@@ -212,7 +212,7 @@ How versions are chosen:
 ### Fixed
 
 - `19.0.0/loading-without-dialog` reports and does not rewrite when it is not sure: a `registerPlugin` that the file
-  imports from another module or declares itself is not counted as a registration, an optional call
+  imports from another module, declares, or takes as a parameter is reported and not edited, an optional call
   (`registerPlugin?.(Loading)`) keeps its `?.` and is reported, and a parameter or local named like the name the new
   `Dialog` import would get stops the edit also when `Dialog` is imported under another name from its own entry.
 - `19.0.0/col-widths-null` reports only grid option objects (`requires: "option-object"`). An object of another library

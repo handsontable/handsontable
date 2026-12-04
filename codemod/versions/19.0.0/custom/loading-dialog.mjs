@@ -58,6 +58,25 @@ function registersEverything(ctx) {
 }
 
 /**
+ * Whether the callee of a registration is the `registerPlugin` of Handsontable: the name is not declared in the file
+ * (the global), or it is the import of `registerPlugin` from a Handsontable module. A `registerPlugin` that the file
+ * imports from another module, declares, or takes as a parameter may do anything with the plugin, so the call is
+ * reported and not edited.
+ *
+ * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `js` part.
+ * @param {object} call NodePath of the call, whose callee is an identifier.
+ * @returns {boolean} `true` when the callee is Handsontable's or a global.
+ */
+function calleeIsHandsontable(ctx, call) {
+  const bound = lookup(call.get('callee'), call.node.callee.name);
+
+  return bound === null || getImportedBindings(ctx.j, ctx.root,
+    source => source === 'handsontable' || source.startsWith('handsontable/'))
+    .some(binding => binding.form === 'named' && binding.imported === 'registerPlugin'
+      && binding.specifier.node.local === bound.idNode);
+}
+
+/**
  * The one place a registration can be edited: a `registerPlugin(Loading)` call of one argument that is a whole
  * statement of a statement list, written with the plain `registerPlugin` name.
  *
@@ -72,7 +91,7 @@ function placeable(ctx, registration) {
   const origin = call.node.arguments.length === 1 ? loadingOrigin(ctx, call.node.arguments[0]) : null;
 
   if (!origin || call.node.callee.type !== 'Identifier' || call.node.type === 'OptionalCallExpression'
-    || call.node.optional || statement.node.type !== 'ExpressionStatement'
+    || call.node.optional || !calleeIsHandsontable(ctx, call) || statement.node.type !== 'ExpressionStatement'
     || statement.node.expression !== call.node || !LISTS.has(statement.parent?.node.type)
     || !Array.isArray(statement.parent.node.body) || statement.node.comments?.some(item => !item.leading)) {
     return null;

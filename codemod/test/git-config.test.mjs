@@ -94,7 +94,13 @@ describe('the configuration of the project runs no program', { skip: SKIP }, () 
       await writeFile(join(dir, tracked), text);
 
       assert.deepEqual(await dirtyPaths(dir), []);
-      assert.equal(existsSync(marker), false, 'post-index-change ran');
+      assert.equal(existsSync(marker), false, 'post-index-change ran for the dirty check');
+
+      // A real run, which also lists the files, checks the report target, and asks about ignored paths.
+      const result = await migrate(dir, ['--from', '17.1', '--to', '18.1', '--report', 'migration-report.md']);
+
+      assert.equal(result.status, 0, result.stderr + result.stdout);
+      assert.equal(existsSync(marker), false, 'post-index-change ran during a real run');
 
       // The control: git itself runs the hook for the same state, so the check above can fail.
       git(dir, ['status', '--porcelain']);

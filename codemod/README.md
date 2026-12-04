@@ -283,8 +283,8 @@ that runs over several lines, and not in a name. The tool hides a credential in 
 The user information after a scheme (`https://user:TOKEN@host`) is shown as `https://***@host`, and the value of a query
 or fragment parameter whose name holds `token`, `key`, `secret`, `pass`, `auth`, `sig`, or `pwd` is shown as `***`
 (`?npm_token=`, `?accesskey=`, `#api-key=`). That holds in the console, the report file, standard error, and the `--json`
-document. In the `--dry-run` diff of a `package.json`, the value of every dependency that installs from a URL or a
-repository is shown as `***`, because a secret in the path (`https://host/SECRET/x.tgz`) looks like any other path. A
+document. In the `--dry-run` diff of a `package.json`, every string value that is a URL or a repository address (a dependency
+spec, but also `homepage` or `repository.url`) is shown as `***`, because a secret in the path (`https://host/SECRET/x.tgz`) looks like any other path. A
 message about a Handsontable package that installs from such a URL names the spec as you wrote it, with the two rules
 above applied, so keep credentials out of the path. A diff line in which the tool hid something, or that holds one of the
 characters above, is for reading, not for `git apply`. A rewrite is checked. A manual step is not. After the run the tool says how many manual steps have a marker in the code

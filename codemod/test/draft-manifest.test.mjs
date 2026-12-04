@@ -569,7 +569,7 @@ describe('notAutomated', () => {
             assert.equal(new Set(titled).size, titled.length, 'a change without a section is listed twice');
             assert.equal(entries.every(item => Boolean(item.guide) !== Boolean(item.title)), true,
               'an entry names a guide section or a title, not both and not neither');
-            assert.ok(entries.every(item => item.reason.endsWith('.') && !/[–—]/.test(item.reason)));
+            assert.ok(entries.every(item => item.reason.endsWith('.') && !/[\u2013\u2014]/.test(item.reason)));
           });
 
           it('says, as a diagnostic, how far the guide file has moved from the snapshot', async(context) => {

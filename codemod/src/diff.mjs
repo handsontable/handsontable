@@ -7,10 +7,11 @@ import { isLocationSpec } from './lib/dependency-range.mjs';
 const JSON_PAIR = /("(?:[^"\\]|\\.)*"\s*:\s*)"((?:[^"\\]|\\.)*)"/g;
 
 /**
- * Hide the address of a host in the lines of a `package.json` diff. A dependency that installs from a URL or a
- * repository can hold a credential anywhere in it, in the path as well as in the query (`https://host/SECRET/x.tgz`),
+ * Hide the address of a host in the lines of a `package.json` diff. A dependency spec that is a URL or a repository
+ * address can hold a credential anywhere in it, in the path as well as in the query (`https://host/SECRET/x.tgz`),
  * and no pattern can tell that segment from a file name. A context line of the diff is a neighbor of the edit and has
- * nothing to do with it, so the value of every such pair is printed as `***`. The tool never edits one of them.
+ * nothing to do with it, so the value of every such pair is printed as `***`, a `homepage` or a `repository.url` too. The tool never edits one of
+ * them.
  *
  * @param {string} patch The unified diff.
  * @returns {string} The diff with every URL or repository value of a line shown as `***`.

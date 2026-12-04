@@ -213,7 +213,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
   A missing anchor fails for a `released` manifest. For a `draft` one it is a test diagnostic (a line in the test
   output), because the guide of a draft is still edited by other people and a renamed heading there must not fail this
   package's CI. `test/draft-manifest.test.mjs` pins both halves with a temporary manifest and guide, and also pins
-  that a draft stays out of a default run and of the default `--to` (temporary manifests, and the shipped 20.0.0), that every change of the 19.0.0 guide has a
+  that a draft stays out of a default run and of the default `--to` (temporary manifests, and the shipped 20.0.0), that every change of every released guide, and of the 20.0 draft, has a
   rule or a `notAutomated` entry and no entry names a section the guide lacks (a change is a numbered `h2` of a flat
   guide, or a numbered `h3` under an unnumbered `h2` group of a grouped one, never one under "Also new":
   `changeAnchorsOf()` in `test/helpers/guide-anchors.mjs`; read from the snapshot of the headings in
@@ -565,7 +565,7 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
 2. Generate the exports diff when the release changed the typings: run `tools/derive-type-map.mjs` on the two
    packed releases and save the result as `versions/<version>/exports-diff.generated.json`.
    `test/type-rules.test.mjs` loops over every diff file and fails until every removed export and every removed
-   `Handsontable` namespace member has a rule. A version without a diff file is skipped.
+   `Handsontable` namespace member has a rule. A draft with no rules and no diff file is skipped, and a released manifest without the file fails.
 3. Give each rule an id `<version>/<slug>`, a `guide` anchor that exists on the page (leave it out when the page
    has no section for the rule), and `safe` (a boolean, except on `detect` and `exportRemoved` rules). Pick the kind
    and its fields from "Rule fields by kind". A malformed rule fails when the manifests load.
@@ -675,7 +675,8 @@ Traps of this migration:
   imports `Loading` (the same declaration for `handsontable/plugins`, a declaration for `handsontable/plugins/dialog` for
   the own entry, `ns.Dialog` for a namespace of `handsontable/plugins`) and a `registerPlugin(Dialog)` statement before
   the `Loading` one, only when the call is a whole statement of a statement list, has one argument, has a plain
-  identifier callee, and has no comment after it, and the file does not call `registerAllPlugins()` or
+  identifier callee that is the import of `registerPlugin` from a Handsontable module or a global (a `registerPlugin` of
+  another module, a function, or a parameter is reported, `calleeIsHandsontable()`), and has no comment after it, and the file does not call `registerAllPlugins()` or
   `registerAllModules()` or import the full `handsontable` package (which registers both), and the name `Dialog` is free
   (or already imports the plugin: then only the call is added). In a Vue file the name is free only when no other block
   mentions `Dialog` and the template uses no `<Dialog>` or `<dialog>` element (`ctx.fileSource` holds the whole file).

@@ -409,7 +409,7 @@ registerPlugin(Loading);
     }
   });
 
-  it('does not count a registerPlugin that the file takes from another module or declares itself', async() => {
+  it('reports and does not edit a registerPlugin that the file takes from another module or declares itself', async() => {
     const own = [
       'import { registerPlugin } from \'my-registry\';\nregisterPlugin(Loading);',
       'function registerPlugin() {}\nregisterPlugin(Loading);',
@@ -420,8 +420,9 @@ registerPlugin(Loading);
       const source = `${BASE}import { Loading } from 'handsontable/plugins';\n${line}\n`;
       const results = await runs('a.js', source, [RULE]);
 
-      assert.equal(results[0].changed, false, line);
-      assert.equal(results[0].output.includes('Dialog'), false, line);
+      assert.equal(results[0].output.includes('registerPlugin(Dialog)'), false, line);
+      assert.equal(results[0].output.includes('{ Loading, Dialog }'), false, line);
+      assert.deepEqual(lines(results[0], RULE).map(item => item.split(':')[0]), ['manual'], line);
       assertStable(results, RULE);
     }
   });

@@ -1571,7 +1571,8 @@ function pluginAliases(env, name) {
 /**
  * Find the `registerPlugin()` calls of one plugin, by what the file imports, whatever the local name is: `registerPlugin(
  * Loading)`, `registerPlugin(LoadingPlugin)` after `import { Loading as LoadingPlugin }`, and `registerPlugin(plugins.Loading)`
- * after `import * as plugins`. The callee is any call named `registerPlugin`, or a local name of that import.
+ * after `import * as plugins`. The callee is any call named `registerPlugin`, or a local name of that import. Whether the
+ * callee is the real `registerPlugin` of Handsontable is not decided here: a rule that edits asks `placeable()`.
  *
  * @param {Env} env Part state.
  * @param {string} name The plugin export.
@@ -1580,39 +1581,18 @@ function pluginAliases(env, name) {
 function findPluginRegistrations(env, name) {
   const { j, root } = env;
   const aliases = pluginAliases(env, name);
-  const registrarBindings = getImportedBindings(j, root,
+  const registrars = new Set(['registerPlugin', ...getImportedBindings(j, root,
     source => source === 'handsontable' || source.startsWith('handsontable/'))
-    .filter(binding => binding.form === 'named' && binding.imported === 'registerPlugin');
-  const registrars = new Set(['registerPlugin', ...registrarBindings.map(binding => binding.local)]);
-  const registrarNodes = new Set(registrarBindings.map(binding => binding.specifier.node.local));
+    .filter(binding => binding.form === 'named' && binding.imported === 'registerPlugin')
+    .map(binding => binding.local)]);
   const matches = [];
   const seen = new Set();
-
-  /**
-   * Whether a call is a call of `registerPlugin()`. A bare name that the file declares (an import from another module,
-   * a function, a parameter) is it only when it is the import from Handsontable, and a name the file does not declare
-   * is the global `registerPlugin`.
-   *
-   * @param {object} path NodePath of the call.
-   * @returns {boolean} `true` for a registration call.
-   */
-  const isRegistrar = (path) => {
-    const callee = unwrapNode(path.node.callee);
-
-    if (callee.type !== 'Identifier') {
-      return registrars.has(calleeName(callee));
-    }
-
-    const bound = lookup(path.get('callee'), callee.name);
-
-    return bound ? registrarNodes.has(bound.idNode) : callee.name === 'registerPlugin';
-  };
 
   [j.CallExpression, j.OptionalCallExpression].filter(Boolean).forEach(type => env.find(type).forEach((path) => {
     const [argument] = path.node.arguments;
 
     // An optional call is a `CallExpression` of the first type and an `OptionalCallExpression` of the second.
-    if (!argument || seen.has(path.node) || !isRegistrar(path)) {
+    if (!argument || seen.has(path.node) || !registrars.has(calleeName(path.node.callee))) {
       return;
     }
 
