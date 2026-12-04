@@ -754,6 +754,35 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   `aria-setsize` and `aria-posinset`. A spec asserts what a reference resolves to, never the id it holds: today's ids
   encode the nested grid's coordinates. The input's attributes while the editor is closed come from
   `ListEditorGridPage.fieldAria()`, which reads the active editor's input through the API.
+- `ComboboxPage` also reads `matchHighlights()` (the fragments each drawn option marks as the typed phrase),
+  `optionElementTags()` (the tag names of the elements drawn in each option, so an `allowHtml` option reads
+  as its markup, and a stripped one as none, where `optionLabels()` reads the same text for both),
+  `isScrollable()` (the list holds more options than it shows) and `hoverOption()` (the pointer, no key).
+  A list with no option to show is hidden while its editor stays open, and its drawn rows are then stale:
+  assert `expectClosed()` for it, never an empty `optionLabels()`. Specs of the editor's behavior (what it
+  commits, its keys, what its `source` is asked) build on `AutocompleteEditorGridPage`, which adds the
+  grid's public-API reads and a recorder (`installRecorder()`, `recorded()`) for what a spec's own
+  `source`, validator and hooks receive; its `queriedText()` is the text the list was last queried with,
+  and a spec polls it to equal what it typed before it asserts what the list shows or does not show.
+  A quick-edit case starts with the character it needs, typed with a real key (`e` keeps nine of the twelve
+  colors).
+- `ComboboxPage.geometry()` reads where the open list stands (its box, the width of its first option,
+  whether its content is wider than its box) and `visibleOptions`, the labels of the options that lie whole
+  inside the list's own scroll box. Only that box is measured: an ancestor that clips the list (the grid's
+  root, a modal) is not, so the read cannot show that such an ancestor cuts an option.
+  A list the viewport cuts is still correct when what it shows is a prefix and `isScrollable()` is true.
+  Read inner-grid state (`htEditor.getSettings()`, `countRows()`) never.
+  `AutocompleteEditorListPage` (extends `AutocompleteEditorGridPage`) builds a grid over an array or a
+  function `source` with a recorder (`buildChoiceGrid()`), counts the editor's list refreshes
+  (`trackChoiceListUpdates()`) and its `beginEditing()` calls (`trackBeginEditing()`, which sees a duplicate
+  call that `afterBeginEditing` hides). A grid that hides its first row or column, or freezes rows, waits for
+  another cell through `UiHostPage.buildGrid(settings, { row, col })`. Specs that compare boxes
+  (`AutocompleteEditorPlacementPage`: the editor against its cell, the list against the cell and the
+  viewport) declare `THEMES_TAG`. That page asks the grid for the cell the selection highlights
+  (`getCell()` with `topmost`), never the editor, so a wrong choice of cell in the editor cannot agree with
+  itself. The editor's box starts on its cell edge or 1px before it, per row and column, and every theme
+  gives the same offsets. A list that has to be cut by the viewport sets the viewport from
+  `measureRowHeight()` (`page.setViewportSize()`), so no theme leaves room for it.
 - A menu root and the Filters panel are the visible container, so two grids in one scope work while only
   one menu is open. The Filters condition lists are read by their order in the scope: give each grid
   that uses Filters a scope of its own.
