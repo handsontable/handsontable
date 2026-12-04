@@ -2612,19 +2612,20 @@ describe('DomElement helper', () => {
       expect(getParentWindow(frame.contentWindow!)).toBe(window);
     });
 
-    it('should return an iframe that one document created and another one holds', () => {
-      const outer = document.createElement('iframe');
+    it('should return an iframe that another document created', () => {
+      const other = document.createElement('iframe');
 
-      document.body.appendChild(outer);
-      frames.push(outer);
+      document.body.appendChild(other);
+      frames.push(other);
 
-      const inner = document.createElement('iframe');
+      const inner = other.contentDocument!.createElement('iframe');
 
-      outer.contentDocument!.body.appendChild(inner);
+      document.body.appendChild(inner);
+      frames.push(inner);
 
-      expect(inner.ownerDocument).toBe(outer.contentDocument);
+      expect(inner instanceof HTMLIFrameElement).toBe(false);
       expect(getFrameElement(inner.contentWindow!)).toBe(inner);
-      expect(getParentWindow(inner.contentWindow!)).toBe(outer.contentWindow);
+      expect(getParentWindow(inner.contentWindow!)).toBe(window);
     });
   });
 });
