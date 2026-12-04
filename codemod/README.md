@@ -373,7 +373,7 @@ A draft migration is one that is not final yet. It is not in the table above, a 
 `--to` defaults to the newest released migration, or to the newest draft that has rules with `--include-draft`. To run it, or to list
 its rules, pass `--include-draft`. The rules and messages of a draft can change before its release.
 
-One migration is a draft: the next release (20.0), held under `20.0.0`. It has no rules yet, so a run never ends at it, even with `--include-draft`: that run stops at the newest migration with rules. Only `--to 20 --include-draft` selects it, changes and reports nothing, and `--list` says so.
+One migration is a draft: the next release (20.0), held under `20.0.0`. It has no rules yet, so a run never ends at it, even with `--include-draft`: that run stops at the newest migration with rules. Only `--to 20 --include-draft` selects it, changes and reports nothing, and `--list` says so. `--list` also counts the five sections of the 20.0 guide that have no rule yet ("Changes with no rule, to read in the guide: 5 in 20.0.0.").
 
 ```bash
 handsontable-codemod migrate --from 19.0 --to 20 --include-draft --dry-run

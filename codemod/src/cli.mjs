@@ -141,7 +141,7 @@ async function packageInfo() {
  * many there are per version. It comes before the counts, so the last line is always the counts.
  * @returns {string} Text that ends with a newline.
  */
-function renderList(rows, notAutomated = []) {
+export function renderList(rows, notAutomated = []) {
   const idWidth = Math.max(...rows.map(row => row.id.length), 2);
   const kindWidth = Math.max(...rows.map(row => row.kind.length), 4);
   const state = row => (row.implemented ? row.mode : 'not implemented');
@@ -154,7 +154,8 @@ function renderList(rows, notAutomated = []) {
     const perVersion = version => notAutomated.filter(item => item.version === version).length;
     const parts = versions.map(version => `${perVersion(version)} in ${version}`);
 
-    lines.push('', `Changes with no rule, to read in the guide: ${parts.join(', ')}.`);
+    // With no rule to list (a draft that only has its guide sections), the line is the first one.
+    lines.push(...(lines.length > 0 ? [''] : []), `Changes with no rule, to read in the guide: ${parts.join(', ')}.`);
   }
 
   if (lines.length > 0) {

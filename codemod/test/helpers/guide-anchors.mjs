@@ -197,3 +197,28 @@ export function changeAnchorsOf(headings) {
 
   return anchors;
 }
+
+/**
+ * The changes of a guide that nothing covers. A change is covered when its own anchor or the anchor of any heading
+ * below it (a "How to migrate" or a named step under a numbered change) is in `covered`: the 18.0 guide has one numbered
+ * change, "Replace removed plugin type exports", whose rules point at the headings below it.
+ *
+ * @param {Array<{level: number, markdown: string, id: string}>} headings The headings of a snapshot, in order.
+ * @param {Set<string>} covered The anchors that a rule or a `notAutomated` entry names.
+ * @returns {string[]} The anchors of the changes with no rule and no entry, in document order.
+ */
+export function uncoveredChanges(headings, covered) {
+  const changes = new Set(changeAnchorsOf(headings));
+
+  return headings.flatMap((heading, index) => {
+    if (!changes.has(heading.id)) {
+      return [];
+    }
+
+    const below = headings.slice(index + 1);
+    const end = below.findIndex(item => item.level <= heading.level);
+    const section = [heading, ...(end === -1 ? below : below.slice(0, end))];
+
+    return section.some(item => covered.has(item.id)) ? [] : [heading.id];
+  });
+}

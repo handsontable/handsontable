@@ -336,9 +336,10 @@ describe('type rules of 18.0.0', () => {
 describe('every migration covers what its exports diff removed', () => {
   for (const item of manifests) {
     const file = join(VERSIONS_DIR, item.version, 'exports-diff.generated.json');
-    const available = existsSync(file);
+    // Only a draft with no rules may have no diff. A released manifest that loses its file fails: the read below throws.
+    const skipped = item.status === 'draft' && item.rules.length === 0 && !existsSync(file);
 
-    it(`covers every removed export and namespace member of ${item.version}`, { skip: !available && 'no exports diff' },
+    it(`covers every removed export and namespace member of ${item.version}`, { skip: skipped && 'no exports diff' },
       async() => {
         const versionDiff = JSON.parse(await readFile(file, 'utf8'));
         const versionRules = item.rules.filter(rule => [...TYPE_KINDS, 'callUnwrap'].includes(rule.kind));

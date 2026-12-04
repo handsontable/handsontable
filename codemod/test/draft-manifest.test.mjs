@@ -4,11 +4,13 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { main } from '../src/cli.mjs';
+import { main, renderList } from '../src/cli.mjs';
 import { UsageError } from '../src/errors.mjs';
 import { buildPlan, loadManifest, loadManifests } from '../src/manifest.mjs';
 import { resolvePlan } from '../src/runner.mjs';
-import { anchorListOf, changeAnchorsOf, checkAnchors, missingAnchors } from './helpers/guide-anchors.mjs';
+import {
+  anchorListOf, changeAnchorsOf, checkAnchors, missingAnchors, uncoveredChanges,
+} from './helpers/guide-anchors.mjs';
 import { guidePath } from './helpers/guide-source.mjs';
 
 const GUIDE = '## 1. Keep this\n\n## Rename me later\n';
@@ -281,14 +283,16 @@ describe('a draft manifest with no guide yet', () => {
     });
   });
 
-  it('is what the shipped 20.0.0 manifest is: a draft from 19.0, with no guide and no rules', async() => {
+  it('is what the shipped 20.0.0 manifest is: a draft from 19.0 with its guide, no rules, and its sections', async() => {
     const manifest = (await loadManifests()).find(item => item.version === '20.0.0');
 
     assert.equal(manifest.status, 'draft');
     assert.equal(manifest.from, '19.0');
-    assert.equal(manifest.guide, null);
+    assert.equal(manifest.guide.url, 'https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0');
+    assert.match(manifest.guide.source, /migrating-from-19\.0-to-20\.0\.md$/);
     assert.deepEqual(manifest.rules, []);
-    assert.deepEqual(manifest.notAutomated, []);
+    // Every change of the guide is listed until a rule covers it (the map test below checks it against the snapshot).
+    assert.equal(manifest.notAutomated.length, 5);
   });
 
   it('stays out of a default run, and a draft with no rules is never the end of a run', async() => {
@@ -315,7 +319,8 @@ describe('a draft manifest with no guide yet', () => {
     const listed = await cli(['migrate', '--list', '--from', '19.0', '--to', '20', '--include-draft']);
 
     assert.equal(listed.code, 0);
-    assert.equal(listed.out, '0 rules: 0 rewrite, 0 report.\n');
+    assert.equal(listed.out,
+      'Changes with no rule, to read in the guide: 5 in 20.0.0.\n\n0 rules: 0 rewrite, 0 report.\n');
     assert.match(listed.err, /The draft migration 20\.0\.0 has no rules yet, so it changes and reports nothing\./);
   });
 
@@ -483,81 +488,108 @@ describe('notAutomated', () => {
     const none = await cli(['migrate', '--list', '--from', '18.0', '--to', '18.1']);
     const old = await cli(['migrate', '--list', '--from', '17', '--to', '18.1']);
 
-    // A range whose manifests list nothing prints no line. The 18.0 manifest lists one change with no pattern.
-    assert.doesNotMatch(none.out, /Changes with no rule/);
-    assert.match(old.out, /^Changes with no rule, to read in the guide: 1 in 18\.0\.0\.$/m);
+    // Every released manifest lists the changes of its guide that no rule covers: 18.0 one, 18.1 two.
+    assert.match(none.out, /^Changes with no rule, to read in the guide: 2 in 18\.1\.0\.$/m);
+    assert.match(old.out, /^Changes with no rule, to read in the guide: 1 in 18\.0\.0, 2 in 18\.1\.0\.$/m);
+
+    // A range whose manifests list nothing prints no line, and the last line is still the counts.
+    const rows = [{ id: '19.0.0/a', kind: 'detect', mode: 'report', implemented: true }];
+
+    assert.equal(renderList(rows, []), '19.0.0/a  detect  report\n\n1 rules: 0 rewrite, 1 report.\n');
   });
 
-  describe('the map of the 19.0.0 guide: every change has a rule or a notAutomated entry, and nothing is listed twice',
+  describe('the map of each guide: every change has a rule or a notAutomated entry, and nothing is listed twice',
     () => {
-      // The headings of the guide as the docs build gave them (see guide-anchors.test.mjs). The live guide is edited by
+      // The headings of each guide as the docs build gave them (see guide-anchors.test.mjs). The live guide is edited by
       // other people, and a new change there must not fail this package's CI, so the checks below read the snapshot,
       // which only changes when someone refreshes it. A refresh that adds a change then needs a rule or an entry.
-      // The guide is grouped: unnumbered `##` groups hold the numbered `###` changes (`changeAnchorsOf()`).
-      const SNAPSHOT = new URL('./helpers/site-anchors/migration-from-18.1-to-19.0.json', import.meta.url);
+      // A flat guide (17.1 to 18.0, 18.0 to 18.1) has a numbered `##` heading per change. A grouped one (18.1 to 19.0) has
+      // unnumbered `##` groups that hold the numbered `###` changes (`changeAnchorsOf()`).
+      const GUIDES = {
+        '18.0.0': { snapshot: 'migration-from-17.1-to-18.0.json', changes: 10 },
+        '18.1.0': { snapshot: 'migration-from-18.0-to-18.1.json', changes: 7 },
+        '19.0.0': { snapshot: 'migration-from-18.1-to-19.0.json', changes: 62 },
+        // The draft of 20.0 is held to the same map: the guide page exists, and no rule covers a section yet.
+        '20.0.0': { snapshot: 'migration-from-19.0-to-20.0.json', changes: 5 },
+      };
 
       /**
-       * The 19.0.0 manifest and the ids of the headings in the snapshot of its guide.
+       * A released manifest and the ids of the headings in the snapshot of its guide.
        *
-       * @returns {Promise<{manifest: object, changes: string[], headings: string[], covered: Set<string>}>} The data.
+       * @param {string} version The manifest version.
+       * @returns {Promise<{manifest: object, snapshot: object, headings: string[], covered: Set<string>}>} The data.
        */
-      async function mapOf() {
-        const manifest = (await loadManifests()).find(item => item.version === '19.0.0');
-        const snapshot = JSON.parse(await readFile(SNAPSHOT, 'utf8'));
-        const changes = changeAnchorsOf(snapshot.headings);
+      async function mapOf(version) {
+        const manifest = (await loadManifests()).find(item => item.version === version);
+        const snapshot = JSON.parse(await readFile(new URL(`./helpers/site-anchors/${GUIDES[version].snapshot}`,
+          import.meta.url), 'utf8'));
         const headings = snapshot.headings.map(heading => heading.id);
         const covered = new Set([
           ...manifest.rules.map(rule => rule.guide),
-          ...manifest.notAutomated.map(item => item.guide),
+          ...(manifest.notAutomated ?? []).map(item => item.guide),
         ].filter(Boolean));
 
-        return { manifest, changes, headings, covered };
+        return { manifest, snapshot, headings, covered };
       }
 
-      it('has a rule or a notAutomated entry for every change of the guide', async() => {
-        const { changes, covered } = await mapOf();
+      it('covers every manifest that has a guide', async() => {
+        const withGuide = (await loadManifests()).filter(item => item.guide).map(item => item.version);
 
-        assert.equal(changes.length >= 50, true, 'the snapshot holds the changes of the guide');
-        assert.equal(new Set(changes).size, changes.length, 'two changes share an anchor');
-        assert.deepEqual(changes.filter(anchor => !covered.has(anchor)), [],
-          'changes with neither a rule nor a notAutomated entry (the map of what the tool leaves to the user)');
+        assert.deepEqual(Object.keys(GUIDES).sort(), withGuide.sort(),
+          'a manifest with a guide needs an entry here, so the map is checked for it');
       });
 
-      it('names no section that the guide does not have, in a rule or in an entry', async() => {
-        const { headings, covered } = await mapOf();
+      for (const version of Object.keys(GUIDES)) {
+        describe(`${version}`, () => {
+          it('has a rule or a notAutomated entry for every change of the guide', async() => {
+            const { snapshot, covered } = await mapOf(version);
+            const changes = changeAnchorsOf(snapshot.headings);
 
-        assert.deepEqual([...covered].filter(anchor => !headings.includes(anchor)), []);
-      });
+            assert.equal(changes.length >= GUIDES[version].changes, true, 'the snapshot holds the guide changes');
+            assert.equal(new Set(changes).size, changes.length, 'two changes share an anchor');
+            assert.deepEqual(uncoveredChanges(snapshot.headings, covered), [],
+              'changes with neither a rule nor a notAutomated entry (the map of what the tool leaves to the user)');
+          });
 
-      it('lists no section twice, and none that a rule covers', async() => {
-        const { manifest } = await mapOf();
-        const withRule = new Set(manifest.rules.map(rule => rule.guide).filter(Boolean));
-        const listed = manifest.notAutomated.map(item => item.guide).filter(Boolean);
-        const titled = manifest.notAutomated.filter(item => !item.guide).map(item => item.title);
+          it('names no section that the guide does not have, in a rule or in an entry', async() => {
+            const { headings, covered } = await mapOf(version);
 
-        assert.deepEqual(listed.filter(anchor => withRule.has(anchor)), []);
-        assert.equal(new Set(listed).size, listed.length, 'a section is listed twice');
-        assert.equal(new Set(titled).size, titled.length, 'a change without a section is listed twice');
-        assert.equal(manifest.notAutomated.every(item => Boolean(item.guide) !== Boolean(item.title)), true,
-          'an entry names a guide section or a title, not both and not neither');
-        assert.ok(manifest.notAutomated.every(item => item.reason.endsWith('.') && !/[–—]/.test(item.reason)));
-      });
+            assert.deepEqual([...covered].filter(anchor => !headings.includes(anchor)), []);
+          });
 
-      it('says, as a diagnostic, how far the guide file has moved from the snapshot', async(context) => {
-        const { manifest, headings, covered } = await mapOf();
+          it('lists no section twice, and none that a rule covers', async() => {
+            const { manifest } = await mapOf(version);
+            const entries = manifest.notAutomated ?? [];
+            const withRule = new Set(manifest.rules.map(rule => rule.guide).filter(Boolean));
+            const listed = entries.map(item => item.guide).filter(Boolean);
+            const titled = entries.filter(item => !item.guide).map(item => item.title);
 
-        context.diagnostic(`${manifest.notAutomated.length} entries, ${covered.size} sections with a rule or an entry`);
+            assert.deepEqual(listed.filter(anchor => withRule.has(anchor)), []);
+            assert.equal(new Set(listed).size, listed.length, 'a section is listed twice');
+            assert.equal(new Set(titled).size, titled.length, 'a change without a section is listed twice');
+            assert.equal(entries.every(item => Boolean(item.guide) !== Boolean(item.title)), true,
+              'an entry names a guide section or a title, not both and not neither');
+            assert.ok(entries.every(item => item.reason.endsWith('.') && !/[–—]/.test(item.reason)));
+          });
 
-        if (!existsSync(guidePath(manifest))) {
-          return;
-        }
+          it('says, as a diagnostic, how far the guide file has moved from the snapshot', async(context) => {
+            const { manifest, headings, covered } = await mapOf(version);
 
-        const live = anchorListOf(await readFile(guidePath(manifest), 'utf8'));
-        const added = live.filter(anchor => !headings.includes(anchor) && !covered.has(anchor));
+            context.diagnostic(`${(manifest.notAutomated ?? []).length} entries, ${covered.size} sections with a rule `
+              + 'or an entry');
 
-        // Not an assertion: another team edits the guide. Refresh the snapshot and cover what is new.
-        context.diagnostic(`${added.length} headings of the guide file are not in the snapshot and have no rule or `
-          + `entry${added.length > 0 ? `: ${added.join(', ')}` : ''}`);
-      });
+            if (!existsSync(guidePath(manifest))) {
+              return;
+            }
+
+            const live = anchorListOf(await readFile(guidePath(manifest), 'utf8'));
+            const added = live.filter(anchor => !headings.includes(anchor) && !covered.has(anchor));
+
+            // Not an assertion: another team edits the guide. Refresh the snapshot and cover what is new.
+            context.diagnostic(`${added.length} headings of the guide file are not in the snapshot and have no rule or `
+              + `entry${added.length > 0 ? `: ${added.join(', ')}` : ''}`);
+          });
+        });
+      }
     });
 });

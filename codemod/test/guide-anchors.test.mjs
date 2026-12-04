@@ -12,7 +12,7 @@ const fixtures = await Promise.all((await readdir(DIR)).filter(name => name.ends
 
 describe('slugOf() gives the ids the built docs site gave', () => {
   it('has a fixture for every migration guide of the package', async() => {
-    // A draft with no guide (the migration after 19.0 has no page yet) has no page to snapshot.
+    // A draft with no guide (a draft whose page does not exist yet) has no page to snapshot. The draft of 20.0 has one.
     const pages = (await loadManifests()).filter(manifest => manifest.guide)
       .map(manifest => manifest.guide.source.split('/').pop().replace('.md', '').replace('migrating-', 'migration-'));
 

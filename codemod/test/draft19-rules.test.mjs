@@ -457,7 +457,7 @@ registerPlugin(Loading);
       + 'function a(plugins) {\n  registerPlugin(plugins.Loading);\n}\n';
 
     assert.deepEqual(lines((await runs('a.js', ok, [RULE]))[0], RULE), ['changed:4']);
-    assert.match(lines((await runs('a.js', namespaced, [RULE]))[0], RULE)[0] ?? '', /^(?!changed)/);
+    assert.deepEqual(lines((await runs('a.js', namespaced, [RULE]))[0], RULE), ['manual:5']);
   });
 
   it('is silent when the file registers Dialog, under any local name', async() => {

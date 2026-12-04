@@ -8,5 +8,15 @@
   },
   "inlineScriptChecks": ["the license key", "loading title and description markup", "sanitizer source values"],
   "include": ["rules/dependencies.json", "rules/detect.json"],
-  "rules": []
+  "rules": [],
+  "notAutomated": [
+    {
+      "guide": "expect-expired-key-notices-to-reappear",
+      "reason": "It only makes an expired key show a notice again, and no pattern in your code tells whether a key has expired."
+    },
+    {
+      "guide": "check-custom-layout-code-if-the-grid-renders-a-wrong-scrollbar",
+      "reason": "It depends on whether a custom plugin, renderer, or style changes a cell's size after Handsontable measured it, and no pattern in your code shows that."
+    }
+  ]
 }

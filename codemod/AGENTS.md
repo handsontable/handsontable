@@ -24,7 +24,9 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
   gate. `codemod/test/workflow-gates.test.mjs` and `.github/scripts/__tests__/codemod-workflow.test.mjs` pin it. Only
   the second runs in every pull request (the root `test:tooling`), so it holds the gates of `lint.yml` (the gated
   `Codemod tests` step and its prefix, the `codemod` job, its `if`, its three legs, `fail-fast`, the install filter),
-  the `run-codemod` input, and the `test-codemod` filter; a pull request that edits only a workflow is checked by it.
+  the `run-codemod` input, and the `test-codemod` filter, and for `develop.yml` the legs (the legs of `lint.yml` plus the
+  Linux leg of `.nvmrc`), the frozen-lockfile install, and the advisory flag; a pull request that edits only a workflow is
+  checked by it, which is why the workflow files are not in the filter. `.ai/CI.md` states the whole wiring.
   The filter also names the core sources that a codemod test reads (`hooks/constants.ts`, `metaSchema.ts`,
   `numericRenderer/utils.ts`, `exportFile.ts`) and the root `LICENSE.txt`: add a path there when a test reads a new one.
 - `test/option-object-gate.test.mjs` pins `requires: "option-object"`: for every `detect` rule that sets it (a table
@@ -768,13 +770,19 @@ Traps of this migration:
 ### The next version (20.0.0 draft)
 
 `versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`) with
-no rules and no `guide`: the next release from `develop` is 20.0, and its migration guide page does not exist. Add the
-rule files and the `include` list to `manifest.json` like any version, with `guide`-less rules (`inGuide: false` is not
-needed: a manifest with no guide gives every rule no link). The id prefix of every rule is `20.0.0/` (`validateRule()`
-requires the prefix to equal the version). If the version of the release changes, rename the directory, the `version`,
-and the id prefix of every rule; the `from` line stays `19.0`. When the guide page exists, add `guide: { url, source }`
-to the manifest and the `guide` anchors to the rules, and refresh the snapshot in `test/helpers/site-anchors/`
-(`guide-anchors.test.mjs` then needs one for it). To flip it, follow step 6 of "How to add a version". A run that
+no rules: the next release from `develop` is 20.0. Its migration guide page exists
+(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`), so the manifest has its `guide` and one
+`notAutomated` entry for each section of it (five today, each with the reason the tool has no rule for it yet). The
+guide is still edited by other people. The snapshot `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made
+from the Markdown with `slugOf()` (the page is not published, so there is no rendered page to read the ids from): refresh
+it from the rendered page once the guide is published, and cover each new section with a rule or an entry
+(`draft-manifest.test.mjs` holds the map of every guide, this draft included, to its snapshot). Add the rule files and
+the `include` list to `manifest.json` like any version, with a `guide` anchor on each rule (or `inGuide: false` for a
+change the guide does not describe), and drop the `notAutomated` entry of a section when a rule covers it. The id prefix
+of every rule is `20.0.0/` (`validateRule()` requires the prefix to equal the version). If the version of the release
+changes, rename the directory, the `version`, and the id prefix of every rule; the `from` line stays `19.0`. To flip it,
+follow step 6 of "How to add a version". `--list --from 19.0 --to 20 --include-draft` prints the line "Changes with no
+rule, to read in the guide: 5 in 20.0.0." and `0 rules: 0 rewrite, 0 report.`. A run that
 includes it with no `--to` does not select it: `defaultTo()` skips a manifest with no rules, so the run ends at the newest
 migration that has rules (19.0.0), and from 19.0 it is "Nothing to migrate" that lists 20.0.0 as `(draft, no rules
 yet)`. `--to 20 --include-draft` selects it and says "has no rules yet" on standard error. The run ends at the newest

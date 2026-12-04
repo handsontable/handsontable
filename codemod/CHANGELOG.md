@@ -86,7 +86,8 @@ How versions are chosen:
   valid. A released manifest still needs `guide`, and a rule or a `notAutomated` item of a manifest with no `guide`
   cannot name a guide anchor (the loader says so). `--list` and a run say "has no rules yet" for a selected migration
   with no rule.
-- `versions/20.0.0/`, a draft migration from 19.0 with no rules and no guide. It is the place for the rules of changes
+- `versions/20.0.0/`, a draft migration from 19.0 with no rules. It holds the guide of 20.0 and one `notAutomated` entry for each of its
+  sections. It is the place for the rules of changes
   that ship in the next release (20.0). A manifest with no rules is never the end of a run: a default run ignores it,
   `--include-draft` stops at the newest migration with rules, and only an explicit `--to 20 --include-draft` selects
   it, when it changes and reports nothing.
@@ -107,7 +108,7 @@ How versions are chosen:
 - A rule can name the rules of earlier migrations that report the same spot (`twins`). In a run that holds both, the
   earliest reports the spot once and leaves the one marker, and a later migration leaves no second marker on code the
   earlier one marked. The 19.0 `resize-state-methods`, `helper-sanitize`, and `export-column-headers` use it.
-- The 18.1 to 19.0 migration (`versions/19.0.0/`, 44 rules: 6 rewrite and 38 report). It follows the released
+- The 18.1 to 19.0 migration (`versions/19.0.0/`, 44 rules: 8 rewrite and 36 report). It follows the released
   Handsontable 19.0.0 and its migration guide, and a default run reaches it with no flag.
 - A `notAutomated` list in a manifest for the changes that have no rule. `--list` prints how many there are.
 - Detect rules read the quoted values of a part (`regex` with `in: "strings"`), code without comments (`regex` with
@@ -209,6 +210,31 @@ How versions are chosen:
   the options in it are reported and not rewritten. A grid cast or declared as a type of the project is not an instance.
 
 ### Fixed
+
+- `19.0.0/loading-without-dialog` reports and does not rewrite when it is not sure: a `registerPlugin` that the file
+  imports from another module or declares itself is not counted as a registration, an optional call
+  (`registerPlugin?.(Loading)`) keeps its `?.` and is reported, and a parameter or local named like the name the new
+  `Dialog` import would get stops the edit also when `Dialog` is imported under another name from its own entry.
+- `19.0.0/col-widths-null` reports only grid option objects (`requires: "option-object"`). An object of another library
+  in a file that has a grid (`new Table(el, { colWidths: null })`, `jspreadsheet(...)`, `<Table colWidths={null} />`)
+  and a plain object of the project get no entry and no marker.
+- The license message of `19.0.0/non-commercial-license-key` uses the offer of the released guide (a trial key, a free
+  license for a non-commercial project, a commercial license), and no longer says "sponsored license".
+- A `//@ts-ignore` or `//@flow` comment is no longer printed as `//***@ts-ignore` in the context of a `--dry-run` diff,
+  so the printed diff of such a file passes `git apply --check`. The user information of a URL is read after a scheme only.
+- The value of a query or fragment parameter is hidden when its name holds `token`, `key`, `secret`, `pass`, `auth`,
+  `sig`, or `pwd` (`?npm_token=`, `?accesskey=`), where it was hidden for a few whole names only.
+- `--report ''` and `--report=` are usage errors with exit code 2, as `--from ''` is. A `--report` file that cannot be
+  written sets the `error` of the `--json` document (it was `null` with exit code 1). The `--report` file is written
+  through a temporary file and a rename, like every migrated file.
+- A file that could not be read, parsed, or transformed prints `Warning: file: message` on standard error, and the
+  summary line says "could not be read, parsed, or transformed" (it said "read" for a parse error), as it does for a file
+  that could not be written.
+- The `entries` and `changes` of the `--json` document are ordered by code unit, so the document does not change with the
+  locale of the machine (`localeCompare()` put `ö` before `z` under `en_US` and after it under `sv_SE`).
+- The 18.0 to 18.1 migration lists its two guide sections that no rule covers (`notAutomated`), and a test holds every
+  released guide, and the 20.0 draft, to a rule or an entry for each of its changes.
+- A released manifest without its exports diff fails `type-rules.test.mjs` and no longer skips it.
 
 - Every character of the Unicode categories Cc, Cf, Zl, and Zp is spelled as an escape in a file name, a path you typed,
   and a source line, in every output (the console, the report file, the diff, the error text, and every string of the
