@@ -99,7 +99,9 @@ export interface MultiSelectListRowsRead {
    */
   visibleRows: number | null | undefined;
   /**
-   * The height of the entries the list shows when nothing caps it (`visibleRows` entries, or all).
+   * The height of the list's content when nothing caps it (`visibleRows` entries, or all), with the
+   * search field and the no-results text (`DropdownController#getHeight(true)`). The fit test compares
+   * it, with the chrome, against the room.
    */
   naturalHeight: number;
 }
@@ -107,9 +109,9 @@ export interface MultiSelectListRowsRead {
 /**
  * Counts the entries the multi-select list shows. A list that does not fit the room of its side
  * shows whole entries only, one fewer than fit: the row of slack absorbs the container's padding and
- * borders up to one entry, and padding and borders beyond that come off the room. It never shows
- * fewer than one entry, nor more than `visibleRows` when that is set. A list that fits shows every
- * entry, or `visibleRows` of them.
+ * borders up to one entry, and padding and borders beyond that come off the room. A trimmed list shows
+ * at least one entry, and no more than a non-zero `visibleRows`. A list that fits shows every entry,
+ * or `visibleRows` of them when that is set, whatever its value (0 included).
  *
  * @param {MultiSelectListRowsRead} read What the cap reads.
  * @returns {number}

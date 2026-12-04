@@ -21,8 +21,8 @@ export interface CommentEditorPlacementInput {
    */
   anchorRowOffset: number;
   /**
-   * Whether the anchor spans more than one column. The editor then moves 1px toward the inline
-   * start, onto the merged block's last border.
+   * Whether the anchor spans more than one column. The editor then moves 1px to the left, which in
+   * an LTR grid puts it onto the merged block's last border. An RTL grid keeps the same 1px.
    */
   spansColumns: boolean;
   /**

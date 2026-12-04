@@ -41,6 +41,14 @@ describe('computeCommentEditorPosition', () => {
       expect(computeCommentEditorPosition(narrow).x).toBe(350);
       expect(computeCommentEditorPosition({ ...narrow, scrollbars: { vertical: 15, horizontal: 0 } }).x).toBe(9);
     });
+
+    it('does not flip an editor that ends exactly at the edge', () => {
+      // 200 + 100 + 240 = 540
+      expect(computeCommentEditorPosition({ ...input, viewport: { innerWidth: 540, innerHeight: 800 } }).x)
+        .toBe(350);
+      expect(computeCommentEditorPosition({ ...input, viewport: { innerWidth: 539, innerHeight: 800 } }).x)
+        .toBe(9);
+    });
   });
 
   describe('in an RTL grid', () => {
@@ -55,6 +63,12 @@ describe('computeCommentEditorPosition', () => {
     it('flips to the right of the anchor, 1px past it, only when it would start before the window\'s scroll offset', () => {
       // 200 + 50 + 100 - 340 = 10, which is before 50.
       expect(computeCommentEditorPosition(rtl).x).toBe(351);
+    });
+
+    it('does not flip an editor that starts exactly at the window\'s scroll offset', () => {
+      // 240 + 50 + 100 - 340 = 50; one pixel to the left flips: 239 + 50 + 100 + 1.
+      expect(computeCommentEditorPosition({ ...rtl, cell: { ...input.cell, left: 240 } }).x).toBe(50);
+      expect(computeCommentEditorPosition({ ...rtl, cell: { ...input.cell, left: 239 } }).x).toBe(390);
     });
 
     it('reads no viewport width', () => {
@@ -75,6 +89,13 @@ describe('computeCommentEditorPosition', () => {
       // 720 + 90 > 800: 720 + 70 - (90 - 30 + 1)
       expect(computeCommentEditorPosition({ ...input, cell: { ...input.cell, top: 720 } }))
         .toEqual({ x: 350, y: 729, flipsUp: true });
+    });
+
+    it('does not flip an editor that ends exactly at the viewport\'s bottom', () => {
+      // 710 + 90 = 800
+      expect(computeCommentEditorPosition({ ...input, cell: { ...input.cell, top: 710 } }))
+        .toEqual({ x: 350, y: 780, flipsUp: false });
+      expect(computeCommentEditorPosition({ ...input, cell: { ...input.cell, top: 711 } }).flipsUp).toBe(true);
     });
 
     it('counts the horizontal scrollbar', () => {

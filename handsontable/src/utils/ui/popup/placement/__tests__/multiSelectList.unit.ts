@@ -40,8 +40,8 @@ describe('countMultiSelectListRows', () => {
   });
 
   it('takes chrome beyond one entry of slack, and the search field, off the room', () => {
-    // floor((200 - 20) / 30) - 1
-    expect(countMultiSelectListRows({ ...read, chromeHeight: 50 })).toBe(5);
+    // floor((200 - 30) / 30) - 1; without the chrome beyond one entry it would be 5.
+    expect(countMultiSelectListRows({ ...read, chromeHeight: 60 })).toBe(4);
     // floor((200 - 40) / 30) - 1
     expect(countMultiSelectListRows({ ...read, searchHeight: 40 })).toBe(4);
   });
