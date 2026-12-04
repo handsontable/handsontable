@@ -47,8 +47,8 @@ This is the list for a security review. Each line holds in the code of this pack
   repository you trust: see "Limitations". Without git, and with no `.git` entry at or above the directory, it reads the
   files by walking the directory and warns before it writes. With a `.git` entry and no git, it refuses to write unless you
   pass `--allow-dirty`.
-- It writes only the files it migrates, which are under the paths you pass, and the `--report` file you name. Each write
-  goes through a temporary file next to the target and a rename. `--dry-run` changes no project file and prints the diff;
+- It writes only the files it migrates, which are under the paths you pass, and the `--report` file you name, which can
+  be outside the project. Each write, the report included, goes through a temporary file next to the target and a rename. `--dry-run` changes no project file and prints the diff;
   it still writes the `--report` file when you ask for one. Without `--allow-dirty`, it refuses to write into a git tree
   that has uncommitted changes.
 - It reads the files under the paths you pass, and, to find versions and dependencies, the `package.json` files above
@@ -181,7 +181,7 @@ at the top of the report.
 | `--to <version>` | Version to migrate to. A partial version means the highest known release of that line. Defaults to the newest released migration, or to the newest draft that has rules with `--include-draft`. |
 | `--dry-run` | Print a unified diff and write no project files. The git check does not apply. A file named by `--report` is still written, because you asked for it. |
 | `--allow-dirty` | Run even when the git tree has uncommitted changes. |
-| `--report <file>` | Also write the full report to `<file>` as a Markdown checklist. The git check ignores an untracked file at this path and no other. File names, source lines, and the tags the tool names (`<style lang="less">`) are written as code, so they render as text. |
+| `--report <file>` | Also write the full report to `<file>` as a Markdown checklist. The path can be inside or outside the project, and an empty value is a usage error. The git check ignores an untracked file at this path and no other. File names, source lines, and the tags the tool names (`<style lang="less">`) are written as code, so they render as text. |
 | `--only <ruleId>` | Run only this rule. Repeat the flag for several rules. A trailing `*` matches a prefix, for example `--only "18.0.0/type-*"`. |
 | `--list` | List the rules in the version range and exit. `rewrite` rules edit code, `report` rules only report. |
 | `--json` | Print one JSON document on standard output and nothing else: no diff, no summary, no `Next:` lines. It works with a run, `--dry-run`, `--list`, and `--report`, and for a usage error or a refusal. The exit codes do not change. See "JSON output". |
@@ -203,7 +203,7 @@ A migration for version `v` runs when `from < v <= to`. `--from 17` means any 17
 |---|---|
 | 0 | Done. A run that finds no file to read is also 0, with "No files to migrate." and the reason. |
 | 1 | A file could not be read, parsed, transformed, or written, or the report file could not be written. The other files are still migrated. |
-| 2 | Usage error or refusal: unknown flag or command, dirty git tree, no version to start from, nothing to migrate, unknown rule id, a `--report` path that cannot be written. |
+| 2 | Usage error or refusal: unknown flag or command, an empty flag value, dirty git tree, no version to start from, nothing to migrate, unknown rule id, a `--report` path that cannot be written. |
 | 3 | Only with `--fail-on-manual`: the run finished, no file failed, and at least one manual step is left. |
 | 130 | Stopped with Ctrl-C (SIGINT). See "Stopping a run". |
 

@@ -237,10 +237,36 @@ describe('--json on a run', () => {
       async(dir) => {
         const failed = documentOf((await migrate(dir, [...RANGE, '--json', '--dry-run'])).stdout);
 
-        assert.match(failed.error, /^1 file could not be read\./);
+        assert.match(failed.error, /^1 file could not be read, parsed, or transformed\./);
       });
     await inPlainProject(PROJECT, async(dir) => {
       assert.equal(documentOf((await migrate(dir, [...RANGE, '--json', '--dry-run'])).stdout).error, null);
+    });
+  });
+
+  it('orders the entries and the diffs by code unit, whatever the locale of the machine is', () => {
+    const names = ['z.js', 'ö.js', 'a.js', 'B.js'];
+    const files = { 'package.json': PACKAGE };
+
+    for (const name of names) {
+      files[`src/${name}`] = GRID;
+    }
+
+    return inPlainProject(files, async(dir) => {
+      const args = [...RANGE, '--dry-run', '--json'];
+      const documents = ['en_US.UTF-8', 'sv_SE.UTF-8', 'C'].map(locale => documentOf(
+        migrateBin(dir, args, { LC_ALL: locale, LANG: locale, LANGUAGE: '' }).stdout));
+      const sorted = [...names].map(name => `src/${name}`).sort();
+      const filesOf = list => [...new Set(list)];
+
+      for (const document of documents) {
+        assert.deepEqual(filesOf(document.entries.map(entry => entry.file).filter(file => file.startsWith('src/'))),
+          sorted);
+        assert.deepEqual(document.changes.map(change => change.file).filter(file => file.startsWith('src/')), sorted);
+        assert.deepEqual(document.changedFiles.filter(file => file.startsWith('src/')), sorted);
+      }
+
+      assert.deepEqual(documents[1], documents[0]);
     });
   });
 

@@ -74,3 +74,43 @@ export async function writeFileSafely(path, expected, output, { beforeRename } =
     throw error;
   }
 }
+
+/**
+ * Write the `--report` file the way a migrated file is written: a temporary file in the same directory, then one
+ * `rename`, so a full disk or a kill mid-write leaves the report of the previous run whole. A file that exists is
+ * replaced through `writeFileSafely()` (its mode stays, a link or a read-only file is refused). A file that does not exist
+ * is created with the mode a new file gets. The caller has checked the target already (`assertReportTarget()`).
+ *
+ * @param {string} path Absolute path of the report.
+ * @param {string} output The text to write.
+ * @returns {Promise<void>}
+ * @throws {Error} When the file is not a regular, writable file, or the system call fails.
+ */
+export async function writeReportFile(path, output) {
+  let current = null;
+
+  try {
+    current = await readUtf8(path);
+  } catch (error) {
+    if (error?.code !== 'ENOENT') {
+      throw error;
+    }
+  }
+
+  if (current !== null) {
+    await writeFileSafely(path, current, output);
+
+    return;
+  }
+
+  const temporary = join(dirname(path), `.${basename(path)}.${randomBytes(6).toString('hex')}.codemod-tmp`);
+
+  try {
+    await writeFile(temporary, output, { flag: 'wx' });
+    await rename(temporary, path);
+  } catch (error) {
+    await unlink(temporary).catch(() => {});
+
+    throw error;
+  }
+}

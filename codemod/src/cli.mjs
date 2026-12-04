@@ -1,11 +1,12 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { posix, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { UsageError } from './errors.mjs';
 import { errorDocument, listDocument, runDocument, serialize, wantsJson, wantsList } from './json-output.mjs';
 import { plainName, plainText } from './lib/markdown.mjs';
 import { redact } from './lib/redact.mjs';
-import { BELOW_FROM_RULE_ID, plural, renderConsole, renderMarkdown } from './report.mjs';
+import { writeReportFile } from './lib/safe-write.mjs';
+import { BELOW_FROM_RULE_ID, READ_FAILURES, plural, renderConsole, renderMarkdown } from './report.mjs';
 import { describeRules, resolvePlan, run } from './runner.mjs';
 
 /**
@@ -58,9 +59,10 @@ Options:
 
 Exit codes:
   0  Done.
-  1  A file could not be read, parsed, or transformed. The other files are still migrated.
-  2  Usage error or refusal: unknown flag or command, dirty git tree, no version to start from, nothing to
-     migrate, unknown rule id.
+  1  A file could not be read, parsed, transformed, or written, or the --report file could not be written. The
+     other files are still migrated.
+  2  Usage error or refusal: unknown flag or command, an empty flag value, dirty git tree, no version to start
+     from, nothing to migrate, unknown rule id, a --report path that cannot be written.
   3  The run finished and left manual steps, and --fail-on-manual was given. Codes 1 and 2 win over it.
   130  Stopped with Ctrl-C (SIGINT).
 `;
@@ -277,7 +279,7 @@ export function interruptedLine({ changedFiles, inGit }, { dryRun, allowDirty })
  * @param {(text: string) => void} [io.stdout] Standard output writer.
  * @param {(text: string) => void} [io.stderr] Standard error writer.
  * @param {(path: string, text: string) => Promise<void>} [io.writeReport] Writes the `--report` file. Defaults to
- * `writeFile`, and a test replaces it to fail after the run.
+ * `writeReportFile()` (a temporary file and a rename), and a test replaces it to fail after the run.
  * @param {boolean} [io.progress] Whether to print a progress line every two seconds. Defaults to whether standard
  * output is a terminal.
  * @param {AbortSignal} [io.signal] Asks a migration to stop. The executable aborts it on the first SIGINT. The run
@@ -291,7 +293,7 @@ export async function main(argv, {
   stdout: writeOut = text => process.stdout.write(text),
   stderr: writeErr = text => process.stderr.write(text),
   progress = Boolean(process.stdout.isTTY),
-  writeReport = writeFile,
+  writeReport = writeReportFile,
   signal,
 } = {}) {
   // Everything that reaches a terminal or a log passes through one filter, so the user information of a URL in a
@@ -366,7 +368,9 @@ export async function main(argv, {
     return failure(2, problem, mode);
   }
 
-  for (const flag of ['from', 'to']) {
+  // An empty value is a usage error for every flag that takes a name, a version, or a path: a CI line with an unset
+  // variable (`--report "$REPORT_FILE"`) must not run without what it asked for.
+  for (const flag of ['from', 'to', 'report']) {
     if (values[flag] === '') {
       const problem = `Option "--${flag}" needs a value.`;
 
@@ -450,6 +454,8 @@ export async function main(argv, {
     }
 
     const summary = { filesChanged: result.changedFiles.length, dryRun };
+    // Why the `--report` file is missing, for the `error` of the document.
+    let reportError = null;
 
     if (!json) {
       stdout(renderConsole(result.report, { ...summary, reportFile: values.report }));
@@ -468,7 +474,8 @@ export async function main(argv, {
         (json ? stderr : stdout)(`Report written to ${values.report}.\n`);
       } catch (error) {
         // The files are migrated and the summary is printed. A report that cannot be written must not hide the rest.
-        stderr(`Could not write the report to ${values.report}: ${error.message}\n`);
+        reportError = `Could not write the report to ${plainName(values.report)}: ${error.message}`;
+        stderr(`${reportError}\n`);
         result.exitCode = 1;
       }
     }
@@ -483,7 +490,11 @@ export async function main(argv, {
     const { read, written } = result.report.failedFiles();
 
     if (result.exitCode === 1 && read.size > 0) {
-      stderr(`${plural(read.size, 'file')} could not be read. See the warnings above.\n`);
+      // The report on standard output has these warnings too, but a run that is piped or run with `--json` must say on
+      // standard error what the exit code 1 is about.
+      result.report.entries.filter(entry => READ_FAILURES.includes(entry.ruleId))
+        .forEach(entry => stderr(`Warning: ${entry.file}: ${entry.message}\n`));
+      stderr(`${plural(read.size, 'file')} could not be read, parsed, or transformed. See the warnings above.\n`);
     }
 
     if (written.size > 0) {
@@ -503,7 +514,7 @@ export async function main(argv, {
       result.exitCode = 3;
     }
 
-    return emit(result.exitCode, () => runDocument({ tool, result, dryRun, exitCode: result.exitCode }));
+    return emit(result.exitCode, () => runDocument({ tool, result, dryRun, exitCode: result.exitCode, reportError }));
   } catch (error) {
     if (error instanceof UsageError) {
       stderr(`${error.message}\n`);

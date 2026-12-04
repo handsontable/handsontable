@@ -168,6 +168,22 @@ function entryOf(entry) {
 }
 
 /**
+ * Compare two strings by code unit, so the order of a document is the same on every machine. `localeCompare()` follows
+ * the locale of the process (`LC_ALL=sv_SE.UTF-8` puts `ö` after `z`), and `changedFiles` is in code-unit order.
+ *
+ * @param {string} a Left text.
+ * @param {string} b Right text.
+ * @returns {number} Negative when `a` is first.
+ */
+function byCodeUnit(a, b) {
+  if (a === b) {
+    return 0;
+  }
+
+  return a < b ? -1 : 1;
+}
+
+/**
  * Order entries as the reports do: by rule (version, then id), then file and line.
  *
  * @param {import('./types.mjs').ReportEntry[]} entries The stored entries.
@@ -175,9 +191,9 @@ function entryOf(entry) {
  */
 function sortedEntries(entries) {
   return [...entries].sort((a, b) => compareRuleIds(a.ruleId, b.ruleId)
-    || (a.file ?? '').localeCompare(b.file ?? '')
+    || byCodeUnit(a.file ?? '', b.file ?? '')
     || (a.line ?? 0) - (b.line ?? 0)
-    || a.message.localeCompare(b.message));
+    || byCodeUnit(a.message, b.message));
 }
 
 /**
@@ -188,9 +204,10 @@ function sortedEntries(entries) {
  * @param {object} args.result The result of `run()`.
  * @param {boolean} args.dryRun Whether the run wrote no file.
  * @param {number} args.exitCode The exit code the command ends with.
+ * @param {string|null} [args.reportError] Why the `--report` file was not written, when it was not.
  * @returns {object} The document.
  */
-export function runDocument({ tool, result, dryRun, exitCode }) {
+export function runDocument({ tool, result, dryRun, exitCode, reportError = null }) {
   const { report } = result;
   const counts = { ...noCounts(), ...report.counts(), filesChanged: result.changedFiles.length };
 
@@ -208,13 +225,14 @@ export function runDocument({ tool, result, dryRun, exitCode }) {
     skipped: report.skipped().map(entry => ({ file: spelled(entry.file), reason: entry.message })),
     notes: [...result.notes],
     changes: dryRun ? result.diffs.map(({ file, diff }) => ({ file: spelled(file), diff }))
-      .sort((a, b) => a.file.localeCompare(b.file)) : [],
-    error: result.error ?? failureText(report),
+      .sort((a, b) => byCodeUnit(a.file, b.file)) : [],
+    error: result.error ?? ([failureText(report), reportError].filter(Boolean).join(' ') || null),
   };
 }
 
 /**
- * What a run says about its files that failed: how many it could not read, and how many it could not write. `null` when
+ * What a run says about its files that failed: how many it could not read, parse, or transform, and how many it could
+ * not write. `null` when
  * every file was handled.
  *
  * @param {import('./report.mjs').Report} report The report.
@@ -225,7 +243,7 @@ function failureText(report) {
   const parts = [];
 
   if (read.size > 0) {
-    parts.push(`${read.size === 1 ? '1 file' : `${read.size} files`} could not be read.`);
+    parts.push(`${read.size === 1 ? '1 file' : `${read.size} files`} could not be read, parsed, or transformed.`);
   }
 
   if (written.size > 0) {

@@ -22,7 +22,7 @@ export const BELOW_FROM_RULE_ID = 'below-from';
 /**
  * Rule ids of the entries for a file the run could not read, parse, or transform. The exit code of such a run is 1.
  */
-const READ_FAILURES = ['parse-error', 'transform-error', 'read-error'];
+export const READ_FAILURES = ['parse-error', 'transform-error', 'read-error'];
 
 /**
  * Rule id of the entry for a file the run could not write. The exit code of such a run is 1.

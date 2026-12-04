@@ -61,10 +61,13 @@ export async function migrate(dir, args, io = {}) {
  *
  * @param {string} dir Working directory.
  * @param {string[]} args Arguments after `migrate`.
+ * @param {Record<string, string>} [env] Variables added to the environment of the process.
  * @returns {{status: number, stdout: string, stderr: string}} Exit code and output.
  */
-export function migrateBin(dir, args) {
-  const result = spawnSync(process.execPath, [BIN, 'migrate', ...args], { cwd: dir, encoding: 'utf8' });
+export function migrateBin(dir, args, env = {}) {
+  const result = spawnSync(process.execPath, [BIN, 'migrate', ...args], {
+    cwd: dir, encoding: 'utf8', env: { ...process.env, ...env },
+  });
 
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }

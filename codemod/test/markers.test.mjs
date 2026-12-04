@@ -434,7 +434,8 @@ describe('the closing lines of the CLI', () => {
       const result = await cli(['migrate', '--from', '17.1', '--to', '18.1'], dir);
 
       assert.equal(result.code, 1);
-      assert.match(result.err, /^1 file could not be read\. See the warnings above\.$/m);
+      assert.match(result.err, /^1 file could not be read, parsed, or transformed\. See the warnings above\.$/m);
+      assert.match(result.err, /^Warning: src\/broken\.js: The file could not be parsed and was skipped: /m);
       assert.match(result.out, /parse-error/);
     });
   });

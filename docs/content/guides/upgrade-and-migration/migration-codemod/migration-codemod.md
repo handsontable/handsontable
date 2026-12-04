@@ -116,7 +116,7 @@ The console report groups the entries by rule and lists each location as `file:l
 
 The file from `--report` is a Markdown checklist with one checkbox per entry. The spots to review are in their own section, "To review".
 
-Where a rule cannot rewrite your code, its group can show a short example: the code before the change and the code after it. The example appears once per rule, next to the guide link, in the console, in the report file, and in the `--json` document. It shows the shape to aim for, so adapt it to your code.
+Where a rule cannot rewrite your code, its group can show a short example: the code before the change and the code after it. The console and the report file print the example once per rule, next to the guide link. In the `--json` document, every entry of the rule carries it as `example`. It shows the shape to aim for, so adapt it to your code.
 
 ### Use the codemod in a script
 
@@ -215,7 +215,7 @@ To run the migration again, for example after a `git reset`, pass `--from` with 
 | `--from <version>` | The version your project is on, such as `17`, `17.1`, or `18.0.0`. A partial version means any version of that line. |
 | `--to <version>` | The version to migrate to. Defaults to the latest migration the codemod knows. |
 | `--dry-run` | Print a unified diff and write no project files. A file named by `--report` is still written. |
-| `--report <file>` | Write the full report to `<file>` as a Markdown checklist. |
+| `--report <file>` | Write the full report to `<file>` as a Markdown checklist. The path can be outside the project. The codemod refuses a path it must not overwrite, such as a file it migrates or a file git tracks, before it changes any file. |
 | `--only <ruleId>` | Run only this rule. Repeat the flag for several rules. A trailing `*` matches a prefix. |
 | `--list` | List the rules in the version range and exit. |
 | `--json` | Print one JSON document on standard output and nothing else. |
@@ -236,7 +236,7 @@ Pass `--help` to see the full list.
 - It reports template code, the inline `template` of an Angular component, and the inline scripts of an HTML page, and does not rewrite them.
 - It does not edit `catalog:` specs, `overrides`, `resolutions`, `pnpm.overrides`, or CDN URLs. It reports the ones that hold Handsontable or a wrapper below the target version.
 - It does not edit `peerDependencies`. Raising a peer range drops the older versions for every consumer of your package, so the codemod reports the range and you widen it by hand.
-- A file that does not parse is skipped and reported, and the run exits with code 1. So does a file that cannot be written.
+- A file that does not parse is skipped and reported, and the run exits with code 1. So does a file that cannot be written, and so does a `--report` file that cannot be written.
 - When a rewrite adds or removes a key, the codemod reprints that object. A one-line object can spread over several lines, and a trailing comma can go. Run your formatter afterward.
 
 ## Exit codes
@@ -244,7 +244,7 @@ Pass `--help` to see the full list.
 | Code | Meaning |
 | --- | --- |
 | `0` | Done. |
-| `1` | A file could not be read, parsed, transformed, or written. The codemod still migrates the other files. |
-| `2` | Usage error or refusal: unknown flag or command, dirty git tree, no version to start from, nothing to migrate, or unknown rule id. |
+| `1` | A file could not be read, parsed, transformed, or written, or the `--report` file could not be written. The codemod still migrates the other files. |
+| `2` | Usage error or refusal: unknown flag or command, an empty flag value, dirty git tree, no version to start from, nothing to migrate, unknown rule id, or a `--report` path that cannot be written. |
 | `3` | Only with `--fail-on-manual`: the run finished and at least one manual step is left. Codes `1`, `2`, and `130` win over it. |
 | `130` | You stopped the run with Ctrl-C. The codemod finishes the file it is on, writes no report, and says on standard error how many files it had written and how to undo them. |

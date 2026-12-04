@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { inPlainProject, migrate } from './helpers/plain-project.mjs';
+import { inPlainProject, migrate, migrateBin } from './helpers/plain-project.mjs';
 import { git, writeFiles } from './helpers/sample-project.mjs';
 
 const RANGE = ['--from', '17.1', '--to', '18.0', '--allow-dirty'];
@@ -211,6 +211,72 @@ describe('a report that cannot be written', () => {
         assert.doesNotMatch(await readFile(join(dir, 'a.js'), 'utf8'), /correctFormat: true/);
       });
     });
+});
+
+describe('the --report value', () => {
+  it('refuses an empty value, as --from does, with exit 2 and no change', async() => {
+    await inPlainProject({ 'a.js': SOURCE }, async(dir) => {
+      for (const args of [['--report', ''], ['--report=']]) {
+        const result = await migrate(dir, [...RANGE, ...args, '.']);
+        const json = await migrate(dir, [...RANGE, ...args, '--json', '.']);
+
+        assert.equal(result.status, 2, result.stdout + result.stderr);
+        assert.equal(result.stdout, '');
+        assert.match(result.stderr, /^Option "--report" needs a value\./);
+        assert.equal(json.status, 2);
+        assert.equal(JSON.parse(json.stdout).error, 'Option "--report" needs a value.');
+        assert.equal(await readFile(join(dir, 'a.js'), 'utf8'), SOURCE, 'a file was migrated');
+      }
+    });
+  });
+
+  it('writes a report outside the project when you name one, and leaves no temporary file next to it', async() => {
+    const outside = await mkdtemp(join(tmpdir(), 'codemod-report-'));
+
+    try {
+      await inPlainProject({ 'a.js': SOURCE }, async(dir) => {
+        const target = join(outside, 'new.md');
+        const first = await migrate(dir, [...RANGE, '--report', target, '.']);
+
+        assert.equal(first.status, 0, first.stderr);
+        assert.match(await readFile(target, 'utf8'), /^# Handsontable migration report/);
+
+        // The second run replaces the report of the first.
+        const second = await migrate(dir, [...RANGE, '--dry-run', '--report', target, '.']);
+
+        assert.equal(second.status, 0, second.stderr);
+        assert.match(await readFile(target, 'utf8'), /^# Handsontable migration report/);
+        assert.deepEqual(await readdir(outside), ['new.md']);
+      });
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+
+  it('says in the --json document why the report is missing, with exit 1', async() => {
+    await inPlainProject({ 'a.js': SOURCE }, async(dir) => {
+      const failing = async() => {
+        throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' });
+      };
+      const result = await migrate(dir, [...RANGE, '--dry-run', '--json', '--report', 'r.md', '.'],
+        { writeReport: failing });
+      const document = JSON.parse(result.stdout);
+
+      assert.equal(result.status, 1);
+      assert.equal(document.exitCode, 1);
+      assert.equal(document.error, 'Could not write the report to r.md: ENOSPC: no space left on device');
+      assert.match(result.stderr, /Could not write the report to r\.md: ENOSPC/);
+    });
+  });
+
+  it('fails the real executable on a name that is too long, and the document says so', async() => {
+    await inPlainProject({ 'a.js': SOURCE }, async(dir) => {
+      const result = migrateBin(dir, [...RANGE, '--dry-run', '--json', '--report', `${'r'.repeat(300)}.md`, '.']);
+
+      assert.equal(result.status, 1, result.stdout + result.stderr);
+      assert.match(JSON.parse(result.stdout).error, /^Could not write the report to r+\.md: /);
+    });
+  });
 });
 
 describe('the report replaces only a previous report', () => {
