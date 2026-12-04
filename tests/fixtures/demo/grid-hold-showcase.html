@@ -685,6 +685,10 @@
       <span class="group" data-setting="headers" style="display: none"><span class="label">Row headers</span></span>
       <span class="group" data-setting="badge"><span class="label">Trial badge</span></span>
       <span class="group" data-setting="worker"><span class="label">Sort in worker</span></span>
+      <span class="group"><span class="label">On hold</span>
+        <button data-testid="bar-hold" type="button">Hold</button>
+        <button data-testid="bar-release" type="button">Release</button>
+      </span>
     </nav>
     <p class="settings-help" data-testid="settings-help">
       A new row count applies in place, on the grid's own hold. "Sort in worker" applies at once, with no hold.
@@ -721,8 +725,6 @@
           <input data-testid="field-after" type="text" placeholder="Field after the grid" aria-label="Field after the grid">
         </div>
         <div class="worker-bar" aria-label="Sort in a web worker">
-          <button data-testid="bar-hold" type="button">Hold</button>
-          <button data-testid="bar-release" type="button">Release</button>
           <button data-testid="bar-cancel-sort" type="button">Cancel sort</button>
           <label><input data-testid="bar-slow-worker" type="checkbox"> Keep the worker's answer back for 3 s</label>
           <output data-testid="bar-sort-runs">Main thread: not measured yet.
