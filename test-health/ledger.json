@@ -1,8 +1,29 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-04T14:36:11.704Z",
+  "updatedAt": "2026-12-04T14:46:25.317Z",
   "retentionDays": 90,
   "entries": [
+    {
+      "tier": "playwright",
+      "leg": "e2e-main",
+      "file": "e2e/editor-rejection-a11y.spec.ts",
+      "line": 623,
+      "title": "Announcements of a rejected value, counted › a rejected confirm taken back before it is announced is not announced",
+      "status": "failed",
+      "attempts": 2,
+      "error": "Error: expect(received).toEqual(expected) // deep equality",
+      "isolation": null,
+      "quarantine": null,
+      "source": "ci",
+      "runId": "47347112843",
+      "runAttempt": 2,
+      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47347112843/attempts/2",
+      "workflow": "Tests",
+      "branch": "feature/DEV-4300_Multiselect-maxSelections-disabled-options",
+      "headSha": "881d2e664273e7a60cef727df712a014317a1a48",
+      "event": "pull_request",
+      "seenAt": "2026-12-04T14:45:28Z"
+    },
     {
       "tier": "playwright",
       "leg": "e2e-main",
