@@ -1,5 +1,6 @@
 import { A11Y_INVALID } from '../../helpers/a11y';
 import { removeAttribute, setAttribute } from '../../helpers/dom/element';
+import { cancelAnnouncement, type AnnouncementHandle } from '../../utils/a11yAnnouncer';
 
 /**
  * The element each editor marked with `aria-invalid` on a rejection, with the value the attribute had before
@@ -51,4 +52,37 @@ export function clearInvalidMark(editor: object): void {
       setAttribute(mark.element, 'aria-invalid', mark.valueBefore);
     }
   }
+}
+
+/**
+ * The announcement of each editor's standing rejection, kept so `clearRejection()` can cancel its write while it
+ * is still pending: a rejection taken back or an editor closed within the announcer's delay would otherwise be
+ * announced after it stopped standing. Kept here for the reason `invalidMarks` is: `prepare()` clears it.
+ */
+const rejectionAnnouncements = new WeakMap<object, AnnouncementHandle>();
+
+/**
+ * Records the announcement of the editor's rejection, for `clearRejection()` to cancel.
+ *
+ * @param {object} editor The editor the rejection belongs to.
+ * @param {AnnouncementHandle|null} handle The handle `announce()` returned, or `null` when nothing was announced.
+ */
+export function recordRejectionAnnouncement(editor: object, handle: AnnouncementHandle | null): void {
+  if (handle === null) {
+    rejectionAnnouncements.delete(editor);
+  } else {
+    rejectionAnnouncements.set(editor, handle);
+  }
+}
+
+/**
+ * Takes back the editor's standing rejection: cancels its announcement if it is not made yet, and clears the
+ * `aria-invalid` mark (`clearInvalidMark()`).
+ *
+ * @param {object} editor The editor whose rejection to take back.
+ */
+export function clearRejection(editor: object): void {
+  cancelAnnouncement(rejectionAnnouncements.get(editor) ?? null);
+  rejectionAnnouncements.delete(editor);
+  clearInvalidMark(editor);
 }

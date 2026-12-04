@@ -60,6 +60,13 @@ export class MultiSelectEditor extends BaseEditor {
    */
   #selectedItems = new SelectedItemsController();
   /**
+   * The value the validator got for the edited cell from the editor's latest save, and how many answers for that
+   * value are still to come, or `null` when that save asked for no validation of it. An answer counts only for
+   * this value, by identity, and only when it is the last one outstanding: a `beforeValidate` listener can hand
+   * the validator one shared object for every save, so the count tells the answers of those saves apart.
+   */
+  #latestSaveValidation: { value: unknown, pending: number } | null = null;
+  /**
    * The outer wrapper element that positions the dropdown relative to the edited cell.
    */
   #editorContainer: HTMLDivElement | null = null;
@@ -217,6 +224,9 @@ export class MultiSelectEditor extends BaseEditor {
     this.addHook('afterDestroy', () => this.destroy());
     this.addHook('afterChange',
       (changes: unknown[][], source: string) => this.#onAfterChange(changes, source));
+    this.addHook('postAfterValidate',
+      (isValid: boolean, value: unknown, row: number, col: number | string, source?: string) =>
+        this.#onPostAfterValidate(isValid, value, row, col, source));
     this.addHook('afterScrollHorizontally', () => this.#followCell());
     this.addHook('afterScrollVertically', () => this.#followCell());
 
@@ -264,6 +274,8 @@ export class MultiSelectEditor extends BaseEditor {
     const hadFocus = this.#editorContainer!.contains(getDeepActiveElement(this.hot.rootDocument));
 
     this._opened = false;
+    this.#latestSaveValidation = null;
+    this._clearRejection();
     cancelAnnouncement(this.#searchAnnouncement);
     this.#searchAnnouncement = null;
     this.#hideEditableElement();
@@ -750,8 +762,38 @@ export class MultiSelectEditor extends BaseEditor {
    */
   #saveCurrentSelection(): void {
     const value = this.#selectedItems.getItemsArray();
+    // Runs after every other `beforeValidate` listener, so it records the value the validator gets after any
+    // listener rewrote it. A validator can answer before `saveValue()` returns, so it is recorded here.
+    let validatesEditedCell = false;
+    const onBeforeValidate = (cellValue: unknown, row: number, col: number | string, source?: string) => {
+      if (this._isEditedCellValidation(row, col, source)) {
+        const latest = this.#latestSaveValidation;
 
-    this.saveValue([[value]]);
+        validatesEditedCell = true;
+
+        if (latest !== null && latest.value === cellValue) {
+          latest.pending += 1;
+        } else {
+          this.#latestSaveValidation = { value: cellValue, pending: 1 };
+        }
+      }
+
+      return cellValue;
+    };
+
+    this.hot.addHook('beforeValidate', onBeforeValidate, Number.MAX_SAFE_INTEGER);
+
+    try {
+      this.saveValue([[value]]);
+    } finally {
+      if (!this.hot.isDestroyed) {
+        this.hot.removeHook('beforeValidate', onBeforeValidate);
+      }
+    }
+
+    if (!validatesEditedCell) {
+      this.#latestSaveValidation = null;
+    }
   }
 
   /**
@@ -799,6 +841,57 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
+   * Identifies a check or uncheck the validator answered while the list stays open (WCAG 3.3.1). The editor saves
+   * each one without a confirm, so the rejection path of `finishEditing()` never runs for it. Under
+   * `allowInvalid: false` the cell keeps its stored value, and the picks stay as the user left them, so a
+   * validator that needs more than one pick can still be satisfied: a rejected set marks the search input and is
+   * announced, an accepted one clears the mark and cancels a rejection not yet announced. Only the answer to the
+   * editor's latest save counts (`#takeLatestSaveAnswer()`), and no answer while a confirm waits for its own. That
+   * holds because this listener is added in `bindEvents()`, before the one a confirm adds, so it runs first and
+   * still sees the editor waiting.
+   */
+  #onPostAfterValidate(isValid: boolean, value: unknown, row: number, col: number | string, source?: string): void {
+    if (
+      !this.#takeLatestSaveAnswer(value, row, col, source) ||
+      this.isWaiting() ||
+      this.cellProperties.allowInvalid !== false
+    ) {
+      return;
+    }
+
+    if (isValid) {
+      this._clearRejection();
+    } else {
+      this._markRejected();
+    }
+  }
+
+  /**
+   * Counts an answer to the editor's latest save and tells whether it is the last one outstanding. The answer's
+   * value must be the object the validator got for that save (`#saveCurrentSelection()`), so a late answer to an
+   * earlier save, or to a save made before the editor closed or a chip was removed, is ignored. Every answer for
+   * that object is counted, also while a confirm waits, so the count stays right for the answers after it.
+   */
+  #takeLatestSaveAnswer(value: unknown, row: number, col: number | string, source?: string): boolean {
+    const latest = this.#latestSaveValidation;
+
+    if (
+      this.hot.isDestroyed ||
+      !this.isOpened() ||
+      latest === null ||
+      latest.pending === 0 ||
+      value !== latest.value ||
+      !this._isEditedCellValidation(row, col, source)
+    ) {
+      return false;
+    }
+
+    latest.pending -= 1;
+
+    return latest.pending === 0;
+  }
+
+  /**
    * Handles the `afterChange` hook to re-sync the dropdown when the renderer removes a chip from the edited cell.
    */
   #onAfterChange(changes: unknown[][] | null, source: string): void {
@@ -811,6 +904,10 @@ export class MultiSelectEditor extends BaseEditor {
       this.hot.propToCol(changes[0][1] as string | number) === this.cellProperties.visualCol
     ) {
       this.#syncSelectedValues(changes[0][3] as unknown[]);
+      // The picks are the stored ones again, so a rejection the field was marked for no longer stands, and a late
+      // answer to the save made before the removal describes picks no longer shown.
+      this.#latestSaveValidation = null;
+      this._clearRejection();
       this.dropdownController!.fillDropdown(this.#getSource(), this.#selectedItems.getItemsArray());
       this.dropdownController!.focusItem(0);
 
