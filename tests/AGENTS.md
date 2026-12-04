@@ -839,8 +839,10 @@ prove it places every popup where today's code did, in both directions.
   both edges within 1.5px is `viewport-fill`, otherwise the nearer edge within 10px names it. Every
   recorded relation clears those thresholds by 5px or more on all three themes, except where the code or
   the theme sets the distance exactly: the Filters condition list fills the cramped viewport to 1.5px, the
-  comment editor's 8px clamp sits 2px inside the 10px and leaves its bottom edge 4px from the viewport's, and on the classic theme the column menu's anchor,
-  the 12px icon in its header button, leaves its relations 3.5 to 4px from `TOUCH`. Check the margins again after a change that moves an offset.
+  comment editor's 8px clamp sits 2px inside the 10px and leaves its bottom edge 4px from the viewport's. A
+  column menu that opens above its button ends 4px above the button's top edge (`reads.trigger`), so its
+  relation to the icon it is anchored at is `above` and clears `TOUCH` by 16px or more. Check the margins
+  again after a change that moves an offset.
 - **What the fixtures do not cover:** the test browsers draw no classic scrollbars, so `innerWidth` equals
   `clientWidth` in every scenario, and the notes that set the two against each other describe the code;
   no scenario proves them.
