@@ -10,7 +10,7 @@ import { insideRelative, leavesDirectory, realpathNative, toPosix } from './lib/
 import { StaleFileError, writeFileSafely } from './lib/safe-write.mjs';
 import { redact } from './lib/redact.mjs';
 import { GitError, GitNotFoundError, dirtyPaths, hiddenPaths, isGitRepo, isTracked } from './git.mjs';
-import { findBrowserslistrc } from './lib/browserslist.mjs';
+import { findBrowserslistFiles } from './lib/browserslist.mjs';
 import { packageFilesAbove, registerPackageDir } from './lib/facts.mjs';
 import { findCatalog } from './lib/pnpm-catalog.mjs';
 import { NotUtf8Error, formatSize, readUtf8, stripBom } from './lib/text-file.mjs';
@@ -379,7 +379,7 @@ function wantsMarker(entry, owner) {
  * @param {{aggressive: boolean, dryRun: boolean, todo: boolean}} args.options Run options.
  * @param {import('./types.mjs').CatalogInfo|null} args.catalog The pnpm catalogs of a `package.json`, or `null`.
  * @param {import('./types.mjs').AncestorManifest[]} args.ancestors The `package.json` files above this one.
- * @param {{file: string, text: string}|null} args.browserslistrc The `.browserslistrc` next to a `package.json`, or `null`.
+ * @param {Array<{file: string, text?: string, skipped?: string}>|null} args.browserslistrc The Browserslist files that apply to a `package.json`, or `null`.
  * @param {string} args.fileSource The text of the whole file, which a part of a Vue file shares with its other blocks.
  * @param {boolean|null} args.projectUsesHandsontable Whether the `package.json` files above an HTML page declare
  * Handsontable, or `null` when that is not known.
@@ -742,8 +742,8 @@ function applyMarkers(part, marks, plan) {
  * @param {import('./types.mjs').CatalogInfo|null} [args.catalog] The pnpm catalogs that apply to a `package.json`.
  * @param {import('./types.mjs').AncestorManifest[]} [args.ancestors] The `package.json` files above this one, nearest
  * first, parsed. A fixture has none.
- * @param {{file: string, text: string}|null} [args.browserslistrc] The `.browserslistrc` next to a `package.json`, read by
- * the caller, for the rule that checks the browsers a project targets.
+ * @param {Array<{file: string, text?: string, skipped?: string}>|{file: string, text: string}|null} [args.browserslistrc]
+ * The Browserslist files that apply to a `package.json`, read by the caller, for the rule that checks the browsers a project targets.
  * @param {boolean|null} [args.projectUsesHandsontable] For an HTML page: whether a `package.json` above it declares
  * Handsontable or a wrapper (`true`), none does (`false`), or the caller does not know (`null`, the default). A rule with
  * `unmarked` reports a page that names nothing of Handsontable only when this is not `false`.
@@ -1704,8 +1704,38 @@ export async function run({
     return above.length === 0 || above.some(({ manifest }) => manifest === null) ? null : false;
   };
 
-  // A `.browserslistrc` is no file the run discovers, so it is read only for a rule that checks the browsers.
+  // A Browserslist file is no file the run discovers, so it is read only for a rule that checks the browsers.
   const checksBrowsers = resolved.plan.versions.some(({ rules }) => rules.some(rule => rule.browserslist));
+
+  /**
+   * The directories whose `package.json` has a `browserslist` key: the one of this file and the ones above it. The search
+   * for the Browserslist files of a package stops at the first of them, as Browserslist does.
+   *
+   * @param {string} file Project-relative path of a `package.json`.
+   * @param {string} text Its text.
+   * @returns {Promise<Set<string>>} Project-relative directories, `.` for the project directory.
+   */
+  const keyDirsOf = async(file, text) => {
+    const dirs = new Set();
+    const hasKey = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+      && 'browserslist' in value;
+
+    for (const { file: above, manifest } of await ancestorsOf(file)) {
+      if (hasKey(manifest)) {
+        dirs.add(posix.dirname(above));
+      }
+    }
+
+    try {
+      if (hasKey(JSON.parse(stripBom(text)))) {
+        dirs.add(posix.dirname(file));
+      }
+    } catch {
+      // A file that is not JSON has no key, and the transform reports the parse error.
+    }
+
+    return dirs;
+  };
 
   const visit = async(file, phase) => {
     let source;
@@ -1766,7 +1796,8 @@ export async function run({
       projectFiles,
       catalog: phase === 2 && source.includes('catalog:') ? await findCatalog(cwd, file) : null,
       ancestors: phase === 2 ? await ancestorsOf(file) : [],
-      browserslistrc: phase === 2 && checksBrowsers ? await findBrowserslistrc(cwd, file, maxFileSize) : null,
+      browserslistrc: phase === 2 && checksBrowsers
+        ? await findBrowserslistFiles(cwd, file, maxFileSize, await keyDirsOf(file, source)) : null,
       projectUsesHandsontable: phase === 1 ? await projectUsesHandsontable(file) : null,
     });
 

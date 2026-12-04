@@ -60,7 +60,7 @@
  * @property {string} ruleId Id of the rule that produced the entry.
  * @property {Severity} severity Entry severity.
  * @property {string} [file] A project-relative file other than the one being transformed, for a rule that reads a file
- * next to it (the `.browserslistrc` of a `package.json`). Defaults to the file of the part.
+ * next to it (the Browserslist file of a `package.json`). Defaults to the file of the part.
  * @property {number} [line] One-based line inside the part's own source.
  * @property {number[]} [lines] Every line of a collapsed group of matches, inside the part's own source.
  * @property {string[]} [quoted] Fragments of `message` that are text from the user's files (a source line, say). The
@@ -212,11 +212,13 @@
  * Handsontable or a wrapper, `false` when the ones the run knows do not, `null` when that is not known (no `package.json`
  * above it in the run, one that cannot be read, a part that is not an HTML page, or a plan with no rule that asks). A rule
  * with `unmarked` skips a page that names nothing of Handsontable only when it is `false`.
- * @property {{file: string, text?: string, skipped?: string}|null} browserslistrc The `.browserslistrc` next to this
- * `package.json` (`file` is project-relative with forward slashes), read in phase 2 for a run with a rule that checks
- * the browsers. A file the tool cannot use (a link, a directory, too large, not UTF-8, unreadable) has `skipped`, the
- * reason, and no `text`: the transform reports it as a skipped file. `null` for any other part, when the file is
- * absent, and in a fixture without one.
+ * @property {Array<{file: string, text?: string, skipped?: string}>|{file: string, text?: string, skipped?: string}|null} browserslistrc
+ * The Browserslist files that apply to this `package.json` (`file` is project-relative with forward slashes), read in
+ * phase 2 for a run with a rule that checks the browsers: `.browserslistrc` and `browserslist` in the nearest directory
+ * from the package upward that has one (a directory with a `browserslist` key in its `package.json` ends the search
+ * with no file). A file the tool cannot use (a link, too large, not UTF-8, unreadable) has `skipped`, the reason, and no
+ * `text`: the transform reports it as a skipped file. An empty list, `null` for any other part, and `null` in a fixture
+ * without a file mean none. A single object is the same as a list of one.
  * @property {Set<string>} facts Set shared across the whole run, phase 1 and phase 2. A transform adds a
  * fact (for example `uses-formulas`) for a later phase to read. Names are lowercase kebab-case, optionally
  * `name:value`. Use `addFact()` and `hasFactFor()` from `src/lib/facts.mjs`: they also record the directory

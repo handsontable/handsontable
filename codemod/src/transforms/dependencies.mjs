@@ -920,9 +920,11 @@ function reportConfig(ctx, rule, { file, queries, line }) {
 }
 
 /**
- * Report the Browserslist configuration of a package against the minimum browsers a rule names: the `browserslist` key
- * of the `package.json`, and the `.browserslistrc` next to it (read by the runner). A package that does not declare one
- * of the packages in `onlyIfDependsOn` is not checked, and a package with no configuration says nothing.
+ * Report the Browserslist configuration that applies to a package against the minimum browsers a rule names, the way
+ * Browserslist finds it: the `browserslist` key of the `package.json`, and the files next to it (`.browserslistrc` and
+ * `browserslist`, read by the runner). A package with none of its own gets the configuration of the nearest directory
+ * above it that has one: the files the runner read there, or the key of a `package.json` above it. A package that does
+ * not declare one of the packages in `onlyIfDependsOn` is not checked, and a package with no configuration says nothing.
  *
  * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
  * @param {import('../types.mjs').Rule} rule A rule with a `browserslist` object.
@@ -935,7 +937,10 @@ function reportBrowserslist(ctx, rule) {
     return;
   }
 
-  if ('browserslist' in ctx.root) {
+  const files = ctx.browserslistrc === null || ctx.browserslistrc === undefined ? [] : [].concat(ctx.browserslistrc);
+  const own = 'browserslist' in ctx.root;
+
+  if (own) {
     reportConfig(ctx, rule, {
       file: ctx.filePath,
       queries: queriesOfPackage(ctx.root.browserslist).map(query => ({ query })),
@@ -943,16 +948,24 @@ function reportBrowserslist(ctx, rule) {
     });
   }
 
-  if (ctx.browserslistrc?.skipped) {
-    // The file exists and the tool could not use it. Say so as for any other file it skipped.
-    ctx.report({
-      ruleId: SKIPPED_RULE_ID,
-      severity: 'warning',
-      file: ctx.browserslistrc.file,
-      message: ctx.browserslistrc.skipped,
+  for (const config of files) {
+    if (config.skipped) {
+      // The file exists and the tool could not use it. Say so as for any other file it skipped.
+      ctx.report({ ruleId: SKIPPED_RULE_ID, severity: 'warning', file: config.file, message: config.skipped });
+    } else {
+      reportConfig(ctx, rule, { file: config.file, queries: queriesOfRc(config.text) });
+    }
+  }
+
+  // The runner stops at the first directory that holds a file or a key, so a key above the package counts only when no
+  // file stands nearer.
+  const above = ctx.ancestors?.find(item => item.manifest !== null && 'browserslist' in item.manifest);
+
+  if (!own && files.length === 0 && above) {
+    reportConfig(ctx, rule, {
+      file: above.file,
+      queries: queriesOfPackage(above.manifest.browserslist).map(query => ({ query })),
     });
-  } else if (ctx.browserslistrc) {
-    reportConfig(ctx, rule, { file: ctx.browserslistrc.file, queries: queriesOfRc(ctx.browserslistrc.text) });
   }
 }
 

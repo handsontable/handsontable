@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import {
-  compareParts, findBrowserslistrc, judgeQueries, queriesOfPackage, queriesOfRc, splitQueries,
+  compareParts, findBrowserslistFiles, judgeQueries, queriesOfPackage, queriesOfRc, splitQueries,
 } from '../src/lib/browserslist.mjs';
 import { loadManifest, VERSIONS_DIR, buildPlan } from '../src/manifest.mjs';
 import { transformFile } from '../src/runner.mjs';
@@ -103,7 +103,8 @@ describe('judgeQueries()', () => {
     // so 18.10 is above 18.2.
     const table = [
       ['chrome > 129', false], ['chrome > 129.5', false], ['chrome > 128.9', true], ['chrome > 128', true],
-      ['chrome >= 129.5', false], ['chrome >= 129', true], ['chrome >= 130', false], ['chrome >= 130.0', false],
+      ['chrome >= 129.5', false], ['chrome >= 129.0', true], ['chrome 129.0', true], ['chrome >= 129', true],
+      ['chrome >= 130', false], ['chrome >= 130.0', false],
       ['chrome 130', false], ['chrome 129', true], ['chrome < 130', true], ['chrome <= 131', true],
       ['chrome 129-131', true], ['chrome 130-140', false], ['firefox > 131.5', false], ['fx > 130', true],
       ['edge > 129', false], ['edge >= 131', false],
@@ -131,6 +132,21 @@ describe('judgeQueries()', () => {
     assert.deepEqual(judge(...queries), { below: [], unchecked: [] });
   });
 
+  it('moves a query to unchecked when a later "not" of the same browser may take its versions out', () => {
+    assert.deepEqual(judge('chrome >= 100', 'not chrome < 130'),
+      { below: [], unchecked: ['chrome >= 100', 'not chrome < 130'] });
+    assert.deepEqual(judge('safari >= 17', 'not safari < 18.2'),
+      { below: [], unchecked: ['safari >= 17', 'not safari < 18.2'] });
+    assert.deepEqual(judge('ios 15', 'chrome 100', 'not ios_saf 15'),
+      { below: ['chrome 100'], unchecked: ['ios 15', 'not ios_saf 15'] });
+    assert.deepEqual(judge('chrome >= 100', 'not last 2 chrome versions'),
+      { below: [], unchecked: ['chrome >= 100', 'not last 2 chrome versions'] });
+    // A `not` before the query, or for another browser, or for none the minimums cover, takes nothing out of it.
+    assert.deepEqual(judge('not chrome < 130', 'chrome >= 100'), { below: ['chrome >= 100'], unchecked: [] });
+    assert.deepEqual(judge('chrome >= 100', 'not firefox < 130', 'not ie 11', 'not dead'),
+      { below: ['chrome >= 100'], unchecked: [] });
+  });
+
   it('leaves out a query that names only browsers with no minimum, and keeps the ones it cannot place', () => {
     const never = ['op_mini all', 'Op_Mini all', 'maintained node versions', 'current node', 'node 18', 'node >= 18',
       'node current', 'dead', 'and_chr 100', 'and_chr >= 100', 'last 2 node versions', 'last 1 op_mini version',
@@ -155,7 +171,7 @@ describe('judgeQueries()', () => {
   });
 });
 
-describe('findBrowserslistrc()', () => {
+describe('findBrowserslistFiles()', () => {
   const inDir = async(body) => {
     const dir = await mkdtemp(join(tmpdir(), 'codemod-bl-'));
 
@@ -172,11 +188,10 @@ describe('findBrowserslistrc()', () => {
       await writeFile(join(dir, '.browserslistrc'), '\ufeffchrome 100\n');
       await writeFile(join(dir, 'packages/a/.browserslistrc'), 'safari 15\n');
 
-      assert.deepEqual(await findBrowserslistrc(dir, 'package.json', 1000),
-        { file: '.browserslistrc', text: 'chrome 100\n' });
-      assert.deepEqual(await findBrowserslistrc(dir, 'packages/a/package.json', 1000),
-        { file: 'packages/a/.browserslistrc', text: 'safari 15\n' });
-      assert.equal(await findBrowserslistrc(dir, 'packages/b/package.json', 1000), null);
+      assert.deepEqual(await findBrowserslistFiles(dir, 'package.json', 1000),
+        [{ file: '.browserslistrc', text: 'chrome 100\n' }]);
+      assert.deepEqual(await findBrowserslistFiles(dir, 'packages/a/package.json', 1000),
+        [{ file: 'packages/a/.browserslistrc', text: 'safari 15\n' }]);
     });
   });
 
@@ -185,7 +200,7 @@ describe('findBrowserslistrc()', () => {
       await writeFile(join(dir, 'real'), 'chrome 100\n');
       await symlink(join(dir, 'real'), join(dir, '.browserslistrc'));
 
-      const link = await findBrowserslistrc(dir, 'package.json', 1000);
+      const [link] = await findBrowserslistFiles(dir, 'package.json', 1000);
 
       assert.equal(link.file, '.browserslistrc');
       assert.equal(link.text, undefined);
@@ -194,29 +209,65 @@ describe('findBrowserslistrc()', () => {
       await rm(join(dir, '.browserslistrc'));
       await writeFile(join(dir, '.browserslistrc'), `chrome 100\n${'# x\n'.repeat(100)}`);
 
-      const large = await findBrowserslistrc(dir, 'package.json', 50);
+      const [large] = await findBrowserslistFiles(dir, 'package.json', 50);
 
       assert.equal(large.text, undefined);
       assert.match(large.skipped, /is 411 bytes, above the limit of 50 bytes/);
       assert.match(large.skipped, /--max-file-size/);
       await writeFile(join(dir, '.browserslistrc'), Buffer.from([0xff, 0xfe, 0x41]));
-      assert.match((await findBrowserslistrc(dir, 'package.json', 1000)).skipped, /not valid UTF-8/);
+      assert.match((await findBrowserslistFiles(dir, 'package.json', 1000))[0].skipped, /not valid UTF-8/);
     });
   });
 
   it('says nothing for a missing file, and names the reason for a directory and a file it cannot open', async() => {
     await inDir(async(dir) => {
-      assert.equal(await findBrowserslistrc(dir, 'package.json', 1000), null);
+      assert.deepEqual(await findBrowserslistFiles(dir, 'package.json', 1000), []);
 
       await mkdir(join(dir, '.browserslistrc'));
-      assert.match((await findBrowserslistrc(dir, 'package.json', 1000)).skipped, /not a regular file/);
+      assert.match((await findBrowserslistFiles(dir, 'package.json', 1000))[0].skipped, /not a regular file/);
       await rm(join(dir, '.browserslistrc'), { recursive: true });
       await writeFile(join(dir, '.browserslistrc'), 'chrome 100\n', { mode: 0o000 });
 
-      const result = await findBrowserslistrc(dir, 'package.json', 1000);
+      const [result] = await findBrowserslistFiles(dir, 'package.json', 1000);
 
       // Running as root, a file with no permission is still readable.
       assert.ok(result.text !== undefined || /could not be read: EACCES/.test(result.skipped), JSON.stringify(result));
+    });
+  });
+
+  it('reads the extensionless file, both files of one directory, and ignores a directory of that name', async() => {
+    await inDir(async(dir) => {
+      await writeFile(join(dir, 'browserslist'), 'chrome 90\n');
+      assert.deepEqual(await findBrowserslistFiles(dir, 'package.json', 1000),
+        [{ file: 'browserslist', text: 'chrome 90\n' }]);
+
+      await writeFile(join(dir, '.browserslistrc'), 'safari 15\n');
+      assert.deepEqual((await findBrowserslistFiles(dir, 'package.json', 1000)).map(item => item.file),
+        ['.browserslistrc', 'browserslist']);
+
+      await rm(join(dir, 'browserslist'));
+      await rm(join(dir, '.browserslistrc'));
+      await mkdir(join(dir, 'browserslist'));
+      assert.deepEqual(await findBrowserslistFiles(dir, 'package.json', 1000), []);
+    });
+  });
+
+  it('walks up from the package to the nearest directory that has a configuration, as Browserslist does', async() => {
+    await inDir(async(dir) => {
+      await mkdir(join(dir, 'packages/app/src'), { recursive: true });
+      await writeFile(join(dir, '.browserslistrc'), 'chrome >= 70\n');
+      await writeFile(join(dir, 'packages/browserslist'), 'safari 15\n');
+
+      const from = async(file, keys) => (await findBrowserslistFiles(dir, file, 1000, new Set(keys)))
+        .map(item => item.file);
+
+      assert.deepEqual(await from('packages/app/package.json', []), ['packages/browserslist']);
+      assert.deepEqual(await from('packages/app/src/package.json', []), ['packages/browserslist']);
+      assert.deepEqual(await from('other/package.json', []), ['.browserslistrc']);
+      // A package.json with a browserslist key between the package and the file ends the search: that key is the config.
+      assert.deepEqual(await from('packages/app/package.json', ['packages/app']), []);
+      assert.deepEqual(await from('packages/app/src/package.json', ['packages/app']), []);
+      assert.deepEqual(await from('packages/app/package.json', ['.']), ['packages/browserslist']);
     });
   });
 });
@@ -332,6 +383,56 @@ describe('the rule in a run', () => {
       ]);
       assert.deepEqual(document.changedFiles, []);
       assert.equal(await readFile(join(dir, 'packages/a/package.json'), 'utf8'), PACKAGE);
+    });
+  });
+
+  it('reads the configuration that applies to a package from a directory above it, once for all its packages', async() => {
+    const app = '{ "dependencies": { "handsontable": "^18.1.0" } }\n';
+
+    for (const name of ['.browserslistrc', 'browserslist']) {
+      await inPlainProject({
+        'package.json': '{ "name": "root", "private": true }\n',
+        [name]: 'chrome >= 70\nfirefox >= 140\n',
+        'packages/a/package.json': app,
+        'packages/b/package.json': app,
+      }, async(dir) => {
+        const { stdout, status } = await migrate(dir, [...FROM, '--json', '--fail-on-manual']);
+        const document = JSON.parse(stdout);
+
+        assert.equal(status, 3, name);
+        assert.deepEqual(document.entries.map(entry => `${entry.severity} ${entry.file}:${entry.line}`),
+          [`manual ${name}:1`], name);
+        assert.equal(await readFile(join(dir, name), 'utf8'), 'chrome >= 70\nfirefox >= 140\n');
+      });
+    }
+  });
+
+  it('stops at the nearest configuration: a key in a package.json above, or a file nearer than the root one', async() => {
+    const app = '{ "dependencies": { "handsontable": "^18.1.0" } }\n';
+
+    await inPlainProject({
+      '.browserslistrc': 'chrome >= 70\n',
+      'packages/package.json': '{ "name": "group", "private": true, "browserslist": ["safari 14"] }\n',
+      'packages/a/package.json': app,
+      'other/browserslist': 'ios_saf 15\n',
+      'other/b/package.json': app,
+    }, async(dir) => {
+      const { stdout } = await migrate(dir, [...FROM, '--json']);
+      const files = JSON.parse(stdout).entries.map(entry => `${entry.severity} ${entry.file}`);
+
+      assert.deepEqual(files, ['manual other/browserslist', 'manual packages/package.json']);
+    });
+  });
+
+  it('reports a review entry, not a manual step, for a query that a later "not" may cancel', async() => {
+    await inPlainProject({
+      'package.json': '{ "dependencies": { "handsontable": "^18.1.0" }, '
+        + '"browserslist": ["chrome >= 100", "not chrome < 130"] }\n',
+    }, async(dir) => {
+      const { stdout, status } = await migrate(dir, [...FROM, '--json', '--fail-on-manual']);
+
+      assert.equal(status, 0);
+      assert.deepEqual(JSON.parse(stdout).entries.map(entry => entry.severity), ['review']);
     });
   });
 

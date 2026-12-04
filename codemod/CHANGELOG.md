@@ -38,6 +38,11 @@ How versions are chosen:
   `import x = require('handsontable/languages/sr-SP')`.
 - The `counts` of `--json` has `notes`, the number of notes for the whole run, and the summary line adds `N notes to read
   once` when there are any. The `Next:` lines point at them.
+- The Browserslist check finds the configuration the way Browserslist does. It reads the extensionless `browserslist`
+  file too, and for a package with no configuration of its own it reads the nearest one above it, up to the directory you
+  run the tool in: a `.browserslistrc`, a `browserslist` file, or the `browserslist` key of a `package.json`. A `not`
+  query of a browser, after a query of the same browser that is below the minimum, moves both to the spots to review,
+  because it may take those versions out.
 - A `.browserslistrc` that the tool cannot use (a link, a directory, a file above `--max-file-size`, a file that is not
   UTF-8, a file with no permission to read) is a `skipped-file` warning that names the file and the reason, as for any
   other file the tool skips.

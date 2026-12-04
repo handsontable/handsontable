@@ -10,7 +10,7 @@ import { lstat } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 import { NotUtf8Error, formatSize, readUtf8, stripBom } from './text-file.mjs';
 
-const RC_FILE = '.browserslistrc';
+const CONFIG_FILES = ['.browserslistrc', 'browserslist'];
 const VERSION = String.raw`\d+(?:\.\d+)*`;
 /**
  * The other browsers Browserslist knows by name, and the other names of the ones it does. A query that names one of them
@@ -28,20 +28,20 @@ const OTHER_BROWSERS = new Set(['ie', 'explorer', 'ie_mob', 'explorermobile', 'o
 const EXPLICIT = new RegExp(`^([a-z_]+)\\s*(>=|<=|>|<)?\\s*(${VERSION})(?:\\s*-\\s*(${VERSION}))?$`, 'i');
 
 /**
- * Read the `.browserslistrc` next to a `package.json`. A link is not followed, as nothing else in the tool follows one.
- * A file that exists and cannot be used (a link, a directory, too large, not UTF-8, unreadable) comes back with the
- * reason in `skipped`, so the caller can say that it was not checked, and the tool never fails on it. A missing file is
- * no file.
+ * Read one Browserslist configuration file. A link is not followed, as nothing else in the tool follows one. A file that
+ * exists and cannot be used (a link, a directory, too large, not UTF-8, unreadable) comes back with the reason in
+ * `skipped`, so the caller can say that it was not checked, and the tool never fails on it. A missing file is no file.
  *
  * @param {string} cwd The project directory.
- * @param {string} packageFile Project-relative path of the `package.json`.
+ * @param {string} file Project-relative path of the file.
  * @param {number} maxBytes The largest file to read.
- * @returns {Promise<{file: string, text?: string, skipped?: string}|null>} The project-relative path with the text, or
- * with the reason it was not read, or `null` when there is no file.
+ * @param {boolean} directoryIsNone `true` when a directory of that name is no configuration and is not reported (the
+ * extensionless `browserslist`: Browserslist reads it only when it is a file, and a package or a folder can have that
+ * name).
+ * @returns {Promise<{file: string, text?: string, skipped?: string}|null>} The path with the text, or with the reason it
+ * was not read, or `null` when there is no file.
  */
-export async function findBrowserslistrc(cwd, packageFile, maxBytes) {
-  const dir = posix.dirname(packageFile);
-  const file = dir === '.' ? RC_FILE : posix.join(dir, RC_FILE);
+async function readConfigFile(cwd, file, maxBytes, directoryIsNone) {
   const skip = reason => ({
     file,
     skipped: `${reason} Its Browserslist queries were not checked, so check them by hand.`,
@@ -55,7 +55,7 @@ export async function findBrowserslistrc(cwd, packageFile, maxBytes) {
     }
 
     if (!stats.isFile()) {
-      return skip('The path is not a regular file.');
+      return directoryIsNone ? null : skip('The path is not a regular file.');
     }
 
     if (stats.size > maxBytes) {
@@ -71,6 +71,47 @@ export async function findBrowserslistrc(cwd, packageFile, maxBytes) {
 
     return error instanceof NotUtf8Error ? skip('The file is not valid UTF-8.')
       : skip(`The file could not be read: ${error?.code ?? error?.message ?? error}.`);
+  }
+}
+
+/**
+ * Find the Browserslist configuration files that apply to a `package.json`, the way Browserslist looks for them: from
+ * the directory of the package upward, in the first directory that holds a configuration. A directory holds the file
+ * `.browserslistrc`, the extensionless file `browserslist`, or a `package.json` with a `browserslist` key (`keyDirs`).
+ * Both files of one directory are returned, because the tool does not know which one wins. The search ends at the
+ * project directory and never reads above it.
+ *
+ * @param {string} cwd The project directory.
+ * @param {string} packageFile Project-relative path of the `package.json`.
+ * @param {number} maxBytes The largest file to read.
+ * @param {Set<string>} [keyDirs] The project-relative directories (`.` for the project directory) whose `package.json`
+ * has a `browserslist` key, the directory of the package included. The search stops at the first of them.
+ * @returns {Promise<Array<{file: string, text?: string, skipped?: string}>>} The files of the nearest directory that
+ * has any, each with its text or the reason it was not read. It is empty when that directory holds a `package.json` key
+ * instead, and when no directory holds a configuration.
+ */
+export async function findBrowserslistFiles(cwd, packageFile, maxBytes, keyDirs = new Set()) {
+  let dir = posix.dirname(packageFile);
+
+  for (;;) {
+    const found = [];
+
+    for (const name of CONFIG_FILES) {
+      const file = dir === '.' ? name : posix.join(dir, name);
+      const read = await readConfigFile(cwd, file, maxBytes, name === 'browserslist');
+
+      if (read) {
+        found.push(read);
+      }
+    }
+
+    const parent = posix.dirname(dir);
+
+    if (found.length > 0 || keyDirs.has(dir) || dir === '.' || parent === dir) {
+      return found;
+    }
+
+    dir = parent;
   }
 }
 
@@ -233,15 +274,72 @@ function selectsBelow(minimum, operator, version) {
 }
 
 /**
+ * The browsers with a minimum that a `not` query names: `not chrome < 130`, `not safari 17`, `not last 2 chrome
+ * versions`. Such a query can take out the versions an earlier query of the same browser selected.
+ *
+ * @param {string} query One query, trimmed.
+ * @param {{minimums: Record<string, string>, aliases?: Record<string, string>}} spec The minimums and the aliases.
+ * @returns {Set<string>} The Browserslist names, empty for a query without `not` or one that names no listed browser.
+ */
+function negatedBrowsers(query, spec) {
+  if (!/^not\s/i.test(query)) {
+    return new Set();
+  }
+
+  const words = (query.toLowerCase().match(/[a-z_]+/g) ?? []).slice(1).map(word => spec.aliases?.[word] ?? word);
+
+  return new Set(words.filter(name => Object.hasOwn(spec.minimums, name)));
+}
+
+/**
+ * Judge one query on its own.
+ *
+ * @param {string} query One query, trimmed.
+ * @param {{minimums: Record<string, string>, aliases?: Record<string, string>}} spec The minimums and the aliases.
+ * @returns {{kind: 'below'|'unchecked'|'skip', browser?: string}} `below` for an explicit version below a minimum (with
+ * the browser), `unchecked` for a query the tool cannot judge, and `skip` for a query that cannot select a browser the
+ * minimums cover (and a query with `not`).
+ */
+function judgeQuery(query, spec) {
+  if (/^not\s/i.test(query) || (!/\sand\s/i.test(query) && neverCovered(query))) {
+    return { kind: 'skip' };
+  }
+
+  const match = /\sand\s/i.test(query) ? null : EXPLICIT.exec(query);
+
+  if (!match) {
+    return { kind: 'unchecked' };
+  }
+
+  const [, rawName, operator, version, high] = match;
+  const lower = rawName.toLowerCase();
+  const name = spec.aliases?.[lower] ?? lower;
+  const minimum = spec.minimums[name];
+
+  if (minimum === undefined) {
+    return { kind: OTHER_BROWSERS.has(name) ? 'skip' : 'unchecked' };
+  }
+
+  if (operator && high !== undefined) {
+    return { kind: 'unchecked' };
+  }
+
+  return selectsBelow(minimum, operator, version) ? { kind: 'below', browser: name } : { kind: 'skip' };
+}
+
+/**
  * Judge each query against the minimum versions. A query is below the minimum when it explicitly targets a version
  * of a listed browser that is lower (`selectsBelow()`: `>=` and a bare version from `n`, a range from its low end, `>`
  * from the first release above `n`, `<` and `<=` always).
  *
- * A query with `not` only removes browsers, so it can never lower a target and is left out of both lists. So is a query
- * that names only browsers with no minimum (`ie 11`, `samsung 12`, `node 18`, `op_mini all`, `dead`,
- * `maintained node versions`): it cannot select a browser the minimums cover. A query with `and` is an intersection
- * that the tool cannot judge, and any other form (`defaults`, `last 2 versions`, `> 0.5%`, `extends x`) needs the data
- * of Browserslist: those are in `unchecked`.
+ * A query with `not` only removes browsers, so it can never lower a target and is left out of both lists, with one
+ * exception: a `not` query that names a listed browser and comes after a query of the same browser that is below the
+ * minimum may take that version out again (`chrome >= 100` then `not chrome < 130` selects nothing below 130). The tool
+ * does not evaluate Browserslist, so it moves that query, and the `not` query, to `unchecked`. A query that names only
+ * browsers with no minimum (`ie 11`, `samsung 12`, `node 18`, `op_mini all`, `dead`, `maintained node versions`) cannot
+ * select a browser the minimums cover and is left out too. A query with `and` is an intersection that the tool cannot
+ * judge, and any other form (`defaults`, `last 2 versions`, `> 0.5%`, `extends x`) needs the data of Browserslist: those
+ * are in `unchecked`.
  *
  * @param {string[]} queries The queries.
  * @param {{minimums: Record<string, string>, aliases?: Record<string, string>}} spec The minimums by Browserslist
@@ -250,43 +348,24 @@ function selectsBelow(minimum, operator, version) {
  * order they were given.
  */
 export function judgeQueries(queries, spec) {
+  const verdicts = queries.map(query => judgeQuery(query, spec));
+  const negations = queries.map(query => negatedBrowsers(query, spec));
   const below = [];
   const unchecked = [];
 
-  for (const query of queries) {
-    if (/^not\s/i.test(query) || (!/\sand\s/i.test(query) && neverCovered(query))) {
-      continue;
-    }
+  queries.forEach((query, index) => {
+    const { kind, browser } = verdicts[index];
+    // A `not` of a listed browser may take out what an earlier query of that browser selected: the two go to `unchecked`.
+    const cancelled = kind === 'below' && negations.slice(index + 1).some(names => names.has(browser));
+    const cancels = [...negations[index]].some(name => verdicts.slice(0, index)
+      .some(item => item.kind === 'below' && item.browser === name));
 
-    const match = /\sand\s/i.test(query) ? null : EXPLICIT.exec(query);
-
-    if (!match) {
-      unchecked.push(query);
-      continue;
-    }
-
-    const [, rawName, operator, version, high] = match;
-    const lower = rawName.toLowerCase();
-    const name = spec.aliases?.[lower] ?? lower;
-    const minimum = spec.minimums[name];
-
-    if (minimum === undefined) {
-      if (!OTHER_BROWSERS.has(name)) {
-        unchecked.push(query);
-      }
-
-      continue;
-    }
-
-    if (operator && high !== undefined) {
-      unchecked.push(query);
-      continue;
-    }
-
-    if (selectsBelow(minimum, operator, version)) {
+    if (kind === 'below' && !cancelled) {
       below.push(query);
+    } else if (kind === 'unchecked' || cancelled || cancels) {
+      unchecked.push(query);
     }
-  }
+  });
 
   return { below, unchecked };
 }

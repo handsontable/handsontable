@@ -476,9 +476,15 @@ The minimums are data in the manifest of the migration, not code. The tool reads
 
 - the `browserslist` key of every `package.json` the run reads that declares `handsontable` or a wrapper, as a string, a
   list, or an object of environments, and
-- the `.browserslistrc` next to it (a link is not followed, and a file the tool cannot use is listed under "Skipped files":
-  a link, a directory, a file above `--max-file-size`, a file that is not UTF-8, a file you cannot read). The file takes a comment after `#`, a `[section]` line,
-  one query per line, and several queries on a line separated by `,` or `or`. The queries of every section count.
+- the files `.browserslistrc` and `browserslist` (no extension) next to it, and, for a package that has no configuration
+  of its own, the ones in the nearest directory above it up to the directory you run the tool in, or the `browserslist`
+  key of a `package.json` there. This is the order Browserslist uses: the first directory that holds a configuration wins.
+  A monorepo that keeps one `.browserslistrc` at its root gets it checked through each package that declares
+  Handsontable, and the entry names the file once. A link is not followed, and a file the tool cannot use is listed under
+  "Skipped files": a link, a file above `--max-file-size`, a file that is not UTF-8, a file you cannot read. A file takes
+  a comment after `#`, a `[section]` line, one query per line, and several queries on a line separated by `,` or `or`.
+  The queries of every section count. When a directory holds both files, the tool checks both, because it does not know
+  which one Browserslist reads.
 
 It judges the queries that name a browser and a version: `chrome >= 110`, `Safari 14.1`, `ios_saf 15`, `firefox > 100`,
 `chrome 109`, `chrome 100-110` (from its low end), and `ios_saf 15.2-15.3`. The names `ios`, `ff`, and `fx` count as
@@ -488,7 +494,10 @@ and Firefox have whole versions, so `> n` starts at the next whole version (`chr
 the last minor before it: `safari > 18` and `safari > 18.0` select 18.1 and are reported, `safari > 18.1` is fine. `<` and
 `<=` always take in older versions. A query that can only name a browser the guide gives no minimum for (`ie 11`,
 `samsung 12`, `node 18`, `op_mini all`, `dead`, `maintained node versions`, `current node`) and a query with `not`, which
-only removes browsers, are not checked and not listed.
+only removes browsers, are not checked and not listed. One exception: a `not` query that names a browser with a minimum
+and comes after a query of the same browser that is below it may take those versions out again (`chrome >= 100` then
+`not chrome < 130` selects Chrome 130 and up). The tool does not evaluate Browserslist, so it lists both queries as a
+spot to review and not as a manual step.
 
 For each configuration file the tool reports:
 
@@ -498,8 +507,9 @@ For each configuration file the tool reports:
   run `npx browserslist` to see which browsers they select.
 
 A message names each query once, and at most 10 of them, then "and N more". A project with no Browserslist configuration gets no entry. The tool never edits a configuration, and it does not read
-a bundler target (`target` in a Vite or webpack configuration). A `package.json` of a monorepo root that names neither
-`handsontable` nor a wrapper is not checked, and a file the run does not read is not either.
+a bundler target (`target` in a Vite or webpack configuration). A `package.json` that names neither
+`handsontable` nor a wrapper is not checked itself (a monorepo root), but its configuration is read for the packages below
+it that do. A file the run does not read is not checked either, and the search never goes above the directory you run the tool in.
 
 ## How confidence works
 
