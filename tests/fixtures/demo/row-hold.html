@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture: the row hold</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+    window.htVariant = htParams.get('variant') ?? 'row-headers';
+    window.htFreezeBar = ({ 0: false, 1: true })[htParams.get('freezeBar') ?? '0'];
+    if (window.htFreezeBar === undefined) {
+      throw new Error('Unknown ?freezeBar= value: ' + JSON.stringify(htParams.get('freezeBar')));
+    }
+    if (window.htVariant === 'rtl') {
+      document.documentElement.setAttribute('dir', 'rtl');
+    }
+  </script>
+  <style>
+    body { font-family: sans-serif; margin: 1rem; }
+  </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    The row hold: a vertical scroll that no input explains (a screen reader, or a script) keeps the
+    rows that leave the rendered band at its leading edge as empty row elements until an explained
+    scroll ends the hold. `?variant=` picks one layout from the allowlist below; an unknown value
+    throws. Every grid has 300 rows and 12 columns; all but `window` are 320px tall.
+  -->
+  <div id="host" data-testid="host"></div>
+
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    const ROWS = 300;
+    const COLUMNS = 12;
+    const base = { colHeaders: true, rowHeaders: true, width: 640, height: 320 };
+    const VARIANTS = {
+      'no-row-headers': { ...base, rowHeaders: false },
+      'row-headers': base,
+      'fixed-columns-start': { ...base, fixedColumnsStart: 2 },
+      'fixed-columns-start-no-row-headers': { ...base, rowHeaders: false, fixedColumnsStart: 2 },
+      'fixed-rows': { ...base, fixedRowsTop: 2, fixedRowsBottom: 1 },
+      rtl: { ...base, layoutDirection: 'rtl' },
+      shadow: base,
+      'nested-headers': { ...base, colHeaders: undefined, nestedHeaders: [
+        [{ label: 'Group A', colspan: 4 }, { label: 'Group B', colspan: 4 }, { label: 'Group C', colspan: 4 }],
+        Array.from({ length: COLUMNS }, (_, column) => `Col ${column + 1}`),
+      ] },
+      'hidden-rows': { ...base, hiddenRows: { rows: [1, 5, 6, 20, 41] } },
+      window: { ...base, width: undefined, height: undefined },
+      merged: { ...base, mergeCells: [{ row: 12, col: 1, rowspan: 3, colspan: 2 }] },
+      'variable-heights': {
+        ...base,
+        rowHeights: Array.from({ length: ROWS }, (_, row) => [30, 46, 38, 60][row % 4]),
+      },
+    };
+
+    if (!Object.prototype.hasOwnProperty.call(VARIANTS, window.htVariant)) {
+      throw new Error('Unknown ?variant= value: ' + JSON.stringify(window.htVariant));
+    }
+
+    const host = document.getElementById('host');
+    let mount = host;
+
+    if (window.htVariant === 'shadow') {
+      const shadowRoot = host.attachShadow({ mode: 'open' });
+
+      ['handsontable.min.css', `ht-theme-${window.htTheme}.min.css`].forEach((file) => {
+        const link = document.createElement('link');
+
+        link.rel = 'stylesheet';
+        link.href = `/handsontable/styles/${file}`;
+        shadowRoot.appendChild(link);
+      });
+      mount = shadowRoot;
+    }
+
+    const container = document.createElement('div');
+
+    container.setAttribute('data-testid', 'grid');
+    container.className = `ht-theme-${window.htTheme}`;
+    mount.appendChild(container);
+
+    const testIdRenderer = function(instance, td, row, col) {
+      Handsontable.renderers.TextRenderer.apply(this, arguments);
+      td.setAttribute('data-testid', `cell-${row}-${col}`);
+    };
+
+    try {
+      window.hot = new Handsontable(container, {
+        data: Array.from({ length: ROWS },
+          (_, row) => Array.from({ length: COLUMNS }, (__, column) => `r${row}c${column}`)),
+        ...VARIANTS[window.htVariant],
+        ...(window.htFreezeBar ? { freezeBar: true } : {}),
+        renderer: testIdRenderer,
+        licenseKey: window.htTestLicenseKey,
+      });
+    } catch (error) {
+      window.htBuildError = String(error && error.stack ? error.stack : error);
+      throw error;
+    }
+  </script>
+</body>
+</html>
