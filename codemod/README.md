@@ -403,11 +403,11 @@ styles that are left in a theme, in a stylesheet, or in the inline `<style>` of 
 The tool raises the ranges of `handsontable` and the three wrappers in `package.json` to `^19.0.0`. It renames
 `columnHeaders` to `colHeaders` in the export calls, removes the calls of the four resize-state methods and the two
 `Formulas` shortcut methods that do nothing now, and renames the types `Settings` of `handsontable/plugins/exportFile`
-and `DataProviderOptions` of `handsontable/plugins/dataProvider`. It reports the rest: removed exports and namespace
-types, a hook set to `null`, the frozen column drag and the unfreeze hooks, `updateSettings()` calls in a file with a
+and `DataProviderOptions` of `handsontable/plugins/dataProvider`. It reports the rest: sizes that 19.0 reads differently, deprecated
+methods, a hook set to `null`, the frozen column drag and the unfreeze hooks, `updateSettings()` calls in a file with a
 `dataProvider` or a `dataSchema`, a `sanitize` helper call, the `non-commercial-and-evaluation` license key that 19.0 rejects (the tool never
 inserts or changes a license key), and the other changes that have a pattern in your code. The changes of the guide
-that no pattern shows are listed by `--list` and in the report, with the reason each one has no rule.
+that no pattern shows are counted by `--list` and listed in the `--json` document (`notAutomated`), with the reason each one has no rule.
 
 ### Browser targets
 

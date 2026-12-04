@@ -2,7 +2,7 @@
 type: how-to
 title: How to run the migration codemod
 metaTitle: How to run the migration codemod | Handsontable DataGrid for JavaScript
-description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 17.x to 18.0 or 18.1, and get a report of the steps it leaves to you.
+description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 17.x to 18.0, 18.1, or 19.0, and get a report of the steps it leaves to you.
 permalink: /migration-codemod
 canonicalUrl: /migration-codemod
 tags:
@@ -56,8 +56,9 @@ The codemod covers these migrations:
 
 - 17.x to 18.0
 - 18.0 to 18.1
+- 18.1 to 19.0
 
-Each migration follows one page of the migration guide: [Migrating from 17.1 to 18.0](@/guides/upgrade-and-migration/migrating-from-17.1-to-18.0/migrating-from-17.1-to-18.0.md) and [Migrating from 18.0 to 18.1](@/guides/upgrade-and-migration/migrating-from-18.0-to-18.1/migrating-from-18.0-to-18.1.md). Every entry in the report links to its guide section.
+Each migration follows one page of the migration guide: [Migrating from 17.1 to 18.0](@/guides/upgrade-and-migration/migrating-from-17.1-to-18.0/migrating-from-17.1-to-18.0.md), [Migrating from 18.0 to 18.1](@/guides/upgrade-and-migration/migrating-from-18.0-to-18.1/migrating-from-18.0-to-18.1.md), and [Migrating from 18.1 to 19.0](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md). Every entry in the report links to its guide section.
 
 A project on a version older than 17.0 stops with exit code 2. The message names the earlier migration guides. Follow those guides first, or pass `--allow-uncovered` to run the covered migrations anyway.
 
@@ -85,19 +86,19 @@ Run the codemod from the root of your project.
 A dry run prints a unified diff and the report, and writes no project files:
 
 ```bash
-npx @handsontable/codemod migrate --from 17.1 --to 18.1 --dry-run
+npx @handsontable/codemod migrate --from 18.1 --to 19.0 --dry-run
 ```
 
 `--from` is optional. Without it, the codemod reads the installed version from the nearest `node_modules/handsontable`. If that is missing, it reads the `handsontable` range in the nearest `package.json`. When it cannot find a version, or paths resolve to different versions, it asks for `--from`.
 
-`--to` defaults to the latest migration the codemod knows. A partial version such as `18` means the highest known release of that line.
+`--to` defaults to the latest migration the codemod knows, so a run without `--to` ends at 19.0. A partial version such as `18` means the highest known release of that line.
 
 ### Apply the changes
 
 Run the same command without `--dry-run`. Add `--report` to keep the full report in a file:
 
 ```bash
-npx @handsontable/codemod migrate --from 17.1 --to 18.1 --report migration-report.md
+npx @handsontable/codemod migrate --from 18.1 --to 19.0 --report migration-report.md
 ```
 
 Keep the report file out of the git tree, or delete it when you are done.
@@ -116,7 +117,7 @@ The file from `--report` is a Markdown checklist with one checkbox per entry. Th
 Pass `--json` to print one JSON document on standard output and nothing else. It holds the counts, the changed files, every report entry, the changes the guides list that no rule covers, and, with `--dry-run`, the diff of each file. The notes and warnings stay on standard error. The exit codes do not change.
 
 ```bash
-npx @handsontable/codemod migrate --from 17.1 --to 18.1 --dry-run --json > codemod.json
+npx @handsontable/codemod migrate --from 18.1 --to 19.0 --dry-run --json > codemod.json
 ```
 
 To fail a CI job when manual steps are left, add `--fail-on-manual`. The run then exits with code 3 when at least one manual step remains. A spot to review, a warning, and a note to read once never cause it. The [codemod README](https://github.com/handsontable/handsontable/tree/develop/codemod) lists every field of the document.
@@ -136,6 +137,14 @@ For the 17.x to 18.0 migration, the codemod rewrites:
 
 For the 18.0 to 18.1 migration, the codemod raises the `handsontable` and wrapper ranges in `package.json`.
 
+For the 18.1 to 19.0 migration, the codemod rewrites six kinds of change:
+
+- The `handsontable` and wrapper ranges in `package.json`, which it raises to `^19.0.0`.
+- The `Settings` type of `handsontable/plugins/exportFile`, which is now `ExportFileSettings`, and the `DataProviderOptions` type of `handsontable/plugins/dataProvider`, which is now `DataProviderFetchOptions`.
+- `columnHeaders` to `colHeaders` in the arguments of the export methods.
+- Calls to the four resize-state methods (`saveManualColumnWidths()`, `loadManualColumnWidths()`, `saveManualRowHeights()`, and `loadManualRowHeights()`) that do nothing now. The codemod removes a call that is a whole statement on a receiver it can confirm.
+- Calls to the `registerShortcuts()` and `unregisterShortcuts()` methods of the `Formulas` plugin, which do nothing now.
+
 ## What the codemod only reports
 
 For the 17.x to 18.0 migration, the codemod reports:
@@ -154,6 +163,20 @@ For the 18.0 to 18.1 migration, the codemod reports:
 - Synthetic header events and column move hooks.
 - Loading markup.
 - Pikaday styles that are left in a theme, a stylesheet, or an HTML page.
+
+For the 18.1 to 19.0 migration, the codemod reports 38 rules. They fall into these groups:
+
+- The license key. 19.0 rejects the `non-commercial-and-evaluation` key. The codemod reports it and never inserts or changes a key.
+- Sizes. This covers CSS keywords in `width` and `height`, `height: 'auto'`, `colWidths: null`, exact `rowHeights`, arrays or functions that size columns and rows by physical index, and the `useHeaders` key of `autoRowSize`.
+- Editors, the clipboard, and shortcuts. This covers `editor: false`, the `setValue()` method of a custom editor, the result of `getCopyableData()` and `getCopyableSourceData()`, and shortcuts that your code removes by their keys.
+- Settings and hooks. This covers a hook set to `null`, a `beforeInit` callback, `updateSettings()` calls on a grid with a `dataProvider` or a `dataSchema`, a `dataSchema` with no `columns`, a `rowId` with a dot in it, and `undo: false`.
+- Deprecated and removed APIs. This covers `spliceCol()` and `spliceRow()`, the methods of the merged cells collection, the `sr-SP` language code, the `iconsMap()` helper, icon pseudo-element selectors, `colToProp()` and `propToCol()` results that can be `null`, and `Handsontable.helper.sanitize()` calls.
+- Other behavior changes. This covers the `Loading` plugin without the `Dialog` plugin, the frozen column drag and unfreeze hooks, a `checked` menu item property, the color of custom borders, and the `handsontable` and `getValue` props of the Vue 3 wrapper.
+- Browser targets. The codemod compares the Browserslist configuration of your project with the minimum versions of 19.0: Chrome 130, Edge 130, Firefox 132, Safari 18.2, and iOS Safari 18.2. It reads the `browserslist` key of `package.json` and the `.browserslistrc` file.
+
+Most of these reports are manual steps, for example a CSS keyword in `width` or a `Loading` plugin without `Dialog`. The others are spots to review, for example `colWidths: null` or the result of `getCopyableData()`.
+
+The guide lists 29 more changes that no pattern in your code shows, so the codemod has no rule for them. `migrate --list` prints how many there are. The `--json` document lists each one with the reason it has no rule and a link to its guide section. Read the guide for these changes.
 
 To list every rule that applies to your migration, run `migrate --list` with the same `--from` and `--to`. The [codemod README](https://github.com/handsontable/handsontable/tree/develop/codemod) explains how the rules work.
 

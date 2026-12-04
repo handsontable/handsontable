@@ -22,6 +22,10 @@ affect a few setups. Read [Before you upgrade](#before-you-upgrade) in full. For
 open only the changes that match your setup. Each change lists who it affects and what to do. Edge cases sit in a
 collapsed **Details** block.
 
+The migration codemod automates part of this migration. It rewrites the mechanical changes and reports the rest. To run it, see:
+
+- [How to run the migration codemod](@/guides/upgrade-and-migration/migration-codemod/migration-codemod.md)
+
 For a full list of changes in this release, see the [Changelog](@/guides/upgrade-and-migration/changelog/changelog.md).
 
 [[toc]]
