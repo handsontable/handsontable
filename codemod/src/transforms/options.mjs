@@ -2134,6 +2134,31 @@ function rewriteOptionValues(ctx, rules) {
 }
 
 /**
+ * The option names a `match` reads with its `property` matchers (the first segment of a dotted path), in any nesting
+ * of `anyOf` and `allOf`.
+ *
+ * @param {object|undefined} match The matcher of a rule.
+ * @returns {string[]} The names.
+ */
+function matchedOptions(match) {
+  if (!match || typeof match !== 'object') {
+    return [];
+  }
+
+  const names = [];
+
+  for (const [key, value] of Object.entries(match)) {
+    if (key === 'property') {
+      names.push(...[value].flat().filter(item => typeof item === 'string').map(item => item.split('.')[0]));
+    } else if ((key === 'anyOf' || key === 'allOf') && Array.isArray(value)) {
+      value.forEach(item => names.push(...matchedOptions(item)));
+    }
+  }
+
+  return names;
+}
+
+/**
  * Apply the `optionValue` rules of one part. A rule that rewrites changes the value where it is certain, then, with a
  * `match`, reports what it left alone with the matchers of a `detect` rule (see `reportMatches()`). The wrapper
  * attributes of a template are never edited: they get the report only.
@@ -2143,9 +2168,11 @@ function rewriteOptionValues(ctx, rules) {
  * @returns {void}
  */
 function applyValueRules(ctx, rules) {
-  // A template names an option in kebab case too (`:col-widths`).
-  const names = rule => (ctx.fileKind === 'template'
-    ? [rule.name, rule.name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)] : [rule.name]);
+  // A template names an option in kebab case too (`:col-widths`). The report part of a rule can read other options than
+  // the one it changes (`width` next to `colWidths`), so a part that names one of them is read too.
+  const names = rule => [rule.name, ...matchedOptions(rule.match)]
+    .flatMap(name => (ctx.fileKind === 'template' ? [name, name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)]
+      : [name]));
   const active = rules.filter(rule => names(rule).some(name => ctx.source.includes(name)));
 
   active.forEach(assertRule);

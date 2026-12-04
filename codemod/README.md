@@ -459,6 +459,12 @@ certain, and report every other spot of the same rule:
   another file is not seen, so the entry of a changed spot says to check them. The report part reads only grid option
   objects (`requires: "option-object"`), so an object of another library in the same file (`new Table(el, { colWidths:
   null })`, `jspreadsheet(...)`, `<Table colWidths={null} />`) and a plain object of your project get no entry.
+  A name is followed one hop to a `const` of the same file: `colWidths: widthLater` after `const widthLater = null`, a
+  conditional or a `?? null` that can be `null`, is reported. A name the tool cannot follow (a parameter, an import, a
+  `let`, a member read) is reported with a message that says so. A name that holds a number or an array, the literal
+  `undefined`, and the result of a call get no entry. A column `width: null` (an object of `columns`, `<HotColumn>`,
+  `<hot-column>`) is reported for review too, because 19.0 treats it like `undefined` and the column falls back to
+  `colWidths`. The `width: null` of the grid itself is another change and gets no entry.
 - `19.0.0/loading-without-dialog` adds `Dialog` to the import of `Loading` and a `registerPlugin(Dialog)` statement
   before each `registerPlugin(Loading)` statement that is a whole statement with one argument, unless a registration of
   `Dialog` covers it: one at the top of the module, in the same block, or in a block around it up to the function.
@@ -699,7 +705,7 @@ the tool reads the version from `package.json`, which the run raised, and answer
   because the template cannot say what the name holds. In script, `sizes-physical-index` follows a name one hop to a
   `const` array or function of the same file, or to a function declaration. A name it cannot follow (an import, a
   parameter, a `let`) is reported with a message that says the tool could not see what it holds, and a name that holds
-  a number is not reported.
+  a number, and the literal `undefined`, are not reported.
 - A stylesheet that mentions Handsontable anywhere counts as a Handsontable stylesheet, and a comment counts, so a generic
   icon selector (`.changeType::before`) in such a stylesheet is a manual step of `19.0.0/icon-pseudo-element-selectors`,
   not a spot to review. The spots to review are the same selectors in a stylesheet with no mark of Handsontable at all.

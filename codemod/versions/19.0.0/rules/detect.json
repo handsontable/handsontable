@@ -198,9 +198,15 @@
       "files": ["js", "template"],
       "requires": "option-object",
       "guide": "colwidths-null-sizes-columns-like-undefined",
-      "match": { "property": "colWidths", "valueIs": null },
+      "match": {
+        "anyOf": [
+          { "property": "colWidths", "valueIs": null, "viaReference": true },
+          { "property": "width", "valueIs": null, "in": "column" }
+        ]
+      },
       "changedMessage": "Changed colWidths from null to 50, the width Handsontable 18.1 drew for null. Handsontable 19.0 treats colWidths: null like undefined, so AutoColumnSize sizes the columns, and colWidths: 50 keeps fixed 50px columns. Check a modifyColWidth callback or a getColWidth() read in another file: 18.1 gave them null for these columns, and they get 50 now.",
-      "message": "Set colWidths to 50 to keep fixed 50px columns. Handsontable 19.0 treats colWidths: null like undefined, so AutoColumnSize sizes the columns, where 18.1 drew every column at the default 50px width. Also check a modifyColWidth callback that compares the width with null: it now receives undefined for a column with no width."
+      "variableMessage": "Check what this colWidths value holds, because the tool could not follow it to a number, an array, or null in this file. If it can be null, Handsontable 19.0 treats it like undefined, so AutoColumnSize sizes the columns, where 18.1 drew every column at the default 50px width. To keep fixed 50px columns, make it 50 where it is null. A value that holds a number or an array needs no change. Also check a modifyColWidth callback that compares the width with null: it now receives undefined for a column with no width.",
+      "message": "Set colWidths to 50 to keep fixed 50px columns. Handsontable 19.0 treats colWidths: null like undefined, so AutoColumnSize sizes the columns, where 18.1 drew every column at the default 50px width. A column width: null sets no width in the same way and falls back to colWidths, so set width to 50 to keep that column at 50px. Also check a modifyColWidth callback that compares the width with null: it now receives undefined for a column with no width."
     },
     {
       "id": "19.0.0/clipboard-shortcut-keys",

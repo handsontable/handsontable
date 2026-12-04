@@ -211,6 +211,16 @@ How versions are chosen:
 
 ### Fixed
 
+- `19.0.0/sizes-physical-index` no longer reports `colWidths: undefined` (or `rowHeights: undefined`) as a size variable
+  the tool could not follow. `undefined` means no size, the same as leaving the key out.
+- `19.0.0/col-widths-null` reports `colWidths` set from a name: a `const` that holds `null`, or a conditional or `?? null`
+  that can be `null`, gets the entry of the literal, and a name the tool cannot follow (a parameter, an import, a `let`,
+  a member read) gets an entry that says so. Both were silent, so a grid that went from 50px columns to auto-sized
+  columns left nothing in the report. A name that holds a number or an array, and `undefined`, get no entry.
+- `19.0.0/col-widths-null` reports a column `width: null` (an object of `columns`, `<HotColumn>`, `<hot-column>`), which
+  the guide lists with `colWidths: null`: the column falls back to `colWidths`. The `width: null` of the grid is another
+  change and is not reported. The rule is the same one, so `--list` counts do not change.
+
 - `19.0.0/loading-without-dialog` no longer drops a comment. A registration with a comment between the call and its
   semicolon, or after it on its line, is reported and left as it was, as a trailing line comment already was; a comment
   above it moves above the two new lines, and one inside the parentheses stays with the argument.

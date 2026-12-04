@@ -339,6 +339,67 @@ const h = { opt: 'text' };
       validateDetectRule(rule({ match: { property: 'opt', valueIs: 'array', viaReference: true } })), []);
   });
 
+  it('follows a name to null with viaReference, reports a name it cannot follow, and never takes undefined for a name',
+    async() => {
+      const matcher = rule({ variableMessage: 'variable',
+        match: { property: 'opt', valueIs: null, viaReference: true } });
+      const kind = entry => `${entry.line}:${entry.message.startsWith('variable') ? 'variable' : 'null'}`;
+      const followed = `${HOT}const holdsNull = null;
+const maybe = flag ? null : 100;
+const fallback = read() ?? null;
+const number = 100;
+const list = [1];
+const a = { opt: holdsNull };
+const b = { opt: maybe };
+const c = { opt: fallback };
+const d = { opt: number };
+const e = { opt: list };
+const f = { opt: undefined };
+`;
+      const unknown = `${HOT}const alias = holdsNull;
+const g = { opt: alias };
+const h = { opt: imported };
+function use(param) {
+  return { opt: param };
+}
+function shadow(undefined) {
+  return { opt: undefined };
+}
+`;
+
+      assert.deepEqual((await run(matcher, followed)).entries.map(kind), ['7:null', '8:null', '9:null']);
+      assert.deepEqual((await run(matcher, unknown)).entries.map(kind),
+        ['3:variable', '4:variable', '6:variable', '9:variable']);
+    });
+
+  it('rejects viaReference with a valueIs that has no reference to follow, and accepts null', () => {
+    const problems = value => validateDetectRule(rule({
+      match: { property: 'opt', valueIs: value, viaReference: true } }));
+
+    assert.deepEqual(problems(null), []);
+    assert.deepEqual(problems('function'), []);
+    assert.match(problems(false)[0],
+      /viaReference must be true, and goes with valueMatches, or with valueIs "array" or/);
+    assert.deepEqual(validateDetectRule(rule({ match: { property: 'width', valueIs: null, in: 'column' } })), []);
+    assert.match(validateDetectRule(rule({ match: { property: 'width', in: 'grid' } }))[0],
+      /\.in must be "option-object"/);
+  });
+
+  it('reads a property in a column only: an object of columns, a HotColumn, a hot-column', async() => {
+    const matcher = rule({ files: ['js', 'template'], match: { property: 'width', valueIs: null, in: 'column' } });
+    const script = 'import Handsontable from "handsontable";\n'
+      + 'import { HotTable, HotColumn } from "@handsontable/react-wrapper";\n'
+      + 'new Handsontable(el, { width: null, columns: [{ width: null }, { width: 5 }] });\n'
+      + 'const grid = <HotTable width={null}><HotColumn width={null} /><HotColumn width={5} /></HotTable>;\n'
+      + 'const other = { width: null };\n';
+    const template = '<template>\n  <hot-table :width="null">\n    <hot-column :width="null" />\n'
+      + '    <hot-column :width="5" />\n  </hot-table>\n</template>\n<script setup>\n'
+      + 'import { HotTable } from "@handsontable/vue3";\n</script>\n';
+
+    assert.deepEqual((await run(matcher, script, 'a.jsx')).lines, [3, 4]);
+    assert.deepEqual((await run(matcher, template, 'a.vue')).lines, [3]);
+  });
+
   it('matches without valueMatches whatever the value is', async() => {
     const source = `${HOT}const a = { dateFormat: fmt };\nconst b = { dateFormat() {} };\n`;
 

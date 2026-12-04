@@ -243,7 +243,7 @@ function validateMatch(spec, files, where) {
     problems.push(`${where}.namespaceMember must be a member path after the namespace or a list of them`);
   }
 
-  const places = { regex: ['strings'], property: ['option-object', 'menu-item'] }[key] ?? ['option-object'];
+  const places = { regex: ['strings'], property: ['option-object', 'menu-item', 'column'] }[key] ?? ['option-object'];
 
   if (spec.in !== undefined && !places.includes(spec.in)) {
     problems.push(`${where}.in must be ${places.map(place => `"${place}"`).join(' or ')}`);
@@ -275,9 +275,9 @@ function validateMatch(spec, files, where) {
   }
 
   if (spec.viaReference !== undefined && (spec.viaReference !== true
-    || (spec.valueMatches === undefined && !['array', 'function'].includes(spec.valueIs)))) {
+    || (spec.valueMatches === undefined && !['array', 'function', null].includes(spec.valueIs)))) {
     problems.push(`${where}.viaReference must be true, and goes with valueMatches, or with valueIs "array" or `
-      + '"function"');
+      + '"function" (or null)');
   }
 
   if (spec.recordEntries !== undefined && (spec.recordEntries !== true || key !== 'annotatedObject'
@@ -635,6 +635,8 @@ function receiverText(node) {
  * @property {() => import('../lib/hot-bindings.mjs').HotBindings} bindings Hot bindings of the part.
  * @property {() => import('../lib/option-objects.mjs').OptionObject[]} optionList Option objects of the part.
  * @property {() => Set<object>} optionNodes The nodes of those objects.
+ * @property {() => Map<object, string>} optionRoles The level of each of those objects (`grid`, `column`, `cell`,
+ * `hooks`), by node.
  * @property {() => Set<object>} claimedNodes The object literals that another receiver than the grid takes
  * (`analyzeOptionObjects()`). A `property` matcher skips a key in one.
  * @property {() => import('../lib/option-sites.mjs').DynamicSite[]} dynamicSites The assignments and `setCellMeta()`
@@ -660,6 +662,7 @@ function createEnv(ctx) {
   const analysis = shared('analysis', () => analyzeOptionObjects(ctx.j, ctx.root, bindings()));
   const optionList = memo(() => analysis().objects);
   const optionNodes = shared('optionNodes', () => new Set(optionList().map(item => item.path.node)));
+  const optionRoles = shared('optionRoles', () => new Map(optionList().map(item => [item.path.node, item.role])));
   const claimedNodes = memo(() => analysis().claimed);
   const resolver = shared('resolver', () => createHop(ctx.j, ctx.root, { stable: true }));
   const dynamicSites = shared('dynamicSites', () => dynamicOptionSites(ctx.j, ctx.root));
@@ -676,6 +679,7 @@ function createEnv(ctx) {
     bindings,
     optionList,
     optionNodes,
+    optionRoles,
     claimedNodes,
     resolver,
     clean: memo(() => blankToolComments(ctx.source)),
@@ -1055,6 +1059,30 @@ function lacksOwn(env, origin, key) {
 }
 
 /**
+ * Whether an expression is the global `undefined`, the value that means "no value": a name no declaration binds.
+ *
+ * @param {object|null} path NodePath of the expression, `null` when there is none.
+ * @returns {boolean} `true` for an unshadowed `undefined`.
+ */
+function isUndefinedName(path) {
+  return Boolean(path) && unwrapNode(path.node).type === 'Identifier' && unwrapNode(path.node).name === 'undefined'
+    && lookup(unwrapPath(path), 'undefined') === null;
+}
+
+/**
+ * Whether the object or element a property sits in is a column: an object of the `columns` option (or one that
+ * `columns()` returns), or a `<HotColumn>` or `<hot-column>` element.
+ *
+ * @param {Env} env Part state.
+ * @param {{object: object|null, element: object|null}} origin The object or element a property belongs to.
+ * @returns {boolean} `true` for a column.
+ */
+function isColumnOrigin(env, origin) {
+  return origin.element ? env.bindings().getComponent(origin.element) === 'HotColumn'
+    : env.optionRoles().get(origin.object.node) === 'column';
+}
+
+/**
  * Find the matches of a `property` matcher: an object property or JSX attribute at a dotted key path.
  *
  * @param {Env} env Part state.
@@ -1069,7 +1097,8 @@ function matchProperty(env, node) {
   const { j } = env;
   const { spec, re } = node;
   const paths = propertyPaths(spec);
-  const optionOnly = (spec.in ?? (env.requires === 'option-object' ? 'option-object' : null)) === 'option-object';
+  const place = spec.in ?? (env.requires === 'option-object' ? 'option-object' : null);
+  const optionOnly = place === 'option-object' || place === 'column';
   const seen = new Set();
   const matches = [];
 
@@ -1100,6 +1129,10 @@ function matchProperty(env, node) {
 
       // An object that another receiver than the grid takes (`form.updateSettings({ ... })`) is not Handsontable's.
       if (origin.object && isClaimed(origin.object, env.claimedNodes())) {
+        continue;
+      }
+
+      if (spec.in === 'column' && !isColumnOrigin(env, origin)) {
         continue;
       }
 
@@ -1140,7 +1173,8 @@ function matchProperty(env, node) {
         let text = stringValue(unwrapNode(value));
         const target = value ? unwrapNode(value) : null;
 
-        if (text === null && spec.viaReference && target && isReference(target)) {
+        if (text === null && spec.viaReference && target && isReference(target)
+          && !isUndefinedName(valuePathOf(path))) {
           const valuePath = valuePathOf(path);
           const resolved = valuePath ? env.resolver().hop(valuePath) : null;
 
@@ -1161,7 +1195,7 @@ function matchProperty(env, node) {
         // With `viaReference`, a name that holds an array or a function in the same file counts as one (a `const`, or a
         // function declaration), and a name the tool cannot follow (an import, a parameter, a `let`) matches with the
         // `variableMessage`, because it may hold one.
-        if (!(spec.viaReference && target && isReference(target))) {
+        if (!(spec.viaReference && target && isReference(target)) || isUndefinedName(valuePathOf(path))) {
           continue;
         }
 
@@ -1377,6 +1411,10 @@ function matchTemplateProperty(env, node) {
 
   return templateOptionSites(env.markup(), paths.map(segments => segments[0]))
     .filter((site) => {
+      if (spec.in === 'column' && !/column/i.test(site.tag)) {
+        return false;
+      }
+
       const needs = [...paths.filter(segments => segments[0] === site.name && segments.length > 1)
         .map(segments => segments[1]), ...(spec.withKey === undefined ? [] : [spec.withKey])];
       const literal = site.value !== null && /^\s*\{/.test(site.value.replace(/^['"]/, ''));

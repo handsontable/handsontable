@@ -780,7 +780,17 @@ Traps of this migration:
   function written in the option (`valueIs`), in a template too (an array literal or a function in a bound attribute, or
   the key of the object literal of a `:settings` or `[settings]` binding), and follows a name one hop to a `const` of the
   same file or a function declaration (`viaReference` with `valueIs`). A name it cannot follow matches with the rule's
-  `variableMessage`, which says the tool could not see what it holds. A bound name in a template is never followed.
+  `variableMessage`, which says the tool could not see what it holds. A bound name in a template is never followed. The
+  global `undefined` is a literal, not a name (`isUndefinedName()`): `colWidths: undefined` is no variable, unless a
+  declaration of the file binds the name `undefined`.
+- `19.0.0/col-widths-null` reports through an `anyOf`: `colWidths` set to `null` (with `viaReference`, so a `const` that
+  holds `null` or a conditional or `?? null` that can be `null` matches with the main message, and a name the tool cannot
+  follow matches with `variableMessage`) and a column `width` set to `null`. The second uses `in: "column"` (an object
+  whose `role` is `column` in `findOptionObjects`, `<HotColumn>`, `<hot-column>`; `isColumnOrigin()`), because the `width:
+  null` of the grid is another change of the guide and must stay silent. The rule needs no new id, so the `--list` counts
+  stay. `applyValueRules()` reads a part that names any option of the `match` (`matchedOptions()`), not only `colWidths`,
+  so a file with `width: null` and no `colWidths` is read. The first sentence of `message` is the text of every TODO:
+  keep it when you reword the rest.
 - `19.0.0/helper-sanitize` has no `namespaceType` rule for `Handsontable.helper.sanitize`. `type-rules.test.mjs`
   counts a `callUnwrap` rule whose `callee` equals the removed member as its cover.
 
@@ -1656,7 +1666,7 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   `findOptionObjects` adds the array's object elements at high confidence, with the role of the element type. An object
   annotated `Events` (also `Partial<Events>`) has the role `hooks`. `Events` is the exported hook map in 17.1 and 18.x;
   `Hooks` is the registry class and is not a map.
-- **`detect` extensions.** `property` takes `viaReference` (with `valueMatches`): a reference is resolved one hop and tested
+- **`detect` extensions.** `property` takes `in: "column"` (js and template; see `19.0.0/col-widths-null`). It also takes `viaReference` (with `valueMatches`, or `valueIs` `array`, `function`, or `null`): a reference is resolved one hop and tested
   as the string it holds, an unresolved one (or one that resolves to another reference or a call) matches with
   `variable: true`, and `applyRule()` then uses the rule's `variableMessage`. An object or a non-matching string is not a
   match. `annotatedObject` takes `recordEntries` with `withKey`: each entry of an object annotated `Record<K, Type>` that
