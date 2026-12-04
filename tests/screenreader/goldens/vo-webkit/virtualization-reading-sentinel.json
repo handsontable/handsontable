@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "scenario": "virtualization-reading-sentinel",
+  "project": "vo-webkit",
+  "recorded": {
+    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "browser": "webkit 26.5",
+    "platform": "darwin 25.6.0",
+    "at": "2026-12-04T06:25:02.722Z"
+  },
+  "steps": {
+    "to-grid": "table 4 columns 201 rows",
+    "enter-grid": "in table no selection blank row 1 of 201 column 1 of 4",
+    "read-1": "row 2 of 201 1 column 1 of 4",
+    "read-2": "row 3 of 201 2 column 1 of 4",
+    "read-3": "row 4 of 201 3 column 1 of 4",
+    "read-4": "row 5 of 201 4 column 1 of 4",
+    "read-5": "alpha alpha a4 column 2 of 4",
+    "read-6": "bravo bravo b4 column 3 of 4",
+    "read-7": "charlie charlie c4 column 4 of 4",
+    "read-8": "row 6 of 201 5 column 1 of 4",
+    "read-9": "alpha alpha a5 column 2 of 4",
+    "read-10": "bravo bravo b5 column 3 of 4",
+    "read-11": "charlie charlie c5 column 4 of 4",
+    "read-12": "row 7 of 201 6 column 1 of 4",
+    "read-13": "alpha alpha a6 column 2 of 4",
+    "read-14": "bravo bravo b6 column 3 of 4",
+    "read-15": "charlie charlie c6 column 4 of 4",
+    "read-16": "row 8 of 201 7 column 1 of 4",
+    "read-17": "alpha alpha a7 column 2 of 4",
+    "read-18": "bravo bravo b7 column 3 of 4",
+    "read-19": "charlie charlie c7 column 4 of 4",
+    "read-20": "row 9 of 201 8 column 1 of 4",
+    "husk-report": ""
+  }
+}

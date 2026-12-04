@@ -3,19 +3,19 @@
   "scenario": "column-summary",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.6.2)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-05T14:08:18.204Z"
+    "at": "2026-12-04T06:31:19.134Z"
   },
   "steps": {
-    "arrow-down-data-row": "",
+    "arrow-down-data-row": "a 4",
     "arrow-down-summary-cell": "a 10",
     "enter-on-read-only-summary": "",
     "arrow-right-editable-summary": "b 100",
     "arrow-up-source-cell": "b 40",
-    "open-editor": "40",
-    "select-all": "",
+    "open-editor": "b row 4 text entry area 40 insertion on word 40 between characters and",
+    "select-all": "40 selected",
     "type-new-value": "0 50",
     "commit-to-summary": "b 110"
   }

@@ -3,20 +3,20 @@
   "scenario": "row-selection-corner",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.6.2)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-05T08:42:53.472Z"
+    "at": "2026-12-04T07:55:54.732Z"
   },
   "steps": {
-    "arrow-left-row-checkbox": "select row 1 column 2 row 1 select row 1",
+    "arrow-left-row-checkbox": "select row 1 column 2 row 1 select row 1 a1 b1 c1",
     "space-select-row": "row 1 selected",
-    "arrow-up-corner": "select all rows 1 of 5 selected column 2 row select all rows 1 of 5 selected",
+    "arrow-up-corner": "select all rows 1 of 5 selected column 2 row select all rows 1 of 5 selected a b c",
     "space-select-all": "5 of 5 rows selected",
     "space-clear-all": "0 of 5 rows selected",
-    "arrow-down-row-header": "select row 1 column 2 row 1 select row 1",
-    "arrow-right-cell": "a a1 column 1 row a1 b1 c1",
+    "arrow-down-row-header": "select row 1 column 2 row 1 select row 1 a1 b1 c1",
+    "arrow-right-cell": "a a1 column 3 row 1 select row 1 a1 b1 c1",
     "select-all-cells": "all cells selected",
-    "arrow-down-after-select-all": "a a2 column 1 row a2 b2 c2"
+    "arrow-down-after-select-all": "a a2 column 3 row 2 select row 2 a2 b2 c2"
   }
 }

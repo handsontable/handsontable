@@ -6,13 +6,13 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-11-25T11:17:58.182Z"
+    "at": "2026-12-04T06:19:55.392Z"
   },
   "steps": {
-    "arrow-right": "34 age row 2 column 3",
-    "arrow-down": "28 age row 3 column 3",
-    "arrow-left": "bruno name row 3 column 2",
-    "arrow-up": "alice name row 2 column 2",
+    "arrow-right": "34 selected age row 2 column 3",
+    "arrow-down": "28 selected age row 3 column 3",
+    "arrow-left": "bruno selected name row 3 column 2",
+    "arrow-up": "alice selected name row 2 column 2",
     "into-column-header": "name column header selected row 1 column 2",
     "back-to-cell": "alice selected name row 2 column 2",
     "into-row-header": "1 row header selected row 2 column 1",
@@ -27,7 +27,7 @@
     "extend-range": "selection from column name row 1 to column age row 1",
     "extend-range-again": "row 1 selected",
     "up-to-header-for-sort": "name column header selected row 1 column 2",
-    "sort-ascending": "sorted ascending sorted by name ascending",
-    "sort-descending": "sorted descending sorted by name descending"
+    "sort-ascending": "name column header selected sorted ascending row 1 column 2 sorted by name ascending",
+    "sort-descending": "name column header selected sorted descending row 1 column 2 sorted by name descending"
   }
 }

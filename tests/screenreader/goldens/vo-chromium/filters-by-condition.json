@@ -6,21 +6,21 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-23T12:07:34.329Z"
+    "at": "2026-12-04T07:46:57.394Z"
   },
   "steps": {
-    "open-menu": "",
-    "tab-to-condition": "list box column menu menu",
+    "open-menu": "clear column menu item group column menu menu",
+    "tab-to-condition": "list box",
     "open-conditions": "none menu item group",
     "arrow-down-is-empty": "is empty menu item group",
     "arrow-down-is-not-empty": "is not empty menu item group",
     "arrow-down-is-equal-to": "is equal to menu item group",
-    "choose-condition": "list box column menu menu value edit text blank",
-    "type-value": "90 18",
+    "choose-condition": "value edit text blank",
+    "type-value": "",
     "shift-tab-to-select": "list box",
     "shift-tab-to-menu": "clear column menu item group",
     "shift-tab-to-cancel": "cancel button",
     "shift-tab-to-ok": "ok button",
-    "apply-filter": "price 1890 column 3 row mountain frame frames 1890 4 tree grid 5 columns 5 rows"
+    "apply-filter": "price 1890 column 4 row 1 mountain frame frames 1890 4 tree grid 5 columns 2 rows"
   }
 }

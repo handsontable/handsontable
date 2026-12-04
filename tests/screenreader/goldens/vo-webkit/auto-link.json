@@ -6,15 +6,15 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-23T11:10:03.009Z"
+    "at": "2026-12-04T06:30:04.873Z"
   },
   "steps": {
-    "arrow-up-plain-url": "",
-    "arrow-left-link": "a https example com one link",
-    "arrow-down-inline-link": "a visit https example com two link for details",
-    "arrow-down-mailto-link": "a someone example com link",
-    "select-formula-link": "f hf label link formula hyperlink https example com hf hf label",
-    "select-local-link": "a http localhost 8123 tests fixtures demo grid html link",
-    "open-link": "window window handsontable e2e fixture web content handsontable e2e fixture web content"
+    "arrow-up-plain-url": "b https example com optout",
+    "arrow-left-link": "a link https example com one link",
+    "arrow-down-inline-link": "a link visit https example com two link for details",
+    "arrow-down-mailto-link": "a link someone example com link",
+    "select-formula-link": "f link hf label link formula hyperlink https example com hf hf label",
+    "select-local-link": "a link http localhost 8123 tests fixtures demo grid html link",
+    "open-link": "window window web content web content handsontable e2e fixture web content"
   }
 }

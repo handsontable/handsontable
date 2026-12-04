@@ -6,13 +6,13 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-10T15:22:07.681Z"
+    "at": "2026-12-04T07:08:48.864Z"
   },
   "steps": {
-    "tab-to-renew": "",
-    "read-notice": "column 1 of 3 a a1 column 2 of 3",
+    "tab-to-renew": "link renew",
+    "read-notice": "the license key for handsontable expired on may 24 2011 and is not valid for the installed version 19.0.0",
     "tab-to-sales": "",
     "shift-tab-to-renew": "link sales handsontable com",
-    "shift-tab-to-grid": "b b1 table 3 columns"
+    "shift-tab-to-grid": "b b1 table 3 columns 4 rows"
   }
 }

@@ -6,15 +6,15 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-11-24T11:06:25.224Z"
+    "at": "2026-12-04T06:18:15.237Z"
   },
   "steps": {
-    "arrow-up-unchecked": "unchecked done row 2 column 3",
-    "space-check": "checked done row 2 column 3",
-    "space-uncheck": "unchecked done row 2 column 3",
-    "arrow-down-checked": "checked done row 3 column 3",
-    "arrow-down-read-only": "unchecked done read only row 4 column 3",
+    "arrow-up-unchecked": "unchecked selected done row 2 column 3",
+    "space-check": "checked selected done row 2 column 3",
+    "space-uncheck": "unchecked selected done row 2 column 3",
+    "arrow-down-checked": "checked selected done row 3 column 3",
+    "arrow-down-read-only": "unchecked selected done read only row 4 column 3",
     "space-on-read-only": "",
-    "arrow-up-checked": "checked done row 3 column 3"
+    "arrow-up-checked": "checked selected done row 3 column 3"
   }
 }

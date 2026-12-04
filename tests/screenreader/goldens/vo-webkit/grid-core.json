@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-25T11:20:49.274Z"
+    "at": "2026-12-04T06:22:05.811Z"
   },
   "steps": {
     "arrow-right": "age 34",
@@ -22,11 +22,11 @@
     "open-context-menu": "insert row above menu item group 1 of 12 menu context menu 12 items",
     "menu-arrow-down": "insert row below menu item group 2 of 12",
     "menu-arrow-down-again": "insert column left menu item group 3 of 12",
-    "close-context-menu": "name alice table 4 columns",
+    "close-context-menu": "name alice table 4 columns 6 rows",
     "reselect-cell": "",
     "extend-range": "selection from column name row 1 to column age row 1",
     "extend-range-again": "row 1 selected",
-    "up-to-header-for-sort": "name",
+    "up-to-header-for-sort": "name table 4 columns 6 rows",
     "sort-ascending": "sorted by name ascending",
     "sort-descending": "sorted by name descending"
   }

@@ -3,20 +3,20 @@
   "scenario": "default-mode",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.6.2)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-03T19:25:27.008Z"
+    "at": "2026-12-04T06:17:31.850Z"
   },
   "steps": {
-    "tab-into-grid": "alpha a1 table 4 columns",
-    "arrow-right": "bravo b1",
-    "arrow-down": "bravo b2",
-    "to-row-end": "charlie c2",
+    "tab-into-grid": "alpha a1 table 4 columns 6 rows",
+    "arrow-right": "bravo b1 table 4 columns 6 rows",
+    "arrow-down": "bravo b2 table 4 columns 6 rows",
+    "to-row-end": "charlie c2 table 4 columns 6 rows",
     "tab-out-forward": "after the grid button",
-    "shift-tab-back-in": "charlie c2 table 4 columns",
-    "to-row-start": "alpha a2",
+    "shift-tab-back-in": "charlie c2 table 4 columns 6 rows",
+    "to-row-start": "alpha a2 table 4 columns 6 rows",
     "tab-out-backward": "before the grid button",
-    "tab-back-in": "alpha a2 table 4 columns"
+    "tab-back-in": "alpha a2 table 4 columns 6 rows"
   }
 }

@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-11-23T11:01:06.243Z"
+    "at": "2026-12-04T06:20:16.191Z"
   },
   "steps": {
     "tab-address-box": "cell address edit has auto complete selected c 1",
@@ -21,6 +21,6 @@
     "close-function-help": "",
     "cancel-edit": "3 formula equals a 1 plus b 1 selected c row 2 column 4",
     "move-down": "5 formula equals a 2 plus b 1 selected c row 3 column 4",
-    "error-cell": "number name formula equals nope a 3 plus n check selected invalid entry c row 4 column 4 number name function name nope not recognized"
+    "error-cell": "number name formula equals nope a 3 plus n check selected invalid entry c number name function name nope not recognized row 4 column 4 number name function name nope not recognized"
   }
 }

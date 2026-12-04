@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "scenario": "virtualization-reading-sentinel",
+  "project": "nvda-chromium",
+  "recorded": {
+    "screenReader": "NVDA 0.2.1-2026.2",
+    "browser": "chromium 151.0.7922.34",
+    "platform": "win32 10.0.26100",
+    "at": "2026-12-04T06:20:26.484Z"
+  },
+  "steps": {
+    "to-grid": "table with 201 rows and 4 columns row 1 column 1",
+    "read-1": "column 2 alpha",
+    "read-2": "column 3 bravo",
+    "read-3": "column 4 charlie",
+    "read-4": "row 2 column 1 1",
+    "read-5": "blank",
+    "read-6": "alpha column 2 a 1",
+    "read-7": "bravo column 3 b 1",
+    "read-8": "charlie column 4 c 1",
+    "read-9": "row 3 column 1 2",
+    "read-10": "blank",
+    "read-11": "alpha column 2 a 2",
+    "read-12": "bravo column 3 b 2",
+    "read-13": "charlie column 4 c 2",
+    "read-14": "row 4 column 1 3",
+    "read-15": "blank",
+    "read-16": "alpha column 2 a 3",
+    "read-17": "bravo column 3 b 3",
+    "read-18": "charlie column 4 c 3",
+    "read-19": "row 5 column 1 4",
+    "read-20": "blank",
+    "husk-report": ""
+  }
+}

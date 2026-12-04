@@ -6,20 +6,20 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-25T11:40:06.565Z"
+    "at": "2026-12-04T07:14:28.727Z"
   },
   "steps": {
-    "tab-add-sheet": "",
+    "tab-add-sheet": "add sheet button",
     "tab-all-sheets": "all sheets menu pop up button",
     "tab-active-sheet": "alpha menu pop up current item button sheets group",
     "arrow-right-sheet": "beta button",
-    "enter-switch-sheet": "sheet beta activated",
+    "enter-switch-sheet": "beta menu pop up collapsed current item button sheet beta activated",
     "enter-sheet-menu": "rename menu item group 1 of 5 menu sheet actions beta 5 items",
     "enter-rename": "beta",
     "type-name": "t budget",
     "enter-commit-rename": "budget menu pop up current item button",
     "shift-tab-all-sheets": "all sheets menu pop up button",
     "shift-tab-add-sheet": "add sheet button",
-    "shift-tab-grid": "b b4 budget table 3 columns"
+    "shift-tab-grid": "b b4 budget table 3 columns 3 rows"
   }
 }

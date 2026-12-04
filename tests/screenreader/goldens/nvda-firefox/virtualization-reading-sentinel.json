@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "scenario": "virtualization-reading-sentinel",
+  "project": "nvda-firefox",
+  "recorded": {
+    "screenReader": "NVDA 0.2.1-2026.2",
+    "browser": "firefox 153.0",
+    "platform": "win32 10.0.26100",
+    "at": "2026-12-04T06:20:55.510Z"
+  },
+  "steps": {
+    "to-grid": "table with 201 rows and 4 columns row 1 column 1",
+    "read-1": "column header alpha",
+    "read-2": "column header bravo",
+    "read-3": "column header charlie",
+    "read-4": "",
+    "read-5": "",
+    "read-6": "",
+    "read-7": "row 2 1",
+    "read-8": "cell a 1",
+    "read-9": "cell b 1",
+    "read-10": "cell c 1",
+    "read-11": "row 3 2",
+    "read-12": "cell a 2",
+    "read-13": "cell b 2",
+    "read-14": "cell c 2",
+    "read-15": "row 4 3",
+    "read-16": "cell a 3",
+    "read-17": "cell b 3",
+    "read-18": "cell c 3",
+    "read-19": "row 5 4",
+    "read-20": "blank",
+    "husk-report": ""
+  }
+}

@@ -6,13 +6,13 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-11-23T10:59:14.471Z"
+    "at": "2026-12-04T06:18:46.553Z"
   },
   "steps": {
     "tab-last-header": "qty column header selected sub menu row 1 column 8",
-    "tab-empty-message": "section",
+    "tab-empty-message": "no data available there s nothing to display yet grouping",
     "tab-out": "after the grid button",
-    "shift-tab-empty-message": "section",
+    "shift-tab-empty-message": "no data available there s nothing to display yet grouping",
     "shift-tab-header": "table qty column header selected sub menu row 1 column 8",
     "arrow-left-header": "in stock column header selected sub menu row 1 column 7"
   }

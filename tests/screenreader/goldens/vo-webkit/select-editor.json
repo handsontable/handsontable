@@ -3,16 +3,16 @@
   "scenario": "select-editor",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.6.2)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-04T14:23:54.595Z"
+    "at": "2026-12-04T06:50:07.017Z"
   },
   "steps": {
-    "open-editor": "",
+    "open-editor": "d row 1 collapsed pop up button",
     "arrow-down-first": "",
     "arrow-down-second": "",
-    "commit-option": "d d2",
-    "back-to-committed": "d option b"
+    "commit-option": "d2",
+    "back-to-committed": "option b"
   }
 }

@@ -3,18 +3,18 @@
   "scenario": "checkbox-cell",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.6.2)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-04T15:03:22.322Z"
+    "at": "2026-12-04T07:53:41.434Z"
   },
   "steps": {
     "arrow-up-unchecked": "",
     "space-check": "",
     "space-uncheck": "",
-    "arrow-down-checked": "done checked column 2 row task 1 checked",
-    "arrow-down-read-only": "done unchecked column 2 row task 2 unchecked",
+    "arrow-down-checked": "done checked column 3 row 2 task 1 checked",
+    "arrow-down-read-only": "done read only unchecked column 3 row 3 task 2 unchecked",
     "space-on-read-only": "",
-    "arrow-up-checked": "done checked column 2 row task 1 checked"
+    "arrow-up-checked": "done checked column 3 row 2 task 1 checked"
   }
 }
