@@ -235,6 +235,7 @@ With [`allowInvalid: false`](@/api/options.md#allowinvalid), a value the [valida
 
 - The screen reader announces `Invalid value. Correct it, or press Escape to cancel.` It announces it again on each rejected confirm.
 - The editor's field gets `aria-invalid="true"` until the user enters a value the validator accepts, presses <kbd>**Escape**</kbd>, or scrolls the cell out of view.
+- A [multiselect](@/guides/cell-types/multiselect-cell-type/multiselect-cell-type.md) cell saves each selection right away, so a selection the validator rejects is announced and marked as soon as the user makes it, without a confirm. The selection stays in the list.
 
 Both need the [`ariaTags`](@/api/options.md#ariatags) option set to `true`, which is its default. To change the message, register a dictionary with the `Editor:announcement.valueRejected` key in the grid [language](@/guides/internationalization/language/language.md). A custom editor gets the announcement without any code. To mark its field too, override [`getInvalidStateElement()`](@/guides/cell-functions/cell-editor/cell-editor.md) in a class that extends `BaseEditor`. A React or Angular component editor gets the announcement only. The grid shows no visible message next to the cell.
 

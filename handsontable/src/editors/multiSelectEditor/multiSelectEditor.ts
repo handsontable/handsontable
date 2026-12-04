@@ -24,8 +24,10 @@ import {
   EDITOR_MULTISELECT_SEARCH_LABEL,
   EDITOR_MULTISELECT_SEARCH_PLACEHOLDER,
 } from '../../i18n/constants';
+import { clearInvalidMark } from '../baseEditor/invalidMark';
 import {
   getValuesIntersection,
+  isSameSelection,
   parseStringifiedValue,
 } from './utils/utils';
 import {
@@ -217,6 +219,9 @@ export class MultiSelectEditor extends BaseEditor {
     this.addHook('afterDestroy', () => this.destroy());
     this.addHook('afterChange',
       (changes: unknown[][], source: string) => this.#onAfterChange(changes, source));
+    this.addHook('postAfterValidate',
+      (isValid: boolean, value: unknown, row: number, col: number | string, source?: string) =>
+        this.#onPostAfterValidate(isValid, value, row, col, source));
     this.addHook('afterScrollHorizontally', () => this.#followCell());
     this.addHook('afterScrollVertically', () => this.#followCell());
 
@@ -796,6 +801,33 @@ export class MultiSelectEditor extends BaseEditor {
    */
   #getEditorSetting<T>(settingKey: string): T {
     return this.cellProperties[settingKey] as T;
+  }
+
+  /**
+   * Identifies a check or uncheck the validator answered while the list stays open (WCAG 3.3.1). The editor saves
+   * each one without a confirm, so the rejection path of `finishEditing()` never runs for it. Under
+   * `allowInvalid: false` the cell keeps its stored value, and the picks stay as the user left them, so a
+   * validator that needs more than one pick can still be satisfied: a rejected set marks the search input and is
+   * announced, an accepted one clears the mark. An answer for a set the user has changed since is ignored, and so
+   * is any answer while a confirm waits for its own.
+   */
+  #onPostAfterValidate(isValid: boolean, value: unknown, row: number, col: number | string, source?: string): void {
+    if (
+      this.hot.isDestroyed ||
+      !this.isOpened() ||
+      this.isWaiting() ||
+      this.cellProperties.allowInvalid !== false ||
+      !this._isEditedCellAnswer(row, col, source) ||
+      !isSameSelection(value, this.#selectedItems.getItemsArray())
+    ) {
+      return;
+    }
+
+    if (isValid) {
+      clearInvalidMark(this);
+    } else {
+      this._markRejected();
+    }
   }
 
   /**

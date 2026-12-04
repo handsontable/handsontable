@@ -1216,7 +1216,7 @@ export class BaseEditor {
       }
 
       this.hot.selectCell(row, col);
-      this.#markRejected();
+      this._markRejected();
 
       // The field the user typed in usually keeps the focus. Focusing it again moves the caret, and VoiceOver
       // answers that by reading the field's value, which cuts off the announcement above.
@@ -1255,8 +1255,13 @@ export class BaseEditor {
    * element `getInvalidStateElement()` returns with `aria-invalid="true"` and announces the rejection
    * through the assertive live region. Each rejected confirm announces again. Writes and announces nothing
    * when the `ariaTags` option is `false`.
+   *
+   * A rejected confirm calls it. An editor that saves while it stays open, without a confirm (the multiselect
+   * editor saves each check), calls it for a rejected save, and `clearInvalidMark()` for an accepted one.
+   *
+   * @private
    */
-  #markRejected(): void {
+  _markRejected(): void {
     clearInvalidMark(this);
 
     if (!this.hot.getSettings().ariaTags) {
@@ -1270,6 +1275,21 @@ export class BaseEditor {
     if (message !== '') {
       announce(message, 'assertive');
     }
+  }
+
+  /**
+   * Tells whether a `postAfterValidate` answer is for a value this editor saved into the cell it edits: the
+   * edited cell (`#isEditedCell()`), validated with the editor's source, and not an answer to a validator call
+   * made before the last `loadData()`.
+   *
+   * @private
+   * @param {number} row The visual row the answer is for.
+   * @param {number|string} col The column property the answer is for, or the visual column for an accessor.
+   * @param {string} [source] The validation source.
+   * @returns {boolean}
+   */
+  _isEditedCellAnswer(row: number, col: number | string, source?: string): boolean {
+    return source === EDIT_SOURCE && this.#isEditedCell(row, col) && !this.hot._isAnsweringStaleValidation();
   }
 
   /**

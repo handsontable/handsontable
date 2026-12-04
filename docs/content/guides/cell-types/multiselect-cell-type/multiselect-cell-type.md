@@ -162,6 +162,8 @@ When a keystroke in the search input changes the list, a screen reader announces
 
 Each selection (or deselection) immediately updates the underlying cell data.
 
+With a [validator](@/guides/cell-functions/cell-validator/cell-validator.md) and [`allowInvalid: false`](@/api/options.md#allowinvalid), the cell doesn't store a selection the validator rejects. The item stays selected in the list, the search input is marked invalid, and a screen reader announces the rejection. Change the selection until the validator accepts it, or press <kbd>**Escape**</kbd> to cancel.
+
 For the full list of default keyboard shortcuts, see [keyboard shortcuts](@/guides/navigation/keyboard-shortcuts/keyboard-shortcuts.md#multiselect-editor-keyboard-shortcuts).
 
 ## Other options
