@@ -2382,18 +2382,25 @@ comparator, the reports and the baseline holds; this section says what differs. 
   that answers with a bot challenge, the wrong status, or a tab its query or hash should select that is not
   selected fails its test.
 - **A state returns only once what it opened has stopped moving.** A state of `WEBSITE_STATES` that opens something
-  (the mobile menu, the mega menu, the Ask AI panel) ends on `settled()`: each element its finished form shows has
-  a box, it and every ancestor are fully opaque, and no finite animation or transition runs on it, on an ancestor or
-  inside it. `settleWebsite()` cannot stand in. It asks once which animations run and waits for those, and the site
-  makes its fades by script, which can start one a frame or two after the popup opens (the mobile menu's items).
-  Asked in between, it finds none, and its wait for a still DOM passes at once, because opening a popup the page
-  already holds adds no element. axe then reads the items half faded, as a contrast failure the next run does not
-  find, and the findings ledger gets a row that resolves itself. "No animation runs" is also true before the first
-  one starts, so a state waits for a fact only the finished popup has: an item still at the opacity its fade starts
-  from is not opaque. A popup whose content arrives after it (the Ask AI panel holds one line of text at first)
-  names an element of that content. A state waits for what the popup shows, never for where the focus lands: the
-  keyboard check measures that, and a state that required it would turn a finding into a tooling failure. A new
-  state that opens something names its own elements and ends the same way.
+  (the mobile menu, the mega menu, the Ask AI panel) ends on `settled()`: an element its finished form shows has a
+  box, no finite animation or transition runs on such an element, on an ancestor of it or inside it, and every one
+  kept its opacity over `STILL_READS` reads in a row. `settleWebsite()` cannot stand in. It asks once which
+  animations run and waits for those, and the site makes its fades by script, in the task after the one that opens
+  the popup (the mobile menu's items). Asked in between, it finds none, and its wait for a still DOM passes at once,
+  because opening a popup the page already holds adds no element. axe then reads the items half faded, as a contrast
+  failure the next run does not find, and the findings ledger gets a row that resolves itself. "No animation runs"
+  and "nothing changed" are both true before the first animation starts, so one still read proves nothing: the reads
+  span several times the gap they must outlast. An item that fades in after the others has its animation from the
+  start, held back by a delay, so a stagger adds nothing to that gap. Still, not opaque: an element the site keeps
+  below full opacity (a muted link, the items of a submenu folded with `opacity: 0`) holds still like any other. A
+  wait for full opacity would fail every run after such a style change on the site, and would report as a tooling
+  failure the low contrast axe is there to find. A popup whose content arrives after it (the Ask AI panel holds one
+  line of text at first) names an element of that content. A state waits for what the popup shows, never for where
+  the focus lands: the keyboard check measures that, and a state that required it would turn a finding into a tooling
+  failure. A new state that opens something names its own elements and ends the same way.
+  `a11y/website/website-settled.spec.ts`, in the scan's config and job, proves the wait on pages of its own. Each
+  page counts the wait's reads and changes right after the read a test names, so no case waits on a clock or depends
+  on production's markup.
 - **The width is the theme.** A finding's `theme` is `phone` (390 by 844) or `desktop` (1440 by 900); the site has
   one color scheme. Reduced motion is on for the scan, as in the website's own. It does not remove every fade, which
   is why a state waits for what it opened (above). axe's "needs review" on `scrollable-region-focusable` counts as a

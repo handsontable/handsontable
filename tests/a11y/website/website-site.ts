@@ -457,46 +457,81 @@ export async function hydrated(page: Page, selector: string): Promise<void> {
 }
 
 /**
- * Waits until what a state opened is shown in full and has stopped moving: each element has a box, it and every
- * ancestor of it are fully opaque, and no finite animation or transition runs on it, on an ancestor of it or inside
- * it. A state that opens something ends here, on elements only its finished form shows this way (policy:
- * `tests/AGENTS.md`, "A11y: the website scan").
+ * How many reads in a row must find what a state opened unchanged, and how far apart they are: 300 ms from the first
+ * read to the last. One read that finds a popup still proves nothing, because a fade the site has yet to start leaves
+ * it just as still. The site makes a popup's fades together, in the script task after the one that opens it: tens of
+ * milliseconds later even on an overloaded machine. An item that fades in after the others has its animation from
+ * then too, held back by a delay. So the reads outlast that gap several times over.
+ */
+const STILL_READS = 4;
+const STILL_INTERVAL_MS = 100;
+
+/**
+ * Waits until what a state opened has stopped moving: an element of it has a box, no finite animation or transition
+ * runs on an element, on an ancestor of it or inside it, and every element kept its opacity (its own times its
+ * ancestors') over `STILL_READS` reads in a row. A state that opens something ends here, on elements its finished
+ * form shows (policy: `tests/AGENTS.md`, "A11y: the website scan").
  *
  * `settleWebsite()` cannot stand in. It asks once which animations run and waits for those, and the site makes its
- * fades by script, which can start one a frame or two after the popup opens: asked in between it finds none, and an
- * item still at the opacity its fade starts from then passes for a finished one. "Nothing runs" is true before the
- * first animation starts, so the opacity is what tells the two apart. An endless animation is left running, as in
- * `settleWebsite()`.
+ * fades by script, which can start one after the popup opens: asked in between it finds none. "Nothing runs" and
+ * "nothing changed" are both true before the first animation starts, which is why one still read never passes.
  *
- * @param shown The elements the finished state shows in full.
+ * Still, not opaque. An element the site keeps below full opacity (a muted link, the items of a collapsed submenu)
+ * holds still like any other, and whether its text can be read is a finding for axe to make, never a wait that runs
+ * out. An endless animation is left running, as in `settleWebsite()`; one that fades a named element would keep it
+ * from ever holding still, so a state names elements outside it.
+ *
+ * @param shown The elements the finished state shows.
  * @param what What they are, for the message of a wait that runs out.
  */
 export async function settled(shown: Locator, what: string): Promise<void> {
-  await expect.poll(() => shown.evaluateAll((elements) => {
-    const running = document.getAnimations()
-      .filter(animation => animation.effect?.getTiming().iterations !== Infinity && animation.playState === 'running')
-      .map(animation => (animation.effect as KeyframeEffect | null)?.target ?? null);
-    const unsettled: string[] = [];
+  let before: string[] | null = null;
+  let still = 0;
 
-    for (const element of elements) {
-      const name = `${element.tagName.toLowerCase()} "${(element.getAttribute('aria-label') ?? element.textContent ?? '')
-        .replace(/\s+/g, ' ').trim().slice(0, 30)}"`;
-      let opacity = 1;
+  await expect.poll(async() => {
+    const { look, moving, boxes } = await shown.evaluateAll((elements) => {
+      const running = document.getAnimations()
+        .filter(animation => animation.effect?.getTiming().iterations !== Infinity && animation.playState === 'running')
+        .map(animation => (animation.effect as KeyframeEffect | null)?.target ?? null);
+      const read = { look: [] as string[], moving: [] as string[], boxes: 0 };
 
-      for (let node: Element | null = element; node; node = node.parentElement) {
-        opacity *= Number(getComputedStyle(node).opacity);
+      for (const element of elements) {
+        const name = `${element.tagName.toLowerCase()} "${(element.getAttribute('aria-label') ?? element.textContent ?? '')
+          .replace(/\s+/g, ' ').trim().slice(0, 30)}"`;
+        const box = element.getClientRects().length > 0;
+        let opacity = 1;
+
+        for (let node: Element | null = element; node; node = node.parentElement) {
+          opacity *= Number(getComputedStyle(node).opacity);
+        }
+        read.boxes += Number(box);
+        read.look.push(`${name} ${box ? 'at' : 'with no box, at'} opacity ${opacity.toFixed(3)}`);
+        if (running.some(target => target && (target.contains(element) || element.contains(target)))) {
+          read.moving.push(`${name} is still animated`);
+        }
       }
-      if (element.getClientRects().length === 0) {
-        unsettled.push(`${name} has no box`);
-      } else if (opacity < 1) {
-        unsettled.push(`${name} is at opacity ${opacity.toFixed(2)}`);
-      } else if (running.some(target => target && (target.contains(element) || element.contains(target)))) {
-        unsettled.push(`${name} is still animated`);
-      }
+
+      return read;
+    });
+    const last = before;
+    const same = last !== null && look.length === last.length && look.every((item, index) => item === last[index]);
+
+    before = look;
+    if (boxes === 0 || moving.length > 0) {
+      still = 0;
+
+      return boxes === 0 ? ['nothing to show yet'] : moving.slice(0, 5);
+    }
+    // A read that differs from the one before it starts the count again, as one after something ran does.
+    still = same ? still + 1 : 1;
+    if (still >= STILL_READS) {
+      return [];
     }
 
-    return elements.length === 0 ? ['nothing to show yet'] : unsettled.slice(0, 5);
-  }), { message: `${what}: shown in full and still`, intervals: [100] }).toEqual([]);
+    return [last !== null && !same
+      ? `changed since the last read: ${look.find((item, index) => item !== last[index]) ?? `${look.length} elements, from ${last.length}`}`
+      : `still for ${still} of ${STILL_READS} reads`];
+  }, { message: `${what}: stopped moving`, intervals: [STILL_INTERVAL_MS] }).toEqual([]);
 }
 
 /**
@@ -652,7 +687,9 @@ export const WEBSITE_STATES: Record<WebsiteState, (page: Page) => Promise<void>>
     await trigger.focus();
     await page.keyboard.press('Enter');
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    // The menu fades in as a whole: its links are opaque once it has.
+    // Without the menu's id the wait below would look for no menu, and run out without saying so.
+    await expect(trigger, 'the trigger names the menu it opened (aria-controls)').toHaveAttribute('aria-controls', /.+/);
+    // The menu fades in as a whole, and its links with it.
     await settled(page.locator(`[id="${await trigger.getAttribute('aria-controls')}"]`).getByRole('link'), 'the links of the menu the trigger opened');
   },
   'ask-ai': async(page) => {
