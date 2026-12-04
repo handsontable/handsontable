@@ -276,6 +276,45 @@ test.describe('A value the validator rejects', () => {
       await expect(grid.multiselectOption('Green')).toBeChecked();
       expect(await grid.sourceAt(0, COLUMN.multiselectNoSearch)).toEqual(['Red']);
     });
+
+  test('multiselect editor: a chip removed from the cell takes the mark away with the rejected pick', async({
+    page,
+  }) => {
+    await grid.selectCell(0, COLUMN.multiselect);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Green')).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(grid.multiselectSearch()).toHaveAttribute('aria-invalid', 'true');
+
+    // The cell still shows the stored pick. Removing its chip resets the list to what the cell stores.
+    await grid.cell(0, COLUMN.multiselect).locator('.ht-multi-select-chip-remove').click();
+
+    await expect.poll(() => grid.sourceAt(0, COLUMN.multiselect)).toEqual([]);
+    await expect(grid.multiselectOption('Green')).not.toBeChecked();
+    await expect(grid.multiselectSearch()).not.toHaveAttribute('aria-invalid');
+  });
+
+  test('multiselect editor with allowInvalid: true: a check the validator rejects is stored, nothing is marked', async({
+    page,
+  }) => {
+    await grid.selectCell(0, COLUMN.multiselectAllowInvalid);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Green')).toBeFocused();
+
+    const answersBefore = await grid.validatedCount();
+
+    await page.keyboard.press('Space');
+
+    // The positive control: the validator answered, and the grid stored the value it rejected.
+    await expect.poll(() => grid.validatedCount()).toBeGreaterThan(answersBefore);
+    expect(await grid.sourceAt(0, COLUMN.multiselectAllowInvalid)).toEqual(['Red', 'Green']);
+    await expect(grid.multiselectSearch()).not.toHaveAttribute('aria-invalid');
+    await expect(grid.assertiveAnnouncer()).toHaveText('');
+  });
 });
 
 test.describe('Announcements of a rejected value, counted', () => {
@@ -332,6 +371,69 @@ test.describe('Announcements of a rejected value, counted', () => {
     await settleAnnouncements(page);
     expect(await assertiveAnnouncements(page)).toEqual([REJECTED, `${REJECTED}\u00A0`]);
     await expect(grid.multiselectSearch()).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  test('multiselect: a confirm of a rejected check announces once more, through the confirm', async({
+    page,
+    theme,
+    bundle,
+  }) => {
+    const grid = new EditorRejectionPage(page, theme, bundle);
+
+    await recordAnnouncements(page);
+    await grid.goto();
+    await grid.selectCell(0, COLUMN.multiselectNoSearch);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Green')).toBeFocused();
+
+    await page.keyboard.press('Space');
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([REJECTED]);
+
+    await page.keyboard.press('Enter');
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([REJECTED, `${REJECTED}\u00A0`]);
+    expect(await grid.isEditorOpened()).toBe(true);
+    expect(await grid.sourceAt(0, COLUMN.multiselectNoSearch)).toEqual(['Red']);
+  });
+
+  test('multiselect: an answer for picks the user has changed since is ignored', async({ page, theme, bundle }) => {
+    const grid = new EditorRejectionPage(page, theme, bundle);
+
+    await recordAnnouncements(page);
+    await grid.goto();
+    await grid.selectCell(0, COLUMN.multiselectHeld);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Green')).toBeFocused();
+
+    // Check Green, then uncheck it, before the validator answers either save.
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Space');
+    await expect(grid.multiselectOption('Green')).not.toBeChecked();
+    expect(await grid.heldAnswerCount()).toBe(2);
+
+    // The rejection of Red and Green arrives after the user took Green back: it describes nothing on screen.
+    await grid.releaseHeldAnswer(0);
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([]);
+    await expect(grid.multiselectSearch()).not.toHaveAttribute('aria-invalid');
+
+    await grid.releaseHeldAnswer(1);
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([]);
+
+    // The positive control: the same rejection, for the picks on screen, marks the field and is announced.
+    await page.keyboard.press('Space');
+    await expect(grid.multiselectOption('Green')).toBeChecked();
+    expect(await grid.heldAnswerCount()).toBe(3);
+    await grid.releaseHeldAnswer(2);
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([REJECTED]);
+    await expect(grid.multiselectSearch()).toHaveAttribute('aria-invalid', 'true');
+    expect(await grid.sourceAt(0, COLUMN.multiselectHeld)).toEqual(['Red']);
   });
 });
 

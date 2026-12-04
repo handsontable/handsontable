@@ -2,8 +2,8 @@ import { isSameSelection } from '../utils/utils';
 
 /**
  * The multiselect editor saves each check, and the validator answers each save. The editor acts on an answer
- * only when the answered value is the set of picks it holds now, so an answer for an earlier set (a slow
- * validator that answers after the next check) cannot mark or clear the field.
+ * only when the answered value is the set of picks it holds now, so an answer for a different set (a slow
+ * validator that answers after the next check changed the picks) cannot mark or clear the field.
  */
 describe('MultiSelectEditor isSameSelection()', () => {
   it('matches the set the editor holds', () => {

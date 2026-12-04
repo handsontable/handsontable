@@ -15,11 +15,15 @@ export const COLUMN = {
   multiselect: 6,
   multiselectNoSearch: 7,
   numeric: 8,
+  multiselectHeld: 9,
+  multiselectAllowInvalid: 10,
 } as const;
 
 /**
- * Page Object for the editor-rejection fixture: a text, a date, a select, three custom `BaseEditor`, two
- * multiselect and a numeric column whose validators reject some values under `allowInvalid: false`.
+ * Page Object for the editor-rejection fixture: a text, a date, a select, three custom `BaseEditor`, three
+ * multiselect and a numeric column whose validators reject some values under `allowInvalid: false`. One more
+ * multiselect column keeps `allowInvalid` at `true`, and the third multiselect's validator holds its answers
+ * until the spec releases them.
  */
 export class EditorRejectionPage {
   readonly page: Page;
@@ -158,5 +162,21 @@ export class EditorRejectionPage {
    */
   async validatedCount(): Promise<number> {
     return this.page.evaluate(() => (window as unknown as { validatedCount: number }).validatedCount);
+  }
+
+  /**
+   * How many answers the held validator of the `multiselectHeld` column keeps, released or not.
+   */
+  async heldAnswerCount(): Promise<number> {
+    return this.page.evaluate(() => (window as unknown as { heldAnswerCount(): number }).heldAnswerCount());
+  }
+
+  /**
+   * Lets one answer of the held validator through, by the order the validations were asked for.
+   */
+  async releaseHeldAnswer(index: number): Promise<void> {
+    await this.page.evaluate((i) => {
+      (window as unknown as { releaseHeldAnswer(index: number): void }).releaseHeldAnswer(i);
+    }, index);
   }
 }

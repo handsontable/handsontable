@@ -808,8 +808,9 @@ export class MultiSelectEditor extends BaseEditor {
    * each one without a confirm, so the rejection path of `finishEditing()` never runs for it. Under
    * `allowInvalid: false` the cell keeps its stored value, and the picks stay as the user left them, so a
    * validator that needs more than one pick can still be satisfied: a rejected set marks the search input and is
-   * announced, an accepted one clears the mark. An answer for a set the user has changed since is ignored, and so
-   * is any answer while a confirm waits for its own.
+   * announced, an accepted one clears the mark. An answer for a different set of picks than the one the editor holds
+   * now is ignored, and so is any answer while a confirm waits for its own. That holds because this listener is
+   * added in `bindEvents()`, before the one a confirm adds, so it runs first and still sees the editor waiting.
    */
   #onPostAfterValidate(isValid: boolean, value: unknown, row: number, col: number | string, source?: string): void {
     if (
@@ -843,6 +844,8 @@ export class MultiSelectEditor extends BaseEditor {
       this.hot.propToCol(changes[0][1] as string | number) === this.cellProperties.visualCol
     ) {
       this.#syncSelectedValues(changes[0][3] as unknown[]);
+      // The picks are the stored ones again, so a rejection the field was marked for no longer stands.
+      clearInvalidMark(this);
       this.dropdownController!.fillDropdown(this.#getSource(), this.#selectedItems.getItemsArray());
       this.dropdownController!.focusItem(0);
 

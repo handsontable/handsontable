@@ -1261,7 +1261,7 @@ export class BaseEditor {
    *
    * @private
    */
-  _markRejected(): void {
+  protected _markRejected(): void {
     clearInvalidMark(this);
 
     if (!this.hot.getSettings().ariaTags) {
@@ -1288,7 +1288,7 @@ export class BaseEditor {
    * @param {string} [source] The validation source.
    * @returns {boolean}
    */
-  _isEditedCellAnswer(row: number, col: number | string, source?: string): boolean {
+  protected _isEditedCellAnswer(row: number, col: number | string, source?: string): boolean {
     return source === EDIT_SOURCE && this.#isEditedCell(row, col) && !this.hot._isAnsweringStaleValidation();
   }
 
