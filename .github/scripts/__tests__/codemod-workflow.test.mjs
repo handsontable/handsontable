@@ -58,7 +58,31 @@ test('the develop codemod job is advisory: it cannot fail the Develop run or hol
   assert.match(job, /^ {4}continue-on-error: true$/m);
   assert.match(job, /if: \$\{\{ failure\(\) \}\}[\s\S]*::warning/, 'the failure must stay visible as an annotation');
   assert.doesNotMatch(develop.replace(job, ''), /needs:.*\bcodemod\b/, 'no other job may wait for the codemod job');
-  assert.doesNotMatch(read('lint.yml'), /continue-on-error:[^\n]*\n[^\n]*codemod/, 'lint.yml keeps the gate');
+  // Wherever the key stands in a job, on a pull request the suite is a real gate: neither job of lint.yml that runs
+  // it may carry `continue-on-error`.
+  const lint = read('lint.yml');
+
+  assert.doesNotMatch(jobOf(lint, 'codemod'), /continue-on-error/, 'lint.yml keeps the gate in the codemod job');
+  assert.doesNotMatch(jobOf(lint, 'core'), /continue-on-error/, 'lint.yml keeps the gate in the core job');
+});
+
+test('the develop codemod job installs from the frozen lockfile, with no lifecycle script', () => {
+  const job = jobOf(read('develop.yml'), 'codemod');
+
+  assert.match(job, /run: pnpm install --filter @handsontable\/codemod --ignore-scripts --frozen-lockfile/);
+  assert.doesNotMatch(job, /setup-workspace/);
+});
+
+test('the develop codemod job runs the legs of the pull request job plus the Linux leg of .nvmrc, Windows included', () => {
+  // The pull request job runs Node 20 and 24 on Linux and Node 22 on Windows. A leg dropped from develop.yml would
+  // leave the merge unchecked on a Node version that a pull request is checked on.
+  const develop = legsOf(jobOf(read('develop.yml'), 'codemod'));
+  const lint = legsOf(jobOf(read('lint.yml'), 'codemod'));
+  const nvmrc = readFileSync(path.join(root, '.nvmrc'), 'utf8').trim();
+
+  assert.deepEqual(develop, [...new Set([...lint, `ubuntu|${nvmrc}`])].sort());
+  assert.ok(develop.some(leg => leg.startsWith('windows|')), 'develop.yml has no Windows leg');
+  assert.ok(develop.includes('ubuntu|20') && develop.includes('ubuntu|24'), 'develop.yml lost a Linux leg');
 });
 
 test('test.yml forwards the codemod scope to lint.yml as run-codemod, and checks.yml exports the flag', () => {

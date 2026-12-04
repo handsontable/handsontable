@@ -332,6 +332,9 @@ jobs:
             # anchors to a heading of its guide, and the anchor tests read the guide, so
             # a pull request that renames a heading must run them. The `develop.yml`
             # codemod job reads this flag as well, so the same edit is checked after the merge.
+            # The workflow files are left out on purpose: `codemod-workflow.test.mjs` (root `test:tooling`) runs in every
+            # pull request and pins the codemod wiring of lint.yml, develop.yml, test.yml, and this filter, so a
+            # pull request that edits only a workflow is checked without running the codemod matrix.
             # The core sources its tests read are in scope for the same reason: a core PR that changes the
             # hook list, the option schema, the numeric renderer, or the ExportFile methods must run them.
             test-codemod:
