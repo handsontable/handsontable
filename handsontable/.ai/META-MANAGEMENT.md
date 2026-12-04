@@ -197,6 +197,8 @@ Because keys are physical and the maps shift on insert and remove, meta stays al
 
 `utils.ts` `extendByMetaType` implements the `type` option. Setting `type: 'numeric'` expands to the `renderer`, `editor`, and `validator` (and other) properties of that registered cell type. The function records which properties it set automatically in the meta object's `_automaticallyAssignedMetaProps` `Set`. A property in that set can be overwritten later by an explicit user value or by a different `type`. An explicit user write through `setCellMeta` removes the key from that set, marking the value as user-owned.
 
+On the column and cell layers, the expansion also resets the keys that a type on a higher layer declares and the new type does not (`resetInheritedTypeKeys`). A `text` cell in a `date` column then gets no date `valueFormatter`, `validator` or `sourceDataValidator`; each such key takes the value it resolves to with every type-supplied value skipped. `editor` and `renderer` are never reset. Rules: `src/dataMap/metaManager/AGENTS.md`.
+
 This is why direct mutation of a returned meta object is unsafe: it bypasses the `_automaticallyAssignedMetaProps` bookkeeping. A value written by direct mutation can be overwritten by dynamic re-extension (the `cells` function or `type` expansion) on the next render. Use `setCellMeta` (or `updateCellMeta`) so the bookkeeping stays correct.
 
 ## Cross-references
