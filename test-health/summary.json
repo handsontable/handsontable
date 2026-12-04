@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-04T14:20:37.173Z",
+  "generatedAt": "2026-12-04T14:36:11.704Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 492,
+    "tests": 493,
     "needsTicket": 5,
     "quarantined": 1,
-    "entries": 2435
+    "entries": 2436
   },
   "rows": [
     {
@@ -187,7 +187,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 17,
+      "count7": 16,
       "count30": 40,
       "countAll": 40,
       "runs30": 32,
@@ -1187,6 +1187,39 @@
         "leg": "js/chromium-theme-main-dark",
         "status": "failed",
         "error": "differs from base/develop (pr tier); render sha256 601bcab03d12",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/editor-rejection-a11y.spec.ts|Announcements of a rejected value, counted › a rejected confirm taken back before it is announced is not announced",
+      "tier": "playwright",
+      "file": "e2e/editor-rejection-a11y.spec.ts",
+      "line": 623,
+      "title": "Announcements of a rejected value, counted › a rejected confirm taken back before it is announced is not announced",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-04T14:35:19Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47347112843",
+        "branch": "feature/DEV-4300_Multiselect-maxSelections-disabled-options",
+        "leg": "e2e-main",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
       },
       "needsTicket": false
