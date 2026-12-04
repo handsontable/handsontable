@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-04T06:32:24.529Z",
+  "generatedAt": "2026-12-04T08:52:22.217Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 492,
     "needsTicket": 5,
     "quarantined": 1,
-    "entries": 2431
+    "entries": 2432
   },
   "rows": [
     {
@@ -187,11 +187,11 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 13,
-      "count30": 36,
-      "countAll": 36,
-      "runs30": 29,
-      "flakyRuns30": 29,
+      "count7": 14,
+      "count30": 37,
+      "countAll": 37,
+      "runs30": 30,
+      "flakyRuns30": 30,
       "branches30": 23,
       "nightlyRuns30": 0,
       "openBranches30": 23,
@@ -204,9 +204,9 @@
       "isolation": [],
       "quarantine": "DEV-4110 until 2026-12-18 — read before the scroll settles",
       "lastSeen": {
-        "seenAt": "2026-12-03T19:05:39Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47171978251",
-        "branch": "feature/DEV-4282_Migrate-dropdownMenu-specs",
+        "seenAt": "2026-12-04T08:51:17Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47292470233",
+        "branch": "feature/DEV-3652_One-grid-tree-expose-each-cell-once",
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
