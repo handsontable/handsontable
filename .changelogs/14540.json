@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the column menu button, which did nothing on the first click when the browser window cut its column header.",
+  "type": "fixed",
+  "issueOrPR": 14540,
+  "breaking": false,
+  "framework": "none"
+}

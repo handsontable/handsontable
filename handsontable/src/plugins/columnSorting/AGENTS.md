@@ -116,6 +116,13 @@ Everything about that machinery is load-bearing:
   and **the listener order is not fixed** — re-enabling `columnSorting` after `manualColumnMove` appends
   this listener last. Running first, the drag is still in progress (`#isColumnBeingDragged()`); running
   second, the move has already fired (`consumedByMove`, set from `afterColumnMove`). Either one cancels.
+- **A header press whose drag was cancelled sorts nothing.** After Escape (or a blur or a data load) cancels a
+  header drag, the button is still down and the release would read as a click, because `isDragging()` is
+  `false` by then. `#resolvePendingSort` therefore also asks the drag controller's `isPressCancelled()`. The
+  controller clears that state in its own `documentElement` `mouseup`, which runs before this plugin's bubble
+  listener, and a `beforeOnCellMouseUp` listener that stops the event leaves only the document path, so a
+  capture-phase `mouseup` on `documentElement` (`#onDocumentMouseUpCapture`) reads it first and drops the queued
+  press. Pinned by `__tests__/cancelledHeaderDrag.unit.js`, for ColumnSorting and MultiColumnSorting.
 - **A mid-edit cell must finish validating before the rows move under it.** The `postAfterValidate` listener
   is subscribed on **press**, not on release: selecting the column closes the editor and its validation runs
   in a microtask, so it is already over by mouse-up — and reading the editor's state on release is wrong

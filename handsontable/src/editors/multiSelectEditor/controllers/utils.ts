@@ -8,6 +8,7 @@ const classPrefix = 'ht-multi-select-editor';
 const SEARCH_INPUT_WRAPPER_CLASS = `${classPrefix}-search-input-wrapper`;
 const SEARCH_INPUT_CLASS = `${classPrefix}-search-input`;
 const SEPARATOR_CLASS = `${classPrefix}-separator`;
+const NO_RESULTS_CLASS = `${classPrefix}-no-results`;
 const CHECKBOX_ID_PREFIX = `${classPrefix}-item-`;
 
 export const SELECTED_ITEM_CLASS = `${classPrefix}-item-selected`;
@@ -138,6 +139,21 @@ export function createSeparatorElement({ root }: { root: Document }): HTMLElemen
   separatorElement.className = SEPARATOR_CLASS;
 
   return separatorElement;
+}
+
+/**
+ * Creates the hidden element that says a search matched no option. It is a sibling of the list, never
+ * an item in it: the focus helpers index the list's children, so an item would become the first
+ * option for ArrowDown. It carries no live region role, because the editor announces the same text
+ * through the shared announcer, and a second live region would read it twice.
+ */
+export function createNoResultsElement({ root }: { root: Document }): HTMLDivElement {
+  const element = root.createElement('div');
+
+  element.className = NO_RESULTS_CLASS;
+  element.hidden = true;
+
+  return element;
 }
 
 /**

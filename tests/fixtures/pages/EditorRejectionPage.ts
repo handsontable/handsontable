@@ -1,0 +1,162 @@
+import { type Page, type Locator, expect } from '@playwright/test';
+import { awaitBundle, awaitFixtureBuilt, type Bundle } from '../bundle';
+
+/**
+ * Columns of the editor-rejection fixture. Every one keeps its editor open on a value its validator
+ * rejects (`allowInvalid: false`).
+ */
+export const COLUMN = {
+  text: 0,
+  date: 1,
+  select: 2,
+  customNamed: 3,
+  customUnnamed: 4,
+  customOwnState: 5,
+  multiselect: 6,
+  multiselectNoSearch: 7,
+  numeric: 8,
+} as const;
+
+/**
+ * Page Object for the editor-rejection fixture: a text, a date, a select, three custom `BaseEditor`, two
+ * multiselect and a numeric column whose validators reject some values under `allowInvalid: false`.
+ */
+export class EditorRejectionPage {
+  readonly page: Page;
+  readonly theme: string;
+  readonly bundle: Bundle;
+
+  constructor(page: Page, theme = 'main', bundle: Bundle = 'umd') {
+    this.page = page;
+    this.theme = theme;
+    this.bundle = bundle;
+  }
+
+  /**
+   * Navigate to the fixture and wait for the grid to render.
+   *
+   * @param options.aria `off` builds the grid with `ariaTags: false`.
+   */
+  async goto(options: { aria?: 'on' | 'off' } = {}): Promise<void> {
+    await this.page.goto(
+      `/tests/fixtures/demo/editor-rejection.html?theme=${this.theme}&bundle=${this.bundle}` +
+      `&aria=${options.aria ?? 'on'}`);
+    await awaitBundle(this.page);
+    await awaitFixtureBuilt(this.page);
+    await expect(this.cell(0, 0)).toBeVisible();
+  }
+
+  /**
+   * A single data cell, by visual row/column, via its stable test id.
+   */
+  cell(row: number, col: number): Locator {
+    return this.page.locator('.ht_master').getByTestId(`cell-${row}-${col}`);
+  }
+
+  /**
+   * The text editor's field (text, numeric, and the editors built on them).
+   */
+  textField(): Locator {
+    return this.page.locator('textarea.handsontableInput');
+  }
+
+  /**
+   * The date editor's native input.
+   */
+  dateField(): Locator {
+    return this.page.locator('input[type="date"].handsontableInput');
+  }
+
+  /**
+   * The select editor's `<select>`.
+   */
+  selectField(): Locator {
+    return this.page.locator('.htSelectEditor select');
+  }
+
+  /**
+   * The input of a custom editor of the fixture (`named`, `unnamed` or `own`).
+   */
+  customField(kind: 'named' | 'unnamed' | 'own'): Locator {
+    return this.page.getByTestId(`custom-input-${kind}`);
+  }
+
+  /**
+   * The assertive live region a rejection is announced through.
+   */
+  assertiveAnnouncer(): Locator {
+    return this.page.locator('[role="status"][aria-live="assertive"]');
+  }
+
+  /**
+   * The multiselect editor's search input.
+   */
+  multiselectSearch(): Locator {
+    return this.page.locator('input.ht-multi-select-editor-search-input');
+  }
+
+  /**
+   * The checkbox of a multiselect option, by its value.
+   */
+  multiselectOption(value: string): Locator {
+    return this.page.locator(`input[type="checkbox"][data-value="${value}"]`);
+  }
+
+  /**
+   * Every element of the multiselect editor that carries `aria-invalid`.
+   */
+  multiselectInvalidElements(): Locator {
+    return this.page.locator('.ht-multi-select-editor [aria-invalid]');
+  }
+
+  /**
+   * Select a cell through the API, so the keys that follow reach the grid.
+   */
+  async selectCell(row: number, col: number): Promise<void> {
+    await this.page.evaluate(([r, c]) => {
+      (window as unknown as { hot: { selectCell(row: number, col: number): void } }).hot.selectCell(r, c);
+    }, [row, col] as const);
+  }
+
+  /**
+   * Whether the active editor is open.
+   */
+  async isEditorOpened(): Promise<boolean> {
+    return this.page.evaluate(() => {
+      const { hot } = window as unknown as {
+        hot: { getActiveEditor(): { isOpened(): boolean } | undefined };
+      };
+
+      return hot.getActiveEditor()?.isOpened() ?? false;
+    });
+  }
+
+  /**
+   * The source value of a cell.
+   */
+  async sourceAt(row: number, col: number): Promise<unknown> {
+    return this.page.evaluate(([r, c]) => {
+      const { hot } = window as unknown as { hot: { getSourceDataAtCell(row: number, col: number): unknown } };
+
+      return hot.getSourceDataAtCell(r, c);
+    }, [row, col] as const);
+  }
+
+  /**
+   * The value the active editor holds.
+   */
+  async editorValue(): Promise<unknown> {
+    return this.page.evaluate(() => {
+      const { hot } = window as unknown as { hot: { getActiveEditor(): { getValue(): unknown } } };
+
+      return hot.getActiveEditor().getValue();
+    });
+  }
+
+  /**
+   * How many validator answers the grid has had (the fixture counts `afterValidate`).
+   */
+  async validatedCount(): Promise<number> {
+    return this.page.evaluate(() => (window as unknown as { validatedCount: number }).validatedCount);
+  }
+}

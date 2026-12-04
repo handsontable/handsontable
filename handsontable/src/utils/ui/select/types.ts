@@ -42,15 +42,17 @@ export interface SelectOptions extends ControlOptions, Omit<FieldOptions, 'rootD
 export interface SelectHandle<C extends HTMLSelectElement | HTMLButtonElement = HTMLSelectElement | HTMLButtonElement>
   extends ControlHandle<HTMLDivElement, C> {
   /**
-   * Returns the chosen value.
+   * Returns the chosen value. With no `value` in the options, it is the first enabled option's.
    */
   getValue(): string;
   /**
-   * Chooses the option with the given value.
+   * Chooses the option with the given value. A value no option holds leaves the select with no
+   * value: `getValue()` returns `''`.
    */
   setValue(value: string): void;
   /**
-   * Replaces the options. The current value is kept when it is still present.
+   * Replaces the options. The current value is kept when it is still present. When it is not, the
+   * first enabled option is chosen, and `onChange` does not run: the change was made from code.
    */
   setOptions(options: SelectOption[]): void;
   /**

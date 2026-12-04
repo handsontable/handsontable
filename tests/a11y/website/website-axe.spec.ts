@@ -19,6 +19,8 @@ import { WEBSITE_STATES, openWebsitePage, settleWebsite, type WebsiteState } fro
  * region that holds focusable content is read as a violation, as the website's own scan reads it, so a finding here and
  * there lines up. A state that submits a form or books the support call answers the write on the page
  * (`website-site.ts`, `guardSite()`): the test asserts that its write was caught and that nothing else was written.
+ * The support call's calendar is answered on the page too, with the same open times on every run, so its states never
+ * wait on the host's diary (`calendar.mjs`).
  */
 
 const BASE_URL = websiteBaseUrl(process.env.WEBSITE_A11Y_BASE_URL);
@@ -133,6 +135,7 @@ async function scan(page: Page, testInfo: TestInfo, entry: (typeof WEBSITE_PAGES
     marks: marks.map(({ selectors, ...mark }) => mark),
     pageErrors: pageErrors.map(error => error.slice(0, 500)),
     blockedHosts: [...guard.blocked].sort(),
+    answeredReads: guard.calendar,
     answeredWrites: guard.answered,
     refusedWrites: guard.refused,
   };

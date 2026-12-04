@@ -30,7 +30,28 @@ import { SheetsBarUI } from '../ui/bar';
 import { TabStrip } from '../ui/tabStrip';
 import { TabDrag } from '../ui/tabDrag';
 import EventManager from '../../../eventManager';
+import { createDragController } from '../../../dragController';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
+
+const dragControllers = [];
+
+/**
+ * Creates a drag controller and records it, so every test ends with its listeners removed.
+ *
+ * @param {object} host The grid the controller reads.
+ * @returns {DragController}
+ */
+function trackedDragController(host) {
+  const controller = createDragController(host);
+
+  dragControllers.push(controller);
+
+  return controller;
+}
+
+afterEach(() => {
+  dragControllers.splice(0).forEach(controller => controller.destroy());
+});
 
 // No `themeManager` on the stub `hot` - `syncIcon()` falls back to plain glyph classes, exactly
 // like a grid built without a `theme` config object (the common case).
@@ -81,6 +102,22 @@ TabStrip.prototype.render = function(...args) {
 };
 
 /**
+ * Builds a pointer event of the primary pointer. jsdom has no `PointerEvent`, so it is a mouse event
+ * with a `pointerId`, which the drag controller matches the moves and the release of a press by.
+ *
+ * @param {string} type The event type.
+ * @param {object} init The mouse event init.
+ * @returns {MouseEvent}
+ */
+function primaryPointer(type, init) {
+  const event = new MouseEvent(type, init);
+
+  Object.defineProperty(event, 'pointerId', { value: 1 });
+
+  return event;
+}
+
+/**
  * Builds a standalone `TabStrip` (no `Handsontable` instance) rendered with the given sheet
  * descriptors, so pointer wiring can be exercised in isolation from the plugin.
  * @param sheets
@@ -94,6 +131,7 @@ function buildTabStrip(sheets) {
     host,
     dragRoot: host,
     eventManager: new EventManager({}),
+    dragController: trackedDragController({ rootDocument: document, rootWindow: window, getPlugin: () => undefined }),
     translate: key => key,
     ariaTags: true,
     isRtl: false,
@@ -1474,11 +1512,11 @@ describe('SheetsBar plugin', () => {
     const bar = hot.rootWrapperElement.querySelector('.ht-sheets-bar');
     const tab = bar.querySelector('.ht-sheets-bar__tab--active');
 
-    tab.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    tab.dispatchEvent(primaryPointer('pointerdown', { bubbles: true, button: 0 }));
 
     expect(bar.classList.contains('ht-sheets-bar-pressing')).toBe(true);
 
-    document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+    document.documentElement.dispatchEvent(primaryPointer('pointerup', { bubbles: true, button: 0 }));
 
     expect(bar.classList.contains('ht-sheets-bar-pressing')).toBe(false);
   });
@@ -1539,8 +1577,8 @@ describe('SheetsBar plugin', () => {
     const opened = jest.spyOn(SheetsBarMenus.prototype, 'openTabMenu').mockImplementation(() => {});
     const tab = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab--active');
 
-    tab.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
-    document.body.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, cancelable: true, button: 0 }));
+    tab.dispatchEvent(primaryPointer('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+    document.body.dispatchEvent(primaryPointer('pointerup', { bubbles: true, cancelable: true, button: 0 }));
     tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 0 }));
 
     expect(opened.mock.calls[0][1].selectFirstItem).toBe(true);
@@ -1735,7 +1773,7 @@ describe('SheetsBar plugin', () => {
 
     hot.rootWrapperElement.querySelectorAll('.ht-sheets-bar__tab')[0].click();
 
-    expect(announce).toHaveBeenCalledWith('Sheet A activated');
+    expect(announce).toHaveBeenCalledWith('Sheet A activated', 'polite');
   });
 
   it('announces a rename the model refused', () => {
@@ -1756,7 +1794,7 @@ describe('SheetsBar plugin', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     expect(hot.getPlugin('sheetsBar').getSheets()[0].name).toBe('A');
-    expect(announce).toHaveBeenCalledWith('Sheet name not changed: B is already in use');
+    expect(announce).toHaveBeenCalledWith('Sheet name not changed: B is already in use', 'polite');
     expect(hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab--active').getAttribute('role')).toBe('button');
   });
 
@@ -1787,7 +1825,7 @@ describe('SheetsBar plugin', () => {
     renameActiveTabTo('Fresh');
 
     expect(hot.getPlugin('sheetsBar').getSheets()[0].name).toBe('A');
-    expect(announce.mock.calls).toEqual([['Sheet name not changed']]);
+    expect(announce.mock.calls).toEqual([['Sheet name not changed', 'polite']]);
   });
 
   it('announces a rename refused for a frozen `sheets` entry as not changed, not as a taken name', () => {
@@ -1801,7 +1839,7 @@ describe('SheetsBar plugin', () => {
     renameActiveTabTo('Fresh');
 
     expect(hot.getPlugin('sheetsBar').getSheets()[0].name).toBe('A');
-    expect(announce.mock.calls).toEqual([['Sheet name not changed']]);
+    expect(announce.mock.calls).toEqual([['Sheet name not changed', 'polite']]);
   });
 
   it('fires no rename when a declared name with a line break is confirmed unchanged in the rename input', () => {
@@ -4877,6 +4915,11 @@ describe('SheetsBar plugin', () => {
       host,
       dragRoot: host,
       eventManager: new EventManager({}),
+      dragController: trackedDragController({
+        rootDocument: frameDocument,
+        rootWindow: frameWindow,
+        getPlugin: () => undefined,
+      }),
       translate: key => key,
       ariaTags: true,
       isRtl: false,
@@ -4965,11 +5008,11 @@ describe('SheetsBar plugin', () => {
     originalTab.setPointerCapture = jest.fn();
     originalTab.releasePointerCapture = jest.fn();
 
-    label.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 50 }));
+    label.dispatchEvent(primaryPointer('pointerdown', { bubbles: true, button: 0, clientX: 50 }));
     strip.render(sheets);
 
     expect(() => {
-      host.ownerDocument.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 90 }));
+      host.ownerDocument.documentElement.dispatchEvent(primaryPointer('pointermove', { bubbles: true, clientX: 90 }));
     }).not.toThrow();
 
     expect(host.querySelector('[data-sheet-id="1"]')).toBe(originalTab);
@@ -4992,11 +5035,11 @@ describe('SheetsBar plugin', () => {
 
     originalTab.setPointerCapture = jest.fn();
 
-    label.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 50 }));
+    label.dispatchEvent(primaryPointer('pointerdown', { bubbles: true, button: 0, clientX: 50 }));
     strip.render([sheets[1], sheets[0], sheets[2]]);
 
     expect(() => {
-      host.ownerDocument.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 90 }));
+      host.ownerDocument.documentElement.dispatchEvent(primaryPointer('pointermove', { bubbles: true, clientX: 90 }));
     }).not.toThrow();
 
     expect(Array.from(host.children).map(tab => tab.dataset.sheetId)).toEqual(['2', '1', '3']);
@@ -5020,8 +5063,8 @@ describe('SheetsBar plugin', () => {
     originalTab.setPointerCapture = jest.fn();
     originalTab.releasePointerCapture = jest.fn();
 
-    label.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 50 }));
-    host.ownerDocument.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 90 }));
+    label.dispatchEvent(primaryPointer('pointerdown', { bubbles: true, button: 0, clientX: 50 }));
+    host.ownerDocument.documentElement.dispatchEvent(primaryPointer('pointermove', { bubbles: true, clientX: 90 }));
 
     expect(originalTab.classList.contains('ht-sheets-bar__tab--dragging')).toBe(true);
 

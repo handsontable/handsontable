@@ -15,6 +15,7 @@ import type { CellChange, CellProperties, ColumnDataGetterSetterFunction, Settin
 import type { default as SelectionManager } from '../selection/selection';
 import type { default as ViewInstance } from '../tableView';
 import type { ShortcutManager } from '../shortcuts/manager';
+import type { DragController } from '../dragController/dragController';
 import type { FocusGridManager as FocusManagerInstance } from '../focusManager/grid';
 import type { FocusScopeManager as FocusScopeManagerInstance } from '../focusManager/scopeManager';
 import type { LayoutManager } from './layout';
@@ -332,6 +333,7 @@ export interface HotInstance {
   _getEditorManager(): EditorManagerInstance;
   _getDataSource(): DataSourceInstance;
   _getMetaManager(): MetaManagerInstance;
+  _getDragController(): DragController;
   _alignInsertedRowSizes(physicalRow: number, amount: number): void;
   _readRowSizeOrigins(): Map<'rowHeights' | 'minRowHeights', unknown[]> | null;
   _writeRowSizeOrigins(origins: Map<'rowHeights' | 'minRowHeights', unknown[]>): void;

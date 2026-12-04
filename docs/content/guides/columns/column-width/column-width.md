@@ -257,6 +257,8 @@ Set the option [`manualColumnResize`](@/api/options.md#manualcolumnresize) to `t
 
 You can adjust the size of one or multiple columns simultaneously, even if the selected columns are not placed next to each other.
 
+Only the primary mouse button starts a resize. Press <kbd>**Escape**</kbd> while you drag the handle to cancel the resize and keep the current width. A window blur, the browser's context menu, and a data load also cancel the drag. After <kbd>**Escape**</kbd>, a window blur, or a data load during a drag, the grid ignores the click that the button release produces.
+
 To resize without dragging, use one of these ways:
 
 - Click the handle, then click the grid. The width becomes the distance from the start of the column to the point you click. The handle stays highlighted until you click. The click doesn't select the cell. Press <kbd>**Escape**</kbd>, click the handle again, or press outside the grid to cancel. On a touchscreen, tap the handle, then tap the grid.

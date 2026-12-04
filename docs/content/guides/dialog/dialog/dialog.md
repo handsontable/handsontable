@@ -320,7 +320,7 @@ The dialog content can have a background color using the `contentBackground` opt
 The dialog plugin provides accessibility features through ARIA attributes. You can configure the dialog's accessibility properties using the `a11y` option, which includes:
 
 - `role` - Sets the ARIA role (defaults to "dialog")
-- `ariaLabel` - Sets the dialog's accessible name (defaults to "Dialog"). This is used when there is no visible dialog title that can be referenced by `ariaLabelledby`. If both `ariaLabel` and `ariaLabelledby` are provided, `ariaLabelledby` takes precedence
+- `ariaLabel` - Sets the dialog's accessible name (defaults to "Dialog", translated to the grid's [`language`](@/api/options.md#language)). This is used when there is no visible dialog title that can be referenced by `ariaLabelledby`. If both `ariaLabel` and `ariaLabelledby` are provided, `ariaLabelledby` takes precedence
 - `ariaLabelledby` - References an element that labels the dialog
 - `ariaDescribedby` - References an element that describes the dialog
 
@@ -443,6 +443,20 @@ You can control the dialog programmatically using the plugin's methods.
 :::
 
 :::
+
+## Localize dialog
+
+Translate the dialog's default labels using the global translations mechanism. The dialog introduces the following keys to the language dictionary:
+
+- `DIALOG_LABEL = 'Dialog'` - the accessible name of a dialog whose `ariaLabel` keeps its default value
+- `DIALOG_ALERT_TITLE = 'Alert'` - the title of [`showAlert()`](@/api/dialog.md#showalert) when you pass none
+- `DIALOG_CONFIRM_TITLE = 'Confirm'` - the title of [`showConfirm()`](@/api/dialog.md#showconfirm) when you pass none
+
+An `ariaLabel` set to `'Dialog'` counts as the default, so it is translated too. To keep the English name on a grid in another language, register a dictionary that maps `DIALOG_LABEL` to `'Dialog'`.
+
+When the grid's language changes, a dialog with the default accessible name gets it in the new language. An alert or confirm dialog that is already open keeps its title and button labels until you show it again.
+
+To learn more about the translation mechanism, see the [Languages guide](@/guides/internationalization/language/language.md).
 
 ## Related API reference
 

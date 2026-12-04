@@ -107,7 +107,7 @@ The table below summarizes the count of criteria per conformance level across WC
 
 | Supports | Partially Supports | Does Not Support | Not Applicable | Not Evaluated |
 |---|---|---|---|---|
-| 8 | 8 | 7 | 17 | 15 |
+| 8 | 9 | 7 | 16 | 15 |
 
 Conformance levels used in this report:
 
@@ -204,8 +204,8 @@ Conformance levels used in this report:
     </tr>
     <tr>
       <td><strong>2.2.1 Timing Adjustable</strong></td>
-      <td>Not Applicable</td>
-      <td>No time-limited content in the product.</td>
+      <td>Partially Supports</td>
+      <td>Notification toasts with a <code>duration</code> close on their own after that time (4 seconds by default). Every toast stops counting down while the focus is in the notification region or the page is hidden, and a toast stops while the pointer is over it. An application can set <code>duration: 0</code> to keep its own toasts until the user closes them, but the user cannot turn off or extend the time limit before it starts, and the error notifications of the DataProvider plugin for create, update, and remove requests use the default duration. No warning comes before a toast closes, so a screen reader user who hears a toast must press F6 before its time runs out to reach its actions. Touch screens have no hover pause, and whether a tap on a toast holds it is not tested. Judged internally after the external audit.</td>
     </tr>
     <tr>
       <td><strong>2.2.2 Pause, Stop, Hide</strong></td>
@@ -501,6 +501,10 @@ This report targets **{{$a11y.target.name}} {{$a11y.target.level}}**, published 
 Four Level A criteria from the previous version were outside the audit scope and were judged internally:
 
 - **Level A (unchanged from the previous version, now formally assessed):** 2.5.1 Pointer Gestures (Partially Supports), 2.5.2 Pointer Cancellation (Supports), 2.5.3 Label in Name (Partially Supports), 2.5.4 Motion Actuation (Not Applicable).
+
+One Level A criterion was judged again internally after the audit, which rated it Not Applicable:
+
+- **Level A (judged again after the audit):** 2.2.1 Timing Adjustable (Partially Supports) - notification toasts with a `duration` close on their own.
 
 The tables above label the six criteria new in WCAG 2.2; two of them (2.4.11 and 2.5.8) are not evaluated yet. {{$a11y.report.next.sentence}}
 
