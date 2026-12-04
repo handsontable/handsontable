@@ -240,7 +240,9 @@ Both need the [`ariaTags`](@/api/options.md#ariatags) option set to `true`, whic
 
 ### Incomplete dates
 
-A native date input can hold a date the user did not finish typing, for example only the month. When the user leaves the [`date`](@/guides/cell-types/date-cell-type/date-cell-type.md) or `intl-date` editor with <kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, <kbd>**Ctrl**</kbd>+<kbd>**Enter**</kbd>, or a click on another cell, the editor closes without saving the incomplete date. A cell with a date keeps it, an empty cell stays empty, and <kbd>**Ctrl**</kbd>+<kbd>**Enter**</kbd> fills nothing. The screen reader then announces `Incomplete date discarded. Nothing was changed.` <kbd>**Escape**</kbd> cancels the edit without the announcement.
+A native date input can hold a date the user did not finish typing, for example only the month. When the user leaves the [`date`](@/guides/cell-types/date-cell-type/date-cell-type.md) or `intl-date` editor with <kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, <kbd>**Ctrl**</kbd>+<kbd>**Enter**</kbd>, or a click on another cell, the editor closes without saving the incomplete date. A cell with a date keeps it, and an empty cell stays empty. The screen reader then announces `Incomplete date discarded. Nothing was changed.` <kbd>**Escape**</kbd> cancels the edit without the announcement.
+
+<kbd>**Ctrl**</kbd>+<kbd>**Enter**</kbd> from a cell with a date fills nothing. From an empty cell, it fills nothing only when the browser reports the date as incomplete. Otherwise, for example in Firefox or when the user typed only the key that opened the editor, it writes the empty value to the selected cells and announces nothing.
 
 In a column with both `allowEmpty: false` and `allowInvalid: false`, the editor stays open instead, and the screen reader announces that the value is invalid (see [Values the validator rejects](#values-the-validator-rejects)).
 
