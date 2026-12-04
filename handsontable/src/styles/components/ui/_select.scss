@@ -22,10 +22,13 @@
       appearance: none;
       cursor: pointer;
 
+      // The dimming of a disabled select is on its box (below), so the fill and the arrow dim too.
       &:disabled {
         @include mixins.control-state-colors(input, disabled, color border-color);
 
-        opacity: 0.4;
+        // The browser dims a disabled select itself (0.7 in Chromium); with the box's dimming on
+        // top the select would be fainter than its box.
+        opacity: 1;
         cursor: default;
       }
 
@@ -51,6 +54,9 @@
     // box's `:focus-within` and `:hover` stand for the select's own states. `:hover` is last, so
     // it wins while a focused select is hovered, as it does on the select itself.
     .ht-field__control--select {
+      // As wide as the select, not as the field: a field is a column, which stretches its children,
+      // and the fill and the arrow would run past the select's border.
+      align-self: flex-start;
       background-color: var(--ht-input-background-color);
 
       &:focus-within {
@@ -59,6 +65,18 @@
 
       &:hover {
         background-color: var(--ht-input-hover-background-color);
+      }
+
+      // The box cannot read the select's state from CSS (`:has()` is not allowed), so the factory
+      // mirrors it in `data-ht-disabled`. After the hover rule: a disabled select does not answer
+      // the pointer.
+      &[data-ht-disabled] {
+        opacity: 0.4;
+
+        &,
+        &:hover {
+          background-color: var(--ht-input-disabled-background-color);
+        }
       }
     }
   }

@@ -24,13 +24,12 @@ test.describe('the shared UI layer styles render as today\'s controls', { tag: T
   });
 
   test('the comparison reports a difference between two controls that differ', async() => {
-    await expect(ui.control('button')).toBeVisible();
+    // Today's Filters input against the layer's select: another padding and line height in every
+    // theme. A helper that found no difference here would make every test below pass for nothing.
+    const differences = await ui.styleDifferences('input', undefined, 'select');
 
-    const input = await ui.control('input').evaluate(element => getComputedStyle(element).paddingLeft);
-    const select = await ui.control('select').evaluate(element => getComputedStyle(element).paddingLeft);
-
-    // The page size select and the Filters input have different paddings in every theme.
-    expect(input).not.toBe(select);
+    expect(Object.keys(differences).length).toBeGreaterThan(0);
+    expect(differences['padding-left']).toBeDefined();
   });
 
   for (const control of CONTROLS) {
@@ -60,10 +59,35 @@ test.describe('the shared UI layer styles render as today\'s controls', { tag: T
     const plain = await ui.sizeOf('button');
 
     expect((await ui.sizeOf('button-with-icon')).height).toBe(plain.height);
-    // An icon-only button is a square.
+    // An icon-only button is a square, and no smaller than a pointer target (WCAG 2.5.8).
     const iconOnly = await ui.sizeOf('button-icon-only');
 
     expect(iconOnly.width).toBe(iconOnly.height);
+    expect(iconOnly.width).toBeGreaterThanOrEqual(24);
+  });
+
+  test('the box of a select is as wide as the select, in a field as wide as its container', async() => {
+    const { layer } = await ui.selectArrowPlacement();
+    const field = await ui.sizeOf('field-select');
+    const select = await ui.sizeOf('select');
+
+    // The field fills the 300px container; the select keeps its own width.
+    expect(field.width).toBeGreaterThan(select.width + 100);
+    expect(layer.boxWiderThanSelect).toBe(0);
+  });
+
+  test('a disabled select dims its box, with the fill and the arrow, and does not answer the pointer', async() => {
+    const box = ui.control('select-box-disabled');
+
+    await expect(box).toHaveCSS('opacity', '0.4');
+    // The select itself is not dimmed a second time.
+    await expect(ui.control('select-disabled')).toHaveCSS('opacity', '1');
+
+    const restFill = await box.evaluate(element => getComputedStyle(element).backgroundColor);
+
+    // The fill under the pointer is the fill at rest: the disabled rule outweighs the hover rule.
+    await box.hover({ force: true });
+    await expect(box).toHaveCSS('background-color', restFill);
   });
 
   test('a button disabled through data-ht-disabled has the colors of a disabled button', async() => {
@@ -106,6 +130,27 @@ test.describe('the shared UI layer styles render as today\'s controls', { tag: T
 
     for (const control of WITH_BOX_AND_MARK) {
       expect(await ui.styleDifferences(control, '::before'), `${control}::before`).toEqual({});
+
+      // The mark: forced colors would draw it on every box, so an off box hides it.
+      const { today, layer } = await ui.iconPlacement(control);
+
+      expect(layer, `${control} mark`).toEqual(today);
+      expect(layer.visibility, `${control} mark`).toBe(control.endsWith('-checked') ? 'visible' : 'hidden');
+    }
+
+    const arrow = await ui.selectArrowPlacement();
+
+    expect(arrow.layer.visibility).toBe('visible');
+    expect(arrow.layer.color).toBe(arrow.today.color);
+
+    // A disabled button that stays focusable is gray, as a natively disabled one, with its icon.
+    for (const selector of ['', ' .ht-icon']) {
+      const read = (testId: string) => ui.layer.locator(`[data-testid="${testId}"]${selector}`)
+        .evaluate(element => getComputedStyle(element).color);
+      const disabledColor = await read('button-disabled-with-icon');
+
+      expect(await read('button-kept-focusable'), `kept focusable${selector}`).toBe(disabledColor);
+      expect(await read('button-with-icon'), `enabled${selector}`).not.toBe(disabledColor);
     }
 
     // Forced colors drops the box shadow that marks the current option; an outline stands in.

@@ -81,11 +81,13 @@ export class UiLayerStylesPage {
    *
    * @param {ComparedControl} name The control: today's selector and the layer's test id.
    * @param {string} [pseudo] A pseudo-element to read on both, such as `::before`.
+   * @param {string} [layerTestId] Another control of the layer to compare today's control with,
+   * for a pair that must differ.
    * @returns {Promise<StyleDifferences>}
    */
-  async styleDifferences(name: ComparedControl, pseudo?: string): Promise<StyleDifferences> {
+  async styleDifferences(name: ComparedControl, pseudo?: string, layerTestId: string = name): Promise<StyleDifferences> {
     const today = this.page.locator(TODAY[name]).first();
-    const layer = this.control(name);
+    const layer = this.control(layerTestId);
 
     await expect(today, `today's ${name}`).toBeVisible();
     await expect(layer, `the layer's ${name}`).toBeVisible();
@@ -128,6 +130,7 @@ export class UiLayerStylesPage {
         width: iconBox.width,
         height: iconBox.height,
         color: getComputedStyle(icon).color,
+        visibility: getComputedStyle(icon).visibility,
       };
     };
 
@@ -139,16 +142,27 @@ export class UiLayerStylesPage {
 
   /**
    * Where the arrow of a select sits in the box around the select: its distance to the box's
-   * right and top edges, and the box's height.
+   * right and top edges, the box's height, how much wider the box is than the select, and the
+   * arrow's color and visibility.
    *
    * @returns {Promise<{ today: object, layer: object }>}
    */
   async selectArrowPlacement() {
     const read = (box: Element) => {
-      const icon = (box.querySelector('.ht-icon') as Element).getBoundingClientRect();
+      const iconElement = box.querySelector('.ht-icon') as Element;
+      const icon = iconElement.getBoundingClientRect();
       const rect = box.getBoundingClientRect();
+      const select = (box.querySelector('select') as Element).getBoundingClientRect();
 
-      return { fromRight: rect.right - icon.right, fromTop: icon.top - rect.top, boxHeight: rect.height };
+      return {
+        fromRight: rect.right - icon.right,
+        fromTop: icon.top - rect.top,
+        boxHeight: rect.height,
+        // The box is exactly as wide as its select: the fill and the arrow stay on the select.
+        boxWiderThanSelect: rect.width - select.width,
+        color: getComputedStyle(iconElement).color,
+        visibility: getComputedStyle(iconElement).visibility,
+      };
     };
 
     return {

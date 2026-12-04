@@ -49,9 +49,13 @@
       <label class="ht-field__label ht-field__label--hidden" for="layer-search">Search</label>
       <div class="ht-field__control"><i class="ht-icon ht-icon-search ht-field__icon" aria-hidden="true" data-testid="search-icon"></i><input id="layer-search" type="search" class="ht-input ht-input--search" data-testid="search"></div>
     </div>
-    <div class="ht-field" style="display: inline-flex">
+    <div class="ht-field" data-testid="field-select">
       <label class="ht-field__label ht-field__label--hidden" for="layer-select">Page size</label>
       <div class="ht-field__control ht-field__control--select" data-testid="select-box"><select id="layer-select" class="ht-select" data-testid="select"><option>5</option><option>10</option></select><i class="ht-icon ht-icon-arrow-down ht-field__icon ht-field__icon--end" aria-hidden="true"></i></div>
+    </div>
+    <div class="ht-field">
+      <label class="ht-field__label ht-field__label--hidden" for="layer-select-disabled">Page size, disabled</label>
+      <div class="ht-field__control ht-field__control--select" data-ht-disabled data-testid="select-box-disabled"><select id="layer-select-disabled" class="ht-select" disabled data-testid="select-disabled"><option>5</option></select><i class="ht-icon ht-icon-arrow-down ht-field__icon ht-field__icon--end" aria-hidden="true"></i></div>
     </div>
     <div>
       <label class="ht-checkbox"><input type="checkbox" class="ht-checkbox__input" data-testid="checkbox"><i class="ht-icon ht-icon-checkbox" aria-hidden="true"></i><span class="ht-checkbox__label">Apple</span></label>
@@ -65,7 +69,8 @@
       <button type="button" class="ht-button ht-button--primary" data-testid="button-with-icon"><i class="ht-icon ht-icon-search ht-button__icon" aria-hidden="true"></i><span class="ht-button__label">OK</span></button>
       <button type="button" class="ht-button ht-button--secondary ht-button--icon-only" aria-label="Search" data-testid="button-icon-only"><i class="ht-icon ht-icon-search ht-button__icon" aria-hidden="true"></i></button>
       <button type="button" class="ht-button ht-button--primary" disabled data-testid="button-disabled">OK</button>
-      <button type="button" class="ht-button ht-button--primary" data-ht-disabled="true" aria-disabled="true" data-testid="button-kept-focusable">OK</button>
+      <button type="button" class="ht-button ht-button--primary" data-ht-disabled="true" aria-disabled="true" data-testid="button-kept-focusable"><i class="ht-icon ht-icon-search ht-button__icon" aria-hidden="true"></i><span class="ht-button__label">OK</span></button>
+      <button type="button" class="ht-button ht-button--primary" disabled data-testid="button-disabled-with-icon"><i class="ht-icon ht-icon-search ht-button__icon" aria-hidden="true"></i><span class="ht-button__label">OK</span></button>
     </div>
     <ul class="ht-list ht-listbox" role="listbox" aria-label="Choices" data-testid="listbox">
       <li class="ht-list__item ht-listbox__option" role="option" data-testid="option">One</li>

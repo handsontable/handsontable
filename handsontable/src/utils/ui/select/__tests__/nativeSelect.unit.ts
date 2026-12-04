@@ -46,6 +46,28 @@ describe('createNativeSelect', () => {
     expect(icon.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('mirrors the disabled state on the box, which paints the fill and holds the arrow', async() => {
+    const handle = create();
+    const box = handle.control.parentElement as HTMLElement;
+
+    expect(box.hasAttribute('data-ht-disabled')).toBe(false);
+
+    handle.setDisabled(true);
+
+    expect(handle.control.disabled).toBe(true);
+    expect(box.hasAttribute('data-ht-disabled')).toBe(true);
+
+    handle.setDisabled(false);
+
+    expect(box.hasAttribute('data-ht-disabled')).toBe(false);
+
+    const disabled = createNativeSelect({
+      ...createTestContext(), id: 'native-2', label: 'Rows per page', disabled: true, options: [],
+    });
+
+    expect((disabled.control.parentElement as HTMLElement).hasAttribute('data-ht-disabled')).toBe(true);
+  });
+
   it('builds a native select with one option element per choice', async() => {
     const { control } = create();
     const options = Array.from(control.options);
