@@ -4,16 +4,14 @@ import { ListEditorGridPage } from '../fixtures/pages/ListEditorGridPage';
 import {
   AIRPORT_CHOICES,
   airportValuesContaining,
-  setDataAtCell,
-  sourceDataAtCell,
+  expectListedValues,
 } from '../fixtures/keyValueAirports';
 
 const FIRST = AIRPORT_CHOICES[0];
 const SECOND = AIRPORT_CHOICES[1];
 
 /**
- * A column of the `autocomplete` type over the airports. `visibleRows` is longer than the source, so
- * the list draws every option and a test reads the whole list without scrolling it.
+ * A column of the `autocomplete` type over the airports.
  *
  * @param {object} [extra] Settings added to the column.
  * @returns {object} The column.
@@ -22,7 +20,6 @@ function airportColumn(extra: Record<string, unknown> = {}) {
   return {
     type: 'autocomplete',
     source: AIRPORT_CHOICES,
-    visibleRows: AIRPORT_CHOICES.length + 5,
     ...extra,
   };
 }
@@ -39,14 +36,14 @@ test.describe('autocomplete editor with a key/value source', () => {
     await grid.goto();
   });
 
-  test('lists the `value` of every source entry in the choices list', async({ page }) => {
+  test('lists the `value` of every source entry in the choices list', async() => {
     await grid.buildGrid({
       data: AIRPORT_CHOICES.map(item => [item]),
       columns: [airportColumn()],
     });
 
     // An empty cell opens the list with every entry.
-    await setDataAtCell(page, 0, 0, '');
+    await grid.setDataAtCell(0, 0, '');
     await expect.poll(() => grid.dataAtCell(0, 0)).toBe('');
 
     await grid.openEditor(0, 0);
@@ -54,7 +51,7 @@ test.describe('autocomplete editor with a key/value source', () => {
     const list = grid.combobox();
 
     await list.expectOpen();
-    await expect.poll(() => list.optionLabels()).toEqual(AIRPORT_CHOICES.map(item => item.value));
+    await expectListedValues(list, AIRPORT_CHOICES.map(item => item.value));
   });
 
   test('filters the choices list by the `value` of the source entries', async({ page }) => {
@@ -72,7 +69,7 @@ test.describe('autocomplete editor with a key/value source', () => {
     await expect(list.input).toHaveValue('lo');
 
     // The query is deferred, so poll until the list holds the answer to the typed phrase.
-    await expect.poll(() => list.optionLabels()).toEqual(airportValuesContaining('lo'));
+    await expectListedValues(list, airportValuesContaining('lo'));
   });
 
   test('shows the `value` of the source entry as the visible cell value', async() => {
@@ -125,11 +122,11 @@ test.describe('autocomplete editor with a key/value source', () => {
     // The list opens filtered by the cell's own text, so it shrinks to that entry once the first deferred
     // query ran, and grows back to every entry only when the query of the emptied input ran. Arrow keys
     // pressed before that second query would have their highlight dropped by it.
-    await expect.poll(() => list.optionLabels()).toEqual([FIRST.value]);
+    await expectListedValues(list, [FIRST.value]);
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.press('Backspace');
     await expect(list.input).toHaveValue('');
-    await expect.poll(() => list.optionLabels()).toEqual(AIRPORT_CHOICES.map(item => item.value));
+    await expectListedValues(list, AIRPORT_CHOICES.map(item => item.value));
 
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
@@ -137,8 +134,10 @@ test.describe('autocomplete editor with a key/value source', () => {
 
     await page.keyboard.press('Enter');
     await list.expectClosed();
+    // A closed editor stays in the DOM, so the editor's own state says it committed.
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
 
-    await expect.poll(() => sourceDataAtCell(page, 0, 0)).toEqual(SECOND);
+    await expect.poll(() => grid.sourceDataAtCell(0, 0)).toEqual(SECOND);
   });
 
   test('autofills key/value cells with the source entry', async({ page }) => {
@@ -148,11 +147,11 @@ test.describe('autocomplete editor with a key/value source', () => {
       fillHandle: true,
     });
     await grid.selectCell(0, 0);
-    await dragFillHandle(page, grid.gridScope.locator('.ht_master .wtBorder.corner:visible'), grid.cell(2, 0));
+    await dragFillHandle(page, grid.fillHandle(), grid.cell(2, 0));
 
     for (const row of [0, 1, 2]) {
       await expect.poll(() => grid.dataAtCell(row, 0)).toBe(FIRST.value);
-      await expect.poll(() => sourceDataAtCell(page, row, 0)).toEqual(FIRST);
+      await expect.poll(() => grid.sourceDataAtCell(row, 0)).toEqual(FIRST);
     }
   });
 });

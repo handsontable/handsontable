@@ -1,4 +1,5 @@
-import { type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { type ComboboxPage } from './pages/ComboboxPage';
 
 /**
  * One entry of a key/value `source`.
@@ -9,8 +10,8 @@ export interface AirportChoice {
 }
 
 /**
- * The key/value `source` of the `autocomplete` and `dropdown` key/value specs: twenty airports, so
- * the list holds more entries than the default ten rows it draws.
+ * The key/value `source` of the `autocomplete` and `dropdown` key/value specs: twenty airports, twice
+ * the ten rows (`visibleRows`) the list shows by default, so the list is longer than what it draws.
  */
 export const AIRPORT_CHOICES: AirportChoice[] = [
   { key: 'LAX', value: 'Los Angeles International Airport' },
@@ -36,6 +37,11 @@ export const AIRPORT_CHOICES: AirportChoice[] = [
 ];
 
 /**
+ * The rows an editor list draws at least, by default (`visibleRows`).
+ */
+export const DEFAULT_VISIBLE_ROWS = 10;
+
+/**
  * The airports whose `value` contains a phrase, ignoring case, in source order: the list a typed phrase
  * must produce.
  *
@@ -43,36 +49,32 @@ export const AIRPORT_CHOICES: AirportChoice[] = [
  * @returns {string[]} The matching values.
  */
 export function airportValuesContaining(phrase: string): string[] {
+  const needle = phrase.toLowerCase();
+
   return AIRPORT_CHOICES
     .map(({ value }) => value)
-    .filter(value => value.toLowerCase().includes(phrase));
+    .filter(value => value.toLowerCase().includes(needle));
 }
 
 /**
- * The raw data of one cell, read through `getSourceDataAtCell()`: the whole `source` entry a key/value
- * column stores, where `getDataAtCell()` returns its `value`.
+ * Waits until the open list shows an expected list. The list is virtualized and the viewport trims it,
+ * so a list longer than the default rows draws only part of it, and how much depends on the theme. The
+ * check therefore reads the drawn rows in one pass and asks for three things: at least the default
+ * rows (or the whole list, when it is shorter), the labels being the start of the expected list, in
+ * order, and every drawn option announcing the whole list's length as its set size.
  *
- * @param {Page} page The page that holds the grid.
- * @param {number} row The physical row index.
- * @param {number} col The physical column index.
- * @returns {Promise<unknown>} The stored data.
+ * @param {ComboboxPage} list The open list.
+ * @param {string[]} values The labels the list holds, in order.
  */
-export async function sourceDataAtCell(page: Page, row: number, col: number): Promise<unknown> {
-  return page.evaluate(([r, c]) => (window as unknown as {
-    hot: { getSourceDataAtCell(row: number, column: number): unknown };
-  }).hot.getSourceDataAtCell(r, c), [row, col]);
-}
+export async function expectListedValues(list: ComboboxPage, values: string[]): Promise<void> {
+  await expect.poll(async() => {
+    const options = await list.optionAria();
+    const labels = options.map(option => option.label);
 
-/**
- * Writes a value into a cell through `setDataAtCell()`.
- *
- * @param {Page} page The page that holds the grid.
- * @param {number} row The visual row index.
- * @param {number} col The visual column index.
- * @param {string} value The value to write.
- */
-export async function setDataAtCell(page: Page, row: number, col: number, value: string): Promise<void> {
-  await page.evaluate(([r, c, v]) => (window as unknown as {
-    hot: { setDataAtCell(row: number, column: number, value: string): void };
-  }).hot.setDataAtCell(r as number, c as number, v as string), [row, col, value]);
+    return {
+      drawnEnough: labels.length >= Math.min(values.length, DEFAULT_VISIBLE_ROWS),
+      labelsAreStartOfList: labels.every((label, index) => label === values[index]),
+      setSizes: [...new Set(options.map(option => option.setSize))],
+    };
+  }).toEqual({ drawnEnough: true, labelsAreStartOfList: true, setSizes: [String(values.length)] });
 }

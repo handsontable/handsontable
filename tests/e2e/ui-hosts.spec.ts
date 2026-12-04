@@ -1,5 +1,5 @@
 import { test, expect, BUNDLES_TAG } from '../fixtures/test';
-import { UI_HOSTS, UiHostPage } from '../fixtures/pages/UiHostPage';
+import { UI_HOSTS, UiHostPage, type UiHostWindow } from '../fixtures/pages/UiHostPage';
 
 const FRUITS = ['Apple', 'Banana', 'Cherry'];
 const CODES = ['Alpha', 'Alfa', 'Alto'];
@@ -109,10 +109,32 @@ for (const host of UI_HOSTS) {
 
       await list.expectOpen();
       await expect.poll(() => list.optionLabels()).toEqual(CODES);
+      expect(await list.references()).toMatchObject({ controls: { role: 'listbox', isList: true } });
 
       await list.pickOption('Alto');
 
       await expect.poll(() => grid.cellText(0, 2)).toBe('Alto');
+    });
+
+    test('a grid built from settings that hold a function opens the list its source callback fills', async({ page }) => {
+      await grid.buildGridWith(async(codes) => {
+        await (window as unknown as UiHostWindow).buildGrid({
+          data: [['']],
+          columns: [{
+            type: 'autocomplete',
+            source(_query: string, process: (choices: string[]) => void) {
+              process(codes);
+            },
+          }],
+        });
+      }, CODES);
+      await grid.selectCell(0, 0);
+      await page.keyboard.press('Enter');
+
+      const list = grid.combobox();
+
+      await list.expectOpen();
+      await expect.poll(() => list.optionLabels()).toEqual(CODES);
     });
   });
 }
@@ -254,10 +276,11 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
       activeDescendant: { role: 'option', selected: 'true', label: 'Alpha', inList: true },
     });
     expect(await list.listAria()).toEqual({ role: 'listbox', live: null, relevant: null });
-    expect(await list.optionAria()).toEqual([1, 2, 3].map(position => ({
+    expect(await list.optionAria()).toEqual(['Alpha', 'Alfa', 'Alto'].map((label, index) => ({
+      label,
       role: 'option',
       setSize: '3',
-      posInSet: `${position}`,
+      posInSet: `${index + 1}`,
     })));
   });
 

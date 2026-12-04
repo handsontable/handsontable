@@ -31,6 +31,7 @@ export interface ComboboxListAria {
  * The ARIA attributes one drawn option carries.
  */
 export interface ComboboxOptionAria {
+  label: string;
   role: string | null;
   setSize: string | null;
   posInSet: string | null;
@@ -125,10 +126,9 @@ export class ComboboxPage {
    * @returns {Promise<ComboboxReferences>} The resolved references.
    */
   async references(): Promise<ComboboxReferences> {
-    const list = await this.#list.elementHandle();
-
-    return this.input.evaluate((input, listRoot) => {
+    return this.input.evaluate((input) => {
       const root = input.getRootNode() as Document | ShadowRoot;
+      const listRoot = input.closest('.handsontableInputHolder')?.querySelector('.handsontableEditor') ?? null;
       const resolve = (name: string) => {
         const id = input.getAttribute(name);
 
@@ -149,7 +149,7 @@ export class ComboboxPage {
           inList: listRoot !== null && listRoot.contains(active),
         },
       };
-    }, list);
+    });
   }
 
   /**
@@ -166,8 +166,8 @@ export class ComboboxPage {
   }
 
   /**
-   * The ARIA attributes of each drawn option, top to bottom, read as `optionLabels()` reads the
-   * options. The list is virtualized, so a long list has options this does not return.
+   * Each drawn option's label, read as `optionLabels()` reads it, and its ARIA attributes, top to
+   * bottom, in one read. The list is virtualized, so a long list has options this does not return.
    *
    * @returns {Promise<ComboboxOptionAria[]>} One entry per drawn option.
    */
@@ -176,6 +176,7 @@ export class ComboboxPage {
       const option = row.querySelector('td');
 
       return {
+        label: Array.from(row.querySelectorAll('td')).map(cell => (cell.textContent ?? '').trim()).join('\t'),
         role: option?.getAttribute('role') ?? null,
         setSize: option?.getAttribute('aria-setsize') ?? null,
         posInSet: option?.getAttribute('aria-posinset') ?? null,

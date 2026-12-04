@@ -12,7 +12,8 @@ interface DialogWindow {
 /**
  * An `autocomplete` cell passes its `handsontable` settings on to the list it opens. A `dialog` setting
  * there must not break the list or the root grid's dialog: the dialog belongs to the root instance only,
- * so the list declines it.
+ * so the list declines it. Were the list to enable it, registering its focus scope would throw while the
+ * list opens, so the page errors are the guard.
  */
 test.describe('autocomplete with a dialog setting for its list', () => {
   let grid: ListEditorGridPage;
@@ -37,8 +38,9 @@ test.describe('autocomplete with a dialog setting for its list', () => {
 
     await list.expectOpen();
     await expect.poll(() => list.optionLabels()).toEqual(CHOICES);
+    expect(pageErrors).toEqual([]);
 
-    // The root grid builds its own dialog, hidden until shown; the list adds none.
+    // The root grid builds its own dialog, hidden until it is shown.
     const dialog = page.locator('.ht-dialog');
 
     await expect(dialog).toHaveCount(1);

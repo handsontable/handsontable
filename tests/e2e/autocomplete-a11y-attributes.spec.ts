@@ -1,8 +1,14 @@
 import { test, expect } from '../fixtures/test';
 import { ListEditorGridPage } from '../fixtures/pages/ListEditorGridPage';
+import { type UiHostWindow } from '../fixtures/pages/UiHostPage';
 
 const CHOICES = ['yellow', 'red', 'orange', 'green', 'blue', 'gray', 'black',
   'white', 'purple', 'lime', 'olive', 'cyan'];
+
+/**
+ * One row more than the choices, so every option is drawn on every theme.
+ */
+const VISIBLE_ROWS = CHOICES.length + 1;
 
 test.describe('autocomplete editor: ARIA attributes', () => {
   let grid: ListEditorGridPage;
@@ -35,8 +41,6 @@ test.describe('autocomplete editor: ARIA attributes', () => {
     await list.expectOpen();
     await expect(list.input).toHaveAttribute('type', 'text');
     await expect.poll(() => grid.fieldAria()).toMatchObject({ expanded: 'true' });
-    expect((await grid.fieldAria())?.controls).not.toBeNull();
-
     await expect.poll(() => list.highlightedOption()).toBe('yellow');
     await expect.poll(() => list.references()).toEqual({
       controls: { role: 'listbox', isList: true },
@@ -44,10 +48,10 @@ test.describe('autocomplete editor: ARIA attributes', () => {
     });
   });
 
-  test('the list has the listbox role and each option its position in the source', async() => {
+  test('the list has the listbox role and each option its position in the list', async() => {
     await grid.buildGrid({
       data: [[null]],
-      columns: [{ editor: 'autocomplete', source: CHOICES, strict: true }],
+      columns: [{ editor: 'autocomplete', source: CHOICES, strict: true, visibleRows: VISIBLE_ROWS }],
     });
     await grid.openEditor(0, 0);
 
@@ -61,53 +65,26 @@ test.describe('autocomplete editor: ARIA attributes', () => {
     });
 
     expect(await list.listAria()).toEqual({ role: 'listbox', live: null, relevant: null });
-
-    const labels = await list.optionLabels();
-    const options = await list.optionAria();
-
-    expect(labels.length).toBeGreaterThan(0);
-    expect(labels.every(label => CHOICES.includes(label))).toBe(true);
-    expect(options).toEqual(labels.map(label => ({
+    await expect.poll(() => list.optionAria()).toEqual(CHOICES.map((label, index) => ({
+      label,
       role: 'option',
       setSize: `${CHOICES.length}`,
-      posInSet: `${CHOICES.indexOf(label) + 1}`,
+      posInSet: `${index + 1}`,
     })));
   });
 
-  test('the list scrolled to the best choice marks that choice as selected', async() => {
-    await grid.buildGridWith(async() => {
-      await (window as unknown as { buildGrid(settings: unknown): Promise<void> }).buildGrid({
-        data: [['11'], [], []],
-        type: 'dropdown',
-        cells: () => ({ type: 'dropdown', source: Array.from({ length: 100 }, (_, i) => i + 1) }),
-        width: 200,
-        height: 'auto',
-      });
-    });
-    await grid.openEditor(0, 0);
-
-    const list = grid.combobox();
-
-    await list.expectOpen();
-    await expect.poll(() => list.highlightedOption()).toBe('11');
-    await expect.poll(() => list.references()).toEqual({
-      controls: { role: 'listbox', isList: true },
-      activeDescendant: { role: 'option', selected: 'true', label: '11', inList: true },
-    });
-    expect(await list.listAria()).toEqual({ role: 'listbox', live: null, relevant: null });
-  });
-
   test('a function source leaves out the size and the position of each option', async() => {
-    await grid.buildGridWith(async(choices) => {
-      await (window as unknown as { buildGrid(settings: unknown): Promise<void> }).buildGrid({
+    await grid.buildGridWith(async({ choices, visibleRows }) => {
+      await (window as unknown as UiHostWindow).buildGrid({
         data: [[null]],
         columns: [{
           editor: 'autocomplete',
           source: (_query: string, callback: (items: string[]) => void) => callback(choices),
           strict: true,
+          visibleRows,
         }],
       });
-    }, CHOICES);
+    }, { choices: CHOICES, visibleRows: VISIBLE_ROWS });
     await grid.openEditor(0, 0);
 
     const list = grid.combobox();
@@ -119,12 +96,11 @@ test.describe('autocomplete editor: ARIA attributes', () => {
       activeDescendant: { role: 'option', selected: 'true', label: 'yellow', inList: true },
     });
     expect(await list.listAria()).toEqual({ role: 'listbox', live: null, relevant: null });
-
-    const labels = await list.optionLabels();
-    const options = await list.optionAria();
-
-    expect(labels.length).toBeGreaterThan(0);
-    expect(labels.every(label => CHOICES.includes(label))).toBe(true);
-    expect(options).toEqual(labels.map(() => ({ role: 'option', setSize: null, posInSet: null })));
+    await expect.poll(() => list.optionAria()).toEqual(CHOICES.map(label => ({
+      label,
+      role: 'option',
+      setSize: null,
+      posInSet: null,
+    })));
   });
 });

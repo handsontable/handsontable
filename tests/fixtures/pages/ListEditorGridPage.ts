@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { type Page, type Locator } from '@playwright/test';
 import { type Bundle } from '../bundle';
 import { UiHostPage } from './UiHostPage';
 
@@ -21,6 +21,8 @@ interface ListEditorWindow {
       TEXTAREA: HTMLElement;
     } | undefined;
     getDataAtCell(row: number, col: number): unknown;
+    getSourceDataAtCell(row: number, col: number): unknown;
+    setDataAtCell(row: number, col: number, value: unknown): void;
   };
 }
 
@@ -64,6 +66,40 @@ export class ListEditorGridPage extends UiHostPage {
    */
   async dataAtCell(row: number, col: number): Promise<unknown> {
     return this.page.evaluate(([r, c]) => (window as unknown as ListEditorWindow).hot.getDataAtCell(r, c), [row, col]);
+  }
+
+  /**
+   * The raw data of one cell, read through `getSourceDataAtCell()`: the whole `source` entry a
+   * key/value column stores, where `dataAtCell()` returns its `value`.
+   *
+   * @param {number} row The physical row index.
+   * @param {number} col The visual column index.
+   * @returns {Promise<unknown>} The stored data.
+   */
+  async sourceDataAtCell(row: number, col: number): Promise<unknown> {
+    return this.page.evaluate(([r, c]) => (window as unknown as ListEditorWindow).hot.getSourceDataAtCell(r, c), [row, col]);
+  }
+
+  /**
+   * Writes a value into a cell through `setDataAtCell()`.
+   *
+   * @param {number} row The visual row index.
+   * @param {number} col The visual column index.
+   * @param {unknown} value The value to write.
+   */
+  async setDataAtCell(row: number, col: number, value: unknown): Promise<void> {
+    await this.page.evaluate(([r, c, v]) => (window as unknown as ListEditorWindow).hot
+      .setDataAtCell(r as number, c as number, v), [row, col, value]);
+  }
+
+  /**
+   * The fill handle of the selection, the one that is not hidden: each overlay draws a corner, and
+   * only one shows.
+   *
+   * @returns {Locator} The handle.
+   */
+  fillHandle(): Locator {
+    return this.page.locator('.ht_master .wtBorder.corner:visible');
   }
 
   /**

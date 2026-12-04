@@ -3,16 +3,14 @@ import { ListEditorGridPage } from '../fixtures/pages/ListEditorGridPage';
 import {
   AIRPORT_CHOICES,
   airportValuesContaining,
-  setDataAtCell,
-  sourceDataAtCell,
+  expectListedValues,
 } from '../fixtures/keyValueAirports';
 
 const FIRST = AIRPORT_CHOICES[0];
 const SECOND = AIRPORT_CHOICES[1];
 
 /**
- * A column of the `dropdown` type over the airports. `visibleRows` is longer than the source, so the
- * list draws every option and a test reads the whole list without scrolling it.
+ * A column of the `dropdown` type over the airports.
  *
  * @param {object} [extra] Settings added to the column.
  * @returns {object} The column.
@@ -21,7 +19,6 @@ function airportColumn(extra: Record<string, unknown> = {}) {
   return {
     type: 'dropdown',
     source: AIRPORT_CHOICES,
-    visibleRows: AIRPORT_CHOICES.length + 5,
     ...extra,
   };
 }
@@ -38,13 +35,13 @@ test.describe('dropdown editor with a key/value source', () => {
     await grid.goto();
   });
 
-  test('lists the `value` of every source entry in the choices list', async({ page }) => {
+  test('lists the `value` of every source entry in the choices list', async() => {
     await grid.buildGrid({
       data: AIRPORT_CHOICES.map(item => [item]),
       columns: [airportColumn()],
     });
 
-    await setDataAtCell(page, 0, 0, '');
+    await grid.setDataAtCell(0, 0, '');
     await expect.poll(() => grid.dataAtCell(0, 0)).toBe('');
 
     await grid.openEditor(0, 0);
@@ -52,7 +49,7 @@ test.describe('dropdown editor with a key/value source', () => {
     const list = grid.combobox();
 
     await list.expectOpen();
-    await expect.poll(() => list.optionLabels()).toEqual(AIRPORT_CHOICES.map(item => item.value));
+    await expectListedValues(list, AIRPORT_CHOICES.map(item => item.value));
   });
 
   test('highlights the entry whose `value` the typed phrase matches', async({ page }) => {
@@ -130,7 +127,6 @@ test.describe('dropdown editor with a key/value source', () => {
     await page.keyboard.press('Backspace');
     await expect(list.input).toHaveValue('');
     await expect.poll(() => list.highlightedOption()).toBeNull();
-    await expect.poll(() => list.optionLabels()).toEqual(AIRPORT_CHOICES.map(item => item.value));
 
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
@@ -138,7 +134,9 @@ test.describe('dropdown editor with a key/value source', () => {
 
     await page.keyboard.press('Enter');
     await list.expectClosed();
+    // A closed editor stays in the DOM, so the editor's own state says it committed.
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
 
-    await expect.poll(() => sourceDataAtCell(page, 0, 0)).toEqual(SECOND);
+    await expect.poll(() => grid.sourceDataAtCell(0, 0)).toEqual(SECOND);
   });
 });

@@ -30,6 +30,14 @@ export type UiHost = typeof UI_HOSTS[number];
 export type UiHostSettings = Record<string, unknown>;
 
 /**
+ * The page's `window` as a `buildGridWith()` callback sees it: `buildGrid()` builds the grid from
+ * settings that may hold functions.
+ */
+export interface UiHostWindow {
+  buildGrid(settings: UiHostSettings): Promise<void>;
+}
+
+/**
  * Page object for `demo/ui-host.html` and `demo/ui-host-trusted-types.html`: one grid, built in the
  * host a spec names, with the menus, the Filters panel and the editor lists read through
  * `MenuPage`, `FilterPanelPage` and `ComboboxPage` in the scope where that host renders them.
@@ -173,7 +181,7 @@ export class UiHostPage {
    * @param {unknown} [arg] A serializable argument passed to the builder.
    */
   async buildGridWith<A>(build: (arg: A) => Promise<void> | void, arg?: A): Promise<void> {
-    await this.page.evaluate(build, arg as A);
+    await this.page.evaluate(build as (value: unknown) => Promise<void> | void, arg);
 
     const buildError = await this.page.evaluate(() => (window as unknown as { htBuildError?: string }).htBuildError ?? null);
 
