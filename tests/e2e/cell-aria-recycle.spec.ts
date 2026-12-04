@@ -242,7 +242,8 @@ test.describe('accessibility attributes on recycled cells and headers', () => {
 
       return {
         removals: own.filter(mutation => mutation.focused && mutation.removed).length,
-        writes: own.filter(mutation => mutation.focused && !mutation.removed).length,
+        // The write that follows a removal. The first write of an element the grid built is not a rebuild.
+        writes: own.filter(mutation => mutation.focused && !mutation.removed && !mutation.first).length,
         // A removal of the role from an element that does not hold the focus: a rebuild nobody asked for. The first
         // write of a new element has no removal before it, so a taller band is not counted.
         others: own.filter(mutation => !mutation.focused && mutation.removed).length,
@@ -288,9 +289,13 @@ test.describe('accessibility attributes on recycled cells and headers', () => {
       await expect.poll(() => grid.page.evaluate(() => document.activeElement?.textContent)).toBe('A200');
 
       // The cell that takes the focus gets a new accessibility object, so a reader reads it as a move, with
-      // its column and row, and not as a name that changed. The element that held the focus before is recycled
-      // for another row and is not rebuilt.
-      expect(rebuilds(await grid.takeRoleMutations())).toEqual({ removals: 1, writes: 1, others: 0 });
+      // its column and row, and not as a name that changed. The element that held the focus before is not
+      // rebuilt: its row keeps it until the focus has left, so the cell that takes the focus is an element the
+      // grid builds for it, with one first write of its role before the rebuild.
+      const mutations = await grid.takeRoleMutations();
+
+      expect(rebuilds(mutations)).toEqual({ removals: 1, writes: 1, others: 0 });
+      expect(mutations.filter(mutation => mutation.tag === 'TD' && mutation.focused && mutation.first).length).toBe(1);
     });
 
     test('the grid scrolls while the selection stays, and recycles the focused element for other rows', async() => {

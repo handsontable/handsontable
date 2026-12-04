@@ -132,7 +132,7 @@ describe('MergeCells scrolling', () => {
       width: 400
     });
 
-    await scrollViewportVertically(99999);
+    await scrollViewportTo({ row: 39, col: 0, verticalSnap: 'bottom' });
     await render();
 
     expect(countRenderedRows()).toBe(39);

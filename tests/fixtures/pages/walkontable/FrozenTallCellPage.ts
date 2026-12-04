@@ -68,11 +68,23 @@ export class FrozenTallCellPage {
    * Scroll the master viewport down and let the overlays sync. The exact offset is not asserted —
    * the browser clamps it to the content height, which differs per theme. Callers that depend on
    * having scrolled far enough should assert that, e.g. via `masterFirstRenderedRow`.
+   *
+   * The scroll is a mouse wheel, as a user makes it. A script that writes `scrollTop` is a scroll no
+   * input explains, and the grid then keeps the rows that leave the band as empty row elements (the
+   * row hold), so the master's first body row is no longer the first row it renders.
    */
   async scrollVerticallyTo(top: number): Promise<void> {
-    await this.holder().evaluate((el, value) => {
-      el.scrollTop = value;
-    }, top);
+    const current = await this.holder().evaluate(el => el.scrollTop);
+
+    const box = await this.holder().boundingBox();
+
+    if (!box) {
+      throw new Error('The master holder has no box');
+    }
+
+    // A frozen pane can cover the middle of the holder; a wheel over a pane scrolls the grid too.
+    await this.page.mouse.move(box.x + (box.width / 2), box.y + (box.height / 2));
+    await this.page.mouse.wheel(0, top - current);
 
     // Scrolling back to the very top lands exactly; anything else is clamped to the content height,
     // so only the fact that it moved can be asserted.

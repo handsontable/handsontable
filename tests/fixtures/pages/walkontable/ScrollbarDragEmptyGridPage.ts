@@ -89,7 +89,9 @@ export class ScrollbarDragEmptyGridPage {
   }
 
   /**
-   * Presses the mouse on the scrollbar: a `mousedown` whose target is the scrollable element.
+   * Presses the mouse on the scrollbar: a `pointerdown` and a `mousedown` whose target is the
+   * scrollable element, the pair a real press sends. Without the `pointerdown` the grid sees scrolls
+   * that no input explains, as from a script, and keeps the rows that leave the band (the row hold).
    */
   async pressScrollbar(): Promise<void> {
     await this.grid.evaluate((root, mode) => {
@@ -101,6 +103,7 @@ export class ScrollbarDragEmptyGridPage {
         throw new Error('No scrollable element');
       }
 
+      target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', buttons: 1 }));
       target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     }, this.mode);
   }
@@ -155,6 +158,7 @@ export class ScrollbarDragEmptyGridPage {
    */
   async releaseScrollbar(): Promise<void> {
     await this.page.evaluate(() => {
+      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' }));
       document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     });
   }

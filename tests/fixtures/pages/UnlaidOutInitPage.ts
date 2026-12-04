@@ -122,33 +122,35 @@ export class UnlaidOutInitPage {
   }
 
   /**
-   * Scroll the grid's own holder and let the overlays follow.
+   * Scroll the grid's own holder with the mouse wheel, the way a user does, and let the overlays
+   * follow. A script that writes `scrollTop` is a scroll no input explains: the grid then keeps the
+   * rows that leave the band (the row hold), and the rendered row count no longer says how far the
+   * band reaches.
    *
-   * Polls until the holder reports the requested offsets. The grid resizes
-   * itself over a few frames after the container joins the layout, and until it
-   * does the holder does not scroll at all - a scroll that silently does nothing
-   * would leave every overlay trivially aligned and turn this into a false green.
+   * The grid resizes itself over a few frames after the container joins the layout, and until it
+   * does the holder does not scroll at all - a scroll that silently does nothing would leave every
+   * overlay trivially aligned and turn this into a false green. So the wheel waits until the holder
+   * can scroll that far, and the method ends on the offsets the holder reports.
    */
   async scrollGrid(top: number, left: number): Promise<void> {
-    await expect.poll(async () => this.page.evaluate(
-      ([scrollTop, scrollLeft]) => {
-        const api = window as unknown as {
-          scrollGrid(top: number, left: number): void,
-          readOverlayAlignment(): OverlayAlignment,
-        };
+    const holder = this.grid.locator('.ht_master > .wtHolder');
+    const readAlignment = () => this.page.evaluate(
+      () => (window as unknown as { readOverlayAlignment(): OverlayAlignment }).readOverlayAlignment());
 
-        api.scrollGrid(scrollTop, scrollLeft);
+    await expect.poll(() => holder.evaluate((element, [scrollTop, scrollLeft]) => (
+      element.scrollHeight - element.clientHeight >= scrollTop &&
+      element.scrollWidth - element.clientWidth >= scrollLeft
+    ), [top, left])).toBe(true);
 
-        return new Promise<[number, number]>((resolve) => {
-          requestAnimationFrame(() => requestAnimationFrame(() => {
-            const alignment = api.readOverlayAlignment();
+    await holder.hover();
+    await this.page.mouse.wheel(0, top);
+    await expect.poll(async () => (await readAlignment()).holderScrollTop).toBe(top);
+    await this.page.mouse.wheel(left, 0);
+    await expect.poll(async () => {
+      const alignment = await readAlignment();
 
-            resolve([alignment.holderScrollTop, alignment.holderScrollLeft]);
-          }));
-        });
-      },
-      [top, left]
-    )).toEqual([top, left]);
+      return [alignment.holderScrollTop, alignment.holderScrollLeft];
+    }).toEqual([top, left]);
   }
 
   /**

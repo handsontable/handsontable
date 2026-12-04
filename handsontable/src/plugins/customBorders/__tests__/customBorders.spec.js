@@ -1170,7 +1170,7 @@ describe('CustomBorders', () => {
         viewportRowRenderingOffset: 0
       });
 
-      await scrollViewportVertically(400);
+      await scrollViewportTo({ row: 9, col: 0, verticalSnap: 'bottom' });
 
       const renderedRows = instance.countRenderedRows();
       const expectedVisible = expectedVisibleRows(containerHeight, 0);
