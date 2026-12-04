@@ -228,6 +228,23 @@ describe('createButton', () => {
       expect(callback).toHaveBeenCalledTimes(1);
     });
 
+    it('runs the callback with the button as `this` and the click as its argument', async() => {
+      const button = createButton({ ...createTestContext(), label: 'A' });
+      const seen: { self: unknown; event: Event | null } = { self: null, event: null };
+
+      // A surface hands a customer's callback on, and a listener added straight to a button has
+      // always run with the button as `this`.
+      button.onActivate(function(this: HTMLButtonElement, event: Event) {
+        seen.self = this;
+        seen.event = event;
+      });
+      button.element.click();
+
+      expect(seen.self).toBe(button.element);
+      expect(seen.event?.type).toBe('click');
+      expect(seen.event?.currentTarget ?? seen.event?.target).toBe(button.element);
+    });
+
     it('does not run the callback while a focusable button is disabled, with ARIA on or off', async() => {
       [true, false].forEach((ariaTags) => {
         const button = createButton({

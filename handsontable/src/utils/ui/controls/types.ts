@@ -110,8 +110,12 @@ export interface ButtonHandle extends ControlHandle<HTMLButtonElement> {
    * turns each of them into a `click` on a `button`, so one listener, added through the context's
    * event manager, covers every input method. A disabled button never runs it, in either disabled
    * model. Each call adds one more listener; `destroy()` removes them all.
+   *
+   * The callback runs with the button element as `this`, as a listener added straight to the
+   * button does: a surface that hands a customer's callback on (a dialog button's `callback`) keeps
+   * what that callback could read before.
    */
-  onActivate(callback: (event: Event) => void): void;
+  onActivate(callback: (this: HTMLButtonElement, event: Event) => void): void;
 }
 
 /**
