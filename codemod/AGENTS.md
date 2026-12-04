@@ -461,6 +461,7 @@ of its earliest kind in `KIND_ORDER`.
 | `removeStatement(path)` | Remove the expression statement, or the import declaration that `removeNamedImport()` emptied (its `cut` option), at a NodePath of a statement list, and return `true`. The statement is cut out of the printed text, so the statements around it keep their layout (see "TODO comments"). It returns `false` and does nothing for a statement that is not an expression statement of the parsed text, that a rule gave a comment, or that is not an item of a list: the caller then removes it from the tree and moves its comments. `false` for a part that is not `js`. |
 | `json` | For a `json` part, the `JsonDocument` that edits the text by offset: `setString(section, name, value)` and `addMember(section, name, value)` return `false` and change nothing when the scan of the text and the parsed file disagree, and the transform then reports `manual`. `null` for every other kind. A transform never prints a `package.json` with `JSON.stringify`. |
 | `css` | For a `css` part (a stylesheet or a Vue `<style>` block), the `CssDocument` that edits the text by offset and keeps `root` in step. A transform reads the postcss `root` and edits only through `replaceInDeclaration(declaration, pattern, replacement)`, `replaceInAtRule()`, and `todo()`/`comment()`. Each replace returns `null` (no match), `true`, or `false` (the text at the node's offsets is not what the model says, or the value holds a comment): on `false` the transform reports `manual` and edits nothing. A transform never assigns `decl.prop`, `decl.value`, or `params` itself and never stringifies `root`. `null` for every other kind. |
+| `fileSource` | The text of the whole file. A part of a Vue file shares its names with the other blocks and the template, and a rule that adds a name reads them here. |
 | `hotComponent` | `true` for every part of a Vue file whose `<template>` uses a wrapper element or whose `<script>` names `handsontable`, else `false`: every `<style>` block of such a file is a Handsontable stylesheet for a rule with `unmarked`. |
 | `projectUsesHandsontable` | For an HTML page, in phase 1 of a plan with a rule that has `unmarked`: `true` when a `package.json` in the page's directory or above it (among the ones the run found) declares `handsontable` or `@handsontable/*`, `false` when they all do not, `null` when none is known or one cannot be read. A page with no mark of its own gets the `unmarked` report only when it is not `false`. |
 | `cssScope`, `lineOffset`, `fromText` | `'scoped'`, `'module'`, or `null` for the Vue `<style>` block of a `css` part; the part's zero-based line offset (add it by hand when a line is stored outside `report()`); the run's `--from` as text. |
@@ -523,14 +524,14 @@ across kinds. Every kind also takes the common fields, and `safe` is required ex
 | `optionRename` | `from*`, `to*`, `context: { callArg: [methods], receiver?: { plugin } }` |
 | `optionMove` | `from*` (`<option>.<key>`), `to*` (a sibling), `report`, `reportWithout`, `readerAdvice`, `levels`, `levelAdvice` |
 | `optionRemove` | `name*`, `todo`, `advice` |
-| `optionValue` | `name*`, `from*` (`null` or a string), `to*` (a scalar), `levels`, `ignoreCase`, `changedMessage`, `leftover` (`manual` or `review`, the class of the entries for the spots the rule leaves), `match`, `files`, `requires`, `unlessFileMatches`, `variableMessage` (the last four go with `match`) |
+| `optionValue` | `name*`, `from*` (`null` or a string), `to*` (a scalar), `levels`, `ignoreCase`, `unlessFileMentions` (a regular expression on the text of the part: a file that matches keeps its values and the rule reports them, `col-widths-null` says `modifyColWidth`, because 18.1.3 passed `null` to that hook), `changedMessage`, `leftover` (`manual` or `review`, the class of the entries for the spots the rule leaves), `match`, `files`, `requires`, `unlessFileMatches`, `variableMessage` (the last four go with `match`) |
 | `methodRemove` | `methods*`, `receiver*` (`"any"`, `"instance"`, or `{ plugin: key or keys }`), `advice` |
 | `methodMove` | `methods*` (old to new name), `via*` (`{ method, args }`), `receiver*` (`"instance"` or `{ plugin }`), `properties` |
 | `callUnwrap` | `callee*` (dotted path), `arg` |
 | `cssVariable`, `themeToken` | `from*`, then `to` or `removed` + `advice`; `themeToken` also `callees` |
 | `dependency` | `bump`, `replaced`, `add`, `reportMissing`, `reportPresent`, `facts`, `browserslist` (item fields below) |
 | `detect` | `match*`, `files`, `message`, `severity`, `requires`, `precheck` (regex source, tested without case, only with `requires: "none"` or with `unmarked`: a file the adapter's precheck rejects still runs this rule when it matches), `unmarked` (`{ severity: "review" | "warning", message }`, a stylesheet only: see the traps of the 19.0 migration), `emitsFact`, `unlessFileMatches` (regex on the part text: the rule skips a part that matches), `mergeKey` (rules of other versions with the same key report a spot once, the earliest one wins), `todo` (`false` leaves no marker for the rule) |
-| `custom` | `module*`, plus whatever the module reads (`mode`, `needsVersion`, `match`, `matchAfterRewrite`) |
+| `custom` | `module*`, plus whatever the module reads (`mode`, `needsVersion`, `match`, `matchAfterRewrite`, `files`, `requires`). `joint` names a group of rules that move their uses together: the module of the group exports `scan()`, the runner calls it before phase 1, and the rule needs `needsVersion` and `mode` (`validate()` of `custom.mjs` checks the shared fields) |
 
 `dependency` item fields: `bump` maps a package name to a target version. `replaced` maps a package name to the
 manual text that names its replacement. `add` items take `name*`, `range*`, `onlyIfDependsOn*` (a package
@@ -667,7 +668,13 @@ Traps of this migration:
   the own entry, `ns.Dialog` for a namespace of `handsontable/plugins`) and a `registerPlugin(Dialog)` statement before
   the `Loading` one, only when the call is a whole statement of a statement list, has one argument, has a plain
   identifier callee, and has no comment after it, and the file does not call `registerAllPlugins()` or
-  `registerAllModules()` and the name `Dialog` is free (or already imports the plugin: then only the call is added).
+  `registerAllModules()` or import the full `handsontable` package (which registers both), and the name `Dialog` is free
+  (or already imports the plugin: then only the call is added). In a Vue file the name is free only when no other block
+  mentions `Dialog` and the template uses no `<Dialog>` or `<dialog>` element (`ctx.fileSource` holds the whole file).
+  Every placeable registration gets its own pair, unless a `Dialog` registration at the top of the module, or earlier in
+  the same statement list (one the file has, or one the pass added), covers it, which also keeps a second run quiet. A
+  registration that is not placeable and not covered is reported by the rule itself, because the `pluginRegistration`
+  matcher goes quiet for the whole part once any `Dialog` registration stands in it.
   **Scope choice:** a file that registers `Dialog` elsewhere cannot be known, and the rule does not try: `registerPlugin()`
   ignores a plugin that is registered already (`if (getPlugin(name) === undefined)` in `plugins/registry.ts`), and 19.0
   throws without `Dialog`, so an extra call is the only risk. The two calls are new statements in the place of the old
@@ -723,40 +730,56 @@ Traps of this migration:
   `:language="'sr-SP'"` and `[language]="'sr-SP'"`). `export ... from` of a module of the package and a TypeScript
   `import x = require()` count as a use of it (`collectHotBindings()` notes the re-export, `matchImport()` reads the
   `TSImportEqualsDeclaration`), so a file that only re-exports the language file is read.
-- **The three `19.0.0/sr-sp-language-*` rules rewrite only for a project that has 19.0 (`needsVersion: "19.0.0"`).** The
-  `sr-Latn-RS` file and dictionary are not in 18.1.3 (it ships only `sr-SP`), `sr-SP` and `sr-Latn-RS` are not aliases at
-  run time (`getValidLanguageCode()` falls back to `en-US` for a code nobody registered), and a js file is visited before
-  the `package.json` that raises the range. So the runner reads every discovered `package.json` before phase 1
-  (`reachFacts()` in `lib/target-reach.mjs`) and records `hot-reaches:<version>@<dir>` for each project that has the
-  version once the run is done: the nearest `package.json` that declares `handsontable` or a wrapper (a `package.json` that
-  declares none takes the answer of the nearest one above it that does) needs the version already (`minimumOfRange()`), or
-  holds a range that the plan's `dependency` rule writes (`planRange()` says `rewrite`, in `dependencies`,
-  `devDependencies`, or `optionalDependencies`, not `catalog:`, not a source, not below `--from`, the same spots
-  `bump()` writes). `projectReaches(ctx, version)` asks for the nearest `package.json` of the file. A fixture says
-  `"facts": ["package-json@.", "hot-reaches:19.0.0@."]` in `options.json`. Without the fact, or with a rule that is
-  `safe: false`, the rule reports as it did when it only reported (`match`, which still names the word `srSP`).
+- **The three `19.0.0/sr-sp-language-*` rules move every use in the run or none (`joint: "sr-sp"`).** The `sr-Latn-RS`
+  file and dictionary are not in 18.1.3 (it ships only `sr-SP`), and `sr-SP` and `sr-Latn-RS` are not aliases at run time
+  (`getValidLanguageCode()` falls back to `en-US` for a code nobody registered). So a project with the registration moved
+  and the selection not shows English, and a wrong rewrite is worse than a missed one. Before phase 1 the runner asks
+  the module of each `joint` group (`scan()` of `custom/sr-sp-language.mjs`, loaded through `loadCustomModule()`) whether
+  the run can move every use. Every discovered file whose text matches `sr-SP|srSP` (case-insensitive) is read, and:
+  a file the run skips (above the size limit, a line over the limit, not UTF-8) blocks; a project that does not have 19.0
+  once the run is done blocks (below); every other file is rewritten in memory with the selected rules of the group
+  (`simulate()`, a `transformFile()` of the group's rules with the group's fact), and any use left in the output blocks.
+  A use is a string that is `sr-SP` or the path of a published language file (`PATH_MENTION`), the name `srSP` (except the
+  local name of an import of anything else, which a renamed default import keeps), and, in a template or a page, a
+  grid wrapper element that names `sr-SP` in any attribute, an attribute of a `<script>` element, and the text of an inline
+  `<script>`, read as text. `Intl.*('sr-SP')`, `toLocaleString()` and its relatives, and the `locale` option are no use
+  (`isLocaleContext()`, and the same shapes as text for an inline script). With `--only` on some of the three rules the
+  unselected modes leave their uses behind, so the run is blocked. When nothing blocks, the runner records the fact
+  `joint:sr-sp`; otherwise it adds one run note (`result.notes` and the report) that names up to five blocking spots, and
+  the rules report every spot as they did before they rewrote: the old `match` (including the bare `srSP` word), plus a
+  `manual` entry for each use the old matchers do not find (`reportMentions()`: a constant, a dictionary lookup, a mock of
+  the file, a custom dictionary under the old code, a comparison, a conditional, a binding expression). A file that the
+  adapter's `precheck` rejects (a js file that never says Handsontable) blocks without an entry of its own, so the note is
+  where it is named. The fact `joint:sr-sp` and a project that reaches 19.0 are the two conditions of `mayRewrite()`, so a
+  fixture says `"facts": ["package-json@.", "hot-reaches:19.0.0@.", "joint:sr-sp"]` in `options.json`.
+- **A project has 19.0 once the run is done (`needsVersion: "19.0.0"`, `lib/target-reach.mjs`).** A js file is visited
+  before the `package.json` that raises the range, so the runner reads every discovered `package.json` before phase 1
+  (`reachFacts()`) and records `hot-reaches:<version>@<dir>` for each project that has the version once the run is done:
+  the nearest `package.json` that declares `handsontable` or a wrapper (one that declares none takes the answer of the
+  nearest one above it that does) needs the version already (`minimumOfRange()`), or holds a range that the plan's
+  `dependency` rule writes (`planRange()` says `rewrite`, in `dependencies`, `devDependencies`, or
+  `optionalDependencies`, not `catalog:`, not a source, not below `--from`, the same spots `bump()` writes), and no pin
+  holds it below (`findPins()` of `transforms/dependencies.mjs`, the check behind `reportPins()`: `overrides`,
+  `resolutions`, `pnpm.overrides`, and an alias; a pin in a `package.json` covers that package and, at a workspace root,
+  every package below it). `projectReaches(ctx, version)` asks for the nearest `package.json` of the file.
 - **What the rewrite changes (module `custom/sr-sp-language.mjs`, `mode`: `code`, `script`, `attribute`).** `code` (js):
   the language file in an `import`, an `export ... from`, `require()`, `import()`, and `import x = require()`, by the
   exact names the packages publish (`renamedModule()`), keeping the folder, `.min`, and the extension, and the local name
   of a default import (`srSP` stays: the file it loads holds the dictionary); the `srSP` named import of
-  `handsontable/i18n/languages` and `handsontable/languages` through the `exportRename` transform with a synthetic rule
-  (references follow, a collision keeps the local name, a re-export, a namespace read, `require`, and a dynamic import
-  are reported by `reportOpaqueReferences()`); and `language: 'sr-SP'` (any letter case) through
-  `rewriteOptionValues()` with a synthetic `optionValue` rule, so an option object that clears the bar, a wrapper element,
-  and the checks for a shared object and a read of `language` apply. `script` (template, `.html`): the `src` of a
-  `<script>` element outside HTML comments, by `scanScripts()`; a URL with `@<major>` below 19 stays, a URL with no
-  version needs the project fact, `@latest` and the like count as no version. `attribute` (template, `.html`, `.htm`, and
-  Vue only): `language="sr-SP"`, and a bound attribute that holds one string literal (`:language="'sr-SP'"`,
-  `[language]="'sr-SP'"`), found by `templateOptionSites()` (its sites carry `valueStart` and `valueEnd`), outside
-  `<script>` bodies and HTML comments. A binding to a name, `:language="sr-SP"`, an Angular inline template (a template part
-  of a `.ts` file, which no adapter prints), and a `language` in a plain object stay reported. `Intl.*`, `toLocaleString()`,
-  and the `locale` option are never read. The rule reports what it left with `matchAfterRewrite` (`property` of
-  `language` and `import` of the exact names, with no `srSP` word, because that word is still the local name of a rewritten
-  import) after a rewrite pass, and with `match` otherwise.
-- **Known gap of the `sr-SP` rewrite:** the tool reads one file at a time, so a selection it cannot see (`language: LANG`
-  with `const LANG = 'sr-SP'`, a JSON config, a value from another module) keeps `sr-SP` while the registration moves to
-  `sr-Latn-RS`, and the grid then falls back to English. The report says nothing about such a value. The README says to
-  search for it after the run.
+  `handsontable/i18n`, `handsontable/i18n/languages`, and `handsontable/languages` through the `exportRename` transform
+  with a synthetic rule (references follow, a collision keeps the local name, a re-export, a namespace read, `require`, and
+  a dynamic import are reported by `reportOpaqueReferences()`); and `language: 'sr-SP'` (any letter case) at grid level,
+  through `rewriteOptionValues()` with a synthetic `optionValue` rule (`levels: ['grid']`: a column or cell object and a
+  `<HotColumn>` stay), so the bar, a shared object, and a read of `language` apply. `script` (template, `.html`): the `src`
+  of a `<script>` element outside HTML comments and outside `<textarea>`, `<title>`, `<style>`, and `<xmp>`, by
+  `scanScripts()`; a URL with `@<major>` below 19 stays, a URL with `@19` or later changes on any host, and a URL with no
+  version (or a tag such as `@latest`) changes only when it follows the installed package (`followsPackage()`: a path
+  below `node_modules`, `cdn.jsdelivr.net/npm`, `unpkg.com`), never a vendored or server path. `attribute` (template,
+  `.html`, `.htm`, and Vue only): `language="sr-SP"` on `<hot-table>` and `<HotTable>`, and a bound attribute that holds one
+  string literal (`:language="'sr-SP'"`, `[language]="'sr-SP'"`), found by `templateOptionSites()` (its sites carry
+  `valueStart` and `valueEnd`), outside `<script>` bodies, the text elements, and HTML comments. After a rewrite the rule
+  reports with `matchAfterRewrite` (`property` of `language` and `import` of the exact names, with no `srSP` word, because
+  that word is still the local name of a rewritten import) and with `reportMentions()`, so a use that stays is never silent.
 - A wrapper whose major differs from `handsontable`'s has no rule of its own. The `dependency` bump raises
   `handsontable` and the wrappers of one `package.json` to `^19.0.0` together, and each spot it skips (a catalog, a peer
   range, a remote source, a range below `--from`) already has its own entry that says what to set. A check on the majors

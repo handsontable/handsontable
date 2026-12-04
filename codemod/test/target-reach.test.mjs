@@ -58,6 +58,21 @@ describe('the projects that have the Handsontable version a rewrite needs once t
     }), []);
   });
 
+  it('does not count a project that a pin holds below the version, nor a package under a root pin', () => {
+    const range = deps('^18.1.0');
+
+    assert.deepEqual(reached({ '.': { ...range, overrides: { handsontable: '18.1.0' } } }), []);
+    assert.deepEqual(reached({ '.': { ...range, resolutions: { '**/handsontable': '~18.1.0' } } }), []);
+    assert.deepEqual(reached({ '.': { ...range, pnpm: { overrides: { 'handsontable@^18': '^18.1.0' } } } }), []);
+    assert.deepEqual(reached({ '.': { ...range, overrides: { handsontable: 'github:handsontable/handsontable' } } }),
+      []);
+    assert.deepEqual(reached({ '.': { ...range, overrides: { handsontable: '^19.0.0' } } }), ['.'], 'a pin at 19');
+    assert.deepEqual(reached({ '.': { overrides: { handsontable: '18.1.0' } }, 'apps/web': range }), [],
+      'a root pin covers the workspace');
+    assert.deepEqual(reached({ '.': range, 'apps/web': { ...range, overrides: { handsontable: '18.1.0' } } }), ['.'],
+      'a pin of one package leaves the root alone');
+  });
+
   it('gives a package that declares nothing the answer of the nearest package above it that does', () => {
     assert.deepEqual(reached({ '.': deps('^18.1.0'), 'packages/a': { name: 'a' } }), ['.', 'packages/a']);
     assert.deepEqual(reached({ '.': { name: 'root' }, 'packages/a': deps('^18.1.0') }), ['packages/a']);

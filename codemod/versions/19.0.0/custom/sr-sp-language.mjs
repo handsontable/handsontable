@@ -1,7 +1,8 @@
+import { adapterFor } from '../../../src/adapters/index.mjs';
 import { stringValue } from '../../../src/lib/ast.mjs';
 import { hotBindingsOf } from '../../../src/lib/hot-bindings.mjs';
 import { createLineCounter, scanScripts } from '../../../src/lib/inline-script.mjs';
-import { templateOptionSites } from '../../../src/lib/option-sites.mjs';
+import { templateOptionSites, wrapperTags } from '../../../src/lib/option-sites.mjs';
 import { rewrites } from '../../../src/lib/safety.mjs';
 import { replaceStringLiteral } from '../../../src/lib/string-literal.mjs';
 import { projectReaches } from '../../../src/lib/target-reach.mjs';
@@ -12,12 +13,28 @@ import { rewriteOptionValues } from '../../../src/transforms/options.mjs';
 
 const OLD = 'sr-SP';
 const NEW = 'sr-Latn-RS';
-const LANGUAGE_INDEXES = ['handsontable/i18n/languages', 'handsontable/languages'];
+const LANGUAGE_INDEXES = ['handsontable/i18n', 'handsontable/i18n/languages', 'handsontable/languages'];
 const FILE = /^(handsontable\/(?:i18n\/|dist\/)?languages\/)sr-SP((?:\.min)?(?:\.m?js)?)$/;
 const URL_FILE = new RegExp('^((?:.*[/@])?handsontable(?:@([^/]*))?/(?:i18n/|dist/)?languages/)sr-SP'
   + '((?:\\.min)?(?:\\.m?js)?(?:[?#].*)?)$');
+const NPM_HOST = /^https?:\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\//;
 const EDITABLE_TEMPLATE = /\.(?:vue|html?)$/i;
 const BOUND_NAME = /^(?:v-bind:|bind-|:|\[)/;
+const GRID_TAG = /^(?:hot-table|HotTable)$/;
+const TEXT_ELEMENTS = /<(textarea|title|style|xmp)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+const MENTION_PRECHECK = /sr-SP|srSP/i;
+const STRING_MENTION = /^\s*sr-SP\s*$/i;
+const PATH_MENTION = new RegExp('(?:^|[/@])handsontable(?:@[^/]*)?/(?:i18n/|dist/)?languages/sr-SP'
+  + '(?:\\.min)?(?:\\.m?js)?(?:[?#].*)?$');
+const LOCALE_METHODS = new Set(['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString', 'localeCompare',
+  'toLocaleUpperCase', 'toLocaleLowerCase']);
+const LOCALE_TEXT = [
+  /\bIntl\s*\.\s*\w+\s*\(\s*(?:\[\s*)?['"`]sr-SP['"`]/gi,
+  /\.\s*(?:toLocale\w*|localeCompare)\s*\(\s*['"`]sr-SP['"`]/gi,
+  /\blocales?\s*:\s*['"`]sr-SP['"`]/gi,
+];
+const NEEDS = 'The sr-Latn-RS language file ships from Handsontable 19.0, which the dependency rule of this migration '
+  + 'asks for.';
 
 /**
  * The module name of the `sr-Latn-RS` language file that stands for a `sr-SP` one: the same folder, extension, and
@@ -61,21 +78,16 @@ function reportRuleOf(rule, rewrote) {
 }
 
 /**
- * Whether the project has the Handsontable version that ships `sr-Latn-RS`.
+ * Whether the rule may edit this part. The run must have found that every use of `sr-SP` in it can move (the `joint`
+ * fact, see `scan()`), and the project of the file must have Handsontable 19.0 once the run is done.
  *
  * @param {import('../../../src/types.mjs').Ctx} ctx The transform context.
  * @param {import('../../../src/types.mjs').Rule} rule The rule.
  * @returns {boolean} `true` when the rule may rewrite.
  */
 function mayRewrite(ctx, rule) {
-  return rewrites(rule) && projectReaches(ctx, rule.needsVersion);
+  return rewrites(rule) && ctx.facts.has(`joint:${rule.joint}`) && projectReaches(ctx, rule.needsVersion);
 }
-
-/**
- * The sentence every changed entry of the rule ends with.
- */
-const NEEDS = 'The sr-Latn-RS language file ships from Handsontable 19.0, which the dependency rule of this migration '
-  + 'asks for.';
 
 /**
  * Rename the language file in the module specifiers of a `js` part: `import`, `export ... from`, `require()`,
@@ -145,8 +157,8 @@ function renameDictionary(ctx, rule) {
 }
 
 /**
- * Change `language: 'sr-SP'` to `language: 'sr-Latn-RS'` in the option objects and on the wrapper elements the engine
- * trusts, with the checks of an `optionValue` rule.
+ * Change `language: 'sr-SP'` to `language: 'sr-Latn-RS'` in the grid option objects and on the grid wrapper elements the
+ * engine trusts, with the checks of an `optionValue` rule.
  *
  * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `js` part.
  * @param {import('../../../src/types.mjs').Rule} rule The rule.
@@ -161,6 +173,7 @@ function renameLanguageOption(ctx, rule) {
     from: OLD,
     to: NEW,
     ignoreCase: true,
+    levels: ['grid'],
     changedMessage: `Changed the language from ${OLD} to ${NEW}. Handsontable 19.0 deprecates the ${OLD} language `
       + `code, because IANA deprecated the SP region subtag, and 20.0 removes it. The phrases are the same. ${NEEDS}`,
   }]);
@@ -174,7 +187,7 @@ function renameLanguageOption(ctx, rule) {
  * @returns {boolean} Whether the rewrite pass ran.
  */
 function applyCode(ctx, rule) {
-  if (!/sr-SP|srSP|sr-sp/i.test(ctx.source) || !hotBindingsOf(ctx).isHotFile || !mayRewrite(ctx, rule)) {
+  if (!MENTION_PRECHECK.test(ctx.source) || !hotBindingsOf(ctx).isHotFile || !mayRewrite(ctx, rule)) {
     return false;
   }
 
@@ -186,13 +199,26 @@ function applyCode(ctx, rule) {
 }
 
 /**
- * The offset ranges of the bodies of the `<script>` elements, which the tool does not read as markup.
+ * The offset ranges of the `<textarea>`, `<title>`, `<style>`, and `<xmp>` elements: their text is no markup, so a tag or
+ * an attribute inside it is no element of the page.
  *
- * @param {string} text The text of a page.
- * @returns {Array<[number, number]>} Start and end of each body.
+ * @param {string} text The text of a page, without its comments.
+ * @returns {Array<[number, number]>} Start and end of each element.
  */
-function scriptBodies(text) {
-  return scanScripts(text).map(script => [script.bodyStart, script.bodyStart + script.body.length]);
+function elementRanges(text) {
+  return [...text.matchAll(TEXT_ELEMENTS)].map(match => [match.index, match.index + match[0].length]);
+}
+
+/**
+ * The offset ranges of the text the tool does not edit as markup: the bodies of the `<script>` elements and the
+ * `<textarea>`, `<title>`, `<style>`, and `<xmp>` elements.
+ *
+ * @param {string} text The text of a page, without its comments.
+ * @returns {Array<[number, number]>} Start and end of each range.
+ */
+function textRanges(text) {
+  return [...scanScripts(text).map(script => [script.bodyStart, script.bodyStart + script.body.length]),
+    ...elementRanges(text)];
 }
 
 /**
@@ -208,8 +234,37 @@ function majorOf(segment) {
 }
 
 /**
+ * Whether an address with no version names a file that the installed package decides: a path below `node_modules`, or
+ * an npm CDN address that serves the latest release. A vendored copy or a server path does not follow the package.
+ *
+ * @param {string} url The `src` value.
+ * @returns {boolean} `true` for an address that follows the installed version.
+ */
+function followsPackage(url) {
+  return /(?:^|\/)node_modules\//.test(url) || NPM_HOST.test(url);
+}
+
+/**
+ * Replace text in a part by offsets and store the result, so the page reads as it will print.
+ *
+ * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `template` part.
+ * @param {Array<{at: number, length: number, text: string}>} edits Non-overlapping replacements.
+ * @returns {void}
+ */
+function applyEdits(ctx, edits) {
+  let output = ctx.root.content;
+
+  for (const edit of [...edits].sort((a, b) => b.at - a.at)) {
+    output = output.slice(0, edit.at) + edit.text + output.slice(edit.at + edit.length);
+  }
+
+  ctx.root.content = output;
+  ctx.markChanged();
+}
+
+/**
  * The `script` mode: the `src` of `<script>` elements of a page. An address that pins a version below 19 stays: the
- * file does not exist there.
+ * file does not exist there. An address with no version changes only when it follows the installed package.
  *
  * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `template` part.
  * @param {import('../../../src/types.mjs').Rule} rule The rule.
@@ -218,13 +273,16 @@ function majorOf(segment) {
 function applyScript(ctx, rule) {
   const text = ctx.root.content;
   const needed = Number(rule.needsVersion.split('.')[0]);
-  const inProject = rewrites(rule) && projectReaches(ctx, rule.needsVersion);
+  const may = mayRewrite(ctx, rule);
+  const lineAt = createLineCounter(text);
+  const blanked = blankHtmlComments(blankToolComments(text));
+  const skipped = elementRanges(blanked);
   const edits = [];
 
-  for (const script of scanScripts(blankHtmlComments(blankToolComments(text)))) {
+  for (const script of scanScripts(blanked)) {
     const match = /(?<![\w-])src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/.exec(script.attributes);
 
-    if (!match) {
+    if (!match || skipped.some(([start, end]) => script.index >= start && script.index < end)) {
       continue;
     }
 
@@ -236,30 +294,24 @@ function applyScript(ctx, rule) {
     }
 
     const major = majorOf(parts[2]);
+    const allowed = parts[2] === undefined || major === null ? may && followsPackage(value)
+      : (major >= needed && rewrites(rule) && ctx.facts.has(`joint:${rule.joint}`));
 
-    if (major === null ? !inProject : major < needed || !rewrites(rule)) {
+    if (!allowed) {
       continue;
     }
 
     const valueStart = script.index + '<script'.length + match.index + match[0].length - value.length
       - (match[3] === undefined ? 1 : 0);
 
-    edits.push({ at: valueStart + parts[1].length, line: createLineCounter(text)(valueStart), value });
+    edits.push({ at: valueStart + parts[1].length, length: OLD.length, text: NEW, line: lineAt(valueStart), value });
   }
 
   if (edits.length === 0) {
     return false;
   }
 
-  let output = text;
-
-  for (const edit of [...edits].sort((a, b) => b.at - a.at)) {
-    output = output.slice(0, edit.at) + NEW + output.slice(edit.at + OLD.length);
-  }
-
-  ctx.root.content = output;
-  ctx.markChanged();
-
+  applyEdits(ctx, edits);
   edits.forEach(edit => ctx.report({
     ruleId: rule.id,
     severity: 'changed',
@@ -272,10 +324,10 @@ function applyScript(ctx, rule) {
 }
 
 /**
- * The `attribute` mode: the `language` attribute of a wrapper element in an editable template (a Vue `<template>` or
- * an HTML page). A plain attribute and a bound one that holds one string literal are changed. A binding to a name or
- * an expression, and a template that is a part of a `.ts` file (an Angular inline template, which no adapter prints),
- * are only reported.
+ * The `attribute` mode: the `language` attribute of a grid wrapper element (`<hot-table>`, `<HotTable>`) in an editable
+ * template (a Vue `<template>` or an HTML page). A plain attribute and a bound one that holds one string literal are
+ * changed. A binding to a name or an expression, a column element, and a template that is a part of a `.ts` file (an
+ * Angular inline template, which no adapter prints) are only reported.
  *
  * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `template` part.
  * @param {import('../../../src/types.mjs').Rule} rule The rule.
@@ -287,12 +339,14 @@ function applyAttribute(ctx, rule) {
   }
 
   const text = ctx.root.content;
-  const bodies = scriptBodies(text);
+  const blanked = blankHtmlComments(blankToolComments(text));
+  const ranges = textRanges(blanked);
   const lineAt = createLineCounter(text);
   const edits = [];
 
-  for (const site of templateOptionSites(blankHtmlComments(blankToolComments(text)), ['language'])) {
-    if (site.valueStart === null || bodies.some(([start, end]) => site.valueStart >= start && site.valueStart < end)) {
+  for (const site of templateOptionSites(blanked, ['language'])) {
+    if (site.valueStart === null || !GRID_TAG.test(site.tag)
+      || ranges.some(([start, end]) => site.valueStart >= start && site.valueStart < end)) {
       continue;
     }
 
@@ -301,9 +355,12 @@ function applyAttribute(ctx, rule) {
     const plain = /^sr-sp$/i.test(site.value);
 
     if (bound ? literal !== null : plain) {
-      const inner = site.valueStart + (bound ? literal[1].length + 1 : 0);
-
-      edits.push({ at: inner, line: lineAt(site.valueStart), length: OLD.length });
+      edits.push({
+        at: site.valueStart + (bound ? literal[1].length + 1 : 0),
+        length: OLD.length,
+        text: NEW,
+        line: lineAt(site.valueStart),
+      });
     }
   }
 
@@ -311,15 +368,7 @@ function applyAttribute(ctx, rule) {
     return false;
   }
 
-  let output = text;
-
-  for (const edit of [...edits].sort((a, b) => b.at - a.at)) {
-    output = output.slice(0, edit.at) + NEW + output.slice(edit.at + edit.length);
-  }
-
-  ctx.root.content = output;
-  ctx.markChanged();
-
+  applyEdits(ctx, edits);
   edits.forEach(edit => ctx.report({
     ruleId: rule.id,
     severity: 'changed',
@@ -332,24 +381,330 @@ function applyAttribute(ctx, rule) {
 }
 
 /**
+ * Whether a string or a name sits where a locale goes and no Handsontable language: an argument of an `Intl` call, of
+ * `toLocaleString()` and its relatives, or the value of a `locale` property.
+ *
+ * @param {object} path NodePath of a string literal or a template element.
+ * @returns {boolean} `true` for a locale.
+ */
+function isLocaleContext(path) {
+  let current = path.parent;
+
+  while (current && ['ArrayExpression', 'TSAsExpression', 'TSNonNullExpression', 'ParenthesizedExpression',
+    'TemplateLiteral'].includes(current.node.type)) {
+    current = current.parent;
+  }
+
+  const node = current?.node;
+
+  if (!node) {
+    return false;
+  }
+
+  if (['CallExpression', 'NewExpression', 'OptionalCallExpression'].includes(node.type)) {
+    const callee = node.callee;
+
+    return ['MemberExpression', 'OptionalMemberExpression'].includes(callee.type)
+      && ((callee.object.type === 'Identifier' && callee.object.name === 'Intl')
+        || (callee.property.type === 'Identifier' && LOCALE_METHODS.has(callee.property.name)));
+  }
+
+  if (node.type === 'ObjectProperty' && !node.computed) {
+    const key = node.key.type === 'Identifier' ? node.key.name : node.key.value;
+
+    return key === 'locale' || key === 'locales';
+  }
+
+  return false;
+}
+
+/**
+ * The names a file binds from an import or a `require()` of something other than an `sr-SP` file, under the local name
+ * `srSP` or any other: a default import of the renamed file keeps its local name `srSP`, and that is no use of the old
+ * dictionary.
+ *
+ * @param {object} j The jscodeshift API.
+ * @param {object} root The parsed Collection.
+ * @returns {Set<string>} The local names.
+ */
+function boundLocals(j, root) {
+  const names = new Set();
+
+  root.find(j.ImportDeclaration).forEach((path) => {
+    if (PATH_MENTION.test(String(path.node.source.value))) {
+      return;
+    }
+
+    for (const specifier of path.node.specifiers) {
+      const imported = specifier.type === 'ImportSpecifier' ? (specifier.imported.name ?? specifier.imported.value)
+        : 'default';
+
+      if (imported !== 'srSP') {
+        names.add(specifier.local.name);
+      }
+    }
+  });
+
+  root.find(j.VariableDeclarator).forEach((path) => {
+    const init = path.node.init?.type === 'AwaitExpression' ? path.node.init.argument : path.node.init;
+    const loads = init?.type === 'CallExpression' && (init.callee.type === 'Import'
+      || (init.callee.type === 'Identifier' && init.callee.name === 'require'));
+    const source = loads ? stringValue(init.arguments[0]) : null;
+
+    if (source !== null && !PATH_MENTION.test(source)) {
+      if (path.node.id.type === 'Identifier') {
+        names.add(path.node.id.name);
+      } else if (path.node.id.type === 'ObjectPattern') {
+        path.node.id.properties.forEach(property => property.value?.type === 'Identifier'
+          && names.add(property.value.name));
+      }
+    }
+  });
+
+  return names;
+}
+
+/**
+ * The uses of `sr-SP` that stay in a `js` part: a string that is the code or the path of a published language file,
+ * and the name `srSP`, except a locale (`Intl`, `toLocaleString()`, the `locale` option) and the local name of an
+ * import of the renamed file.
+ *
+ * @param {object} part A `js` part.
+ * @returns {Array<{line: number, what: string}>} The mentions.
+ */
+function jsMentions(part) {
+  const { j, root } = part;
+  const locals = boundLocals(j, root);
+  const found = [];
+  const lineOf = node => (node.loc?.start.line ?? 1) + part.lineOffset;
+
+  root.find(j.Node).forEach((path) => {
+    const { node } = path;
+    let text = null;
+
+    if (node.type === 'StringLiteral' || (node.type === 'Literal' && typeof node.value === 'string')) {
+      text = node.value;
+    } else if (node.type === 'TemplateElement') {
+      text = node.value.cooked;
+    }
+
+    if (text !== null) {
+      if ((STRING_MENTION.test(text) || PATH_MENTION.test(text)) && !isLocaleContext(path)) {
+        found.push({ line: lineOf(node), what: `the string "${text.trim()}"` });
+      }
+
+      return;
+    }
+
+    if (node.type === 'Identifier' && node.name === 'srSP') {
+      const parent = path.parent?.node;
+      const asProperty = parent && (((parent.type === 'MemberExpression' || parent.type === 'OptionalMemberExpression')
+        && parent.property === node && !parent.computed)
+        || (parent.type === 'ObjectProperty' && parent.key === node && !parent.shorthand)
+        || (parent.type === 'ImportSpecifier' && parent.imported === node));
+
+      if (asProperty || !locals.has('srSP')) {
+        found.push({ line: lineOf(node), what: 'the name srSP' });
+      }
+    }
+  });
+
+  return found;
+}
+
+/**
+ * The uses of `sr-SP` that stay in a template or a page: a wrapper element that names the code in any attribute, an
+ * attribute of a `<script>` element, and the text of an inline `<script>` (read as text, never as code).
+ *
+ * @param {string} text The text of the template part.
+ * @param {number} lineOffset The zero-based line the part starts on.
+ * @returns {Array<{line: number, what: string, kind: 'script'|'attribute'|'body'}>} The mentions.
+ */
+function templateMentions(text, lineOffset) {
+  const blanked = blankHtmlComments(blankToolComments(text));
+  const lineAt = createLineCounter(text);
+  const found = [];
+  const scripts = scanScripts(blanked);
+  const ranges = elementRanges(blanked);
+  const inside = index => ranges.some(([start, end]) => index >= start && index < end);
+
+  for (const script of scripts) {
+    if (inside(script.index)) {
+      continue;
+    }
+
+    if (/sr-SP/i.test(script.attributes)) {
+      found.push({ line: lineAt(script.index) + lineOffset, kind: 'script', what: 'a <script> attribute' });
+    }
+
+    let body = script.body;
+
+    for (const pattern of LOCALE_TEXT) {
+      body = body.replace(pattern, match => ' '.repeat(match.length));
+    }
+
+    const at = body.search(/sr-SP|srSP/i);
+
+    if (at !== -1) {
+      found.push({
+        line: lineAt(script.bodyStart + at) + lineOffset,
+        kind: 'body',
+        what: 'an inline <script>, which the tool does not read as code',
+      });
+    }
+  }
+
+  for (const tag of wrapperTags(blanked)) {
+    if (!inside(tag.index) && /sr-SP/i.test(tag.text)) {
+      found.push({
+        line: lineAt(tag.index + tag.text.search(/sr-SP/i)) + lineOffset,
+        kind: 'attribute',
+        what: `a <${tag.tag}> element`,
+      });
+    }
+  }
+
+  return found;
+}
+
+/**
+ * Every use of `sr-SP` that a text still holds, by the parts the adapter of the file gives it.
+ *
+ * @param {string} text The text of a file.
+ * @param {string} filePath The project-relative path.
+ * @returns {Array<{line: number, what: string, kind?: string}>} The mentions, in order of their lines.
+ * @throws {Error} When the file cannot be parsed.
+ */
+function mentionsIn(text, filePath) {
+  const adapter = adapterFor(filePath);
+
+  if (!adapter || !['js', 'vue', 'template'].includes(adapter.fileKind)) {
+    return [];
+  }
+
+  const found = [];
+
+  for (const part of adapter.parse(text, filePath).parts) {
+    if (part.fileKind === 'js') {
+      found.push(...jsMentions(part));
+    } else if (part.fileKind === 'template') {
+      found.push(...templateMentions(part.source, part.lineOffset));
+    }
+  }
+
+  return found.sort((a, b) => a.line - b.line);
+}
+
+/**
+ * Decide, before any file is edited, whether the run can move every use of the `sr-SP` language code: the registration
+ * (the language file, the `srSP` dictionary) and the selection (`language`) are not aliases at run time, so a project
+ * with one moved and the other not shows English. Every file that mentions `sr-SP`, `srSP`, or a path of a published
+ * language file is rewritten in memory with the selected rules. The run rewrites when no file is left with a mention,
+ * every project that has a mention has Handsontable 19.0 once the run is done, and no such file was skipped or failed.
+ * With `--only`, the modes that are not selected leave their mentions behind, which blocks the run too.
+ *
+ * @param {object} env What the runner gives.
+ * @param {string[]} env.files The project files of the run.
+ * @param {(file: string) => Promise<{text: string, usable: boolean, reason: string|null}>} env.read The text of a file,
+ * and why the run would not analyze it.
+ * @param {(file: string, text: string) => Promise<{output: string, entries: object[]}>} env.simulate The rewrite of a
+ * file with the selected rules, in memory.
+ * @param {(file: string) => boolean} env.reaches Whether the project of a file has the version.
+ * @returns {Promise<{apply: boolean, blockers: string[]}>} The verdict, and the first spots that block it.
+ */
+async function scan({ files, read, simulate, reaches }) {
+  const blockers = [];
+
+  for (const file of files) {
+    const raw = await read(file);
+
+    if (!MENTION_PRECHECK.test(raw.text)) {
+      continue;
+    }
+
+    if (!raw.usable) {
+      blockers.push(`${file} mentions sr-SP and ${raw.reason}`);
+    } else if (!reaches(file)) {
+      blockers.push(`${file} mentions sr-SP, and its project does not have Handsontable 19.0 once this run is done`);
+    } else {
+      try {
+        const { output, entries } = await simulate(file, raw.text);
+        const failure = entries.find(entry => entry.ruleId === 'parse-error' || entry.ruleId === 'transform-error');
+        const [spot] = failure ? [] : mentionsIn(output, file);
+
+        if (failure) {
+          blockers.push(`${file} mentions sr-SP and could not be rewritten: ${failure.message}`);
+        } else if (spot) {
+          blockers.push(`${file}:${spot.line} has ${spot.what}, which the tool cannot move`);
+        }
+      } catch (error) {
+        blockers.push(`${file} mentions sr-SP and could not be read: ${error.message}`);
+      }
+    }
+  }
+
+  return { apply: blockers.length === 0, blockers };
+}
+
+/**
+ * Report the uses of `sr-SP` that the old matchers do not find, in a part the rule did not rewrite: each is a spot the
+ * tool cannot move, and one of them keeps every other use where it is.
+ *
+ * @param {import('../../../src/types.mjs').Ctx} ctx The transform context.
+ * @param {import('../../../src/types.mjs').Rule} rule The rule.
+ * @param {Set<number>} reported The lines the old matchers reported already.
+ * @returns {void}
+ */
+function reportMentions(ctx, rule, reported) {
+  const text = ctx.fileKind === 'js' ? null : ctx.root.content;
+  let spots;
+
+  try {
+    spots = ctx.fileKind === 'js' ? jsMentions(ctx) : templateMentions(text, 0);
+  } catch {
+    return;
+  }
+
+  const wanted = { code: ['js'], script: ['script', 'body'], attribute: ['attribute'] }[rule.mode];
+
+  for (const spot of spots) {
+    const line = spot.line - (ctx.fileKind === 'js' ? ctx.lineOffset : 0);
+
+    if ((ctx.fileKind === 'js' || wanted.includes(spot.kind)) && !reported.has(line)) {
+      reported.add(line);
+      ctx.report({
+        ruleId: rule.id,
+        severity: 'manual',
+        line,
+        message: spot.kind === 'body'
+          ? 'Replace the sr-SP language code with sr-Latn-RS in this inline script by hand. The tool does not read the '
+            + 'JavaScript inside an HTML page, so it moved no sr-SP use of this run: the registration and the '
+            + `selection are not aliases, and a half-moved project falls back to English. ${rule.message}`
+          : rule.message,
+      });
+    }
+  }
+}
+
+/**
  * The three `19.0.0/sr-sp-language-*` rules, picked by `mode`. Handsontable 19.0 deprecates the `sr-SP` language code
- * and ships the same dictionary as `sr-Latn-RS`. The rewrite renames the registration and the selection together:
+ * and ships the same dictionary as `sr-Latn-RS`. The registration and the selection are not aliases at run time, so the
+ * rules move every use in the run together or none (see `scan()`):
  *
  * - `code` (`js`): the language file in an import, a re-export, `require()`, and `import()`, the `srSP` dictionary of
- *   the language index modules, and `language: 'sr-SP'` in an option object or on a wrapper element.
+ *   the language index modules, and `language: 'sr-SP'` in a grid option object or on a grid wrapper element.
  * - `script` (`template`): the `src` of a `<script>` element that loads the language file.
- * - `attribute` (`template`): the `language` attribute of a wrapper element.
+ * - `attribute` (`template`): the `language` attribute of a grid wrapper element.
  *
- * A rule rewrites only when the project has Handsontable 19.0 once the run did its work (`needsVersion`, see
- * `lib/target-reach.mjs`): the file does not exist in 18.1, so a rename in a project that stays on 18.1 would break an
- * import, and a `language` that names a language nobody registered falls back to English. Everything else is reported
- * through the matchers of a `detect` rule. `Intl.*('sr-SP')`, `toLocaleString('sr-SP')`, and the `locale` option are
- * never read: they name a locale, not a Handsontable language code.
+ * `Intl.*('sr-SP')`, `toLocaleString('sr-SP')`, and the `locale` option are never read: they name a locale, not a
+ * Handsontable language code. Every other string that is `sr-SP` or the path of a published language file, and the name
+ * `srSP`, is a use the tool cannot move: it is reported, and it stops the rewrite of the whole run.
  *
- * @type {{fileKinds: string[], apply: Function}}
+ * @type {{fileKinds: string[], scan: Function, apply: Function}}
  */
 export default {
   fileKinds: ['js', 'template'],
+  scan,
 
   /**
    * @param {import('../../../src/types.mjs').Ctx} ctx Context of a js or template part.
@@ -363,15 +718,30 @@ export default {
       throw new Error(`${rule.id}: unknown mode "${rule.mode}".`);
     }
 
-    if (modes[rule.mode] !== ctx.fileKind || !/sr-SP|srSP/i.test(ctx.source)) {
+    if (modes[rule.mode] !== ctx.fileKind || !MENTION_PRECHECK.test(ctx.source)) {
       return;
     }
 
-    const rewriters = { code: applyCode, script: applyScript, attribute: applyAttribute };
-    const rewrote = rewriters[rule.mode](ctx, rule);
+    const reported = new Set();
+    const recording = Object.create(ctx, {
+      report: {
+        value: (entry) => {
+          if (entry.severity !== 'changed') {
+            [entry.line, ...(entry.lines ?? [])].forEach(line => reported.add(line));
+          }
 
-    reportMatches(ctx, reportRuleOf(rule, rewrote), {
+          ctx.report(entry);
+        },
+      },
+    });
+    const rewriters = { code: applyCode, script: applyScript, attribute: applyAttribute };
+    const rewrote = rewriters[rule.mode](recording, rule);
+
+    reportMatches(recording, reportRuleOf(rule, rewrote), {
       text: ctx.fileKind === 'template' ? ctx.root.content : undefined,
     });
+
+    // After a rewrite too: a use that stays is a half-moved project, and the run found none before it edited (`scan()`).
+    reportMentions(ctx, rule, reported);
   },
 };

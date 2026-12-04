@@ -166,6 +166,7 @@
       "to": 50,
       "levels": ["grid"],
       "leftover": "review",
+      "unlessFileMentions": "modifyColWidth",
       "files": ["js", "template"],
       "requires": "hot-file",
       "guide": "colwidths-null-sizes-columns-like-undefined",
@@ -262,6 +263,7 @@
       "module": "custom/sr-sp-language.mjs",
       "mode": "code",
       "needsVersion": "19.0.0",
+      "joint": "sr-sp",
       "guide": "the-sr-sp-language-code-is-deprecated",
       "files": ["js"],
       "requires": "hot-file",
@@ -309,6 +311,7 @@
       "module": "custom/sr-sp-language.mjs",
       "mode": "script",
       "needsVersion": "19.0.0",
+      "joint": "sr-sp",
       "guide": "the-sr-sp-language-code-is-deprecated",
       "files": ["template"],
       "match": {
@@ -326,6 +329,7 @@
       "module": "custom/sr-sp-language.mjs",
       "mode": "attribute",
       "needsVersion": "19.0.0",
+      "joint": "sr-sp",
       "guide": "the-sr-sp-language-code-is-deprecated",
       "files": ["template"],
       "match": {

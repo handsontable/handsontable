@@ -2123,7 +2123,8 @@ function surveyPart(ctx) {
  * @returns {void}
  */
 export function rewriteOptionValues(ctx, rules) {
-  const editing = rules.filter(rule => rewrites(rule) && ctx.source.includes(rule.name));
+  const editing = rules.filter(rule => rewrites(rule) && ctx.source.includes(rule.name)
+    && !(rule.unlessFileMentions && new RegExp(rule.unlessFileMentions).test(ctx.source)));
 
   if (ctx.fileKind !== 'js' || editing.length === 0 || !hotBindingsOf(ctx).isHotFile) {
     return;

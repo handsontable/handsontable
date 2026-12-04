@@ -24,17 +24,7 @@
     {
       "ruleId": "19.0.0/sr-sp-language-script",
       "severity": "changed",
-      "line": 10
-    },
-    {
-      "ruleId": "19.0.0/sr-sp-language-script",
-      "severity": "changed",
       "line": 11
-    },
-    {
-      "ruleId": "19.0.0/sr-sp-language-script",
-      "severity": "changed",
-      "line": 12
     },
     {
       "ruleId": "19.0.0/sr-sp-language-script",
@@ -44,7 +34,22 @@
     {
       "ruleId": "19.0.0/sr-sp-language-script",
       "severity": "manual",
+      "line": 10
+    },
+    {
+      "ruleId": "19.0.0/sr-sp-language-script",
+      "severity": "manual",
+      "line": 12
+    },
+    {
+      "ruleId": "19.0.0/sr-sp-language-script",
+      "severity": "manual",
       "line": 17
+    },
+    {
+      "ruleId": "19.0.0/sr-sp-language-script",
+      "severity": "manual",
+      "line": 18
     }
   ]
 }

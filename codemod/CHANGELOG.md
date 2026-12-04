@@ -20,9 +20,13 @@ How versions are chosen:
   objects and on the wrapper elements that the engine trusts, with the checks of an option rename: the confidence bar, a
   shared object, a read of the option, and a duplicate key. A rule can carry the `match` of a `detect` rule, and then
   reports every spot it left alone. `19.0.0/col-widths-null` uses it.
+- A `joint` rule group (`scan()` of its module, called before phase 1) decides for the whole run, and a `custom` rule
+  with a `joint`, `mode`, or `needsVersion` is checked when the manifest loads. A transform can read the whole file
+  of a part as `ctx.fileSource`.
 - A rule that has a `needsVersion` rewrites only in a project that has that Handsontable version once the run is done: the
   nearest `package.json` that declares Handsontable or a wrapper needs it already, or holds a plain range that the
-  `dependency` rule of the run raises (`lib/target-reach.mjs`, the `hot-reaches:<version>@<dir>` facts). The three
+  `dependency` rule of the run raises (`lib/target-reach.mjs`, the `hot-reaches:<version>@<dir>` facts), and an `overrides`, `resolutions`, or
+  `pnpm.overrides` entry that holds Handsontable below the version closes it, for a workspace root too. The three
   `19.0.0/sr-sp-language-*` rules use it, because `sr-Latn-RS` ships from 19.0.
 
 - `19.0.0/sr-sp-language-script` reports the `<script src>` of a page that loads a published `sr-SP` language file (the
@@ -126,7 +130,12 @@ How versions are chosen:
   language index modules, `language: 'sr-SP'` in a grid settings object, on a wrapper element, and in a Vue or an HTML
   template, and the `src` of a `<script>` that loads the file. They never touch `Intl.*('sr-SP')`,
   `toLocaleString('sr-SP')`, or the `locale` option, and they rewrite only in a project that has 19.0 once the run is
-  done. `19.0.0/sr-sp-language-code` no longer reports the word `srSP` when it is only the local name of an import.
+  done. They move every use in the run or none: before any file changes, the run reads every file that mentions
+  `sr-SP` or `srSP`, rewrites it in memory, and writes only when nothing is left behind and every project with a use
+  has 19.0. Otherwise it changes nothing for `sr-SP`, reports every use (the old matchers, plus a constant, a lookup,
+  a mock, a custom dictionary, a comparison, a binding expression, and the text of an inline `<script>`), and adds one
+  note that names the first blocking spots. `19.0.0/sr-sp-language-code` reports the word `srSP` after a rewrite only
+  when it is not the local name of an import.
 - An HTML page and a Vue `<template>` can be edited now: a transform assigns the new text to `root.content`. The part of
   an Angular inline template in a `.ts` file is still never printed, and a rule that edits templates leaves it alone.
 

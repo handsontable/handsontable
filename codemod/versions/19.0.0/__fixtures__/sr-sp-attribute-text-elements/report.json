@@ -1,0 +1,20 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "19.0.0/sr-sp-language-attribute",
+      "severity": "changed",
+      "line": 8
+    },
+    {
+      "ruleId": "19.0.0/sr-sp-language-attribute",
+      "severity": "manual",
+      "line": 4
+    },
+    {
+      "ruleId": "19.0.0/sr-sp-language-attribute",
+      "severity": "manual",
+      "line": 7
+    }
+  ]
+}

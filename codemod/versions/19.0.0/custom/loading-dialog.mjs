@@ -16,8 +16,8 @@ const LISTS = new Set(['Program', 'BlockStatement', 'TSModuleBlock', 'StaticBloc
  *
  * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `js` part.
  * @param {object} argument The first argument node of the call.
- * @returns {{source: string, namespace: string|null}|null} The module `Loading` was imported from, and the local name
- * of a namespace import when the plugin is read as a member of it.
+ * @returns {{source: string, namespace: string|null, binding: object}|null} The module `Loading` was imported from,
+ * the local name of a namespace import when the plugin is read as a member of it, and the import binding.
  */
 function loadingOrigin(ctx, argument) {
   const target = unwrapNode(argument);
@@ -43,23 +43,27 @@ function loadingOrigin(ctx, argument) {
 }
 
 /**
- * Whether the file calls a function that registers every plugin.
+ * Whether the file registers every plugin in some other way than `registerPlugin()` calls: it calls
+ * `registerAllPlugins()` or `registerAllModules()`, or it imports the full `handsontable` package, which registers
+ * `Dialog` and `Loading` together.
  *
  * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `js` part.
- * @returns {boolean} `true` when `registerAllPlugins()` or `registerAllModules()` is called.
+ * @returns {boolean} `true` when `Dialog` is registered whatever the calls say.
  */
-function callsRegisterAll(ctx) {
+function registersEverything(ctx) {
   return ctx.root.find(ctx.j.CallExpression)
-    .filter(path => REGISTER_ALL.has(calleeName(path.node.callee))).size() > 0;
+    .filter(path => REGISTER_ALL.has(calleeName(path.node.callee))).size() > 0
+    || getImportedBindings(ctx.j, ctx.root, 'handsontable').some(binding => binding.kind === 'value');
 }
 
 /**
- * The one registration the file needs, when the rewrite can place it with certainty: a `registerPlugin(Loading)` call
- * of one argument that is a whole statement of a statement list, written with the plain `registerPlugin` name.
+ * The one place a registration can be edited: a `registerPlugin(Loading)` call of one argument that is a whole
+ * statement of a statement list, written with the plain `registerPlugin` name.
  *
  * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `js` part.
  * @param {{path: object}} registration One call the `pluginRegistration` matcher found.
- * @returns {{path: object, origin: object}|null} The statement path and where `Loading` came from, or `null`.
+ * @returns {{path: object, call: object, origin: object}|null} The statement path, the call, and where `Loading`
+ * came from, or `null`.
  */
 function placeable(ctx, registration) {
   const call = registration.path;
@@ -76,9 +80,53 @@ function placeable(ctx, registration) {
 }
 
 /**
+ * Whether a statement stands at the top level of the module.
+ *
+ * @param {object} path NodePath of a call.
+ * @returns {boolean} `true` when the statement of the call is an item of the program body.
+ */
+function isModuleLevel(path) {
+  return path.parent?.parent?.node.type === 'Program';
+}
+
+/**
+ * The statement list that holds the statement of a call.
+ *
+ * @param {object} path NodePath of a call.
+ * @returns {object[]|null} The array of statements, or `null` when the call is not a whole statement.
+ */
+function listOf(path) {
+  const statement = path.parent;
+
+  return statement?.node.type === 'ExpressionStatement' && Array.isArray(statement.parent?.node.body)
+    ? statement.parent.node.body : null;
+}
+
+/**
+ * Whether the name `Dialog` may belong to the plugin in this part. A Vue file shares its names between its blocks and
+ * its template: another block that mentions `Dialog`, or a template that uses a `<Dialog>` or `<dialog>` element, would
+ * lose that name to the import.
+ *
+ * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `js` part.
+ * @returns {boolean} `false` when another block or the template of a Vue file may use the name.
+ */
+function nameIsFree(ctx) {
+  if (!/\.vue$/i.test(ctx.filePath)) {
+    return true;
+  }
+
+  const others = ctx.fileSource.replace(ctx.source, '');
+
+  return !/\bDialog\b|<\s*dialog\b/i.test(others);
+}
+
+/**
  * Add the `Dialog` plugin next to the registration of `Loading`: the import (into the declaration that imports
  * `Loading` from `handsontable/plugins`, or a declaration of its own after the one that imports it from
- * `handsontable/plugins/loading`) and a `registerPlugin(Dialog)` statement before the `Loading` one.
+ * `handsontable/plugins/loading`) and a `registerPlugin(Dialog)` statement before the `Loading` one. Every `Loading`
+ * registration that stands where it can be edited gets one, unless a registration of `Dialog` at the top of the module
+ * (one that the file has, or one this pass adds) already covers it. A registration that cannot be edited and is not
+ * covered is reported.
  *
  * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `js` part.
  * @param {import('../../../src/types.mjs').Rule} rule The rule.
@@ -86,65 +134,108 @@ function placeable(ctx, registration) {
  */
 function addDialog(ctx, rule) {
   const { j, root } = ctx;
-  const [registration] = findRegistrations(ctx, 'Loading').map(item => placeable(ctx, item)).filter(Boolean);
+  const registrations = findRegistrations(ctx, 'Loading')
+    .sort((a, b) => (a.path.node.start ?? 0) - (b.path.node.start ?? 0));
 
-  if (!registration || findRegistrations(ctx, 'Dialog').length > 0 || callsRegisterAll(ctx)) {
+  if (registrations.length === 0) {
     return;
   }
 
-  const { origin } = registration;
-  let reference;
-  let how;
+  const dialogs = findRegistrations(ctx, 'Dialog');
+  // A registration of `Dialog` covers the `Loading` registrations after it in the same statement list, and every one in
+  // the file when it stands at the top of the module.
+  const lists = new Set(dialogs.map(item => listOf(item.path)).filter(Boolean));
+  let atTop = dialogs.some(item => isModuleLevel(item.path));
+  const edits = [];
+  const left = [];
 
-  if (origin.namespace) {
-    reference = j.memberExpression(j.identifier(origin.namespace), j.identifier('Dialog'));
-    how = `${origin.namespace}.Dialog`;
-  } else {
-    const source = origin.source === PLUGINS ? PLUGINS : DIALOG_ENTRY;
-    const result = addNamedImport(j, root, {
-      source,
-      imported: 'Dialog',
-      anchor: origin.binding.declaration,
-    });
+  for (const registration of registrations) {
+    const list = listOf(registration.path);
 
-    if (result.reason === 'collision') {
-      return;
+    if (atTop || (list && lists.has(list))) {
+      continue;
     }
 
-    reference = j.identifier(result.local);
-    how = result.local;
+    const target = placeable(ctx, registration);
+
+    if (target && nameIsFree(ctx)) {
+      edits.push(target);
+      lists.add(list);
+      atTop = atTop || isModuleLevel(registration.path);
+    } else {
+      left.push(registration);
+    }
   }
 
-  const line = registration.call.node.loc?.start.line;
-  const { call } = registration;
-  const register = argument => j.expressionStatement(j.callExpression(j.identifier(call.node.callee.name), [argument]));
-  const dialog = register(reference);
+  // The last edit first, so the paths of the edits before it stay where they were.
+  for (const target of [...edits].reverse()) {
+    const { origin, call } = target;
+    let reference;
+    let how;
 
-  // Both calls are new statements, in the place of the old one. recast keeps the blank line that stood around an old
-  // statement wherever it moves, so an old `registerPlugin(Loading)` that stayed would take its blank line between the
-  // two calls. The comments above the old statement stay above the pair.
-  dialog.comments = registration.path.node.comments;
-  registration.path.replace(dialog, register(call.node.arguments[0]));
-  ctx.markChanged();
-  ctx.report({
-    ruleId: rule.id,
-    severity: 'changed',
-    line,
-    message: `Registered the Dialog plugin before Loading, with registerPlugin(${how}). Handsontable 19.0 throws when `
-      + 'a grid is created with Loading registered and Dialog not, because Loading shows its overlay through Dialog. '
-      + 'A registerPlugin() call for a plugin that is registered already does nothing, so a file elsewhere that '
-      + 'registers Dialog too is harmless.',
-  });
+    if (origin.namespace) {
+      reference = j.memberExpression(j.identifier(origin.namespace), j.identifier('Dialog'));
+      how = `${origin.namespace}.Dialog`;
+    } else {
+      const result = addNamedImport(j, root, {
+        source: origin.source === PLUGINS ? PLUGINS : DIALOG_ENTRY,
+        imported: 'Dialog',
+        anchor: origin.binding.declaration,
+      });
+
+      if (result.reason === 'collision') {
+        left.push({ path: call, line: call.node.loc?.start.line });
+
+        continue;
+      }
+
+      reference = j.identifier(result.local);
+      how = result.local;
+    }
+
+    const register = argument => j.expressionStatement(j.callExpression(j.identifier(call.node.callee.name),
+      [argument]));
+    const dialog = register(reference);
+
+    // Both calls are new statements, in the place of the old one. recast keeps the blank line that stood around an old
+    // statement wherever it moves, so an old `registerPlugin(Loading)` that stayed would take its blank line between
+    // the two calls. The comments above the old statement stay above the pair.
+    dialog.comments = target.path.node.comments;
+
+    const line = call.node.loc?.start.line;
+
+    target.path.replace(dialog, register(call.node.arguments[0]));
+    ctx.markChanged();
+    ctx.report({
+      ruleId: rule.id,
+      severity: 'changed',
+      line,
+      message: `Registered the Dialog plugin before Loading, with registerPlugin(${how}). Handsontable 19.0 throws `
+        + 'when a grid is created with Loading registered and Dialog not, because Loading shows its overlay through '
+        + 'Dialog. A registerPlugin() call for a plugin that is registered already does nothing, so a file elsewhere '
+        + 'that registers Dialog too is harmless.',
+    });
+  }
+
+  for (const registration of left) {
+    ctx.report({
+      ruleId: rule.id,
+      severity: 'manual',
+      line: registration.line ?? registration.path.node.loc?.start.line,
+      message: rule.message,
+    });
+  }
 }
 
 /**
  * The `19.0.0/loading-without-dialog` rule. A file that imports the `Loading` plugin from a Handsontable plugins
- * module and registers it with `registerPlugin(Loading)`, with no registration of `Dialog` in the same file, gets the
- * `Dialog` import and `registerPlugin(Dialog)` before the call, when the call is a whole statement. Every other
+ * module and registers it with `registerPlugin(Loading)`, with no registration of `Dialog` at the top of the module,
+ * gets the `Dialog` import and `registerPlugin(Dialog)` before each call that is a whole statement. Every other
  * registration (inside a braceless `if`, with several arguments, through a member callee or a namespace of the
- * `handsontable/plugins/loading` entry, with a `Dialog` name that another import owns, or in a file that calls
- * `registerAllPlugins()`) is reported as before. A plugin registered in another file is not known, and adding the
- * registration is harmless, because `registerPlugin()` ignores a plugin that is registered already.
+ * `handsontable/plugins/loading` entry, with a `Dialog` name that another import or another block of a Vue file owns,
+ * or in a file that calls `registerAllPlugins()` or imports the full package) is reported as before. A plugin
+ * registered in another file is not known, and adding the registration is harmless, because `registerPlugin()` ignores
+ * a plugin that is registered already.
  *
  * @type {{fileKinds: string[], apply: Function}}
  */
@@ -161,8 +252,10 @@ export default {
       return;
     }
 
-    if (rewrites(rule)) {
+    if (rewrites(rule) && !registersEverything(ctx)) {
       addDialog(ctx, rule);
+
+      return;
     }
 
     reportMatches(ctx, rule);

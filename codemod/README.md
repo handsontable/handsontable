@@ -410,27 +410,36 @@ certain, and report every other spot of the same rule:
 - `19.0.0/col-widths-null` changes `colWidths: null` to `colWidths: 50` in a grid settings object and on a wrapper
   element. 18.1 drew 50px columns for `null`, and 19.0 treats `null` like `undefined`, so `50` keeps the width. The tool
   leaves a value that may be `null` (a conditional, a variable), a template binding, a column or cell object, an object
-  that other code shares or reads, and an object it only guesses to be a grid (`--aggressive` changes the last). It
-  reports those spots for review, with the `modifyColWidth` check.
+  that other code shares or reads, an object it only guesses to be a grid (`--aggressive` changes the last), and every
+  value in a file that mentions `modifyColWidth`, because 18.1 passed `null` to that hook and `50` changes what it sees.
+  It reports those spots for review, with the `modifyColWidth` check.
 - `19.0.0/loading-without-dialog` adds `Dialog` to the import of `Loading` and a `registerPlugin(Dialog)` statement
-  before the `registerPlugin(Loading)` statement, when that call is a whole statement with one argument. A plugin that
-  another file registers is harmless: `registerPlugin()` ignores a plugin that is registered already. The tool reports a
-  registration inside a braceless `if`, with several arguments, through a member callee, in a file that calls
-  `registerAllPlugins()`, or where the name `Dialog` belongs to another import.
+  before each `registerPlugin(Loading)` statement that is a whole statement with one argument, unless a registration of
+  `Dialog` at the top of the module or earlier in the same block covers it. A plugin that another file registers is
+  harmless: `registerPlugin()` ignores a plugin that is registered already. The tool reports a registration inside a
+  braceless `if`, with several arguments, through a member callee, in a file that calls `registerAllPlugins()` or imports
+  the full `handsontable` package, and where the name `Dialog` belongs to another import, to another block of a Vue file,
+  or to a `<Dialog>` or `<dialog>` element of its template.
 - `19.0.0/sr-sp-language-code`, `19.0.0/sr-sp-language-script`, and `19.0.0/sr-sp-language-attribute` replace the
   `sr-SP` language code with `sr-Latn-RS`: the language file in an import, a re-export, `require()`, and `import()`
-  (the extension and the folder stay), the `srSP` dictionary of `handsontable/i18n/languages` and
+  (the extension and the folder stay), the `srSP` dictionary of `handsontable/i18n`, `handsontable/i18n/languages`, and
   `handsontable/languages` (renamed to `srLatnRS` with its references), `language: 'sr-SP'` in a grid settings object,
-  on a wrapper element, and in a Vue or an HTML template, and the `src` of a `<script>` that loads the file. The tool
-  never touches `Intl.*('sr-SP')`, `toLocaleString('sr-SP')`, or the `locale` option. The `sr-Latn-RS` file ships from
-  19.0 and not in 18.1, so these rules rewrite only in a project that has 19.0 once the run is done: the nearest
-  `package.json` that declares `handsontable` or a wrapper must either need 19.0 already, or hold a plain range in
-  `dependencies`, `devDependencies`, or `optionalDependencies` that the `19.0.0/dependencies` rule raises in this run. A
-  `catalog:` spec, a peer range, a remote source, a range that still allows 18.x, or a run that leaves the dependency
-  rule out (`--only`) keeps the old code, and the tool reports it instead. A `<script src>` that pins a version below 19
-  (`handsontable@18.1.3`) stays. The tool reads one file at a time, so a selection it cannot see (`language: LANG`, a
-  config file) keeps `sr-SP`: search for it after the run. A template that is part of a `.ts` file (an Angular inline
-  template) is reported, never edited.
+  on a `<HotTable>` element, and in a Vue or an HTML template, and the `src` of a `<script>` that loads the file. The tool
+  never touches `Intl.*('sr-SP')`, `toLocaleString('sr-SP')`, or the `locale` option. The registration and the selection
+  are not aliases at run time (a `language` that nobody registered shows English), so the three rules **move every use in
+  the run or none**. Before the first file changes, the tool reads every file that mentions `sr-SP` or `srSP` and moves
+  them in memory. It writes the result only when no use stays behind and every project with a use has Handsontable 19.0
+  once the run is done. Any other use blocks the rewrite: a constant (`const LANG = 'sr-SP'`), a dictionary lookup, a mock
+  of the language file, a custom dictionary registered under the old code, a comparison, a conditional, a binding
+  expression, the text of an inline `<script>`, an Angular inline template, a `<script src>` that pins a version below 19
+  or points at a vendored copy, a file the tool skips, and, with `--only`, a mode that `--only` leaves out. The `sr-Latn-RS`
+  file ships from 19.0 and not in 18.1, so a project has 19.0 when its nearest `package.json` that declares `handsontable`
+  or a wrapper already needs it, or holds a plain range in `dependencies`, `devDependencies`, or `optionalDependencies`
+  that the `19.0.0/dependencies` rule raises in this run, and no `overrides`, `resolutions`, or `pnpm.overrides` entry
+  holds Handsontable below 19. A `catalog:` spec, a peer range, a remote source, a range that still allows 18.x, or a
+  run that leaves the dependency rule out keeps the old code. When the run does not rewrite, one note says why and names
+  the first blocking spots, and every use is reported as before. A use that the tool cannot see (a value from a
+  configuration file or another module) is not detected, so search for `sr-SP` after the run.
 
 It reports the rest: sizes that 19.0 reads differently, deprecated
 methods, a hook set to `null`, the frozen column drag and the unfreeze hooks, `updateSettings()` calls in a file with a

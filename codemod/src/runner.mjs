@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { access, lstat, open, realpath, stat } from 'node:fs/promises';
+import { access, lstat, open, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, parse, posix, relative, resolve, sep } from 'node:path';
 import { adapterFor, isCandidate } from './adapters/index.mjs';
 import { unifiedDiff } from './diff.mjs';
@@ -12,7 +12,7 @@ import { redact } from './lib/redact.mjs';
 import { GitError, GitNotFoundError, dirtyPaths, hiddenPaths, isGitRepo, isTracked } from './git.mjs';
 import { findBrowserslistrc } from './lib/browserslist.mjs';
 import { dirOf, packageFilesAbove, registerPackageDir } from './lib/facts.mjs';
-import { reachFacts } from './lib/target-reach.mjs';
+import { projectReaches, reachFacts } from './lib/target-reach.mjs';
 import { findCatalog } from './lib/pnpm-catalog.mjs';
 import { NotUtf8Error, formatSize, readUtf8, stripBom } from './lib/text-file.mjs';
 import { unreachedPackageNotes } from './lib/unreached-package.mjs';
@@ -25,6 +25,7 @@ import {
 } from './lib/todo.mjs';
 import { VERSIONS_DIR, buildPlan, loadManifests, matchesOnly } from './manifest.mjs';
 import { REPORT_TITLE, Report, SKIPPED_RULE_ID, plural } from './report.mjs';
+import { loadCustomModule } from './transforms/custom.mjs';
 import { registry as defaultRegistry } from './transforms/index.mjs';
 import {
   compareVersions,
@@ -381,6 +382,7 @@ function wantsMarker(entry, owner) {
  * @param {import('./types.mjs').CatalogInfo|null} args.catalog The pnpm catalogs of a `package.json`, or `null`.
  * @param {import('./types.mjs').AncestorManifest[]} args.ancestors The `package.json` files above this one.
  * @param {{file: string, text: string}|null} args.browserslistrc The `.browserslistrc` next to a `package.json`, or `null`.
+ * @param {string} args.fileSource The text of the whole file, which a part of a Vue file shares with its other blocks.
  * @param {boolean|null} args.projectUsesHandsontable Whether the `package.json` files above an HTML page declare
  * Handsontable, or `null` when that is not known.
  * @returns {{ctx: import('./types.mjs').Ctx, marks: Mark[]}} The context, and the markers its `manual` entries ask
@@ -388,6 +390,7 @@ function wantsMarker(entry, owner) {
  */
 function createContext({
   filePath, part, plan, entries, facts, options, catalog, ancestors, browserslistrc, projectUsesHandsontable,
+  fileSource,
 }) {
   const merged = new Map();
   const marks = [];
@@ -634,6 +637,7 @@ function createContext({
     ancestors,
     browserslistrc,
     projectUsesHandsontable,
+    fileSource,
     markChanged,
   };
 
@@ -842,6 +846,7 @@ export async function transformFile({
         ancestors,
         browserslistrc,
         projectUsesHandsontable,
+        fileSource: source,
       });
 
       for (const step of steps) {
@@ -1841,6 +1846,89 @@ export async function run({
 
     reachFacts({ packages, versions: needed, bumps, fromText: resolved.plan.fromText })
       .forEach(fact => facts.add(fact));
+  }
+
+  // A rule that moves two things that only work together (`joint`: the registration and the selection of a language)
+  // says so, and its module decides before any file is edited whether the run can move all of them (`scan()`).
+  const joints = new Map();
+
+  for (const { rules } of resolved.plan.versions) {
+    rules.filter(rule => typeof rule.joint === 'string').forEach((rule) => {
+      joints.set(rule.joint, [...(joints.get(rule.joint) ?? []), rule]);
+    });
+  }
+
+  for (const [name, rules] of joints) {
+    const loaded = await loadCustomModule(rules[0]);
+
+    if (typeof loaded.scan !== 'function') {
+      continue;
+    }
+
+    const fact = `joint:${name}`;
+    const rulesById = new Map(rules.map(rule => [rule.id, rule]));
+    const versions = [...new Set(rules.map(rule => rule.version))]
+      .map(version => ({ version, rules: rules.filter(rule => rule.version === version) }));
+    const jointPlan = { ...resolved.plan, versions, rulesById };
+    const verdict = await loaded.scan({
+      files: files.filter(file => basename(file) !== 'package.json'),
+      reaches: file => projectReaches({ facts, filePath: file }, rules[0].needsVersion),
+      read: async(file) => {
+        try {
+          const { size } = await stat(join(cwd, file));
+          const text = await readUtf8(join(cwd, file));
+
+          if (size > maxFileSize) {
+            return { text, usable: false, reason: `is above the size limit of ${formatSize(maxFileSize)}` };
+          }
+
+          return hasVeryLongLine(text)
+            ? { text, usable: false, reason: 'has a line so long that the tool skips the file' }
+            : { text, usable: true, reason: null };
+        } catch (error) {
+          const bytes = await readFile(join(cwd, file)).catch(() => Buffer.alloc(0));
+
+          return {
+            text: bytes.toString('latin1'),
+            usable: false,
+            reason: error instanceof NotUtf8Error ? 'is not valid UTF-8, so the tool skips it'
+              : `could not be read (${error.message})`,
+          };
+        }
+      },
+      simulate: async(file, text) => {
+        facts.add(fact);
+
+        try {
+          return await transformFile({
+            filePath: file,
+            source: text,
+            plan: jointPlan,
+            options: { aggressive, dryRun: true, todo: false, markers: false },
+            facts,
+            registry,
+            phase: 1,
+            projectFiles,
+          });
+        } finally {
+          facts.delete(fact);
+        }
+      },
+    });
+
+    if (verdict.apply) {
+      facts.add(fact);
+    } else {
+      const shown = verdict.blockers.slice(0, 5).join('; ');
+      const more = verdict.blockers.length > 5 ? `, and ${verdict.blockers.length - 5} more` : '';
+      const note = `The ${rules.map(rule => rule.id.split('/')[1]).join(', ')} rules did not rewrite anything in this `
+        + 'run. They move every use of the language together or none, because the registration and the selection '
+        + `are not aliases and a half-moved project falls back to English. Blocked by: ${shown}${more}. Move these `
+        + 'by hand, then run again, or move every use by hand.';
+
+      result.notes.push(note);
+      report.notes.push(note);
+    }
   }
 
   if (paths.length > 0 && orderSteps(resolved.plan, registry, 2).length > 0) {

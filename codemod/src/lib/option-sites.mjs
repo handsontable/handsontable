@@ -18,6 +18,17 @@ const ATTRIBUTE = '[^\\s"\'<>/=]+(?:\\s*=\\s*(?:"[^"]*"|\'[^\']*\'|[^\\s"\'<>]+)
 const OPENING_TAG = new RegExp(`<(${HOT_TAG})((?:\\s+${ATTRIBUTE})*)\\s*/?>`, 'g');
 
 /**
+ * The opening tags of the wrapper elements in a text, with the whole tag text (its attributes, quoted values that hold
+ * `>` included).
+ *
+ * @param {string} source Template text.
+ * @returns {Array<{index: number, tag: string, text: string}>} One entry per tag: the offset, the tag name, the text.
+ */
+export function wrapperTags(source) {
+  return [...source.matchAll(OPENING_TAG)].map(match => ({ index: match.index, tag: match[1], text: match[0] }));
+}
+
+/**
  * Binding names that carry a whole settings object instead of one option.
  */
 const SETTINGS_ATTRIBUTES = new Set(['settings', 'v-bind', 'bind']);

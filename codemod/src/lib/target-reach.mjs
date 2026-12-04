@@ -1,5 +1,6 @@
 import { dirOf, packageFilesAbove } from './facts.mjs';
 import { isSourceSpec, parseCatalogSpec, planRange } from './dependency-range.mjs';
+import { findPins } from '../transforms/dependencies.mjs';
 import { lineBelowFrom, minimumOfRange } from '../versions.mjs';
 
 /**
@@ -9,6 +10,7 @@ export const REACH_FACT = 'hot-reaches';
 
 const BUMPED_SECTIONS = ['dependencies', 'devDependencies', 'optionalDependencies'];
 const ALL_SECTIONS = [...BUMPED_SECTIONS, 'peerDependencies'];
+const PACKAGES = ['handsontable', '@handsontable/react-wrapper', '@handsontable/angular-wrapper', '@handsontable/vue3'];
 
 /**
  * The first numbers of a version, a range floor, or a target.
@@ -74,8 +76,7 @@ function reachOf(manifest, version, { bumps, fromText }) {
       continue;
     }
 
-    for (const name of ['handsontable', '@handsontable/react-wrapper', '@handsontable/angular-wrapper',
-      '@handsontable/vue3']) {
+    for (const name of PACKAGES) {
       const spec = specs[name];
 
       if (typeof spec !== 'string') {
@@ -117,14 +118,23 @@ export function reachFacts({ packages, versions, bumps, fromText }) {
 
   for (const version of versions) {
     const answers = new Map();
+    const targets = Object.fromEntries(PACKAGES.map(name => [name, version]));
+    // An `overrides`, `resolutions`, or `pnpm.overrides` entry that holds Handsontable below the version, or that
+    // installs it from a source, wins over every range below it: it covers the package that holds it and, at the root of
+    // a workspace, every package under it. The dependency rule only reports it, so the run does not move it.
+    const pinned = order.filter(({ manifest }) => manifest && findPins(manifest, targets).length > 0)
+      .map(({ dir }) => dir);
+    const covers = (parent, dir) => parent === '.' || dir === parent || dir.startsWith(`${parent}/`);
 
     for (const { dir, manifest } of order) {
       const own = manifest ? reachOf(manifest, version, { bumps, fromText }) : false;
       let answer = own;
 
-      if (own === null) {
-        const above = order.filter(other => other.dir !== dir && (other.dir === '.' || dir === other.dir
-          || dir.startsWith(`${other.dir}/`))).reverse().find(other => answers.get(other.dir) !== null);
+      if (pinned.some(parent => covers(parent, dir))) {
+        answer = false;
+      } else if (own === null) {
+        const above = order.filter(other => other.dir !== dir && covers(other.dir, dir))
+          .reverse().find(other => answers.get(other.dir) !== null);
 
         answer = above ? answers.get(above.dir) : null;
       }
