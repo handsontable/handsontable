@@ -14,7 +14,7 @@
     "tab-into-grid": "c formula a1 b1 3 column 4 row 1 1 2 3 formula a1 b1 tree grid 4 columns 6 rows",
     "open-editor": "formula editor list box pop up collapsed text entry area a1 b1 insertion at end of text",
     "select-formula-text": "",
-    "type-function-prefix": "u su",
+    "type-function-prefix": "substitute menu item 1 of 15",
     "type-named-prefix": "m summ",
     "erase-to-function": "m",
     "open-function-help": "formula editor sum function help list box pop up collapsed text entry area sum insertion on word sum between characters and",
