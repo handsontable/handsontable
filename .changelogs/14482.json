@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed screen readers skipping or repeating cells when they read across virtualized rows: the rows a screen reader already read now stay in the DOM as empty row elements until you scroll with the keyboard, a pointer, the wheel, or touch, and the grid no longer reuses the row of the focused cell. The grid's root element now states the number of rows the grid can show in `aria-rowcount` (the column header rows plus the data rows), where it was always `-1`. The root element is now the tab stop above the rows: while the focus is outside the grid it has `tabindex=\"0\"` and `data-ht-focus-source=\"tab_from_above\"`, and the top `.htFocusCatcher` element has no `tabindex`. Update code that reads `aria-rowcount` as `-1` or selects `[aria-rowcount=\"-1\"]`, and replace `.htFocusCatcher[tabindex=\"0\"]`, which now matches only the bottom focus catcher, with `[data-ht-focus-source=\"tab_from_above\"][tabindex=\"0\"]`.",
+  "type": "fixed",
+  "issueOrPR": 14482,
+  "breaking": true,
+  "framework": "none"
+}
