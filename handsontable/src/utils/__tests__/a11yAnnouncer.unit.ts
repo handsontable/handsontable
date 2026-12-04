@@ -4,6 +4,7 @@ import {
   announce,
   cancelAnnouncement,
   getAnnouncementCount,
+  hasPendingAnnouncement,
 } from '../a11yAnnouncer';
 
 /**
@@ -299,6 +300,54 @@ describe('a11yAnnouncer', () => {
 
     expect(getAnnouncementCount()).toBe(countBefore);
   });
+
+  it('should write an uncounted announcement without counting it', () => {
+    const portalElement = document.createElement('div');
+
+    install(portalElement);
+
+    const countBefore = getAnnouncementCount();
+    const handle = announce('Side effect', 'polite', { counted: false });
+
+    jest.advanceTimersByTime(100);
+
+    expect(handle).not.toBeNull();
+    expect(getAnnouncementCount()).toBe(countBefore);
+    expect(portalElement.textContent).toContain('Side effect');
+
+    announce('Counted', 'polite', { counted: true });
+
+    expect(getAnnouncementCount()).toBe(countBefore + 1);
+
+    uninstall();
+    portalElement.remove();
+  });
+
+  it('should report a message as pending until its region is written', () => {
+    const portalElement = document.createElement('div');
+
+    install(portalElement);
+
+    expect(hasPendingAnnouncement('polite')).toBe(false);
+
+    const handle = announce('Waiting', 'polite', { counted: false });
+
+    expect(hasPendingAnnouncement('polite')).toBe(true);
+    expect(hasPendingAnnouncement('assertive')).toBe(false);
+
+    jest.advanceTimersByTime(100);
+
+    expect(hasPendingAnnouncement('polite')).toBe(false);
+
+    announce('Cancelled', 'polite');
+    cancelAnnouncement(handle);
+
+    expect(hasPendingAnnouncement('polite')).toBe(true);
+
+    uninstall();
+    portalElement.remove();
+  });
+
   describe('cancelAnnouncement', () => {
     it('should drop the pending write of its own announcement', () => {
       const portalElement = document.createElement('div');

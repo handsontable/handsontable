@@ -251,6 +251,7 @@ const dictionary = {
   [C.EDITOR_CHOICE_AVAILABLE]: '候補が [count] 件あります: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '候補が [count] 件あります。最初: [first]',
   [C.EDITOR_VALUE_REJECTED]: '無効な値です。修正するか、キャンセルするには Esc キーを押します。',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: '不完全な日付は破棄されました。何も変更されていません。',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'オプションを選択',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'オプションを検索',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '検索...',

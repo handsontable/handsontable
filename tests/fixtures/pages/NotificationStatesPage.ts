@@ -167,6 +167,49 @@ export class NotificationStatesPage {
   }
 
   /**
+   * Hides every toast, the fixture's own included, then shows one toast that stays until it is closed, with
+   * one "Undo" action that counts its runs in `window.htPresses.undo`.
+   */
+  async showOnlyCountedUndoToast(): Promise<void> {
+    await this.page.evaluate(() => {
+      const win = window as unknown as {
+        htPresses: Record<string, number>;
+        hot: { getPlugin(name: string): { hideAll(): void; showMessage(options: object): string } };
+      };
+      const plugin = win.hot.getPlugin('notification');
+
+      win.htPresses = { undo: 0 };
+      plugin.hideAll();
+      plugin.showMessage({
+        message: 'Row removed.',
+        duration: 0,
+        actions: [{ label: 'Undo', type: 'primary', callback: () => { win.htPresses.undo += 1; } }],
+      });
+    });
+  }
+
+  /**
+   * Whether the cell editor is open, the text it holds while open, and the value of cell (0, 0), read in one
+   * evaluation.
+   *
+   * @returns {Promise<{opened: boolean, text: string | null, cell: unknown}>}
+   */
+  async editorState(): Promise<{ opened: boolean; text: string | null; cell: unknown }> {
+    return this.page.evaluate(() => {
+      const { hot } = window as unknown as {
+        hot: {
+          getActiveEditor(): { isOpened(): boolean; getValue(): string } | undefined;
+          getDataAtCell(row: number, column: number): unknown;
+        };
+      };
+      const editor = hot.getActiveEditor();
+      const opened = editor?.isOpened() ?? false;
+
+      return { opened, text: editor && opened ? editor.getValue() : null, cell: hot.getDataAtCell(0, 0) };
+    });
+  }
+
+  /**
    * Hides every toast, then shows one toast that closes on its own after `duration` ms and whose message is an
    * element hosting an open shadow root with a button, the way a web component in a toast would.
    *

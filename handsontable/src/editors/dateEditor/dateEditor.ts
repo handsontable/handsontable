@@ -6,6 +6,8 @@ import { warn, warnOnce } from '../../helpers/console';
 import { toSingleLine } from '../../helpers/templateLiteralTag';
 import { isEmpty } from '../../helpers/mixed';
 import { hideNativePicker, showNativePicker } from '../utils/showNativePicker';
+import { announce } from '../../utils/a11yAnnouncer';
+import { EDITOR_INCOMPLETE_DATE_DISCARDED } from '../../i18n/constants';
 
 export const EDITOR_TYPE = 'date';
 
@@ -23,6 +25,17 @@ export class DateEditor extends TextEditor {
    * Whether the native input was given a date since the editor was prepared.
    */
   #dateSeeded = false;
+
+  /**
+   * Whether a typed key opened the editor (fast edit mode). The date input cannot take that key.
+   */
+  #openedByTyping = false;
+
+  /**
+   * The finish listener that announces the dropped date once the editor has closed, while an edit that
+   * dropped one has not finished yet.
+   */
+  #pendingDropAnnouncement: (() => void) | null = null;
 
   /**
    * Returns the unique editor type identifier for the date editor.
@@ -98,6 +111,9 @@ export class DateEditor extends TextEditor {
     if (this.state === EDITOR_STATE.VIRGIN) {
       this.#inputEventFired = false;
       this.#dateSeeded = false;
+      // A typed key opens the editor with an empty initial value; Enter, F2 and a double click pass none.
+      this.#openedByTyping = newInitialValue === '';
+      this.#cancelDropAnnouncement();
     }
 
     super.beginEditing(newInitialValue, event);
@@ -111,14 +127,91 @@ export class DateEditor extends TextEditor {
    * Every way out of the editor takes this path, so leaving it by a click, Tab, or Ctrl+Enter restores the
    * date too, and a Ctrl+Enter fill then writes nothing.
    *
+   * The user is told that the typed date was dropped (WCAG 3.3.1): the polite live region announces it once
+   * the editor has closed, if the cell still holds the value it had. That holds for an empty cell too, where
+   * the editor saves the empty value, which changes nothing. Nothing is announced when the edit changed the
+   * cell (a `null` cell saved as `''`, or a validator that accepts the empty value), or when a validator
+   * that rejects the empty value under `allowInvalid: false` keeps the editor open with the typed date,
+   * maybe only after an asynchronous answer. A Ctrl+Enter fill from an empty cell is not announced unless
+   * the cell's date is kept, because the fill then writes the empty value over the other selected cells.
+   * Escape drops the entry on purpose, so it announces nothing.
+   *
    * @param {boolean} restoreOriginalValue If true, then closes editor without saving value from the editor into a cell.
    * @param {boolean} ctrlDown If true, then saveValue will save editor's value to each cell in every selected range.
    * @param {Function} callback The callback function, fired after editor closing.
    */
   finishEditing(restoreOriginalValue?: boolean, ctrlDown?: boolean, callback?: Function): void {
-    const keepCellDate = this.state === EDITOR_STATE.EDITING && this.#isIncomplete(ctrlDown);
+    const isEditing = this.state === EDITOR_STATE.EDITING;
+    const keepCellDate = isEditing && this.#isIncomplete(ctrlDown);
+    const announcesDrop = isEditing && !restoreOriginalValue && (keepCellDate || ctrlDown !== true) &&
+      this.#holdsDroppedEntry();
+
+    if (announcesDrop) {
+      this.#announceDropOnClose();
+    }
 
     super.finishEditing(restoreOriginalValue || keepCellDate, ctrlDown, callback);
+  }
+
+  /**
+   * Announces the dropped date when the edit finishes with the editor closed and the cell unchanged. The
+   * edit can finish inside `finishEditing()` or later, when the validator answers; a rejection reopens the
+   * editor, and then the typed date is still there. The validator's answer finishes the edit before the
+   * grid writes the value, so the cell is read one task later, by its physical row, which a sort or a move
+   * made while the validator waits does not change.
+   */
+  #announceDropOnClose(): void {
+    this.#cancelDropAnnouncement();
+
+    const physicalRow = this.hot.toPhysicalRow(this.row as number);
+    const column = this.col as number;
+    const originalValue = this.originalValue;
+
+    const listener = () => {
+      this.#cancelDropAnnouncement();
+
+      if (this.isOpened()) {
+        return;
+      }
+
+      this.hot._registerTimeout(() => {
+        if (this.hot.getSourceDataAtCell(physicalRow, column) === originalValue) {
+          this.#announceDiscardedDate();
+        }
+      }, 0);
+    };
+
+    this.#pendingDropAnnouncement = listener;
+    this._addFinishListener(listener);
+  }
+
+  /**
+   * Drops the announcement of an edit that has not finished yet.
+   */
+  #cancelDropAnnouncement(): void {
+    if (this.#pendingDropAnnouncement !== null) {
+      this._removeFinishListener(this.#pendingDropAnnouncement);
+      this.#pendingDropAnnouncement = null;
+    }
+  }
+
+  /**
+   * Announces that the incomplete date was discarded and nothing was changed. The editor has closed and the
+   * focus has moved to a cell, so the message is a status: the polite live region lets the screen reader
+   * finish reading that cell first. It reports what happened to the edit, not to the action that closed the
+   * editor, so it does not count as that action's announcement: a header click that closed the editor still
+   * announces the column it selected. Announces nothing when the `ariaTags` option is `false`.
+   */
+  #announceDiscardedDate(): void {
+    if (this.hot.isDestroyed || !this.hot.getSettings().ariaTags) {
+      return;
+    }
+
+    const message = String(this.hot.getTranslatedPhrase(EDITOR_INCOMPLETE_DATE_DISCARDED) ?? '');
+
+    if (message !== '') {
+      announce(message, 'polite', { counted: false });
+    }
   }
 
   /**
@@ -156,6 +249,26 @@ export class DateEditor extends TextEditor {
     }
 
     return input.validity.badInput || (!this.#dateSeeded && !this.#inputEventFired);
+  }
+
+  /**
+   * Checks whether the input dropped something the user typed: the native input flags an incomplete date,
+   * or (in Firefox, which does not flag it) a typed key opened the editor and the input took nothing.
+   *
+   * Unlike `#isIncomplete()`, an input that was never given the cell's date counts only when a typed key
+   * opened the editor: a cell whose value is not an ISO date leaves the input empty when Enter opens it,
+   * and the user typed nothing there.
+   *
+   * @returns {boolean}
+   */
+  #holdsDroppedEntry(): boolean {
+    const input = this.TEXTAREA as HTMLInputElement;
+
+    if (input.value !== '') {
+      return false;
+    }
+
+    return input.validity.badInput || (this.#openedByTyping && !this.#dateSeeded && !this.#inputEventFired);
   }
 
   /**
