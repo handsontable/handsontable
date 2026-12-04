@@ -23,6 +23,8 @@ interface ListEditorWindow {
     getDataAtCell(row: number, col: number): unknown;
     getSourceDataAtCell(row: number, col: number): unknown;
     setDataAtCell(row: number, col: number, value: unknown): void;
+    useTheme(themeName: string | undefined): void;
+    addHook(name: string, callback: () => void): void;
   };
 }
 
@@ -125,5 +127,127 @@ export class ListEditorGridPage extends UiHostPage {
         activeDescendant: field.getAttribute('aria-activedescendant'),
       };
     });
+  }
+
+  /**
+   * Whether the active editor's input has the browser focus. A closed editor keeps its input in the
+   * DOM, and `imeFastEdit` leaves the focus on it, so this reads the focus, not the editor's state.
+   *
+   * @returns {Promise<boolean>} `true` when the input is the focused element.
+   */
+  async isEditorFieldFocused(): Promise<boolean> {
+    return this.page.evaluate(() => {
+      const field = (window as unknown as ListEditorWindow).hot.getActiveEditor()?.TEXTAREA;
+      const root = field?.getRootNode() as Document | ShadowRoot | undefined;
+
+      return field !== undefined && root?.activeElement === field;
+    });
+  }
+
+  /**
+   * One attribute of the active editor's input, open or closed.
+   *
+   * @param {string} name The attribute name.
+   * @returns {Promise<string|null>} The value, or `null` when the attribute is absent.
+   */
+  async editorFieldAttribute(name: string): Promise<string | null> {
+    return this.page.evaluate(n => (window as unknown as ListEditorWindow).hot
+      .getActiveEditor()?.TEXTAREA.getAttribute(n) ?? null, name);
+  }
+
+  /**
+   * Calls `useTheme()` with no theme name, which drops the theme the grid was built with.
+   */
+  async useNoTheme(): Promise<void> {
+    await this.page.evaluate(() => (window as unknown as ListEditorWindow).hot.useTheme(undefined));
+  }
+
+  /**
+   * Whether the page's `__xssTestInjection` global is set, which an `onerror` handler in the markup of a
+   * list option sets once it runs. The read settles first, in the same evaluation: it appends an image
+   * that cannot load, waits for that image's `error` event, removes it, and only then reads the flag.
+   * The handler of an option's image is a task of the same kind, queued before the probe's, so a handler
+   * that was going to run has run by then, and the probe's own event is the proof that the page
+   * delivered an image error at all.
+   *
+   * @returns {Promise<boolean>} `true` when the handler ran.
+   */
+  async injectedHandlerRan(): Promise<boolean> {
+    return this.page.evaluate(() => new Promise<boolean>((resolve) => {
+      const probe = document.createElement('img');
+
+      probe.addEventListener('error', () => {
+        probe.remove();
+        resolve((window as unknown as { __xssTestInjection?: boolean }).__xssTestInjection === true);
+      }, { once: true });
+      document.body.append(probe);
+      probe.src = 'data:,';
+    }));
+  }
+
+  /**
+   * Starts counting the `focusout` events of the active editor's input. Start it once the editor is
+   * open, so the focus the open moves to the input is not counted.
+   */
+  async watchEditorFocusLoss(): Promise<void> {
+    await this.page.evaluate(() => {
+      const win = window as unknown as ListEditorWindow & { htFocusLosses?: number };
+      const field = win.hot.getActiveEditor()?.TEXTAREA;
+
+      if (!field) {
+        throw new Error('watchEditorFocusLoss() needs an active editor.');
+      }
+
+      win.htFocusLosses = 0;
+      field.addEventListener('focusout', () => {
+        win.htFocusLosses = (win.htFocusLosses ?? 0) + 1;
+      });
+    });
+  }
+
+  /**
+   * How many times the active editor's input lost the focus since `watchEditorFocusLoss()`, even when
+   * the focus came back a moment later.
+   *
+   * @returns {Promise<number>} The count.
+   */
+  async editorFocusLossesSeen(): Promise<number> {
+    return this.page.evaluate(() => (window as unknown as { htFocusLosses?: number }).htFocusLosses ?? 0);
+  }
+
+  /**
+   * Scrolls the grid with the mouse wheel over a cell. Pair it with `watchScrolls()` and wait on
+   * `scrollsSeen()`: a wheel write is answered a frame later.
+   *
+   * @param {number} row The visual row of the cell the pointer rests on.
+   * @param {number} col The visual column of the cell the pointer rests on.
+   * @param {number} deltaY The wheel distance in pixels.
+   */
+  async wheelOverCell(row: number, col: number, deltaY: number): Promise<void> {
+    await this.cell(row, col).hover();
+    await this.page.mouse.wheel(0, deltaY);
+  }
+
+  /**
+   * Starts counting the grid's scrolls, from its `afterScroll` hook.
+   */
+  async watchScrolls(): Promise<void> {
+    await this.page.evaluate(() => {
+      const win = window as unknown as ListEditorWindow & { htScrolls?: number };
+
+      win.htScrolls = 0;
+      win.hot.addHook('afterScroll', () => {
+        win.htScrolls = (win.htScrolls ?? 0) + 1;
+      });
+    });
+  }
+
+  /**
+   * How many scrolls the grid made since `watchScrolls()`.
+   *
+   * @returns {Promise<number>} The count.
+   */
+  async scrollsSeen(): Promise<number> {
+    return this.page.evaluate(() => (window as unknown as { htScrolls?: number }).htScrolls ?? 0);
   }
 }

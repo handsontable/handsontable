@@ -268,10 +268,12 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     const list = grid.combobox();
 
     await list.expectOpen();
+    // The list is drawn by a query the editor defers: a key pressed before it ran is lost, so the key
+    // waits for the drawn options, and each read after it is polled.
+    await expect.poll(() => list.optionLabels()).toEqual(['Alpha', 'Alfa', 'Alto']);
     await page.keyboard.press('ArrowDown');
     await expect.poll(() => list.highlightedOption()).toBe('Alpha');
 
-    // The list is drawn by a query the editor defers, so each read is polled.
     await expect.poll(() => list.references()).toEqual({
       controls: { role: 'listbox', isList: true },
       activeDescendant: { role: 'option', selected: 'true', label: 'Alpha', inList: true },
@@ -288,6 +290,19 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     expect(new Set((await list.optionAria()).map(option => option.id)).size).toBe(3);
   });
 
+  test('a list option written as markup reads as its elements', async() => {
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'dropdown', source: ['<b>one <span>two</span></b>', 'three'], allowHtml: true }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await expect.poll(() => list.optionElementTags()).toEqual([['b', 'span'], []]);
+  });
+
   test('picking an option whose label matches two rows fails', async() => {
     await grid.buildGrid({
       data: [['']],
@@ -299,5 +314,40 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
 
     await list.expectOpen();
     await expect(list.pickOption('Same')).rejects.toThrow('found 2');
+  });
+
+  test('the list reads its hover, its marked phrase and whether it scrolls', async({ page }) => {
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'autocomplete', source: ['Alpha', 'Alfa', 'Alto'], visibleRows: 2 }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await page.keyboard.type('al');
+    await expect.poll(() => list.matchHighlights()).toEqual([['Al'], ['Al'], ['Al']]);
+    await expect.poll(async() => ((await list.isScrollable()) ? 'scrolls' : 'fits')).toBe('scrolls');
+    await list.hoverOption('Alfa');
+  });
+
+  test('the list reads its box, its first option and the options it shows whole', async() => {
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'autocomplete', source: ['Alpha', 'Alfa', 'Alto', 'Alder'], visibleRows: 2 }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await expect.poll(async() => (await list.geometry()).visibleOptions).toEqual(['Alpha', 'Alfa']);
+
+    const geometry = await list.geometry();
+
+    expect(geometry.box.height).toBeGreaterThan(0);
+    expect(geometry.firstOptionWidth).toBeGreaterThan(0);
+    expect(geometry.overflowsHorizontally ? 'overflows' : 'fits').toBe('fits');
   });
 });
