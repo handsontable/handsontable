@@ -28,13 +28,18 @@ import {
   getValuesIntersection,
   parseStringifiedValue,
 } from './utils/utils';
-import {
-  getDropdownInlineSpace,
-  getFlippedInlineStartOffset,
-  shouldFlipDropdownHorizontally,
-} from './controllers/positioning';
-import type { CellInlineBox } from './controllers/positioning';
 import { getVerticalRoom, getWindowScrollInlineMetrics } from '../../utils/ui/popup/placement/geometry';
+import {
+  computeEditorListInline,
+  decideEditorListInlineSide,
+  type EditorListInlineRead,
+} from '../../utils/ui/popup/placement/editorList';
+import {
+  computeCellAnchoredListTop,
+  getCellAnchorRect,
+  type EditedCellRect,
+} from '../../utils/ui/popup/placement/multiSelectList';
+import type { PlacementRect } from '../../utils/ui/popup/placement/types';
 
 export const EDITOR_TYPE = 'multiselect';
 
@@ -333,35 +338,32 @@ export class MultiSelectEditor extends BaseEditor {
     // and a top border compensation. Reading the cell's rect directly drops both, which shifts
     // this container relative to 18.1 on some columns and puts it a pixel out of line with the
     // `handsontable` editor's list on the same grid.
-    const { top, start, height, width } = cellRect;
     const rootRect = this.hot.rootElement.getBoundingClientRect();
     const block = getFixedContainingBlockRect(this.#editorContainer!);
     const editorStyle = this.#editorContainer!.style;
-    const { spaceInlineStart, spaceInlineEnd } = this.#getInlineSpace(cellRect);
-    const dropdownWidth = this.dropdownController!.getOuterWidth();
+    // `getEditedCellRect()` counts `start` from the root's inline-start edge, which in RTL is its right
+    // edge. The list is written against the containing block's own edge, never `documentElement.clientWidth`:
+    // on an RTL page with classic scrollbars the gutter sits on the left, inside the rect origin, so mixing
+    // the two moves the container by the scrollbar's width.
+    const anchor = getCellAnchorRect(rootRect, cellRect, this.hot.isRtl() ? 'rtl' : 'ltr');
+    const inlineRead = this.#getInlineRead(cellRect, anchor, block);
     const flipHorizontally = reevaluateHorizontalFlip
-      ? shouldFlipDropdownHorizontally(dropdownWidth, spaceInlineStart, spaceInlineEnd)
+      ? decideEditorListInlineSide(inlineRead).flips
       : this.isFlippedHorizontally;
 
     this.isFlippedHorizontally = flipHorizontally;
 
-    const inlineStart = flipHorizontally
-      ? getFlippedInlineStartOffset(start, dropdownWidth, width)
-      : start;
+    const inline = computeEditorListInline(inlineRead, flipHorizontally);
 
     editorStyle.position = 'fixed';
-    editorStyle.top = `${(rootRect.top + top + height) - block.top}px`;
+    editorStyle.top = `${computeCellAnchoredListTop(anchor, block)}px`;
 
-    if (this.hot.isRtl()) {
-      // `inlineStart` is measured from the root's inline-start edge, which in RTL is its right edge.
-      // Resolved against the containing block's right edge, never `documentElement.clientWidth`:
-      // on an RTL page with classic scrollbars the gutter sits on the left, inside the rect
-      // origin, so mixing the two moves the container by the scrollbar's width.
+    if (inline.property === 'right') {
       editorStyle.left = '';
-      editorStyle.right = `${((block.left + block.width) - rootRect.right) + inlineStart}px`;
+      editorStyle.right = `${inline.value}px`;
     } else {
       editorStyle.right = '';
-      editorStyle.left = `${(rootRect.left + inlineStart) - block.left}px`;
+      editorStyle.left = `${inline.value}px`;
     }
 
     addClass(this.#editorContainer!, EDITOR_VISIBLE_CLASS_NAME);
@@ -737,24 +739,31 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Calculates the remaining inline-start and inline-end space around the edited cell.
+   * Reads what the horizontal axis of the list's placement measures: the list's width, the edited cell's
+   * inline offset and width, and the grid's workspace, or the viewport when the window scrolls the grid's
+   * columns (`getWindowScrollInlineMetrics()`), as `HandsontableEditor` reads them.
    *
-   * Uses the same workspace / window-scroll split as
-   * `HandsontableEditor.flipDropdownHorizontallyIfNeeded()`, and reads the window-scroll viewport from
-   * the same helper, `getWindowScrollInlineMetrics()`.
-   *
-   * @param {object} cellRect Edited-cell box already returned by `getEditedCellRect()`.
-   * @param {number} cellRect.start Inline-start position of the cell.
-   * @param {number} cellRect.width Pixel width of the cell.
-   * @returns {object} Remaining inline-start and inline-end space in pixels.
+   * @param {EditedCellRect} cellRect Edited-cell box already returned by `getEditedCellRect()`.
+   * @param {PlacementRect} anchor The box the list is anchored at (`getCellAnchorRect()`), which stands
+   * for the holder the other editor lists are written against.
+   * @param {PlacementRect} block The box the `fixed` container is laid out in.
+   * @returns {EditorListInlineRead}
    */
-  #getInlineSpace(cellRect: CellInlineBox): { spaceInlineStart: number; spaceInlineEnd: number } {
+  #getInlineRead(cellRect: EditedCellRect, anchor: PlacementRect, block: PlacementRect): EditorListInlineRead {
     const { view } = this.hot;
-    const windowScroll = view.isHorizontallyScrollableByWindow()
-      ? getWindowScrollInlineMetrics(this.hot)
-      : undefined;
 
-    return getDropdownInlineSpace(cellRect, view.getWorkspaceWidth(), windowScroll);
+    return {
+      holder: anchor,
+      block,
+      direction: this.hot.isRtl() ? 'rtl' : 'ltr',
+      listWidth: this.dropdownController!.getOuterWidth(),
+      inline: {
+        cellStart: cellRect.start,
+        cellWidth: cellRect.width,
+        workspaceWidth: view.getWorkspaceWidth(),
+        windowScroll: view.isHorizontallyScrollableByWindow() ? getWindowScrollInlineMetrics(this.hot) : null,
+      },
+    };
   }
 
   /**

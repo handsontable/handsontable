@@ -1,0 +1,129 @@
+import type { PlacementDirection, PlacementRect, PlacementScroll } from './types';
+
+/**
+ * Everything the placement of the Comments editor reads. The editor is page-absolute (`position:
+ * absolute` against the initial containing block), so its position is in page coordinates: the
+ * viewport coordinate plus the window's scroll offset.
+ */
+export interface CommentEditorPlacementInput {
+  /**
+   * The box of the cell the editor is anchored at (`getBoundingClientRect()`), in viewport
+   * coordinates. For a comment on a hidden row or column it is a neighbor's cell.
+   */
+  cell: PlacementRect;
+  /**
+   * The width the editor moves past toward the inline end: the anchor's width, which for a merged
+   * block spans its columns, or 0 when the anchor column comes before the rendered ones.
+   */
+  anchorWidth: number;
+  /**
+   * The height the editor moves down by when it is anchored at the row above a hidden one, else 0.
+   */
+  anchorRowOffset: number;
+  /**
+   * Whether the anchor spans more than one column. The editor then moves 1px to the left, which in
+   * an LTR grid puts it onto the merged block's last border. An RTL grid keeps the same 1px.
+   */
+  spansColumns: boolean;
+  /**
+   * The height of the merged block the editor takes, or `undefined` when it keeps its own height. A
+   * flipped editor lines its bottom up with the block's instead of the cell's.
+   */
+  blockHeight: number | undefined;
+  /**
+   * The editor's size as the editor reports it (`CommentEditor#getSize()`, the field's size).
+   */
+  editor: { width: number; height: number };
+  /**
+   * The viewport's size with its scrollbars (`innerWidth`, `innerHeight`).
+   */
+  viewport: { innerWidth: number; innerHeight: number };
+  /**
+   * The widths of the window's scrollbars that take space, 0 for a scrollbar that is not shown.
+   */
+  scrollbars: { vertical: number; horizontal: number };
+  /**
+   * The window's scroll offset.
+   */
+  scroll: PlacementScroll;
+  /**
+   * The grid's direction.
+   */
+  direction: PlacementDirection;
+}
+
+/**
+ * Where the Comments editor opens, before it is shrunk and clamped into the viewport.
+ */
+export interface CommentEditorPosition {
+  /**
+   * The left edge in page coordinates.
+   */
+  x: number;
+  /**
+   * The top edge in page coordinates.
+   */
+  y: number;
+  /**
+   * Whether the editor opens above its anchor's bottom edge because it does not fit below.
+   */
+  flipsUp: boolean;
+}
+
+/**
+ * Works out where the Comments editor opens: top-aligned with its cell and at the cell's inline end,
+ * or flipped.
+ *
+ * - In an LTR grid it flips to the left of the cell when it does not fit before the viewport's right
+ *   edge less the vertical scrollbar; it then ends 1px before the cell.
+ * - In an RTL grid it opens on the left of the cell, and flips to the right of it only when it would
+ *   start before the window's scroll offset; it then starts 1px past the anchor. The RTL test reads no
+ *   viewport width.
+ * - It flips up when it does not fit above the viewport's bottom edge less the horizontal scrollbar;
+ *   its bottom then sits 1px above the bottom of the merged block, or of the cell.
+ *
+ * Neither flip checks that the other side fits. The owner shrinks the editor and clamps it into the
+ * viewport afterwards (`shrinkSizeToViewport()`, `clampPositionToViewport()` in `rules/overflow.ts`).
+ *
+ * @param {CommentEditorPlacementInput} input What the placement reads.
+ * @returns {CommentEditorPosition}
+ */
+export function computeCommentEditorPosition(input: CommentEditorPlacementInput): CommentEditorPosition {
+  const { cell, anchorWidth, editor, viewport, scrollbars, scroll } = input;
+  let x = cell.left + scroll.x + anchorWidth - (input.spansColumns ? 1 : 0);
+  let y = cell.top + scroll.y + input.anchorRowOffset;
+  let flipsUp = false;
+
+  if (input.direction === 'rtl') {
+    x -= (editor.width + anchorWidth);
+
+    if (x < scroll.x) {
+      x = cell.left + scroll.x + anchorWidth + 1;
+    }
+
+  } else if (cell.left + cell.width + editor.width > viewport.innerWidth - scrollbars.vertical) {
+    x = cell.left + scroll.x - editor.width - 1;
+  }
+
+  if (cell.top + editor.height > viewport.innerHeight - scrollbars.horizontal) {
+    y -= (editor.height - (input.blockHeight ?? cell.height) + 1);
+    flipsUp = true;
+  }
+
+  return { x, y, flipsUp };
+}
+
+/**
+ * Works out how far the Comments editor moves up so its top edge reaches the top edge of the cell's
+ * selection border, which is drawn above the cell's box. It never moves above the window's top edge.
+ * The owner asks only for an editor that sits on its own cell: not flipped, not clamped, and not
+ * anchored at a neighbor of a hidden row or column.
+ *
+ * @param {number} overhang How far the selection border reaches above the cell's box.
+ * @param {number} y The editor's top edge in page coordinates.
+ * @param {number} scrollY The window's vertical scroll offset.
+ * @returns {number}
+ */
+export function computeSelectionBorderReach(overhang: number, y: number, scrollY: number): number {
+  return Math.min(overhang, y - scrollY);
+}

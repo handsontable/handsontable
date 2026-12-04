@@ -5,6 +5,11 @@ import localHooks from '../../../mixins/localHooks';
 import { getCheckboxElement, includesValue } from '../utils/utils';
 import EventManager from '../../../eventManager';
 import { InputController } from './inputController';
+import { opensAboveCell } from '../../../utils/ui/popup/placement/editorList';
+import {
+  computeFlippedListBottom,
+  countMultiSelectListRows,
+} from '../../../utils/ui/popup/placement/multiSelectList';
 import {
   selectItem,
   deselectItem,
@@ -346,24 +351,15 @@ export class DropdownController {
       this.#cache.flippedVertically = requiresFlippingVertically;
     }
 
-    if (this.#cache.entriesCount > 0 && availableHeight < this.getHeight(true) + chromeHeight) {
-      // The `- 1` leaves a row of slack that absorbs the chrome up to one row, which covers the built-in
-      // themes. A theme with more chrome than that takes the excess off the room.
-      const chromeBeyondSlack = Math.max(chromeHeight - entryHeight, 0);
-      const maxRenderableItems = Math.max(
-        Math.floor((availableHeight - chromeBeyondSlack - this.#getSearchInputWrapperHeight()) / entryHeight) - 1,
-        1
-      );
-
-      this.#cache.actualRenderedItemsCount = this.#cache.visibleRowsNumberSetting
-        ? Math.min(maxRenderableItems, this.#cache.visibleRowsNumberSetting)
-        : maxRenderableItems;
-    } else {
-      this.#cache.actualRenderedItemsCount = Math.min(
-        this.#cache.entriesCount,
-        this.#cache.visibleRowsNumberSetting ?? this.#cache.entriesCount
-      );
-    }
+    this.#cache.actualRenderedItemsCount = countMultiSelectListRows({
+      availableHeight,
+      entryHeight,
+      chromeHeight,
+      searchHeight: this.#getSearchInputWrapperHeight(),
+      entriesCount: this.#cache.entriesCount,
+      visibleRows: this.#cache.visibleRowsNumberSetting,
+      naturalHeight: this.getHeight(true),
+    });
 
     if (!this.#containerElement) {
       return;
@@ -583,8 +579,7 @@ export class DropdownController {
   ): boolean {
     const { spaceAbove, spaceBelow, cellHeight } = availableSpace;
 
-    return this.getHeight(true) + chromeHeight > spaceBelow &&
-      spaceAbove > spaceBelow + cellHeight;
+    return opensAboveCell(this.getHeight(true) + chromeHeight, spaceAbove, spaceBelow, cellHeight);
   }
 
   /**
@@ -605,7 +600,7 @@ export class DropdownController {
     if (flipNeeded) {
       this.#containerElement.style.position = 'absolute';
       this.#containerElement.style.top = 'auto';
-      this.#containerElement.style.bottom = `${cellHeight + 1}px`;
+      this.#containerElement.style.bottom = `${computeFlippedListBottom(cellHeight)}px`;
     } else {
       this.#containerElement.style.position = '';
       this.#containerElement.style.top = '';

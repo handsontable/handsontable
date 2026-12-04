@@ -27,7 +27,11 @@ import {
   META_READONLY,
   type CommentMeta,
 } from './constants';
-import { shrinkSizeToViewport, clampPositionToViewport } from './viewport';
+import { shrinkSizeToViewport, clampPositionToViewport } from '../../utils/ui/popup/placement/rules/overflow';
+import {
+  computeCommentEditorPosition,
+  computeSelectionBorderReach,
+} from '../../utils/ui/popup/placement/commentEditor';
 import addEditCommentItem from './contextMenuItem/addEditComment';
 import removeCommentItem from './contextMenuItem/removeComment';
 import readOnlyCommentItem from './contextMenuItem/readOnlyComment';
@@ -925,27 +929,18 @@ export class Comments extends BasePlugin {
     const scrollbarWidth = getScrollbarWidth(this.hot.rootDocument);
     const verticalScrollbarWidth = hasVerticalScrollbar(this.hot.rootWindow) ? scrollbarWidth : 0;
     const horizontalScrollbarWidth = hasHorizontalScrollbar(this.hot.rootWindow) ? scrollbarWidth : 0;
-    const mergedBorderCompensation = metaColspan > 1 ? 1 : 0;
-    let x = left + rootWindow.scrollX + lastColWidth - mergedBorderCompensation;
-    let y = top + rootWindow.scrollY + lastRowHeight;
-    let isFlippedUp = false;
-
-    if (this.hot.isRtl()) {
-      x -= (editorWidth + lastColWidth);
-    }
-
-    // flip to the right or left the comments editor position when it goes out of browser viewport
-    if (this.hot.isLtr() && left + cellWidth + editorWidth > innerWidth - verticalScrollbarWidth) {
-      x = left + rootWindow.scrollX - editorWidth - 1;
-
-    } else if (this.hot.isRtl() && x < rootWindow.scrollX) {
-      x = left + rootWindow.scrollX + lastColWidth + 1;
-    }
-
-    if (top + editorHeight > innerHeight - horizontalScrollbarWidth) {
-      y -= (editorHeight - (blockHeight ?? cellHeight) + 1);
-      isFlippedUp = true;
-    }
+    const position = computeCommentEditorPosition({
+      cell: { top, left, width: cellWidth, height: cellHeight },
+      anchorWidth: lastColWidth,
+      anchorRowOffset: lastRowHeight,
+      spansColumns: metaColspan > 1,
+      blockHeight,
+      editor: { width: editorWidth, height: editorHeight },
+      viewport: { innerWidth, innerHeight },
+      scrollbars: { vertical: verticalScrollbarWidth, horizontal: horizontalScrollbarWidth },
+      scroll: { x: rootWindow.scrollX, y: rootWindow.scrollY },
+      direction: this.hot.isRtl() ? 'rtl' : 'ltr',
+    });
 
     // Cap the display size to the viewport. This setSize MUST happen before
     // observeSize() below so the resize observer's #ignoreInitialCall guard
@@ -961,7 +956,7 @@ export class Comments extends BasePlugin {
     }
 
     const clamped = clampPositionToViewport(
-      { x, y, width: shrunk.width, height: shrunk.height },
+      { x: position.x, y: position.y, width: shrunk.width, height: shrunk.height },
       {
         innerWidth,
         innerHeight,
@@ -976,9 +971,11 @@ export class Comments extends BasePlugin {
     // `EDITOR_TOP_OVERLAP` above the cell's box. Only a box that sits on its own cell does: a flipped or clamped one
     // has its own placement, and one anchored to a neighbor of a hidden row or column has no border of its own to
     // reach. The box never goes above the window's top edge, where the clamp would move it a margin down.
-    const sitsOnCell = !isFlippedUp && !targetingPreviousRow && !targetingOtherColumn && clamped.y === y;
-    const reach = sitsOnCell ?
-      Math.min(getSelectionBorderOverhang(TD, EDITOR_TOP_OVERLAP), y - rootWindow.scrollY) : 0;
+    const sitsOnCell = !position.flipsUp && !targetingPreviousRow && !targetingOtherColumn &&
+      clamped.y === position.y;
+    const reach = sitsOnCell ? computeSelectionBorderReach(
+      getSelectionBorderOverhang(TD, EDITOR_TOP_OVERLAP), position.y, rootWindow.scrollY
+    ) : 0;
 
     this.#editor.setPosition(clamped.x, clamped.y - reach);
     this.#editor.setReadOnlyState(this.getCommentMeta(visualRow, visualColumn, META_READONLY) ?? false);

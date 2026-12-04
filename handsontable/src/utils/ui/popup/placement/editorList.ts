@@ -205,10 +205,27 @@ export function decideEditorListBlockSide(
   );
 
   return {
-    flips: listHeight > spaceBelow && spaceAbove > spaceBelow + cell.height,
+    flips: opensAboveCell(listHeight, spaceAbove, spaceBelow, cell.height),
     spaceAbove,
     spaceBelow,
   };
+}
+
+/**
+ * The vertical rule every editor list shares: a list opens above its cell only when it does not fit
+ * below and there is more room above than below plus the cell. A list that fits on neither side
+ * stays below unless the room above is larger by more than the cell.
+ *
+ * @param {number} listHeight The height the list needs, before any cap.
+ * @param {number} spaceAbove The room above the cell.
+ * @param {number} spaceBelow The room below the cell.
+ * @param {number} cellHeight The cell's height.
+ * @returns {boolean}
+ */
+export function opensAboveCell(
+  listHeight: number, spaceAbove: number, spaceBelow: number, cellHeight: number
+): boolean {
+  return listHeight > spaceBelow && spaceAbove > spaceBelow + cellHeight;
 }
 
 /**
@@ -247,7 +264,27 @@ export function computeEditorListTop(read: EditorListBlockRead, flips: boolean):
 export function decideEditorListInlineSide(
   read: Pick<EditorListInlineRead, 'listWidth' | 'inline'>
 ): { flips: boolean, spaceInlineStart: number, spaceInlineEnd: number } {
-  const { inline, listWidth } = read;
+  const { spaceInlineStart, spaceInlineEnd } = measureEditorListInlineRoom(read.inline);
+
+  return {
+    flips: opensTowardInlineStart(read.listWidth, spaceInlineStart, spaceInlineEnd),
+    spaceInlineStart,
+    spaceInlineEnd,
+  };
+}
+
+/**
+ * Measures the room an editor's list has on the inline axis: from the room's inline-start edge to
+ * the cell's inline end, and from the cell's inline start to the room's inline-end edge. The room
+ * is the grid's workspace, or the viewport when the window scrolls the columns.
+ *
+ * @param {object} inline The edited cell's inline-start offset and width, the workspace's width,
+ * and the viewport when the window scrolls the columns (`EditorListPlacementInput#inline`).
+ * @returns {{ spaceInlineStart: number, spaceInlineEnd: number }}
+ */
+export function measureEditorListInlineRoom(
+  inline: EditorListPlacementInput['inline']
+): { spaceInlineStart: number, spaceInlineEnd: number } {
   let spaceInlineStart = inline.cellStart + inline.cellWidth;
   let { workspaceWidth } = inline;
 
@@ -256,13 +293,39 @@ export function decideEditorListInlineSide(
     workspaceWidth = inline.windowScroll.viewportWidth;
   }
 
-  const spaceInlineEnd = workspaceWidth - spaceInlineStart + inline.cellWidth;
-
   return {
-    flips: listWidth > spaceInlineEnd && spaceInlineStart > spaceInlineEnd,
     spaceInlineStart,
-    spaceInlineEnd,
+    spaceInlineEnd: workspaceWidth - spaceInlineStart + inline.cellWidth,
   };
+}
+
+/**
+ * The inline rule every editor list shares: a list opens toward the inline start only when it does
+ * not fit toward the inline end and the inline start has more room. The inline start does not have
+ * to fit the list; a list that fits on neither side overhangs on the side with more room.
+ *
+ * @param {number} listWidth The list's width, read after any cap of its height.
+ * @param {number} spaceInlineStart The room toward the inline start.
+ * @param {number} spaceInlineEnd The room toward the inline end.
+ * @returns {boolean}
+ */
+export function opensTowardInlineStart(
+  listWidth: number, spaceInlineStart: number, spaceInlineEnd: number
+): boolean {
+  return listWidth > spaceInlineEnd && spaceInlineStart > spaceInlineEnd;
+}
+
+/**
+ * The shift that moves a list opened toward the inline start back by what it overhangs its cell by,
+ * so its inline end lines up with the cell's.
+ *
+ * @param {number} listWidth The list's width.
+ * @param {number} cellWidth The edited cell's width.
+ * @returns {number} A shift toward the inline start, so zero or negative for a list as wide as the
+ * cell or wider.
+ */
+export function getInlineStartFlipOffset(listWidth: number, cellWidth: number): number {
+  return -(listWidth - cellWidth);
 }
 
 /**
@@ -278,7 +341,7 @@ export function computeEditorListInline(
   read: EditorListInlineRead, flips: boolean
 ): { property: 'left' | 'right', value: number } {
   const { holder, block, direction, listWidth, inline } = read;
-  const offset = flips ? -(listWidth - inline.cellWidth) : 0;
+  const offset = flips ? getInlineStartFlipOffset(listWidth, inline.cellWidth) : 0;
 
   if (direction === 'rtl') {
     return { property: 'right', value: (block.left + block.width) - (holder.left + holder.width) + offset };

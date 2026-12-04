@@ -26,8 +26,9 @@ import {
  * editor (`autocomplete` here) gets a list as wide as its longest option, wider than the cell, so the
  * horizontal flip moves that list like the `handsontable` one.
  *
- * The `multiselect` editor places its list with its own code (`MultiSelectEditor#refreshDimensions`,
- * `handsontable/src/editors/multiSelectEditor/multiSelectEditor.ts`) and the same horizontal rule. Its
+ * The `multiselect` editor places its list through the placement engine as well
+ * (`MultiSelectEditor#refreshDimensions`, `handsontable/src/utils/ui/popup/placement/multiSelectList.ts`),
+ * with the same horizontal rule. Its
  * list is 177–202 px wide, narrower than the `handsontable` one, so it has points of its own. Flipped
  * above, its bottom edge is 1 px above the cell, like the other lists'.
  *
@@ -204,7 +205,7 @@ const CASES: { title: string; variant: Omit<Variant, 'type'> }[] = [
  * `AutocompleteEditor` only trims the list vertically and `DropdownEditor` adds nothing, so the two
  * subclasses run the inset pair, which reaches every branch the plain window case does: the plain case
  * is the inset case at 0 px, and the transformed LTR container is the translated one with another
- * writer. `multiselect` keeps its own copy of the rule and runs the same set as `handsontable`.
+ * writer. `multiselect` anchors its list at the cell instead of a holder and runs the same set as `handsontable`.
  */
 const SHARED_CASES = CASES.filter(({ title }) => title !== `${LAYOUT_NAMES.window} (LTR)`
   && title !== `${LAYOUT_NAMES.window} (RTL)`
