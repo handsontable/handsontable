@@ -198,7 +198,9 @@ export class DateEditor extends TextEditor {
   /**
    * Announces that the incomplete date was discarded and nothing was changed. The editor has closed and the
    * focus has moved to a cell, so the message is a status: the polite live region lets the screen reader
-   * finish reading that cell first. Announces nothing when the `ariaTags` option is `false`.
+   * finish reading that cell first. It reports what happened to the edit, not to the action that closed the
+   * editor, so it does not count as that action's announcement: a header click that closed the editor still
+   * announces the column it selected. Announces nothing when the `ariaTags` option is `false`.
    */
   #announceDiscardedDate(): void {
     if (this.hot.isDestroyed || !this.hot.getSettings().ariaTags) {
@@ -208,7 +210,7 @@ export class DateEditor extends TextEditor {
     const message = String(this.hot.getTranslatedPhrase(EDITOR_INCOMPLETE_DATE_DISCARDED) ?? '');
 
     if (message !== '') {
-      announce(message, 'polite');
+      announce(message, 'polite', { counted: false });
     }
   }
 

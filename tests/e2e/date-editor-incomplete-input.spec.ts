@@ -308,6 +308,24 @@ test.describe('the date editor announces an incomplete date it drops', { tag: CR
     expect(await grid.sourceAt(1, 1)).toBe('2024-01-05');
   });
 
+  test('announces the drop when Ctrl+Enter comes before the range selection is announced', async({ page }) => {
+    // The selection announcer speaks 200 ms after the last selection key, and a newer polite message within
+    // 100 ms replaces a pending one. A drop announced 150 ms after Shift+ArrowDown must not be replaced.
+    await grid.selectCell(0, 1);
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('a');
+    await expect.poll(() => grid.isEditorOpened()).toBe(true);
+    await page.clock.runFor(150);
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    await settleAnnouncements(page);
+
+    expect(await dropAnnouncements(page)).toEqual([DROPPED]);
+    expect(await grid.sourceAt(0, 1)).toBe('2024-06-10');
+    expect(await grid.sourceAt(1, 1)).toBe('2024-01-05');
+  });
+
   test('announces nothing when Ctrl+Enter from an empty cell fills the selection', async({ page }) => {
     // The fill writes the empty value over the other selected cells, so "nothing was changed" would be false.
     await grid.selectCell(2, 1);
@@ -482,6 +500,21 @@ test.describe('the date editor announces a partly typed date it drops', () => {
     await leaveWith(page, 'Enter');
 
     expect(await dropAnnouncements(page)).toEqual([DROPPED]);
+  });
+
+  test('announces the drop and the column a header click selects', async({ page }) => {
+    // The click closes the editor and selects a column: both are news to a screen reader user, so the drop
+    // must not make the selection announcer stand aside.
+    await typePartialDate(page, 0, 1);
+    await page.locator('.ht_clone_top span.colHeader').getByText('Required', { exact: true }).click();
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    // The selection announcer waits 200 ms after the mouse release, and every write lands 100 ms later.
+    await page.clock.runFor(400);
+    await settleAnnouncements(page);
+
+    expect((await politeAnnouncements(page)).map(message => message.trim()))
+      .toEqual([DROPPED, 'Column Required selected']);
+    expect(await grid.sourceAt(0, 1)).toBe('2024-06-10');
   });
 
   for (const key of ['Shift+Tab', 'Shift+Enter']) {

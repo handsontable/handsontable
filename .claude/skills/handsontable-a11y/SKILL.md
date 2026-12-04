@@ -89,13 +89,16 @@ moves focus" is a decision; a missing line is not.
   cancel drops only that write: a newer message stays, and the count `getAnnouncementCount()` reads
   does not change. A message equal to the one the region was given last is written with a trailing
   no-break space, because VoiceOver says nothing for the text it read last, even after the region was
-  cleared. Row selection announces
+  cleared. A message about a side effect of the action, not its outcome, passes `{ counted: false }`
+  as the third argument, so the selection announcer still announces what the action selected (the date
+  editor's dropped date, when a header click closed the editor). Row selection announces
   assertively today: a known gap, not the model to copy.
 - **Core announces every user selection politely** (`src/core/selectionAnnouncer/`): a range, whole
   columns or rows, all cells, or a Ctrl/Cmd-added layer, 200 ms after the last key press or the
   mouse release. It stands aside when anything else announced in that window
   (`getAnnouncementCount()` in `a11yAnnouncer.ts`), so a feature that announces for an action that
-  also selects (a header click that sorts) needs no code to win. Do not announce a selection again in
+  also selects (a header click that sorts) needs no code to win. It also stands aside while a polite
+  message is still waiting for its write (`hasPendingAnnouncement()`), because its own would replace it. Do not announce a selection again in
   a plugin; a test that records the polite region sees this text after any keyboard or mouse selection.
 - **Colors and sizes come from theme tokens** (the `handsontable-css-dev` skill), and each pair
   clears its ratio in `main` and `horizon`, light and dark: text 4.5:1 (3:1 from 24px, or

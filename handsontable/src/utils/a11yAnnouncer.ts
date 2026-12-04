@@ -37,6 +37,18 @@ export type AnnouncementPoliteness = 'assertive' | 'polite';
 export type AnnouncementHandle = Readonly<{ politeness: AnnouncementPoliteness }>;
 
 /**
+ * Options of `announce()`.
+ */
+export type AnnouncementOptions = {
+  /**
+   * `false` for a message about something other than the user's action, so it does not count in
+   * `getAnnouncementCount()`: a feature that announces late for that action (the selection announcer)
+   * still announces it.
+   */
+  counted?: boolean;
+};
+
+/**
  * Creates a visually hidden live region.
  *
  * @param {Document} document The document to create the element in.
@@ -133,12 +145,15 @@ export function uninstall(rootPortalElement?: HTMLElement) {
  * @param {string} message The message to announce.
  * @param {AnnouncementPoliteness} [politeness='assertive'] `polite` waits for the screen reader to
  * finish what it is reading, which suits a confirmation of an action the user just took.
+ * @param {AnnouncementOptions} [options] `counted: false` keeps the message out of `getAnnouncementCount()`,
+ * for a message that reports a side effect rather than the outcome of the user's action.
  * @returns {AnnouncementHandle | null} A handle for `cancelAnnouncement()`, or `null` when no live region
  * is installed.
  */
 export function announce(
   message: string,
   politeness: AnnouncementPoliteness = 'assertive',
+  options: AnnouncementOptions = {},
 ): AnnouncementHandle | null {
   const liveRegion = politeness === 'polite' ? politeAnnouncerElement : announcerElement;
 
@@ -146,7 +161,9 @@ export function announce(
     return null;
   }
 
-  announcementCount += 1;
+  if (options.counted !== false) {
+    announcementCount += 1;
+  }
 
   // The value needs to be cleared first to ensure that screen readers announce the new message.
   liveRegion.textContent = '';
@@ -193,6 +210,19 @@ export function cancelAnnouncement(handle: AnnouncementHandle | null) {
     clearTimeout(pending.timeout);
     pendingWrites.delete(liveRegion);
   }
+}
+
+/**
+ * Checks whether a live region holds a message that was announced and is not written yet. A feature that
+ * announces late stands aside while one is pending, because its message would replace that one.
+ *
+ * @param {AnnouncementPoliteness} politeness The live region to check.
+ * @returns {boolean}
+ */
+export function hasPendingAnnouncement(politeness: AnnouncementPoliteness): boolean {
+  const liveRegion = politeness === 'polite' ? politeAnnouncerElement : announcerElement;
+
+  return liveRegion !== null && pendingWrites.has(liveRegion);
 }
 
 /**
