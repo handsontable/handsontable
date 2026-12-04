@@ -400,6 +400,32 @@ function shadow(undefined) {
     assert.deepEqual((await run(matcher, template, 'a.vue')).lines, [3]);
   });
 
+  it('keeps a call with argHasKey only when its argument may set one of the keys', async() => {
+    const matcher = rule({ match: { call: 'update', argHasKey: ['rows', 'cols'] } });
+    const source = `${HOT}const hot = new Handsontable(el, {});
+const plain = { title: 'x' };
+hot.update({ title: 'a' });
+hot.update({ rows: 1 });
+hot.update({ 'cols': 1, title: 'a' });
+hot.update({ ...plain });
+hot.update({ [key]: 1 });
+hot.update({ title() {}, rows() {} });
+hot.update(plain);
+hot.update(next());
+hot.update();
+`;
+
+    const [entry] = (await run(matcher, source)).entries;
+
+    // Seven matches in one part make one entry that lists every line. A name is reported: the tool does not follow it.
+    assert.deepEqual(entry.lines, [5, 6, 7, 8, 9, 10, 11]);
+    assert.deepEqual(validateDetectRule(matcher), []);
+    assert.match(validateDetectRule(rule({ match: { property: 'opt', argHasKey: 'rows' } }))[0],
+      /unknown field "argHasKey" for the property matcher/);
+    assert.match(validateDetectRule(rule({ match: { call: 'update', argHasKey: [] } }))[0],
+      /argHasKey must be a key name or a list of them, and goes with call/);
+  });
+
   it('matches without valueMatches whatever the value is', async() => {
     const source = `${HOT}const a = { dateFormat: fmt };\nconst b = { dateFormat() {} };\n`;
 

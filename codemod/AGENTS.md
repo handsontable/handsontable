@@ -663,6 +663,13 @@ Traps of this migration:
   (`receiver: { plugin: "customBorders" }`) and nothing else. The guide section is about the color a menu border stores,
   and a comparison with `'#000'` has no precise pattern (the string is a common color). So the rule asks the reader of
   the borders to check whether the code reads `color` as a hex string.
+- `19.0.0/update-settings-data-provider` and `19.0.0/update-settings-data-schema` match an `updateSettings()` call on a grid
+  (`receiver: "grid"`) in a file that sets the option, and narrow it with `argHasKey` on the `call` matcher
+  (`argumentMayHaveKey()`): the call is kept when its first argument is an object literal that names one of the keys the
+  guide says 19.0 reacts to (`data`, `dataProvider`, `pagination`, `columnSorting`, `filters`, `columns`; `dataSchema` for
+  the schema rule), or any argument the tool cannot read as an object literal with plain keys (a name, which is never
+  followed because passing it to the call may change it; a call result; a spread; a computed key). So
+  `hot.updateSettings({ colHeaders: true })` gets no entry. A call with no argument gets none either.
 - `19.0.0/auto-row-size-use-headers` links the guide's section "The `AutoRowSize` plugin's settings no longer
   include `useHeaders`". It reports
   `getSetting('useHeaders')` on an `autoRowSize` plugin receiver (`argMatches: "^useHeaders$"`), and never the same read

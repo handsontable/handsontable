@@ -489,8 +489,9 @@ It reports the rest: sizes that 19.0 reads differently, the deprecated `sr-SP` l
 `srSP` dictionary, `language: 'sr-SP'`, and the `<script src>` and `language` attribute of a page or a template; the
 tool never rewrites it, because the registration and the selection of a language can sit in different files, a
 configuration, or a template, and a half-moved project shows English with no error), deprecated
-methods, a hook set to `null`, the frozen column drag and the unfreeze hooks, `updateSettings()` calls in a file with a
-`dataProvider` or a `dataSchema`, a `sanitize` helper call, the `non-commercial-and-evaluation` license key that 19.0 rejects (the tool never
+methods, a hook set to `null`, the frozen column drag and the unfreeze hooks, `updateSettings()` calls that pass `data`, `dataProvider`, `pagination`, `columnSorting`, `filters`, or `columns` in a file
+with a `dataProvider` (and the calls that pass `dataSchema` in a file with one), or that pass an argument the tool cannot
+read (a name, a call result, a spread), a `sanitize` helper call, the `non-commercial-and-evaluation` license key that 19.0 rejects (the tool never
 inserts or changes a license key), and the other changes that have a pattern in your code. The changes of the guide
 that no pattern shows are counted by `--list` and listed in the `--json` document (`notAutomated`), with the reason each one has no rule.
 

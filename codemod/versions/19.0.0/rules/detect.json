@@ -473,7 +473,11 @@
       "guide": "updatesettings-keeps-the-rows-of-a-server-backed-grid",
       "match": {
         "allOf": [
-          { "call": "updateSettings", "receiver": "grid" },
+          {
+            "call": "updateSettings",
+            "receiver": "grid",
+            "argHasKey": ["data", "dataProvider", "pagination", "columnSorting", "filters", "columns"]
+          },
           { "property": "dataProvider" }
         ]
       },
@@ -489,7 +493,7 @@
       "guide": "changing-dataschema-resets-the-grids-index-state",
       "match": {
         "allOf": [
-          { "call": "updateSettings", "receiver": "grid" },
+          { "call": "updateSettings", "receiver": "grid", "argHasKey": "dataSchema" },
           { "property": "dataSchema" }
         ]
       },

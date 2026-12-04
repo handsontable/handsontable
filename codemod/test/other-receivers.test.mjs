@@ -192,7 +192,7 @@ describe('the update-settings-data-provider rule needs an updateSettings call on
   it('reports a call on a confirmed grid, and on a receiver the file does not show', async() => {
     const lines = await run('const hot = new Handsontable(document.body, { dataProvider: { fetchRows() {} } });\n'
       + 'hot.updateSettings({ pagination: true });\nfunction f(grid) {\n'
-      + '  grid.updateSettings({ colHeaders: true });\n}\n');
+      + '  grid.updateSettings({ columnSorting: true });\n}\n');
 
     assert.deepEqual(lines, [4, 6]);
   });

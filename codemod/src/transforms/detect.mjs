@@ -55,7 +55,7 @@ const MODIFIERS = {
   import: [],
   property: ['withKey', 'siblingKey', 'withoutSiblingKey', 'valueMatches', 'viaReference', 'valueIs', 'in', 'flags'],
   annotatedObject: ['recordEntries', 'withKey', 'flags'],
-  call: ['argMatches', 'receiver', 'flags'],
+  call: ['argMatches', 'argHasKey', 'receiver', 'flags'],
   hook: [],
   namespaceMember: [],
   pluginRegistration: ['withoutPlugin'],
@@ -202,6 +202,10 @@ function validateMatch(spec, files, where) {
   if (spec.receiver !== undefined && !isPluginReceiverSpec(spec.receiver) && (typeof spec.receiver !== 'string'
     || !spec.receiver)) {
     problems.push(`${where}.receiver must be "instance", "grid", the text of the receiver, or { "plugin": key }`);
+  }
+
+  if (spec.argHasKey !== undefined && (key !== 'call' || !isNameList(spec.argHasKey))) {
+    problems.push(`${where}.argHasKey must be a key name or a list of them, and goes with call`);
   }
 
   if (isPluginReceiverSpec(spec.receiver) && !isNameList(spec.receiver.plugin)) {
@@ -1532,6 +1536,36 @@ function isPluginReceiverSpec(receiver) {
 }
 
 /**
+ * Whether the first argument of a call may set one of the keys: an object literal that names a key, or any argument that
+ * is not an object literal with plain keys (a name, a call result, a spread, a computed key). A name is not followed:
+ * passing it to the call is one of the uses that may change the object it holds.
+ *
+ * @param {object} callPath NodePath of the call.
+ * @param {string[]} keys The key names.
+ * @returns {boolean} `false` only when the argument is an object literal that certainly sets none of them, or when the
+ * call has no argument.
+ */
+function argumentMayHaveKey(callPath, keys) {
+  const [argument] = callPath.node.arguments;
+
+  if (argument === undefined) {
+    return false;
+  }
+
+  const target = unwrapNode(argument);
+
+  if (target.type !== 'ObjectExpression') {
+    return true;
+  }
+
+  return target.properties.some((item) => {
+    const plain = item.type === 'ObjectProperty' || item.type === 'ObjectMethod';
+
+    return !plain || propertyName(item) === null || keys.includes(propertyName(item));
+  });
+}
+
+/**
  * Find the matches of a `call` matcher: calls of a method or function by name.
  *
  * @param {Env} env Part state.
@@ -1578,6 +1612,10 @@ function matchCall(env, node) {
     }
 
     if (re.arg && !path.node.arguments.some(argument => stringsIn(argument).some(text => re.arg.test(text)))) {
+      return;
+    }
+
+    if (spec.argHasKey !== undefined && !argumentMayHaveKey(path, listOf(spec.argHasKey))) {
       return;
     }
 
@@ -2821,6 +2859,8 @@ export function reportMatches(ctx, rule, { severity = 'manual' } = {}) {
  *   `"grid"` (a confirmed instance or a receiver the file does not show, never one it shows to be another object),
  *   `{ plugin: key }` (`x.getPlugin('<key>')`, or a name or `this` member set from it), or the text of the receiver, such
  *   as `fireEvent`.
+ *   `argHasKey` keeps only a call whose first argument may set one of the keys: an object literal that names a key,
+ *   or any argument that is not an object literal with plain keys (a name is not followed).
  * - `hook`: a hook name, or a list, used as an option key in an option object (also one annotated `Events` or
  *   `Partial<Events>`), as a prop of a `<HotTable>` or of a component that sets other known options, in `addHook()` and
  *   `addHookOnce()`, or in `add()` and `once()` on `Handsontable.hooks` or a `const` alias of it. The name may be a

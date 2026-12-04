@@ -211,6 +211,10 @@ How versions are chosen:
 
 ### Fixed
 
+- `19.0.0/update-settings-data-provider` and `19.0.0/update-settings-data-schema` report an `updateSettings()` call only
+  when it passes a key that 19.0 reacts to (`data`, `dataProvider`, `pagination`, `columnSorting`, `filters`, `columns`,
+  and `dataSchema` for the second rule), or an argument the tool cannot read. `hot.updateSettings({ colHeaders: true })`
+  in a file with a `dataProvider` no longer gets an entry. A `detect` `call` matcher takes `argHasKey` for this.
 - The examples of `19.0.0/dropdown-strict-false`, `18.1.0/column-move-hooks`, `18.0.0/theme-token-wrapper-border-width`,
   and `18.0.0/theme-token-wrapper-border-color` carry the caveat that the guide gives next to the code: keep the dropdown
   column and leave `allowInvalid` at `true`, keep `beforeColumnMove` and `afterColumnMove` for an actual column move, and
