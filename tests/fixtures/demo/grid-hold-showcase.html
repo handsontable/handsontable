@@ -8,7 +8,7 @@
   <script>
     const htParams = new URLSearchParams(location.search);
     const HT_STORAGE_KEY = 'ht-hold-showcase';
-    const HT_STORED_SETTINGS = ['theme', 'scheme', 'rows', 'formulas', 'chain', 'headers', 'badge', 'worker'];
+    const HT_STORED_SETTINGS = ['theme', 'scheme', 'rows', 'formulas', 'chain', 'headers', 'badge', 'worker', 'dim'];
 
     window.htReadSettings = () => {
       try {
@@ -64,6 +64,7 @@
     window.htRows = htSetting('rows', { '1000': 1000, '12000': 12000, '100000': 100000, '1000000': 1000000 }, '100000');
     window.htFormulas = htSetting('formulas', { on: true, off: false }, 'off');
     window.htWorker = htSetting('worker', { on: true, off: false }, 'off');
+    window.htDim = htSetting('dim', { on: true, off: false }, 'off');
 
     /**
      * 1,000,000 rows are for the worker sort on plain data. A stored pair of that size and formulas falls
@@ -709,13 +710,14 @@
       <span class="group" data-setting="headers" style="display: none"><span class="label">Row headers</span></span>
       <span class="group" data-setting="badge"><span class="label">Trial badge</span></span>
       <span class="group" data-setting="worker"><span class="label">Sort in worker</span></span>
+      <span class="group" data-setting="dim"><span class="label">Dim rows on hold</span></span>
       <span class="group"><span class="label">On hold</span>
         <button data-testid="bar-hold" type="button">Hold</button>
         <button data-testid="bar-release" type="button">Release</button>
       </span>
     </nav>
     <p class="settings-help" data-testid="settings-help">
-      A new row count applies in place, on the grid's own hold. "Sort in worker" applies at once, with no hold.
+      A new row count applies in place, on the grid's own hold. "Sort in worker" and "Dim rows on hold" apply at once, with no hold. The dimming is CSS in this page, not a part of the grid.
       Formulas and trial badge build the grid again; the page shows its own indicator
       over the grid for that, not a hold. 1,000,000 rows build the grid again with "Formulas" set to "off", fixed
       column widths, no column size measurement, and no "Hide row" command.
@@ -794,7 +796,10 @@ Worker: not measured yet.</output></div>
       headers: 'on',
       badge: window.htBadge ? 'on' : 'off',
       worker: window.htWorker ? 'on' : 'off',
+      dim: window.htDim ? 'on' : 'off',
     };
+
+    document.body.classList.toggle('dims-rows-on-hold', wanted.dim === 'on');
     let ROWS = 0;
     let HAS_FORMULAS = false;
     let HAS_CHAIN = false;
@@ -1904,6 +1909,7 @@ Worker: not measured yet.</output></div>
       headers: [['on', 'on'], ['off', 'off']],
       badge: [['off', 'off'], ['on', 'on']],
       worker: [['off', 'off'], ['on', 'on']],
+      dim: [['off', 'off'], ['on', 'on']],
     };
     const SETTING_LABELS = {
       rows: value => `${Number(value).toLocaleString('en-US')} rows`,
@@ -1914,6 +1920,7 @@ Worker: not measured yet.</output></div>
       headers: value => `row headers ${value}`,
       badge: value => `the trial badge ${value}`,
       worker: value => `sort in worker ${value}`,
+      dim: value => `row dimming ${value}`,
     };
     const settingsNav = document.querySelector('.settings');
     const statusLine = byTestId('settings-status');
@@ -2183,6 +2190,14 @@ Worker: not measured yet.</output></div>
       const isSwitchOnly = Boolean(hot) && name === 'worker';
       const inPlace = Boolean(hot) && ['rows', 'theme', 'scheme'].includes(name) && wantsChain() === HAS_CHAIN &&
         (wanted.formulas === 'on') === HAS_FORMULAS && (Number(wanted.rows) === HUGE_ROWS) === (ROWS === HUGE_ROWS);
+
+      if (name === 'dim') {
+        document.body.classList.toggle('dims-rows-on-hold', wanted.dim === 'on');
+        setStatus(`Applied ${label} at once: ${wanted.dim === 'on' ? 'the rows fade while the grid is on hold' : 'the rows keep their look during a hold'}.`, false);
+        syncSwitches();
+
+        return;
+      }
 
       if (isSwitchOnly) {
         hot.getPlugin('columnSorting')._setWorkerSort(wanted.worker === 'on');
