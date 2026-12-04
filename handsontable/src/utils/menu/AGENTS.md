@@ -394,9 +394,19 @@ and ran 105px past the bottom. `#clampHorizontally()` and `#clampVertically()` n
   it would end under the bar on a classic-scrollbar platform (headless Chromium hides scrollbars, so no
   spec shows it). A clamp against `0` passes at rest and
   breaks on a scrolled window. In an RTL document `scrollX` is `0` at rest and goes negative as the
-  window scrolls toward the inline end. A custom `uiContainer` with its own containing block is the
-  exception (`Menu#captureScrollFollowBaseline` explains why a measured rect is used there): the position
-  is then not a page coordinate. The positioner was already off in that case, and the clamps inherit it.
+  window scrolls toward the inline end. The positioner computes and clamps in page coordinates, and writes
+  `style.left` and `style.top` relative to the container's containing block: `updatePosition()` first
+  writes `0px` to both, reads the container's box, adds the window's scroll, subtracts the container's
+  own margins, and keeps that point as the origin every write subtracts (`#readOrigin()`, `#writeLeft()`,
+  `#writeTop()`). With the default portal on the body the origin is `0, 0`. A custom `uiContainer` inside a
+  positioned, transformed or scrolled ancestor gets that ancestor's padding box as the origin, so the menu
+  still lands at the page coordinate. A scaled transform is not handled. `getDocumentOffsetByElement()`
+  does the same job across frames: it sums every frame's box and border between the grid's window and the
+  menu's, so a grid two frames deep or in a bordered frame opens its menu against its anchor
+  (`tests/e2e/menu-ui-container-placement.spec.ts`). The walk goes through `getFrameElement()`, which
+  tests the frame element by its node name, never with `instanceof`: an iframe one document created and
+  another holds keeps the first document's prototype (the legacy `contextMenu/__tests__/positioning.spec.js`
+  builds its inner frame that way), and a realm check stopped the walk at it.
 - **A menu larger than the viewport keeps the edge the window cannot scroll to.** That is the top edge,
   and the left edge in an LTR document or the right edge in an RTL one, so the menu overflows the way the
   page can still scroll. The edge comes from the DOCUMENT's computed `direction`, not from the menu's

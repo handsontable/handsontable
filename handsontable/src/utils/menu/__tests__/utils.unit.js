@@ -3,6 +3,7 @@ import {
   getAlignmentClasses,
   getAlignmentClassNames,
   getAlignmentComparatorByClass,
+  getDocumentOffsetByElement,
   getSelectionCheckState,
   MENU_ITEM_MIXED,
   prepareHorizontalAlignClass,
@@ -376,6 +377,80 @@ describe('utils/menu/utils', () => {
         expect(result).not.toMatch(/ {2}/);
         expect(result).toBe(result.trim());
       });
+    });
+  });
+
+  describe('getDocumentOffsetByElement', () => {
+    const frames = [];
+
+    /**
+     * Appends a same-origin iframe to a document and gives it a box and a border.
+     *
+     * @param {Document} doc The document the frame goes into.
+     * @param {{ left: number, top: number, border: number }} geometry The frame's box in its parent's
+     * viewport and its border width.
+     * @returns {HTMLIFrameElement}
+     */
+    function appendFrame(doc, { left, top, border }) {
+      const frame = doc.createElement('iframe');
+
+      doc.body.appendChild(frame);
+      frame.getBoundingClientRect = () => ({
+        left, top, right: left + 300, bottom: top + 200, width: 300, height: 200,
+      });
+      Object.defineProperty(frame, 'clientLeft', { value: border });
+      Object.defineProperty(frame, 'clientTop', { value: border });
+      frames.push(frame);
+
+      return frame;
+    }
+
+    afterEach(() => {
+      frames.splice(0).reverse().forEach(frame => frame.remove());
+    });
+
+    it('should return a zero offset for an element of the base document', () => {
+      const element = document.createElement('div');
+
+      document.body.appendChild(element);
+
+      expect(getDocumentOffsetByElement(element, document)).toEqual({ top: 0, left: 0 });
+
+      element.remove();
+    });
+
+    it('should add the border of the frame to its box', () => {
+      const frame = appendFrame(document, { left: 40, top: 30, border: 2 });
+      const menu = document.createElement('div');
+
+      document.body.appendChild(menu);
+
+      expect(getDocumentOffsetByElement(menu, frame.contentDocument)).toEqual({ top: 32, left: 42 });
+
+      menu.remove();
+    });
+
+    it('should sum the boxes and borders of every frame up to the element\'s window', () => {
+      const outer = appendFrame(document, { left: 40, top: 30, border: 2 });
+      const inner = appendFrame(outer.contentDocument, { left: 15, top: 25, border: 3 });
+      const menu = document.createElement('div');
+
+      document.body.appendChild(menu);
+
+      expect(getDocumentOffsetByElement(menu, inner.contentDocument))
+        .toEqual({ top: 30 + 2 + 25 + 3, left: 40 + 2 + 15 + 3 });
+
+      menu.remove();
+    });
+
+    it('should stop at the element\'s window when it sits between the grid and the top window', () => {
+      const outer = appendFrame(document, { left: 40, top: 30, border: 2 });
+      const inner = appendFrame(outer.contentDocument, { left: 15, top: 25, border: 3 });
+      const menu = outer.contentDocument.createElement('div');
+
+      outer.contentDocument.body.appendChild(menu);
+
+      expect(getDocumentOffsetByElement(menu, inner.contentDocument)).toEqual({ top: 28, left: 18 });
     });
   });
 });

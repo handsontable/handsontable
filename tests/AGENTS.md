@@ -791,6 +791,12 @@ Loop over `UI_HOSTS` with one `test.describe` per host (`e2e/ui-hosts.spec.ts`).
   node the menu builds through the iframe's document keeps the iframe's realm and the menu grid cannot
   find the cell a press lands on. `MenuPage.elementsFromAnotherRealm()` counts such nodes, and
   `e2e/menu-ui-container-pointer.spec.ts` pins it with real presses, in both directions.
+- `fixtures/demo/menu-ui-container-placement.html` (`?layout=`, page object
+  `MenuUiContainerPlacementPage`) puts the uiContainer away from the grid's frame: two frames up, past a
+  bordered frame, in a moved `position: relative` box, and in a translated box that scrolls.
+  `e2e/menu-ui-container-placement.spec.ts` asserts that the context menu opens at the pointer and the
+  column menu against its header button, in both directions, with both boxes read in top-page coordinates
+  in one evaluation.
 - `FilterPanelPage` throws when one condition's list is open and a step opens the other select: the open
   list can cover that select (it does in the `iframe` host). Close it in the spec first (Escape).
 

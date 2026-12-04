@@ -1,6 +1,6 @@
 import type { HotInstance } from '../../core/types';
 import { arrayEach } from '../../helpers/array';
-import { normalizeClassNames } from '../../helpers/dom/element';
+import { getFrameElement, getParentWindow, normalizeClassNames } from '../../helpers/dom/element';
 import type { CheckedState } from '../ui/controls/types';
 
 interface CellRangeLike {
@@ -272,8 +272,12 @@ export function checkSelectionConsistency(ranges: CellRangeLike[], comparator: (
 }
 
 /**
- * Returns document offset based on the passed element. If the document objects between element and the
- * base document are not the same the offset as top and left properties will be returned.
+ * Returns the offset that moves a viewport coordinate of the base document into the viewport of the
+ * element's document. The two documents differ when the grid lives in a frame and the element (a menu
+ * rendered in a `uiContainer`) lives in a window above it. The offset then sums, for every frame
+ * between the two windows, the frame element's box in its parent's viewport and its border, where the
+ * frame's content starts. The walk stops when the chain of frames ends (the top window, or a parent
+ * the script cannot read) before it reaches the element's window.
  *
  * @param {Element} elementToCheck The element to compare with Document object.
  * @param {Document} baseDocument The base Document object.
@@ -281,13 +285,21 @@ export function checkSelectionConsistency(ranges: CellRangeLike[], comparator: (
  */
 export function getDocumentOffsetByElement(elementToCheck: HTMLElement, baseDocument: Document) {
   const offset = { top: 0, left: 0 };
+  const targetDocument = elementToCheck.ownerDocument;
+  let frameWindow = baseDocument.defaultView;
 
-  if (baseDocument !== elementToCheck.ownerDocument) {
-    const { frameElement } = baseDocument.defaultView as Window;
-    const { top, left } = (frameElement as HTMLElement).getBoundingClientRect();
+  while (frameWindow && frameWindow.document !== targetDocument) {
+    const frameElement = getFrameElement(frameWindow);
 
-    offset.top = top;
-    offset.left = left;
+    if (!frameElement) {
+      break;
+    }
+
+    const { top, left } = frameElement.getBoundingClientRect();
+
+    offset.top += top + frameElement.clientTop;
+    offset.left += left + frameElement.clientLeft;
+    frameWindow = getParentWindow(frameWindow);
   }
 
   return offset;

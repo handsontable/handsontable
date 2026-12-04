@@ -33,6 +33,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The multi-select search field has an `id` per grid](#the-multi-select-editors-search-field-has-an-id-per-grid) | CSS, code, or tests that select the `multiselect` editor's search field by its `id` | Select the field by its `.ht-multi-select-editor-search-input` class, in a selector more specific than the Handsontable stylesheet's |
 | [<kbd>**←**</kbd> <kbd>**→**</kbd> move across `handsontable` list columns](#left-and-right-arrow-keys-move-across-the-columns-of-the-handsontable-editor-list) | `handsontable` editors with a multi-column list | Press <kbd>**↑**</kbd> to clear the highlight, or set `ariaTags: false` in `handsontable` |
 | [A grid in an iframe listens to the parent page again](#a-grid-loaded-inside-an-iframe-listens-to-its-parent-page-again) | Pages that load Handsontable inside an iframe | Nothing, unless your code expects the grid to keep the keyboard after a press outside the iframe |
+| [Menus in a `uiContainer` open at their anchor](#menus-in-a-uicontainer-open-at-their-anchor) | Grids in an iframe whose menus render in another document, and `uiContainer` elements inside a positioned or transformed element | Remove any offset your code or CSS adds to move the menus back to their anchor |
 
 ### 1. The list editors edit in a single-line input
 
@@ -192,6 +193,19 @@ menus, and the grid stops listening to the keyboard.
 keyboard after a press outside the iframe.
 
 **Do:** To give the keyboard back to the grid, call [`listen()`](@/api/core.md#listen) after the press.
+
+### 5. Menus in a `uiContainer` open at their anchor
+
+A context menu or column menu that renders in a [`uiContainer`](@/api/options.md#contextmenu) used to open away
+from the cell or header button that opened it in three cases: the grid sat two or more iframes below the
+`uiContainer`, the grid's iframe had a border, or the `uiContainer` sat inside a positioned, transformed, or
+scrolled element. In 20.0 the menu opens next to its anchor in all three cases. Menus in the default container
+don't move.
+
+**Affects:** Code or CSS that moves these menus by hand to make up for the offset, and tests that assert the old
+position.
+
+**Do:** Remove the offset your code or CSS adds.
 
 ## TypeScript-only changes
 
