@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the pointer target of the license badge popover's close button, which was smaller than 24 by 24 px.",
+  "type": "fixed",
+  "issueOrPR": 14562,
+  "breaking": false,
+  "framework": "none"
+}

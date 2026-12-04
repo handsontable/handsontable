@@ -2,6 +2,8 @@ import { fastInnerHTML } from '../../helpers/dom/element';
 import { stripTags } from '../../helpers/string';
 import { resolveButtonType } from '../../helpers/uiButton';
 import type { SanitizerFn } from '../../utils/sanitizer';
+import { createButton } from '../../utils/ui/controls/button';
+import type { UiContext } from '../../utils/ui/types';
 import type { IconSlotSync } from '../../themes/engine/icons';
 import { NOTIFICATION_CLASS_NAME, NOTIFICATION_POSITIONS } from './constants';
 import type { NotificationNormalizedOptions, NotificationAction } from './notification';
@@ -91,20 +93,30 @@ export class NotificationUI {
   readonly #syncIcon: IconSlotSync;
 
   /**
+   * What the shared button control needs from the owner, for the action buttons.
+   *
+   * @type {object}
+   */
+  readonly #uiContext: UiContext;
+
+  /**
    * @param {object} params Constructor parameters.
    * @param {HTMLElement} params.overlayElement Handsontable root overlays layer element.
    * @param {boolean|function(string, string): string} params.sanitizer Sanitizer for HTML strings.
    * @param {HTMLElement} params.warnScope Element the missing-sanitizer warning is deduplicated against.
    * @param {boolean} params.isRtl Whether the grid uses RTL layout.
    * @param {Function} params.syncIcon Keeps one icon slot of a container in step with the theme.
+   * @param {object} params.uiContext What the shared button control needs from the owner.
    */
-  constructor({ overlayElement, sanitizer, warnScope, isRtl, syncIcon }: {
+  constructor({ overlayElement, sanitizer, warnScope, isRtl, syncIcon, uiContext }: {
     overlayElement: HTMLElement;
     sanitizer: boolean | SanitizerFn;
     warnScope: HTMLElement;
     isRtl: boolean;
     syncIcon: IconSlotSync;
+    uiContext: UiContext;
   }) {
+    this.#uiContext = uiContext;
     this.#overlayElement = overlayElement;
     this.#sanitizer = sanitizer;
     this.#warnScope = warnScope;
@@ -321,11 +333,15 @@ export class NotificationUI {
       actionsRow.className = `${NOTIFICATION_CLASS_NAME}__actions`;
 
       options.actions.forEach((action: NotificationAction, index: number) => {
-        const btn = doc.createElement('button');
+        // No `onActivate()`: the toast's own click listener runs the action, found by this index, so
+        // the button adds no listener of its own and the toast's removal leaves nothing behind.
+        const { element: btn } = createButton({
+          ...this.#uiContext,
+          rootDocument: doc,
+          label: stripTags(action.label),
+          variant: resolveButtonType(action.type),
+        });
 
-        btn.type = 'button';
-        btn.className = `ht-button ht-button--${resolveButtonType(action.type)}`;
-        btn.textContent = stripTags(action.label);
         btn.dataset.htNotificationAction = String(index);
         actionsRow.appendChild(btn);
       });

@@ -2347,8 +2347,8 @@ comparator, the reports and the baseline holds; this section says what differs. 
 - **It reads production, and writes nothing to it.** `WEBSITE_A11Y_BASE_URL` names another deploy (a plain https
   origin, or `http://localhost` for a local preview; `websiteBaseUrl()` refuses the rest). `guardSite()` in
   `a11y/website/website-site.ts` routes every request the context starts and closes every WebSocket it opens: every
-  other origin is aborted (consent, analytics, error reporting, the chat), the site's own reads go through, and every
-  write is aborted except the one a state makes,
+  other origin is aborted (consent, analytics, error reporting, the chat), the site's own reads go through (all but
+  the support call's calendar, below), and every write is aborted except the one a state makes,
   which the runner answers on the page: the lead form's HubSpot submit (`form-sent`) and the support call's booking
   (`booker-booked`). No form is sent and no call is booked. The scan asserts that exactly that write was answered
   (the guard's positive control) and records every aborted write (`refusedWrites`) and blocked host. A state that
@@ -2356,6 +2356,27 @@ comparator, the reports and the baseline holds; this section says what differs. 
   reading its fields (`fillForm()`: production's fields come from the live HubSpot schema and change). A route sees
   only a request's first hop, so a read the site redirects to another origin reaches it; a write never gets that
   far, and the configs block service workers, whose requests no route sees.
+- **The support call's open times are the runner's, never the host's.** The booking widget reads its open times
+  from the site's Worker (`GET /api/meetings/<key>`, a month per request), which passes on the host's HubSpot
+  calendar. That calendar is a person's diary, not the site: it holds no open time while the host is away, and the
+  widget then draws one sentence where the picker was. A state that picks a time would pass or fail with the diary,
+  and the page at rest would be measured as a picker one week and as that sentence the next. So `guardSite()`
+  answers every read of the calendar on the page with three days of open times from the day after the run
+  (`supportCallCalendar()` in `a11y/website/calendar.mjs`, the calendar the website's own browser tests answer
+  with), for every page and every check, the page at rest included. The answer is recorded apart from the writes
+  (`calendar` on the guard, `answeredReads` in a scan), since a state's write is proven by counting `answered`. The
+  scan assumes three things of the widget: it reads its times from that address, it draws them in a group named
+  "Time", and the first one opens the details form. `pickTime()` checks the first two within seconds and fails with
+  the reason; a wait for a time the page never draws would otherwise end as a bare test timeout, twice per test. It
+  counts the reads of the page's latest load only (`openWebsitePage()` marks where they start): the guard lives as
+  long as its context and its list only grows, so an earlier load's read would otherwise vouch for this one. A
+  change to any of the three on the website is a change to `calendar.mjs` and `pickTime()` here. The sentence of an
+  empty calendar and the widget's load error are states no page of the list holds, so the scan says nothing about
+  them. `a11y/website/website-guard.spec.ts`, in the scan's config and job, proves the answer, the booking kept
+  apart from it, and that check, on pages with no site behind them: a page route serves each document, and it runs
+  before the context's guard, so nothing there reaches a network. The root `test:tooling` job installs no package and
+  cannot load the guard, which imports Playwright, so a behavior test of the guard is a spec, never a `node --test`
+  file.
 - **A page is measured hydrated and still.** The site's islands hydrate when visible, so an observer that reports
   every island as visible is installed before the first script (`wakeVisibleIslands()`). `settleWebsite()` waits
   until no island is server markup, no request has been in flight for half a second (one request watch per page,

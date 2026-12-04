@@ -4,17 +4,21 @@ import type { ParentMenuInsets, PlacementDirection, PlacementOffsets } from '../
 
 /**
  * Runs the menu library's `Positioner` and `computeMenuPosition()` on the same inputs and expects
- * the same `top` and `left`, over a grid of inputs that reaches every branch of both: the three
- * constructor modes, both container and document directions, a point given as a literal and as an
- * event, offsets, a parent menu's insets, a scrolled window, a horizontal scrollbar, and menus that
- * fit, fit on one side only, and are larger than the viewport.
+ * the same `top` and `left`, over a grid of inputs that reaches every branch: the three constructor
+ * modes, both container and document directions, a point given as a literal and as an event,
+ * offsets, a parent menu's insets, a scrolled window, a horizontal scrollbar, and menus that fit,
+ * fit on one side only, and are larger than the viewport.
  *
- * The fixture replay (`menuReplay.unit.ts`) proves the engine against what real pages recorded, but
- * the recordings never hold a menu wider than its viewport, a parent menu with inline borders, or a
- * `right` offset. This test covers those. jsdom lays nothing out, so every size is declared.
+ * The `Positioner` is an adapter over the engine: it reads the DOM, calls `computeMenuPosition()`,
+ * and writes the result. This test is what pins that reading: the mode its two flags name, the
+ * cursor of a literal and of an event, the four offsets, the insets it parses from the parent menu,
+ * the container's sizes and direction, the document's direction, the window's scroll and sizes. A
+ * value it reads from the wrong place, or does not pass on, gives a different pixel here.
  *
- * It imports the menu library on purpose: the `Positioner` is the reference. When the menu moves
- * onto the engine and the `Positioner` goes, this test goes with it.
+ * Before the `Positioner` was moved onto the engine it held its own arithmetic, and this same test
+ * compared the two implementations: that is how the port was proven. The arithmetic itself is now
+ * pinned by `menuReplay.unit.ts`, `compute.unit.ts`, and the menu library's `positioner.unit.ts`.
+ * jsdom lays nothing out, so every size is declared.
  */
 
 const VIEWPORT_WIDTH = 320;
