@@ -526,6 +526,7 @@ class TableView {
       this.#measureContentColumnHeader();
       this._wt.draw(!isFullRender);
       this.#redrawOnceWhenEffectiveFixedMoved(isFullRender);
+      this.#syncAriaRowcount();
       this.#updateScrollbarClassNames();
 
       this.hot.runHooks('afterRender', isFullRender);
@@ -4027,6 +4028,26 @@ class TableView {
 
     if (this.#getAriaColcount() !== colCount) {
       setAttribute(this.hot.rootElement, [A11Y_COLCOUNT(colCount)]);
+    }
+  }
+
+  /**
+   * Sets the `aria-rowcount` attribute to the number of rows the grid's tree can hold: the column header
+   * rows plus the renderable data rows, the index space the rows' `aria-rowindex` counts in (the last
+   * row's index equals the count). A hidden, trimmed, filtered-out, or collapsed row and a row of another
+   * page are not renderable, so they are not counted. It runs after every draw of `render()`, the path
+   * every change of the row set and of the header rows takes, and writes the attribute only when the
+   * value changed. Until the first render the root holds `-1` (unknown), which `createElements()` writes.
+   */
+  #syncAriaRowcount() {
+    if (!this.hot.getSettings().ariaTags) {
+      return;
+    }
+
+    const rowCount = this.#columnHeadersCount + this.countRenderableRows();
+
+    if (this.hot.rootElement.getAttribute('aria-rowcount') !== `${rowCount}`) {
+      setAttribute(this.hot.rootElement, [A11Y_ROWCOUNT(rowCount)]);
     }
   }
 

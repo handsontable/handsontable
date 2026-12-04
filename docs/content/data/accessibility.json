@@ -192,12 +192,6 @@
       "text": "Screen readers sometimes omit ARIA attributes that change dynamically.",
       "criteria": [],
       "reportRef": null
-    },
-    {
-      "id": "aria-rowcount",
-      "text": "The `aria-rowcount` attribute is set to `-1` on purpose, because most screen readers ignore or misread it; this keeps VoiceOver accurate. Handsontable revisits this when screen readers handle the attribute consistently.",
-      "criteria": [],
-      "reportRef": null
     }
   ],
   "notes": {
