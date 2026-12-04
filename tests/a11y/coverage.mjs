@@ -93,7 +93,7 @@ export const EDITOR_COVERAGE = {
   intlDateEditor: { pages: ['intl-date-editor'] },
   intlDatetimeEditor: { pages: ['datetime-editor'] },
   intlTimeEditor: { pages: ['intl-time-editor'] },
-  multiSelectEditor: { pages: ['multiselect-editor'] },
+  multiSelectEditor: { pages: ['multiselect-editor', 'multiselect-editor-no-results'] },
   numericEditor: { none: 'draws the text editor\'s textarea, which the text-editor page scans' },
   passwordEditor: { pages: ['password-editor'] },
   selectEditor: { pages: ['select-editor'] },

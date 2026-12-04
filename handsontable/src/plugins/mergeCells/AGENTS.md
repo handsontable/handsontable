@@ -1351,6 +1351,18 @@ the recreation, and drops the fill cache, when any of them no longer sits at its
 filled values still land; only the merge copies are skipped. Pinned by
 `__tests__/autofillAfterHeldValidator.unit.js`.
 
+## A paste's unmerge must run before CopyPaste's selection correction
+
+The merges a paste cut are dropped by `#onAfterPasteChange` (`#unmergeAfterPaste`), a second `afterChange`
+listener registered with order index -1. `#onAfterChange` keeps the Autofill branch at the default order. On a
+validated paste CopyPaste (priority 80, ahead of this plugin) re-selects the pasted range from its own
+`afterChange` listener at the default order, and a re-select made while the cut merge still exists grows the
+selection over the whole merge. The negative order index moves only the unmerge: CopyPaste's correction and
+every application listener at the default order run after it, as they did before, so an application listener
+still reads the corrected selection. Do not fold the unmerge back into `#onAfterChange`, and do not move the
+whole listener earlier, which would move the Autofill branch too. See "Paste settling is also two-phase" in
+`../copyPaste/AGENTS.md`; pinned by the sideways cases of `tests/e2e/paste-selection-validated-column.spec.ts`.
+
 ## Viewport getter methods
 
 `mergeCells` changes what the viewport getters report (DEV-932). That is documented behavior, not a defect.

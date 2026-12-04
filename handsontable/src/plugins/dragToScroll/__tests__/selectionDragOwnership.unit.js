@@ -3,6 +3,7 @@ import { registerPlugin } from '../../registry';
 import { DragToScroll } from '../dragToScroll';
 import { MoveCells } from '../../moveCells';
 import { SelectionHandles } from '../../selectionHandles';
+import { Autofill } from '../../autofill';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
 describe('DragToScroll selection-drag ownership', () => {
@@ -13,6 +14,7 @@ describe('DragToScroll selection-drag ownership', () => {
     registerPlugin(DragToScroll);
     registerPlugin(MoveCells);
     registerPlugin(SelectionHandles);
+    registerPlugin(Autofill);
   });
 
   beforeEach(() => {
@@ -76,6 +78,33 @@ describe('DragToScroll selection-drag ownership', () => {
     hot.loadData([['y']]);
 
     expect(hot.getPlugin('moveCells').isDragActive()).toBe(false);
+    expect(hot.getPlugin('dragToScroll').isListening()).toBe(false);
+  });
+
+  it('starts auto-scroll for a fill handle drag the Autofill plugin accepted', () => {
+    build();
+    hot.selectCell(1, 1);
+    hot.runHooks('afterOnCellCornerMouseDown', mouseDown());
+
+    expect(hot.getPlugin('dragToScroll').isListening()).toBe(true);
+  });
+
+  it('does not start auto-scroll for a middle press on the fill handle', () => {
+    build();
+    hot.selectCell(1, 1);
+    hot.runHooks('afterOnCellCornerMouseDown', new MouseEvent('mousedown', {
+      button: 1, clientX: 10, clientY: 10, bubbles: true,
+    }));
+
+    expect(hot._getDragController().isPressed()).toBe(false);
+    expect(hot.getPlugin('dragToScroll').isListening()).toBe(false);
+  });
+
+  it('does not start auto-scroll for a fill handle press while the Autofill plugin is off', () => {
+    build({ fillHandle: false });
+    hot.selectCell(1, 1);
+    hot.runHooks('afterOnCellCornerMouseDown', mouseDown());
+
     expect(hot.getPlugin('dragToScroll').isListening()).toBe(false);
   });
 

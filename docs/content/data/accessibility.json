@@ -22,7 +22,7 @@
     "audit": {
       "auditor": "Kinaole",
       "period": "December 2025 to January 2026",
-      "coverage": "the Level A and AA criteria the report's tables mark as evaluated, except the six criteria new in WCAG 2.2 (2.4.11, 2.5.7, 2.5.8, 3.2.6, 3.3.7, and 3.3.8) and the four Level A criteria 2.5.1 to 2.5.4 (Pointer Gestures, Pointer Cancellation, Label in Name, and Motion Actuation), which were judged internally; of the six new criteria, two (2.4.11 and 2.5.8) are not evaluated yet"
+      "coverage": "the Level A and AA criteria the report's tables mark as evaluated, except the six criteria new in WCAG 2.2 (2.4.11, 2.5.7, 2.5.8, 3.2.6, 3.3.7, and 3.3.8), the four Level A criteria 2.5.1 to 2.5.4 (Pointer Gestures, Pointer Cancellation, Label in Name, and Motion Actuation), which were judged internally; 2.2.1 (Timing Adjustable), which the audit rated Not Applicable, was judged again internally; of the six new criteria, two (2.4.11 and 2.5.8) are not evaluated yet"
     },
     "next": {
       "version": "1.2",
@@ -43,7 +43,7 @@
       "platform": "macOS",
       "browsers": ["WebKit (Playwright)", "Chromium"],
       "howTested": ["automated-nightly"],
-      "scenarios": 57,
+      "scenarios": 62,
       "unsupported": []
     },
     {
@@ -64,7 +64,7 @@
       "platform": "Windows Server 2025",
       "browsers": ["Chromium", "Firefox (Playwright)"],
       "howTested": ["automated-nightly"],
-      "scenarios": 57,
+      "scenarios": 62,
       "unsupported": ["read in"]
     },
     {
@@ -129,7 +129,13 @@
     },
     {
       "id": "theme-contrast",
-      "text": "In the Horizon and Classic themes, some text colors are below a 4.5:1 contrast ratio. In every theme, some icons, checkbox edges, and focus rings are below 3:1.",
+      "text": "In the Horizon theme, some text colors are below a 4.5:1 contrast ratio, and some focus rings are below 3:1. In the Main and Horizon themes, some icons and checkbox edges are below 3:1.",
+      "criteria": ["1.4.3", "1.4.11"],
+      "reportRef": null
+    },
+    {
+      "id": "classic-theme",
+      "text": "The Classic theme is a legacy theme that keeps the look of the old styles, and it is not fully accessible: some text colors are below a 4.5:1 contrast ratio, and some icons, checkbox edges, and focus rings are below 3:1. Accessibility fixes go to the Main and Horizon themes, which are the maintained themes.",
       "criteria": ["1.4.3", "1.4.11"],
       "reportRef": null
     },

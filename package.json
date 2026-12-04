@@ -131,7 +131,9 @@
       "vue": "^3.5.42",
       "webpack-dev-middleware@7": "^7.4.6",
       "webpack-dev-server": "^5.2.6",
-      "@angular/cli>zod": "^4.6.6"
+      "@angular/cli>zod": "^4.6.6",
+      "reg-cli>cross-spawn": "^7.1.2",
+      "sockjs>websocket-driver": "^0.8.1"
     },
     "auditConfig": {
       "ignoreCves": [

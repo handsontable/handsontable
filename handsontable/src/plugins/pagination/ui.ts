@@ -66,11 +66,31 @@ const TEMPLATE: TemplateSpec = {
         ref: 'pageNavSection',
         className: 'ht-page-navigation-section',
         children: [
-          { tag: 'button', ref: 'first', className: 'ht-page-navigation-section__button ht-page-first' },
-          { tag: 'button', ref: 'prev', className: 'ht-page-navigation-section__button ht-page-prev' },
+          {
+            tag: 'button',
+            ref: 'first',
+            className: 'ht-page-navigation-section__button ht-page-first',
+            attrs: { type: 'button' },
+          },
+          {
+            tag: 'button',
+            ref: 'prev',
+            className: 'ht-page-navigation-section__button ht-page-prev',
+            attrs: { type: 'button' },
+          },
           { tag: 'span', ref: 'pageNavLabel', className: 'ht-page-navigation-section__label' },
-          { tag: 'button', ref: 'next', className: 'ht-page-navigation-section__button ht-page-next' },
-          { tag: 'button', ref: 'last', className: 'ht-page-navigation-section__button ht-page-last' },
+          {
+            tag: 'button',
+            ref: 'next',
+            className: 'ht-page-navigation-section__button ht-page-next',
+            attrs: { type: 'button' },
+          },
+          {
+            tag: 'button',
+            ref: 'last',
+            className: 'ht-page-navigation-section__button ht-page-last',
+            attrs: { type: 'button' },
+          },
         ],
       },
     ],
@@ -368,6 +388,8 @@ export class PaginationUI {
    * @param {boolean} state.autoPageSize Indicates if the page size is set to 'auto'.
    * @param {number} [state.counterStartRow] Optional 1-based start row for the counter (e.g. dataProvider mode).
    * @param {number} [state.counterEndRow] Optional 1-based end row for the counter (e.g. dataProvider mode).
+   * @param {boolean} [state.announcePage] Whether to announce the page to screen readers. The plugin sets it
+   * only when the page or the page count changed, so a recompute that changes neither stays silent.
    * @returns {PaginationUI} The instance of the PaginationUI for method chaining.
    */
   updateState({
@@ -381,6 +403,7 @@ export class PaginationUI {
     autoPageSize,
     counterStartRow,
     counterEndRow,
+    announcePage,
   }: Record<string, unknown>): PaginationUI {
     const {
       first,
@@ -420,7 +443,9 @@ export class PaginationUI {
       ...([A11Y_LABEL(this.#phraseTranslator(C.PAGINATION_PAGE_SIZE_SECTION))]),
     ]);
 
-    this.#a11yAnnouncer(navLabelText);
+    if (announcePage === true) {
+      this.#a11yAnnouncer(navLabelText);
+    }
 
     (pageSizeList as unknown[]).forEach((pageSizeItem: unknown) => {
       const label = pageSizeItem === 'auto' ?

@@ -175,6 +175,10 @@ jobs:
               # `src/settingsSchema/__tests__/docsExamples.unit.js` runs every JavaScript example of
               # the guides through `validateSettings()`, so an example change routes Unit too.
               - './docs/content/guides/**/javascript/example*.js'
+              # The placement replays (`src/utils/ui/popup/placement/__tests__/*Replay.unit.ts`) read
+              # the recorded placements as data, so a pull request that only records them again
+              # must still run the replay.
+              - './tests/placement-fixtures/**'
             test-handsontable-types:
               - *hot-shared
               - *hot-definition-files

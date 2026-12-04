@@ -5,6 +5,7 @@ import {
   hasPointerTraveled,
   hasTouchList,
   isLeftClick,
+  isPastPointerDragTolerance,
   isRightClick,
   isTouchEvent,
 } from 'handsontable/helpers/dom/event';
@@ -194,6 +195,18 @@ describe('DomEvent helper', () => {
     it('should return true for a move past the tolerance on the vertical axis only', () => {
       expect(hasPointerTraveled(origin, { clientX: 100, clientY: 204 })).toBe(true);
       expect(hasPointerTraveled(origin, { clientX: 100, clientY: 196 })).toBe(true);
+    });
+  });
+
+  describe('isPastPointerDragTolerance', () => {
+    it('should return false for a distance up to the tolerance on both axes', () => {
+      expect(isPastPointerDragTolerance(0, 0)).toBe(false);
+      expect(isPastPointerDragTolerance(3, -3)).toBe(false);
+    });
+
+    it('should return true for a distance past the tolerance on either axis', () => {
+      expect(isPastPointerDragTolerance(4, 0)).toBe(true);
+      expect(isPastPointerDragTolerance(0, -4)).toBe(true);
     });
   });
 });

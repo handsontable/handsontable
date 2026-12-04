@@ -45,5 +45,11 @@ do
         node rewriteVersionedPaths.mjs "./docs/docs/$version" "$version"
     fi
 
+    # Older versions are served noindex (worker withIndexingHeaders()). Drop
+    # their canonical, which mostly points at the current docs: noindex plus
+    # a canonical to another page are conflicting signals. Covers the HTML
+    # of both layouts and the VuePress client, which re-inserts it.
+    node stripCanonicalLinks.mjs "./docs/docs/$version"
+
     docker rm "$img_id" >/dev/null
 done

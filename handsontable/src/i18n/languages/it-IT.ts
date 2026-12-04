@@ -148,6 +148,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Selezionato',
   [C.CHECKBOX_UNCHECKED]: 'Deselezionato',
 
+  [C.DIALOG_LABEL]: 'Finestra di dialogo',
+  [C.DIALOG_ALERT_TITLE]: 'Avviso',
+  [C.DIALOG_CONFIRM_TITLE]: 'Conferma',
   [C.LOADING_TITLE]: 'Caricamento...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Chiudi',
 
@@ -249,9 +252,17 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Errore in [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'Ora [count] altra cella contiene un errore.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'Ora [count] altre celle contengono errori.',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Intervallo iniziato. Fai clic dove termina l\'intervallo.',
   [C.EDITOR_INPUT_LABEL]: '[column], riga [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Commento per [column], riga [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: '[count] scelta disponibile: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: '[count] scelte disponibili. Prima: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Valore non valido. Correggilo o premi Esc per annullare.',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Seleziona opzioni',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Cerca opzioni',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Cerca...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nessun risultato trovato',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Commento per [column], [row]',
 };
 

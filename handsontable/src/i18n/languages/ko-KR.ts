@@ -148,6 +148,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: '선택됨',
   [C.CHECKBOX_UNCHECKED]: '선택 안 됨',
 
+  [C.DIALOG_LABEL]: '대화 상자',
+  [C.DIALOG_ALERT_TITLE]: '알림',
+  [C.DIALOG_CONFIRM_TITLE]: '확인 요청',
   [C.LOADING_TITLE]: '로딩 중...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: '닫기',
 
@@ -238,9 +241,17 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: '[cell]의 오류: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: '다른 셀 [count]개에 이제 오류가 있습니다.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: '다른 셀 [count]개에 이제 오류가 있습니다.',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: '범위를 시작했습니다. 범위가 끝나는 곳을 클릭하세요.',
   [C.EDITOR_INPUT_LABEL]: '[column], [row]행',
   [C.COMMENTS_EDITOR_LABEL]: '[column], [row]행 댓글',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: '선택 항목 [count]개 사용 가능: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: '선택 항목 [count]개 사용 가능. 첫 번째: [first]',
+  [C.EDITOR_VALUE_REJECTED]: '잘못된 값입니다. 수정하거나, 취소하려면 Esc 키를 누르세요.',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: '옵션 선택',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '옵션 찾기',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '찾기...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: '결과를 찾을 수 없습니다',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column], [row] 댓글',
 };
 

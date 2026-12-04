@@ -22,6 +22,7 @@ Route to the lowest correct scope. `AGENTS.md` answers "what must I never get wr
 | One specific plugin (`handsontable/src/plugins/<name>/`) | that plugin's own `AGENTS.md` — every plugin has one; `handsontable/src/plugins/base/AGENTS.md` for the plugin contract and the `PLUGIN_PRIORITY` table |
 | Feature manifest: `feature.json`/`features.json`, `PLUGIN_DEPS`, license tokens, `dist/manifest.json` | `handsontable/src/featureManifest/AGENTS.md` |
 | Shared menu library (`handsontable/src/utils/menu/`: `Menu`, `registerMenuEntries()`, predefined items) | `handsontable/src/utils/menu/AGENTS.md` |
+| Shared UI layer (`handsontable/src/utils/ui/`: controls, select, list, listbox, popup – the semantic DOM the surfaces around the grid are built from) | `handsontable/src/utils/ui/AGENTS.md` |
 | Rendering engine (`handsontable/src/3rdparty/walkontable/`) | `handsontable/src/3rdparty/walkontable/AGENTS.md`; `handsontable/src/3rdparty/walkontable/.ai/` |
 | Documentation site (`docs/`) | `docs/AGENTS.md` |
 | React wrapper | `wrappers/react-wrapper/AGENTS.md` |
@@ -29,6 +30,7 @@ Route to the lowest correct scope. `AGENTS.md` answers "what must I never get wr
 | Vue 3 wrapper | `wrappers/vue3/AGENTS.md` |
 | Visual regression tests | `visual-tests/AGENTS.md` |
 | Anything a user can see or operate: DOM, ARIA, keyboard, focus, announcements, theme colors and sizes | the `handsontable-a11y` skill; `tests/AGENTS.md` → "A11y: the axe scan and its baseline" |
+| The accessibility learning routine (the packet after a weekly audit, a strike against a rule, the path guard) | the `handsontable-a11y-learn` skill; `tests/AGENTS.md` → "A11y: the learning routine" |
 | Playwright functional E2E tier (`tests/`) | `tests/AGENTS.md` |
 | Migration codemod (`codemod/`: per-version manifests, transforms, the `handsontable-codemod` CLI) | `codemod/AGENTS.md`; the `codemod-release` skill for a release; `.ai/BREAKING-CHANGES.md` → Codemod rule for when a change needs a rule |
 | CI workflows and actions, release cuts, lockfiles, Dependabot remediation | `.ai/CI.md` |

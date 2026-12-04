@@ -124,7 +124,8 @@ export class SheetsBarPage {
   }
 
   /**
-   * The open all-sheets menu.
+   * The open all-sheets menu. A tab's own menu is built with the same class, so this also finds that
+   * menu while it is open.
    */
   get allSheetsMenu(): Locator {
     return this.page.locator('.htSheetsBarMenu:visible');
@@ -875,6 +876,14 @@ export class SheetsBarPage {
     return this.page.evaluate(() => Array.from(
       document.querySelectorAll('.ht-sheets-bar__tab .ht-sheets-bar__tab-label'),
     ).map(label => label.textContent ?? ''));
+  }
+
+  /**
+   * The sheet names in the workbook's order, read from the plugin rather than the strip.
+   */
+  async sheetOrder(): Promise<string[]> {
+    return this.page.evaluate(() => (window as never as { hot: any }).hot.getPlugin('sheetsBar').getSheets()
+      .map((sheet: { name: string }) => sheet.name));
   }
 
   /**

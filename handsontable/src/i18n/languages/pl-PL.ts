@@ -151,6 +151,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Zaznaczony',
   [C.CHECKBOX_UNCHECKED]: 'Odznaczony',
 
+  [C.DIALOG_LABEL]: 'Okno dialogowe',
+  [C.DIALOG_ALERT_TITLE]: 'Komunikat',
+  [C.DIALOG_CONFIRM_TITLE]: 'Potwierdzenie',
   [C.LOADING_TITLE]: 'Ładowanie...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Zamknij',
 
@@ -248,9 +251,17 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Błąd w [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'Jeszcze [count] komórka zawiera teraz błąd.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'Liczba innych komórek z błędem: [count].',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Rozpoczęto zakres. Kliknij miejsce, w którym zakres się kończy.',
   [C.EDITOR_INPUT_LABEL]: '[column], wiersz [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Komentarz do [column], wiersz [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: 'Dostępna opcja: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: 'Liczba dostępnych opcji: [count]. Pierwsza: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Nieprawidłowa wartość. Popraw ją lub naciśnij Escape, aby anulować.',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Wybierz opcje',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Szukaj opcji',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Szukaj...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nie znaleziono wyników',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentarz do [column], [row]',
 };
 

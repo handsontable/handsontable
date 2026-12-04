@@ -44,9 +44,21 @@
 export const A11Y_MODES = ['warn', 'block'];
 export const A11Y_MODE = 'warn';
 export const A11Y_THEMES = ['main', 'horizon', 'classic'];
+/**
+ * The themes whose accessibility findings are accepted, each with why. The classic theme is a legacy theme that
+ * keeps the look of the old styles and is documented as not fully accessible, so its findings stay listed (the
+ * baseline, the reports, the findings ledger) and count as a warning at most: on a change run, on an audit, in the
+ * baseline guard and in block mode. A defect the classic theme does not cause shows on `main` and `horizon` too, and
+ * counts there (`tests/AGENTS.md`, "A11y: the verdict of a check run").
+ */
+export const ACCEPTED_THEMES = Object.freeze({
+  classic: 'the classic theme is accepted as legacy: it keeps the look of the old styles and is documented as not fully accessible',
+});
 export const BASELINE_FILE = 'a11y/axe-baseline.json';
 // The sets that need a change to the code or the baseline, and so fail a run in block mode.
 export const ACTION_SETS = ['newViolations', 'grown', 'improved', 'stale'];
+// The sets of findings the scan found more of than the baseline records.
+const GROWTH_SETS = ['newViolations', 'grown'];
 
 const TRACKER_ID = /^[A-Z][A-Z0-9]*-\d+$/;
 const ISSUE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -477,6 +489,49 @@ function validateEntries(entries, { pages, themes, pagesFile, issueIds, used, pr
 }
 
 /**
+ * Whether a theme's accessibility findings are accepted (`ACCEPTED_THEMES`).
+ *
+ * @param {string|null|undefined} theme The theme.
+ * @returns {boolean} `true` for an accepted theme.
+ */
+export function acceptedTheme(theme) {
+  return typeof theme === 'string' && Object.hasOwn(ACCEPTED_THEMES, theme);
+}
+
+/**
+ * Whether a finding that needs action fails a run in block mode. A new or grown finding on an accepted theme
+ * (`ACCEPTED_THEMES`) never does; its improved or stale entry does, so the baseline stays true.
+ *
+ * @param {string} set The set (`ACTION_SETS`).
+ * @param {object} item The finding.
+ * @returns {boolean} `true` when it fails a block-mode run.
+ */
+export function blocksRun(set, item) {
+  return ACTION_SETS.includes(set) && !(GROWTH_SETS.includes(set) && acceptedTheme(item.theme));
+}
+
+/**
+ * How many findings fail a run in block mode (`blocksRun()`).
+ *
+ * @param {object} sets A verdict, or its sets.
+ * @returns {number} The count.
+ */
+export function blockingCount(sets) {
+  return ACTION_SETS.reduce((sum, name) => sum + (sets[name] ?? []).filter(item => blocksRun(name, item)).length, 0);
+}
+
+/**
+ * Whether a block-mode run has findings that need action and every one of them is on an accepted theme, so it fails
+ * nothing because of the theme. A clean run (nothing needs action) is not: it names no accepted theme.
+ *
+ * @param {object} sets A verdict or a comparison: the sets of `ACTION_SETS`.
+ * @returns {boolean} The answer.
+ */
+export function acceptedOnly(sets) {
+  return ACTION_SETS.some(name => (sets[name] ?? []).length > 0) && blockingCount(sets) === 0;
+}
+
+/**
  * Sorts a run's findings against the baseline and decides the run's status in
  * the given mode.
  *
@@ -497,7 +552,7 @@ export function compareViolations({ baseline, issues = [], violations, scanned, 
 
   const scannedKeys = new Set(scanned.map(({ page, theme }) => `${page}|${theme}`));
   const byKey = new Map(baseline.map(item => [entryKey(item), item]));
-  const issueOfSignature = signatureIndex(baseline);
+  const suggestIssue = signatureIndex(baseline);
   const entriesPerIssue = countBy(baseline, item => item.issue);
   const found = foldFindings(violations);
   const sets = { newViolations: [], grown: [], matched: [], improved: [], stale: [], unverified: [] };
@@ -506,7 +561,7 @@ export function compareViolations({ baseline, issues = [], violations, scanned, 
     const entry = byKey.get(key);
 
     if (!entry) {
-      const suggestedIssue = issueOfSignature.get(`${finding.rule}|${finding.target}`) ?? null;
+      const suggestedIssue = suggestIssue(finding);
 
       sets.newViolations.push({ ...finding, suggestedIssue, remedy: newRemedy(finding, suggestedIssue, baselineFile) });
     } else if (finding.nodes > entry.nodes) {
@@ -538,7 +593,7 @@ export function compareViolations({ baseline, issues = [], violations, scanned, 
     list.sort((a, b) => entryKey(a).localeCompare(entryKey(b)));
   }
 
-  const failing = mode === 'block' && ACTION_SETS.some(name => sets[name].length > 0);
+  const failing = mode === 'block' && blockingCount(sets) > 0;
 
   return { mode, status: failing ? 'failed' : 'passed', ...sets, issues: issueCounts(issues, sets) };
 }
@@ -572,24 +627,43 @@ function foldFindings(violations) {
 }
 
 /**
- * The issue a rule and target belong to wherever they appear in the baseline: the issue most of
- * those entries name.
+ * The issue a finding's rule and target belong to elsewhere in the baseline: the issue most of
+ * the entries in the finding's own theme name, or, when that theme has none, the issue most of
+ * the entries in any theme name. The theme comes first because some issues hold one theme only
+ * (`horizon-contrast`, `classic-contrast`): a vote across themes could name the other theme's issue.
  *
  * @param {object[]} baseline The entries.
- * @returns {Map<string, string>} The issue id by `rule|target`.
+ * @returns {(finding: {rule: string, target: string, theme: string}) => string|null} The issue id
+ * for a finding, or `null` when the rule and target are known nowhere.
  */
 function signatureIndex(baseline) {
+  const inTheme = issueVotes(baseline, item => `${item.rule}|${item.target}|${item.theme}`);
+  const anyTheme = issueVotes(baseline, item => `${item.rule}|${item.target}`);
+
+  return finding => inTheme.get(`${finding.rule}|${finding.target}|${finding.theme}`)
+    ?? anyTheme.get(`${finding.rule}|${finding.target}`)
+    ?? null;
+}
+
+/**
+ * The issue most entries name per key, ties broken by the issue id.
+ *
+ * @param {object[]} baseline The entries.
+ * @param {(item: object) => string} keyOf The key an entry votes under.
+ * @returns {Map<string, string>} The issue id by key.
+ */
+function issueVotes(baseline, keyOf) {
   const votes = new Map();
 
   for (const item of baseline) {
-    const signature = `${item.rule}|${item.target}`;
-    const counts = votes.get(signature) ?? new Map();
+    const key = keyOf(item);
+    const counts = votes.get(key) ?? new Map();
 
     counts.set(item.issue, (counts.get(item.issue) ?? 0) + 1);
-    votes.set(signature, counts);
+    votes.set(key, counts);
   }
 
-  return new Map([...votes].map(([signature, counts]) => [signature,
+  return new Map([...votes].map(([key, counts]) => [key,
     [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0]]));
 }
 
@@ -696,7 +770,10 @@ export function headline(verdict) {
     [counts.new, 'new'], [counts.grown, 'grown'], [counts.improved, 'improved'], [counts.stale, 'stale'],
   ].filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`);
 
-  return `${parts.join(', ')} (${verdict.mode} mode)`;
+  // A block run whose findings are all on an accepted theme fails nothing, and its headline says so.
+  const accepted = verdict.mode === 'block' && acceptedOnly(verdict) ? ', none blocks: accepted theme' : '';
+
+  return `${parts.join(', ')} (${verdict.mode} mode${accepted})`;
 }
 
 /**
@@ -716,7 +793,7 @@ export function renderSummary(verdict, { reportUrl, title = 'A11y / axe' } = {})
   const counts = verdictCounts(verdict);
   const titles = new Map(verdict.issues.map(issue => [issue.id, issue.title]));
   const issueCell = id => (id ? `${escapeMarkdownText(titles.get(id) ?? id)} (<code>${escapeMarkdownText(id)}</code>)` : '');
-  const mark = counts.action === 0 ? '✅' : (verdict.mode === 'block' ? '❌' : '⚠️');
+  const mark = counts.action === 0 ? '✅' : (verdict.mode === 'block' && blockingCount(verdict) > 0 ? '❌' : '⚠️');
   const lines = [
     `## ${escapeMarkdownText(title)}`,
     '',
@@ -775,23 +852,23 @@ export function renderSummary(verdict, { reportUrl, title = 'A11y / axe' } = {})
 
 /**
  * The GitHub Actions workflow commands for a verdict: one annotation per finding
- * that needs action, `::warning` in warn mode and `::error` in block mode.
+ * that needs action, `::warning` in warn mode and `::error` in block mode (`::warning` for one that does not
+ * fail the run, `blocksRun()`).
  *
  * @param {object} verdict What `compareViolations()` returned.
  * @param {{label?: string}} [context] The annotations' title prefix; the product scan's when absent.
  * @returns {string[]} One command per line.
  */
 export function renderAnnotations(verdict, { label = 'A11y axe' } = {}) {
-  const level = verdict.mode === 'block' ? 'error' : 'warning';
-  const command = (title, message) => workflowCommand(level, title, message);
+  const command = (set, item, title, message) => workflowCommand(verdict.mode === 'block' && blocksRun(set, item) ? 'error' : 'warning', title, message);
   const where = item => `${item.page} / ${item.theme}: ${item.rule} at ${item.target}`;
 
   return [
-    ...verdict.newViolations.map(item => command(`${label}: new finding`,
+    ...verdict.newViolations.map(item => command('newViolations', item, `${label}: new finding`,
       `${where(item)} — ${item.help ?? ''} (${item.nodes} node${item.nodes === 1 ? '' : 's'}; ${item.helpUrl ?? ''}). ${item.remedy}`)),
-    ...verdict.grown.map(item => command(`${label}: grown finding`, `${where(item)} (issue "${item.issue}"): ${item.remedy}`)),
-    ...verdict.improved.map(item => command(`${label}: improved finding`, `${where(item)} (issue "${item.issue}"): ${item.remedy}`)),
-    ...verdict.stale.map(item => command(`${label}: stale baseline entry`, `${where(item)} (issue "${item.issue}"). ${item.remedy}`)),
+    ...verdict.grown.map(item => command('grown', item, `${label}: grown finding`, `${where(item)} (issue "${item.issue}"): ${item.remedy}`)),
+    ...verdict.improved.map(item => command('improved', item, `${label}: improved finding`, `${where(item)} (issue "${item.issue}"): ${item.remedy}`)),
+    ...verdict.stale.map(item => command('stale', item, `${label}: stale baseline entry`, `${where(item)} (issue "${item.issue}"). ${item.remedy}`)),
   ];
 }
 

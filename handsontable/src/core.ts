@@ -82,6 +82,7 @@ import {
 } from './focusManager';
 import { createUniqueMap } from './utils/dataStructures/uniqueMap';
 import { createShortcutManager } from './shortcuts';
+import { createDragController } from './dragController';
 import type { ShortcutManager } from './shortcuts';
 import { registerAllShortcutContexts } from './shortcuts/contexts';
 import { getThemeClassName } from './helpers/themes';
@@ -10311,6 +10312,10 @@ export default function Core(
    * When the cell has a finite [`maxLength`](@/api/options.md#maxlength), the returned function also
    * checks the length of the value, before it runs the validator that you configured.
    *
+   * A validator function can read the cell properties object through `this`. The type of the returned
+   * function declares no `this`, so call it with `call()` and the cell properties object:
+   * `validator.call(hot.getCellMeta(row, column), value, callback)`.
+   *
    * @memberof Core#
    * @function getCellValidator
    * @param {number|object} rowOrMeta Visual row index or cell meta object (see {@link Core#getCellMeta}).
@@ -11764,6 +11769,8 @@ export default function Core(
     fontRefreshVisibilityObserver?.disconnect();
     fontRefreshVisibilityObserver = null;
 
+    dragController.destroy();
+
     if (instance.view) { // in case HT is destroyed before initialization has finished
       instance.view.destroy();
     }
@@ -12492,6 +12499,22 @@ export default function Core(
    */
   this._getMetaManager = function() {
     return metaManager;
+  };
+
+  const dragController = createDragController(instance);
+
+  instance.addHook('beforeLoadData', () => {
+    dragController.cancel('dataReplace');
+  });
+
+  /**
+   * Gets the drag controller, which owns the press, move and release cycle of every pointer drag in the grid.
+   *
+   * @private
+   * @returns {DragController}
+   */
+  this._getDragController = function() {
+    return dragController;
   };
 
   const shortcutManager = createShortcutManager({

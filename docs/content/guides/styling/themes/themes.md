@@ -50,6 +50,12 @@ The `horizon` theme, on the other hand, is better suited for data display and an
 
 The `classic` theme is a replacement for the old legacy style. It retains the familiar look and feel of the original legacy styles, but has been updated to allow customization with CSS variables. This theme is ideal for users who prefer the traditional appearance of Handsontable but want to benefit from the theming system. The `classic` theme supports both light and dark modes, ensuring a seamless integration with your application's color scheme preferences.
 
+::: warning The classic theme is not fully accessible
+
+The `classic` theme is a legacy theme. It keeps the colors and sizes of the old styles, so it is not fully accessible: some text is below a 4.5:1 contrast ratio, and some icons, checkbox edges, and focus rings are below 3:1. Accessibility fixes go to the `main` and `horizon` themes, which are the maintained themes. See the [Known limitations](@/guides/accessibility/accessibility/accessibility.md#known-limitations) of the accessibility guide.
+
+:::
+
 Keep in mind that starting from version `15.0`, importing a theme is required.
 
 ::: tip Default theme

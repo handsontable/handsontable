@@ -61,21 +61,16 @@
         padding: var(--ht-input-vertical-padding) var(--ht-menu-item-horizontal-padding) var(--ht-input-vertical-padding) 32px;
 
         &:hover {
-          border-color: var(--ht-input-hover-border-color);
-          color: var(--ht-input-hover-foreground-color);
-          background-color: var(--ht-input-hover-background-color);
+          @include mixins.control-state-colors(input, hover);
         }
 
         &:disabled {
-          border-color: var(--ht-input-disabled-border-color);
-          color: var(--ht-input-disabled-foreground-color);
-          background-color: var(--ht-input-disabled-background-color);
+          @include mixins.control-state-colors(input, disabled);
         }
 
         &:focus {
-          border-color: var(--ht-input-focus-border-color);
-          color: var(--ht-input-focus-foreground-color);
-          background-color: var(--ht-input-focus-background-color);
+          @include mixins.control-state-colors(input, focus);
+
           outline: none;
           outline-offset: 0;
           box-shadow: none;
@@ -84,6 +79,19 @@
         &::placeholder {
           color: var(--ht-foreground-color);
           opacity: 0.6;
+        }
+      }
+
+      // Shown in place of the list when a search matches no option. Full opacity, unlike the
+      // placeholder: it is the only text left, so it keeps the body text contrast.
+      .ht-multi-select-editor-no-results {
+        padding: var(--ht-menu-item-vertical-padding) var(--ht-menu-item-horizontal-padding);
+        color: var(--ht-foreground-color);
+        font-size: var(--ht-font-size);
+        line-height: var(--ht-line-height);
+
+        &[hidden] {
+          display: none;
         }
       }
 

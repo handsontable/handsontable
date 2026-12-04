@@ -83,7 +83,13 @@ moves focus" is a decision; a missing line is not.
   `src/utils/a11yAnnouncer.ts`. It defaults to `'assertive'`, so a status message passes `'polite'`
   explicitly, as nested rows do for a row expanded or collapsed. `assertive` is for errors only,
   and one user action makes one announcement. A newer `announce()` into the same region within its
-  100 ms replaces the pending message, so the earlier one is never written. Pagination, the sheets bar and row selection announce
+  100 ms replaces the pending message, so the earlier one is never written. A surface that can close
+  within those 100 ms keeps the handle `announce()` returns and passes it to `cancelAnnouncement()` on
+  close, or the message describes a surface that is gone (the multiselect editor's search does). The
+  cancel drops only that write: a newer message stays, and the count `getAnnouncementCount()` reads
+  does not change. A message equal to the one the region was given last is written with a trailing
+  no-break space, because VoiceOver says nothing for the text it read last, even after the region was
+  cleared. Row selection announces
   assertively today: a known gap, not the model to copy.
 - **Core announces every user selection politely** (`src/core/selectionAnnouncer/`): a range, whole
   columns or rows, all cells, or a Ctrl/Cmd-added layer, 200 ms after the last key press or the
@@ -92,16 +98,18 @@ moves focus" is a decision; a missing line is not.
   also selects (a header click that sorts) needs no code to win. Do not announce a selection again in
   a plugin; a test that records the polite region sees this text after any keyboard or mouse selection.
 - **Colors and sizes come from theme tokens** (the `handsontable-css-dev` skill), and each pair
-  clears its ratio in `main`, `horizon` and `classic`, light and dark: text 4.5:1 (3:1 from 24px, or
+  clears its ratio in `main` and `horizon`, light and dark: text 4.5:1 (3:1 from 24px, or
   18.66px bold), icons, borders and focus rings 3:1 (1.4.11), pointer targets 24 by 24 CSS pixels
   (2.5.8). A focused element is never fully hidden by a sticky overlay (2.4.11). Keep the
-  `forced-colors` and `prefers-reduced-motion` blocks working.
+  `forced-colors` and `prefers-reduced-motion` blocks working. The legacy `classic` theme is accepted as
+  not fully accessible, so its findings are a warning at most (`tests/AGENTS.md`, the accepted-theme
+  bullet).
 
 ## Fixing a finding the scan reports
 
 1. Read `a11y-findings.json` (local run: `tests/test-results/a11y/`; CI: the `a11y-axe-results`
    artifact, `gh run download <run-id> -n a11y-axe-results -D <dir>`). `needsAction` has what the
-   PR changed; `issues[].locations` has every place a known issue shows, with the steps per page in
+   PR changed (skip an item with `accepted: true`: it is on the accepted classic theme); `issues[].locations` has every place a known issue shows, with the steps per page in
    `pages`.
 2. Reproduce on the fixture (`url` plus `steps`), fix the cause in the product, and re-scan:
    `npm --prefix tests run test:a11y` after `build:umd`, `build:styles.min` and

@@ -1,6 +1,7 @@
 /** Returns [attr, value] for setting on elements (e.g. tabindex, aria-*) */
 export const A11Y_TABINDEX = (val: number | string): [string, string | number] => ['tabindex', val];
 export const A11Y_TREEGRID = (): [string, string] => ['role', 'treegrid'];
+export const A11Y_GRID = (): [string, string] => ['role', 'grid'];
 export const A11Y_PRESENTATION = (): [string, string] => ['role', 'presentation'];
 export const A11Y_GRIDCELL = (): [string, string] => ['role', 'gridcell'];
 export const A11Y_ROWHEADER = (): [string, string] => ['role', 'rowheader'];
@@ -34,6 +35,7 @@ export const A11Y_COLCOUNT = (val: number): [string, number] => ['aria-colcount'
 export const A11Y_ROWINDEX = (val: number): [string, number] => ['aria-rowindex', val];
 export const A11Y_COLINDEX = (val: number): [string, number] => ['aria-colindex', val];
 export const A11Y_EXPANDED = (val: boolean | string): [string, boolean | string] => ['aria-expanded', val];
+export const A11Y_PRESSED = (val: boolean | string): [string, boolean | string] => ['aria-pressed', val];
 export const A11Y_SORT = (val: string): [string, string] => ['aria-sort', val];
 export const A11Y_READONLY = (): [string, string] => ['aria-readonly', 'true'];
 export const A11Y_INVALID = (): [string, string] => ['aria-invalid', 'true'];

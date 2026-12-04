@@ -161,6 +161,94 @@ test.describe('formulaBuilder mouse reference picking', { tag: [THEMES_TAG, BUND
     await expect(grid.editorInput).toHaveValue('=A1:B3+C1');
   });
 
+  test('a double-click starts a range at the cell, and the next click ends it, with no drag', async() => {
+    await grid.cell(0, 1).dblclick();
+    await expect(grid.editorInput).toHaveValue('=B1');
+    await expect(grid.gridPoliteAnnouncer()).toHaveText('Range started. Click where the range ends.');
+
+    await grid.cell(1, 2).click();
+    await expect(grid.editorInput).toHaveValue('=B1:C2');
+    await expect(grid.editorInput).toBeFocused();
+    expect(await grid.selectedAll()).toEqual([[3, 0, 3, 0]]);
+
+    // The range is done: the next plain click replaces it, as a click replaces any reference at the caret.
+    await grid.cell(2, 0).click();
+    await expect(grid.editorInput).toHaveValue('=A3');
+  });
+
+  test('a double-click on the cell that ends the range keeps the range', async() => {
+    await grid.cell(0, 1).dblclick();
+    await expect(grid.editorInput).toHaveValue('=B1');
+
+    await grid.cell(1, 2).dblclick();
+    await expect(grid.editorInput).toHaveValue('=B1:C2');
+
+    // The double-click started no new range: the next click picks one cell.
+    await grid.cell(2, 0).click();
+    await expect(grid.editorInput).toHaveValue('=A3');
+  });
+
+  test('a click after a click replaces the reference, it does not make a range', async() => {
+    await grid.cell(0, 1).click();
+    await expect(grid.editorInput).toHaveValue('=B1');
+
+    await grid.cell(1, 2).click();
+    await expect(grid.editorInput).toHaveValue('=C2');
+  });
+
+  test('typing after the double-click drops the started range, and the next click picks one cell', async({ page }) => {
+    await grid.cell(0, 1).dblclick();
+    await expect(grid.editorInput).toHaveValue('=B1');
+
+    await page.keyboard.press('+');
+    await grid.cell(1, 2).click();
+    await expect(grid.editorInput).toHaveValue('=B1+C2');
+  });
+
+  test('a double-click on a column header starts a column range, and a click on another header ends it', async() => {
+    await grid.columnHeader('B').dblclick();
+    await expect(grid.editorInput).toHaveValue('=B:B');
+    await expect(grid.gridPoliteAnnouncer()).toHaveText('Range started. Click where the range ends.');
+
+    await grid.columnHeader('C').click();
+    await expect(grid.editorInput).toHaveValue('=B:C');
+    expect(await grid.selectedAll()).toEqual([[3, 0, 3, 0]]);
+    expect(await grid.sortConfig()).toEqual([]);
+  });
+
+  test('a double-click on a row header starts a row range, and a click on another header ends it', async() => {
+    await grid.rowHeader('2').dblclick();
+    await expect(grid.editorInput).toHaveValue('=2:2');
+
+    await grid.rowHeader('3').click();
+    await expect(grid.editorInput).toHaveValue('=2:3');
+    expect(await grid.selectedAll()).toEqual([[3, 0, 3, 0]]);
+  });
+
+  test('Shift+click on a column header extends the picked column to a column range', async() => {
+    await grid.columnHeader('B').click();
+    await expect(grid.editorInput).toHaveValue('=B:B');
+
+    await grid.columnHeader('C').click({ modifiers: ['Shift'] });
+    await expect(grid.editorInput).toHaveValue('=B:C');
+  });
+
+  test('a header click after a double-click on a cell picks the header alone', async() => {
+    await grid.cell(0, 1).dblclick();
+    await expect(grid.editorInput).toHaveValue('=B1');
+
+    await grid.columnHeader('C').click();
+    await expect(grid.editorInput).toHaveValue('=C:C');
+  });
+
+  test('a cell click after a double-click on a header picks the cell alone', async() => {
+    await grid.columnHeader('B').dblclick();
+    await expect(grid.editorInput).toHaveValue('=B:B');
+
+    await grid.cell(1, 2).click();
+    await expect(grid.editorInput).toHaveValue('=C2');
+  });
+
   test('a column header click inserts a whole-column reference, and a header drag a column range', async({ page }) => {
     await grid.columnHeader('B').click();
     await expect(grid.editorInput).toHaveValue('=B:B');
@@ -194,6 +282,71 @@ test.describe('formulaBuilder mouse reference picking', { tag: [THEMES_TAG, BUND
     // Positive control: with no edit open the same header press sorts.
     await grid.columnHeader('B').click();
     await expect.poll(() => grid.sortConfig()).toEqual([{ column: 1, sortOrder: 'asc' }]);
+  });
+});
+
+// The grid answers a double-click on its own: the editor manager opens the cell's editor, and
+// EditableHeaders opens a header's rename input. A double-click that starts a range must do neither
+// while the formula edit is open.
+test.describe('formulaBuilder double-click range keeps the formula edit', { tag: [THEMES_TAG, BUNDLES_TAG, CROSS_BROWSER_TAG] }, () => {
+  let grid: FormulaBuilderPage;
+
+  test.beforeEach(async({ page, theme, bundle }) => {
+    grid = new FormulaBuilderPage(page, theme, bundle);
+    await grid.goto();
+  });
+
+  test('in an edit started from a range, the range is inserted and Enter commits it', async({ page }) => {
+    await grid.drag(grid.cell(0, 0), grid.cell(1, 1));
+    await page.keyboard.press('=');
+    await expect(grid.editorInput).toBeFocused();
+
+    await grid.cell(3, 0).dblclick();
+    await expect(grid.editorInput).toHaveValue('=A4');
+    expect(await grid.editorOpened()).toBe(true);
+
+    await grid.cell(4, 1).click();
+    await expect(grid.editorInput).toHaveValue('=A4:B5');
+
+    await page.keyboard.press('Enter');
+    await expect.poll(() => grid.sourceAt(0, 0)).toBe('=A4:B5');
+    expect(await grid.editorOpened()).toBe(false);
+  });
+
+  test('a Ctrl/Cmd+double-click on a cell keeps the edit open, and Enter commits it', async({ page }) => {
+    await grid.selectCellByApi(3, 0);
+    await page.keyboard.press('=');
+    await expect(grid.editorInput).toBeFocused();
+
+    // Each Ctrl/Cmd press appends, as two Ctrl/Cmd+clicks do, and the double-click starts no range.
+    await grid.cell(0, 1).dblclick({ modifiers: ['ControlOrMeta'] });
+    await expect(grid.editorInput).toHaveValue('=B1,B1');
+    expect(await grid.editorOpened()).toBe(true);
+
+    await page.keyboard.press('Enter');
+    await expect.poll(() => grid.sourceAt(3, 0)).toBe('=B1,B1');
+    expect(await grid.editorOpened()).toBe(false);
+  });
+
+  test('with editableHeaders on, a header double-click opens no rename input over the edit', async({ page }) => {
+    await grid.updateGridSettings({ editableHeaders: true });
+    await grid.selectCellByApi(3, 0);
+    await page.keyboard.press('=');
+    await expect(grid.editorInput).toBeFocused();
+
+    await grid.columnHeader('B').dblclick();
+    await expect(grid.editorInput).toHaveValue('=B:B');
+    await expect(grid.editorInput).toBeFocused();
+    await expect(page.locator('.htEditableHeaderInput')).toBeHidden();
+
+    await grid.columnHeader('C').click();
+    await expect(grid.editorInput).toHaveValue('=B:C');
+
+    // Positive control: with no edit open the same double-click opens the rename input.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await grid.columnHeader('B').dblclick();
+    await expect(page.locator('.htEditableHeaderInput')).toBeVisible();
   });
 });
 

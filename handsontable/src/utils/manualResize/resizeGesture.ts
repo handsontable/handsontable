@@ -24,6 +24,7 @@ import {
 } from './utils';
 import type { ResizeAxis } from './axis';
 import type { OperationHold } from '../../core/operationScope';
+import type { CancelReason, DragEvent } from '../../dragController';
 
 /**
  * The pixels an arrow key changes the size by in the keyboard resize, and the pixels it changes it by with `Shift`.
@@ -77,6 +78,11 @@ export interface ResizeGestureOwner {
    * without the overhead.
    */
   getRenderedOverhead?(index: number): number;
+  /**
+   * The plugin the drag belongs to, so `DragController#cancelOwner()` with that plugin ends the drag. Optional: the
+   * owner object stands for itself without it.
+   */
+  plugin?: object;
 }
 
 /**
@@ -258,17 +264,16 @@ export class ResizeGesture {
 
   /**
    * Binds the pointer listeners through the owning plugin's event manager, so that
-   * `BasePlugin#disablePlugin()` removes them.
+   * `BasePlugin#disablePlugin()` removes them. The moves and the release of a drag are not among them:
+   * the press hands them to the grid's drag controller.
    *
    * @param {EventManager} eventManager The owning plugin's event manager.
    */
   bindEvents(eventManager: EventManager) {
-    const { rootElement, rootWindow } = this.#hot;
+    const { rootElement } = this.#hot;
 
     eventManager.addEventListener(rootElement, 'mouseover', this.#onMouseOver);
     eventManager.addEventListener(rootElement, 'mousedown', this.#onMouseDown);
-    eventManager.addEventListener(rootWindow, 'mousemove', this.#onMouseMove);
-    eventManager.addEventListener(rootWindow, 'mouseup', this.#onMouseUp);
     eventManager.addEventListener(this.#handle, 'contextmenu', this.#onContextMenu);
     this.#hot.addHook('afterUndo', this.#onHistoryRestored);
     this.#hot.addHook('afterRedo', this.#onHistoryRestored);
@@ -538,17 +543,13 @@ export class ResizeGesture {
    * "mouseup", so that "mouseup" records the drag in a step of its own (`#runInStep()`), and a
    * real disable, whose "mouseup" never arrives, leaves no step held.
    *
-   * Two consequences to know, neither introduced here. On a real disable – the plugin option set to
-   * `false` rather than a re-init – `super.disablePlugin()` clears the events, so the "mouseup" never
-   * arrives and the flag stays latched true; after a later re-enable `#onMouseMove` then reads
-   * plain pointer movement as a drag, and the next "mouseup" stores a size from a stale start
-   * offset. And a drag in
-   * flight when the re-init fires loses both elements until its "mouseup" positions the handle
-   * again, because `enablePlugin()` does not re-attach them and `#onMouseOver` early-returns while
-   * the flag is set – the resize itself still lands, so that one is visual only. An
-   * `event.buttons === 0` check in `#onMouseMove` would close the latch, but the frozen Jasmine
-   * helpers simulate "mousemove" without `buttons`, so it reds 41 of the 147 specs in the two plugin
-   * suites and belongs with a sweep of those instead.
+   * The drag itself runs on the grid's drag controller, which `disablePlugin()` does not touch, so the
+   * moves and the release keep arriving through the cycle. On a real disable – the plugin option set to
+   * `false` rather than a re-init – the release finds the owner inactive and only ends the press, so
+   * the flag no longer latches. A drag in flight when the re-init fires loses both elements until its
+   * release positions the handle again, because `enablePlugin()` does not re-attach them and
+   * `#onMouseOver` early-returns while the flag is set – the resize itself still lands, so that one
+   * is visual only.
    */
   detach() {
     // A pick and a keyboard resize survive it, as a drag does: `updatePlugin()` runs it on every wrapper re-render.
@@ -596,6 +597,7 @@ export class ResizeGesture {
    * Removes the undo and redo listeners and detaches the handle and the guide.
    */
   destroy() {
+    this.#hot._getDragController().cancelOwner(this.#dragOwner());
     this.#hot.removeHook('afterUndo', this.#onHistoryRestored);
     this.#hot.removeHook('afterRedo', this.#onHistoryRestored);
     this.#hot.removeHook('afterSelection', this.#onSelectionChange);
@@ -1050,11 +1052,20 @@ export class ResizeGesture {
   #onMouseDown = (event: MouseEvent) => {
     const target = eventTargetEl(event)!;
 
-    if (target.parentNode !== this.#hot.rootElement) {
+    if (target.parentNode !== this.#hot.rootElement || !hasClass(target, this.#axis.handleClassName) ||
+        !this.#currentTH) {
       return;
     }
 
-    if (hasClass(target, this.#axis.handleClassName) && this.#currentTH) {
+    const session = this.#hot._getDragController().press(event, {
+      owner: this.#dragOwner(),
+      onMove: this.#onMouseMove,
+      onRelease: this.#onMouseUp,
+      onClick: this.#onMouseUp,
+      onCancel: this.#onDragCancel,
+    });
+
+    if (session !== null) {
       // A press on the handle ends the pick that waits for a click, and its release must not arm another one.
       this.#pressEndedPick = this.#pick !== null;
       this.#pick?.cancel();
@@ -1082,18 +1093,47 @@ export class ResizeGesture {
   };
 
   /**
-   * "mousemove" listener – tracks the size the pointer describes and moves the handle and guide.
-   * Nothing is stored until the release: a step that settles during the drag (an edit made while
-   * the button is down) must not record a half-dragged size.
+   * Returns the object the drag controller knows the drag by: the owning plugin when the owner names it.
    *
-   * @param {MouseEvent} event The mouse event.
+   * @returns {object}
    */
-  #onMouseMove = (event: MouseEvent) => {
-    if (!this.#pressed) {
+  #dragOwner(): object {
+    return this.#owner.plugin ?? this.#owner;
+  }
+
+  /**
+   * Ends a drag that stopped without a release. A press that replaced it only drops the press, as a
+   * release that never arrived did: the new press sets the drag up again. Every other reason aborts it.
+   *
+   * @param {string} reason Why the drag ended.
+   */
+  #onDragCancel = (reason: CancelReason) => {
+    if (reason === 'replaced') {
+      this.#pressed = false;
+      this.#hideHandleAndGuide();
+      this.#closeStep();
+
       return;
     }
 
-    const pointerChange = this.#readPointer(event) - (this.#startPointer ?? 0);
+    this.abort();
+  };
+
+  /**
+   * The drag's move – tracks the size the pointer describes and moves the handle and guide.
+   * Nothing is stored until the release: a step that settles during the drag (an edit made while
+   * the button is down) must not record a half-dragged size. The drag controller starts the drag on
+   * the first move (threshold `0`), so the handle follows the pointer from the first pixel, and
+   * `CLICK_TOLERANCE` alone tells a click from a drag.
+   *
+   * @param {DragEvent} event The move event.
+   */
+  #onMouseMove = (event: DragEvent) => {
+    if (!this.#pressed || !this.#owner.isActive()) {
+      return;
+    }
+
+    const pointerChange = this.#readPointer(event as MouseEvent) - (this.#startPointer ?? 0);
 
     if (Math.abs(pointerChange) > CLICK_TOLERANCE) {
       this.#pointerMoved = true;
@@ -1112,9 +1152,10 @@ export class ResizeGesture {
   };
 
   /**
-   * "mouseup" listener – ends a drag, stores the dragged size and confirms it through the resize
+   * The drag's release – ends a drag, stores the dragged size and confirms it through the resize
    * hooks. The size is stored before the hooks run, because the row axis reports the height it reads
-   * back (see `ResizeAxis#getHookSize`).
+   * back (see `ResizeAxis#getHookSize`). A release that comes after a real disable of the owner
+   * stores nothing and only ends the press.
    *
    * @fires Hooks#beforeRowResize
    * @fires Hooks#afterRowResize
@@ -1123,6 +1164,14 @@ export class ResizeGesture {
    */
   #onMouseUp = () => {
     if (!this.#pressed) {
+      return;
+    }
+
+    if (!this.#owner.isActive()) {
+      this.#pressed = false;
+      this.#pressEndedPick = false;
+      this.#closeStep();
+
       return;
     }
 

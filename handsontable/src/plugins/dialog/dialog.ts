@@ -1,9 +1,14 @@
 import { BasePlugin } from '../base';
 import { throwWithCause } from '../../helpers/errors';
 import { warn } from '../../helpers/console';
-import { DialogUI } from './ui';
+import { DialogUI, createNoActionCallback } from './ui';
 import { isObject, isPlainObject } from '../../helpers/object';
-import { isHTMLElement, isDocumentFragment, getDeepActiveElement } from '../../helpers/dom/element';
+import {
+  isHTMLElement,
+  isDocumentFragment,
+  getDeepActiveElement,
+  getShadowHostChain,
+} from '../../helpers/dom/element';
 import { isButtonType } from '../../helpers/uiButton';
 import { getSanitizer } from '../../utils/sanitizer';
 import { isRootInstance } from '../../utils/rootInstance';
@@ -12,7 +17,9 @@ import * as C from '../../i18n/constants';
 import type { SelectionState } from '../../selection/types';
 import { fitSelectionToGrid } from './selectionFit';
 import { isSameDialogDescription } from './description';
+import { focusStopFrom, getTabStops, hasActionControl, resolveWrapTarget } from './focusCycle';
 import { LICENSE } from './feature.generated';
+import { DEFAULT_ARIA_LABEL, FALLBACK_ALERT_TITLE, FALLBACK_CONFIRM_TITLE } from './constants';
 
 export const PLUGIN_KEY = 'dialog';
 export const PLUGIN_PRIORITY = 360;
@@ -47,7 +54,7 @@ const SHORTCUTS_CONTEXT_NAME = `plugin:${PLUGIN_KEY}`;
  * - `closable`: Whether the dialog can be closed (default: false)
  * - `a11y`: Object with accessibility options (default object below)
  *   - `role`: The role of the dialog ('dialog' | 'alertdialog') (default: 'dialog')
- *   - `ariaLabel`: The label of the dialog (default: 'Dialog')
+ *   - `ariaLabel`: The label of the dialog (default: 'Dialog', translated to the grid's {@link Options#language})
  *   - `ariaLabelledby`: The ID of the element that labels the dialog (default: '')
  *   - `ariaDescribedby`: The ID of the element that describes the dialog (default: ''),
  *
@@ -210,7 +217,7 @@ export class Dialog extends BasePlugin {
       closable: false,
       a11y: {
         role: 'dialog',
-        ariaLabel: 'Dialog',
+        ariaLabel: DEFAULT_ARIA_LABEL,
         ariaLabelledby: '',
         ariaDescribedby: '',
       },
@@ -355,6 +362,7 @@ export class Dialog extends BasePlugin {
     // so there is nothing to register with the layout manager.
 
     this.addHook('afterViewRender', () => this.#onAfterViewRender());
+    this.addHook('afterLanguageChange', this.#onAfterLanguageChange);
 
     super.enablePlugin();
   }
@@ -446,7 +454,8 @@ export class Dialog extends BasePlugin {
    * @param {boolean} options.closable Whether the dialog can be closed by user interaction. Default: false.
    * @param {object} options.a11y Object with accessibility options.
    * @param {string} options.a11y.role The role of the dialog. Default: 'dialog'.
-   * @param {string} options.a11y.ariaLabel The label of the dialog. Default: 'Dialog'.
+   * @param {string} options.a11y.ariaLabel The label of the dialog. Default: 'Dialog', translated to the grid's
+   * {@link Options#language}.
    * @param {string} options.a11y.ariaLabelledby The ID of the element that labels the dialog. Default: ''.
    * @param {string} options.a11y.ariaDescribedby The ID of the element that describes the dialog. Default: ''.
    */
@@ -612,7 +621,8 @@ export class Dialog extends BasePlugin {
    * @param {boolean} options.closable Whether the dialog can be closed by user interaction. Default: false.
    * @param {object} options.a11y Object with accessibility options.
    * @param {string} options.a11y.role The role of the dialog. Default: 'dialog'.
-   * @param {string} options.a11y.ariaLabel The label of the dialog. Default: 'Dialog'.
+   * @param {string} options.a11y.ariaLabel The label of the dialog. Default: 'Dialog', translated to the grid's
+   * {@link Options#language}.
    * @param {string} options.a11y.ariaLabelledby The ID of the element that labels the dialog. Default: ''.
    * @param {string} options.a11y.ariaDescribedby The ID of the element that describes the dialog. Default: ''.
    */
@@ -651,13 +661,14 @@ export class Dialog extends BasePlugin {
    * Displays the alert dialog with the specified content.
    *
    * @param {string | { title: string, description: string }} message The message to display in the dialog.
-   * Can be a string or an object with `title` and `description` properties.
+   * Can be a string or an object with `title` and `description` properties. Without a title, the dialog is titled
+   * "Alert" in the grid's {@link Options#language}.
    * @param {function(MouseEvent): void} [callback] The callback to trigger when the button is clicked. The dialog stays
    * open until you call {@link Dialog#hide}, usually from this callback.
    */
   showAlert(message?: string | Record<string, unknown>, callback?: (...args: unknown[]) => void): void {
     const {
-      title = 'Alert',
+      title = this.hot.getTranslatedPhrase(C.DIALOG_ALERT_TITLE) ?? FALLBACK_ALERT_TITLE,
       description,
     } = (isObject(message) ? message : { title: message }) as Record<string, unknown>;
 
@@ -670,7 +681,8 @@ export class Dialog extends BasePlugin {
           {
             text: this.hot.getTranslatedPhrase(C.OK),
             type: 'primary',
-            callback: (...args: unknown[]) => callback?.(...args),
+            // Without a callback the button does nothing, which tells the Tab containment it is no way out.
+            callback: callback ? (...args: unknown[]) => callback(...args) : createNoActionCallback(),
           }
         ],
       },
@@ -685,7 +697,8 @@ export class Dialog extends BasePlugin {
    * Displays the confirm dialog with the specified content and options.
    *
    * @param {string | { title: string, description: string }} message The message to display in the dialog.
-   * Can be a string or an object with `title` and `description` properties.
+   * Can be a string or an object with `title` and `description` properties. Without a title, the dialog is titled
+   * "Confirm" in the grid's {@link Options#language}.
    * @param {function(MouseEvent): void} [onOk] The callback to trigger when the OK button is clicked.
    * @param {function(MouseEvent): void} [onCancel] The callback to trigger when the Cancel button is clicked.
    * The dialog stays open until you call {@link Dialog#hide}, usually from these callbacks.
@@ -695,7 +708,7 @@ export class Dialog extends BasePlugin {
     onOk?: (...args: unknown[]) => void, onCancel?: (...args: unknown[]) => void
   ): void {
     const {
-      title = 'Confirm',
+      title = this.hot.getTranslatedPhrase(C.DIALOG_CONFIRM_TITLE) ?? FALLBACK_CONFIRM_TITLE,
       description,
     } = (isObject(message) ? message : { title: message }) as Record<string, unknown>;
 
@@ -708,12 +721,12 @@ export class Dialog extends BasePlugin {
           {
             text: this.hot.getTranslatedPhrase(C.CANCEL),
             type: 'secondary',
-            callback: (...args: unknown[]) => onCancel?.(...args),
+            callback: onCancel ? (...args: unknown[]) => onCancel(...args) : createNoActionCallback(),
           },
           {
             text: this.hot.getTranslatedPhrase(C.OK),
             type: 'primary',
-            callback: (...args: unknown[]) => onOk?.(...args),
+            callback: onOk ? (...args: unknown[]) => onOk(...args) : createNoActionCallback(),
           },
         ],
       },
@@ -748,11 +761,45 @@ export class Dialog extends BasePlugin {
       group: SHORTCUTS_GROUP,
     });
 
+    // An open modal keeps Tab and Shift+Tab inside it (WCAG 2.4.3). Only the presses that would leave
+    // the dialog are taken over: from the last tab stop to the first, from the first to the last, and
+    // from a non-focusable spot (the dialog itself, a clicked title) to the end the key points at. Every
+    // other press stays native, which is why the shortcut keeps `preventDefault: false`, and the hooks
+    // still run after the move. A press made while the focus is outside the dialog (a page input the
+    // user clicked) is left alone, so containment holds only while the dialog holds the keyboard. A
+    // dialog that offers the keyboard no way out (no button that acts and not `closable`, such as the
+    // loading screen or a dialog holding only an input) is not contained either: it covers the grid only,
+    // so holding the focus there would trap the keyboard away from the whole page (WCAG 2.1.2).
     pluginContext.addShortcut({
       keys: [['Shift', 'Tab'], ['Tab']],
       preventDefault: false,
       callback: (event: KeyboardEvent) => {
+        const container = this.#ui!.getContainer();
+        const focus = this.#getFocusWithin(container);
+        const stops = focus === null ? [] : getTabStops(container, event.shiftKey);
+        // A widget in the content that answers Tab itself (a code editor inserting a tab character)
+        // prevents the default before the event bubbles here; its press is left to it, safety net included.
+        const contains = focus !== null && !event.defaultPrevented && this.#offersKeyboardExit(stops);
+
+        // A focus inside a shadow tree the content hosts is resolved against the stops only when it is one
+        // of them (the stops include those of open shadow roots); on any other element of a shadow tree the
+        // press stays native and only the safety net below applies.
+        if (contains && (focus.inLightDom || stops.includes(focus.element as HTMLElement))) {
+          const target = resolveWrapTarget(container, focus.element, event.shiftKey, stops);
+
+          if (target !== null) {
+            event.preventDefault();
+            // A stop the browser does not focus (a scroll container in Safari) is passed over. When no stop
+            // takes the focus, it stays where it is, inside the dialog.
+            focusStopFrom(stops, target, event.shiftKey, () => getDeepActiveElement(this.hot.rootDocument));
+          }
+        }
+
         this.hot._registerTimeout(() => {
+          if (contains) {
+            this.#keepFocusInside(event.shiftKey);
+          }
+
           if (event.shiftKey) {
             this.hot.runHooks('dialogFocusPreviousElement');
           } else {
@@ -762,6 +809,78 @@ export class Dialog extends BasePlugin {
       },
       group: SHORTCUTS_GROUP,
     });
+  }
+
+  /**
+   * Returns the deepest focused element, or `null` when the focus is outside the dialog. The element can sit
+   * inside a shadow tree that user `content` only hosts (a web component), which `Node.contains()` cannot see
+   * into, so the shadow hosts are tried too, and `inLightDom` then says `false`.
+   *
+   * @param {HTMLElement} container The dialog's container.
+   * @returns {{element: Element, inLightDom: boolean}|null}
+   */
+  #getFocusWithin(container: HTMLElement): { element: Element; inLightDom: boolean } | null {
+    const activeElement = getDeepActiveElement(this.hot.rootDocument);
+
+    if (activeElement === null) {
+      return null;
+    }
+
+    if (container.contains(activeElement)) {
+      return { element: activeElement, inLightDom: true };
+    }
+
+    const isHosted = getShadowHostChain(activeElement).some(item => container.contains(item));
+
+    return isHosted ? { element: activeElement, inLightDom: false } : null;
+  }
+
+  /**
+   * Checks whether the keyboard can leave the open dialog without Tab: through Escape (`closable`) or
+   * through a button among its tab stops that does something when pressed (it can close the dialog). An
+   * input, a select or a link takes the focus but does not close the dialog, and a template button with
+   * no callback (`showAlert()` without one) does nothing, so neither counts.
+   *
+   * @param {HTMLElement[]} stops The dialog's tab stops.
+   * @returns {boolean}
+   */
+  #offersKeyboardExit(stops: HTMLElement[]): boolean {
+    return Boolean(this.getSetting('closable')) ||
+      hasActionControl(stops, element => this.#ui!.isActionlessButton(element));
+  }
+
+  /**
+   * Puts the focus back inside a visible dialog after a native Tab move took it out, on the first tab
+   * stop (Tab) or the last one (Shift+Tab), or on the dialog itself when it has none. Covers a browser
+   * that skips a tab stop the dialog counts, as Safari skips buttons by default, so the last stop it
+   * visits is not the last one in the dialog.
+   *
+   * @param {boolean} backwards `true` for Shift+Tab.
+   */
+  #keepFocusInside(backwards: boolean) {
+    if (!this.#isVisible || this.#ui === null) {
+      return;
+    }
+
+    const container = this.#ui.getContainer();
+
+    if (this.#getFocusWithin(container) !== null) {
+      return;
+    }
+
+    const stops = getTabStops(container, backwards);
+    const edge = stops[backwards ? stops.length - 1 : 0];
+
+    // The dialog itself takes the focus when it has no stop, or when no stop takes it (Safari does not focus
+    // a scroll container).
+    if (edge === undefined ||
+        focusStopFrom(stops, edge, backwards, () => getDeepActiveElement(this.hot.rootDocument)) === null) {
+      container.focus();
+    }
+    // The native move that left the dialog landed outside every focus scope, so the grid stopped
+    // listening; a focus moved back by script activates the scope again as `unknown`, which does not
+    // listen again. Without this the next press never reaches the shortcut and walks out of the dialog.
+    this.hot.listen();
   }
 
   /**
@@ -937,6 +1056,7 @@ export class Dialog extends BasePlugin {
       contentBackground: this.getSetting('contentBackground'),
       animation: this.getSetting('animation'),
       a11y: this.getSetting('a11y'),
+      ariaLabel: this.#getTranslatedDefaultLabel(),
     });
     this.#renderedDescription = described;
 
@@ -1071,6 +1191,35 @@ export class Dialog extends BasePlugin {
 
     return { ...configuredOptions, ...dialogOptions };
   }
+
+  /**
+   * Returns the label of the dialog in the grid's language when the `a11y.ariaLabel` option holds its default
+   * value, and `undefined` otherwise, so any other label is shown as given.
+   *
+   * @returns {string|undefined}
+   */
+  #getTranslatedDefaultLabel(): string | undefined {
+    const a11y = this.getSetting('a11y');
+
+    if (isPlainObject(a11y) && a11y.ariaLabel === DEFAULT_ARIA_LABEL) {
+      return this.hot.getTranslatedPhrase(C.DIALOG_LABEL) ?? undefined;
+    }
+
+    return undefined;
+  }
+
+  /**
+   * Called after the grid's language changed. A rendered dialog that shows the default label gets it in the
+   * new language. Only the attribute changes: rendering the dialog again would rebuild its controls, and a
+   * `DocumentFragment` content is empty after its first render.
+   */
+  #onAfterLanguageChange = () => {
+    const label = this.#getTranslatedDefaultLabel();
+
+    if (label !== undefined) {
+      this.#ui?.refreshAriaLabel(label);
+    }
+  };
 
   /**
    * Called after the rendering of the table is completed. It updates the width of the dialog

@@ -62,6 +62,25 @@ const CONTAINER_TEMPLATE: TemplateSpec = {
 };
 
 /**
+ * The callbacks `createNoActionCallback()` made. A template button that holds one does nothing when clicked.
+ */
+const NO_ACTION_CALLBACKS = new WeakSet<Function>();
+
+/**
+ * Returns a callback that does nothing, for a template button whose caller passed none. The button keeps a
+ * function, as before, while the dialog can tell that pressing it does nothing, so it is no keyboard exit.
+ *
+ * @returns {function(): void}
+ */
+export function createNoActionCallback(): () => void {
+  const callback = () => {};
+
+  NO_ACTION_CALLBACKS.add(callback);
+
+  return callback;
+}
+
+/**
  * DialogUI is a UI component that renders and manages dialog elements.
  * It handles dialog creation, content updates, visibility toggling, and styling.
  *
@@ -109,6 +128,10 @@ export class DialogUI {
    * @type {Array<function(MouseEvent)>}
    */
   #templateButtonCallbacks: EventListener[] = [];
+  /**
+   * The template buttons rendered without a callback, which do nothing when clicked.
+   */
+  #actionlessButtons: WeakSet<Element> = new WeakSet();
   /**
    * Sanitizer for dialog content, resolved from the grid settings.
    */
@@ -218,6 +241,17 @@ export class DialogUI {
   }
 
   /**
+   * Checks whether the element is a template button rendered without a callback, which does nothing when
+   * clicked.
+   *
+   * @param {Element} element The element to check.
+   * @returns {boolean}
+   */
+  isActionlessButton(element: Element): boolean {
+    return this.#actionlessButtons.has(element);
+  }
+
+  /**
    * Gets the focusable elements.
    *
    * @returns {HTMLElement[]} The focusable elements.
@@ -237,15 +271,17 @@ export class DialogUI {
    * @param {boolean} options.contentBackground - Whether to show content background.
    * @param {boolean} options.animation - Whether to add the animation class to the dialog.
    * @param {object} options.a11y - The accessibility options for the dialog.
+   * @param {string} [options.ariaLabel] - The label to show in place of `a11y.ariaLabel`, already translated.
    *
    * @returns {DialogUI} The instance of the DialogUI.
    */
   updateDialog({
-    isVisible, content, customClassName, background, contentBackground, animation, a11y
+    isVisible, content, customClassName, background, contentBackground, animation, a11y, ariaLabel,
   }: Record<string, unknown>) {
     const elements = this.#template.compile(this.#ownerDocument);
     const { dialogElement, dialogWrapperElement } = this.#refs!;
     const typedA11y = a11y as DialogA11ySettings;
+    const label = typeof ariaLabel === 'string' ? ariaLabel : typedA11y.ariaLabel;
 
     empty(dialogWrapperElement);
     dialogWrapperElement.appendChild(elements.fragment);
@@ -288,9 +324,9 @@ export class DialogUI {
       typedA11y.role === 'alertdialog' ? A11Y_ALERTDIALOG() : A11Y_DIALOG(),
     ]);
 
-    if (typedA11y.ariaLabel && !typedA11y.ariaLabelledby) {
+    if (label && !typedA11y.ariaLabelledby) {
       setAttribute(dialogElement, [
-        A11Y_LABEL(typedA11y.ariaLabel),
+        A11Y_LABEL(label),
       ]);
     } else {
       removeAttribute(dialogElement, 'aria-label');
@@ -338,10 +374,29 @@ export class DialogUI {
         if (callback) {
           button.addEventListener('click', callback as EventListener);
         }
+
+        if (!callback || NO_ACTION_CALLBACKS.has(callback)) {
+          this.#actionlessButtons.add(button);
+        }
       });
     }
 
     return this;
+  }
+
+  /**
+   * Replaces the `aria-label` of the rendered dialog without rendering it again, so the content and the
+   * focus stay where they are. A dialog labeled by another element (`aria-labelledby`) or with no label
+   * keeps its state.
+   *
+   * @param {string} ariaLabel The new label.
+   */
+  refreshAriaLabel(ariaLabel: string) {
+    const dialogElement = this.#refs?.dialogElement;
+
+    if (dialogElement?.hasAttribute('aria-label')) {
+      setAttribute(dialogElement, [A11Y_LABEL(ariaLabel)]);
+    }
   }
 
   /**

@@ -1,6 +1,7 @@
 import type { HotInstance } from '../../core/types';
 import type { CellProperties } from '../../settings';
 import { BaseEditor, EDITOR_STATE } from '../baseEditor';
+import { clearInvalidMark } from '../baseEditor/invalidMark';
 import EventManager from '../../eventManager';
 import { isEdge, isIOS } from '../../helpers/browser';
 import {
@@ -355,6 +356,15 @@ export class TextEditor extends BaseEditor {
   }
 
   /**
+   * Returns the text field, which is marked invalid while the validator rejects its value.
+   *
+   * @returns {HTMLElement}
+   */
+  getInvalidStateElement(): HTMLElement {
+    return this.TEXTAREA;
+  }
+
+  /**
    * Creates an editor's elements and adds necessary CSS classnames.
    *
    * @param {string} type The type of the element to create.
@@ -514,6 +524,9 @@ export class TextEditor extends BaseEditor {
       if (!force) {
         // Hide the editor for now; the edit stays alive. A layered editor keeps its list state so it
         // can be re-shown, still populated, once the cell scrolls back (see the tail of this method).
+        // The hidden field stays in the accessibility tree (it is only transparent), so a rejection's
+        // `aria-invalid` mark goes with it; the next rejected confirm marks it again.
+        clearInvalidMark(this);
         this.#hiddenByScroll = this.hideForScroll();
       }
 
@@ -551,8 +564,8 @@ export class TextEditor extends BaseEditor {
     // UI too. Restoring `_opened` here is required: `hideForScroll()` cleared it, and while it is false
     // `Core#applyChanges()` treats the live edit as closed - the next data change runs `prepareEditor()`,
     // which resets the editor to `VIRGIN` and blanks the value the user typed. It must be set on the way
-    // back, not inside the overrides, because `AutocompleteEditor#showAfterScroll()` does not call
-    // `super`. `open()` clears `#hiddenByScroll` up front, so its own `refreshDimensions()` cannot
+    // back, not inside the overrides, because `AutocompleteEditor#showAfterScroll()` calls `super` only
+    // for a list that holds choices. `open()` clears `#hiddenByScroll` up front, so its own `refreshDimensions()` cannot
     // trigger this; the `!force` gate covers `prepare()`, which calls `refreshDimensions(true)` before
     // any scroll-hide can occur.
     if (!force && this.#hiddenByScroll) {

@@ -2,7 +2,11 @@ import { BasePlugin } from '../base';
 import { Hooks } from '../../core/hooks';
 import { arrayReduce } from '../../helpers/array';
 import { addClass, removeClass, offset, outerWidth } from '../../helpers/dom/element';
-import { hasPointerTraveled, isImmediatePropagationStopped, offsetRelativeTo } from '../../helpers/dom/event';
+import {
+  isImmediatePropagationStopped,
+  offsetRelativeTo,
+  isPastPointerDragTolerance,
+} from '../../helpers/dom/event';
 import { rangeEach } from '../../helpers/number';
 import { clampFixedColumnsEnd } from '../../3rdparty/walkontable/src/settings/fixedColumnsEnd';
 import BacklightUI from './ui/backlight';
@@ -87,23 +91,10 @@ export class ManualColumnMove extends BasePlugin {
    */
   #countCols = 0;
   /**
-   * @type {boolean}
-   */
-  #pressed = false;
-  /**
    * Whether `updatePlugin()` is restarting the plugin. A restart keeps a held drag: the framework wrappers
    * send the settings again on every render.
    */
   #restarting = false;
-  /**
-   * Whether the pointer traveled far enough since the header was pressed to count as a drag. A
-   * press that stayed put is a click to sort, so no columns move and the move hooks stay quiet.
-   */
-  #dragged = false;
-  /**
-   * Pointer client coordinates captured on press, for measuring that travel.
-   */
-  #pressOrigin = { x: 0, y: 0 };
   /**
    * @type {object}
    */
@@ -196,8 +187,8 @@ export class ManualColumnMove extends BasePlugin {
    * Disables the plugin functionality for this Handsontable instance.
    */
   disablePlugin() {
-    if (!this.#restarting && this.#pressed) {
-      this.#cancelDrag();
+    if (!this.#restarting) {
+      this.hot._getDragController().cancelOwner(this);
     }
 
     removeClass(this.hot.rootElement, CSS_PLUGIN);
@@ -293,7 +284,7 @@ export class ManualColumnMove extends BasePlugin {
 
   /**
    * Checks whether a column drag is in progress - the header is held down and the pointer has
-   * traveled far enough to count as a drag rather than a click.
+   * traveled far enough to count as a drag rather than a click. The grid's drag controller answers.
    *
    * `ColumnSorting` asks this on release to tell a click apart from a drag, so the two plugins
    * cannot disagree about where that line is.
@@ -301,7 +292,7 @@ export class ManualColumnMove extends BasePlugin {
    * @returns {boolean}
    */
   isDragging(): boolean {
-    return this.enabled && this.#pressed && this.#dragged;
+    return this.enabled && this.hot._getDragController().isDragging(this);
   }
 
   /**
@@ -783,9 +774,7 @@ export class ManualColumnMove extends BasePlugin {
   registerEvents() {
     const { documentElement } = this.hot.rootDocument;
 
-    this.eventManager.addEventListener(documentElement, 'mousemove',
-      (event: Event) => this.#onMouseMove(event as MouseEvent));
-    this.eventManager.addEventListener(documentElement, 'mouseup', () => this.#onMouseUp());
+    this.eventManager.addEventListener(documentElement, 'mouseup', this.#onDocumentMouseUp);
   }
 
   /**
@@ -819,9 +808,10 @@ export class ManualColumnMove extends BasePlugin {
     // ranges (Ctrl/Cmd+click): there is no one place to put separate columns, and moving the active
     // range alone would ignore the others. The press then selects as any other press does.
     if (
-      !selection || !isHeaderSelection || this.#pressed || event.button !== 0 ||
+      !selection || !isHeaderSelection || this.#isPressed() || event.button !== 0 ||
       isImmediatePropagationStopped(event) || this.hot.selection.isNonContiguous()
     ) {
+      this.hot._getDragController().cancelOwner(this);
       this.#cancelDrag();
 
       return;
@@ -841,8 +831,15 @@ export class ManualColumnMove extends BasePlugin {
 
     if (coords.row < 0 && (coords.col >= start && coords.col <= end)) {
       controller.column = true;
-      this.#pressed = true;
-      this.#pressOrigin = { x: event.clientX, y: event.clientY };
+      this.hot._getDragController().press(event, {
+        owner: this,
+        threshold: isPastPointerDragTolerance,
+        onPressMove: this.#onDragMove,
+        onMove: this.#onDragMove,
+        onRelease: () => this.#onMouseUp(true),
+        onClick: () => this.#onMouseUp(false),
+        onCancel: () => this.#cancelDrag(),
+      });
 
       const eventOffsetX = TD.firstChild ? offsetRelativeTo(event, TD.firstChild as HTMLElement).x : event.offsetX;
 
@@ -875,8 +872,6 @@ export class ManualColumnMove extends BasePlugin {
       this.#backlight.setSize(this.getColumnsWidth(start, end), wtTable.hider.offsetHeight - topPos);
       this.#backlight.setOffset(0, -inlineOffset);
 
-      this.#dragged = false;
-
       addClass(this.hot.rootElement, CSS_ON_MOVING);
 
     } else {
@@ -886,24 +881,35 @@ export class ManualColumnMove extends BasePlugin {
   };
 
   /**
-   * 'mouseMove' event callback. Fired when pointer move on document.documentElement.
+   * Tells whether the drag controller holds a header press of this plugin, before or after its threshold.
+   *
+   * @returns {boolean}
+   */
+  #isPressed(): boolean {
+    return this.hot._getDragController().isPressed(this);
+  }
+
+  /**
+   * The drag controller's move callback, before the tolerance ColumnSorting relies on to tell a click from a
+   * drag (`onPressMove`) and after it (`onMove`). The guideline follows the pointer from the press; only a
+   * release past the tolerance moves the columns.
    *
    * @param {MouseEvent} event `mousemove` event properties.
    */
-  #onMouseMove(event: MouseEvent) {
-    if (!this.#pressed) {
-      return;
-    }
-
-    // Same tolerance ColumnSorting uses to tell a click from a drag, so a pointer that jitters a
-    // pixel or two does not both sort and fire the move hooks.
-    if (hasPointerTraveled(this.#pressOrigin, event)) {
-      this.#dragged = true;
-    }
-
-    this.#target.eventPageX = event.pageX;
+  #onDragMove = (event: Event) => {
+    this.#target.eventPageX = (event as MouseEvent).pageX;
     this.refreshPositions();
-  }
+  };
+
+  /**
+   * A `mouseup` on the document element. It runs after the drag controller's release listener, which core
+   * adds before the plugins are enabled, so a press this plugin holds has already ended through `onRelease`
+   * or `onClick`. It only sets the grab cursor class for a release that no drag of this plugin held (a click
+   * that selected column headers).
+   */
+  #onDocumentMouseUp = () => {
+    this.#syncSelectionClass();
+  };
 
   /**
    * 'beforeOnCellMouseOver' hook callback. Fired when pointer was over cell.
@@ -920,7 +926,7 @@ export class ManualColumnMove extends BasePlugin {
   ) => {
     const selectedRange = this.hot.getSelectedRangeActive();
 
-    if (!selectedRange || !this.#pressed) {
+    if (!selectedRange || !this.#isPressed()) {
       return;
     }
 
@@ -945,7 +951,7 @@ export class ManualColumnMove extends BasePlugin {
    * @param {object} controller The controller object.
    */
   #onBeforeOnCellMouseOverOutside(controller: Record<string, boolean>) {
-    if (!this.#pressed) {
+    if (!this.#isPressed()) {
       return;
     }
 
@@ -955,21 +961,16 @@ export class ManualColumnMove extends BasePlugin {
   }
 
   /**
-   * `onMouseUp` hook callback.
+   * Ends a header press on release.
+   *
+   * @param {boolean} wasDragged `true` when the press passed the drag tolerance, `false` for a click.
    */
-  #onMouseUp() {
+  #onMouseUp(wasDragged: boolean) {
     const target = this.#target.col;
     const columnsLen = this.#columnsToMove.length;
-    const wasDragged = this.#dragged;
 
     this.#endDrag();
-    removeClass(this.hot.rootElement, CSS_AFTER_SELECTION);
-
-    // The class draws the grab cursor on the selected headers, so it stays off while the selection
-    // holds several ranges, which arm no drag.
-    if (this.hot.selection.isSelectedByColumnHeader() && !this.hot.selection.isNonContiguous()) {
-      addClass(this.hot.rootElement, CSS_AFTER_SELECTION);
-    }
+    this.#syncSelectionClass();
 
     // A press that never traveled is a click, not a move. Bailing out here also keeps
     // `beforeColumnMove` / `afterColumnMove` from firing on every header click.
@@ -996,13 +997,23 @@ export class ManualColumnMove extends BasePlugin {
   }
 
   /**
+   * Sets the grab cursor class on the selected column headers. It stays off while the selection holds
+   * several ranges, which arm no drag.
+   */
+  #syncSelectionClass() {
+    removeClass(this.hot.rootElement, CSS_AFTER_SELECTION);
+
+    if (this.hot.selection.isSelectedByColumnHeader() && !this.hot.selection.isNonContiguous()) {
+      addClass(this.hot.rootElement, CSS_AFTER_SELECTION);
+    }
+  }
+
+  /**
    * Ends the drag state shared by a release and a cancel. The next drag starts with the guideline in
    * the master table, where `onMouseDown` expects it.
    */
   #endDrag() {
     this.#hoveredColumn = undefined;
-    this.#pressed = false;
-    this.#dragged = false;
 
     this.#attachGuideline(this.hot.view._wt.wtTable.hider);
 
@@ -1026,8 +1037,8 @@ export class ManualColumnMove extends BasePlugin {
    * @param {string} source The source of the sequence change.
    */
   #onAfterColumnSequenceChange = (source: string) => {
-    if (source === 'init' && this.#pressed) {
-      this.#cancelDrag();
+    if (source === 'init') {
+      this.hot._getDragController().cancelOwner(this);
     }
   };
 
@@ -1084,6 +1095,7 @@ export class ManualColumnMove extends BasePlugin {
    * Destroys the plugin instance.
    */
   destroy() {
+    this.hot._getDragController().cancelOwner(this);
     this.#backlight.destroy();
     this.#guideline.destroy();
 

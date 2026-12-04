@@ -149,6 +149,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'محدد',
   [C.CHECKBOX_UNCHECKED]: 'غير محدد',
 
+  [C.DIALOG_LABEL]: 'مربع حوار',
+  [C.DIALOG_ALERT_TITLE]: 'تنبيه',
+  [C.DIALOG_CONFIRM_TITLE]: 'تأكيد',
   [C.LOADING_TITLE]: 'جاري التحميل...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'إغلاق',
 
@@ -244,9 +247,17 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'خطأ في [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'تحتوي خلية أخرى الآن على خطأ.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'عدد الخلايا الأخرى التي تحتوي على أخطاء: [count].',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'بدأ النطاق. انقر حيث ينتهي النطاق.',
   [C.EDITOR_INPUT_LABEL]: '[column]، الصف [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'تعليق على [column]، الصف [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column]، [row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: 'خيار واحد متاح: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: 'عدد الخيارات المتاحة: [count]. الأول: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'قيمة غير صالحة. صححها، أو اضغط Escape للإلغاء.',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'اختر الخيارات',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'البحث في الخيارات',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'البحث...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'لم يتم العثور على نتائج',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'تعليق على [column]، [row]',
 };
 
