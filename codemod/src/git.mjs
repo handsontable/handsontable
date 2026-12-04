@@ -87,15 +87,19 @@ function gitEnv() {
  *   repository can set it to anything, so it is turned off.
  * - `--no-pager` keeps `core.pager` and `pager.<command>` out of the way. The tool reads the output through a pipe,
  *   where git does not page, and this makes sure of it.
+ * - `--no-optional-locks` keeps `git status` from refreshing the index. A refresh rewrites `.git/index` when the stat
+ *   data of a file is stale (after a `touch`, a checkout, or a copy), and that write runs the `post-index-change` hook of
+ *   the repository. The tool only reads, so it asks git not to write.
  *
- * The commands the tool uses (`rev-parse`, `ls-files`, `status`) do not run `diff.external`, a `textconv` filter, or a
- * hook, and open no network connection, so `diff.*`, `core.hooksPath`, `core.sshCommand`, and `credential.helper` have
- * no effect on them. A clean filter (`filter.<name>.clean` with a `filter=<name>` attribute) does run in `git status`
+ * Of the commands the tool uses (`rev-parse`, `ls-files`, `status`, `check-ignore`), only `status` writes the index
+ * without this option, and none of them runs `diff.external` or a `textconv` filter. With the option no hook of the
+ * repository runs. None opens a network connection, so `diff.*`, `core.hooksPath`, `core.sshCommand`, and
+ * `credential.helper` have no effect on them. A clean filter (`filter.<name>.clean` with a `filter=<name>` attribute) does run in `git status`
  * for a file whose content has to be compared, as it does for every git command in that repository. It cannot be
  * turned off without marking every file a filter manages (Git LFS, say) as modified, so the README says to run the tool
  * only in a repository you trust.
  */
-const GIT_OPTIONS = ['--no-pager', '-c', 'core.fsmonitor=false'];
+const GIT_OPTIONS = ['--no-pager', '--no-optional-locks', '-c', 'core.fsmonitor=false'];
 
 /**
  * The absolute path of the git program, by the `PATH` it was asked with. `PATH` rarely changes inside a process, and a

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { redact } from '../src/lib/redact.mjs';
 import { run } from '../src/runner.mjs';
+import { isolatedGitEnv } from './helpers/git-env.mjs';
 import { inPlainProject, migrate } from './helpers/plain-project.mjs';
 
 const TOKEN = 'ghp_SECRETTOKEN0123456789';
@@ -42,6 +44,22 @@ describe('redact()', () => {
       'git+https://h.example/r.git?ref=main#key=***');
   });
 
+  it('hides a secret that a longer parameter name carries, and a name that only holds one', () => {
+    assert.equal(redact('https://h.example/a.tgz?npm_token=A&accesskey=B&AWSAccessKeyId=C&x-api-key=D'),
+      'https://h.example/a.tgz?npm_token=***&accesskey=***&AWSAccessKeyId=***&x-api-key=***');
+    assert.equal(redact('https://h.example/a?client_secret=A&Passphrase=B&oauth=C&signature=D&pwd=E&page=2'),
+      'https://h.example/a?client_secret=***&Passphrase=***&oauth=***&signature=***&pwd=***&page=2');
+    // The name matches by substring, so a harmless value with such a name is hidden too.
+    assert.equal(redact('https://h.example/a?monkey=1&keyboard=2'), 'https://h.example/a?monkey=***&keyboard=***');
+  });
+
+  it('reads the user information after a scheme only, so a comment that starts with //@ stays', () => {
+    assert.equal(redact('//@ts-ignore'), '//@ts-ignore');
+    assert.equal(redact('x();\n//@flow'), 'x();\n//@flow');
+    assert.equal(redact('git+ssh://git:tok@host/r.git'), 'git+ssh://***@host/r.git');
+    assert.equal(redact('HTTPS://u:tok@host/r'), 'HTTPS://***@host/r');
+  });
+
   it('hides the user information and a query credential of one URL together', () => {
     assert.equal(redact('https://user:pw@h.example/a?token=TOKQ'), 'https://***@h.example/a?token=***');
   });
@@ -59,7 +77,11 @@ describe('redact()', () => {
       'https://example.com/path?mail=user@example.com',
       'npm:handsontable@^17.0.0',
       'file:../handsontable',
-      'https://example.com/a?monkey=1&tokens=2&keyboard=3&author=me',
+      'https://example.com/a?page=2&sort=name&v=1',
+      '//@ts-ignore',
+      '//@flow\nconst a = 1;',
+      '// @ts-check @flow',
+      '//noreply@example.com is the sender',
       'https://example.com/a?page=2#section=token',
       'https://example.com/a?token=&x=1',
     ]) {
@@ -70,6 +92,58 @@ describe('redact()', () => {
   it('passes a value that is not text through', () => {
     assert.equal(redact(undefined), undefined);
     assert.equal(redact(null), null);
+  });
+});
+
+describe('the printed diff', () => {
+  const FILES = {
+    'a.ts': '//@ts-ignore\nimport Handsontable from \'handsontable\';\n//@flow\n'
+      + 'const hot = new Handsontable(document.body, { colWidths: null });\n',
+    'package.json': `{
+  "name": "app",
+  "dependencies": {
+    "a-private": "https://registry.example.com/x.tgz?npm_token=${TOKEN}",
+    "b-private": "https://example.com/dl/x.tgz?accesskey=${TOKEN}",
+    "c-private": "https://host.example.com/${TOKEN}/x.tgz",
+    "d-private": "git+https://user:${TOKEN}@host.example.com/o/r.git",
+    "handsontable": "^18.1.0",
+    "e-private": "git@host.example.com:${TOKEN}/r.git"
+  }
+}
+`,
+  };
+
+  it('passes git apply --check for a file with //@ts-ignore and //@flow next to the change', async() => {
+    await inPlainProject(FILES, async(dir) => {
+      const { stdout } = await migrate(dir, ['--from', '18.1', '--to', '19', '--dry-run', '--only',
+        '19.0.0/col-widths-null', '.']);
+      const patch = stdout.slice(stdout.indexOf('--- a/a.ts'));
+      const end = patch.indexOf('\n===');
+      const checked = spawnSync('git', ['apply', '--check', '-'], {
+        cwd: dir, env: isolatedGitEnv(), input: `${end === -1 ? patch : patch.slice(0, end)}\n`, encoding: 'utf8',
+      });
+
+      assert.match(stdout, /^ \/\/@ts-ignore$/m);
+      assert.match(stdout, /^ \/\/@flow$/m);
+      assert.equal(stdout.includes('***@ts-ignore'), false);
+      assert.equal(checked.status, 0, checked.stderr);
+    });
+  });
+
+  it('shows no address of a URL or repository dependency, in the console, --json, and the report file', async() => {
+    await inPlainProject(FILES, async(dir) => {
+      const args = ['--from', '18.1', '--to', '19', '--dry-run', '--only', '19.0.0/dependencies'];
+      const text = await migrate(dir, [...args, '--report', 'report.md', '.']);
+      const json = await migrate(dir, [...args, '--json', '.']);
+      const report = await readFile(join(dir, 'report.md'), 'utf8');
+
+      for (const output of [text.stdout, text.stderr, json.stdout, report]) {
+        assert.equal(output.includes(TOKEN), false);
+      }
+
+      assert.match(text.stdout, /^ {5}"c-private": "\*\*\*",$/m);
+      assert.match(text.stdout, /^-\s+"handsontable": "\^18\.1\.0",$/m);
+    });
   });
 });
 

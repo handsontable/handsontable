@@ -52,7 +52,7 @@ The codemod has no type information. It reports a spot it cannot confirm instead
 
 ### What the codemod does on your machine
 
-The codemod makes no network request and sends no telemetry. The only program it starts is `git`, to list your files and to check for uncommitted changes. It writes only the files it migrates and the `--report` file you name, and `--dry-run` changes no project file. It installs no lifecycle script and never runs code from your project. Git applies the filters your repository configures, so run the codemod only in a repository you trust. The [codemod README](https://github.com/handsontable/handsontable/tree/develop/codemod) lists the details for a security review.
+The codemod makes no network request and sends no telemetry. The only program it starts is `git`, to list your files and to check for uncommitted changes. It runs git with `--no-optional-locks`, so git writes nothing under `.git` and runs no hook of your repository. It writes only the files it migrates and the `--report` file you name, and `--dry-run` changes no project file. It installs no lifecycle script and never runs code from your project. Git applies the filters your repository configures, so run the codemod only in a repository you trust. The [codemod README](https://github.com/handsontable/handsontable/tree/develop/codemod) lists the details for a security review.
 
 ## Supported migrations and file types
 

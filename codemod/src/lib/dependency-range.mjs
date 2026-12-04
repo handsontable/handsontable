@@ -35,9 +35,22 @@ export function isSourceSpec(spec) {
  * @returns {boolean} `true` for a repository or URL spec.
  */
 export function isRemoteSource(spec) {
+  return isLocationSpec(spec) || REPOSITORY_SPEC.test(String(spec).trim());
+}
+
+/**
+ * Tell whether a dependency spec holds the address of a host: a repository or download URL (`git:`, `git+...:`,
+ * `github:`, `gitlab:`, `bitbucket:`, `http:`, `https:`, `ssh:`) or an scp-style `git@host:org/repo.git`. Such an address
+ * can carry a credential in its user information, its query, its fragment, or its path. An `owner/repo` shorthand and a
+ * path are not one.
+ *
+ * @param {string} spec The spec as written in `package.json`.
+ * @returns {boolean} `true` for a spec that names a host.
+ */
+export function isLocationSpec(spec) {
   const text = String(spec).trim();
 
-  return REMOTE_PROTOCOL_SPEC.test(text) || SCP_SPEC.test(text) || REPOSITORY_SPEC.test(text);
+  return REMOTE_PROTOCOL_SPEC.test(text) || SCP_SPEC.test(text);
 }
 
 /**

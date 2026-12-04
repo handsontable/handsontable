@@ -75,6 +75,36 @@ describe('the configuration of the project runs no program', { skip: SKIP }, () 
     }
   });
 
+  it('the post-index-change hook does not run, although the stat data of a tracked file is stale', async() => {
+    const dir = await createSampleProject();
+    const outside = await mkdtemp(join(tmpdir(), 'codemod-marker-'));
+    const marker = join(outside, 'ran');
+    const hook = join(dir, '.git', 'hooks', 'post-index-change');
+
+    try {
+      await writeFile(hook, `#!/bin/sh\ntouch '${marker}'\n`, { mode: 0o755 });
+
+      const [tracked] = git(dir, ['ls-files']).trim().split('\n');
+      const text = await readFile(join(dir, tracked), 'utf8');
+
+      // Same content, new modification time: `git status` would refresh the index and run the hook.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 1100);
+      });
+      await writeFile(join(dir, tracked), text);
+
+      assert.deepEqual(await dirtyPaths(dir), []);
+      assert.equal(existsSync(marker), false, 'post-index-change ran');
+
+      // The control: git itself runs the hook for the same state, so the check above can fail.
+      git(dir, ['status', '--porcelain']);
+      assert.equal(existsSync(marker), true, 'the hook is not run by git status either, so the test proves nothing');
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+      await removeSampleProject(dir);
+    }
+  });
+
   it('core.pager and pager.status do not run', async() => {
     const { dir, marker, cleanup } = await projectWithProgram('core.pager');
 

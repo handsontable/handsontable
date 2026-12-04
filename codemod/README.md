@@ -40,9 +40,11 @@ This is the list for a security review. Each line holds in the code of this pack
 - It makes no network request and sends no telemetry. The package imports no network module, and it has no code that
   contacts a host.
 - The only program it starts is `git`, found on `PATH` and never in the project. It runs `git rev-parse`, `git ls-files`,
-  `git status`, and `git check-ignore` to list the files and to check for uncommitted changes (git itself still applies the clean
-  filters that your repository configures, as for any git command there, so run the tool only in a repository you
-  trust: see "Limitations"). Without git, and with no `.git` entry at or above the directory, it reads the
+  `git status`, and `git check-ignore` to list the files and to check for uncommitted changes. It runs them with
+  `--no-optional-locks`, so `git status` does not refresh the index: it writes nothing under `.git`, and the
+  `post-index-change` hook of your repository does not run. It turns `core.fsmonitor` and the pager off. Git itself still
+  applies the clean filters that your repository configures, as for any git command there, so run the tool only in a
+  repository you trust: see "Limitations". Without git, and with no `.git` entry at or above the directory, it reads the
   files by walking the directory and warns before it writes. With a `.git` entry and no git, it refuses to write unless you
   pass `--allow-dirty`.
 - It writes only the files it migrates, which are under the paths you pass, and the `--report` file you name. Each write
@@ -50,7 +52,7 @@ This is the list for a security review. Each line holds in the code of this pack
   it still writes the `--report` file when you ask for one. Without `--allow-dirty`, it refuses to write into a git tree
   that has uncommitted changes.
 - It reads the files under the paths you pass, and, to find versions and dependencies, the `package.json` files above
-  them up to the directory you run it in, the `.browserslistrc` and `pnpm-workspace.yaml` that belong to them, and
+  them up to the directory you run it in, the Browserslist files (`.browserslistrc` and `browserslist`) and the `pnpm-workspace.yaml` that apply to them, and
   `node_modules/handsontable/package.json`.
 - It parses your files as text. It never runs them, never loads them as modules, and never evaluates code from your
   project. The rules are data files in the package (`versions/<version>/manifest.json` and its `rules/*.json` files). The
@@ -277,9 +279,15 @@ zero width space, the direction marks and overrides, and the byte order mark, an
 anything: `\x1b` below `U+0100`, `\u202e` above it, `\u{e0041}` above `U+FFFF`. It holds in the console, the report file, the diff, the
 error messages, and every string of the JSON document (a name in a diff header keeps the quoting of git, which `git apply`
 reads), so a project cannot rewrite your terminal. A line feed, a tab, and a CRLF pair stay in a diff and in a message
-that runs over several lines, and not in a name. The user information of a URL (`//user:TOKEN@host`) is shown as `//***@host` in
-the console, the report file, and the `--dry-run` diff, so a dependency spec with a credential never reaches a log.
-A diff line that holds such a URL, or one of the characters above, is therefore for reading, not for `git apply`. A rewrite is checked. A manual step is not. After the run the tool says how many manual steps have a marker in the code
+that runs over several lines, and not in a name. The tool hides a credential in the URL of a dependency spec as far as it can tell one from the rest of the address.
+The user information after a scheme (`https://user:TOKEN@host`) is shown as `https://***@host`, and the value of a query
+or fragment parameter whose name holds `token`, `key`, `secret`, `pass`, `auth`, `sig`, or `pwd` is shown as `***`
+(`?npm_token=`, `?accesskey=`, `#api-key=`). That holds in the console, the report file, standard error, and the `--json`
+document. In the `--dry-run` diff of a `package.json`, the value of every dependency that installs from a URL or a
+repository is shown as `***`, because a secret in the path (`https://host/SECRET/x.tgz`) looks like any other path. A
+message about a Handsontable package that installs from such a URL names the spec as you wrote it, with the two rules
+above applied, so keep credentials out of the path. A diff line in which the tool hid something, or that holds one of the
+characters above, is for reading, not for `git apply`. A rewrite is checked. A manual step is not. After the run the tool says how many manual steps have a marker in the code
 and how many are in the report only. On a terminal, a long run prints a progress line to the
 standard error stream every two seconds.
 
@@ -647,8 +655,9 @@ the tool reads the version from `package.json`, which the run raised, and answer
   `package.json`, and reads past it in a `package.json` above the one it edits, as npm does. A file in another
   encoding is listed under "Skipped files" and is not touched. A `package.json` above that cannot be read as JSON may
   declare `hyperformula`, so the tool does not add it below that file and reports the file instead.
-- It runs `git rev-parse`, `git ls-files`, and `git status` in your project, with `core.fsmonitor` off and no pager,
-  so the configuration of the repository cannot start a program through those two settings. Git itself still applies
+- It runs `git rev-parse`, `git ls-files`, `git status`, and `git check-ignore` in your project, with `core.fsmonitor` off,
+  no pager, and `--no-optional-locks` (so `git status` does not refresh the index and runs no `post-index-change` hook),
+  so the configuration of the repository cannot start a program through those settings. Git itself still applies
   the repository's clean filters (`filter.<name>.clean` with a `filter=<name>` attribute) when `git status` has to
   compare a file, as it does for any git command there. Run the tool only in a repository you trust.
 - It follows a reference one hop inside the file and no further: an identifier or a member read such as `PRESET.chf`

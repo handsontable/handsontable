@@ -16,6 +16,11 @@ How versions are chosen:
 
 ### Added
 
+- The `--dry-run` diff of a `package.json` shows the value of every dependency that installs from a URL or a repository as
+  `***`, because a secret can stand in the path of a URL. A secret in a message about a Handsontable package that is
+  installed from a URL is hidden only in its user information and in a query or fragment parameter.
+- Git runs with `--no-optional-locks`. `git status` no longer refreshes `.git/index` when the stat data of a file is
+  stale, so the `post-index-change` hook of the repository does not run, and the tool writes nothing under `.git`.
 - A rule can carry an optional `example`, `{ before, after }`, that shows the code before the change and the code after
   it. The console report and the Markdown report print it once per rule, below the guide link, and `--json` adds it to
   each entry of the rule as `example`. 22 rules that only report carry one, taken from the migration guides. It never
