@@ -114,6 +114,70 @@ describe('findExecutable() resolves a program from PATH, never from the project'
   });
 });
 
+describe('findExecutable() skips an absolute PATH entry inside the project and inside node_modules', () => {
+  const present = files => ({ isFile: async path => files.includes(path), resolve: async path => path });
+
+  it('skips the project root, a directory below it, and a node_modules directory anywhere', async() => {
+    const system = present(['/work/project/bin/git', '/work/project/node_modules/.bin/git',
+      '/work/other/node_modules/.bin/git', '/work/project/git', '/usr/bin/git']);
+    const found = await findExecutable('git', {
+      env: { PATH: '/work/project/node_modules/.bin:/work/other/node_modules/.bin:/work/project/bin:/work/project:'
+        + '/usr/bin' },
+      platform: 'linux',
+      avoid: ['/work/project'],
+      ...system,
+    });
+
+    assert.equal(found, '/usr/bin/git');
+  });
+
+  it('keeps a directory that only shares the name prefix with the project', async() => {
+    const found = await findExecutable('git', {
+      env: { PATH: '/work/project-tools/bin' },
+      platform: 'linux',
+      avoid: ['/work/project'],
+      ...present(['/work/project-tools/bin/git']),
+    });
+
+    assert.equal(found, '/work/project-tools/bin/git');
+  });
+
+  it('compares real paths, so a link to a directory inside the project is skipped too', async() => {
+    const found = await findExecutable('git', {
+      env: { PATH: '/links/tools:/usr/bin' },
+      platform: 'linux',
+      avoid: ['/work/project'],
+      isFile: async path => ['/links/tools/git', '/usr/bin/git'].includes(path),
+      resolve: async path => (path === '/links/tools' ? '/work/project/bin' : path),
+    });
+
+    assert.equal(found, '/usr/bin/git');
+  });
+
+  it('does not exclude every directory when the project is a file system root', async() => {
+    const found = await findExecutable('git', {
+      env: { PATH: '/usr/bin' },
+      platform: 'linux',
+      avoid: ['/'],
+      ...present(['/usr/bin/git']),
+    });
+
+    assert.equal(found, '/usr/bin/git');
+  });
+
+  it('on Windows ignores letter case and both separators', async() => {
+    const found = await findExecutable('git', {
+      env: { Path: 'c:\\Work\\Project\\bin;C:/Users/me/NODE_MODULES/.bin;C:\\Git' },
+      platform: 'win32',
+      avoid: ['C:\\work\\project'],
+      ...present(['c:\\Work\\Project\\bin\\git.exe', 'C:/Users/me/NODE_MODULES/.bin\\git.exe',
+        'C:\\Git\\git.exe']),
+    });
+
+    assert.equal(found, 'C:\\Git\\git.exe');
+  });
+});
+
 describe('git runs from PATH, not from the project directory', () => {
   /**
    * Run a body with another `PATH`, then restore it.
@@ -168,6 +232,42 @@ describe('git runs from PATH, not from the project directory', () => {
         assert.equal(existsSync(marker), false, 'the project\'s program ran');
       } finally {
         await rm(project, { recursive: true, force: true });
+      }
+    });
+
+  it('does not run a program named git from an absolute PATH entry inside the project', { skip: !POSIX },
+    async() => {
+      const real = await findExecutable('git');
+      const project = await repo({ 'a.js': 'x\n' });
+      const marker = join(project, 'ran');
+
+      try {
+        for (const directory of ['bin', join('node_modules', '.bin')]) {
+          await mkdir(join(project, directory), { recursive: true });
+          await writeFile(join(project, directory, 'git'), `#!/bin/sh\ntouch '${marker}'\nexec '${real}' "$@"\n`);
+          await chmod(join(project, directory, 'git'), 0o755);
+        }
+
+        // The project directory is reached through its real path and through a link to it.
+        const linked = `${project}-link`;
+
+        await symlink(project, linked);
+
+        for (const where of [project, linked]) {
+          const path = [join(where, 'node_modules', '.bin'), join(where, 'bin'), dirname(real)].join(delimiter);
+
+          await withPath(path, async() => {
+            assert.equal(await isGitRepo(project), true, 'the real git answered');
+            assert.equal((await listFiles(project)).includes('a.js'), true);
+            assert.equal(await gitExecutable(process.env, [project]), real);
+          });
+        }
+
+        await rm(linked);
+        assert.equal(existsSync(marker), false, 'the project\'s program ran');
+      } finally {
+        await rm(project, { recursive: true, force: true });
+        await rm(`${project}-link`, { force: true });
       }
     });
 
@@ -340,21 +440,29 @@ describe('a git that runs and fails is not the same as no repository', { skip: !
   }
 
   it('isGitRepo() says false for "not a git repository" and throws what git said for any other failure', async() => {
-    await withFakeGit(NOT_A_REPO, 128, async() => {
-      assert.equal(await isGitRepo(tmpdir()), false);
-    });
-    await withFakeGit(DUBIOUS, 128, async() => {
-      await assert.rejects(isGitRepo(tmpdir()), (error) => {
-        assert.equal(error instanceof GitError, true);
-        assert.match(error.message, /detected dubious ownership in repository at '\/work\/project'/);
-        assert.match(error.message, /safe\.directory/);
+    // A directory of its own: the fake git programs live under the temporary directory, which a PATH entry inside the
+    // project would not be allowed to.
+    const project = await mkdtemp(join(tmpdir(), 'codemod-fakeproject-'));
 
-        return true;
+    try {
+      await withFakeGit(NOT_A_REPO, 128, async() => {
+        assert.equal(await isGitRepo(project), false);
       });
-    });
-    await withFakeGit('', 3, async() => {
-      await assert.rejects(isGitRepo(tmpdir()), /git exited with code 3/);
-    });
+      await withFakeGit(DUBIOUS, 128, async() => {
+        await assert.rejects(isGitRepo(project), (error) => {
+          assert.equal(error instanceof GitError, true);
+          assert.match(error.message, /detected dubious ownership in repository at '\/work\/project'/);
+          assert.match(error.message, /safe\.directory/);
+
+          return true;
+        });
+      });
+      await withFakeGit('', 3, async() => {
+        await assert.rejects(isGitRepo(project), /git exited with code 3/);
+      });
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
   });
 
   it('refuses a run that writes, shows git\'s message, and changes nothing', async() => {

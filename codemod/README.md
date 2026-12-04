@@ -39,7 +39,8 @@ This is the list for a security review. Each line holds in the code of this pack
 
 - It makes no network request and sends no telemetry. The package imports no network module, and it has no code that
   contacts a host.
-- The only program it starts is `git`, found on `PATH` and never in the project. It runs `git rev-parse`, `git ls-files`,
+- The only program it starts is `git`, found in the directories of `PATH`, never in the directory you run the tool in or
+  below it, and never in a `node_modules` directory. It runs `git rev-parse`, `git ls-files`,
   `git status`, and `git check-ignore` to list the files and to check for uncommitted changes. It runs them with
   `--no-optional-locks`, so `git status` does not refresh the index: it writes nothing under `.git`, and the
   `post-index-change` hook of your repository does not run. It turns `core.fsmonitor` and the pager off. Git itself still
@@ -743,8 +744,12 @@ the tool reads the version from `package.json`, which the run raised, and answer
   reports a `write-error`. The mode of the file stays. A read-only file is refused, and so is a file that became a
   link. The new file has a new inode, so a hard link to the old file keeps the old text. A failed or refused write is
   not counted as a rewrite in the summary.
-- It runs the `git` found in the directories of `PATH` by absolute path, and never one in the project directory (on
-  Windows a `git.exe` in the project would otherwise run first). When git says that the directory is not a repository,
+- It runs the `git` found in the directories of `PATH` by absolute path. It skips a `PATH` entry that is empty or
+  relative, one that is the directory you run the tool in or lies below it (a link to such a directory too), and one inside
+  any `node_modules` directory, because `npm exec`, `pnpm exec`, and `npx` put `<project>/node_modules/.bin` first on
+  `PATH` as an absolute entry, and a dependency can plant a program there. On Windows a `git.exe` in the project would
+  otherwise run first. A `PATH` entry in a directory above the one you run the tool in, outside `node_modules`, is not
+  skipped, and neither is any entry when you run the tool in the root of a file system. When git says that the directory is not a repository,
   it behaves as outside a repository, and so it does when no git is found and no `.git` entry (a directory, or the file
   of a linked work tree or a submodule) stands in the directory or above it. A git that runs and fails for another
   reason (`detected dubious ownership` in a container, a corrupt repository), a git that cannot be started, a "not a

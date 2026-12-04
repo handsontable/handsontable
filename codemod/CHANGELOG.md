@@ -211,6 +211,11 @@ How versions are chosen:
 
 ### Fixed
 
+- The tool no longer starts a `git` from an absolute `PATH` entry inside the project or inside a `node_modules`
+  directory. `npm exec`, `pnpm exec`, and `npx` put `<project>/node_modules/.bin` first on `PATH` as an absolute entry,
+  and a program a dependency planted there ran before. The entries of the directory you run the tool in, a link to one,
+  and every `node_modules` directory are skipped, as empty and relative entries were. The README states the exact rule.
+
 - `19.0.0/loading-without-dialog` reports and does not rewrite when it is not sure: a `registerPlugin` that the file
   imports from another module, declares, or takes as a parameter is reported and not edited, an optional call
   (`registerPlugin?.(Loading)`) keeps its `?.` and is reported, and a parameter or local named like the name the new

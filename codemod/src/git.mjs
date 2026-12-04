@@ -112,16 +112,19 @@ const gitPaths = new Map();
 /**
  * Resolve git from `PATH` once and keep the answer. The lookup never reads the current directory or the project
  * directory: on Windows `execFile('git', ..., { cwd })` can start a `git.exe` that sits in `cwd` before it looks at
- * `PATH`, and the project is code the tool does not trust (see `findExecutable()`).
+ * `PATH`, and the project is code the tool does not trust. It also skips a `PATH` entry that lies inside the project
+ * directory it is given or inside a `node_modules` directory, because a package runner puts
+ * `<project>/node_modules/.bin` on `PATH` as an absolute entry (see `findExecutable()`).
  *
  * @param {Record<string, string|undefined>} [env] The environment to read `PATH` from. Defaults to `process.env`.
+ * @param {string[]} [avoid] Directories no git may come from, the project directory. Defaults to none.
  * @returns {Promise<string|null>} The absolute path, or `null` when no directory of `PATH` holds git.
  */
-export function gitExecutable(env = process.env) {
-  const key = ['PATH', 'Path', 'PATHEXT'].map(name => `${name}=${env[name] ?? ''}`).join('\0');
+export function gitExecutable(env = process.env, avoid = []) {
+  const key = [...['PATH', 'Path', 'PATHEXT'].map(name => `${name}=${env[name] ?? ''}`), ...avoid].join('\0');
 
   if (!gitPaths.has(key)) {
-    gitPaths.set(key, findExecutable('git', { env }));
+    gitPaths.set(key, findExecutable('git', { env, avoid }));
   }
 
   return gitPaths.get(key);
@@ -137,7 +140,7 @@ export function gitExecutable(env = process.env) {
  */
 async function git(args, cwd) {
   const env = gitEnv();
-  const program = await gitExecutable(env);
+  const program = await gitExecutable(env, [resolve(cwd)]);
 
   if (program === null) {
     throw new GitMissing('git was not found on PATH.');
