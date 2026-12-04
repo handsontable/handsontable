@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-04T17:02:14.012Z",
+  "generatedAt": "2026-12-04T17:30:08.889Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 496,
+    "tests": 497,
     "needsTicket": 5,
     "quarantined": 1,
-    "entries": 2445
+    "entries": 2446
   },
   "rows": [
     {
@@ -1253,6 +1253,39 @@
         "leg": "js/chromium-theme-main-dark",
         "status": "failed",
         "error": "differs from base/develop (pr tier); render sha256 601bcab03d12",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/side-layout-slots.spec.ts|side layout slots › review follow-ups › lets a narrow window-scrolled table stretch between the panels and follow the container",
+      "tier": "playwright",
+      "file": "e2e/side-layout-slots.spec.ts",
+      "line": 660,
+      "title": "side layout slots › review follow-ups › lets a narrow window-scrolled table stretch between the panels and follow the container",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 1,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-webkit"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-04T17:29:14Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47374257096",
+        "branch": "feature/DEV-4281_SD-B06-Menu-placement-fixes",
+        "leg": "e2e-webkit",
+        "status": "flaky",
+        "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
         "source": "ci"
       },
       "needsTicket": false
