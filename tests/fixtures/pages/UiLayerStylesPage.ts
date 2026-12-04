@@ -11,8 +11,13 @@ export const STYLE_PROPERTIES = [
   'border-top-width', 'border-top-style', 'border-top-color', 'border-bottom-width', 'border-bottom-color',
   'border-top-left-radius', 'font-size', 'font-family', 'font-weight', 'line-height',
   'color', 'background-color', 'cursor', 'box-shadow', 'appearance', 'outline-style', 'outline-color',
-  'box-sizing',
+  'outline-width', 'box-sizing', 'opacity', 'z-index', 'pointer-events', 'clip-path',
 ] as const;
+
+/**
+ * A state both controls of a pair are put in before they are compared.
+ */
+export type ControlState = 'focus' | 'disabled';
 
 export type StyleDifferences = Record<string, [string, string]>;
 
@@ -108,6 +113,101 @@ export class UiLayerStylesPage {
     });
 
     return differences;
+  }
+
+  /**
+   * The same comparison with both controls in one state: focused, or disabled. Each control is read
+   * while it is in the state and then put back, so the pair is compared under the same rules of
+   * the stylesheet, also where today's surface never shows the state itself.
+   *
+   * @param {ComparedControl} name The control.
+   * @param {ControlState} state The state to compare in.
+   * @param {string} [pseudo] A pseudo-element to read on both, such as `::before`.
+   * @returns {Promise<StyleDifferences>}
+   */
+  async stateDifferences(name: ComparedControl, state: ControlState, pseudo?: string): Promise<StyleDifferences> {
+    const read = (
+      element: Element,
+      [properties, pseudoElement, controlState]: [readonly string[], string | undefined, ControlState],
+    ) => {
+      const control = element as HTMLInputElement;
+      const wasDisabled = control.disabled;
+
+      if (controlState === 'disabled') {
+        control.disabled = true;
+      } else {
+        control.focus({ preventScroll: true });
+      }
+
+      const style = getComputedStyle(control, pseudoElement);
+      const values = Object.fromEntries(properties.map(property => [property, style.getPropertyValue(property)]));
+      const inState = controlState === 'disabled' ? control.matches(':disabled') : control.matches(':focus');
+
+      control.disabled = wasDisabled;
+
+      return { values, inState };
+    };
+    const args = [STYLE_PROPERTIES, pseudo, state] as [readonly string[], string | undefined, ControlState];
+    const today = await this.page.locator(TODAY[name]).first().evaluate(read, args);
+    const layer = await this.control(name).evaluate(read, args);
+
+    expect(today.inState, `today's ${name} is in the ${state} state`).toBe(true);
+    expect(layer.inState, `the layer's ${name} is in the ${state} state`).toBe(true);
+
+    const differences: StyleDifferences = {};
+
+    STYLE_PROPERTIES.forEach((property) => {
+      if (today.values[property] !== layer.values[property]) {
+        differences[property] = [today.values[property], layer.values[property]];
+      }
+    });
+
+    return differences;
+  }
+
+  /**
+   * Where an icon sits in a box of the layer, from each edge of the box, and against the middle of
+   * a control in that box.
+   *
+   * @param {string} boxTestId The box.
+   * @param {string} iconSelector The icon in the box.
+   * @param {string} controlSelector The control in the box.
+   * @returns {Promise<{ fromLeft: number, fromRight: number, offCenter: number }>}
+   */
+  async iconInBox(boxTestId: string, iconSelector: string, controlSelector: string) {
+    return this.control(boxTestId).evaluate((box, [icon, control]) => {
+      const boxRect = box.getBoundingClientRect();
+      const iconRect = (box.querySelector(icon) as Element).getBoundingClientRect();
+      const controlRect = (box.querySelector(control) as Element).getBoundingClientRect();
+
+      return {
+        fromLeft: iconRect.left - boxRect.left,
+        fromRight: boxRect.right - iconRect.right,
+        offCenter: (iconRect.top + iconRect.height / 2) - (controlRect.top + controlRect.height / 2),
+      };
+    }, [iconSelector, controlSelector]);
+  }
+
+  /**
+   * Lays the layer's markup out right to left, or left to right again.
+   *
+   * @param {'ltr' | 'rtl'} direction The direction.
+   */
+  async setDirection(direction: 'ltr' | 'rtl'): Promise<void> {
+    await this.layer.evaluate((element, dir) => element.setAttribute('dir', dir), direction);
+  }
+
+  /**
+   * One computed property of a control of the layer, or of an element inside it.
+   *
+   * @param {string} testId The control's test id.
+   * @param {string} property The property, in kebab case.
+   * @param {string} [inner] A selector inside the control.
+   * @returns {Promise<string>}
+   */
+  async styleOf(testId: string, property: string, inner = ''): Promise<string> {
+    return this.layer.locator(`[data-testid="${testId}"]${inner}`)
+      .evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
   }
 
   /**

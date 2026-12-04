@@ -42,6 +42,10 @@
         outline: none;
       }
 
+      &:focus-visible {
+        @include mixins.forced-colors-focus-outline;
+      }
+
       // The arrow sits in the box, after the select.
       ~ .ht-field__icon--end {
         inset-inline-end: var(--ht-gap-size);

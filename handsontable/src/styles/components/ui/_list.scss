@@ -44,7 +44,8 @@
       cursor: pointer;
       transition: var(--ht-table-transition) background ease-in-out;
 
-      &:hover {
+      // A disabled option does not answer the pointer.
+      &:hover:not([data-ht-disabled]) {
         background-color: color-mix(in srgb, var(--ht-menu-item-hover-color) var(--ht-menu-item-hover-color-opacity, 100%), transparent);
       }
 
@@ -53,17 +54,18 @@
         box-shadow: inset 0 0 0 1px var(--ht-accent-color);
       }
 
-      &:hover,
+      &:hover:not([data-ht-disabled]),
       &[data-ht-active] {
         @include mixins.forced-colors-item-mark;
       }
 
-      // Reachable, never chosen.
+      // Reachable, never chosen: dimmed as a disabled menu item is, and gray in forced colors.
       &[data-ht-disabled] {
+        color: var(--ht-disabled-color);
         cursor: default;
 
-        &:not(:hover) {
-          background-color: inherit;
+        @media (forced-colors: active) {
+          color: GrayText;
         }
       }
     }

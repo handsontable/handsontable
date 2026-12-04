@@ -114,5 +114,13 @@
         }
       }
     }
+
+    // Forced colors paint the mark of a disabled radio like an enabled one's (`core/_icon.scss`
+    // asks for `CanvasText`), so the disabled state would show in the box alone, or not at all.
+    @media (forced-colors: active) {
+      .ht-radio__input:disabled + .ht-icon:not(.ht-icon--external) {
+        color: GrayText !important;
+      }
+    }
   }
 }

@@ -49,6 +49,14 @@
       <label class="ht-field__label ht-field__label--hidden" for="layer-search">Search</label>
       <div class="ht-field__control"><i class="ht-icon ht-icon-search ht-field__icon" aria-hidden="true" data-testid="search-icon"></i><input id="layer-search" type="search" class="ht-input ht-input--search" data-testid="search"></div>
     </div>
+    <div class="ht-field" data-testid="field-labeled">
+      <label class="ht-field__label" for="layer-search-labeled">Find</label>
+      <div class="ht-field__control" data-testid="search-box-labeled"><i class="ht-icon ht-icon-search ht-field__icon" aria-hidden="true" data-testid="search-icon-labeled"></i><input id="layer-search-labeled" type="search" class="ht-input ht-input--search" data-testid="search-labeled"></div>
+    </div>
+    <div class="ht-field">
+      <label class="ht-field__label ht-field__label--hidden" for="layer-textarea">Note</label>
+      <div class="ht-field__control"><textarea id="layer-textarea" class="ht-textarea" data-testid="textarea"></textarea></div>
+    </div>
     <div class="ht-field" data-testid="field-select">
       <label class="ht-field__label ht-field__label--hidden" for="layer-select">Page size</label>
       <div class="ht-field__control ht-field__control--select" data-testid="select-box"><select id="layer-select" class="ht-select" data-testid="select"><option>5</option><option>10</option></select><i class="ht-icon ht-icon-arrow-down ht-field__icon ht-field__icon--end" aria-hidden="true"></i></div>
@@ -58,9 +66,13 @@
       <div class="ht-field__control ht-field__control--select" data-ht-disabled data-testid="select-box-disabled"><select id="layer-select-disabled" class="ht-select" disabled data-testid="select-disabled"><option>5</option></select><i class="ht-icon ht-icon-arrow-down ht-field__icon ht-field__icon--end" aria-hidden="true"></i></div>
     </div>
     <div>
-      <label class="ht-checkbox"><input type="checkbox" class="ht-checkbox__input" data-testid="checkbox"><i class="ht-icon ht-icon-checkbox" aria-hidden="true"></i><span class="ht-checkbox__label">Apple</span></label>
+      <label class="ht-checkbox" data-testid="checkbox-row"><input type="checkbox" class="ht-checkbox__input" data-testid="checkbox"><i class="ht-icon ht-icon-checkbox" aria-hidden="true"></i><span class="ht-checkbox__label">Apple</span></label>
       <label class="ht-checkbox"><input type="checkbox" checked class="ht-checkbox__input" data-testid="checkbox-checked"><i class="ht-icon ht-icon-checkbox" aria-hidden="true"></i><span class="ht-checkbox__label">Pear</span></label>
+      <label class="ht-checkbox"><input type="checkbox" checked disabled class="ht-checkbox__input" data-testid="checkbox-checked-disabled"><i class="ht-icon ht-icon-checkbox" aria-hidden="true"></i><span class="ht-checkbox__label">Plum</span></label>
     </div>
+    <fieldset class="ht-radio-group" disabled>
+      <legend class="ht-radio-group__legend ht-radio-group__legend--hidden">Operator, disabled</legend><label class="ht-radio"><input type="radio" name="layer-operator-disabled" class="ht-radio__input" checked data-testid="radio-checked-disabled"><i class="ht-icon ht-icon-radio" aria-hidden="true"></i><span class="ht-radio__label">And</span></label>
+    </fieldset>
     <fieldset class="ht-radio-group">
       <legend class="ht-radio-group__legend ht-radio-group__legend--hidden" data-testid="legend">Operator</legend><label class="ht-radio" data-testid="radio-first"><input type="radio" name="layer-operator" class="ht-radio__input" checked data-testid="radio-checked"><i class="ht-icon ht-icon-radio" aria-hidden="true"></i><span class="ht-radio__label">And</span></label><label class="ht-radio" data-testid="radio-second"><input type="radio" name="layer-operator" class="ht-radio__input" data-testid="radio"><i class="ht-icon ht-icon-radio" aria-hidden="true"></i><span class="ht-radio__label">Or</span></label>
     </fieldset>
@@ -76,6 +88,7 @@
       <li class="ht-list__item ht-listbox__option" role="option" data-testid="option">One</li>
       <li class="ht-list__item ht-listbox__option" role="option" data-ht-active="true" aria-selected="true" data-testid="option-active">T<strong class="ht-listbox__match">w</strong>o</li>
       <li class="ht-list__item ht-listbox__option" role="option" data-testid="option-empty"></li>
+      <li class="ht-list__item ht-listbox__option" role="option" data-ht-disabled aria-disabled="true" data-testid="option-disabled">Three</li>
     </ul>
   </div>
 

@@ -34,9 +34,13 @@ module.exports = {
     },
     {
       // The styles of the shared UI layer use logical properties only, so one rule serves LTR and
-      // RTL with no `[dir="rtl"]` override. Banned: every property and value that names the left
-      // or the right side. The block axis (`top`, `bottom`, `height`) is not banned: the grid is
-      // never laid out in a vertical writing mode.
+      // RTL with no `[dir="rtl"]` override. Banned: the properties that name the left or the right
+      // side, `width` with them, and the `left` and `right` values of `text-align` and
+      // `caption-side`. The block axis (`top`, `bottom`, `height`) is not banned: the grid is never
+      // laid out in a vertical writing mode. Not caught, so a review still has to look for them: a
+      // shorthand whose values are physical by position (`margin`, `padding`, `inset`, or
+      // `border-radius` with four values), `background-position`, a `translateX()`, and the
+      // inline offset of a `box-shadow`.
       files: ['**/styles/components/ui/**/*.scss'],
       rules: {
         'property-disallowed-list': [
@@ -50,7 +54,7 @@ module.exports = {
           { message: 'Use the logical property (inline-start / inline-end, inline-size) in the shared UI layer styles.' },
         ],
         'declaration-property-value-disallowed-list': [
-          { 'text-align': ['left', 'right'], '/^(caption-side|resize)$/': ['left', 'right'] },
+          { 'text-align': ['left', 'right'], 'caption-side': ['left', 'right'] },
           { message: 'Use `start` or `end` in the shared UI layer styles.' },
         ],
       },

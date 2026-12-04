@@ -34,6 +34,10 @@
       &:focus {
         @include mixins.control-state-colors(input, focus);
       }
+
+      &:focus-visible {
+        @include mixins.forced-colors-focus-outline;
+      }
     }
 
     .ht-input {
