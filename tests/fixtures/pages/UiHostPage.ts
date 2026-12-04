@@ -165,6 +165,26 @@ export class UiHostPage {
   }
 
   /**
+   * Builds the grid from settings that hold functions (a `source` callback, a validator, a hook).
+   * The callback runs in the page: it calls `window.buildGrid(settings)` itself. A constructor error
+   * fails with its message.
+   *
+   * @param {Function} build The in-page builder.
+   * @param {unknown} [arg] A serializable argument passed to the builder.
+   */
+  async buildGridWith<A>(build: (arg: A) => Promise<void> | void, arg?: A): Promise<void> {
+    await this.page.evaluate(build, arg as A);
+
+    const buildError = await this.page.evaluate(() => (window as unknown as { htBuildError?: string }).htBuildError ?? null);
+
+    if (buildError !== null) {
+      throw new Error(`Handsontable constructor threw in the ${this.host} host:\n${buildError}`);
+    }
+
+    await expect(this.cell(0, 0)).toBeVisible();
+  }
+
+  /**
    * One data cell, by visual row and column.
    *
    * @param {number} row The visual row index.
@@ -239,7 +259,7 @@ export class UiHostPage {
    * @returns {Promise<MenuPage>} The open menu.
    */
   async openContextMenuWithKeyboard(row: number, col: number): Promise<MenuPage> {
-    await this.#selectCell(row, col);
+    await this.selectCell(row, col);
     await this.page.keyboard.press('Shift+F10');
 
     const menu = this.menu('context');
@@ -288,7 +308,7 @@ export class UiHostPage {
    * @param {number} col The visual column index.
    */
   async openEditor(row: number, col: number): Promise<void> {
-    await this.#selectCell(row, col);
+    await this.selectCell(row, col);
     await this.page.keyboard.press('Enter');
   }
 
@@ -298,7 +318,7 @@ export class UiHostPage {
    * @param {number} row The visual row index.
    * @param {number} col The visual column index.
    */
-  async #selectCell(row: number, col: number): Promise<void> {
+  async selectCell(row: number, col: number): Promise<void> {
     await this.page.evaluate(([r, c]) => (window as unknown as {
       hot: { selectCell(row: number, column: number): void };
     }).hot.selectCell(r, c), [row, col]);

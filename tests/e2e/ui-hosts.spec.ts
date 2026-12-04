@@ -236,6 +236,31 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     await expect.poll(() => grid.cellText(0, 0)).toBe('Fiat');
   });
 
+  test('the list exposes its references, its own attributes and each option\'s position', async({ page }) => {
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'autocomplete', source: ['Alpha', 'Alfa', 'Alto'] }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => list.highlightedOption()).toBe('Alpha');
+
+    expect(await list.references()).toEqual({
+      controls: { role: 'listbox', isList: true },
+      activeDescendant: { role: 'option', selected: 'true', label: 'Alpha', inList: true },
+    });
+    expect(await list.listAria()).toEqual({ role: 'listbox', live: null, relevant: null });
+    expect(await list.optionAria()).toEqual([1, 2, 3].map(position => ({
+      role: 'option',
+      setSize: '3',
+      posInSet: `${position}`,
+    })));
+  });
+
   test('picking an option whose label matches two rows fails', async() => {
     await grid.buildGrid({
       data: [['']],
