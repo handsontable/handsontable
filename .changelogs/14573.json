@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed a cell or column `type` keeping the `valueFormatter` and validators of the type set at a higher level, which rendered a text cell in a date column as `#bad-value#`.",
+  "type": "fixed",
+  "issueOrPR": 14573,
+  "breaking": false,
+  "framework": "none"
+}

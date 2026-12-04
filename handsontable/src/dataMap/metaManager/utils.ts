@@ -1,6 +1,6 @@
 import { hasOwnProperty, isObject, objectEach, inherit, extend } from '../../helpers/object';
 import { throwWithCause } from '../../helpers/errors';
-import { getCellType } from '../../cellTypes/registry';
+import { getCellType, hasCellType } from '../../cellTypes/registry';
 
 /**
  * Checks if the given property can be overwritten.
@@ -164,7 +164,131 @@ export function extendByMetaType(
     }
   });
 
+  if (settingsToCompareWith === metaObject) {
+    resetInheritedTypeKeys(metaObject, validType as Record<string, unknown>, expandedType);
+  }
+
   extend(metaObject, expandedType);
+}
+
+/**
+ * The keys a `type` expansion never resets when they come from a type set at a higher level. Every
+ * built-in type, `text` included, declares an `editor` and a `renderer`, so the keys only reach this
+ * path from a custom type that omits them. Such a type keeps the editor and the renderer it inherits,
+ * as it always did: walking past the grid-level type would leave the cell with no renderer at all.
+ */
+const KEYS_KEPT_FROM_INHERITED_TYPE = new Set(['CELL_TYPE', 'editor', 'renderer']);
+
+/**
+ * Resolves a `type` setting to its cell type object.
+ *
+ * @param {*} type The `type` setting: a registered name or a cell type object.
+ * @returns {object|null} The cell type object, or `null` when the value names none.
+ */
+function resolveCellTypeObject(type: unknown): Record<string, unknown> | null {
+  if (typeof type === 'string') {
+    return hasCellType(type) ? getCellType(type) as Record<string, unknown> : null;
+  }
+
+  return isObject(type) ? type as Record<string, unknown> : null;
+}
+
+/**
+ * Checks whether the layer's own `type` supplied the value the layer holds for the key.
+ *
+ * @param {object} layer The meta object that owns the key.
+ * @param {string} key The option name.
+ * @returns {boolean}
+ */
+function isSuppliedByOwnType(layer: Record<string, unknown>, key: string): boolean {
+  if (!hasOwnProperty(layer, 'type')) {
+    return false;
+  }
+
+  const cellType = resolveCellTypeObject(layer.type);
+
+  return cellType !== null && hasOwnProperty(cellType, key) && cellType[key] === layer[key];
+}
+
+/**
+ * Reads the value a key resolves to from the given layer upwards when every value a `type` supplied
+ * is skipped: the value set by the user at the nearest level, or the schema default.
+ *
+ * @param {object|null} layer The meta object to start from.
+ * @param {string} key The option name.
+ * @returns {*}
+ */
+function resolveValueAboveTypes(layer: Record<string, unknown> | null, key: string): unknown {
+  let owner = layer ? findPropertyOwner(layer, key) : null;
+
+  while (owner && isSuppliedByOwnType(owner, key)) {
+    const parent = Object.getPrototypeOf(owner) as Record<string, unknown> | null;
+
+    owner = parent ? findPropertyOwner(parent, key) : null;
+  }
+
+  return owner ? owner[key] : undefined;
+}
+
+/**
+ * Collects the keys that the types set at higher levels declare and the expanded type does not.
+ *
+ * @param {object} metaObject The meta object the type is being expanded into.
+ * @param {object} cellType The expanded cell type object.
+ * @returns {Set<string>}
+ */
+function collectInheritedTypeKeys(
+  metaObject: Record<string, unknown>,
+  cellType: Record<string, unknown>,
+): Set<string> {
+  const keys = new Set<string>();
+  let layer = Object.getPrototypeOf(metaObject) as Record<string, unknown> | null;
+
+  while (layer) {
+    const inheritedType = hasOwnProperty(layer, 'type') ? resolveCellTypeObject(layer.type) : null;
+
+    if (inheritedType !== null && inheritedType !== cellType) {
+      objectEach(inheritedType, (_value: unknown, key: string) => {
+        if (!KEYS_KEPT_FROM_INHERITED_TYPE.has(key) && !hasOwnProperty(cellType, key)) {
+          keys.add(key);
+        }
+      });
+    }
+
+    layer = Object.getPrototypeOf(layer) as Record<string, unknown> | null;
+  }
+
+  return keys;
+}
+
+/**
+ * Resets the keys a type set at a higher level supplied and the expanded type does not declare. A
+ * `type` describes the whole cell type, so `type: 'text'` on a cell of a `date` column must not keep
+ * the date `valueFormatter`, `validator` or `sourceDataValidator`. Each such key gets the value it would
+ * have without the inherited types: a value the user set at a higher level, or the schema default. A key
+ * the user set on the same layer, and a key a higher level set next to its `type`, are kept.
+ *
+ * @param {object} metaObject The meta object the type is being expanded into.
+ * @param {object} cellType The expanded cell type object.
+ * @param {object} expandedType The keys the expansion writes, extended in place.
+ */
+function resetInheritedTypeKeys(
+  metaObject: Record<string, unknown>,
+  cellType: Record<string, unknown>,
+  expandedType: Record<string, unknown>,
+) {
+  collectInheritedTypeKeys(metaObject, cellType).forEach((key) => {
+    if (!canBeOverwritten(key, metaObject)) {
+      return;
+    }
+
+    const value = resolveValueAboveTypes(Object.getPrototypeOf(metaObject), key);
+
+    if (metaObject[key] !== value) {
+      expandedType[key] = value;
+      (metaObject._automaticallyAssignedMetaProps as Set<string> | undefined)?.add(key);
+    }
+  });
 }
 
 /**
