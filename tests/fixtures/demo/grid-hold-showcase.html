@@ -652,8 +652,30 @@
     .stage {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 360px;
-      align-items: start;
+      grid-template-rows: minmax(0, 1fr);
       gap: 16px;
+      overflow: hidden;
+    }
+
+    .stage .app {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .stage .grid-frame {
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .stage #grid { height: 100%; }
+
+    .stage .instruments {
+      align-self: start;
+      max-height: 100%;
+      box-sizing: border-box;
+      overflow: auto;
     }
 
     .stage .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -661,7 +683,9 @@
     .stage .lines div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 
     @media (max-width: 1100px) {
-      .stage { grid-template-columns: minmax(0, 1fr); }
+      .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+      .stage .grid-frame { flex: none; height: 480px; }
+      .stage .instruments { max-height: none; }
       body { height: auto; }
       .layout { grid-template-columns: minmax(0, 1fr); }
       .stage, .panel { overflow: visible; }
@@ -710,9 +734,7 @@
       <div class="app">
         <div class="app-bar">
           <h2>Orders ledger</h2>
-          <span class="sub" data-testid="grid-size"></span>
-          <input data-testid="field-before" type="text" placeholder="Field before the grid" aria-label="Field before the grid">
-        </div>
+          <span class="sub" data-testid="grid-size"></span>        </div>
         <div class="grid-frame">
           <div id="grid" data-testid="grid"></div>
           <div class="app-overlay" data-testid="app-overlay"><span>Saving your changes</span></div>
@@ -720,15 +742,6 @@
             <span class="box"><span class="page-spinner" aria-hidden="true"></span><span data-testid="grid-loading-label"></span></span>
           </div>
           <div class="grid-error" data-testid="grid-error" role="alert" hidden></div>
-        </div>
-        <div class="after-field">
-          <input data-testid="field-after" type="text" placeholder="Field after the grid" aria-label="Field after the grid">
-        </div>
-        <div class="worker-bar" aria-label="Sort in a web worker">
-          <button data-testid="bar-cancel-sort" type="button">Cancel sort</button>
-          <label><input data-testid="bar-slow-worker" type="checkbox"> Keep the worker's answer back for 3 s</label>
-          <output data-testid="bar-sort-runs">Main thread: not measured yet.
-Worker: not measured yet.</output>
         </div>
       </div>
 
@@ -748,6 +761,8 @@ Worker: not measured yet.</output>
           <div><span class="k">Hook timeline</span><output data-testid="timeline">no hold yet</output></div>
           <div><span class="k">Last announcement</span><output data-testid="announcement">none</output></div>
           <div><span class="k">Last edit</span><output data-testid="edit-log">none</output></div>
+          <div><span class="k">Last sorts</span><output data-testid="bar-sort-runs" style="white-space: pre-line">Main thread: not measured yet.
+Worker: not measured yet.</output></div>
         </div>
       </div>
     </section>
@@ -1247,10 +1262,6 @@ Worker: not measured yet.</output>
 
     byTestId('bar-hold').addEventListener('click', () => addHolder());
     byTestId('bar-release').addEventListener('click', () => releaseAll());
-    byTestId('bar-cancel-sort').addEventListener('click', cancelSort);
-    byTestId('bar-slow-worker').addEventListener('change', (event) => {
-      page.workerDelay = event.target.checked ? 3000 : 0;
-    });
 
     const bindActionHooks = () => {
     hot.addHook('beforeColumnSort', (currentSortConfig, destinationSortConfigs) => {
@@ -2037,7 +2048,7 @@ Worker: not measured yet.</output>
         colHeaders: buildColHeaders(hasChain),
         rowHeaders: wanted.headers === 'on',
         width: '100%',
-        height: Math.max(350, window.innerHeight - 420),
+        height: '100%',
         stretchH: 'all',
         filters: true,
         dropdownMenu: true,
