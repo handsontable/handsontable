@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-04T19:33:58.824Z",
+  "generatedAt": "2026-12-05T22:01:42.097Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -54,13 +54,13 @@
       "line": 701,
       "title": "formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page when the holder scrolls only the columns",
       "count7": 0,
-      "count30": 11,
+      "count30": 10,
       "countAll": 12,
-      "runs30": 7,
-      "flakyRuns30": 7,
-      "branches30": 7,
+      "runs30": 6,
+      "flakyRuns30": 6,
+      "branches30": 6,
       "nightlyRuns30": 0,
-      "openBranches30": 7,
+      "openBranches30": 6,
       "legs": [
         "e2e-firefox"
       ],
@@ -1221,43 +1221,6 @@
       "needsTicket": false
     },
     {
-      "key": "visual|visual-tests/tests/js-only/sheetsBar/tabs.spec.ts|js-only/sheetsBar/tabs-2",
-      "tier": "visual",
-      "file": "visual-tests/tests/js-only/sheetsBar/tabs.spec.ts",
-      "line": null,
-      "title": "js-only/sheetsBar/tabs-2",
-      "count7": 0,
-      "count30": 2,
-      "countAll": 22,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "js/chromium",
-        "js/chromium-theme-horizon",
-        "js/chromium-theme-horizon-dark",
-        "js/chromium-theme-main",
-        "js/chromium-theme-main-dark"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-05T09:34:09Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/41930529023",
-        "branch": "feature/DEV-3653_Sheets-bar-retest-fixes",
-        "leg": "js/chromium-theme-main-dark",
-        "status": "failed",
-        "error": "differs from base/develop (pr tier); render sha256 601bcab03d12",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
       "key": "playwright|e2e/side-layout-slots.spec.ts|side layout slots › review follow-ups › lets a narrow window-scrolled table stretch between the panels and follow the container",
       "tier": "playwright",
       "file": "e2e/side-layout-slots.spec.ts",
@@ -2409,6 +2372,43 @@
         "leg": "UMD (theme: main)",
         "status": "failed",
         "error": "Expected 2 to equal 1.",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "visual|visual-tests/tests/js-only/sheetsBar/tabs.spec.ts|js-only/sheetsBar/tabs-2",
+      "tier": "visual",
+      "file": "visual-tests/tests/js-only/sheetsBar/tabs.spec.ts",
+      "line": null,
+      "title": "js-only/sheetsBar/tabs-2",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 22,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "js/chromium",
+        "js/chromium-theme-horizon",
+        "js/chromium-theme-horizon-dark",
+        "js/chromium-theme-main",
+        "js/chromium-theme-main-dark"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-05T09:34:09Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/41930529023",
+        "branch": "feature/DEV-3653_Sheets-bar-retest-fixes",
+        "leg": "js/chromium-theme-main-dark",
+        "status": "failed",
+        "error": "differs from base/develop (pr tier); render sha256 601bcab03d12",
         "source": "ci"
       },
       "needsTicket": false
