@@ -39,6 +39,7 @@ import {
   type TranscriptUnsupportedStep,
 } from '../lib/screenreader-transcript.mjs';
 import { ensureNvdaMode, lastNvdaMode } from '../lib/screenreader-nvda.mjs';
+import { startDiagnostics, voiceOverMarker, voiceOverSample } from './diagnostics';
 import {
   OUTPUT_STEP_BOUNDARY,
   READ_LAST_PHRASE,
@@ -114,6 +115,11 @@ interface Reader {
    * warning, never a red test.
    */
   leave?(): Promise<void>;
+  /**
+   * Probe diagnostics, not for merge: what the reader can say about itself without acting
+   * (`diagnostics.ts`). `sample` is the read the sampler repeats, `marker` the one a marker makes.
+   */
+  diagnose?(kind: 'sample' | 'marker'): Promise<Record<string, unknown>>;
 }
 
 /**
@@ -572,6 +578,19 @@ function voiceOverReader(screenReader: ScreenReaderPlaywright): Reader {
     async leave() {
       await screenReader.stopInteracting({ capture: false });
     },
+    async diagnose(kind) {
+      if (kind === 'sample') {
+        return voiceOverSample();
+      }
+
+      const [state, spokenPhraseLog, itemTextLog] = await Promise.all([
+        voiceOverMarker(),
+        screenReader.spokenPhraseLog(),
+        screenReader.itemTextLog(),
+      ]);
+
+      return { ...state, spokenPhraseLog: [...spokenPhraseLog], itemTextLog: [...itemTextLog] };
+    },
   };
 }
 
@@ -948,6 +967,8 @@ async function runScenario(page: Page, reader: Reader, scenario: Scenario, testI
   rmSync(`${transcriptBase(testInfo, scenario)}.json`, { force: true });
   rmSync(`${transcriptBase(testInfo, scenario)}.log`, { force: true });
 
+  const diagnostics = await startDiagnostics(page, testInfo, scenario.id, reader.diagnose?.bind(reader));
+
   // The transcript is written whatever happens: a failure while the page loads, the reader enters or
   // the setup runs (`setup`), or in a step (an `after` state that never comes, a capture that fails),
   // leaves the steps captured so far and where it stopped, which is what a red nightly is read from.
@@ -956,13 +977,18 @@ async function runScenario(page: Page, reader: Reader, scenario: Scenario, testI
     await page.goto(scenarioUrl(scenario, { licenseQuery: licenseQueryOf(licensePreset) }));
     await awaitBundle(page);
     await awaitGrid(page, root);
+    await diagnostics.attachGrid();
+    await diagnostics.mark('after-navigation');
     await reader.enter(scenario.start ?? 'grid');
+    await diagnostics.mark('before-setup');
 
     for (const action of scenario.setup ?? []) {
       await runAction(page, root, action);
     }
 
+    await diagnostics.mark('after-setup');
     entering = await reader.ready();
+    await diagnostics.mark('after-ready');
 
     for (const step of scenario.steps) {
       running = step.id;
@@ -980,6 +1006,8 @@ async function runScenario(page: Page, reader: Reader, scenario: Scenario, testI
       const { action } = step;
       let captured: Captured;
       let returned: unknown;
+
+      await diagnostics.beforeStep(step.id);
 
       if ('read' in action) {
         captured = await reader.read(action.read);
@@ -1006,12 +1034,19 @@ async function runScenario(page: Page, reader: Reader, scenario: Scenario, testI
         ...(captured.preparing.length > 0 ? { preparing: captured.preparing } : {}),
         ...(returned !== undefined ? { returned } : {}),
       });
+      await diagnostics.afterStep(step.id);
     }
   } catch (error) {
     incomplete = { step: running, error: errorText(error) };
 
     throw error;
   } finally {
+    await diagnostics.finish({
+      startedAt,
+      entering,
+      steps: steps.slice(0, 2).map(step => ({ id: step.id, action: step.action, spoken: step.spoken })),
+      ...(incomplete ? { incomplete } : {}),
+    });
     await writeTranscript(page, reader, scenario, testInfo, { startedAt, started, steps, unsupported, entering, incomplete });
   }
 
