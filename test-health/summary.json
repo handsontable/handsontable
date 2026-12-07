@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-05T22:01:42.097Z",
+  "generatedAt": "2026-12-07T01:35:11.844Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 497,
+    "tests": 495,
     "needsTicket": 5,
     "quarantined": 1,
-    "entries": 2446
+    "entries": 2444
   },
   "rows": [
     {
@@ -48,39 +48,6 @@
       "needsTicket": true
     },
     {
-      "key": "playwright|e2e/formula-builder-picking.spec.ts|formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page when the holder scrolls only the columns",
-      "tier": "playwright",
-      "file": "e2e/formula-builder-picking.spec.ts",
-      "line": 701,
-      "title": "formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page when the holder scrolls only the columns",
-      "count7": 0,
-      "count30": 10,
-      "countAll": 12,
-      "runs30": 6,
-      "flakyRuns30": 6,
-      "branches30": 6,
-      "nightlyRuns30": 0,
-      "openBranches30": 6,
-      "legs": [
-        "e2e-firefox"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-16T13:28:05Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43868103479/attempts/2",
-        "branch": "feature/DEV-3995_Migration-Codemod-MVP",
-        "leg": "e2e-firefox",
-        "status": "flaky",
-        "error": "Error: expect(locator).toHaveValue(expected) failed",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
       "key": "playwright|e2e/filters-value-list-semantics.spec.ts|filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
       "tier": "playwright",
       "file": "e2e/filters-value-list-semantics.spec.ts",
@@ -110,6 +77,39 @@
         "leg": "e2e-firefox",
         "status": "flaky",
         "error": "Error: expect(locator).toBeFocused() failed",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
+      "key": "playwright|e2e/formula-builder-picking.spec.ts|formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page when the holder scrolls only the columns",
+      "tier": "playwright",
+      "file": "e2e/formula-builder-picking.spec.ts",
+      "line": 701,
+      "title": "formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page when the holder scrolls only the columns",
+      "count7": 0,
+      "count30": 8,
+      "countAll": 12,
+      "runs30": 4,
+      "flakyRuns30": 4,
+      "branches30": 4,
+      "nightlyRuns30": 0,
+      "openBranches30": 4,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-16T13:28:05Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43868103479/attempts/2",
+        "branch": "feature/DEV-3995_Migration-Codemod-MVP",
+        "leg": "e2e-firefox",
+        "status": "flaky",
+        "error": "Error: expect(locator).toHaveValue(expected) failed",
         "source": "ci"
       },
       "needsTicket": true
@@ -215,42 +215,6 @@
       "needsTicket": false
     },
     {
-      "key": "jasmine|handsontable/src/__tests__/core/layout.spec.js|Layout slots applies the filled-slot holder styling through the state class (not `:has()`)",
-      "tier": "jasmine",
-      "file": "handsontable/src/__tests__/core/layout.spec.js",
-      "line": null,
-      "title": "Layout slots applies the filled-slot holder styling through the state class (not `:has()`)",
-      "count7": 0,
-      "count30": 6,
-      "countAll": 6,
-      "runs30": 3,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "UMD (theme: horizon)",
-        "UMD.min (theme: horizon)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [
-        "fails alone (1 failed)"
-      ],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-10T03:58:48Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/42750553914",
-        "branch": "develop",
-        "leg": "UMD (theme: horizon)",
-        "status": "failed",
-        "error": "Expected 'rgb(231, 231, 233) 0px 0px 0px 1px inset' not to be 'rgb(231, 231, 233) 0px 0px 0px 1px inset'.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
       "key": "visual|visual-tests/tests/js-only/row-selection/row-selection-checkbox-states.spec.ts|js-only/row-selection/row-selection-checkbox-states-1",
       "tier": "visual",
       "file": "visual-tests/tests/js-only/row-selection/row-selection-checkbox-states.spec.ts",
@@ -280,6 +244,42 @@
         "leg": "js/chromium-theme-main-dark",
         "status": "failed",
         "error": "differs from base/develop (pr tier); render sha256 70861b1d8686",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/__tests__/core/layout.spec.js|Layout slots applies the filled-slot holder styling through the state class (not `:has()`)",
+      "tier": "jasmine",
+      "file": "handsontable/src/__tests__/core/layout.spec.js",
+      "line": null,
+      "title": "Layout slots applies the filled-slot holder styling through the state class (not `:has()`)",
+      "count7": 0,
+      "count30": 4,
+      "countAll": 6,
+      "runs30": 2,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "UMD (theme: horizon)",
+        "UMD.min (theme: horizon)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "fails alone (1 failed)"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-10T03:58:48Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/42750553914",
+        "branch": "develop",
+        "leg": "UMD (theme: horizon)",
+        "status": "failed",
+        "error": "Expected 'rgb(231, 231, 233) 0px 0px 0px 1px inset' not to be 'rgb(231, 231, 233) 0px 0px 0px 1px inset'.",
         "source": "ci"
       },
       "needsTicket": false
@@ -2348,13 +2348,13 @@
       "line": null,
       "title": "Core_updateSettings should update cache of index mappers only once when updating `data` and `column` properties",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 1,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
+      "branches30": 0,
       "nightlyRuns30": 0,
-      "openBranches30": 1,
+      "openBranches30": 0,
       "legs": [
         "UMD (theme: main)"
       ],
@@ -18051,72 +18051,6 @@
         "status": "flaky",
         "error": "Error: expect(received).toBe(expected) // Object.is equality",
         "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/walkontable/exact-row-heights.spec.ts|walkontable exact row heights › in the `exact` mode › keeps a row with a tall frozen cell at the provided height in both tables",
-      "tier": "playwright",
-      "file": "e2e/walkontable/exact-row-heights.spec.ts",
-      "line": 57,
-      "title": "walkontable exact row heights › in the `exact` mode › keeps a row with a tall frozen cell at the provided height in both tables",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 1,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "e2e-classic-min"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-07T12:21:37Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/34121444051/job/101742189525",
-        "branch": "feature/DEV-2805_MergeCells-Column-Move-Trimmed-Rows",
-        "leg": "e2e-classic-min",
-        "status": "flaky",
-        "error": null,
-        "source": "seed"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/overlay-scrollbar-clearance.spec.ts|overlay scrollbar clearance › gives the strip to the scrollbar while the track is up, and back afterwards",
-      "tier": "playwright",
-      "file": "e2e/overlay-scrollbar-clearance.spec.ts",
-      "line": 226,
-      "title": "overlay scrollbar clearance › gives the strip to the scrollbar while the track is up, and back afterwards",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 1,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "e2e-main"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-07T00:00:00Z",
-        "runUrl": null,
-        "branch": "develop",
-        "leg": "e2e-main",
-        "status": "flaky",
-        "error": null,
-        "source": "seed"
       },
       "needsTicket": false
     }
