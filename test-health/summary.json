@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T09:01:46.994Z",
+  "generatedAt": "2026-12-07T09:22:23.305Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 495,
     "needsTicket": 5,
     "quarantined": 1,
-    "entries": 2447
+    "entries": 2448
   },
   "rows": [
     {
@@ -20,9 +20,9 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 493,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
-      "count7": 8,
-      "count30": 16,
-      "countAll": 16,
+      "count7": 9,
+      "count30": 17,
+      "countAll": 17,
       "runs30": 12,
       "flakyRuns30": 12,
       "branches30": 11,
@@ -37,8 +37,8 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-07T09:00:57Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47781338511",
+        "seenAt": "2026-12-07T09:21:26Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47781338511/attempts/2",
         "branch": "feature/DEV-4283_SD-C13-Migrate-pw-readers-specs",
         "leg": "e2e-webkit",
         "status": "flaky",
