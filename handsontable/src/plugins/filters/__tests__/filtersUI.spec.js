@@ -1423,9 +1423,11 @@ describe('Filters UI', () => {
 
       valueList.scrollTop = 23 * valueList.querySelector('li').offsetHeight;
 
-      await sleep(100);
-      await simulateClick(Array.from(valueList.querySelectorAll('li'))
-        .find(li => li.textContent.trim() === 'Mathis Boone').querySelector('input'));
+      const findValue = () => Array.from(valueList.querySelectorAll('li'))
+        .find(li => li.textContent.trim() === 'Mathis Boone');
+
+      await waitUntil(() => findValue() !== undefined);
+      await simulateClick(findValue().querySelector('input'));
 
       $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
 
