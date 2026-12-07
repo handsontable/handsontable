@@ -4,7 +4,7 @@ import { CustomBaseEditorPage, COLUMN } from '../fixtures/pages/CustomBaseEditor
 /**
  * A custom editor built on `BaseEditor` the way the cell editor guide builds one, whose `open()` never
  * touches the shortcut manager, gets the editor shortcuts while it is open: Enter and Tab save, Escape cancels,
- * an arrow key saves in an editor opened by typing,
+ * an arrow key moves the caret in an editor opened with Enter and saves in one opened by typing,
  * and the keys the grid would take (select all, Backspace) stay in the field.
  *
  * Fixture data: Priority (the guide's SelectEditor) holds `Medium`, `High`, `Low` and offers `Low`,
@@ -65,6 +65,24 @@ test.describe('A custom editor built on BaseEditor', { tag: CROSS_BROWSER_TAG },
     await expect.poll(() => grid.isEditorOpened()).toBe(false);
     expect(await grid.sourceAt(0, COLUMN.priority)).toBe('High');
     expect(await grid.selected()).toEqual([[0, COLUMN.owner, 0, COLUMN.owner]]);
+  });
+
+  test('keeps ArrowLeft and ArrowRight in the field in an editor opened with Enter', async({ page }) => {
+    await grid.selectCell(1, COLUMN.owner);
+    await page.keyboard.press('Enter');
+    await expect(grid.inputField()).toBeFocused();
+    await grid.placeInputCaret('James Okafor'.length);
+
+    await page.keyboard.press('ArrowLeft');
+    expect(await grid.inputSelection()).toEqual(['James Okafor'.length - 1, 'James Okafor'.length - 1]);
+    expect(await grid.isEditorOpened()).toBe(true);
+    expect(await grid.selected()).toEqual([[1, COLUMN.owner, 1, COLUMN.owner]]);
+
+    await page.keyboard.press('ArrowRight');
+    expect(await grid.inputSelection()).toEqual(['James Okafor'.length, 'James Okafor'.length]);
+    expect(await grid.isEditorOpened()).toBe(true);
+    expect(await grid.selected()).toEqual([[1, COLUMN.owner, 1, COLUMN.owner]]);
+    await expect(grid.inputField()).toBeFocused();
   });
 
   test('saves on an arrow key and moves the selection in an editor opened by typing', async({ page }) => {

@@ -254,7 +254,7 @@ now follow their cells themselves.
 
 A custom editor that extends [`BaseEditor`](@/api/baseEditor.md) used to keep the grid's keyboard shortcuts
 while it was open, unless its `open()` method activated the `editor` shortcut context itself, as every built-in
-editor does. <kbd>**Enter**</kbd> did not save the value, <kbd>**Escape**</kbd> did not cancel the edit,
+editor that opens a field does. <kbd>**Enter**</kbd> did not save the value, <kbd>**Escape**</kbd> did not cancel the edit,
 <kbd>**Backspace**</kbd> and <kbd>**Delete**</kbd> emptied the selected cell instead of editing the field's text,
 and <kbd>**Ctrl**</kbd>/<kbd>**⌘**</kbd>+<kbd>**A**</kbd> selected the grid instead of the field's text. In 20.0, `beginEditing()` activates the `editor` context before it
 calls `open()`, so a custom editor gets the same keys as a built-in one:
@@ -273,15 +273,20 @@ it, because `beginEditing()` switches the context before it calls `open()`.
 
 **Affects:** Custom editors that extend `BaseEditor` and do not activate a shortcut context in `open()`, in
 particular editors that save on <kbd>**Enter**</kbd> or cancel on <kbd>**Escape**</kbd> in a listener of their own,
-or that rely on a grid shortcut while they are open. This includes React editors built with the `useHotEditor` hook
-alone, without the `EditorComponent` component. The built-in editors, `EditorComponent` editors in React, and
+or that rely on a grid shortcut while they are open. This includes Vue 3 editors, which are `BaseEditor` classes, and React
+editors built with the `useHotEditor` hook alone, without the `EditorComponent` component. The built-in editors, `EditorComponent` editors in React, and
 component editors in Angular already activate the `editor` context. An editor that overrides `beginEditing()`
 without calling `super.beginEditing()` is not affected and keeps the context it had.
 An editor that closes itself by calling `close()` now keeps the `editor` context until the selection moves,
 because the editor still counts as open. End the edit with `finishEditing()` or `cancelChanges()` instead.
 
 **Do:** Remove your own <kbd>**Enter**</kbd> and <kbd>**Escape**</kbd> handling, which now runs beside the built-in
-one. To keep the grid's shortcuts while your editor is open, activate the `grid` context at the end of `open()`:
+one. An <kbd>**Enter**</kbd> listener that calls `finishEditing()` now saves the value twice, so `beforeChange` and the
+validator run twice too. To keep such a listener, call `event.stopPropagation()` in it, or return `false` from a
+[`beforeKeyDown`](@/api/hooks.md#beforekeydown) callback, so the built-in shortcut does not run.
+
+To keep the grid's shortcuts while a class editor (JavaScript or Vue 3) is open, activate the `grid` context at the
+end of `open()`:
 
 ```js
 open() {
@@ -289,6 +294,9 @@ open() {
   this.hot.getShortcutManager().setActiveContextName('grid');
 }
 ```
+
+This opt-out does not work in React. `EditorComponent` activates the `editor` context after your `onOpen` callback
+runs, and `useHotEditor` gives no access to the Handsontable instance.
 
 ## TypeScript-only changes
 

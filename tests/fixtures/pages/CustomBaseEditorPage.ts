@@ -101,6 +101,15 @@ export class CustomBaseEditorPage {
   }
 
   /**
+   * Put the caret of the input editor's field at a position, with no text selected.
+   */
+  async placeInputCaret(position: number): Promise<void> {
+    await this.inputField().evaluate((input: HTMLInputElement, at: number) => {
+      input.setSelectionRange(at, at);
+    }, position);
+  }
+
+  /**
    * The text selected inside the input editor's field, as `[start, end]`.
    */
   async inputSelection(): Promise<[number | null, number | null]> {
