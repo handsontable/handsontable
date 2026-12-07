@@ -17,6 +17,8 @@ function makeManager() {
 
   const portal = document.createElement('div');
 
+  // The class the core gives every grid's wrapper.
+  wrapper.className = 'ht-root-wrapper';
   wrapper.appendChild(container);
   document.body.appendChild(wrapper);
   document.body.appendChild(portal);
@@ -243,6 +245,25 @@ describe('FocusScopeManager focus catchers', () => {
     manager.deactivateScope('grid');
 
     expect(catchers().map(catcher => catcher.tabIndex)).toEqual([-1, -1]);
+  });
+
+  it('should keep them armed while a popup of a grid nested in a cell holds the focus', () => {
+    const nestedWrapper = document.createElement('div');
+    const popup = document.createElement('div');
+
+    // Another instance built inside a cell: its wrapper sits in this grid's, and a popup rendered
+    // in its element is its own, not this grid's.
+    nestedWrapper.className = 'ht-root-wrapper';
+    container.appendChild(nestedWrapper);
+    popup.setAttribute(FOCUS_LAYER_ATTRIBUTE, '');
+    manager.unregisterScope('grid');
+    manager.registerScope('grid', container, {
+      contains: (target: HTMLElement) => isInGridScope(container, portal, target),
+    });
+    focusIn(popup, nestedWrapper);
+    manager.deactivateScope('grid');
+
+    expect(catchers().map(catcher => catcher.tabIndex)).toEqual([0, 0]);
   });
 
   it('should keep them armed while a popup without a focus layer holds an element with the focus', () => {

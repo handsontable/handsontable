@@ -211,6 +211,48 @@ describe('a popup on the real focus scope and shortcut managers', () => {
     }
   });
 
+  it('returns the focus and the listening state when it closes with a popup opened from it still open', async() => {
+    const { container, createTestPopup, isListening } = setup();
+    const pageButton = document.createElement('button');
+    const parent = createTestPopup('panel', 'popup:panel', container);
+
+    document.body.appendChild(pageButton);
+    pageButton.focus();
+    parent.popup.open();
+
+    const child = createTestPopup('list', 'popup:list', parent.content);
+
+    // The owner closes the child when the parent closes, after the parent returned the focus.
+    parent.onClose.mockImplementation(() => child.popup.close('api'));
+    child.popup.open();
+
+    expect(document.activeElement).toBe(child.content);
+
+    parent.popup.close('api');
+
+    expect(document.activeElement).toBe(pageButton);
+    expect(isListening()).toBe(false);
+  });
+
+  it('keeps the grid listening when the focus returns into a shadow tree inside the grid', async() => {
+    const { container, createTestPopup, isListening } = setup();
+    const host = document.createElement('div');
+    const inner = document.createElement('button');
+
+    // A web component in a cell: the focused element sits behind a shadow root.
+    host.attachShadow({ mode: 'open' }).appendChild(inner);
+    container.appendChild(host);
+    inner.focus();
+
+    const { popup, content } = createTestPopup('panel', 'popup:panel', container);
+
+    popup.open();
+    keyDown(content, 'Escape');
+
+    expect(host.shadowRoot!.activeElement).toBe(inner);
+    expect(isListening()).toBe(true);
+  });
+
   it('keeps the grid listening when it listened before the popup opened', async() => {
     const { hot, container, createTestPopup, isListening } = setup();
     const pageButton = document.createElement('button');
