@@ -1,0 +1,449 @@
+import { createField } from '../controls/field';
+import { createControlIcon, joinClassNames, setControlDisabled } from '../controls/state';
+import { getComposedEventTargetEl, getParentWindow } from '../../../helpers/dom/element';
+import { createTypeahead } from '../list/typeahead';
+import { createListbox } from '../listbox/listbox';
+import { createPopup } from '../popup/popup';
+import type { ListSelectHandle, ListSelectOptions, SelectOption } from './types';
+
+const BLOCK = 'ht-select';
+const OPEN_ATTRIBUTE = 'data-ht-open';
+// The keys that only change what another key means. They travel on: the grid tracks them.
+const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'];
+
+/**
+ * Creates the list variant of the select: a `button` that shows the chosen option's label, and a
+ * listbox in a popup. It takes the options of the native variant plus what the popup needs, and
+ * returns the same handle, so a caller moves from one variant to the other without a change.
+ *
+ * The focus stays on the button. The list never takes it: the button names the current option
+ * through `aria-activedescendant`, and the popup has no focus layer.
+ *
+ * The button answers its own keys, as a native `select` does, with one `keydown` listener:
+ * - closed: Enter, Space, ArrowDown, ArrowUp, Home, and End open the list;
+ * - open: the arrows, Home, End, Page Up, and Page Down move the current option, a character
+ *   moves to the next option that starts with what was typed, Enter, Space, and Alt+ArrowUp choose
+ *   the current option, and Escape and Tab close the list without a choice.
+ *
+ * No key of an open list reaches the grid's shortcut manager, which listens on the document
+ * element: an arrow moves the list, not the grid's selection, and Escape closes the list, not the
+ * panel around the select. That is the one place the layer handles a key outside the
+ * shortcut manager, and it covers a control's own keys only, the ones a native control would
+ * handle by itself, whether or not the grid listens.
+ *
+ * While `ariaTags` is on, the button is `role="combobox"` with `aria-haspopup="listbox"`,
+ * `aria-expanded`, and `aria-controls`; in the list, `aria-selected` marks the chosen option, not
+ * the current one.
+ *
+ * @param {ListSelectOptions} options The options.
+ * @returns {ListSelectHandle}
+ */
+export function createListSelect(options: ListSelectOptions): ListSelectHandle {
+  const {
+    rootDocument, eventManager, ariaTags, hot, id, label, hideLabel, className, profile, container, visibleRows,
+    disabled = false,
+  } = options;
+  const button = rootDocument.createElement('button');
+  const valueElement = rootDocument.createElement('span');
+  const listeners: ((value: string) => void)[] = [];
+  const removeListeners: (() => void)[] = [];
+  const removeOpenListeners: (() => void)[] = [];
+  const disabledModel = { ariaTags };
+  const listId = `${id}-list`;
+  let items: SelectOption[] = options.options;
+  let chosen = -1;
+  let isOpen = false;
+
+  /**
+   * Finds the first option that can be chosen.
+   *
+   * @returns {number} Its index, or `-1`.
+   */
+  const firstEnabled = () => items.findIndex(item => item.disabled !== true);
+
+  /**
+   * Makes an option the chosen one and shows its label on the button.
+   *
+   * @param {number} index The index of the option, or `-1` for no value.
+   */
+  const setChosen = (index: number) => {
+    chosen = index;
+    valueElement.textContent = index === -1 ? '' : items[index].label;
+  };
+
+  /**
+   * Writes an ARIA attribute on the button while `ariaTags` is on, or removes it.
+   *
+   * @param {string} name The attribute.
+   * @param {string|null} value Its value, or `null` to remove it.
+   */
+  const setAria = (name: string, value: string | null) => {
+    if (!ariaTags || value === null) {
+      button.removeAttribute(name);
+    } else {
+      button.setAttribute(name, value);
+    }
+  };
+
+  const listbox = createListbox({
+    rootDocument,
+    eventManager,
+    ariaTags,
+    iconHost: options.iconHost,
+    id: listId,
+    label,
+    visibleRows,
+    getOptions: () => items.map(item => ({ key: item.value, label: item.label, disabled: item.disabled })),
+    isSelected: (option, index) => index === chosen,
+    // eslint-disable-next-line no-use-before-define
+    onChoose: (option, index) => choose(index),
+  });
+
+  const popup = createPopup({
+    rootDocument,
+    eventManager,
+    ariaTags,
+    iconHost: options.iconHost,
+    hot,
+    id: `${id}-popup`,
+    content: listbox.element,
+    getAnchor: () => button,
+    profile,
+    container,
+  });
+
+  const typeahead = createTypeahead({
+    getCount: () => items.length,
+    getLabel: index => items[index].label,
+    isReachable: () => true,
+  });
+
+  /**
+   * Shows the current option and names it on the button. The option is drawn before the button
+   * names it, so `aria-activedescendant` never points at an element that is not in the DOM.
+   */
+  const syncActive = () => {
+    const active = listbox.model.getActive();
+
+    if (!isOpen || active === -1) {
+      setAria('aria-activedescendant', null);
+
+      return;
+    }
+
+    listbox.reveal(active);
+    setAria('aria-activedescendant', listbox.getOptionId(active));
+  };
+
+  /**
+   * Moves the current option and follows it.
+   *
+   * @param {function(): unknown} move The move on the listbox's model.
+   */
+  const moveActive = (move: () => unknown) => {
+    move();
+    syncActive();
+  };
+
+  /**
+   * Closes the list. The value does not change.
+   */
+  const close = () => {
+    if (!isOpen) {
+      return;
+    }
+
+    isOpen = false;
+    removeOpenListeners.splice(0).forEach(remove => remove());
+    typeahead.reset();
+    // The next open starts from the chosen option, also when the options changed meanwhile.
+    listbox.model.clear();
+    popup.close();
+    button.removeAttribute(OPEN_ATTRIBUTE);
+    setAria('aria-expanded', 'false');
+    setAria('aria-activedescendant', null);
+  };
+
+  /**
+   * Closes the list on a press outside the button and the list. A press that moves the focus
+   * closes it through the button's `blur` already; this is for a press that does not (the grid
+   * keeps the focus where it is on a press on a cell).
+   *
+   * @param {Event} event The press.
+   */
+  const onOutsidePress = (event: Event) => {
+    const target = getComposedEventTargetEl(event);
+
+    // The label belongs to the select: its press moves the focus to the button.
+    const isInside = button.contains(target) || popup.element.contains(target) || field.label.contains(target);
+
+    if (target && !isInside) {
+      close();
+    }
+  };
+
+  /**
+   * Opens the list with the chosen option as the current one, or the first enabled one.
+   */
+  const open = () => {
+    // Nothing to show for a select with no options.
+    if (isOpen || button.disabled || items.length === 0) {
+      return;
+    }
+
+    isOpen = true;
+    button.setAttribute(OPEN_ATTRIBUTE, '');
+    setAria('aria-expanded', 'true');
+    popup.open();
+    // After the popup is shown: a hidden list cannot measure its rows.
+    listbox.render();
+    listbox.model.setActive(chosen === -1 ? firstEnabled() : chosen);
+    popup.updatePosition();
+    syncActive();
+
+    let frame: Window | null = hot.rootWindow;
+
+    // Every document up the frame chain: a press in the parent page of an iframe is outside too.
+    while (frame) {
+      removeOpenListeners.push(
+        eventManager.addEventListener(frame.document, 'mousedown', onOutsidePress),
+        eventManager.addEventListener(frame.document, 'touchstart', onOutsidePress)
+      );
+      frame = getParentWindow(frame);
+    }
+  };
+
+  /**
+   * Takes the option the user chose in the list: the list closes, and the listeners hear about a
+   * value that changed.
+   *
+   * @param {number} index The index of the option.
+   */
+  function choose(index: number): void {
+    // The listbox chooses no disabled option, so every index that arrives here can be chosen.
+    const item = items[index];
+
+    const hasChanged = index !== chosen;
+
+    setChosen(index);
+    close();
+
+    if (hasChanged) {
+      listeners.forEach(listener => listener(item.value));
+    }
+  }
+
+  /**
+   * The keys of an open list, by `KeyboardEvent#key`.
+   */
+  const openKeys: Record<string, () => void> = {
+    ArrowDown: () => moveActive(() => listbox.model.toNext()),
+    ArrowUp: () => moveActive(() => listbox.model.toPrevious()),
+    Home: () => moveActive(() => listbox.model.toFirst()),
+    End: () => moveActive(() => listbox.model.toLast()),
+    PageDown: () => moveActive(() => listbox.model.toNextPage()),
+    PageUp: () => moveActive(() => listbox.model.toPreviousPage()),
+    Escape: close,
+  };
+  const closedKeys = ['Enter', ' ', 'ArrowDown', 'ArrowUp', 'Home', 'End'];
+
+  /**
+   * Moves the current option of an open list to the next one that starts with the typed text.
+   *
+   * @param {string} character The typed character.
+   */
+  const searchFor = (character: string) => {
+    const match = typeahead.search(character, Math.max(listbox.model.getActive(), 0));
+
+    if (match !== -1) {
+      moveActive(() => listbox.model.setActive(match));
+    }
+  };
+
+  /**
+   * Tells whether a key press types a character. A character with Ctrl or Meta is a shortcut of
+   * something else, unless AltGr made it (Ctrl+Alt on Windows): AltGr and Option are how many
+   * layouts reach a letter. A key the input method is still composing is not typed yet.
+   *
+   * @param {KeyboardEvent} event The key press.
+   * @returns {boolean}
+   */
+  const isCharacterKey = (event: KeyboardEvent) => {
+    const isAltGraph = event.getModifierState('AltGraph') || (event.ctrlKey && event.altKey);
+    const isChord = (event.ctrlKey || event.metaKey) && !isAltGraph;
+
+    return event.key.length === 1 && event.key !== ' ' && !event.isComposing && !isChord;
+  };
+
+  /**
+   * Answers a key of the open list.
+   *
+   * @param {KeyboardEvent} event The key press.
+   * @returns {boolean} Whether the key did something, so the browser's default must not run.
+   */
+  const onOpenKey = (event: KeyboardEvent): boolean => {
+    const { key } = event;
+    const isChoice = key === 'Enter' || key === ' ' || (key === 'ArrowUp' && event.altKey);
+
+    if (isChoice) {
+      // A held key repeats: the first press chose, the repeats must not open the list again.
+      if (!event.repeat) {
+        listbox.choose(listbox.model.getActive());
+      }
+    } else if (openKeys[key]) {
+      openKeys[key]();
+    } else if (isCharacterKey(event)) {
+      searchFor(key);
+    } else {
+      return false;
+    }
+
+    return true;
+  };
+
+  /**
+   * Answers a key on the button.
+   *
+   * While the list is open, every key but Tab and a bare modifier stops at the button, whether or
+   * not the select does something with it: the keyboard is the list's, as it is a native select's.
+   * Left to travel on, Delete would clear the grid's selected cells and a letter the select has no
+   * use for would open a cell editor under the list. Only a key the select acted on loses its
+   * default, so a browser shortcut still works.
+   *
+   * While it is closed, the select takes the keys that open it, and stops a typed character for
+   * the same reason: the button has the focus, so a letter is not meant for a cell.
+   *
+   * @param {KeyboardEvent} event The key press.
+   */
+  const onKeyDown = (event: KeyboardEvent) => {
+    const { key } = event;
+    let isStopped = true;
+    let isHandled = false;
+
+    if (MODIFIER_KEYS.includes(key)) {
+      isStopped = false;
+    } else if (isOpen && key === 'Tab') {
+      // The focus moves on as it would with no list.
+      close();
+      isStopped = false;
+    } else if (isOpen) {
+      isHandled = onOpenKey(event);
+    } else if (closedKeys.includes(key)) {
+      isHandled = true;
+
+      if (!event.repeat) {
+        open();
+      }
+    } else {
+      isStopped = isCharacterKey(event);
+    }
+
+    if (isHandled) {
+      event.preventDefault();
+    }
+
+    if (isStopped) {
+      event.stopPropagation();
+    }
+  };
+
+  button.type = 'button';
+  button.className = joinClassNames(`${BLOCK} ${BLOCK}--list`, className);
+  valueElement.className = `${BLOCK}__value`;
+  button.appendChild(valueElement);
+  button.appendChild(createControlIcon(options, 'selectArrow', { className: `${BLOCK}__icon` }));
+
+  const field = createField(button, { rootDocument, ariaTags, id, label, hideLabel });
+
+  setAria('role', 'combobox');
+  setAria('aria-haspopup', 'listbox');
+  setAria('aria-expanded', 'false');
+  setAria('aria-controls', listId);
+
+  setChosen(options.value === undefined ? firstEnabled() : items.findIndex(item => item.value === options.value));
+  setControlDisabled(button, disabled, disabledModel);
+
+  removeListeners.push(
+    eventManager.addEventListener(button, 'keydown', event => onKeyDown(event as KeyboardEvent)),
+    // Space activates a button on the key's release, in every engine but not in the same way, so
+    // the release is taken away: the keys above are the only way a key opens or chooses.
+    eventManager.addEventListener(button, 'keyup', (event: Event) => {
+      if ((event as KeyboardEvent).key === ' ') {
+        event.preventDefault();
+      }
+    }),
+    // The button owns the focus on a press. Not every browser focuses a button that is pressed
+    // (Safari does not, and takes the focus away from one that had it): the list then opened with
+    // the focus on the document body, where no key reaches the button, and a press on the open
+    // button closed the list through `blur` and opened it again through the click.
+    eventManager.addEventListener(button, 'mousedown', (event: Event) => {
+      event.preventDefault();
+
+      if (!button.disabled) {
+        button.focus();
+      }
+    }),
+    // A pointer, and a screen reader's activation, which arrives as a click with no press.
+    eventManager.addEventListener(button, 'click', () => {
+      button.focus();
+
+      if (isOpen) {
+        close();
+      } else {
+        open();
+      }
+    }),
+    // A click on the label gives the select the focus, as it does for a native one. Left to the
+    // browser, it is forwarded to the button as a click, which would toggle the list.
+    eventManager.addEventListener(field.label, 'click', (event: Event) => {
+      event.preventDefault();
+
+      if (!button.disabled) {
+        button.focus();
+      }
+    }),
+    // The focus left: by Tab, or by a press elsewhere.
+    eventManager.addEventListener(button, 'blur', close)
+  );
+
+  return {
+    element: field.element,
+    control: button,
+    setDisabled: (state) => {
+      if (state) {
+        close();
+      }
+
+      setControlDisabled(button, state, disabledModel);
+    },
+    focus: () => button.focus(),
+    getValue: () => (chosen === -1 ? '' : items[chosen].value),
+    setValue: (next) => {
+      setChosen(items.findIndex(item => item.value === next));
+
+      if (isOpen) {
+        listbox.render();
+      }
+    },
+    setOptions: (next) => {
+      const previous = chosen === -1 ? null : items[chosen].value;
+      const kept = next.findIndex(item => item.value === previous);
+
+      close();
+      items = next;
+      setChosen(kept === -1 ? firstEnabled() : kept);
+    },
+    onChange: (callback) => {
+      listeners.push(callback);
+    },
+    close,
+    destroy: () => {
+      close();
+      removeListeners.splice(0).forEach(remove => remove());
+      listeners.length = 0;
+      popup.destroy();
+      listbox.destroy();
+      field.element.remove();
+    },
+  };
+}
