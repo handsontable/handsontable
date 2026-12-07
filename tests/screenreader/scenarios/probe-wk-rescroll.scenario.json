@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "id": "probe-wk-rescroll",
+  "surface": "Probe, not for merge: the reading cursor moves on from the first cell after the setup rescroll.",
+  "group": "structure",
+  "page": "grid",
+  "start": "page",
+  "criteria": [
+    "1.3.1"
+  ],
+  "setup": [
+    {
+      "spreadsheetData": [
+        200,
+        3
+      ]
+    },
+    {
+      "updateSettings": {
+        "height": 120,
+        "colHeaders": [
+          "Alpha",
+          "Bravo",
+          "Charlie"
+        ]
+      }
+    },
+    {
+      "selectCell": [
+        60,
+        0
+      ]
+    },
+    {
+      "selectCell": [
+        0,
+        0
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "read-1",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-2",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-3",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    }
+  ]
+}

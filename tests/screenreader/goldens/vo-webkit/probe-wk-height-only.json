@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "scenario": "probe-wk-height-only",
+  "project": "vo-webkit",
+  "recorded": {
+    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "browser": "webkit 26.5",
+    "platform": "darwin 25.6.0",
+    "at": "2026-12-07T13:31:51.040Z"
+  },
+  "steps": {
+    "read-1": "",
+    "read-2": "",
+    "read-3": ""
+  }
+}

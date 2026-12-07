@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "scenario": "probe-wk-data-small",
+  "project": "vo-chromium",
+  "recorded": {
+    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "browser": "chromium 151.0.7922.34",
+    "platform": "darwin 25.6.0",
+    "at": "2026-12-07T14:42:36.798Z"
+  },
+  "steps": {
+    "read-1": "",
+    "read-2": "",
+    "read-3": ""
+  }
+}
