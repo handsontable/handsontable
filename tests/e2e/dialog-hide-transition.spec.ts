@@ -39,6 +39,22 @@ test.describe('dialog hide with the animation', { tag: [THEMES_TAG, MOTION_TAG] 
     expect((await dialogPage.dialogState()).loadingVisible).toBe(false);
   });
 
+  test('a keyframe animation on the dialog does not keep it on screen after the hide', async({
+    page, theme, bundle,
+  }) => {
+    const dialogPage = new DialogHideTransitionPage(page, theme, bundle);
+
+    await dialogPage.goto();
+    await dialogPage.showDialogWithEndlessAnimation();
+    await dialogPage.hideDialog();
+
+    await expect(dialogPage.dialog).toHaveCSS('display', 'none');
+
+    await dialogPage.cell(1, 1).click();
+
+    await expect.poll(() => dialogPage.selected()).toEqual([[1, 1, 1, 1]]);
+  });
+
   test('a fade-out canceled by a hidden container still hides the dialog', async({ page, theme, bundle }) => {
     const dialogPage = new DialogHideTransitionPage(page, theme, bundle);
 

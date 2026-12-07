@@ -513,11 +513,15 @@ export class DialogUI {
   }
 
   /**
-   * Tells whether the dialog element runs a CSS transition of its own now. `getAnimations()` flushes the
-   * pending style change first, so a fade-out that the removed `--show` class starts is already in the list.
-   * A transition event cannot answer this: events arrive a frame after the style change, so one from a
-   * transition that was canceled meanwhile reads as a fade-out that never runs, and nothing then hides the
-   * dialog. An engine without `getAnimations()` reports no transition, so the dialog hides at once.
+   * Tells whether the dialog element runs its opacity fade now. `getAnimations()` flushes the pending style
+   * change first, so a fade-out that the removed `--show` class starts is already in the list. Only an
+   * opacity transition counts: a keyframe animation that a custom class or a theme runs on the dialog
+   * element (an endless one included) is not the fade, and counting it kept a hidden dialog on screen. The
+   * check reads `transitionProperty` rather than testing `instanceof CSSTransition`, because a grid inside
+   * an iframe gets the animations of the iframe's realm. A transition event cannot answer this: events
+   * arrive a frame after the style change, so one from a transition that was canceled meanwhile reads as a
+   * fade-out that never runs, and nothing then hides the dialog. An engine without `getAnimations()`
+   * reports no transition, so the dialog hides at once.
    *
    * @returns {boolean}
    */
@@ -528,7 +532,8 @@ export class DialogUI {
       return false;
     }
 
-    return dialogElement.getAnimations().length > 0;
+    return dialogElement.getAnimations()
+      .some(animation => (animation as CSSTransition).transitionProperty === 'opacity');
   }
 
   /**

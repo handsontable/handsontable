@@ -18,6 +18,11 @@ export interface DialogState {
 type FixtureWindow = Window & {
   hot: {
     getPlugin(name: 'loading'): { show(): void; hide(): void; isVisible(): boolean };
+    getPlugin(name: 'dialog'): {
+      show(options: { content: string, customClassName: string }): void;
+      hide(): void;
+      isVisible(): boolean;
+    };
     getSelected(): number[][] | undefined;
   };
 };
@@ -96,6 +101,35 @@ export class DialogHideTransitionPage {
       animations: 0,
       loadingVisible: true,
     });
+  }
+
+  /**
+   * Shows a dialog whose class runs an endless keyframe animation on the dialog element, the way an
+   * application's `customClassName` can, and waits until its fade-in has ended.
+   */
+  async showDialogWithEndlessAnimation(): Promise<void> {
+    await this.page.evaluate(() => {
+      const style = document.createElement('style');
+
+      style.textContent = '@keyframes ht-test-pulse { from { outline-color: red; } to { outline-color: blue; } }' +
+        ' .ht-test-pulse { animation: ht-test-pulse 1s infinite; outline: 2px solid red; }';
+      document.head.appendChild(style);
+      (window as unknown as FixtureWindow).hot.getPlugin('dialog')
+        .show({ content: 'Working', customClassName: 'ht-test-pulse' });
+    });
+    await expect.poll(() => this.dialogState()).toMatchObject({
+      display: 'block',
+      opacity: '1',
+      shown: true,
+      animations: 1,
+    });
+  }
+
+  /**
+   * Hides the dialog through the Dialog plugin.
+   */
+  async hideDialog(): Promise<void> {
+    await this.page.evaluate(() => (window as unknown as FixtureWindow).hot.getPlugin('dialog').hide());
   }
 
   /**

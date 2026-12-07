@@ -116,6 +116,8 @@ describe('DialogUI', () => {
 
   describe('hiding with the animation', () => {
     const SHOW_CLASS_NAME = `${DIALOG_CLASS_NAME}--show`;
+    const OPACITY_FADE = { transitionProperty: 'opacity' };
+    const KEYFRAME_ANIMATION = { animationName: 'pulse' };
 
     /**
      * Builds a UI attached to the document, with a child inside its container that transition events
@@ -161,7 +163,7 @@ describe('DialogUI', () => {
     });
 
     it('should wait for the end of its own fade-out and ignore a `transitionend` from the content', () => {
-      const { ui, container, child, overlayContainer, setAnimations } = buildAnimatedUI([{}]);
+      const { ui, container, child, overlayContainer, setAnimations } = buildAnimatedUI([OPACITY_FADE]);
 
       ui.showDialog(true);
       container.dispatchEvent(new Event('transitionstart'));
@@ -182,7 +184,7 @@ describe('DialogUI', () => {
     });
 
     it('should hide when its fade-out is canceled', () => {
-      const { ui, container, child, overlayContainer, setAnimations } = buildAnimatedUI([{}]);
+      const { ui, container, child, overlayContainer, setAnimations } = buildAnimatedUI([OPACITY_FADE]);
 
       ui.showDialog(true);
       container.dispatchEvent(new Event('transitionstart'));
@@ -193,6 +195,33 @@ describe('DialogUI', () => {
 
       setAnimations([]);
       container.dispatchEvent(new Event('transitioncancel'));
+
+      expect(container.style.display).toBe('none');
+
+      overlayContainer.remove();
+    });
+
+    it('should hide at once when only a keyframe animation runs on the dialog', () => {
+      const { ui, container, overlayContainer } = buildAnimatedUI([KEYFRAME_ANIMATION]);
+
+      ui.showDialog(true);
+      ui.hideDialog(true);
+
+      expect(container.style.display).toBe('none');
+
+      overlayContainer.remove();
+    });
+
+    it('should hide at the end of the fade-out while a keyframe animation still runs', () => {
+      const { ui, container, overlayContainer, setAnimations } = buildAnimatedUI([OPACITY_FADE, KEYFRAME_ANIMATION]);
+
+      ui.showDialog(true);
+      ui.hideDialog(true);
+
+      expect(container.style.display).toBe('block');
+
+      setAnimations([KEYFRAME_ANIMATION]);
+      container.dispatchEvent(new Event('transitionend'));
 
       expect(container.style.display).toBe('none');
 

@@ -179,9 +179,12 @@ being skipped. Removing it is invisible in tests and breaks the animation.
 
 ## A hide asks the browser whether a fade-out runs, never a transition event
 
-`hideDialog(true)` removes `ht-dialog--show` and leaves `display: block` only while the container runs a
-transition of its own (`#isTransitionRunning()`: `getAnimations().length > 0`, which flushes the pending style
-first, so the fade-out the removed class starts is in the list). The `transitionend` and `transitioncancel`
+`hideDialog(true)` removes `ht-dialog--show` and leaves `display: block` only while the container runs its
+opacity transition (`#isTransitionRunning()`: an entry of `getAnimations()` whose `transitionProperty` is
+`opacity`; the call flushes the pending style first, so the fade-out the removed class starts is in the list).
+Count nothing else: a keyframe animation a `customClassName` or a theme runs on the container, an endless one
+above all, never ends the way the fade does, and counting it kept a hidden dialog on screen for good. Read
+`transitionProperty`, never `instanceof CSSTransition`, which fails for a grid inside an iframe. The `transitionend` and `transitioncancel`
 handler (`#onTransitionFinish`) then sets `display: none` once no transition of the container runs, for events
 whose target is the container only. An engine without `getAnimations()` (jsdom) hides at once.
 
