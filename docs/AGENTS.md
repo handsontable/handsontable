@@ -1303,3 +1303,40 @@ The docs pass WCAG 1.4.10, 1.4.4, and 1.4.12 by wrapping text, never by cutting 
 - **An example's own output** (`pre` and `code` in `.hot-example-preview`, outside the grid) wraps (`interactive-example.css`), because `.hot-example` cuts off what reaches past it.
 - **The not-found game** draws 28px cells under `24.5rem` (`NARROW_SCREEN_QUERY` in `src/scripts/minesweeper-404.ts` and the matching media query in `styles/components/minesweeper.css`; change both together). The script listens to that query and updates the cell size when the width crosses it, so the grid and its container never disagree.
 - **Tests:** `tests/narrowLayoutReflow.spec.ts` (the `functional` project) and `src/lib/__tests__/subheader-height.test.mjs` (`npm run docs:test:plugins`).
+
+## 2.29 Accessible pages
+
+A docs page is a page of the product, but the weekly docs audit (`docs-a11y.yml`) reads only part of
+the site. Its page list (`tests/a11y/docs/pages.mjs`) holds one variant of each guide page the docs
+visual suite lists (`docs/tests/paths.js`): the JavaScript one where the page has one, and every
+framework's only for the accessibility guide and the conformance report. It holds the API reference and
+the recipes as one template each, through a few sample pages, and the site chrome in the states a
+reader opens. The React, Angular and Vue variants of the other guide pages and the other recipe pages
+are not on it. axe, the structure check and the reflow check read every page of the list; the keyboard,
+focus contrast and forced colors checks read a 16-page sample of it (`DOCS_SAMPLE` in
+`tests/a11y/sites/sites.ts`). The ledger files what the audit finds under the clusters of
+`tests/a11y/issues.json`. A pull request that changes only page content is not scanned, so these rules
+are its only gate before that audit, and the only gate at all for what the audit does not read.
+The rule of page structure is class C14 of the accessibility skill's `references/classes.md` [C14]; the
+others are the grid's rules (the `handsontable-a11y` skill) as a page meets them. The site's own
+mechanics behind them are sections 2.23 to 2.25, 2.27 and 2.28: the focus ring color, the scrolling
+blocks, the scroll padding under the header, the popups that give the focus back, and the reflow at
+320 px.
+
+- **One title per page and framework.** The JavaScript, React, Angular and Vue variants of a page each
+  get a title of their own, and a title holds the page's main heading.
+- **Headings in order.** Start the content at `##` under the page title and never skip a level for the
+  look of it: a callout or a card that needs a smaller heading uses a smaller style, not a deeper level.
+- **Link text names its target.** Never "here", "read more" or "learn more": the link's own words say
+  where it goes, read out of context in a screen reader's list of links.
+- **Landmarks with unique names, help in one place.** Two navigations or asides on one page carry
+  different names, and help links sit where they sit on every other page.
+- **An example is a page too.** Its fields have labels, its images a text alternative, its frame a
+  title, and its grid lets Tab leave (Ctrl+End, then Tab, is the documented way out).
+- **Focus stays visible and returns.** A hidden copy of the navigation holds no focusable link, a
+  closed popup no tab stop, and closing a popup gives the focus back to the control that opened it.
+- **A link is more than its color.** A link in prose keeps an underline at rest: color alone never sets
+  it apart from the text around it (1.4.1).
+- **Reflow and contrast.** Content that does not wrap (inline code, keys, a link in a callout) must not
+  widen the page past 320 CSS px, and a color pair clears 4.5:1 for text and 3:1 for a field's edge,
+  in the light and the dark theme.

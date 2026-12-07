@@ -254,10 +254,12 @@ const dictionary = {
   [C.EDITOR_CHOICE_AVAILABLE]: 'خيار واحد متاح: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: 'عدد الخيارات المتاحة: [count]. الأول: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'قيمة غير صالحة. صححها، أو اضغط Escape للإلغاء.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'تم تجاهل التاريخ غير المكتمل. لم يتم تغيير أي شيء.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'اختر الخيارات',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'البحث في الخيارات',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'البحث...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'لم يتم العثور على نتائج',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]: 'تم بلوغ حد التحديد وهو [count]. ألغِ تحديد خيار لتحديد خيار آخر.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'تعليق على [column]، [row]',
 };
 

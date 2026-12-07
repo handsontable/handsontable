@@ -2443,4 +2443,28 @@ describe('Filters UI', () => {
           .toEqual(jasmine.arrayWithExactContents(expectedSelection));
       });
   });
+
+  it('should read `null` from the Filters readers for a condition list that is not open', async() => {
+    handsontable({
+      data: getDataForFilters(),
+      columns: getColumnsForFilters(),
+      filters: true,
+      dropdownMenu: true,
+      width: 500,
+      height: 300,
+    });
+
+    expect(getFilterValueLabels()).toBeNull();
+    expect(getFilterConditionLabels(1)).toBeNull();
+
+    await dropdownMenu(1);
+
+    expect(getFilterConditionLabels(1)).toBeNull();
+    expect(getFilterConditionLabels(2)).toBeNull();
+
+    await openDropdownByConditionMenu();
+
+    expect(getFilterConditionLabels(1)).toContain('Is empty');
+    expect(getFilterConditionLabels(2)).toBeNull();
+  });
 });

@@ -5,6 +5,12 @@ import localHooks from '../../../mixins/localHooks';
 import { getCheckboxElement, includesValue } from '../utils/utils';
 import EventManager from '../../../eventManager';
 import { InputController } from './inputController';
+import { isControlDisabled } from '../../../utils/ui/controls/state';
+import { opensAboveCell } from '../../../utils/ui/popup/placement/editorList';
+import {
+  computeFlippedListBottom,
+  countMultiSelectListRows,
+} from '../../../utils/ui/popup/placement/multiSelectList';
 import {
   selectItem,
   deselectItem,
@@ -32,8 +38,13 @@ interface DropdownControllerCache {
   entriesCount: number;
   flippedVertically: boolean;
   currentlySelectedItemIndex: number;
-  checkboxChangeListeners: Map<HTMLInputElement, { change: () => void; click: (event: Event) => void }>;
+  checkboxChangeListeners: Map<HTMLInputElement, {
+    change: () => void;
+    click: (event: Event) => void;
+    checkboxClick: (event: Event) => void;
+  }>;
   areCheckboxesDisabled: boolean;
+  ariaTags: boolean;
   sourceSortFunction: ((entries: DropdownEntry[]) => DropdownEntry[]) | null;
   actualRenderedItemsCount?: number;
 }
@@ -105,6 +116,7 @@ export class DropdownController {
     currentlySelectedItemIndex: 0,
     checkboxChangeListeners: new Map(),
     areCheckboxesDisabled: false,
+    ariaTags: true,
     sourceSortFunction: null,
   };
 
@@ -313,6 +325,7 @@ export class DropdownController {
         indexWithinList,
         checked: includesValue(checkedValues as unknown[], elem),
         disabled: this.#cache.areCheckboxesDisabled,
+        ariaTags: this.#cache.ariaTags,
       });
 
       return itemText;
@@ -346,24 +359,15 @@ export class DropdownController {
       this.#cache.flippedVertically = requiresFlippingVertically;
     }
 
-    if (this.#cache.entriesCount > 0 && availableHeight < this.getHeight(true) + chromeHeight) {
-      // The `- 1` leaves a row of slack that absorbs the chrome up to one row, which covers the built-in
-      // themes. A theme with more chrome than that takes the excess off the room.
-      const chromeBeyondSlack = Math.max(chromeHeight - entryHeight, 0);
-      const maxRenderableItems = Math.max(
-        Math.floor((availableHeight - chromeBeyondSlack - this.#getSearchInputWrapperHeight()) / entryHeight) - 1,
-        1
-      );
-
-      this.#cache.actualRenderedItemsCount = this.#cache.visibleRowsNumberSetting
-        ? Math.min(maxRenderableItems, this.#cache.visibleRowsNumberSetting)
-        : maxRenderableItems;
-    } else {
-      this.#cache.actualRenderedItemsCount = Math.min(
-        this.#cache.entriesCount,
-        this.#cache.visibleRowsNumberSetting ?? this.#cache.entriesCount
-      );
-    }
+    this.#cache.actualRenderedItemsCount = countMultiSelectListRows({
+      availableHeight,
+      entryHeight,
+      chromeHeight,
+      searchHeight: this.#getSearchInputWrapperHeight(),
+      entriesCount: this.#cache.entriesCount,
+      visibleRows: this.#cache.visibleRowsNumberSetting,
+      naturalHeight: this.getHeight(true),
+    });
 
     if (!this.#containerElement) {
       return;
@@ -542,13 +546,23 @@ export class DropdownController {
   }
 
   /**
+   * Sets whether the blocked checkboxes may carry `aria-disabled` (the grid's `ariaTags` setting). The
+   * blocked state itself is kept in `data-ht-disabled` either way.
+   *
+   * @param {boolean} ariaTags Whether ARIA states may be written.
+   */
+  setAriaTags(ariaTags: boolean): void {
+    this.#cache.ariaTags = ariaTags;
+  }
+
+  /**
    * Disables all unchecked checkboxes in the dropdown and sets the internal disabled flag.
    */
   disableCheckboxes(): void {
     this.#cache.areCheckboxesDisabled = true;
 
     if (this.#dropdownListElement) {
-      disableUncheckedCheckboxes({ dropdownListElement: this.#dropdownListElement });
+      disableUncheckedCheckboxes({ dropdownListElement: this.#dropdownListElement, ariaTags: this.#cache.ariaTags });
     }
   }
 
@@ -559,7 +573,7 @@ export class DropdownController {
     this.#cache.areCheckboxesDisabled = false;
 
     if (this.#dropdownListElement) {
-      enableAllCheckboxes({ dropdownListElement: this.#dropdownListElement });
+      enableAllCheckboxes({ dropdownListElement: this.#dropdownListElement, ariaTags: this.#cache.ariaTags });
     }
   }
 
@@ -583,8 +597,7 @@ export class DropdownController {
   ): boolean {
     const { spaceAbove, spaceBelow, cellHeight } = availableSpace;
 
-    return this.getHeight(true) + chromeHeight > spaceBelow &&
-      spaceAbove > spaceBelow + cellHeight;
+    return opensAboveCell(this.getHeight(true) + chromeHeight, spaceAbove, spaceBelow, cellHeight);
   }
 
   /**
@@ -605,7 +618,7 @@ export class DropdownController {
     if (flipNeeded) {
       this.#containerElement.style.position = 'absolute';
       this.#containerElement.style.top = 'auto';
-      this.#containerElement.style.bottom = `${cellHeight + 1}px`;
+      this.#containerElement.style.bottom = `${computeFlippedListBottom(cellHeight)}px`;
     } else {
       this.#containerElement.style.position = '';
       this.#containerElement.style.top = '';
@@ -704,6 +717,7 @@ export class DropdownController {
     indexWithinList,
     checked = false,
     disabled = false,
+    ariaTags = true,
   }: {
     rootDocument: Document;
     itemKey?: string;
@@ -711,6 +725,7 @@ export class DropdownController {
     indexWithinList: number;
     checked?: boolean;
     disabled?: boolean;
+    ariaTags?: boolean;
   }): void {
     if (!this.#dropdownListElement || this.#instanceId === null) {
       return;
@@ -723,6 +738,7 @@ export class DropdownController {
       indexWithinList,
       checked,
       disabled,
+      ariaTags,
       hotInstance: this.#hotInstance,
     });
 
@@ -745,7 +761,7 @@ export class DropdownController {
     }
 
     const checkboxChangeListener = () => {
-      if (checkbox.dataset.disabled === 'true' && checkbox.checked) {
+      if (isControlDisabled(checkbox) && checkbox.checked) {
         checkbox.checked = false;
 
         return;
@@ -764,7 +780,7 @@ export class DropdownController {
 
       if (
         target === checkbox ||
-        checkbox.dataset.disabled === 'true' ||
+        isControlDisabled(checkbox) ||
         target.tagName === 'LABEL'
       ) {
         return;
@@ -773,11 +789,21 @@ export class DropdownController {
       checkbox.dispatchEvent(new Event('change'));
     };
 
+    // A blocked checkbox stays focusable, so the browser still toggles it on a click, a click on its label, and
+    // Space. Cancelling that click reverts the toggle before any `change` is fired.
+    const checkboxClickListener = (event: Event): void => {
+      if (isControlDisabled(checkbox)) {
+        event.preventDefault();
+      }
+    };
+
     this.#cache.checkboxChangeListeners.set(checkbox, {
       change: checkboxChangeListener,
       click: itemClickListener,
+      checkboxClick: checkboxClickListener,
     });
     this.#eventManager.addEventListener(checkbox, 'change', checkboxChangeListener);
+    this.#eventManager.addEventListener(checkbox, 'click', checkboxClickListener);
     this.#eventManager.addEventListener(itemElement, 'click', itemClickListener);
   }
 
@@ -794,6 +820,7 @@ export class DropdownController {
 
     if (checkboxListeners) {
       this.#eventManager.removeEventListener(checkbox, 'change', checkboxListeners.change);
+      this.#eventManager.removeEventListener(checkbox, 'click', checkboxListeners.checkboxClick);
       this.#eventManager.removeEventListener(itemElement, 'click', checkboxListeners.click);
       this.#cache.checkboxChangeListeners.delete(checkbox);
     }

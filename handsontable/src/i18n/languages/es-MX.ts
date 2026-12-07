@@ -261,10 +261,14 @@ const dictionary = {
   [C.EDITOR_CHOICE_AVAILABLE]: '[count] opción disponible: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] opciones disponibles. Primera: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Valor no válido. Corríjalo o presione Escape para cancelar.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Fecha incompleta descartada. No se cambió nada.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Seleccionar opciones',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Buscar opciones',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Buscar...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'No se encontraron resultados',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Se alcanzó el límite de selección de [count]. Desmarque una opción para seleccionar ' +
+    'otra.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Comentario de [column], [row]',
 };
 

@@ -48,6 +48,9 @@
       6 Tags      multiselect, rejects more than one pick
       7 Flags     multiselect without the search input, rejects more than one pick
       8 Qty       numeric, rejects a value that is not a number
+      9 Labels    multiselect whose validator holds each answer until window.releaseHeldAnswer(index)
+                  runs it, rejects more than one pick
+     10 Marks     multiselect with allowInvalid left at true, rejects more than one pick
     window.validatedCount counts the validator answers (afterValidate).
   -->
   <div id="grid" data-testid="grid"></div>
@@ -130,17 +133,25 @@
 
     const shortValue = (value, callback) => callback(String(value ?? '').length < 3);
     const onePick = (value, callback) => callback(!Array.isArray(value) || value.length < 2);
+    // Each answer waits until the spec releases it, so a spec decides the order the answers arrive in.
+    const heldAnswers = [];
+    const heldOnePick = (value, callback) => {
+      heldAnswers.push(() => onePick(value, callback));
+    };
+
+    window.heldAnswerCount = () => heldAnswers.length;
+    window.releaseHeldAnswer = (index) => heldAnswers[index]();
 
     window.validatedCount = 0;
 
     try {
       window.hot = new Handsontable(container, {
         data: [
-          ['ab', '2024-06-10', 'Open', 'ab', 'ab', 'ab', ['Red'], ['Red'], 1],
-          ['cd', '2024-01-05', 'Closed', 'cd', 'cd', 'cd', ['Green'], ['Green'], 2],
-          ['ef', '2024-03-15', 'Open', 'ef', 'ef', 'ef', ['Blue'], ['Blue'], 3],
+          ['ab', '2024-06-10', 'Open', 'ab', 'ab', 'ab', ['Red'], ['Red'], 1, ['Red'], ['Red']],
+          ['cd', '2024-01-05', 'Closed', 'cd', 'cd', 'cd', ['Green'], ['Green'], 2, ['Green'], ['Green']],
+          ['ef', '2024-03-15', 'Open', 'ef', 'ef', 'ef', ['Blue'], ['Blue'], 3, ['Blue'], ['Blue']],
         ],
-        colHeaders: ['Code', 'Due', 'Status', 'Owner', 'Note', 'Ref', 'Tags', 'Flags', 'Qty'],
+        colHeaders: ['Code', 'Due', 'Status', 'Owner', 'Note', 'Ref', 'Tags', 'Flags', 'Qty', 'Labels', 'Marks'],
         rowHeaders: true,
         ariaTags: window.htAriaTags,
         columns: [
@@ -164,6 +175,8 @@
             allowInvalid: false,
           },
           { type: 'numeric', allowInvalid: false },
+          { type: 'multiselect', source: ['Red', 'Green', 'Blue'], validator: heldOnePick, allowInvalid: false },
+          { type: 'multiselect', source: ['Red', 'Green', 'Blue'], validator: onePick },
         ],
         afterValidate() {
           window.validatedCount += 1;

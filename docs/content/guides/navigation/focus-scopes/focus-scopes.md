@@ -446,6 +446,8 @@ For more information, see the [Instance methods](@/guides/getting-started/react-
 
 For UI elements registered as [focus scopes](#register-a-focus-scope), you don't need to call these methods -- the focus scope manager updates the listening state automatically as scopes activate and deactivate.
 
+While a scope other than the grid's holds the keyboard, a printable key does not open the selected cell's editor, even when the grid keeps listening. A letter typed into a field of your scope, or Space pressed on a button in the [notification](@/guides/dialog/notification/notification.md) region, goes to that element. Shortcuts of the scope's shortcuts context still run.
+
 ## Result
 
 After registering a focus scope, Handsontable automatically activates it when the user clicks inside the container or tabs to it. The associated shortcuts context switches accordingly, and tab navigation flows through your registered scopes in the correct order.

@@ -1101,4 +1101,24 @@ describe('HandsontableEditor', () => {
     expect(box.clientWidth).toBe(box.settingsWidth);
     expect(box.clientHeight).toBe(box.settingsHeight);
   });
+
+  it('should read the whole highlighted row, joined with a tab, through `getComboboxHighlightedOption()`', async() => {
+    handsontable({
+      type: 'handsontable',
+      handsontable: {
+        colHeaders: ['Marque', 'Country', 'Parent company'],
+        data: getManufacturerData(),
+      },
+    });
+
+    expect(getComboboxOptionLabels()).toBeNull();
+    expect(getComboboxHighlightedOption()).toBeNull();
+
+    await selectCell(0, 0);
+    await keyDownUp('enter');
+    await keyDownUp('arrowdown');
+
+    expect(getComboboxHighlightedOption()).toBe('BMW\tGermany\tBayerische Motoren Werke AG');
+    expect(getComboboxOptionLabels()[0]).toBe('BMW\tGermany\tBayerische Motoren Werke AG');
+  });
 });

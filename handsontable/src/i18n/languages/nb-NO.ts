@@ -260,10 +260,14 @@ const dictionary = {
   [C.EDITOR_CHOICE_AVAILABLE]: '[count] valg tilgjengelig: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] valg tilgjengelige. Første: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Ugyldig verdi. Rett den, eller trykk Escape for å avbryte.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Ufullstendig dato forkastet. Ingenting ble endret.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Velg alternativer',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Søk i alternativer',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Søk...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Ingen resultater funnet',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Valggrensen på [count] er nådd. Fjern merket for et alternativ for å velge et ' +
+    'annet.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Kommentar for [column], [row]',
 };
 

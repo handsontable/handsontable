@@ -258,10 +258,14 @@ const dictionary = {
   [C.EDITOR_CHOICE_AVAILABLE]: 'Доступен вариант: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: 'Число доступных вариантов: [count]. Первый: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Недопустимое значение. Исправьте его или нажмите Escape, чтобы отменить.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Неполная дата не сохранена. Ничего не изменено.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Выбрать варианты',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Поиск вариантов',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Поиск...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Результаты не найдены',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Достигнут лимит выбора: [count]. Снимите отметку с одного из вариантов, чтобы выбрать ' +
+    'другой.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Комментарий к [column], [row]',
 };
 

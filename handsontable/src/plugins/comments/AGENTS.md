@@ -90,14 +90,15 @@ core-package `../../../AGENTS.md`.
 
 ## The size clamp must run BEFORE `observeSize()`
 
-`viewport.ts` caps the editor to the viewport (`shrinkSizeToViewport`, `clampPositionToViewport`,
-`VIEWPORT_MARGIN = 8`) — mostly a mobile concern. The `setSize` that applies the clamp **must** happen
-before `observeSize()`, so `EditorResizeObserver`'s `#ignoreInitialCall` guard swallows the resulting resize
+The editor is capped to the viewport by `shrinkSizeToViewport`, `clampPositionToViewport` and
+`VIEWPORT_MARGIN = 8`, which live in the placement engine (`../../utils/ui/popup/placement/rules/overflow.ts`;
+`viewport.ts` re-exports them, with no warning) — mostly a mobile concern. The `setSize` that applies the
+clamp **must** happen before `observeSize()`, so `EditorResizeObserver`'s `#ignoreInitialCall` guard swallows the resulting resize
 event. In the other order, the clamped size is persisted to the cell meta and overwrites the size the user
 had chosen.
 
-Both `viewport.ts` functions are pure — no DOM, no Handsontable — so they are unit-testable in isolation.
-Keep them that way.
+Both functions are pure — no DOM, no Handsontable — so they are unit-testable in isolation, and the engine's
+fixture replay runs them. Keep them that way.
 
 ## `DisplaySwitch` owns the show/hide delays
 
@@ -303,6 +304,14 @@ The shortcut context is a third case: `ShortcutManager` can create a context but
 
 ## Editor positioning
 
+- **The arithmetic is the placement engine's; `refreshEditor()` reads, calls, and writes.** It reads the cell's
+  box, the editor's size, the window's size, scroll and scrollbars, and passes them to
+  `computeCommentEditorPosition()` (`../../utils/ui/popup/placement/commentEditor.ts`), then shrinks, clamps and
+  adds `computeSelectionBorderReach()`. The order is the owner's and is part of the placement: `resetSize()` and
+  the merged block's height before `getSize()`, the shrink's `setSize()` before `observeSize()` (above). A rule
+  of where the editor opens changes in the engine, and its fixture replay
+  (`placement/__tests__/commentEditorReplay.unit.ts`) and hand-worked cases (`commentEditor.unit.ts`) with it.
+- **The editor hides on the grid's own scroll, and follows nothing else.** The `afterScroll` hook comes from the popup follower (`../../utils/ui/popup/follower.ts`), created in `enablePlugin()` with `gridScroll` only and registered through the plugin's `addHook()`, so a disable removes it. A page scroll carries the editor along, because it is placed in page coordinates; a resize does not move it. Pinned by `__tests__/commentsScrollHide.unit.js`.
 - **Reset the editor position to (0, 0) before measuring**, or the previous position influences the
   opening-direction calculation.
 - The editor flips left/right when it would leave the browser viewport.
