@@ -2,13 +2,14 @@ import EventManager from '../../../../eventManager';
 import type { HotInstance } from '../../../../core/types';
 import { createFocusScopeManager, type FocusScopeManager } from '../../../../focusManager/scopeManager';
 import { createShortcutManager } from '../../../../shortcuts/manager';
-import { FOCUS_OWNER_SELECTOR, isInsideFocusOwnerOf } from '../marker';
+import { isInGridScope } from '../../../../focusManager/scopes/grid';
+import { isInsideFocusOwnerOf } from '../marker';
 import { createPopup } from '../popup';
 import type { PopupFocusOptions, PopupOptions } from '../types';
 
 /**
  * The popup on the grid's real focus scope manager and shortcut manager, with a grid scope that
- * answers as the real one does (`focusManager/scopes/grid.ts`). The other unit files stub both
+ * answers through the real one's `isInGridScope()` (`focusManager/scopes/grid.ts`). The other unit files stub both
  * managers, so they cannot show how the popup's scope and the grid's scope answer the same event.
  *
  * @returns {object} The grid stand-in, its managers, and a popup builder.
@@ -60,17 +61,8 @@ function setup() {
 
   members.getFocusScopeManager = () => manager;
   manager.registerScope('grid', container, {
-    contains: (target: HTMLElement) => {
-      if (isInsideFocusOwnerOf(container, target)) {
-        return false;
-      }
-
-      if (container === target || container.contains(target)) {
-        return true;
-      }
-
-      return target.closest(FOCUS_OWNER_SELECTOR) === null && portal.contains(target);
-    },
+    // The grid scope's own answer (`focusManager/scopes/grid.ts`), not a copy of it.
+    contains: (target: HTMLElement) => isInGridScope(container, portal, target),
   });
 
   /**
@@ -196,6 +188,42 @@ describe('a popup on the real focus scope and shortcut managers', () => {
     keyDown(content, 'Escape');
 
     expect(onClose.mock.calls).toEqual([['escape']]);
+  });
+
+  it('stops listening again when a page button opened it and the focus goes back to that button', async() => {
+    const { container, manager, createTestPopup, isListening } = setup();
+    const pageButton = document.createElement('button');
+    const { popup, content } = createTestPopup('panel', 'popup:panel', container);
+
+    document.body.appendChild(pageButton);
+
+    for (let cycle = 0; cycle < 3; cycle++) {
+      pageButton.focus();
+      popup.open();
+
+      expect(isListening()).toBe(true);
+
+      keyDown(content, 'Escape');
+
+      expect(document.activeElement).toBe(pageButton);
+      expect(isListening()).toBe(false);
+      expect(manager.getActiveScopeId()).toBe(null);
+    }
+  });
+
+  it('keeps the grid listening when it listened before the popup opened', async() => {
+    const { hot, container, createTestPopup, isListening } = setup();
+    const pageButton = document.createElement('button');
+    const { popup, content } = createTestPopup('panel', 'popup:panel', container);
+
+    document.body.appendChild(pageButton);
+    pageButton.focus();
+    hot.listen();
+    popup.open();
+    keyDown(content, 'Escape');
+
+    expect(document.activeElement).toBe(pageButton);
+    expect(isListening()).toBe(true);
   });
 
   it('keeps Tab away from the grid\'s shortcuts, and leaves the browser\'s move alone', async() => {

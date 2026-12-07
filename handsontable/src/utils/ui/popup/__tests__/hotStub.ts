@@ -18,6 +18,7 @@ export function createHotStub(overrides: Record<string, unknown> = {}) {
     }),
   };
   let activeScopeId: string | null = null;
+  let isListening = false;
   const scopeManager = {
     registerScope: jest.fn(),
     unregisterScope: jest.fn(),
@@ -47,7 +48,13 @@ export function createHotStub(overrides: Record<string, unknown> = {}) {
     rootPortalElement: portal,
     rootWrapperElement: wrapper,
     isDestroyed: false,
-    listen: jest.fn(),
+    listen: jest.fn(() => {
+      isListening = true;
+    }),
+    unlisten: jest.fn(() => {
+      isListening = false;
+    }),
+    isListening: () => isListening,
     getSelectedRangeActive: jest.fn((): unknown => ({ highlight: { row: 0, col: 0 } })),
     getCell: jest.fn((): HTMLElement | null => cell),
     isRtl: () => false,

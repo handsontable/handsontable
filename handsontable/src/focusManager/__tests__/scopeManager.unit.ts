@@ -2,6 +2,7 @@ import { createFocusScopeManager, refreshFocusCatchers } from '../scopeManager';
 import type { FocusScopeManager } from '../scopeManager';
 import type { HotInstance } from '../../core/types';
 import { FOCUS_LAYER_ATTRIBUTE } from '../../utils/ui/popup/marker';
+import { isInGridScope } from '../scopes/grid';
 
 /**
  * Builds the smallest instance the scope manager reads: a shortcut manager that remembers the active
@@ -223,6 +224,22 @@ describe('FocusScopeManager focus catchers', () => {
     // The marker of the shared UI layer's popup (`utils/ui/popup/marker.ts`), with no `htMenu` class.
     popup.setAttribute(FOCUS_LAYER_ATTRIBUTE, '');
     focusIn(popup, portal);
+    manager.deactivateScope('grid');
+
+    expect(catchers().map(catcher => catcher.tabIndex)).toEqual([-1, -1]);
+  });
+
+  it('should keep the catchers out of the Tab order while such a popup inside the grid\'s element holds the focus', () => {
+    const popup = document.createElement('div');
+
+    // An editor list renders inside the grid's own element (`container: hot.rootElement`).
+    popup.setAttribute(FOCUS_LAYER_ATTRIBUTE, '');
+    // The grid's scope leaves such a popup out, as the real one does.
+    manager.unregisterScope('grid');
+    manager.registerScope('grid', container, {
+      contains: (target: HTMLElement) => isInGridScope(container, portal, target),
+    });
+    focusIn(popup, container);
     manager.deactivateScope('grid');
 
     expect(catchers().map(catcher => catcher.tabIndex)).toEqual([-1, -1]);
