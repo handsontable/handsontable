@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed an issue where, in Safari, moving the pointer out of the page moved the focus to the selected cell from a control outside the grid, such as a notification button, a sheet tab, or a pagination button. While such a control has the focus, Safari's Edit > Copy no longer copies from the grid, the same as a keyboard copy.",
+  "type": "fixed",
+  "issueOrPR": 14582,
+  "breaking": false,
+  "framework": "none"
+}

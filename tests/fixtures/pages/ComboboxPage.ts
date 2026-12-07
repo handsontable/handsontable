@@ -89,6 +89,30 @@ export interface ComboboxGeometry {
 }
 
 /**
+ * How the open list's box fits its options.
+ */
+export interface ComboboxListFit {
+  /**
+   * How many options lie whole inside the list's visible box.
+   */
+  wholeOptions: number;
+  /**
+   * Whether the options are taller than the box, so the list scrolls vertically.
+   */
+  scrollsVertically: boolean;
+  /**
+   * Whether the options are wider than the box, so the list scrolls horizontally.
+   */
+  scrollsHorizontally: boolean;
+  /**
+   * The free space below the last whole option inside the box, in whole pixels: 0 when the box ends where
+   * that option does, a row or more when the box is taller than the options it holds (the list reserves
+   * room for options it does not draw).
+   */
+  slack: number;
+}
+
+/**
  * The option rows of an open list, as a selector relative to the editor's holder (`.handsontableInputHolder`).
  * It is for a read that must take the rows and the editor's own state in ONE `evaluate()` (the deferred
  * autocomplete query: `AutocompleteChoicesListPage.listState()`), where two calls of this page object
@@ -747,6 +771,78 @@ export class ComboboxPage {
     });
 
     return { ...shape, visibleOptions: labels.filter((_label, index) => whole[index]) };
+  }
+
+  /**
+   * How the list's visible box fits its options, read in one evaluation: how many options show whole
+   * (within half a pixel), how much room is left below the last of them, and whether the list overflows
+   * vertically or horizontally.
+   *
+   * @returns {Promise<ComboboxListFit>} The fit.
+   */
+  async listFit(): Promise<ComboboxListFit> {
+    return this.#list.evaluate((list) => {
+      const holder = list.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const box = holder.getBoundingClientRect();
+      const rows = Array.from(list.querySelectorAll('.ht_master .htCore tbody tr'));
+      const whole = rows.filter((row) => {
+        const rect = row.getBoundingClientRect();
+
+        return rect.top >= box.top - 0.5 && rect.bottom <= box.bottom + 0.5;
+      });
+
+      const lastWhole = whole.length > 0 ? whole[whole.length - 1].getBoundingClientRect().bottom : box.top;
+
+      return {
+        wholeOptions: whole.length,
+        slack: Math.round(box.bottom - lastWhole),
+        scrollsVertically: holder.scrollHeight > holder.clientHeight + 1,
+        scrollsHorizontally: holder.scrollWidth > holder.clientWidth + 1,
+      };
+    });
+  }
+
+  /**
+   * The width of the content area of the list's box, in pixels: the room its options and its scrollbar
+   * share, without the box's border.
+   *
+   * @returns {Promise<number>} The width.
+   */
+  async listContentWidth(): Promise<number> {
+    return this.#list.evaluate(list => list.clientWidth);
+  }
+
+  /**
+   * The width of the scrollbar the list's box draws, in pixels: the box's outer width minus the width of
+   * its content area. It is 0 when the browser draws no scrollbar (a headless launch hides them) or the
+   * scrollbar overlays the content.
+   *
+   * @returns {Promise<number>} The width.
+   */
+  async listScrollbarWidth(): Promise<number> {
+    return this.#list.evaluate((list) => {
+      const holder = list.querySelector('.ht_master .wtHolder') as HTMLElement;
+
+      return holder.offsetWidth - holder.clientWidth;
+    });
+  }
+
+  /**
+   * Scrolls the list with the mouse wheel over it and waits until the drawn options change, which is
+   * the list answering the scroll. The list has to be longer than its box, and the distance has to
+   * move it past a whole option.
+   *
+   * @param {number} deltaY The wheel distance in pixels.
+   */
+  async scrollListBy(deltaY: number): Promise<void> {
+    // The list can be drawn after this call: a scroll needs its options first.
+    await expect(this.#options.first()).toBeVisible();
+
+    const before = await this.optionLabels();
+
+    await this.#list.hover();
+    await this.#list.page().mouse.wheel(0, deltaY);
+    await expect.poll(() => this.optionLabels()).not.toEqual(before);
   }
 
   /**

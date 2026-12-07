@@ -505,6 +505,13 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   review, because every assertion read columns and the top clone's rows, and
   nothing asked the master where its band was. Reference:
   `e2e/iframe-cross-realm-scroll.spec.ts` (`masterRowBand()`).
+- **The other cross-realm shape loads the bundle INSIDE the iframe**
+  (`demo/grid-in-iframe.html`, which frames `grid.html`). There the grid's realm is the iframe's and
+  every parent window is another realm, so an `instanceof` against the grid's own constructors rejects
+  the parent's `frameElement`. `getFrameElement()` once did exactly that, and every parent-window
+  listener (menus closing, `unlisten()` on an outside press) went dead with no spec noticing.
+  `e2e/grid-in-iframe-parent-window.spec.ts` presses the parent page and asserts both;
+  `GridInIframePage` reads the grid through the iframe's own frame.
 - **The xlsx license fixture reaches into the core package's Jest helpers.**
   `fixtures/xlsxLicenseKeys.ts` imports
   `handsontable/src/utils/entitlementLicenseKey/__tests__/xlsxLicenseKeys.js`
@@ -789,6 +796,22 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   itself. The editor's box starts on its cell edge or 1px before it, per row and column, and every theme
   gives the same offsets. A list that has to be cut by the viewport sets the viewport from
   `measureRowHeight()` (`page.setViewportSize()`), so no theme leaves room for it.
+- `ComboboxPage.listFit()` reads how the list's visible box fits its options (how many show whole, the
+  room left below the last of them, and whether it overflows either way), which stands for the nested
+  grid's declared size: a box too tall for its options shows as `slack`, not as a whole-option count.
+  `listContentWidth()` reads the width of the box's content area (a spec compares it with the cell, less
+  the scrollbar), and `listScrollbarWidth()` the width of the scrollbar the box draws, which is 0 in a
+  default headless launch, so a spec of the list's scrollbar drops `--hide-scrollbars` and asserts it is above 0
+  first (`e2e/dropdown-editor-scrollbar-width.spec.ts`).
+  `scrollListBy()` waits for the drawn options, wheels over the list and waits for
+  them to change. The specs that place an editor on its cell
+  use `EditorPlacementPage` (a `ListEditorGridPage` that adds `editorOffsetFromCell()`,
+  `cellWidth()` and `buildGridFittingRows()`, kept apart because they read computed styles and boxes, which the leg sweep
+  ties to the theme axis of every spec that imports the file). `UiHostPage.buildGrid(settings, { row, col })`
+  waits for a cell other than the master table's (0, 0), which a frozen band and a hidden first row or
+  column never draw there. `ListEditorGridPage.injectedHandlerRan()` settles on an image error of its
+  own before it reads the flag an option's `onerror` handler sets, and `watchEditorFocusLoss()` counts
+  the input's `focusout` events, which a debounced refocus would hide from a focus check.
 - `ComboboxPage` also reads what a spec needs beyond the labels. An option's label is its cells' trimmed
   texts joined with a tab (`#readOptions()` owns the rule; every other reader of a label follows it). The
   holder-independent readers see a list whose editor already closed or scroll-hid (its holder is marked
@@ -869,9 +892,16 @@ Loop over `UI_HOSTS` with one `test.describe` per host (`e2e/ui-hosts.spec.ts`).
   the host into a second `plain` one while `expectNoViolations()` stays green.
 - A spec that loops over the hosts declares `BUNDLES_TAG`: a shadow root, an iframe and Trusted Types
   are load surfaces the minified bundle changes ("Declaring the legs").
-- In the `ui-container` host a pointer press on an item of a menu (the context menu, a Filters condition
-  list) highlights and runs nothing, while the keyboard works. `e2e/ui-hosts.spec.ts` parks the tests
-  that click a menu item there with a tracked `test.fixme`, and runs a keyboard test in every host.
+- In the `ui-container` host the menus render in the parent page while the grid lives in the iframe, so a
+  node the menu builds through the iframe's document keeps the iframe's realm and the menu grid cannot
+  find the cell a press lands on. `MenuPage.elementsFromAnotherRealm()` counts such nodes, and
+  `e2e/menu-ui-container-pointer.spec.ts` pins it with real presses, in both directions.
+- `fixtures/demo/menu-ui-container-placement.html` (`?layout=`, page object
+  `MenuUiContainerPlacementPage`) puts the uiContainer away from the grid's frame: two frames up, past a
+  bordered frame, in a moved `position: relative` box, and in a translated box that scrolls.
+  `e2e/menu-ui-container-placement.spec.ts` asserts that the context menu opens at the pointer and the
+  column menu against its header button, in both directions, with both boxes read in top-page coordinates
+  in one evaluation.
 - `FilterPanelPage` throws when one condition's list is open and a step opens the other select: the open
   list can cover that select (it does in the `iframe` host). Close it in the spec first (Escape).
 

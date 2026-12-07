@@ -40,6 +40,8 @@ export interface UiHostWindow {
 interface GridApiWindow {
   hot: {
     getCellMeta(row: number, col: number): Record<string, unknown>;
+    getSelectedRangeLast(): { highlight: { row: number, col: number } } | undefined;
+    selectAll(): void;
     selectCell(row: number, col: number, endRow: number, endCol: number, scroll: boolean, listen: boolean): boolean;
   };
 }
@@ -365,6 +367,26 @@ export class UiHostPage {
   async selectCellWithoutListening(row: number, col: number): Promise<void> {
     await this.page.evaluate(([r, c]) => (window as unknown as GridApiWindow).hot
       .selectCell(r, c, r, c, true, false), [row, col]);
+  }
+
+  /**
+   * Selects every cell and header through `selectAll()`.
+   */
+  async selectAll(): Promise<void> {
+    await this.page.evaluate(() => (window as unknown as GridApiWindow).hot.selectAll());
+  }
+
+  /**
+   * The cell the selection highlights, read through `getSelectedRangeLast()`.
+   *
+   * @returns {Promise<[number, number]|null>} The visual row and column, or `null` with no selection.
+   */
+  async highlightedCell(): Promise<[number, number] | null> {
+    return this.page.evaluate(() => {
+      const range = (window as unknown as GridApiWindow).hot.getSelectedRangeLast();
+
+      return range ? [range.highlight.row, range.highlight.col] : null;
+    });
   }
 
   /**

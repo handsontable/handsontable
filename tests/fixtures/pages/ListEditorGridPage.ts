@@ -25,6 +25,7 @@ interface ListEditorWindow {
     getSourceDataAtCell(row: number, col: number): unknown;
     setDataAtCell(row: number, col: number, value: unknown): void;
     useTheme(themeName: string | undefined): void;
+    addHook(name: string, callback: () => void): void;
   };
 }
 
@@ -196,8 +197,8 @@ export class ListEditorGridPage extends UiHostPage {
   }
 
   /**
-   * Starts counting the `focusout` events of the active editor's input. Start it once the editor is
-   * open, so the focus the open moves to the input is not counted.
+   * Starts counting the `focusout` events of the active editor's input. Start it once the input has the
+   * focus, so the focus a move onto the input is not counted, and a blur after that is.
    */
   async watchEditorFocusLoss(): Promise<void> {
     await this.page.evaluate(() => {
@@ -223,5 +224,41 @@ export class ListEditorGridPage extends UiHostPage {
    */
   async editorFocusLossesSeen(): Promise<number> {
     return this.page.evaluate(() => (window as unknown as { htFocusLosses?: number }).htFocusLosses ?? 0);
+  }
+
+  /**
+   * Scrolls the grid with the mouse wheel over a cell. Pair it with `watchScrolls()` and wait on
+   * `scrollsSeen()`: a wheel write is answered a frame later.
+   *
+   * @param {number} row The visual row of the cell the pointer rests on.
+   * @param {number} col The visual column of the cell the pointer rests on.
+   * @param {number} deltaY The wheel distance in pixels.
+   */
+  async wheelOverCell(row: number, col: number, deltaY: number): Promise<void> {
+    await this.cell(row, col).hover();
+    await this.page.mouse.wheel(0, deltaY);
+  }
+
+  /**
+   * Starts counting the grid's scrolls, from its `afterScroll` hook.
+   */
+  async watchScrolls(): Promise<void> {
+    await this.page.evaluate(() => {
+      const win = window as unknown as ListEditorWindow & { htScrolls?: number };
+
+      win.htScrolls = 0;
+      win.hot.addHook('afterScroll', () => {
+        win.htScrolls = (win.htScrolls ?? 0) + 1;
+      });
+    });
+  }
+
+  /**
+   * How many scrolls the grid made since `watchScrolls()`.
+   *
+   * @returns {Promise<number>} The count.
+   */
+  async scrollsSeen(): Promise<number> {
+    return this.page.evaluate(() => (window as unknown as { htScrolls?: number }).htScrolls ?? 0);
   }
 }
