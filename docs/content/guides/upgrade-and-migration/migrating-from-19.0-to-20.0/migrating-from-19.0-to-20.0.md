@@ -32,6 +32,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [List editors use an `<input>`](#the-list-editors-edit-in-a-single-line-input) | CSS, code, or tests that treat the `autocomplete`, `dropdown`, or `handsontable` editor field as a `<textarea>`; values with line breaks | Target `.handsontableInput`; keep values on one line |
 | [The multi-select search field has an `id` per grid](#the-multi-select-editors-search-field-has-an-id-per-grid) | CSS, code, or tests that select the `multiselect` editor's search field by its `id` | Select the field by its `.ht-multi-select-editor-search-input` class, in a selector more specific than the Handsontable stylesheet's |
 | [<kbd>**←**</kbd> <kbd>**→**</kbd> move across `handsontable` list columns](#left-and-right-arrow-keys-move-across-the-columns-of-the-handsontable-editor-list) | `handsontable` editors with a multi-column list | Press <kbd>**↑**</kbd> to clear the highlight, or set `ariaTags: false` in `handsontable` |
+| [The **Filter by value** list is a list of checkboxes](#the-filter-by-value-list-is-a-list-of-checkboxes) | CSS, code, or tests that reach into the list of the column menu: `.htUIMultipleSelectHot`, its table cells, or the `<a>` of **Select all** and **Select none** | Target `.ht-filters-value-list`, its `li` items, and the two `button` elements |
 
 ### 1. The list editors edit in a single-line input
 
@@ -177,6 +178,79 @@ columns: [{
 - <kbd>**↑**</kbd> and <kbd>**↓**</kbd> keep the highlighted column instead of going back to the first one.
 - <kbd>**Enter**</kbd> and <kbd>**Tab**</kbd> write the value of the highlighted cell, as a click on that cell always
   did. With a cell of the first column highlighted, they write what they wrote before.
+
+:::
+
+### 4. The Filter by value list is a list of checkboxes
+
+In 19.0, the **Filter by value** list of the [column filter](@/guides/columns/column-filter/column-filter.md) menu
+was a Handsontable instance of its own, nested in the menu: a `div.htUIMultipleSelectHot` with a table whose cells
+each held a checkbox. In 20.0, it is a `ul.ht-filters-value-list` with one `li.ht-filters-value-list__item` per
+value, and each item holds a native checkbox in a `label`. The list draws only the items near its visible part, as
+before. The elements around it keep their class names: `.htUIMultipleSelect`, `.htUIMultipleSelectSearch`,
+`.htUISelectionControls`, `.htUISelectAll`, and `.htUIClearAll`.
+
+Three more things change in the same section of the menu:
+
+- **Select all** and **Select none** are `button` elements. In 19.0, each was an `a` with the `button` role.
+- A value too long for the list is cut with an ellipsis, and its full text is in the `title` of the label. In 19.0,
+  the list scrolled sideways.
+- With [`ariaTags`](@/api/options.md#ariatags) on, the search field sits in an element with the `search` role, and
+  after each search a screen reader hears how many values the list shows, for example "2 of 5 values shown".
+
+**Affects:** Stylesheets, scripts, and tests that select `.htUIMultipleSelectHot`, the list's `table`, `tr`, or `td`
+elements, the `.htCheckboxRendererLabel` and `.htCheckboxRendererInput` classes inside the list, or
+`.htUISelectAll a` and `.htUIClearAll a`. Such a selector now matches nothing. Code that reads the list as a
+Handsontable instance has nothing to read: the list fires no Handsontable hooks of its own.
+
+**Do:** Select the list, its items, and the two buttons by the new markup.
+
+Before:
+
+```css
+.htUIMultipleSelectHot td label {
+  font-style: italic;
+}
+
+.htUISelectAll a,
+.htUIClearAll a {
+  text-decoration: underline;
+}
+```
+
+```js
+const firstValue = document.querySelector('.htUIMultipleSelectHot tr:first-child input[type="checkbox"]');
+```
+
+After:
+
+```css
+.handsontable .ht-filters-value-list__item .ht-checkbox__label {
+  font-style: italic;
+}
+
+.handsontable .htUISelectAll button,
+.handsontable .htUIClearAll button {
+  text-decoration: underline;
+}
+```
+
+```js
+const firstValue = document.querySelector('.ht-filters-value-list li:first-child input[type="checkbox"]');
+```
+
+::: details Details: The Filter by value list is a list of checkboxes
+- The keys you already use work as before: <kbd>**↓**</kbd> in the search field moves to the first value,
+  <kbd>**↑**</kbd> on the first value moves back, <kbd>**Space**</kbd> and <kbd>**Enter**</kbd> check or uncheck a
+  value, and <kbd>**Tab**</kbd> leaves the list.
+- <kbd>**Home**</kbd>, <kbd>**End**</kbd>, <kbd>**Page Up**</kbd>, and <kbd>**Page Down**</kbd> now move through the
+  list. In 19.0, they did nothing there.
+- The room above the first value stays in place while the list scrolls. In 19.0, it scrolled away with the values.
+- A hook added with `Handsontable.hooks.add()` runs for every Handsontable instance on the page. In 19.0, that
+  included the list, so such a hook ran for it too, for example `modifyAutoColumnSizeSeed` once per listed value.
+  In 20.0, it does not.
+- The values, their order, the checked state, [`searchMode`](@/api/options.md#filters), and the
+  [`modifyFiltersMultiSelectValue`](@/api/hooks.md#modifyfiltersmultiselectvalue) hook work as before.
 
 :::
 

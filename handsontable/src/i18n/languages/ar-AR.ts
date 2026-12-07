@@ -116,6 +116,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'البحث',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'القيمة',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'القيمة الثانية',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'يتم عرض [shown] من [total] قيم',
 
   [C.PAGINATION_SECTION]: 'ترقيم الصفحات',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'عدد الصفوف',

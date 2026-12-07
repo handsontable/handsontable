@@ -204,8 +204,8 @@ describe('Filters UI cooperation with DropdownMenu', () => {
       .simulate('mousedown')
       .simulate('mouseup');
 
-    const widthOfValueBoxWithoutScroll = $(byValueBoxRootElement()).find('.wtHolder')[0].scrollWidth;
-    const widthOfSingleValue = $(byValueBoxRootElement()).find('table.htCore tr:eq(0)').width();
+    const widthOfValueBoxWithoutScroll = byValueBoxRootElement().scrollWidth;
+    const widthOfSingleValue = byValueBoxRootElement().querySelector('li').offsetWidth;
 
     expect(widthOfSingleValue).toEqual(widthOfValueBoxWithoutScroll);
   });
@@ -305,7 +305,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     expect(nextWidth).toBeLessThanOrEqual(firstWidth);
   });
 
-  it('should display proper width of htUIMultipleSelectHot container #151', async() => {
+  it('should keep the value list as wide as its box when a value is long #151', async() => {
     handsontable({
       data: [
         [3, 'D'],
@@ -327,11 +327,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const $multipleSelect = $('.htUIMultipleSelectHot');
-    const wtHolderWidth = $multipleSelect.find('.wtHolder').width();
-    const wtHiderWidth = $multipleSelect.find('.wtHider').width();
+    const valueList = document.querySelector('.ht-filters-value-list');
 
-    expect(wtHiderWidth).toBeLessThan(wtHolderWidth);
+    expect(valueList.clientWidth).toBeGreaterThan(0);
+    expect(valueList.scrollWidth).toBe(valueList.clientWidth);
   });
 
   it('should not expand the drop-down menu after selecting longer value inside the conditional select', async() => {

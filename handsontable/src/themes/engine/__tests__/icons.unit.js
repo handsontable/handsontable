@@ -1,4 +1,4 @@
-import { createIcon, createTrackedIconSync, linkIconSource, syncIcon } from '../icons';
+import { createIcon, createTrackedIconSync, syncIcon } from '../icons';
 import { createThemeManager } from '../manager';
 import { createTheme } from '../builder';
 import mainIcons from '../../static/variables/icons/main';
@@ -223,41 +223,6 @@ describe('createIcon / syncIcon', () => {
 
       expect(kept).toBe(icon);
       expect(kept.className).toBe('ht-icon ht-icon-menu slot ht-icon--external b-menu');
-    });
-
-    it('draws a linked nested instance\'s icons with its source\'s mapping, and follows a ' +
-      'later change on the source', () => {
-      // A nested grid (the Filters by-value list) never gets a ThemeManager of its own.
-      const root = createMockHot();
-
-      root.themeManager = createThemeManager({
-        hot: root,
-        themeObject: createTheme(createValidThemeConfig({ icons: { ...mainIcons, checkbox: 'ti ti-check' } })),
-      });
-
-      const nested = { rootDocument: document, themeManager: null };
-
-      expect(createIcon(nested, 'checkbox').className).toBe('ht-icon ht-icon-checkbox');
-
-      linkIconSource(nested, root);
-
-      expect(createIcon(nested, 'checkbox').className)
-        .toBe('ht-icon ht-icon-checkbox ht-icon--external ti ti-check');
-
-      const container = document.createElement('div');
-      const icon = syncIcon(nested, container, 'slot', 'checkbox');
-
-      root.themeManager.destroy();
-      root.themeManager = createThemeManager({
-        hot: root,
-        themeObject: createTheme(createValidThemeConfig({
-          name: 'other',
-          icons: { ...mainIcons, checkbox: 'ti ti-x' },
-        })),
-      });
-
-      expect(syncIcon(nested, container, 'slot', 'checkbox')).toBe(icon);
-      expect(icon.className).toBe('ht-icon ht-icon-checkbox slot ht-icon--external ti ti-x');
     });
 
     it('rebuilds a kept icon through the plain-glyph fallback once the grid has no theme manager ' +

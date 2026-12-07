@@ -183,7 +183,7 @@ export function getFilterValueLabels() {
     return null;
   }
 
-  return Array.from(panel.querySelectorAll('.htUIMultipleSelect .ht_master .htCore tbody label'))
+  return Array.from(panel.querySelectorAll('.htUIMultipleSelect .ht-filters-value-list > li label'))
     .map(label => label.textContent.trim());
 }
 

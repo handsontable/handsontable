@@ -123,7 +123,7 @@ export class NestedGridInjectCoreCssPage {
   }
 
   /**
-   * Open a column's dropdown menu and wait for the Filters value list, a nested grid inside it.
+   * Open a column's dropdown menu and wait for the Filters value list inside it.
    */
   async openDropdownMenuWithValueList(col: number): Promise<void> {
     await this.page.locator('.ht_clone_top thead th').nth(col).locator('.changeType').click();
@@ -131,6 +131,6 @@ export class NestedGridInjectCoreCssPage {
     const menu = this.page.locator('.htDropdownMenu:visible');
 
     await expect(menu).toBeVisible();
-    await expect(menu.locator('.htUIMultipleSelectHot .ht_master .htCore')).toBeVisible();
+    await expect(menu.locator('.ht-filters-value-list > li').first()).toBeVisible();
   }
 }

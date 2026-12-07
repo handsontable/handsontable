@@ -40,7 +40,7 @@ export class DropdownObjectValuesPage {
     this.theme = theme;
     this.bundle = bundle;
     this.menu = page.locator('.htDropdownMenu');
-    this.valueList = this.menu.locator('.htUIMultipleSelect .ht_master .htCore tbody tr');
+    this.valueList = this.menu.locator('.htUIMultipleSelect .ht-filters-value-list > li');
   }
 
   /**
@@ -268,7 +268,7 @@ export class DropdownObjectValuesPage {
    * In the open menu, keeps only the given value checked and confirms with OK.
    */
   async filterByOnlyValue(label: string): Promise<void> {
-    await this.menu.locator('.htUIMultipleSelect .htUIClearAll a').click();
+    await this.menu.locator('.htUIMultipleSelect .htUIClearAll button').click();
 
     const checkbox = this.valueList
       .filter({ has: this.page.locator('label').getByText(label, { exact: true }) })

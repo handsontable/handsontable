@@ -22,35 +22,14 @@ export interface IconOptions {
 export type IconHost = Pick<HotInstance, 'rootDocument' | 'themeManager'>;
 
 /**
- * Nested Handsontable instances that draw their icons with another instance's theme, keyed by
- * the nested instance. Only a root instance gets a `ThemeManager` (`core.ts`), so a nested grid
- * such as the Filters by-value list would otherwise always take the plain-glyph fallback and
- * ignore the root's class-list or renderer mapping. Weak, so the link never keeps a destroyed
- * instance alive.
- */
-const iconSources = new WeakMap<object, Pick<HotInstance, 'themeManager'>>();
-
-/**
- * Makes a nested Handsontable instance draw its icons with another instance's theme mapping.
- * The source's `themeManager` is read on every call, so a later theme switch on the source is
- * followed. The nested instance's own `themeManager` still wins when it has one.
- *
- * @param {object} hot The nested instance.
- * @param {object} source The instance whose theme the nested one follows (usually the root).
- */
-export function linkIconSource(hot: object, source: Pick<HotInstance, 'themeManager'>): void {
-  iconSources.set(hot, source);
-}
-
-/**
- * Returns the theme manager an instance draws its icons with: its own, or the one of the
- * instance it was linked to through `linkIconSource()`.
+ * Returns the theme manager an instance draws its icons with. Only a root instance has one
+ * (`core.ts`); for any other the caller gets the plain-glyph fallback.
  *
  * @param {object} hot The Handsontable instance.
  * @returns {object|null}
  */
 function resolveThemeManager(hot: IconHost): HotInstance['themeManager'] {
-  return hot.themeManager ?? iconSources.get(hot)?.themeManager ?? null;
+  return hot.themeManager ?? null;
 }
 
 /**

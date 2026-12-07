@@ -46,8 +46,8 @@ export class FiltersMenuKeyboardPage extends FiltersValueListPage {
     this.highlightedItem = this.menu.locator(':scope > .ht_master .htCore tbody td.current');
     // `Menu.createContainer()` names a submenu after its item: `<menu class>Sub_<item name>`.
     this.alignmentSubmenu = page.locator('.htDropdownMenuSub_Alignment');
-    this.selectAllLink = this.menu.locator('.htUISelectAll a');
-    this.clearLink = this.menu.locator('.htUIClearAll a');
+    this.selectAllLink = this.menu.locator('.htUISelectAll button');
+    this.clearLink = this.menu.locator('.htUIClearAll button');
     // The class the plugin puts on the header cell of a filtered column.
     this.activeFilterHeaders = page.locator('.ht_clone_top th.htFiltersActive');
     this.separatorRows = this.menu.locator(':scope > .ht_master .htCore tbody td.htSeparator');
@@ -195,10 +195,12 @@ export class FiltersMenuKeyboardPage extends FiltersValueListPage {
    * @returns {Promise<boolean>} True when the whole row is in view.
    */
   async listItemFullyInView(value: string): Promise<boolean> {
-    return this.menu.locator('.htUIMultipleSelect .ht_master .wtHolder').evaluate((holder, text) => {
-      const view = holder.getBoundingClientRect();
+    return this.menu.locator('.htUIMultipleSelect .ht-filters-value-list').evaluate((holder, text) => {
+      const box0 = holder.getBoundingClientRect();
+      // The list's top border is the gap above its first value, and it is not part of the viewport.
+      const view = { top: box0.top + holder.clientTop };
       const viewBottom = view.top + holder.clientHeight;
-      const row = Array.from(holder.querySelectorAll('tbody td'))
+      const row = Array.from(holder.querySelectorAll(':scope > li'))
         .find(cell => cell.textContent?.trim() === text);
 
       if (!row) {

@@ -50,7 +50,7 @@ describe('Filters UI Value component', () => {
       left: 100,
     });
 
-    expect(byValueMultipleSelect().element.querySelectorAll('.htCore td').length).toBe(0);
+    expect(byValueMultipleSelect().element.querySelectorAll('.ht-filters-value-list li').length).toBe(0);
   });
 
   it('should appear a list from the column selected by the selection highlight when the dropdown is opened ' +
@@ -75,8 +75,12 @@ describe('Filters UI Value component', () => {
       left: 100,
     });
 
-    expect(byValueMultipleSelect().element.querySelectorAll('.htCore td').length).toBe(5);
-    expect(byValueMultipleSelect().element.querySelector('.htCore td').textContent).toBe('2014-01-08');
+    // The values of column 3, the one the highlight is in.
+    const values = Array.from(new Set(getDataAtCol(3).map(value => `${value}`))).sort();
+
+    expect(byValueMultipleSelect().getItems().map(item => `${item.value}`).sort()).toEqual(values);
+    expect(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li')).not.toBe(null);
+    expect(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li').textContent).toBe('2014-01-08');
   });
 
   it('should not scroll the view after selecting the item (test for checking if the event bubbling is not blocked, #6497)', async() => {
@@ -93,20 +97,20 @@ describe('Filters UI Value component', () => {
 
     await waitForNextAnimationFrames(2);
 
-    $(byValueBoxRootElement()).find('tr:nth-child(1) :checkbox')
+    $(byValueBoxRootElement()).find('li:nth-child(1) :checkbox')
       .simulate('mousedown')
       .simulate('mouseup')
       .simulate('click');
 
-    expect($(byValueBoxRootElement()).find('.ht_master .wtHolder').scrollTop()).toBe(0);
+    expect($(byValueBoxRootElement()).scrollTop()).toBe(0);
 
-    $(byValueBoxRootElement()).find('tr:nth-child(5) :checkbox').simulate('mouseover');
-    $(byValueBoxRootElement()).find('tr:nth-child(6) :checkbox').simulate('mouseover');
-    $(byValueBoxRootElement()).find('tr:nth-child(7) :checkbox').simulate('mouseover');
+    $(byValueBoxRootElement()).find('li:nth-child(5) :checkbox').simulate('mouseover');
+    $(byValueBoxRootElement()).find('li:nth-child(6) :checkbox').simulate('mouseover');
+    $(byValueBoxRootElement()).find('li:nth-child(7) :checkbox').simulate('mouseover');
 
     await waitForNextAnimationFrames(2);
 
-    expect($(byValueBoxRootElement()).find('.ht_master .wtHolder').scrollTop()).toBe(0);
+    expect($(byValueBoxRootElement()).scrollTop()).toBe(0);
   });
 
   it('should display empty values as "(Blank cells)"', async() => {
@@ -125,12 +129,13 @@ describe('Filters UI Value component', () => {
 
     await dropdownMenu(1);
 
-    expect(byValueMultipleSelect().element.querySelector('.htCore td').textContent).toBe('Alice Blake');
+    expect(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li').textContent).toBe('Alice Blake');
 
     await loadData(data);
     await dropdownMenu(1);
 
-    expect(byValueMultipleSelect().element.querySelector('.htCore td').textContent).toBe('(Blank cells)');
+    expect(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li').textContent)
+      .toBe('(Blank cells)');
   });
 
   it('should display `null` values as "(Blank cells)"', async() => {
@@ -149,12 +154,13 @@ describe('Filters UI Value component', () => {
 
     await dropdownMenu(1);
 
-    expect(byValueMultipleSelect().element.querySelector('.htCore td').textContent).toBe('Alice Blake');
+    expect(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li').textContent).toBe('Alice Blake');
 
     await loadData(data);
     await dropdownMenu(1);
 
-    expect(byValueMultipleSelect().element.querySelector('.htCore td').textContent).toBe('(Blank cells)');
+    expect(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li').textContent)
+      .toBe('(Blank cells)');
   });
 
   it('should display `undefined` values as "(Blank cells)"', async() => {
@@ -173,12 +179,13 @@ describe('Filters UI Value component', () => {
 
     await dropdownMenu(1);
 
-    expect(byValueMultipleSelect().element.querySelector('.htCore td').textContent).toBe('Alice Blake');
+    expect(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li').textContent).toBe('Alice Blake');
 
     await loadData(data);
     await dropdownMenu(1);
 
-    expect(byValueMultipleSelect().element.querySelector('.htCore td').textContent).toBe('(Blank cells)');
+    expect(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li').textContent)
+      .toBe('(Blank cells)');
   });
 
   it('should utilize the \'modifyFiltersMultiSelectValue\' hook to display the cell value', async() => {
@@ -198,7 +205,7 @@ describe('Filters UI Value component', () => {
 
     await dropdownMenu(1);
 
-    const renderedItems = byValueMultipleSelect().element.querySelectorAll('.htCore td');
+    const renderedItems = byValueMultipleSelect().element.querySelectorAll('.ht-filters-value-list li');
     const unifiedColDataSample = [
       'Alice Blake', 'Alyssa Francis', 'Becky Ross', 'Bridges Sawyer', 'Burt Cash',
     ];
@@ -240,7 +247,7 @@ describe('Filters UI Value component', () => {
 
     for (let i = 0; i < countRows(); i++) {
       expect(
-        byValueMultipleSelect().element.querySelectorAll('.htCore td')[i].textContent
+        byValueMultipleSelect().element.querySelectorAll('.ht-filters-value-list li')[i].textContent
       ).toBe(`$${getDataAtCell(i, 1)}.00`);
     }
   });
@@ -273,7 +280,7 @@ describe('Filters UI Value component', () => {
     await waitForNextAnimationFrames(2);
 
     // deselect "E, F"
-    $(byValueMultipleSelect().element.querySelector('.htUIMultipleSelectHot tr:nth-of-type(2) td input'))
+    $(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li:nth-of-type(2) input'))
       .simulate('click');
     $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
 
@@ -291,11 +298,11 @@ describe('Filters UI Value component', () => {
     await dropdownMenu(0);
     await waitForNextAnimationFrames(2);
 
-    expect(Array.from(document.querySelectorAll('.htUIMultipleSelectHot td label')).filter(
+    expect(Array.from(document.querySelectorAll('.ht-filters-value-list li label')).filter(
       el => el.textContent === 'E,F'
     ).length).toBe(0);
 
-    expect(Array.from(document.querySelectorAll('.htUIMultipleSelectHot td label')).filter(
+    expect(Array.from(document.querySelectorAll('.ht-filters-value-list li label')).filter(
       el => el.textContent === 'E, F'
     ).length).toBe(1);
   });
@@ -319,27 +326,27 @@ describe('Filters UI Value component', () => {
     await waitForNextAnimationFrames(2);
 
     // deselect "(Blank cells)"
-    $(byValueMultipleSelect().element.querySelector('.htUIMultipleSelectHot td input')).simulate('click');
+    $(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li input')).simulate('click');
     $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
     await dropdownMenu(2);
 
     await waitForNextAnimationFrames(2);
 
     // deselect "Alamo"
-    $(byValueMultipleSelect().element.querySelector('.htUIMultipleSelectHot td input')).simulate('click');
+    $(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li input')).simulate('click');
     $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
     await dropdownMenu(1);
 
     await waitForNextAnimationFrames(2);
 
     // select "(Blank cells)"
-    $(byValueMultipleSelect().element.querySelector('.htUIMultipleSelectHot td input')).simulate('click');
+    $(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li input')).simulate('click');
     $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
     await dropdownMenu(2);
 
     await waitForNextAnimationFrames(2);
 
-    expect(byValueMultipleSelect().element.querySelector('.htCore td').textContent).toBe('Alamo');
+    expect(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li').textContent).toBe('Alamo');
   });
 
   it('should disappear after hitting ESC key (focused search input)', async() => {
@@ -497,12 +504,12 @@ describe('Filters UI Value component', () => {
 
       await dropdownMenu(2);
 
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(1) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
       await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
       await setDataAtCell(0, 2, 'BBB City - modified');
 
       await dropdownMenu(2);
-      expect($(byValueBoxRootElement()).find('tr:contains("BBB City - modified")').length).toEqual(1);
+      expect($(byValueBoxRootElement()).find('li:contains("BBB City - modified")').length).toEqual(1);
 
       const checkboxes = $(byValueBoxRootElement()).find(':checkbox').toArray();
       const checkedArray = checkboxes.map(element => element.checked);
@@ -573,7 +580,7 @@ describe('Filters UI Value component', () => {
 
       await dropdownMenu(2);
 
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(1) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
       await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
 
       await setDataAtCell(0, 2, 'CCC City'); // BBB City -> CCC City
@@ -628,7 +635,7 @@ describe('Filters UI Value component', () => {
 
       await dropdownMenu(2);
 
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(1) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
       await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
 
       await setDataAtCell(0, 2, 'AAA City'); // AAAA City -> AAA City
@@ -677,7 +684,7 @@ describe('Filters UI Value component', () => {
 
       await dropdownMenu(2);
 
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(1) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
       await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
 
       await setDataAtCell(1, 2, 'CCC City');
@@ -733,13 +740,13 @@ describe('Filters UI Value component', () => {
 
       await dropdownMenu(2);
 
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(1) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
       await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
 
       await setDataAtCell(0, 2, 'AAA City');
 
       await dropdownMenu(2);
-      expect($(byValueBoxRootElement()).find('tr:nth-child(1)').text()).toEqual('AAA City');
+      expect($(byValueBoxRootElement()).find('li:nth-child(1)').text()).toEqual('AAA City');
     });
   });
 });
