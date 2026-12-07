@@ -1,4 +1,4 @@
-import { test, expect, BUNDLES_TAG } from '../fixtures/test';
+import { test, expect, THEMES_TAG, BUNDLES_TAG } from '../fixtures/test';
 import { AutocompleteChoicesListPage } from '../fixtures/pages/AutocompleteChoicesListPage';
 
 const CHOICES = ['yellow', 'red', 'orange', 'green', 'blue', 'gray', 'black', 'white', 'purple', 'lime', 'olive', 'cyan'];
@@ -15,10 +15,11 @@ const ALL_ROWS = CHOICES.length + 1;
  *
  * The list is drawn after a query the editor defers a few milliseconds behind
  * the key press, so every read below is polled until the list answers the query the test sent. Nothing
- * here waits a fixed number of frames. No pixel is read, so one theme stands for all of them; the bundle
- * axis is declared because the full bundle is where this surface has flaked.
+ * here waits a fixed number of frames. Only the default row count reads how much of an option is on
+ * screen, which the theme's row height decides, so the themes are declared; the bundle axis is declared
+ * because the full bundle is where this surface has flaked.
  */
-test.describe('autocomplete choices list', { tag: BUNDLES_TAG }, () => {
+test.describe('autocomplete choices list', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
   let grid: AutocompleteChoicesListPage;
 
   /**
@@ -58,6 +59,27 @@ test.describe('autocomplete choices list', { tag: BUNDLES_TAG }, () => {
       return { rows, hasDrawnRows: drawnRows > 0 };
     }).toEqual({ rows: options.length, hasDrawnRows: true });
   });
+
+  // The `visibleRows` default is 10, on every theme. The list draws the next option and a buffer row beyond
+  // the tenth too, but the holder clips them, so the count is of the options with a part on screen. A source
+  // of thirty makes the count unambiguous.
+  for (const editor of ['autocomplete', 'dropdown']) {
+    test(`shows ten options at once in a ${editor} list that leaves visibleRows unset`, async() => {
+      await grid.initGrid({
+        editor,
+        source: Array.from({ length: 30 }, (_, index) => `Choice ${index}`),
+        height: 1000,
+      });
+      await grid.openEditor(0, 0);
+
+      await expect.poll(async() => {
+        const heights = await Promise.all((await grid.list.optionLabels())
+          .map(label => grid.list.optionVisibleHeight(label)));
+
+        return heights.filter(height => height > 0).length;
+      }).toBe(10);
+    });
+  }
 
   // With `sortByRelevance: true` the user sees the choices in the order the `source` gives them.
   test('lists the choices in source order when sortByRelevance is true', async() => {

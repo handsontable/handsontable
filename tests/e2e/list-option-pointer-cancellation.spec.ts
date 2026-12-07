@@ -15,8 +15,8 @@ import { DropdownObjectValuesPage } from '../fixtures/pages/DropdownObjectValues
  * press restores and in how many arrow presses reach `pressed`.
  */
 const LISTS = [
-  { name: 'dropdown', col: 0, pressed: 'Poland', other: 'Japan', restored: null, arrows: 2 },
-  { name: 'autocomplete', col: 1, pressed: 'Poland (PLN)', other: 'Japan (JPY)', restored: 'United States (USD)', arrows: 1 },
+  { name: 'dropdown', col: 0, pressed: 'Poland', other: 'Japan', restored: [], arrows: 2 },
+  { name: 'autocomplete', col: 1, pressed: 'Poland (PLN)', other: 'Japan (JPY)', restored: ['United States (USD)'], arrows: 1 },
 ];
 const EMPTY_ROW = 1;
 
@@ -34,7 +34,7 @@ test.describe('option list pointer cancellation', { tag: [THEMES_TAG, BUNDLES_TA
       test('a press alone highlights the option and commits nothing', async() => {
         await grid.pressOption(pressed);
 
-        await expect.poll(() => grid.list.highlightedOption()).toBe(pressed);
+        await expect.poll(() => grid.list.highlightedOptions()).toEqual([pressed]);
         await grid.list.expectOptionVisible(pressed);
         expect(await grid.storedEntryAt(EMPTY_ROW, col)).toBe('null');
       });
@@ -54,7 +54,7 @@ test.describe('option list pointer cancellation', { tag: [THEMES_TAG, BUNDLES_TA
 
         await grid.list.expectOptionVisible(pressed);
         // The highlight went back to where it was before the press, not to either option.
-        await expect.poll(() => grid.list.highlightedOption()).toBe(restored);
+        await expect.poll(() => grid.list.highlightedOptions()).toEqual(restored);
         expect(await grid.storedEntryAt(EMPTY_ROW, col)).toBe('null');
       });
 
@@ -76,7 +76,7 @@ test.describe('option list pointer cancellation', { tag: [THEMES_TAG, BUNDLES_TA
         await grid.pressOption(pressed, 'right');
 
         await grid.list.expectOptionVisible(pressed);
-        await expect.poll(() => grid.list.highlightedOption()).toBe(restored);
+        await expect.poll(() => grid.list.highlightedOptions()).toEqual(restored);
 
         await grid.releaseOnOption(pressed, 'right');
 
@@ -95,7 +95,7 @@ test.describe('option list pointer cancellation', { tag: [THEMES_TAG, BUNDLES_TA
           await page.keyboard.press('ArrowDown');
         }
 
-        await expect.poll(() => grid.list.highlightedOption()).toBe(pressed);
+        await expect.poll(() => grid.list.highlightedOptions()).toEqual([pressed]);
 
         await page.keyboard.press('Enter');
 

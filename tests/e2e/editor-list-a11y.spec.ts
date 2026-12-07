@@ -241,6 +241,8 @@ for (const cellType of CELL_TYPES) {
         await grid.page.keyboard.press('ArrowUp');
       }
 
+      // The list is still open: an ArrowUp that closed it would also read as nothing highlighted.
+      await grid.list.expectOpen();
       expect(await grid.list.highlightedOption()).toBeNull();
       await expect.poll(() => grid.fieldReferences()).toMatchObject({ activeDescendant: null });
     });

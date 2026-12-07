@@ -41,10 +41,4 @@ export class DropdownWidthPage {
     await this.cell(row, col).dblclick();
     await this.list.expectOpen();
   }
-
-  /** Close the editor between measurements so lists never overlap. */
-  async closeDropdown(): Promise<void> {
-    await this.page.keyboard.press('Escape');
-    await this.list.expectClosed();
-  }
 }

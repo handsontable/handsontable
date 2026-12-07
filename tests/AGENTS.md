@@ -783,9 +783,9 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   on a hidden list.
   The exported `COMBOBOX_LIST`, `COMBOBOX_LIST_OPTIONS`, `COMBOBOX_LIST_SCROLLER`, `COMBOBOX_OPTION_ROWS`,
   `COMBOBOX_OPTION_CELLS`, `COMBOBOX_MATCH_MARK` and `COMBOBOX_HIGHLIGHTED_CELL` are for a page object or a
-  harness that must read the list in the same evaluation as other grid state
-  (`a11y/harness.ts`, `a11y/checks/walker.ts`, `AutocompleteChoicesListPage`); a spec never writes them
-  (`a11y/harness.ts` exports `EDITOR_LIST_SURFACE` for the reflow check).
+  harness that must read the list in the same evaluation as other grid state (the a11y harness and
+  walker, and the page objects that measure or restyle the list; `grep COMBOBOX_ tests` lists them);
+  a spec never writes them (`a11y/harness.ts` exports `EDITOR_LIST_SURFACE` for the reflow check).
   Where the grid's own editor state matters (is the editor open, what it holds), read it through the public
   API (`getActiveEditor().isOpened()`, `getDataAtCell()`), never through `getActiveEditor().htEditor`.
   The nested grid is read only where it is the thing under test: `type: 'handsontable'` specs

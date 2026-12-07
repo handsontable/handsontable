@@ -1,5 +1,6 @@
 import { test, expect, BUNDLES_TAG } from '../fixtures/test';
 import { UI_HOSTS, UiHostPage, type UiHostWindow } from '../fixtures/pages/UiHostPage';
+import { readActiveEditorReferences } from '../fixtures/pages/ComboboxPage';
 
 const FRUITS = ['Apple', 'Banana', 'Cherry'];
 const CODES = ['Alpha', 'Alfa', 'Alto'];
@@ -290,6 +291,13 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
       posInSet: `${index + 1}`,
     })));
     expect(new Set((await list.optionAria()).map(option => option.id)).size).toBe(3);
+
+    // The same references, read from the active editor's own field instead of a shown holder.
+    await expect.poll(() => readActiveEditorReferences(page)).toMatchObject({
+      controls: { role: 'listbox', isList: true },
+      activeDescendant: { role: 'option', selected: 'true', label: 'Alpha', inList: true },
+      activeIsHighlighted: true,
+    });
   });
 
   test('the list is read by what it draws, exposes, marks and measures', async({ page }) => {
@@ -316,8 +324,8 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     expect(await list.renderedHighlightedOption()).toBeNull();
     expect(await list.hasFocus()).toBe(false);
     expect(Object.keys(await list.ariaAttributeNames())).toEqual(['input', 'list', 'options']);
-    expect(typeof await list.exposedNonOptionCount()).toBe('number');
-    expect(Array.isArray(await list.focusableElements())).toBe(true);
+    expect(await list.exposedNonOptionCount()).toBe(0);
+    expect(await list.focusableElements()).toEqual([]);
 
     await list.expectOptionVisible('Alpha');
     await list.expectOptionHidden('Missing');
@@ -331,8 +339,18 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     await expect.poll(async() => ((await list.isScrollable()) ? 'scrolls' : 'fits')).toBe('scrolls');
     expect(await list.optionVisibleHeight('Alpha')).toBeGreaterThan(0);
 
+    // A step that leaves the list alone counts no redraw. The typed character below is the positive
+    // control: it narrows the list to one option, which redraws it, and a second read keeps the count.
     await list.watchRedraws();
     expect(await list.redrawCount()).toBe(0);
+
+    await page.keyboard.type('p');
+    await expect.poll(() => list.optionLabels()).toEqual(['Alpha']);
+
+    const redraws = await list.redrawCount();
+
+    expect(redraws).toBeGreaterThan(0);
+    expect(await list.redrawCount()).toBeGreaterThanOrEqual(redraws);
   });
 
   test.describe('on a touch screen', () => {

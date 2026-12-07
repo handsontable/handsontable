@@ -114,6 +114,8 @@ export class NestedGridInjectCoreCssPage {
   async closeEditor(): Promise<void> {
     await this.page.keyboard.press('Escape');
     await this.list.expectClosed();
+    // A holder marked hidden counts as closed above, so also require that no list element is displayed.
+    await expect.poll(() => this.list.displayedListCount()).toBe(0);
   }
 
   /**

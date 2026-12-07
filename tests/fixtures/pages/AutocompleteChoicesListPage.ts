@@ -61,8 +61,8 @@ export interface ListState {
  * Page object for the autocomplete choices list fixture (`demo/autocomplete-choices-list.html`): a
  * one-column grid that is rebuilt per test with the settings under test.
  *
- * Choices are read from the editor's inner grid in a single evaluation (`listState()`), never from
- * two round trips: the grid re-renders the list on every query, and a data read and a DOM read that
+ * The drawn options are read from the list's DOM in one evaluation together with the editor's query
+ * (`listState()`), never from two round trips: the list is redrawn on every query, and two reads that
  * land on either side of one describe two different lists. Text goes in through real key presses, so
  * the editor's own key handling and deferred query are what the tests observe.
  */

@@ -521,10 +521,12 @@ export class ComboboxPage {
           + 'call watchRedraws() after opening every editor the watched steps use');
       }
 
-      const pending = watch.observer.takeRecords()
+      // `takeRecords()` empties the observer's queue, so what it returns joins the count: a second read
+      // would otherwise lose it.
+      watch.count += watch.observer.takeRecords()
         .filter(record => !(watch.roots.includes(record.target as Element) && record.attributeName === 'style')).length;
 
-      return watch.count + pending;
+      return watch.count;
     });
   }
 
