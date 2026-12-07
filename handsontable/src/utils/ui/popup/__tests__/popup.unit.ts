@@ -1,3 +1,4 @@
+import { injectRealCoreStyles, removeRealCoreStyles } from '../../../../../test/helpers/realCoreStyles';
 import { createTestContext } from '../../__tests__/testContext';
 import { FOCUS_LAYER_ATTRIBUTE } from '../marker';
 import { createPopup } from '../popup';
@@ -45,7 +46,8 @@ describe('createPopup', () => {
 
     expect(popup.element.parentElement).toBe(portal);
     expect(popup.element.className).toBe('ht-popup handsontable htFiltersConditionsMenu');
-    expect(popup.element.id).toBe('popup-1');
+    // The grid's id comes first: the DOM id is page-wide, the popup's id is the grid's own.
+    expect(popup.element.id).toBe('ht_stub-popup-1');
     expect(popup.element.dir).toBe('ltr');
     expect(popup.element.style.position).toBe('absolute');
     expect(popup.element.firstChild).toBe(content);
@@ -155,12 +157,12 @@ describe('createPopup', () => {
     list.open();
 
     // Popups share one stacking level, so the later sibling is the one on top.
-    expect(Array.from(stub.portal.children).map(child => child.id)).toEqual(['panel', 'list']);
+    expect(Array.from(stub.portal.children).map(child => child.id)).toEqual(['ht_stub-panel', 'ht_stub-list']);
 
     panel.close();
     panel.open();
 
-    expect(Array.from(stub.portal.children).map(child => child.id)).toEqual(['list', 'panel']);
+    expect(Array.from(stub.portal.children).map(child => child.id)).toEqual(['ht_stub-list', 'ht_stub-panel']);
   });
 
   it('places an open popup again on open() and on updatePosition(), and never a closed one', async() => {
@@ -214,6 +216,7 @@ describe('createPopup', () => {
   it('leaves nothing behind when its focus scope cannot be registered', async() => {
     const stub = createHotStub();
     const container = document.createElement('div');
+    const content = document.createElement('div');
 
     stub.scopeManager.registerScope.mockImplementation(() => {
       throw new Error('Scope with id "popup-1" already exists');
@@ -224,13 +227,16 @@ describe('createPopup', () => {
       hot: stub.hot,
       id: 'popup-1',
       container,
-      content: document.createElement('div'),
+      content,
       getAnchor: () => document.body,
       profile: { position: 'absolute', place: jest.fn() },
       focus: { shortcutsContextName: 'popup:1', focusOnOpen: () => {} },
     })).toThrow();
     expect(container.children.length).toBe(0);
     expect(stub.countHooks('afterSetTheme')).toBe(0);
+    // The content stays where the caller had it, and no shortcuts context was made for the popup.
+    expect(content.parentElement).toBeNull();
+    expect(stub.shortcutManager.getOrCreateContext).not.toHaveBeenCalled();
   });
 
   it('removes no hook from a grid that is destroyed already', async() => {
@@ -242,6 +248,26 @@ describe('createPopup', () => {
 
     expect(hot.removeHook).not.toHaveBeenCalled();
     expect(popup.element.isConnected).toBe(false);
+  });
+
+  describe('with the core stylesheet', () => {
+    beforeEach(() => injectRealCoreStyles());
+    afterEach(() => removeRealCoreStyles());
+
+    it('is not displayed while closed, is displayed while open, and sits above a modal of the page', async() => {
+      const { popup } = setup();
+
+      expect(getComputedStyle(popup.element).display).toBe('none');
+
+      popup.open();
+
+      expect(getComputedStyle(popup.element).display).not.toBe('none');
+      expect(getComputedStyle(popup.element).zIndex).toBe('1060');
+
+      popup.close();
+
+      expect(getComputedStyle(popup.element).display).toBe('none');
+    });
   });
 
   it('closes an open popup when it is destroyed', async() => {

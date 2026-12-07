@@ -78,6 +78,20 @@ export interface FocusLayer {
 }
 
 /**
+ * The Escape presses a popup has answered. Popups may share a shortcuts context, and the shortcut
+ * manager checks each shortcut's `runOnlyIf` as it reaches it: after one popup closed and gave the
+ * focus back to its parent, the parent's Escape passes its own check for the same press.
+ */
+const ANSWERED_ESCAPES = new WeakSet<Event>();
+
+/**
+ * The open focus layers of each grid, and whether the grid listened before the first of them
+ * opened. A layer makes the grid listen, so a popup opened from another one cannot read the state
+ * from before: it is kept once per grid and given back when the last layer closes.
+ */
+const LISTENING_BEFORE = new WeakMap<HotInstance, { layers: number; wasListening: boolean }>();
+
+/**
  * Creates the focus layer of a popup: a thin adapter over the grid's focus scope manager and
  * shortcut manager. It adds no focus system and no shortcut system of its own.
  *
@@ -95,13 +109,12 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
   } = options;
   const { shortcutsContextName, fallbackShortcutsContextName, returnFocus = 'opener', modal = false } = focus;
   const scopeManager = hot.getFocusScopeManager();
-  const shortcutsContext = hot.getShortcutManager().getOrCreateContext(shortcutsContextName);
   const shortcutsGroup = `popup:${id}`;
   const removeListeners: (() => void)[] = [];
   let opener: Element | null = null;
-  // Whether the grid listened before the popup opened. The popup makes it listen, and gives that
-  // back when the focus ends outside the grid.
-  let wasListening = false;
+  // Whether `activate()` ran for the open popup. A popup that its profile or its `focusOnOpen()`
+  // closed took no keyboard, so its close has nothing to give back.
+  let isActive = false;
 
   /**
    * Tells whether the focus is inside the popup, or inside a popup opened from it.
@@ -173,11 +186,16 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
     const cell = highlight && highlight.row !== null && highlight.col !== null ?
       hot.getCell(highlight.row, highlight.col, true) : null;
 
-    if (cell) {
-      hot.getFocusManager().focusOnHighlightedCell(cell);
+    if (!cell) {
+      return false;
     }
 
-    return !!cell;
+    hot.getFocusManager().focusOnHighlightedCell(cell);
+
+    const focused = getDeepActiveElement(hot.rootDocument);
+
+    // A rendered cell does not always take the focus (a cell editor open on it keeps it out).
+    return focused !== null && (focused === cell || cell.contains(focused));
   };
 
   /**
@@ -251,13 +269,21 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
     },
   });
 
+  // After the scope: an id in use throws above, and must leave no shortcuts context behind.
+  const shortcutsContext = hot.getShortcutManager().getOrCreateContext(shortcutsContextName);
+
   shortcutsContext.addShortcut({
     keys: [['Escape']],
     group: shortcutsGroup,
     // Popups may share a context (a menu and its submenu): one Escape closes one popup, the one
     // whose scope is active.
     runOnlyIf: () => isOpened() && scopeManager.getActiveScopeId() === id,
-    callback: () => close('escape'),
+    callback: (event: Event) => {
+      if (!ANSWERED_ESCAPES.has(event)) {
+        ANSWERED_ESCAPES.add(event);
+        close('escape');
+      }
+    },
   });
 
   // Tab and Shift+Tab move the focus between the popup's controls, as the browser does. They are
@@ -295,8 +321,19 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
         removeListeners.push(eventManager.addEventListener(clickDocument, 'click', onClick));
       });
 
-      wasListening = hot.isListening();
+      const state = LISTENING_BEFORE.get(hot) ?? { layers: 0, wasListening: hot.isListening() };
+
+      state.layers += 1;
+      LISTENING_BEFORE.set(hot, state);
+      isActive = true;
       focus.focusOnOpen();
+
+      // `focusOnOpen()` may close the popup (its content turned out empty): `deactivate()` ran
+      // then, and a closed popup takes no scope and makes no grid listen.
+      if (!isOpened()) {
+        return;
+      }
+
       scopeManager.activateScope(id);
       // The shortcut manager runs a context only while the grid listens, and a popup can open while
       // it does not (a page button that calls an API).
@@ -304,13 +341,34 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
     },
     deactivate: (reason) => {
       removeListeners.splice(0).forEach(remove => remove());
+
+      // Nothing was taken: the profile closed the popup before `activate()`.
+      if (!isActive) {
+        return;
+      }
+
+      isActive = false;
+
+      const state = LISTENING_BEFORE.get(hot);
+      const isLastLayer = !state || state.layers <= 1;
+      const wasListening = state?.wasListening ?? false;
+
+      if (state && !isLastLayer) {
+        state.layers -= 1;
+      } else {
+        LISTENING_BEFORE.delete(hot);
+      }
+
+      // A destroyed grid has no scope manager to ask and no focus to return to.
+      if (hot.isDestroyed) {
+        opener = null;
+
+        return;
+      }
+
       scopeManager.deactivateScope(id);
       giveFocusBack(reason);
       opener = null;
-
-      if (hot.isDestroyed) {
-        return;
-      }
 
       const focused = getDeepActiveElement(hot.rootDocument);
       // The focused element, then the shadow hosts it is rendered behind: `contains()` stops at a
@@ -323,7 +381,7 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
         // Back in the grid: its keys must work without a click first.
         hot.listen();
 
-      } else if (!wasListening && !isInGrid) {
+      } else if (isLastLayer && !wasListening && !isInGrid) {
         // The popup made the grid listen, and the focus ended outside it (a page button opened the
         // popup through the API). Nothing else would stop the grid from answering keys pressed there.
         hot.unlisten();
@@ -331,8 +389,13 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
     },
     destroy: () => {
       removeListeners.splice(0).forEach(remove => remove());
-      scopeManager.unregisterScope(id);
-      shortcutsContext.removeShortcutsByGroup(shortcutsGroup);
+
+      // A destroyed grid has dropped its scopes and its shortcuts with its managers.
+      if (!hot.isDestroyed) {
+        scopeManager.unregisterScope(id);
+        shortcutsContext.removeShortcutsByGroup(shortcutsGroup);
+      }
+
       element.removeAttribute(FOCUS_LAYER_ATTRIBUTE);
     },
   };

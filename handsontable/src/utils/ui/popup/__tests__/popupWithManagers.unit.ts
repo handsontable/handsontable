@@ -7,6 +7,9 @@ import { isInsideFocusOwnerOf } from '../marker';
 import { createPopup } from '../popup';
 import type { PopupFocusOptions, PopupOptions } from '../types';
 
+// Each stand-in gets an id of its own, as each grid does.
+let gridCount = 0;
+
 /**
  * The popup on the grid's real focus scope manager and shortcut manager, with a grid scope that
  * answers through the real one's `isInGridScope()` (`focusManager/scopes/grid.ts`). The other unit files stub both
@@ -23,7 +26,10 @@ function setup() {
   wrapper.appendChild(container);
   document.body.append(wrapper, portal);
 
+  gridCount += 1;
+
   const members: Record<string, unknown> = {
+    guid: `ht_real${gridCount}`,
     rootDocument: document,
     rootWindow: window,
     rootWrapperElement: wrapper,
@@ -344,6 +350,66 @@ describe('a popup on the real focus scope and shortcut managers', () => {
     expect(parent.onClose.mock.calls).toEqual([['escape']]);
   });
 
+  it('closes one popup per Escape also when the child was created before its parent', async() => {
+    const { container, createTestPopup } = setup();
+    const slot = document.createElement('button');
+    // The shortcut manager reaches the child's Escape first, then the parent's, for one press.
+    const child = createTestPopup('submenu', 'popup:menu', slot);
+    const parent = createTestPopup('menu', 'popup:menu', container);
+
+    parent.popup.element.appendChild(slot);
+    parent.popup.open();
+    child.popup.open();
+    keyDown(child.content, 'Escape');
+
+    expect(child.onClose.mock.calls).toEqual([['escape']]);
+    expect(parent.onClose).not.toHaveBeenCalled();
+    expect(parent.popup.isOpened()).toBe(true);
+  });
+
+  it('counts a press in a child popup as its own inside a shadow root', async() => {
+    const { container, createTestPopup } = setup();
+    const host = document.body.appendChild(document.createElement('div'));
+    const shadowContainer = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+    const parent = createTestPopup('menu', 'popup:menu', container, { container: shadowContainer });
+
+    parent.popup.open();
+
+    const child = createTestPopup('submenu', 'popup:submenu', parent.content, { container: shadowContainer });
+
+    child.popup.open();
+    child.content.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true }));
+
+    expect(parent.onClose).not.toHaveBeenCalled();
+    expect(child.onClose).not.toHaveBeenCalled();
+  });
+
+  it('keeps the popups of two grids apart when they use the same ids', async() => {
+    const first = setup();
+    const second = setup();
+    const build = ({ container, createTestPopup }: ReturnType<typeof setup>) => {
+      const parent = createTestPopup('menu', 'popup:menu', container);
+
+      parent.popup.open();
+
+      const child = createTestPopup('submenu', 'popup:submenu', parent.content);
+
+      child.popup.open();
+
+      return { parent, child };
+    };
+    const one = build(first);
+    const two = build(second);
+
+    expect(one.parent.popup.element.id).not.toBe(two.parent.popup.element.id);
+
+    two.child.content.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true }));
+
+    // The press is in the second grid's child: its parent stays open.
+    expect(two.parent.onClose).not.toHaveBeenCalled();
+    expect(two.child.onClose).not.toHaveBeenCalled();
+  });
+
   it('stays open on a press inside a popup opened from it, however deep', async() => {
     const { container, createTestPopup } = setup();
     const first = createTestPopup('first', 'popup:first', container);
@@ -379,10 +445,63 @@ describe('a popup on the real focus scope and shortcut managers', () => {
     const { popup, content } = createTestPopup('list', 'popup:list', container, { container });
 
     popup.open();
-    click(content);
+    // A focus that comes back into the popup, with no click: the layer's click listener would take
+    // the scope back and hide what the grid scope answered.
+    content.blur();
+    content.focus();
 
     // The grid's scope is registered first and contains the popup's element; it must not claim it.
     expect(manager.getActiveScopeId()).toBe('list');
+  });
+
+  it('leaves a listening grid and the focus alone when its profile closes it during the placement', async() => {
+    const { hot, container, createTestPopup, isListening } = setup();
+    const pageButton = document.body.appendChild(document.createElement('button'));
+    const { popup } = createTestPopup('panel', 'popup:panel', container, {
+      profile: { position: 'absolute', place: () => popup.close('api') },
+    });
+
+    pageButton.focus();
+    hot.listen();
+    popup.open();
+
+    expect(popup.isOpened()).toBe(false);
+    expect(isListening()).toBe(true);
+    expect(document.activeElement).toBe(pageButton);
+  });
+
+  it('takes no scope and makes no grid listen when `focusOnOpen()` closes it', async() => {
+    const { container, manager, createTestPopup, isListening } = setup();
+    const { popup } = createTestPopup('panel', 'popup:panel', container, {}, {
+      focusOnOpen: () => popup.close('api'),
+    });
+
+    popup.open();
+
+    expect(popup.isOpened()).toBe(false);
+    expect(manager.getActiveScopeId()).toBeNull();
+    expect(isListening()).toBe(false);
+  });
+
+  it('gives the listening state back when the parent closes first and its child closes last', async() => {
+    const { container, createTestPopup, isListening } = setup();
+    const pageButton = document.body.appendChild(document.createElement('button'));
+    const parent = createTestPopup('panel', 'popup:panel', container);
+
+    pageButton.focus();
+    parent.popup.open();
+
+    const child = createTestPopup('list', 'popup:list', parent.content);
+
+    child.popup.open();
+    // The owner does not close the child here: the parent returns the focus to the page button, the
+    // child loses it and closes itself, last.
+    parent.popup.close('api');
+
+    expect(child.onClose.mock.calls).toEqual([['outside']]);
+    expect(document.activeElement).toBe(pageButton);
+    // The child opened while its parent had made the grid listen; the state from before both is kept.
+    expect(isListening()).toBe(false);
   });
 
   it('takes no scope when its profile closes it during the placement', async() => {
