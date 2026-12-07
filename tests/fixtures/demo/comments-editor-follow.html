@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture, comment editor follows its cell</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme, bundle, and direction come from query params mapped through fixed allowlists to
+    // literals, so a crafted param is never reflected into the document. An unknown value throws:
+    // a typo in a spec must be one red leg, never a silently mislabeled green one.
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+    // ?dir= sets both the page and the grid direction.
+    window.htDir = ({ ltr: 'ltr', rtl: 'rtl' })[htParams.get('dir') ?? 'ltr'];
+    if (!window.htDir) {
+      throw new Error('Unknown ?dir= value: ' + JSON.stringify(htParams.get('dir')));
+    }
+    document.documentElement.dir = window.htDir;
+  </script>
+  <style>
+    body { font-family: sans-serif; margin: 0; }
+    /* A scrolling ancestor of the grid, centered, so a scroll of it and a resize of the window both
+       move the cells while the window itself does not scroll. */
+    #scroller { width: 600px; height: 300px; margin: 40px auto; overflow: auto; border: 1px solid #888; }
+    .spacer-before { height: 60px; }
+    .spacer-after { height: 1200px; }
+  </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    The comment editor is placed in page coordinates, so a window scroll carries it along. A scroll of
+    an element that contains the grid, or a resize that moves the grid, does not: the editor has to be
+    placed again. Cell (1, 1) holds a plain comment; cell (2, 1) a comment with a saved size larger
+    than a small window, so a resize shrinks it on screen and must never write that size back.
+  -->
+  <div id="scroller" data-testid="scroller">
+    <div class="spacer-before"></div>
+    <div id="grid" data-testid="grid"></div>
+    <div class="spacer-after"></div>
+  </div>
+
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    const container = document.querySelector('[data-testid="grid"]');
+
+    container.className = `ht-theme-${window.htTheme}`;
+
+    window.hot = new Handsontable(container, {
+      data: Handsontable.helper.createSpreadsheetData(6, 4),
+      layoutDirection: window.htDir,
+      colHeaders: true,
+      rowHeaders: true,
+      colWidths: 100,
+      comments: true,
+      cell: [
+        { row: 1, col: 1, comment: { value: 'A comment.' } },
+        { row: 2, col: 1, comment: { value: 'A comment with a saved size.', style: { width: 300, height: 200 } } },
+      ],
+      afterRenderer: (td, row, col) => {
+        td.setAttribute('data-testid', `cell-${row}-${col}`);
+      },
+      licenseKey: window.htTestLicenseKey,
+    });
+  </script>
+</body>
+</html>

@@ -32,6 +32,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [List editors use an `<input>`](#the-list-editors-edit-in-a-single-line-input) | CSS, code, or tests that treat the `autocomplete`, `dropdown`, or `handsontable` editor field as a `<textarea>`; values with line breaks | Target `.handsontableInput`; keep values on one line |
 | [The multi-select search field has an `id` per grid](#the-multi-select-editors-search-field-has-an-id-per-grid) | CSS, code, or tests that select the `multiselect` editor's search field by its `id` | Select the field by its `.ht-multi-select-editor-search-input` class, in a selector more specific than the Handsontable stylesheet's |
 | [<kbd>**←**</kbd> <kbd>**→**</kbd> move across `handsontable` list columns](#left-and-right-arrow-keys-move-across-the-columns-of-the-handsontable-editor-list) | `handsontable` editors with a multi-column list | Press <kbd>**↑**</kbd> to clear the highlight, or set `ariaTags: false` in `handsontable` |
+| [The comment editor follows its cell, and the multi-select list comes back after a scroll](#the-comment-editor-follows-its-cell-and-the-multi-select-list-comes-back-after-a-scroll) | Code or tests that measure where the comment editor sits after a scroll or a resize, or that reopen a `multiselect` editor after its cell scrolled away | Nothing, unless your code moved or reopened them to work around it |
 
 ### 1. The list editors edit in a single-line input
 
@@ -179,6 +180,27 @@ columns: [{
   did. With a cell of the first column highlighted, they write what they wrote before.
 
 :::
+
+### 4. The comment editor follows its cell, and the multi-select list comes back after a scroll
+
+The [comment](@/guides/cell-features/comments/comments.md) editor used to stay where it opened when an element that
+contains the grid scrolled, or when the window was resized, so it no longer sat next to its cell. In 20.0 it moves
+with its cell in both cases. It hides when its cell leaves the window, or when the scrolled element no longer shows
+the cell, unless the user is typing in it. It keeps the size the user gave it: a window too small for the editor
+shrinks it on screen, and the saved size comes back when the window grows again.
+
+The [`multiselect`](@/guides/cell-types/multiselect-cell-type/multiselect-cell-type.md) editor's list hides when the
+edited cell scrolls out of view. In 19.0 the list never came back: the cell stayed in edit mode with no list. In
+20.0 the list comes back when the cell scrolls into view again, with the picks, the search text, and its scroll
+position, and the focus returns to the search field or option that had it. While the list is hidden, the arrow keys
+do nothing, and the editor's `isOpened()` returns `false`, as it does for the other list editors.
+
+**Affects:** Code or tests that read the comment editor's position after an ancestor scroll or a window resize; code
+that repositions the comment editor, or hides it, to work around it staying behind; and code that closes or reopens a
+`multiselect` editor after its cell scrolled out of view.
+
+**Do:** Nothing, unless your code worked around the old behavior. Remove such a workaround: the editor and the list
+now follow their cells themselves.
 
 ## TypeScript-only changes
 

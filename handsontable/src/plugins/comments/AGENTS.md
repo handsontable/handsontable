@@ -311,7 +311,31 @@ The shortcut context is a third case: `ShortcutManager` can create a context but
   the merged block's height before `getSize()`, the shrink's `setSize()` before `observeSize()` (above). A rule
   of where the editor opens changes in the engine, and its fixture replay
   (`placement/__tests__/commentEditorReplay.unit.ts`) and hand-worked cases (`commentEditor.unit.ts`) with it.
-- **The editor hides on the grid's own scroll, and follows nothing else.** The `afterScroll` hook comes from the popup follower (`../../utils/ui/popup/follower.ts`), created in `enablePlugin()` with `gridScroll` only and registered through the plugin's `addHook()`, so a disable removes it. A page scroll carries the editor along, because it is placed in page coordinates; a resize does not move it. Pinned by `__tests__/commentsScrollHide.unit.js`.
+- **The editor hides on the grid's own scroll, and follows an ancestor's scroll and a resize.** One popup
+  follower (`../../utils/ui/popup/follower.ts`), created in `enablePlugin()`, carries three sources.
+  - `gridScroll` hides the editor on `afterScroll`, registered through the plugin's `addHook()`, so a disable
+    removes it.
+  - `onScroll` and `onResize` are DOM listeners that run only between `show()` (which calls `start()`) and
+    `hide()` (`stop()`). Both place the editor again through `#followCell()`, and so does `afterRefreshDimensions`,
+    because the grid refreshes its size a frame after a resize and moves a cell of a stretched grid again.
+  - The scroll listener acts only on a target that contains the grid root, directly or through a shadow host
+    (`getShadowHostChain()`), in `#onScrollOutsideGrid`. A window scroll's target is the document and already
+    carries the page-absolute editor along; the editor's own textarea, another popup's list and an unrelated
+    element move no cell.
+  - A follow hides the editor when its cell left the window, or when the scrolled ancestor no longer shows any of
+    it; otherwise the viewport clamp would pin it to the window's edge, away from its cell. A focused editor (or
+    one `#preventEditorHiding` holds) is placed and never hidden, so a resize while the user types does not end
+    the edit.
+  - `#placeEditor()` returns `null` when the anchor row is no longer rendered (`wt.getCell()` answers a negative
+    code), and the follow hides.
+  - `#followCell()` runs the same `#placeEditor()` as `refreshEditor()`, so the shrink to the viewport still runs
+    before `observeSize()` and a follow never writes the shrunk size into `META_STYLE` (a resize to a small window
+    and back restores the saved size).
+  - **Limits.** Only the ancestor that scrolled is checked for clipping, not every clipping ancestor. A scroller
+    inside the same shadow root as the grid is not followed: `scroll` is not composed, so it never reaches the
+    follower's document listener (that belongs to `follower.ts`).
+  - Pinned by `__tests__/commentsScrollHide.unit.js`, `__tests__/commentsFollowCell.unit.js` and
+    `tests/e2e/comments-editor-follow.spec.ts`.
 - **Reset the editor position to (0, 0) before measuring**, or the previous position influences the
   opening-direction calculation.
 - The editor flips left/right when it would leave the browser viewport.
@@ -466,6 +490,8 @@ another cell, and the save wrote one cell's comment over another's. Pinned by `t
   ranges)
 - `npm run test:e2e --prefix tests -- comments-escape-focus` (Playwright — the focus after a keyboard close,
   and Escape on a hover comment)
+- `npm run test:e2e --prefix tests -- comments-editor-follow` (Playwright — the editor follows an ancestor
+  scroll and a resize, and keeps its saved size)
 
 ## `renderMode: 'onChange'`
 

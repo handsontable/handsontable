@@ -9,6 +9,7 @@ import {
   isShadowRoot,
   outerHeight,
   isHTMLElement,
+  getShadowHostChain,
 } from '../../helpers/dom/element';
 import { stopImmediatePropagation } from '../../helpers/dom/event';
 import { deepClone, deepExtend } from '../../helpers/object';
@@ -36,6 +37,7 @@ import addEditCommentItem from './contextMenuItem/addEditComment';
 import removeCommentItem from './contextMenuItem/removeComment';
 import readOnlyCommentItem from './contextMenuItem/readOnlyComment';
 import { createPopupFollower } from '../../utils/ui/popup/follower';
+import type { PopupFollower } from '../../utils/ui/popup/follower';
 import { registerMenuEntries } from '../../utils/menu/menuEntries';
 import { returnFocusToGrid } from '../../utils/menu/menu/utils';
 import type { default as CellCoords } from '../../3rdparty/walkontable/src/cell/coords';
@@ -54,6 +56,33 @@ export {
   META_READONLY,
   type CommentObject,
 } from './constants';
+
+/**
+ * A box in viewport coordinates.
+ */
+type ViewportBox = { left: number; top: number; width: number; height: number };
+
+/**
+ * Returns the window's own box in viewport coordinates.
+ *
+ * @param {Window} rootWindow The window.
+ * @returns {{ left: number, top: number, width: number, height: number }}
+ */
+function getWindowBox(rootWindow: Window): ViewportBox {
+  return { left: 0, top: 0, width: rootWindow.innerWidth, height: rootWindow.innerHeight };
+}
+
+/**
+ * Tells whether a box shows nothing inside another: it lies wholly past one of its edges.
+ *
+ * @param {{ left: number, top: number, width: number, height: number }} box The box.
+ * @param {{ left: number, top: number, width: number, height: number }} frame The box it is tested against.
+ * @returns {boolean}
+ */
+function isBoxOutside(box: ViewportBox, frame: ViewportBox): boolean {
+  return box.top + box.height <= frame.top || box.top >= frame.top + frame.height ||
+    box.left + box.width <= frame.left || box.left >= frame.left + frame.width;
+}
 
 /**
  * Checks if a value is a CommentMeta object.
@@ -274,6 +303,14 @@ export class Comments extends BasePlugin {
    */
   #resize: CommentResize | null = null;
   /**
+   * The follower that hides the editor on the grid's own scroll and, while the editor is shown, places it
+   * again on a scroll of an element that contains the grid and on a resize of the window. Created on every
+   * enable, because a disable removes its hook and its listeners with the plugin's.
+   *
+   * @type {PopupFollower|null}
+   */
+  #follower: PopupFollower | null = null;
+  /**
    * Prevents showing/hiding editor that reacts on the logic triggered by the "mouseover" events.
    *
    * @type {boolean}
@@ -385,16 +422,21 @@ export class Comments extends BasePlugin {
       (TD: HTMLTableCellElement, row: number, col: number, prop: string | number,
        value: unknown, cellProperties: Record<string, unknown>) =>
         this.#onAfterRenderer(TD, cellProperties));
-    // The editor hides on the grid's own scroll and follows nothing else: a page scroll carries it
-    // along, because it is placed in page coordinates.
-    createPopupFollower({
+    // The editor hides on the grid's own scroll. A page scroll carries it along, because it is placed
+    // in page coordinates. A scroll of an element that contains the grid, and a resize, move its cell
+    // and not the editor, so it follows those while it is shown (`show()` starts them, `hide()` stops).
+    this.#follower = createPopupFollower({
       hot: this.hot,
       eventManager: this.eventManager,
       gridScroll: {
         addHook: (name, callback) => this.addHook(name, callback),
         onScroll: this.#onAfterScroll,
       },
+      onScroll: this.#onScrollOutsideGrid,
+      onResize: this.#onWindowResize,
     });
+    // The grid refreshes its size a frame after a window resize, which moves a cell of a stretched grid again.
+    this.addHook('afterRefreshDimensions', this.#onWindowResize);
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('beforeUndo', this.#onBeforeUndoRedo);
     this.addHook('beforeRedo', this.#onBeforeUndoRedo);
@@ -807,6 +849,7 @@ export class Comments extends BasePlugin {
 
     this.#editor?.show();
     this.refreshEditor(true);
+    this.#follower?.start();
 
     return true;
   }
@@ -834,6 +877,7 @@ export class Comments extends BasePlugin {
    */
   hide(): void {
     this.#shownByHover = false;
+    this.#follower?.stop();
     this.#resize?.cancel();
     this.#editor?.hide();
   }
@@ -848,8 +892,19 @@ export class Comments extends BasePlugin {
       return;
     }
 
+    this.#placeEditor();
+  }
+
+  /**
+   * Places the editor at the cell of the plugin's range: sizes it, computes its position, shrinks and clamps it
+   * to the window, and writes it. Returns the viewport box of the cell the editor is anchored to, or `null`
+   * when there is no editor.
+   *
+   * @returns {{ left: number, top: number, width: number, height: number }|null}
+   */
+  #placeEditor(): ViewportBox | null {
     if (!this.#editor) {
-      return;
+      return null;
     }
 
     const { rowIndexMapper, columnIndexMapper } = this.hot;
@@ -892,7 +947,13 @@ export class Comments extends BasePlugin {
     const { wtTable } = wt;
     // TODO: Probably using `hot.getCell` would be the best. However, case for showing comment editor for hidden cell
     // potentially should be removed with that change (currently a test for it is passing).
-    const TD = wt.getCell({ row: renderableRow, col: renderableColumn }, true) as HTMLTableCellElement;
+    const TD = wt.getCell({ row: renderableRow, col: renderableColumn }, true);
+
+    // A follow can run after the anchor row left the rendered rows (a resize re-rendered the grid, a row was
+    // removed under the open editor): there is no cell to place the editor at.
+    if (!isHTMLElement(TD)) {
+      return null;
+    }
     const cellMeta = this.hot.getCellMeta<{
       colspan?: number;
       rowspan?: number;
@@ -990,6 +1051,8 @@ export class Comments extends BasePlugin {
     this.#editor.setPosition(clamped.x, clamped.y - reach);
     this.#editor.setReadOnlyState(this.getCommentMeta(visualRow, visualColumn, META_READONLY) ?? false);
     this.#editor.observeSize();
+
+    return { left, top, width: cellWidth, height: cellHeight };
   }
 
   /**
@@ -1395,6 +1458,63 @@ export class Comments extends BasePlugin {
       this.hide();
     }
   };
+
+  /**
+   * Places the editor again when an element that contains the grid scrolls, which moves the cell and not the
+   * page-absolute editor. Any other scroll moves no cell: the window's own (its target is the document, and
+   * the window carries the editor with it), the editor's text, another popup's list. A grid in a shadow root
+   * is contained by the scroller through its shadow host.
+   *
+   * @param {Event} event The `scroll` event.
+   */
+  #onScrollOutsideGrid = (event: Event) => {
+    const { target } = event;
+    const { rootElement } = this.hot;
+
+    // `isHTMLElement()`, not `instanceof`: a grid built in an iframe from the parent's constructor gets
+    // events from another realm.
+    if (
+      isHTMLElement(target) &&
+      (target.contains(rootElement) || getShadowHostChain(rootElement).some(host => target.contains(host)))
+    ) {
+      this.#followCell(target);
+    }
+  };
+
+  /**
+   * Places the editor again when the window is resized (a zoom is one too), and after the grid refreshed its
+   * size, which a resize triggers a frame later and which moves a cell of a stretched or a `%`-wide grid.
+   */
+  #onWindowResize = () => {
+    this.#followCell();
+  };
+
+  /**
+   * Places the shown editor at its cell again. When its cell has left the window, or the scrolled ancestor
+   * no longer shows any of it, it hides, as it does on the grid's own scroll: the viewport clamp would
+   * otherwise hold it at the window's edge, or over the ancestor's other content, away from the cell. A
+   * focused editor is placed and never hidden, so a resize while the user types (a zoom, a virtual keyboard)
+   * does not end the edit. The placement keeps a saved size: the shrink to the window runs before
+   * `observeSize()`, as on open.
+   *
+   * @param {HTMLElement} [scroller] The ancestor whose scroll moved the cell.
+   */
+  #followCell(scroller?: HTMLElement): void {
+    if (!this.#editor?.isVisible() || !this.range.from) {
+      return;
+    }
+
+    const cell = this.#placeEditor();
+
+    if (this.#preventEditorHiding || this.#editor.isFocused()) {
+      return;
+    }
+
+    if (!cell || isBoxOutside(cell, getWindowBox(this.hot.rootWindow)) ||
+        (scroller && isBoxOutside(cell, scroller.getBoundingClientRect()))) {
+      this.hide();
+    }
+  }
 
   /**
    * Drops a show still waiting on the display delay when `loadData()` leaves its cell without a comment. The
