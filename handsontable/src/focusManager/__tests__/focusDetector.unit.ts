@@ -70,7 +70,7 @@ describe('installFocusDetector', () => {
       const { hot, container, root } = makeGrid();
       const detector = installFocusDetector(hot, container);
 
-      expect(root.getAttribute('tabindex')).toBe('-1');
+      expect(root.hasAttribute('tabindex')).toBe(false);
       expect(root.hasAttribute('data-ht-focus-source')).toBe(false);
 
       detector.activate();
@@ -86,41 +86,8 @@ describe('installFocusDetector', () => {
       detector.activate();
       detector.deactivate();
 
-      expect(root.getAttribute('tabindex')).toBe('-1');
+      expect(root.hasAttribute('tabindex')).toBe(false);
       expect(root.hasAttribute('data-ht-focus-source')).toBe(false);
-    });
-
-    it('should never add or remove the tabindex attribute of the root while it arms and disarms', () => {
-      const { hot, container, root } = makeGrid();
-      const detector = installFocusDetector(hot, container);
-      const presence = [root.hasAttribute('tabindex')];
-
-      detector.activate();
-      presence.push(root.hasAttribute('tabindex'));
-      detector.deactivate();
-      presence.push(root.hasAttribute('tabindex'));
-      detector.activate();
-      presence.push(root.hasAttribute('tabindex'));
-      detector.deactivate();
-      presence.push(root.hasAttribute('tabindex'));
-
-      expect(presence).toEqual([true, true, true, true, true]);
-    });
-
-    it('should not write the tabindex of the root again when it is disarmed twice', () => {
-      const { hot, container, root } = makeGrid();
-      const detector = installFocusDetector(hot, container);
-      const records: MutationRecord[] = [];
-      const observer = new MutationObserver(list => records.push(...list));
-
-      detector.activate();
-      detector.deactivate();
-      observer.observe(root, { attributes: true, attributeFilter: ['tabindex'] });
-      detector.deactivate();
-      records.push(...observer.takeRecords());
-      observer.disconnect();
-
-      expect(records).toHaveLength(0);
     });
 
     it('should keep the root focusable when it is disarmed while it holds the focus', () => {

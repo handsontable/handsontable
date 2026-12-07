@@ -218,9 +218,8 @@ the data rows. The value updates when the grid renders. `aria-colcount` and `ari
 The grid has a tab stop above its rows and one below them. In 19.0, both were `.htFocusCatcher` elements, and the one
 above the rows was an empty focusable element that assistive technology met before the grid. In 20.0, the grid's root
 element is the tab stop above the rows. While the focus is outside the grid, the root element has `tabindex="0"` and
-`data-ht-focus-source="tab_from_above"`, and the top `.htFocusCatcher` has no `tabindex`. While the focus is inside
-the grid, the root element has `tabindex="-1"` and no `data-ht-focus-source`. A <kbd>**Tab**</kbd> key press that
-brings the focus to the grid selects a cell, as in 19.0.
+`data-ht-focus-source="tab_from_above"`, and the top `.htFocusCatcher` has no `tabindex`. A <kbd>**Tab**</kbd> key
+press that brings the focus to the grid selects a cell, as in 19.0.
 
 **Affects:** Code and tests that:
 

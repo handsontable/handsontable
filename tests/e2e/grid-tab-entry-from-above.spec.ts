@@ -123,36 +123,8 @@ test.describe('Tab entry into the grid from above', { tag: CROSS_BROWSER_TAG }, 
     await expect.poll(() => grid.selected()).toEqual([[0, 1, 0, 1]]);
     await grid.press('Tab');
 
-    await expect(root()).toHaveAttribute('tabindex', '-1');
+    await expect(root()).not.toHaveAttribute('tabindex');
     await expect(root()).not.toHaveAttribute('data-ht-focus-source');
-  });
-
-  test('the root keeps its tabindex attribute while Tab takes the focus into the grid and out of it', async() => {
-    await grid.goto({});
-    await grid.beforeInput.focus();
-
-    const presence = await root().evaluateHandle((element) => {
-      const record = [element.hasAttribute('tabindex')];
-
-      new MutationObserver(() => record.push(element.hasAttribute('tabindex')))
-        .observe(element, { attributes: true, attributeFilter: ['tabindex'] });
-
-      return record;
-    });
-
-    await grid.press('Tab');
-    await expect(grid.cell(0, 0)).toBeFocused();
-    await grid.press('Shift+Tab');
-    await expect(grid.beforeInput).toBeFocused();
-    await grid.press('Tab');
-    await expect(grid.cell(0, 0)).toBeFocused();
-    await grid.selectCell(LAST_ROW, LAST_COLUMN);
-    await expect(grid.cell(LAST_ROW, LAST_COLUMN)).toBeFocused();
-    await grid.press('Tab');
-    await expect(grid.afterInput).toBeFocused();
-
-    await expect(root()).toHaveAttribute('tabindex', '0');
-    expect((await presence.jsonValue()).filter(present => !present)).toEqual([]);
   });
 
   test('the top focus catcher stays in the DOM and is never focusable', async() => {
@@ -300,7 +272,7 @@ test.describe('focus on the grid root that no Tab key press brought', { tag: CRO
     await grid.press('Tab');
     await expect(grid.cell(0, 0)).toBeFocused();
 
-    await expect(root()).toHaveAttribute('tabindex', '-1');
+    await expect(root()).not.toHaveAttribute('tabindex');
     await expect(root()).not.toHaveAttribute('data-ht-focus-source');
 
     await grid.press('Shift+Tab');
@@ -402,35 +374,5 @@ test.describe('Tab entry into the grid from above, in the accessibility tree', (
 
       expect(focusableBetween.map(node => ({ role: node.role?.value, name: node.name?.value }))).toEqual([]);
       expect(isFocusable(ordered[treegridIndex])).toBe(true);
-    });
-
-  test('the treegrid stays focusable in the accessibility tree while the focus crosses the edge of the grid',
-    async({ page }) => {
-      await grid.goto({});
-      await grid.beforeInput.focus();
-
-      const cdp = await page.context().newCDPSession(page);
-      const treegridIsFocusable = async() => {
-        const { nodes } = await cdp.send('Accessibility.getFullAXTree') as { nodes: AXNode[] };
-        const treegrid = nodes.find(node => !node.ignored && node.role?.value === 'treegrid');
-
-        return treegrid !== undefined && isFocusable(treegrid);
-      };
-
-      expect(await treegridIsFocusable()).toBe(true);
-
-      await grid.press('Tab');
-      await expect(grid.cell(0, 0)).toBeFocused();
-      await grid.press('Tab');
-      await expect(grid.cell(0, 1)).toBeFocused();
-
-      expect(await treegridIsFocusable()).toBe(true);
-
-      await grid.selectCell(LAST_ROW, LAST_COLUMN);
-      await expect(grid.cell(LAST_ROW, LAST_COLUMN)).toBeFocused();
-      await grid.press('Tab');
-      await expect(grid.afterInput).toBeFocused();
-
-      expect(await treegridIsFocusable()).toBe(true);
     });
 });

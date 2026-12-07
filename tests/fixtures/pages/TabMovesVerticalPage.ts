@@ -5,7 +5,6 @@ type HotWindow = Window & {
   hot: {
     getSelected(): number[][] | undefined;
     countRows(): number;
-    selectCell(row: number, column: number): boolean;
   };
   buildGrid(extraSettings?: Record<string, unknown>): void;
 };
@@ -111,18 +110,6 @@ export class TabMovesVerticalPage {
    */
   async selected(): Promise<number[][] | undefined> {
     return this.page.evaluate(() => (window as unknown as HotWindow).hot.getSelected());
-  }
-
-  /**
-   * Selects a cell through the grid's API.
-   *
-   * @param {number} row The visual row index.
-   * @param {number} column The visual column index.
-   */
-  async selectCell(row: number, column: number): Promise<void> {
-    await this.page.evaluate(([r, c]) => {
-      (window as unknown as HotWindow).hot.selectCell(r, c);
-    }, [row, column]);
   }
 
   /**
