@@ -1,9 +1,9 @@
-import { test, expect, BUNDLES_TAG } from '../fixtures/test';
+import { test, expect, THEMES_TAG, BUNDLES_TAG } from '../fixtures/test';
 import { WorkerSortPage } from '../fixtures/pages/WorkerSortPage';
 
 const ROWS = 12000;
 
-test.describe('a header sort that compares its values in a web worker', { tag: BUNDLES_TAG }, () => {
+test.describe('a header sort that compares its values in a web worker', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
   let grid: WorkerSortPage;
 
   test.beforeEach(async({ page, theme, bundle }) => {
