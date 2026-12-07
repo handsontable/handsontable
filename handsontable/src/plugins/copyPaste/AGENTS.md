@@ -141,7 +141,8 @@ has the focus, Safari's Edit → Copy copies nothing from the grid, as a keyboar
   focus to the body: a pagination "Last page" button the press disabled, a control the scope removed. The
   scope stays active, the grid keeps listening, Cmd+C still copies the selection, and a scope-only check left
   Edit → Copy dead. So the workaround runs when the focus is on the body (there is nothing to take) or inside
-  the grid's root.
+  the grid's root, a control in a shadow root a cell hosts included: `contains()` stops at the shadow boundary,
+  so the check also asks the hosts from `getShadowHostChain()`, as `scopeContains()` does.
 - **Keep the text-control check beside it.** An open cell editor and the comment editor sit inside the grid
   scope, so the scope check alone would let the workaround take the focus from them again.
 - **The button rule above still holds inside the grid scope.** Do not replace the scope check with "the focus
@@ -151,7 +152,8 @@ has the focus, Safari's Edit → Copy copies nothing from the grid, as a keyboar
   Edit → Copy stays off until the pointer comes back and leaves again, the same as for the listening and
   text-control checks.
 - **Pinned by** the "while another focus scope holds the keyboard" cases of `__tests__/safariMouseLeave.unit.ts`
-  (a button in the scope, the focus dropped to the body, the grid scope back) and the real-pointer case of
+  (a button in the scope, the focus dropped to the body, a control in a cell's shadow root, the grid scope
+  back) and the real-pointer case of
   `tests/e2e/notification-focus-pause.spec.ts` (WebKit leg: it moves the real pointer out of the body, waits for
   the body's `mouseleave`, and ends on a positive control that runs the workaround with the focus in the grid).
 

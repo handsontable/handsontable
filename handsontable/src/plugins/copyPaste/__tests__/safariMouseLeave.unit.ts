@@ -184,6 +184,29 @@ describe('CopyPaste Safari `mouseleave` workaround', () => {
       expect(cellIsContentEditable()).toBe(true);
     });
 
+    it('should still run when the focus sits in a shadow root a cell hosts', () => {
+      createGrid();
+      focusButtonInOtherScope();
+
+      const host = document.createElement('span');
+      const control = document.createElement('button');
+
+      host.attachShadow({ mode: 'open' }).appendChild(control);
+      hot.getCell(0, 0)?.appendChild(host);
+      control.focus();
+      // The focus moving into the grid activates its scope; put the other scope back, as a scope that held on
+      // to the keyboard would be.
+      hot.getFocusScopeManager().activateScope('other');
+
+      expect(hot.getFocusScopeManager().getActiveScopeId()).toBe('other');
+      expect(host.shadowRoot?.activeElement).toBe(control);
+      expect(hot.isListening()).toBe(true);
+
+      leaveBody();
+
+      expect(cellIsContentEditable()).toBe(true);
+    });
+
     it('should run again once the grid scope holds the keyboard', () => {
       createGrid();
       focusButtonInOtherScope();

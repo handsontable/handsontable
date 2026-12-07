@@ -1,6 +1,6 @@
 {
   "issuesOrigin": "private",
-  "title": "Fixed the Safari copy workaround taking the focus from a control in another focus scope, such as the notification region, when the pointer left the page.",
+  "title": "Fixed an issue where, in Safari, moving the pointer out of the page moved the focus from a notification button to the selected cell.",
   "type": "fixed",
   "issueOrPR": 14582,
   "breaking": false,

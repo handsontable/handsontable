@@ -11,6 +11,7 @@ import {
   runWithSelectedContendEditableElement,
   makeElementContentEditableAndSelectItsContent,
   getDeepActiveElement,
+  getShadowHostChain,
   isHTMLElement,
   isInternalElement,
   isShadowRoot,
@@ -966,7 +967,8 @@ export class CopyPaste extends BasePlugin {
    * the grid, such as a control in the notification region after F6. The grid still listens there, and selecting
    * the highlighted cell's content would take that element's focus. A scope that stays active after its control
    * dropped the focus to the body (a pagination button that got disabled) is not one: there is no focus to take,
-   * and the Safari workaround still has to run.
+   * and the Safari workaround still has to run. Neither is a focus inside the grid's root, a control in a shadow
+   * root a cell hosts included (`contains()` stops at the shadow boundary, so the host chain is asked too).
    *
    * @returns {boolean}
    */
@@ -977,8 +979,14 @@ export class CopyPaste extends BasePlugin {
 
     const activeElement = getDeepActiveElement(this.hot.rootDocument);
 
-    return activeElement !== null && activeElement !== this.hot.rootDocument.body &&
-      !this.hot.rootElement.contains(activeElement);
+    if (activeElement === null || activeElement === this.hot.rootDocument.body) {
+      return false;
+    }
+
+    const { rootElement } = this.hot;
+
+    return !rootElement.contains(activeElement) &&
+      !getShadowHostChain(activeElement).some(host => rootElement.contains(host));
   }
 
   /**
