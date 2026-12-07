@@ -91,7 +91,7 @@ How versions are chosen:
 - `versions/20.0.0/`, a draft migration from 19.0. It holds the guide of 20.0 and one `notAutomated` entry for each of its
   sections that no rule covers. It is the place for the rules of changes
   that ship in the next release (20.0). A manifest with no rules is never the end of a run: a default run ignores it,
-  `--include-draft` stops at the newest migration with rules, and only an explicit `--to 20 --include-draft` selects
+  `--include-draft` stops at the newest migration with rules, and only an explicit `--to` with `--include-draft` selects
   it, when it changes and reports nothing.
 - The first rule of the 20.0 draft, `20.0.0/editor-shortcut-context`: it reports a custom editor that extends `BaseEditor`
   (20.0 activates the `editor` shortcut context before `open()`, so a handler of its own for Enter or
