@@ -763,8 +763,8 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   `optionElementTags()` reads the tag names of the elements drawn in each option, so an `allowHtml` option
   reads as its markup. `scrollListBy()` waits for the drawn options, wheels over the list and waits for
   them to change. The specs that place an editor on its cell
-  use `EditorPlacementPage` (a `ListEditorGridPage` that adds `editorOffsetFromCell()` and
-  `buildGridFittingRows()`, kept apart because they read computed styles and boxes, which the leg sweep
+  use `EditorPlacementPage` (a `ListEditorGridPage` that adds `editorOffsetFromCell()`,
+  `listWidthBesideCell()` and `buildGridFittingRows()`, kept apart because they read computed styles and boxes, which the leg sweep
   ties to the theme axis of every spec that imports the file). `UiHostPage.buildGrid(settings, { row, col })`
   waits for a cell other than the master table's (0, 0), which a frozen band and a hidden first row or
   column never draw there. `ListEditorGridPage.injectedHandlerRan()` settles on an image error of its

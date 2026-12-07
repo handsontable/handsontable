@@ -103,13 +103,14 @@ test.describe('dropdown editor: IME support', () => {
     await grid.selectCell(0, 0);
     await expect.poll(() => grid.isEditorFieldFocused()).toBe(true);
 
+    // Armed before the Enter that opens the editor, so a blur at the open counts too.
+    await grid.watchEditorFocusLoss();
     await page.keyboard.press('Enter');
 
     const list = grid.combobox();
 
     await list.expectOpen();
     await expect(list.input).toBeFocused();
-    await grid.watchEditorFocusLoss();
 
     await page.keyboard.press('ControlOrMeta+a');
 

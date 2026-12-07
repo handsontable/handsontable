@@ -186,8 +186,8 @@ export class ListEditorGridPage extends UiHostPage {
   }
 
   /**
-   * Starts counting the `focusout` events of the active editor's input. Start it once the editor is
-   * open, so the focus the open moves to the input is not counted.
+   * Starts counting the `focusout` events of the active editor's input. Start it once the input has the
+   * focus, so the focus a move onto the input is not counted, and a blur after that is.
    */
   async watchEditorFocusLoss(): Promise<void> {
     await this.page.evaluate(() => {

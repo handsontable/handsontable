@@ -190,11 +190,35 @@ test.describe('dropdown editor: placement on the cell', { tag: THEMES_TAG }, () 
   });
 });
 
+/**
+ * How much narrower than the edited cell the list's options are: the editor's input has the cell's width,
+ * and the list column is sized off it, less this much.
+ */
+const LIST_TRIM = 2;
+
+/**
+ * Waits until the list is as wide as the column it opens from: its options span the cell's width less
+ * `LIST_TRIM`, and the box adds room for the scrollbar it draws, if any. A list wider than its column
+ * fails here, which the fit of its options alone does not show. The read is polled whole: the list takes
+ * its size a moment after it opens.
+ *
+ * @param {EditorPlacementPage} grid The grid.
+ * @param {number} row The visual row of the edited cell.
+ * @param {number} col The visual column of the edited cell.
+ */
+async function expectListAsWideAsItsColumn(grid: EditorPlacementPage, row: number, col: number): Promise<void> {
+  await expect.poll(async() => {
+    const { list, cell, scrollbar } = await grid.listWidthBesideCell(row, col);
+
+    return list - scrollbar - cell;
+  }, { message: 'the list options should be as wide as the cell less the list trim' }).toBe(-LIST_TRIM);
+}
+
 test.describe('dropdown editor: the size of the list', { tag: THEMES_TAG }, () => {
-  let grid: ListEditorGridPage;
+  let grid: EditorPlacementPage;
 
   test.beforeEach(async({ theme, bundle, page }) => {
-    grid = new ListEditorGridPage(page, theme, bundle);
+    grid = new EditorPlacementPage(page, theme, bundle);
     await grid.goto();
   });
 
@@ -214,6 +238,7 @@ test.describe('dropdown editor: the size of the list', { tag: THEMES_TAG }, () =
       scrollsVertically: false,
       scrollsHorizontally: false,
     });
+    await expectListAsWideAsItsColumn(grid, 0, 0);
   });
 
   test('a longer list shows `visibleRows` options whole and scrolls vertically only', async() => {
@@ -232,6 +257,7 @@ test.describe('dropdown editor: the size of the list', { tag: THEMES_TAG }, () =
       scrollsVertically: true,
       scrollsHorizontally: false,
     });
+    await expectListAsWideAsItsColumn(grid, 0, 0);
   });
 
   test('a longer list keeps that size in a grid that scrolls as well', async() => {
@@ -251,5 +277,6 @@ test.describe('dropdown editor: the size of the list', { tag: THEMES_TAG }, () =
       scrollsVertically: true,
       scrollsHorizontally: false,
     });
+    await expectListAsWideAsItsColumn(grid, 0, 0);
   });
 });
