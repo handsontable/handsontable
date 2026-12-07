@@ -2,7 +2,7 @@ import {
   extendByMetaType,
   assert,
   normalizeEditorSetting,
-  forgetTypeResetKey,
+  forgetTypeSuppliedKey,
   TYPE_EDITOR_REQUESTED_KEY,
 } from '../utils';
 import LazyFactoryMap from '../lazyFactoryMap';
@@ -503,7 +503,7 @@ export default class CellMeta {
     }
 
     (cellMeta._automaticallyAssignedMetaProps as Set<string> | undefined)?.delete(key);
-    forgetTypeResetKey(cellMeta, key);
+    forgetTypeSuppliedKey(cellMeta, key);
     cellMeta[key] = value;
 
     // Every class name the new `className` carries is the user's own. Without this the replay after a

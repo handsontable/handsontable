@@ -208,6 +208,64 @@ describe('a cell type over a type set at a higher level', () => {
     expect(hot.getCellMeta(0, 0).copyable).toBe(true);
   });
 
+  it.each([
+    ['setCellMeta()', (instance, type) => instance.setCellMeta(0, 0, 'type', type)],
+    ['setCellMetaObject()', (instance, type) => instance.setCellMetaObject(0, 0, { type })],
+  ])('drops the date keys the previous cell type wrote when %s changes the cell type', (_, setType) => {
+    create({
+      data: [['12']],
+      columns: [{ type: 'date' }],
+    });
+
+    setType(hot, 'numeric');
+    hot.render();
+    setType(hot, 'text');
+    hot.render();
+
+    const meta = hot.getCellMeta(0, 0);
+
+    expect(meta.validator).toBeUndefined();
+    expect(meta.valueFormatter).toBeUndefined();
+    expect(hot.getCell(0, 0).textContent).toBe('12');
+  });
+
+  it('drops the date keys the previous cell type wrote when the `cells` function changes the type', () => {
+    let cellType = 'numeric';
+
+    create({
+      data: [['12']],
+      columns: [{ type: 'date' }],
+      cells() {
+        return { type: cellType };
+      },
+    });
+
+    cellType = 'text';
+    hot.render();
+
+    const meta = hot.getCellMeta(0, 0);
+
+    expect(meta.validator).toBeUndefined();
+    expect(meta.valueFormatter).toBeUndefined();
+  });
+
+  it('keeps a validator set on a cell when the cell type changes', () => {
+    const cellValidator = (value, callback) => callback(true);
+
+    create({
+      data: [['12']],
+      columns: [{ type: 'date' }],
+    });
+
+    hot.setCellMeta(0, 0, 'type', 'numeric');
+    hot.render();
+    hot.setCellMeta(0, 0, 'validator', cellValidator);
+    hot.setCellMeta(0, 0, 'type', 'text');
+    hot.render();
+
+    expect(hot.getCellMeta(0, 0).validator).toBe(cellValidator);
+  });
+
   it('gives a numeric cell in a date column the numeric keys only', () => {
     create({
       data: [['12']],

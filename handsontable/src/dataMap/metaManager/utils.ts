@@ -16,27 +16,44 @@ function canBeOverwritten(propertyName: string, metaObject: Record<string, unkno
   }
 
   return (metaObject._automaticallyAssignedMetaProps as Set<string> | undefined)?.has(propertyName) ||
-    TYPE_RESET_KEYS.get(metaObject)?.has(propertyName) === true ||
+    TYPE_SUPPLIED_KEYS.get(metaObject)?.has(propertyName) === true ||
     !hasOwnProperty(metaObject, propertyName);
 }
 
 /**
- * The keys `resetInheritedTypeKeys()` wrote onto a meta object, per object. They are kept here, not in
- * `_automaticallyAssignedMetaProps`: a cell meta has no set of its own and reaches its column's through
- * the prototype, so a key added there for one cell would mark a value the user set on another cell of
- * the same column as a type value, and the next expansion would reset it.
+ * The keys a column or cell `type` expansion wrote onto a meta object, per object: the keys its own type
+ * declares and the keys `resetInheritedTypeKeys()` reset. The next expansion may replace or reset them.
+ * They are kept here, not in `_automaticallyAssignedMetaProps`:
+ * a cell meta has no set of its own and reaches its column's through the prototype, so a key added there
+ * for one cell would mark a value the user set on another cell of the same column as a type value.
  */
-const TYPE_RESET_KEYS = new WeakMap<object, Set<string>>();
+const TYPE_SUPPLIED_KEYS = new WeakMap<object, Set<string>>();
 
 /**
- * Forgets that a type expansion reset the key on the meta object. Called when the user writes the key,
+ * Records that a type expansion wrote the key onto the meta object.
+ *
+ * @param {object} metaObject The meta object.
+ * @param {string} key The option name.
+ */
+function recordTypeSuppliedKey(metaObject: Record<string, unknown>, key: string) {
+  const keys = TYPE_SUPPLIED_KEYS.get(metaObject);
+
+  if (keys) {
+    keys.add(key);
+  } else {
+    TYPE_SUPPLIED_KEYS.set(metaObject, new Set([key]));
+  }
+}
+
+/**
+ * Forgets that a type expansion wrote the key onto the meta object. Called when the user writes the key,
  * so the next expansion keeps the user's value.
  *
  * @param {object} metaObject The meta object.
  * @param {string} key The option name.
  */
-export function forgetTypeResetKey(metaObject: Record<string, unknown>, key: string) {
-  TYPE_RESET_KEYS.get(metaObject)?.delete(key);
+export function forgetTypeSuppliedKey(metaObject: Record<string, unknown>, key: string) {
+  TYPE_SUPPLIED_KEYS.get(metaObject)?.delete(key);
 }
 
 /**
@@ -150,7 +167,7 @@ export function extendByMetaType(
   }
 
   objectEach(settings, (_value: unknown, key: string) => {
-    forgetTypeResetKey(metaObject, key);
+    forgetTypeSuppliedKey(metaObject, key);
   });
 
   if (hasOwnProperty(settings, 'editor')) {
@@ -181,6 +198,10 @@ export function extendByMetaType(
     if (canBeOverwritten(property, settingsToCompareWith)) {
       expandedType[property] = value;
       (metaObject._automaticallyAssignedMetaProps as Set<string> | undefined)?.add(property);
+
+      if (settingsToCompareWith === metaObject) {
+        recordTypeSuppliedKey(metaObject, property);
+      }
       assigned?.set(property, value);
 
       if (property === 'editor') {
@@ -309,8 +330,9 @@ function collectInheritedTypeKeys(
  * Resets the keys a type set at a higher level supplied and the expanded type does not declare. A
  * `type` describes the whole cell type, so `type: 'text'` on a cell of a `date` column must not keep
  * the date `valueFormatter`, `validator` or `sourceDataValidator`. Each such key gets the value it would
- * have without the inherited types: a value the user set at a higher level, or the schema default. A key
- * the user set on the same layer, and a key a higher level set next to its `type`, are kept.
+ * have without the inherited types: a value the user set at a higher level, or the schema default. Such
+ * a key is reset also when the meta object's previous own type wrote it. A key the user set on the same
+ * layer, and a key a higher level set next to its `type`, are kept.
  *
  * @param {object} metaObject The meta object the type is being expanded into.
  * @param {object} cellType The expanded cell type object.
@@ -321,14 +343,8 @@ function resetInheritedTypeKeys(
   cellType: Record<string, unknown>,
   expandedType: Record<string, unknown>,
 ) {
-  const ownAssignedKeys = hasOwnProperty(metaObject, '_automaticallyAssignedMetaProps')
-    ? metaObject._automaticallyAssignedMetaProps as Set<string>
-    : undefined;
-
   collectInheritedTypeKeys(metaObject, cellType).forEach((key) => {
-    const resetKeys = TYPE_RESET_KEYS.get(metaObject);
-    const canReset = !hasOwnProperty(metaObject, key) || resetKeys?.has(key) === true ||
-      ownAssignedKeys?.has(key) === true;
+    const canReset = !hasOwnProperty(metaObject, key) || TYPE_SUPPLIED_KEYS.get(metaObject)?.has(key) === true;
 
     if (!canReset) {
       return;
@@ -338,12 +354,7 @@ function resetInheritedTypeKeys(
 
     if (metaObject[key] !== value) {
       expandedType[key] = value;
-
-      if (resetKeys) {
-        resetKeys.add(key);
-      } else {
-        TYPE_RESET_KEYS.set(metaObject, new Set([key]));
-      }
+      recordTypeSuppliedKey(metaObject, key);
     }
   });
 }
