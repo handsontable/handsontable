@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the Safari copy workaround taking the focus from a control in another focus scope, such as the notification region, when the pointer left the page.",
+  "type": "fixed",
+  "issueOrPR": 14582,
+  "breaking": false,
+  "framework": "none"
+}
