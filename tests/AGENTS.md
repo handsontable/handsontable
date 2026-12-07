@@ -1154,7 +1154,11 @@ read an empty row text that way on the `-min` legs (`Expected '' to equal
 'cyan'`). `editor.query` holds the text the list was last queried with, so read
 it in the SAME evaluation as the rows and poll until it equals what was typed
 (`AutocompleteChoicesListPage.listState()`); that read is also the positive
-control for a negative assertion such as "the phrase is not highlighted". The
+control for a negative assertion such as "the phrase is not highlighted".
+`Ctrl`+`A` is a printable key to the editor and queues a query like a letter, so a
+spec that empties the input and then presses arrow keys selects its text with
+`ComboboxPage.input.selectText()` (`e2e/dropdown-key-value.spec.ts`): an earlier query
+can satisfy the poll while the one `Ctrl`+`A` queued still waits to reset the highlight. The
 list is virtualized and draws `visibleRows` rows, a sliver of the next one and one
 buffer row, so a 12-entry list draws all 12 only through that sliver. A spec never
 reads the editor's inner grid: it draws the list whole with `visibleRows` set to the
