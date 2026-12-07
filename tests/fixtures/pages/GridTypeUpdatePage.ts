@@ -1,5 +1,6 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { awaitBundle } from '../bundle';
+import { ComboboxPage } from './ComboboxPage';
 
 // Deliberately not `extends Window`: `windowTypes.ts` already declares `hot` globally with the
 // full instance type, and narrowing it here would be a TS2430 conflict. Every access is cast.
@@ -19,11 +20,16 @@ export class GridTypeUpdatePage {
   readonly page: Page;
   readonly theme: string;
   readonly bundle: string;
+  /**
+   * The list the dropdown editor opens.
+   */
+  readonly list: ComboboxPage;
 
   constructor(page: Page, theme = 'main', bundle = 'umd') {
     this.page = page;
     this.theme = theme;
     this.bundle = bundle;
+    this.list = new ComboboxPage(page);
   }
 
   /**
@@ -65,13 +71,6 @@ export class GridTypeUpdatePage {
    */
   dropdownArrow(row: number, col: number): Locator {
     return this.cell(row, col).locator('.htAutocompleteArrow');
-  }
-
-  /**
-   * Returns the list the dropdown editor opens.
-   */
-  dropdownList(): Locator {
-    return this.page.locator('.handsontableEditor.autocompleteEditor');
   }
 
   /**

@@ -23,6 +23,7 @@ interface Scenario {
     direction: { document: PlacementDirection; grid: PlacementDirection; container: PlacementDirection };
     anchor: PlacementRect;
     parentMenuInsets: MenuPlacementInput['parentInsets'];
+    trigger?: PlacementRect;
     popupSize: { width: number; height: number };
   };
   result: { written: { top: string; left: string } };
@@ -59,12 +60,20 @@ const SURFACES: Record<string, InputBuilder> = {
     cursor: { top: anchor.top - 1 + anchor.height, left: anchor.left },
     offsets: { above: -anchor.height, below: 0, left: anchor.width, right: 0 },
   }),
-  // `DropdownMenu`: the bottom-left corner of the button's icon.
-  'column-menu': ({ anchor }) => ({
-    mode: 'fit',
-    cursor: { top: anchor.top + anchor.height, left: anchor.left },
-    offsets: { above: 0, below: 3, left: anchor.width, right: 0 },
-  }),
+  // `DropdownMenu`: the bottom-left corner of the button's icon, lifted 4px clear of the button when it flips.
+  'column-menu': ({ anchor, trigger }) => {
+    if (!trigger) {
+      throw new Error('A column menu scenario records no `reads.trigger`');
+    }
+
+    const bottom = anchor.top + anchor.height;
+
+    return {
+      mode: 'fit',
+      cursor: { top: bottom, left: anchor.left },
+      offsets: { above: trigger.top - 4 - bottom, below: 3, left: anchor.width, right: 0 },
+    };
+  },
   // `Menu#openSubMenu`: the parent row's box, moved by the parent menu's insets.
   submenu: ({ anchor, parentMenuInsets }) => ({
     mode: 'fit',

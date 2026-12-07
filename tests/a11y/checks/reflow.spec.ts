@@ -1,6 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import { A11Y_PAGES, type A11yPage } from '../pages.mjs';
-import { fixtureUrl, PORTAL_MARK, openTarget, reachState, releaseParkedFetches, selectCell, type RootWrapper } from '../harness';
+import { fixtureUrl, EDITOR_LIST_SURFACE, PORTAL_MARK, openTarget, reachState, releaseParkedFetches, selectCell, type RootWrapper } from '../harness';
 import { attachEvidence, declareTarget, readEnvironment, type EvidenceFinding } from '../evidence';
 import { A11Y_THEMES } from '../../lib/a11y-baseline.mjs';
 import {
@@ -48,7 +48,7 @@ const ORIENTATION_PAGES = ['grid', 'pagination', 'sheets-bar'];
 // the part a user reads, the fourth entry: the dialog's card, each toast.
 const SURFACES: Array<[string, string, boolean, string?]> = [
   ['.htMenu', 'menu', true],
-  ['.handsontableEditor, .autocompleteEditor, .ht-multi-select-editor', 'editor list', true],
+  [EDITOR_LIST_SURFACE, 'editor list', true],
   ['.htComments', 'comment editor', true],
   ['.ht-dialog', 'dialog', true, '.ht-dialog__content-wrapper-inner, .ht-dialog__content'],
   ['.ht-notification', 'notification', true, '.ht-notification__toast'],

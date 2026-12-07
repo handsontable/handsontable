@@ -1,5 +1,6 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { awaitBundle } from '../bundle';
+import { ComboboxPage } from './ComboboxPage';
 
 interface HandsontableFixture {
   getSelected(): number[][] | undefined;
@@ -28,6 +29,10 @@ interface FixtureWindow {
  */
 export class DropdownObjectValuesPage {
   readonly page: Page;
+  /**
+   * The open editor's option list.
+   */
+  readonly list: ComboboxPage;
   readonly theme: string;
   readonly bundle: string;
   /** The column dropdown menu, which hosts the Filters UI. */
@@ -39,6 +44,7 @@ export class DropdownObjectValuesPage {
     this.page = page;
     this.theme = theme;
     this.bundle = bundle;
+    this.list = new ComboboxPage(page);
     this.menu = page.locator('.htDropdownMenu');
     this.valueList = this.menu.locator('.htUIMultipleSelect .ht-filters-value-list > li');
   }
@@ -85,13 +91,6 @@ export class DropdownObjectValuesPage {
   }
 
   /**
-   * The rendered options of the open list.
-   */
-  options(): Locator {
-    return this.page.locator('.handsontableEditor .ht_master tbody td');
-  }
-
-  /**
    * Opens the cell's editor with a real <kbd>Enter</kbd> and waits for the list to render.
    *
    * The keyboard, not a click: a centred click on a dropdown cell can land on its arrow and open
@@ -106,35 +105,14 @@ export class DropdownObjectValuesPage {
     await expect.poll(() => this.selected()).toEqual([[row, col, row, col]]);
 
     await this.page.keyboard.press('Enter');
-    await expect(this.options()).not.toHaveCount(0);
-  }
-
-  /**
-   * Clicks the option showing exactly `label` in the open list.
-   */
-  async pickOption(label: string): Promise<void> {
-    await this.page.locator('.handsontableEditor .ht_master tbody').getByText(label, { exact: true }).click();
-  }
-
-  /**
-   * The option showing exactly `label` in the open list.
-   */
-  option(label: string): Locator {
-    return this.page.locator('.handsontableEditor .ht_master tbody').getByText(label, { exact: true });
-  }
-
-  /**
-   * The option the list highlights, which is the one its selection sits on.
-   */
-  highlightedOption(): Locator {
-    return this.page.locator('.handsontableEditor .ht_master tbody td.current');
+    await expect.poll(() => this.list.optionLabels()).not.toEqual([]);
   }
 
   /**
    * Presses a mouse button (the left one by default) over an option and keeps it down.
    */
   async pressOption(label: string, button: 'left' | 'right' = 'left'): Promise<void> {
-    await this.option(label).hover();
+    await this.list.hoverOption(label);
     await this.page.mouse.down({ button });
   }
 
@@ -142,7 +120,7 @@ export class DropdownObjectValuesPage {
    * Moves the pointer over an option and releases a mouse button (the left one by default) there.
    */
   async releaseOnOption(label: string, button: 'left' | 'right' = 'left'): Promise<void> {
-    await this.option(label).hover();
+    await this.list.hoverOption(label);
     await this.page.mouse.up({ button });
   }
 

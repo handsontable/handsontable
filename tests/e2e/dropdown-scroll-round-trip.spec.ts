@@ -25,13 +25,13 @@ test.describe('layered editor — scroll round-trip (DEV-26)', { tag: THEMES_TAG
 
   test('dropdown list returns, populated and navigable, after a scroll round-trip', async () => {
     await grid.openEditor(2, 1);
-    await expect(grid.options().first()).toBeVisible();
+    await expect.poll(() => grid.list.optionLabels()).not.toEqual([]);
     // The list is virtualized, so the rendered option count is a theme-dependent baseline (some
     // options may be scrolled out of the short list). Capture it and require it to return in full.
-    const renderedOptions = await grid.options().count();
+    const renderedOptions = (await grid.list.optionLabels()).length;
 
     expect(renderedOptions).toBeGreaterThan(0);
-    expect(await grid.listDisplayed()).toBe(true);
+    await grid.list.expectOpen();
 
     // Scroll the edited cell out of the rendered range — the reproduction's precondition. The edit
     // stays alive (state EDITING); only the UI is hidden.
@@ -41,26 +41,26 @@ test.describe('layered editor — scroll round-trip (DEV-26)', { tag: THEMES_TAG
 
     // Back into view: before the fix the list stayed hidden here.
     await grid.scrollToTop();
-    expect(await grid.listDisplayed()).toBe(true);
-    await expect(grid.options()).toHaveCount(renderedOptions);
-    await expect(grid.optionByText('Alpha')).toBeVisible();
+    await grid.list.expectOpen();
+    await expect.poll(() => grid.list.optionLabels()).toHaveLength(renderedOptions);
+    expect(await grid.list.optionLabels()).toContain('Alpha');
 
     // The whole editor layer must be back, not just the list's `display`. `isOpened()` must read true
     // again (a false value there makes the next data change reset the live edit via `applyChanges()`),
     // and the holder must be opaque (a regression that leaves it at `opacity: 0` hides everything while
-    // `listDisplayed()` still passes).
+    // the list's open state still passes).
     expect(await grid.isEditorOpen()).toBe(true);
     expect(await grid.holderOpacity()).toBe('1');
 
     // The inner grid and the editor's ArrowDown shortcut group survived the round trip.
     await grid.pressArrowDown();
-    await expect.poll(() => grid.innerSelectedRow()).toBe(0);
+    await expect.poll(() => grid.list.highlightedOption()).toBe('Alpha');
   });
 
   test('autocomplete list returns and re-queries on keystroke after a scroll round-trip', async () => {
     await grid.openEditor(2, 2);
-    await expect(grid.options().first()).toBeVisible();
-    const renderedOptions = await grid.options().count();
+    await expect.poll(() => grid.list.optionLabels()).not.toEqual([]);
+    const renderedOptions = (await grid.list.optionLabels()).length;
 
     expect(renderedOptions).toBeGreaterThan(0);
 
@@ -69,25 +69,25 @@ test.describe('layered editor — scroll round-trip (DEV-26)', { tag: THEMES_TAG
     expect(await grid.editorState()).toBe('STATE_EDITING');
 
     await grid.scrollToTop();
-    expect(await grid.listDisplayed()).toBe(true);
-    await expect(grid.options()).toHaveCount(renderedOptions);
+    await grid.list.expectOpen();
+    await expect.poll(() => grid.list.optionLabels()).toHaveLength(renderedOptions);
 
     // Typing must still filter the list, proof the `beforeKeyDown` requery hook survived the round
     // trip (it did not before the fix, because `close()` unhooked it). `Al` matches Alpha / Alfa /
     // Alto only.
     await grid.focusEditor();
     await grid.type('Al');
-    await expect(grid.options()).toHaveCount(3);
-    await expect(grid.optionByText('Bravo')).toHaveCount(0);
+    await expect.poll(() => grid.list.optionLabels()).toHaveLength(3);
+    expect(await grid.list.optionLabels()).not.toContain('Bravo');
   });
 
   test('the field names the list only while the list is shown over a scroll round-trip', async () => {
     await grid.openEditor(2, 1);
-    await expect(grid.options().first()).toBeVisible();
+    await expect.poll(() => grid.list.optionLabels()).not.toEqual([]);
     expect(await grid.controlsReference()).toBe('list');
 
     await grid.pressArrowDown();
-    await expect.poll(() => grid.innerSelectedRow()).toBe(0);
+    await expect.poll(() => grid.list.highlightedOption()).toBe('Alpha');
 
     const highlighted = { role: 'option', selected: 'true', text: 'Alpha', isSelectedCell: true };
 
@@ -101,7 +101,7 @@ test.describe('layered editor — scroll round-trip (DEV-26)', { tag: THEMES_TAG
 
     // Back in view, the list still highlights the option, and the field names it again.
     await grid.scrollToTop();
-    expect(await grid.listDisplayed()).toBe(true);
+    await grid.list.expectOpen();
     expect(await grid.controlsReference()).toBe('list');
     await expect.poll(() => grid.activeDescendant()).toEqual(highlighted);
   });
