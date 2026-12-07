@@ -277,6 +277,8 @@ or that rely on a grid shortcut while they are open. This includes React editors
 alone, without the `EditorComponent` component. The built-in editors, `EditorComponent` editors in React, and
 component editors in Angular already activate the `editor` context. An editor that overrides `beginEditing()`
 without calling `super.beginEditing()` is not affected and keeps the context it had.
+An editor that closes itself by calling `close()` now keeps the `editor` context until the selection moves,
+because the editor still counts as open. End the edit with `finishEditing()` or `cancelChanges()` instead.
 
 **Do:** Remove your own <kbd>**Enter**</kbd> and <kbd>**Escape**</kbd> handling, which now runs beside the built-in
 one. To keep the grid's shortcuts while your editor is open, activate the `grid` context at the end of `open()`:
