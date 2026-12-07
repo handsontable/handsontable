@@ -3,8 +3,10 @@ import type { CellProperties } from '../../settings';
 import { TextEditor } from '../textEditor';
 import { EDITOR_STATE } from '../baseEditor';
 import {
-  setCaretPosition, getFixedContainingBlockRect, isHTMLElement, setAttribute, removeAttribute,
+  setCaretPosition, getFixedContainingBlockRect, setAttribute, removeAttribute,
 } from '../../helpers/dom/element';
+import { createPopupFollower } from '../../utils/ui/popup/follower';
+import type { PopupFollower } from '../../utils/ui/popup/follower';
 import { getWindowScrollInlineMetrics } from '../../utils/ui/popup/placement/geometry';
 import {
   capEditorListHeight,
@@ -176,9 +178,10 @@ export class HandsontableEditor extends TextEditor {
   #selectionBeforePress: PendingOptionPress['before'] = { selected: null, origin: null };
 
   /**
-   * Whether the document scroll listener that keeps the list on its cell is bound.
+   * The follower that keeps the list on its cell while the page or an ancestor of the grid scrolls,
+   * and on a resize. Created on the first open.
    */
-  #scrollFollowBound = false;
+  #follower: PopupFollower | null = null;
 
   /**
    * The height the list wants, measured once per `open()` before anything caps it.
@@ -1261,51 +1264,30 @@ export class HandsontableEditor extends TextEditor {
   }
 
   /**
-   * Keeps the `fixed` list attached to its cell while something outside the grid scrolls: the
-   * page, or an ancestor of the grid. The grid's own scroll already reaches `refreshDimensions()`
-   * through the `afterScroll*` hooks. Capture phase, because `scroll` does not bubble. Bound once
-   * for the editor's life; `#repositionDropdown()` is a no-op while the list is hidden, and the
-   * event manager releases the listener with the editor.
+   * Keeps the `fixed` list attached to its cell while something outside the grid scrolls (the
+   * page, or an ancestor of the grid) and on a resize, through the popup follower. The grid's own
+   * scroll already reaches `refreshDimensions()` through `TextEditor`'s `afterScroll*` hooks, so the
+   * follower skips it. Started on the first open, for the editor's life; `#repositionDropdown()` is a
+   * no-op while the list is hidden, and the event manager releases the listeners with the editor.
    */
   #bindScrollFollow(): void {
-    if (this.#scrollFollowBound) {
+    if (this.#follower) {
       return;
     }
 
-    this.eventManager.addEventListener(this.hot.rootDocument, 'scroll', (event: Event) => {
-      // The grid's OWN scroll already reaches `refreshDimensions()` through the `afterScroll*`
-      // hooks. A capture listener on the document is on the propagation path for it too, and it
-      // runs BEFORE the target-phase handler that re-places the holder, so acting on it would
-      // reposition from a stale holder rect and then immediately do it again.
-      // `isHTMLElement()`, not `instanceof Node`: the check has to hold for a node from another
-      // realm - a grid built inside an iframe from the parent's constructor - and a bare
-      // `instanceof` is bound to the realm this file was compiled in, so it answers `false`
-      // there and the skip silently stops working.
-      //
-      // The liveness check comes FIRST, the order `handsontable/AGENTS.md` requires of any
-      // callback that can outlive a task boundary: `Core#destroy()` nulls `rootElement` on its
-      // way past, so reading it before asking whether the grid is gone would throw rather than
-      // return.
-      if (this.hot.isDestroyed || !this.hot.rootElement) {
-        return;
-      }
-
-      if (isHTMLElement(event.target) && this.hot.rootElement.contains(event.target)) {
-        return;
-      }
-
-      this.#repositionDropdown();
-    }, { capture: true, passive: true });
-    this.#scrollFollowBound = true;
-
-    // A layout change that moves the cell without scrolling anything strands a `fixed` list,
-    // which an `absolute` one never did because it rode along with the holder. A window resize
-    // and a device rotation are the cases worth a listener. A page reflow that moves the grid
-    // without either - a lazy image landing above it, a sibling expanding - is a known gap: it
-    // needs the list to observe its own anchor, which is the portal work in DEV-1656.
-    this.eventManager.addEventListener(this.hot.rootWindow, 'resize', () => this.#repositionDropdown(), {
-      passive: true,
+    // A window resize or a device rotation moves the cell without scrolling anything, which strands a
+    // `fixed` list; an `absolute` one rode along with the holder. A page reflow that moves the grid
+    // without either (a lazy image landing above it, a sibling expanding) is a known gap: it needs the
+    // list to observe its own anchor.
+    this.#follower = createPopupFollower({
+      hot: this.hot,
+      eventManager: this.eventManager,
+      onScroll: () => this.#repositionDropdown(),
+      onResize: () => this.#repositionDropdown(),
+      scrollInsideGrid: 'skip',
+      frames: 'own',
     });
+    this.#follower.start();
   }
 
   /**
