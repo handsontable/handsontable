@@ -117,6 +117,7 @@ describe('DialogUI', () => {
   describe('hiding with the animation', () => {
     const SHOW_CLASS_NAME = `${DIALOG_CLASS_NAME}--show`;
     const OPACITY_FADE = { transitionProperty: 'opacity' };
+    const TRANSFORM_TRANSITION = { transitionProperty: 'transform' };
     const KEYFRAME_ANIMATION = { animationName: 'pulse' };
 
     /**
@@ -221,6 +222,22 @@ describe('DialogUI', () => {
       expect(container.style.display).toBe('block');
 
       setAnimations([KEYFRAME_ANIMATION]);
+      container.dispatchEvent(new Event('transitionend'));
+
+      expect(container.style.display).toBe('none');
+
+      overlayContainer.remove();
+    });
+
+    it('should wait for the end of a custom transition on a property other than opacity', () => {
+      const { ui, container, overlayContainer, setAnimations } = buildAnimatedUI([TRANSFORM_TRANSITION]);
+
+      ui.showDialog(true);
+      ui.hideDialog(true);
+
+      expect(container.style.display).toBe('block');
+
+      setAnimations([]);
       container.dispatchEvent(new Event('transitionend'));
 
       expect(container.style.display).toBe('none');
