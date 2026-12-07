@@ -757,14 +757,15 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
 - `ComboboxPage.listFit()` reads how the list's visible box fits its options (how many show whole, the
   room left below the last of them, and whether it overflows either way), which stands for the nested
   grid's declared size: a box too tall for its options shows as `slack`, not as a whole-option count.
-  `listScrollbarWidth()` reads the width of the scrollbar the box draws, which is 0 in a default
-  headless launch, so a spec of the list's scrollbar drops `--hide-scrollbars` and asserts it is above 0
+  `listContentWidth()` reads the width of the box's content area (a spec compares it with the cell, less
+  the scrollbar), and `listScrollbarWidth()` the width of the scrollbar the box draws, which is 0 in a
+  default headless launch, so a spec of the list's scrollbar drops `--hide-scrollbars` and asserts it is above 0
   first (`e2e/dropdown-editor-scrollbar-width.spec.ts`).
   `optionElementTags()` reads the tag names of the elements drawn in each option, so an `allowHtml` option
   reads as its markup. `scrollListBy()` waits for the drawn options, wheels over the list and waits for
   them to change. The specs that place an editor on its cell
   use `EditorPlacementPage` (a `ListEditorGridPage` that adds `editorOffsetFromCell()`,
-  `listWidthBesideCell()` and `buildGridFittingRows()`, kept apart because they read computed styles and boxes, which the leg sweep
+  `cellWidth()` and `buildGridFittingRows()`, kept apart because they read computed styles and boxes, which the leg sweep
   ties to the theme axis of every spec that imports the file). `UiHostPage.buildGrid(settings, { row, col })`
   waits for a cell other than the master table's (0, 0), which a frozen band and a hidden first row or
   column never draw there. `ListEditorGridPage.injectedHandlerRan()` settles on an image error of its

@@ -207,10 +207,16 @@ const LIST_TRIM = 2;
  * @param {number} col The visual column of the edited cell.
  */
 async function expectListAsWideAsItsColumn(grid: EditorPlacementPage, row: number, col: number): Promise<void> {
-  await expect.poll(async() => {
-    const { list, cell, scrollbar } = await grid.listWidthBesideCell(row, col);
+  const list = grid.combobox();
 
-    return list - scrollbar - cell;
+  await expect.poll(async() => {
+    const [content, scrollbar, cell] = [
+      await list.listContentWidth(),
+      await list.listScrollbarWidth(),
+      await grid.cellWidth(row, col),
+    ];
+
+    return content - scrollbar - cell;
   }, { message: 'the list options should be as wide as the cell less the list trim' }).toBe(-LIST_TRIM);
 }
 

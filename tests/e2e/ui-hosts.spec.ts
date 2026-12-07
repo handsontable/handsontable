@@ -310,6 +310,7 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
       scrollsHorizontally: false,
     });
 
+    expect(await list.listContentWidth()).toBeGreaterThan(0);
     // The value depends on the launch (a headless one draws no scrollbar), so only the read is checked.
     expect(await list.listScrollbarWidth()).toBeGreaterThanOrEqual(0);
 

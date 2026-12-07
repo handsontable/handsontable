@@ -262,6 +262,16 @@ export class ComboboxPage {
   }
 
   /**
+   * The width of the content area of the list's box, in pixels: the room its options and its scrollbar
+   * share, without the box's border.
+   *
+   * @returns {Promise<number>} The width.
+   */
+  async listContentWidth(): Promise<number> {
+    return this.#list.evaluate(list => list.clientWidth);
+  }
+
+  /**
    * The width of the scrollbar the list's box draws, in pixels: the box's outer width minus the width of
    * its content area. It is 0 when the browser draws no scrollbar (a headless launch hides them) or the
    * scrollbar overlays the content.

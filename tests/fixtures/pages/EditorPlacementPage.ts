@@ -97,27 +97,17 @@ export class EditorPlacementPage extends ListEditorGridPage {
   }
 
   /**
-   * How wide the open editor's list is beside the edited cell, read in one evaluation from the topmost
-   * drawn copy of the cell. `list` is the width of the list box's content area, which a theme's border
-   * on the box does not change, `cell` is the cell's width, and `scrollbar` is the width of the scrollbar
-   * the box draws for its options (0 when it draws none, or when the browser hides scrollbars). The list
-   * makes room for that scrollbar, so `list - scrollbar` is the width of its options.
+   * The width of the edited cell, read from its topmost drawn copy, in pixels.
    *
-   * @param {number} row The visual row of the edited cell.
-   * @param {number} col The visual column of the edited cell.
-   * @returns {Promise<{ list: number, cell: number, scrollbar: number }>} The widths in pixels.
+   * @param {number} row The visual row of the cell.
+   * @param {number} col The visual column of the cell.
+   * @returns {Promise<number>} The width.
    */
-  async listWidthBesideCell(row: number, col: number): Promise<{ list: number, cell: number, scrollbar: number }> {
+  async cellWidth(row: number, col: number): Promise<number> {
     return this.page.evaluate(([r, c]) => {
       const { hot } = window as unknown as EditorPlacementWindow;
-      const box = hot.getActiveEditor()!.TEXTAREA_PARENT.querySelector('.handsontableEditor') as HTMLElement;
-      const holder = box.querySelector('.ht_master .wtHolder') as HTMLElement;
 
-      return {
-        list: box.clientWidth,
-        cell: hot.getCell(r, c, true)!.getBoundingClientRect().width,
-        scrollbar: holder.offsetWidth - holder.clientWidth,
-      };
+      return hot.getCell(r, c, true)!.getBoundingClientRect().width;
     }, [row, col]);
   }
 }
