@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Added the `importWorkbook()` method to the ImportFile plugin, which imports every sheet of a workbook into its own sheets bar tab and reads the file once.",
+  "type": "added",
+  "issueOrPR": 14588,
+  "breaking": false,
+  "framework": "none"
+}
