@@ -1,8 +1,29 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-07T09:22:23.305Z",
+  "updatedAt": "2026-12-07T09:27:19.781Z",
   "retentionDays": 90,
   "entries": [
+    {
+      "tier": "playwright",
+      "leg": "e2e-main",
+      "file": "e2e/date-editor-incomplete-input.spec.ts",
+      "line": 505,
+      "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
+      "status": "flaky",
+      "attempts": 2,
+      "error": "Error: expect(received).toEqual(expected) // deep equality",
+      "isolation": null,
+      "quarantine": null,
+      "source": "ci",
+      "runId": "47783879328",
+      "runAttempt": 1,
+      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47783879328",
+      "workflow": "Tests",
+      "branch": "feature/DEV-4274_SD-C10-Comment-editor-and-multi-select-list-placement-fixes",
+      "headSha": "cf78fe047c26826d17ae9fa9cda3167bc0d6cc64",
+      "event": "pull_request",
+      "seenAt": "2026-12-07T09:26:24Z"
+    },
     {
       "tier": "playwright",
       "leg": "e2e-webkit",

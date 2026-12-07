@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T09:22:23.305Z",
+  "generatedAt": "2026-12-07T09:27:19.781Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -9,9 +9,9 @@
   "retentionDays": 90,
   "totals": {
     "tests": 495,
-    "needsTicket": 5,
+    "needsTicket": 6,
     "quarantined": 1,
-    "entries": 2448
+    "entries": 2449
   },
   "rows": [
     {
@@ -143,6 +143,39 @@
         "leg": "e2e-classic",
         "status": "flaky",
         "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
+      "key": "playwright|e2e/date-editor-incomplete-input.spec.ts|the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
+      "tier": "playwright",
+      "file": "e2e/date-editor-incomplete-input.spec.ts",
+      "line": 505,
+      "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
+      "count7": 2,
+      "count30": 2,
+      "countAll": 2,
+      "runs30": 2,
+      "flakyRuns30": 2,
+      "branches30": 2,
+      "nightlyRuns30": 0,
+      "openBranches30": 2,
+      "legs": [
+        "e2e-main"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-07T09:26:24Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47783879328",
+        "branch": "feature/DEV-4274_SD-C10-Comment-editor-and-multi-select-list-placement-fixes",
+        "leg": "e2e-main",
+        "status": "flaky",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
       },
       "needsTicket": true
@@ -1284,39 +1317,6 @@
         "leg": "UMD (theme: main)",
         "status": "failed",
         "error": "Expected undefined to be Function.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/date-editor-incomplete-input.spec.ts|the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "tier": "playwright",
-      "file": "e2e/date-editor-incomplete-input.spec.ts",
-      "line": 505,
-      "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 1,
-      "count30": 1,
-      "countAll": 1,
-      "runs30": 1,
-      "flakyRuns30": 1,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-main"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-04T16:18:36Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47364297585",
-        "branch": "feature/DEV-4315_Text-cell-keeps-column-formatter",
-        "leg": "e2e-main",
-        "status": "flaky",
-        "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
       },
       "needsTicket": false
