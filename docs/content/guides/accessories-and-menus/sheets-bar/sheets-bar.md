@@ -239,7 +239,10 @@ Right-click a tab, or click the chevron on the active tab, to open its menu: **R
 
 To let users switch sheets without changing the workbook, set `tabMenu` to `false`. The tabs then show no chevron and open no menu, and double-click and drag do nothing. To also hide the **+** and list buttons, set `controls` to `false`.
 
+The [`readOnly`](@/api/options.md#readonly) option applies to cells only and doesn't lock the tabs. For a read-only viewer, set both:
+
 ```js
+readOnly: true,
 sheetsBar: {
   sheets: [
     { name: 'Q1', data: q1Data },
