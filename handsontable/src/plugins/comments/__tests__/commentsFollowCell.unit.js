@@ -200,6 +200,73 @@ describe('Comments: the shown editor follows its cell', () => {
 
     expect(placements).not.toHaveBeenCalled();
   });
+
+  it('stops listening when it hides', () => {
+    const placements = showAndCountPlacements();
+
+    plugin.hide();
+    // Shown again behind the plugin's back: only a listener left behind would place it.
+    document.querySelector('.htComments').style.display = 'block';
+    scroll(scroller);
+    window.dispatchEvent(new Event('resize'));
+
+    expect(placements).not.toHaveBeenCalled();
+  });
+
+  it('keeps the editor shown, placed again, when the grid refreshed its size with the cell outside the window', () => {
+    const placements = showAndCountPlacements();
+
+    cellRect = { ...cellRect, top: -100 };
+    hot.runHooks('afterRefreshDimensions', {}, {}, false);
+
+    expect(placements).toHaveBeenCalled();
+    expect(isEditorVisible()).toBe(true);
+  });
+
+  it('hides a focused editor whose anchor row is no longer rendered, where it was', () => {
+    showAndCountPlacements();
+
+    const editorElement = document.querySelector('.htComments');
+    const { left, top } = editorElement.style;
+
+    document.querySelector('.htCommentTextArea').focus();
+    jest.spyOn(hot.view._wt, 'getCell').mockReturnValue(-2);
+    window.dispatchEvent(new Event('resize'));
+
+    expect(isEditorVisible()).toBe(false);
+    expect([editorElement.style.left, editorElement.style.top]).toEqual([left, top]);
+  });
+
+  it('does not show the editor for a row the grid has not rendered', () => {
+    jest.spyOn(hot.view._wt, 'getCell').mockReturnValue(-2);
+
+    expect(plugin.showAtCell(0, 1)).toBe(false);
+    expect(isEditorVisible()).toBe(false);
+
+    const placements = jest.spyOn(plugin, 'getCommentMeta');
+
+    scroll(scroller);
+
+    expect(placements).not.toHaveBeenCalled();
+  });
+
+  it('hides an unfocused editor on the grid\'s own scroll', () => {
+    showAndCountPlacements();
+
+    hot.runHooks('afterScroll');
+
+    expect(isEditorVisible()).toBe(false);
+  });
+
+  it('keeps a focused editor shown, placed again, on the grid\'s own scroll', () => {
+    const placements = showAndCountPlacements();
+
+    document.querySelector('.htCommentTextArea').focus();
+    hot.runHooks('afterScroll');
+
+    expect(placements).toHaveBeenCalled();
+    expect(isEditorVisible()).toBe(true);
+  });
 });
 
 describe('Comments: the editor of a grid in a shadow root follows its cell', () => {

@@ -182,17 +182,23 @@ export class MultiSelectEditor extends BaseEditor {
     value: unknown,
     cellProperties: CellProperties
   ): void {
-    // Prepared while the list is hidden for a scroll: the grid treats the hidden editor as closed (a data
-    // write, or a printable key, prepares it again), so the hidden edit ends here, with the teardown a close
-    // does. Without it the shortcuts and the search listener stayed registered for a VIRGIN editor, the next
-    // open registered them again, and the picks of the ended edit were carried into the next cell.
-    if (this.#scrollHide) {
+    // Prepared again while the editor settles a validator's answer (`FINISHED`: a rejected value reselects
+    // its cell, or the cell moved while the validator ran): the edit goes on, so a list hidden for a scroll
+    // stays hidden and comes back with its cell.
+    const isAnswerReopen = this.state === EDITOR_STATE.FINISHED;
+
+    // Prepared while the list is hidden for a scroll for any other reason: the grid treats the hidden editor
+    // as closed (a data write, or a printable key, prepares it again), so the hidden edit ends here, with the
+    // teardown a close does and the grid's shortcuts back. Without it the shortcuts and the search listener
+    // stayed registered for a VIRGIN editor, the next open registered them again, the picks of the ended edit
+    // were carried into the next cell, and Enter on the next cell ran the editor's shortcut.
+    if (this.#scrollHide && !isAnswerReopen) {
       this.close();
+      this.hot.getShortcutManager().setActiveContextName('grid');
     }
 
-    // Prepared again while open (a rejected value reselects its cell, or the cell moved while the validator
-    // ran): the picks the user made stay, like the text the other editors hold.
-    const heldValues = this.isOpened() ? this.#selectedItems.getItemsArray() : null;
+    // Prepared again during the edit: the picks the user made stay, like the text the other editors hold.
+    const heldValues = this.isOpened() || this.#scrollHide ? this.#selectedItems.getItemsArray() : null;
 
     super.prepare(row, col, prop, td, value, cellProperties);
 
@@ -750,7 +756,9 @@ export class MultiSelectEditor extends BaseEditor {
     // A list hidden for a scroll comes back once its cell is rendered again, shown before the clamp: a
     // hidden list measures nothing.
     const hidden = this.#scrollHide;
-    const returns = hidden !== null && this.state === EDITOR_STATE.EDITING && !!this.getEditedCell();
+    // Also while a confirm waits for its validator: the list was shown then, and a rejection reopens the edit.
+    const returns = hidden !== null &&
+      (this.state === EDITOR_STATE.EDITING || this.state === EDITOR_STATE.WAITING) && !!this.getEditedCell();
 
     if (returns) {
       this._opened = true;
@@ -782,8 +790,8 @@ export class MultiSelectEditor extends BaseEditor {
 
   /**
    * Hides the list because the edited cell left the rendered range, and keeps the edit: the shortcuts, the
-   * search input's listener and the picks stay, so the list returns as it was. `_opened` goes to `false` while
-   * the list is hidden, as the other list editors do (`TextEditor#hideForScroll()`), and comes back with it.
+   * search input's listener, the picks and a rejection mark stay, so the list returns as it was. `_opened` goes
+   * to `false` while the list is hidden, as in `HandsontableEditor#hideForScroll()`, and comes back with it.
    */
   #hideForScroll(): void {
     const activeElement = getDeepActiveElement(this.hot.rootDocument);
@@ -793,8 +801,6 @@ export class MultiSelectEditor extends BaseEditor {
       listScrollTop: this.dropdownContainerElement!.scrollTop,
     };
     this._opened = false;
-    // The hidden list keeps no rejection mark: the next rejected save marks it again, as the text editors do.
-    this._clearRejection();
     this.#hideEditableElement();
   }
 
@@ -1008,7 +1014,8 @@ export class MultiSelectEditor extends BaseEditor {
 
     if (
       this.hot.isDestroyed ||
-      !this.isOpened() ||
+      // A list hidden for a scroll still edits: the answer marks it, and the mark is there when it returns.
+      (!this.isOpened() && !this.#scrollHide) ||
       latest === null ||
       latest.pending === 0 ||
       value !== latest.value ||

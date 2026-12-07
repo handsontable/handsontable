@@ -422,8 +422,8 @@ export class Comments extends BasePlugin {
       (TD: HTMLTableCellElement, row: number, col: number, prop: string | number,
        value: unknown, cellProperties: Record<string, unknown>) =>
         this.#onAfterRenderer(TD, cellProperties));
-    // The editor hides on the grid's own scroll. A page scroll carries it along, because it is placed
-    // in page coordinates. A scroll of an element that contains the grid, and a resize, move its cell
+    // The editor hides on the grid's own scroll, unless the user is typing in it. A page scroll carries it
+    // along, because it is placed in page coordinates. A scroll of an element that contains the grid, and a resize, move its cell
     // and not the editor, so it follows those while it is shown (`show()` starts them, `hide()` stops).
     this.#follower = createPopupFollower({
       hot: this.hot,
@@ -436,7 +436,7 @@ export class Comments extends BasePlugin {
       onResize: this.#onWindowResize,
     });
     // The grid refreshes its size a frame after a window resize, which moves a cell of a stretched grid again.
-    this.addHook('afterRefreshDimensions', this.#onWindowResize);
+    this.addHook('afterRefreshDimensions', this.#onAfterRefreshDimensions);
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('beforeUndo', this.#onBeforeUndoRedo);
     this.addHook('beforeRedo', this.#onBeforeUndoRedo);
@@ -819,7 +819,8 @@ export class Comments extends BasePlugin {
    * The editor opens even if the cell has no comment. In that case, it is empty, so you can add a comment.
    * To check first, use {@link Comments#getCommentAtCell}.
    *
-   * @returns {boolean} Returns `true` if comment editor was shown. Returns `false` if the cell is outside the grid.
+   * @returns {boolean} Returns `true` if comment editor was shown. Returns `false` if the cell is outside the grid,
+   * or its row is not rendered (scrolled out of the rendered rows).
    */
   show(): boolean {
     if (!this.range.from) {
@@ -848,7 +849,14 @@ export class Comments extends BasePlugin {
     }
 
     this.#editor?.show();
-    this.refreshEditor(true);
+
+    // A row the grid has not rendered has no cell to place the editor at.
+    if (!this.#placeEditor()) {
+      this.hide();
+
+      return false;
+    }
+
     this.#follower?.start();
 
     return true;
@@ -862,7 +870,8 @@ export class Comments extends BasePlugin {
    *
    * @param {number} row Visual row index.
    * @param {number} column Visual column index.
-   * @returns {boolean} Returns `true` if comment editor was shown. Returns `false` if the cell is outside the grid.
+   * @returns {boolean} Returns `true` if comment editor was shown. Returns `false` if the cell is outside the grid,
+   * or its row is not rendered (scrolled out of the rendered rows).
    */
   showAtCell(row: number, column: number): boolean {
     this.setRange({
@@ -917,10 +926,6 @@ export class Comments extends BasePlugin {
     // Same for a hidden column: its anchor cell belongs to a column next to it.
     const targetingOtherColumn = renderableColumn === null;
 
-    // Reset the editor position to (0, 0) so the opening direction calculation wouldn't be influenced by its
-    // previous position
-    this.#editor.setPosition(0, 0);
-
     if (renderableRow === null) {
       const nearestRow = rowIndexMapper.getNearestNotHiddenIndex(visualRow, -1);
 
@@ -954,6 +959,10 @@ export class Comments extends BasePlugin {
     if (!isHTMLElement(TD)) {
       return null;
     }
+
+    // Reset the editor position to (0, 0) so the opening direction calculation wouldn't be influenced by its
+    // previous position. Only once the cell is known: a placement that finds no cell leaves the editor where it was.
+    this.#editor.setPosition(0, 0);
     const cellMeta = this.hot.getCellMeta<{
       colspan?: number;
       rowspan?: number;
@@ -1451,12 +1460,23 @@ export class Comments extends BasePlugin {
   };
 
   /**
-   * Observes the changes in the scroll position if triggered it hides the comment editor.
+   * Hides the comment editor when the grid scrolls its cells. A focused editor follows its cell instead, so
+   * the scroll does not end what the user types.
    */
   #onAfterScroll = () => {
-    if (!this.#preventEditorHiding) {
-      this.hide();
+    if (this.#preventEditorHiding) {
+      return;
     }
+
+    // The user is typing: the editor follows its cell instead (a grid without a height scrolls with the
+    // element around it, whose scroll reaches the grid as its own).
+    if (this.#editor?.isFocused()) {
+      this.#followCell();
+
+      return;
+    }
+
+    this.hide();
   };
 
   /**
@@ -1482,19 +1502,31 @@ export class Comments extends BasePlugin {
   };
 
   /**
-   * Places the editor again when the window is resized (a zoom is one too), and after the grid refreshed its
-   * size, which a resize triggers a frame later and which moves a cell of a stretched or a `%`-wide grid.
+   * Places the editor again when the window is resized (a zoom is one too), and hides it when the resize left
+   * its cell outside the window.
    */
   #onWindowResize = () => {
     this.#followCell();
   };
 
   /**
+   * Places the editor again after the grid refreshed its size (`refreshDimensions()`, which a window resize
+   * triggers a frame later), which moves a cell of a stretched or a `%`-wide grid. Nothing moved the page, so
+   * the editor is not hidden for a cell outside the window: a page scroll leaves it there, and a refresh alone
+   * must not hide it. It hides only when its cell is no longer rendered.
+   */
+  #onAfterRefreshDimensions = () => {
+    if (this.#editor?.isVisible() && this.range.from && !this.#placeEditor()) {
+      this.hide();
+    }
+  };
+
+  /**
    * Places the shown editor at its cell again. When its cell has left the window, or the scrolled ancestor
    * no longer shows any of it, it hides, as it does on the grid's own scroll: the viewport clamp would
    * otherwise hold it at the window's edge, or over the ancestor's other content, away from the cell. A
-   * focused editor is placed and never hidden, so a resize while the user types (a zoom, a virtual keyboard)
-   * does not end the edit. The placement keeps a saved size: the shrink to the window runs before
+   * focused editor is placed and not hidden, so a resize while the user types (a zoom, a virtual keyboard)
+   * does not end the edit; only a cell that is no longer rendered hides it, focused or not. The placement keeps a saved size: the shrink to the window runs before
    * `observeSize()`, as on open.
    *
    * @param {HTMLElement} [scroller] The ancestor whose scroll moved the cell.
@@ -1506,11 +1538,18 @@ export class Comments extends BasePlugin {
 
     const cell = this.#placeEditor();
 
+    // No cell to stay next to (its row is no longer rendered): the editor hides, focused or not.
+    if (!cell) {
+      this.hide();
+
+      return;
+    }
+
     if (this.#preventEditorHiding || this.#editor.isFocused()) {
       return;
     }
 
-    if (!cell || isBoxOutside(cell, getWindowBox(this.hot.rootWindow)) ||
+    if (isBoxOutside(cell, getWindowBox(this.hot.rootWindow)) ||
         (scroller && isBoxOutside(cell, scroller.getBoundingClientRect()))) {
       this.hide();
     }

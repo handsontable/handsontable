@@ -4,6 +4,8 @@ import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 describe('MultiSelectEditor: a list hidden for a scroll', () => {
   let container;
   let hot;
+  let focusedBeforeHide;
+  const scrolledListTop = 7;
 
   beforeEach(() => {
     container = document.createElement('div');
@@ -42,6 +44,9 @@ describe('MultiSelectEditor: a list hidden for a scroll', () => {
 
     checkbox.checked = true;
     checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+    checkbox.focus();
+    focusedBeforeHide = checkbox;
+    editor.dropdownContainerElement.scrollTop = scrolledListTop;
 
     const rect = jest.spyOn(editor, 'getEditedCellRect').mockReturnValue(null);
 
@@ -85,6 +90,31 @@ describe('MultiSelectEditor: a list hidden for a scroll', () => {
     expect(editor.dropdownContainerElement.parentElement.style.display).toBe('none');
   });
 
+  it('comes back open, with its scroll position and focus, when the grid scrolls its cell back', () => {
+    const editor = openPickAndHide(0);
+    const list = editor.dropdownContainerElement;
+
+    // The list had the focus and a scroll offset as it hid; the hide drops the focus to the body.
+    document.activeElement?.blur();
+    list.scrollTop = 0;
+
+    hot.runHooks('afterScroll');
+
+    expect(editor.isOpened()).toBe(true);
+    expect(editor.state).toBe('STATE_EDITING');
+    expect(list.parentElement.style.display).not.toBe('none');
+    expect(list.scrollTop).toBe(scrolledListTop);
+    expect(document.activeElement).toBe(focusedBeforeHide);
+  });
+
+  it('gives the shortcuts back to the grid when the grid prepares the editor again', () => {
+    openPickAndHide(0);
+
+    hot.setDataAtCell(1, 1, 'fed');
+
+    expect(hot.getShortcutManager().getActiveContextName()).toBe('grid');
+  });
+
   it('carries no picks of the ended edit into the next cell', () => {
     openPickAndHide(0);
     hot.setDataAtCell(1, 1, 'fed');
@@ -92,5 +122,159 @@ describe('MultiSelectEditor: a list hidden for a scroll', () => {
     hot.selectCell(1, 0);
 
     expect(hot.getActiveEditor().getValue()).toEqual([]);
+  });
+});
+
+describe('MultiSelectEditor: a validator answer while the list is hidden for a scroll', () => {
+  let container;
+  let hot;
+  let answers;
+
+  beforeEach(() => {
+    answers = [];
+    container = document.createElement('div');
+    document.body.append(container);
+    hot = new Handsontable(container, {
+      data: [[[], 'b'], [[], 'd']],
+      columns: [
+        {
+          type: 'multiselect',
+          source: ['Red', 'Green', 'Blue'],
+          allowInvalid: false,
+          // Holds every answer until the test gives it.
+          validator(value, callback) {
+            answers.push(callback);
+          },
+        },
+        {},
+      ],
+      licenseKey: TEST_LICENSE_KEY,
+    });
+  });
+
+  afterEach(() => {
+    hot?.destroy();
+    hot = null;
+    container.remove();
+  });
+
+  /**
+   * Opens the editor of the first cell and picks its first option, which saves and waits for the validator.
+   *
+   * @returns {object} The editor.
+   */
+  function openAndPick() {
+    hot.selectCell(0, 0);
+
+    const editor = hot.getActiveEditor();
+
+    editor.beginEditing();
+
+    const checkbox = editor.dropdownContainerElement.querySelector('input[type="checkbox"]');
+
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+
+    return editor;
+  }
+
+  /**
+   * Hides the list the way a scroll that takes the cell out of the rendered range does.
+   *
+   * @param {object} editor The editor.
+   */
+  function hideForScroll(editor) {
+    const rect = jest.spyOn(editor, 'getEditedCellRect').mockReturnValue(null);
+
+    editor.refreshDimensions();
+    rect.mockRestore();
+  }
+
+  /**
+   * Waits for the grid to start the validation it queues on a timeout.
+   *
+   * @returns {Promise<void>}
+   */
+  function validationQueued() {
+    return new Promise(resolve => setTimeout(resolve, 10));
+  }
+
+  /**
+   * Gives every held answer.
+   *
+   * @param {boolean} isValid The answer.
+   */
+  function answerAll(isValid) {
+    answers.splice(0).forEach(callback => callback(isValid));
+  }
+
+  it('marks the rejection of a pick it saved before the hide, and keeps the mark when the list returns', async() => {
+    const editor = openAndPick();
+
+    await validationQueued();
+    hideForScroll(editor);
+
+    expect(answers.length).toBe(1);
+
+    answerAll(false);
+
+    expect(editor.getInvalidStateElement().getAttribute('aria-invalid')).toBe('true');
+
+    hot.runHooks('afterScroll');
+
+    expect(editor.isOpened()).toBe(true);
+    expect(editor.getInvalidStateElement().getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('keeps a rejection marked before the hide', async() => {
+    const editor = openAndPick();
+
+    await validationQueued();
+    answerAll(false);
+    hideForScroll(editor);
+    hot.runHooks('afterScroll');
+
+    expect(editor.isOpened()).toBe(true);
+    expect(editor.getInvalidStateElement().getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('comes back while a confirm waits for its validator', async() => {
+    const editor = openAndPick();
+
+    await validationQueued();
+    answerAll(true);
+    editor.finishEditing(false);
+    await validationQueued();
+    hideForScroll(editor);
+
+    hot.runHooks('afterScroll');
+
+    expect(editor.state).toBe('STATE_WAITING');
+    expect(editor.isOpened()).toBe(true);
+    expect(editor.dropdownContainerElement.parentElement.style.display).not.toBe('none');
+  });
+
+  it('keeps the edit and its picks when a confirm it waited on is rejected while the list is hidden', async() => {
+    const editor = openAndPick();
+
+    await validationQueued();
+    // The pick's own save is rejected too, so the cell keeps its stored value, and only the editor holds the pick.
+    answerAll(false);
+    editor.finishEditing(false);
+    await validationQueued();
+
+    expect(editor.state).toBe('STATE_WAITING');
+
+    hideForScroll(editor);
+    answerAll(false);
+
+    expect(editor.state).toBe('STATE_EDITING');
+    expect(editor.getValue()).toEqual(['Red']);
+    expect(hot.getShortcutManager().getActiveContextName()).toBe('editor');
+
+    hot.runHooks('afterScroll');
+
+    expect(editor.isOpened()).toBe(true);
+    expect(editor.dropdownContainerElement.parentElement.style.display).not.toBe('none');
   });
 });

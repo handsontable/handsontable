@@ -202,8 +202,10 @@ menu's position.
 The [comment](@/guides/cell-features/comments/comments.md) editor used to stay where it opened when an element that
 contains the grid scrolled, or when the window was resized, so it no longer sat next to its cell. In 20.0 it moves
 with its cell in both cases. It hides when its cell leaves the window, or when the scrolled element no longer shows
-the cell, unless the user is typing in it. It keeps the size the user gave it: a window too small for the editor
-shrinks it on screen, and the saved size comes back when the window grows again.
+the cell, unless the user is typing in it. The grid's own scroll still hides the editor, except while the user types in
+it: the editor then moves with its cell. It keeps the size the user gave it: a window too small for the editor
+shrinks it on screen, and the saved size comes back when the window grows again. `showAtCell()` on a row the grid
+has not rendered returns `false` and shows nothing; in 19.0 it threw an error.
 
 The [`multiselect`](@/guides/cell-types/multiselect-cell-type/multiselect-cell-type.md) editor's list hides when the
 edited cell scrolls out of view. In 19.0 the list never came back: the cell stayed in edit mode with no list. In

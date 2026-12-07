@@ -314,10 +314,15 @@ The shortcut context is a third case: `ShortcutManager` can create a context but
 - **The editor hides on the grid's own scroll, and follows an ancestor's scroll and a resize.** One popup
   follower (`../../utils/ui/popup/follower.ts`), created in `enablePlugin()`, carries three sources.
   - `gridScroll` hides the editor on `afterScroll`, registered through the plugin's `addHook()`, so a disable
-    removes it.
+    removes it. A focused editor follows its cell there instead (`#followCell()`): a grid without a height
+    scrolls with the element around it, and that scroll reaches the grid as its own `afterScroll`, right after
+    the follower's capture listener placed the editor, so hiding there would undo the follow while the user types.
   - `onScroll` and `onResize` are DOM listeners that run only between `show()` (which calls `start()`) and
-    `hide()` (`stop()`). Both place the editor again through `#followCell()`, and so does `afterRefreshDimensions`,
-    because the grid refreshes its size a frame after a resize and moves a cell of a stretched grid again.
+    `hide()` (`stop()`). Both place the editor again through `#followCell()`.
+  - `afterRefreshDimensions` places the editor again too (the grid refreshes its size a frame after a resize and
+    moves a cell of a stretched grid again), but never hides it for a cell outside the window
+    (`#onAfterRefreshDimensions`): a page scroll leaves the editor there, and a refresh with no scroll or resize
+    must not hide it then.
   - The scroll listener acts only on a target that contains the grid root, directly or through a shadow host
     (`getShadowHostChain()`), in `#onScrollOutsideGrid`. A window scroll's target is the document and already
     carries the page-absolute editor along; the editor's own textarea, another popup's list and an unrelated
@@ -327,7 +332,8 @@ The shortcut context is a third case: `ShortcutManager` can create a context but
     one `#preventEditorHiding` holds) is placed and never hidden, so a resize while the user types does not end
     the edit.
   - `#placeEditor()` returns `null` when the anchor row is no longer rendered (`wt.getCell()` answers a negative
-    code), and the follow hides.
+    code), before it resets the editor's position to (0, 0), so the editor stays where it was. Every caller hides
+    then, a focused editor too: `show()` (which returns `false`, where it used to throw), a follow, and the refresh.
   - `#followCell()` runs the same `#placeEditor()` as `refreshEditor()`, so the shrink to the viewport still runs
     before `observeSize()` and a follow never writes the shrunk size into `META_STYLE` (a resize to a small window
     and back restores the saved size).
