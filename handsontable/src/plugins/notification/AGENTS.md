@@ -28,6 +28,11 @@ put them back on `.ht-notification`, the inline box would override them anyway.
   returns while another focus scope holds the keyboard (`isKeyboardInOtherScope()` in `shortcuts/guards.ts`). Space on
   an action runs the action, and a letter opens no cell editor. Pinned by `tests/e2e/overlay-surface-buttons.spec.ts`
   (Enter and Space on an action, a letter on an action with a positive control back in the grid).
+- **The pointer leaving the page leaves the focus in the region.** In Safari the CopyPaste plugin selects the
+  highlighted cell when the pointer leaves `<body>`, which takes the focus; it stands aside while another focus
+  scope is active (`isKeyboardInOtherScope()`) and an element outside the grid has the focus
+  (`src/plugins/copyPaste/AGENTS.md`).
+  Pinned by the real-pointer case of `tests/e2e/notification-focus-pause.spec.ts`.
 
 ### The multi-instance F6 rule
 

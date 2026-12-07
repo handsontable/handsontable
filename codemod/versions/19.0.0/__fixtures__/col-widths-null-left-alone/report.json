@@ -1,0 +1,20 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "19.0.0/col-widths-null",
+      "severity": "review",
+      "line": 5
+    },
+    {
+      "ruleId": "19.0.0/col-widths-null",
+      "severity": "review",
+      "line": 6
+    },
+    {
+      "ruleId": "19.0.0/col-widths-null",
+      "severity": "review",
+      "line": 8
+    }
+  ]
+}

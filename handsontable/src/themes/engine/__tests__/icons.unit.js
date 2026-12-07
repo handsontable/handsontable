@@ -13,6 +13,13 @@ describe('createIcon / syncIcon', () => {
     expect(el.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('falls back to the document passed in the options for the plain glyph element', () => {
+    const otherDocument = document.implementation.createHTMLDocument('menu');
+    const el = createIcon({ rootDocument: document, themeManager: null }, 'menu', { document: otherDocument });
+
+    expect(el.ownerDocument === otherDocument).toBe(true);
+  });
+
   it('delegates to the theme manager when present', () => {
     const themeManager = { createIcon: jest.fn(() => document.createElement('i')) };
 

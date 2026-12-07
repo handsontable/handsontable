@@ -59,6 +59,24 @@ Both menus now rebuild their item list on every `open()` (`prepareMenuItems()`),
 
 One thing a rebuild does **not** cover: `CommandExecutor` never evicts a command it registered, and `execute()` gates on `disabled`, not `hidden`. So an item contributed by a plugin that is now off is still reachable through `plugin.executeCommand(key)`. An item whose availability depends on its plugin being enabled needs that check on **both** `hidden()` and `disabled()`.
 
+## The renderer builds every node in the menu cell's document, not the host grid's
+
+With `uiContainer` in another document (a grid in an iframe, its menus in the parent page), the menu
+grid lives in the container's document while the host grid lives in its own. A node built with the
+host's `rootDocument` keeps that document's realm after it is appended, and `isHTMLElement()` (which tests
+against the node's current `ownerDocument`) rejects it, so Walkontable's `parentCell()` found no cell
+under a press: a pointer press on an item highlighted and ran nothing, while the keyboard worked.
+`menuItemRenderer.ts` therefore builds its nodes with `TD.ownerDocument`, and asks
+`createIcon(mainTableHot, name, { document: TD.ownerDocument })` for its icons. The icons still come from
+the main grid, because the theme's icon mapping lives on its theme manager, but the `document` option makes
+the manager create the element in the menu's document. Never build the icon in the host's document and
+`importNode()` it: an `icons` renderer that fills its element later (a React root, a custom element) fills
+the original, and the menu shows an empty copy. A custom item `renderer`
+that returns a node built by the host's document has the same problem, and the menu cannot fix it.
+The Filters UI parts (`plugins/filters/ui/`) still build their nodes with the host's `rootDocument`; their
+condition lists are `Menu` grids and go through this renderer. Pinned by
+`tests/e2e/menu-ui-container-pointer.spec.ts`.
+
 ## `executeCommand()` passes no `selection`: a menu item reads the selection off the instance
 
 A menu click hands every item callback `(key, selection, event)`. `DropdownMenu#executeCommand(name, ...params)` (and `ContextMenu`'s) forwards only what the caller passes, so `selection` is `undefined` unless the caller supplies it. An item callback that reads `selection[0]` throws `Cannot read properties of undefined` on every programmatic call: `clear_column` did. A predefined item reads `this.getSelectedRange()` itself and treats the `selection` argument as an optional override (`utils/menu/predefinedItems/clearColumn.ts`). `executeCommand()` also runs the item's `disabled()` first, so a command that needs a column selection does nothing for a cell selection, and a key the menu did not register throws `Menu command '<key>' not exists.` The default dropdown items are `col_left`, `col_right`, `remove_col`, `clear_column`, `make_read_only` and `alignment`; `undo`, `redo` and the row items work only when the `dropdownMenu` setting lists them. The shared rule, for `ContextMenu` too: an item callback treats `selection` as an optional override. `clear_column` does not import `normalizeSelection()` because `menu/utils.ts` imports `predefinedItems`, which would close an import cycle. Pinned by `tests/e2e/menu-execute-command.spec.ts`.
@@ -379,9 +397,29 @@ and ran 105px past the bottom. `#clampHorizontally()` and `#clampVertically()` n
   it would end under the bar on a classic-scrollbar platform (headless Chromium hides scrollbars, so no
   spec shows it). A clamp against `0` passes at rest and
   breaks on a scrolled window. In an RTL document `scrollX` is `0` at rest and goes negative as the
-  window scrolls toward the inline end. A custom `uiContainer` with its own containing block is the
-  exception (`Menu#captureScrollFollowBaseline` explains why a measured rect is used there): the position
-  is then not a page coordinate. The positioner was already off in that case, and the clamps inherit it.
+  window scrolls toward the inline end. The positioner computes and clamps in page coordinates, and writes
+  `style.left` and `style.top` relative to the container's containing block: `updatePosition()` reads the
+  container's box, adds the window's scroll, subtracts the container's own margins and the pixel position
+  it holds, and keeps that point as the origin every write subtracts (`#readOrigin()`, `#writeLeft()`,
+  `#writeTop()`). Only a container with no pixel position yet is moved to `0px, 0px` first. Do not probe a
+  placed menu that way: the scroll is read before the origin, and a menu that makes the page scrollable
+  can clamp the window's scroll when it jumps to `0, 0`, which shifts the origin by the clamp. With the default portal on the body the origin is `0, 0`. A custom `uiContainer` inside a
+  positioned, transformed or scrolled ancestor gets that ancestor's padding box as the origin, so the menu
+  still lands at the page coordinate. A scaled transform is not handled. `getDocumentOffsetByElement()`
+  does the same job across frames: it sums every frame's box and border between the grid's window and the
+  menu's, so a grid two frames deep or in a bordered frame opens its menu against its anchor
+  (`tests/e2e/menu-ui-container-placement.spec.ts`). The walk goes through `getFrameElement()`, which
+  tests the frame element by its node name, never with `instanceof`: an iframe one document created and
+  another holds keeps the first document's prototype (the legacy `contextMenu/__tests__/positioning.spec.js`
+  builds its inner frame that way), and a realm check stopped the walk at it. **An anchor rect a caller
+  hands `setPosition()` through its provider is in the menu document's viewport too**, never the grid's:
+  scroll follow (`#captureScrollFollowBaseline()`, `#followAnchor()`) and the re-placement (`#placeAgain()`)
+  compare it with `this.container.getBoundingClientRect()`. The callers measure through
+  `getRectInViewportOf(anchor, menu.container)`, which adds the frame offset read on that call: a box that
+  holds both the grid's frame and the `uiContainer` scrolls the frame in the menu's viewport while the cell
+  stays put in its own, and a provider returning the raw cell rect cancelled that scroll (the menu stayed
+  40px off its anchor after a 40px scroll). A submenu's anchor and the Filters select are already in the
+  menu's document, so their providers stay as they are.
 - **A menu larger than the viewport keeps the edge the window cannot scroll to.** That is the top edge,
   and the left edge in an LTR document or the right edge in an RTL one, so the menu overflows the way the
   page can still scroll. The edge comes from the DOCUMENT's computed `direction`, not from the menu's
