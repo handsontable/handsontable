@@ -763,7 +763,8 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   else), `renderedOptionLabels()`, `renderedHighlightedOption()`, `hasFocus()`, and `watchRedraws()` with
   `redrawCount()` (DOM changes inside the list other than its own box's `style`, to prove a step leaves
   the list alone, or that a step did redraw it: judge each step by whether the list's height moved, and
-  pair it with a step that does redraw the list). The rest read the open list: `highlightedOption()` and
+  pair it with a step that does redraw the list; a list exists once its editor first opened, so watch
+  after opening every editor the steps use, and `redrawCount()` throws on a list that came later). The rest read the open list: `highlightedOption()` and
   `highlightedOptions()` (every highlighted option, for "exactly one is current"), `markedOptions()` (each
   option's label and the phrases marked as matching), `ariaAttributeNames()`, `exposedNonOptionCount()`
   (nodes the accessibility tree could expose besides the options), `focusableElements()`,

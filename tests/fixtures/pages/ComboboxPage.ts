@@ -465,10 +465,13 @@ export class ComboboxPage {
   }
 
   /**
-   * Starts counting the redraws of every editor list in the scope, whether or not its editor is shown: the DOM changes inside it (attributes, nodes and text)
-   * other than the `style` of the list's own box, which a list that follows its cell writes on every
-   * scroll. Read the count with `redrawCount()`. Pair it with a step that does redraw the list, so a
-   * count of zero cannot come from a watcher that sees nothing.
+   * Starts counting the redraws of every editor list the scope holds now, whether or not its editor is
+   * shown: the DOM changes inside it (attributes, nodes and text) other than the `style` of the list's
+   * own box, which a list that follows its cell writes on every scroll. A list is created when its
+   * editor first opens, so call this after opening every editor the watched steps use:
+   * `redrawCount()` throws on a list that appeared later, which it cannot have watched. Read the count
+   * with `redrawCount()`. Pair it with a step that does redraw the list, so a count of zero cannot come
+   * from a watcher that sees nothing.
    */
   async watchRedraws(): Promise<void> {
     await this.#anyList.evaluateAll((roots) => {
@@ -511,6 +514,11 @@ export class ComboboxPage {
 
       if (!watch) {
         throw new Error('redrawCount() needs watchRedraws() first');
+      }
+
+      if (roots.some(root => !watch.roots.includes(root))) {
+        throw new Error('redrawCount() found an editor list that appeared after watchRedraws(): '
+          + 'call watchRedraws() after opening every editor the watched steps use');
       }
 
       const pending = watch.observer.takeRecords()
