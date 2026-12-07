@@ -374,9 +374,10 @@ test.describe('autocomplete editor list size', { tag: THEMES_TAG }, () => {
       // Neither side of the cell has room for twelve rows in ten rows of viewport, so the list shows as many
       // whole options as the room on its side of the cell holds: the count of shown options minus that many.
       await expect.poll(async() => {
-        const { room, optionHeight } = await grid.listRoom();
+        const { box, visibleOptions, optionPitch } = await grid.combobox().geometry();
+        const { room } = await grid.listRoom(box);
 
-        return (await grid.combobox().geometry()).visibleOptions.length - Math.floor(room / optionHeight);
+        return visibleOptions.length - Math.floor(room / optionPitch);
       }).toBe(0);
 
       const { box, visibleOptions } = await grid.combobox().geometry();

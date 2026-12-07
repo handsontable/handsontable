@@ -775,8 +775,9 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   root, a modal) is not, so the read cannot show that such an ancestor cuts an option.
   A list the viewport cuts is still correct when what it shows is a prefix and `isScrollable()` is true,
   and it shows as many whole options as the room on its side of the cell holds:
-  `AutocompleteEditorPlacementPage.listRoom()` reads that room, the side and the option height in one
-  evaluation, and a spec compares `Math.floor(room / optionHeight)` with the count of `visibleOptions`.
+  `AutocompleteEditorPlacementPage.listRoom(box)` reads that room and the side from the list's box, and a
+  spec compares `Math.floor(room / optionPitch)` (`geometry()` reads the pitch) with the count of
+  `visibleOptions`.
   Read inner-grid state (`htEditor.getSettings()`, `countRows()`) never.
   `AutocompleteEditorListPage` (extends `AutocompleteEditorGridPage`) builds a grid over an array or a
   function `source` with a recorder (`buildChoiceGrid()`), counts the editor's list refreshes

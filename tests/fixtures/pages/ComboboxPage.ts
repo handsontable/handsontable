@@ -56,6 +56,11 @@ export interface ComboboxGeometry {
    */
   overflowsHorizontally: boolean;
   /**
+   * The distance between the tops of the first two drawn options (the height of the only one when one is
+   * drawn), in CSS pixels.
+   */
+  optionPitch: number;
+  /**
    * The labels of the drawn options that lie whole inside the list's own scroll box. An ancestor that
    * clips the list is not measured.
    */
@@ -306,7 +311,7 @@ export class ComboboxPage {
 
   /**
    * Where the open list stands and what it shows: its box in the viewport, the width of its first option,
-   * whether its content is wider than its box, and the labels (read as `optionLabels()` reads them) of
+   * whether its content is wider than its box, the distance from one option to the next, and the labels (read as `optionLabels()` reads them) of
    * the options that lie whole inside the list's own scroll box, top to bottom. Only that box is
    * measured: an ancestor that clips the list (the grid's root, a modal) is not, so an option that
    * `visibleOptions` names can still be cut off by it.
@@ -319,6 +324,15 @@ export class ComboboxPage {
       const holder = list.querySelector('.ht_master .wtHolder') ?? list;
       const box = list.getBoundingClientRect();
       const first = list.querySelector('.ht_master .htCore tbody tr td');
+      const rows = Array.from(list.querySelectorAll('.ht_master .htCore tbody tr'))
+        .map(row => row.getBoundingClientRect());
+      let optionPitch = 0;
+
+      if (rows.length > 1) {
+        optionPitch = rows[1].top - rows[0].top;
+      } else if (rows.length === 1) {
+        optionPitch = rows[0].height;
+      }
 
       return {
         box: {
@@ -326,6 +340,7 @@ export class ComboboxPage {
         },
         firstOptionWidth: first?.getBoundingClientRect().width ?? 0,
         overflowsHorizontally: list.scrollWidth > list.clientWidth || holder.scrollWidth > holder.clientWidth,
+        optionPitch,
       };
     });
 
