@@ -98,6 +98,9 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
   const shortcutsGroup = `popup:${id}`;
   const removeListeners: (() => void)[] = [];
   let opener: Element | null = null;
+  // Whether the grid listened before the popup opened. The popup makes it listen, and gives that
+  // back when the focus ends outside the grid.
+  let wasListening = false;
 
   /**
    * Tells whether the focus is inside the popup, or inside a popup opened from it.
@@ -281,8 +284,14 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
         frame = getParentWindow(frame);
       }
 
-      removeListeners.push(eventManager.addEventListener(element.ownerDocument, 'click', onClick));
+      // The click that opened the popup is dispatched in the grid's document, where the scope manager
+      // judges it. A popup rendered into another document (a `uiContainer` in the parent page of a
+      // grid in a frame) listens there too, or it would never take its scope back.
+      new Set([hot.rootDocument, element.ownerDocument]).forEach((clickDocument) => {
+        removeListeners.push(eventManager.addEventListener(clickDocument, 'click', onClick));
+      });
 
+      wasListening = hot.isListening();
       focus.focusOnOpen();
       scopeManager.activateScope(id);
       // The shortcut manager runs a context only while the grid listens, and a popup can open while
@@ -295,11 +304,22 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
       giveFocusBack(reason);
       opener = null;
 
-      const focused = getDeepActiveElement(hot.rootDocument);
+      if (hot.isDestroyed) {
+        return;
+      }
 
-      // Back in the grid: its keys must work without a click first.
-      if (!hot.isDestroyed && focused && hot.rootWrapperElement.contains(focused)) {
+      const focused = getDeepActiveElement(hot.rootDocument);
+      const isInGrid = focused !== null &&
+        (hot.rootWrapperElement.contains(focused) || hot.rootPortalElement.contains(focused));
+
+      if (focused && hot.rootWrapperElement.contains(focused)) {
+        // Back in the grid: its keys must work without a click first.
         hot.listen();
+
+      } else if (!wasListening && !isInGrid) {
+        // The popup made the grid listen, and the focus ended outside it (a page button opened the
+        // popup through the API). Nothing else would stop the grid from answering keys pressed there.
+        hot.unlisten();
       }
     },
     destroy: () => {

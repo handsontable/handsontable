@@ -189,6 +189,37 @@ describe('the focus layer of a popup', () => {
     expect(onClose.mock.calls).toEqual([['api']]);
   });
 
+  it('stops the walk up the frames at a parent page of another origin, and opens', async() => {
+    const readParentDocument = jest.fn(() => {
+      throw new Error('SecurityError');
+    });
+    // A grid in a frame whose parent page is of another origin: the browser gives the frame no
+    // `frameElement`, and reading the parent's `document` throws.
+    const frameWindow = {
+      document,
+      frameElement: null,
+      parent: Object.defineProperty(Object.create(null), 'document', { get: readParentDocument }),
+    };
+    const stub = createHotStub({ rootWindow: frameWindow });
+    const content = document.createElement('button');
+    const popup = createPopup({
+      ...createTestContext(),
+      hot: stub.hot,
+      id: 'panel',
+      content,
+      getAnchor: () => document.body,
+      profile: { position: 'absolute', place: jest.fn() },
+      onClose: jest.fn(),
+      focus: { shortcutsContextName: 'popup:panel', focusOnOpen: () => content.focus() },
+    });
+
+    expect(() => popup.open()).not.toThrow();
+    expect(popup.isOpened()).toBe(true);
+    expect(readParentDocument).not.toHaveBeenCalled();
+
+    popup.destroy();
+  });
+
   it('deactivates the scope and returns the focus to the opener on close', async() => {
     const { popup, opener, scopeManager } = setup();
 
@@ -242,6 +273,41 @@ describe('the focus layer of a popup', () => {
     opener.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
     expect(scopeManager.getActiveScopeId()).toBe('panel');
+  });
+
+  it('takes the scope back after a click in the grid\'s document when the popup renders in another one', async() => {
+    const frame = document.createElement('iframe');
+
+    document.body.appendChild(frame);
+
+    const frameDocument = frame.contentDocument!;
+    const stub = createHotStub({ rootDocument: frameDocument, rootWindow: frame.contentWindow });
+    const content = document.createElement('button');
+    const gridButton = frameDocument.createElement('button');
+
+    frameDocument.body.appendChild(gridButton);
+
+    // The grid lives in the frame; the popup renders in the parent page (`uiContainer`).
+    const popup = createPopup({
+      ...createTestContext(),
+      hot: stub.hot,
+      id: 'panel',
+      content,
+      getAnchor: () => gridButton,
+      profile: { position: 'absolute', place: jest.fn() },
+      onClose: jest.fn(),
+      focus: { shortcutsContextName: 'popup:panel', focusOnOpen: () => content.focus() },
+    });
+
+    popup.open();
+    // The click that opened the popup is dispatched in the frame, where the manager listens.
+    stub.scopeManager.activateScope('grid');
+    gridButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(popup.element.ownerDocument).toBe(document);
+    expect(stub.scopeManager.getActiveScopeId()).toBe('panel');
+
+    popup.destroy();
   });
 
   it('leaves the scope alone after a click while the focus is outside the popup', async() => {

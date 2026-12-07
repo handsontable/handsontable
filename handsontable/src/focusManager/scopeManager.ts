@@ -444,12 +444,14 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
   function updateScopesFocusVisibilityState(): void {
     const scopes = SCOPES.getValues() as ReturnType<typeof createFocusScope>[];
     const focusedElement = getDeepActiveElement(hotInstance.rootDocument);
-    // The menu of THIS instance only: its menus render into its own portal, and another grid's menu says
-    // nothing about where a Tab from this grid goes.
+    // The menu of THIS instance only: its menus render into its own portal, and a popup with a focus layer
+    // into the portal or into the grid's own element (an editor list). Another grid's menu says nothing about
+    // where a Tab from this grid goes, and neither does a focus owner around the whole grid.
     // A closed menu hides its container and keeps it in the document, and the browser takes the focus off a
     // hidden element only at the next rendering update, so a hidden menu does not hold the focus.
-    const focusedMenu = isHTMLElement(focusedElement) && hotInstance.rootPortalElement?.contains(focusedElement) ?
-      focusedElement.closest<HTMLElement>(FOCUS_OWNER_SELECTOR) : null;
+    const focusOwner = isHTMLElement(focusedElement) ? focusedElement.closest<HTMLElement>(FOCUS_OWNER_SELECTOR) : null;
+    const focusedMenu = focusOwner !== null && (hotInstance.rootPortalElement?.contains(focusOwner) ||
+      hotInstance.rootWrapperElement?.contains(focusOwner)) ? focusOwner : null;
     const isFocusInMenu = focusedMenu !== null && isVisible(focusedMenu);
     const modalScopes = scopes.filter(
       (scope: ReturnType<typeof createFocusScope>) => scope.runOnlyIf() && scope.getType() === 'modal');
