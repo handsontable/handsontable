@@ -40,7 +40,8 @@ function setup(extra: Partial<ListSelectOptions> = {}) {
 
   const button = select.control;
   const list = () => document.getElementById('cond-list') as HTMLUListElement;
-  const popup = () => document.getElementById('cond-popup') as HTMLDivElement;
+  // The popup's DOM id carries the grid's id, so the popup is found from its list.
+  const popup = () => list().closest('.ht-popup') as HTMLDivElement;
   const optionAt = (index: number) => document.getElementById(`cond-list-option-${index}`) as HTMLLIElement;
 
   /**
