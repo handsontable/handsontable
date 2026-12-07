@@ -1610,7 +1610,6 @@ export class ImportFile extends BasePlugin {
 
     assertSheetSelection(selection);
 
-    // Detected, validated and ticketed before the first `await`, as `importFromBlob()` does.
     const detected = requireEngine(this.hot, format, options.engine);
     const resolved = resolveImportOptions(sheetOptions);
 
