@@ -121,6 +121,20 @@ for (const dir of ['ltr', 'rtl'] as const) {
       await expect(grid.optionCheckbox('Bravo')).toBeFocused();
     });
 
+    test('moves nothing on ArrowUp while the list is hidden', async({ page }) => {
+      await grid.openEditorAt(2, 2);
+      await page.keyboard.press('ArrowDown');
+      await expect(grid.optionCheckbox('Bravo')).toBeFocused();
+      await grid.scrollToBottom();
+
+      await page.keyboard.press('ArrowUp');
+
+      await grid.scrollToTop();
+      await expect(grid.optionCheckbox('Bravo')).toBeFocused();
+      await page.keyboard.press('ArrowUp');
+      await expect(grid.optionCheckbox('Alpha')).toBeFocused();
+    });
+
     test('stays open and keeps its arrow keys after a printable key while the list is hidden', async({ page }) => {
       await grid.openEditorAt(2, 2);
       await expect(grid.optionCheckbox('Alpha')).toBeFocused();

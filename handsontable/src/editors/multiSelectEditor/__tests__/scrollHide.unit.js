@@ -115,6 +115,18 @@ describe('MultiSelectEditor: a list hidden for a scroll', () => {
     expect(hot.getShortcutManager().getActiveContextName()).toBe('grid');
   });
 
+  it('leaves the keyboard with another surface that took it while the list was hidden', () => {
+    const shortcutManager = hot.getShortcutManager();
+
+    openPickAndHide(0);
+    shortcutManager.addContext('otherSurface');
+    shortcutManager.setActiveContextName('otherSurface');
+
+    hot.setDataAtCell(1, 1, 'fed');
+
+    expect(shortcutManager.getActiveContextName()).toBe('otherSurface');
+  });
+
   it('carries no picks of the ended edit into the next cell', () => {
     openPickAndHide(0);
     hot.setDataAtCell(1, 1, 'fed');

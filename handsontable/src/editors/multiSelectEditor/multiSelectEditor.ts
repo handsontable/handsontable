@@ -191,10 +191,17 @@ export class MultiSelectEditor extends BaseEditor {
     // as closed (a data write, or a printable key, prepares it again), so the hidden edit ends here, with the
     // teardown a close does and the grid's shortcuts back. Without it the shortcuts and the search listener
     // stayed registered for a VIRGIN editor, the next open registered them again, the picks of the ended edit
-    // were carried into the next cell, and Enter on the next cell ran the editor's shortcut.
+    // were carried into the next cell, and Enter on the next cell ran the editor's shortcut. The keyboard
+    // goes back to the grid only from the editor's context: a surface that took it meanwhile (a menu, a
+    // dialog) keeps it.
     if (this.#scrollHide && !isAnswerReopen) {
+      const shortcutManager = this.hot.getShortcutManager();
+
       this.close();
-      this.hot.getShortcutManager().setActiveContextName('grid');
+
+      if (shortcutManager.getActiveContextName() === 'editor') {
+        shortcutManager.setActiveContextName('grid');
+      }
     }
 
     // Prepared again during the edit: the picks the user made stay, like the text the other editors hold.
