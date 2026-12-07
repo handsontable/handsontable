@@ -18,10 +18,16 @@ const LONG_CHOICES = [
 ];
 
 /**
- * The slack a box read in the browser gets when it is compared with another: a box edge is laid out on a
- * fractional pixel on some themes.
+ * The slack a box read in the browser gets when it is compared with the edge of the viewport or of a grid,
+ * or when it must sit on one side of a cell: a box edge is laid out on a fractional pixel on some themes.
  */
 const EDGE_SLACK_PX = 2;
+
+/**
+ * The slack for the distance between the list and the cell it opens against, which the editor sets to
+ * zero: the list touches the cell's edge, so a list a pixel off its cell is a misplaced list.
+ */
+const TOUCH_SLACK_PX = 0.5;
 
 /**
  * A spreadsheet-like block of text: `A1`, `B1`, `A2`, ...
@@ -365,11 +371,17 @@ test.describe('autocomplete editor list size', { tag: THEMES_TAG }, () => {
       });
       await openList(row, 0);
 
-      // Neither side of the cell has room for twelve rows in ten rows of viewport.
-      await expect.poll(async() => (await grid.combobox().geometry()).visibleOptions.length).toBeGreaterThan(0);
+      // Neither side of the cell has room for twelve rows in ten rows of viewport, so the list shows as many
+      // whole options as the room on its side of the cell holds: the count of shown options minus that many.
+      await expect.poll(async() => {
+        const { room, optionHeight } = await grid.listRoom();
+
+        return (await grid.combobox().geometry()).visibleOptions.length - Math.floor(room / optionHeight);
+      }).toBe(0);
 
       const { box, visibleOptions } = await grid.combobox().geometry();
 
+      expect(visibleOptions.length).toBeGreaterThan(1);
       expect(visibleOptions.length).toBeLessThan(CHOICES.length);
       expect(visibleOptions).toEqual(CHOICES.slice(0, visibleOptions.length));
       expect(await grid.combobox().isScrollable()).toBe(true);
@@ -454,14 +466,14 @@ test.describe('autocomplete editor list placement', { tag: THEMES_TAG }, () => {
     await expect.poll(async() => {
       const { list, cell } = await boxes();
 
-      return Math.abs(list.top - cell.bottom) <= EDGE_SLACK_PX;
+      return Math.abs(list.top - cell.bottom) <= TOUCH_SLACK_PX;
     }).toBe(true);
 
     const { list, cell } = await boxes();
     const root = (await grid.gridScope.getByTestId('grid').boundingBox())!;
 
     expect(list.bottom).toBeGreaterThan(root.y + root.height);
-    expect(Math.abs(list.left - cell.left)).toBeLessThanOrEqual(EDGE_SLACK_PX);
+    expect(Math.abs(list.left - cell.left)).toBeLessThanOrEqual(TOUCH_SLACK_PX);
   });
 
   test('stays below the cell and shrinks to the choices that match when the typed text narrows the list', async({
@@ -475,14 +487,14 @@ test.describe('autocomplete editor list placement', { tag: THEMES_TAG }, () => {
 
     const wide = await boxes();
 
-    expect(Math.abs(wide.list.top - wide.cell.bottom)).toBeLessThanOrEqual(EDGE_SLACK_PX);
+    expect(Math.abs(wide.list.top - wide.cell.bottom)).toBeLessThanOrEqual(TOUCH_SLACK_PX);
 
     await page.keyboard.type('e');
     await expect.poll(() => grid.combobox().optionLabels()).toEqual(['red', 'green']);
 
     const narrow = await boxes();
 
-    expect(Math.abs(narrow.list.top - narrow.cell.bottom)).toBeLessThanOrEqual(EDGE_SLACK_PX);
+    expect(Math.abs(narrow.list.top - narrow.cell.bottom)).toBeLessThanOrEqual(TOUCH_SLACK_PX);
     expect(narrow.list.bottom - narrow.list.top).toBeLessThan(wide.list.bottom - wide.list.top);
   });
 

@@ -754,10 +754,13 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   `aria-setsize` and `aria-posinset`. A spec asserts what a reference resolves to, never the id it holds: today's ids
   encode the nested grid's coordinates. The input's attributes while the editor is closed come from
   `ListEditorGridPage.fieldAria()`, which reads the active editor's input through the API.
+  `ListEditorGridPage.data()` reads every cell value, so a spec of an accepted or refused edit compares the
+  whole data and sees a write to a neighboring cell.
 - `ComboboxPage` also reads `matchHighlights()` (the fragments each drawn option marks as the typed phrase),
   `optionElementTags()` (the tag names of the elements drawn in each option, so an `allowHtml` option reads
   as its markup, and a stripped one as none, where `optionLabels()` reads the same text for both),
-  `isScrollable()` (the list holds more options than it shows) and `hoverOption()` (the pointer, no key).
+  `isScrollable()` (the list holds more options than it shows), `hoverOption()` (the pointer, no key) and
+  `hoveredOption()` (the option the pointer is over; a hover paints it and moves no highlight).
   A list with no option to show is hidden while its editor stays open, and its drawn rows are then stale:
   assert `expectClosed()` for it, never an empty `optionLabels()`. Specs of the editor's behavior (what it
   commits, its keys, what its `source` is asked) build on `AutocompleteEditorGridPage`, which adds the
@@ -770,7 +773,10 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   whether its content is wider than its box) and `visibleOptions`, the labels of the options that lie whole
   inside the list's own scroll box. Only that box is measured: an ancestor that clips the list (the grid's
   root, a modal) is not, so the read cannot show that such an ancestor cuts an option.
-  A list the viewport cuts is still correct when what it shows is a prefix and `isScrollable()` is true.
+  A list the viewport cuts is still correct when what it shows is a prefix and `isScrollable()` is true,
+  and it shows as many whole options as the room on its side of the cell holds:
+  `AutocompleteEditorPlacementPage.listRoom()` reads that room, the side and the option height in one
+  evaluation, and a spec compares `Math.floor(room / optionHeight)` with the count of `visibleOptions`.
   Read inner-grid state (`htEditor.getSettings()`, `countRows()`) never.
   `AutocompleteEditorListPage` (extends `AutocompleteEditorGridPage`) builds a grid over an array or a
   function `source` with a recorder (`buildChoiceGrid()`), counts the editor's list refreshes
@@ -812,6 +818,10 @@ Loop over `UI_HOSTS` with one `test.describe` per host (`e2e/ui-hosts.spec.ts`).
 
 - Read cells through `gridScope` (`cell()`, `header()`, `columnCells()`, `cellText()`) and popups through
   `menu()`, `filterPanel()` and `combobox()`, which are bound to the right scope.
+- `selectCell()` hands the grid the keyboard, as a user's click does; `selectCellWithoutListening()` selects
+  through the API with `changeListener` off, as an application does while another element has the focus.
+  `cellMeta(row, col, key)` reads one cell meta value through `getCellMeta()`. `buildGrid(settings, showing)`
+  waits for the cell `showing` names when the grid never draws cell (0, 0) in its master table.
 - In the `trusted-types` host `goto()` first writes a string through `innerHTML` and fails unless the
   page throws, then clears the violation it raised. A typo in the fixture's `<meta>` would otherwise turn
   the host into a second `plain` one while `expectNoViolations()` stays green.
@@ -1101,10 +1111,14 @@ read an empty row text that way on the `-min` legs (`Expected '' to equal
 it in the SAME evaluation as the rows and poll until it equals what was typed
 (`AutocompleteChoicesListPage.listState()`); that read is also the positive
 control for a negative assertion such as "the phrase is not highlighted". The
-inner grid draws `visibleRows` rows, a sliver of the next one and one buffer
-row, so a 12-entry list draws all 12 only through that sliver: compare the
-drawn rows the user sees and read the whole list from `htEditor.getData()`
-instead of pinning the last drawn row (`e2e/autocomplete-choices-list.spec.ts`).
+list is virtualized and draws `visibleRows` rows, a sliver of the next one and one
+buffer row, so a 12-entry list draws all 12 only through that sliver. A spec never
+reads the editor's inner grid: it draws the list whole with `visibleRows` set to the
+list's length plus one and reads it with `ComboboxPage.optionLabels()` (polled), or
+gives the length of a list too long to draw through `aria-setsize` on its options
+(`ComboboxPage.optionAria()`; the editor writes `aria-setsize` only for an array `source`), never by
+pinning the last drawn row
+(`e2e/autocomplete-choices-list.spec.ts`).
 
 **`keyboard.press()` cannot make several presses share one animation frame
 reliably.** Each press is its own round trip, so presses land a few milliseconds

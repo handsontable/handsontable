@@ -114,6 +114,14 @@ test.describe('autocomplete editor with HTML in its source', () => {
         }
       });
 
+      const sanitizerWarnings = () => warnings.filter(text => /without a sanitizer/.test(text));
+
+      // Positive control: the capture sees the warning an implicit raw write of markup raises (a column
+      // header, with no sanitizer configured and no opt-in).
+      await grid.buildGrid({ colHeaders: ['<b>Header</b>'], data: [['']] });
+      await expect.poll(sanitizerWarnings).toHaveLength(1);
+      warnings.length = 0;
+
       await grid.buildGrid({
         columns: [{ type: 'autocomplete', source: ['<b>foo</b>', '<i>bar</i>'], allowHtml: true }],
       });
@@ -122,7 +130,7 @@ test.describe('autocomplete editor with HTML in its source', () => {
       // `allowHtml` opts in to raw HTML, so the list declares that intent instead of tripping the nudge
       // meant for implicit raw writes. The list drew the entries, so the warning had its chance.
       await expect.poll(() => grid.combobox().optionLabels()).toEqual(['foo', 'bar']);
-      expect(warnings.filter(text => /without a sanitizer/.test(text))).toEqual([]);
+      expect(sanitizerWarnings()).toEqual([]);
     });
 
     test('lists plain-text entries unchanged', async() => {
@@ -137,12 +145,6 @@ test.describe('autocomplete editor with HTML in its source', () => {
   });
 
   test.describe('without allowHtml', () => {
-    test('does not allow HTML unless the column asks for it', async() => {
-      await grid.buildGrid({ columns: [{ type: 'autocomplete', source: MARKUP }] });
-
-      expect(await grid.cellMeta(0, 0, 'allowHtml')).toBeFalsy();
-    });
-
     for (const mode of ['an array', 'a function'] as const) {
       test(`strips the markup from the entries of ${mode} source in the list, and draws none in the cell`, async({ page }) => {
         if (mode === 'an array') {

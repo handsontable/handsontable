@@ -30,6 +30,25 @@ export interface EditorBoxOffset {
 }
 
 /**
+ * The room the viewport leaves for the open list on the side it opens on, and the height of one option,
+ * read in one evaluation.
+ */
+export interface ListRoom {
+  /**
+   * Whether the list opens below the cell (`true`) or above it.
+   */
+  opensBelow: boolean;
+  /**
+   * The height between the cell's edge on the side the list opens on and the viewport's edge, in CSS pixels.
+   */
+  room: number;
+  /**
+   * The distance between the tops of two drawn options (the height of the only one when one is drawn).
+   */
+  optionHeight: number;
+}
+
+/**
  * Page object for the `autocomplete` editor specs that read where the editor's box and its list stand
  * against the cell, in the viewport. It extends `AutocompleteEditorListPage`.
  */
@@ -77,6 +96,33 @@ export class AutocompleteEditorPlacementPage extends AutocompleteEditorListPage 
       const { left, top, right, bottom } = hot.getCell(row, col, true)!.getBoundingClientRect();
 
       return { left, top, right, bottom };
+    });
+  }
+
+  /**
+   * The room the viewport leaves for the open list, on the side of the cell the list opens on, and the
+   * height of one option, read in one evaluation. The cell is the one the selection highlights. The side is
+   * the one the list's box touches.
+   *
+   * @returns {Promise<ListRoom>} The room and the option height.
+   */
+  async listRoom(): Promise<ListRoom> {
+    return this.page.evaluate(() => {
+      const { hot } = window as unknown as PlacementWindow;
+      const { row, col } = hot.getSelectedRangeLast()!.highlight;
+      const cell = hot.getCell(row, col, true)!.getBoundingClientRect();
+      const list = document
+        .querySelector('.handsontableInputHolder:not(.ht_editor_hidden) .handsontableEditor')!;
+      const box = list.getBoundingClientRect();
+      const rows = Array.from(list.querySelectorAll('.ht_master .htCore tbody tr'));
+      const first = rows[0].getBoundingClientRect();
+      const opensBelow = Math.abs(box.top - cell.bottom) < Math.abs(box.bottom - cell.top);
+
+      return {
+        opensBelow,
+        room: opensBelow ? document.documentElement.clientHeight - cell.bottom : cell.top,
+        optionHeight: rows.length > 1 ? rows[1].getBoundingClientRect().top - first.top : first.height,
+      };
     });
   }
 

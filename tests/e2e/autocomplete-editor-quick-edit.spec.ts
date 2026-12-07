@@ -10,10 +10,11 @@ const CHOICES = ['yellow', 'red', 'orange', 'green', 'blue', 'gray', 'black',
  */
 const WITH_E = ['yellow', 'red', 'orange', 'green', 'blue', 'white', 'purple', 'lime', 'olive'];
 
+// leg-declarations: ignore geometry-helper -- isScrollable() compares the holder's scrollHeight with its clientHeight, and the list is as tall as its ten rows on every theme, so only the option count decides
 /**
  * The keys of an `autocomplete` editor the user opened by typing on the selected cell (quick edit mode),
  * and the caret the editor keeps when it opened with Enter. The list draws every choice, whatever row
- * height the theme has.
+ * height the theme has, except in the case of a list that scrolls, which keeps the default `visibleRows`.
  */
 test.describe('autocomplete editor keys', () => {
   let grid: AutocompleteEditorGridPage;
@@ -198,6 +199,41 @@ test.describe('autocomplete editor keys', () => {
 
       await expect.poll(() => grid.selected()).toEqual([[0, 0, 0, 0]]);
       expect(await grid.isEditorOpened()).toBe(false);
+    });
+  });
+
+  // The grid above draws every choice. At the default `visibleRows` the twelve choices do not fit the list,
+  // which scrolls to keep the highlighted choice in view.
+  test.describe('in quick edit mode with a list that scrolls', () => {
+    test('ArrowDown walks past the last choice of the scrolled list and keeps the editor open', async({ page }) => {
+      await grid.buildGrid({ columns: [{ type: 'autocomplete', source: CHOICES, strict: false }, {}] });
+      await grid.selectCell(1, 0);
+
+      // The text is emptied after a first character, so the list answers the empty text: every choice.
+      await typeToQuickEdit(page, 'e');
+      await page.keyboard.press('Backspace');
+      await typeToQuickEdit(page, '');
+      await expect.poll(async() => (await grid.combobox().optionAria()).map(option => option.setSize))
+        .toContain(`${CHOICES.length}`);
+      await expect.poll(() => grid.combobox().isScrollable()).toBe(true);
+      expect((await grid.combobox().geometry()).visibleOptions.length).toBeLessThan(CHOICES.length);
+      expect(await grid.combobox().highlightedOption()).toBeNull();
+
+      for (const label of CHOICES) {
+        await page.keyboard.press('ArrowDown');
+        await expect.poll(() => grid.combobox().highlightedOption()).toBe(label);
+      }
+
+      // The list scrolled down to the last choice.
+      await expect.poll(async() => (await grid.combobox().geometry()).visibleOptions.at(-1)).toBe('cyan');
+
+      for (let press = 0; press < 3; press++) {
+        await page.keyboard.press('ArrowDown');
+      }
+
+      await expect.poll(() => grid.combobox().highlightedOption()).toBe('cyan');
+      expect(await grid.isEditorOpened()).toBe(true);
+      expect(await grid.selected()).toEqual([[1, 0, 1, 0]]);
     });
   });
 

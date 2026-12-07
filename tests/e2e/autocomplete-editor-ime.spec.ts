@@ -38,6 +38,16 @@ test.describe('imeFastEdit with the autocomplete editor', () => {
     expect(await grid.fieldKeepsFocusAcrossFrames()).toBe(true);
   });
 
+  // `selectCell()` with `changeListener` off is how an application selects a cell while another element has
+  // the focus: the grid does not start to listen, and the input still has to get the focus.
+  test('moves the focus to the editor input when a cell is selected without the grid listening', async() => {
+    await grid.selectCellWithoutListening(0, 0);
+
+    await grid.expectFieldFocused();
+    expect(await grid.isEditorOpened()).toBe(false);
+    expect(await grid.fieldKeepsFocusAcrossFrames()).toBe(true);
+  });
+
   test('keeps the focus on the editor input when Enter opens the editor and characters are typed', async({ page }) => {
     await grid.selectCell(0, 0);
     await grid.expectFieldFocused();

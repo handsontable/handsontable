@@ -4,7 +4,7 @@ import { AutocompleteEditorGridPage } from '../fixtures/pages/AutocompleteEditor
 const CHOICES = ['yellow', 'red', 'orange', 'green', 'blue', 'gray', 'black',
   'white', 'purple', 'lime', 'olive', 'cyan'];
 
-// leg-declarations: ignore geometry-helper -- isScrollable() compares the option count with visibleRows (ten), which no theme changes
+// leg-declarations: ignore geometry-helper -- isScrollable() compares the holder's scrollHeight with its clientHeight, and the list is as tall as its ten rows on every theme, so only the option count decides
 test.describe('autocomplete editor list and scrolling', () => {
   let grid: AutocompleteEditorGridPage;
 

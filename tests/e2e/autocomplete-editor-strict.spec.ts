@@ -103,7 +103,7 @@ test.describe('autocomplete editor in strict mode', () => {
 
         // The validation is the positive control: it ran, and what it decided is what stays.
         await expect.poll(() => grid.recorded('afterValidate')).toEqual([false]);
-        expect(await grid.dataAtCell(0, 0)).toBe('one');
+        expect(await grid.data()).toEqual(DATA);
         expect(await grid.recorded('source')).toEqual(['unexistent']);
         // Only the load of the data changed the grid: a refused edit raises no change.
         expect(await grid.recorded('afterChange')).toEqual(['loadData']);
@@ -117,12 +117,13 @@ test.describe('autocomplete editor in strict mode', () => {
         if (mode === 'async') {
           // The source was asked and has not answered: the cell still holds its value.
           await expect.poll(() => grid.recorded('source')).toEqual(['yellow']);
-          expect(await grid.dataAtCell(0, 0)).toBe('one');
+          expect(await grid.data()).toEqual(DATA);
           await releaseAnswers(page);
         }
 
         await expect.poll(() => grid.recorded('afterValidate')).toEqual([true]);
-        await expect.poll(() => grid.dataAtCell(0, 0)).toBe('yellow');
+        // The edit wrote the one cell it named.
+        await expect.poll(() => grid.data()).toEqual([['yellow', 'two'], ['three', 'four']]);
         expect(await grid.recorded('source')).toEqual(['yellow']);
         expect(await grid.recorded('afterChange')).toEqual(['loadData', 'edit']);
       });
@@ -137,10 +138,9 @@ test.describe('autocomplete editor in strict mode', () => {
 
     await grid.setDataAtCell(0, 0, 'unexistent');
 
-    await expect.poll(() => grid.dataAtCell(0, 0)).toBe('unexistent');
+    await expect.poll(() => grid.data()).toEqual([['unexistent', 'two'], ['three', 'four']]);
     await expect.poll(() => grid.cellMeta(0, 0, 'valid')).toBe(false);
     await expect(grid.cell(0, 0)).toHaveClass(/htInvalid/);
-    expect(await grid.dataAtCell(1, 0)).toBe('three');
   });
 
   test.describe('closing the editor with an invalid value in it', () => {

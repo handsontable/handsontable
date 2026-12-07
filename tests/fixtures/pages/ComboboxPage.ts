@@ -131,6 +131,23 @@ export class ComboboxPage {
   }
 
   /**
+   * The label of the drawn option the pointer is over, read as `optionLabels()` reads it, or `null` when
+   * the pointer is over none. A hover paints the option and moves no highlight: `highlightedOption()` is
+   * the option the keys reached.
+   *
+   * @returns {Promise<string|null>} The label.
+   */
+  async hoveredOption(): Promise<string | null> {
+    return this.#options.evaluateAll((rows) => {
+      const row = rows.find(candidate => candidate.matches(':hover'));
+
+      return row === undefined ? null : Array.from(row.querySelectorAll('td'))
+        .map(cell => (cell.textContent ?? '').trim())
+        .join('\t');
+    });
+  }
+
+  /**
    * Reads the drawn options in one pass: each row's cells joined with a tab, the index of the
    * highlighted row (`-1` for none), and for each row whether it lies whole inside the list's own scroll
    * box (its `.wtHolder`), within a pixel.
