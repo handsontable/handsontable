@@ -281,9 +281,10 @@ An editor that closes itself by calling `close()` now keeps the `editor` context
 because the editor still counts as open. End the edit with `finishEditing()` or `cancelChanges()` instead.
 
 **Do:** Remove your own <kbd>**Enter**</kbd> and <kbd>**Escape**</kbd> handling, which now runs beside the built-in
-one. An <kbd>**Enter**</kbd> listener that calls `finishEditing()` now saves the value twice, so `beforeChange` and the
-validator run twice too. To keep such a listener, call `event.stopPropagation()` in it, or return `false` from a
-[`beforeKeyDown`](@/api/hooks.md#beforekeydown) callback, so the built-in shortcut does not run.
+one. After an <kbd>**Enter**</kbd> listener that calls `finishEditing()`, the built-in <kbd>**Enter**</kbd> still runs: the
+editor opens again on the same cell, and when the validator rejects the value under `allowInvalid: false`,
+`beforeChange` and the validator run twice. To keep such a listener, call `event.stopPropagation()` in it, or return
+`false` from a [`beforeKeyDown`](@/api/hooks.md#beforekeydown) callback, so the built-in shortcut does not run.
 
 To keep the grid's shortcuts while a class editor (JavaScript or Vue 3) is open, activate the `grid` context at the
 end of `open()`:
@@ -295,8 +296,9 @@ open() {
 }
 ```
 
-This opt-out does not work in React. `EditorComponent` activates the `editor` context after your `onOpen` callback
-runs, and `useHotEditor` gives no access to the Handsontable instance.
+In React, an editor built with `EditorComponent` cannot use this opt-out, because `EditorComponent` activates the
+`editor` context after your `onOpen` callback runs. An editor built with the `useHotEditor` hook alone can: call
+`setActiveContextName('grid')` in its `onOpen` callback, on the instance from your `HotTable` ref.
 
 ## TypeScript-only changes
 
