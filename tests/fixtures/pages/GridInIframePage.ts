@@ -36,7 +36,7 @@ export class GridInIframePage {
     const query = new URLSearchParams({ theme: this.theme, bundle: this.bundle });
 
     await this.page.goto(`/tests/fixtures/demo/grid-in-iframe.html?${query}`);
-    await this.#frame().waitForFunction(() => !!(window as unknown as { hot?: unknown }).hot, undefined, {
+    await (await this.#frame()).waitForFunction(() => !!(window as unknown as { hot?: unknown }).hot, undefined, {
       polling: BUNDLE_POLLING_MS,
     });
   }
@@ -82,16 +82,18 @@ export class GridInIframePage {
    * @returns {Promise<boolean>} The grid's `isListening()`.
    */
   async isListening(): Promise<boolean> {
-    return this.#frame().evaluate(() => (window as unknown as { hot: { isListening(): boolean } }).hot.isListening());
+    return (await this.#frame()).evaluate(() => (window as unknown as { hot: { isListening(): boolean } }).hot.isListening());
   }
 
   /**
-   * The iframe's frame.
+   * The frame of the iframe element, read from the element rather than by its URL: WebKit attaches the
+   * frame before it navigates to `grid.html`, so a lookup by URL right after `goto()` finds nothing.
    *
-   * @returns {Frame} The frame.
+   * @returns {Promise<Frame>} The frame.
    */
-  #frame(): Frame {
-    const frame = this.page.frames().find(candidate => candidate.url().includes('/grid.html'));
+  async #frame(): Promise<Frame> {
+    const element = await this.page.getByTestId('frame').elementHandle();
+    const frame = await element?.contentFrame();
 
     if (!frame) {
       throw new Error('The fixture has no frame for grid.html');
