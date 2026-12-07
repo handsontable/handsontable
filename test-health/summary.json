@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T13:03:15.478Z",
+  "generatedAt": "2026-12-07T13:27:23.257Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -53,7 +53,7 @@
       "file": "e2e/filters-value-list-semantics.spec.ts",
       "line": 97,
       "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
-      "count7": 3,
+      "count7": 2,
       "count30": 9,
       "countAll": 9,
       "runs30": 6,
