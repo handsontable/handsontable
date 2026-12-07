@@ -469,10 +469,12 @@ certain, and report every other spot of the same rule:
   `colWidths`. The `width: null` of the grid itself is another change and gets no entry.
 - `19.0.0/loading-without-dialog` adds `Dialog` to the import of `Loading` and a `registerPlugin(Dialog)` statement
   before each `registerPlugin(Loading)` statement that is a whole statement with one argument, unless a registration of
-  `Dialog` covers it: one at the top of the module, in the same block, or in a block around it up to the function.
-  The order of the two registrations does not
-  matter, because 19.0 throws when a grid is created and not when `Loading` is registered, so `registerPlugin(Loading);
-  new Handsontable(...); registerPlugin(Dialog)` is not reported. A plugin that another file registers is harmless:
+  `Dialog` is certain to cover it: one that stands before the `Loading` statement (or the statement that holds it) in
+  the same block or a block around it, in the same function, or one after a `registerPlugin(Loading)` statement of the
+  same block with only `registerPlugin()` calls, constants with literal values, and function and type declarations
+  between. A `Dialog` after a `return`, a `throw`, an `if`, an `await`, or any other call, or after a block that holds
+  the `Loading` call, may be skipped, so that `Loading` gets its own pair. The order of two registrations that nothing
+  separates does not matter, because 19.0 throws when a grid is created and not when `Loading` is registered. A plugin that another file registers is harmless:
   `registerPlugin()` ignores a plugin that is registered already. A file that calls `registerAllPlugins()` or
   `registerAllModules()` of Handsontable, or runs the full `handsontable` package (an import whose name the code reads,
   `import 'handsontable'`, or `require('handsontable')`), registers `Dialog` with `Loading` and gets no entry. The

@@ -1,6 +1,6 @@
 import { unwrapNode } from '../../../src/lib/ast.mjs';
 import { hotBindingsOf } from '../../../src/lib/hot-bindings.mjs';
-import { addNamedImport, getImportedBindings } from '../../../src/lib/imports.mjs';
+import { addNamedImport, getImportedBindings, isNameTaken } from '../../../src/lib/imports.mjs';
 import { lookup } from '../../../src/lib/scope.mjs';
 import { rewrites } from '../../../src/lib/safety.mjs';
 import {
@@ -140,16 +140,6 @@ function placeable(ctx, registration) {
 }
 
 /**
- * Whether a statement stands at the top level of the module.
- *
- * @param {object} path NodePath of a call.
- * @returns {boolean} `true` when the statement of the call is an item of the program body.
- */
-function isModuleLevel(path) {
-  return path.parent?.parent?.node.type === 'Program';
-}
-
-/**
  * The statement list that holds the statement of a call.
  *
  * @param {object} path NodePath of a call.
@@ -164,18 +154,20 @@ function listOf(path) {
 
 /**
  * The statement lists a call runs in, from the one that holds its statement outward: the blocks around it up to the
- * body of the function (or class static block, or module) that holds it. A registration in one of them runs whenever
- * the call does, because a block of the same function runs inside the function call.
+ * body of the function (or class static block, or module) that holds it, never across a function or a static block,
+ * which is another execution context. Each item names the statement of that list the call is inside of (`holder`): the
+ * statement of the call itself for the innermost list, the statement that holds the nested block for the others.
  *
  * @param {object} path NodePath of a call.
- * @returns {Array<object[]>} The arrays of statements, innermost first.
+ * @returns {Array<{list: object[], holder: object}>} The lists and holders, innermost first.
  */
 function enclosingLists(path) {
   const lists = [];
+  let child = path.parent;
 
-  for (let current = path.parent?.parent; current; current = current.parent) {
-    if (Array.isArray(current.node.body) && LISTS.has(current.node.type)) {
-      lists.push(current.node.body);
+  for (let current = child?.parent; current; child = current, current = current.parent) {
+    if (Array.isArray(current.node.body) && LISTS.has(current.node.type) && current.node.body.includes(child.node)) {
+      lists.push({ list: current.node.body, holder: child.node });
     }
 
     if (FUNCTIONS.has(current.node.type) || current.node.type === 'StaticBlock') {
@@ -184,6 +176,108 @@ function enclosingLists(path) {
   }
 
   return lists;
+}
+
+/**
+ * Whether an expression is a literal that evaluates with no code: a number, string, boolean, `null`, bigint, regular
+ * expression, or a template with no substitution.
+ *
+ * @param {object} node An expression node.
+ * @returns {boolean} `true` for a literal.
+ */
+function isLiteralValue(node) {
+  const target = unwrapNode(node);
+
+  return target.type === 'TemplateLiteral' ? target.expressions.length === 0 : /Literal$/.test(target.type);
+}
+
+/**
+ * Whether an argument is a literal, an identifier, or a plain member chain of identifiers.
+ *
+ * @param {object} node An expression node.
+ * @returns {boolean} `true` for a plain value.
+ */
+function isPlainValue(node) {
+  const target = unwrapNode(node);
+
+  return isLiteralValue(target) || target.type === 'Identifier'
+    || (target.type === 'MemberExpression' && !target.computed && isPlainValue(target.object));
+}
+
+/**
+ * Whether a statement between a `Loading` registration and a `Dialog` one can neither leave the list early nor run
+ * other code: an empty statement, a function or type declaration, a variable with literal values, or a plain
+ * `registerPlugin(value)` call under one of the names the two registrations use.
+ *
+ * @param {object} statement A statement node.
+ * @param {Set<string>} callees The names of the callees of the two registrations.
+ * @returns {boolean} `true` when the statement only declares or registers.
+ */
+function isInertStatement(statement, callees) {
+  switch (statement.type) {
+    case 'EmptyStatement':
+    case 'FunctionDeclaration':
+    case 'TSTypeAliasDeclaration':
+    case 'TSInterfaceDeclaration':
+      return true;
+    case 'VariableDeclaration':
+      return statement.declarations.every(item => item.id.type === 'Identifier' && (!item.init
+        || isLiteralValue(item.init)));
+    case 'ExpressionStatement': {
+      const call = statement.expression;
+
+      return call.type === 'CallExpression' && call.callee.type === 'Identifier' && callees.has(call.callee.name)
+        && call.arguments.every(isPlainValue);
+    }
+    default:
+      return false;
+  }
+}
+
+/**
+ * Where a registration of `Dialog` stands: in a statement list, before the statement `node` (a registration the pass
+ * is about to add) or as the statement `node`.
+ *
+ * @typedef {{list: object[], node: object, added: boolean, callee: string|null}} DialogSite
+ */
+
+/**
+ * Whether a registration of `Dialog` certainly runs whenever a registration of `Loading` does, in the same function (or
+ * module, or static block). The `Dialog` statement must stand in a statement list that holds the `Loading` statement or
+ * a block around it. A `Dialog` statement before the statement that holds the `Loading` call has run when control gets
+ * to it. One after it covers only when the `Loading` call is a statement of that very list and only inert statements
+ * (`isInertStatement()`) stand between: a `return`, `throw`, `break`, `await`, or any call that may throw could skip
+ * the `Dialog`, and a `Loading` nested in a block of the list could run on a path that skips it. Two statements of one
+ * module that no such statement separates cover each other whatever their order, because Handsontable 19.0 checks the
+ * plugin dependencies when a grid is created, not when the plugin is registered.
+ *
+ * @param {DialogSite} site The `Dialog` registration.
+ * @param {object} registration One `Loading` call the finder returned.
+ * @returns {boolean} `true` when the `Dialog` registration is certain to run.
+ */
+function covers(site, registration) {
+  const chain = enclosingLists(registration.path);
+  const level = chain.findIndex(item => item.list === site.list);
+
+  if (level === -1) {
+    return false;
+  }
+
+  const { list, holder } = chain[level];
+  const at = list.indexOf(site.node);
+  const from = list.indexOf(holder);
+
+  if (at < from || (site.added && at <= from)) {
+    return true;
+  }
+
+  if (level !== 0) {
+    return false;
+  }
+
+  const callees = new Set([site.callee, registration.path.node.callee?.name].filter(Boolean));
+
+  return list.slice(from + 1, at).every(statement => isInertStatement(statement, callees));
 }
 
 /**
@@ -235,15 +329,43 @@ function isShadowed(ctx, { path, origin }) {
 }
 
 /**
+ * Whether adding `Dialog` to the imports would find the name taken: another declaration of the module (or a global use)
+ * owns it, or an edit of this pass already took it for the import of another module. The imports of the file are read
+ * before any edit, so the answer is the one `addNamedImport()` gives when it runs.
+ *
+ * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `js` part.
+ * @param {{origin: object}} target The place and where `Loading` came from.
+ * @param {Set<string>} claimed The modules an edit of this pass adds the import to.
+ * @param {{taken: boolean}} name The answer of the file for the name `Dialog`, read once.
+ * @returns {boolean} `true` when the import cannot be added.
+ */
+function importWouldCollide(ctx, { origin }, claimed, name) {
+  if (origin.namespace) {
+    return false;
+  }
+
+  const source = dialogSource(origin);
+
+  if (claimed.has(source) || getImportedBindings(ctx.j, ctx.root, source)
+    .some(binding => binding.form === 'named' && binding.imported === 'Dialog' && binding.kind === 'value')) {
+    return false;
+  }
+
+  return claimed.size > 0 || name.taken;
+}
+
+/**
  * Add the `Dialog` plugin next to the registration of `Loading`: the import (into the declaration that imports
  * `Loading` from `handsontable/plugins`, or a declaration of its own after the one that imports it from
  * `handsontable/plugins/loading`) and a `registerPlugin(Dialog)` statement before the `Loading` one. Every `Loading`
- * registration that stands where it can be edited gets one, unless a registration of `Dialog` at the top of the module
- * (one that the file has, or one this pass adds) already covers it. A registration that cannot be edited and is not
- * covered is reported. The order of the two registrations does not matter: 19.0 throws when a grid is created
- * (`initializePlugins()` checks `PLUGIN_DEPS`), not when `Loading` is registered, so `Dialog` covers `Loading` when both
- * run before the first grid. The tool cannot see the first grid, so `registerPlugin(Loading); new Handsontable(...);
- * registerPlugin(Dialog)` in one block stays silent.
+ * registration that stands where it can be edited gets one, unless a registration of `Dialog` is certain to run
+ * whenever it does (`covers()`: one the file has, or one this pass adds in front of an earlier registration). A
+ * registration that cannot be edited and is not covered is reported. A registration that was left out because an
+ * added `Dialog` covers it is reported when that edit cannot be made after all, so none ends with no rewrite and no
+ * entry. The order of two registrations that nothing separates does not matter: 19.0 throws when a grid is created
+ * (`initializePlugins()` checks `PLUGIN_DEPS`), not when `Loading` is registered. A `Dialog` registration that stands
+ * where the tool cannot show it runs first (after a `return`, a `throw`, a call, or in a block that the `Loading`
+ * statement is not part of) covers nothing, and the `Loading` registration gets its own.
  *
  * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `js` part.
  * @param {import('../../../src/types.mjs').Rule} rule The rule.
@@ -258,28 +380,43 @@ function addDialog(ctx, rule) {
     return;
   }
 
-  const dialogs = findRegistrations(ctx, 'Dialog');
-  // A registration of `Dialog` covers the `Loading` registrations of the same statement list, before or after it, those
-  // of the blocks inside that list (up to a function), and every one in the file when it stands at the top of the
-  // module.
-  const lists = new Set(dialogs.map(item => listOf(item.path)).filter(Boolean));
-  let atTop = dialogs.some(item => isModuleLevel(item.path));
+  /** @type {DialogSite[]} */
+  const sites = findRegistrations(ctx, 'Dialog').map(item => ({
+    list: listOf(item.path),
+    node: item.path.parent.node,
+    added: false,
+    callee: item.path.node.callee?.name ?? null,
+  })).filter(site => site.list);
+  const claimed = new Set();
+  const name = { taken: isNameTaken(j, root, 'Dialog', null) };
   const edits = [];
   const left = [];
+  const dependents = [];
 
   for (const registration of registrations) {
-    const list = listOf(registration.path);
+    const covering = sites.filter(site => covers(site, registration));
 
-    if (atTop || (list && lists.has(list)) || enclosingLists(registration.path).some(item => lists.has(item))) {
+    if (covering.some(site => !site.added)) {
+      continue;
+    }
+
+    if (covering.length > 0) {
+      dependents.push({ registration, relies: covering.map(site => site.edit) });
+
       continue;
     }
 
     const target = placeable(ctx, registration);
 
-    if (target && nameIsFree(ctx) && !isShadowed(ctx, target)) {
-      edits.push(target);
-      lists.add(list);
-      atTop = atTop || isModuleLevel(registration.path);
+    if (target && nameIsFree(ctx) && !isShadowed(ctx, target) && !importWouldCollide(ctx, target, claimed, name)) {
+      const edit = { ...target, failed: false };
+
+      edits.push(edit);
+      sites.push({ list: listOf(registration.path), node: target.path.node, added: true, callee: null, edit });
+
+      if (!target.origin.namespace) {
+        claimed.add(dialogSource(target.origin));
+      }
     } else {
       left.push(registration);
     }
@@ -302,6 +439,7 @@ function addDialog(ctx, rule) {
       });
 
       if (result.reason === 'collision') {
+        target.failed = true;
         left.push({ path: call, line: call.node.loc?.start.line });
 
         continue;
@@ -334,6 +472,13 @@ function addDialog(ctx, rule) {
         + 'Dialog. A registerPlugin() call for a plugin that is registered already does nothing, so a file elsewhere '
         + 'that registers Dialog too is harmless.',
     });
+  }
+
+  // A registration left out because an added Dialog covers it has nothing covering it when every such edit failed.
+  for (const { registration, relies } of dependents) {
+    if (relies.every(edit => edit.failed)) {
+      left.push(registration);
+    }
   }
 
   for (const registration of left) {

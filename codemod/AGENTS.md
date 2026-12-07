@@ -704,14 +704,28 @@ Traps of this migration:
   `Dialog` is free
   (or already imports the plugin: then only the call is added). In a Vue file the name is free only when no other block
   mentions `Dialog` and the template uses no `<Dialog>` or `<dialog>` element (`ctx.fileSource` holds the whole file).
-  Every placeable registration gets its own pair, unless a `Dialog` registration covers it: one at the top of the module,
-  one in the same statement list, or one in a statement list around it up to the nearest function (`enclosingLists()`; a
-  block of the same function runs inside the call, a nested function or a static block does not), one the file has or
-  one the pass added, which also keeps a second run quiet. **Order does
-  not matter:** `new Handsontable()` throws when a grid is created (`initializePlugins()` in `plugins/base/base.ts` checks
-  `PLUGIN_DEPS`; `registerPlugin()` in `plugins/registry.ts` only stores the class), so `Dialog` covers `Loading` when both
-  run before the first grid, whatever their order. The tool cannot see the first grid, so `registerPlugin(Loading);
-  new Handsontable(...); registerPlugin(Dialog)` stays silent, and so does a registration in another file. A call is not
+  Every placeable registration gets its own pair, unless a `Dialog` registration is certain to run whenever it does
+  (`covers()`): the `Dialog` statement stands in a statement list that is the list of the `Loading` statement or a block
+  around it, in the same function (`enclosingLists()` stops at a function and at a static block, so a top-level `Dialog`
+  covers no `Loading` inside a function), and either stands before the statement of that list that holds the `Loading`
+  call (it has run when control gets there), or stands after it and the `Loading` call is a statement of that very list
+  with only inert statements between (`isInertStatement()`: `registerPlugin(value)` calls under the callee names of the two
+  registrations, variable declarations with literal values, function and type declarations, empty statements).
+  A `return`, `throw`, `break`, `await`, an `if`, any other call, or a `Loading` nested in a block of the list could
+  skip the later `Dialog`, so it covers nothing and the `Loading` gets its own pair, which is harmless when `Dialog` is
+  registered already. The same rule applies at the top of the module: `registerPlugin(Loading); if (x) { throw e; }
+  registerPlugin(Dialog)` is rewritten. A `Dialog` the pass adds (`added: true` site, standing in front of the `Loading`
+  statement it was added for) covers like a real one, so a second run stays quiet and the later `Loading` registrations
+  of a list get no second `Dialog`. A registration skipped on the strength of an added `Dialog` is kept in `dependents`
+  and reported `manual` when every edit it relied on failed (`addNamedImport()` says `collision`). The collision is
+  checked before an edit is accepted (`importWouldCollide()`: another module declares `Dialog`, which `isShadowed()`
+  does not see below the module, or an earlier edit of the pass took the name for the import of another module), so
+  every `Loading` registration of such a file that no real `Dialog` covers is reported. **Order does
+  not matter between two registrations that nothing separates:** `new Handsontable()` throws when a grid is created
+  (`initializePlugins()` in `plugins/base/base.ts` checks `PLUGIN_DEPS`; `registerPlugin()` in `plugins/registry.ts` only
+  stores the class), so `Dialog` covers `Loading` when both run before the first grid, whatever their order. The tool
+  cannot see the first grid, so `registerPlugin(Loading); new Handsontable(...); registerPlugin(Dialog)` is rewritten
+  (a call stands between), and a registration in another file is not known. A call is not
   placed where another scope binds the name it would use (`isShadowed()`: a local, a parameter, a catch parameter, a
   function, or a class below the module, found with `lookup()` from `lib/scope.mjs`; also the namespace name of
   `ns.Dialog`), and is reported instead. Known gaps, both pre-existing: `Loading` imported from a module of the project

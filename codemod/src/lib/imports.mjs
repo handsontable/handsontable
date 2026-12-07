@@ -276,7 +276,7 @@ function specifierPath(declaration, specifier) {
  * @param {object|null} ignoreNode A declaring identifier node to leave out of the check.
  * @returns {boolean} `true` when another declaration owns the name.
  */
-function isNameTaken(j, root, name, ignoreNode) {
+export function isNameTaken(j, root, name, ignoreNode) {
   invalidateScope();
 
   const program = root.find(j.Program).paths()[0].node;

@@ -251,7 +251,19 @@ How versions are chosen:
   manual step made `--fail-on-manual` fail on code that works. An import of the full package that no code reads, and a
   `registerAllModules` that is not Handsontable's, are still reported.
 - `19.0.0/loading-without-dialog` does not add a second `registerPlugin(Dialog)` in a block that sits inside a block
-  that registers `Dialog`, up to the function that holds them.
+  that registers `Dialog`, up to the function that holds them, when the `Dialog` statement stands before that block.
+  A `Dialog` registration covers a `Loading` one only when it is certain to run whenever the `Loading` one does: it
+  stands before the `Loading` statement (or the statement that holds it) in the same function, or it stands after a
+  `Loading` statement of the same list with nothing between but `registerPlugin()` calls, `const` declarations with
+  literal values, and function and type declarations. A `Dialog` after a `return`, a `throw`, an `if`, an `await`, any
+  other call, or after a block that holds the `Loading` call covers nothing, so that registration gets its own pair.
+  A `Dialog` at the top of the module no longer covers a `Loading` inside a function. Before, `registerPlugin(Loading);
+  make(); registerPlugin(Dialog)` and `if (a) { registerPlugin(Loading) } if (b) return; registerPlugin(Dialog)` got
+  no entry, and 19.0 threw when a grid was created on the path that skips the `Dialog`.
+- `19.0.0/loading-without-dialog` reports every `Loading` registration when the module already owns the name `Dialog`
+  (`import { Dialog } from 'my-ui'`), and no registration is left with neither a rewrite nor an entry. The `Dialog`
+  an edit would add covered the later registrations of its list, and when that edit failed they were dropped without a
+  word.
 - The tool no longer starts a `git` from an absolute `PATH` entry inside the project or inside a `node_modules`
   directory. `npm exec`, `pnpm exec`, and `npx` put `<project>/node_modules/.bin` first on `PATH` as an absolute entry,
   and a program a dependency planted there ran before. The entries of the directory you run the tool in, a link to one,

@@ -1,8 +1,8 @@
 import Handsontable from 'handsontable/base';
-import { registerPlugin, Loading, Dialog } from 'handsontable/plugins';
+import { registerPlugin, Loading, Dialog, Filters } from 'handsontable/plugins';
 
 function setup() {
   registerPlugin(Loading);
-  make();
+  registerPlugin(Filters);
   registerPlugin(Dialog);
 }

@@ -697,6 +697,180 @@ registerPlugin(Loading);
   });
 });
 
+describe('19.0.0/loading-without-dialog covers a registration only when the Dialog statement is certain to run', () => {
+  const RULE = '19.0.0/loading-without-dialog';
+  const BASE = 'import Handsontable from \'handsontable/base\';\n';
+  const HEAD = `${BASE}import { registerPlugin, Loading, Dialog, Filters } from 'handsontable/plugins';\n\n`;
+  const PAIRS = /registerPlugin\(Dialog\);\s*registerPlugin\(Loading\);/;
+
+  /**
+   * Run a body three times and return the first result with the number of `registerPlugin(Dialog)` calls it ends with.
+   *
+   * @param {string} body The text after the imports.
+   * @param {string} [head] The imports.
+   * @returns {Promise<{results: object[], dialogs: number}>} The runs and the count.
+   */
+  async function check(body, head = HEAD) {
+    const results = await runs('a.js', head + body, [RULE]);
+
+    assertStable(results, RULE);
+
+    return { results, dialogs: results[0].output.split('registerPlugin(Dialog)').length - 1 };
+  }
+
+  it('does not let a Dialog after a nested block cover it when a return can skip the Dialog', async() => {
+    const body = `function f(a, b) {
+  if (a) {
+    registerPlugin(Loading);
+  }
+  if (b) return;
+  registerPlugin(Dialog);
+}
+`;
+    const { results, dialogs } = await check(body);
+
+    assert.deepEqual(lines(results[0], RULE), ['changed:6']);
+    assert.equal(dialogs, 2);
+    assert.match(results[0].output, /if \(a\) \{\n\s+registerPlugin\(Dialog\);\n\s+registerPlugin\(Loading\);\n {2}\}/);
+  });
+
+  it('lets a Dialog before the block cover it, in the same function, whatever stands between', async() => {
+    const body = `function f(a, b) {
+  registerPlugin(Dialog);
+  make();
+  if (b) return;
+  if (a) {
+    registerPlugin(Loading);
+  }
+}
+`;
+    const { results, dialogs } = await check(body);
+
+    assert.deepEqual(lines(results[0], RULE), []);
+    assert.equal(results[0].output, HEAD + body);
+    assert.equal(dialogs, 1);
+  });
+
+  it('does not let a Dialog before a function cover the Loading registration inside it', async() => {
+    const body = `registerPlugin(Dialog);
+
+function f() {
+  registerPlugin(Loading);
+}
+
+class A {
+  static {
+    registerPlugin(Loading);
+  }
+}
+`;
+    const { results, dialogs } = await check(body);
+
+    assert.deepEqual(lines(results[0], RULE), ['changed:12', 'changed:7']);
+    assert.equal(dialogs, 3);
+  });
+
+  it('does not let a Dialog after the call cover it when anything that may leave the list stands between', async() => {
+    const bodies = [
+      'function f(b) {\n  registerPlugin(Loading);\n  if (b) return;\n  registerPlugin(Dialog);\n}\n',
+      'registerPlugin(Loading);\nif (window.x) {\n  throw new Error(\'x\');\n}\nregisterPlugin(Dialog);\n',
+      'registerPlugin(Loading);\nnew Handsontable(document.body, { loading: true });\nregisterPlugin(Dialog);\n',
+      'async function f() {\n  registerPlugin(Loading);\n  await load();\n  registerPlugin(Dialog);\n}\n',
+      'function f() {\n  registerPlugin(Loading);\n  make();\n  registerPlugin(Dialog);\n}\n',
+      'registerPlugin(Loading);\nlabel: {\n  if (window.x) break label;\n}\nregisterPlugin(Dialog);\n',
+    ];
+
+    for (const body of bodies) {
+      const { results, dialogs } = await check(body);
+
+      assert.equal(results[0].changed, true, body);
+      assert.equal(dialogs, 2, body);
+      assert.match(results[0].output, PAIRS, body);
+    }
+  });
+
+  it('does not let a Dialog after the block cover a Loading registration nested in a block of the list', async() => {
+    const body = `if (window.x) {
+  registerPlugin(Loading);
+}
+registerPlugin(Dialog);
+`;
+    const { results, dialogs } = await check(body);
+
+    assert.deepEqual(lines(results[0], RULE), ['changed:5']);
+    assert.equal(dialogs, 2);
+  });
+
+  it('lets a Dialog after the call cover it when only plain registrations and constants stand between', async() => {
+    const bodies = [
+      'registerPlugin(Loading);\nregisterPlugin(Filters);\nconst limit = 10;\nregisterPlugin(Dialog);\n',
+      'function f() {\n  registerPlugin(Loading);\n  registerPlugin(Loading);\n  registerPlugin(Dialog);\n}\n',
+    ];
+
+    for (const body of bodies) {
+      const { results, dialogs } = await check(body);
+
+      assert.deepEqual(lines(results[0], RULE), [], body);
+      assert.equal(results[0].output, HEAD + body);
+      assert.equal(dialogs, 1);
+    }
+  });
+
+  it('covers the later registrations of a list with the Dialog it adds in front of the first one', async() => {
+    const body = `function f(a) {
+  registerPlugin(Loading);
+  if (a) {
+    registerPlugin(Loading);
+  }
+  registerPlugin(Loading);
+}
+`;
+    const { results, dialogs } = await check(body);
+
+    assert.deepEqual(lines(results[0], RULE), ['changed:5']);
+    assert.equal(dialogs, 1);
+  });
+
+  it('reports every Loading registration, and changes nothing, when another module owns the name Dialog', async() => {
+    const head = `${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';\n`
+      + 'import { Dialog } from \'my-ui\';\n\n';
+    const body = `registerPlugin(Loading);
+registerPlugin(Loading);
+
+function f(a) {
+  if (a) {
+    registerPlugin(Loading);
+  }
+}
+`;
+    const { results, dialogs } = await check(body, head);
+
+    assert.deepEqual(lines(results[0], RULE).sort(), ['manual:10', 'manual:5', 'manual:6']);
+    assert.equal(dialogs, 0);
+    assert.equal(results[0].output.split(TODO).length - 1, 3);
+    assert.equal(results[0].output.replace(/^[ \t]*\/\/ TODO.*\n/gm, ''), head + body);
+  });
+
+  it('reports the registrations that a failed edit would have covered', async() => {
+    // The first edit takes the name Dialog for the import from `handsontable/plugins`, so the one for the entry of the
+    // plugin cannot use it: that registration and the ones after it in its list are reported.
+    const head = `${BASE}import { registerPlugin, Loading } from 'handsontable/plugins';\n`
+      + 'import { Loading as Spinner } from \'handsontable/plugins/loading\';\n\n';
+    const body = `function a() {
+  registerPlugin(Loading);
+}
+
+function b() {
+  registerPlugin(Spinner);
+  registerPlugin(Spinner);
+}
+`;
+    const { results } = await check(body, head);
+
+    assert.deepEqual(lines(results[0], RULE).sort(), ['changed:6', 'manual:10', 'manual:11']);
+  });
+});
+
 describe('Handsontable.helper.sanitize through an alias of the namespace', () => {
   const RULE = '19.0.0/helper-sanitize';
 
