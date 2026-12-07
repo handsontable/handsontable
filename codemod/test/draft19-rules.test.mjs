@@ -807,8 +807,18 @@ registerPlugin(Dialog);
     // The entry leaves a marker, and no second Dialog call is written for a callee the tool does not know.
     assert.equal(results[0].output.split('registerPlugin(Dialog)').length - 1, 1);
     assertStable(results, RULE);
-    // With nothing between, the Dialog call runs whenever the Loading one does.
-    assert.deepEqual(lines((await runs('a.js', adjacent, [RULE]))[0], RULE), []);
+    // With nothing between it is the same: a Dialog call of an unknown callee stands for no registration.
+    assert.match(lines((await runs('a.js', adjacent, [RULE]))[0], RULE).join(), /^manual:\d+$/);
+
+    const member = `${BASE}import { registerPlugin, Loading, Dialog } from 'handsontable/plugins';
+registerPlugin(Loading);
+registry.registerPlugin(Dialog);
+`;
+    const added = await runs('a.js', member, [RULE]);
+
+    // A placeable Loading call next to it gets its own Dialog call.
+    assert.match(added[0].output, /registerPlugin\(Dialog\);\n\s*registerPlugin\(Loading\);/);
+    assertStable(added, RULE);
   });
 
   it('reports a Loading call that has code of its own after it in the statement, whatever Dialog follows', async() => {

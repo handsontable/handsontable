@@ -69,6 +69,49 @@ function calleeIsHandsontable(ctx, call) {
 }
 
 /**
+ * Whether a call that registers `Dialog` can be attributed to Handsontable, so that it may stand for the registration a
+ * `Loading` call needs: a plain callee that is the `registerPlugin` of Handsontable or the global
+ * (`calleeIsHandsontable()`), one destructured from a `require()` of a Handsontable module, or a member of the same
+ * name the plugin is read from (`plugins.registerPlugin(plugins.Dialog)`, where the finder has already tied `plugins` to
+ * a Handsontable module). Any other callee (`registry.registerPlugin(Dialog)`, a `registerPlugin` of another module)
+ * may do anything with the plugin, so it covers nothing.
+ *
+ * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `js` part.
+ * @param {object} call NodePath of the call.
+ * @returns {boolean} `true` when the call registers the plugin with Handsontable.
+ */
+function registrarIsHandsontable(ctx, call) {
+  const { callee } = call.node;
+
+  if (callee.type === 'MemberExpression') {
+    return !callee.computed && callee.object.type === 'Identifier' && call.node.arguments.some(argument => (
+      argument.type === 'MemberExpression' && argument.object.type === 'Identifier'
+      && argument.object.name === callee.object.name));
+  }
+
+  if (callee.type !== 'Identifier') {
+    return false;
+  }
+
+  if (calleeIsHandsontable(ctx, call)) {
+    return true;
+  }
+
+  const bound = lookup(call.get('callee'), callee.name);
+
+  return ctx.root.find(ctx.j.VariableDeclarator).some((path) => {
+    const { id, init } = path.node;
+    const required = init?.type === 'CallExpression' && init.callee.type === 'Identifier'
+      && init.callee.name === 'require';
+    const source = required ? init.arguments[0]?.value : null;
+
+    return id.type === 'ObjectPattern' && typeof source === 'string'
+      && (source === 'handsontable' || source.startsWith('handsontable/'))
+      && id.properties.some(property => property.value === bound.idNode || property.key === bound.idNode);
+  });
+}
+
+/**
  * Whether a comment would be lost when the statement of a registration is replaced by two new ones. A comment above the
  * statement moves to the pair. A comment anywhere else cannot move without a choice about which of the two calls it
  * belongs to: one after the statement on its line, one between the call and its semicolon, or one among the callee,
@@ -396,7 +439,7 @@ function addDialog(ctx, rule) {
   }
 
   /** @type {DialogSite[]} */
-  const sites = findRegistrations(ctx, 'Dialog').map(item => ({
+  const sites = findRegistrations(ctx, 'Dialog').filter(item => registrarIsHandsontable(ctx, item.path)).map(item => ({
     list: listOf(item.path),
     node: item.path.parent.node,
     added: false,
