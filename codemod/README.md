@@ -471,8 +471,8 @@ certain, and report every other spot of the same rule:
   before each `registerPlugin(Loading)` statement that is a whole statement with one argument, unless a registration of
   `Dialog` is certain to cover it: one that stands before the `Loading` statement (or the statement that holds it) in
   the same block or a block around it, in the same function, or one after a `registerPlugin(Loading)` statement of the
-  same block with only `registerPlugin()` calls, constants with literal values, and function and type declarations
-  between. A `Dialog` after a `return`, a `throw`, an `if`, an `await`, or any other call, or after a block that holds
+  same block with only `registerPlugin()` calls, variable declarations with literal values, and function and type
+  declarations between. A `Dialog` after a `return`, a `throw`, an `if`, an `await`, or any other call, or after a block that holds
   the `Loading` call, may be skipped, so that `Loading` gets its own pair. The order of two registrations that nothing
   separates does not matter, because 19.0 throws when a grid is created and not when `Loading` is registered. A plugin that another file registers is harmless:
   `registerPlugin()` ignores a plugin that is registered already. A file that calls `registerAllPlugins()` or

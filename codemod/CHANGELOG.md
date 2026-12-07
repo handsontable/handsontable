@@ -254,7 +254,7 @@ How versions are chosen:
   that registers `Dialog`, up to the function that holds them, when the `Dialog` statement stands before that block.
   A `Dialog` registration covers a `Loading` one only when it is certain to run whenever the `Loading` one does: it
   stands before the `Loading` statement (or the statement that holds it) in the same function, or it stands after a
-  `Loading` statement of the same list with nothing between but `registerPlugin()` calls, `const` declarations with
+  `Loading` statement of the same list with nothing between but `registerPlugin()` calls, variable declarations with
   literal values, and function and type declarations. A `Dialog` after a `return`, a `throw`, an `if`, an `await`, any
   other call, or after a block that holds the `Loading` call covers nothing, so that registration gets its own pair.
   A `Dialog` at the top of the module no longer covers a `Loading` inside a function. Before, `registerPlugin(Loading);

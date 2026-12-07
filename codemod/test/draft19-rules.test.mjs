@@ -789,6 +789,20 @@ class A {
     }
   });
 
+  it('reports a Loading call that has code of its own after it in the statement, whatever Dialog follows', async() => {
+    const bodies = [
+      'do registerPlugin(Loading); while (check());\nregisterPlugin(Dialog);\n',
+      'if (window.x) registerPlugin(Loading);\nregisterPlugin(Dialog);\n',
+    ];
+
+    for (const body of bodies) {
+      const { results, dialogs } = await check(body);
+
+      assert.deepEqual(lines(results[0], RULE), ['manual:4'], body);
+      assert.equal(dialogs, 1, body);
+    }
+  });
+
   it('does not let a Dialog after the block cover a Loading registration nested in a block of the list', async() => {
     const body = `if (window.x) {
   registerPlugin(Loading);

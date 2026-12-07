@@ -206,7 +206,7 @@ function isPlainValue(node) {
 
 /**
  * Whether a statement between a `Loading` registration and a `Dialog` one can neither leave the list early nor run
- * other code: an empty statement, a function or type declaration, a variable with literal values, or a plain
+ * other code: a function or type declaration, a variable with literal values, or a plain
  * `registerPlugin(value)` call under one of the names the two registrations use.
  *
  * @param {object} statement A statement node.
@@ -215,7 +215,6 @@ function isPlainValue(node) {
  */
 function isInertStatement(statement, callees) {
   switch (statement.type) {
-    case 'EmptyStatement':
     case 'FunctionDeclaration':
     case 'TSTypeAliasDeclaration':
     case 'TSInterfaceDeclaration':
@@ -271,7 +270,9 @@ function covers(site, registration) {
     return true;
   }
 
-  if (level !== 0) {
+  // Only a `Loading` call that is a statement of this very list: a call inside a braceless statement, or inside an
+  // expression, has code of its own after it in the statement that holds it.
+  if (level !== 0 || listOf(registration.path) !== list) {
     return false;
   }
 
@@ -493,9 +494,10 @@ function addDialog(ctx, rule) {
 
 /**
  * The `19.0.0/loading-without-dialog` rule. A file that imports the `Loading` plugin from a Handsontable plugins
- * module and registers it with `registerPlugin(Loading)`, with no registration of `Dialog` at the top of the module,
- * gets the `Dialog` import and `registerPlugin(Dialog)` before each call that is a whole statement. Every other
- * registration (inside a braceless `if`, with several arguments, through a member callee or a namespace of the
+ * module and registers it with `registerPlugin(Loading)` gets the `Dialog` import and `registerPlugin(Dialog)` before
+ * each call that is a whole statement, unless a registration of `Dialog` is certain to run whenever the call does
+ * (`covers()`: one before the call in the same function, or one after it with only inert statements between). Every
+ * other registration (inside a braceless `if`, with several arguments, through a member callee or a namespace of the
  * `handsontable/plugins/loading` entry, with a comment inside or after it, with a `Dialog` name that another import or
  * another block of a Vue file owns, or taken with `require()`) is reported as before. A part that registers every
  * plugin (`registerAllPlugins()`, `registerAllModules()`, or the full package in use) gets no entry. A plugin
