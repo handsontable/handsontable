@@ -65,7 +65,7 @@ export const STARTS: readonly string[];
 export const SCENARIO_GROUPS: readonly string[];
 export const STEP_BUDGET_MS: number;
 export const ENTRY_BUDGET_MS: number;
-export function scenarioBudgetMs(scenario: { steps: unknown[] }): number;
+export function scenarioBudgetMs(scenario: { steps: unknown[]; setup?: unknown[] }): number;
 export const PRESS_MODIFIERS: readonly string[];
 export const PRESS_KEYS: readonly string[];
 export const PRESS_PATTERN: RegExp;

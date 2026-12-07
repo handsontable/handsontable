@@ -47,6 +47,14 @@ export interface TraversalVerdict {
   outOfOrder: string[];
 }
 
+/**
+ * What the reader said between the setup and the first step, when the setup moved the focus or the
+ * selection and the runner waited for the announcement (`settleSetup()` of `screenreader-settle.mjs`):
+ * the text, how long the runner listened, and whether an announcement came (`false`: the reader stayed
+ * silent for the listens it gets, and the run went on). No golden, token group or traversal reads it.
+ */
+export interface TranscriptSetupSpeech { spoken: string; durationMs: number; settled: boolean }
+
 export interface TranscriptEnvironment {
   screenReader: string;
   browser: string;
@@ -74,6 +82,11 @@ export interface Transcript {
   traversal?: TraversalVerdict;
   golden: GoldenVerdict;
   incomplete?: TranscriptIncomplete;
+  /**
+   * Absent without a setup, when the setup moved neither the focus nor the selection, and on a lane
+   * that does not wait (NVDA).
+   */
+  setupSpeech?: TranscriptSetupSpeech;
 }
 
 export interface Golden {

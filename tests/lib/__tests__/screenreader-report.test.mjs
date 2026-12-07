@@ -310,3 +310,18 @@ test('a variant\'s annotations go on its base\'s file and lines', () => {
 
   assert.deepEqual(report.annotations.map(item => [item.path, item.start_line]), [['tests/screenreader/scenarios/grid-core.scenario.json', 4]]);
 });
+
+test('what the reader said after the setup is a line of its scenario, and changes neither a count nor the verdict', () => {
+  const plain = build([transcript()]);
+  const spoke = build([transcript({ setupSpeech: { spoken: 'Alice | Name', durationMs: 3250, settled: true } })]);
+  const silent = build([transcript({ setupSpeech: { spoken: '', durationMs: 9800, settled: false } })]);
+
+  assert.match(spoke.summary, /^After the setup \(3250 ms, before the first step\): Alice \\\| Name$/m, 'escaped like every spoken value');
+  assert.match(silent.summary, /^After the setup \(9800 ms, before the first step\): \*\(no announcement\)\*$/m);
+  assert.doesNotMatch(plain.summary, /After the setup/);
+  [spoke, silent].forEach((report) => {
+    assert.equal(report.conclusion, plain.conclusion);
+    assert.equal(report.title, plain.title);
+    assert.deepEqual(report.annotations, plain.annotations);
+  });
+});

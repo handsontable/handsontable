@@ -3334,7 +3334,8 @@ screen readers (`docs/AGENTS.md` 2.20).
   of the others.
 - **Where the transcripts go.** `test-results/screenreader/transcripts/<project>--<scenario>.json`
   (the steps with the spoken text, the normalized text, the token verdict, the golden verdict and the
-  timing, plus what the screen reader said while entering the page) and `.log` beside it, readable
+  timing, plus what the screen reader said while entering the page and after the setup, `entering` and
+  `setupSpeech`) and `.log` beside it, readable
   without a tool; `summary.md` next to them. A scenario that throws still leaves its transcript: the
   steps captured so far plus `incomplete` (the step it stopped at and the error; the step is `setup`
   when it stopped before the first step, in the page load, the reader's entry, the setup actions or
@@ -3414,6 +3415,28 @@ screen readers (`docs/AGENTS.md` 2.20).
   fails the run as tooling, because silence would then be indistinguishable from a repeat. A step that
   captured only the boundary is listened to once more, like NVDA's. A step costs about 4 s on
   VoiceOver (grid-core about 140 s on either browser, nested-rows 35 to 45 s).
+- **The first step starts only after the reader announced the setup's result.** A setup that moves the
+  focus by script (`selectCell`, `focus`) makes the reader announce the element the focus landed on,
+  seconds later, and a key pressed while that announcement is pending is not read: VoiceOver said
+  nothing for a Tab pressed about half a second after a setup's `selectCell`, its cursor stayed on the
+  cell, and the scenario's first step was silent. So the setup is a captured step of its own
+  (`settleSetup()` in `lib/screenreader-settle.mjs`). The reader marks its step boundary before the
+  setup (`beforeSetup()`), the runner reads from the page whether the setup changed
+  `document.activeElement` or the grid's selection, and when it did the reader listens (`listen()`: one
+  Guidepup capture with no action, which returns once the last phrase changed and held still for the
+  window a step's capture uses) until it hears something, two windows at most (`SETUP_LISTENS`: a
+  step's capture and its second listen). Only then does `ready()` mark the first step's boundary, so no
+  boundary is spoken between the setup and its announcement, and the first capture starts from
+  silence. A reader that stays silent costs what a silent step costs and never fails the run. The
+  transcript records the wait as `setupSpeech` (`spoken`, `durationMs`, `settled`; `settled: false`
+  when no announcement came), a header line of the `.log` and a line of the scenario's section in the
+  summary. It is not a step: no golden, token group, traversal or evidence record reads it. It is
+  absent for a scenario without a setup, for a setup that moved neither the focus nor the selection
+  (no wait), and on NVDA: Guidepup hears NVDA only inside a capture, and each capture first stops the
+  speech in progress and waits for quiet, so a listen after the setup would cancel the announcement it
+  is there to hear. The echo lane echoes the focused element there, which proves the field and
+  nothing else. The wait covers the end of the setup only: a `press` inside a setup, after an action
+  that moved the focus, is still pressed at once.
 - **The VoiceOver job is macOS: `macos-26`, `setup --ci --macos-record`, two jobs at most.**
   `npx -y @guidepup/setup@0.29.3 setup --ci --macos-record` writes the automation permissions into the
   TCC database, enables VoiceOver's AppleScript control and turns on Do Not Disturb, and screen-records
@@ -3452,8 +3475,8 @@ screen readers (`docs/AGENTS.md` 2.20).
   runs every group. When a group's budgets plus one retry of its largest no longer fit the 40-minute run
   step (the workflow test sums them), split it: a new group joins the
   list and both `group:` matrix lines together (the workflow test reads the list), and the scenarios move
-  in the same change. A scenario's budget is 60 s plus 12 s per step (`scenarioBudgetMs()` in
-  `lib/screenreader-scenario.mjs`), and its test timeout the config's five minutes or that budget,
+  in the same change. A scenario's budget is 60 s plus 12 s per step, and 12 s more when it has a setup,
+  for the wait above (`scenarioBudgetMs()` in `lib/screenreader-scenario.mjs`), and its test timeout the config's five minutes or that budget,
   whichever is longer (`scenarioTimeout()` in the spec): a busy macOS runner made every VoiceOver step
   1.7 to 2 times as slow, and a fixed budget then times out a long traversal that is healthy on a quiet
   one. Size a traversal's reads to what the readers need all the same, because each read past the end
@@ -3463,7 +3486,7 @@ screen readers (`docs/AGENTS.md` 2.20).
   job. The spec adds no serial mode on top: it would skip every scenario after a red one and re-run the
   passed ones on a retry. Two things follow. Each Guidepup lane is its own job (`nvda`, `voiceover`),
   never a second project in the same job. And the reader is behind the spec's `Reader` interface
-  (`enter`, `ready`, `capture`, and an optional `leave`), so a lane adds its reader and leaves the
+  (`enter`, `ready`, `capture`, and the optional `beforeSetup`, `listen` and `leave`), so a lane adds its reader and leaves the
   scenarios alone: the scenarios, the token groups and the report are shared, and only the goldens are
   per project.
 - **`HOT_SR_LANE=dom-echo` proves the runner without a screen reader.** On any platform,
@@ -3535,5 +3558,5 @@ screen readers (`docs/AGENTS.md` 2.20).
   without a screen reader on any machine.
 
 The chain from the nightly to the config is pinned by `.github/scripts/__tests__/screenreader-workflow.test.mjs`;
-the normalizer, the matcher, the golden diff, the report and the check-run poster by the
+the normalizer, the matcher, the golden diff, the wait after the setup, the report and the check-run poster by the
 `screenreader-*` and `github-check-run` tests under `lib/__tests__/`.

@@ -35,10 +35,12 @@ import {
   type Golden,
   type Transcript,
   type TranscriptIncomplete,
+  type TranscriptSetupSpeech,
   type TranscriptStep,
   type TranscriptUnsupportedStep,
 } from '../lib/screenreader-transcript.mjs';
 import { ensureNvdaMode, lastNvdaMode } from '../lib/screenreader-nvda.mjs';
+import { settleSetup } from '../lib/screenreader-settle.mjs';
 import {
   OUTPUT_STEP_BOUNDARY,
   READ_LAST_PHRASE,
@@ -53,8 +55,9 @@ import {
  * `playwright.screenreader.config.ts`. A test opens the scenario's page (a catalog page of
  * `a11y/pages.mjs`, or a fixture), lets the screen reader enter the page (into the grid, or at the top of
  * the page: the scenario's `start`), runs the setup (settings, sentinels around the grid, the API
- * selection or focus that puts the user where the scenario starts), then captures what the screen reader
- * says for every step, normalizes it, checks the step's token groups, judges the reading traversal when
+ * selection or focus that puts the user where the scenario starts), waits until the reader has announced
+ * what the setup did (`settleSetup()` of `lib/screenreader-settle.mjs`: a key pressed under a pending
+ * focus announcement is not read), then captures what the screen reader says for every step, normalizes it, checks the step's token groups, judges the reading traversal when
  * the scenario has one, compares the whole run with the project's golden, and writes the transcript
  * (`test-results/screenreader/transcripts/<project>--<scenario>.json` and `.log`), which
  * `scripts/screenreader-report.mjs` turns into the job summary, the evidence document and the check run.
@@ -92,7 +95,20 @@ interface Reader {
    */
   enter(start: 'grid' | 'page'): Promise<void>;
   /**
-   * Runs after the setup: clears what was spoken so far and returns it, for the record.
+   * Runs right before the setup, on a reader that needs a mark to tell the setup's announcement from what
+   * it said before (VoiceOver's step boundary).
+   */
+  beforeSetup?(): Promise<void>;
+  /**
+   * Listens for one silence window without acting: what the reader said until it went quiet, an empty
+   * string for silence. The runner calls it after a setup that moved the focus or the selection, before
+   * `ready()`. A reader without it is not waited for (NVDA: its capture stops the speech in progress
+   * before it listens, so there is nothing left to hear).
+   */
+  listen?(): Promise<string>;
+  /**
+   * Runs after the setup and the wait for its announcement: clears what was spoken so far and returns
+   * what the reader said on the way in, for the record.
    */
   ready(): Promise<string[]>;
   /**
@@ -127,6 +143,7 @@ interface Captured {
 
 type HotInstance = {
   selectCell(row: number, col: number): boolean;
+  getSelected(): number[][] | undefined;
   updateSettings(settings: Record<string, unknown>): void;
   loadData(data: unknown[][]): void;
 };
@@ -136,6 +153,7 @@ type HotWindow = Window & {
   Handsontable?: { helper: { createSpreadsheetData(rows: number, columns: number): unknown[][] } };
 };
 type RootWrapper = HTMLElement & { __hotInstance?: HotInstance };
+type SetupMarkWindow = Window & { srSetupMark?: { active: Element | null; selection: string } };
 
 const TESTS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCENARIOS_DIR = path.join(TESTS_ROOT, 'screenreader/scenarios');
@@ -399,6 +417,40 @@ async function awaitAfter(page: Page, step: ScenarioStep): Promise<void> {
 }
 
 /**
+ * Records the page's focused element and the grid's selection before the setup runs, for
+ * `setupMoved()`.
+ *
+ * @param page The page.
+ * @param root The grid's root container selector.
+ */
+async function markBeforeSetup(page: Page, root: string): Promise<void> {
+  await page.evaluate((selector) => {
+    const hot = (document.querySelector(selector)?.querySelector('.ht-root-wrapper') as RootWrapper | null)?.__hotInstance ?? (window as HotWindow).hot;
+
+    (window as SetupMarkWindow).srSetupMark = { active: document.activeElement, selection: JSON.stringify(hot?.getSelected() ?? null) };
+  }, root);
+}
+
+/**
+ * Whether the setup changed the focused element or the grid's selection: the two changes a screen reader
+ * announces without a key, and the announcement the first step must not be pressed under.
+ *
+ * @param page The page.
+ * @param root The grid's root container selector.
+ * @returns Whether either differs from what `markBeforeSetup()` recorded.
+ */
+async function setupMoved(page: Page, root: string): Promise<boolean> {
+  return page.evaluate((selector) => {
+    const hot = (document.querySelector(selector)?.querySelector('.ht-root-wrapper') as RootWrapper | null)?.__hotInstance ?? (window as HotWindow).hot;
+    const marked = (window as SetupMarkWindow).srSetupMark;
+
+    delete (window as SetupMarkWindow).srSetupMark;
+
+    return !marked || marked.active !== document.activeElement || marked.selection !== JSON.stringify(hot?.getSelected() ?? null);
+  }, root);
+}
+
+/**
  * The Guidepup reader for the screen reader the fixture started: Guidepup picks the platform's screen
  * reader (NVDA on Windows, VoiceOver on macOS), and the reader follows its name.
  *
@@ -491,6 +543,12 @@ function macOSVersion(): string {
  *   API reselection were announced, 2 of 20 steps). With `start: page` VoiceOver interacts with nothing
  *   and its cursor stays on the page's first item, so the steps enter the grid the way the user does.
  *   What VoiceOver says on the way in goes to `entering`.
+ * - **After the setup**: VoiceOver announces the cell the setup focused seconds later, and a key pressed
+ *   before that is not read (a Tab half a second after `selectCell` was silent, and the cursor stayed on
+ *   the cell). `beforeSetup()` makes the step boundary the last phrase, and `listen()` is one Guidepup
+ *   capture with no action: it returns once the last phrase changed and held still for Guidepup's
+ *   window, or the boundary alone, an empty string. No boundary is spoken between the setup and its
+ *   announcement: `ready()` marks it after the wait.
  * - **Each step**: VoiceOver keeps its last phrase, so a step it says nothing on would read as the
  *   previous step's phrase. Every capture starts with the step boundary as the last phrase
  *   (`markStepBoundary()`), and `stripStepBoundary()` removes it from what the capture read: a
@@ -509,15 +567,9 @@ function voiceOverReader(screenReader: ScreenReaderPlaywright): Reader {
   // Only the boundary: listen once more for another silence window, as the NVDA reader does, so a phrase
   // VoiceOver speaks late lands on its own step rather than the next one. The boundary is still the last
   // phrase, so a step that stays silent is still an empty string.
-  const lateListen = async(spoken: string): Promise<Captured> => {
-    if (spoken !== '') {
-      return { spoken, preparing: [] };
-    }
-
-    const late = await screenReader.capture(async() => {}, { capture: true });
-
-    return { spoken: stripStepBoundary(late.spokenPhrase), preparing: [] };
-  };
+  const listen = async(): Promise<string> => stripStepBoundary((await screenReader.capture(async() => {}, { capture: true })).spokenPhrase);
+  const lateListen = async(spoken: string): Promise<Captured> => ({ spoken: spoken !== '' ? spoken : await listen(), preparing: [] });
+  let entered: string[] | null = null;
   // A reader command carries its own capture: Guidepup queues it, so it cannot run inside `capture()`,
   // whose action holds the queue. Its phrase is the last of the log. A cursor move (`read`) is not listened
   // to twice: VoiceOver speaks the item it lands on at once, and a silent one (past the end of a table)
@@ -541,8 +593,13 @@ function voiceOverReader(screenReader: ScreenReaderPlaywright): Reader {
         await screenReader.interact({ capture: true });
       }
     },
+    async beforeSetup() {
+      entered = [...(await screenReader.spokenPhraseLog())];
+      await markStepBoundary();
+    },
+    listen,
     async ready() {
-      const entering = [...(await screenReader.spokenPhraseLog())];
+      const entering = entered ?? [...(await screenReader.spokenPhraseLog())];
 
       await markStepBoundary();
       await screenReader.clearSpokenPhraseLog();
@@ -604,6 +661,10 @@ function voiceOverReader(screenReader: ScreenReaderPlaywright): Reader {
  * - **Each step**: `screenReader.capture(() => …, { capture: true })` for a page action, and NVDA's own
  *   command with its capture for a reading one; both wait a second of silence after the last phrase. A
  *   step whose capture is empty is listened to once more (below).
+ * - **After the setup**: no wait (`listen` absent). Guidepup hears NVDA only inside a capture, and every
+ *   capture first stops the speech in progress and waits until NVDA is quiet, so the first step never
+ *   starts under a pending announcement, and a listen after the setup would stop the announcement it
+ *   is there to hear.
  *
  * @param screenReader Guidepup's screen reader, NVDA.
  * @param page The page.
@@ -710,7 +771,8 @@ function nvdaReader(screenReader: ScreenReaderPlaywright, page: Page): Reader {
  * what is hidden or `aria-hidden`), starting from the focused element, and echoes the item it lands on
  * (`in` and `out` are silent: the echo has no interaction level); `activate` clicks the item
  * under the cursor and echoes the focused element. It always announces something, so a step a screen
- * reader stays silent on announces here: it proves the fixture, the keys, the `after` states, the reading
+ * reader stays silent on announces here (after a setup that moved the focus too: `listen` echoes the
+ * focused element): it proves the fixture, the keys, the `after` states, the reading
  * steps' plumbing and the report, never the wording, and never what a virtual buffer holds.
  *
  * @param page The page.
@@ -804,6 +866,9 @@ function domEchoReader(page: Page): Reader {
   return {
     name: 'dom-echo (the focused element, no screen reader)',
     async enter() {},
+    async listen() {
+      return (await echo({})).spoken;
+    },
     async ready() {
       return [];
     },
@@ -830,6 +895,7 @@ interface ScenarioRun {
   steps: TranscriptStep[];
   unsupported: TranscriptUnsupportedStep[];
   entering: string[];
+  setupSpeech?: TranscriptSetupSpeech;
   incomplete?: TranscriptIncomplete;
 }
 
@@ -895,6 +961,7 @@ async function writeTranscript(page: Page, reader: Reader, scenario: Scenario, t
     ...(scenario.traversal && !run.incomplete ? { traversal: matchTraversal(run.steps, scenario.traversal) } : {}),
     golden: { status: 'incomplete', differences: [] },
     ...(run.incomplete ? { incomplete: run.incomplete } : {}),
+    ...(run.setupSpeech ? { setupSpeech: run.setupSpeech } : {}),
   };
 
   if (!run.incomplete && updatesGoldens(testInfo)) {
@@ -939,6 +1006,7 @@ async function runScenario(page: Page, reader: Reader, scenario: Scenario, testI
   const lane = laneOfProject(testInfo.project.name);
   const { root, licensePreset } = scenarioPlace(scenario);
   let entering: string[] = [];
+  let setupSpeech: TranscriptSetupSpeech | undefined;
   let running = SETUP_STEP;
   let incomplete: TranscriptIncomplete | undefined;
 
@@ -958,10 +1026,18 @@ async function runScenario(page: Page, reader: Reader, scenario: Scenario, testI
     await awaitGrid(page, root);
     await reader.enter(scenario.start ?? 'grid');
 
-    for (const action of scenario.setup ?? []) {
-      await runAction(page, root, action);
-    }
+    const setup = scenario.setup ?? [];
 
+    setupSpeech = await settleSetup({
+      reader,
+      setup: setup.length === 0 ? null : async() => {
+        for (const action of setup) {
+          await runAction(page, root, action);
+        }
+      },
+      mark: () => markBeforeSetup(page, root),
+      moved: () => setupMoved(page, root),
+    });
     entering = await reader.ready();
 
     for (const step of scenario.steps) {
@@ -1012,7 +1088,7 @@ async function runScenario(page: Page, reader: Reader, scenario: Scenario, testI
 
     throw error;
   } finally {
-    await writeTranscript(page, reader, scenario, testInfo, { startedAt, started, steps, unsupported, entering, incomplete });
+    await writeTranscript(page, reader, scenario, testInfo, { startedAt, started, steps, unsupported, entering, setupSpeech, incomplete });
   }
 
   // After the transcript, on a complete run only. Leaving changes nothing the transcript records, so a

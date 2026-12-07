@@ -108,13 +108,15 @@ export const STEP_BUDGET_MS = 12_000;
 export const ENTRY_BUDGET_MS = 60_000;
 
 /**
- * A scenario's budget on a slow runner: the entry plus a step budget per step.
+ * A scenario's budget on a slow runner: the entry plus a step budget per step, and one more for a
+ * scenario with a setup, because the runner listens for the announcement of what the setup did the way
+ * it listens to a step (`settleSetup()` of `screenreader-settle.mjs`).
  *
- * @param {{steps: unknown[]}} scenario The scenario.
+ * @param {{steps: unknown[], setup?: unknown[]}} scenario The scenario.
  * @returns {number} The budget, in milliseconds.
  */
 export function scenarioBudgetMs(scenario) {
-  return ENTRY_BUDGET_MS + (scenario.steps.length * STEP_BUDGET_MS);
+  return ENTRY_BUDGET_MS + ((scenario.steps.length + ((scenario.setup?.length ?? 0) > 0 ? 1 : 0)) * STEP_BUDGET_MS);
 }
 /**
  * The modifiers a `press` chord may start with, joined to the key by `+` (`Shift+F10`,
