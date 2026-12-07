@@ -129,9 +129,11 @@ describe('MultiSelectEditor: a validator answer while the list is hidden for a s
   let container;
   let hot;
   let answers;
+  let onValidatorCalled;
 
   beforeEach(() => {
     answers = [];
+    onValidatorCalled = null;
     container = document.createElement('div');
     document.body.append(container);
     hot = new Handsontable(container, {
@@ -144,6 +146,7 @@ describe('MultiSelectEditor: a validator answer while the list is hidden for a s
           // Holds every answer until the test gives it.
           validator(value, callback) {
             answers.push(callback);
+            onValidatorCalled?.();
           },
         },
         {},
@@ -191,12 +194,15 @@ describe('MultiSelectEditor: a validator answer while the list is hidden for a s
   }
 
   /**
-   * Waits for the grid to start the validation it queues on a timeout.
+   * Waits until the grid calls the validator: it queues the validation on a timeout. Call it right after the
+   * step that saves, before that timeout runs.
    *
    * @returns {Promise<void>}
    */
   function validationQueued() {
-    return new Promise(resolve => setTimeout(resolve, 10));
+    return new Promise((resolve) => {
+      onValidatorCalled = resolve;
+    });
   }
 
   /**
