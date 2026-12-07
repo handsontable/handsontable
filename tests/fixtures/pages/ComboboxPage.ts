@@ -61,6 +61,34 @@ export interface ComboboxOptionAria {
 }
 
 /**
+ * Where the open list stands and what it shows.
+ */
+export interface ComboboxGeometry {
+  /**
+   * The list's box in the viewport, in CSS pixels.
+   */
+  box: { left: number, top: number, right: number, bottom: number, width: number, height: number };
+  /**
+   * The width of the first drawn option.
+   */
+  firstOptionWidth: number;
+  /**
+   * Whether the list's content is wider than its box.
+   */
+  overflowsHorizontally: boolean;
+  /**
+   * The distance between the tops of the first two drawn options (the height of the only one when one is
+   * drawn), in CSS pixels.
+   */
+  optionPitch: number;
+  /**
+   * The labels of the drawn options that lie whole inside the list's own scroll box. An ancestor that
+   * clips the list is not measured.
+   */
+  visibleOptions: string[];
+}
+
+/**
  * How the open list's box fits its options.
  */
 export interface ComboboxListFit {
@@ -208,6 +236,23 @@ export class ComboboxPage {
     const { labels, highlighted } = await this.#readOptions();
 
     return highlighted.length === 0 ? null : labels[highlighted[0]];
+  }
+
+  /**
+   * The label of the drawn option the pointer is over, read as `optionLabels()` reads it, or `null` when
+   * the pointer is over none. A hover paints the option and moves no highlight: `highlightedOption()` is
+   * the option the keys reached.
+   *
+   * @returns {Promise<string|null>} The label.
+   */
+  async hoveredOption(): Promise<string | null> {
+    return this.#options.evaluateAll((rows) => {
+      const row = rows.find(candidate => candidate.matches(':hover'));
+
+      return row === undefined ? null : Array.from(row.querySelectorAll('td'))
+        .map(cell => (cell.textContent ?? '').trim())
+        .join('\t');
+    });
   }
 
   /**
@@ -666,6 +711,61 @@ export class ComboboxPage {
   async pickOption(label: string): Promise<void> {
     await (await this.#uniqueOption(label)).click();
     await this.expectClosed();
+  }
+
+  /**
+   * The fragments the list marks as the typed phrase in each drawn option, top to bottom: one array
+   * per option, empty for an option with no mark. The list is virtualized, so a long list has options
+   * this does not return.
+   *
+   * @returns {Promise<string[][]>} The marked text of each option.
+   */
+  async matchHighlights(): Promise<string[][]> {
+    return this.#options.evaluateAll(rows => rows.map(row => Array.from(row.querySelectorAll('td strong'))
+      .map(mark => mark.textContent ?? '')));
+  }
+
+  /**
+   * Where the open list stands and what it shows: its box in the viewport, the width of its first option,
+   * whether its content is wider than its box, the distance from one option to the next, and the labels (read as `optionLabels()` reads them) of
+   * the options that lie whole inside the list's own scroll box, top to bottom. Only that box is
+   * measured: an ancestor that clips the list (the grid's root, a modal) is not, so an option that
+   * `visibleOptions` names can still be cut off by it.
+   *
+   * @returns {Promise<ComboboxGeometry>} The geometry.
+   */
+  async geometry(): Promise<ComboboxGeometry> {
+    // One evaluation, so the box, the pitch and the whole options describe the same draw of the list.
+    return this.#list.evaluate((list, cells) => {
+      const scroller = list.querySelector('.ht_master .wtHolder');
+      const holder = scroller ?? list;
+      const box = list.getBoundingClientRect();
+      const scrollBox = scroller?.getBoundingClientRect();
+      const first = list.querySelector('.ht_master .htCore tbody tr td');
+      const rowElements = Array.from(list.querySelectorAll('.ht_master .htCore tbody tr'));
+      const rows = rowElements.map(row => row.getBoundingClientRect());
+      let optionPitch = 0;
+
+      if (rows.length > 1) {
+        optionPitch = rows[1].top - rows[0].top;
+      } else if (rows.length === 1) {
+        optionPitch = rows[0].height;
+      }
+
+      return {
+        box: {
+          left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height,
+        },
+        firstOptionWidth: first?.getBoundingClientRect().width ?? 0,
+        overflowsHorizontally: list.scrollWidth > list.clientWidth || holder.scrollWidth > holder.clientWidth,
+        optionPitch,
+        visibleOptions: rowElements
+          .filter((_row, index) => scrollBox !== undefined
+            && rows[index].top >= scrollBox.top - 1 && rows[index].bottom <= scrollBox.bottom + 1)
+          // The label rule is `#readOptions()`: the trimmed texts of the cells, joined with a tab.
+          .map(row => Array.from(row.querySelectorAll(cells)).map(cell => (cell.textContent ?? '').trim()).join('\t')),
+      };
+    }, COMBOBOX_OPTION_CELLS);
   }
 
   /**

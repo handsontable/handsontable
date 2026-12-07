@@ -127,9 +127,11 @@ test.describe('autocomplete editor with a key/value source', { tag: THEMES_TAG }
     await list.expectOpen();
     // The list opens filtered by the cell's own text, so it shrinks to that entry once the first deferred
     // query ran, and grows back to every entry only when the query of the emptied input ran. Arrow keys
-    // pressed before that second query would have their highlight dropped by it.
+    // pressed before that second query would have their highlight dropped by it. The text is selected
+    // without a key: Ctrl+A queues a query of its own, which can still be waiting when the one this poll
+    // sees has run.
     await expectListedValues(list, [FIRST.value]);
-    await page.keyboard.press('ControlOrMeta+a');
+    await list.input.selectText();
     await page.keyboard.press('Backspace');
     await expect(list.input).toHaveValue('');
     await expectListedValues(list, AIRPORT_CHOICES.map(item => item.value));
