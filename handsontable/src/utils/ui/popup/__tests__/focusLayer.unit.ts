@@ -191,8 +191,9 @@ describe('the focus layer of a popup', () => {
 
     popup.open();
 
-    // A press by mouse, a press by touch, and the click that takes the scope back.
-    expect(countListeners(eventManager, document as unknown as Element)).toBe(3);
+    // A press by mouse, a press by touch, the click that takes the scope back, and the release
+    // that makes the grid listen again.
+    expect(countListeners(eventManager, document as unknown as Element)).toBe(4);
 
     popup.close('api');
     press(elsewhere);

@@ -195,6 +195,24 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
   };
 
   /**
+   * Makes the grid listen again after a press inside the popup. The grid reads a press in a
+   * container outside its element, its wrapper and its portal (a `uiContainer` of its own document)
+   * as a press outside, and stops listening on the release, whatever `outsideClickDeselects` says.
+   * The popup's shortcuts run only while the grid listens, and a right press sends no click for
+   * `onClick` to answer. This listener sits on the document, so it runs after the grid's own, on
+   * the document element.
+   *
+   * @param {Event} event The release.
+   */
+  const onRelease = (event: Event) => {
+    const target = getComposedEventTargetEl(event);
+
+    if (isOpened() && tookKeyboard && target && containsElement(target) && !hot.isListening()) {
+      hot.listen();
+    }
+  };
+
+  /**
    * Gives the focus to an element, and tells whether the element took it. The document body takes
    * none: a focus there is a focus nowhere.
    *
@@ -360,6 +378,8 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
       new Set([hot.rootDocument, element.ownerDocument]).forEach((clickDocument) => {
         removeListeners.push(eventManager.addEventListener(clickDocument, 'click', onClick));
       });
+
+      removeListeners.push(eventManager.addEventListener(element.ownerDocument, 'mouseup', onRelease));
 
       const state = LISTENING_BEFORE.get(hot) ?? { layers: 0, wasListening: hot.isListening() };
 
