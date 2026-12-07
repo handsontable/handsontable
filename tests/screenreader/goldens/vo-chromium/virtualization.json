@@ -6,13 +6,13 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-23T11:56:30.134Z"
+    "at": "2026-12-07T14:45:18.768Z"
   },
   "steps": {
-    "page-down": "alpha a4 column 1 row a4 b4 c4",
-    "page-down-again": "alpha a7 column 1 row a7 b7 c7",
-    "to-last-row": "",
-    "arrow-up": "alpha a199 column 1 row a199 b199 c199",
-    "to-first-row": "alpha a1 column 1 row a1 b1 c1"
+    "page-down": "alpha a4 column 2 row 4 a4 b4 c4",
+    "page-down-again": "alpha a7 column 2 row 7 a7 b7 c7",
+    "to-last-row": "alpha a200 column 2 row 200 a200 b200 c200",
+    "arrow-up": "alpha a199 column 2 row 199 a199 b199 c199",
+    "to-first-row": "alpha a1 column 2 row 1 a1 b1 c1"
   }
 }

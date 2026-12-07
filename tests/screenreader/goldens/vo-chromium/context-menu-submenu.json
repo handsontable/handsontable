@@ -6,13 +6,13 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-23T12:05:34.452Z"
+    "at": "2026-12-07T14:54:43.977Z"
   },
   "steps": {
-    "down-to-alignment": "alignment collapsed menu item group",
+    "down-to-alignment": "alignment collapsed menu item group context menu menu",
     "open-submenu": "alignment expanded menu item group",
     "down-to-center": "center menu item group",
-    "close-submenu": "alignment collapsed menu item group context menu menu alignment collapsed menu item group",
-    "close-menu": "a a1 column 1 row a1 b1 c1 d1 e1 tree grid 6 columns 13 rows"
+    "close-submenu": "alignment collapsed menu item group",
+    "close-menu": "a a1 column 2 row 1 a1 b1 c1 d1 e1 tree grid 6 columns 6 rows"
   }
 }

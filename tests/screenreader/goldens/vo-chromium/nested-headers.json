@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:15:13.707Z"
+    "at": "2026-12-07T15:23:57.058Z"
   },
   "steps": {
-    "arrow-up-to-header": "",
+    "arrow-up-to-header": "this is a very long header title menu pop up column 2 row this is a very long header title b c d e f g h",
     "arrow-up-to-group": "header title expanded column 2 row header title i j",
     "arrow-right-next-group": "i j expanded column 10 row header title i j",
     "arrow-down-into-group": "i2 menu pop up column 10 row b2 c2 f2 g2 h2 i2 j2",

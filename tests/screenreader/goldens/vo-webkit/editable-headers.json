@@ -6,14 +6,14 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T06:40:52.387Z"
+    "at": "2026-12-07T13:45:48.815Z"
   },
   "steps": {
     "arrow-up-to-header": "price menu pop up",
     "f2-open-field": "price selected",
     "type-name": "t cost",
     "enter-save": "header renamed to cost",
-    "f2-open-again": "",
+    "f2-open-again": "cost selected",
     "escape-cancel": "cost menu pop up"
   }
 }

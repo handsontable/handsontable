@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T07:05:17.247Z"
+    "at": "2026-12-07T14:12:25.840Z"
   },
   "steps": {
     "tab-loading-overlay": "loading data please wait website group busy group",
@@ -14,7 +14,7 @@
     "tab-all-sheets": "all sheets menu pop up button",
     "tab-active-sheet": "orders menu pop up current item button sheets group",
     "end-last-sheet": "customers button",
-    "enter-switch-sheet": "loading data",
+    "enter-switch-sheet": "sheet customers activated loading data",
     "server-fails": "could not load data cus failed refetch close close",
     "f6-refetch": "could not load data and 3 more items alert refetch button",
     "enter-refetch": "customers menu pop up collapsed current item button sheets group",

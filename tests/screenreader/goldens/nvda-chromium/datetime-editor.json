@@ -6,11 +6,11 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-04T06:19:05.834Z"
+    "at": "2026-12-07T13:26:48.477Z"
   },
   "steps": {
     "open-editor": "datetime row 1 date edit month datetime row 1 spin button 06",
-    "type-date": "01 day datetime row 1 spin button 01 year datetime row 1 spin button 2024",
+    "type-date": "01 year datetime row 1 spin button 2024",
     "commit-datetime": "01 slash 05 slash 2024 10 15 00 datetime 2 row 3 datetime column 7",
     "back-to-committed": "01 slash 01 slash 2024 09 30 00 datetime 1 row 2 datetime column 7",
     "reopen-editor": "datetime row 1 date edit month datetime row 1 spin button 01",

@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T07:19:46.975Z"
+    "at": "2026-12-07T14:30:01.018Z"
   },
   "steps": {
     "open-editor": "a1 b1 formula editor list box pop up collapsed combo box table 4 columns 6 rows",
@@ -14,7 +14,7 @@
     "type-sum": "collapsed sum sum",
     "type-range": "3 a3",
     "type-comma": "",
-    "type-close": "1 b1",
+    "type-close": "sum a1 a3 b1 group table 4 columns 6 rows b1",
     "commit-formula": "c 7 formula a2 b2 table 4 columns 6 rows",
     "back-to-committed": "c 11 formula sum a1 a3 b1 table 4 columns 6 rows"
   }

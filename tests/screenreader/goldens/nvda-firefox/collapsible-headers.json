@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-04T06:17:44.614Z"
+    "at": "2026-12-07T13:24:32.936Z"
   },
   "steps": {
     "arrow-up-to-lower-header": "b column header selected sub menu row 2 b column 2",

@@ -6,13 +6,13 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T07:48:44.078Z"
+    "at": "2026-12-07T14:58:31.987Z"
   },
   "steps": {
-    "open-menu": "",
-    "tab-to-condition": "list box column menu menu",
+    "open-menu": "insert column left menu item group column menu menu",
+    "tab-to-condition": "list box",
     "tab-to-search": "filter by value search edit text filter by value group",
-    "type-search": "",
+    "type-search": "e re",
     "arrow-into-list": "green checked checkbox",
     "arrow-down-next": "red checked checkbox",
     "space-uncheck": "red unchecked checkbox",

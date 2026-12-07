@@ -6,13 +6,13 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-11-25T11:16:46.174Z"
+    "at": "2026-12-07T13:24:33.322Z"
   },
   "steps": {
-    "arrow-right": "34 age row 2 column 3",
-    "arrow-down": "28 age row 3 column 3",
-    "arrow-left": "bruno name row 3 column 2",
-    "arrow-up": "alice name row 2 column 2",
+    "arrow-right": "34 selected age row 2 column 3",
+    "arrow-down": "28 selected age row 3 column 3",
+    "arrow-left": "bruno selected name row 3 column 2",
+    "arrow-up": "alice selected name row 2 column 2",
     "into-column-header": "name column header selected row 1 column 2",
     "back-to-cell": "alice selected name row 2 column 2",
     "into-row-header": "1 row header selected row 2 column 1",
@@ -22,12 +22,12 @@
     "open-context-menu": "insert row above 1 of 12 context menu menu",
     "menu-arrow-down": "insert row below 2 of 12",
     "menu-arrow-down-again": "insert column left 3 of 12",
-    "close-context-menu": "",
+    "close-context-menu": "table alice selected name row 2 column 2",
     "reselect-cell": "",
     "extend-range": "selection from column name row 1 to column age row 1",
     "extend-range-again": "row 1 selected",
     "up-to-header-for-sort": "name column header selected row 1 column 2",
-    "sort-ascending": "sorted ascending sorted by name ascending",
-    "sort-descending": "sorted descending sorted by name descending"
+    "sort-ascending": "name column header selected sorted ascending row 1 column 2 sorted by name ascending",
+    "sort-descending": "name column header selected sorted descending row 1 column 2 sorted by name descending"
   }
 }

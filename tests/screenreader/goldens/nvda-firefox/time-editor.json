@@ -6,11 +6,11 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-04T06:23:09.465Z"
+    "at": "2026-12-07T13:29:06.703Z"
   },
   "steps": {
     "open-editor": "time row 1 grouping multi line hours spin button 09",
-    "type-time": "01 am slash pm edit has auto complete am",
+    "type-time": "11 am slash pm edit has auto complete am",
     "commit-time": "10 15 am selected time row 3 column 6",
     "back-to-committed": "11 45 am selected time row 2 column 6",
     "reopen-editor": "time row 1 grouping multi line hours spin button 11",

@@ -6,11 +6,11 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T07:45:47.980Z"
+    "at": "2026-12-07T14:55:37.355Z"
   },
   "steps": {
-    "open-menu": "",
-    "arrow-down-insert-right": "insert column right menu item group column menu menu",
+    "open-menu": "insert column left menu item group column menu menu",
+    "arrow-down-insert-right": "insert column right menu item group",
     "arrow-down-remove": "remove column menu item group",
     "arrow-down-clear": "clear column menu item group",
     "arrow-down-read-only": "read only menu item group",
