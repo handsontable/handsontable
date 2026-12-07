@@ -148,6 +148,9 @@ export interface Observation {
     // For the comment editor, the size its placement computes with: the textarea's `offsetWidth` and
     // `offsetHeight` (`CommentEditor#getSize()`), which differ from the measured box. `null` for every other popup.
     commentInputSize: { width: number; height: number } | null;
+    // For the column menu, the box of the header button around the icon it is anchored at: a menu that opens
+    // above keeps its gap from the button's top edge (`DropdownMenu#getAboveOffset`). Absent for every other popup.
+    trigger?: Rect;
     // The box `written` is measured from: the viewport's client box for a fixed popup; for an absolutely
     // positioned one, the padding box of its nearest positioned ancestor, or the initial containing block
     // (`initial`: the viewport's size at the document's origin) when no ancestor is positioned.
@@ -519,6 +522,38 @@ export class PopupPlacementPage {
   }
 
   /**
+   * Opens the column menu with Shift+Alt+ArrowDown, its header button at a spot. The column is selected before
+   * the header is placed: a selection made afterwards can scroll the window off the spot.
+   *
+   * @param {Spot} spot Where the header button goes.
+   * @returns {Promise<Observation>} The placement's inputs and result.
+   */
+  async openColumnMenuWithKeyboardAt(spot: Spot): Promise<Observation> {
+    const setup = POPUP_SETUP['column-menu'];
+    const { selector, index } = setup.placeAnchor as { selector: string; index: number };
+    const column = await this.page.evaluate(([sel, i]) => {
+      const header = document.querySelectorAll(sel)[i]!.closest('th')!;
+      const col = window.hot.getCoords(header)!.col;
+
+      window.hot.selectColumns(col);
+
+      return col;
+    }, [selector, index] as const);
+
+    await this.placeAnchor(setup.placeAnchor, spot);
+
+    const anchorColumn = await this.page.evaluate(([sel, i]) => window.hot
+      .getCoords(document.querySelectorAll(sel)[i]!.closest('th')!)!.col, [selector, index] as const);
+
+    expect(anchorColumn, 'the placed header button belongs to the selected column').toBe(column);
+
+    await this.page.evaluate(() => window.hot.listen());
+    await this.page.keyboard.press('Shift+Alt+ArrowDown');
+
+    return this.stableObservation('column-menu');
+  }
+
+  /**
    * Closes the open popup and waits until it is gone, so the next spot opens it afresh.
    *
    * @param {PopupId} popup The popup.
@@ -777,6 +812,9 @@ export class PopupPlacementPage {
           .getEditorInputElement()
         : null;
       const commentInputSize = commentInput && { width: commentInput.offsetWidth, height: commentInput.offsetHeight };
+      const triggerElement = popupId === 'column-menu' && 'selector' in anchorRef
+        ? document.querySelectorAll(anchorRef.selector)[anchorRef.index ?? 0]?.closest('.changeType')
+        : null;
       const parentMenuInsets = (() => {
         if (popupId !== 'submenu' || !('selector' in anchorRef)) {
           return null;
@@ -850,6 +888,7 @@ export class PopupPlacementPage {
           },
           parentMenuInsets,
           commentInputSize,
+          ...(triggerElement ? { trigger: toRect(triggerElement.getBoundingClientRect()) } : {}),
           containingBlock,
         },
         result: {

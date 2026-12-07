@@ -32,6 +32,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [List editors use an `<input>`](#the-list-editors-edit-in-a-single-line-input) | CSS, code, or tests that treat the `autocomplete`, `dropdown`, or `handsontable` editor field as a `<textarea>`; values with line breaks | Target `.handsontableInput`; keep values on one line |
 | [The multi-select search field has an `id` per grid](#the-multi-select-editors-search-field-has-an-id-per-grid) | CSS, code, or tests that select the `multiselect` editor's search field by its `id` | Select the field by its `.ht-multi-select-editor-search-input` class, in a selector more specific than the Handsontable stylesheet's |
 | [<kbd>**←**</kbd> <kbd>**→**</kbd> move across `handsontable` list columns](#left-and-right-arrow-keys-move-across-the-columns-of-the-handsontable-editor-list) | `handsontable` editors with a multi-column list | Press <kbd>**↑**</kbd> to clear the highlight, or set `ariaTags: false` in `handsontable` |
+| [The column menu opens clear of its button](#the-column-menu-opens-clear-of-its-button-when-it-opens-above-it) | Visual tests, or code that reads the column menu's position, when the menu opens above its header button | Update the baseline screenshots |
 | [The comment editor follows its cell, and the multi-select list comes back after a scroll](#the-comment-editor-follows-its-cell-and-the-multi-select-list-comes-back-after-a-scroll) | Code or tests that measure where the comment editor sits after a scroll or a resize, or that reopen a `multiselect` editor after its cell scrolled away | Nothing, unless your code moved or reopened them to work around it |
 
 ### 1. The list editors edit in a single-line input
@@ -181,7 +182,22 @@ columns: [{
 
 :::
 
-### 4. The comment editor follows its cell, and the multi-select list comes back after a scroll
+### 4. The column menu opens clear of its button when it opens above it
+
+When there is no room below a column header's menu button, the [column menu](@/guides/accessories-and-menus/column-menu/column-menu.md)
+opens above the button. It used to end level with the bottom of the button's icon, so it covered the button, and a
+second press on the button reached the menu instead. In 20.0, the menu ends 4px above the button's top edge, which is
+the gap the sheets bar keeps around its menu buttons. That moves the menu up by the height of the button: 24px on the
+`main` and `horizon` themes, 22px on `classic`. The menu opens the same way from the button and from
+<kbd>**Shift**</kbd>+<kbd>**Alt**</kbd>+<kbd>**↓**</kbd>. When there is no room above the button
+either, the menu keeps its top edge at the top of the viewport, as before. A menu that opens below the button does not move.
+
+**Affects:** Visual tests that capture a column menu opened near the bottom of the viewport, and code that reads the
+menu's position.
+
+**Do:** Update the baseline screenshots of such tests. No API changed.
+
+### 5. The comment editor follows its cell, and the multi-select list comes back after a scroll
 
 The [comment](@/guides/cell-features/comments/comments.md) editor used to stay where it opened when an element that
 contains the grid scrolled, or when the window was resized, so it no longer sat next to its cell. In 20.0 it moves

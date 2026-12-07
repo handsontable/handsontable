@@ -55,6 +55,11 @@ const SHORTCUTS_GROUP = PLUGIN_KEY;
  * the press ends after every listener with the default order index.
  */
 const PRESS_END_ORDER_INDEX = 1000;
+/**
+ * The gap, in pixels, between the button and a menu that opens above it. The sheets bar keeps the same
+ * gap around its menu buttons.
+ */
+const MENU_ABOVE_BUTTON_GAP = 4;
 
 /**
  * The keys the plugin reads from the `dropdownMenu` object. `settingsSchema` lists them as the only keys
@@ -475,7 +480,7 @@ export class DropdownMenu extends BasePlugin {
         }, {
           left: buttonRect.width,
           right: 0,
-          above: 0,
+          above: this.#getAboveOffset(target, menuTop),
           below: isRowspanned ? -1 : 3,
         }, anchorColumn === null ? undefined : () => {
           const headerCell = this.hot.getCell(anchorRow, anchorColumn, true);
@@ -709,7 +714,7 @@ export class DropdownMenu extends BasePlugin {
       }, {
         left: buttonRect.width,
         right: 0,
-        above: 0,
+        above: this.#getAboveOffset(button, buttonRect.bottom),
         below: 3,
       }, visualColumn === null ? undefined : () => {
         const headerCell = this.hot.getCell(headerRowIndex, visualColumn, true);
@@ -718,6 +723,23 @@ export class DropdownMenu extends BasePlugin {
         return button ? button.getBoundingClientRect() : null;
       });
     }
+  }
+
+  /**
+   * Returns the `above` offset that keeps a menu flipped above its header button clear of the button.
+   *
+   * The menu is placed against a point (the icon's bottom edge, or the inner bottom of a rowspanned
+   * header), and a menu that flips ends at that point plus this offset. Without it the menu ended at the
+   * icon's bottom edge, inside the button, and covered the button a press needs to close it. The
+   * offset moves the menu's bottom edge to `MENU_ABOVE_BUTTON_GAP` pixels above the button's top edge.
+   * A menu that then has no room above is clamped to the viewport's top by the positioner.
+   *
+   * @param {HTMLElement} button The change-type button element.
+   * @param {number} cursorTop The top of the point the menu is placed against, in viewport coordinates.
+   * @returns {number}
+   */
+  #getAboveOffset(button: HTMLElement, cursorTop: number): number {
+    return button.getBoundingClientRect().top - MENU_ABOVE_BUTTON_GAP - cursorTop;
   }
 
   /**
