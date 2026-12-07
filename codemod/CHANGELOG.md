@@ -93,6 +93,10 @@ How versions are chosen:
   that ship in the next release (20.0). A manifest with no rules is never the end of a run: a default run ignores it,
   `--include-draft` stops at the newest migration with rules, and only an explicit `--to 20 --include-draft` selects
   it, when it changes and reports nothing.
+- The first rule of the 20.0 draft, `20.0.0/editor-shortcut-context`: it reports a custom editor that extends `BaseEditor`
+  (20.0 activates the `editor` shortcut context before `open()`, so Enter and Escape are handled twice if the editor handles
+  them itself), with the opt-out as its `example`. `--include-draft` now selects 20.0.0 by default, and the draft counts
+  nine guide sections with no rule.
 - A draft manifest may set `published: true` when its packages are on npm. The 19.0 manifest did until its release.
 - The package carries the repository's `LICENSE.txt`, and its `license` field points at it.
 - `detect` `call` matchers take `receiver: "grid"`: a confirmed grid instance, or a receiver the file does not show,
