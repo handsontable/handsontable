@@ -1,8 +1,29 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-07T18:52:23.614Z",
+  "updatedAt": "2026-12-07T19:37:23.571Z",
   "retentionDays": 90,
   "entries": [
+    {
+      "tier": "playwright",
+      "leg": "e2e-webkit",
+      "file": "e2e/side-layout-slots.spec.ts",
+      "line": 521,
+      "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
+      "status": "flaky",
+      "attempts": 2,
+      "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
+      "isolation": null,
+      "quarantine": "DEV-4110 until 2026-12-18 — read before the scroll settles",
+      "source": "ci",
+      "runId": "47892842033",
+      "runAttempt": 1,
+      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47892842033",
+      "workflow": "Tests",
+      "branch": "feature/DEV-4318_Import-whole-workbook",
+      "headSha": "3b8cc2fd24e8a1a4203f8154444f3ec061960353",
+      "event": "pull_request",
+      "seenAt": "2026-12-07T19:34:31Z"
+    },
     {
       "tier": "playwright",
       "leg": "e2e-horizon",

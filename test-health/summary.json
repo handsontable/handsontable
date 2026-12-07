@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T18:52:23.614Z",
+  "generatedAt": "2026-12-07T19:37:23.571Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 497,
     "needsTicket": 7,
     "quarantined": 1,
-    "entries": 2460
+    "entries": 2461
   },
   "rows": [
     {
@@ -253,14 +253,14 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 20,
-      "count30": 45,
-      "countAll": 45,
-      "runs30": 37,
-      "flakyRuns30": 37,
-      "branches30": 27,
+      "count7": 21,
+      "count30": 46,
+      "countAll": 46,
+      "runs30": 38,
+      "flakyRuns30": 38,
+      "branches30": 28,
       "nightlyRuns30": 0,
-      "openBranches30": 27,
+      "openBranches30": 28,
       "legs": [
         "e2e-webkit"
       ],
@@ -270,9 +270,9 @@
       "isolation": [],
       "quarantine": "DEV-4110 until 2026-12-18 — read before the scroll settles",
       "lastSeen": {
-        "seenAt": "2026-12-07T15:34:19Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47842822479",
-        "branch": "feature/DEV-4263_SD-A11-Popup-container-and-focus-layer",
+        "seenAt": "2026-12-07T19:34:31Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47892842033",
+        "branch": "feature/DEV-4318_Import-whole-workbook",
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
