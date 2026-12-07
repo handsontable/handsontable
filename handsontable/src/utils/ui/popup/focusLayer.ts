@@ -78,11 +78,13 @@ export interface FocusLayer {
 }
 
 /**
- * The Escape presses a popup has answered. Popups may share a shortcuts context, and the shortcut
- * manager checks each shortcut's `runOnlyIf` as it reaches it: after one popup closed and gave the
- * focus back to its parent, the parent's Escape passes its own check for the same press.
+ * The Escape presses a popup has answered, per shortcuts context. Popups may share a context, and
+ * the shortcut manager checks each shortcut's `runOnlyIf` as it reaches it: after one popup closed
+ * and gave the focus back to its parent, the parent's Escape passes its own check for the same
+ * press. Kept per context, because one native press reaches the shortcut manager of every grid
+ * that listens in the window: a popup of another grid answers the same press for itself.
  */
-const ANSWERED_ESCAPES = new WeakSet<Event>();
+const ANSWERED_ESCAPES = new WeakMap<object, WeakSet<Event>>();
 
 /**
  * The open focus layers of each grid, and whether the grid listened before the first of them
@@ -90,6 +92,18 @@ const ANSWERED_ESCAPES = new WeakSet<Event>();
  * from before: it is kept once per grid and given back when the last layer closes.
  */
 const LISTENING_BEFORE = new WeakMap<HotInstance, { layers: number; wasListening: boolean }>();
+
+/**
+ * Tells whether a popup with a focus layer is open over a grid. Such a popup makes the grid listen
+ * so its own shortcuts run, with the cells out of the keyboard's reach: a consumer that acts on the
+ * cells whenever the grid listens (the clipboard) asks this first.
+ *
+ * @param {HotInstance} hot The grid.
+ * @returns {boolean}
+ */
+export function hasOpenFocusLayer(hot: HotInstance): boolean {
+  return LISTENING_BEFORE.has(hot);
+}
 
 /**
  * Creates the focus layer of a popup: a thin adapter over the grid's focus scope manager and
@@ -112,9 +126,32 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
   const shortcutsGroup = `popup:${id}`;
   const removeListeners: (() => void)[] = [];
   let opener: Element | null = null;
-  // Whether `activate()` ran for the open popup. A popup that its profile or its `focusOnOpen()`
-  // closed took no keyboard, so its close has nothing to give back.
+  // Whether `activate()` ran for the open popup. A popup that its profile closed before that is
+  // not counted among the grid's open layers.
   let isActive = false;
+  // Whether the popup took the scope and made the grid listen. A popup that its `focusOnOpen()`
+  // closed is counted, and took no keyboard: its close has no scope, no focus and no listening
+  // state to give back.
+  let tookKeyboard = false;
+
+  /**
+   * Takes the popup out of the grid's open layers.
+   *
+   * @returns {{ isLastLayer: boolean, wasListening: boolean }} Whether it was the last open layer,
+   * and whether the grid listened before the first one opened.
+   */
+  const leaveOpenLayers = () => {
+    const state = LISTENING_BEFORE.get(hot);
+    const isLastLayer = !state || state.layers <= 1;
+
+    if (state && !isLastLayer) {
+      state.layers -= 1;
+    } else {
+      LISTENING_BEFORE.delete(hot);
+    }
+
+    return { isLastLayer, wasListening: state?.wasListening ?? false };
+  };
 
   /**
    * Tells whether the focus is inside the popup, or inside a popup opened from it.
@@ -279,8 +316,11 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
     // whose scope is active.
     runOnlyIf: () => isOpened() && scopeManager.getActiveScopeId() === id,
     callback: (event: Event) => {
-      if (!ANSWERED_ESCAPES.has(event)) {
-        ANSWERED_ESCAPES.add(event);
+      const answered = ANSWERED_ESCAPES.get(shortcutsContext) ?? new WeakSet<Event>();
+
+      if (!answered.has(event)) {
+        answered.add(event);
+        ANSWERED_ESCAPES.set(shortcutsContext, answered);
         close('escape');
       }
     },
@@ -338,6 +378,7 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
       // The shortcut manager runs a context only while the grid listens, and a popup can open while
       // it does not (a page button that calls an API).
       hot.listen();
+      tookKeyboard = true;
     },
     deactivate: (reason) => {
       removeListeners.splice(0).forEach(remove => remove());
@@ -349,18 +390,14 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
 
       isActive = false;
 
-      const state = LISTENING_BEFORE.get(hot);
-      const isLastLayer = !state || state.layers <= 1;
-      const wasListening = state?.wasListening ?? false;
+      const { isLastLayer, wasListening } = leaveOpenLayers();
+      const hadKeyboard = tookKeyboard;
 
-      if (state && !isLastLayer) {
-        state.layers -= 1;
-      } else {
-        LISTENING_BEFORE.delete(hot);
-      }
+      tookKeyboard = false;
 
-      // A destroyed grid has no scope manager to ask and no focus to return to.
-      if (hot.isDestroyed) {
+      // A destroyed grid has no scope manager to ask and no focus to return to. A popup that its
+      // `focusOnOpen()` closed took nothing: the focus and the listening state stay as they are.
+      if (hot.isDestroyed || !hadKeyboard) {
         opener = null;
 
         return;

@@ -483,6 +483,89 @@ describe('a popup on the real focus scope and shortcut managers', () => {
     expect(isListening()).toBe(false);
   });
 
+  it('gives no focus and no listening state back when `focusOnOpen()` closes it over a focusable anchor', async() => {
+    const { container, manager, createTestPopup, isListening } = setup();
+    // Inside the grid's wrapper: a focus returned here would make the grid listen.
+    const anchor = container.appendChild(document.createElement('button'));
+    const { popup } = createTestPopup('panel', 'popup:panel', anchor, {}, {
+      focusOnOpen: () => popup.close('api'),
+    });
+
+    popup.open();
+
+    expect(popup.isOpened()).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+    expect(manager.getActiveScopeId()).toBeNull();
+    expect(isListening()).toBe(false);
+  });
+
+  it('opens and closes as usual after a `focusOnOpen()` that closed it once', async() => {
+    const { container, manager, createTestPopup, isListening } = setup();
+    const pageButton = document.body.appendChild(document.createElement('button'));
+    let closesOnOpen = true;
+    const { popup, content } = createTestPopup('panel', 'popup:panel', container, {}, {
+      focusOnOpen: () => (closesOnOpen ? popup.close('api') : content.focus()),
+    });
+
+    pageButton.focus();
+    popup.open();
+    closesOnOpen = false;
+    popup.open();
+
+    expect(manager.getActiveScopeId()).toBe('panel');
+    expect(isListening()).toBe(true);
+
+    popup.close('api');
+
+    expect(manager.getActiveScopeId()).not.toBe('panel');
+    expect(document.activeElement).toBe(pageButton);
+    expect(isListening()).toBe(false);
+  });
+
+  it('gives the listening state back when two popups that are not nested close one after the other', async() => {
+    const { container, manager, createTestPopup, isListening } = setup();
+    const pageButton = document.body.appendChild(document.createElement('button'));
+    const otherButton = document.body.appendChild(document.createElement('button'));
+    const first = createTestPopup('panel', 'popup:panel', container);
+    // Opened through the API while the first one is open, and not from inside it.
+    const second = createTestPopup('dialog', 'popup:dialog', container, {}, {
+      returnFocus: () => otherButton.focus(),
+    });
+
+    pageButton.focus();
+    first.popup.open();
+    second.popup.open();
+
+    // The second one took the focus and the scope, so the first one closed. It is not the last
+    // open layer: the grid keeps listening for the second one.
+    expect(first.onClose.mock.calls).toEqual([['outside']]);
+    expect(isListening()).toBe(true);
+
+    second.popup.close('api');
+
+    expect(document.activeElement).toBe(otherButton);
+    // No scope was active when the focus landed on the page, so the scope manager stopped nothing.
+    expect(manager.getActiveScopeId()).toBeNull();
+    // The second one opened while the first had made the grid listen: the state from before both
+    // is the one given back.
+    expect(isListening()).toBe(false);
+  });
+
+  it('lets a popup of each of two grids answer one Escape', async() => {
+    const first = setup();
+    const second = setup();
+    const one = first.createTestPopup('panel', 'popup:panel', first.container);
+    // Opened through the API with the focus left where it is, so the first popup keeps its scope.
+    const two = second.createTestPopup('panel', 'popup:panel', second.container, {}, { focusOnOpen: () => {} });
+
+    one.popup.open();
+    two.popup.open();
+    keyDown(one.content, 'Escape');
+
+    expect(one.onClose.mock.calls).toEqual([['escape']]);
+    expect(two.onClose.mock.calls).toEqual([['escape']]);
+  });
+
   it('gives the listening state back when the parent closes first and its child closes last', async() => {
     const { container, createTestPopup, isListening } = setup();
     const pageButton = document.body.appendChild(document.createElement('button'));

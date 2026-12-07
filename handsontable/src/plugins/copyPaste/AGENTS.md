@@ -94,6 +94,16 @@ The browser clipboard outlives a test (each test gets a fresh context, not a fre
 clipboard test must copy a value no other test in the file copies.** Otherwise a broken copy still pastes
 the leftover from an earlier test and the assertion passes.
 
+### A popup with a focus layer keeps the native events off the cells
+
+A popup of the shared UI layer that takes the keyboard makes the grid listen, with the cells out of the
+keyboard's reach. `onCopy()`, `onCut()` and `onPaste()` therefore return while `hasOpenFocusLayer(hot)`
+(`../../utils/ui/popup/focusLayer.ts`) answers `true`, before `preventDefault()`, so a field of the popup
+keeps its own copy and paste. Exempt: a copy or a cut a command asked for (`#isTriggeredByCopy`,
+`#isTriggeredByCut`: `copy()`, `cut()`, the context menu items), and `paste()` through the API (a
+`PasteEvent`). Do not widen the guard to `isKeyboardInOtherScope()` or `isGridBodyCovered()`: both stop the
+copy that works under the empty data state overlay. Pinned by `__tests__/openPopup.unit.ts`.
+
 ## Two Safari workarounds, both still needed
 
 Tested on Safari 16.5.2:
