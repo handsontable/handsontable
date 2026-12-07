@@ -123,11 +123,11 @@ export class MultiSelectEditor extends BaseEditor {
   /**
    * Set while the list is hidden because the edited cell left the rendered range, with the edit still alive,
    * and `null` otherwise. It holds what the hide drops and the return puts back: the element in the list that
-   * had the browser focus (hiding drops the focus to the document's body). The grid's scroll back shows the
-   * list again, and `#followCell()` keeps the list's scroll offset. `open()` and `close()` clear
+   * had the browser focus (hiding drops the focus to the document's body) and the list's scroll offset
+   * (an engine may reset it on `display: none`). The grid's scroll back shows the list again. `open()` and `close()` clear
    * it, so a list never returns for an edit that ended while it was hidden.
    */
-  #scrollHide: { focus: HTMLElement | null } | null = null;
+  #scrollHide: { focus: HTMLElement | null; listScrollTop: number } | null = null;
 
   /**
    * Returns the unique editor type identifier for the multiselect editor.
@@ -333,9 +333,9 @@ export class MultiSelectEditor extends BaseEditor {
   close(): void {
     const focusManager = this.hot.getFocusManager();
     // A list hidden for a scroll has dropped the focus to the body already; it counts as held when the
-    // list had it as it hid.
+    // list had it as it hid and nothing took it since.
     const hadFocus = this.#editorContainer!.contains(getDeepActiveElement(this.hot.rootDocument)) ||
-      !!this.#scrollHide?.focus;
+      (!!this.#scrollHide?.focus && this.#isFocusUnclaimed());
 
     this._opened = false;
     this.#scrollHide = null;
@@ -756,6 +756,7 @@ export class MultiSelectEditor extends BaseEditor {
       this._opened = true;
       this.#scrollHide = null;
       this.#showEditableElement();
+      this.dropdownContainerElement!.scrollTop = hidden.listScrollTop;
     }
 
     // A closed editor has nothing to clamp, and a row scrolled out of the rendered range leaves
@@ -789,6 +790,7 @@ export class MultiSelectEditor extends BaseEditor {
 
     this.#scrollHide = {
       focus: isHTMLElement(activeElement) && this.#editorContainer!.contains(activeElement) ? activeElement : null,
+      listScrollTop: this.dropdownContainerElement!.scrollTop,
     };
     this._opened = false;
     // The hidden list keeps no rejection mark: the next rejected save marks it again, as the text editors do.
@@ -804,11 +806,21 @@ export class MultiSelectEditor extends BaseEditor {
    * @param {HTMLElement|null} element The element that had the focus, or `null` when it was outside the list.
    */
   #restoreFocusAfterScrollHide(element: HTMLElement | null): void {
-    const activeElement = getDeepActiveElement(this.hot.rootDocument);
-
-    if (element && element.isConnected && (activeElement === null || activeElement === this.hot.rootDocument.body)) {
+    if (element && element.isConnected && this.#isFocusUnclaimed()) {
       element.focus({ preventScroll: true });
     }
+  }
+
+  /**
+   * Tells whether nothing holds the browser focus: it sits on the document's body, where hiding the list
+   * dropped it. A focus the user moved elsewhere since is claimed.
+   *
+   * @returns {boolean}
+   */
+  #isFocusUnclaimed(): boolean {
+    const activeElement = getDeepActiveElement(this.hot.rootDocument);
+
+    return activeElement === null || activeElement === this.hot.rootDocument.body;
   }
 
   /**

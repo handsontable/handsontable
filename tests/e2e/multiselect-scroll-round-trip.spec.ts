@@ -120,5 +120,33 @@ for (const dir of ['ltr', 'rtl'] as const) {
       await page.keyboard.press('ArrowDown');
       await expect(grid.optionCheckbox('Bravo')).toBeFocused();
     });
+
+    test('stays open and keeps its arrow keys after a printable key while the list is hidden', async({ page }) => {
+      await grid.openEditorAt(2, 2);
+      await expect(grid.optionCheckbox('Alpha')).toBeFocused();
+      await grid.scrollToBottom();
+
+      await page.keyboard.press('x');
+
+      await grid.scrollToTop();
+      await expect(grid.dropdown).toBeVisible();
+      expect(await grid.editorStatus()).toEqual({ state: 'STATE_EDITING', opened: true });
+      await expect(grid.optionCheckbox('Alpha')).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(grid.optionCheckbox('Bravo')).toBeFocused();
+      expect(await grid.editorStatus()).toEqual({ state: 'STATE_EDITING', opened: true });
+    });
+
+    test('leaves the focus outside when the edit ends while the list is hidden', async() => {
+      await grid.openEditorAt(2, 1);
+      await grid.scrollToBottom();
+      await grid.outsideField().focus();
+
+      await grid.destroyEditor();
+
+      await grid.scrollToTop();
+      await expect(grid.cell(2, 1)).toBeVisible();
+      await expect(grid.outsideField()).toBeFocused();
+    });
   });
 }

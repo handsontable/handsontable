@@ -102,6 +102,15 @@ export class MultiselectScrollRoundTripPage {
   }
 
   /**
+   * Ends the edit through the API, as an application does.
+   */
+  async destroyEditor(): Promise<void> {
+    await this.page.evaluate(() => {
+      (window as FixtureWindow & { hot: { destroyEditor(): void } }).hot.destroyEditor();
+    });
+  }
+
+  /**
    * The grid's master vertical scroll holder.
    */
   #masterHolder(): Locator {
