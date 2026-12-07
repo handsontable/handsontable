@@ -16,6 +16,7 @@ import {
   isItemSeparator,
   returnFocusToGrid,
 } from './utils';
+import { getRectInViewportOf } from '../utils';
 import EventManager from '../../../eventManager';
 import { createPopupFollower } from '../../ui/popup/follower';
 import type { PopupFollower } from '../../ui/popup/follower';
@@ -1284,12 +1285,14 @@ export class Menu {
    * Captures the offset between the menu's measured document position and its anchor's
    * (or the grid root element's, when no anchor provider is set). Both sides are
    * MEASURED rects — never `style.left/top`, which are not document coordinates when
-   * the menu lives in a custom `uiContainer` with its own containing block. The offset
+   * the menu lives in a custom `uiContainer` with its own containing block. Both are read in the
+   * viewport of the menu's document: an anchor provider returns its rect there (`getRectInViewportOf()`),
+   * because a frame between the grid and the menu can move with a scroll. The offset
    * stays constant while outside elements scroll; repositioning restores it.
    */
   #captureScrollFollowBaseline() {
     const menuRect = this.container.getBoundingClientRect();
-    const anchorRect = this.#anchorRectProvider?.() ?? this.hot.rootElement.getBoundingClientRect();
+    const anchorRect = this.#anchorRectProvider?.() ?? getRectInViewportOf(this.hot.rootElement, this.container);
 
     this.#scrollFollowBaseline = {
       offsetLeft: menuRect.left - anchorRect.left,
@@ -1589,7 +1592,7 @@ export class Menu {
 
       return;
     } else {
-      anchorRect = this.hot.rootElement.getBoundingClientRect();
+      anchorRect = getRectInViewportOf(this.hot.rootElement, this.container);
     }
 
     if (anchorRect === null) {
