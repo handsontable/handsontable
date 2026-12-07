@@ -267,7 +267,22 @@ The `HotTable` component watches the settings you pass to it. A later change sen
 
 ### Import into a sheets bar workbook
 
-With the [sheets bar](@/guides/accessories-and-menus/sheets-bar/sheets-bar.md#import-and-export), an import changes the active sheet only, and the framework sections above don't apply: a re-render doesn't replace the imported layout.
+With the [sheets bar](@/guides/accessories-and-menus/sheets-bar/sheets-bar.md#import-and-export), `importFromBlob()` and `importFromArrayBuffer()` change the active sheet only, and the framework sections above don't apply: a re-render doesn't replace the imported layout.
+
+To import every sheet of a workbook, call `importWorkbook()`. It reads the file once and gives each sheet a tab of its own, in place of the tabs the bar had:
+
+```js
+const result = await hot.getPlugin('importFile').importWorkbook('xlsx', file, {
+  sheets: 'visible',
+  colHeaders: 'firstRow',
+});
+```
+
+- `sheets` selects the sheets: `'visible'` (the default), `'all'` (hidden and very hidden sheets too), or an array of sheet names and indexes. The other options apply to every sheet.
+- Each sheet fires `beforeImport` and `afterImport` while its tab is shown. If `beforeImport` returns `false`, that tab stays empty.
+- `result.sheets` holds each imported sheet's `name`, `state`, `index`, and `result`, the object `importFromBlob()` returns for that sheet. `result.workbookSheets` lists every sheet of the file.
+- A formula that reads another imported sheet, such as `=Sales!B2`, stays live when each tab has a sheet of its own in a shared formula engine: pass a HyperFormula instance in `formulas.engine`. Otherwise, the formula imports its cached value.
+- With `apply: false`, the grid doesn't change and the sheets bar is not needed.
 
 ## Options
 
@@ -321,6 +336,7 @@ Each import method takes the format first (`'xlsx'`), the file second, and an op
 
 - [`importFromBlob(format, blob, options)`](@/api/importFile.md#importfromblob) - imports a `Blob` or a `File`, such as one from an `<input type="file">`. Returns a `Promise` of the result.
 - [`importFromArrayBuffer(format, buffer, options)`](@/api/importFile.md#importfromarraybuffer) - imports an `ArrayBuffer`, or a view over one such as a `Uint8Array`. Returns a `Promise` of the result.
+- [`importWorkbook(format, source, options)`](@/api/importFile.md#importworkbook) - imports every sheet of a workbook into the [sheets bar](@/guides/accessories-and-menus/sheets-bar/sheets-bar.md), one tab per sheet, and reads the file once. Takes a `Blob`, an `ArrayBuffer`, or a view over one. See [Import into a sheets bar workbook](#import-into-a-sheets-bar-workbook).
 - [`supportsImportFormat(format)`](@/api/importFile.md#supportsimportformat) - `true` when the format can be read. `supportsImportFormat('xlsx')` also returns `false` when your license key does not include Excel import.
 
 To type data that doesn't come from a workbook, such as CSV rows, pasted text, or API values, use [`inferColumnTypes()`](@/api/importFile.md#infercolumntypes). See [Infer column types](@/guides/import-and-export/infer-column-types/infer-column-types.md).

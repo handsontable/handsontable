@@ -1,5 +1,5 @@
 import Handsontable from 'handsontable';
-import { mapWorkbook, registerStyleRule, resolveImportOptions, selectSheet } from '../mapper';
+import { mapWorkbook, registerStyleRule, resolveImportOptions, selectSheet, selectWorkbookSheets } from '../mapper';
 import { DroppedFeatures } from '../../../utils/xlsxEngine/capabilities';
 import { isLimitError, MAX_TRANSLATED_FORMULA_CHARS } from '../../../utils/xlsxEngine/limits';
 import { createCellSnapshot, createSheetSnapshot, createWorkbookSnapshot } from '../../../utils/xlsxEngine/model';
@@ -57,6 +57,56 @@ describe('resolveImportOptions', () => {
     expect(() => resolveImportOptions({ headerRows: 1.5 })).toThrow(/"headerRows"/);
     expect(() => resolveImportOptions({ headerRows: 'two' })).toThrow(/"headerRows"/);
     expect(() => resolveImportOptions({ headerRows: 3 })).not.toThrow();
+  });
+});
+
+describe('selectWorkbookSheets', () => {
+  /**
+   * Returns a workbook of a visible, a hidden, a very hidden sheet, and the export's hidden helper sheet.
+   *
+   * @returns {object}
+   */
+  function mixedWorkbook() {
+    const hidden = createSheetSnapshot('Hidden');
+    const secret = createSheetSnapshot('Secret');
+    const helper = createSheetSnapshot('_HotValidation');
+
+    hidden.state = 'hidden';
+    secret.state = 'veryHidden';
+    helper.state = 'hidden';
+
+    return workbook(createSheetSnapshot('Data'), hidden, secret, helper);
+  }
+
+  it('should take the visible sheets for \'visible\'', () => {
+    expect(selectWorkbookSheets(mixedWorkbook(), 'visible').map(sheet => sheet.name)).toEqual(['Data']);
+  });
+
+  it('should take every sheet but the export\'s hidden helper sheet for \'all\'', () => {
+    expect(selectWorkbookSheets(mixedWorkbook(), 'all').map(sheet => sheet.name))
+      .toEqual(['Data', 'Hidden', 'Secret']);
+  });
+
+  it('should take a listed sheet once, in the order of the list, by name or by index', () => {
+    expect(selectWorkbookSheets(mixedWorkbook(), ['Secret', 1, 'Hidden', 0]).map(sheet => sheet.name))
+      .toEqual(['Secret', 'Hidden', 'Data']);
+  });
+
+  it('should refuse a listed sheet the workbook does not have, the way the sheet option does', () => {
+    expect(() => selectWorkbookSheets(mixedWorkbook(), ['Missing'])).toThrow(/Missing.*Data/);
+  });
+
+  it('should refuse a workbook with no visible sheet for \'visible\', naming each sheet and its state', () => {
+    const hidden = createSheetSnapshot('Hidden');
+
+    hidden.state = 'hidden';
+
+    expect(() => selectWorkbookSheets(workbook(hidden), 'visible'))
+      .toThrow('The workbook has no visible sheet to import. Sheets: Hidden (hidden).');
+  });
+
+  it('should refuse a workbook with no worksheet', () => {
+    expect(() => selectWorkbookSheets(workbook(), 'all')).toThrow('The workbook has no worksheets.');
   });
 });
 

@@ -348,7 +348,10 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   (`#importedKeys`), and a `sheetsBar: false` teardown leaves the active sheet's on the grid
   (`#restoreBaselineToGrid`'s `keptImportedKeys`): the grid keeps that sheet's rows, so it keeps the layout the file
   gave them, as a grid without the bar does. A rebuild restores them like any other key, because it loads other
-  rows.
+  rows. ImportFile's `importWorkbook()` builds on this: it adds the tabs through the public
+  `addSheet()`/`removeSheet()`/`renameSheet()`/`setActiveSheet()` (source `'ImportFile.importWorkbook'`) and
+  imports each sheet while its tab is shown, so a change to these rules changes that import too. Its waits and
+  traps are in `../importFile/AGENTS.md`.
 - **The imported stylesheet is kept per sheet** (`#importedStyles`, a `WeakMap<Sheet, …>`). ImportFile installs one
   `<style>` per grid, while the classes it names live in each sheet's cell meta, so a later import into another
   sheet replaced the rules the first sheet's cells needed, and a sheet that declares `importFile: false` removed

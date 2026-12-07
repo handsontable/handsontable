@@ -6,7 +6,9 @@ import { getLicenseState, getXlsxEntitlement } from '../../core/license';
 import {
   formatMissingCapabilitiesWarning,
   scopeXlsxEntitlement,
+  type XlsxEntitlement,
 } from '../../utils/xlsxEngine/xlsxEntitlement';
+import type { SheetSnapshot, WorkbookSnapshot } from '../../utils/xlsxEngine/model';
 import { warn } from '../../helpers/console';
 import {
   detectXlsxEngine, resolveEngineOverride, tryDetectXlsxEngine, type DetectedXlsxEngine,
@@ -18,7 +20,13 @@ import {
   type XlsxEngineKind,
 } from '../../utils/xlsxEngine/capabilities';
 import {
-  mapWorkbook, resolveImportOptions, type MapperContext, type MappedResult, type ResolvedImportOptions,
+  mapWorkbook,
+  resolveImportOptions,
+  listSheets,
+  selectWorkbookSheets,
+  type MapperContext,
+  type MappedResult,
+  type ResolvedImportOptions,
 } from './mapper';
 import {
   applyImportResult, installImportedStyles, removeImportedStyles, toNamedExpressionInput,
@@ -371,6 +379,91 @@ export interface ImportResult {
    * on any key.
    */
   dropped: string[];
+}
+
+/**
+ * Options accepted by {@link ImportFile#importWorkbook}: every {@link ImportOptions} key but `sheet`,
+ * which `sheets` replaces. `range`, `colHeaders`, `rowHeaders` and `headerRows` apply to each sheet.
+ */
+export interface ImportWorkbookOptions extends Omit<ImportOptions, 'sheet'> {
+  /**
+   * The sheets to import. `'visible'` takes the sheets the spreadsheet application shows as tabs.
+   * `'all'` adds the hidden and very hidden sheets. A list takes each sheet by exact name or by the
+   * index the `sheet` option takes, in the list's order. The `_HotValidation` sheet an export writes
+   * for its dropdown lists is imported only when the list names it. Defaults to `'visible'`.
+   */
+  sheets?: 'visible' | 'all' | Array<string | number>;
+}
+
+/**
+ * One imported sheet, as listed in {@link ImportWorkbookResult#sheets}.
+ */
+export interface ImportedWorkbookSheet extends ImportedSheet {
+  /**
+   * What the import of this sheet produced, the same result an `importFromArrayBuffer()` call with
+   * `sheet` set to this sheet's name returns.
+   */
+  result: ImportResult;
+}
+
+/**
+ * What {@link ImportFile#importWorkbook} produced.
+ */
+export interface ImportWorkbookResult {
+  /**
+   * The imported sheets, in the order the sheets bar shows them.
+   */
+  sheets: ImportedWorkbookSheet[];
+  /**
+   * Every sheet in the workbook, imported or not, with its visibility.
+   */
+  workbookSheets: ImportedSheet[];
+  /**
+   * The engine that read the file. `version` is always `null`: neither engine reports one.
+   */
+  engine: { kind: XlsxEngineKind; version: string | null };
+  /**
+   * The features any imported sheet dropped, in first-seen order. Each sheet's own list is in its
+   * `result.dropped`.
+   */
+  dropped: string[];
+}
+
+/**
+ * The `source` the sheets bar hooks receive for the tabs {@link ImportFile#importWorkbook} adds,
+ * removes, renames and shows.
+ */
+const IMPORT_WORKBOOK_SOURCE = 'ImportFile.importWorkbook';
+
+/**
+ * Checks the `sheets` option of `importWorkbook()`.
+ *
+ * @param {*} sheets The option's value.
+ */
+function assertSheetSelection(sheets: unknown): void {
+  const isSelector = (entry: unknown) => typeof entry === 'string'
+    || (typeof entry === 'number' && Number.isInteger(entry) && entry >= 0);
+
+  if (sheets === 'visible' || sheets === 'all'
+    || (Array.isArray(sheets) && sheets.length > 0 && sheets.every(isSelector))) {
+    return;
+  }
+
+  throwWithCause(
+    'The "sheets" import option has to be \'visible\', \'all\', or a non-empty list of sheet names and ' +
+      `non-negative integer indexes. Received: ${JSON.stringify(sheets)}.`
+  );
+}
+
+/**
+ * Whether a value is a `Blob` (a `File` included), told by its shape, so a `Blob` from another frame
+ * counts too.
+ *
+ * @param {*} source The value.
+ * @returns {boolean}
+ */
+function isBlobLike(source: unknown): source is Blob {
+  return typeof (source as Blob)?.arrayBuffer === 'function' && typeof (source as Blob).size === 'number';
 }
 
 /**
@@ -1188,6 +1281,11 @@ export class ImportFile extends BasePlugin {
   #installedStyles: Record<string, string> = {};
 
   /**
+   * The `importWorkbook()` calls waiting until no validator answer is pending before they show the next tab.
+   */
+  #validationWaiters: Array<() => void> = [];
+
+  /**
    * The settings payload the plugin is passing to `updateSettings()` while it applies an import's result, or
    * `null`. A payload a listener passes in the meantime is another object (`_isImportSettings()`).
    */
@@ -1299,6 +1397,7 @@ export class ImportFile extends BasePlugin {
     }
 
     this.addHook('beforeLoadData', this.#onBeforeLoadData);
+    this.addHook('postAfterValidate', this.#onPostAfterValidate);
 
     super.enablePlugin();
   }
@@ -1316,6 +1415,7 @@ export class ImportFile extends BasePlugin {
     this.#installedStyles = {};
     this.#latestApplyTicket += 1;
     this.#disabledAtTicket = this.#latestApplyTicket;
+    this.#releaseValidationWaiters();
   }
 
   /**
@@ -1469,6 +1569,248 @@ export class ImportFile extends BasePlugin {
   }
 
   /**
+   * Reads a whole workbook once and imports each sheet `options.sheets` selects into a tab of its own
+   * in the sheets bar. The file is parsed one time, however many sheets it has, where calling
+   * {@link ImportFile#importFromBlob} once per sheet parses the whole file on every call.
+   *
+   * The import replaces the bar's tabs: it adds one tab per imported sheet, named after the sheet,
+   * removes the tabs the bar held before, then shows each new tab and applies its sheet's result to
+   * it, the way an `importFromBlob()` call with `sheet` set to that sheet's name does. The first
+   * imported sheet is shown at the end. Each sheet fires `beforeImport` and `afterImport` while its
+   * tab is shown, and a `beforeImport` listener that returns `false` leaves that tab empty. The
+   * tabs are added, removed, renamed and shown with the `'ImportFile.importWorkbook'` source.
+   *
+   * All tabs are added before any sheet is imported, so a formula that reads another imported sheet
+   * (`=Sales!B2`) imports live when the sheets bar gives each tab a sheet of its own in a shared
+   * formula engine (see the sheets bar guide). Otherwise such a formula imports its cached value,
+   * as it does with `importFromBlob()`.
+   *
+   * With `apply: false`, nothing is added and the grid is not touched: each result is mapped
+   * against the grid as it is, and the call works without the sheets bar. With `apply` on, the
+   * sheets bar has to be enabled. A newer import, a {@link Core#loadData} call or turning the
+   * plugin off while the file is being read rejects the call the way it rejects `importFromBlob()`.
+   *
+   * @param {string} format The import format, e.g. `'xlsx'`.
+   * @param {Blob|ArrayBuffer|ArrayBufferView} source The file, or its bytes.
+   * @param {ImportWorkbookOptions} [options] Import options.
+   * @returns {Promise<ImportWorkbookResult>}
+   * @throws {Error} The returned promise rejects when the license key names tiers and none of them includes Import from file.
+   */
+  async importWorkbook(
+    format: string,
+    source: Blob | ArrayBuffer | ArrayBufferView,
+    options: ImportWorkbookOptions = {},
+  ): Promise<ImportWorkbookResult> {
+    assertLicensedCall(this.hot, LICENSE);
+
+    this.#assertEnabled();
+    this.#assertLicensed(format);
+
+    const { sheets: selection = 'visible', ...sheetOptions } = options;
+
+    assertSheetSelection(selection);
+
+    // Detected, validated and ticketed before the first `await`, as `importFromBlob()` does.
+    const detected = requireEngine(this.hot, format, options.engine);
+    const resolved = resolveImportOptions(sheetOptions);
+
+    if (resolved.apply && this.hot.getPlugin('sheetsBar')?.enabled !== true) {
+      throwWithCause('ImportFile: importWorkbook() applies a workbook to the sheets bar, which is not ' +
+        'enabled. Enable it (`sheetsBar: true`), or pass `apply: false` to read the sheets only.');
+    }
+
+    const ticket = this.#takeApplyTicket(resolved);
+    const buffer = isBlobLike(source) ? await source.arrayBuffer() : source;
+
+    if (!this.hot) {
+      throwWithCause('ImportFile: the Handsontable instance was destroyed while the file was being read.');
+    }
+
+    const readDropped = new DroppedFeatures();
+    const workbook = await detected.adapter.read(toArrayBuffer(buffer), detected.module, readDropped);
+
+    this.#assertAlive('while the workbook was being read');
+    this.#assertLatest(ticket);
+
+    const selected = selectWorkbookSheets(workbook, selection, readDropped);
+    const workbookSheets = listSheets(workbook);
+    const entitlement = this.#importEntitlement();
+    const total = new DroppedFeatures();
+    const importSheet = (sheet: SheetSnapshot): ImportedWorkbookSheet => {
+      const dropped = readDropped.copy();
+      const result = this.#mapSheet(workbook, { ...resolved, sheet: sheet.name }, detected, dropped, entitlement);
+      const listed = workbookSheets[workbook.sheets.indexOf(sheet)];
+
+      total.merge(dropped);
+
+      return { ...listed, result };
+    };
+
+    let sheets: ImportedWorkbookSheet[];
+
+    if (resolved.apply) {
+      this.#assertEnabled();
+      this.#assertAlive('before the import was applied');
+      sheets = await this.#fillSheetsBar(selected, importSheet, format, resolved, entitlement, ticket);
+    } else {
+      sheets = selected.map(importSheet);
+    }
+
+    this.#warnDropped(total, detected.kind);
+
+    return {
+      sheets,
+      workbookSheets,
+      engine: { kind: detected.kind, version: detected.version },
+      dropped: total.list(),
+    };
+  }
+
+  /**
+   * Replaces the sheets bar's tabs with one tab per selected sheet, then shows each tab, maps its
+   * sheet against it and applies the result. The tab switches and the applies run under `#isApplying`,
+   * so the loads they make take no apply ticket. Between two sheets the call waits until no validator
+   * answer is pending (`#settleValidation()`): an applied result can write a validated change (MergeCells
+   * clears the cells a merge covers), and the bar refuses to switch while one waits. A load or a newer
+   * import made during that wait rejects the call, as one made during the read does.
+   */
+  async #fillSheetsBar(
+    selected: SheetSnapshot[],
+    importSheet: (sheet: SheetSnapshot) => ImportedWorkbookSheet,
+    format: string,
+    resolved: ResolvedImportOptions,
+    entitlement: XlsxEntitlement,
+    ticket: number | null,
+  ): Promise<ImportedWorkbookSheet[]> {
+    const tabIds = this.#whileApplying(() => this.#replaceTabs(selected.map(sheet => sheet.name)));
+    const imported = await selected.reduce(async(previous: Promise<ImportedWorkbookSheet[]>, sheet, index) => {
+      const entries = await previous;
+
+      await this.#settleValidation(ticket);
+
+      entries.push(this.#whileApplying(() => {
+        this.#showTab(tabIds[index], sheet.name);
+
+        const entry = importSheet(sheet);
+
+        this.#applyResult(entry.result, format, resolved, entitlement, ticket);
+
+        return entry;
+      }));
+
+      return entries;
+    }, Promise.resolve([]));
+
+    await this.#settleValidation(ticket);
+    this.#whileApplying(() => this.#showTab(tabIds[0], selected[0].name));
+
+    return imported;
+  }
+
+  /**
+   * Runs `callback` under `#isApplying`, so a `loadData()` it makes takes no apply ticket.
+   *
+   * @param {Function} callback The work to run.
+   * @returns {*} What `callback` returns.
+   */
+  #whileApplying<T>(callback: () => T): T {
+    const wasApplying = this.#isApplying;
+
+    this.#isApplying = true;
+
+    try {
+      return callback();
+    } finally {
+      this.#isApplying = wasApplying;
+    }
+  }
+
+  /**
+   * Resolves once no validator answer is pending in the grid, then rejects the import when the grid was
+   * destroyed, the plugin turned off, or the data replaced (or a newer import started) in the meantime.
+   * It waits on `postAfterValidate`, which runs after the answer is counted out, and never on a timer.
+   *
+   * @param {number|null} ticket The import's apply ticket.
+   * @returns {Promise<void>}
+   */
+  async #settleValidation(ticket: number | null): Promise<void> {
+    if (this.hot._hasPendingValidation()) {
+      await new Promise<void>((resolve) => {
+        this.#validationWaiters.push(resolve);
+      });
+    }
+
+    this.#assertAlive('before the import was applied');
+    this.#assertLatest(ticket);
+  }
+
+  /**
+   * Resolves every pending `#settleValidation()` wait. Each waiter then checks the grid itself.
+   */
+  #releaseValidationWaiters(): void {
+    const waiters = this.#validationWaiters;
+
+    this.#validationWaiters = [];
+    waiters.forEach(resolve => resolve());
+  }
+
+  /**
+   * Adds one empty tab per name, removes the tabs the bar held before, and gives each new tab the
+   * name it asked for, which a collision with a removed tab had numbered (`Sheet1 (2)`). Every tab
+   * is added before a sheet is imported, so each sheet's formulas see the other sheets' names.
+   *
+   * @param {string[]} names The sheet names, in tab order.
+   * @returns {number[]} The new tabs' ids, in the same order.
+   */
+  #replaceTabs(names: string[]): number[] {
+    const bar = this.hot.getPlugin('sheetsBar');
+    const previous = bar.getSheets().map(({ id }) => id);
+    const added = names.map((name) => {
+      const tab = bar.addSheet(name, [], undefined, IMPORT_WORKBOOK_SOURCE);
+
+      if (tab === null) {
+        throwWithCause(`ImportFile: the sheets bar did not add a tab for the "${name}" sheet, so the workbook ` +
+          'was not imported.');
+      }
+
+      return tab.id;
+    });
+
+    previous.forEach((id) => {
+      bar.removeSheet(id, IMPORT_WORKBOOK_SOURCE);
+    });
+    added.forEach((id, index) => {
+      const tab = bar.getSheets().find(candidate => candidate.id === id);
+
+      if (tab !== undefined && tab.name !== names[index]) {
+        bar.renameSheet(id, names[index], IMPORT_WORKBOOK_SOURCE);
+      }
+    });
+
+    return added;
+  }
+
+  /**
+   * Shows a tab of the sheets bar, and rejects the import when the bar does not switch to it (a
+   * `beforeSheetTabChange` listener returned `false`, or the tab is gone).
+   *
+   * @param {number} id The tab's id.
+   * @param {string} name The sheet's name, for the error message.
+   */
+  #showTab(id: number, name: string): void {
+    const bar = this.hot.getPlugin('sheetsBar');
+
+    if (bar.getSheets().find(tab => tab.id === id)?.isActive) {
+      return;
+    }
+
+    if (!bar.setActiveSheet(id, IMPORT_WORKBOOK_SOURCE)) {
+      throwWithCause(`ImportFile: the sheets bar did not show the tab of the "${name}" sheet, so the workbook ` +
+        'was not imported.');
+    }
+  }
+
+  /**
    * Reads, maps and (unless `apply: false`) applies one workbook. `ticket` is `null` for an
    * `apply: false` call, which never touches the grid and so takes no part in the ordering.
    */
@@ -1487,6 +1829,49 @@ export class ImportFile extends BasePlugin {
     this.#assertAlive('while the workbook was being read');
     this.#assertLatest(ticket);
 
+    const entitlement = this.#importEntitlement();
+    const result = this.#mapSheet(workbook, resolved, detected, dropped, entitlement);
+
+    if (!resolved.apply) {
+      this.#warnDropped(dropped, detected.kind);
+
+      return result;
+    }
+
+    // `updateSettings({ importFile: false })` during the read disables the plugin without deleting
+    // `hot`, and a late apply would put the imported stylesheet back on a disabled plugin.
+    this.#assertEnabled();
+    this.#assertAlive('before the import was applied');
+    // Warned only once the guards passed, so an import they reject logs nothing about data that never
+    // reached the grid (review round 12).
+    this.#warnDropped(dropped, detected.kind);
+    this.#applyResult(result, format, resolved, entitlement, ticket);
+
+    return result;
+  }
+
+  /**
+   * The xlsx entitlement of an import, scoped to the import's own tokens, so the warning and the
+   * `license:` entries never name an export-only token (`xlsx:export`, `xlsx:number_formats`).
+   *
+   * @returns {object}
+   */
+  #importEntitlement(): XlsxEntitlement {
+    return scopeXlsxEntitlement(getXlsxEntitlement(this.hot), IMPORT_FILE_CAPABILITY_IDS);
+  }
+
+  /**
+   * Maps the sheet `resolved.sheet` selects into an `ImportResult`, against the plugins and the
+   * formula engine of the sheet the grid shows now. Everything the mapping drops is recorded in
+   * `dropped`, whose list the result carries.
+   */
+  #mapSheet(
+    workbook: WorkbookSnapshot,
+    resolved: ResolvedImportOptions,
+    detected: DetectedXlsxEngine,
+    dropped: DroppedFeatures,
+    entitlement: XlsxEntitlement,
+  ): ImportResult {
     const formulasPlugin = this.hot.getPlugin('formulas');
     const commentsPlugin = this.hot.getPlugin('comments');
     const customBordersPlugin = this.hot.getPlugin('customBorders');
@@ -1498,9 +1883,6 @@ export class ImportFile extends BasePlugin {
       formulasPlugin.flushEngineEvaluation();
     }
 
-    // Scoped to the import's own tokens, so the warning and the `license:` entries never name an
-    // export-only token (`xlsx:export`, `xlsx:number_formats`).
-    const entitlement = scopeXlsxEntitlement(getXlsxEntitlement(this.hot), IMPORT_FILE_CAPABILITY_IDS);
     const mapped = mapWorkbook(workbook, resolved, {
       formulasEnabled,
       commentsEnabled: commentsPlugin?.enabled === true,
@@ -1531,25 +1913,25 @@ export class ImportFile extends BasePlugin {
       fallBackUnregisteredCellTypes(mapped, dropped);
     }
 
-    const result: ImportResult = {
+    return {
       ...mapped,
       dropped: dropped.list(),
       engine: { kind: detected.kind, version: detected.version },
     };
+  }
 
-    if (!resolved.apply) {
-      this.#warnDropped(dropped, detected.kind);
-
-      return result;
-    }
-
-    // `updateSettings({ importFile: false })` during the read disables the plugin without deleting
-    // `hot`, and a late apply would put the imported stylesheet back on a disabled plugin.
-    this.#assertEnabled();
-    this.#assertAlive('before the import was applied');
-    // Warned only once the guards passed, so an import they reject logs nothing about data that never
-    // reached the grid (review round 12).
-    this.#warnDropped(dropped, detected.kind);
+  /**
+   * Runs `beforeImport`, applies the result to the sheet the grid shows unless a listener returned
+   * `false`, and runs `afterImport`. Returns `false` when a listener canceled the import.
+   */
+  #applyResult(
+    result: ImportResult,
+    format: string,
+    resolved: ResolvedImportOptions,
+    entitlement: XlsxEntitlement,
+    ticket: number | null,
+  ): boolean {
+    const wasApplying = this.#isApplying;
 
     this.#isApplying = true;
 
@@ -1558,11 +1940,11 @@ export class ImportFile extends BasePlugin {
     try {
       canceled = this.hot.runHooks<boolean | void>('beforeImport', result, format) === false;
     } finally {
-      this.#isApplying = false;
+      this.#isApplying = wasApplying;
     }
 
     if (canceled) {
-      return result;
+      return false;
     }
 
     // A `beforeImport` handler may destroy the grid, or start a newer import.
@@ -1581,13 +1963,13 @@ export class ImportFile extends BasePlugin {
         },
       });
     } finally {
-      this.#isApplying = false;
+      this.#isApplying = wasApplying;
       this.#isApplyingResult = false;
     }
 
     this.hot.runHooks('afterImport', result, format);
 
-    return result;
+    return true;
   }
 
   /**
@@ -1708,6 +2090,17 @@ export class ImportFile extends BasePlugin {
 
     this.#latestApplyTicket += 1;
     this.#dataReplacedAtTicket = this.#latestApplyTicket;
+    this.#releaseValidationWaiters();
+  };
+
+  /**
+   * Releases the `importWorkbook()` calls waiting for the grid's validators once the last pending answer
+   * is in.
+   */
+  #onPostAfterValidate = () => {
+    if (this.#validationWaiters.length > 0 && !this.hot._hasPendingValidation()) {
+      this.#releaseValidationWaiters();
+    }
   };
 
   /**
@@ -1735,5 +2128,6 @@ export class ImportFile extends BasePlugin {
 
     removeImportedStyles(this.hot);
     super.destroy();
+    this.#releaseValidationWaiters();
   }
 }
