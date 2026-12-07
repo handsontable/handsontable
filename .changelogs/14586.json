@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the `ImportFile` result giving no way to tell which sheet a numeric `sheet` option imports when the workbook has very hidden sheets: the new `result.sheets` lists each sheet's name, visibility (`state`), and the `index` that selects it. An out-of-range `sheet` index now lists only the sheets an index can select.",
+  "type": "fixed",
+  "issueOrPR": 14586,
+  "breaking": false,
+  "framework": "none"
+}
