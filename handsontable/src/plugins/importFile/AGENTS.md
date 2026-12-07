@@ -298,6 +298,9 @@ The `importFile` plugin reads a workbook into the grid. Read this before touchin
   `#settleValidation()`, released by `postAfterValidate` (core counts the answer out before that hook), by
   a foreign `loadData()` (which resets the count), by `disablePlugin()` and by `destroy()`, then re-checks
   `#assertAlive` and `#assertLatest`. Never wait on a timer, and never switch in the same task as the apply.
+  The `postAfterValidate` listener is added by the first wait and removed with the release, never in
+  `enablePlugin()`: the plugin is on in every grid, and a permanent listener made every grid report
+  `hasHook('postAfterValidate')`, which `src/__tests__/core/validateChangesLoadData.unit.js` checks.
   A validator that throws fires no hook, so a wait on it never ends: a known limit. (5) A sheet whose
   `beforeImport` returns `false` keeps its empty tab, and an error mid-way leaves the tabs added so far:
   the call is not a transaction. Pinned by `__tests__/importWorkbook.unit.js`; the `workbook.xlsx` fixture

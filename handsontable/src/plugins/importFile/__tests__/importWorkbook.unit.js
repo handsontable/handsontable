@@ -194,6 +194,31 @@ describe('ImportFile#importWorkbook()', () => {
     expect(hot.getDataAtCell(1, 0)).toBe('North');
   });
 
+  it('listens to postAfterValidate only while it waits for a validator', async() => {
+    const listening = [];
+    const importFile = build({
+      sheetsBar: true,
+      validator: (value, callback) => {
+        Promise.resolve().then(() => Promise.resolve()).then(() => Promise.resolve()).then(() => {
+          listening.push(hot.hasHook('postAfterValidate'));
+          callback(true);
+        });
+      },
+      afterImport(result) {
+        if (result.data[0][0] === 'Total') {
+          hot.setDataAtCell(0, 0, 'Grand total');
+        }
+      },
+    });
+
+    expect(hot.hasHook('postAfterValidate')).toBe(false);
+
+    await importFile.importWorkbook('xlsx', loadFixture('workbook'));
+
+    expect(listening).toEqual([true]);
+    expect(hot.hasHook('postAfterValidate')).toBe(false);
+  });
+
   it('rejects the call when the host loads other data while it waits for a validator', async() => {
     const importFile = build({
       sheetsBar: true,

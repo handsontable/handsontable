@@ -1397,7 +1397,6 @@ export class ImportFile extends BasePlugin {
     }
 
     this.addHook('beforeLoadData', this.#onBeforeLoadData);
-    this.addHook('postAfterValidate', this.#onPostAfterValidate);
 
     super.enablePlugin();
   }
@@ -1735,6 +1734,10 @@ export class ImportFile extends BasePlugin {
   async #settleValidation(ticket: number | null): Promise<void> {
     if (this.hot._hasPendingValidation()) {
       await new Promise<void>((resolve) => {
+        if (this.#validationWaiters.length === 0) {
+          this.addHook('postAfterValidate', this.#onPostAfterValidate);
+        }
+
         this.#validationWaiters.push(resolve);
       });
     }
@@ -1744,12 +1747,23 @@ export class ImportFile extends BasePlugin {
   }
 
   /**
-   * Resolves every pending `#settleValidation()` wait. Each waiter then checks the grid itself.
+   * Resolves every pending `#settleValidation()` wait and removes the `postAfterValidate` listener the
+   * first wait added, so a grid with no import waiting keeps no listener on that hook. Each waiter then
+   * checks the grid itself.
    */
   #releaseValidationWaiters(): void {
     const waiters = this.#validationWaiters;
 
+    if (waiters.length === 0) {
+      return;
+    }
+
     this.#validationWaiters = [];
+
+    if (this.hot) {
+      this.removeHooks('postAfterValidate');
+    }
+
     waiters.forEach(resolve => resolve());
   }
 
