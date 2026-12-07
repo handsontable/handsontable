@@ -184,6 +184,27 @@ describe('CopyPaste Safari `mouseleave` workaround', () => {
       expect(cellIsContentEditable()).toBe(true);
     });
 
+    it('should not take the focus from a control in a shadow root that scope hosts', () => {
+      createGrid();
+      focusButtonInOtherScope();
+
+      const host = document.createElement('span');
+      const control = document.createElement('button');
+
+      host.attachShadow({ mode: 'open' }).appendChild(control);
+      scopeContainer.appendChild(host);
+      control.focus();
+
+      expect(hot.getFocusScopeManager().getActiveScopeId()).toBe('other');
+      expect(host.shadowRoot?.activeElement).toBe(control);
+      expect(hot.isListening()).toBe(true);
+
+      leaveBody();
+
+      expect(cellIsContentEditable()).toBe(false);
+      expect(host.shadowRoot?.activeElement).toBe(control);
+    });
+
     it('should still run when the focus sits in a shadow root a cell hosts', () => {
       createGrid();
       focusButtonInOtherScope();

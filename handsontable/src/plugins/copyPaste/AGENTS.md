@@ -152,7 +152,7 @@ has the focus, Safari's Edit → Copy copies nothing from the grid, as a keyboar
   Edit → Copy stays off until the pointer comes back and leaves again, the same as for the listening and
   text-control checks.
 - **Pinned by** the "while another focus scope holds the keyboard" cases of `__tests__/safariMouseLeave.unit.ts`
-  (a button in the scope, the focus dropped to the body, a control in a cell's shadow root, the grid scope
+  (a button in the scope and in a shadow root it hosts, the focus dropped to the body, a control in a cell's shadow root, the grid scope
   back) and the real-pointer case of
   `tests/e2e/notification-focus-pause.spec.ts` (WebKit leg: it moves the real pointer out of the body, waits for
   the body's `mouseleave`, and ends on a positive control that runs the workaround with the focus in the grid).

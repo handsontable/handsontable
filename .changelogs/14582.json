@@ -1,6 +1,6 @@
 {
   "issuesOrigin": "private",
-  "title": "Fixed an issue where, in Safari, moving the pointer out of the page moved the focus from a notification button to the selected cell.",
+  "title": "Fixed an issue where, in Safari, moving the pointer out of the page moved the focus from a control outside the grid, such as a notification button, to the selected cell.",
   "type": "fixed",
   "issueOrPR": 14582,
   "breaking": false,
