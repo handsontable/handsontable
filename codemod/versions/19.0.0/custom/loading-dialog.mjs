@@ -87,28 +87,31 @@ function hasLooseComment(ctx, statement, call) {
   }
 
   const [argument] = call.node.arguments;
-  const { start, end } = statement.node;
+  const { loc } = statement.node;
+  const lines = loc?.lines;
 
-  if (typeof start !== 'number' || typeof end !== 'number' || typeof argument.start !== 'number'
-    || typeof argument.end !== 'number') {
+  if (!lines || !loc.start || !loc.end || !argument.loc?.start || !argument.loc?.end) {
     return true;
   }
 
   // What is left of the statement once its argument and the comments attached to it are cut out holds a name,
   // parentheses, and a semicolon, so a slash is a comment. The argument node moves to the new call with its comments.
-  const cuts = [argument, ...(argument.comments ?? [])].filter(node => typeof node.start === 'number')
-    .sort((a, b) => a.start - b.start);
+  // The text is read by line and column from the lines of the parse, never by offset: the offsets of the parser count
+  // the line breaks of the platform and the leading tabs as spaces, so they are not offsets of the text of the part.
+  const before = (a, b) => a.line < b.line || (a.line === b.line && a.column <= b.column);
+  const cuts = [argument, ...(argument.comments ?? [])].filter(node => node.loc?.start && node.loc?.end)
+    .sort((a, b) => (before(a.loc.start, b.loc.start) ? -1 : 1));
   let rest = '';
-  let at = start;
+  let at = loc.start;
 
   for (const cut of cuts) {
-    if (cut.start >= at && cut.end <= end) {
-      rest += ctx.source.slice(at, cut.start);
-      at = cut.end;
+    if (before(at, cut.loc.start) && before(cut.loc.end, loc.end)) {
+      rest += lines.sliceString(at, cut.loc.start);
+      at = cut.loc.end;
     }
   }
 
-  return /\//.test(rest + ctx.source.slice(at, end));
+  return /\//.test(rest + lines.sliceString(at, loc.end));
 }
 
 /**
