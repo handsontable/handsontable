@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T09:43:18.375Z",
+  "generatedAt": "2026-12-07T10:52:54.416Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 496,
     "needsTicket": 6,
     "quarantined": 1,
-    "entries": 2451
+    "entries": 2452
   },
   "rows": [
     {
@@ -982,6 +982,39 @@
       "needsTicket": false
     },
     {
+      "key": "playwright|e2e/side-layout-slots.spec.ts|side layout slots › review follow-ups › lets a narrow window-scrolled table stretch between the panels and follow the container",
+      "tier": "playwright",
+      "file": "e2e/side-layout-slots.spec.ts",
+      "line": 660,
+      "title": "side layout slots › review follow-ups › lets a narrow window-scrolled table stretch between the panels and follow the container",
+      "count7": 2,
+      "count30": 2,
+      "countAll": 2,
+      "runs30": 1,
+      "flakyRuns30": 1,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-webkit"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-07T10:51:59Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47374257096/attempts/2",
+        "branch": "feature/DEV-4281_SD-B06-Menu-placement-fixes",
+        "leg": "e2e-webkit",
+        "status": "flaky",
+        "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
       "key": "playwright|e2e/ui-hosts.spec.ts|every page object method in the plain host › the list exposes its references, its own attributes and each option's position",
       "tier": "playwright",
       "file": "e2e/ui-hosts.spec.ts",
@@ -1282,39 +1315,6 @@
         "leg": "e2e-main",
         "status": "failed",
         "error": "Error: clock.pauseAt: Error: Cannot fast-forward to the past",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/side-layout-slots.spec.ts|side layout slots › review follow-ups › lets a narrow window-scrolled table stretch between the panels and follow the container",
-      "tier": "playwright",
-      "file": "e2e/side-layout-slots.spec.ts",
-      "line": 660,
-      "title": "side layout slots › review follow-ups › lets a narrow window-scrolled table stretch between the panels and follow the container",
-      "count7": 1,
-      "count30": 1,
-      "countAll": 1,
-      "runs30": 1,
-      "flakyRuns30": 1,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-webkit"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-04T17:29:14Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47374257096",
-        "branch": "feature/DEV-4281_SD-B06-Menu-placement-fixes",
-        "leg": "e2e-webkit",
-        "status": "flaky",
-        "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
         "source": "ci"
       },
       "needsTicket": false
