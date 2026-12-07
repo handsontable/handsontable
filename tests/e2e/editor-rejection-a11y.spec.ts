@@ -2,6 +2,7 @@ import { test, expect } from '../fixtures/test';
 import { EditorRejectionPage, COLUMN } from '../fixtures/pages/EditorRejectionPage';
 import {
   assertiveAnnouncements,
+  pauseAnnouncementClock,
   recordAnnouncements,
   settleAnnouncements,
 } from '../fixtures/announcements';
@@ -588,6 +589,8 @@ test.describe('Announcements of a rejected value, counted', () => {
 
     await recordAnnouncements(page);
     await grid.goto();
+    // A step slower than the announcer's delay would let the message being taken back be written.
+    await pauseAnnouncementClock(page);
     await grid.selectCell(0, COLUMN.multiselect);
     await page.keyboard.press('Enter');
     await page.keyboard.press('ArrowDown');
@@ -625,6 +628,8 @@ test.describe('Announcements of a rejected value, counted', () => {
 
     await recordAnnouncements(page);
     await grid.goto();
+    // A step slower than the announcer's delay would let the message being taken back be written.
+    await pauseAnnouncementClock(page);
 
     // A rejected Enter in the text editor, then Escape before the announcement is made.
     await grid.selectCell(0, COLUMN.text);

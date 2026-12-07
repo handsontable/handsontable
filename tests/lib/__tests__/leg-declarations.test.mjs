@@ -823,6 +823,31 @@ test('a page object\'s geometry read compared to a literal counts, in the spec a
   assert.deepEqual(rulesOf(spec(describe('{ tag: THEMES_TAG }', gridTest('expect(await grid.isInView()).toBe(true);'))), { modules }), []);
 });
 
+test('an IntersectionObserver entry\'s box is a geometry read, in the spec and in a page object', () => {
+  // `ComboboxPage.optionVisibleHeight()` reads the part of an option the browser counts as on screen, through
+  // an IntersectionObserver entry, which no `getBoundingClientRect()` call shows.
+  const page = probePage([
+    '  async visibleHeight(): Promise<number> {',
+    '    return this.cell.evaluate(element => new Promise<number>((resolve) => {',
+    '      const observer = new IntersectionObserver((entries) => {',
+    '        resolve(entries[0].intersectionRect.height);',
+    '      });',
+    '',
+    '      observer.observe(element);',
+    '    }));',
+    '  }',
+  ]);
+  const probe = body => spec(describe(null, `test('t', async({ grid }) => {\n  ${body}\n});`));
+  const entry = describe(null, 'test(\'t\', async({ page }) => {\n  const height = await page.evaluate(() => entries[0].intersectionRect.height);\n  expect(height).toBe(24);\n});');
+
+  assert.deepEqual(rulesOf(spec(entry)), ['undeclared-themes']);
+  assert.match(messagesOf(spec(entry)), /geometry in e2e\/probe\.spec\.ts/);
+  assert.deepEqual(rulesOf(probe('expect(await grid.visibleHeight()).toBe(24);'), { modules: [page] }), ['undeclared-themes']);
+  assert.match(messagesOf(probe('expect(await grid.visibleHeight()).toBe(24);'), { modules: [page] }),
+    /geometry-helper in e2e\/probe\.spec\.ts:\d+, through visibleHeight\(\) at fixtures\/pages\/ProbePage\.ts:2/);
+  assert.deepEqual(rulesOf(probe('expect(await grid.visibleHeight()).toBeGreaterThan(0);'), { modules: [page] }), []);
+});
+
 test('readGeometryHelpers follows a read through the functions that call it, and drops one that cannot return a size', () => {
   const helpers = readGeometryHelpers([
     {

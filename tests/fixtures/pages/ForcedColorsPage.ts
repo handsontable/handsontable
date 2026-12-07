@@ -1,5 +1,6 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 import { awaitBundle, type Bundle } from '../bundle';
+import { ComboboxPage, COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_CELL } from './ComboboxPage';
 
 /**
  * How the fixture draws the checkbox and radio marks: as mask icons (the themes' default), or as
@@ -46,11 +47,16 @@ export class ForcedColorsPage {
   readonly page: Page;
   readonly theme: string;
   readonly bundle: Bundle;
+  /**
+   * The open dropdown editor's list.
+   */
+  readonly list: ComboboxPage;
 
   constructor(page: Page, theme = 'main', bundle: Bundle = 'umd') {
     this.page = page;
     this.theme = theme;
     this.bundle = bundle;
+    this.list = new ComboboxPage(page);
   }
 
   /**
@@ -211,15 +217,6 @@ export class ForcedColorsPage {
   }
 
   /**
-   * The rows of the open dropdown editor's list.
-   *
-   * @returns {Locator}
-   */
-  get dropdownListItems(): Locator {
-    return this.page.locator('.handsontableEditor.listbox .ht_master td');
-  }
-
-  /**
    * The rows of the open all-sheets menu of the sheets bar.
    *
    * @returns {Locator}
@@ -290,7 +287,7 @@ export class ForcedColorsPage {
     await this.selectCell(row, 2);
     await this.parkPointer();
     await this.page.keyboard.press('Enter');
-    await expect(this.dropdownListItems.first()).toBeVisible();
+    await expect.poll(() => this.list.optionLabels()).not.toEqual([]);
   }
 
   /**
@@ -437,6 +434,27 @@ export class ForcedColorsPage {
 
       return resolved;
     }, color);
+  }
+
+  /**
+   * The color the highlighted option of the open dropdown editor's list draws its outline in, as the
+   * browser resolves it. It throws when no option is highlighted. The read is here, not in `ComboboxPage`:
+   * a computed style is the theme's to decide, and every spec that imports the list page object would
+   * have to declare the themes.
+   *
+   * @returns {Promise<string>}
+   */
+  async highlightedOptionOutlineColor(): Promise<string> {
+    return this.page.evaluate(([rows, highlighted]) => {
+      const cell = document.querySelector('.handsontableInputHolder:not(.ht_editor_hidden)')
+        ?.querySelector(`${rows} ${highlighted}`);
+
+      if (!cell) {
+        throw new Error('No option of the open list is highlighted');
+      }
+
+      return getComputedStyle(cell).outlineColor;
+    }, [COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_CELL] as const);
   }
 
   /**

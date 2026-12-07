@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "id": "multiselect-editor-limit",
+  "surface": "The multiselect editor at its maxSelections limit: an option the limit blocks read as unavailable, Space leaving it unchecked, and the polite message when a check reaches the limit again.",
+  "group": "editors",
+  "page": "multiselect-editor-limit",
+  "state": "editor",
+  "criteria": ["2.1.1", "4.1.2", "4.1.3"],
+  "setup": [{"selectCell": [0, 0]}],
+  "steps": [
+    {
+      "id": "open-editor",
+      "action": {"press": "Enter"},
+      "expect": [["search options"], ["edit"]],
+      "note": "Enter opens the editor on the cell holding the chip `Alpha`, with `maxSelections: 1`, so the editor opens full and announces nothing. The focus lands on the search field, named `Search options`."
+    },
+    {
+      "id": "arrow-down-checked",
+      "action": {"press": "ArrowDown"},
+      "expect": [["alpha"], ["checked"]],
+      "note": "ArrowDown focuses the first option, Alpha, checked because it is the cell's value. A checked option is never blocked."
+    },
+    {
+      "id": "arrow-down-blocked",
+      "action": {"press": "ArrowDown"},
+      "expect": [["alfa"], ["unavailable", "dimmed"]],
+      "note": "The second option, Alfa, is blocked by the limit. It keeps the focus and carries `aria-disabled`. Required: its name and the disabled state (NVDA `unavailable`, VoiceOver `dimmed`)."
+    },
+    {
+      "id": "space-on-blocked",
+      "action": {"press": "Space"},
+      "expect": [],
+      "note": "Space on a blocked option changes nothing: the checkbox stays unchecked and no message is sent. The step asserts nothing; the golden pins what each reader says, which should be nothing or the same option again."
+    },
+    {
+      "id": "arrow-up-checked",
+      "action": {"press": "ArrowUp"},
+      "expect": [["alpha"], ["checked"]],
+      "note": "ArrowUp goes back to Alpha."
+    },
+    {
+      "id": "space-uncheck",
+      "action": {"press": "Space"},
+      "expect": [["not checked", "unchecked"]],
+      "note": "Space unchecks Alpha. The editor is below the limit again, so Alfa and Alto are enabled, with no message."
+    },
+    {
+      "id": "space-check-limit",
+      "action": {"press": "Space"},
+      "expect": [["selection limit of 1 reached"]],
+      "note": "Space checks Alpha again, which reaches the limit: the editor blocks the other options and the polite live region says `Selection limit of 1 reached. Uncheck an option to select another.` (4.1.3). A reader may read the new state first."
+    }
+  ]
+}

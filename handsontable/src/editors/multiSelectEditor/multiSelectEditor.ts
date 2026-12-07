@@ -8,7 +8,6 @@ import {
   addClass,
   getDeepActiveElement,
   getFixedContainingBlockRect,
-  isHTMLElement,
   setAttribute,
 } from '../../helpers/dom/element';
 import { isPrintableChar } from '../../helpers/unicode';
@@ -16,9 +15,11 @@ import { localeLowerCase } from '../../helpers/string';
 import { A11Y_LABEL, A11Y_GROUP } from '../../helpers/a11y';
 import { EDITOR_EDIT_GROUP } from '../../shortcuts/contexts/constants';
 import { announce, cancelAnnouncement, type AnnouncementHandle } from '../../utils/a11yAnnouncer';
+import { isControlDisabled } from '../../utils/ui/controls/state';
 import {
   EDITOR_CHOICE_AVAILABLE,
   EDITOR_CHOICES_AVAILABLE,
+  EDITOR_MULTISELECT_LIMIT_REACHED,
   EDITOR_MULTISELECT_LIST_LABEL,
   EDITOR_MULTISELECT_NO_RESULTS,
   EDITOR_MULTISELECT_SEARCH_LABEL,
@@ -28,6 +29,8 @@ import {
   getValuesIntersection,
   parseStringifiedValue,
 } from './utils/utils';
+import { createPopupFollower } from '../../utils/ui/popup/follower';
+import type { PopupFollower } from '../../utils/ui/popup/follower';
 import { getVerticalRoom, getWindowScrollInlineMetrics } from '../../utils/ui/popup/placement/geometry';
 import {
   computeEditorListInline,
@@ -82,6 +85,11 @@ export class MultiSelectEditor extends BaseEditor {
    */
   #searchAnnouncement: AnnouncementHandle | null = null;
   /**
+   * The last "selection limit reached" announcement, kept so `close()` can cancel its write while it is
+   * still pending, for the same reason as the search announcement.
+   */
+  #limitAnnouncement: AnnouncementHandle | null = null;
+  /**
    * `true` when the editor wrapper opened the dropdown toward the inline start of the edited cell.
    *
    * Horizontal placement is applied on this wrapper in `refreshDimensions()`, so the flag
@@ -106,9 +114,10 @@ export class MultiSelectEditor extends BaseEditor {
   declare eventManager: InstanceType<typeof EventManager>;
 
   /**
-   * Whether the document scroll listener that keeps the list on its cell is bound.
+   * The follower that keeps the list on its cell: the grid's own scroll for the editor's life, and the
+   * page's or an ancestor's scroll and a resize once the editor has opened.
    */
-  #scrollFollowBound = false;
+  #follower: PopupFollower | null = null;
 
   /**
    * Returns the unique editor type identifier for the multiselect editor.
@@ -174,6 +183,7 @@ export class MultiSelectEditor extends BaseEditor {
     const valuesIntersection = getValuesIntersection(valuesArray, this.#getSource());
 
     this.dropdownController!.reset();
+    this.dropdownController!.setAriaTags(Boolean(this.hot.getSettings().ariaTags));
 
     if (valuesIntersection.length >= this.#getEditorSetting<number>('maxSelections')) {
       this.#blockNewSelections();
@@ -211,8 +221,17 @@ export class MultiSelectEditor extends BaseEditor {
       (selectedKey: string, selectedValue: string) => {
         this.#addSelectedValue(selectedKey, selectedValue);
 
-        if (this.#selectedItems.getSize() >= (this.#getEditorSetting<number>('maxSelections'))) {
+        // A `beforeChange` listener can close the editor during the write (by removing its row), and a
+        // closed editor must not block its list or announce a limit nobody can see.
+        if (!this.isOpened()) {
+          return;
+        }
+
+        const maxSelections = this.#getEditorSetting<number>('maxSelections');
+
+        if (this.#selectedItems.getSize() >= maxSelections) {
           this.#blockNewSelections();
+          this.#announceLimitReached(maxSelections);
         }
       }
     );
@@ -232,8 +251,26 @@ export class MultiSelectEditor extends BaseEditor {
     this.addHook('postAfterValidate',
       (isValid: boolean, value: unknown, row: number, col: number | string, source?: string) =>
         this.#onPostAfterValidate(isValid, value, row, col, source));
-    this.addHook('afterScrollHorizontally', () => this.#followCell());
-    this.addHook('afterScrollVertically', () => this.#followCell());
+    // Gated on the editor being open, because `refreshDimensions()` also shows the container. Not the
+    // grid's own scroll: that one has always refreshed the editor, open or not.
+    const followIfOpened = () => {
+      if (this.isOpened()) {
+        this.#followCell();
+      }
+    };
+
+    this.#follower = createPopupFollower({
+      hot: this.hot,
+      eventManager: this.eventManager,
+      gridScroll: {
+        addHook: (name, callback) => this.addHook(name, callback),
+        onScroll: () => this.#followCell(),
+      },
+      onScroll: followIfOpened,
+      onResize: followIfOpened,
+      scrollInsideGrid: 'skip',
+      frames: 'own',
+    });
 
     this.dropdownController!.getInputController()!.addLocalHook(
       'triggerFilter', (value: string) => this.#filterEntries(value));
@@ -283,6 +320,8 @@ export class MultiSelectEditor extends BaseEditor {
     this._clearRejection();
     cancelAnnouncement(this.#searchAnnouncement);
     this.#searchAnnouncement = null;
+    cancelAnnouncement(this.#limitAnnouncement);
+    this.#limitAnnouncement = null;
     this.#hideEditableElement();
     this.#unregisterShortcuts();
     this.dropdownController!.getInputController()!.unlisten();
@@ -470,7 +509,11 @@ export class MultiSelectEditor extends BaseEditor {
       callback: (event: Event) => {
         const activeElement = getDeepActiveElement(this.hot.rootDocument);
 
-        if (activeElement instanceof HTMLInputElement && activeElement.type === 'checkbox') {
+        if (
+          activeElement instanceof HTMLInputElement &&
+          activeElement.type === 'checkbox' &&
+          !isControlDisabled(activeElement)
+        ) {
           activeElement.checked = !activeElement.checked;
           activeElement.dispatchEvent(new Event('change'));
         }
@@ -524,9 +567,28 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Re-enables all checkboxes in the dropdown when the selection count drops below the maximum.
+   * Says, through the polite live region, that a check has just filled the editor to `maxSelections`, so the
+   * other options are now unavailable. Only a check calls it, so an editor that opens full says nothing.
+   *
+   * @param {number} maxSelections The limit the check reached.
+   */
+  #announceLimitReached(maxSelections: number): void {
+    if (!this.hot.getSettings().ariaTags) {
+      return;
+    }
+
+    this.#limitAnnouncement = announce(String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_LIMIT_REACHED, {
+      count: maxSelections,
+    }) ?? ''), 'polite');
+  }
+
+  /**
+   * Re-enables all checkboxes in the dropdown when the selection count drops below the maximum. A limit
+   * message still waiting to be written is dropped: it would describe options that are available again.
    */
   #unblockNewSelections(): void {
+    cancelAnnouncement(this.#limitAnnouncement);
+    this.#limitAnnouncement = null;
     this.dropdownController!.enableCheckboxes();
   }
 
@@ -662,52 +724,12 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Keeps the `fixed` container attached to its cell while something outside the grid scrolls:
-   * the page, or an ancestor of the grid. The grid's own scroll already reaches `#followCell()`
-   * through the `afterScroll*` hooks. Capture phase, because `scroll` does not bubble. Bound once
-   * for the editor's life and gated on the editor being open, because `refreshDimensions()` also
-   * shows the container. Gated on the grid being alive too: tearing the grid down shrinks the
-   * document, the window's scroll position clamps, and the resulting `scroll` event reaches this
-   * listener before the event manager releases it - and `getEditedCell()` throws on a destroyed
-   * instance.
+   * Starts following the page's or an ancestor's scroll and a resize, which move the cell without the
+   * grid's own scroll reporting it. Started on the first open, for the editor's life; the listeners are
+   * gated on the editor being open, and the event manager releases them with the editor.
    */
   #bindScrollFollow(): void {
-    if (this.#scrollFollowBound) {
-      return;
-    }
-
-    const follow = (event?: Event) => {
-      // The grid's own scroll already reaches `#followCell()` through the `afterScroll*`
-      // hooks, and a capture listener runs BEFORE the target-phase handler that re-places the
-      // grid, so acting on it would position from a stale rect and then do it again.
-      // `isHTMLElement()`, not `instanceof Node`: the check has to hold for a node from another
-      // realm - a grid built inside an iframe from the parent's constructor - and a bare
-      // `instanceof` is bound to the realm this file was compiled in, so it answers `false`
-      // there and the skip silently stops working.
-      // The liveness check comes FIRST, the order `handsontable/AGENTS.md` requires of any
-      // callback that can outlive a task boundary: `Core#destroy()` nulls `rootElement` on its way
-      // past, so reading it before asking whether the grid is gone would throw rather than return.
-      if (this.hot.isDestroyed || !this.hot.rootElement || !this.isOpened()) {
-        return;
-      }
-
-      const target = event?.target;
-
-      if (isHTMLElement(target) && this.hot.rootElement.contains(target)) {
-        return;
-      }
-
-      this.#followCell();
-    };
-
-    this.eventManager.addEventListener(this.hot.rootDocument, 'scroll', follow, {
-      capture: true,
-      passive: true,
-    });
-    // A resize or a device rotation moves the cell without scrolling anything, which strands a
-    // `fixed` container - an `absolute` one rode along with the grid for free.
-    this.eventManager.addEventListener(this.hot.rootWindow, 'resize', () => follow(), { passive: true });
-    this.#scrollFollowBound = true;
+    this.#follower!.start();
   }
 
   /**

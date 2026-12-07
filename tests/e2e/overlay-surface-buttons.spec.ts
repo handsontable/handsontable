@@ -22,6 +22,19 @@ async function presses(page: Page): Promise<Record<string, number>> {
   return page.evaluate(() => ({ ...(window as unknown as CountingWindow).htPresses }));
 }
 
+/**
+ * Opens the notification fixture with one persistent toast whose "Undo" action counts its runs, and selects
+ * cell (0, 0).
+ *
+ * @param {NotificationStatesPage} grid The page object.
+ * @param {'ltr' | 'rtl'} dir The layout direction.
+ */
+async function showUndoToast(grid: NotificationStatesPage, dir: 'ltr' | 'rtl'): Promise<void> {
+  await grid.goto('bottom-end', dir);
+  await grid.showOnlyCountedUndoToast();
+  expect(await grid.focusCell(0, 0)).toBe(true);
+}
+
 test.describe('overlay surface buttons', { tag: THEMES_TAG }, () => {
   for (const dir of ['ltr', 'rtl'] as const) {
     test(`a confirm dialog's buttons are named by their text and run once per Enter or Space (${dir})`, async({
@@ -90,26 +103,12 @@ test.describe('overlay surface buttons', { tag: THEMES_TAG }, () => {
   }
 
   for (const dir of ['ltr', 'rtl'] as const) {
-    test(`a toast's action is named by its text and runs once on Enter (${dir})`, async({
+    test(`a toast's action is named by its text and runs once per Enter or Space (${dir})`, async({
       page, theme, bundle,
     }) => {
       const grid = new NotificationStatesPage(page, theme, bundle);
 
-      await grid.goto('bottom-end', dir);
-      await page.evaluate(() => {
-        const win = window as unknown as CountingWindow & {
-          hot: { getPlugin(name: string): { hideAll(): void; showMessage(options: object): string } };
-        };
-
-        win.htPresses = { undo: 0 };
-        win.hot.getPlugin('notification').hideAll();
-        win.hot.getPlugin('notification').showMessage({
-          message: 'Row removed.',
-          duration: 0,
-          actions: [{ label: 'Undo', type: 'primary', callback: () => { win.htPresses.undo += 1; } }],
-        });
-      });
-      expect(await grid.focusCell(0, 0)).toBe(true);
+      await showUndoToast(grid, dir);
 
       const undo = grid.toast.getByRole('button', { name: 'Undo', exact: true });
 
@@ -121,6 +120,40 @@ test.describe('overlay surface buttons', { tag: THEMES_TAG }, () => {
       await page.keyboard.press('Enter');
       await expect.poll(() => presses(page)).toEqual({ undo: 1 });
       await expect(undo).toBeFocused();
+
+      // Space is the button's own key: it runs the action and opens no cell editor.
+      await page.keyboard.press('Space');
+      await expect.poll(() => presses(page)).toEqual({ undo: 2 });
+      await expect(undo).toBeFocused();
+      expect(await grid.editorState()).toEqual({ opened: false, text: null, cell: 'Company 0' });
+    });
+  }
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    test(`a letter typed on a toast's action stays out of the selected cell (${dir})`, async({
+      page, theme, bundle,
+    }) => {
+      const grid = new NotificationStatesPage(page, theme, bundle);
+
+      await showUndoToast(grid, dir);
+
+      const undo = grid.toast.getByRole('button', { name: 'Undo', exact: true });
+
+      await expect(undo).toBeVisible();
+      await page.keyboard.press('F6');
+      await expect(undo).toBeFocused();
+
+      await page.keyboard.press('x');
+      await expect(undo).toBeFocused();
+      expect(await grid.editorState()).toEqual({ opened: false, text: null, cell: 'Company 0' });
+      expect(await presses(page)).toEqual({ undo: 0 });
+
+      // Positive control: back in the grid, the same letter opens the editor of the selected cell.
+      await page.keyboard.press('Escape');
+      await expect(undo).not.toBeFocused();
+      expect(await grid.selected()).toEqual([[0, 0, 0, 0]]);
+      await page.keyboard.press('x');
+      await expect.poll(() => grid.editorState()).toEqual({ opened: true, text: 'x', cell: 'Company 0' });
     });
   }
 });

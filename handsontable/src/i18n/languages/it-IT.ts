@@ -264,6 +264,9 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Cerca opzioni',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Cerca...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nessun risultato trovato',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Limite di selezione di [count] raggiunto. Deseleziona un\'opzione per selezionarne ' +
+    'un\'altra.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Commento per [column], [row]',
 };
 

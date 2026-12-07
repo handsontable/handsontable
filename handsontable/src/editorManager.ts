@@ -6,7 +6,7 @@ import type { IndexesChangeSource } from './translations/indexMapper';
 import { isFunctionKey, isCtrlMetaKey } from './helpers/unicode';
 import { isImmediatePropagationStopped } from './helpers/dom/event';
 import { getEditorInstance } from './editors/registry';
-import { isGridBodyCovered } from './shortcuts/guards';
+import { isGridBodyCovered, isKeyboardInOtherScope } from './shortcuts/guards';
 import { EDITOR_STATE } from './editors/baseEditor';
 import type { BaseEditor } from './editors/baseEditor';
 import EventManager from './eventManager';
@@ -968,9 +968,11 @@ class EditorManager {
     const selection = this.hot.getSelectedRangeActive();
 
     // A key that would start an edit writes cell content, so it waits for whatever covers the grid body
-    // (the license lock, the empty data state) to go: the cells under it are out of the user's reach.
+    // (the license lock, the empty data state) to go: the cells under it are out of the user's reach. A key
+    // typed while another focus scope holds the keyboard (a toast's action after F6) belongs to
+    // the focused control: Space there activates a button, and opening the editor would take the focus away.
     if (!this.hot.isListening() || !selection || selection.highlight.isHeader() ||
-        isImmediatePropagationStopped(event) || isGridBodyCovered(this.hot)) {
+        isImmediatePropagationStopped(event) || isGridBodyCovered(this.hot) || isKeyboardInOtherScope(this.hot)) {
       return;
     }
 

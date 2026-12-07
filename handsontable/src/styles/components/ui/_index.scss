@@ -1,0 +1,20 @@
+// The styles of the shared UI layer (`src/utils/ui/`). Every rule here selects on the layer's own
+// class names and state attributes, and uses logical properties only (stylelint enforces it for
+// this folder).
+@use "./field";
+@use "./input";
+@use "./select";
+@use "./checkbox";
+@use "./radio";
+@use "./button";
+@use "./list";
+
+@mixin output {
+  @include field.output;
+  @include input.output;
+  @include select.output;
+  @include checkbox.output;
+  @include radio.output;
+  @include button.output;
+  @include list.output;
+}

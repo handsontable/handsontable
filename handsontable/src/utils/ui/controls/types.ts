@@ -110,8 +110,12 @@ export interface ButtonHandle extends ControlHandle<HTMLButtonElement> {
    * turns each of them into a `click` on a `button`, so one listener, added through the context's
    * event manager, covers every input method. A disabled button never runs it, in either disabled
    * model. Each call adds one more listener; `destroy()` removes them all.
+   *
+   * The callback runs with the button element as `this`, as a listener added straight to the
+   * button does: a surface that hands a customer's callback on (a dialog button's `callback`) keeps
+   * what that callback could read before.
    */
-  onActivate(callback: (event: Event) => void): void;
+  onActivate(callback: (this: HTMLButtonElement, event: Event) => void): void;
 }
 
 /**
@@ -149,6 +153,13 @@ export interface FieldHandle {
    * The `label` element of the control.
    */
   label: HTMLLabelElement;
+  /**
+   * The element around the control (`ht-field__control`). An icon drawn over the control goes in
+   * here, so it is placed against the control and not against the label, the hint, or the error.
+   * A native `select` also needs it for its fill: a `select` clips its own background to a radius
+   * smaller than its `border-radius`.
+   */
+  controlBox: HTMLDivElement;
   /**
    * Shows the message and adds it to the control's description. `null` or an empty message removes
    * both. The control is marked `aria-invalid` while `ariaTags` is on.
