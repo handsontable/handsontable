@@ -311,6 +311,7 @@ The shortcut context is a third case: `ShortcutManager` can create a context but
   the merged block's height before `getSize()`, the shrink's `setSize()` before `observeSize()` (above). A rule
   of where the editor opens changes in the engine, and its fixture replay
   (`placement/__tests__/commentEditorReplay.unit.ts`) and hand-worked cases (`commentEditor.unit.ts`) with it.
+- **The editor hides on the grid's own scroll, and follows nothing else.** The `afterScroll` hook comes from the popup follower (`../../utils/ui/popup/follower.ts`), created in `enablePlugin()` with `gridScroll` only and registered through the plugin's `addHook()`, so a disable removes it. A page scroll carries the editor along, because it is placed in page coordinates; a resize does not move it. Pinned by `__tests__/commentsScrollHide.unit.js`.
 - **Reset the editor position to (0, 0) before measuring**, or the previous position influences the
   opening-direction calculation.
 - The editor flips left/right when it would leave the browser viewport.

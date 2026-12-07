@@ -18,6 +18,8 @@ import {
 } from './utils';
 import { getRectInViewportOf } from '../utils';
 import EventManager from '../../../eventManager';
+import { createPopupFollower } from '../../ui/popup/follower';
+import type { PopupFollower } from '../../ui/popup/follower';
 import { arrayEach, arrayFilter, arrayReduce } from '../../../helpers/array';
 import { isWindowsOS, isMobileOrIpadOS } from '../../../helpers/browser';
 import {
@@ -293,17 +295,17 @@ export class Menu {
    */
   #delayedOpenSubMenu: (((...args: unknown[]) => unknown) & { cancel: () => void }) | null = null;
   /**
-   * Detach functions for the document `scroll` listeners active while the menu is open.
-   * Scroll listeners are registered in `open()` (not in the constructor) so that they
+   * The follower that keeps the menu at its anchor while a document scrolls. Its listeners
+   * are added in `open()` (not in the constructor) so that they
    * fire in menu OPEN order: a menu whose anchor lives inside another menu's container
    * (a sub-menu, or the filters condition select menu inside the dropdown menu) always
    * opens after that menu, so its `#followAnchor` runs after the anchor has been moved.
    * Construction order gives no such guarantee — e.g. `updateSettings` recreates the
    * dropdown menu while the condition select menu is long-lived (#13168).
    *
-   * @type {Function[]}
+   * @type {PopupFollower}
    */
-  #detachScrollListeners: Array<() => void> = [];
+  #follower: PopupFollower;
 
   /**
    * Getter for the table border width.
@@ -343,6 +345,14 @@ export class Menu {
     this.parentMenu = this.options.parent || null;
 
     this.eventManager = new EventManager(this);
+    // No resize: a menu stays where it opened when the window is resized, as it always did.
+    this.#follower = createPopupFollower({
+      hot: this.hot,
+      eventManager: this.eventManager,
+      onScroll: event => this.onDocumentScroll(event),
+      scrollInsideGrid: 'report',
+      frames: 'ancestors',
+    });
 
     this.registerEvents();
 
@@ -403,34 +413,6 @@ export class Menu {
 
       this.#clearHoverSubMenuTimers();
     });
-  }
-
-  /**
-   * Registers the document `scroll` listeners (capture phase, all parent frames) that
-   * keep the menu attached to its anchor. Called from `open()` — see
-   * `#detachScrollListeners` for why the registration is open-scoped.
-   */
-  #registerScrollListeners() {
-    this.#clearScrollListeners();
-
-    let frame: Window | null = this.hot.rootWindow;
-
-    while (frame) {
-      this.#detachScrollListeners.push(
-        this.eventManager.addEventListener(frame.document, 'scroll',
-          event => this.onDocumentScroll(event), { capture: true, passive: true }),
-      );
-
-      frame = getParentWindow(frame);
-    }
-  }
-
-  /**
-   * Removes the document `scroll` listeners registered by `#registerScrollListeners()`.
-   */
-  #clearScrollListeners() {
-    this.#detachScrollListeners.forEach(detach => detach());
-    this.#detachScrollListeners.length = 0;
   }
 
   /**
@@ -750,7 +732,7 @@ export class Menu {
       // Registered per-open (and after the empty-items early return, which would leak
       // them) so that scroll listeners fire in menu open order — a menu anchored inside
       // another menu then always repositions AFTER its anchor was moved.
-      this.#registerScrollListeners();
+      this.#follower.start();
 
       this.hotMenu = new (
         this.hot.constructor as new (element: HTMLElement, settings: object) => HotInstance
@@ -885,7 +867,7 @@ export class Menu {
     this.#lastPosition = null;
     this.#cappedHolderHeight = null;
     this.#scrollFollowBaseline = null;
-    this.#clearScrollListeners();
+    this.#follower.stop();
 
     if (this.#suppressHoverSubMenuToggleFrameId !== null) {
       this.hot.rootWindow.cancelAnimationFrame(this.#suppressHoverSubMenuToggleFrameId);

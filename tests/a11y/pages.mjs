@@ -110,6 +110,8 @@ export const A11Y_PAGES = [
     surface: 'the open multiselect editor: the chips, the search field and the option list' },
   { id: 'multiselect-editor-no-results', fixture: 'cell-dropdown-arrow.html', query: 'cellType=multiselect', cell: [0, 0],
     state: 'editor-no-match', surface: 'the open multiselect editor after a search that matches nothing: the "No results found" text' },
+  { id: 'multiselect-editor-limit', fixture: 'cell-dropdown-arrow.html', query: 'cellType=multiselect&maxSelections=1', cell: [0, 0],
+    state: 'editor', surface: 'the open multiselect editor at its maxSelections limit: the blocked, dimmed options' },
   { id: 'select-editor', fixture: 'icon-elements.html', query: 'selectEditor=1', cell: [0, 3], state: 'editor',
     surface: 'the open select editor (a native select)' },
   { id: 'date-editor', fixture: 'date-editor.html', cell: [0, 1], state: 'editor',

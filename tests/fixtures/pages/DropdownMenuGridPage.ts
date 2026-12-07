@@ -1,4 +1,4 @@
-import { type Page, type Locator, expect } from '@playwright/test';
+import { type Page, type Locator } from '@playwright/test';
 import { type Bundle } from '../bundle';
 import { type MenuPage } from './MenuPage';
 import { UiHostPage } from './UiHostPage';
@@ -9,7 +9,7 @@ import { UiHostPage } from './UiHostPage';
  * nested grid.
  *
  * A spec whose settings hold functions (an item's `callback` or `disabled`, a hook) builds the grid
- * with `buildGridWith()`, whose callback runs in the page and calls `window.buildGrid()` there.
+ * with `UiHostPage.buildGridWith()`, whose callback runs in the page and calls `window.buildGrid()` there.
  */
 export class DropdownMenuGridPage extends UiHostPage {
   /**
@@ -21,25 +21,6 @@ export class DropdownMenuGridPage extends UiHostPage {
    */
   constructor(page: Page, theme = 'main', bundle: Bundle = 'umd') {
     super(page, 'plain', theme, bundle);
-  }
-
-  /**
-   * Builds the grid from settings that hold functions. The callback runs in the page: it calls
-   * `window.buildGrid(settings)` itself. A constructor error fails with its message.
-   *
-   * @param {Function} build The in-page builder.
-   * @param {unknown} [arg] A serializable argument passed to the builder.
-   */
-  async buildGridWith<A>(build: (arg: A) => Promise<void> | void, arg?: A): Promise<void> {
-    await this.page.evaluate(build, arg as A);
-
-    const buildError = await this.page.evaluate(() => (window as unknown as { htBuildError?: string }).htBuildError ?? null);
-
-    if (buildError !== null) {
-      throw new Error(`Handsontable constructor threw:\n${buildError}`);
-    }
-
-    await expect(this.cell(0, 0)).toBeVisible();
   }
 
   /**

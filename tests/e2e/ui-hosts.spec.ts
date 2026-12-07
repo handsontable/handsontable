@@ -1,5 +1,5 @@
 import { test, expect, BUNDLES_TAG } from '../fixtures/test';
-import { UI_HOSTS, UiHostPage } from '../fixtures/pages/UiHostPage';
+import { UI_HOSTS, UiHostPage, type UiHostWindow } from '../fixtures/pages/UiHostPage';
 
 const FRUITS = ['Apple', 'Banana', 'Cherry'];
 const CODES = ['Alpha', 'Alfa', 'Alto'];
@@ -98,10 +98,32 @@ for (const host of UI_HOSTS) {
 
       await list.expectOpen();
       await expect.poll(() => list.optionLabels()).toEqual(CODES);
+      expect(await list.references()).toMatchObject({ controls: { role: 'listbox', isList: true } });
 
       await list.pickOption('Alto');
 
       await expect.poll(() => grid.cellText(0, 2)).toBe('Alto');
+    });
+
+    test('a grid built from settings that hold a function opens the list its source callback fills', async({ page }) => {
+      await grid.buildGridWith(async(codes) => {
+        await (window as unknown as UiHostWindow).buildGrid({
+          data: [['']],
+          columns: [{
+            type: 'autocomplete',
+            source(_query: string, process: (choices: string[]) => void) {
+              process(codes);
+            },
+          }],
+        });
+      }, CODES);
+      await grid.selectCell(0, 0);
+      await page.keyboard.press('Enter');
+
+      const list = grid.combobox();
+
+      await list.expectOpen();
+      await expect.poll(() => list.optionLabels()).toEqual(CODES);
     });
   });
 }
@@ -224,6 +246,36 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     await list.pickOption(CARS[1].join('\t'));
 
     await expect.poll(() => grid.cellText(0, 0)).toBe('Fiat');
+  });
+
+  test('the list exposes its references, its own attributes and each option\'s position', async({ page }) => {
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'autocomplete', source: ['Alpha', 'Alfa', 'Alto'] }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => list.highlightedOption()).toBe('Alpha');
+
+    // The list is drawn by a query the editor defers, so each read is polled.
+    await expect.poll(() => list.references()).toEqual({
+      controls: { role: 'listbox', isList: true },
+      activeDescendant: { role: 'option', selected: 'true', label: 'Alpha', inList: true },
+    });
+    expect(await list.listAria()).toEqual({ role: 'listbox', live: null, relevant: null });
+    await expect.poll(() => list.optionAria()).toEqual(['Alpha', 'Alfa', 'Alto'].map((label, index) => ({
+      label,
+      id: expect.any(String),
+      role: 'option',
+      selected: label === 'Alpha',
+      setSize: '3',
+      posInSet: `${index + 1}`,
+    })));
+    expect(new Set((await list.optionAria()).map(option => option.id)).size).toBe(3);
   });
 
   test('picking an option whose label matches two rows fails', async() => {

@@ -109,7 +109,7 @@ export function createButton(options: ButtonOptions): ButtonHandle {
     onActivate: (callback) => {
       removeListeners.push(eventManager.addEventListener(button, 'click', (event: Event) => {
         if (!isControlDisabled(button)) {
-          callback(event);
+          callback.call(button, event);
         }
       }));
     },
