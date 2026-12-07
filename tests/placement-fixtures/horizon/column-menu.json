@@ -4,7 +4,7 @@
   "implementation": "handsontable/src/plugins/dropdownMenu/dropdownMenu.ts with Positioner, anchored at the icon inside the header button",
   "config": {
     "offsets": {
-      "above": 0,
+      "above": "trigger.top - 4 - anchor.bottom",
       "below": 3,
       "left": "anchor.width",
       "right": 0
@@ -18,11 +18,12 @@
     "The positioner adds 1px below the cursor of its own (`Positioner#setPositionBelowCursor`); `config.offsets.below` does not include it.",
     "Anchored at the button's `.ht-icon` (`DropdownMenu#getButtonRect`), not the button's box; `reads.anchor` is the icon.",
     "Offsets: `left` is the icon's width (16px, 12px on the classic theme), `below` is 3px.",
+    "Offset `above` lifts a flipped menu 4px clear of the button's top edge; `reads.trigger` is the button.",
     "The reposition callback that follows the open menu measures the button's box, not the icon.",
     "The fit checks ignore the `left` offset (`Cursor#fitsOnLeft`)."
   ],
   "recordedFrom": {
-    "commit": "2ea311ac7c",
+    "commit": "d1745a5b7c",
     "handsontable": "19.0.0"
   },
   "scenarios": [
@@ -82,6 +83,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 207,
+          "left": 706,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -175,6 +182,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 207,
+          "left": 1226,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -268,6 +281,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 207,
+          "left": 86,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -361,6 +380,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 669,
+          "left": 706,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -378,21 +403,21 @@
       },
       "result": {
         "rect": {
-          "top": 553,
+          "top": 529,
           "left": 710,
           "width": 215,
           "height": 136
         },
         "written": {
           "position": "absolute",
-          "top": "1091px",
+          "top": "1067px",
           "left": "2220px",
           "right": "",
           "bottom": ""
         },
         "relation": {
-          "block": "bottom-aligned",
-          "blockGap": 0,
+          "block": "above",
+          "blockGap": 8,
           "inline": "left-aligned",
           "inlineGap": 0
         }
@@ -454,6 +479,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 20,
+          "left": 136,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -547,6 +578,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 207,
+          "left": 650,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -640,6 +677,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 207,
+          "left": 1170,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -733,6 +776,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 207,
+          "left": 30,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -826,6 +875,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 669,
+          "left": 650,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -843,21 +898,21 @@
       },
       "result": {
         "rect": {
-          "top": 553,
+          "top": 529,
           "left": 455,
           "width": 215,
           "height": 136
         },
         "written": {
           "position": "absolute",
-          "top": "1091px",
+          "top": "1067px",
           "left": "-1155px",
           "right": "",
           "bottom": ""
         },
         "relation": {
-          "block": "bottom-aligned",
-          "blockGap": 0,
+          "block": "above",
+          "blockGap": 8,
           "inline": "right-aligned",
           "inlineGap": 0
         }
@@ -919,6 +974,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 20,
+          "left": 80,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -1012,6 +1073,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 207,
+          "left": 650,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -1105,6 +1172,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 207,
+          "left": 1170,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -1198,6 +1271,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 207,
+          "left": 30,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -1291,6 +1370,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 669,
+          "left": 650,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -1308,21 +1393,21 @@
       },
       "result": {
         "rect": {
-          "top": 553,
+          "top": 529,
           "left": 455,
           "width": 215,
           "height": 136
         },
         "written": {
           "position": "absolute",
-          "top": "1091px",
+          "top": "1067px",
           "left": "1565px",
           "right": "",
           "bottom": ""
         },
         "relation": {
-          "block": "bottom-aligned",
-          "blockGap": 0,
+          "block": "above",
+          "blockGap": 8,
           "inline": "right-aligned",
           "inlineGap": 0
         }
@@ -1384,6 +1469,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 20,
+          "left": 80,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -1477,6 +1568,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 207,
+          "left": 706,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -1570,6 +1667,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 207,
+          "left": 1226,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -1663,6 +1766,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 207,
+          "left": 86,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -1756,6 +1865,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 669,
+          "left": 706,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",
@@ -1773,21 +1888,21 @@
       },
       "result": {
         "rect": {
-          "top": 553,
+          "top": 529,
           "left": 710,
           "width": 215,
           "height": 136
         },
         "written": {
           "position": "absolute",
-          "top": "1091px",
+          "top": "1067px",
           "left": "-500px",
           "right": "",
           "bottom": ""
         },
         "relation": {
-          "block": "bottom-aligned",
-          "blockGap": 0,
+          "block": "above",
+          "blockGap": 8,
           "inline": "left-aligned",
           "inlineGap": 0
         }
@@ -1849,6 +1964,12 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": null,
+        "trigger": {
+          "top": 20,
+          "left": 136,
+          "width": 24,
+          "height": 24
+        },
         "containingBlock": {
           "element": "initial",
           "position": "static",

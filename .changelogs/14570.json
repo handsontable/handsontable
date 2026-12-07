@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed a printable key opening the selected cell's editor while a focus scope other than the grid's held the keyboard, for example a toast after F6 or a field in an application's own scope, so Space now runs a toast's action.",
+  "type": "fixed",
+  "issueOrPR": 14570,
+  "breaking": false,
+  "framework": "none"
+}

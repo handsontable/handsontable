@@ -265,6 +265,9 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Søk i alternativer',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Søk...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Ingen resultater funnet',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Valggrensen på [count] er nådd. Fjern merket for et alternativ for å velge et ' +
+    'annet.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Kommentar for [column], [row]',
 };
 

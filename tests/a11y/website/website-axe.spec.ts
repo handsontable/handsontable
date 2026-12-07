@@ -15,7 +15,7 @@ import { WEBSITE_STATES, openWebsitePage, settleWebsite, type WebsiteState } fro
  *
  * Like the other scans, a test never fails on a violation; it fails on tooling: a page that does not answer, answers
  * with the wrong status or a bot challenge, never hydrates, or a state the keyboard did not reach. Reduced motion is
- * on, as in the website's own scan, so a colour is never read half-faded, and axe's "needs review" on a scrollable
+ * on, as in the website's own scan (a state waits out the fades the site keeps), and axe's "needs review" on a scrollable
  * region that holds focusable content is read as a violation, as the website's own scan reads it, so a finding here and
  * there lines up. A state that submits a form or books the support call answers the write on the page
  * (`website-site.ts`, `guardSite()`): the test asserts that its write was caught and that nothing else was written.

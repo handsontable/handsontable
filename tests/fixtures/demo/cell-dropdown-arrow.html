@@ -170,6 +170,12 @@
     if (listHeaders === undefined) {
       throw new Error('Unknown ?listHeaders= value: ' + JSON.stringify(htParams.get('listHeaders')));
     }
+    // `?maxSelections=1` caps the `multiselect` column at one option, so its seeded cell opens the editor
+    // full: every unchecked option is blocked.
+    const maxSelections = ({ none: null, 1: 1 })[htParams.get('maxSelections') ?? 'none'];
+    if (maxSelections === undefined) {
+      throw new Error('Unknown ?maxSelections= value: ' + JSON.stringify(htParams.get('maxSelections')));
+    }
     const handsontableList = {
       data: CHOICES.map(choice => (listColumns === 2 ? [choice, `${choice} code`] : [choice])),
       ...(listHeaders ? { colHeaders: listColumns === 2 ? ['Name', 'Code'] : ['Name'] } : {}),
@@ -180,7 +186,7 @@
       autocomplete: { type: 'autocomplete', source: listSource, strict, allowHtml },
       dropdown: { type: 'dropdown', source: listSource, allowHtml },
       handsontable: { type: 'handsontable', handsontable: handsontableList, ...(strict ? { strict } : {}) },
-      multiselect: { type: 'multiselect', source: CHOICES },
+      multiselect: { type: 'multiselect', source: CHOICES, ...(maxSelections === null ? {} : { maxSelections }) },
       // `text` is the control the list editors' focus after a commit is compared with.
       text: { type: 'text' },
       // `select` edits in a native `<select>`, an editor without the text editors' field.

@@ -259,6 +259,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'البحث في الخيارات',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'البحث...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'لم يتم العثور على نتائج',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]: 'تم بلوغ حد التحديد وهو [count]. ألغِ تحديد خيار لتحديد خيار آخر.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'تعليق على [column]، [row]',
 };
 

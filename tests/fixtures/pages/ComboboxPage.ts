@@ -2,6 +2,44 @@ import { type Locator, expect } from '@playwright/test';
 import { type UiScope } from './MenuPage';
 
 /**
+ * What the open list's input points at, resolved in the page: each id reference is followed to the
+ * element it names in the input's own document or shadow root, so a reference to a missing element
+ * reads as `null`.
+ */
+export interface ComboboxReferences {
+  /**
+   * The element `aria-controls` names: its role, and whether it is the open list itself.
+   */
+  controls: { role: string | null, isList: boolean } | null;
+  /**
+   * The element `aria-activedescendant` names: its role, its `aria-selected`, its text, and whether it
+   * sits inside the open list.
+   */
+  activeDescendant: { role: string | null, selected: string | null, label: string, inList: boolean } | null;
+}
+
+/**
+ * The ARIA attributes the open list writes on itself.
+ */
+export interface ComboboxListAria {
+  role: string | null;
+  live: string | null;
+  relevant: string | null;
+}
+
+/**
+ * The ARIA attributes one drawn option carries.
+ */
+export interface ComboboxOptionAria {
+  label: string;
+  id: string | null;
+  role: string | null;
+  selected: boolean;
+  setSize: string | null;
+  posInSet: string | null;
+}
+
+/**
  * Page object for the option list of the `autocomplete`, `dropdown` and `handsontable` editors.
  *
  * Today the list is a nested Handsontable grid inside the editor's holder: each option is a table row,
@@ -81,6 +119,72 @@ export class ComboboxPage {
         .map(cell => (cell.textContent ?? '').trim())
         .join('\t')),
       highlighted: rows.findIndex(row => row.querySelector('td.current') !== null),
+    }));
+  }
+
+  /**
+   * Follows the open input's `aria-controls` and `aria-activedescendant` to the elements they name.
+   *
+   * @returns {Promise<ComboboxReferences>} The resolved references.
+   */
+  async references(): Promise<ComboboxReferences> {
+    return this.input.evaluate((input) => {
+      const root = input.getRootNode() as Document | ShadowRoot;
+      const listRoot = input.closest('.handsontableInputHolder')?.querySelector('.handsontableEditor') ?? null;
+      const resolve = (name: string) => {
+        const id = input.getAttribute(name);
+
+        return id === null ? null : root.getElementById(id);
+      };
+      const controls = resolve('aria-controls');
+      const active = resolve('aria-activedescendant');
+
+      return {
+        controls: controls === null ? null : {
+          role: controls.getAttribute('role'),
+          isList: controls === listRoot,
+        },
+        activeDescendant: active === null ? null : {
+          role: active.getAttribute('role'),
+          selected: active.getAttribute('aria-selected'),
+          label: (active.textContent ?? '').trim(),
+          inList: listRoot !== null && listRoot.contains(active),
+        },
+      };
+    });
+  }
+
+  /**
+   * The ARIA attributes on the open list itself.
+   *
+   * @returns {Promise<ComboboxListAria>} The attributes, `null` where absent.
+   */
+  async listAria(): Promise<ComboboxListAria> {
+    return this.#list.evaluate(list => ({
+      role: list.getAttribute('role'),
+      live: list.getAttribute('aria-live'),
+      relevant: list.getAttribute('aria-relevant'),
+    }));
+  }
+
+  /**
+   * Each drawn option's label, read as `optionLabels()` reads it, its `id`, and its ARIA attributes
+   * (`selected` is `aria-selected="true"`), top to bottom, in one read. The list is virtualized, so a long list has options this does not return.
+   *
+   * @returns {Promise<ComboboxOptionAria[]>} One entry per drawn option.
+   */
+  async optionAria(): Promise<ComboboxOptionAria[]> {
+    return this.#options.evaluateAll(rows => rows.map((row) => {
+      const option = row.querySelector('td');
+
+      return {
+        label: Array.from(row.querySelectorAll('td')).map(cell => (cell.textContent ?? '').trim()).join('\t'),
+        id: option?.getAttribute('id') || null,
+        role: option?.getAttribute('role') ?? null,
+        selected: option?.getAttribute('aria-selected') === 'true',
+        setSize: option?.getAttribute('aria-setsize') ?? null,
+        posInSet: option?.getAttribute('aria-posinset') ?? null,
+      };
     }));
   }
 

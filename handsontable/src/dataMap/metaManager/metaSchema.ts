@@ -5918,6 +5918,9 @@ export default (): Record<string, unknown> => {
     /**
      * The `maxSelections` option sets a maximum number of selections for the [`multiSelect`](@/guides/cell-types/multiselect-cell-type/multiselect-cell-type.md)-typed cells.
      *
+     * Once the editor holds that many items, the other items stay in the list, but they look dimmed and can't
+     * be selected, and a screen reader reads them as unavailable.
+     *
      * @since 17.0.0
      * @memberof Options#
      * @type {number}
