@@ -1,5 +1,6 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { awaitBundle, awaitFixtureBuilt } from '../bundle';
+import { ComboboxPage } from './ComboboxPage';
 
 /**
  * A box in viewport coordinates, as `getBoundingClientRect()` reports it.
@@ -27,7 +28,7 @@ export class ComplexDemoStatesPage {
   /**
    * The list the dropdown and autocomplete editors open under the cell.
    */
-  readonly editorList: Locator;
+  readonly editorList: ComboboxPage;
 
   constructor(page: Page, theme = 'main', bundle = 'umd') {
     this.page = page;
@@ -36,7 +37,7 @@ export class ComplexDemoStatesPage {
     this.dropdownMenu = page.locator('.htDropdownMenu:not([class*="htDropdownMenuSub_"])');
     this.contextMenu = page.locator('.htContextMenu:not([class*="htContextMenuSub_"])');
     this.cellEditor = page.locator('.handsontableInput');
-    this.editorList = page.locator('.autocompleteEditor');
+    this.editorList = new ComboboxPage(page);
   }
 
   /**
@@ -146,37 +147,17 @@ export class ComplexDemoStatesPage {
   }
 
   /**
-   * Scrolls the open dropdown editor's list to its last option, which the list renders only once it is
-   * scrolled into view.
-   */
-  async scrollEditorListToEnd(): Promise<void> {
-    await this.page.evaluate(() => {
-      const list = (window as unknown as {
-        hot: { getActiveEditor(): { htEditor: { countRows(): number; scrollViewportTo(options: { row: number }): boolean } } };
-      }).hot.getActiveEditor().htEditor;
-
-      list.scrollViewportTo({ row: list.countRows() - 1 });
-    });
-  }
-
-  /**
-   * The open dropdown editor's current option, read from the list's own selection, so it is known even
-   * when that row is scrolled out of the rendered band. `null` when the list has no selection.
+   * Turns the mouse wheel over the open dropdown editor's list, as a user scrolling it does, and waits
+   * for the option `label` to be drawn (negative `deltaY` scrolls up, and the list is waited on to draw
+   * the label it should show).
    *
-   * @returns {Promise<string | null>}
+   * @param {number} deltaY The wheel distance, positive to scroll down.
+   * @param {string} label An option that is drawn once the list has scrolled.
    */
-  async editorListCurrentOption(): Promise<string | null> {
-    return this.page.evaluate(() => {
-      const list = (window as unknown as {
-        hot: { getActiveEditor(): { htEditor: {
-          getSelectedLast(): number[] | undefined;
-          getDataAtCell(row: number, column: number): string;
-        } } };
-      }).hot.getActiveEditor().htEditor;
-      const selection = list.getSelectedLast();
-
-      return selection ? list.getDataAtCell(selection[0], 0) : null;
-    });
+  async scrollEditorList(deltaY: number, label: string): Promise<void> {
+    await this.editorList.hoverList();
+    await this.page.mouse.wheel(0, deltaY);
+    await expect.poll(() => this.editorList.optionLabels()).toContain(label);
   }
 
   /**
