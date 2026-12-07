@@ -709,8 +709,9 @@ Traps of this migration:
   around it, in the same function (`enclosingLists()` stops at a function and at a static block, so a top-level `Dialog`
   covers no `Loading` inside a function), and either stands before the statement of that list that holds the `Loading`
   call (it has run when control gets there), or stands after it and the `Loading` call is a whole statement of that very list
-  (`listOf()`; not inside a braceless `if` or `do`, which has code after the call) with only inert statements between (`isInertStatement()`: `registerPlugin(value)` calls under the callee names of the two
-  registrations, variable declarations with literal values, function and type declarations).
+  (`listOf()`; not inside a braceless `if` or `do`, which has code after the call) with only inert statements between (`isInertStatement()`: `registerPlugin(value)` calls under the callee name of the two
+  registrations, which must be the `registerPlugin` of Handsontable or the global (`calleeIsHandsontable()`), with a literal or a
+  plain name as each argument (a member read may run a getter), variable declarations with literal values, function and type declarations).
   A `return`, `throw`, `break`, `await`, an `if`, any other call, or a `Loading` nested in a block of the list could
   skip the later `Dialog`, so it covers nothing and the `Loading` gets its own pair, which is harmless when `Dialog` is
   registered already. The same rule applies at the top of the module: `registerPlugin(Loading); if (x) { throw e; }

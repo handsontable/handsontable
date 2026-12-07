@@ -778,6 +778,8 @@ class A {
       'async function f() {\n  registerPlugin(Loading);\n  await load();\n  registerPlugin(Dialog);\n}\n',
       'function f() {\n  registerPlugin(Loading);\n  make();\n  registerPlugin(Dialog);\n}\n',
       'registerPlugin(Loading);\nlabel: {\n  if (window.x) break label;\n}\nregisterPlugin(Dialog);\n',
+      // A member read may run a getter that throws.
+      'registerPlugin(Loading);\nregisterPlugin(window.plugins.Filters);\nregisterPlugin(Dialog);\n',
     ];
 
     for (const body of bodies) {
@@ -787,6 +789,26 @@ class A {
       assert.equal(dialogs, 2, body);
       assert.match(results[0].output, PAIRS, body);
     }
+  });
+
+  it('does not trust a registerPlugin of another module between the two registrations', async() => {
+    const source = `${BASE}import { registerPlugin } from 'my-registry';
+import { Loading, Dialog, Filters } from 'handsontable/plugins';
+registerPlugin(Loading);
+registerPlugin(Filters);
+registerPlugin(Dialog);
+`;
+    const adjacent = source.replace('registerPlugin(Filters);\n', '');
+    const results = await runs('a.js', source, [RULE]);
+    const entries = lines(results[0], RULE);
+
+    assert.equal(entries.length, 1);
+    assert.match(entries[0], /^manual:/);
+    // The entry leaves a marker, and no second Dialog call is written for a callee the tool does not know.
+    assert.equal(results[0].output.split('registerPlugin(Dialog)').length - 1, 1);
+    assertStable(results, RULE);
+    // With nothing between, the Dialog call runs whenever the Loading one does.
+    assert.deepEqual(lines((await runs('a.js', adjacent, [RULE]))[0], RULE), []);
   });
 
   it('reports a Loading call that has code of its own after it in the statement, whatever Dialog follows', async() => {

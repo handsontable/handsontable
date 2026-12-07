@@ -192,7 +192,7 @@ function isLiteralValue(node) {
 }
 
 /**
- * Whether an argument is a literal, an identifier, or a plain member chain of identifiers.
+ * Whether an argument is a literal or an identifier. A member read is not plain: a getter may run code or throw.
  *
  * @param {object} node An expression node.
  * @returns {boolean} `true` for a plain value.
@@ -200,8 +200,7 @@ function isLiteralValue(node) {
 function isPlainValue(node) {
   const target = unwrapNode(node);
 
-  return isLiteralValue(target) || target.type === 'Identifier'
-    || (target.type === 'MemberExpression' && !target.computed && isPlainValue(target.object));
+  return isLiteralValue(target) || target.type === 'Identifier';
 }
 
 /**
@@ -250,11 +249,12 @@ function isInertStatement(statement, callees) {
  * module that no such statement separates cover each other whatever their order, because Handsontable 19.0 checks the
  * plugin dependencies when a grid is created, not when the plugin is registered.
  *
+ * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `js` part.
  * @param {DialogSite} site The `Dialog` registration.
  * @param {object} registration One `Loading` call the finder returned.
  * @returns {boolean} `true` when the `Dialog` registration is certain to run.
  */
-function covers(site, registration) {
+function covers(ctx, site, registration) {
   const chain = enclosingLists(registration.path);
   const level = chain.findIndex(item => item.list === site.list);
 
@@ -276,9 +276,23 @@ function covers(site, registration) {
     return false;
   }
 
-  const callees = new Set([site.callee, registration.path.node.callee?.name].filter(Boolean));
+  const between = list.slice(from + 1, at);
 
-  return list.slice(from + 1, at).every(statement => isInertStatement(statement, callees));
+  if (between.length === 0) {
+    return true;
+  }
+
+  // The statements between are judged by the name of their callee, so that name must be the `registerPlugin` of
+  // Handsontable (or the global) here: one that the file declares or takes from another module may run any code.
+  const callee = registration.path.node.callee;
+
+  if (callee?.type !== 'Identifier' || site.callee !== callee.name || !calleeIsHandsontable(ctx, registration.path)) {
+    return false;
+  }
+
+  const callees = new Set([callee.name]);
+
+  return between.every(statement => isInertStatement(statement, callees));
 }
 
 /**
@@ -395,7 +409,7 @@ function addDialog(ctx, rule) {
   const dependents = [];
 
   for (const registration of registrations) {
-    const covering = sites.filter(site => covers(site, registration));
+    const covering = sites.filter(site => covers(ctx, site, registration));
 
     if (covering.some(site => !site.added)) {
       continue;
