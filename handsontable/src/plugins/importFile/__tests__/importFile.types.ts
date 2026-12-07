@@ -1,6 +1,6 @@
 import Handsontable from 'handsontable';
 import type {
-  ImportedBorder, ImportedConditionalFormatting, ImportedNestedHeader, ImportFileSettings, ImportOptions,
+  ImportedBorder, ImportedConditionalFormatting, ImportedNestedHeader, ImportedSheet, ImportFileSettings, ImportOptions,
   ImportResult, InferColumnTypesOptions, InferColumnTypesResult, InferredCellType, InferredColumn,
   InferredColumnSettings, InferredColumnStats, InferredInputFormat,
 } from 'handsontable/plugins/importFile';
@@ -73,10 +73,17 @@ async function run(buffer: ArrayBuffer, blob: Blob) {
   const direction: 'rtl' | 'ltr' | undefined = fromBuffer.layoutDirection;
   const nested: ImportedNestedHeader[][] | undefined = fromBuffer.nestedHeaders;
   const conditional: ImportedConditionalFormatting[] | undefined = fromBuffer.conditionalFormatting;
+  const sheets: ImportedSheet[] = fromBuffer.sheets;
+  const sheetState: 'visible' | 'hidden' | 'veryHidden' = sheets[0].state;
+  const sheetIndex: number | null = sheets[0].index;
+  const sheetName: string = sheets[0].name;
   const named: Array<{ name: string; formula: string }> | undefined = fromBuffer.namedExpressions;
 
   void fromView;
   void fromDataView;
+  void sheetState;
+  void sheetIndex;
+  void sheetName;
 
   return {
     data, headers, dropped, kind, supported, settings, styles, borders, direction, nested, conditional, named,
