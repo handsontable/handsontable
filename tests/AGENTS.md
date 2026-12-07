@@ -761,6 +761,23 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   `aria-setsize` and `aria-posinset`. A spec asserts what a reference resolves to, never the id it holds: today's ids
   encode the nested grid's coordinates. The input's attributes while the editor is closed come from
   `ListEditorGridPage.fieldAria()`, which reads the active editor's input through the API.
+- `ComboboxPage.listFit()` reads how the list's visible box fits its options (how many show whole, the
+  room left below the last of them, and whether it overflows either way), which stands for the nested
+  grid's declared size: a box too tall for its options shows as `slack`, not as a whole-option count.
+  `listContentWidth()` reads the width of the box's content area (a spec compares it with the cell, less
+  the scrollbar), and `listScrollbarWidth()` the width of the scrollbar the box draws, which is 0 in a
+  default headless launch, so a spec of the list's scrollbar drops `--hide-scrollbars` and asserts it is above 0
+  first (`e2e/dropdown-editor-scrollbar-width.spec.ts`).
+  `optionElementTags()` reads the tag names of the elements drawn in each option, so an `allowHtml` option
+  reads as its markup. `scrollListBy()` waits for the drawn options, wheels over the list and waits for
+  them to change. The specs that place an editor on its cell
+  use `EditorPlacementPage` (a `ListEditorGridPage` that adds `editorOffsetFromCell()`,
+  `cellWidth()` and `buildGridFittingRows()`, kept apart because they read computed styles and boxes, which the leg sweep
+  ties to the theme axis of every spec that imports the file). `UiHostPage.buildGrid(settings, { row, col })`
+  waits for a cell other than the master table's (0, 0), which a frozen band and a hidden first row or
+  column never draw there. `ListEditorGridPage.injectedHandlerRan()` settles on an image error of its
+  own before it reads the flag an option's `onerror` handler sets, and `watchEditorFocusLoss()` counts
+  the input's `focusout` events, which a debounced refocus would hide from a focus check.
 - `ComboboxPage` also reads what a spec needs beyond the labels. An option's label is its cells' trimmed
   texts joined with a tab (`#readOptions()` owns the rule; every other reader of a label follows it). The
   holder-independent readers see a list whose editor already closed or scroll-hid (its holder is marked

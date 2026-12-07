@@ -37,6 +37,15 @@ export interface UiHostWindow {
   buildGrid(settings: UiHostSettings): Promise<void>;
 }
 
+interface GridApiWindow {
+  hot: {
+    getCellMeta(row: number, col: number): Record<string, unknown>;
+    getSelectedRangeLast(): { highlight: { row: number, col: number } } | undefined;
+    selectAll(): void;
+    selectCell(row: number, col: number, endRow: number, endCol: number, scroll: boolean, listen: boolean): boolean;
+  };
+}
+
 /**
  * Page object for `demo/ui-host.html` and `demo/ui-host-trusted-types.html`: one grid, built in the
  * host a spec names, with the menus, the Filters panel and the editor lists read through
@@ -147,12 +156,17 @@ export class UiHostPage {
   }
 
   /**
-   * Builds the grid in the host, replacing the one built before, and waits for its first cell.
-   * A constructor error fails with its message.
+   * Builds the grid in the host, replacing the one built before, and waits for its first cell, or for
+   * the cell named by `showing`. A constructor error fails with its message.
+   *
+   * `showing` is for a grid whose cell (0, 0) the master table never draws (a hidden first row or
+   * column, a frozen band). The cell is waited for in whichever table draws it, so a build that
+   * shows it is the one the page object waits for.
    *
    * @param {UiHostSettings} settings The grid settings, plain data only.
+   * @param {{ row: number, col: number }} [showing] The visual cell to wait for, instead of (0, 0).
    */
-  async buildGrid(settings: UiHostSettings): Promise<void> {
+  async buildGrid(settings: UiHostSettings, showing?: { row: number, col: number }): Promise<void> {
     const buildError = await this.page.evaluate(async(value) => {
       const win = window as unknown as { buildGrid(s: unknown): Promise<void>; htBuildError?: string };
 
@@ -169,7 +183,11 @@ export class UiHostPage {
       throw new Error(`Handsontable constructor threw in the ${this.host} host:\n${buildError}`);
     }
 
-    await expect(this.cell(0, 0)).toBeVisible();
+    if (showing) {
+      await expect(this.gridScope.getByTestId(`cell-${showing.row}-${showing.col}`).first()).toBeVisible();
+    } else {
+      await expect(this.cell(0, 0)).toBeVisible();
+    }
   }
 
   /**
@@ -337,6 +355,51 @@ export class UiHostPage {
     await this.page.evaluate(([r, c]) => (window as unknown as {
       hot: { selectCell(row: number, column: number): void };
     }).hot.selectCell(r, c), [row, col]);
+  }
+
+  /**
+   * Selects a cell through the API without handing it the keyboard (`selectCell()` with
+   * `changeListener` off), the way an application selects a cell while another element has the focus.
+   *
+   * @param {number} row The visual row index.
+   * @param {number} col The visual column index.
+   */
+  async selectCellWithoutListening(row: number, col: number): Promise<void> {
+    await this.page.evaluate(([r, c]) => (window as unknown as GridApiWindow).hot
+      .selectCell(r, c, r, c, true, false), [row, col]);
+  }
+
+  /**
+   * Selects every cell and header through `selectAll()`.
+   */
+  async selectAll(): Promise<void> {
+    await this.page.evaluate(() => (window as unknown as GridApiWindow).hot.selectAll());
+  }
+
+  /**
+   * The cell the selection highlights, read through `getSelectedRangeLast()`.
+   *
+   * @returns {Promise<[number, number]|null>} The visual row and column, or `null` with no selection.
+   */
+  async highlightedCell(): Promise<[number, number] | null> {
+    return this.page.evaluate(() => {
+      const range = (window as unknown as GridApiWindow).hot.getSelectedRangeLast();
+
+      return range ? [range.highlight.row, range.highlight.col] : null;
+    });
+  }
+
+  /**
+   * One option the cell meta holds, read through `getCellMeta()`.
+   *
+   * @param {number} row The visual row index.
+   * @param {number} col The visual column index.
+   * @param {string} key The meta key.
+   * @returns {Promise<unknown>} The value.
+   */
+  async cellMeta(row: number, col: number, key: string): Promise<unknown> {
+    return this.page.evaluate(([r, c, k]) => (window as unknown as GridApiWindow).hot
+      .getCellMeta(r as number, c as number)[k as string], [row, col, key]);
   }
 
   /**

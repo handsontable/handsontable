@@ -362,6 +362,47 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     });
   });
 
+  // leg-declarations: ignore geometry-helper -- the fixture fixes `visibleRows`, so the whole-option count is 3 on every theme
+  test('a list longer than its box reports how it fits and scrolls with the wheel', async() => {
+    const choices = Array.from({ length: 12 }, (_, index) => `Choice ${index + 1}`);
+
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'dropdown', source: choices, visibleRows: 3 }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await expect.poll(() => list.listFit()).toEqual({
+      wholeOptions: 3,
+      slack: 0,
+      scrollsVertically: true,
+      scrollsHorizontally: false,
+    });
+
+    expect(await list.listContentWidth()).toBeGreaterThan(0);
+    // The value depends on the launch (a headless one draws no scrollbar), so only the read is checked.
+    expect(await list.listScrollbarWidth()).toBeGreaterThanOrEqual(0);
+
+    await list.scrollListBy(80);
+    expect((await list.optionLabels())[0]).not.toBe('Choice 1');
+  });
+
+  test('a list option written as markup reads as its elements', async() => {
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'dropdown', source: ['<b>one <span>two</span></b>', 'three'], allowHtml: true }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await expect.poll(() => list.optionElementTags()).toEqual([['b', 'span'], []]);
+  });
+
   test('picking an option whose label matches two rows fails', async() => {
     await grid.buildGrid({
       data: [['']],
