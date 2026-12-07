@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the comment editor staying behind its cell when an element around the grid scrolled or the window was resized, and the multi-select list not coming back after its cell scrolled out of view and back.",
+  "type": "fixed",
+  "issueOrPR": 14581,
+  "breaking": false,
+  "framework": "none"
+}
