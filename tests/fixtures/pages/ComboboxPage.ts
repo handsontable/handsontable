@@ -465,29 +465,36 @@ export class ComboboxPage {
   }
 
   /**
-   * Starts counting the redraws of the editor list in the scope, whether or not its editor is shown: the DOM changes inside it (attributes, nodes and text)
+   * Starts counting the redraws of every editor list in the scope, whether or not its editor is shown: the DOM changes inside it (attributes, nodes and text)
    * other than the `style` of the list's own box, which a list that follows its cell writes on every
    * scroll. Read the count with `redrawCount()`. Pair it with a step that does redraw the list, so a
    * count of zero cannot come from a watcher that sees nothing.
    */
   async watchRedraws(): Promise<void> {
-    await this.#anyList.evaluate((root) => {
-      const view = root.ownerDocument.defaultView as unknown as {
-        htComboboxRedraws?: { observer: MutationObserver, count: number },
+    await this.#anyList.evaluateAll((roots) => {
+      if (roots.length === 0) {
+        throw new Error('watchRedraws() found no editor list');
+      }
+
+      const view = roots[0].ownerDocument.defaultView as unknown as {
+        htComboboxRedraws?: { observer: MutationObserver, count: number, roots: Element[] },
       };
       const redraws = (records: MutationRecord[]) => records
-        .filter(record => !(record.target === root && record.attributeName === 'style')).length;
+        .filter(record => !(roots.includes(record.target as Element) && record.attributeName === 'style')).length;
 
       view.htComboboxRedraws?.observer.disconnect();
 
-      const watch = { count: 0, observer: new MutationObserver((records) => {
+      const watch = { count: 0, roots, observer: new MutationObserver((records) => {
         watch.count += redraws(records);
       }) };
 
-      watch.observer.observe(root, { attributes: true, childList: true, subtree: true, characterData: true });
+      roots.forEach((root) => {
+        watch.observer.observe(root, { attributes: true, childList: true, subtree: true, characterData: true });
+      });
       view.htComboboxRedraws = watch;
     });
   }
+
 
   /**
    * The number of redraws of the list since `watchRedraws()`, including those not yet delivered. A list
@@ -496,21 +503,23 @@ export class ComboboxPage {
    * @returns {Promise<number>} The count.
    */
   async redrawCount(): Promise<number> {
-    return this.#anyList.evaluate((root) => {
-      const view = root.ownerDocument.defaultView as unknown as {
-        htComboboxRedraws?: { observer: MutationObserver, count: number },
+    return this.#anyList.evaluateAll((roots) => {
+      const view = roots[0]?.ownerDocument.defaultView as unknown as {
+        htComboboxRedraws?: { observer: MutationObserver, count: number, roots: Element[] },
       };
+      const watch = view?.htComboboxRedraws;
 
-      if (!view.htComboboxRedraws) {
+      if (!watch) {
         throw new Error('redrawCount() needs watchRedraws() first');
       }
 
-      const pending = view.htComboboxRedraws.observer.takeRecords()
-        .filter(record => !(record.target === root && record.attributeName === 'style')).length;
+      const pending = watch.observer.takeRecords()
+        .filter(record => !(watch.roots.includes(record.target as Element) && record.attributeName === 'style')).length;
 
-      return view.htComboboxRedraws.count + pending;
+      return watch.count + pending;
     });
   }
+
 
   /**
    * Moves the pointer over the open list, so a wheel turn that follows scrolls it.
