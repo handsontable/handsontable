@@ -4,19 +4,16 @@ import { AutocompleteChoicesListPage } from '../fixtures/pages/AutocompleteChoic
 const CHOICES = ['yellow', 'red', 'orange', 'green', 'blue', 'gray', 'black', 'white', 'purple', 'lime', 'olive', 'cyan'];
 
 /**
- * How many rows the list shows at once: the default of the `visibleRows` option, the same on every theme.
- * The inner grid draws a twelfth row of these choices too, but only as the buffer row below a sliver of the
- * eleventh: it sits on the edge of the drawn band, so a test does not read it from the DOM (`tests/AGENTS.md`,
- * "Never hardcode a row or column index that sits near the edge of the rendered band"). The list's data holds
- * every choice, and the drawn rows are compared for the ones the user sees.
+ * The `visibleRows` of the lists that draw every choice: one more than the choices, so each reads through
+ * `optionLabels()`.
  */
-const VISIBLE_ROWS = 10;
+const ALL_ROWS = CHOICES.length + 1;
 
 /**
  * The list of choices an autocomplete cell opens: what it holds, in which order, how it marks the text
  * the user typed, and what it does with HTML entries.
  *
- * The list is drawn by the editor's inner grid after a query the editor defers a few milliseconds behind
+ * The list is drawn after a query the editor defers a few milliseconds behind
  * the key press, so every read below is polled until the list answers the query the test sent. Nothing
  * here waits a fixed number of frames. No pixel is read, so one theme stands for all of them; the bundle
  * axis is declared because the full bundle is where this surface has flaked.
@@ -25,12 +22,10 @@ test.describe('autocomplete choices list', { tag: BUNDLES_TAG }, () => {
   let grid: AutocompleteChoicesListPage;
 
   /**
-   * One read of the open list: the order of the choices it holds, and the order of the rows it draws first.
+   * One read of the open list: the labels of the options it draws, in order.
    */
   async function listedChoices() {
-    const { data, text } = await grid.listState();
-
-    return { data: data.map(([choice]) => choice), drawn: text.slice(0, VISIBLE_ROWS) };
+    return (await grid.listState()).labels;
   }
 
   test.beforeEach(async({ page, theme, bundle }) => {
@@ -56,7 +51,7 @@ test.describe('autocomplete choices list', { tag: BUNDLES_TAG }, () => {
     });
     await grid.openEditor(0, 0);
 
-    // One read for both facts: the list is loaded with every option and the inner grid has drawn rows of it.
+    // One read for both facts: the list is loaded with every option and has drawn rows of it.
     await expect.poll(async() => {
       const { rows, drawnRows } = await grid.listSize();
 
@@ -70,11 +65,12 @@ test.describe('autocomplete choices list', { tag: BUNDLES_TAG }, () => {
       editor: 'autocomplete',
       source: CHOICES,
       sortByRelevance: true,
+      visibleRows: ALL_ROWS,
       height: 1000,
     });
     await grid.openEditor(0, 0);
 
-    await expect.poll(listedChoices).toEqual({ data: CHOICES, drawn: CHOICES.slice(0, VISIBLE_ROWS) });
+    await expect.poll(listedChoices).toEqual(CHOICES);
   });
 
   // With `sortByRelevance: false` the user sees the choices sorted alphabetically.
@@ -85,11 +81,12 @@ test.describe('autocomplete choices list', { tag: BUNDLES_TAG }, () => {
       editor: 'autocomplete',
       source: CHOICES,
       sortByRelevance: false,
+      visibleRows: ALL_ROWS,
       height: 1000,
     });
     await grid.openEditor(0, 0);
 
-    await expect.poll(listedChoices).toEqual({ data: sortedChoices, drawn: sortedChoices.slice(0, VISIBLE_ROWS) });
+    await expect.poll(listedChoices).toEqual(sortedChoices);
   });
 
   test.describe('highlighting the typed phrase', () => {
@@ -104,10 +101,10 @@ test.describe('autocomplete choices list', { tag: BUNDLES_TAG }, () => {
       await grid.type('Male');
 
       await expect.poll(async() => {
-        const { query, html } = await grid.listState();
+        const { query, labels, highlights } = await grid.listState();
 
-        return { query, html };
-      }).toEqual({ query: 'Male', html: ['<strong>Male</strong>', 'Fe<strong>male</strong>'] });
+        return { query, labels, highlights };
+      }).toEqual({ query: 'Male', labels: ['Male', 'Female'], highlights: [['Male'], ['male']] });
     });
 
     // The typed text is a plain phrase, never a regular expression: `M|F` marks nothing, because no entry
@@ -118,19 +115,19 @@ test.describe('autocomplete choices list', { tag: BUNDLES_TAG }, () => {
       await grid.type('M|F');
 
       await expect.poll(async() => {
-        const { query, text, html } = await grid.listState();
+        const { query, labels, highlights } = await grid.listState();
 
-        return { query, text, html };
-      }).toEqual({ query: 'M|F', text: ['Male', 'Female'], html: ['Male', 'Female'] });
+        return { query, labels, highlights };
+      }).toEqual({ query: 'M|F', labels: ['Male', 'Female'], highlights: [[], []] });
 
       await grid.press('Backspace');
       await grid.press('Backspace');
 
       await expect.poll(async() => {
-        const { query, html } = await grid.listState();
+        const { query, labels, highlights } = await grid.listState();
 
-        return { query, html };
-      }).toEqual({ query: 'M', html: ['<strong>M</strong>ale', 'Fe<strong>m</strong>ale'] });
+        return { query, labels, highlights };
+      }).toEqual({ query: 'M', labels: ['Male', 'Female'], highlights: [['M'], ['m']] });
     });
   });
 
@@ -153,18 +150,18 @@ test.describe('autocomplete choices list', { tag: BUNDLES_TAG }, () => {
       await grid.type('b');
 
       await expect.poll(async() => {
-        const { query, data } = await grid.listState();
+        const { query, labels } = await grid.listState();
 
-        return { query, data };
-      }).toEqual({ query: 'b', data: [['<i>bar</i>'], ['<strong>baz</strong>']] });
+        return { query, labels };
+      }).toEqual({ query: 'b', labels: ['bar', 'baz'] });
 
       await grid.type('ar');
 
       await expect.poll(async() => {
-        const { query, data } = await grid.listState();
+        const { query, labels } = await grid.listState();
 
-        return { query, data };
-      }).toEqual({ query: 'bar', data: [['<i>bar</i>']] });
+        return { query, labels };
+      }).toEqual({ query: 'bar', labels: ['bar'] });
 
       await grid.pickFirstWithKeyboard();
 
@@ -196,7 +193,8 @@ test.describe('autocomplete choices list', { tag: BUNDLES_TAG }, () => {
 
       // The handler runs when the image fails to load, a task after the markup is written.
       await expect.poll(() => grid.injectedHandlerRan()).toBe(true);
-      await expect.poll(async() => (await grid.listState()).data).toEqual(entries.map(entry => [entry]));
+      // The entries are parsed as markup: the list shows their text, never the tags.
+      await expect.poll(async() => (await grid.listState()).labels).toEqual(['foo zip', 'bar', 'baz']);
     });
   });
 });

@@ -222,12 +222,12 @@ test.describe('dropdown editor list escapes the grid clip (#8688)', { tag: THEME
       await expect.poll(() => grid.reachableOptions()).toBe(options);
     });
 
-    test('does not re-write a list height it has already applied', async ({ page }) => {
+    test('does not redraw a list whose height it has already applied', async ({ page }) => {
       // A viewport too short for the list, so the clamp runs on every scroll event - the case the
       // scroll follow exists for. The free space changes by less than a row between two events, so
-      // the clamp keeps arriving at the height already applied. Writing it again is a full
-      // sub-grid `updateSettings()` render that changes nothing: measured at 2 per scroll event
-      // before the gate, so 20 identical writes of `203` across 10 scrolls.
+      // the clamp keeps arriving at the height already applied. Writing it again redraws the whole
+      // list for nothing (over a hundred DOM changes per identical write, measured), which is why the editors
+      // gate the write on the height they last wrote.
       // 20 options, not the fixture's 8: on `classic` the shorter rows let 8 of them fit even in
       // a 260px viewport, so the clamp never ran and the case passed without testing anything.
       const options = Array.from({ length: 20 }, (_, i) => `Option ${i + 1}`);
@@ -239,28 +239,46 @@ test.describe('dropdown editor list escapes the grid clip (#8688)', { tag: THEME
       // The list has to be trimmed here, or the clamp never runs and the case proves nothing.
       expect(await grid.reachableOptions()).toBeLessThan(options.length);
 
-      await grid.startListHeightWriteRecorder();
+      await grid.combobox.watchRedraws();
       await grid.startScrollCounter();
 
-      // Positive control for the RECORDER, not just for the scroll: a step of more than two rows
-      // on every theme must change the trimmed height, so it has to be captured. Without this, a
-      // recorder that stopped intercepting the sub-grid would leave the list empty and the
-      // no-repeat check below would pass having verified nothing.
+      // Positive control for the WATCHER, not just for the scroll: a step of more than two rows on
+      // every theme must change the trimmed height, so it has to be seen. Without this, a watcher
+      // that saw nothing would leave the count at zero and the check below would verify nothing.
       await grid.scrollWindowBy(60);
-      await expect.poll(async () => (await grid.listHeightWrites()).length).toBeGreaterThanOrEqual(1);
+      await expect.poll(() => grid.combobox.redrawCount()).toBeGreaterThanOrEqual(1);
 
-      // Then the steady state: steps well under a row, where the clamp keeps landing on the height
-      // it already applied.
+      // Then the steady state: steps well under a row, where the clamp mostly lands on the height it
+      // already applied. A step that crosses a row boundary does write a new height, on whichever
+      // step the theme's row height puts it, so each step is judged on its own: when the list's
+      // height did not move, the list must not have been redrawn either.
+      let unchangedSteps = 0;
+
       for (let step = 0; step < 6; step += 1) {
+        const heightBefore = await grid.combobox.listHeight();
+
+        await expect.poll(async () => {
+          const redrawsBefore = await grid.combobox.redrawCount();
+
+          await grid.scrollWindowBy(0);
+
+          return (await grid.combobox.redrawCount()) - redrawsBefore;
+        }, { message: 'the previous step has finished redrawing' }).toBe(0);
+
+        const redrawsBefore = await grid.combobox.redrawCount();
+
         await grid.scrollWindowBy(4);
+
+        if (await grid.combobox.listHeight() === heightBefore) {
+          unchangedSteps += 1;
+          expect(await grid.combobox.redrawCount(), `step ${step} kept the height ${heightBefore}`)
+            .toBe(redrawsBefore);
+        }
       }
 
       expect(await grid.scrollCount()).toBeGreaterThan(0);
-
-      const written = await grid.listHeightWrites();
-      const repeated = written.filter((height, index) => index > 0 && height === written[index - 1]);
-
-      expect(repeated, `heights written while scrolling: ${written.join(', ')}`).toEqual([]);
+      // Without a step that kept the height the loop above checked nothing.
+      expect(unchangedSteps).toBeGreaterThan(0);
     });
 
     test('re-clamps a `multiselect` list when the grid\'s own scroll moves the cell', async ({ page }) => {

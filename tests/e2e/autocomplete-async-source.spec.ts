@@ -243,7 +243,7 @@ EDITORS.forEach((editor) => {
   /**
    * The guide tells people to answer late, and in a single-page app the usual way that happens is
    * that the grid is gone. `Core#destroy()` never closes the active editor, so neither token moves
-   * and only the destroyed check stops the response from reaching a torn-down `htEditor`.
+   * and only the destroyed check stops the response from reaching a torn-down list.
    */
   test.describe(`${editor} editor destroyed with a query in flight`, () => {
     test('swallows a source response that arrives after the grid was destroyed', async({ page, theme, bundle }) => {

@@ -1,21 +1,18 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { awaitBundle, awaitFixtureBuilt } from '../bundle';
+import {
+  ComboboxPage, COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_CELL, COMBOBOX_OPTION_CELLS, COMBOBOX_MATCH_MARK,
+} from './ComboboxPage';
 
 /**
- * The slice of the open autocomplete editor the probes below read. `htEditor` is the editor's inner
- * grid, the one that draws the list of choices.
+ * The slice of the open autocomplete editor the probes below read. `query` is the text the editor last
+ * queried its list with: the editor has no public read of it, and it is the only way to tell that the list
+ * on screen answers the text a test typed.
  */
 interface ListEditor {
   query: string | null;
   TEXTAREA: HTMLTextAreaElement;
   beginEditing(): void;
-  htEditor: {
-    rootElement: HTMLElement;
-    getData(): unknown[][];
-    countRows(): number;
-    getSelectedActive(): unknown;
-    getValue(): unknown;
-  };
 }
 
 /**
@@ -49,17 +46,15 @@ export interface ListState {
    */
   query: string | null;
   /**
-   * The list's data, one `[choice]` row per entry: what the inner grid holds, drawn or not.
+   * The labels of the drawn options, top to bottom (`ComboboxPage.optionLabels()`). A list that draws
+   * every entry needs `visibleRows` of its length plus one.
    */
-  data: unknown[][];
+  labels: string[];
   /**
-   * The text of the rows the inner grid has drawn, top to bottom.
+   * The phrases each drawn option marks as matching the typed text, top to bottom
+   * (`ComboboxPage.markedOptions()`): where the highlight shows.
    */
-  text: string[];
-  /**
-   * The markup of the rows the inner grid has drawn, top to bottom: where the highlight shows.
-   */
-  html: string[];
+  highlights: string[][];
 }
 
 /**
@@ -88,6 +83,10 @@ export class AutocompleteChoicesListPage {
    * The open cell editor's input.
    */
   readonly editor: Locator;
+  /**
+   * The open editor's list.
+   */
+  readonly list: ComboboxPage;
 
   /**
    * Wires up the page object for one theme/bundle leg.
@@ -103,6 +102,7 @@ export class AutocompleteChoicesListPage {
     // Every editor class keeps its own holder in the DOM for good and only hides it when it closes
     // (`ht_editor_hidden`), so the input of the editor that is open now is the one in a visible holder.
     this.editor = page.locator('.handsontableInputHolder:not(.ht_editor_hidden) .handsontableInput');
+    this.list = new ComboboxPage(page);
   }
 
   /**
@@ -205,43 +205,38 @@ export class AutocompleteChoicesListPage {
    * @returns {Promise<ListState>}
    */
   async listState(): Promise<ListState> {
-    return this.page.evaluate(() => {
+    return this.page.evaluate(([rowsSelector, cellSelector, markSelector]) => {
       const editor = (window as unknown as FixtureWindow).hot.getActiveEditor();
+      const holder = editor?.TEXTAREA.closest('.handsontableInputHolder');
 
-      if (!editor || !editor.htEditor) {
-        return { query: null, data: [], text: [], html: [] };
+      if (!editor || !holder) {
+        return { query: null, labels: [], highlights: [] };
       }
 
-      const rows = Array.from(editor.htEditor.rootElement.querySelectorAll('.ht_master tbody td'));
+      const rows = Array.from(holder.querySelectorAll(rowsSelector));
 
       return {
         query: editor.query,
-        data: editor.htEditor.getData(),
-        text: rows.map(td => td.textContent ?? ''),
-        html: rows.map(td => td.innerHTML),
+        // The label rule is `ComboboxPage.#readOptions()`: the trimmed texts of the cells, joined with a tab.
+        labels: rows.map(row => Array.from(row.querySelectorAll(cellSelector))
+          .map(cell => (cell.textContent ?? '').trim())
+          .join('\t')),
+        highlights: rows.map(row => Array.from(row.querySelectorAll(markSelector)).map(mark => mark.textContent ?? '')),
       };
-    });
+    }, [COMBOBOX_OPTION_ROWS, COMBOBOX_OPTION_CELLS, COMBOBOX_MATCH_MARK] as const);
   }
 
   /**
-   * How long the open list is and how many of its rows the inner grid has drawn. A lighter read than
-   * `listState()` for a list too long to ship across `evaluate()` on every poll.
+   * How long the open list is and how many of its options it has drawn. The length is the
+   * `aria-setsize` the options carry, which a virtualized list writes for the whole list. A lighter read
+   * than `listState()` for a list too long to read whole.
    *
    * @returns {Promise<{ rows: number, drawnRows: number }>}
    */
   async listSize(): Promise<{ rows: number, drawnRows: number }> {
-    return this.page.evaluate(() => {
-      const editor = (window as unknown as FixtureWindow).hot.getActiveEditor();
+    const options = await this.list.optionAria();
 
-      if (!editor || !editor.htEditor) {
-        return { rows: 0, drawnRows: 0 };
-      }
-
-      return {
-        rows: editor.htEditor.countRows(),
-        drawnRows: editor.htEditor.rootElement.querySelectorAll('.ht_master tbody tr').length,
-      };
-    });
+    return { rows: Number(options[0]?.setSize ?? 0), drawnRows: options.length };
   }
 
   /**
@@ -273,30 +268,36 @@ export class AutocompleteChoicesListPage {
   }
 
   /**
-   * What the open list highlights, read in one evaluation: the highlighted choice as the list shows
-   * it (`null` when nothing is highlighted), the query the list last answered, and the text of the
+   * What the open list highlights, read in one evaluation: the label of the highlighted option
+   * (`null` when nothing is highlighted), the query the list last answered, and the text of the
    * option the editor input names in `aria-activedescendant` (`null` when it names none, or names an
    * element that is not on the page). Meant for `expect.poll()`, which waits out the deferred query.
    *
-   * @returns {Promise<{ query: string | null, highlighted: unknown, activeDescendant: string | null }>}
+   * @returns {Promise<{ query: string | null, highlighted: string | null, activeDescendant: string | null }>}
    */
-  async highlightState(): Promise<{ query: string | null, highlighted: unknown, activeDescendant: string | null }> {
-    return this.page.evaluate(() => {
+  async highlightState(): Promise<{ query: string | null, highlighted: string | null, activeDescendant: string | null }> {
+    return this.page.evaluate(([rowsSelector, highlightSelector, cellSelector]) => {
       const editor = (window as unknown as FixtureWindow).hot.getActiveEditor();
+      const holder = editor?.TEXTAREA.closest('.handsontableInputHolder');
 
-      if (!editor || !editor.htEditor) {
+      if (!editor || !holder) {
         return { query: null, highlighted: null, activeDescendant: null };
       }
 
+      const row = Array.from(holder.querySelectorAll(rowsSelector))
+        .find(candidate => candidate.querySelector(highlightSelector) !== null);
       const descendantId = editor.TEXTAREA.getAttribute('aria-activedescendant');
       const descendant = descendantId ? document.getElementById(descendantId) : null;
 
       return {
         query: editor.query,
-        highlighted: editor.htEditor.getSelectedActive() ? editor.htEditor.getValue() : null,
+        // The label rule is `ComboboxPage.#readOptions()`: the trimmed texts of the cells, joined with a tab.
+        highlighted: row
+          ? Array.from(row.querySelectorAll(cellSelector)).map(cell => (cell.textContent ?? '').trim()).join('\t')
+          : null,
         activeDescendant: descendant ? descendant.textContent : null,
       };
-    });
+    }, [COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_CELL, COMBOBOX_OPTION_CELLS] as const);
   }
 
   /**

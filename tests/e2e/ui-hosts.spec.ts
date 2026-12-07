@@ -268,10 +268,14 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     const list = grid.combobox();
 
     await list.expectOpen();
+    // The list is drawn by a query the editor defers: a key pressed before it ran is lost, so the key
+    // waits for the drawn options, and each read after it is polled.
+    await expect.poll(() => list.optionLabels()).toEqual(['Alpha', 'Alfa', 'Alto']);
     await page.keyboard.press('ArrowDown');
     await expect.poll(() => list.highlightedOption()).toBe('Alpha');
+    expect(await list.highlightedOptions()).toEqual(['Alpha']);
+    expect(await list.renderedHighlightedOption()).toBe('Alpha');
 
-    // The list is drawn by a query the editor defers, so each read is polled.
     await expect.poll(() => list.references()).toEqual({
       controls: { role: 'listbox', isList: true },
       activeDescendant: { role: 'option', selected: 'true', label: 'Alpha', inList: true },
@@ -286,6 +290,68 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
       posInSet: `${index + 1}`,
     })));
     expect(new Set((await list.optionAria()).map(option => option.id)).size).toBe(3);
+  });
+
+  test('the list is read by what it draws, exposes, marks and measures', async({ page }) => {
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'autocomplete', source: CODES, visibleRows: 2 }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await page.keyboard.type('Al');
+    await expect.poll(() => list.markedOptions()).toEqual([
+      { label: 'Alpha', marks: ['Al'] },
+      { label: 'Alfa', marks: ['Al'] },
+      { label: 'Alto', marks: ['Al'] },
+    ]);
+
+    expect(await list.isDisplayed()).toBe(true);
+    expect(await list.displayedListCount()).toBe(1);
+    expect(await list.renderedOptionLabels()).toEqual(CODES);
+    expect(await list.highlightedOptions()).toEqual([]);
+    expect(await list.renderedHighlightedOption()).toBeNull();
+    expect(await list.hasFocus()).toBe(false);
+    expect(Object.keys(await list.ariaAttributeNames())).toEqual(['input', 'list', 'options']);
+    expect(typeof await list.exposedNonOptionCount()).toBe('number');
+    expect(Array.isArray(await list.focusableElements())).toBe(true);
+
+    await list.expectOptionVisible('Alpha');
+    await list.expectOptionHidden('Missing');
+    await list.hoverOption('Alfa');
+    await list.hoverList();
+    expect((await list.optionScreenshot('Alfa')).length).toBeGreaterThan(0);
+
+    expect((await list.listBox())?.height).toBeGreaterThan(0);
+    expect((await list.firstOptionBox())?.height).toBeGreaterThan(0);
+    expect(await list.listHeight()).toBeGreaterThan(0);
+    await expect.poll(async() => ((await list.isScrollable()) ? 'scrolls' : 'fits')).toBe('scrolls');
+    expect(await list.optionVisibleHeight('Alpha')).toBeGreaterThan(0);
+
+    await list.watchRedraws();
+    expect(await list.redrawCount()).toBe(0);
+  });
+
+  test.describe('on a touch screen', () => {
+    test.use({ hasTouch: true });
+
+    test('a tap on an option picks it', async() => {
+      await grid.buildGrid({
+        data: [['']],
+        columns: [{ type: 'autocomplete', source: CODES }],
+      });
+      await grid.openEditor(0, 0);
+
+      const list = grid.combobox();
+
+      await list.expectOpen();
+      await list.tapOption('Alfa');
+
+      await expect.poll(() => grid.cellText(0, 0)).toBe('Alfa');
+    });
   });
 
   test('picking an option whose label matches two rows fails', async() => {

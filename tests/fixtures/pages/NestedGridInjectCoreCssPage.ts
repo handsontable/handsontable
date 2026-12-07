@@ -1,5 +1,6 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 import { awaitBundle, awaitFixtureBuilt } from '../bundle';
+import { ComboboxPage } from './ComboboxPage';
 
 export type NestedGridSurface = 'editor' | 'contextMenu' | 'dropdownMenu' | 'contextMenuInFrame';
 export type InjectCoreCssMode = 'off' | 'default';
@@ -13,11 +14,16 @@ export class NestedGridInjectCoreCssPage {
   readonly page: Page;
   readonly theme: string;
   readonly bundle: string;
+  /**
+   * The open list editor's list.
+   */
+  readonly list: ComboboxPage;
 
   constructor(page: Page, theme = 'main', bundle = 'umd') {
     this.page = page;
     this.theme = theme;
     this.bundle = bundle;
+    this.list = new ComboboxPage(page);
   }
 
   /**
@@ -98,7 +104,8 @@ export class NestedGridInjectCoreCssPage {
    */
   async openListEditor(row: number, col: number): Promise<void> {
     await this.cell(row, col).dblclick();
-    await expect(this.page.locator('.handsontableEditor:visible .ht_master .htCore')).toBeVisible();
+    await this.list.expectOpen();
+    await expect.poll(() => this.list.optionLabels()).not.toEqual([]);
   }
 
   /**
@@ -106,7 +113,7 @@ export class NestedGridInjectCoreCssPage {
    */
   async closeEditor(): Promise<void> {
     await this.page.keyboard.press('Escape');
-    await expect(this.page.locator('.handsontableEditor:visible')).toBeHidden();
+    await this.list.expectClosed();
   }
 
   /**

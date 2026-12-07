@@ -1,12 +1,12 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { awaitBundle } from '../bundle';
+import { ComboboxPage, readActiveEditorReferences } from './ComboboxPage';
 
 interface EditorHandle {
   isOpened(): boolean;
   state: string;
   getEditedCell(): HTMLElement | null;
   TEXTAREA?: HTMLTextAreaElement;
-  htEditor?: { getSelectedActive(): number[] | undefined };
 }
 
 interface HandsontableFixture {
@@ -28,11 +28,16 @@ export class DropdownScrollRoundTripPage {
   readonly page: Page;
   readonly theme: string;
   readonly bundle: string;
+  /**
+   * The open editor's list.
+   */
+  readonly list: ComboboxPage;
 
   constructor(page: Page, theme = 'main', bundle = 'umd') {
     this.page = page;
     this.theme = theme;
     this.bundle = bundle;
+    this.list = new ComboboxPage(page);
   }
 
   /**
@@ -133,7 +138,7 @@ export class DropdownScrollRoundTripPage {
   /**
    * The computed opacity of the editor holder (`.handsontableInputHolder`). `hideEditableElement()`
    * drops it to 0 and `showEditableElement()` restores it to 1. Read it directly, since the list's own
-   * `display` (see {@link listDisplayed}) would not catch a holder left transparent.
+   * `display` (`list.expectOpen()`) would not catch a holder left transparent.
    */
   async holderOpacity(): Promise<string> {
     return this.page.getByTestId('grid').locator('.handsontableInputHolder')
@@ -156,43 +161,6 @@ export class DropdownScrollRoundTripPage {
     return this.page.evaluate(() => (
       (window as FixtureWindow).hot.getActiveEditor()?.TEXTAREA?.value ?? null
     ));
-  }
-
-  /**
-   * The inner listbox table of the open layered editor. Shared by both the dropdown and the
-   * autocomplete editor (both carry the `autocompleteEditor` container class).
-   */
-  #list(): Locator {
-    return this.page.getByTestId('grid')
-      .locator('.handsontableInputHolder .autocompleteEditor .ht_master .htCore');
-  }
-
-  /**
-   * Every option row cell currently rendered in the open list.
-   */
-  options(): Locator {
-    return this.#list().locator('tbody tr td');
-  }
-
-  /**
-   * One option row addressed by its exact label.
-   */
-  optionByText(label: string): Locator {
-    return this.options().filter({ hasText: label });
-  }
-
-  /**
-   * Whether the inner list root is displayed (not hidden with `display: none`). On the unfixed code
-   * this stays `none` after a scroll round trip; the fix restores it.
-   */
-  async listDisplayed(): Promise<boolean> {
-    return this.page.evaluate(() => {
-      const editor = (window as FixtureWindow).hot.getActiveEditor() as
-        (EditorHandle & { htEditor?: { rootElement: HTMLElement } }) | undefined;
-      const root = editor?.htEditor?.rootElement;
-
-      return root ? root.ownerDocument.defaultView!.getComputedStyle(root).display !== 'none' : false;
-    });
   }
 
   /**
@@ -220,64 +188,39 @@ export class DropdownScrollRoundTripPage {
   }
 
   /**
-   * What the editor field's `aria-controls` names, read in one evaluation: `'list'` when it names the
-   * open editor's list root, `'missing'` when it names an element that is not there or another one, and
-   * `null` without the attribute.
+   * What the editor field's `aria-controls` names: `'list'` when it names the open editor's list,
+   * `'missing'` when it names an element that is not there or another one, and `null` without the
+   * attribute. It reads while the editor's holder is hidden.
    */
   async controlsReference(): Promise<'list' | 'missing' | null> {
-    return this.page.evaluate(() => {
-      const editor = (window as FixtureWindow).hot.getActiveEditor() as
-        (EditorHandle & { htEditor?: { rootElement: HTMLElement } }) | undefined;
-      const id = editor?.TEXTAREA?.getAttribute('aria-controls') ?? null;
+    const { controlsNamed, controls } = await readActiveEditorReferences(this.page);
 
-      if (id === null) {
-        return null;
-      }
+    if (controlsNamed === null) {
+      return null;
+    }
 
-      return document.getElementById(id) === editor?.htEditor?.rootElement ? 'list' : 'missing';
-    });
+    return controls?.isList ? 'list' : 'missing';
   }
 
   /**
    * The element the editor field's `aria-activedescendant` names, resolved in the page: its role, its
-   * `aria-selected`, its text, and whether it is the cell the inner list grid has selected. `null` without
-   * the attribute or when the id names no element.
+   * `aria-selected`, its text, and whether it is the option the list highlights (the same element).
+   * `null` without the attribute or when the id names no element. It reads while the editor's holder is
+   * hidden.
    */
   async activeDescendant(): Promise<{ role: string | null, selected: string | null, text: string,
     isSelectedCell: boolean } | null> {
-    return this.page.evaluate(() => {
-      const editor = (window as FixtureWindow).hot.getActiveEditor() as (EditorHandle & {
-        htEditor?: {
-          getSelectedLast(): number[] | undefined;
-          getCell(row: number, col: number, topmost?: boolean): HTMLElement | null;
-        };
-      }) | undefined;
-      const id = editor?.TEXTAREA?.getAttribute('aria-activedescendant') ?? null;
-      const element = id === null ? null : document.getElementById(id);
+    const { activeDescendant, activeIsHighlighted } = await readActiveEditorReferences(this.page);
 
-      if (element === null) {
-        return null;
-      }
+    if (activeDescendant === null) {
+      return null;
+    }
 
-      const selected = editor?.htEditor?.getSelectedLast();
-      const selectedCell = selected ? editor?.htEditor?.getCell(selected[0], selected[1], true) : null;
-
-      return {
-        role: element.getAttribute('role'),
-        selected: element.getAttribute('aria-selected'),
-        text: element.textContent ?? '',
-        isSelectedCell: element === selectedCell,
-      };
-    });
-  }
-
-  /**
-   * The row selected inside the inner list grid, or null when nothing is selected. Proves the
-   * editor's ArrowUp/ArrowDown shortcut group and the inner grid survived the round trip.
-   */
-  async innerSelectedRow(): Promise<number | null> {
-    return this.page.evaluate(() => (
-      (window as FixtureWindow).hot.getActiveEditor()?.htEditor?.getSelectedActive()?.[0] ?? null
-    ));
+    return {
+      role: activeDescendant.role,
+      selected: activeDescendant.selected,
+      text: activeDescendant.label,
+      isSelectedCell: activeIsHighlighted,
+    };
   }
 }

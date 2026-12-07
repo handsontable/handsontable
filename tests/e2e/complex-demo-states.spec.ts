@@ -174,7 +174,7 @@ test.describe('complex demo states', { tag: THEMES_TAG }, () => {
     page, theme, bundle,
   }) => {
     const demo = new ComplexDemoStatesPage(page, theme, bundle);
-    const options = demo.editorList.locator('.ht_master tbody td');
+    const { editorList } = demo;
 
     await demo.goto();
 
@@ -184,25 +184,28 @@ test.describe('complex demo states', { tag: THEMES_TAG }, () => {
     await demo.cellEditor.fill('');
     await demo.cellEditor.pressSequentially('to');
 
-    await expect(demo.editorList).toBeVisible();
+    await editorList.expectOpen();
     await expect(demo.cellEditor).toHaveValue('to');
     // A dropdown does not filter its list: the options before the matches stay.
-    await expect(options.first()).toHaveText('New York');
-    await expect(options.locator('strong')).toHaveText(['To', 'To']);
-    await expect(options.filter({ has: page.locator('strong') })).toHaveText(['Toronto', 'Tokyo']);
-    await expect(options.filter({ hasText: /^Toronto$/ })).toHaveClass(/\bcurrent\b/);
-    await expect(demo.editorList.locator('.ht_master tbody td.current')).toHaveCount(1);
-    expect(await demo.editorListCurrentOption()).toBe('Toronto');
+    await expect.poll(async() => (await editorList.optionLabels())[0]).toBe('New York');
+    await expect.poll(async() => (await editorList.markedOptions()).flatMap(({ marks }) => marks))
+      .toEqual(['To', 'To']);
+    expect((await editorList.markedOptions()).filter(({ marks }) => marks.length > 0).map(({ label }) => label))
+      .toEqual(['Toronto', 'Tokyo']);
+    // Exactly one option is current.
+    await expect.poll(() => editorList.highlightedOptions()).toEqual(['Toronto']);
 
     // The list draws only the rows in its view. Houston, the source's last city, holds the match too,
-    // in lower case, and scrolling to it leaves Toronto the current option: the list's selection still
-    // names it, and no other rendered option is drawn as current.
-    await demo.scrollEditorListToEnd();
-    await expect(options.filter({ hasText: /^Houston$/ }).locator('strong')).toHaveText('to');
-    expect(await demo.editorListCurrentOption()).toBe('Toronto');
-    for (const current of await demo.editorList.locator('.ht_master tbody td.current').allInnerTexts()) {
-      expect(current).toBe('Toronto');
-    }
+    // in lower case. Scrolling to it takes Toronto out of the drawn rows, and no other drawn option is
+    // current.
+    await demo.scrollEditorList(2000, 'Houston');
+    expect((await editorList.markedOptions()).find(({ label }) => label === 'Houston')?.marks).toEqual(['to']);
+    expect([[], ['Toronto']]).toContainEqual(await editorList.highlightedOptions());
+    await expect(demo.cellEditor).toHaveValue('to');
+
+    // The list's selection still names Toronto: it is current again once the list scrolls back to it.
+    await demo.scrollEditorList(-2000, 'New York');
+    await expect.poll(() => editorList.highlightedOptions()).toEqual(['Toronto']);
     await expect(demo.cellEditor).toHaveValue('to');
   });
 });

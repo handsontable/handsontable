@@ -34,8 +34,8 @@ test.describe('option list pointer cancellation', { tag: [THEMES_TAG, BUNDLES_TA
       test('a press alone highlights the option and commits nothing', async() => {
         await grid.pressOption(pressed);
 
-        await expect(grid.highlightedOption()).toHaveText(pressed);
-        await expect(grid.option(pressed)).toBeVisible();
+        await expect.poll(() => grid.list.highlightedOption()).toBe(pressed);
+        await grid.list.expectOptionVisible(pressed);
         expect(await grid.storedEntryAt(EMPTY_ROW, col)).toBe('null');
       });
 
@@ -44,20 +44,17 @@ test.describe('option list pointer cancellation', { tag: [THEMES_TAG, BUNDLES_TA
         await grid.releaseOnOption(pressed);
 
         await expect.poll(() => grid.storedEntryAt(EMPTY_ROW, col)).toBe('entry:PL');
-        await expect(grid.option(pressed)).toBeHidden();
+        // A closed editor shows no list at all, which only the holder-independent count sees.
+        await expect.poll(() => grid.list.displayedListCount()).toBe(0);
       });
 
       test('a release on another option cancels the pick and leaves the list open', async() => {
         await grid.pressOption(pressed);
         await grid.releaseOnOption(other);
 
-        await expect(grid.option(pressed)).toBeVisible();
+        await grid.list.expectOptionVisible(pressed);
         // The highlight went back to where it was before the press, not to either option.
-        if (restored === null) {
-          await expect(grid.highlightedOption()).toHaveCount(0);
-        } else {
-          await expect(grid.highlightedOption()).toHaveText(restored);
-        }
+        await expect.poll(() => grid.list.highlightedOption()).toBe(restored);
         expect(await grid.storedEntryAt(EMPTY_ROW, col)).toBe('null');
       });
 
@@ -65,33 +62,30 @@ test.describe('option list pointer cancellation', { tag: [THEMES_TAG, BUNDLES_TA
         await grid.pressOption(pressed);
         await grid.releaseOutsideGrid();
 
-        await expect(grid.option(pressed)).toBeVisible();
+        await grid.list.expectOptionVisible(pressed);
         expect(await grid.storedEntryAt(EMPTY_ROW, col)).toBe('null');
 
         await page.keyboard.press('Enter');
 
-        await expect(grid.option(pressed)).toBeHidden();
+        // A closed editor shows no list at all, which only the holder-independent count sees.
+        await expect.poll(() => grid.list.displayedListCount()).toBe(0);
         expect(await grid.storedEntryAt(EMPTY_ROW, col)).not.toBe('entry:PL');
       });
 
       test('a press by the right button picks nothing and leaves no highlight on the option', async() => {
         await grid.pressOption(pressed, 'right');
 
-        await expect(grid.option(pressed)).toBeVisible();
-        if (restored === null) {
-          await expect(grid.highlightedOption()).toHaveCount(0);
-        } else {
-          await expect(grid.highlightedOption()).toHaveText(restored);
-        }
+        await grid.list.expectOptionVisible(pressed);
+        await expect.poll(() => grid.list.highlightedOption()).toBe(restored);
 
         await grid.releaseOnOption(pressed, 'right');
 
-        await expect(grid.option(pressed)).toBeVisible();
+        await grid.list.expectOptionVisible(pressed);
         expect(await grid.storedEntryAt(EMPTY_ROW, col)).toBe('null');
       });
 
       test('a plain click picks the option', async() => {
-        await grid.pickOption(pressed);
+        await grid.list.pickOption(pressed);
 
         await expect.poll(() => grid.storedEntryAt(EMPTY_ROW, col)).toBe('entry:PL');
       });
@@ -101,7 +95,7 @@ test.describe('option list pointer cancellation', { tag: [THEMES_TAG, BUNDLES_TA
           await page.keyboard.press('ArrowDown');
         }
 
-        await expect(grid.highlightedOption()).toHaveText(pressed);
+        await expect.poll(() => grid.list.highlightedOption()).toBe(pressed);
 
         await page.keyboard.press('Enter');
 
@@ -112,10 +106,11 @@ test.describe('option list pointer cancellation', { tag: [THEMES_TAG, BUNDLES_TA
         test.use({ hasTouch: true });
 
         test('a tap picks the option', async() => {
-          await grid.option(pressed).tap();
+          await grid.list.tapOption(pressed);
 
           await expect.poll(() => grid.storedEntryAt(EMPTY_ROW, col)).toBe('entry:PL');
-          await expect(grid.option(pressed)).toBeHidden();
+          // A closed editor shows no list at all, which only the holder-independent count sees.
+          await expect.poll(() => grid.list.displayedListCount()).toBe(0);
         });
       });
     });

@@ -754,6 +754,47 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   `aria-setsize` and `aria-posinset`. A spec asserts what a reference resolves to, never the id it holds: today's ids
   encode the nested grid's coordinates. The input's attributes while the editor is closed come from
   `ListEditorGridPage.fieldAria()`, which reads the active editor's input through the API.
+- `ComboboxPage` also reads what a spec needs beyond the labels. An option's label is its cells' trimmed
+  texts joined with a tab (`#readOptions()` owns the rule; every other reader of a label follows it). The
+  holder-independent readers see a list whose editor already closed or scroll-hid (its holder is marked
+  `ht_editor_hidden`, which `expectOpen()` and `expectClosed()` treat as no list), so a test of a closed
+  editor's list is never vacuous: `isDisplayed()`, `displayedListCount()` (assert `1` where one list must be
+  on screen, `0` where none may be: a closed editor that still shows its list fails there and nowhere
+  else), `renderedOptionLabels()`, `renderedHighlightedOption()`, `hasFocus()`, and `watchRedraws()` with
+  `redrawCount()` (DOM changes inside the list other than its own box's `style`, to prove a step leaves
+  the list alone, or that a step did redraw it: judge each step by whether the list's height moved, and
+  pair it with a step that does redraw the list). The rest read the open list: `highlightedOption()` and
+  `highlightedOptions()` (every highlighted option, for "exactly one is current"), `markedOptions()` (each
+  option's label and the phrases marked as matching), `ariaAttributeNames()`, `exposedNonOptionCount()`
+  (nodes the accessibility tree could expose besides the options), `focusableElements()`,
+  `expectOptionVisible()`, `expectOptionHidden()`, `hoverOption()` and `tapOption()` (each throws unless
+  exactly one drawn option has the label), `optionScreenshot()` (a capture of one option, to compare how it
+  looks before and after a state change), `hoverList()`, `listBox()` (the table that holds the options,
+  which can be taller than the box that shows it), `firstOptionBox()`, `listHeight()`, `isScrollable()` and
+  `optionVisibleHeight()` (what the browser counts as on screen, through an IntersectionObserver). The page
+  object exposes no element of the list: a spec that needs a state of an option gets a reader. A computed
+  style of an option (the forced-colors outline) is read by the page object of that spec
+  (`ForcedColorsPage.highlightedOptionOutlineColor()`), not by `ComboboxPage`, because a computed style in
+  `ComboboxPage` would force `THEMES_TAG` on every spec that imports it. `readActiveEditorReferences()` (a
+  function beside the class) follows the ACTIVE editor's `aria-controls` and `aria-activedescendant`
+  through the editor's own field, so it still reads while the list is hidden, and tells whether the
+  descendant is the highlighted option itself; `references()` is scoped to a shown holder and times out
+  on a hidden list.
+  The exported `COMBOBOX_LIST`, `COMBOBOX_LIST_OPTIONS`, `COMBOBOX_LIST_SCROLLER`, `COMBOBOX_OPTION_ROWS`,
+  `COMBOBOX_OPTION_CELLS`, `COMBOBOX_MATCH_MARK` and `COMBOBOX_HIGHLIGHTED_CELL` are for a page object or a
+  harness that must read the list in the same evaluation as other grid state
+  (`a11y/harness.ts`, `a11y/checks/walker.ts`, `AutocompleteChoicesListPage`); a spec never writes them
+  (`a11y/harness.ts` exports `EDITOR_LIST_SURFACE` for the reflow check).
+  Where the grid's own editor state matters (is the editor open, what it holds), read it through the public
+  API (`getActiveEditor().isOpened()`, `getDataAtCell()`), never through `getActiveEditor().htEditor`.
+  The nested grid is read only where it is the thing under test: `type: 'handsontable'` specs
+  (`handsontable-editor-grid-popup.spec.ts`, `EditorListA11yPage`'s handsontable-only methods), plus two
+  named exceptions that need a state no real input reaches. The `deferred active descendant` block of
+  that spec selects an undrawn row of an `autocomplete` list with the grid's own `selectCell()`, because
+  typing and the keyboard scroll to the row they highlight. The fixture
+  `demo/autocomplete-async-source.html` keeps `htArmRefocusThenClose()`, which runs the list's
+  `afterScroll` hook in one task: its three-option list cannot scroll, and no route through the DOM or
+  real input arms the refocus and closes the editor inside its 100 ms window in one task.
 - A menu root and the Filters panel are the visible container, so two grids in one scope work while only
   one menu is open. The Filters condition lists are read by their order in the scope: give each grid
   that uses Filters a scope of its own.
@@ -1072,10 +1113,14 @@ read an empty row text that way on the `-min` legs (`Expected '' to equal
 it in the SAME evaluation as the rows and poll until it equals what was typed
 (`AutocompleteChoicesListPage.listState()`); that read is also the positive
 control for a negative assertion such as "the phrase is not highlighted". The
-inner grid draws `visibleRows` rows, a sliver of the next one and one buffer
-row, so a 12-entry list draws all 12 only through that sliver: compare the
-drawn rows the user sees and read the whole list from `htEditor.getData()`
-instead of pinning the last drawn row (`e2e/autocomplete-choices-list.spec.ts`).
+list is virtualized and draws `visibleRows` rows, a sliver of the next one and one
+buffer row, so a 12-entry list draws all 12 only through that sliver. A spec never
+reads the editor's inner grid: it draws the list whole with `visibleRows` set to the
+list's length plus one and reads it with `ComboboxPage.optionLabels()` (polled), or
+gives the length of a list too long to draw through `aria-setsize` on its options
+(`ComboboxPage.optionAria()`; the editor writes `aria-setsize` only for an array `source`), never by
+pinning the last drawn row
+(`e2e/autocomplete-choices-list.spec.ts`).
 
 **`keyboard.press()` cannot make several presses share one animation frame
 reliably.** Each press is its own round trip, so presses land a few milliseconds
