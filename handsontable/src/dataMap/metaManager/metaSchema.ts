@@ -8006,7 +8006,7 @@ export default (): Record<string, unknown> => {
      * | ------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
      * | `sheets`      | An array of `{ name, data, settings }` objects, or `null` | Defines the workbook. When omitted, the grid's own data becomes a single `Sheet1`. When omitted and the [`formulas`](#formulas) option's `engine` is a HyperFormula instance that holds sheets, the bar shows one tab per engine sheet instead, plus one tab for the grid's `data` when it is set. Like the [`data`](#data) option, the plugin writes into the array: renames, added and duplicated sheets, and removals. Tab order and [`updateSheetSettings()`](@/api/sheetsBar.md#updatesheetsettings) changes aren't written. Keep the array, its entries, and their `data` mutable and stable: the same array passed again keeps the workbook, while an array that describes other sheets rebuilds it. On a frozen array or entry, those changes are refused with a console warning |
      * | `activeSheet` | A number (default: `0`)                              | The position, within `sheets` (not in the tab order), of the sheet to activate on initialization. To switch sheets later, call [`setActiveSheet()`](@/api/sheetsBar.md#setactivesheet). With `sheetsBar: true`, which declares no `sheets`, it counts in the tab order |
-     * | `controls`    | Boolean (default: `true`)                            | Controls visibility of the add-sheet and all-sheets menu controls                             |
+     * | `controls`    | Boolean, or an object of booleans (default: `true`) | Shows or hides the bar's buttons. `false` hides both the **+** (add sheet) button and the all-sheets menu button. An object hides single buttons: `addSheet` (the **+** button) and `allSheets` (the all-sheets menu button). A key you leave out stays shown. A hidden button is also left out of the <kbd>**Tab**</kbd> order. The API methods, such as [`addSheet()`](@/api/sheetsBar.md#addsheet), still work. An invalid value is ignored with a console warning, and the previous value stays in force |
      * | `paging`      | Boolean (default: `true`)                            | Controls visibility of the tab-scrolling controls, shown when tabs overflow the bar's width    |
      * | `position`    | `'top'` \| `'bottom'` (default: `'bottom'`)          | The edge of the grid the bar renders on                                                        |
      * | `uiContainer` | An HTML element (default: `null`)                    | An element of your page to render the bar in, instead of the grid's edge. `position` and the [`layout`](#layout) option then don't apply to the bar. If not provided, the bar renders on the edge of the grid that `position` names |
@@ -8037,6 +8037,11 @@ export default (): Record<string, unknown> => {
      *     { name: 'Notes', data: [['Draft']] },
      *   ],
      *   activeSheet: 0,
+     * },
+     *
+     * // hide the add-sheet button, keep the all-sheets menu button
+     * sheetsBar: {
+     *   controls: { addSheet: false },
      * },
      *
      * // animate every tab change (the default)

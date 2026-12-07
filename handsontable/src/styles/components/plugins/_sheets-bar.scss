@@ -227,6 +227,12 @@ $all-sheets-visible-items: 8;
         pointer-events: none;
       }
 
+      // `controls: { addSheet: false }` hides one button with the `hidden` attribute, which the
+      // button's own `display: flex` would win over. The attribute selector outranks it.
+      .ht-sheets-bar__button[hidden] {
+        display: none;
+      }
+
       .ht-sheets-bar__button {
         display: flex;
         align-items: center;

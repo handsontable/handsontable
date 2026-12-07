@@ -556,6 +556,17 @@ export class SheetsBarPage {
    * Sets the bar's `animation` option through `updateSettings()`, re-sending the same `sheets`
    * array, so the round trip keeps the workbook.
    */
+  /**
+   * Sets the bar's `controls` option through `updateSettings()`, keeping the workbook.
+   */
+  async setControls(controls: boolean | Record<string, boolean>): Promise<void> {
+    await this.page.evaluate((value) => {
+      const hot = (window as never as { hot: any }).hot;
+
+      hot.updateSettings({ sheetsBar: { sheets: hot.getSettings().sheetsBar.sheets, controls: value } });
+    }, controls);
+  }
+
   async setAnimation(animation: boolean | Record<string, boolean>): Promise<void> {
     await this.page.evaluate((value) => {
       const hot = (window as never as { hot: any }).hot;

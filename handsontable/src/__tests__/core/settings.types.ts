@@ -310,7 +310,7 @@ const allSettings: Required<Handsontable.GridSettings> = {
   sheetsBar: oneOf(true, {
     sheets: [{ name: 'Budget', data: [[1, 2]], settings: { readOnly: true } }],
     activeSheet: 0,
-    controls: true,
+    controls: oneOf(true, false, { addSheet: false, allSheets: true }, { allSheets: false }, {}),
     paging: true,
     uiContainer: document.body,
     animation: oneOf(true, false, { switch: true, add: false }, { move: false }),
@@ -1337,7 +1337,7 @@ hot.updateSettings({
   sheetsBar: {
     sheets: [{ name: 'Budget', data: [[1, 2]], settings: { readOnly: true } }],
     activeSheet: 0,
-    controls: true,
+    controls: { addSheet: false },
     paging: false,
     position: 'top',
     uiContainer: document.createElement('div'),
