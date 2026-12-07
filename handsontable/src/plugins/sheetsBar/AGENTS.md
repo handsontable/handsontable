@@ -246,7 +246,7 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   `#builtUiSettings` is a copy for the same reason, or an `animation` object edited in place compared with
   itself and the `move` toggle never reached the strip. A changed `activeSheet` on a preserved cycle is an
   explicit switch request. **A preserved cycle that changes nothing the bar is built from does
-  not tear the bar down** (`#readUiSettings`: `position`, `uiContainer`, `controls`, `paging`,
+  not tear the bar down** (`#readUiSettings`: `position`, `uiContainer`, `controls`, `tabMenu`, `paging`,
   `animation`, the grid's `ariaTags` and direction; the theme is kept in step by
   `#onAfterSetTheme`, so it is not one of them). Every wrapper re-render is such a cycle, and the
   teardown cancelled an open rename and a drag, and the rest of the typed name landed in the
@@ -843,6 +843,15 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   so the bar sits after the last row. A layout where the bar covers a row, is clipped, or overshoots
   the declared height is a core/layout bug, not a plugin one (`tests/e2e/bottom-slot-sizing.spec.ts`,
   DEV-2848).
+- **`tabMenu: false` turns off the menu and every tab gesture that stands for one of its commands**
+  (`#hasTabMenu` in `ui/tabStrip.ts`): no chevron is built, the active tab carries `aria-current` but no
+  `aria-haspopup`/`aria-expanded`, `#openMenuFor` returns before it switches (so a right-click on another
+  tab neither switches nor opens a menu, and the browser's own menu stays suppressed on the tab), a
+  double-click starts no rename, and a press starts no drag (so no touch hold either). A click on another
+  tab still switches. The API (`renameSheet()`, `moveSheetToIndex()`, `removeSheet()`) is not gated: the option
+  shapes the UI, and the `beforeSheetTab*` hooks stay the way to refuse a change. A new tab gesture that
+  edits the workbook belongs behind the same flag. The tabs sizer still reserves the chevron's width, so the
+  bar's minimum width is a few pixels wider than the tabs need.
 - **A `dblclick` on the chevron is two menu clicks, never a rename (DEV-3086).** The tab's
   `dblclick` handler skips the chevron on every tab, not only the active one: on another tab
   the first click switches sheets and repaints, so the pair's `dblclick` lands on a chevron that

@@ -8007,6 +8007,7 @@ export default (): Record<string, unknown> => {
      * | `sheets`      | An array of `{ name, data, settings }` objects, or `null` | Defines the workbook. When omitted, the grid's own data becomes a single `Sheet1`. When omitted and the [`formulas`](#formulas) option's `engine` is a HyperFormula instance that holds sheets, the bar shows one tab per engine sheet instead, plus one tab for the grid's `data` when it is set. Like the [`data`](#data) option, the plugin writes into the array: renames, added and duplicated sheets, and removals. Tab order and [`updateSheetSettings()`](@/api/sheetsBar.md#updatesheetsettings) changes aren't written. Keep the array, its entries, and their `data` mutable and stable: the same array passed again keeps the workbook, while an array that describes other sheets rebuilds it. On a frozen array or entry, those changes are refused with a console warning |
      * | `activeSheet` | A number (default: `0`)                              | The position, within `sheets` (not in the tab order), of the sheet to activate on initialization. To switch sheets later, call [`setActiveSheet()`](@/api/sheetsBar.md#setactivesheet). With `sheetsBar: true`, which declares no `sheets`, it counts in the tab order |
      * | `controls`    | Boolean (default: `true`)                            | Controls visibility of the add-sheet and all-sheets menu controls                             |
+     * | `tabMenu`     | Boolean (default: `true`)                            | Controls the sheet menu on each tab (Rename, Duplicate, Delete, Move left, Move right) and the gestures that do the same: rename on double-click and reorder by drag. `false` removes the menu chevron and turns off the menu, the double-click rename, and the drag, so the tabs only switch sheets. The API methods, such as [`renameSheet()`](@/api/sheetsBar.md#renamesheet), still work |
      * | `paging`      | Boolean (default: `true`)                            | Controls visibility of the tab-scrolling controls, shown when tabs overflow the bar's width    |
      * | `position`    | `'top'` \| `'bottom'` (default: `'bottom'`)          | The edge of the grid the bar renders on                                                        |
      * | `uiContainer` | An HTML element (default: `null`)                    | An element of your page to render the bar in, instead of the grid's edge. `position` and the [`layout`](#layout) option then don't apply to the bar. If not provided, the bar renders on the edge of the grid that `position` names |
@@ -8047,6 +8048,12 @@ export default (): Record<string, unknown> => {
      * // make every tab change instant
      * sheetsBar: {
      *   animation: false,
+     * },
+     *
+     * // a read-only workbook: tabs switch sheets, with no menu, rename, or reorder
+     * sheetsBar: {
+     *   controls: false,
+     *   tabMenu: false,
      * },
      *
      * // keep the tab animations, except the slide after a move

@@ -247,6 +247,12 @@ export interface TabStripOptions {
    * draft keeps the current name and any other draft is taken as accepted.
    */
   committedLabel?: (id: number, draft: string) => string;
+  /**
+   * Whether the tabs offer the sheet menu and the gestures that stand for its commands: the chevron, the menu
+   * itself, a rename on double-click, and a reorder by drag. `false` leaves the tabs switching sheets only.
+   * Defaults to `true`.
+   */
+  tabMenu?: boolean;
 }
 
 /**
@@ -323,6 +329,13 @@ export class TabStrip {
    * The sheet whose tab holds an open rename input, or `null`.
    */
   #renamingId: number | null = null;
+  /**
+   * Whether the tabs offer the sheet menu, the rename on double-click and the reorder by drag
+   * (`TabStripOptions#tabMenu`).
+   *
+   * @type {boolean}
+   */
+  #hasTabMenu = true;
   /**
    * The strip's `scrollLeft` right after the last reveal of the active tab, or `null` before the
    * first one. While the strip still sits there, the user has not paged it since, so a layout
@@ -407,6 +420,7 @@ export class TabStrip {
     this.#rootWindow = options.rootWindow;
     this.#labelIdPrefix = options.labelIdPrefix;
     this.#committedLabel = options.committedLabel ?? null;
+    this.#hasTabMenu = options.tabMenu !== false;
     this.#drag = new TabDrag(
       {
         host: options.host,
@@ -1166,7 +1180,7 @@ export class TabStrip {
     // sheet, and a "menu button" that navigates instead would promise the wrong thing.
     this.#setAria(tab, [
       ['role', 'button'],
-      ...(sheet.isActive ? [['aria-current', 'true'], ['aria-haspopup', 'menu'], ['aria-expanded', 'false']] : []),
+      ...this.#activeTabAria(sheet),
     ]);
 
     label.className = 'ht-sheets-bar__tab-label';
@@ -1186,10 +1200,31 @@ export class TabStrip {
     this.#setAria(chevron, [['aria-hidden', 'true']]);
 
     tab.appendChild(label);
-    tab.appendChild(chevron);
+
+    if (this.#hasTabMenu) {
+      tab.appendChild(chevron);
+    }
+
     this.#applyEntrance(tab, sheet.id);
 
     return tab;
+  }
+
+  /**
+   * Returns the ARIA attributes only the active tab carries. The popup is advertised only while the
+   * tabs offer the sheet menu.
+   *
+   * @param {object} sheet The sheet the tab represents.
+   * @returns {Array} The attribute name and value pairs.
+   */
+  #activeTabAria(sheet: SheetDescriptor): string[][] {
+    if (!sheet.isActive) {
+      return [];
+    }
+
+    return this.#hasTabMenu
+      ? [['aria-current', 'true'], ['aria-haspopup', 'menu'], ['aria-expanded', 'false']]
+      : [['aria-current', 'true']];
   }
 
   /**
@@ -1227,7 +1262,7 @@ export class TabStrip {
       removeAttribute(tab, ['aria-current', 'aria-haspopup', 'aria-expanded']);
       this.#setAria(tab, [
         ['role', 'button'],
-        ...(sheet.isActive ? [['aria-current', 'true'], ['aria-haspopup', 'menu'], ['aria-expanded', 'false']] : []),
+        ...this.#activeTabAria(sheet),
       ]);
       label.textContent = sheet.name;
       label.title = sheet.name;
@@ -1365,6 +1400,10 @@ export class TabStrip {
    *   whether the menu preselects its first item.
    */
   #openMenuFor(sheet: SheetDescriptor, fromKeyboard: boolean): void {
+    if (!this.#hasTabMenu) {
+      return;
+    }
+
     if (!sheet.isActive) {
       this.runLocalHooks('tabClick', sheet.id);
     }
@@ -1939,7 +1978,7 @@ export class TabStrip {
   #onTabDoubleClick = (event: MouseEvent) => {
     const target = this.#tabOfEvent(event);
 
-    if (target !== null && !this.#isWithinRenameInput(event) && !this.#isWithinChevron(event)) {
+    if (this.#hasTabMenu && target !== null && !this.#isWithinRenameInput(event) && !this.#isWithinChevron(event)) {
       this.startRename(target.sheet.id);
     }
   };
@@ -1956,7 +1995,7 @@ export class TabStrip {
       return;
     }
 
-    if (event.button === 0 && !this.#isWithinRenameInput(event)) {
+    if (this.#hasTabMenu && event.button === 0 && !this.#isWithinRenameInput(event)) {
       if (this.#cancelRename) {
         target.tab.focus({ preventScroll: true });
       }

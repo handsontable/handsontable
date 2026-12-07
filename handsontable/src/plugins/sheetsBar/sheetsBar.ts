@@ -163,6 +163,7 @@ export interface SheetsBarSettings {
   sheets?: SheetsBarSheetConfig[] | null;
   activeSheet?: number;
   controls?: boolean;
+  tabMenu?: boolean;
   paging?: boolean;
   position?: 'top' | 'bottom';
   uiContainer?: HTMLElement | null;
@@ -751,6 +752,7 @@ export class SheetsBar extends BasePlugin {
       sheets: null as unknown,
       activeSheet: 0,
       controls: true,
+      tabMenu: true,
       paging: true,
       position: 'bottom',
       uiContainer: null as unknown,
@@ -767,6 +769,7 @@ export class SheetsBar extends BasePlugin {
         || (Array.isArray(value) && value.every(isValidSheetEntry)),
       activeSheet: (value: unknown) => typeof value === 'number',
       controls: (value: unknown) => typeof value === 'boolean',
+      tabMenu: (value: unknown) => typeof value === 'boolean',
       paging: (value: unknown) => typeof value === 'boolean',
       position: (value: unknown) => value === 'top' || value === 'bottom',
       uiContainer: (value: unknown) => value === null || value === undefined || isHTMLElement(value),
@@ -1392,6 +1395,7 @@ export class SheetsBar extends BasePlugin {
         rootWindow: this.hot.rootWindow,
         labelIdPrefix: `${this.hot.guid}-sheet-tab-label`,
         committedLabel: (id: number, draft: string) => this.#committedTabLabel(id, draft),
+        tabMenu: this.getSetting<boolean>('tabMenu') !== false,
       });
       this.#tabStrip.setDragSlide(this.#animation().move);
       this.#tabStrip
@@ -1781,6 +1785,7 @@ export class SheetsBar extends BasePlugin {
       position: this.getSetting('position'),
       uiContainer: this.getSetting('uiContainer'),
       controls: this.getSetting('controls'),
+      tabMenu: this.getSetting('tabMenu'),
       paging: this.getSetting('paging'),
       animation: this.getSetting('animation'),
       ariaTags: this.hot.getSettings().ariaTags,

@@ -109,6 +109,8 @@ const configurationOptions = {
     activeSheet: 0,
     // Show or hide the add-sheet and all-sheets menu controls
     controls: true,
+    // Offer the tab menu, rename on double-click, and reorder by drag
+    tabMenu: true,
     // Show or hide the tab-scrolling arrows that appear when tabs
     // overflow the bar's width
     paging: true,
@@ -232,6 +234,23 @@ Right-click a tab, or click the chevron on the active tab, to open its menu: **R
 - On a touch screen, swipe the tab strip to scroll it. To reorder sheets, press and hold a tab until it lifts, then drag it. To open a tab's menu, press and hold the tab, then lift your finger without moving it.
 - Click the **+** button (Add sheet) to append a sheet.
 - Click the list button (All sheets) to pick a sheet from a list.
+
+### Read-only workbook
+
+To let users switch sheets without changing the workbook, set `tabMenu` to `false`. The tabs then show no chevron and open no menu, and double-click and drag do nothing. To also hide the **+** and list buttons, set `controls` to `false`.
+
+```js
+sheetsBar: {
+  sheets: [
+    { name: 'Q1', data: q1Data },
+    { name: 'Q2', data: q2Data },
+  ],
+  controls: false,
+  tabMenu: false,
+},
+```
+
+The sheets bar API, such as [`renameSheet()`](@/api/sheetsBar.md#renamesheet), still changes sheets.
 
 A sheet you add with the **+** button uses the grid-level settings. To keep an option such as [`nestedRows`](@/api/options.md#nestedrows) or [`columns`](@/api/options.md#columns) to one sheet, set it in that sheet's own `settings`.
 
@@ -448,7 +467,7 @@ Screen readers name the grid after the active sheet. To give the grid a name of 
 
 | Windows | macOS | Action |
 | --- | --- | --- |
-| <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | Switch to the focused tab's sheet. On the active tab, open the tab's menu |
+| <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | Switch to the focused tab's sheet. On the active tab, open the tab's menu (unless `tabMenu` is `false`) |
 | <kbd>**←**</kbd> / <kbd>**→**</kbd> | <kbd>**←**</kbd> / <kbd>**→**</kbd> | Move the focus along the tab strip |
 | <kbd>**Home**</kbd> / <kbd>**End**</kbd> | <kbd>**Home**</kbd> / <kbd>**End**</kbd> | Move the focus to the first or last tab |
 | <kbd>**Escape**</kbd> | <kbd>**Escape**</kbd> | Close the open menu, cancel an inline rename, or cancel a drag in progress |
