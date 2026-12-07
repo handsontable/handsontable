@@ -10,7 +10,9 @@ import type { HotInstance } from '../../../../core/types';
 export function createHotStub(overrides: Record<string, unknown> = {}) {
   const portal = document.createElement('div');
   const hooks = new Map<string, Function[]>();
-  const shortcuts: { keys: string[][]; group?: string; runOnlyIf?: () => boolean; callback: () => unknown }[] = [];
+  const shortcuts: {
+    keys: string[][]; group?: string; runOnlyIf?: () => boolean; callback: (event?: Event) => unknown;
+  }[] = [];
   const context = {
     addShortcut: jest.fn((shortcut: typeof shortcuts[number]) => shortcuts.push(shortcut)),
     removeShortcutsByGroup: jest.fn((group: string) => {
@@ -43,6 +45,7 @@ export function createHotStub(overrides: Record<string, unknown> = {}) {
   document.body.append(wrapper, portal);
 
   const hot = {
+    guid: 'ht_stub',
     rootDocument: document,
     rootWindow: window,
     rootPortalElement: portal,

@@ -124,7 +124,7 @@ describe('the focus layer of a popup', () => {
 
     expect(shortcuts[0].runOnlyIf!()).toBe(true);
 
-    shortcuts[0].callback();
+    shortcuts[0].callback(new KeyboardEvent('keydown', { key: 'Escape' }));
 
     expect(onClose.mock.calls).toEqual([['escape']]);
   });
@@ -137,6 +137,18 @@ describe('the focus layer of a popup', () => {
     scopeManager.activateScope('submenu');
 
     expect(shortcuts[0].runOnlyIf!()).toBe(false);
+  });
+
+  it('leaves Tab to another popup while that one holds the scope', async() => {
+    const { popup, shortcuts, scopeManager } = setup();
+
+    popup.open();
+
+    expect(shortcuts[1].runOnlyIf!()).toBe(true);
+
+    scopeManager.activateScope('submenu');
+
+    expect(shortcuts[1].runOnlyIf!()).toBe(false);
   });
 
   it('makes the grid listen when it opens, so the shortcuts run', async() => {
@@ -187,6 +199,86 @@ describe('the focus layer of a popup', () => {
 
     expect(countListeners(eventManager, document as unknown as Element)).toBe(0);
     expect(onClose.mock.calls).toEqual([['api']]);
+  });
+
+  it('closes on a press in the parent page of a grid in a frame', async() => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const stub = createHotStub({ rootDocument: frame.contentDocument, rootWindow: frame.contentWindow });
+    const content = document.createElement('button');
+    const onClose = jest.fn();
+    const popup = createPopup({
+      ...createTestContext(),
+      hot: stub.hot,
+      id: 'panel',
+      content,
+      getAnchor: () => frame.contentDocument!.body,
+      profile: { position: 'absolute', place: jest.fn() },
+      onClose,
+      focus: { shortcutsContextName: 'popup:panel', focusOnOpen: () => content.focus() },
+    });
+    const parentButton = document.body.appendChild(document.createElement('button'));
+
+    popup.open();
+    parentButton.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true }));
+
+    expect(onClose.mock.calls).toEqual([['outside']]);
+
+    popup.destroy();
+  });
+
+  it('takes the scope back after a click in its own document when the grid lives in a frame', async() => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const stub = createHotStub({ rootDocument: frame.contentDocument, rootWindow: frame.contentWindow });
+    const content = document.createElement('button');
+    const popup = createPopup({
+      ...createTestContext(),
+      hot: stub.hot,
+      id: 'panel',
+      content,
+      getAnchor: () => frame.contentDocument!.body,
+      profile: { position: 'absolute', place: jest.fn() },
+      onClose: jest.fn(),
+      focus: { shortcutsContextName: 'popup:panel', focusOnOpen: () => content.focus() },
+    });
+
+    popup.open();
+    stub.scopeManager.activateScope('grid');
+    // A click on the popup's own button, in the parent page: it never reaches the frame's document.
+    content.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(stub.scopeManager.getActiveScopeId()).toBe('panel');
+
+    popup.destroy();
+  });
+
+  it('is destroyed without an error after its grid, and removes its element', async() => {
+    const { popup, stub, scopeManager } = setup();
+    const gone = () => {
+      throw new TypeError('Cannot read properties of null (reading \'activeElement\')');
+    };
+
+    popup.open();
+    // A destroyed grid: its managers read documents that are gone.
+    stub.isDestroyed = true;
+    scopeManager.deactivateScope.mockImplementation(gone);
+    scopeManager.unregisterScope.mockImplementation(gone);
+
+    expect(() => popup.destroy()).not.toThrow();
+    expect(popup.element.isConnected).toBe(false);
+  });
+
+  it('falls back to the opener when the highlighted cell is rendered and does not take the focus', async() => {
+    const { popup, opener, content, focusManager } = setup({ returnFocus: 'highlighted-cell' });
+
+    // A cell editor open on the cell keeps the focus manager from moving the focus to it.
+    focusManager.focusOnHighlightedCell.mockImplementation(() => {});
+    popup.open();
+
+    expect(document.activeElement).toBe(content);
+
+    popup.close('escape');
+
+    expect(document.activeElement).toBe(opener);
   });
 
   it('stops the walk up the frames at a parent page of another origin, and opens', async() => {

@@ -5,12 +5,16 @@ import type { Popup, PopupCloseReason, PopupOptions } from './types';
 
 const BLOCK = 'ht-popup';
 const OPEN_ATTRIBUTE = 'data-ht-open';
-const OWNER_ATTRIBUTE = 'data-ht-popup-owner';
+/**
+ * The popup each open popup was opened from, when its anchor sits inside one. Kept by reference: an
+ * id lookup does not reach into a shadow root, and two grids on one page may use one popup id.
+ */
+const OWNER_POPUPS = new WeakMap<HTMLElement, HTMLElement>();
 
 /**
  * Tells whether an element is inside a popup, or inside a popup opened from it, however deep. A
- * popup opened from inside another one names it in `data-ht-popup-owner`, so a press in a submenu,
- * or in the list of a select of a panel, counts as a press in the popup it was opened from.
+ * popup opened from inside another one records it in `OWNER_POPUPS`, so a press in a submenu, or in
+ * the list of a select of a panel, counts as a press in the popup it was opened from.
  *
  * @param {HTMLElement} popupElement The popup.
  * @param {HTMLElement} pressed The pressed element.
@@ -27,10 +31,7 @@ function isInsidePopupOrItsChildren(popupElement: HTMLElement, pressed: HTMLElem
 
     seen.add(current);
 
-    const ownerId = current.getAttribute(OWNER_ATTRIBUTE);
-    const owner = ownerId ? current.ownerDocument.getElementById(ownerId) : null;
-
-    current = owner?.closest<HTMLElement>(`.${BLOCK}`) ?? null;
+    current = OWNER_POPUPS.get(current) ?? null;
   }
 
   return false;
@@ -131,13 +132,14 @@ export function createPopup(options: PopupOptions): Popup {
   };
 
   element.className = className ? `${BLOCK} handsontable ${className}` : `${BLOCK} handsontable`;
-  element.id = id;
+  // The popup's id names its focus scope, inside one grid. The DOM id is page-wide, so it carries
+  // the grid's id too: two grids may each have a popup of one id.
+  element.id = `${hot.guid}-${id}`;
   element.dir = hot.isRtl() ? 'rtl' : 'ltr';
   element.style.position = profile.position;
-  element.appendChild(content);
 
-  // Before anything is attached: a scope that cannot be registered (an id in use) throws here, and
-  // then leaves no element and no hook behind.
+  // Before anything is attached, and before the content moves in: a scope that cannot be registered
+  // (an id in use) throws here, and then leaves no element, no hook and no moved content behind.
   if (focus) {
     focusLayer = createFocusLayer({
       hot,
@@ -153,6 +155,7 @@ export function createPopup(options: PopupOptions): Popup {
     });
   }
 
+  element.appendChild(content);
   container.appendChild(element);
 
   if (followsTheme) {
@@ -176,10 +179,10 @@ export function createPopup(options: PopupOptions): Popup {
       const anchor = options.getAnchor();
       const ownerPopup = isHTMLElement(anchor) ? anchor.closest<HTMLElement>(`.${BLOCK}`) : null;
 
-      if (ownerPopup && ownerPopup !== element && ownerPopup.id) {
-        element.setAttribute(OWNER_ATTRIBUTE, ownerPopup.id);
+      if (ownerPopup && ownerPopup !== element) {
+        OWNER_POPUPS.set(element, ownerPopup);
       } else {
-        element.removeAttribute(OWNER_ATTRIBUTE);
+        OWNER_POPUPS.delete(element);
       }
 
       // The popup opened last is drawn on top: popups share one stacking level, so the order in the
@@ -210,6 +213,7 @@ export function createPopup(options: PopupOptions): Popup {
       close('api');
       focusLayer?.destroy();
       focusLayer = null;
+      OWNER_POPUPS.delete(element);
 
       // A destroyed grid has dropped its hooks, and its hook methods with them.
       if (followsTheme && !hot.isDestroyed) {
