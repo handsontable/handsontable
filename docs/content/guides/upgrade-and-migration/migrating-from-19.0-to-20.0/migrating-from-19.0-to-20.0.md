@@ -35,6 +35,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The column menu opens clear of its button](#the-column-menu-opens-clear-of-its-button-when-it-opens-above-it) | Visual tests, or code that reads the column menu's position, when the menu opens above its header button | Update the baseline screenshots |
 | [A grid in an iframe listens to the parent page again](#a-grid-loaded-inside-an-iframe-listens-to-its-parent-page-again) | Pages that load Handsontable inside an iframe | Nothing, unless your code expects the grid to keep the keyboard after a press outside the iframe |
 | [Menus in a `uiContainer` open at their anchor](#menus-in-a-uicontainer-open-at-their-anchor) | Grids in an iframe whose menus render in another document, `uiContainer` elements inside a positioned or transformed element, and pages whose `<body>` or `<html>` is positioned or transformed | Remove any offset your code or CSS adds to move the menus back to their anchor |
+| [The comment editor follows its cell, and the multi-select list comes back after a scroll](#the-comment-editor-follows-its-cell-and-the-multi-select-list-comes-back-after-a-scroll) | Code or tests that measure where the comment editor sits after a scroll or a resize, or that reopen a `multiselect` editor after its cell scrolled away | Nothing, unless your code moved or reopened them to work around it |
 | [A custom editor gets the editor's keyboard shortcuts](#a-custom-editor-built-on-baseeditor-gets-the-editors-keyboard-shortcuts) | Custom editors that extend `BaseEditor` and don't activate a shortcut context in `open()` | Remove your own <kbd>**Enter**</kbd> and <kbd>**Escape**</kbd> handling, or activate the `grid` context in `open()` |
 
 ### 1. The list editors edit in a single-line input
@@ -226,7 +227,30 @@ For example, with `body { position: relative }` and the default 8px body margin,
 
 **Do:** Remove the offset your code or CSS adds.
 
-### 7. A custom editor built on `BaseEditor` gets the editor's keyboard shortcuts
+### 7. The comment editor follows its cell, and the multi-select list comes back after a scroll
+
+The [comment](@/guides/cell-features/comments/comments.md) editor used to stay where it opened when an element that
+contains the grid scrolled, or when the window was resized, so it no longer sat next to its cell. In 20.0 it moves
+with its cell in both cases. It hides when its cell leaves the window, or when the scrolled element no longer shows
+the cell, unless the user is typing in it. The grid's own scroll still hides the editor, except while the user types in
+it: the editor then moves with its cell. It keeps the size the user gave it: a window too small for the editor
+shrinks it on screen, and the saved size comes back when the window grows again. `showAtCell()` on a row the grid
+has not rendered returns `false` and shows nothing; in 19.0 it threw an error.
+
+The [`multiselect`](@/guides/cell-types/multiselect-cell-type/multiselect-cell-type.md) editor's list hides when the
+edited cell scrolls out of view. In 19.0 the list never came back: the cell stayed in edit mode with no list. In
+20.0 the list comes back when the cell scrolls into view again, with the picks, the search text, and its scroll
+position, and the focus returns to the search field or option that had it. While the list is hidden, the arrow keys
+do nothing, and the editor's `isOpened()` returns `false`, as it does for the other list editors.
+
+**Affects:** Code or tests that read the comment editor's position after an ancestor scroll or a window resize; code
+that repositions the comment editor, or hides it, to work around it staying behind; and code that closes or reopens a
+`multiselect` editor after its cell scrolled out of view.
+
+**Do:** Nothing, unless your code worked around the old behavior. Remove such a workaround: the editor and the list
+now follow their cells themselves.
+
+### 8. A custom editor built on `BaseEditor` gets the editor's keyboard shortcuts
 
 A custom editor that extends [`BaseEditor`](@/api/baseEditor.md) used to keep the grid's keyboard shortcuts
 while it was open, unless its `open()` method activated the `editor` shortcut context itself, as every built-in
