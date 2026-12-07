@@ -36,6 +36,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [A grid in an iframe listens to the parent page again](#a-grid-loaded-inside-an-iframe-listens-to-its-parent-page-again) | Pages that load Handsontable inside an iframe | Nothing, unless your code expects the grid to keep the keyboard after a press outside the iframe |
 | [Menus in a `uiContainer` open at their anchor](#menus-in-a-uicontainer-open-at-their-anchor) | Grids in an iframe whose menus render in another document, `uiContainer` elements inside a positioned or transformed element, and pages whose `<body>` or `<html>` is positioned or transformed | Remove any offset your code or CSS adds to move the menus back to their anchor |
 | [The comment editor follows its cell, and the multi-select list comes back after a scroll](#the-comment-editor-follows-its-cell-and-the-multi-select-list-comes-back-after-a-scroll) | Code or tests that measure where the comment editor sits after a scroll or a resize, or that reopen a `multiselect` editor after its cell scrolled away | Nothing, unless your code moved or reopened them to work around it |
+| [A column or cell `type` drops the options of a higher-level type](#a-column-or-cell-type-drops-the-options-of-a-higher-level-type) | Columns or cells with a `type` under a grid or column with another `type` | Set the options you need next to the lower `type` |
 
 ### 1. The list editors edit in a single-line input
 
@@ -248,6 +249,57 @@ that repositions the comment editor, or hides it, to work around it staying behi
 
 **Do:** Nothing, unless your code worked around the old behavior. Remove such a workaround: the editor and the list
 now follow their cells themselves.
+
+### 8. A column or cell `type` drops the options of a higher-level type
+
+A cell type is a set of options: a `date` column gets a `valueFormatter`, a `validator`, and a `sourceDataValidator`
+from it. In 19.0, a `type` set on a column or a cell wrote only the options its own cell type declares, and kept every
+other option of the type set at a higher level. A `text` cell in a `date` column kept the date `valueFormatter` and
+rendered `#bad-value#`, and a `text` column in a grid with `type: 'numeric'` kept the numeric `validator` and
+`valueSetter`. In 20.0, the column or cell drops those options. Each option takes the value it would have without the
+higher-level type: a value you set at a higher level, or its default. The `editor` and the `renderer` don't change.
+
+**Affects:** Grids with a `type` on a column or a cell under a grid or a column with another `type`, which rely on an
+option of the higher-level type that the lower `type` doesn't declare: for example, a `text` column that is still
+validated by the grid's `numeric` validator, a `text` cell of a `dropdown` column that keeps `strict` and `filter`, or a
+`text` column of a `password` grid that still blocks copying.
+
+**Do:** Set the options you need next to the lower `type`.
+
+Before:
+
+```js
+const hot = new Handsontable(container, {
+  type: 'numeric',
+  columns: [
+    { type: 'text' },
+  ],
+});
+```
+
+After:
+
+```js
+const hot = new Handsontable(container, {
+  type: 'numeric',
+  columns: [
+    {
+      type: 'text',
+      validator: 'numeric',
+    },
+  ],
+});
+```
+
+::: details Details: A column or cell type drops the options of a higher-level type
+- An option you set next to the higher-level `type` still applies: a `date` column with its own `valueFormatter` keeps
+  it on a `text` cell.
+- An option you set next to the higher-level `type` to the value that type already declares (the same function) counts
+  as part of the type, and the lower `type` drops it. Set it next to the lower `type` instead.
+- A custom cell type that declares no `editor` or `renderer` keeps the ones it inherits, as before.
+- A `text` column in a `numeric` grid stores typed values as text, because it no longer gets the numeric `valueSetter`.
+
+:::
 
 ## TypeScript-only changes
 
