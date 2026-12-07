@@ -1,5 +1,6 @@
 import { test, expect, THEMES_TAG } from '../fixtures/test';
 import { RootSizeOptionsPage } from '../fixtures/pages/RootSizeOptionsPage';
+import { ComboboxPage } from '../fixtures/pages/ComboboxPage';
 
 /**
  * The grid `width` / `height` options: the value set they accept, what each value writes on the
@@ -630,18 +631,22 @@ test.describe('root size options', { tag: THEMES_TAG }, () => {
       await page.evaluate(() => window.hot.selectCell(29, 1));
       await page.keyboard.press('Enter');
 
-      const list = page.locator('.handsontableEditor .ht_master');
-      const optionCells = list.locator('tbody td');
+      const list = new ComboboxPage(page);
 
-      await expect(list).toBeVisible();
-      await expect(optionCells).toHaveCount(options.length);
+      await list.expectOpen();
+      await expect.poll(() => list.optionLabels()).toEqual(options);
 
-      for (let i = 0; i < options.length; i++) {
-        await expect(optionCells.nth(i)).toBeInViewport();
+      for (const option of options) {
+        await expect.poll(() => list.optionVisibleHeight(option), { message: `${option} is on screen` })
+          .toBeGreaterThan(0);
       }
 
-      const listBox = await grid.box(list);
+      const listBox = await list.listBox();
       const viewportHeight = await page.evaluate(() => window.innerHeight);
+
+      if (!listBox) {
+        throw new Error('the open list is not rendered');
+      }
 
       expect(listBox.y + listBox.height).toBeLessThanOrEqual(viewportHeight);
     });

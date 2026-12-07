@@ -21,7 +21,7 @@
     "Opened through `openOptions()`, which a click on the select calls."
   ],
   "recordedFrom": {
-    "commit": "2ea311ac7c",
+    "commit": "d1745a5b7c",
     "handsontable": "19.0.0"
   },
   "scenarios": [
@@ -328,7 +328,7 @@
           "container": "ltr"
         },
         "anchor": {
-          "top": 639,
+          "top": 615,
           "left": 1070,
           "width": 175,
           "height": 38
@@ -793,7 +793,7 @@
           "container": "rtl"
         },
         "anchor": {
-          "top": 639,
+          "top": 615,
           "left": 31,
           "width": 175,
           "height": 38
@@ -1258,7 +1258,7 @@
           "container": "rtl"
         },
         "anchor": {
-          "top": 639,
+          "top": 615,
           "left": 475,
           "width": 175,
           "height": 38
@@ -1723,7 +1723,7 @@
           "container": "ltr"
         },
         "anchor": {
-          "top": 639,
+          "top": 615,
           "left": 730,
           "width": 175,
           "height": 38

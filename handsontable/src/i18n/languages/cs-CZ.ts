@@ -261,6 +261,9 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Hledat možnosti',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Hledat...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nebyly nalezeny žádné výsledky',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Bylo dosaženo limitu výběru ([count]). Chcete-li vybrat jinou možnost, zrušte výběr některé z ' +
+    'vybraných.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentář k [column], [row]',
 };
 

@@ -57,6 +57,9 @@
 @use "./form-elements/button";
 @use "./form-elements/radio";
 
+// Shared UI layer
+@use "./ui";
+
 // Components
 
 // Core
@@ -81,6 +84,8 @@
   @include input.output();
   @include button.output();
   @include radio.output();
+  // Shared UI layer. After the form elements: its button rules rely on the order.
+  @include ui.output();
 }
 
 // Plugins

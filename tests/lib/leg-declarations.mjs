@@ -75,8 +75,9 @@ const REGEX_AFTER_WORDS = new Set([
 ]);
 
 // A layout box or a size the browser computed: what the `geometry` marker reads in a spec, and what makes
-// a page object's function a geometry helper (`readGeometryHelpers()`).
-const GEOMETRY_READ = /\bgetBoundingClientRect\(|\.boundingBox\(|\b(?:offset|client|scroll)(?:Width|Height)\b/;
+// a page object's function a geometry helper (`readGeometryHelpers()`). An IntersectionObserver entry's
+// `intersectionRect` and `boundingClientRect` are layout boxes the same way.
+const GEOMETRY_READ = /\bgetBoundingClientRect\(|\.boundingBox\(|\b(?:offset|client|scroll)(?:Width|Height)\b|\.(?:intersectionRect|boundingClientRect)\b/;
 // Where a pointer is aimed: the coordinates of a real press or move, and the `x`/`y` of a point (a CDP
 // event, a `position` option, a point a drag helper takes).
 const POINTER_CALL = /(?<![\w$])(?:mouse|touchscreen)\s*\.\s*(?:click|dblclick|move|tap)\s*\(/g;

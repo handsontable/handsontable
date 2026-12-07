@@ -1,11 +1,11 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { awaitBundle } from '../bundle';
+import { ComboboxPage } from './ComboboxPage';
 
 interface EditorFixture {
   isOpened(): boolean;
   state: string;
   rawChoices: unknown[];
-  htEditor: { rootElement: HTMLElement };
   TEXTAREA: HTMLTextAreaElement;
   queryChoices(query: string): void;
 }
@@ -50,10 +50,11 @@ interface PageOptions {
 /**
  * Page Object for the fixture whose `source` answers only when a spec tells it to.
  *
- * Every probe that inspects the dropdown reads it through `window.htEditorRef` rather than a CSS
- * locator. `HandsontableEditor.close()` only hides the nested grid, so the element a late response
- * re-shows is still the same one, and Playwright's own visibility rules cannot be used to tell the
- * two apart: the editor's parent is merely `opacity: 0` when closed, which counts as visible.
+ * The suggestion list is read through `list` (`ComboboxPage`) in its holder-independent form
+ * (`isDisplayed()`, `renderedOptionLabels()`): `HandsontableEditor.close()` only hides the list, so the
+ * element a late response re-shows is still the same one, and Playwright's own visibility rules cannot
+ * be used to tell the two apart: the editor's parent is merely `opacity: 0` when closed, which counts as
+ * visible. Probes of the editor itself read `window.htEditorRef`, the editor object the fixture keeps.
  */
 export class AutocompleteAsyncSourcePage {
   readonly page: Page;
@@ -64,6 +65,7 @@ export class AutocompleteAsyncSourcePage {
   readonly validator: string;
   readonly strict: boolean;
   readonly outsideInput: Locator;
+  readonly list: ComboboxPage;
 
   constructor(page: Page, theme = 'main', bundle = 'umd', options: PageOptions = {}) {
     this.page = page;
@@ -74,6 +76,7 @@ export class AutocompleteAsyncSourcePage {
     this.validator = options.validator ?? 'none';
     this.strict = options.strict ?? false;
     this.outsideInput = page.getByTestId('outside-input');
+    this.list = new ComboboxPage(page);
   }
 
   /**
@@ -153,32 +156,18 @@ export class AutocompleteAsyncSourcePage {
   }
 
   /**
-   * Reports whether the suggestion list is currently shown. `updateChoicesList()` drives this by
-   * assigning `display` on the nested grid's root element, so it is the exact thing a late response
-   * would flip back on.
+   * Reports whether the suggestion list is currently shown, also for a closed editor: a late response
+   * is what would flip it back on.
    */
   async isDropdownShown(): Promise<boolean> {
-    return this.page.evaluate(() => {
-      const editor = (window as unknown as FixtureWindow).htEditorRef;
-
-      return editor ? editor.htEditor.rootElement.style.display !== 'none' : false;
-    });
+    return this.list.isDisplayed();
   }
 
   /**
-   * Returns the choices currently rendered in the suggestion list, read from its cells.
+   * Returns the choices currently rendered in the suggestion list, also for a closed editor.
    */
   async dropdownChoices(): Promise<string[]> {
-    return this.page.evaluate(() => {
-      const editor = (window as unknown as FixtureWindow).htEditorRef;
-
-      if (!editor) {
-        return [];
-      }
-
-      return Array.from(editor.htEditor.rootElement.querySelectorAll('.ht_master td'))
-        .map(td => td.textContent ?? '');
-    });
+    return this.list.renderedOptionLabels();
   }
 
   /**

@@ -1,0 +1,52 @@
+@use "../../utils/mixins";
+
+// The field of the shared UI layer (`utils/ui/controls/field.ts`): a `label`, the control in its
+// box, and an optional hint and error message.
+
+@mixin output {
+  .handsontable {
+    .ht-field {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: var(--ht-gap-size);
+      min-inline-size: 0;
+    }
+
+    .ht-field__label {
+      color: inherit;
+      cursor: pointer;
+    }
+
+    // Hidden from the eye, kept for a screen reader. Out of flow, so the field's `gap` skips it.
+    .ht-field__label--hidden {
+      @include mixins.visually-hidden;
+    }
+
+    // The control's own box: what an icon over the control is placed against.
+    .ht-field__control {
+      position: relative;
+      display: flex;
+      align-items: center;
+      border-radius: var(--ht-input-border-radius);
+    }
+
+    .ht-field__icon {
+      position: absolute;
+      inset-inline-start: var(--ht-input-horizontal-padding);
+      color: var(--ht-input-foreground-color);
+      // The press goes to the control under the icon.
+      pointer-events: none;
+    }
+
+    .ht-field__icon--end {
+      inset-inline-start: auto;
+      inset-inline-end: calc(var(--ht-input-horizontal-padding) - var(--ht-icon-size) / 4);
+    }
+
+    .ht-field__hint,
+    .ht-field__error {
+      color: inherit;
+    }
+  }
+}

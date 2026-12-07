@@ -31,7 +31,7 @@ test.describe('autocomplete dropdown height', { tag: THEMES_TAG }, () => {
 
     // The free space below the cell INSIDE the grid is exactly one list row. The list must
     // never fall below one whole option whatever bounds it. Before the fix this measured ~0-2px.
-    expect(await grid.listHeight()).toBeGreaterThanOrEqual(listRowHeight);
+    expect(await grid.list.listHeight()).toBeGreaterThanOrEqual(listRowHeight);
   });
 
   test('flex-squeezed grid — the first option is really on screen', async () => {
@@ -44,7 +44,7 @@ test.describe('autocomplete dropdown height', { tag: THEMES_TAG }, () => {
     // tightest space that still triggers the bug, and in that space the clipping root always
     // costs the row a pixel or two (see the spec header). A collapsed list measures 0, so
     // the guard stays decisive while leaving room for per-theme drift.
-    expect(await grid.visibleHeightOfOption('Germany')).toBeGreaterThanOrEqual(listRowHeight * 0.8);
+    expect(await grid.list.optionVisibleHeight('Germany')).toBeGreaterThanOrEqual(listRowHeight * 0.8);
   });
 
   test('flex-squeezed grid — every option is rendered and the last one is reachable from the keyboard',
@@ -57,13 +57,13 @@ test.describe('autocomplete dropdown height', { tag: THEMES_TAG }, () => {
       // The list escapes the squeezed grid (#8688), so there is room for all of it: every
       // option is rendered and nothing scrolls. Arrowing past the end still lands on the
       // last option, readable in full.
-      await expect(grid.options()).toHaveCount(optionCount);
-      expect(await grid.listCanScroll()).toBe(false);
+      await expect.poll(async() => (await grid.list.optionLabels()).length).toBe(optionCount);
+      expect(await grid.list.isScrollable()).toBe(false);
 
       await grid.arrowDownThroughList(optionCount + 1);
 
-      await expect(grid.optionByText('Spain')).toBeVisible();
-      expect(await grid.visibleHeightOfOption('Spain')).toBeGreaterThanOrEqual(listRowHeight * 0.8);
+      await grid.list.expectOptionVisible('Spain');
+      expect(await grid.list.optionVisibleHeight('Spain')).toBeGreaterThanOrEqual(listRowHeight * 0.8);
     });
 
   test('normal-height grid — the untrimmed list keeps showing all options', async () => {
@@ -73,7 +73,7 @@ test.describe('autocomplete dropdown height', { tag: THEMES_TAG }, () => {
 
     // Regression guard for the non-flexbox case: there is room for the whole list,
     // so it is not trimmed at all — every option is rendered and nothing scrolls.
-    await expect(grid.options('grid-tall')).toHaveCount(optionCount);
-    expect(await grid.listCanScroll('grid-tall')).toBe(false);
+    await expect.poll(async() => (await grid.list.optionLabels()).length).toBe(optionCount);
+    expect(await grid.list.isScrollable()).toBe(false);
   });
 });

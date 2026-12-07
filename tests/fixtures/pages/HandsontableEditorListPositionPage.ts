@@ -1,5 +1,6 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { awaitBundle } from '../bundle';
+import { COMBOBOX_LIST } from './ComboboxPage';
 
 /**
  * Which box scrolls: the page (`window`, a grid with no size of its own) or the grid's own holder
@@ -21,9 +22,9 @@ export type EditorType = 'handsontable' | 'dropdown' | 'autocomplete' | 'multise
  * container that carries the `handsontableEditor` class too, so it is found by its own class.
  */
 const LIST_SELECTORS: Record<EditorType, string> = {
-  handsontable: '.handsontableEditor',
-  dropdown: '.handsontableEditor',
-  autocomplete: '.handsontableEditor',
+  handsontable: COMBOBOX_LIST,
+  dropdown: COMBOBOX_LIST,
+  autocomplete: COMBOBOX_LIST,
   multiselect: '.ht-multi-select-editor',
 };
 
@@ -436,12 +437,14 @@ export class HandsontableEditorListPositionPage {
       };
       const { hot } = window as unknown as {
         hot: { getCell(row: number, col: number): HTMLElement | null; rootElement: HTMLElement; isRtl(): boolean;
-          getActiveEditor(): { htContainer?: HTMLElement, TEXTAREA_PARENT?: HTMLElement,
+          getActiveEditor(): { TEXTAREA_PARENT?: HTMLElement,
             getEditedCellRect(): { start: number, width: number } | undefined } | undefined; };
       };
-      // The nested grid's container is read off the active editor, so a list left over from another
-      // cell can never be the one measured; the multiselect exposes no such field.
-      const list = nestedGrid ? hot.getActiveEditor()?.htContainer : document.querySelector(listSelector);
+      // The list is looked up under the active editor's holder, so a list left over from another cell can
+      // never be the one measured; the multiselect has no holder element.
+      const list = nestedGrid
+        ? hot.getActiveEditor()?.TEXTAREA_PARENT?.querySelector(listSelector)
+        : document.querySelector(listSelector);
 
       // The editor's box, as the list is anchored to it. Read from the editor's holder in the DOM, so the
       // expectation does not move with the code under test. The multiselect editor has no holder element

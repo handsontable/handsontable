@@ -758,8 +758,7 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   whole data and sees a write to a neighboring cell.
 - `ComboboxPage` also reads `matchHighlights()` (the fragments each drawn option marks as the typed phrase),
   `optionElementTags()` (the tag names of the elements drawn in each option, so an `allowHtml` option reads
-  as its markup, and a stripped one as none, where `optionLabels()` reads the same text for both),
-  `isScrollable()` (the list holds more options than it shows), `hoverOption()` (the pointer, no key) and
+  as its markup, and a stripped one as none, where `optionLabels()` reads the same text for both) and
   `hoveredOption()` (the option the pointer is over; a hover paints it and moves no highlight).
   A list with no option to show is hidden while its editor stays open, and its drawn rows are then stale:
   assert `expectClosed()` for it, never an empty `optionLabels()`. Specs of the editor's behavior (what it
@@ -790,6 +789,48 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   itself. The editor's box starts on its cell edge or 1px before it, per row and column, and every theme
   gives the same offsets. A list that has to be cut by the viewport sets the viewport from
   `measureRowHeight()` (`page.setViewportSize()`), so no theme leaves room for it.
+- `ComboboxPage` also reads what a spec needs beyond the labels. An option's label is its cells' trimmed
+  texts joined with a tab (`#readOptions()` owns the rule; every other reader of a label follows it). The
+  holder-independent readers see a list whose editor already closed or scroll-hid (its holder is marked
+  `ht_editor_hidden`, which `expectOpen()` and `expectClosed()` treat as no list), so a test of a closed
+  editor's list is never vacuous: `isDisplayed()`, `displayedListCount()` (assert `1` where one list must be
+  on screen, `0` where none may be: a closed editor that still shows its list fails there and nowhere
+  else), `renderedOptionLabels()`, `renderedHighlightedOption()`, `hasFocus()`, and `watchRedraws()` with
+  `redrawCount()` (DOM changes inside the list other than its own box's `style`, to prove a step leaves
+  the list alone, or that a step did redraw it: judge each step by whether the list's height moved, and
+  pair it with a step that does redraw the list; a list exists once its editor first opened, so watch
+  after opening every editor the steps use, and `redrawCount()` throws on a list that came later). The rest read the open list: `highlightedOption()` and
+  `highlightedOptions()` (every highlighted option, for "exactly one is current"), `markedOptions()` (each
+  option's label and the phrases marked as matching), `ariaAttributeNames()`, `exposedNonOptionCount()`
+  (nodes the accessibility tree could expose besides the options), `focusableElements()`,
+  `expectOptionVisible()`, `expectOptionHidden()`, `hoverOption()` and `tapOption()` (each throws unless
+  exactly one drawn option has the label), `optionScreenshot()` (a capture of one option, to compare how it
+  looks before and after a state change), `hoverList()`, `listBox()` (the table that holds the options,
+  which can be taller than the box that shows it), `firstOptionBox()`, `listHeight()`, `isScrollable()` and
+  `optionVisibleHeight()` (what the browser counts as on screen, through an IntersectionObserver). The page
+  object exposes no element of the list: a spec that needs a state of an option gets a reader. A computed
+  style of an option (the forced-colors outline) is read by the page object of that spec
+  (`ForcedColorsPage.highlightedOptionOutlineColor()`), not by `ComboboxPage`, because a computed style in
+  `ComboboxPage` would force `THEMES_TAG` on every spec that imports it. `readActiveEditorReferences()` (a
+  function beside the class) follows the ACTIVE editor's `aria-controls` and `aria-activedescendant`
+  through the editor's own field, so it still reads while the list is hidden, and tells whether the
+  descendant is the highlighted option itself; `references()` is scoped to a shown holder and times out
+  on a hidden list.
+  The exported `COMBOBOX_LIST`, `COMBOBOX_LIST_OPTIONS`, `COMBOBOX_LIST_SCROLLER`, `COMBOBOX_OPTION_ROWS`,
+  `COMBOBOX_OPTION_CELLS`, `COMBOBOX_MATCH_MARK` and `COMBOBOX_HIGHLIGHTED_CELL` are for a page object or a
+  harness that must read the list in the same evaluation as other grid state (the a11y harness and
+  walker, and the page objects that measure or restyle the list; `grep COMBOBOX_ tests` lists them);
+  a spec never writes them (`a11y/harness.ts` exports `EDITOR_LIST_SURFACE` for the reflow check).
+  Where the grid's own editor state matters (is the editor open, what it holds), read it through the public
+  API (`getActiveEditor().isOpened()`, `getDataAtCell()`), never through `getActiveEditor().htEditor`.
+  The nested grid is read only where it is the thing under test: `type: 'handsontable'` specs
+  (`handsontable-editor-grid-popup.spec.ts`, `EditorListA11yPage`'s handsontable-only methods), plus two
+  named exceptions that need a state no real input reaches. The `deferred active descendant` block of
+  that spec selects an undrawn row of an `autocomplete` list with the grid's own `selectCell()`, because
+  typing and the keyboard scroll to the row they highlight. The fixture
+  `demo/autocomplete-async-source.html` keeps `htArmRefocusThenClose()`, which runs the list's
+  `afterScroll` hook in one task: its three-option list cannot scroll, and no route through the DOM or
+  real input arms the refocus and closes the editor inside its 100 ms window in one task.
 - A menu root and the Filters panel are the visible container, so two grids in one scope work while only
   one menu is open. The Filters condition lists are read by their order in the scope: give each grid
   that uses Filters a scope of its own.
@@ -879,8 +920,10 @@ prove it places every popup where today's code did, in both directions.
   both edges within 1.5px is `viewport-fill`, otherwise the nearer edge within 10px names it. Every
   recorded relation clears those thresholds by 5px or more on all three themes, except where the code or
   the theme sets the distance exactly: the Filters condition list fills the cramped viewport to 1.5px, the
-  comment editor's 8px clamp sits 2px inside the 10px and leaves its bottom edge 4px from the viewport's, and on the classic theme the column menu's anchor,
-  the 12px icon in its header button, leaves its relations 3.5 to 4px from `TOUCH`. Check the margins again after a change that moves an offset.
+  comment editor's 8px clamp sits 2px inside the 10px and leaves its bottom edge 4px from the viewport's. A
+  column menu that opens above its button ends 4px above the button's top edge (`reads.trigger`), so its
+  relation to the icon it is anchored at is `above` and clears `TOUCH` by 16px or more. Check the margins
+  again after a change that moves an offset.
 - **What the fixtures do not cover:** the test browsers draw no classic scrollbars, so `innerWidth` equals
   `clientWidth` in every scenario, and the notes that set the two against each other describe the code;
   no scenario proves them.
@@ -3608,8 +3651,8 @@ screen readers (`docs/AGENTS.md` 2.20).
   scenario names its `group` (`SCENARIO_GROUPS` in `lib/screenreader-scenario.mjs`: `keyboard` for what
   a keyboard user does in the grid itself, `reading` for the reading-mode traversals, `menus` for the
   menus and the filters inside them, the comment editor, the column summary row and the links autoLink
-  draws, `editors` for the cell editors and the checkbox cell, `selection` for row selection and the
-  check all header, `structure` for nested and collapsible headers, merged cells and the freeze bars,
+  draws, `editors` for the cell editors, `selection` for row selection, the checkbox cell and the
+  check all header (the `editors` group filled the NVDA run step's 40 minutes), `structure` for nested and collapsible headers, merged cells and the freeze bars,
   `status` for the status messages and the bars around the grid: pagination, the sheets bar, a dialog, a
   notification, the loading and empty data overlays, and a value that resolves later, `formulas` for the
   formula bar, its suggestions and function help, and a cell that shows a formula's result), each group is a

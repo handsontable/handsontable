@@ -116,11 +116,15 @@ const IMPLEMENTATION: Record<PopupId, { code: string; config: PlacementConfig; n
   },
   'column-menu': {
     code: 'handsontable/src/plugins/dropdownMenu/dropdownMenu.ts with Positioner, anchored at the icon inside the header button',
-    config: { offsets: { above: 0, below: 3, left: 'anchor.width', right: 0 }, prefers: BELOW_START },
+    config: {
+      offsets: { above: 'trigger.top - 4 - anchor.bottom', below: 3, left: 'anchor.width', right: 0 },
+      prefers: BELOW_START,
+    },
     notes: [
       POSITIONER_BELOW,
       'Anchored at the button\'s `.ht-icon` (`DropdownMenu#getButtonRect`), not the button\'s box; `reads.anchor` is the icon.',
       'Offsets: `left` is the icon\'s width (16px, 12px on the classic theme), `below` is 3px.',
+      'Offset `above` lifts a flipped menu 4px clear of the button\'s top edge; `reads.trigger` is the button.',
       'The reposition callback that follows the open menu measures the button\'s box, not the icon.',
       'The fit checks ignore the `left` offset (`Cursor#fitsOnLeft`).',
     ],
