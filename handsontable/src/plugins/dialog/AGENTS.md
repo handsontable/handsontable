@@ -177,11 +177,28 @@ Pinned by `__tests__/translatedPhrases.unit.js` and `tests/e2e/dialog-translated
 `ht-dialog--show` added. The read is what commits the `display` change, so the transition runs instead of
 being skipped. Removing it is invisible in tests and breaks the animation.
 
+## A hide asks the browser whether a fade-out runs, never a transition event
+
+`hideDialog(true)` removes `ht-dialog--show` and leaves `display: block` only while the container runs a
+transition of its own (`#isTransitionRunning()`: `getAnimations().length > 0`, which flushes the pending style
+first, so the fade-out the removed class starts is in the list). The `transitionend` and `transitioncancel`
+handler (`#onTransitionFinish`) then sets `display: none` once no transition of the container runs, for events
+whose target is the container only. An engine without `getAnimations()` (jsdom) hides at once.
+
+The older code kept a flag that every `transitionstart` set, and a hide trusted it. Transition events arrive a
+frame after the style change, and they bubble from the content, so a late event from a canceled transition set
+the flag after `showDialog()` reset it. A `hide()` in that frame then waited for a `transitionend` that never
+came (`--show` went on and off between two style recalcs, so no fade started), and the box stayed
+`display: block` at opacity 0 with `isVisible()` false, taking every click (the Loading screen over two
+overlapping loads). The fade-out can also be canceled without a `transitionend` (the grid hidden mid-fade, in a
+closed tab), which is why the cancel event is handled too. Do not go back to tracking the transition with
+events. Pinned by `__tests__/ui.unit.js` and `tests/e2e/dialog-hide-transition.spec.ts`.
+
 ## Transition listeners outlive `destroyDialog()`
 
-`install()` binds `transitionstart`/`transitionend` on the container, and `destroyDialog()` removes the
+`install()` binds `transitionend`/`transitioncancel` on the container, and `destroyDialog()` removes the
 element and clears `#refs` without unbinding them. A transition still running at that moment can deliver
-`transitionend` afterwards — Chrome 154 does, Chrome 152 did not — so `#onTransitionEnd` returns early when
+`transitionend` afterwards — Chrome 154 does, Chrome 152 did not — so `#onTransitionFinish` returns early when
 `#refs` is gone. Without the guard the listener throws an uncaught `TypeError`, and in the legacy Puppeteer
 suite one uncaught page error aborts the whole run. Any new listener on the container needs the same guard.
 Pinned by `__tests__/ui.unit.js`.

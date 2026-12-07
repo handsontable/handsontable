@@ -125,12 +125,6 @@ export class DialogUI {
    */
   #isRtl = false;
   /**
-   * Indicates if the animation has started.
-   *
-   * @type {boolean}
-   */
-  #animationStarted = false;
-  /**
    * The template to use for the dialog.
    *
    * @type {function(): string}
@@ -244,8 +238,8 @@ export class DialogUI {
       ['dir', this.#isRtl ? 'rtl' : 'ltr'],
     ]);
 
-    dialogElement.addEventListener('transitionstart', () => this.#onTransitionStart());
-    dialogElement.addEventListener('transitionend', () => this.#onTransitionEnd());
+    dialogElement.addEventListener('transitionend', event => this.#onTransitionFinish(event));
+    dialogElement.addEventListener('transitioncancel', event => this.#onTransitionFinish(event));
 
     if (this.#overlayContainer) {
       this.#overlayContainer.appendChild(elements.fragment);
@@ -431,7 +425,6 @@ export class DialogUI {
     }
 
     addClass(dialogElement, `${DIALOG_CLASS_NAME}--show`);
-    this.#animationStarted = false;
 
     return this;
   }
@@ -447,11 +440,9 @@ export class DialogUI {
 
     removeClass(dialogElement, `${DIALOG_CLASS_NAME}--show`);
 
-    if ((animation && !this.#animationStarted) || !animation) {
+    if (!animation || !this.#isTransitionRunning()) {
       dialogElement.style.display = 'none';
     }
-
-    this.#animationStarted = false;
 
     return this;
   }
@@ -522,25 +513,47 @@ export class DialogUI {
   }
 
   /**
-   * Handles the transition end event.
+   * Tells whether the dialog element runs a CSS transition of its own now. `getAnimations()` flushes the
+   * pending style change first, so a fade-out that the removed `--show` class starts is already in the list.
+   * A transition event cannot answer this: events arrive a frame after the style change, so one from a
+   * transition that was canceled meanwhile reads as a fade-out that never runs, and nothing then hides the
+   * dialog. An engine without `getAnimations()` reports no transition, so the dialog hides at once.
+   *
+   * @returns {boolean}
    */
-  #onTransitionEnd() {
+  #isTransitionRunning(): boolean {
+    const { dialogElement } = this.#refs!;
+
+    if (typeof dialogElement.getAnimations !== 'function') {
+      return false;
+    }
+
+    return dialogElement.getAnimations().length > 0;
+  }
+
+  /**
+   * Handles the end or the cancel of a transition of the dialog element. A hidden dialog takes
+   * `display: none` once no transition of its own runs anymore. Events that bubble up from the content are
+   * ignored, and so is a canceled fade-out that a new transition replaced.
+   *
+   * @param {Event} event The `transitionend` or `transitioncancel` event.
+   */
+  #onTransitionFinish(event: Event) {
     if (!this.#refs) {
       return;
     }
 
     const { dialogElement } = this.#refs;
 
-    if (!hasClass(dialogElement, `${DIALOG_CLASS_NAME}--show`)) {
-      dialogElement.style.display = 'none';
+    if (
+      event.target !== dialogElement ||
+      hasClass(dialogElement, `${DIALOG_CLASS_NAME}--show`) ||
+      this.#isTransitionRunning()
+    ) {
+      return;
     }
-  }
 
-  /**
-   * Handles the transition start event. This is used to track if the animation has started.
-   */
-  #onTransitionStart() {
-    this.#animationStarted = true;
+    dialogElement.style.display = 'none';
   }
 }
 
