@@ -1,6 +1,7 @@
 import { createFocusScopeManager, refreshFocusCatchers } from '../scopeManager';
 import type { FocusScopeManager } from '../scopeManager';
 import type { HotInstance } from '../../core/types';
+import { FOCUS_LAYER_ATTRIBUTE } from '../../utils/ui/popup/marker';
 
 /**
  * Builds the smallest instance the scope manager reads: a shortcut manager that remembers the active
@@ -214,6 +215,27 @@ describe('FocusScopeManager focus catchers', () => {
     manager.deactivateScope('grid');
 
     expect(catchers().map(catcher => catcher.tabIndex)).toEqual([-1, -1]);
+  });
+
+  it('should keep the catchers out of the Tab order while a popup with a focus layer holds the focus', () => {
+    const popup = document.createElement('div');
+
+    // The marker of the shared UI layer's popup (`utils/ui/popup/marker.ts`), with no `htMenu` class.
+    popup.setAttribute(FOCUS_LAYER_ATTRIBUTE, '');
+    focusIn(popup, portal);
+    manager.deactivateScope('grid');
+
+    expect(catchers().map(catcher => catcher.tabIndex)).toEqual([-1, -1]);
+  });
+
+  it('should keep them armed while a popup without a focus layer holds an element with the focus', () => {
+    const popup = document.createElement('div');
+
+    popup.className = 'ht-popup';
+    focusIn(popup, portal);
+    manager.deactivateScope('grid');
+
+    expect(catchers().map(catcher => catcher.tabIndex)).toEqual([0, 0]);
   });
 
   it('should keep them armed while a menu of another instance holds the focus', () => {

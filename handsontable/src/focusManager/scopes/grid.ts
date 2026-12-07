@@ -7,6 +7,7 @@ import {
 import { GRID_SCOPE, GRID_GROUP, GRID_TAB_NAVIGATION_GROUP } from '../../shortcuts/contexts';
 import { hasRenderedCells } from '../../shortcuts/guards';
 import { getTabReentryCoords, setTabReentryCoords, setLeftByTab } from '../tabReentry';
+import { FOCUS_OWNER_SELECTOR, isInsideFocusOwnerOf } from '../../utils/ui/popup/marker';
 import { createTabWrapState } from '../../shortcuts/contexts/commands/tabWrapState';
 
 /**
@@ -99,14 +100,19 @@ export function focusGridScope(hot: HotInstance) {
 
   hot.getFocusScopeManager().registerScope('grid', container, {
     contains: (target: HTMLElement) => {
+      // First: a popup with its own focus scope may render inside the grid's element.
+      if (isInsideFocusOwnerOf(container, target)) {
+        return false;
+      }
+
       if (container === target || container.contains(target)) {
         return true;
       }
 
-      if (target.closest('.htMenu') !== null) {
-        // TODO: Skip switching focus scope to 'grid' for context and dropdown menus since
-        // focus management is not implemented for them. Their focus management
-        // is handled manually.
+      if (target.closest(FOCUS_OWNER_SELECTOR) !== null) {
+        // A menu of the menu library manages its focus by hand, and a popup with a focus layer has a
+        // focus scope of its own: neither is part of the grid's scope, though both render into the
+        // portal.
         return false;
       }
 

@@ -1,0 +1,312 @@
+import type { HotInstance } from '../../../core/types';
+import type EventManager from '../../../eventManager';
+import {
+  getComposedEventTargetEl,
+  getDeepActiveElement,
+  getParentWindow,
+  isHTMLElement,
+} from '../../../helpers/dom/element';
+import { FOCUS_LAYER_ATTRIBUTE } from './marker';
+import type { PopupCloseReason, PopupFocusOptions } from './types';
+
+/**
+ * What a focus layer is built from.
+ */
+export interface FocusLayerOptions {
+  /**
+   * The grid whose focus scope manager and shortcut manager run the layer.
+   */
+  hot: HotInstance;
+  /**
+   * The owner's event manager.
+   */
+  eventManager: EventManager;
+  /**
+   * The id of the popup. It is the id of the focus scope.
+   */
+  id: string;
+  /**
+   * The popup element.
+   */
+  element: HTMLElement;
+  /**
+   * The focus options of the popup.
+   */
+  focus: PopupFocusOptions;
+  /**
+   * Tells whether the popup is open.
+   */
+  isOpened(): boolean;
+  /**
+   * Tells whether a pressed element belongs to the popup: the popup itself, a popup opened from
+   * inside it, or the element that opens it, whose own handler answers the press.
+   */
+  ownsElement(element: HTMLElement): boolean;
+  /**
+   * Tells whether an element is inside the popup or inside a popup opened from it.
+   */
+  containsElement(element: HTMLElement): boolean;
+  /**
+   * Returns the element or the rectangle the popup is placed against.
+   */
+  getAnchor(): HTMLElement | DOMRect;
+  /**
+   * Closes the popup.
+   */
+  close(reason: PopupCloseReason): void;
+}
+
+/**
+ * The focus layer of one popup.
+ */
+export interface FocusLayer {
+  /**
+   * Takes the keyboard: remembers the element that has the focus, moves the focus into the popup,
+   * activates the popup's focus scope, and starts to listen for a press outside.
+   */
+  activate(): void;
+  /**
+   * Gives the keyboard back: stops listening, deactivates the scope, and returns the focus where
+   * the popup's options say, when nothing else took it.
+   */
+  deactivate(reason: PopupCloseReason): void;
+  /**
+   * Removes the focus scope and the layer's shortcut.
+   */
+  destroy(): void;
+}
+
+/**
+ * Creates the focus layer of a popup: a thin adapter over the grid's focus scope manager and
+ * shortcut manager. It adds no focus system and no shortcut system of its own.
+ *
+ * It registers one focus scope under the popup's id, enabled while the popup is open, and two
+ * shortcuts in the popup's context: Escape closes the popup that holds the keyboard, and Tab keeps
+ * its native move between the popup's controls. Every other key of the popup is the owner's,
+ * registered in the same context. While the popup is open, a press outside it closes it.
+ *
+ * @param {FocusLayerOptions} options The options.
+ * @returns {FocusLayer}
+ */
+export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
+  const {
+    hot, eventManager, id, element, focus, isOpened, ownsElement, containsElement, getAnchor, close,
+  } = options;
+  const { shortcutsContextName, fallbackShortcutsContextName, returnFocus = 'opener', modal = false } = focus;
+  const scopeManager = hot.getFocusScopeManager();
+  const shortcutsContext = hot.getShortcutManager().getOrCreateContext(shortcutsContextName);
+  const shortcutsGroup = `popup:${id}`;
+  const removeListeners: (() => void)[] = [];
+  let opener: Element | null = null;
+
+  /**
+   * Tells whether the focus is inside the popup, or inside a popup opened from it.
+   *
+   * @returns {boolean}
+   */
+  const holdsFocus = () => {
+    const focused = getDeepActiveElement(element.ownerDocument);
+
+    return isHTMLElement(focused) && containsElement(focused);
+  };
+
+  /**
+   * Closes the popup on a press outside it. The target is read through the composed path, because a
+   * press inside a shadow root is retargeted to the host for a listener on the document.
+   *
+   * @param {Event} event The press.
+   */
+  const onPress = (event: Event) => {
+    const target = getComposedEventTargetEl(event);
+
+    if (isOpened() && target && !ownsElement(target)) {
+      close('outside');
+    }
+  };
+
+  /**
+   * Takes the scope back after a click. The scope manager judges a click by its target, on the
+   * document element, after the clicked element's own handler: a button in the grid that opened
+   * the popup in its `click` handler is inside the grid's scope, so the manager activates that
+   * scope and deactivates the popup's, with the focus already inside the popup. This listener sits
+   * on the document, so it runs after the manager's: while the focus is in the popup, the popup's
+   * scope is the active one.
+   */
+  const onClick = () => {
+    const focused = getDeepActiveElement(element.ownerDocument);
+
+    if (isOpened() && focused !== null && element.contains(focused) && scopeManager.getActiveScopeId() !== id) {
+      scopeManager.activateScope(id);
+    }
+  };
+
+  /**
+   * Gives the focus to an element, and tells whether the element took it. The document body takes
+   * none: a focus there is a focus nowhere.
+   *
+   * @param {Element|DOMRect|null} candidate The element.
+   * @returns {boolean}
+   */
+  const takesFocus = (candidate: Element | DOMRect | null) => {
+    if (!isHTMLElement(candidate) || !candidate.isConnected || candidate === candidate.ownerDocument.body) {
+      return false;
+    }
+
+    candidate.focus();
+
+    return getDeepActiveElement(candidate.ownerDocument) === candidate;
+  };
+
+  /**
+   * Gives the focus to the grid's highlighted cell, when that cell is rendered. A cell that is not
+   * rendered would make the focus manager wait for the next scroll and then take the focus, also
+   * from a field the user moved to in the meantime; the focus then stays where it is.
+   *
+   * @returns {boolean} `true` when a rendered cell was asked to take the focus.
+   */
+  const focusHighlightedCell = () => {
+    const highlight = hot.getSelectedRangeActive()?.highlight;
+    const cell = highlight && highlight.row !== null && highlight.col !== null ?
+      hot.getCell(highlight.row, highlight.col, true) : null;
+
+    if (cell) {
+      hot.getFocusManager().focusOnHighlightedCell(cell);
+    }
+
+    return !!cell;
+  };
+
+  /**
+   * Returns the focus after the popup closed, when it is still inside the popup or fell to the
+   * document. An element that took the focus in the meantime keeps it, and so does another
+   * document: a frame's active element stays on the popup after the real focus moved to the parent
+   * page. A press outside decides where the focus goes by itself, so nothing is returned then.
+   *
+   * @param {PopupCloseReason} reason Why the popup closed.
+   */
+  const giveFocusBack = (reason: PopupCloseReason) => {
+    const { ownerDocument } = element;
+    const focused = getDeepActiveElement(ownerDocument);
+    const isLeftBehind = !focused || focused === ownerDocument.body || element.contains(focused);
+
+    if (reason === 'outside' || !isLeftBehind || !ownerDocument.hasFocus() || hot.isDestroyed) {
+      return;
+    }
+
+    if (typeof returnFocus === 'function') {
+      returnFocus(reason);
+
+      return;
+    }
+
+    // The opener, then the anchor: a press on a button does not focus it in every browser (Safari),
+    // and not inside the grid, which keeps the focus where it is on a press. The opener is then
+    // the document body, or whatever had the focus before, and the anchor is the control the user
+    // opened the popup from.
+    if (returnFocus === 'opener' && [opener, getAnchor()].some(takesFocus)) {
+      return;
+    }
+
+    // The highlighted cell, also when neither can take the focus (gone, hidden, disabled). A popup
+    // that returns to the cell and finds none rendered (no selection, or the cell scrolled away)
+    // tries the opener and the anchor then: the focus must not stay in a hidden popup.
+    if (!focusHighlightedCell() && returnFocus !== 'opener') {
+      [opener, getAnchor()].some(takesFocus);
+    }
+  };
+
+  element.setAttribute(FOCUS_LAYER_ATTRIBUTE, '');
+
+  scopeManager.registerScope(id, element, {
+    shortcutsContextName,
+    fallbackShortcutsContextName,
+    type: modal ? 'modal' : 'inline',
+    // A popup is entered through its opener, never by a Tab from the page, and catchers would be
+    // two extra children of the popup element.
+    enableFocusCatchers: false,
+    // While the popup holds the keyboard, the cells are out of the keyboard's reach, as they are
+    // under the grid's own overlays. The grid opens a cell editor on any typed key while it
+    // listens and a cell is selected, whatever shortcuts context is active: without this, a letter
+    // typed on a button of the popup started an edit of the selected cell and closed the popup.
+    // It also keeps the content shortcuts of a `grid` fallback context (Delete, Enter) off the
+    // cells.
+    coversGridBody: true,
+    runOnlyIf: () => isOpened(),
+    // The scope went to another one while the popup is open. With the focus still in the popup
+    // that is the manager judging a click by its target, and `onClick` takes the scope back. With
+    // the focus elsewhere, something moved it out (a grid shortcut that ran through the fallback
+    // context and focused a cell): the popup can no longer be closed from the keyboard, so it
+    // closes now. The focus is where it went, so nothing is returned.
+    onDeactivate: () => {
+      if (isOpened() && !holdsFocus()) {
+        close('outside');
+      }
+    },
+  });
+
+  shortcutsContext.addShortcut({
+    keys: [['Escape']],
+    group: shortcutsGroup,
+    // Popups may share a context (a menu and its submenu): one Escape closes one popup, the one
+    // whose scope is active.
+    runOnlyIf: () => isOpened() && scopeManager.getActiveScopeId() === id,
+    callback: () => close('escape'),
+  });
+
+  // Tab and Shift+Tab move the focus between the popup's controls, as the browser does. They are
+  // claimed here, with the default left alone, because a key no shortcut of the popup's context
+  // answers goes on to the fallback context: with `grid` there, Tab moved the grid's selection,
+  // focused a cell, and so closed the popup. An owner that wants another Tab (a menu closes on it)
+  // registers its own in the same context and returns `false` from it.
+  shortcutsContext.addShortcut({
+    keys: [['Tab'], ['Shift', 'Tab']],
+    group: shortcutsGroup,
+    preventDefault: false,
+    runOnlyIf: () => isOpened() && scopeManager.getActiveScopeId() === id,
+    callback: () => {},
+  });
+
+  return {
+    activate: () => {
+      let frame: Window | null = hot.rootWindow;
+
+      opener = getDeepActiveElement(hot.rootDocument);
+
+      // Every document up the frame chain: a press in the parent page of an iframe is outside too.
+      while (frame) {
+        removeListeners.push(
+          eventManager.addEventListener(frame.document, 'mousedown', onPress),
+          eventManager.addEventListener(frame.document, 'touchstart', onPress)
+        );
+        frame = getParentWindow(frame);
+      }
+
+      removeListeners.push(eventManager.addEventListener(element.ownerDocument, 'click', onClick));
+
+      focus.focusOnOpen();
+      scopeManager.activateScope(id);
+      // The shortcut manager runs a context only while the grid listens, and a popup can open while
+      // it does not (a page button that calls an API).
+      hot.listen();
+    },
+    deactivate: (reason) => {
+      removeListeners.splice(0).forEach(remove => remove());
+      scopeManager.deactivateScope(id);
+      giveFocusBack(reason);
+      opener = null;
+
+      const focused = getDeepActiveElement(hot.rootDocument);
+
+      // Back in the grid: its keys must work without a click first.
+      if (!hot.isDestroyed && focused && hot.rootWrapperElement.contains(focused)) {
+        hot.listen();
+      }
+    },
+    destroy: () => {
+      removeListeners.splice(0).forEach(remove => remove());
+      scopeManager.unregisterScope(id);
+      shortcutsContext.removeShortcutsByGroup(shortcutsGroup);
+      element.removeAttribute(FOCUS_LAYER_ATTRIBUTE);
+    },
+  };
+}

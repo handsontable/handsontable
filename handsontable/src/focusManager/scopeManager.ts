@@ -4,6 +4,7 @@ import { throwWithCause } from '../helpers/errors';
 import { createFocusScope } from './scope';
 import { useEventListener } from './eventListener';
 import { FOCUS_SOURCES, DEFAULT_SHORTCUTS_CONTEXT } from './constants';
+import { FOCUS_OWNER_SELECTOR } from '../utils/ui/popup/marker';
 import {
   getComposedEventTargetEl,
   getDeepActiveElement,
@@ -448,7 +449,7 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
     // A closed menu hides its container and keeps it in the document, and the browser takes the focus off a
     // hidden element only at the next rendering update, so a hidden menu does not hold the focus.
     const focusedMenu = isHTMLElement(focusedElement) && hotInstance.rootPortalElement?.contains(focusedElement) ?
-      focusedElement.closest<HTMLElement>('.htMenu') : null;
+      focusedElement.closest<HTMLElement>(FOCUS_OWNER_SELECTOR) : null;
     const isFocusInMenu = focusedMenu !== null && isVisible(focusedMenu);
     const modalScopes = scopes.filter(
       (scope: ReturnType<typeof createFocusScope>) => scope.runOnlyIf() && scope.getType() === 'modal');
