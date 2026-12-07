@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T08:36:33.435Z",
+  "generatedAt": "2026-12-07T08:37:39.777Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 495,
     "needsTicket": 5,
     "quarantined": 1,
-    "entries": 2445
+    "entries": 2446
   },
   "rows": [
     {
@@ -187,14 +187,14 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 18,
-      "count30": 43,
-      "countAll": 43,
-      "runs30": 35,
-      "flakyRuns30": 35,
-      "branches30": 26,
+      "count7": 19,
+      "count30": 44,
+      "countAll": 44,
+      "runs30": 36,
+      "flakyRuns30": 36,
+      "branches30": 27,
       "nightlyRuns30": 0,
-      "openBranches30": 26,
+      "openBranches30": 27,
       "legs": [
         "e2e-webkit"
       ],
@@ -204,9 +204,9 @@
       "isolation": [],
       "quarantine": "DEV-4110 until 2026-12-18 — read before the scroll settles",
       "lastSeen": {
-        "seenAt": "2026-12-07T08:35:31Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47773931739",
-        "branch": "feature/DEV-4263_SD-A11-Popup-container-and-focus-layer",
+        "seenAt": "2026-12-07T08:36:30Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47774569342",
+        "branch": "feature/DEV-4283_SD-C13-Migrate-dropdown-specs",
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
