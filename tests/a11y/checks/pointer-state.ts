@@ -65,7 +65,7 @@ export async function markTargets(page: Page, root: string): Promise<PointerTarg
       ...open('.htContextMenu, .htDropdownMenu, .htFiltersConditionsMenu, .htComments, .ht-dialog, .hfe-suggestions, .hfe-fn-help'),
       // `container` is the element an editor built by the editor factory draws in (the formula editor).
       ...(editor?.isOpened?.()
-        ? [editor.TEXTAREA_PARENT, editor.htContainer, editor.selectWrapper, editor.dropdownContainerElement, editor.container].filter(Boolean)
+        ? [editor.TEXTAREA_PARENT, editor.selectWrapper, editor.dropdownContainerElement, editor.container].filter(Boolean)
         : []),
     ] as Element[];
     // An open editor whose elements are none of those still makes a press elsewhere commit it.

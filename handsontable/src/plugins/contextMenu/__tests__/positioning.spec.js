@@ -115,8 +115,9 @@ describe('ContextMenu', () => {
         const contextMenuOffset = contextMenuElem.offset();
         const { top: cellTop, left: cellLeft } = cell.getBoundingClientRect();
         const { top: iframeTop, left: iframeLeft } = iframeInside.offset();
-        const cellOffsetTop = cellTop + iframeTop;
-        const cellOffsetLeft = cellLeft + iframeLeft;
+        const { clientTop: iframeBorderTop, clientLeft: iframeBorderLeft } = iframeInside[0];
+        const cellOffsetTop = cellTop + iframeTop + iframeBorderTop;
+        const cellOffsetLeft = cellLeft + iframeLeft + iframeBorderLeft;
 
         expect(contextMenuOffset.top).toBeAroundValue(cellOffsetTop);
         expect(contextMenuOffset.left).toBeAroundValue(cellOffsetLeft);

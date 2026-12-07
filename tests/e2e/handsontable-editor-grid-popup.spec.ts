@@ -403,7 +403,7 @@ for (const cellType of LISTBOX_CELL_TYPES) {
       await grid.openEditorAt(0, 0);
       await expect(grid.listbox('A, row 1').getByRole('option')).toHaveCount(3);
       await page.keyboard.press('ArrowDown');
-      await expect.poll(() => grid.listSelection()).toEqual([0, 0]);
+      await expect.poll(() => grid.list.highlightedOption()).toBe('Alpha');
       await page.keyboard.press('End');
       await expect.poll(() => grid.caret()).toEqual({ start: 2, end: 2 });
 
@@ -412,7 +412,7 @@ for (const cellType of LISTBOX_CELL_TYPES) {
 
       await page.keyboard.press('ArrowRight');
       await expect.poll(() => grid.caret()).toEqual({ start: 2, end: 2 });
-      expect(await grid.listSelection()).toEqual([0, 0]);
+      expect(await grid.list.highlightedOption()).toBe('Alpha');
       expect(await grid.isEditorOpened()).toBe(true);
     });
   });
@@ -423,6 +423,13 @@ for (const cellType of LISTBOX_CELL_TYPES) {
  * highlights the choice the typed text completes to without scrolling the list, so that wait can
  * outlive the highlight: a later scroll must not point the field back at an option the list no longer
  * highlights.
+ *
+ * Named exception to reading the list through `ComboboxPage` and real input: the state under test is a
+ * highlight on an option the list has not drawn, with no scroll to it. Typing cannot make it. A strict
+ * `autocomplete` scrolls to the choice the typed text completes to (measured: after typing `Al 151` the
+ * list has drawn `Al 141` to `Al 153`), a keyboard move scrolls too, and a wheel turn changes the drawn
+ * rows without moving the highlight. Only the nested grid's own `selectCell(row, 0, ..., false)` selects
+ * an undrawn row, so this block drives and reads that grid through `EditorListA11yPage`.
  */
 test.describe('deferred active descendant', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
   test('keeps the field on the current highlight when the list scrolls to an option highlighted earlier', async({

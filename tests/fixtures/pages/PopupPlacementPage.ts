@@ -1,6 +1,7 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { awaitBundle, type Bundle } from '../bundle';
 import { MENU_SELECTOR } from './MenuViewportClampPage';
+import { COMBOBOX_LIST } from './ComboboxPage';
 
 /**
  * The popups whose placement is recorded, one per placement path of today's code.
@@ -173,10 +174,10 @@ type AnchorRef = { cell: [number, number]; point?: boolean } | { selector: strin
 
 /**
  * How a spec finds the popup's own element: a selector (the first visible match), or the active
- * editor's list container. `writtenOn: 'parent'` names a popup whose placement writes on its parent
+ * editor's list (`COMBOBOX_LIST` under its holder). `writtenOn: 'parent'` names a popup whose placement writes on its parent
  * element (the multi-select list's wrapper) rather than on the popup.
  */
-type PopupRef = { selector: string; writtenOn?: 'parent' } | { activeEditorList: true };
+type PopupRef = { selector: string; writtenOn?: 'parent' } | { activeEditorList: string };
 
 /**
  * The grid a popup needs: `cells` for the menus, the lists and the comment editor, `sheets` for the sheets
@@ -253,13 +254,13 @@ export const POPUP_SETUP: Record<PopupId, PopupSetup> = {
     surface: 'cells',
     placeAnchor: { cell: [ANCHOR_ROW, 2] },
     measureAnchor: { cell: [ANCHOR_ROW, 2] },
-    popup: { activeEditorList: true },
+    popup: { activeEditorList: COMBOBOX_LIST },
   },
   'dropdown-list': {
     surface: 'cells',
     placeAnchor: { cell: [ANCHOR_ROW, 3] },
     measureAnchor: { cell: [ANCHOR_ROW, 3] },
-    popup: { activeEditorList: true },
+    popup: { activeEditorList: COMBOBOX_LIST },
   },
   'multiselect-list': {
     surface: 'cells',
@@ -271,13 +272,13 @@ export const POPUP_SETUP: Record<PopupId, PopupSetup> = {
     surface: 'autocomplete-end',
     placeAnchor: { cell: [ANCHOR_ROW, LAST_COLUMN] },
     measureAnchor: { cell: [ANCHOR_ROW, LAST_COLUMN] },
-    popup: { activeEditorList: true },
+    popup: { activeEditorList: COMBOBOX_LIST },
   },
   'dropdown-list-last-column': {
     surface: 'dropdown-end',
     placeAnchor: { cell: [ANCHOR_ROW, LAST_COLUMN] },
     measureAnchor: { cell: [ANCHOR_ROW, LAST_COLUMN] },
-    popup: { activeEditorList: true },
+    popup: { activeEditorList: COMBOBOX_LIST },
   },
   'multiselect-list-last-column': {
     surface: 'multiselect-end',
@@ -289,13 +290,13 @@ export const POPUP_SETUP: Record<PopupId, PopupSetup> = {
     surface: 'autocomplete-holder',
     placeAnchor: { cell: HOLDER_LAST_CELL },
     measureAnchor: { cell: HOLDER_LAST_CELL },
-    popup: { activeEditorList: true },
+    popup: { activeEditorList: COMBOBOX_LIST },
   },
   'dropdown-list-holder-end': {
     surface: 'dropdown-holder',
     placeAnchor: { cell: HOLDER_LAST_CELL },
     measureAnchor: { cell: HOLDER_LAST_CELL },
-    popup: { activeEditorList: true },
+    popup: { activeEditorList: COMBOBOX_LIST },
   },
   'multiselect-list-holder-end': {
     surface: 'multiselect-holder',
@@ -770,7 +771,9 @@ export class PopupPlacementPage {
       })();
       const element = (() => {
         if ('activeEditorList' in popupRef) {
-          return (window.hot.getActiveEditor() as unknown as { htContainer: HTMLElement }).htContainer;
+          // Read off the active editor's holder, so a list left over from another cell is never the one measured.
+          return (window.hot.getActiveEditor() as unknown as { TEXTAREA_PARENT: HTMLElement })
+            .TEXTAREA_PARENT.querySelector<HTMLElement>(popupRef.activeEditorList);
         }
 
         return [...document.querySelectorAll<HTMLElement>(popupRef.selector)]
