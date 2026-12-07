@@ -461,7 +461,7 @@ export class MultipleSelectUI extends BaseUI {
     const trimmed = eventTargetEl<HTMLInputElement>(event)!.value.trim();
     const value = localeLowerCase(trimmed, this.getLocale());
     const lowerCaseValues = this.#getLowerCaseItemValues();
-    const matches = (item: SelectItem, index: number) => lowerCaseValues[index].indexOf(value) >= 0;
+    const matches = (item: SelectItem, index: number) => lowerCaseValues[index].includes(value);
 
     if ((this.options as Record<string, unknown>).searchMode === 'apply') {
       // The search term now owns the selection outright, so the values the list cannot show are no
@@ -476,7 +476,7 @@ export class MultipleSelectUI extends BaseUI {
       this.#showItems(this.#items.filter(item => item.checked));
 
     } else {
-      this.#showItems(value === '' ? this.#items : this.#items.filter(matches));
+      this.#showItems(value === '' ? this.#items : this.#items.filter((item, index) => matches(item, index)));
     }
 
     // The list changes without a focus move, so say how many values the search left.
