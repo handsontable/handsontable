@@ -199,6 +199,8 @@ Handsontable separates rendering (displaying cell values) from editing (changing
 
 **Overriding keyboard behavior:** Register a [`beforeKeyDown`](@/api/hooks.md#beforekeydown) hook listener and return `false` to prevent `EditorManager` from processing a specific key. The native `event.stopImmediatePropagation()` does not stop Handsontable's internal key pipeline - you must [block the keyboard shortcut's actions](@/guides/navigation/custom-shortcuts/custom-shortcuts.md#block-a-keyboard-shortcuts-actions) by returning `false` from the hook's callback. Register the listener in `open()` and remove it in `close()` so it only intercepts events while your editor is active.
 
+While an editor built on `BaseEditor` is open, the `editor` [shortcut context](@/guides/navigation/custom-shortcuts/custom-shortcuts.md) is active. It saves on <kbd>**Enter**</kbd>, <kbd>**Shift**</kbd>+<kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, <kbd>**Page Up**</kbd>, and <kbd>**Page Down**</kbd>, saves in every selected cell on <kbd>**Ctrl**</kbd>/<kbd>⌘</kbd>+<kbd>**Enter**</kbd>, and cancels on <kbd>**Escape**</kbd>. The arrow keys stay in your editor when it was opened with <kbd>**Enter**</kbd>, <kbd>**F2**</kbd>, or a double-click, and save and move the selection when it was opened by typing. Every other key reaches your editor's element. The line breaks in the table above come from the built-in text editor. The `grid` context comes back when editing finishes. To keep the grid's shortcuts while your editor is open, call `this.hot.getShortcutManager().setActiveContextName('grid')` at the end of `open()`.
+
 **Editor singleton:** Each editor class has exactly one instance per table. The constructor and `init()` run once per table; `prepare()` runs every time you select a cell that uses that editor.
 
 ## BaseEditor API
@@ -212,7 +214,7 @@ These methods are already implemented in `BaseEditor`. Override them only when n
 | Method | Description |
 | --- | --- |
 | `prepare()` | Configures the editor for the selected cell. Sets `this.row`, `this.col`, `this.prop`, `this.TD`, and `this.cellProperties`. Parameters: `(row, col, prop, td, originalValue, cellProperties)`. |
-| `beginEditing()` | Sets the initial editor value and calls `open()`. Passes `newInitialValue` to `setValue()` when it is a string. Otherwise passes the cell value after the value getter. Parameters: `(newInitialValue, event)`. |
+| `beginEditing()` | Sets the initial editor value, activates the `editor` [shortcut context](@/guides/navigation/custom-shortcuts/custom-shortcuts.md), and calls `open()`. Passes `newInitialValue` to `setValue()` when it is a string. Otherwise passes the cell value after the value getter. Parameters: `(newInitialValue, event)`. |
 | `finishEditing()` | Validates and saves the value, or restores the original when `restoreOriginalValue` is `true`. When `ctrlDown` is `true`, applies the value to all selected cells. Calls `close()` on success or `focus()` when validation fails. Parameters: `(restoreOriginalValue?, ctrlDown?, callback?)`. |
 | `discardEditor()` | Called after validation. If valid, calls `close()`; if invalid, calls `focus()` to keep the editor open. A value rejected under `allowInvalid: false` is also announced to screen readers, and the element `getInvalidStateElement()` returns gets `aria-invalid="true"` until the user enters a value the validator accepts, presses <kbd>**Escape**</kbd>, or scrolls the cell out of view. Parameter: `(result)`. |
 | `saveValue()` | Validates and saves `value`. Applies to all selected cells when `ctrlDown` is `true`. Parameters: `(value, ctrlDown)`. |
@@ -229,7 +231,7 @@ You must implement all of these in your custom editor class.
 | `init()` | Called once when the editor object is created. Build the editor's DOM here. |
 | `getValue()` | Returns the current editor value to be saved as the new cell value. |
 | `setValue()` | Updates the editor to display the new value. `beginEditing()` passes the cell value after the value getter, or the string you passed to `beginEditing()`. When the editor needs a string, use `value == null ? '' : String(value)`. Parameter: `(value)`. |
-| `open()` | Shows the editor. |
+| `open()` | Shows the editor. Runs with the `editor` shortcut context active, so <kbd>**Enter**</kbd> saves and <kbd>**Escape**</kbd> cancels without code of your own. |
 | `close()` | Hides the editor after editing ends. |
 | `focus()` | Focuses the editor input. Called when validation fails and the editor must stay open, after the rejection is announced and the field is marked invalid. |
 

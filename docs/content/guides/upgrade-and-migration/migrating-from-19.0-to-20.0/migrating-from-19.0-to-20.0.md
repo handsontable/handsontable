@@ -35,6 +35,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The column menu opens clear of its button](#the-column-menu-opens-clear-of-its-button-when-it-opens-above-it) | Visual tests, or code that reads the column menu's position, when the menu opens above its header button | Update the baseline screenshots |
 | [A grid in an iframe listens to the parent page again](#a-grid-loaded-inside-an-iframe-listens-to-its-parent-page-again) | Pages that load Handsontable inside an iframe | Nothing, unless your code expects the grid to keep the keyboard after a press outside the iframe |
 | [Menus in a `uiContainer` open at their anchor](#menus-in-a-uicontainer-open-at-their-anchor) | Grids in an iframe whose menus render in another document, `uiContainer` elements inside a positioned or transformed element, and pages whose `<body>` or `<html>` is positioned or transformed | Remove any offset your code or CSS adds to move the menus back to their anchor |
+| [A custom editor gets the editor's keyboard shortcuts](#a-custom-editor-built-on-baseeditor-gets-the-editors-keyboard-shortcuts) | Custom editors that extend `BaseEditor` and don't activate a shortcut context in `open()` | Remove your own <kbd>**Enter**</kbd> and <kbd>**Escape**</kbd> handling, or activate the `grid` context in `open()` |
 
 ### 1. The list editors edit in a single-line input
 
@@ -224,6 +225,44 @@ For example, with `body { position: relative }` and the default 8px body margin,
 `<html>` is positioned or transformed, and tests that assert the old position.
 
 **Do:** Remove the offset your code or CSS adds.
+
+### 7. A custom editor built on `BaseEditor` gets the editor's keyboard shortcuts
+
+A custom editor that extends [`BaseEditor`](@/api/baseEditor.md) used to keep the grid's keyboard shortcuts
+while it was open, unless its `open()` method activated the `editor` shortcut context itself, as every built-in
+editor does. <kbd>**Enter**</kbd> did not save the value, <kbd>**Escape**</kbd> did not cancel the edit,
+<kbd>**Backspace**</kbd> and <kbd>**Delete**</kbd> emptied the selected cell instead of editing the field's text,
+and <kbd>**Ctrl**</kbd>/<kbd>**⌘**</kbd>+<kbd>**A**</kbd> selected the grid instead of the field's text. In 20.0, `beginEditing()` activates the `editor` context before it
+calls `open()`, so a custom editor gets the same keys as a built-in one:
+
+- <kbd>**Enter**</kbd> saves the value and moves the selection, as set by [`enterMoves`](@/api/options.md#entermoves).
+- <kbd>**Ctrl**</kbd>/<kbd>**⌘**</kbd>+<kbd>**Enter**</kbd> saves the value in every selected cell.
+- <kbd>**Escape**</kbd> closes the editor without saving.
+- <kbd>**Tab**</kbd>, <kbd>**Page Up**</kbd>, and <kbd>**Page Down**</kbd> save the value and move the selection.
+- In an editor opened with <kbd>**Enter**</kbd>, <kbd>**F2**</kbd>, or a double-click, the arrow keys stay in the
+  field. In an editor opened by typing, they save the value and move the selection.
+- Other keys, such as <kbd>**Backspace**</kbd>, <kbd>**Delete**</kbd>, and <kbd>**Ctrl**</kbd>/<kbd>**⌘**</kbd>+<kbd>**A**</kbd>,
+  reach the field.
+
+The `grid` context comes back when editing finishes, as before. An `open()` that activates another context keeps
+it, because `beginEditing()` switches the context before it calls `open()`.
+
+**Affects:** Custom editors that extend `BaseEditor` and do not activate a shortcut context in `open()`, in
+particular editors that save on <kbd>**Enter**</kbd> or cancel on <kbd>**Escape**</kbd> in a listener of their own,
+or that rely on a grid shortcut while they are open. This includes React editors built with the `useHotEditor` hook
+alone, without the `EditorComponent` component. The built-in editors, `EditorComponent` editors in React, and
+component editors in Angular already activate the `editor` context. An editor that overrides `beginEditing()`
+without calling `super.beginEditing()` is not affected and keeps the context it had.
+
+**Do:** Remove your own <kbd>**Enter**</kbd> and <kbd>**Escape**</kbd> handling, which now runs beside the built-in
+one. To keep the grid's shortcuts while your editor is open, activate the `grid` context at the end of `open()`:
+
+```js
+open() {
+  // ...show the editor
+  this.hot.getShortcutManager().setActiveContextName('grid');
+}
+```
 
 ## TypeScript-only changes
 
