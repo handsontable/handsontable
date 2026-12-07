@@ -1624,11 +1624,17 @@ export class SheetsBar extends BasePlugin {
   /**
    * Records the `sheets` value the workbook was built from, as a snapshot (`snapshotSheetsList`), with the
    * host's own entries beside it for `#pruneDeclaredSheet`. It runs again after every write the bar makes
-   * into the host's array, so the snapshot always describes the array as the bar left it.
+   * into the host's array, so the snapshot always describes the array as the bar left it. It also records the
+   * entries' `tabMenu` values as built: the bar's own write already repainted the tabs, so the same array sent
+   * again must not read as a UI change and rebuild the bar.
    */
   #recordBuiltSheets() {
     this.#lastBuiltSheets = snapshotSheetsList(this.getSetting<unknown>('sheets'));
     this.#recordBuiltEntries();
+
+    if (this.#builtUiSettings) {
+      this.#builtUiSettings.sheetTabMenus = this.#readSheetTabMenus();
+    }
   }
 
   /**

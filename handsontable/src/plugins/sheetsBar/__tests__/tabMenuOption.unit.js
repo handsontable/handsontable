@@ -459,6 +459,20 @@ describe('SheetsBar: `tabMenu` option', () => {
       expect(tabById(unlockedCopy.id).querySelector('.ht-sheets-bar__tab-chevron')).not.toBe(null);
     });
 
+    it('keeps the bar\'s elements when the same `sheets` array is sent again after the bar added entries', () => {
+      const plugin = buildWithOwnValue(false);
+      const settings = hot.getSettings().sheetsBar;
+      const bar = hot.rootWrapperElement.querySelector('.ht-sheets-bar');
+
+      const added = plugin.addSheet();
+
+      plugin.duplicateSheet(plugin.getSheets()[1].id);
+      hot.updateSettings({ sheetsBar: { ...settings, sheets: settings.sheets } });
+
+      expect(hot.rootWrapperElement.querySelector('.ht-sheets-bar')).toBe(bar);
+      expect(namesWithChevron(plugin)).toEqual(['First', 'Third', added.name]);
+    });
+
     it('keeps `renameSheet()` working on a locked sheet', () => {
       const plugin = buildWithOwnValue(false);
       const second = plugin.getSheets()[1];

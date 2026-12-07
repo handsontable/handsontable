@@ -854,6 +854,8 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   grid value (`#offersTabMenu(id)`: the entry from `#declaredEntries`, else `getSetting('tabMenu')`; the strip asks
   through its `tabMenuFor` option, so a tab is never judged by the grid flag alone). The entries' values are part of
   `#readUiSettings` (`#readSheetTabMenus`), or a re-sent array that changes only one flag would keep the old tabs.
+  Every write the bar makes into the array records them again (`#recordBuiltSheets`), or an add made the re-sent
+  array one entry longer than the recorded list, and every wrapper re-render after it rebuilt the bar.
   A duplicate's appended entry copies the
   original's own `tabMenu`. Other tabs can still be dragged past a locked one. The tabs sizer still reserves the chevron's width, so the
   bar's minimum width is a few pixels wider than the tabs need.
