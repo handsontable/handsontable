@@ -4,6 +4,7 @@ import {
   getComposedEventTargetEl,
   getDeepActiveElement,
   getParentWindow,
+  getShadowHostChain,
   isHTMLElement,
 } from '../../../helpers/dom/element';
 import { FOCUS_LAYER_ATTRIBUTE } from './marker';
@@ -190,7 +191,10 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
   const giveFocusBack = (reason: PopupCloseReason) => {
     const { ownerDocument } = element;
     const focused = getDeepActiveElement(ownerDocument);
-    const isLeftBehind = !focused || focused === ownerDocument.body || element.contains(focused);
+    // A popup opened from this one counts as this one: its owner closes it next, and the focus
+    // would be left in a hidden popup.
+    const isLeftBehind = !focused || focused === ownerDocument.body ||
+      (isHTMLElement(focused) && containsElement(focused));
 
     if (reason === 'outside' || !isLeftBehind || !ownerDocument.hasFocus() || hot.isDestroyed) {
       return;
@@ -309,10 +313,13 @@ export function createFocusLayer(options: FocusLayerOptions): FocusLayer {
       }
 
       const focused = getDeepActiveElement(hot.rootDocument);
-      const isInGrid = focused !== null &&
-        (hot.rootWrapperElement.contains(focused) || hot.rootPortalElement.contains(focused));
+      // The focused element, then the shadow hosts it is rendered behind: `contains()` stops at a
+      // shadow root, and a web component in a cell is inside the grid.
+      const focusPath = focused ? [focused, ...getShadowHostChain(focused)] : [];
+      const isInWrapper = focusPath.some(node => hot.rootWrapperElement.contains(node));
+      const isInGrid = isInWrapper || focusPath.some(node => hot.rootPortalElement.contains(node));
 
-      if (focused && hot.rootWrapperElement.contains(focused)) {
+      if (isInWrapper) {
         // Back in the grid: its keys must work without a click first.
         hot.listen();
 
