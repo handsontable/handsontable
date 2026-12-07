@@ -609,28 +609,18 @@ export class ComboboxPage {
 
   /**
    * Reads the drawn options in one pass: each row's cells joined with a tab (the label rule of this
-   * page object, which every other reader of an option's label follows), the indexes of the rows that
-   * hold a highlighted cell, top to bottom, and for each row whether it lies whole inside the list's own
-   * scroll box (its `.wtHolder`), within a pixel.
+   * page object, which every other reader of an option's label follows), and the indexes of the rows
+   * that hold a highlighted cell, top to bottom.
    *
-   * @returns {Promise<{ labels: string[], highlighted: number[], whole: boolean[] }>} The options.
+   * @returns {Promise<{ labels: string[], highlighted: number[] }>} The options.
    */
-  async #readOptions(): Promise<{ labels: string[], highlighted: number[], whole: boolean[] }> {
-    return this.#options.evaluateAll((rows, [cells, highlightedCell]) => {
-      const holder = rows[0]?.closest('.wtHolder')?.getBoundingClientRect();
-
-      return {
-        labels: rows.map(row => Array.from(row.querySelectorAll(cells))
-          .map(cell => (cell.textContent ?? '').trim())
-          .join('\t')),
-        highlighted: rows.flatMap((row, index) => (row.querySelector(highlightedCell) !== null ? [index] : [])),
-        whole: rows.map((row) => {
-          const rect = row.getBoundingClientRect();
-
-          return holder !== undefined && rect.top >= holder.top - 1 && rect.bottom <= holder.bottom + 1;
-        }),
-      };
-    }, [COMBOBOX_OPTION_CELLS, COMBOBOX_HIGHLIGHTED_CELL] as const);
+  async #readOptions(): Promise<{ labels: string[], highlighted: number[] }> {
+    return this.#options.evaluateAll((rows, [cells, highlightedCell]) => ({
+      labels: rows.map(row => Array.from(row.querySelectorAll(cells))
+        .map(cell => (cell.textContent ?? '').trim())
+        .join('\t')),
+      highlighted: rows.flatMap((row, index) => (row.querySelector(highlightedCell) !== null ? [index] : [])),
+    }), [COMBOBOX_OPTION_CELLS, COMBOBOX_HIGHLIGHTED_CELL] as const);
   }
 
   /**
@@ -745,13 +735,15 @@ export class ComboboxPage {
    * @returns {Promise<ComboboxGeometry>} The geometry.
    */
   async geometry(): Promise<ComboboxGeometry> {
-    const { labels, whole } = await this.#readOptions();
-    const shape = await this.#list.evaluate((list) => {
-      const holder = list.querySelector('.ht_master .wtHolder') ?? list;
+    // One evaluation, so the box, the pitch and the whole options describe the same draw of the list.
+    return this.#list.evaluate((list, cells) => {
+      const scroller = list.querySelector('.ht_master .wtHolder');
+      const holder = scroller ?? list;
       const box = list.getBoundingClientRect();
+      const scrollBox = scroller?.getBoundingClientRect();
       const first = list.querySelector('.ht_master .htCore tbody tr td');
-      const rows = Array.from(list.querySelectorAll('.ht_master .htCore tbody tr'))
-        .map(row => row.getBoundingClientRect());
+      const rowElements = Array.from(list.querySelectorAll('.ht_master .htCore tbody tr'));
+      const rows = rowElements.map(row => row.getBoundingClientRect());
       let optionPitch = 0;
 
       if (rows.length > 1) {
@@ -767,10 +759,13 @@ export class ComboboxPage {
         firstOptionWidth: first?.getBoundingClientRect().width ?? 0,
         overflowsHorizontally: list.scrollWidth > list.clientWidth || holder.scrollWidth > holder.clientWidth,
         optionPitch,
+        visibleOptions: rowElements
+          .filter((_row, index) => scrollBox !== undefined
+            && rows[index].top >= scrollBox.top - 1 && rows[index].bottom <= scrollBox.bottom + 1)
+          // The label rule is `#readOptions()`: the trimmed texts of the cells, joined with a tab.
+          .map(row => Array.from(row.querySelectorAll(cells)).map(cell => (cell.textContent ?? '').trim()).join('\t')),
       };
-    });
-
-    return { ...shape, visibleOptions: labels.filter((_label, index) => whole[index]) };
+    }, COMBOBOX_OPTION_CELLS);
   }
 
   /**
