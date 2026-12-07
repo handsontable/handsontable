@@ -71,9 +71,9 @@ function calleeIsHandsontable(ctx, call) {
 /**
  * Whether a call that registers `Dialog` can be attributed to Handsontable, so that it may stand for the registration a
  * `Loading` call needs: a plain callee that is the `registerPlugin` of Handsontable or the global
- * (`calleeIsHandsontable()`), one destructured from a `require()` of a Handsontable module, or a member of the same
- * name the plugin is read from (`plugins.registerPlugin(plugins.Dialog)`, where the finder has already tied `plugins` to
- * a Handsontable module). Any other callee (`registry.registerPlugin(Dialog)`, a `registerPlugin` of another module)
+ * (`calleeIsHandsontable()`), the `registerPlugin` key destructured from a `require()` of a Handsontable module, or
+ * the `registerPlugin` member of a name that holds a Handsontable module (`plugins.registerPlugin(plugins.Dialog)`
+ * after `import * as plugins` or `const plugins = require(...)`). Any other callee (`registry.registerPlugin(Dialog)`, a `registerPlugin` of another module)
  * may do anything with the plugin, so it covers nothing.
  *
  * @param {import('../../../src/types.mjs').Ctx} ctx The transform context of a `js` part.
@@ -82,11 +82,31 @@ function calleeIsHandsontable(ctx, call) {
  */
 function registrarIsHandsontable(ctx, call) {
   const { callee } = call.node;
+  const isHot = source => typeof source === 'string'
+    && (source === 'handsontable' || source.startsWith('handsontable/'));
+  const requiredFrom = (init) => {
+    const required = init?.type === 'CallExpression' && init.callee.type === 'Identifier'
+      && init.callee.name === 'require';
+
+    return required ? init.arguments[0]?.value : null;
+  };
+  const declarators = () => ctx.root.find(ctx.j.VariableDeclarator).paths().map(path => path.node);
 
   if (callee.type === 'MemberExpression') {
-    return !callee.computed && callee.object.type === 'Identifier' && call.node.arguments.some(argument => (
-      argument.type === 'MemberExpression' && argument.object.type === 'Identifier'
-      && argument.object.name === callee.object.name));
+    const object = callee.object;
+    const named = !callee.computed && callee.property.type === 'Identifier'
+      && callee.property.name === 'registerPlugin';
+
+    if (!named || object.type !== 'Identifier') {
+      return false;
+    }
+
+    // The name before the dot must hold a Handsontable module: a namespace or default import, or a `require()`.
+    const bound = lookup(call.get('callee', 'object'), object.name);
+
+    return bound !== null && (getImportedBindings(ctx.j, ctx.root, isHot)
+      .some(binding => binding.form !== 'named' && binding.specifier.node.local === bound.idNode)
+      || declarators().some(node => node.id === bound.idNode && isHot(requiredFrom(node.init))));
   }
 
   if (callee.type !== 'Identifier') {
@@ -97,18 +117,14 @@ function registrarIsHandsontable(ctx, call) {
     return true;
   }
 
+  // `const { registerPlugin } = require('handsontable/plugins')`, also under another local name. The key must be
+  // `registerPlugin`: any other export under that name registers nothing.
   const bound = lookup(call.get('callee'), callee.name);
+  const keyOf = property => (property.key?.type === 'Identifier' ? property.key.name : property.key?.value);
 
-  return ctx.root.find(ctx.j.VariableDeclarator).some((path) => {
-    const { id, init } = path.node;
-    const required = init?.type === 'CallExpression' && init.callee.type === 'Identifier'
-      && init.callee.name === 'require';
-    const source = required ? init.arguments[0]?.value : null;
-
-    return id.type === 'ObjectPattern' && typeof source === 'string'
-      && (source === 'handsontable' || source.startsWith('handsontable/'))
-      && id.properties.some(property => property.value === bound.idNode || property.key === bound.idNode);
-  });
+  return bound !== null && declarators().some(node => node.id.type === 'ObjectPattern' && isHot(requiredFrom(node.init))
+    && node.id.properties.some(property => !property.computed && keyOf(property) === 'registerPlugin'
+      && (property.value === bound.idNode || property.key === bound.idNode)));
 }
 
 /**

@@ -713,8 +713,9 @@ Traps of this migration:
   registrations, which must be the `registerPlugin` of Handsontable or the global (`calleeIsHandsontable()`), with a literal or a
   plain name as each argument (a member read may run a getter), variable declarations with literal values, function and type declarations).
   A `Dialog` call counts as a registration only when its callee can be attributed to Handsontable
-  (`registrarIsHandsontable()`: the import or the global, a name destructured from a `require()` of a Handsontable module, or
-  a member of the name the plugin is read from, `plugins.registerPlugin(plugins.Dialog)`); `registry.registerPlugin(Dialog)`
+  (`registrarIsHandsontable()`: the import or the global, the `registerPlugin` key destructured from a `require()` of a
+  Handsontable module, or the `registerPlugin` member of a name that holds a Handsontable module, as in
+  `plugins.registerPlugin(plugins.Dialog)`); `registry.registerPlugin(Dialog)`
   covers nothing.
   A `return`, `throw`, `break`, `await`, an `if`, any other call, or a `Loading` nested in a block of the list could
   skip the later `Dialog`, so it covers nothing and the `Loading` gets its own pair, which is harmless when `Dialog` is

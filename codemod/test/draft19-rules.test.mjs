@@ -816,6 +816,27 @@ registry.registerPlugin(Dialog);
 `;
     const added = await runs('a.js', member, [RULE]);
 
+    const decoys = [
+      // Another export under the name registers nothing.
+      `${BASE}const { Loading, Dialog, getPlugin: register } = require('handsontable/plugins');
+import { registerPlugin } from 'handsontable/plugins';
+registerPlugin(Loading);
+register(Dialog);
+`,
+      // A registry of the project, with a member that only spells the plugin.
+      `${BASE}import { registerPlugin, Loading, Dialog } from 'handsontable/plugins';
+import * as mine from './my-registry';
+registerPlugin(Loading);
+mine.registerPlugin(mine.Dialog, Dialog);
+`,
+    ];
+
+    for (const decoy of decoys) {
+      const [first] = await runs('a.js', decoy, [RULE]);
+
+      assert.equal(lines(first, RULE).length, 1, decoy);
+    }
+
     // A placeable Loading call next to it gets its own Dialog call.
     assert.match(added[0].output, /registerPlugin\(Dialog\);\n\s*registerPlugin\(Loading\);/);
     assertStable(added, RULE);
