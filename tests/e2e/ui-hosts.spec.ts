@@ -310,7 +310,9 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
       scrollsHorizontally: false,
     });
 
-    expect(await list.listScrollbarWidth()).toBeGreaterThanOrEqual(0);
+    // The default launch draws no scrollbar, so the reader reads 0 here.
+    // `dropdown-editor-scrollbar-width.spec.ts` turns scrollbars on and reads it above 0.
+    expect(await list.listScrollbarWidth()).toBe(0);
 
     await list.scrollListBy(80);
     expect((await list.optionLabels())[0]).not.toBe('Choice 1');
