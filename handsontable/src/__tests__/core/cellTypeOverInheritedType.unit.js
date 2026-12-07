@@ -106,6 +106,18 @@ describe('a cell type over a type set at a higher level', () => {
     expect(columnMeta.dataType).toBeUndefined();
   });
 
+  it('stores the typed text of a text column in a numeric grid as text', () => {
+    create({
+      data: [['abc']],
+      type: 'numeric',
+      columns: [{ type: 'text' }],
+    });
+
+    hot.setDataAtCell(0, 0, '5');
+
+    expect(hot.getSourceDataAtCell(0, 0)).toBe('5');
+  });
+
   it('keeps a formatter the column sets next to its type', () => {
     const columnFormatter = value => `column: ${value}`;
 
@@ -162,6 +174,38 @@ describe('a cell type over a type set at a higher level', () => {
     hot.render();
 
     expect(hot.getCellMeta(0, 0).valueFormatter).toBe(dateValueFormatter);
+  });
+
+  it('keeps a formatter set on a cell when another cell of the column gets its own type', () => {
+    const cellFormatter = value => `cell: ${value}`;
+
+    create({
+      data: [['a'], ['b'], ['2026-01-15']],
+      columns: [{ type: 'date' }],
+    });
+
+    hot.setCellMeta(0, 0, 'type', 'text');
+    hot.setCellMeta(0, 0, 'valueFormatter', cellFormatter);
+    hot.setCellMeta(1, 0, 'type', 'text');
+    hot.render();
+    hot.render();
+
+    expect(hot.getCellMeta(0, 0).valueFormatter).toBe(cellFormatter);
+    expect(hot.getCell(0, 0).textContent).toBe('cell: a');
+
+    hot.updateSettings({ columns: [{ type: 'date' }] });
+
+    expect(hot.getCellMeta(0, 0).valueFormatter).toBe(cellFormatter);
+  });
+
+  it('keeps the schema default of a key the grid-level type overwrote', () => {
+    create({
+      data: [['a']],
+      type: 'password',
+      columns: [{ type: 'text' }],
+    });
+
+    expect(hot.getCellMeta(0, 0).copyable).toBe(true);
   });
 
   it('gives a numeric cell in a date column the numeric keys only', () => {

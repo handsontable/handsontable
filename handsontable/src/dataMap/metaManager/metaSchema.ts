@@ -9140,7 +9140,9 @@ export default (): Record<string, unknown> => {
      * `date` column) don't reach the column or the cell. For example, a `text` cell in a `date` column renders
      * its value as text. An option set next to the higher-level `type` (for example, a column's own
      * `valueFormatter`) still applies. A custom cell type that declares no `editor` or `renderer` keeps the ones
-     * it inherits.
+     * it inherits. An option set next to the higher-level `type` to the same value that type declares (the same
+     * function, for example) counts as supplied by the type, so it doesn't reach the column or the cell either.
+     * To keep such an option, set it next to the lower-level `type`.
      *
      * Read more:
      * - [Cell type](@/guides/cell-types/cell-type/cell-type.md)

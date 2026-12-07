@@ -1,8 +1,8 @@
 {
   "issuesOrigin": "private",
-  "title": "Fixed a cell or column `type` keeping the `valueFormatter` and validators of the type set at a higher level, which rendered a text cell in a date column as `#bad-value#`.",
-  "type": "fixed",
+  "title": "Changed a column or cell `type` to drop the options of a `type` set at a higher level that it does not declare, such as the `valueFormatter` and validators of a `date` column. A text cell in a date column no longer renders as `#bad-value#`.",
+  "type": "changed",
   "issueOrPR": 14573,
-  "breaking": false,
+  "breaking": true,
   "framework": "none"
 }

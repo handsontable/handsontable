@@ -1,6 +1,7 @@
 import { hasOwnProperty, isObject, objectEach, inherit, extend } from '../../helpers/object';
 import { throwWithCause } from '../../helpers/errors';
 import { getCellType, hasCellType } from '../../cellTypes/registry';
+import metaSchemaFactory from './metaSchema';
 
 /**
  * Checks if the given property can be overwritten.
@@ -15,7 +16,27 @@ function canBeOverwritten(propertyName: string, metaObject: Record<string, unkno
   }
 
   return (metaObject._automaticallyAssignedMetaProps as Set<string> | undefined)?.has(propertyName) ||
+    TYPE_RESET_KEYS.get(metaObject)?.has(propertyName) === true ||
     !hasOwnProperty(metaObject, propertyName);
+}
+
+/**
+ * The keys `resetInheritedTypeKeys()` wrote onto a meta object, per object. They are kept here, not in
+ * `_automaticallyAssignedMetaProps`: a cell meta has no set of its own and reaches its column's through
+ * the prototype, so a key added there for one cell would mark a value the user set on another cell of
+ * the same column as a type value, and the next expansion would reset it.
+ */
+const TYPE_RESET_KEYS = new WeakMap<object, Set<string>>();
+
+/**
+ * Forgets that a type expansion reset the key on the meta object. Called when the user writes the key,
+ * so the next expansion keeps the user's value.
+ *
+ * @param {object} metaObject The meta object.
+ * @param {string} key The option name.
+ */
+export function forgetTypeResetKey(metaObject: Record<string, unknown>, key: string) {
+  TYPE_RESET_KEYS.get(metaObject)?.delete(key);
 }
 
 /**
@@ -128,6 +149,10 @@ export function extendByMetaType(
     });
   }
 
+  objectEach(settings, (_value: unknown, key: string) => {
+    forgetTypeResetKey(metaObject, key);
+  });
+
   if (hasOwnProperty(settings, 'editor')) {
     TYPE_ASSIGNED_EDITOR.delete(metaObject);
   }
@@ -227,7 +252,26 @@ function resolveValueAboveTypes(layer: Record<string, unknown> | null, key: stri
     owner = parent ? findPropertyOwner(parent, key) : null;
   }
 
-  return owner ? owner[key] : undefined;
+  if (owner) {
+    return owner[key];
+  }
+
+  const defaults = getSchemaDefaults();
+
+  return hasOwnProperty(defaults, key) ? defaults[key] : undefined;
+}
+
+let schemaDefaults: Record<string, unknown> | null = null;
+
+/**
+ * Returns the option defaults of the meta schema, built once.
+ *
+ * @returns {object}
+ */
+function getSchemaDefaults(): Record<string, unknown> {
+  schemaDefaults ??= metaSchemaFactory() as Record<string, unknown>;
+
+  return schemaDefaults;
 }
 
 /**
@@ -277,8 +321,16 @@ function resetInheritedTypeKeys(
   cellType: Record<string, unknown>,
   expandedType: Record<string, unknown>,
 ) {
+  const ownAssignedKeys = hasOwnProperty(metaObject, '_automaticallyAssignedMetaProps')
+    ? metaObject._automaticallyAssignedMetaProps as Set<string>
+    : undefined;
+
   collectInheritedTypeKeys(metaObject, cellType).forEach((key) => {
-    if (!canBeOverwritten(key, metaObject)) {
+    const resetKeys = TYPE_RESET_KEYS.get(metaObject);
+    const canReset = !hasOwnProperty(metaObject, key) || resetKeys?.has(key) === true ||
+      ownAssignedKeys?.has(key) === true;
+
+    if (!canReset) {
       return;
     }
 
@@ -286,7 +338,12 @@ function resetInheritedTypeKeys(
 
     if (metaObject[key] !== value) {
       expandedType[key] = value;
-      (metaObject._automaticallyAssignedMetaProps as Set<string> | undefined)?.add(key);
+
+      if (resetKeys) {
+        resetKeys.add(key);
+      } else {
+        TYPE_RESET_KEYS.set(metaObject, new Set([key]));
+      }
     }
   });
 }

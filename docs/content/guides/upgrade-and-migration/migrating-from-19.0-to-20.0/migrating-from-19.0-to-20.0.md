@@ -32,6 +32,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [List editors use an `<input>`](#the-list-editors-edit-in-a-single-line-input) | CSS, code, or tests that treat the `autocomplete`, `dropdown`, or `handsontable` editor field as a `<textarea>`; values with line breaks | Target `.handsontableInput`; keep values on one line |
 | [The multi-select search field has an `id` per grid](#the-multi-select-editors-search-field-has-an-id-per-grid) | CSS, code, or tests that select the `multiselect` editor's search field by its `id` | Select the field by its `.ht-multi-select-editor-search-input` class, in a selector more specific than the Handsontable stylesheet's |
 | [<kbd>**←**</kbd> <kbd>**→**</kbd> move across `handsontable` list columns](#left-and-right-arrow-keys-move-across-the-columns-of-the-handsontable-editor-list) | `handsontable` editors with a multi-column list | Press <kbd>**↑**</kbd> to clear the highlight, or set `ariaTags: false` in `handsontable` |
+| [A column or cell `type` drops the options of a higher-level type](#a-column-or-cell-type-drops-the-options-of-a-higher-level-type) | Columns or cells with a `type` under a grid or column with another `type` | Set the options you need next to the lower `type` |
 
 ### 1. The list editors edit in a single-line input
 
@@ -177,6 +178,57 @@ columns: [{
 - <kbd>**↑**</kbd> and <kbd>**↓**</kbd> keep the highlighted column instead of going back to the first one.
 - <kbd>**Enter**</kbd> and <kbd>**Tab**</kbd> write the value of the highlighted cell, as a click on that cell always
   did. With a cell of the first column highlighted, they write what they wrote before.
+
+:::
+
+### 4. A column or cell `type` drops the options of a higher-level type
+
+A cell type is a set of options: a `date` column gets a `valueFormatter`, a `validator`, and a `sourceDataValidator`
+from it. In 19.0, a `type` set on a column or a cell wrote only the options its own cell type declares, and kept every
+other option of the type set at a higher level. A `text` cell in a `date` column kept the date `valueFormatter` and
+rendered `#bad-value#`, and a `text` column in a grid with `type: 'numeric'` kept the numeric `validator` and
+`valueSetter`. In 20.0, the column or cell drops those options. Each option takes the value it would have without the
+higher-level type: a value you set at a higher level, or its default. The `editor` and the `renderer` don't change.
+
+**Affects:** Grids with a `type` on a column or a cell under a grid or a column with another `type`, which rely on an
+option of the higher-level type that the lower `type` doesn't declare: for example, a `text` column that is still
+validated by the grid's `numeric` validator, a `text` cell of a `dropdown` column that keeps `strict` and `filter`, or a
+`text` column of a `password` grid that still blocks copying.
+
+**Do:** Set the options you need next to the lower `type`.
+
+Before:
+
+```js
+const hot = new Handsontable(container, {
+  type: 'numeric',
+  columns: [
+    { type: 'text' },
+  ],
+});
+```
+
+After:
+
+```js
+const hot = new Handsontable(container, {
+  type: 'numeric',
+  columns: [
+    {
+      type: 'text',
+      validator: 'numeric',
+    },
+  ],
+});
+```
+
+::: details Details: A column or cell type drops the options of a higher-level type
+- An option you set next to the higher-level `type` still applies: a `date` column with its own `valueFormatter` keeps
+  it on a `text` cell.
+- An option you set next to the higher-level `type` to the value that type already declares (the same function) counts
+  as part of the type, and the lower `type` drops it. Set it next to the lower `type` instead.
+- A custom cell type that declares no `editor` or `renderer` keeps the ones it inherits, as before.
+- A `text` column in a `numeric` grid stores typed values as text, because it no longer gets the numeric `valueSetter`.
 
 :::
 

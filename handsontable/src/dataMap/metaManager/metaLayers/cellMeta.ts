@@ -1,4 +1,10 @@
-import { extendByMetaType, assert, normalizeEditorSetting, TYPE_EDITOR_REQUESTED_KEY } from '../utils';
+import {
+  extendByMetaType,
+  assert,
+  normalizeEditorSetting,
+  forgetTypeResetKey,
+  TYPE_EDITOR_REQUESTED_KEY,
+} from '../utils';
 import LazyFactoryMap from '../lazyFactoryMap';
 import { extend, hasOwnProperty, objectEach } from '../../../helpers/object';
 import { isDefined } from '../../../helpers/mixed';
@@ -497,6 +503,7 @@ export default class CellMeta {
     }
 
     (cellMeta._automaticallyAssignedMetaProps as Set<string> | undefined)?.delete(key);
+    forgetTypeResetKey(cellMeta, key);
     cellMeta[key] = value;
 
     // Every class name the new `className` carries is the user's own. Without this the replay after a
