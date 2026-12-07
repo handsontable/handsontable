@@ -1,4 +1,4 @@
-import { type Locator, expect } from '@playwright/test';
+import { type Locator, type Page, expect } from '@playwright/test';
 import { type UiScope } from './MenuPage';
 
 /**
@@ -16,6 +16,27 @@ export interface ComboboxReferences {
    * sits inside the open list.
    */
   activeDescendant: { role: string | null, selected: string | null, label: string, inList: boolean } | null;
+}
+
+/**
+ * What the active editor's field points at, read by `readActiveEditorReferences()`: the raw attribute
+ * values, and what each names (see `ComboboxReferences`), with whether the active descendant is the
+ * option the list highlights.
+ */
+export interface ComboboxFieldReferences extends ComboboxReferences {
+  /**
+   * The value of `aria-controls`, or `null` when the field has none.
+   */
+  controlsNamed: string | null;
+  /**
+   * The value of `aria-activedescendant`, or `null` when the field has none.
+   */
+  activeNamed: string | null;
+  /**
+   * Whether the active descendant is the highlighted option itself (the same element, not one of the
+   * same text).
+   */
+  activeIsHighlighted: boolean;
 }
 
 /**
@@ -40,6 +61,62 @@ export interface ComboboxOptionAria {
 }
 
 /**
+ * The option rows of an open list, as a selector relative to the editor's holder (`.handsontableInputHolder`).
+ * It is for a read that must take the rows and the editor's own state in ONE `evaluate()` (the deferred
+ * autocomplete query: `AutocompleteChoicesListPage.listState()`), where two calls of this page object
+ * could describe two different lists. Pass it into the evaluation as an argument, never as a literal of
+ * the caller's own.
+ */
+export const COMBOBOX_OPTION_ROWS = '.handsontableEditor .ht_master .htCore tbody tr';
+
+/**
+ * The highlighted option's mark, relative to one option row. Read with `COMBOBOX_OPTION_ROWS`.
+ */
+export const COMBOBOX_HIGHLIGHTED_CELL = 'td.current';
+
+/**
+ * The cells of one option row, relative to the row. An option's label is its cells' trimmed texts joined
+ * with a tab (see `ComboboxPage.#readOptions()`, which owns that rule). Read with `COMBOBOX_OPTION_ROWS`.
+ */
+export const COMBOBOX_OPTION_CELLS = 'td';
+
+/**
+ * The part of an option the editor marks as the typed phrase, relative to one option row. Read with
+ * `COMBOBOX_OPTION_ROWS`.
+ */
+export const COMBOBOX_MATCH_MARK = 'strong';
+
+/**
+ * The list element of an editor, relative to the editor's holder (`.handsontableInputHolder`). For a
+ * measurement that must be taken together with other boxes of the page in one `evaluate()`
+ * (`EditorContainerResizePage.editorState()`, `HandsontableEditorListPositionPage.geometry()`).
+ */
+export const COMBOBOX_LIST = '.handsontableEditor';
+
+/**
+ * The option cells of an open list, relative to the list element (`COMBOBOX_LIST`). For a read that
+ * measures them together with other boxes of the page in one `evaluate()`
+ * (`DropdownEditorClipPage.reachableOptions()`).
+ */
+export const COMBOBOX_LIST_OPTIONS = '.ht_master tbody td';
+
+/**
+ * The scrolling element of an open list, relative to the list element (`COMBOBOX_LIST`). For a read
+ * that scrolls it inside one `evaluate()` (`DropdownEditorClipPage.reachableAcrossListScroll()`).
+ */
+export const COMBOBOX_LIST_SCROLLER = '.wtHolder';
+
+/**
+ * A box in the page's coordinates, in CSS pixels.
+ */
+export interface ComboboxBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
  * Page object for the option list of the `autocomplete`, `dropdown` and `handsontable` editors.
  *
  * Today the list is a nested Handsontable grid inside the editor's holder: each option is a table row,
@@ -55,6 +132,7 @@ export class ComboboxPage {
   readonly input: Locator;
   readonly #list: Locator;
   readonly #options: Locator;
+  readonly #anyList: Locator;
 
   /**
    * Builds the page object for the open editor's list.
@@ -68,6 +146,7 @@ export class ComboboxPage {
     this.input = holder.locator('.handsontableInput');
     this.#list = holder.locator('.handsontableEditor');
     this.#options = this.#list.locator('.ht_master .htCore tbody tr');
+    this.#anyList = scope.locator('.handsontableInputHolder .handsontableEditor');
   }
 
   /**
@@ -104,22 +183,387 @@ export class ComboboxPage {
   async highlightedOption(): Promise<string | null> {
     const { labels, highlighted } = await this.#readOptions();
 
-    return highlighted === -1 ? null : labels[highlighted];
+    return highlighted.length === 0 ? null : labels[highlighted[0]];
   }
 
   /**
-   * Reads the drawn options in one pass: each row's cells joined with a tab, and the index of the
-   * highlighted row (`-1` for none).
+   * The labels of every highlighted option, read as `optionLabels()` reads them, top to bottom. A list
+   * that keeps exactly one option highlighted reads as one label.
    *
-   * @returns {Promise<{ labels: string[], highlighted: number }>} The options.
+   * @returns {Promise<string[]>} The labels.
    */
-  async #readOptions(): Promise<{ labels: string[], highlighted: number }> {
-    return this.#options.evaluateAll(rows => ({
-      labels: rows.map(row => Array.from(row.querySelectorAll('td'))
+  async highlightedOptions(): Promise<string[]> {
+    const { labels, highlighted } = await this.#readOptions();
+
+    return highlighted.map(index => labels[index]);
+  }
+
+  /**
+   * Whether any editor list in the scope is displayed, whether or not its editor is shown. Unlike
+   * `expectClosed()`, it still sees a list an editor that already closed displays by mistake: a closed
+   * editor's holder is marked hidden, which `expectOpen()` and `expectClosed()` treat as no list at all.
+   * Use it for a test about what a closed editor's list does (a late `source` answer, a scroll).
+   *
+   * @returns {Promise<boolean>} `true` when a list is displayed.
+   */
+  async isDisplayed(): Promise<boolean> {
+    return (await this.displayedListCount()) > 0;
+  }
+
+  /**
+   * How many editor lists in the scope are displayed, whether or not their editors are shown. A grid
+   * has one list on screen at a time, so a count above `1` is a list left on screen by an editor that
+   * moved on.
+   *
+   * @returns {Promise<number>} The number of displayed lists.
+   */
+  async displayedListCount(): Promise<number> {
+    return this.#anyList.evaluateAll(lists => lists.filter(list => list.checkVisibility()).length);
+  }
+
+  /**
+   * The labels of the drawn options of every editor list in the scope, read as `optionLabels()` reads
+   * them, whether or not the editor is shown. A closed editor's list reads here too, so a test that
+   * asserts a closed editor's list stays empty is not vacuous.
+   *
+   * @returns {Promise<string[]>} The labels.
+   */
+  async renderedOptionLabels(): Promise<string[]> {
+    return this.#anyList.locator('.ht_master .htCore tbody tr').evaluateAll((rows, cells) => rows.map(row =>
+      // The label rule is `#readOptions()`: the trimmed texts of the cells, joined with a tab.
+      Array.from(row.querySelectorAll(cells)).map(cell => (cell.textContent ?? '').trim()).join('\t')),
+    COMBOBOX_OPTION_CELLS);
+  }
+
+  /**
+   * The label of the highlighted option of the editor list in the scope, read as `optionLabels()` reads
+   * it, whether or not its editor is shown, or `null` when no option is highlighted. A closed editor's
+   * list keeps its highlight, which this reads where `highlightedOption()` reads nothing.
+   *
+   * @returns {Promise<string|null>} The label.
+   */
+  async renderedHighlightedOption(): Promise<string | null> {
+    return this.#anyList.locator('.ht_master .htCore tbody tr').evaluateAll((rows, [cells, highlightedCell]) => {
+      const row = rows.find(candidate => candidate.querySelector(highlightedCell) !== null);
+
+      // The label rule is `#readOptions()`: the trimmed texts of the cells, joined with a tab.
+      return row === undefined ? null
+        : Array.from(row.querySelectorAll(cells)).map(cell => (cell.textContent ?? '').trim()).join('\t');
+    }, [COMBOBOX_OPTION_CELLS, COMBOBOX_HIGHLIGHTED_CELL] as const);
+  }
+
+  /**
+   * Whether the browser focus is on an element inside an editor list, whether or not its editor is shown.
+   *
+   * @returns {Promise<boolean>} `true` when the focus is in a list.
+   */
+  async hasFocus(): Promise<boolean> {
+    return this.#anyList.evaluateAll(lists => lists.some(list => list.contains(list.ownerDocument.activeElement)));
+  }
+
+  /**
+   * The names of every `aria-*` attribute on the editor's input, on the list itself, and on the drawn
+   * options (each name once, in the order first met). With `ariaTags: false` the editor writes none of
+   * its own.
+   *
+   * @returns {Promise<{ input: string[], list: string[], options: string[] }>} The attribute names.
+   */
+  async ariaAttributeNames(): Promise<{ input: string[], list: string[], options: string[] }> {
+    const input = await this.input.evaluate(field => field.getAttributeNames().filter(name => name.startsWith('aria-')));
+    const { list, options } = await this.#list.evaluate((root) => {
+      const ariaNames = (element: Element) => element.getAttributeNames().filter(name => name.startsWith('aria-'));
+
+      return {
+        list: ariaNames(root),
+        options: [...new Set(Array.from(root.querySelectorAll('.ht_master .htCore tbody tr td')).flatMap(ariaNames))],
+      };
+    });
+
+    return { input, list, options };
+  }
+
+  /**
+   * Each drawn option's label and marked phrases, top to bottom, in one read: the label as
+   * `optionLabels()` reads it, and the text of the parts of the option the editor marks as matching what
+   * was typed (today a `strong` element). An option with no match has no marks. The label says where in
+   * the option the phrase sits.
+   *
+   * @returns {Promise<{ label: string, marks: string[] }[]>} One entry per drawn option.
+   */
+  async markedOptions(): Promise<{ label: string, marks: string[] }[]> {
+    return this.#options.evaluateAll((rows, [cells, mark]) => rows.map(row => ({
+      // The label rule is `#readOptions()`: the trimmed texts of the cells, joined with a tab.
+      label: Array.from(row.querySelectorAll(cells)).map(cell => (cell.textContent ?? '').trim()).join('\t'),
+      marks: Array.from(row.querySelectorAll(mark)).map(node => node.textContent ?? ''),
+    })), [COMBOBOX_OPTION_CELLS, COMBOBOX_MATCH_MARK] as const);
+  }
+
+  /**
+   * How many nodes inside the open list the accessibility tree could expose besides its options: a
+   * table row, a row group, a table that is not presentational, or a wrapper `div` that is neither
+   * presentational nor hidden from the tree. A list that exposes only its options reads `0`.
+   *
+   * @returns {Promise<number>} The number of nodes.
+   */
+  async exposedNonOptionCount(): Promise<number> {
+    return this.#list.evaluate(list => list.querySelectorAll([
+      '[role="row"]',
+      '[role="rowgroup"]',
+      'table:not([role="presentation"])',
+      'div:not([role="presentation"], [aria-hidden="true"], [aria-hidden="true"] *)',
+    ].join(', ')).length);
+  }
+
+  /**
+   * The elements inside the open list that carry a `tabindex`, and so could take the focus, each read as
+   * its tag and first class (`td`, `div.wtHolder`). An empty list means no part of the list is a tab stop.
+   *
+   * @returns {Promise<string[]>} One description per element.
+   */
+  async focusableElements(): Promise<string[]> {
+    return this.#list.evaluate(list => Array.from(list.querySelectorAll('[tabindex]'))
+      .map(element => `${element.tagName.toLowerCase()}${element.classList[0] ? `.${element.classList[0]}` : ''}`));
+  }
+
+  /**
+   * Waits for the option with this label to be drawn and visible.
+   *
+   * @param {string} label The option's label.
+   */
+  async expectOptionVisible(label: string): Promise<void> {
+    await expect(this.#optionCells(label)).toBeVisible();
+  }
+
+  /**
+   * Waits for the option with this label not to be drawn, or not to be visible: the list is closed,
+   * narrowed, or scrolled past it.
+   *
+   * @param {string} label The option's label.
+   */
+  async expectOptionHidden(label: string): Promise<void> {
+    await expect(this.#optionCells(label)).toBeHidden();
+  }
+
+  /**
+   * Moves the pointer onto the option with this label, read as `optionLabels()` reads it. It throws
+   * when no drawn option, or more than one, has the label.
+   *
+   * @param {string} label The option's label.
+   */
+  async hoverOption(label: string): Promise<void> {
+    await (await this.#uniqueOption(label)).hover();
+  }
+
+  /**
+   * The first cell of the one drawn option with this label, read as `optionLabels()` reads it. It waits
+   * for an option to be drawn, and throws when no drawn option, or more than one, has the label.
+   *
+   * @param {string} label The option's label.
+   * @returns {Promise<Locator>} The option's first cell.
+   */
+  async #uniqueOption(label: string): Promise<Locator> {
+    await expect(this.#options.first()).toBeVisible();
+
+    const labels = await this.optionLabels();
+    const matches = labels.flatMap((option, index) => (option === label ? [index] : []));
+
+    if (matches.length !== 1) {
+      throw new Error(`Expected one option labeled ${JSON.stringify(label)}, found ${matches.length}.`);
+    }
+
+    return this.#options.nth(matches[0]).locator('td').first();
+  }
+
+  /**
+   * Taps the option with this label on a touch screen. It throws when no drawn option, or more than one,
+   * has the label.
+   *
+   * @param {string} label The option's label.
+   */
+  async tapOption(label: string): Promise<void> {
+    await (await this.#uniqueOption(label)).tap();
+  }
+
+  /**
+   * A capture of the option with this label, as the page draws it: for a test that compares how the
+   * option looks before and after a state change. It throws when no drawn option, or more than one, has
+   * the label.
+   *
+   * @param {string} label The option's label.
+   * @returns {Promise<Buffer>} The PNG capture.
+   */
+  async optionScreenshot(label: string): Promise<Buffer> {
+    return (await this.#uniqueOption(label)).screenshot();
+  }
+
+  /**
+   * The box of the table that holds the open list's options, or `null` while no list is open. It is not
+   * the box the list shows: the table can be taller than the box that shows it, which scrolls.
+   *
+   * @returns {Promise<ComboboxBox|null>} The box.
+   */
+  async listBox(): Promise<ComboboxBox | null> {
+    return this.#list.locator('.ht_master .htCore').boundingBox();
+  }
+
+  /**
+   * The box of the first drawn option, or `null` while no option is drawn.
+   *
+   * @returns {Promise<ComboboxBox|null>} The box.
+   */
+  async firstOptionBox(): Promise<ComboboxBox | null> {
+    return this.#options.first().locator('td').first().boundingBox();
+  }
+
+  /**
+   * The height of the open list's visible area, in CSS pixels: what the editor sized the list to, which
+   * does not account for a clip above the list (`optionVisibleHeight()` does).
+   *
+   * @returns {Promise<number>} The height.
+   */
+  async listHeight(): Promise<number> {
+    return this.#list.locator('.ht_master .wtHolder').evaluate(holder => holder.getBoundingClientRect().height);
+  }
+
+  /**
+   * Whether the list holds more options than it shows, so that it scrolls.
+   *
+   * @returns {Promise<boolean>} `true` when the list scrolls.
+   */
+  async isScrollable(): Promise<boolean> {
+    return this.#list.evaluate((list) => {
+      const holder = list.querySelector('.ht_master .wtHolder');
+
+      return holder !== null && holder.scrollHeight > holder.clientHeight;
+    });
+  }
+
+  /**
+   * How much of the option with this label is genuinely on screen, in CSS pixels: the part the browser
+   * counts as intersecting the viewport once every clipping ancestor has cut the option. Playwright's
+   * `toBeVisible()` has the opposite blind spot: it only needs a non-empty box. It throws when no drawn
+   * option, or more than one, has the label.
+   *
+   * @param {string} label The option's label.
+   * @returns {Promise<number>} The visible height.
+   */
+  async optionVisibleHeight(label: string): Promise<number> {
+    return (await this.#uniqueOption(label)).evaluate((element: Element) => new Promise<number>((resolve) => {
+      const view = element.ownerDocument.defaultView;
+
+      if (!view) {
+        throw new Error('the option is not attached to a rendered document');
+      }
+
+      const observer = new view.IntersectionObserver((entries) => {
+        observer.disconnect();
+        resolve(entries[entries.length - 1].intersectionRect.height);
+      });
+
+      observer.observe(element);
+    }));
+  }
+
+  /**
+   * Starts counting the redraws of every editor list the scope holds now, whether or not its editor is
+   * shown: the DOM changes inside it (attributes, nodes and text) other than the `style` of the list's
+   * own box, which a list that follows its cell writes on every scroll. A list is created when its
+   * editor first opens, so call this after opening every editor the watched steps use:
+   * `redrawCount()` throws on a list that appeared later, which it cannot have watched. Read the count
+   * with `redrawCount()`. Pair it with a step that does redraw the list, so a count of zero cannot come
+   * from a watcher that sees nothing.
+   */
+  async watchRedraws(): Promise<void> {
+    await this.#anyList.evaluateAll((roots) => {
+      if (roots.length === 0) {
+        throw new Error('watchRedraws() found no editor list');
+      }
+
+      const view = roots[0].ownerDocument.defaultView as unknown as {
+        htComboboxRedraws?: { observer: MutationObserver, count: number, roots: Element[] },
+      };
+      const redraws = (records: MutationRecord[]) => records
+        .filter(record => !(roots.includes(record.target as Element) && record.attributeName === 'style')).length;
+
+      view.htComboboxRedraws?.observer.disconnect();
+
+      const watch = { count: 0, roots, observer: new MutationObserver((records) => {
+        watch.count += redraws(records);
+      }) };
+
+      roots.forEach((root) => {
+        watch.observer.observe(root, { attributes: true, childList: true, subtree: true, characterData: true });
+      });
+      view.htComboboxRedraws = watch;
+    });
+  }
+
+
+  /**
+   * The number of redraws of the list since `watchRedraws()`, including those not yet delivered. A list
+   * its editor closed still counts: it redraws on a resize or a theme change.
+   *
+   * @returns {Promise<number>} The count.
+   */
+  async redrawCount(): Promise<number> {
+    return this.#anyList.evaluateAll((roots) => {
+      const view = roots[0]?.ownerDocument.defaultView as unknown as {
+        htComboboxRedraws?: { observer: MutationObserver, count: number, roots: Element[] },
+      };
+      const watch = view?.htComboboxRedraws;
+
+      if (!watch) {
+        throw new Error('redrawCount() needs watchRedraws() first');
+      }
+
+      if (roots.some(root => !watch.roots.includes(root))) {
+        throw new Error('redrawCount() found an editor list that appeared after watchRedraws(): '
+          + 'call watchRedraws() after opening every editor the watched steps use');
+      }
+
+      // `takeRecords()` empties the observer's queue, so what it returns joins the count: a second read
+      // would otherwise lose it.
+      watch.count += watch.observer.takeRecords()
+        .filter(record => !(watch.roots.includes(record.target as Element) && record.attributeName === 'style')).length;
+
+      return watch.count;
+    });
+  }
+
+
+  /**
+   * Moves the pointer over the open list, so a wheel turn that follows scrolls it.
+   */
+  async hoverList(): Promise<void> {
+    await this.#list.hover();
+  }
+
+  /**
+   * Reads the drawn options in one pass: each row's cells joined with a tab (the label rule of this
+   * page object, which every other reader of an option's label follows), and the indexes of the rows
+   * that hold a highlighted cell, top to bottom.
+   *
+   * @returns {Promise<{ labels: string[], highlighted: number[] }>} The options.
+   */
+  async #readOptions(): Promise<{ labels: string[], highlighted: number[] }> {
+    return this.#options.evaluateAll((rows, [cells, highlightedCell]) => ({
+      labels: rows.map(row => Array.from(row.querySelectorAll(cells))
         .map(cell => (cell.textContent ?? '').trim())
         .join('\t')),
-      highlighted: rows.findIndex(row => row.querySelector('td.current') !== null),
-    }));
+      highlighted: rows.flatMap((row, index) => (row.querySelector(highlightedCell) !== null ? [index] : [])),
+    }), [COMBOBOX_OPTION_CELLS, COMBOBOX_HIGHLIGHTED_CELL] as const);
+  }
+
+  /**
+   * The cell of an option by its text, drawn or not: for a wait that must also see the option gone.
+   *
+   * @param {string} label The option's label, for a single-column option.
+   * @returns {Locator} The cell.
+   */
+  #optionCells(label: string): Locator {
+    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    return this.#list.locator('.ht_master .htCore tbody td').filter({ hasText: new RegExp(`^\\s*${escaped}\\s*$`) });
   }
 
   /**
@@ -174,18 +618,19 @@ export class ComboboxPage {
    * @returns {Promise<ComboboxOptionAria[]>} One entry per drawn option.
    */
   async optionAria(): Promise<ComboboxOptionAria[]> {
-    return this.#options.evaluateAll(rows => rows.map((row) => {
-      const option = row.querySelector('td');
+    return this.#options.evaluateAll((rows, cells) => rows.map((row) => {
+      const option = row.querySelector(cells);
 
       return {
-        label: Array.from(row.querySelectorAll('td')).map(cell => (cell.textContent ?? '').trim()).join('\t'),
+        // The label rule is `#readOptions()`: the trimmed texts of the cells, joined with a tab.
+        label: Array.from(row.querySelectorAll(cells)).map(cell => (cell.textContent ?? '').trim()).join('\t'),
         id: option?.getAttribute('id') || null,
         role: option?.getAttribute('role') ?? null,
         selected: option?.getAttribute('aria-selected') === 'true',
         setSize: option?.getAttribute('aria-setsize') ?? null,
         posInSet: option?.getAttribute('aria-posinset') ?? null,
       };
-    }));
+    }), COMBOBOX_OPTION_CELLS);
   }
 
   /**
@@ -195,16 +640,55 @@ export class ComboboxPage {
    * @param {string} label The option's label.
    */
   async pickOption(label: string): Promise<void> {
-    await expect(this.#options.first()).toBeVisible();
-
-    const labels = await this.optionLabels();
-    const matches = labels.flatMap((option, index) => (option === label ? [index] : []));
-
-    if (matches.length !== 1) {
-      throw new Error(`Expected one option labeled ${JSON.stringify(label)}, found ${matches.length}.`);
-    }
-
-    await this.#options.nth(matches[0]).locator('td').first().click();
+    await (await this.#uniqueOption(label)).click();
     await this.expectClosed();
   }
+}
+
+/**
+ * Follows `aria-controls` and `aria-activedescendant` of the ACTIVE editor's field to the elements they
+ * name, in one `evaluate()`, and tells whether the active descendant is the highlighted option. Unlike
+ * `ComboboxPage.references()`, whose input is the one in a shown holder, it starts from the editor
+ * instance's field (`window.hot`, which the fixture exposes), so it also reads while the list is hidden
+ * (a grid scroll hid it, a theme change closed it): a field that keeps a reference to a hidden list reads
+ * as that reference instead of as a timeout.
+ *
+ * @param {Page} page The page of the fixture.
+ * @returns {Promise<ComboboxFieldReferences>} The references.
+ */
+export async function readActiveEditorReferences(page: Page): Promise<ComboboxFieldReferences> {
+  return page.evaluate(([listSelector, optionRows, highlightedCell]) => {
+    const { hot } = window as unknown as { hot: { getActiveEditor(): { TEXTAREA?: HTMLElement } | undefined } };
+    const input = hot.getActiveEditor()?.TEXTAREA;
+
+    if (!input) {
+      throw new Error('There is no active editor with a field to read');
+    }
+
+    const root = input.getRootNode() as Document | ShadowRoot;
+    const holder = input.closest('.handsontableInputHolder');
+    const listRoot = holder?.querySelector(listSelector) ?? null;
+    const controlsNamed = input.getAttribute('aria-controls');
+    const activeNamed = input.getAttribute('aria-activedescendant');
+    const controls = controlsNamed === null ? null : root.getElementById(controlsNamed);
+    const active = activeNamed === null ? null : root.getElementById(activeNamed);
+    const highlightedRow = Array.from(holder?.querySelectorAll(optionRows) ?? [])
+      .find(row => row.querySelector(highlightedCell) !== null) ?? null;
+
+    return {
+      controlsNamed,
+      activeNamed,
+      controls: controls === null ? null : {
+        role: controls.getAttribute('role'),
+        isList: controls === listRoot,
+      },
+      activeDescendant: active === null ? null : {
+        role: active.getAttribute('role'),
+        selected: active.getAttribute('aria-selected'),
+        label: (active.textContent ?? '').trim(),
+        inList: listRoot !== null && listRoot.contains(active),
+      },
+      activeIsHighlighted: active !== null && highlightedRow !== null && highlightedRow.contains(active),
+    };
+  }, [COMBOBOX_LIST, COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_CELL] as const);
 }

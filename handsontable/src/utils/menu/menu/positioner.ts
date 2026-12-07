@@ -12,6 +12,22 @@ import type {
 } from '../../ui/popup/placement/types';
 
 /**
+ * Reads an inline length written in pixels.
+ *
+ * @param {string} value The inline style value.
+ * @returns {number|null} The number of pixels, or `null` for any other value (empty, `auto`, another unit).
+ */
+function readPixels(value: string): number | null {
+  if (!value.endsWith('px')) {
+    return null;
+  }
+
+  const pixels = Number.parseFloat(value);
+
+  return Number.isFinite(pixels) ? pixels : null;
+}
+
+/**
  * Helper class for positioning the menu and submenus in the correct place relative to the
  * cursor position (DOM element or mouse coordinates).
  *
@@ -49,6 +65,15 @@ export class Positioner {
    * @type {PlacementScroll}
    */
   #scroll: PlacementScroll = { x: 0, y: 0 };
+  /**
+   * The page coordinates of the point the container's `style.left` and `style.top` are measured from:
+   * the padding box of its containing block. It is `0, 0` for a container whose containing block is the
+   * initial one (the default portal on the body), and moves with an ancestor that is positioned,
+   * transformed or scrolled (a custom `uiContainer`). Measured once per placement, like the scroll.
+   *
+   * @type {PlacementScroll}
+   */
+  #origin: PlacementScroll = { x: 0, y: 0 };
   /**
    * Enabling the option allows changing the position calculation so that the menus (or submenus)
    * are always placed within the visible viewport of the browser.
@@ -147,14 +172,15 @@ export class Positioner {
     const mode = this.#getMode();
 
     this.#scroll = { x: rootWindow.scrollX, y: rootWindow.scrollY };
+    this.#origin = this.#readOrigin();
     this.#cursor = this.#readCursor(coords);
 
     const top = computeMenuUnclampedTop(this.#readInput());
 
-    container.style.top = `${top}px`;
+    this.#writeTop(top);
 
     if (mode !== 'fit') {
-      container.style.left = `${computeMenuUnclampedLeft(this.#readInput())}px`;
+      this.#writeLeft(computeMenuUnclampedLeft(this.#readInput()));
     }
 
     if (mode !== 'free') {
@@ -175,7 +201,7 @@ export class Positioner {
     const { documentElement } = rootWindow.document;
     const left = computeMenuUnclampedLeft(this.#readInput('fit'));
 
-    container.style.left = `${left}px`;
+    this.#writeLeft(left);
 
     // Read again: the write above may have changed what the document overflows by.
     const clampedLeft = clampLeftToViewport(
@@ -187,7 +213,7 @@ export class Positioner {
     );
 
     if (clampedLeft !== left) {
-      container.style.left = `${clampedLeft}px`;
+      this.#writeLeft(clampedLeft);
     }
   }
 
@@ -203,7 +229,7 @@ export class Positioner {
     const clampedTop = clampTopToViewport(top, container.offsetHeight, this.#scroll.y, documentElement.clientHeight);
 
     if (clampedTop !== top) {
-      container.style.top = `${clampedTop}px`;
+      this.#writeTop(clampedTop);
     }
   }
 
@@ -211,28 +237,79 @@ export class Positioner {
    * Sets the menu position above the cursor object.
    */
   setPositionAboveCursor() {
-    this.#container!.style.top = `${computeMenuSidePosition(this.#readInput(), 'above')}px`;
+    this.#writeTop(computeMenuSidePosition(this.#readInput(), 'above'));
   }
 
   /**
    * Sets the menu position below the cursor object.
    */
   setPositionBelowCursor() {
-    this.#container!.style.top = `${computeMenuSidePosition(this.#readInput(), 'below')}px`;
+    this.#writeTop(computeMenuSidePosition(this.#readInput(), 'below'));
   }
 
   /**
    * Sets the menu position on the right of the cursor object.
    */
   setPositionOnRightOfCursor() {
-    this.#container!.style.left = `${computeMenuSidePosition(this.#readInput(), 'right')}px`;
+    this.#writeLeft(computeMenuSidePosition(this.#readInput(), 'right'));
   }
 
   /**
    * Sets the menu position on the left of the cursor object.
    */
   setPositionOnLeftOfCursor() {
-    this.#container!.style.left = `${computeMenuSidePosition(this.#readInput(), 'left')}px`;
+    this.#writeLeft(computeMenuSidePosition(this.#readInput(), 'left'));
+  }
+
+  /**
+   * Writes the menu's top edge, given in page coordinates, as the inline style, which is measured from
+   * the container's containing block.
+   *
+   * @param {number} top The top edge in page coordinates.
+   */
+  #writeTop(top: number) {
+    this.#container!.style.top = `${top - this.#origin.y}px`;
+  }
+
+  /**
+   * Writes the menu's left edge, given in page coordinates, as the inline style, which is measured from
+   * the container's containing block.
+   *
+   * @param {number} left The left edge in page coordinates.
+   */
+  #writeLeft(left: number) {
+    this.#container!.style.left = `${left - this.#origin.x}px`;
+  }
+
+  /**
+   * Measures the page coordinates of the point the container's inline `left` and `top` are measured
+   * from: its border box, less its own margins and the inline position it holds. A menu placed before
+   * holds a pixel position, so its box is read where it is. A menu not placed yet is moved to `0, 0`
+   * first. Moving a placed menu there would be wrong: a menu that makes the page scrollable can clamp the
+   * window's scroll when it moves, and the scroll was read before.
+   *
+   * @returns {PlacementScroll} The origin in page coordinates.
+   */
+  #readOrigin(): PlacementScroll {
+    const container = this.#container!;
+    const rootWindow = container.ownerDocument.defaultView as Window;
+    let inlineLeft = readPixels(container.style.left);
+    let inlineTop = readPixels(container.style.top);
+
+    if (inlineLeft === null || inlineTop === null) {
+      container.style.left = '0px';
+      container.style.top = '0px';
+      inlineLeft = 0;
+      inlineTop = 0;
+    }
+
+    const { left, top } = container.getBoundingClientRect();
+    const { marginLeft, marginTop } = rootWindow.getComputedStyle(container);
+
+    return {
+      x: left + this.#scroll.x - (Number.parseFloat(marginLeft) || 0) - inlineLeft,
+      y: top + this.#scroll.y - (Number.parseFloat(marginTop) || 0) - inlineTop,
+    };
   }
 
   /**

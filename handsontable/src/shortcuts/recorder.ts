@@ -180,6 +180,13 @@ export function useRecorder(
   };
 
   /**
+   * The document elements `mount()` reached, kept so that `unmount()` removes the listeners and drops the
+   * references from exactly those. A parent page that removes the grid's frame before the grid is destroyed
+   * detaches the frame, and a walk up from it then stops at its own window.
+   */
+  let mountedElements: HTMLElement[] = [];
+
+  /**
    * Add event listeners to the starting window and its parents' windows. The shared modifier-key
    * listeners are attached once per `documentElement` (reference-counted), so every document that
    * hosts an instance - including documents of instances that are not the first one created -
@@ -201,21 +208,22 @@ export function useRecorder(
 
       documentElement.addEventListener('keydown', onkeydown);
       documentElement.addEventListener('blur', onblur);
+      mountedElements.push(documentElement);
 
       eventTarget = getParentWindow(eventTarget);
     }
   };
 
   /**
-   * Remove event listeners from the starting window and its parents' windows. The shared
+   * Remove event listeners from the document elements `mount()` added them to. The shared
    * modifier-key listeners are removed from a `documentElement` only once the last instance
    * referencing it is unmounted.
    */
   const unmount = () => {
-    let eventTarget: Window | null = ownerWindow;
+    const elements = mountedElements;
 
-    while (eventTarget) {
-      const { documentElement } = eventTarget.document;
+    mountedElements = [];
+    elements.forEach((documentElement) => {
       const refCount = modKeyListenerRefs.get(documentElement) ?? 0;
 
       if (refCount <= 1) {
@@ -228,9 +236,7 @@ export function useRecorder(
 
       documentElement.removeEventListener('keydown', onkeydown);
       documentElement.removeEventListener('blur', onblur);
-
-      eventTarget = getParentWindow(eventTarget);
-    }
+    });
   };
 
   return {

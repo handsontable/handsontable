@@ -390,6 +390,75 @@ export class NotificationStatesPage {
   }
 
   /**
+   * Starts counting the `mouseleave` events the page's body receives: in WebKit the CopyPaste plugin runs its
+   * Safari copy workaround on that event.
+   */
+  async countBodyMouseLeaves(): Promise<void> {
+    await this.page.evaluate(() => {
+      const win = window as unknown as { htBodyMouseLeaves?: number };
+
+      // A second call resets the count and adds no second listener.
+      if (win.htBodyMouseLeaves === undefined) {
+        document.body.addEventListener('mouseleave', () => {
+          win.htBodyMouseLeaves = (win.htBodyMouseLeaves ?? 0) + 1;
+        });
+      }
+
+      win.htBodyMouseLeaves = 0;
+    });
+  }
+
+  /**
+   * How many `mouseleave` events the page's body received since `countBodyMouseLeaves()`.
+   *
+   * @returns {Promise<number>}
+   */
+  async bodyMouseLeaves(): Promise<number> {
+    return this.page.evaluate(() => (window as unknown as { htBodyMouseLeaves: number }).htBodyMouseLeaves);
+  }
+
+  /**
+   * Moves the REAL pointer to the viewport's top-left corner, inside the body's margin, so the browser fires
+   * `mouseleave` on the body. Unlike `pointerLeavesBody()` in `gestures.ts`, which sends a synthetic event, the
+   * browser decides the frame the event lands on, so wait for `bodyMouseLeaves()` before reading its outcome.
+   */
+  async movePointerOutOfBody(): Promise<void> {
+    await this.page.mouse.move(0, 0);
+  }
+
+  /**
+   * Whether the grid listens to the keyboard.
+   *
+   * @returns {Promise<boolean>}
+   */
+  async gridListens(): Promise<boolean> {
+    return this.page.evaluate(() => (window as unknown as { hot: { isListening(): boolean } }).hot.isListening());
+  }
+
+  /**
+   * Whether a cell carries what the Safari copy workaround puts on the highlighted cell: `contenteditable` or the
+   * `data-ht-invisible-selection` marker. Throws when the cell is not rendered, so a missing cell cannot read as
+   * an untouched one.
+   *
+   * @param {number} row The visual row.
+   * @param {number} column The visual column.
+   * @returns {Promise<boolean>}
+   */
+  async cellHasCopyWorkaround(row: number, column: number): Promise<boolean> {
+    return this.page.evaluate(([r, c]) => {
+      const cell = (window as unknown as {
+        hot: { getCell(row: number, column: number): HTMLElement | null };
+      }).hot.getCell(r, c);
+
+      if (!cell) {
+        throw new Error(`Cell (${r}, ${c}) is not rendered.`);
+      }
+
+      return cell.hasAttribute('contenteditable') || cell.hasAttribute('data-ht-invisible-selection');
+    }, [row, column]);
+  }
+
+  /**
    * Fires what the browser fires on the focused element and the window when the window loses the focus to
    * another application, while the element stays the document's active element.
    */
