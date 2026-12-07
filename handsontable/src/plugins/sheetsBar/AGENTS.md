@@ -850,7 +850,12 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   double-click starts no rename, and a press starts no drag (so no touch hold either). A click on another
   tab still switches. The API (`renameSheet()`, `moveSheetToIndex()`, `removeSheet()`) is not gated: the option
   shapes the UI, and the `beforeSheetTab*` hooks stay the way to refuse a change. A new tab gesture that
-  edits the workbook belongs behind the same flag. The tabs sizer still reserves the chevron's width, so the
+  edits the workbook belongs behind the same flag. A `sheets` entry can carry its own `tabMenu`, which wins over the
+  grid value (`#offersTabMenu(id)`: the entry from `#declaredEntries`, else `getSetting('tabMenu')`; the strip asks
+  through its `tabMenuFor` option, so a tab is never judged by the grid flag alone). The entries' values are part of
+  `#readUiSettings` (`#readSheetTabMenus`), or a re-sent array that changes only one flag would keep the old tabs.
+  A duplicate's appended entry copies the
+  original's own `tabMenu`. Other tabs can still be dragged past a locked one. The tabs sizer still reserves the chevron's width, so the
   bar's minimum width is a few pixels wider than the tabs need.
 - **A `dblclick` on the chevron is two menu clicks, never a rename (DEV-3086).** The tab's
   `dblclick` handler skips the chevron on every tab, not only the active one: on another tab

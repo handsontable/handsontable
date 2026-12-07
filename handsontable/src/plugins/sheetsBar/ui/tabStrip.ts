@@ -253,6 +253,10 @@ export interface TabStripOptions {
    * Defaults to `true`.
    */
   tabMenu?: boolean;
+  /**
+   * Answers `tabMenu` for one sheet, by its id. When given, it decides for every tab and `tabMenu` is not read.
+   */
+  tabMenuFor?: (id: number) => boolean;
 }
 
 /**
@@ -336,6 +340,13 @@ export class TabStrip {
    * @type {boolean}
    */
   #hasTabMenu = true;
+  /**
+   * Answers whether one sheet's tab offers the menu (`TabStripOptions#tabMenuFor`), or `null` to use
+   * `#hasTabMenu` for every tab.
+   *
+   * @type {Function|null}
+   */
+  #tabMenuFor: ((id: number) => boolean) | null = null;
   /**
    * The strip's `scrollLeft` right after the last reveal of the active tab, or `null` before the
    * first one. While the strip still sits there, the user has not paged it since, so a layout
@@ -421,6 +432,7 @@ export class TabStrip {
     this.#labelIdPrefix = options.labelIdPrefix;
     this.#committedLabel = options.committedLabel ?? null;
     this.#hasTabMenu = options.tabMenu !== false;
+    this.#tabMenuFor = options.tabMenuFor ?? null;
     this.#drag = new TabDrag(
       {
         host: options.host,
@@ -1201,7 +1213,7 @@ export class TabStrip {
 
     tab.appendChild(label);
 
-    if (this.#hasTabMenu) {
+    if (this.#offersTabMenu(sheet.id)) {
       tab.appendChild(chevron);
     }
 
@@ -1222,7 +1234,7 @@ export class TabStrip {
       return [];
     }
 
-    return this.#hasTabMenu
+    return this.#offersTabMenu(sheet.id)
       ? [['aria-current', 'true'], ['aria-haspopup', 'menu'], ['aria-expanded', 'false']]
       : [['aria-current', 'true']];
   }
@@ -1237,6 +1249,16 @@ export class TabStrip {
    */
   #canReuseTab(tab: HTMLElement, sheet: SheetDescriptor): boolean {
     return sheet.id === this.#renamingId || tab.querySelector('.ht-sheets-bar__tab-label') !== null;
+  }
+
+  /**
+   * Tells whether a sheet's tab offers the sheet menu, the rename on double-click and the reorder by drag.
+   *
+   * @param {number} id The sheet id.
+   * @returns {boolean}
+   */
+  #offersTabMenu(id: number): boolean {
+    return this.#tabMenuFor === null ? this.#hasTabMenu : this.#tabMenuFor(id);
   }
 
   /**
@@ -1400,7 +1422,7 @@ export class TabStrip {
    *   whether the menu preselects its first item.
    */
   #openMenuFor(sheet: SheetDescriptor, fromKeyboard: boolean): void {
-    if (!this.#hasTabMenu) {
+    if (!this.#offersTabMenu(sheet.id)) {
       return;
     }
 
@@ -1978,7 +2000,8 @@ export class TabStrip {
   #onTabDoubleClick = (event: MouseEvent) => {
     const target = this.#tabOfEvent(event);
 
-    if (this.#hasTabMenu && target !== null && !this.#isWithinRenameInput(event) && !this.#isWithinChevron(event)) {
+    if (target !== null && this.#offersTabMenu(target.sheet.id) && !this.#isWithinRenameInput(event) &&
+      !this.#isWithinChevron(event)) {
       this.startRename(target.sheet.id);
     }
   };
@@ -1995,7 +2018,7 @@ export class TabStrip {
       return;
     }
 
-    if (this.#hasTabMenu && event.button === 0 && !this.#isWithinRenameInput(event)) {
+    if (this.#offersTabMenu(target.sheet.id) && event.button === 0 && !this.#isWithinRenameInput(event)) {
       if (this.#cancelRename) {
         target.tab.focus({ preventScroll: true });
       }

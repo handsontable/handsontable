@@ -288,4 +288,185 @@ describe('SheetsBar: `tabMenu` option', () => {
       expect(hot.rootWrapperElement.querySelectorAll('.ht-sheets-bar__tab-chevron').length).toBe(3);
     });
   });
+
+  describe('a per-sheet `tabMenu`', () => {
+    /**
+     * Returns the tab of a sheet, by its id.
+     *
+     * @param {number} id The sheet id.
+     * @returns {HTMLElement}
+     */
+    function tabById(id) {
+      return hot.rootWrapperElement.querySelector(`.ht-sheets-bar__tab[data-sheet-id="${id}"]`);
+    }
+
+    /**
+     * Returns the names of the sheets whose tab has a chevron, in tab order.
+     *
+     * @param {object} plugin The SheetsBar plugin.
+     * @returns {string[]}
+     */
+    function namesWithChevron(plugin) {
+      return plugin.getSheets()
+        .filter(sheet => tabById(sheet.id).querySelector('.ht-sheets-bar__tab-chevron') !== null)
+        .map(sheet => sheet.name);
+    }
+
+    /**
+     * Builds a workbook whose second sheet declares its own `tabMenu`.
+     *
+     * @param {boolean} ownValue The second sheet's `tabMenu`.
+     * @param {object} [options] Extra `sheetsBar` options.
+     * @returns {object} The SheetsBar plugin.
+     */
+    function buildWithOwnValue(ownValue, options = {}) {
+      return buildWorkbook({
+        sheets: [
+          { name: 'First', data: [['a']] },
+          { name: 'Second', data: [['b']], tabMenu: ownValue },
+          { name: 'Third', data: [['c']] },
+        ],
+        ...options,
+      });
+    }
+
+    it('turns the gestures off on that tab only when the grid keeps the menu on', () => {
+      const plugin = buildWithOwnValue(false);
+      const opened = spyOnTabMenu();
+      const start = jest.spyOn(TabDrag.prototype, 'start').mockImplementation(() => {});
+
+      expect(namesWithChevron(plugin)).toEqual(['First', 'Third']);
+
+      const onLocked = contextMenuOn(tabOf('Second'));
+
+      expect(onLocked.defaultPrevented).toBe(true);
+      expect(opened).not.toHaveBeenCalled();
+      expect(sheetStates(plugin)).toEqual(['First*', 'Second', 'Third']);
+
+      tabOf('Second').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+      tabOf('Second').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+
+      expect(tabOf('Second').querySelectorAll('input').length).toBe(0);
+      expect(start).not.toHaveBeenCalled();
+
+      tabOf('Third').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+
+      expect(start).toHaveBeenCalledTimes(1);
+
+      contextMenuOn(tabOf('Third'));
+
+      expect(opened).toHaveBeenCalledTimes(1);
+      expect(sheetStates(plugin)).toEqual(['First', 'Second', 'Third*']);
+
+      tabOf('First').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+
+      expect(tabOf('First').querySelectorAll('input').length).toBe(1);
+    });
+
+    it('turns the gestures on for that tab only when the grid turns the menu off, the others follow the grid', () => {
+      const plugin = buildWithOwnValue(true, { tabMenu: false });
+      const opened = spyOnTabMenu();
+
+      expect(namesWithChevron(plugin)).toEqual(['Second']);
+
+      contextMenuOn(tabOf('Third'));
+
+      expect(opened).not.toHaveBeenCalled();
+      expect(sheetStates(plugin)).toEqual(['First*', 'Second', 'Third']);
+
+      contextMenuOn(tabOf('Second'));
+
+      expect(opened).toHaveBeenCalledTimes(1);
+      expect(sheetStates(plugin)).toEqual(['First', 'Second*', 'Third']);
+
+      tabOf('Second').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+
+      expect(tabOf('Second').querySelectorAll('input').length).toBe(1);
+    });
+
+    it('advertises the popup only on an active tab that offers the menu, across switches', () => {
+      const plugin = buildWithOwnValue(false);
+
+      expect(tabOf('First').getAttribute('aria-haspopup')).toBe('menu');
+
+      plugin.setActiveSheet('Second');
+
+      expect(tabOf('Second').getAttribute('aria-current')).toBe('true');
+      expect(tabOf('Second').hasAttribute('aria-haspopup')).toBe(false);
+      expect(tabOf('Second').hasAttribute('aria-expanded')).toBe(false);
+      expect(tabOf('First').hasAttribute('aria-haspopup')).toBe(false);
+
+      plugin.setActiveSheet('Third');
+
+      expect(tabOf('Third').getAttribute('aria-haspopup')).toBe('menu');
+      expect(tabOf('Third').getAttribute('aria-expanded')).toBe('false');
+      expect(tabOf('Second').hasAttribute('aria-current')).toBe(false);
+      expect(tabOf('Second').hasAttribute('aria-haspopup')).toBe(false);
+    });
+
+    it('refuses a `sheets` value whose entry has a `tabMenu` that is not a boolean, with a warning', () => {
+      const plugin = buildWorkbook();
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      hot.updateSettings({ sheetsBar: { sheets: [{ name: 'Other', data: [['x']], tabMenu: 'no' }] } });
+
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('"sheets" option is not valid'));
+      expect(sheetStates(plugin)).toEqual(['First*', 'Second', 'Third']);
+      expect(namesWithChevron(plugin)).toEqual(['First', 'Second', 'Third']);
+    });
+
+    it('applies a changed entry flag in a re-sent copy of `sheets` and keeps the workbook', () => {
+      const plugin = buildWorkbook();
+      const sheets = hot.getSettings().sheetsBar.sheets;
+      const ids = plugin.getSheets().map(sheet => sheet.id);
+
+      plugin.setActiveSheet('Third');
+      hot.setDataAtCell(0, 0, 'edited');
+
+      const lockedSecond = sheets.map((entry, index) => (index === 1 ? { ...entry, tabMenu: false } : { ...entry }));
+
+      hot.updateSettings({ sheetsBar: { sheets: lockedSecond } });
+
+      expect(namesWithChevron(plugin)).toEqual(['First', 'Third']);
+      expect(plugin.getSheets().map(sheet => sheet.id)).toEqual(ids);
+      expect(sheetStates(plugin)).toEqual(['First', 'Second', 'Third*']);
+      expect(hot.getDataAtCell(0, 0)).toBe('edited');
+
+      hot.updateSettings({ sheetsBar: { sheets: sheets.map(entry => ({ ...entry })) } });
+
+      expect(namesWithChevron(plugin)).toEqual(['First', 'Second', 'Third']);
+      expect(plugin.getSheets().map(sheet => sheet.id)).toEqual(ids);
+      expect(sheetStates(plugin)).toEqual(['First', 'Second', 'Third*']);
+    });
+
+    it('copies the own value into a duplicate of a locked sheet and leaves it out for an unlocked one', () => {
+      const plugin = buildWithOwnValue(false);
+      const sheets = hot.getSettings().sheetsBar.sheets;
+      const [first, second] = plugin.getSheets();
+
+      const lockedCopy = plugin.duplicateSheet(second.id);
+      const lockedEntry = sheets[sheets.length - 1];
+
+      expect(lockedEntry.name).toBe(lockedCopy.name);
+      expect(lockedEntry.tabMenu).toBe(false);
+      expect(tabById(lockedCopy.id).querySelector('.ht-sheets-bar__tab-chevron')).toBe(null);
+
+      const unlockedCopy = plugin.duplicateSheet(first.id);
+      const unlockedEntry = sheets[sheets.length - 1];
+
+      expect(unlockedEntry.name).toBe(unlockedCopy.name);
+      expect('tabMenu' in unlockedEntry).toBe(false);
+      expect(tabById(unlockedCopy.id).querySelector('.ht-sheets-bar__tab-chevron')).not.toBe(null);
+    });
+
+    it('keeps `renameSheet()` working on a locked sheet', () => {
+      const plugin = buildWithOwnValue(false);
+      const second = plugin.getSheets()[1];
+
+      expect(plugin.renameSheet(second.id, 'Renamed')).toBe(true);
+      expect(sheetStates(plugin)).toEqual(['First*', 'Renamed', 'Third']);
+      expect(tabById(second.id).textContent).toContain('Renamed');
+      expect(tabById(second.id).querySelector('.ht-sheets-bar__tab-chevron')).toBe(null);
+    });
+  });
 });

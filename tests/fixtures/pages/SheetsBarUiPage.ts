@@ -26,6 +26,7 @@ export interface SheetsBarUiConfig {
   columnCounts?: number[];
   fixedHeight?: boolean;
   tabMenu?: boolean;
+  sheetTabMenus?: (boolean | undefined)[];
 }
 
 /**

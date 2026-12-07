@@ -91,4 +91,63 @@ test.describe('sheets bar with the tab menu turned off', { tag: THEMES_TAG }, ()
     await expect(fixture.grid()).toHaveAccessibleName('Sheet 3');
     expect(await fixture.sheetStates()).toEqual(['Sheet 1', 'Sheet 2', 'Sheet 3*']);
   });
+
+  test('a sheet that turns its own tab menu off keeps the gestures off its tab only', async({
+    page, theme, bundle,
+  }) => {
+    const fixture = new SheetsBarUiPage(page, theme, bundle);
+
+    await fixture.goto({ sheetTabMenus: [undefined, false] });
+    await fixture.recordContextMenus();
+
+    await expect(fixture.chevron(0)).toHaveCount(1);
+    await expect(fixture.chevron(1)).toHaveCount(0);
+    await expect(fixture.chevron(2)).toHaveCount(1);
+
+    await fixture.tab(1).click({ button: 'right' });
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    expect(await fixture.contextMenusPrevented()).toEqual([true]);
+
+    await fixture.label(1).dblclick();
+    await expect(fixture.renameInput).toHaveCount(0);
+
+    await fixture.dragTab(1, 2);
+    await expect(fixture.label(1)).toHaveText('Sheet 2');
+    await expect(fixture.tab(1)).not.toHaveAttribute('aria-haspopup');
+    expect(await fixture.sheetStates()).toEqual(['Sheet 1', 'Sheet 2*', 'Sheet 3']);
+
+    await fixture.tab(2).click({ button: 'right' });
+    await expect(fixture.openMenu).toBeVisible();
+    await expect(fixture.tab(2)).toHaveAttribute('aria-current', 'true');
+    await page.keyboard.press('Escape');
+    await expect(fixture.openMenu).toHaveCount(0);
+
+    await fixture.label(0).dblclick();
+    await expect(fixture.renameInput).toHaveCount(1);
+  });
+
+  test('a sheet that turns its own tab menu on keeps the gestures on its tab only', async({ page, theme, bundle }) => {
+    const fixture = new SheetsBarUiPage(page, theme, bundle);
+
+    await fixture.goto({ tabMenu: false, sheetTabMenus: [undefined, true] });
+
+    await expect(fixture.chevron(0)).toHaveCount(0);
+    await expect(fixture.chevron(1)).toHaveCount(1);
+    await expect(fixture.chevron(2)).toHaveCount(0);
+
+    await fixture.tab(2).click({ button: 'right' });
+    await expect(page.getByRole('menu')).toHaveCount(0);
+
+    await fixture.label(1).click();
+    await expect(fixture.tab(1)).toHaveAttribute('aria-current', 'true');
+    await expect(fixture.tab(1)).toHaveAttribute('aria-haspopup', 'menu');
+
+    await fixture.dragTab(1, 0);
+    await expect(fixture.label(0)).toHaveText('Sheet 2');
+    expect(await fixture.sheetStates()).toEqual(['Sheet 2*', 'Sheet 1', 'Sheet 3']);
+
+    await fixture.label(1).click();
+    await expect(fixture.tab(1)).toHaveAttribute('aria-current', 'true');
+    await expect(fixture.tab(1)).not.toHaveAttribute('aria-haspopup');
+  });
 });

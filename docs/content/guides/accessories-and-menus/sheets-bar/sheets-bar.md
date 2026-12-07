@@ -250,6 +250,19 @@ sheetsBar: {
 },
 ```
 
+To lock one sheet's tab only, set `tabMenu` in that sheet's entry. The entry's value wins over the `sheetsBar` value, and a sheet without its own value follows the `sheetsBar` value (`true` by default).
+
+```js
+sheetsBar: {
+  sheets: [
+    { name: 'Summary', data: summaryData, tabMenu: false },
+    { name: 'Draft', data: draftData },
+  ],
+},
+```
+
+Users can still drag other tabs past a locked tab. A copy of a sheet, made with [`duplicateSheet()`](@/api/sheetsBar.md#duplicatesheet), keeps the sheet's `tabMenu`.
+
 The sheets bar API, such as [`renameSheet()`](@/api/sheetsBar.md#renamesheet), still changes sheets.
 
 A sheet you add with the **+** button uses the grid-level settings. To keep an option such as [`nestedRows`](@/api/options.md#nestedrows) or [`columns`](@/api/options.md#columns) to one sheet, set it in that sheet's own `settings`.

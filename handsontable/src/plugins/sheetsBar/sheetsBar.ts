@@ -154,6 +154,11 @@ export interface SheetsBarSheetConfig {
   name?: string;
   data?: unknown[];
   settings?: Record<string, unknown>;
+  /**
+   * Whether this sheet's tab offers the sheet menu, the rename on double-click, and the reorder by drag.
+   * When omitted, the tab follows the `tabMenu` option of `sheetsBar`.
+   */
+  tabMenu?: boolean;
 }
 
 /**
@@ -532,11 +537,12 @@ function isValidSheetEntry(entry: unknown): boolean {
     return false;
   }
 
-  const { name, data, settings } = entry as Record<string, unknown>;
+  const { name, data, settings, tabMenu } = entry as Record<string, unknown>;
 
   return (name === undefined || name === null || typeof name === 'string')
     && (data === undefined || data === null || Array.isArray(data))
-    && (settings === undefined || settings === null || isPlainObject(settings));
+    && (settings === undefined || settings === null || isPlainObject(settings))
+    && (tabMenu === undefined || tabMenu === null || typeof tabMenu === 'boolean');
 }
 
 /**
@@ -1395,7 +1401,7 @@ export class SheetsBar extends BasePlugin {
         rootWindow: this.hot.rootWindow,
         labelIdPrefix: `${this.hot.guid}-sheet-tab-label`,
         committedLabel: (id: number, draft: string) => this.#committedTabLabel(id, draft),
-        tabMenu: this.getSetting<boolean>('tabMenu') !== false,
+        tabMenuFor: (id: number) => this.#offersTabMenu(id),
       });
       this.#tabStrip.setDragSlide(this.#animation().move);
       this.#tabStrip
@@ -1750,7 +1756,7 @@ export class SheetsBar extends BasePlugin {
    *
    * @param {object} sheet The created sheet.
    */
-  #appendDeclaredSheet(sheet: Sheet) {
+  #appendDeclaredSheet(sheet: Sheet, tabMenu?: boolean | null) {
     this.#physicalOrder.push(sheet.id);
 
     const arrays = this.#configuredSheetArrays();
@@ -1763,6 +1769,10 @@ export class SheetsBar extends BasePlugin {
 
     if (sheet.settings) {
       entry.settings = sheet.settings;
+    }
+
+    if (typeof tabMenu === 'boolean') {
+      entry.tabMenu = tabMenu;
     }
 
     arrays.forEach(sheets => sheets.push(entry));
@@ -1786,11 +1796,36 @@ export class SheetsBar extends BasePlugin {
       uiContainer: this.getSetting('uiContainer'),
       controls: this.getSetting('controls'),
       tabMenu: this.getSetting('tabMenu'),
+      sheetTabMenus: this.#readSheetTabMenus(),
       paging: this.getSetting('paging'),
       animation: this.getSetting('animation'),
       ariaTags: this.hot.getSettings().ariaTags,
       isRtl: this.hot.isRtl(),
     };
+  }
+
+  /**
+   * Reads the `tabMenu` value of each `sheets` entry, so a change of one rebuilds the bar's elements.
+   *
+   * @returns {Array}
+   */
+  #readSheetTabMenus(): unknown[] {
+    const sheets = this.getSetting<unknown>('sheets');
+
+    return Array.isArray(sheets) ? sheets.map(entry => (isPlainObject(entry) ? entry.tabMenu : undefined)) : [];
+  }
+
+  /**
+   * Tells whether a sheet's tab offers the sheet menu, the rename on double-click, and the reorder by drag: the
+   * sheet's own `tabMenu`, else the `tabMenu` option of `sheetsBar`, which defaults to `true`.
+   *
+   * @param {number} id The sheet id.
+   * @returns {boolean}
+   */
+  #offersTabMenu(id: number): boolean {
+    const own = this.#declaredEntries.get(id)?.tabMenu;
+
+    return typeof own === 'boolean' ? own : this.getSetting<boolean>('tabMenu') !== false;
   }
 
   /**
@@ -5505,7 +5540,7 @@ export class SheetsBar extends BasePlugin {
           this.#copyEngineContentOrder(original, sheet);
         }
 
-        this.#appendDeclaredSheet(sheet);
+        this.#appendDeclaredSheet(sheet, this.#declaredEntries.get(original.id)?.tabMenu);
         this.#markTabEntering(sheet.id);
         this.#refreshUI();
 
