@@ -31,6 +31,43 @@ describe('createNativeSelect', () => {
     ],
   });
 
+  it('puts the select in a box marked for a select, with the arrow icon after it', async() => {
+    const { control, element } = create();
+    const box = control.parentElement as HTMLElement;
+    const icon = control.nextElementSibling as HTMLElement;
+
+    // The stylesheet fills the box, not the select, and draws the arrow the select hides.
+    expect(box.className).toBe('ht-field__control ht-field__control--select');
+    expect(box.parentElement).toBe(element);
+    expect(Array.from(box.children)).toEqual([control, icon]);
+    expect(icon.classList.contains('ht-icon')).toBe(true);
+    expect(icon.classList.contains('ht-field__icon')).toBe(true);
+    expect(icon.classList.contains('ht-field__icon--end')).toBe(true);
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('mirrors the disabled state on the box, which paints the fill and holds the arrow', async() => {
+    const handle = create();
+    const box = handle.control.parentElement as HTMLElement;
+
+    expect(box.hasAttribute('data-ht-disabled')).toBe(false);
+
+    handle.setDisabled(true);
+
+    expect(handle.control.disabled).toBe(true);
+    expect(box.hasAttribute('data-ht-disabled')).toBe(true);
+
+    handle.setDisabled(false);
+
+    expect(box.hasAttribute('data-ht-disabled')).toBe(false);
+
+    const disabled = createNativeSelect({
+      ...createTestContext(), id: 'native-2', label: 'Rows per page', disabled: true, options: [],
+    });
+
+    expect((disabled.control.parentElement as HTMLElement).hasAttribute('data-ht-disabled')).toBe(true);
+  });
+
   it('builds a native select with one option element per choice', async() => {
     const { control } = create();
     const options = Array.from(control.options);

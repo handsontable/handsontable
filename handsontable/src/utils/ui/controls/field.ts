@@ -42,6 +42,7 @@ export function createField(control: HTMLElement, options: FieldOptions): FieldH
   const { rootDocument, ariaTags, id, label, hideLabel = false, hint } = options;
   const element = rootDocument.createElement('div');
   const labelElement = rootDocument.createElement('label');
+  const controlBox = rootDocument.createElement('div');
   const errorId = `${id}-error`;
   let errorElement: HTMLSpanElement | null = null;
 
@@ -51,8 +52,10 @@ export function createField(control: HTMLElement, options: FieldOptions): FieldH
   labelElement.textContent = label;
   control.id = id;
 
+  controlBox.className = `${BLOCK}__control`;
+  controlBox.appendChild(control);
   element.appendChild(labelElement);
-  element.appendChild(control);
+  element.appendChild(controlBox);
 
   if (hint !== undefined) {
     const hintElement = rootDocument.createElement('span');
@@ -67,6 +70,7 @@ export function createField(control: HTMLElement, options: FieldOptions): FieldH
   return {
     element,
     label: labelElement,
+    controlBox,
     setInvalid: (message) => {
       if (message === null || message === '') {
         control.removeAttribute(INVALID);
