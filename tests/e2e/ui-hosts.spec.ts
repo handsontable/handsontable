@@ -268,6 +268,8 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     const list = grid.combobox();
 
     await list.expectOpen();
+    // The list is drawn by a query the editor defers: a key pressed before it ran highlights nothing.
+    await expect.poll(() => list.optionLabels()).toHaveLength(3);
     await page.keyboard.press('ArrowDown');
     await expect.poll(() => list.highlightedOption()).toBe('Alpha');
 
