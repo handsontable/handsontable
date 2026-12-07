@@ -66,9 +66,8 @@ test.describe('Notification countdown and the focus', { tag: [CROSS_BROWSER_TAG]
     expect(await grid.shown(ids)).toEqual([true, true]);
 
     // Hover pauses the countdown too; the pointer leaving must not resume it while the focus stays. The
-    // pointer is simulated with the non-bubbling events the toast listens to: in WebKit a pointer that also
-    // leaves the page's body runs the CopyPaste plugin's Safari copy workaround, which moves the focus to the
-    // highlighted cell and would end the case before it starts.
+    // pointer is simulated with the non-bubbling events the toast listens to, so only the toast sees it; the
+    // real pointer leaving the page's body has a test of its own below.
     await grid.pointerEntersAndLeavesToast(0);
     await page.clock.runFor(DURATION_MS * 3);
 
@@ -82,6 +81,50 @@ test.describe('Notification countdown and the focus', { tag: [CROSS_BROWSER_TAG]
     await page.clock.runFor(PAST_DURATION_MS);
 
     expect(await grid.shown(ids)).toEqual([false, false]);
+  });
+
+  test('the real pointer leaving the page keeps the focus on a toast control and the toasts held', async({
+    page,
+    browserName,
+  }) => {
+    const ids = await grid.showOnlyTimedToasts(DURATION_MS, 2);
+
+    expect(await grid.focusCell(0, 0)).toBe(true);
+    await page.keyboard.press('F6');
+
+    const focusInRegion = await grid.notificationFocus();
+
+    expect(focusInRegion.inRegion).toBe(true);
+    // F6 keeps the grid listening, which is what let the CopyPaste plugin's Safari copy workaround run here.
+    expect(await grid.gridListens()).toBe(true);
+
+    await grid.countBodyMouseLeaves();
+    await grid.toast.first().hover();
+    await grid.movePointerOutOfBody();
+
+    // The body got the `mouseleave` that workaround runs on in WebKit: it makes the highlighted cell editable
+    // and selects it, which took the focus from the toast.
+    await expect.poll(() => grid.bodyMouseLeaves()).toBeGreaterThan(0);
+
+    expect(await grid.notificationFocus()).toEqual(focusInRegion);
+    expect(await grid.cellHasCopyWorkaround(0, 0)).toBe(false);
+
+    await page.clock.runFor(DURATION_MS * 3);
+
+    expect(await grid.shown(ids)).toEqual([true, true]);
+    expect(await grid.notificationFocus()).toEqual(focusInRegion);
+
+    // The positive control: with the focus back in the grid, the same real pointer move runs the workaround
+    // in WebKit, so the fixture does reach it. The other engines never run it.
+    await page.keyboard.press('Escape');
+    expect(await grid.focusInGrid()).toBe(true);
+
+    await grid.parkPointerOnGrid();
+    await grid.countBodyMouseLeaves();
+    await grid.movePointerOutOfBody();
+    await expect.poll(() => grid.bodyMouseLeaves()).toBeGreaterThan(0);
+
+    await expect.poll(() => grid.cellHasCopyWorkaround(0, 0)).toBe(browserName === 'webkit');
   });
 
   test('a click that focuses a toast holds it until the focus leaves the region', async({ page }) => {

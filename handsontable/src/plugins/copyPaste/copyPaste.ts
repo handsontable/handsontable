@@ -23,6 +23,7 @@ import { isSafari, isMacOS } from '../../helpers/browser';
 import { A11Y_HIDDEN } from '../../helpers/a11y';
 import { GRID_SCOPE, GRID_CLIPBOARD_KEYS } from '../../shortcuts/contexts/constants';
 import { normalizeKeys, getEventKeyCombinations } from '../../shortcuts/utils';
+import { isKeyboardInOtherScope } from '../../shortcuts/guards';
 import copyItem from './contextMenuItem/copy';
 import copyColumnHeadersOnlyItem from './contextMenuItem/copyColumnHeadersOnly';
 import copyWithColumnGroupHeadersItem from './contextMenuItem/copyWithColumnGroupHeaders';
@@ -961,10 +962,30 @@ export class CopyPaste extends BasePlugin {
   }
 
   /**
+   * Checks whether another focus scope holds the keyboard and the focus sits on an element of its own, outside
+   * the grid, such as a control in the notification region after F6. The grid still listens there, and selecting
+   * the highlighted cell's content would take that element's focus. A scope that stays active after its control
+   * dropped the focus to the body (a pagination button that got disabled) is not one: there is no focus to take,
+   * and the Safari workaround still has to run.
+   *
+   * @returns {boolean}
+   */
+  #isFocusHeldByOtherScope() {
+    if (!isKeyboardInOtherScope(this.hot)) {
+      return false;
+    }
+
+    const activeElement = getDeepActiveElement(this.hot.rootDocument);
+
+    return activeElement !== null && activeElement !== this.hot.rootDocument.body &&
+      !this.hot.rootElement.contains(activeElement);
+  }
+
+  /**
    * Add the `contenteditable` attribute to the highlighted cell and select its content.
    */
   #addContentEditableToHighlightedCell() {
-    if (this.hot.isListening() && !this.#isTypingIntoFormControl()) {
+    if (this.hot.isListening() && !this.#isFocusHeldByOtherScope() && !this.#isTypingIntoFormControl()) {
       const activeSelectedRange = this.hot.getSelectedRangeActive();
 
       if (activeSelectedRange) {

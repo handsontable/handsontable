@@ -4,6 +4,7 @@ import { registerEditor, TextEditor } from '../../../editors';
 import { registerPlugin } from '../../registry';
 import { CopyPaste } from '../copyPaste';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
+import { GRID_SCOPE } from '../../../shortcuts/contexts/constants';
 
 jest.mock('../../../helpers/browser', () => ({
   ...jest.requireActual('../../../helpers/browser'),
@@ -117,6 +118,83 @@ describe('CopyPaste Safari `mouseleave` workaround', () => {
 
       expect(cellIsContentEditable()).toBe(false);
       expect(document.activeElement).toBe(TEXTAREA);
+    });
+  });
+
+  describe('while another focus scope holds the keyboard', () => {
+    let scopeContainer: HTMLElement;
+
+    /**
+     * Registers a focus scope around a button outside the grid, the way the notification region holds
+     * its toasts, activates it, and gives the button the focus.
+     *
+     * @returns {HTMLButtonElement}
+     */
+    const focusButtonInOtherScope = () => {
+      const button = document.createElement('button');
+
+      scopeContainer = document.createElement('div');
+      scopeContainer.appendChild(button);
+      document.body.appendChild(scopeContainer);
+
+      const scopeManager = hot.getFocusScopeManager();
+
+      scopeManager.registerScope('other', scopeContainer);
+      scopeManager.activateScope('other');
+      button.focus();
+
+      return button;
+    };
+
+    afterEach(() => {
+      scopeContainer?.remove();
+    });
+
+    // jsdom moves no focus on `Selection.addRange`, so `contenteditable` is what proves the workaround ran.
+    it('should not take the focus from a button in that scope', () => {
+      createGrid();
+
+      const button = focusButtonInOtherScope();
+
+      expect(hot.getFocusScopeManager().getActiveScopeId()).toBe('other');
+      expect(document.activeElement).toBe(button);
+      expect(hot.isListening()).toBe(true);
+
+      leaveBody();
+
+      expect(cellIsContentEditable()).toBe(false);
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('should still run when the scope\'s control dropped the focus to the body', () => {
+      createGrid();
+
+      const button = focusButtonInOtherScope();
+
+      // A control that gets disabled or removed while focused drops the focus to the body, and no `focusin`
+      // moves the active scope.
+      button.blur();
+
+      expect(hot.getFocusScopeManager().getActiveScopeId()).toBe('other');
+      expect(document.activeElement).toBe(document.body);
+      expect(hot.isListening()).toBe(true);
+
+      leaveBody();
+
+      expect(cellIsContentEditable()).toBe(true);
+    });
+
+    it('should run again once the grid scope holds the keyboard', () => {
+      createGrid();
+      focusButtonInOtherScope();
+      hot.getFocusScopeManager().activateScope(GRID_SCOPE);
+
+      expect(hot.getFocusScopeManager().getActiveScopeId()).toBe(GRID_SCOPE);
+      expect(hot.isListening()).toBe(true);
+
+      leaveBody();
+
+      expect(cellIsContentEditable()).toBe(true);
     });
   });
 
