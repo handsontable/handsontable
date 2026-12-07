@@ -30,6 +30,23 @@ import type { CDPSession, Page, TestInfo } from '@playwright/test';
  * Everything here reads. Nothing focuses, presses a key, moves a cursor or speaks, and a read that fails
  * is recorded as a problem and never fails the scenario. `HOT_SR_DIAG=0` turns all of it off,
  * `HOT_SR_DIAG_CDP=0` the accessibility tree read and `HOT_SR_DIAG_SAMPLER=0` the sampler.
+ *
+ * **Arms.** The first run with all of this on read the step it was built to explain, so one of the
+ * sources masks the effect. A scenario's id picks its arm (`armOf()`), and the file names it:
+ *
+ * - `P`, the page log alone (`license-bar`, `license-missing-features`, `sheets-bar`): the init script,
+ *   and one `page.evaluate()` that reads the log once the scenario is over. The markers are timestamps
+ *   kept in Node. No CDP session, no `osascript`, no other call into the page. The page hooks the grid
+ *   by itself, on the first event it logs after the grid is built.
+ * - `S`, the page log and the reader's sampler (`probe-v1-*`): as `P`, plus the sampler through the
+ *   second step and a copy of Guidepup's in-memory logs at each marker. No CDP session.
+ * - `C`, the page log and CDP (`probe-v3-*`): as `P`, plus the focused accessibility node at the markers
+ *   of the first two steps. No `osascript`.
+ * - `F`, everything (`probe-v2-*` and every other scenario), as the first run had it.
+ *
+ * In `P`, `S` and `C` the page log runs through every step. `runnerCalls` lists every call the
+ * diagnostics made (`addInitScript`, `evaluate`, `cdp`, `osascript`, `readerLogs`) with its time, which
+ * is how an arm proves what it did not do.
  */
 const DIAGNOSTICS_DIR = path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), 'test-results/screenreader/diagnostics');
 const DIAGNOSTICS_SCHEMA = 1;
@@ -53,7 +70,7 @@ const FIELD_SEPARATOR = '\u001e';
  * What a reader can say about itself without acting: `sample` is the cheap read the sampler repeats,
  * `marker` adds what is read once per marker.
  */
-export type ReaderProbe = (kind: 'sample' | 'marker') => Promise<Record<string, unknown>>;
+export type ReaderProbe = (kind: 'sample' | 'marker' | 'logs') => Promise<Record<string, unknown>>;
 
 /**
  * The diagnostics of one scenario run.
@@ -143,10 +160,42 @@ function installPageLog(): void {
       entry.defaultPrevented = event.defaultPrevented;
     });
   };
+  const hooked = new Set<unknown>();
+  const hookGrids = () => {
+    instances().forEach((hot) => {
+      if (hooked.has(hot)) {
+        return;
+      }
+
+      hooked.add(hot);
+
+      const addHook = hot.addHook as unknown as (name: string, callback: (...args: unknown[]) => void) => void;
+
+      ['afterSelection', 'afterDeselect', 'afterListen', 'afterUnlisten'].forEach((name) => {
+        addHook.call(hot, name, (...args: unknown[]) => {
+          push({
+            type: `hook-${name}`,
+            args: args.filter(arg => typeof arg === 'number').slice(0, 4),
+            active: describe(deepActive()),
+          });
+        });
+      });
+    });
+
+    return hooked.size;
+  };
   const push = (entry: Record<string, unknown>): number => {
     const t = performance.now();
 
     settleKeys();
+
+    if (hooked.size === 0) {
+      try {
+        hookGrids();
+      } catch {
+        hooked.clear();
+      }
+    }
 
     if (stopped) {
       return t;
@@ -262,8 +311,6 @@ function installPageLog(): void {
     });
   }).observe(document, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: WATCHED_ATTRIBUTES });
 
-  const hooked = new Set<unknown>();
-
   (window as DiagWindow).srDiag = {
     mark(label) {
       const t = push({ type: 'marker', label, state: state() });
@@ -271,27 +318,7 @@ function installPageLog(): void {
       return { t, wall: performance.timeOrigin + t };
     },
     attachGrid() {
-      instances().forEach((hot) => {
-        if (hooked.has(hot)) {
-          return;
-        }
-
-        hooked.add(hot);
-
-        const addHook = hot.addHook as unknown as (name: string, callback: (...args: unknown[]) => void) => void;
-
-        ['afterSelection', 'afterDeselect', 'afterListen', 'afterUnlisten'].forEach((name) => {
-          addHook.call(hot, name, (...args: unknown[]) => {
-            push({
-              type: `hook-${name}`,
-              args: args.filter(arg => typeof arg === 'number').slice(0, 4),
-              active: describe(deepActive()),
-            });
-          });
-        });
-      });
-
-      return hooked.size;
+      return hookGrids();
     },
     stop() {
       settleKeys();
@@ -442,8 +469,39 @@ const INERT: Diagnostics = {
 };
 
 /**
+ * What each arm turns on.
+ */
+const ARMS = {
+  P: { name: 'P', pageMarks: false, cdp: false, readerMarkers: false, readerLogs: false, sampler: false, allSteps: true },
+  S: { name: 'S', pageMarks: false, cdp: false, readerMarkers: false, readerLogs: true, sampler: true, allSteps: true },
+  C: { name: 'C', pageMarks: false, cdp: true, readerMarkers: false, readerLogs: false, sampler: false, allSteps: true },
+  F: { name: 'F', pageMarks: true, cdp: true, readerMarkers: true, readerLogs: false, sampler: true, allSteps: false },
+} as const;
+const PAGE_LOG_ONLY = ['license-bar', 'license-missing-features', 'sheets-bar'];
+
+/**
+ * The arm of a scenario.
+ *
+ * @param scenarioId The scenario.
+ * @returns The arm.
+ */
+function armOf(scenarioId: string): typeof ARMS[keyof typeof ARMS] {
+  if (PAGE_LOG_ONLY.includes(scenarioId)) {
+    return ARMS.P;
+  }
+  if (scenarioId.startsWith('probe-v1-')) {
+    return ARMS.S;
+  }
+  if (scenarioId.startsWith('probe-v3-')) {
+    return ARMS.C;
+  }
+
+  return ARMS.F;
+}
+
+/**
  * Starts the diagnostics of one scenario run: installs the page log (call it before the navigation) and
- * starts the reader's sampler.
+ * starts what the scenario's arm turns on.
  *
  * @param page The page.
  * @param testInfo The test's info.
@@ -456,10 +514,14 @@ export async function startDiagnostics(page: Page, testInfo: TestInfo, scenarioI
     return INERT;
   }
 
+  const arm = armOf(scenarioId);
   const problems: string[] = [];
   const markers: Array<Record<string, unknown>> = [];
   const samples: Array<Record<string, unknown>> = [];
-  const guard = async<T>(what: string, read: () => Promise<T>): Promise<T | null> => {
+  const runnerCalls: Array<{ kind: string; wall: number }> = [];
+  const guard = async<T>(kind: string, what: string, read: () => Promise<T>): Promise<T | null> => {
+    runnerCalls.push({ kind, wall: Date.now() });
+
     try {
       return await read();
     } catch (error) {
@@ -473,19 +535,19 @@ export async function startDiagnostics(page: Page, testInfo: TestInfo, scenarioI
   let session: CDPSession | null = null;
   let dump: PageDump | null = null;
   let stepsDone = 0;
-  let sampling = SAMPLER_ENABLED && readerProbe !== undefined;
+  let sampling = arm.sampler && SAMPLER_ENABLED && readerProbe !== undefined;
   let lastSample = '';
 
-  await guard('addInitScript', () => page.addInitScript(installPageLog));
+  await guard('addInitScript', 'addInitScript', () => page.addInitScript(installPageLog));
 
-  if (CDP_ENABLED && page.context().browser()?.browserType().name() === 'chromium') {
-    session = await guard('newCDPSession', () => page.context().newCDPSession(page));
+  if (arm.cdp && CDP_ENABLED && page.context().browser()?.browserType().name() === 'chromium') {
+    session = await guard('cdp', 'newCDPSession', () => page.context().newCDPSession(page));
   }
 
   const sampler = (async() => {
     while (sampling && readerProbe) {
       const before = Date.now();
-      const sample = await guard('reader sample', () => readerProbe('sample'));
+      const sample = await guard('osascript', 'reader sample', () => readerProbe('sample'));
       const serialized = JSON.stringify(sample);
 
       if (sample && serialized !== lastSample) {
@@ -497,48 +559,63 @@ export async function startDiagnostics(page: Page, testInfo: TestInfo, scenarioI
     }
   })();
   const readDump = async() => {
-    dump = await guard('page log dump', () => page.evaluate(() => (window as DiagWindow).srDiag?.dump() ?? null)) ?? dump;
+    dump = await guard('evaluate', 'page log dump', () => page.evaluate(() => (window as DiagWindow).srDiag?.dump() ?? null)) ?? dump;
   };
-  const mark = async(label: string) => {
+  const mark = async(label: string, reads = true) => {
     const started = Date.now();
-    const marked = await guard(`marker ${label}`, () => page.evaluate(name => (window as DiagWindow).srDiag?.mark(name) ?? null, label)) as PageMark;
-    const [ax, reader] = await Promise.all([
-      session ? guard(`focused AX node at ${label}`, () => focusedAxNodes(session as CDPSession)) : null,
-      readerProbe ? guard(`reader state at ${label}`, () => readerProbe('marker')) : null,
-    ]);
 
-    markers.push({ label, wall: marked?.wall ?? started, t: marked?.t ?? null, tookMs: Date.now() - started, ax, reader });
+    if (!reads || (!arm.pageMarks && !arm.cdp && !arm.readerMarkers && !arm.readerLogs)) {
+      markers.push({ label, wall: started, t: null, tookMs: 0, ax: null, reader: null });
+
+      return;
+    }
+
+    const marked = arm.pageMarks
+      ? await guard('evaluate', `marker ${label}`, () => page.evaluate(name => (window as DiagWindow).srDiag?.mark(name) ?? null, label)) as PageMark
+      : null;
+    const [ax, reader] = await Promise.all([
+      session ? guard('cdp', `focused AX node at ${label}`, () => focusedAxNodes(session as CDPSession)) : null,
+      readerProbe && arm.readerMarkers ? guard('osascript', `reader state at ${label}`, () => readerProbe('marker')) : null,
+    ]);
+    const logs = readerProbe && arm.readerLogs ? await guard('readerLogs', `reader logs at ${label}`, () => readerProbe('logs')) : null;
+
+    markers.push({ label, wall: marked?.wall ?? started, t: marked?.t ?? null, tookMs: Date.now() - started, ax, reader: reader ?? logs });
   };
 
   return {
     async attachGrid() {
-      await guard('attachGrid', () => page.evaluate(() => (window as DiagWindow).srDiag?.attachGrid() ?? 0));
+      if (arm.pageMarks) {
+        await guard('evaluate', 'attachGrid', () => page.evaluate(() => (window as DiagWindow).srDiag?.attachGrid() ?? 0));
+      }
     },
-    mark,
+    mark: label => mark(label),
     async beforeStep(id) {
-      if (stepsDone < STEPS_COVERED) {
-        await mark(`before-step-${stepsDone + 1}:${id}`);
+      if (stepsDone < STEPS_COVERED || arm.allSteps) {
+        await mark(`before-step-${stepsDone + 1}:${id}`, stepsDone < STEPS_COVERED);
       }
     },
     async afterStep(id) {
-      if (stepsDone >= STEPS_COVERED) {
+      if (stepsDone >= STEPS_COVERED && !arm.allSteps) {
         return;
       }
 
       stepsDone += 1;
-      await mark(`after-step-${stepsDone}:${id}`);
+      await mark(`after-step-${stepsDone}:${id}`, stepsDone <= STEPS_COVERED);
 
       if (stepsDone === STEPS_COVERED) {
         sampling = false;
-        await guard('page log stop', () => page.evaluate(() => (window as DiagWindow).srDiag?.stop()));
-        await readDump();
+
+        if (!arm.allSteps) {
+          await guard('evaluate', 'page log stop', () => page.evaluate(() => (window as DiagWindow).srDiag?.stop()));
+          await readDump();
+        }
       }
     },
     async finish(extra) {
       sampling = false;
       await sampler;
 
-      if (stepsDone < STEPS_COVERED) {
+      if (dump === null) {
         await readDump();
       }
 
@@ -550,12 +627,15 @@ export async function startDiagnostics(page: Page, testInfo: TestInfo, scenarioI
         scenario: scenarioId,
         project: testInfo.project.name,
         attempt: testInfo.retry,
+        arm: arm.name,
+        armSources: arm,
         url: pageDump?.url ?? null,
         timeOrigin: origin,
         stepsCovered: stepsDone,
         dropped: pageDump?.dropped ?? null,
         ...extra,
         markers,
+        runnerCalls,
         samples,
         events: (pageDump?.events ?? []).map(event => ({ wall: origin === null ? null : origin + Number(event.t), ...event })),
         problems,

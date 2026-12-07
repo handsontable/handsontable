@@ -119,7 +119,7 @@ interface Reader {
    * Probe diagnostics, not for merge: what the reader can say about itself without acting
    * (`diagnostics.ts`). `sample` is the read the sampler repeats, `marker` the one a marker makes.
    */
-  diagnose?(kind: 'sample' | 'marker'): Promise<Record<string, unknown>>;
+  diagnose?(kind: 'sample' | 'marker' | 'logs'): Promise<Record<string, unknown>>;
 }
 
 /**
@@ -584,7 +584,7 @@ function voiceOverReader(screenReader: ScreenReaderPlaywright): Reader {
       }
 
       const [state, spokenPhraseLog, itemTextLog] = await Promise.all([
-        voiceOverMarker(),
+        kind === 'logs' ? {} : voiceOverMarker(),
         screenReader.spokenPhraseLog(),
         screenReader.itemTextLog(),
       ]);
@@ -1044,7 +1044,7 @@ async function runScenario(page: Page, reader: Reader, scenario: Scenario, testI
     await diagnostics.finish({
       startedAt,
       entering,
-      steps: steps.slice(0, 2).map(step => ({ id: step.id, action: step.action, spoken: step.spoken })),
+      steps: steps.map(step => ({ id: step.id, action: step.action, spoken: step.spoken })),
       ...(incomplete ? { incomplete } : {}),
     });
     await writeTranscript(page, reader, scenario, testInfo, { startedAt, started, steps, unsupported, entering, incomplete });
