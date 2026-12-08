@@ -1,0 +1,158 @@
+import Handsontable from 'handsontable/base';
+import { registerPlugin, PendingChanges } from 'handsontable/plugins';
+import { registerAllCellTypes } from 'handsontable/cellTypes';
+import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
+
+registerPlugin(PendingChanges);
+registerAllCellTypes();
+
+const BYPASS = 'pendingChanges.bypass';
+
+// Marek's decision (2026-12-08): a bypass write to a cell that holds a pending value writes the data source,
+// and the written value becomes the cell's committed value. The grid keeps showing the user's value.
+describe('PendingChanges bypass write to a pending cell', () => {
+  let container;
+  let hot;
+  let data;
+  let afterChange;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+  });
+
+  afterEach(() => {
+    hot?.destroy();
+    hot = null;
+    container.remove();
+  });
+
+  function createGrid({ data: customData, ...settings } = {}) {
+    data = customData ?? [['a', 'b'], ['c', 'd']];
+    afterChange = jest.fn();
+    hot = new Handsontable(container, {
+      data, afterChange, pendingChanges: true, licenseKey: TEST_LICENSE_KEY, ...settings,
+    });
+    afterChange.mockClear();
+
+    return hot.getPlugin('pendingChanges');
+  }
+
+  it('leaves a cell with no pending value a plain pass-through write', () => {
+    const plugin = createGrid();
+
+    hot.setDataAtCell(0, 0, 'server', BYPASS);
+
+    expect(data[0][0]).toBe('server');
+    expect(plugin.hasChanges()).toBe(false);
+    expect(afterChange).toHaveBeenCalledWith([[0, 0, 'a', 'server']], BYPASS);
+  });
+
+  it.each([
+    ['setDataAtCell', (grid, value) => grid.setDataAtCell(0, 0, value, BYPASS)],
+    ['setSourceDataAtCell', (grid, value) => grid.setSourceDataAtCell(0, 0, value, BYPASS)],
+  ])('%s: writes the source, keeps showing the pending value and reports the new committed value', (
+    name, write,
+  ) => {
+    const plugin = createGrid();
+
+    hot.setDataAtCell(0, 0, 'user');
+    write(hot, 'server');
+
+    expect(data[0][0]).toBe('server');
+    expect(hot.getDataAtCell(0, 0)).toBe('user');
+    expect(plugin.getCommittedDataAtCell(0, 0)).toBe('server');
+    expect(plugin.getChanges().cells).toEqual([
+      { physicalRow: 0, prop: 0, oldValue: 'server', newValue: 'user', valid: true },
+    ]);
+  });
+
+  it('discard() returns to the server value', () => {
+    const plugin = createGrid();
+
+    hot.setDataAtCell(0, 0, 'user');
+    hot.setDataAtCell(0, 0, 'server', BYPASS);
+
+    expect(plugin.discard()).toBe(true);
+    expect(hot.getDataAtCell(0, 0)).toBe('server');
+    expect(data[0][0]).toBe('server');
+  });
+
+  it('commit() writes the user value and reports it from the server value', () => {
+    const plugin = createGrid();
+
+    hot.setDataAtCell(0, 0, 'user');
+    hot.setDataAtCell(0, 0, 'server', BYPASS);
+    afterChange.mockClear();
+
+    expect(plugin.commit()).toBe(true);
+    expect(data[0][0]).toBe('user');
+    expect(afterChange).toHaveBeenCalledWith([[0, 0, 'server', 'user']], 'pendingChanges.commit');
+  });
+
+  it('drops the pending entry when the server value equals it', () => {
+    const plugin = createGrid();
+
+    hot.setDataAtCell(0, 0, 'user');
+    hot.setDataAtCell(0, 0, 'user', BYPASS);
+
+    expect(data[0][0]).toBe('user');
+    expect(plugin.hasChanges()).toBe(false);
+    expect(plugin.isCellChanged(0, 0)).toBe(false);
+  });
+
+  it('fires afterChange for the bypass write at once, with the displayed value as the old value', () => {
+    createGrid();
+
+    hot.setDataAtCell(0, 0, 'user');
+    hot.setDataAtCell(0, 0, 'server', BYPASS);
+
+    // `setDataAtCell()` reads the old value through the pending layer (documented in AGENTS.md).
+    expect(afterChange).toHaveBeenCalledWith([[0, 0, 'user', 'server']], BYPASS);
+  });
+
+  it('reports a setSourceDataAtCell() bypass write through afterSetSourceDataAtCell, as without the plugin', () => {
+    const afterSetSourceDataAtCell = jest.fn();
+
+    createGrid({ afterSetSourceDataAtCell });
+    hot.setDataAtCell(0, 0, 'user');
+    hot.setSourceDataAtCell(0, 0, 'server', BYPASS);
+
+    // `setSourceDataAtCell()` never fires `afterChange`, with or without a session.
+    expect(afterChange).not.toHaveBeenCalled();
+    expect(afterSetSourceDataAtCell).toHaveBeenCalledWith([[0, 0, 'user', 'server']], BYPASS);
+  });
+
+  it('keeps the other pending cells of the session', () => {
+    const plugin = createGrid();
+
+    hot.setDataAtCell([[0, 0, 'user'], [1, 1, 'other']]);
+    hot.setDataAtCell(0, 0, 'server', BYPASS);
+
+    expect(plugin.getChanges().cells.map(({ newValue }) => newValue)).toEqual(['user', 'other']);
+  });
+
+  it('repaints the crossed-out committed value under renderMode: onChange', () => {
+    createGrid({ renderMode: 'onChange', pendingChanges: { showPrevious: true } });
+
+    hot.setDataAtCell(0, 0, 'user');
+
+    expect(hot.getCell(0, 0).querySelector('del.htPendingPrevious').textContent).toBe('a');
+
+    hot.setSourceDataAtCell(0, 0, 'server', BYPASS);
+    hot.render();
+
+    expect(hot.getCell(0, 0).querySelector('del.htPendingPrevious').textContent).toBe('server');
+    expect(hot.getCell(0, 0).classList.contains('htPendingCell')).toBe(true);
+  });
+
+  it('takes the decoration off an entry the equal value dropped, under renderMode: onChange', () => {
+    createGrid({ renderMode: 'onChange' });
+
+    hot.setDataAtCell(0, 0, 'user');
+    hot.setSourceDataAtCell(0, 0, 'user', BYPASS);
+    hot.render();
+
+    expect(hot.getCell(0, 0).classList.contains('htPendingCell')).toBe(false);
+  });
+});

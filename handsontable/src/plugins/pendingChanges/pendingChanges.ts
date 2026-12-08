@@ -51,6 +51,11 @@ type HotInstanceInternal = HotInstance & {
 };
 
 /**
+ * The change source an application writes with to keep a write out of the session (a server push).
+ */
+const BYPASS_SOURCE = 'pendingChanges.bypass';
+
+/**
  * The change sources whose writes reach the data source during a session, with their `afterChange` fired at
  * once: ColumnSummary's results (derived from the committed values, so committed data themselves), and
  * `'pendingChanges.bypass'`, the source an application writes with to keep a write out of the session.
@@ -58,7 +63,7 @@ type HotInstanceInternal = HotInstance & {
 const PASS_THROUGH_SOURCES: ReadonlySet<string> = new Set([
   'ColumnSummary.set',
   'ColumnSummary.reset',
-  'pendingChanges.bypass',
+  BYPASS_SOURCE,
 ]);
 
 /**
@@ -998,6 +1003,28 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
+   * Makes a bypass write's value the committed value of a cell that holds a pending value (Marek's decision,
+   * 2026-12-08): the grid keeps showing the user's value, `discard()` returns to the written one, and
+   * `commit()` writes the user's. An equal value drops the entry. `value` is what the data source stores: the
+   * write is offered after `valueSetter`, `modifyData` and `modifySourceData` ran.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   * @param {*} value The value the data source gets.
+   */
+  #rebaseCell(physicalRow: number, prop: CellProp, value: unknown) {
+    this.#store.rebase(physicalRow, prop, value);
+
+    const cell = this.#toVisualCell(physicalRow, prop);
+
+    // The cell shows the same pending value, so `renderMode: 'onChange'` would not repaint it, while the
+    // crossed-out committed value changed, or the decoration has to come off.
+    if (cell !== null) {
+      this.hot.markCellChanged(cell.row, cell.column);
+    }
+  }
+
+  /**
    * Reads the value an edit of a cell would validate (`Core#_getValueToValidate()`), which is not on the
    * public `HotInstance` type.
    *
@@ -1142,7 +1169,15 @@ export class PendingChanges extends BasePlugin {
   #onOverlayWrite(
     physicalRow: number, prop: CellProp, value: unknown, committed: unknown, source?: string,
   ): boolean {
-    if (!this.#isActive || (source !== undefined && PASS_THROUGH_SOURCES.has(source))) {
+    if (!this.#isActive) {
+      return false;
+    }
+
+    if (source !== undefined && PASS_THROUGH_SOURCES.has(source)) {
+      if (source === BYPASS_SOURCE && this.#store.has(physicalRow, prop)) {
+        this.#rebaseCell(physicalRow, prop, value);
+      }
+
       return false;
     }
 
