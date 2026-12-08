@@ -115,6 +115,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Search',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Value',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Second value',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '[shown] of [total] values shown',
 
   [C.PAGINATION_SECTION]: 'Pagination',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Page size',

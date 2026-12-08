@@ -164,7 +164,7 @@ describe('Filters keyboard shortcut', () => {
     it('should react to both `Enter` and `Space`', async() => {
       const countCheckedCheckboxes = () => {
         return Array.from(
-          document.querySelectorAll('.htUIMultipleSelectHot input[type=checkbox]')
+          document.querySelectorAll('.ht-filters-value-list input[type=checkbox]')
         ).filter(el => el.checked).length;
       };
 
@@ -179,29 +179,32 @@ describe('Filters keyboard shortcut', () => {
 
       await dropdownMenu(1);
 
-      document.querySelector('.htUIClearAll a').focus();
+      // The list draws all ten values: they are fewer than the rows it keeps around its viewport.
+      expect(countCheckedCheckboxes()).toEqual(10);
+
+      document.querySelector('.htUIClearAll button').focus();
 
       await keyDownUp('enter');
       await waitForNextAnimationFrames(1);
       expect(countCheckedCheckboxes()).toEqual(0);
 
-      document.querySelector('.htUISelectAll a').focus();
+      document.querySelector('.htUISelectAll button').focus();
 
       await keyDownUp('enter');
       await waitForNextAnimationFrames(1);
-      expect(countCheckedCheckboxes()).toEqual(5);
+      expect(countCheckedCheckboxes()).toEqual(10);
 
-      document.querySelector('.htUIClearAll a').focus();
+      document.querySelector('.htUIClearAll button').focus();
 
       await keyDownUp('space');
       await waitForNextAnimationFrames(1);
       expect(countCheckedCheckboxes()).toEqual(0);
 
-      document.querySelector('.htUISelectAll a').focus();
+      document.querySelector('.htUISelectAll button').focus();
 
       await keyDownUp('space');
       await waitForNextAnimationFrames(1);
-      expect(countCheckedCheckboxes()).toEqual(5);
+      expect(countCheckedCheckboxes()).toEqual(10);
     });
   });
 });

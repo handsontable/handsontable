@@ -39,6 +39,9 @@ const iconSources = new WeakMap<object, Pick<HotInstance, 'themeManager'>>();
 
 /**
  * Makes a nested Handsontable instance draw its icons with another instance's theme mapping.
+ * Legacy: nothing in core calls it since the Filters by-value list stopped being a nested
+ * instance (20.0). It stays, and works, for code that imports it: the module ships a declaration
+ * file.
  * The source's `themeManager` is read on every call, so a later theme switch on the source is
  * followed. The nested instance's own `themeManager` still wins when it has one.
  *

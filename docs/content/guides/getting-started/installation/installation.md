@@ -137,6 +137,16 @@ Handsontable needs a license key. The `license` line is commented out, and a gri
 
 To reduce the size of your JavaScript bundle, [import only the modules that you need](@/guides/tools-and-building/modules/modules.md) instead of calling `registerAllModules()`.
 
+## Styles
+
+Handsontable injects its core styles and the default `main` theme, so a grid renders styled without a stylesheet import. To use another theme, or to load a theme as a CSS file, see [Themes](@/guides/styling/themes/themes.md).
+
+::: tip
+
+Handsontable 17.0 and newer ships no stylesheets in `dist/`. Don't import `handsontable/dist/handsontable.full.min.css`: the file doesn't exist, and your build fails. For the removed legacy file, see [Legacy style](@/guides/styling/legacy-style/legacy-style.md).
+
+:::
+
 ## Use the `HotTable` component
 
 The main Handsontable component is called `HotTableComponent`. Import `HotTableModule` in your component and pass configuration via a `GridSettings` object:
@@ -294,6 +304,16 @@ Use the `script` tag. For example, if you're loading Handsontable's JavaScript f
 <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/handsontable/dist/handsontable.full.min.js"></script>
 ```
 
+## Styles
+
+Handsontable injects its core styles and the default `main` theme, so a grid renders styled without a stylesheet import. To use another theme, or to load a theme as a CSS file, see [Themes](@/guides/styling/themes/themes.md).
+
+::: tip
+
+Handsontable 17.0 and newer ships no stylesheets in `dist/`. Don't import `handsontable/dist/handsontable.full.min.css`: the file doesn't exist, and your build fails. For the removed legacy file, see [Legacy style](@/guides/styling/legacy-style/legacy-style.md).
+
+:::
+
 ## Create a container
 
 In your HTML, add an empty `div`, which serves as a container for your Handsontable instance.
@@ -398,6 +418,16 @@ registerAllModules();
 ```
 
 Or, to reduce the size of your JavaScript bundle, [import only the modules that you need](@/guides/tools-and-building/modules/modules.md).
+
+## Styles
+
+Handsontable injects its core styles and the default `main` theme, so a grid renders styled without a stylesheet import. To use another theme, or to load a theme as a CSS file, see [Themes](@/guides/styling/themes/themes.md).
+
+::: tip
+
+Handsontable 17.0 and newer ships no stylesheets in `dist/`. Don't import `handsontable/dist/handsontable.full.min.css`: the file doesn't exist, and your build fails. For the removed legacy file, see [Legacy style](@/guides/styling/legacy-style/legacy-style.md).
+
+:::
 
 ## Use the `HotTable` component
 
@@ -504,6 +534,16 @@ registerAllModules();
 ```
 
 Or, to reduce the size of your JavaScript bundle, [import only the modules that you need](@/guides/tools-and-building/modules/modules.md).
+
+## Styles
+
+Handsontable injects its core styles and the default `main` theme, so a grid renders styled without a stylesheet import. To use another theme, or to load a theme as a CSS file, see [Themes](@/guides/styling/themes/themes.md).
+
+::: tip
+
+Handsontable 17.0 and newer ships no stylesheets in `dist/`. Don't import `handsontable/dist/handsontable.full.min.css`: the file doesn't exist, and your build fails. For the removed legacy file, see [Legacy style](@/guides/styling/legacy-style/legacy-style.md).
+
+:::
 
 ## Use the `HotTable` component
 

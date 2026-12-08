@@ -51,8 +51,8 @@ export class SheetsBarPage {
   }
 
   tabByName(name: string): Locator {
-    // The tab itself carries the button role now, and its accessible name is the sheet name —
-    // the trigger glyph inside it is hidden from the accessibility tree.
+    // The tab is a native button, and its accessible name is the sheet name: the trigger glyph
+    // inside it is hidden from the accessibility tree.
     return this.bar.getByRole('button', { name, exact: true });
   }
 

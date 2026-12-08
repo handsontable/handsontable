@@ -308,9 +308,10 @@ const allSettings: Required<Handsontable.GridSettings> = {
   selectionHandles: true,
   moveCells: true,
   sheetsBar: oneOf(true, {
-    sheets: [{ name: 'Budget', data: [[1, 2]], settings: { readOnly: true } }],
+    sheets: [{ name: 'Budget', data: [[1, 2]], settings: { readOnly: true }, tabMenu: false }],
     activeSheet: 0,
     controls: oneOf(true, false, { addSheet: false, allSheets: true }, { allSheets: false }, {}),
+    tabMenu: true,
     paging: true,
     uiContainer: document.body,
     animation: oneOf(true, false, { switch: true, add: false }, { move: false }),
@@ -1335,9 +1336,10 @@ const cellEmptyValue: Handsontable.CellMeta['emptyValue'] = null;
 hot.updateSettings({ sheetsBar: true });
 hot.updateSettings({
   sheetsBar: {
-    sheets: [{ name: 'Budget', data: [[1, 2]], settings: { readOnly: true } }],
+    sheets: [{ name: 'Budget', data: [[1, 2]], settings: { readOnly: true }, tabMenu: false }],
     activeSheet: 0,
     controls: { addSheet: false },
+    tabMenu: false,
     paging: false,
     position: 'top',
     uiContainer: document.createElement('div'),

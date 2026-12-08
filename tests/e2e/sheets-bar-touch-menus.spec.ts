@@ -188,7 +188,7 @@ test.describe('menus and the sheets bar on a touch screen', { tag: THEMES_TAG },
     await search.tap();
     await expect(search).toBeFocused();
 
-    const checkbox = page.locator('.htUIMultipleSelectHot input[type=checkbox]').first();
+    const checkbox = page.locator('.ht-filters-value-list input[type=checkbox]').first();
 
     await expect(checkbox).toBeChecked();
     await checkbox.tap();

@@ -73,7 +73,7 @@ export class FiltersFixedRowsPage {
     this.topOverlay = page.locator('.ht_clone_top');
     this.bottomOverlay = page.locator('.ht_clone_bottom');
     this.menu = page.locator('.htDropdownMenu');
-    this.valueList = this.menu.locator('.htUIMultipleSelect .ht_master .htCore tbody tr');
+    this.valueList = this.menu.locator('.htUIMultipleSelect .ht-filters-value-list > li');
     this.conditionBlock = this.menu.locator('.htFiltersMenuCondition');
     this.actionBar = this.menu.locator('.htFiltersMenuActionBar');
     page.on('pageerror', (error) => { this.pageErrors.push(error.message); });
@@ -290,7 +290,7 @@ export class FiltersFixedRowsPage {
    * Click the "Select none" link, which unchecks every value the list holds.
    */
   async clearAllValues(): Promise<void> {
-    await this.menu.locator('.htUIMultipleSelect .htUIClearAll a').click();
+    await this.menu.locator('.htUIMultipleSelect .htUIClearAll button').click();
 
     await expect(this.valueList.first().locator('input[type="checkbox"]')).not.toBeChecked();
   }

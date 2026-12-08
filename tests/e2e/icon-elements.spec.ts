@@ -644,40 +644,37 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
 
       await grid.goto();
 
-      // The "Filter by value" list is a nested Handsontable grid with a `type: 'checkbox'`
-      // column (`label.position: 'after'`, not separated) - the most complex real consumer of
-      // this renderer (`filters/ui/multipleSelect.ts`).
+      // The "Filter by value" list draws one checkbox of the shared UI layer per value
+      // (`filters/ui/valueList.ts`).
       const menu = await openFiltersMenu(page);
       const byValueTab = menu.locator('.htFiltersMenuLabel', { hasText: 'Filter by value' });
 
       await byValueTab.click();
 
-      const list = menu.locator('.htUIMultipleSelectHot');
+      const list = menu.locator('.ht-filters-value-list');
 
       await expect(list).toBeVisible();
 
-      const rows = list.locator('.htCore tbody tr');
+      const rows = list.locator(':scope > li');
       const rowCount = await rows.count();
 
       expect(rowCount).toBeGreaterThan(0);
 
       for (let i = 0; i < rowCount; i++) {
-        await expect(rows.nth(i).locator('input.htCheckboxRendererInput + .ht-icon.ht-icon-checkbox')).toHaveCount(1);
+        await expect(rows.nth(i).locator('input[type="checkbox"] + .ht-icon.ht-icon-checkbox')).toHaveCount(1);
       }
 
       // Click the first row's label (not the icon, which is `pointer-events: none`) and confirm
-      // it toggles - proving the overlay never steals the click on the nested grid either.
-      const firstInput = rows.first().locator('input.htCheckboxRendererInput');
+      // it toggles - proving the icon never steals the click here either.
+      const firstInput = rows.first().locator('input[type="checkbox"]');
       const wasChecked = await firstInput.isChecked();
 
-      await rows.first().locator('label.htCheckboxRendererLabel').click();
+      await rows.first().locator('.ht-checkbox__label').click();
 
       await expect(firstInput).toBeChecked({ checked: !wasChecked });
     });
 
-    // The list is a nested Handsontable instance, and only a root instance gets a ThemeManager, so
-    // its ticks used to ignore the grid's class-list mapping and take the plain-glyph fallback.
-    // It draws its icons with the root's theme now.
+    // The list draws its icons through the grid's own theme, so a class-list mapping reaches its ticks.
     test('the "Filter by value" ticks follow a class-list mapping of the grid\'s theme', async({
       page, theme, bundle,
     }) => {
@@ -694,7 +691,7 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
 
       await menu.locator('.htFiltersMenuLabel', { hasText: 'Filter by value' }).click();
 
-      const ticks = menu.locator('.htUIMultipleSelectHot .htCore tbody tr .ht-icon.ht-icon-checkbox');
+      const ticks = menu.locator('.ht-filters-value-list > li .ht-icon.ht-icon-checkbox');
 
       await expect(ticks.first()).toBeVisible();
 
@@ -771,9 +768,9 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
         expect(transforms[dir]).not.toBe('matrix(-1, 0, 0, 1, 0, 0)');
       }
 
-      // The caret uses its own `transform: translateY(-50%)` for vertical centring (it carries
-      // no `.ht-icon--flip-rtl`, so it never fights over the `transform` property), and that
-      // value must be identical in both writing directions.
+      // The caret is the shared UI layer's select arrow (`.ht-field__icon`), centred without a
+      // `transform` of its own, and it carries no `.ht-icon--flip-rtl`, so its `transform` must
+      // be identical in both writing directions.
       expect(transforms.ltr).toBe(transforms.rtl);
     });
 

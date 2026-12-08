@@ -147,7 +147,7 @@
   - rowgroup:
     - row:
       - gridcell
-- text: "Page size:"
+- text: Page size
 - combobox "Page size":
   - option "Auto"
   - option "10" [selected]

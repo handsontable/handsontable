@@ -1,0 +1,30 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "17.0.0/persistent-state",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "17.0.0/persistent-state",
+      "severity": "manual",
+      "line": 7
+    },
+    {
+      "ruleId": "17.0.0/persistent-state",
+      "severity": "manual",
+      "line": 12
+    },
+    {
+      "ruleId": "17.0.0/persistent-state",
+      "severity": "manual",
+      "line": 16
+    },
+    {
+      "ruleId": "17.0.0/persistent-state",
+      "severity": "manual",
+      "line": 20
+    }
+  ]
+}

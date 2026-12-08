@@ -4,6 +4,8 @@ import { throwWithCause } from '../helpers/errors';
 import { createFocusScope } from './scope';
 import { useEventListener } from './eventListener';
 import { FOCUS_SOURCES, DEFAULT_SHORTCUTS_CONTEXT } from './constants';
+import { FOCUS_OWNER_SELECTOR } from '../utils/ui/popup/marker';
+import { EDITOR_SCOPE } from '../shortcuts/contexts/constants';
 import {
   getComposedEventTargetEl,
   getDeepActiveElement,
@@ -356,7 +358,18 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
     // A re-entry leaves the shortcuts context alone. The scope set it when it was first activated, and
     // whatever holds it now took it over while the focus was away (an editor left open): that holder keeps
     // its Enter and Escape, and rolling back to its context later would pin that state.
-    if (!wasActive) {
+    //
+    // An open cell editor whose cell is inside the scope keeps its context too. Its field taking the focus
+    // can be what activates the scope for the first time (with `ariaTags: false` an API selection leaves
+    // the focus on `body`), and switching to the scope's context then would leave the editor open on the
+    // grid's keys. The scope keeps what it recorded before, or records the default when it has nothing,
+    // never the editor's context, which is gone once the editor closes.
+    if (!wasActive && isOpenEditorContextIn(scope, currentContextName)) {
+      if (scope.getDisplacedShortcutsContextName() === null) {
+        scope.setDisplacedShortcutsContextName(DEFAULT_SHORTCUTS_CONTEXT);
+      }
+
+    } else if (!wasActive) {
       if (currentContextName !== scope.getShortcutsContextName()) {
         scope.setDisplacedShortcutsContextName(currentContextName);
       } else if (scope.getDisplacedShortcutsContextName() === null) {
@@ -367,6 +380,27 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
     }
 
     activeScope.activate(focusSource);
+  }
+
+  /**
+   * Checks whether the shortcuts context belongs to an open cell editor whose cell is inside the scope.
+   *
+   * The edited cell decides, not the editor's field: an editor without a text field (the select editor)
+   * focuses an element of its own, and a cell is what every editor has.
+   *
+   * @param {object} scope The scope being activated.
+   * @param {string} contextName The name of the active shortcuts context.
+   * @returns {boolean}
+   */
+  function isOpenEditorContextIn(scope: ReturnType<typeof createFocusScope>, contextName: string): boolean {
+    if (contextName !== EDITOR_SCOPE) {
+      return false;
+    }
+
+    // The editor manager does not exist yet while the grid is built.
+    const editor = hotInstance.getActiveEditor();
+
+    return editor !== undefined && editor.isOpened() && scopeContains(scope, editor.TD);
   }
 
   /**
@@ -443,12 +477,15 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
   function updateScopesFocusVisibilityState(): void {
     const scopes = SCOPES.getValues() as ReturnType<typeof createFocusScope>[];
     const focusedElement = getDeepActiveElement(hotInstance.rootDocument);
-    // The menu of THIS instance only: its menus render into its own portal, and another grid's menu says
-    // nothing about where a Tab from this grid goes.
+    // The menu of THIS instance only: its menus render into its own portal, and a popup with a focus layer
+    // into the portal or into the grid's own element (an editor list). Another grid's menu says nothing about
+    // where a Tab from this grid goes, and neither does a focus owner around the whole grid, nor one of a grid
+    // nested in a cell: the nearest grid wrapper around the owner must be this grid's.
     // A closed menu hides its container and keeps it in the document, and the browser takes the focus off a
     // hidden element only at the next rendering update, so a hidden menu does not hold the focus.
-    const focusedMenu = isHTMLElement(focusedElement) && hotInstance.rootPortalElement?.contains(focusedElement) ?
-      focusedElement.closest<HTMLElement>('.htMenu') : null;
+    const focusOwner = isHTMLElement(focusedElement) ? focusedElement.closest<HTMLElement>(FOCUS_OWNER_SELECTOR) : null;
+    const focusedMenu = focusOwner !== null && (hotInstance.rootPortalElement?.contains(focusOwner) ||
+      focusOwner.closest('.ht-root-wrapper') === hotInstance.rootWrapperElement) ? focusOwner : null;
     const isFocusInMenu = focusedMenu !== null && isVisible(focusedMenu);
     const modalScopes = scopes.filter(
       (scope: ReturnType<typeof createFocusScope>) => scope.runOnlyIf() && scope.getType() === 'modal');

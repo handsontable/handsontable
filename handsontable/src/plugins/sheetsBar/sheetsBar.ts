@@ -159,6 +159,11 @@ export interface SheetsBarSheetConfig {
   name?: string;
   data?: unknown[];
   settings?: Record<string, unknown>;
+  /**
+   * Whether this sheet's tab offers the sheet menu, the rename on double-click, and the reorder by drag.
+   * When omitted, the tab follows the `tabMenu` option of `sheetsBar`.
+   */
+  tabMenu?: boolean;
 }
 
 /**
@@ -168,6 +173,7 @@ export interface SheetsBarSettings {
   sheets?: SheetsBarSheetConfig[] | null;
   activeSheet?: number;
   controls?: boolean | SheetsBarControlsSettings;
+  tabMenu?: boolean;
   paging?: boolean;
   position?: 'top' | 'bottom';
   uiContainer?: HTMLElement | null;
@@ -537,11 +543,12 @@ function isValidSheetEntry(entry: unknown): boolean {
     return false;
   }
 
-  const { name, data, settings } = entry as Record<string, unknown>;
+  const { name, data, settings, tabMenu } = entry as Record<string, unknown>;
 
   return (name === undefined || name === null || typeof name === 'string')
     && (data === undefined || data === null || Array.isArray(data))
-    && (settings === undefined || settings === null || isPlainObject(settings));
+    && (settings === undefined || settings === null || isPlainObject(settings))
+    && (tabMenu === undefined || tabMenu === null || typeof tabMenu === 'boolean');
 }
 
 /**
@@ -757,6 +764,7 @@ export class SheetsBar extends BasePlugin {
       sheets: null as unknown,
       activeSheet: 0,
       controls: true,
+      tabMenu: true,
       paging: true,
       position: 'bottom',
       uiContainer: null as unknown,
@@ -773,6 +781,7 @@ export class SheetsBar extends BasePlugin {
         || (Array.isArray(value) && value.every(isValidSheetEntry)),
       activeSheet: (value: unknown) => typeof value === 'number',
       controls: isValidControlsSetting,
+      tabMenu: (value: unknown) => typeof value === 'boolean',
       paging: (value: unknown) => typeof value === 'boolean',
       position: (value: unknown) => value === 'top' || value === 'bottom',
       uiContainer: (value: unknown) => value === null || value === undefined || isHTMLElement(value),
@@ -1398,6 +1407,7 @@ export class SheetsBar extends BasePlugin {
         rootWindow: this.hot.rootWindow,
         labelIdPrefix: `${this.hot.guid}-sheet-tab-label`,
         committedLabel: (id: number, draft: string) => this.#committedTabLabel(id, draft),
+        tabMenuFor: (id: number) => this.#offersTabMenu(id),
       });
       this.#tabStrip.setDragSlide(this.#animation().move);
       this.#tabStrip
@@ -1620,11 +1630,17 @@ export class SheetsBar extends BasePlugin {
   /**
    * Records the `sheets` value the workbook was built from, as a snapshot (`snapshotSheetsList`), with the
    * host's own entries beside it for `#pruneDeclaredSheet`. It runs again after every write the bar makes
-   * into the host's array, so the snapshot always describes the array as the bar left it.
+   * into the host's array, so the snapshot always describes the array as the bar left it. It also records the
+   * entries' `tabMenu` values as built: the bar's own write already repainted the tabs, so the same array sent
+   * again must not read as a UI change and rebuild the bar.
    */
   #recordBuiltSheets() {
     this.#lastBuiltSheets = snapshotSheetsList(this.getSetting<unknown>('sheets'));
     this.#recordBuiltEntries();
+
+    if (this.#builtUiSettings) {
+      this.#builtUiSettings.sheetTabMenus = this.#readSheetTabMenus();
+    }
   }
 
   /**
@@ -1752,7 +1768,7 @@ export class SheetsBar extends BasePlugin {
    *
    * @param {object} sheet The created sheet.
    */
-  #appendDeclaredSheet(sheet: Sheet) {
+  #appendDeclaredSheet(sheet: Sheet, tabMenu?: boolean | null) {
     this.#physicalOrder.push(sheet.id);
 
     const arrays = this.#configuredSheetArrays();
@@ -1765,6 +1781,10 @@ export class SheetsBar extends BasePlugin {
 
     if (sheet.settings) {
       entry.settings = sheet.settings;
+    }
+
+    if (typeof tabMenu === 'boolean') {
+      entry.tabMenu = tabMenu;
     }
 
     arrays.forEach(sheets => sheets.push(entry));
@@ -1787,11 +1807,37 @@ export class SheetsBar extends BasePlugin {
       position: this.getSetting('position'),
       uiContainer: this.getSetting('uiContainer'),
       controls: this.getSetting('controls'),
+      tabMenu: this.getSetting('tabMenu'),
+      sheetTabMenus: this.#readSheetTabMenus(),
       paging: this.getSetting('paging'),
       animation: this.getSetting('animation'),
       ariaTags: this.hot.getSettings().ariaTags,
       isRtl: this.hot.isRtl(),
     };
+  }
+
+  /**
+   * Reads the `tabMenu` value of each `sheets` entry, so a change of one rebuilds the bar's elements.
+   *
+   * @returns {Array}
+   */
+  #readSheetTabMenus(): unknown[] {
+    const sheets = this.getSetting<unknown>('sheets');
+
+    return Array.isArray(sheets) ? sheets.map(entry => (isPlainObject(entry) ? entry.tabMenu : undefined)) : [];
+  }
+
+  /**
+   * Tells whether a sheet's tab offers the sheet menu, the rename on double-click, and the reorder by drag: the
+   * sheet's own `tabMenu`, else the `tabMenu` option of `sheetsBar`, which defaults to `true`.
+   *
+   * @param {number} id The sheet id.
+   * @returns {boolean}
+   */
+  #offersTabMenu(id: number): boolean {
+    const own = this.#declaredEntries.get(id)?.tabMenu;
+
+    return typeof own === 'boolean' ? own : this.getSetting<boolean>('tabMenu') !== false;
   }
 
   /**
@@ -5506,7 +5552,7 @@ export class SheetsBar extends BasePlugin {
           this.#copyEngineContentOrder(original, sheet);
         }
 
-        this.#appendDeclaredSheet(sheet);
+        this.#appendDeclaredSheet(sheet, this.#declaredEntries.get(original.id)?.tabMenu);
         this.#markTabEntering(sheet.id);
         this.#refreshUI();
 

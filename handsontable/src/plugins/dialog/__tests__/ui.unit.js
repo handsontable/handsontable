@@ -114,6 +114,166 @@ describe('DialogUI', () => {
     });
   });
 
+  describe('hiding with the animation', () => {
+    const SHOW_CLASS_NAME = `${DIALOG_CLASS_NAME}--show`;
+    const OPACITY_FADE = { transitionProperty: 'opacity' };
+    const TRANSFORM_TRANSITION = { transitionProperty: 'transform' };
+    const KEYFRAME_ANIMATION = { animationName: 'pulse' };
+
+    /**
+     * Builds a UI attached to the document, with a child inside its container that transition events
+     * can bubble up from, and the container's `getAnimations()` answering the given list.
+     *
+     * @param {object[]} animations The list `getAnimations()` returns until the test replaces it.
+     * @returns {{ ui: DialogUI, container: HTMLElement, child: HTMLElement, overlayContainer: HTMLElement,
+     * setAnimations: Function }}
+     */
+    function buildAnimatedUI(animations) {
+      const overlayContainer = document.createElement('div');
+      const ui = buildUI(overlayContainer);
+      const container = ui.getContainer();
+      const child = document.createElement('span');
+      let running = animations;
+
+      container.appendChild(child);
+      container.getAnimations = () => running;
+      document.body.appendChild(overlayContainer);
+
+      return {
+        ui,
+        container,
+        child,
+        overlayContainer,
+        setAnimations(list) {
+          running = list;
+        },
+      };
+    }
+
+    it('should hide at once when a bubbling `transitionstart` came before the hide but no transition runs', () => {
+      const { ui, container, child, overlayContainer } = buildAnimatedUI([]);
+
+      ui.showDialog(true);
+      child.dispatchEvent(new Event('transitionstart', { bubbles: true }));
+      ui.hideDialog(true);
+
+      expect(container.classList.contains(SHOW_CLASS_NAME)).toBe(false);
+      expect(container.style.display).toBe('none');
+
+      overlayContainer.remove();
+    });
+
+    it('should wait for the end of its own fade-out and ignore a `transitionend` from the content', () => {
+      const { ui, container, child, overlayContainer, setAnimations } = buildAnimatedUI([OPACITY_FADE]);
+
+      ui.showDialog(true);
+      container.dispatchEvent(new Event('transitionstart'));
+      ui.hideDialog(true);
+
+      expect(container.style.display).toBe('block');
+
+      child.dispatchEvent(new Event('transitionend', { bubbles: true }));
+
+      expect(container.style.display).toBe('block');
+
+      setAnimations([]);
+      container.dispatchEvent(new Event('transitionend'));
+
+      expect(container.style.display).toBe('none');
+
+      overlayContainer.remove();
+    });
+
+    it('should hide when its fade-out is canceled', () => {
+      const { ui, container, child, overlayContainer, setAnimations } = buildAnimatedUI([OPACITY_FADE]);
+
+      ui.showDialog(true);
+      container.dispatchEvent(new Event('transitionstart'));
+      ui.hideDialog(true);
+      child.dispatchEvent(new Event('transitioncancel', { bubbles: true }));
+
+      expect(container.style.display).toBe('block');
+
+      setAnimations([]);
+      container.dispatchEvent(new Event('transitioncancel'));
+
+      expect(container.style.display).toBe('none');
+
+      overlayContainer.remove();
+    });
+
+    it('should hide at once when only a keyframe animation runs on the dialog', () => {
+      const { ui, container, overlayContainer } = buildAnimatedUI([KEYFRAME_ANIMATION]);
+
+      ui.showDialog(true);
+      ui.hideDialog(true);
+
+      expect(container.style.display).toBe('none');
+
+      overlayContainer.remove();
+    });
+
+    it('should hide at the end of the fade-out while a keyframe animation still runs', () => {
+      const { ui, container, overlayContainer, setAnimations } = buildAnimatedUI([OPACITY_FADE, KEYFRAME_ANIMATION]);
+
+      ui.showDialog(true);
+      ui.hideDialog(true);
+
+      expect(container.style.display).toBe('block');
+
+      setAnimations([KEYFRAME_ANIMATION]);
+      container.dispatchEvent(new Event('transitionend'));
+
+      expect(container.style.display).toBe('none');
+
+      overlayContainer.remove();
+    });
+
+    it('should wait for the end of a custom transition on a property other than opacity', () => {
+      const { ui, container, overlayContainer, setAnimations } = buildAnimatedUI([TRANSFORM_TRANSITION]);
+
+      ui.showDialog(true);
+      ui.hideDialog(true);
+
+      expect(container.style.display).toBe('block');
+
+      setAnimations([]);
+      container.dispatchEvent(new Event('transitionend'));
+
+      expect(container.style.display).toBe('none');
+
+      overlayContainer.remove();
+    });
+
+    it('should stay shown on a `transitionend` while the dialog is shown', () => {
+      const { ui, container, overlayContainer } = buildAnimatedUI([]);
+
+      ui.showDialog(true);
+      container.dispatchEvent(new Event('transitionend'));
+
+      expect(container.classList.contains(SHOW_CLASS_NAME)).toBe(true);
+      expect(container.style.display).toBe('block');
+
+      overlayContainer.remove();
+    });
+
+    it('should hide at once in an engine without `getAnimations()`', () => {
+      const overlayContainer = document.createElement('div');
+      const ui = buildUI(overlayContainer);
+      const container = ui.getContainer();
+
+      document.body.appendChild(overlayContainer);
+      container.getAnimations = undefined;
+
+      ui.showDialog(true);
+      ui.hideDialog(true);
+
+      expect(container.style.display).toBe('none');
+
+      overlayContainer.remove();
+    });
+  });
+
   describe('confirm template buttons', () => {
     const DIALOG_STATE = {
       isVisible: true,

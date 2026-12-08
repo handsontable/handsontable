@@ -112,7 +112,9 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   text-metric `inherit`s. The menu resets sit under `.handsontable.htSheetsBarMenu` in
   `_dropdown-menu.scss`, so the context and dropdown menus that share `span.selected` keep their
   rules. A new span or input needs the same resets and a case in
-  `tests/e2e/sheets-bar-host-element-css.spec.ts`.
+  `tests/e2e/sheets-bar-host-element-css.spec.ts`. The tab buttons are covered (see "A tab is a native
+  `<button>`" below); the Add, All sheets and page arrow buttons are not yet, so a host `button` rule still
+  sizes them, and the bar and its stretched tabs grow with them.
 - **The keyboard lives in a shortcut context** (`plugin:sheetsBar`) behind a focus scope, like
   Pagination. The scope's `runOnlyIf` stands aside while one of the bar's menus is open — the
   click that opens a menu reaches the scope manager after the menu has taken the keyboard, and
@@ -257,7 +259,7 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   `#builtUiSettings` is a copy for the same reason, or an `animation` object edited in place compared with
   itself and the `move` toggle never reached the strip. A changed `activeSheet` on a preserved cycle is an
   explicit switch request. **A preserved cycle that changes nothing the bar is built from does
-  not tear the bar down** (`#readUiSettings`: `position`, `uiContainer`, `controls`, `paging`,
+  not tear the bar down** (`#readUiSettings`: `position`, `uiContainer`, `controls`, `tabMenu`, `paging`,
   `animation`, the grid's `ariaTags` and direction; the theme is kept in step by
   `#onAfterSetTheme`, so it is not one of them). Every wrapper re-render is such a cycle, and the
   teardown cancelled an open rename and a drag, and the rest of the typed name landed in the
@@ -359,7 +361,10 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   (`#importedKeys`), and a `sheetsBar: false` teardown leaves the active sheet's on the grid
   (`#restoreBaselineToGrid`'s `keptImportedKeys`): the grid keeps that sheet's rows, so it keeps the layout the file
   gave them, as a grid without the bar does. A rebuild restores them like any other key, because it loads other
-  rows.
+  rows. ImportFile's `importWorkbook()` builds on this: it adds the tabs through the public
+  `addSheet()`/`removeSheet()`/`renameSheet()`/`setActiveSheet()` (source `'ImportFile.importWorkbook'`) and
+  imports each sheet while its tab is shown, so a change to these rules changes that import too. Its waits and
+  traps are in `../importFile/AGENTS.md`.
 - **The imported stylesheet is kept per sheet** (`#importedStyles`, a `WeakMap<Sheet, …>`). ImportFile installs one
   `<style>` per grid, while the classes it names live in each sheet's cell meta, so a later import into another
   sheet replaced the rules the first sheet's cells needed, and a sheet that declares `importFile: false` removed
@@ -795,7 +800,7 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   called ahead of the model change in add, duplicate, remove and the rename commit): thrown from the write
   itself, it left the tab added or removed with no hook fired and no record in the array. Do not turn it back
   into a throw: from a gesture in the bar the error reached no host code, and a rename left the tab with its
-  input in place of the label and no `button` role, because the tab strip had already ended the edit. An added entry is read back from the array after
+  input in place of the label, a `div` instead of its `button`, because the tab strip had already ended the edit. An added entry is read back from the array after
   the push, so a Vue reactive proxy, not the raw object, is what later renames write into (a write into the
   raw object never reached the app's template). Tab order is NOT written: a move is
   internal, like a row move. Instead `#physicalOrder` keeps the sheet ids in the host array's order (filled by
@@ -854,6 +859,28 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   so the bar sits after the last row. A layout where the bar covers a row, is clipped, or overshoots
   the declared height is a core/layout bug, not a plugin one (`tests/e2e/bottom-slot-sizing.spec.ts`,
   DEV-2848).
+- **`tabMenu: false` turns off the menu and every tab gesture that stands for one of its commands**
+  (`#offersTabMenu` in `ui/tabStrip.ts`): no chevron is built, the active tab carries `aria-current` but no
+  `aria-haspopup`/`aria-expanded`, `#openMenuFor` returns before it switches (so a right-click on another
+  tab neither switches nor opens a menu, and the browser's own menu stays suppressed on the tab), a
+  double-click starts no rename, and a press starts no drag (so no touch hold either). A click on another
+  tab still switches. The API (`renameSheet()`, `moveSheetToIndex()`, `removeSheet()`) is not gated: the option
+  shapes the UI, and the `beforeSheetTab*` hooks stay the way to refuse a change. A new tab gesture that
+  edits the workbook belongs behind the same flag. A `sheets` entry can carry its own `tabMenu`, which wins over the
+  grid value (`#offersTabMenu(id)`: the entry from `#declaredEntries`, else `getSetting('tabMenu')`; the strip asks
+  through its `tabMenuFor` option, so a tab is never judged by the grid flag alone). The entries' values are part of
+  `#readUiSettings` (`#readSheetTabMenus`), or a re-sent array that changes only one flag would keep the old tabs.
+  Every write the bar makes into the array records them again (`#recordBuiltSheets`), or an add made the re-sent
+  array one entry longer than the recorded list, and every wrapper re-render after it rebuilt the bar.
+  So a flag the host changes in place reaches the tabs only on a repaint, and every repaint syncs the chevron
+  (`#syncChevron`, from `#buildTab` and `#updateTab`): built only by `#buildTab`, a reused tab kept a chevron
+  that opened nothing, or advertised a menu with no chevron to anchor it, so the menu never opened.
+  On a locked active tab, Enter and Space do nothing and announce nothing, on purpose: the tab keeps its
+  `button` role because a click on any other tab still switches, and `aria-current` says it is the sheet shown.
+  Do not make them announce a refusal or drop the role.
+  A duplicate's appended entry copies the
+  original's own `tabMenu`. Other tabs can still be dragged past a locked one. The tabs sizer still reserves the chevron's width, so the
+  bar's minimum width is a few pixels wider than the tabs need.
 - **A `dblclick` on the chevron is two menu clicks, never a rename (DEV-3086).** The tab's
   `dblclick` handler skips the chevron on every tab, not only the active one: on another tab
   the first click switches sheets and repaints, so the pair's `dblclick` lands on a chevron that
@@ -928,14 +955,32 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   the user arrows to another tab, and the stop returns to the active tab when the focus leaves the
   strip (`focusin`/`focusout` on the host). `#sheets` is filled before the tabs are built, or a tab
   built early reads a partial map and two tabs take the stop.
-  **A tab being renamed holds no stop** (DEV-4001): it has dropped its `button` role, so a stop on it would
-  be a focus stop with no role beside the name field, which is the one stop there. **Two places carry it, and
+  **A tab being renamed holds no stop** (DEV-4001): it is a `div` with no role then (see the next bullet), so
+  a stop on it would be a focus stop with no role beside the name field, which is the one stop there. **Two places carry it, and
   both are needed.** `#holdsTabStop()` keeps the stop off on every repaint: `#buildTab()`, `#updateTab()` and
   `#moveTabStop()` rewrite every tab's `tabIndex`, and a repaint lands mid-rename (a host `renameSheet()` on
   another sheet). The rename start also writes `tab.tabIndex = -1`, because no repaint has to follow it: after
   the first click of a double-click the tab is already the roving stop, `#onTabFocusIn` skips `#moveTabStop()`,
   and `#holdsTabStop()` would not run until the next repaint. Pinned by
   `tests/e2e/sheets-bar-rename-tab-stop.spec.ts`.
+- **A tab is a native `<button type="button">`, and a rename swaps it for a `div`.** The platform gives the
+  button its role, its name (the label inside it) and its Enter and Space activation, so the tab carries no
+  `role` attribute. The bar's own Enter and Space shortcut still runs the activation, and shortcuts prevent the
+  key's default, so the button's native `click` never runs a second one; a `click` with no key (a screen
+  reader's virtual cursor) switches the sheet once through the strip's click handler. An `<input>` may not sit
+  inside a `<button>`, so `startRename()` measures the button, builds a `div` with every attribute copied from
+  it (the `data-sheet-id`, the `data-testid` a fixture stamped, the class) minus `type`, `aria-haspopup` and
+  `aria-expanded`, moves the children over and replaces the button with it. Nothing holds a tab element across
+  the swap: `#tabs()` and `getTab()` query the host, and `#renamingId` marks the rename, so every reader sees the
+  `div`. `#canReuseTab()` rebuilds a tab whose rename ended, which brings the button back. **Hold no reference
+  to a tab across a rename**: a test that queried the rename input inside a tab element read before the
+  double-click found nothing. `_sheets-bar.scss` resets the button's own look on `.ht-sheets-bar__tab`
+  (`appearance`, `margin`, `border`, `font: inherit` and the other text properties), and the host guard
+  (`_host-guards.scss`) reverts a host `button { height }` on it. A host `button` rule beats the component rule
+  for every property the component rule leaves out, so the tab rule also declares the radius, shadow, size
+  limits, opacity, text decoration and vertical align at the values a `div` has: a property a host rule may set
+  that the tab rule leaves out shows on the tab. Pinned by `tests/e2e/sheets-bar-native-tab-button.spec.ts` (LTR and RTL, on
+  the Firefox and WebKit legs too) and the `button` cases in `tests/e2e/sheets-bar-host-element-css.spec.ts`.
 - **The grid takes its accessible name from the active tab's label** (`aria-labelledby` on
   `hot.rootElement`, `#syncGridName`), and follows a rename and a switch. A name the host set
   (`aria-label` or its own `aria-labelledby`) wins: the bar then removes only its own id, and

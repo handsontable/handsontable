@@ -110,6 +110,8 @@ const configurationOptions = {
     // Show or hide the add-sheet and all-sheets menu buttons
     // (see Hide the bar buttons)
     controls: true,
+    // Offer the tab menu, rename on double-click, and reorder by drag
+    tabMenu: true,
     // Show or hide the tab-scrolling arrows that appear when tabs
     // overflow the bar's width
     paging: true,
@@ -233,6 +235,39 @@ Right-click a tab, or click the chevron on the active tab, to open its menu: **R
 - On a touch screen, swipe the tab strip to scroll it. To reorder sheets, press and hold a tab until it lifts, then drag it. To open a tab's menu, press and hold the tab, then lift your finger without moving it.
 - Click the **+** button (Add sheet) to append a sheet.
 - Click the list button (All sheets) to pick a sheet from a list.
+
+### Read-only workbook
+
+To let users switch sheets without changing the workbook, set `tabMenu` to `false`. The tabs then show no chevron and open no menu, and double-click and drag do nothing. To also hide the **+** and list buttons, set `controls` to `false`.
+
+The [`readOnly`](@/api/options.md#readonly) option applies to cells only and doesn't lock the tabs. For a read-only viewer, set both:
+
+```js
+readOnly: true,
+sheetsBar: {
+  sheets: [
+    { name: 'Q1', data: q1Data },
+    { name: 'Q2', data: q2Data },
+  ],
+  controls: false,
+  tabMenu: false,
+},
+```
+
+To lock one sheet's tab only, set `tabMenu` in that sheet's entry. The entry's value wins over the `sheetsBar` value, and a sheet without its own value follows the `sheetsBar` value (`true` by default).
+
+```js
+sheetsBar: {
+  sheets: [
+    { name: 'Summary', data: summaryData, tabMenu: false },
+    { name: 'Draft', data: draftData },
+  ],
+},
+```
+
+Users can still drag other tabs past a locked tab. A copy of a sheet, made with [`duplicateSheet()`](@/api/sheetsBar.md#duplicatesheet), keeps the sheet's `tabMenu`.
+
+The sheets bar API, such as [`renameSheet()`](@/api/sheetsBar.md#renamesheet), still changes sheets.
 
 A sheet you add with the **+** button uses the grid-level settings. To keep an option such as [`nestedRows`](@/api/options.md#nestedrows) or [`columns`](@/api/options.md#columns) to one sheet, set it in that sheet's own `settings`.
 
@@ -438,6 +473,14 @@ If you declare `sheets`, give each sheet the same engine and use its tab name as
 
 An import with the [`ImportFile`](@/api/importFile.md) plugin changes the active sheet only: its data, layout, and cell styles. The imported layout becomes part of that sheet's settings, so change it with [`updateSheetSettings()`](@/api/sheetsBar.md#updatesheetsettings).
 
+To import a whole workbook, call [`importWorkbook()`](@/api/importFile.md#importworkbook). It reads the file once, replaces the tabs with one tab per sheet, and imports each sheet into its own tab:
+
+```js
+await hot.getPlugin('importFile').importWorkbook('xlsx', file);
+```
+
+See [Import into a sheets bar workbook](@/guides/accessories-and-menus/import-from-excel/import-from-excel.md#import-into-a-sheets-bar-workbook).
+
 The [`ExportFile`](@/api/exportFile.md) plugin exports the active sheet only, as a worksheet named `Sheet1`. To use the tab's name instead, pass the grid in the `sheets` option:
 
 ```js
@@ -474,7 +517,7 @@ Screen readers name the grid after the active sheet. To give the grid a name of 
 
 | Windows | macOS | Action |
 | --- | --- | --- |
-| <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | Switch to the focused tab's sheet. On the active tab, open the tab's menu |
+| <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | Switch to the focused tab's sheet. On the active tab, open the tab's menu (unless `tabMenu` is `false`) |
 | <kbd>**←**</kbd> / <kbd>**→**</kbd> | <kbd>**←**</kbd> / <kbd>**→**</kbd> | Move the focus along the tab strip |
 | <kbd>**Home**</kbd> / <kbd>**End**</kbd> | <kbd>**Home**</kbd> / <kbd>**End**</kbd> | Move the focus to the first or last tab |
 | <kbd>**Escape**</kbd> | <kbd>**Escape**</kbd> | Close the open menu, cancel an inline rename, or cancel a drag in progress |

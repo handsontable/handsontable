@@ -473,7 +473,7 @@ export async function snapshot(page: Page, root: string): Promise<GridSnapshot> 
     const win = window as unknown as { __a11yClipboard?: number; __a11yLinks?: number };
     const settings = hot?.getSettings() ?? {};
     const rowSelection = plugin('rowSelection');
-    // The Filter by value list of the open column menu: a grid of its own inside the menu, read through the plugin.
+    // The Filter by value list of the open column menu, read through the plugin.
     // Opening the menu restores it from the filter's conditions, so every probe starts from the same list.
     const valueList = menus.some(node => node.classList.contains('htDropdownMenu'))
       ? filters?.components?.get?.('filter_by_value')?.getMultipleSelectElement?.() ?? null
@@ -512,7 +512,7 @@ export async function snapshot(page: Page, root: string): Promise<GridSnapshot> 
       filtered: JSON.stringify(filters?.exportConditions?.() ?? null),
       listSelection: editorOpen && listRows ? JSON.stringify(listHighlight) : null,
       rowSelection: rowSelection ? JSON.stringify(rowSelection.getSelectedRows?.() ?? rowSelection.getSelected?.() ?? null) : null,
-      filterList: valueList ? JSON.stringify(valueList.getItemsBox?.()?.getSelected?.() ?? null) : null,
+      filterList: valueList ? JSON.stringify(valueList.getListElement?.()?.querySelector('[data-ht-active]')?.textContent ?? null) : null,
       filterChecked: valueList ? JSON.stringify(valueList.getValue?.() ?? null) : null,
       active: { region, key },
     };

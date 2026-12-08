@@ -93,8 +93,6 @@
         this.input.style.left = `${rect.start}px`;
         this.input.style.width = `${rect.width}px`;
         this.input.style.display = 'block';
-        // As the built-in editors do: Enter, Escape and the caret keys go to the editor while it is open.
-        this.hot.getShortcutManager().setActiveContextName('editor');
       }
 
       close() {
