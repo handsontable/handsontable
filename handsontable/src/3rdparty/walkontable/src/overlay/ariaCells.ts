@@ -159,6 +159,10 @@ export function getLeadingSegment(layout: AriaTreeLayout): ColumnSegment {
  * @returns {boolean}
  */
 export function isGridRowOfTable(tableName: string, layout: AriaTreeLayout, row: number): boolean {
+  if ((globalThis as { htProbe?: Record<string, boolean> }).htProbe?.keepRows) {
+    return true;
+  }
+
   return getTableRowBand(tableName) === getRowBand(layout, row) &&
     COLUMN_SEGMENTS[tableName] === getLeadingSegment(layout);
 }
@@ -212,7 +216,7 @@ function syncHidden(cell: Element, isCovered: boolean): void {
     return;
   }
 
-  if (isCovered) {
+  if (isCovered && !(globalThis as { htProbe?: Record<string, boolean> }).htProbe?.noHidden) {
     hiddenCells.add(cell);
     cell.setAttribute(HIDDEN, HIDDEN_VALUE);
   } else {
@@ -735,7 +739,7 @@ function writeOwned(row: Element, others: Element[][], guid: string): void {
   ownedByRow.set(row, { cells, ids });
 
   // A renderer that writes its own id on every paint changes the ids back and forth, not the list.
-  if (row.getAttribute(OWNS) !== owned) {
+  if (row.getAttribute(OWNS) !== owned && !(globalThis as { htProbe?: Record<string, boolean> }).htProbe?.noOwns) {
     row.setAttribute(OWNS, owned);
   }
 }

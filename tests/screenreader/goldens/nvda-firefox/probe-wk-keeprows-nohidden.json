@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scenario": "probe-wk-rowgroups",
+  "scenario": "probe-wk-keeprows-nohidden",
   "project": "nvda-firefox",
   "recorded": {
     "screenReader": "NVDA 0.2.1-2026.2",
