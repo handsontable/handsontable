@@ -312,14 +312,16 @@ draws no scrollbar, and a page with a forced vertical scrollbar reserves one on 
 popups read the window's width instead. The comment editor opened 15px away from its cell on a page with a gutter,
 the context menu could open in the gutter, an `autocomplete`, `dropdown`, or `handsontable` list in an RTL page
 that the window scrolls could overhang it, and the comment editor could run under the scrollbar of a page too
-short to scroll. In 20.0 each of them stays inside the box. Pages without a reserved gutter see no change.
+short to scroll. In 20.0 each of them stays inside the box. A page with no reserved gutter and no scrollbar that takes room
+sees no change from this part, but it gets the next two.
 
 Second, a popup follows its anchor when the page reflows. Content inserted above the grid, an image that loads, or a
 sibling that grows moves the grid without a `scroll` or `resize` event. In 19.0 the open comment editor, editor
 lists, and menus stayed where they were, away from their cell. In 20.0 the comment editor, the `autocomplete`,
 `dropdown`, `handsontable`, and `multiselect` lists, the context menu, and the column menu move with the grid.
 A context menu or column menu closes when the grid leaves the document. The browser must support
-`IntersectionObserver`, and a grid in an iframe from another origin does not report a reflow of its parent page.
+`IntersectionObserver`. A menu that you render in the parent document of a grid in an iframe (a `uiContainer`
+in the parent) does not follow a reflow of the parent page that moves the iframe.
 
 Third, the `autocomplete` and `dropdown` lists decide whether to open above their cell from the height the list
 wants, not from the height the room around the cell trimmed it to. In 19.0 a trimmed list flipped up to one row of

@@ -260,15 +260,6 @@ export class Menu {
    */
   #scrollFollowBaseline: { offsetLeft: number; offsetTop: number } | null = null;
   /**
-   * Where the grid's root sat in page coordinates (its box plus the window's scroll) when the menu last
-   * followed it. A window scroll moves the root in the viewport and leaves it here, so `onAnchorMoved()`
-   * tells a reflow, which moves the root in the page, from the window scroll the menu already rides along
-   * with in its document coordinates.
-   *
-   * @type {object|null}
-   */
-  #rootPagePosition: { x: number; y: number } | null = null;
-  /**
    * When `true`, `afterOnCellMouseOver` ignores the hover instead of opening/closing a
    * sub-menu. Armed for a couple of animation frames right after `#followAnchor` moves
    * the menu: repositioning a menu item out from under a stationary mouse cursor makes
@@ -359,10 +350,12 @@ export class Menu {
       hot: this.hot,
       eventManager: this.eventManager,
       onScroll: event => this.onDocumentScroll(event),
-      // A reflow that moves the grid moves every anchor in it (a cell, a header button, a parent item
-      // that follows its own menu), so the grid's root is the box to watch.
+      // A reflow that moves the grid moves every anchor in it (a cell, a header button), so the grid's root is
+      // the box to watch. A submenu does not watch it: its anchor is a row of its parent menu, which has to move
+      // first, so the parent hands the move down (`onAnchorMoved()`). Two observers on the same root deliver in
+      // no order a menu can rely on, and a submenu that ran first found its anchor where it had been.
       onAnchorMove: {
-        anchor: () => this.hot.rootElement,
+        anchor: () => (this.isSubMenu() ? null : this.hot.rootElement),
         onMove: () => this.onAnchorMoved(),
       },
       scrollInsideGrid: 'report',
@@ -882,7 +875,6 @@ export class Menu {
     this.#lastPosition = null;
     this.#cappedHolderHeight = null;
     this.#scrollFollowBaseline = null;
-    this.#rootPagePosition = null;
     this.#follower.stop();
 
     if (this.#suppressHoverSubMenuToggleFrameId !== null) {
@@ -1314,19 +1306,6 @@ export class Menu {
       offsetLeft: menuRect.left - anchorRect.left,
       offsetTop: menuRect.top - anchorRect.top,
     };
-    this.#rootPagePosition = this.#readRootPagePosition();
-  }
-
-  /**
-   * Reads where the grid's root sits in page coordinates.
-   *
-   * @returns {{ x: number, y: number }}
-   */
-  #readRootPagePosition(): { x: number; y: number } {
-    const { left, top } = this.hot.rootElement.getBoundingClientRect();
-    const { scrollX, scrollY } = this.hot.rootWindow;
-
-    return { x: left + scrollX, y: top + scrollY };
   }
 
   /**
@@ -1600,8 +1579,10 @@ export class Menu {
   }
 
   /**
-   * Runs when the grid moved without a scroll to report it. Keeps the menu at its anchor the way a scroll of an
-   * outside element does, and with no scrolled element, so an anchor-less menu follows the grid's root.
+   * Runs when the grid moved on the page without a scroll to report it (the follower calls it for a reflow, not
+   * for a scroll of the window, which the menu rides along with in its document coordinates). Keeps the menu at
+   * its anchor the way a scroll of an outside element does, and with no scrolled element, so an anchor-less menu
+   * follows the grid's root.
    *
    * @private
    */
@@ -1617,18 +1598,13 @@ export class Menu {
       return;
     }
 
-    const { x, y } = this.#readRootPagePosition();
-    const previous = this.#rootPagePosition;
-
-    // The root moved in the viewport and not in the page: a window scroll, which the menu follows in its
-    // document coordinates already, and which `onDocumentScroll()` ignores for the same reason. Following it
-    // here would put a menu back to the offset it had when it opened, undoing a move the menu made itself.
-    if (previous !== null && Math.abs(x - previous.x) < 0.5 && Math.abs(y - previous.y) < 0.5) {
-      return;
-    }
-
-    this.#rootPagePosition = { x, y };
     this.#followAnchor();
+
+    // The anchor of a submenu is a row of this menu, which was moved just now, and the submenu does not watch
+    // the grid on its own.
+    if (this.isOpened()) {
+      Object.values(this.hotSubMenus).forEach(subMenu => subMenu.onAnchorMoved());
+    }
   }
 
   /**

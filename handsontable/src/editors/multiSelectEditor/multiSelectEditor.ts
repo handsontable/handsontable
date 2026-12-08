@@ -498,6 +498,7 @@ export class MultiSelectEditor extends BaseEditor {
    */
   destroy(): void {
     this.close();
+    this.#follower?.stop();
     this.dropdownController!.reset();
     // The editor's own DOM listeners - the document `scroll` follow this editor registers on
     // `open()`. Nothing used this event manager before that listener existed, which is why
@@ -614,10 +615,12 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Hides the outer editor container by setting its `display` style to `'none'`.
+   * Hides the outer editor container by setting its `display` style to `'none'`, and releases the observer
+   * that watches the grid for a reflow: its anchor is the list shown, so there is nothing to follow.
    */
   #hideEditableElement(): void {
     this.#editorContainer!.style.display = 'none';
+    this.#follower?.watchAnchor();
   }
 
   /**
@@ -778,6 +781,8 @@ export class MultiSelectEditor extends BaseEditor {
       this._opened = true;
       this.#scrollHide = null;
       this.#showEditableElement();
+      // The list is back: watch the grid for a reflow again, as `open()` does (the hide released the observer).
+      this.#follower?.watchAnchor();
       this.dropdownContainerElement!.scrollTop = hidden.listScrollTop;
     }
 

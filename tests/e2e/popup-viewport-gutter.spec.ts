@@ -78,8 +78,12 @@ test.describe('popups and a reserved scrollbar gutter', { tag: THEMES_TAG }, () 
 
         expect(reads.fixedLeft).toBeGreaterThan(0);
 
-        // Learn the menu's width first: in RTL it opens to the left of the point and needs that much room.
-        const width = await grid.openContextMenuAt(600, 100).then(box => box.right - box.left);
+        // Learn the menu's width first: in RTL it opens to the left of the point and needs that much room. With
+        // room on the preferred side the menu's edge is at the point: its left edge in LTR, its right edge in RTL.
+        const open = await grid.openContextMenuAt(600, 100);
+        const width = open.right - open.left;
+
+        expect(dir === 'rtl' ? open.right : open.left).toBeCloseTo(600, 0);
 
         await grid.closeContextMenu();
 
@@ -92,6 +96,24 @@ test.describe('popups and a reserved scrollbar gutter', { tag: THEMES_TAG }, () 
         expect(menu.right).toBeLessThanOrEqual(reads.fixedRight + 0.5);
       });
     });
+  }
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    for (const plugin of ['contextMenu', 'dropdownMenu'] as const) {
+      test(`${plugin}.open(event) opens at the point of the event, not a gutter's width past it (${dir})`, async({ page, theme, bundle }) => {
+        const grid = new PopupViewportPage(page, theme, bundle);
+
+        await grid.goto({ dir, layout: 'gutter', x: 200 });
+        await grid.expectScrollbarDrawn();
+
+        expect((await grid.viewportReads()).fixedLeft).toBeGreaterThan(0);
+
+        // A point with room on the preferred side, so nothing is clamped and the menu's edge sits at the point.
+        const menu = await grid.openMenuWithEvent(plugin, 600, 100);
+
+        expect(dir === 'rtl' ? menu.right : menu.left).toBeCloseTo(600, 0);
+      });
+    }
   }
 
   test.describe('rtl page, grid scrolled by the window', () => {

@@ -324,15 +324,19 @@ The shortcut context is a third case: `ShortcutManager` can create a context but
     (`#onAfterRefreshDimensions`): a page scroll leaves the editor there, and a refresh with no scroll or resize
     must not hide it then.
   - The scroll listener acts only on a target that contains the grid root, directly or through a shadow host
-    (`getShadowHostChain()`), in `#onScrollOutsideGrid`. A window scroll's target is the document and already
-    carries the page-absolute editor along; the editor's own textarea, another popup's list and an unrelated
+    (`getShadowHostChain()`), in `#onScrollOutsideGrid`, and only for an element (`isHTMLElement()`). A window
+    scroll's target is the document, so the listener ignores it: the page-absolute editor goes along with the
+    page, shown or focused, and nothing places or hides it, as on develop. The editor's own textarea, another popup's list and an unrelated
     element move no cell.
   - `onAnchorMove` finds a reflow: content inserted above the grid, an image that loads, a sibling that grows
     moves the cell and fires no `scroll` or `resize`. The follower observes the grid root's own box
     (`IntersectionObserver`; a cell has no stable element, the grid redraws them) while the editor is shown, and
-    each move runs `#followCell()`. It is blind in a frame from another origin, and it also fires on a window
-    scroll, which `#followCell()` answers like any other follow: it places in page coordinates and hides a cell
-    that left the window.
+    each move runs `#followCell()`. A window scroll is not a move: the follower compares the grid root's page
+    position (rect plus `scrollX` and `scrollY`) and stays quiet when it did not change, so a shown comment
+    editor, focused or not, is left where a page scroll puts it, as on develop. A scroll the browser anchors
+    (it shifts `scrollY` so the root's rect stays) does move the page position, and runs `#followCell()` like
+    a reflow. The observer sees what moves inside the grid's own document; a reflow of a parent page moves the
+    frame and not the cell, so the editor needs no follow for it.
   - A follow hides the editor when its cell left the window, or when the scrolled ancestor no longer shows any of
     it; otherwise the viewport clamp would pin it to the window's edge, away from its cell. A focused editor (or
     one `#preventEditorHiding` holds) is placed and never hidden, so a resize while the user types does not end

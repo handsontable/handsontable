@@ -74,19 +74,75 @@ export interface PopupFollowerOptions {
    */
   onResize?: () => void;
   /**
-   * Follows the anchor's own box, for a move no event reports: content inserted above the grid, an image
-   * that loads, a sibling that grows. The anchor sits at another place and nothing scrolled or resized.
-   * `anchor` returns the element the popup is attached to, or `null` while there is none (a closed popup,
-   * a cell the grid does not render), and an `IntersectionObserver` watches it between `start()` and
-   * `stop()`. `onMove` runs once for each move, in the frame it happened in, and the observer is armed
-   * again at the new place. A window scroll fires it too, so an owner places its popup the way it does
-   * for a scroll and compares in page coordinates. Where `IntersectionObserver` is missing (jsdom) or
-   * cannot see the anchor (a frame from another origin), nothing is armed and nothing moves.
+   * Follows the anchor's place on the page, for a move no event reports: content inserted above the grid,
+   * an image that loads, a sibling that grows. The anchor sits at another place and nothing scrolled or
+   * resized. `anchor` returns the element the popup is attached to, or `null` while there is none (a
+   * closed popup, a cell the grid does not render), and an `IntersectionObserver` watches it between
+   * `start()` and `stop()`. `onMove` runs once for each move of the anchor on the page, a frame or more
+   * after it happened (the browser delivers the entry with the next frame), and the observer is armed
+   * again at the new place. A scroll of the window moves the anchor in the viewport and not on the page,
+   * so it is not a move: the follower compares the anchor's page position (its box plus the window's
+   * scroll offset) before it calls `onMove`, and arms the observer again without a call when that
+   * position is the one it had. The reverse case is a move too: content inserted above the grid while the
+   * page is scrolled down makes the browser (scroll anchoring) shift the scroll offset by the same amount,
+   * the anchor stays put in the viewport and the observer sees nothing, so a `scroll` of the window
+   * compares the page position as well. A move of a pixel is seen for an anchor that is wholly visible.
+   * One that an ancestor or the viewport clips is watched on the part that shows, and a move that changes
+   * nothing about that part is not seen. The observer sees the anchor's own document only: a popup
+   * rendered in the parent document of a grid in an iframe (`frames: 'ancestors'`, a menu in a
+   * `uiContainer`) is not moved when the page moves the iframe, because the anchor keeps its place inside
+   * its frame. Where `IntersectionObserver` is missing (jsdom), nothing is armed and nothing moves.
    */
   onAnchorMove?: {
     anchor: () => Element | null;
     onMove: () => void;
   };
+}
+
+/**
+ * Where an element sits on the page: its box in the viewport plus the window's scroll offset, so a
+ * scroll of the window leaves it as it was.
+ */
+interface PagePosition {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * What the anchor observer was armed with: the element, the place it was at, and the ratio it fires on.
+ */
+interface ArmedAnchor {
+  anchor: Element;
+  position: PagePosition;
+  threshold: number;
+}
+
+/**
+ * Reads where an element sits on the page. The scroll offset comes from the element's own window, which
+ * is the one a scroll of its own page moves.
+ *
+ * @param {Element} element The element to read.
+ * @returns {PagePosition}
+ */
+function readPagePosition(element: Element): PagePosition {
+  const { top, left, width, height } = element.getBoundingClientRect();
+  const view = element.ownerDocument.defaultView;
+
+  return { top: top + (view?.scrollY ?? 0), left: left + (view?.scrollX ?? 0), width, height };
+}
+
+/**
+ * Whether the two positions differ by a pixel or more on any side.
+ *
+ * @param {PagePosition} a The first position.
+ * @param {PagePosition} b The second position.
+ * @returns {boolean}
+ */
+function isPositionChanged(a: PagePosition, b: PagePosition): boolean {
+  return Math.abs(a.top - b.top) >= 1 || Math.abs(a.left - b.left) >= 1 ||
+    Math.abs(a.width - b.width) >= 1 || Math.abs(a.height - b.height) >= 1;
 }
 
 /**
@@ -106,10 +162,11 @@ export interface PopupFollower {
    */
   isStarted(): boolean;
   /**
-   * Arms the anchor observer again from `onAnchorMove.anchor()`: at the anchor's current box, or not at
-   * all when there is none. `start()` arms it already, so only an owner whose follower runs while its
-   * popup is closed (an editor's list, started on the first open) calls it, each time the popup opens.
-   * Does nothing while the follower is stopped or has no `onAnchorMove`.
+   * Reads `onAnchorMove.anchor()` again and watches what it returns: the anchor's current box, or nothing
+   * (the observer in place is released) when there is none. `start()` arms it already, so only an owner whose
+   * follower runs while its popup is closed (an editor's list, started on the first open) calls it, each
+   * time the popup opens, hides for a scroll, comes back, or closes. Does nothing while the follower is
+   * stopped or has no `onAnchorMove`.
    */
   watchAnchor(): void;
 }
@@ -131,6 +188,7 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
   const detachers: Array<() => void> = [];
   let started = false;
   let observer: IntersectionObserver | null = null;
+  let armed: ArmedAnchor | null = null;
 
   // The liveness check comes first, the order `handsontable/AGENTS.md` requires of any callback that
   // can outlive a task boundary: a `scroll` dispatched just before `destroy()` can run after it, and
@@ -145,21 +203,6 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
     });
   }
 
-  const handleScroll = (event: Event): void => {
-    if (!isAlive()) {
-      return;
-    }
-
-    // `isHTMLElement()`, not `instanceof Node`: the check has to hold for a node from another realm
-    // (a grid built inside an iframe from the parent's constructor), and a bare `instanceof` is bound
-    // to the realm this file was compiled in, so it answers `false` there and the skip stops working.
-    if (scrollInsideGrid === 'skip' && isHTMLElement(event.target) && hot.rootElement!.contains(event.target)) {
-      return;
-    }
-
-    onScroll!(event);
-  };
-
   const handleResize = (): void => {
     if (isAlive()) {
       onResize!();
@@ -169,20 +212,45 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
   const unobserve = (): void => {
     observer?.disconnect();
     observer = null;
+    armed = null;
+  };
+
+  /**
+   * Builds the `rootMargin` that shrinks the observer's root to a box: each inset is the distance of the box
+   * from the matching edge of the document, floored to a whole pixel and negated.
+   *
+   * @param {Document} ownerDocument The document the root is.
+   * @param {object} box The box in viewport coordinates.
+   * @param {number} box.top The top edge.
+   * @param {number} box.right The right edge.
+   * @param {number} box.bottom The bottom edge.
+   * @param {number} box.left The left edge.
+   * @returns {string}
+   */
+  const toRootMargin = (ownerDocument: Document, box: { top: number, right: number, bottom: number, left: number }) => {
+    const { clientWidth, clientHeight } = ownerDocument.documentElement;
+
+    return [box.top, clientWidth - box.right, clientHeight - box.bottom, box.left]
+      .map(inset => `${-Math.floor(inset)}px`).join(' ');
   };
 
   /**
    * Watches the anchor's box. The observer's root is the anchor's document and its `rootMargin` shrinks that
    * root to the anchor's own box, so the anchor is wholly inside it (ratio 1) until it moves, and any move
-   * of a pixel or more drops the ratio and fires one callback in the frame it happened in. An anchor the
-   * viewport or an ancestor clips shows a ratio below 1 from the start, so the ratio it has then is the
-   * threshold: a move changes that ratio too. The first entry only reports where the anchor is, and counts as a
-   * move only when the anchor's box is no longer the one it was armed at (a move or a removal in the frames
-   * before the entry arrived). A callback that moved the popup arms the observer again at the new box.
+   * of a pixel or more drops the ratio and fires one callback a frame later. An anchor the viewport or an
+   * ancestor clips shows a ratio below 1 from the start, so the ratio it has then is the threshold, and the
+   * root shrinks to the part that shows (the first entry's `intersectionRect`): a move of that part by a
+   * pixel then drops the ratio too. The first entry only reports where the anchor is, and counts as a move
+   * only when the anchor's page position is no longer the one it was armed at (a move or a removal in the
+   * frames before the entry arrived). Every entry after it is a move only when the page position changed
+   * too: a scroll of the window moves the anchor in the viewport and leaves it where it is on the page, and
+   * the observer is then armed again at the new viewport box with no call. A callback that moved the popup
+   * arms the observer again at the new box.
    *
    * @param {number} [threshold] The ratio the observer fires on.
+   * @param {DOMRectReadOnly} [visible] The part of the anchor that shows, for an anchor that is clipped.
    */
-  const observe = (threshold = 1): void => {
+  const observe = (threshold = 1, visible?: DOMRectReadOnly): void => {
     unobserve();
 
     const anchor = started && isAlive() ? onAnchorMove?.anchor() ?? null : null;
@@ -192,46 +260,40 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
       return;
     }
 
-    const { top, left, width, height } = anchor.getBoundingClientRect();
-    const { clientWidth, clientHeight } = anchor.ownerDocument.documentElement;
+    const box = anchor.getBoundingClientRect();
 
     // A box with no area has nothing to intersect; the popup follows its anchor once it has one.
-    if (!width || !height) {
+    if (!box.width || !box.height) {
       return;
     }
 
+    const state: ArmedAnchor = { anchor, position: readPagePosition(anchor), threshold };
     let isFirstEntry = true;
-    const margin = [
-      top,
-      clientWidth - (left + width),
-      clientHeight - (top + height),
-      left,
-    ].map(inset => `${-Math.floor(inset)}px`).join(' ');
 
-    /**
-     * Whether the anchor's box is not the one the observer was armed at. The first entry arrives a frame or more
-     * after `observe()`, so a move or a removal in between reaches the observer as its starting state and no
-     * change of ratio ever follows it.
-     *
-     * @returns {boolean}
-     */
-    const hasMovedSinceArmed = (): boolean => {
-      const now = anchor.getBoundingClientRect();
-
-      return Math.abs(now.top - top) >= 1 || Math.abs(now.left - left) >= 1 ||
-        Math.abs(now.width - width) >= 1 || Math.abs(now.height - height) >= 1;
-    };
-
+    armed = state;
     observer = new ownerWindow.IntersectionObserver((entries) => {
-      const ratio = entries[entries.length - 1].intersectionRatio;
+      const { intersectionRatio: ratio, intersectionRect } = entries[entries.length - 1];
       const wasFirstEntry = isFirstEntry;
 
       isFirstEntry = false;
 
-      if (wasFirstEntry && !hasMovedSinceArmed()) {
-        // A clipped anchor: arm again on the ratio it has. Nothing is seen of one that is out of view.
-        if (ratio !== threshold && ratio > 0) {
-          observe(ratio);
+      if (!started || !isAlive()) {
+        // The grid is gone or the follower stopped: nothing is left to watch for.
+        unobserve();
+
+        return;
+      }
+
+      if (!isPositionChanged(readPagePosition(anchor), state.position)) {
+        if (wasFirstEntry) {
+          // A clipped anchor: arm again on the part that shows and the ratio it has, once. Nothing is
+          // seen of one that is out of view.
+          if (ratio > 0 && (ratio !== threshold || (ratio < 1 && !visible))) {
+            observe(ratio, intersectionRect);
+          }
+        } else if (ratio !== threshold) {
+          // The window scrolled: the anchor is where it was on the page, so arm again, and call nothing.
+          observe(threshold);
         }
 
         return;
@@ -241,16 +303,49 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
         return;
       }
 
-      if (started && isAlive()) {
-        onAnchorMove!.onMove();
-        observe(threshold);
-      }
+      onAnchorMove!.onMove();
+      observe(threshold);
     }, {
       root: anchor.ownerDocument,
-      rootMargin: margin,
+      rootMargin: toRootMargin(anchor.ownerDocument, visible ?? box),
       threshold: Math.max(0, Math.min(1, threshold)) || 1,
     });
     observer.observe(anchor);
+  };
+
+  /**
+   * Calls `onMove` when the armed anchor sits at another place on the page than the one it was armed at,
+   * and arms the observer again there. For a move the observer cannot report: the browser shifted the
+   * scroll offset to keep the anchor where it was in the viewport.
+   */
+  const followPageMove = (): void => {
+    if (armed && onAnchorMove && started && isPositionChanged(readPagePosition(armed.anchor), armed.position)) {
+      const { threshold } = armed;
+
+      onAnchorMove.onMove();
+      observe(threshold);
+    }
+  };
+
+  const handleScroll = (event: Event): void => {
+    if (!isAlive()) {
+      return;
+    }
+
+    // A scroll of the window can move the anchor on the page without moving it in the viewport (scroll
+    // anchoring), which the observer cannot see; the page position can.
+    if (event.target === hot.rootDocument) {
+      followPageMove();
+    }
+
+    // `isHTMLElement()`, not `instanceof Node`: the check has to hold for a node from another realm
+    // (a grid built inside an iframe from the parent's constructor), and a bare `instanceof` is bound
+    // to the realm this file was compiled in, so it answers `false` there and the skip stops working.
+    if (scrollInsideGrid === 'skip' && isHTMLElement(event.target) && hot.rootElement!.contains(event.target)) {
+      return;
+    }
+
+    onScroll?.(event);
   };
 
   return {
@@ -261,7 +356,7 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
 
       started = true;
 
-      if (onScroll) {
+      if (onScroll || onAnchorMove) {
         const listen = (target: Document) => {
           detachers.push(eventManager.addEventListener(target, 'scroll', handleScroll, {
             capture: true,

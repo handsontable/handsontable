@@ -1,5 +1,5 @@
 import { eventTargetEl } from '../../../helpers/dom/element';
-import { getViewportBox } from '../../ui/popup/placement/geometry';
+import { getViewportBox, type ViewportBox } from '../../ui/popup/placement/geometry';
 import {
   computeMenuSidePosition,
   computeMenuUnclampedLeft,
@@ -75,6 +75,14 @@ export class Positioner {
    * @type {PlacementScroll}
    */
   #origin: PlacementScroll = { x: 0, y: 0 };
+  /**
+   * The viewport box read since the last write, or `null`. Measuring it takes a probe element and a forced
+   * layout, so each stage of a placement shares one read; a write of the menu's `top` or `left` can change what
+   * the document overflows by, and with it the box, so every write drops it and the next stage reads again.
+   *
+   * @type {ViewportBox|null}
+   */
+  #box: ViewportBox | null = null;
   /**
    * Enabling the option allows changing the position calculation so that the menus (or submenus)
    * are always placed within the visible viewport of the browser.
@@ -173,6 +181,7 @@ export class Positioner {
     const mode = this.#getMode();
 
     this.#scroll = { x: rootWindow.scrollX, y: rootWindow.scrollY };
+    this.#box = null;
     this.#origin = this.#readOrigin();
     this.#cursor = this.#readCursor(coords);
 
@@ -204,8 +213,8 @@ export class Positioner {
 
     this.#writeLeft(left);
 
-    // Read again: the write above may have changed what the document overflows by.
-    const box = getViewportBox(rootWindow.document, rootWindow);
+    // Read again: the write above may have changed what the document overflows by, and dropped the box.
+    const box = this.#readBox();
     const clampedLeft = clampLeftToViewport(
       left,
       container.offsetWidth,
@@ -271,6 +280,7 @@ export class Positioner {
    */
   #writeTop(top: number) {
     this.#container!.style.top = `${top - this.#origin.y}px`;
+    this.#box = null;
   }
 
   /**
@@ -281,6 +291,7 @@ export class Positioner {
    */
   #writeLeft(left: number) {
     this.#container!.style.left = `${left - this.#origin.x}px`;
+    this.#box = null;
   }
 
   /**
@@ -309,7 +320,7 @@ export class Positioner {
     const { marginLeft, marginTop } = rootWindow.getComputedStyle(container);
     // The scroll read when the placement started, not a fresh one: a menu that makes the page scrollable can
     // clamp the window's scroll when it is moved above.
-    const originX = getViewportBox(rootWindow.document, rootWindow).left - this.#scroll.x;
+    const originX = this.#readBox().left - this.#scroll.x;
 
     return {
       x: left - originX - (Number.parseFloat(marginLeft) || 0) - inlineLeft,
@@ -319,23 +330,24 @@ export class Positioner {
 
   /**
    * Turns what the menu was opened with into the point the placement engine takes. A literal holds
-   * viewport coordinates and the size of its anchor; an event holds page coordinates, and the anchor
-   * is the event's target.
+   * viewport coordinates and the size of its anchor; an event is read at its `clientX` and `clientY`, which
+   * are viewport coordinates too, and the anchor is the event's target. Not at `pageX` and `pageY`: a page
+   * coordinate is the viewport one plus the scroll offset, and a page whose left edge is shifted by a reserved
+   * gutter puts page x = 0 at the gutter's edge, so `pageX` is that far from the point the user pressed.
    *
    * @param {object|Event} coords The literal object or the event.
    * @returns {PlacementCursor}
    */
   #readCursor(coords: Event | DOMRect | Record<string, unknown>): PlacementCursor {
     if (coords instanceof Event) {
-      const { pageY, pageX } = coords as MouseEvent;
+      const { clientY, clientX } = coords as MouseEvent;
       const target = eventTargetEl(coords)!;
 
       return {
-        top: Number.parseInt(String(pageY), 10),
-        left: Number.parseInt(String(pageX), 10),
+        top: Number.parseInt(String(clientY), 10),
+        left: Number.parseInt(String(clientX), 10),
         width: target.clientWidth,
         height: target.clientHeight,
-        coordinates: 'page',
       };
     }
 
@@ -359,7 +371,7 @@ export class Positioner {
     const container = this.#container!;
     const rootWindow = container.ownerDocument.defaultView as Window;
     const { documentElement } = rootWindow.document;
-    const box = getViewportBox(rootWindow.document, rootWindow);
+    const box = this.#readBox();
 
     return {
       mode,
@@ -379,6 +391,21 @@ export class Positioner {
       documentDirection: rootWindow.getComputedStyle(documentElement).direction === 'rtl' ? 'rtl' : 'ltr',
       parentInsets: this.#readParentInsets(),
     };
+  }
+
+  /**
+   * Reads the box a `fixed` element is laid out in, once until the next write of the menu's position.
+   *
+   * @returns {ViewportBox}
+   */
+  #readBox(): ViewportBox {
+    if (this.#box === null) {
+      const rootWindow = this.#container!.ownerDocument.defaultView as Window;
+
+      this.#box = getViewportBox(rootWindow.document, rootWindow);
+    }
+
+    return this.#box;
   }
 
   /**

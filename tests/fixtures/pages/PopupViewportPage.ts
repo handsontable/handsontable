@@ -24,6 +24,19 @@ export interface PopupViewportOptions {
    * The grid's distance from the top of the page, in pixels.
    */
   top?: number;
+  /**
+   * `absolute` takes the grid's box out of the flow, `flow` leaves it in, so content inserted above it moves
+   * it and the browser keeps the page where the user looks by scrolling (scroll anchoring).
+   */
+  place?: 'absolute' | 'flow';
+  /**
+   * `ancestor` puts the grid in a box 200px tall that clips it, so the grid's root shows only partly.
+   */
+  clip?: 'none' | 'ancestor';
+  /**
+   * The number of rows, 8 by default. A long grid scrolls its edited cell out of the rendered range.
+   */
+  rows?: number;
 }
 
 /**
@@ -62,8 +75,9 @@ export interface ListFlipState {
 
 interface HotHandle {
   selectCell(row: number, col: number): boolean;
+  scrollViewportTo(coords: { row?: number, col?: number }): boolean;
   getPlugin(name: 'contextMenu' | 'comments' | 'dropdownMenu'): {
-    open?(position: { top: number, left: number, width: number, height: number }): void;
+    open?(position: { top: number, left: number, width: number, height: number } | Event): void;
     close?(): void;
     hide?(): void;
     showAtCell?(row: number, col: number): boolean;
@@ -80,6 +94,8 @@ type FixtureWindow = Window & { hot: HotHandle };
 const CONTEXT_MENU = '.htContextMenu:not([class*="htContextMenuSub_"]):not(.htGhostTable)';
 const COLUMN_MENU = '.htDropdownMenu:not([class*="htDropdownMenuSub_"]):not(.htGhostTable)';
 const COMMENT_EDITOR = '.htComments';
+const COMMENT_TEXTAREA = '.htCommentTextArea';
+const SUBMENU = '.htContextMenuSub_Alignment';
 const EDITOR_LIST = '.handsontableInputHolder:not(.ht_editor_hidden) .handsontableEditor';
 const MULTI_SELECT_LIST = '.ht-multi-select-editor';
 
@@ -124,6 +140,9 @@ export class PopupViewportPage {
       scroll: options.scroll ?? 'grid',
       x: String(options.x ?? 20),
       top: String(options.top ?? 120),
+      place: options.place ?? 'absolute',
+      clip: options.clip ?? 'none',
+      rows: String(options.rows ?? 8),
     });
 
     await this.page.goto(`/tests/fixtures/demo/popup-viewport.html?${query}`);
@@ -190,6 +209,41 @@ export class PopupViewportPage {
   }
 
   /**
+   * Waits for a number of animation frames, long enough for an observer that delivers its entry a frame after
+   * the change to have run, so a case that expects nothing to move has given a late move time to show.
+   *
+   * @param {number} count The number of frames.
+   */
+  async waitFrames(count = 5): Promise<void> {
+    await this.page.evaluate(async(frames) => {
+      for (let i = 0; i < frames; i++) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+    }, count);
+  }
+
+  /**
+   * The window's vertical scroll offset.
+   *
+   * @returns {Promise<number>} The offset.
+   */
+  async scrollY(): Promise<number> {
+    return this.page.evaluate(() => window.scrollY);
+  }
+
+  /**
+   * Scrolls the grid's own viewport to a row, and waits a few frames for the editor to follow.
+   *
+   * @param {number} row The visual row index.
+   */
+  async scrollGridTo(row: number): Promise<void> {
+    await this.page.evaluate((target) => {
+      (window as FixtureWindow).hot.scrollViewportTo({ row: target });
+    }, row);
+    await this.waitFrames(4);
+  }
+
+  /**
    * Scrolls the window and waits until it got there.
    *
    * @param {number} y The window's `scrollY`.
@@ -226,6 +280,14 @@ export class PopupViewportPage {
   }
 
   /**
+   * Puts the focus in the shown comment editor's text area, the way a user who starts typing does.
+   */
+  async focusCommentEditor(): Promise<void> {
+    await this.page.locator(COMMENT_TEXTAREA).focus();
+    await expect(this.page.locator(COMMENT_TEXTAREA)).toBeFocused();
+  }
+
+  /**
    * The comment editor's box, or `null` while it is hidden.
    *
    * @returns {Promise<ViewportBox | null>} The box.
@@ -250,6 +312,30 @@ export class PopupViewportPage {
     }, [left, top]);
 
     return this.#box(this.page.locator(CONTEXT_MENU).filter({ visible: true }));
+  }
+
+  /**
+   * Opens a menu through its plugin's `open()` with a real `MouseEvent`, the way an application hands over the
+   * event of its own `contextmenu` listener, and returns the menu's box. The event goes through a detached
+   * element, so the grid's own handler never sees it and the target adds no width to the room the menu needs.
+   *
+   * @param {'contextMenu' | 'dropdownMenu'} plugin The plugin that opens the menu.
+   * @param {number} left The event's `clientX`.
+   * @param {number} top The event's `clientY`.
+   * @returns {Promise<ViewportBox>} The menu's box.
+   */
+  async openMenuWithEvent(plugin: 'contextMenu' | 'dropdownMenu', left: number, top: number): Promise<ViewportBox> {
+    await this.page.evaluate(([name, x, y]) => {
+      const { hot } = window as FixtureWindow;
+      const target = document.createElement('span');
+      const event = new MouseEvent('contextmenu', { clientX: Number(x), clientY: Number(y), bubbles: true });
+
+      hot.selectCell(1, 1);
+      target.dispatchEvent(event);
+      hot.getPlugin(name as 'contextMenu' | 'dropdownMenu').open!(event);
+    }, [plugin, left, top]);
+
+    return this.#box(this.page.locator(plugin === 'contextMenu' ? CONTEXT_MENU : COLUMN_MENU).filter({ visible: true }));
   }
 
   /**
@@ -283,6 +369,26 @@ export class PopupViewportPage {
    */
   async contextMenuBox(): Promise<ViewportBox | null> {
     return this.#boxIfShown(this.page.locator(CONTEXT_MENU).filter({ visible: true }));
+  }
+
+  /**
+   * Opens the "Alignment" submenu of the open context menu by hovering its item, and returns its box.
+   *
+   * @returns {Promise<ViewportBox>} The submenu's box.
+   */
+  async openAlignmentSubmenu(): Promise<ViewportBox> {
+    await this.page.locator(CONTEXT_MENU).filter({ visible: true }).getByText('Alignment', { exact: true }).hover();
+
+    return this.#box(this.page.locator(SUBMENU).filter({ visible: true }));
+  }
+
+  /**
+   * The open submenu's box, or `null` while it is closed.
+   *
+   * @returns {Promise<ViewportBox | null>} The box.
+   */
+  async submenuBox(): Promise<ViewportBox | null> {
+    return this.#boxIfShown(this.page.locator(SUBMENU).filter({ visible: true }));
   }
 
   /**
@@ -361,18 +467,26 @@ export class PopupViewportPage {
   }
 
   /**
-   * Puts a block of the given height above the grid, inside its box, so the grid moves down by it.
-   * Nothing but the layout moves: the window does not scroll.
+   * Puts a block of the given height above the grid, so the grid moves down by it. Nothing but the layout moves:
+   * the window does not scroll, unless the browser scrolls it to keep the page where it was (a grid placed with
+   * `place: 'flow'`, whose block goes in front of its box so the box moves).
    *
    * @param {number} height The block's height in pixels.
    */
   async insertBlockAbove(height: number): Promise<void> {
     await this.page.evaluate((px) => {
       const block = document.createElement('div');
+      const box = document.getElementById('box')!;
+      const inFlow = getComputedStyle(box).position === 'static';
 
       block.id = 'reflow-block';
       block.style.height = `${px}px`;
-      document.getElementById('box')!.insertBefore(block, document.getElementById('grid'));
+
+      if (inFlow) {
+        document.body.insertBefore(block, box);
+      } else {
+        box.insertBefore(block, document.getElementById('clip') ?? document.getElementById('grid'));
+      }
     }, height);
   }
 
@@ -396,6 +510,27 @@ export class PopupViewportPage {
 
       return box === null ? null : Math.round(box.top - before);
     }).toBe(distance);
+  }
+
+  /**
+   * Waits until a popup's top is at a distance from its anchor's top again: the distance it had before the
+   * page moved. A window scroll moves both by the same amount, a reflow moves the anchor and asks the popup to
+   * come after it.
+   *
+   * @param {() => Promise<ViewportBox | null>} read Reads the popup's box.
+   * @param {() => Promise<ViewportBox>} readAnchor Reads the anchor's box.
+   * @param {number} offset The popup's top less the anchor's top, before the page moved.
+   */
+  async expectKeepsOffset(
+    read: () => Promise<ViewportBox | null>,
+    readAnchor: () => Promise<ViewportBox>,
+    offset: number
+  ): Promise<void> {
+    await expect.poll(async() => {
+      const box = await read();
+
+      return box === null ? null : Math.round(box.top - (await readAnchor()).top);
+    }).toBe(Math.round(offset));
   }
 
   /**

@@ -30,15 +30,15 @@ function setUpPage(layout: {
   Object.defineProperty(documentElement, 'clientWidth', { value: layout.clientWidth, configurable: true });
   Object.defineProperty(documentElement, 'clientHeight', { value: layout.clientHeight, configurable: true });
 
-  jest.spyOn(window, 'getComputedStyle').mockImplementation(() => ({
-    scrollbarGutter: layout.gutter ?? 'auto',
-  } as CSSStyleDeclaration));
+  const style = Object.assign(document.createElement('div').style, { scrollbarGutter: layout.gutter ?? 'auto' });
+
+  jest.spyOn(window, 'getComputedStyle').mockImplementation(() => style);
   jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => {
     result.probes += 1;
 
     const { left, width } = layout.probe ?? { left: 0, width: 0 };
 
-    return { left, width, right: left + width, top: 0, bottom: 0, height: 0, x: left, y: 0 } as DOMRect;
+    return { left, width, right: left + width, top: 0, bottom: 0, height: 0, x: left, y: 0, toJSON: () => ({}) };
   });
 
   return result;

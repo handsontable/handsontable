@@ -61,6 +61,23 @@ test.describe('popups follow an anchor that a reflow moved', { tag: THEMES_TAG }
     });
   }
 
+  test('a submenu follows with its parent menu, reflow after reflow', async({ page, theme, bundle }) => {
+    const grid = new PopupViewportPage(page, theme, bundle);
+
+    await grid.goto({ dir: 'ltr', layout: 'plain', x: 200 });
+
+    const menu = await grid.openContextMenuOnCell(2, 1);
+    const submenu = await grid.openAlignmentSubmenu();
+
+    await grid.insertBlockAbove(BLOCK_HEIGHT);
+    await grid.expectMovedDown(() => grid.contextMenuBox(), menu.top, BLOCK_HEIGHT);
+    await grid.expectMovedDown(() => grid.submenuBox(), submenu.top, BLOCK_HEIGHT);
+
+    await grid.insertBlockAbove(BLOCK_HEIGHT / 2);
+    await grid.expectMovedDown(() => grid.contextMenuBox(), menu.top, BLOCK_HEIGHT * 1.5);
+    await grid.expectMovedDown(() => grid.submenuBox(), submenu.top, BLOCK_HEIGHT * 1.5);
+  });
+
   test('the context menu closes when the grid it belongs to is removed', async({ page, theme, bundle }) => {
     const grid = new PopupViewportPage(page, theme, bundle);
 
@@ -70,4 +87,188 @@ test.describe('popups follow an anchor that a reflow moved', { tag: THEMES_TAG }
 
     await expect.poll(() => grid.contextMenuBox()).toBeNull();
   });
+});
+
+/**
+ * An ancestor that clips the grid (a panel with `overflow: hidden`) leaves its root only partly visible, and a
+ * move of a few pixels changes nothing about how much of it shows. The observer watches the part that shows, so
+ * a move of that size is still found.
+ */
+test.describe('popups follow a clipped anchor that moved by a few pixels', { tag: THEMES_TAG }, () => {
+  const SMALL_MOVE = 3;
+
+  test('the comment editor moves with its cell', async({ page, theme, bundle }) => {
+    const grid = new PopupViewportPage(page, theme, bundle);
+
+    await grid.goto({ dir: 'ltr', layout: 'plain', x: 200, clip: 'ancestor' });
+
+    const before = await grid.showComment(2, 1);
+
+    // Let the observer report where the root is (it takes a frame or more), so the move below is a change of
+    // an observer that is armed and not a late first entry, which reports any move.
+    await grid.waitFrames(8);
+    await grid.insertBlockAbove(SMALL_MOVE);
+    await grid.expectMovedDown(() => grid.commentBox(), before.top, SMALL_MOVE);
+  });
+});
+
+/**
+ * A scrolled page that gets content above its grid. The browser keeps what the user looks at where it is
+ * (scroll anchoring): it scrolls down by the height of the new content, so the grid stays where it was in the
+ * viewport and nothing the observer watches changes. A popup that sits in page coordinates (the comment editor,
+ * a menu) is then a block too high, and only the window's `scroll` says so.
+ */
+test.describe('popups follow an anchor that scroll anchoring kept in place', { tag: THEMES_TAG }, () => {
+  const SCROLLED_BY = 100;
+  let grid: PopupViewportPage;
+
+  test.beforeEach(async({ page, theme, bundle }) => {
+    grid = new PopupViewportPage(page, theme, bundle);
+
+    await grid.goto({ dir: 'ltr', layout: 'plain', x: 200, place: 'flow' });
+    await grid.scrollWindowTo(SCROLLED_BY);
+  });
+
+  /**
+   * Inserts the block and waits for the browser to scroll the page down by it.
+   */
+  async function insertBlockAndAwaitAnchoring() {
+    await grid.insertBlockAbove(BLOCK_HEIGHT);
+    // The precondition of every case: the browser did keep the grid in place by scrolling.
+    await expect.poll(() => grid.scrollY()).toBe(SCROLLED_BY + BLOCK_HEIGHT);
+  }
+
+  /**
+   * How far a popup's top is from the top of a cell.
+   *
+   * @param {object} popup The popup's box.
+   * @param {number} popup.top The popup's top.
+   * @param {object} cell The cell's box.
+   * @param {number} cell.top The cell's top.
+   * @returns {number}
+   */
+  const offsetTo = (popup: { top: number }, cell: { top: number }) => popup.top - cell.top;
+
+  test('the comment editor stays at its cell', async() => {
+    const before = await grid.showComment(2, 1);
+    const offset = offsetTo(before, await grid.cellBox(2, 1));
+
+    await insertBlockAndAwaitAnchoring();
+    await grid.expectKeepsOffset(() => grid.commentBox(), () => grid.cellBox(2, 1), offset);
+  });
+
+  test('the context menu stays at its cell', async() => {
+    const before = await grid.openContextMenuOnCell(2, 1);
+    const offset = offsetTo(before, await grid.cellBox(2, 1));
+
+    await insertBlockAndAwaitAnchoring();
+    await grid.expectKeepsOffset(() => grid.contextMenuBox(), () => grid.cellBox(2, 1), offset);
+  });
+
+  test('the column menu stays at its header button', async() => {
+    const before = await grid.openColumnMenu(1);
+    const offset = offsetTo(before, await grid.cellBox(0, 1));
+
+    await insertBlockAndAwaitAnchoring();
+    await grid.expectKeepsOffset(() => grid.columnMenuBox(), () => grid.cellBox(0, 1), offset);
+  });
+
+  test('an autocomplete list stays at its cell', async() => {
+    const before = await grid.openEditorList(2, 4);
+    const offset = offsetTo(before, await grid.cellBox(2, 4));
+
+    await insertBlockAndAwaitAnchoring();
+    await grid.expectKeepsOffset(() => grid.editorListBox(), () => grid.cellBox(2, 4), offset);
+  });
+
+  test('a multi-select list stays at its cell', async() => {
+    const before = await grid.openMultiSelectList(2, 2);
+    const offset = offsetTo(before, await grid.cellBox(2, 2));
+
+    await insertBlockAndAwaitAnchoring();
+    await grid.expectKeepsOffset(() => grid.multiSelectListBox(), () => grid.cellBox(2, 2), offset);
+  });
+});
+
+/**
+ * A scroll of the window moves the anchor in the viewport and not on the page, and the page-absolute comment
+ * editor rides along with it. It is not a reflow: the editor stays exactly where a window scroll leaves it,
+ * focused or not, also when its cell has left the window (it does not hide and is not pinned to the edge).
+ */
+test.describe('a scroll of the window leaves a shown comment editor where it is', { tag: THEMES_TAG }, () => {
+  for (const focused of [false, true]) {
+    test(`${focused ? 'a focused' : 'an unfocused'} editor rides along through a scroll of the window and back`, async({ page, theme, bundle }) => {
+      const grid = new PopupViewportPage(page, theme, bundle);
+
+      await grid.goto({ dir: 'ltr', layout: 'plain', x: 200 });
+
+      const before = await grid.showComment(2, 1);
+
+      if (focused) {
+        await grid.focusCommentEditor();
+      }
+
+      // 150: the cell stays in the window; 750 on top of it: the cell is far above the window; then back.
+      for (const distance of [150, 750, -900]) {
+        await grid.scrollWindowBy(distance);
+        await grid.waitFrames();
+
+        const scrollY = await grid.scrollY();
+
+        await expect.poll(async() => {
+          const box = await grid.commentBox();
+
+          return box === null ? null : Math.round(box.top);
+        }).toBe(Math.round(before.top - scrollY));
+      }
+    });
+  }
+});
+
+/**
+ * An editor list that was closed, or hidden because its cell left the rendered range, is watched again once it
+ * is back: a reflow after that still moves it.
+ */
+test.describe('an editor list is watched again after it was closed or hidden', { tag: THEMES_TAG }, () => {
+  const lists = [
+    { name: 'autocomplete', row: 2, col: 4, open: 'openEditorList', read: 'editorListBox' },
+    { name: 'multi-select', row: 2, col: 2, open: 'openMultiSelectList', read: 'multiSelectListBox' },
+  ] as const;
+
+  for (const { name, row, col, open, read } of lists) {
+    test(`a ${name} list that was closed and opened again, after the window scrolled`, async({ page, theme, bundle }) => {
+      const grid = new PopupViewportPage(page, theme, bundle);
+
+      await grid.goto({ dir: 'ltr', layout: 'plain', x: 200 });
+      await grid[open](row, col);
+      await grid.closeEditor();
+      await grid.scrollWindowBy(150);
+      await grid.waitFrames();
+
+      const before = await grid[open](row, col);
+
+      await grid.insertBlockAbove(BLOCK_HEIGHT);
+      await grid.expectMovedDown(() => grid[read](), before.top, BLOCK_HEIGHT);
+    });
+
+    test(`a ${name} list that was hidden for a scroll, while the window scrolled and came back`, async({ page, theme, bundle }) => {
+      const grid = new PopupViewportPage(page, theme, bundle);
+
+      await grid.goto({ dir: 'ltr', layout: 'plain', x: 200, rows: 200 });
+
+      const before = await grid[open](row, col);
+
+      await grid.scrollGridTo(199);
+      await expect.poll(() => grid[read]()).toBeNull();
+      await grid.scrollWindowBy(150);
+      await grid.waitFrames();
+      await grid.scrollWindowBy(-150);
+      await grid.waitFrames();
+      await grid.scrollGridTo(0);
+      await expect.poll(() => grid[read]()).not.toBeNull();
+
+      await grid.insertBlockAbove(BLOCK_HEIGHT);
+      await grid.expectMovedDown(() => grid[read](), before.top, BLOCK_HEIGHT);
+    });
+  }
 });

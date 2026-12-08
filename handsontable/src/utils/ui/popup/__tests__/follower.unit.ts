@@ -1,14 +1,21 @@
 import EventManager from '../../../../eventManager';
 import { createPopupFollower } from '../follower';
-import type { PopupFollowerOptions } from '../follower';
+import type { PopupFollowerHost, PopupFollowerOptions } from '../follower';
+
+/**
+ * The grid the follower reads, as a test holds it: the follower's host plus an element inside it.
+ */
+interface TestGrid extends PopupFollowerHost {
+  inner: HTMLElement;
+}
 
 /**
  * A stand-in for the grid the follower reads: its window, its document, its root element, and
  * whether it was destroyed. The follower reads these on every event, so a test can change them.
  *
- * @returns {object}
+ * @returns {TestGrid}
  */
-function createGrid() {
+function createGrid(): TestGrid {
   const rootElement = document.createElement('div');
   const inner = document.createElement('div');
 
@@ -18,9 +25,30 @@ function createGrid() {
   return {
     rootWindow: window,
     rootDocument: document,
-    rootElement: rootElement as HTMLElement | null,
+    rootElement,
     isDestroyed: false,
     inner,
+  };
+}
+
+/**
+ * A box as `getBoundingClientRect()` returns it, since jsdom lays nothing out.
+ *
+ * @param {object} box The box in viewport coordinates.
+ * @param {number} box.top The top edge.
+ * @param {number} box.left The left edge.
+ * @param {number} box.width The width.
+ * @param {number} box.height The height.
+ * @returns {DOMRect}
+ */
+function createRect(box: { top: number, left: number, width: number, height: number }): DOMRect {
+  return {
+    ...box,
+    right: box.left + box.width,
+    bottom: box.top + box.height,
+    x: box.left,
+    y: box.top,
+    toJSON: () => ({}),
   };
 }
 
@@ -54,7 +82,7 @@ function scroll(target: EventTarget) {
 }
 
 describe('createPopupFollower', () => {
-  let grid: ReturnType<typeof createGrid>;
+  let grid: TestGrid;
   let eventManager: EventManager;
   let outside: HTMLElement;
 
@@ -233,7 +261,7 @@ describe('createPopupFollower', () => {
 
   describe('frames', () => {
     let iframe: HTMLIFrameElement;
-    let frameGrid: ReturnType<typeof createGrid>;
+    let frameGrid: TestGrid;
 
     beforeEach(() => {
       iframe = document.createElement('iframe');
@@ -245,7 +273,7 @@ describe('createPopupFollower', () => {
 
       frameDocument.body.appendChild(rootElement);
       frameGrid = {
-        rootWindow: frameWindow as Window & typeof globalThis,
+        rootWindow: frameWindow,
         rootDocument: frameDocument,
         rootElement,
         isDestroyed: false,
@@ -335,14 +363,44 @@ describe('createPopupFollower', () => {
     });
   });
   describe('a move of the anchor', () => {
-    interface FakeObserver {
-      callback: IntersectionObserverCallback;
-      options: IntersectionObserverInit;
-      target: Element | null;
-      disconnect: jest.Mock;
+    type Box = { top: number, left: number, width: number, height: number };
+
+    /**
+     * An observer that records what it was given, and lets a test deliver the entries by hand.
+     */
+    class FakeObserver implements IntersectionObserver {
+      static instances: FakeObserver[] = [];
+
+      readonly root: Document | null;
+
+      readonly rootMargin: string;
+
+      readonly scrollMargin = '';
+
+      readonly thresholds: ReadonlyArray<number>;
+
+      target: Element | null = null;
+
+      readonly disconnect = jest.fn();
+
+      constructor(readonly callback: IntersectionObserverCallback, readonly options: IntersectionObserverInit = {}) {
+        this.root = options.root instanceof Document ? options.root : null;
+        this.rootMargin = options.rootMargin ?? '';
+        this.thresholds = Array.isArray(options.threshold) ? options.threshold : [options.threshold ?? 0];
+        FakeObserver.instances.push(this);
+      }
+
+      observe(target: Element) {
+        this.target = target;
+      }
+
+      unobserve() {}
+
+      takeRecords() {
+        return [];
+      }
     }
 
-    const instances: FakeObserver[] = [];
     const original = window.IntersectionObserver;
     let anchor: HTMLElement;
 
@@ -351,43 +409,46 @@ describe('createPopupFollower', () => {
      *
      * @param {object} box The box in viewport coordinates.
      */
-    function place(box: { top: number, left: number, width: number, height: number }) {
-      anchor.getBoundingClientRect = () => ({
-        ...box, right: box.left + box.width, bottom: box.top + box.height, x: box.left, y: box.top,
-      } as DOMRect);
+    function place(box: Box) {
+      anchor.getBoundingClientRect = () => createRect(box);
+    }
+
+    /**
+     * Moves the window's scroll offset, the way a scroll of the page does.
+     *
+     * @param {number} scrollY The new vertical offset.
+     */
+    function scrollWindowTo(scrollY: number) {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: scrollY });
     }
 
     /**
      * Delivers one entry to the latest observer, the way the browser does.
      *
      * @param {number} intersectionRatio The ratio the entry reports.
+     * @param {object} [visible] The part of the anchor that is visible, for a clipped one.
      */
-    function deliver(intersectionRatio: number) {
-      const latest = instances[instances.length - 1];
+    function deliver(intersectionRatio: number, visible?: Box) {
+      const latest = FakeObserver.instances[FakeObserver.instances.length - 1];
+      const box = visible ?? { top: 100, left: 50, width: 200, height: 40 };
 
-      latest.callback([{ intersectionRatio } as IntersectionObserverEntry], latest as unknown as IntersectionObserver);
+      latest.callback([{
+        intersectionRatio,
+        isIntersecting: intersectionRatio > 0,
+        time: 0,
+        target: anchor,
+        rootBounds: null,
+        boundingClientRect: anchor.getBoundingClientRect(),
+        intersectionRect: createRect(box),
+      }], latest);
     }
 
     beforeEach(() => {
-      instances.length = 0;
+      FakeObserver.instances = [];
       Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1000 });
       Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 700 });
-      window.IntersectionObserver = class {
-        entry: FakeObserver;
-
-        constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit) {
-          this.entry = { callback, options, target: null, disconnect: jest.fn() };
-          instances.push(this.entry);
-        }
-
-        observe(target: Element) {
-          this.entry.target = target;
-        }
-
-        disconnect() {
-          this.entry.disconnect();
-        }
-      } as unknown as typeof IntersectionObserver;
+      window.IntersectionObserver = FakeObserver;
+      scrollWindowTo(0);
       anchor = document.createElement('div');
       document.body.appendChild(anchor);
       place({ top: 100, left: 50, width: 200, height: 40 });
@@ -395,19 +456,20 @@ describe('createPopupFollower', () => {
 
     afterEach(() => {
       window.IntersectionObserver = original;
-      delete (document.documentElement as { clientWidth?: number }).clientWidth;
-      delete (document.documentElement as { clientHeight?: number }).clientHeight;
+      Reflect.deleteProperty(document.documentElement, 'clientWidth');
+      Reflect.deleteProperty(document.documentElement, 'clientHeight');
+      scrollWindowTo(0);
     });
 
     it('arms an observer on the anchor at start(), with a root margin that shrinks the root to its box', () => {
       follow({ onAnchorMove: { anchor: () => anchor, onMove: jest.fn() } }).start();
 
-      expect(instances).toHaveLength(1);
-      expect(instances[0].target).toBe(anchor);
-      expect(instances[0].options.root).toBe(document);
+      expect(FakeObserver.instances).toHaveLength(1);
+      expect(FakeObserver.instances[0].target).toBe(anchor);
+      expect(FakeObserver.instances[0].options.root).toBe(document);
       // Insets of the box from the top, right, bottom and left edge of the 1000 by 700 root, negated.
-      expect(instances[0].options.rootMargin).toBe('-100px -750px -560px -50px');
-      expect(instances[0].options.threshold).toBe(1);
+      expect(FakeObserver.instances[0].rootMargin).toBe('-100px -750px -560px -50px');
+      expect(FakeObserver.instances[0].thresholds).toEqual([1]);
     });
 
     it('disconnects at stop(), and arms nothing before start()', () => {
@@ -415,16 +477,16 @@ describe('createPopupFollower', () => {
 
       follower.watchAnchor();
 
-      expect(instances).toHaveLength(0);
+      expect(FakeObserver.instances).toHaveLength(0);
 
       follower.start();
       follower.stop();
 
-      expect(instances[0].disconnect).toHaveBeenCalledTimes(1);
+      expect(FakeObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
 
       follower.watchAnchor();
 
-      expect(instances).toHaveLength(1);
+      expect(FakeObserver.instances).toHaveLength(1);
     });
 
     it('takes the first entry as the anchor\'s place, never as a move', () => {
@@ -460,29 +522,136 @@ describe('createPopupFollower', () => {
       deliver(0.5);
 
       expect(onMove).toHaveBeenCalledTimes(1);
-      expect(instances).toHaveLength(2);
-      expect(instances[0].disconnect).toHaveBeenCalledTimes(1);
-      expect(instances[1].options.rootMargin).toBe('-200px -750px -460px -50px');
+      expect(FakeObserver.instances).toHaveLength(2);
+      expect(FakeObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
+      expect(FakeObserver.instances[1].rootMargin).toBe('-200px -750px -460px -50px');
     });
 
-    it('arms on the ratio of an anchor the viewport clips, and fires when that ratio changes', () => {
-      const onMove = jest.fn();
+    describe('a scroll of the window', () => {
+      it('is not a move when the anchor stays where it was on the page, and the observer is armed again quietly', () => {
+        const onMove = jest.fn();
 
-      follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
-      deliver(0.6);
+        follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
+        deliver(1);
+        // The page scrolled 30px down: the anchor is 30px higher in the viewport and not on the page.
+        scrollWindowTo(30);
+        place({ top: 70, left: 50, width: 200, height: 40 });
+        deliver(0.5);
 
-      expect(onMove).not.toHaveBeenCalled();
-      expect(instances).toHaveLength(2);
-      expect(instances[1].options.threshold).toBe(0.6);
+        expect(onMove).not.toHaveBeenCalled();
+        expect(FakeObserver.instances).toHaveLength(2);
+        expect(FakeObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
+        expect(FakeObserver.instances[1].rootMargin).toBe('-70px -750px -590px -50px');
+      });
 
-      // The new observer reports where the anchor is first, as every observer does.
-      deliver(0.6);
+      it('is not a move for the first entry either, when the page scrolled before it arrived', () => {
+        const onMove = jest.fn();
 
-      expect(onMove).not.toHaveBeenCalled();
+        follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
+        scrollWindowTo(30);
+        place({ top: 70, left: 50, width: 200, height: 40 });
+        deliver(1);
 
-      deliver(0.3);
+        expect(onMove).not.toHaveBeenCalled();
+      });
 
-      expect(onMove).toHaveBeenCalledTimes(1);
+      it('is a move when the anchor also moved on the page', () => {
+        const onMove = jest.fn();
+
+        follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
+        deliver(1);
+        scrollWindowTo(30);
+        place({ top: 170, left: 50, width: 200, height: 40 });
+        deliver(0.5);
+
+        expect(onMove).toHaveBeenCalledTimes(1);
+      });
+
+      it('is a move when the browser kept the anchor in place by shifting the scroll offset (scroll anchoring)', () => {
+        const onMove = jest.fn();
+
+        follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
+        deliver(1);
+        // 40px of content appeared above the anchor, and the browser scrolled 40px down to hide it: the
+        // anchor is where it was in the viewport, so the observer sees nothing and only `scroll` reports it.
+        scrollWindowTo(40);
+        scroll(document);
+
+        expect(onMove).toHaveBeenCalledTimes(1);
+        expect(FakeObserver.instances).toHaveLength(2);
+        expect(FakeObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
+      });
+
+      it('reaches nothing when the scroll left the anchor where it was on the page', () => {
+        const onMove = jest.fn();
+
+        follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
+        deliver(1);
+        scrollWindowTo(30);
+        place({ top: 70, left: 50, width: 200, height: 40 });
+        scroll(document);
+
+        expect(onMove).not.toHaveBeenCalled();
+        expect(FakeObserver.instances).toHaveLength(1);
+      });
+
+      it('is looked at for an owner that follows nothing else, and only for a scroll of the page', () => {
+        const onMove = jest.fn();
+
+        follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
+        deliver(1);
+        scrollWindowTo(40);
+        scroll(outside);
+
+        expect(onMove).not.toHaveBeenCalled();
+
+        scroll(document);
+
+        expect(onMove).toHaveBeenCalledTimes(1);
+      });
+
+      it('still reaches the owner\'s own scroll callback', () => {
+        const onScroll = jest.fn();
+
+        follow({ onScroll, onAnchorMove: { anchor: () => anchor, onMove: jest.fn() } }).start();
+        deliver(1);
+        scrollWindowTo(40);
+        scroll(document);
+
+        expect(onScroll).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('an anchor that something clips', () => {
+      it('arms on the ratio it has, and fires when that ratio changes', () => {
+        const onMove = jest.fn();
+
+        follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
+        deliver(0.6);
+
+        expect(onMove).not.toHaveBeenCalled();
+        expect(FakeObserver.instances).toHaveLength(2);
+        expect(FakeObserver.instances[1].thresholds).toEqual([0.6]);
+
+        // The new observer reports where the anchor is first, as every observer does.
+        deliver(0.6);
+
+        expect(onMove).not.toHaveBeenCalled();
+
+        place({ top: 100, left: 150, width: 200, height: 40 });
+        deliver(0.3);
+
+        expect(onMove).toHaveBeenCalledTimes(1);
+      });
+
+      it('shrinks the root to the part that is visible, so a move of a pixel leaves it', () => {
+        follow({ onAnchorMove: { anchor: () => anchor, onMove: jest.fn() } }).start();
+        deliver(0.6, { top: 100, left: 50, width: 120, height: 40 });
+
+        // The anchor is 200 wide and its ancestor shows 120 of it: the root is the 120 by 40 that is shown.
+        expect(FakeObserver.instances[1].rootMargin).toBe('-100px -830px -560px -50px');
+        expect(FakeObserver.instances[1].thresholds).toEqual([0.6]);
+      });
     });
 
     it('arms nothing for a missing anchor or one with no box, and watchAnchor() arms it when it appears', () => {
@@ -491,21 +660,21 @@ describe('createPopupFollower', () => {
 
       follower.start();
 
-      expect(instances).toHaveLength(0);
+      expect(FakeObserver.instances).toHaveLength(0);
 
       place({ top: 0, left: 0, width: 0, height: 0 });
       current = anchor;
       follower.watchAnchor();
 
-      expect(instances).toHaveLength(0);
+      expect(FakeObserver.instances).toHaveLength(0);
 
       place({ top: 100, left: 50, width: 200, height: 40 });
       follower.watchAnchor();
 
-      expect(instances).toHaveLength(1);
+      expect(FakeObserver.instances).toHaveLength(1);
     });
 
-    it('calls nothing once the grid is destroyed, and arms no new observer', () => {
+    it('calls nothing once the grid is destroyed, arms no new observer, and disconnects the one it has', () => {
       const onMove = jest.fn();
 
       follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
@@ -514,14 +683,15 @@ describe('createPopupFollower', () => {
       deliver(0.5);
 
       expect(onMove).not.toHaveBeenCalled();
-      expect(instances).toHaveLength(1);
+      expect(FakeObserver.instances).toHaveLength(1);
+      expect(FakeObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
     });
 
     it('does nothing where IntersectionObserver is missing', () => {
-      delete (window as { IntersectionObserver?: unknown }).IntersectionObserver;
+      Reflect.deleteProperty(window, 'IntersectionObserver');
 
       expect(() => follow({ onAnchorMove: { anchor: () => anchor, onMove: jest.fn() } }).start()).not.toThrow();
-      expect(instances).toHaveLength(0);
+      expect(FakeObserver.instances).toHaveLength(0);
     });
   });
 });

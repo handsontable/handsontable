@@ -666,6 +666,8 @@ export class HandsontableEditor extends TextEditor {
     this.#disposePendingPress();
     this.removeHooksByKey('beforeKeyDown');
     super.close();
+    // The anchor is gone with the open state: release the observer that watches the grid for a reflow.
+    this.#follower?.watchAnchor();
     this.collapseListPopup();
   }
 
@@ -687,6 +689,8 @@ export class HandsontableEditor extends TextEditor {
       this.htEditor.rootElement.style.display = 'none';
     }
 
+    // The list is not shown, so there is no anchor to watch: release the observer until it comes back.
+    this.#follower?.watchAnchor();
     this.collapseListPopup();
 
     return true;
@@ -702,6 +706,8 @@ export class HandsontableEditor extends TextEditor {
   showAfterScroll(): void {
     if (this.htEditor) {
       this.htEditor.rootElement.style.display = '';
+      // `_opened` is back (`TextEditor#refreshDimensions()` restores it first): watch the grid for a reflow again.
+      this.#follower?.watchAnchor();
       this.reflowDropdown();
       this.expandListPopup();
     }
@@ -1382,6 +1388,7 @@ export class HandsontableEditor extends TextEditor {
   assignHooks(): void {
     this.hot.addHook('afterDestroy', () => {
       this.#disposePendingPress();
+      this.#follower?.stop();
 
       if (this.htEditor) {
         this.htEditor.rootPortalElement = null as unknown as HTMLElement;

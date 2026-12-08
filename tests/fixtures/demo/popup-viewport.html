@@ -43,12 +43,35 @@
     if (!Number.isFinite(window.htX) || !Number.isFinite(window.htTop)) {
       throw new Error('?x= and ?top= must be numbers');
     }
-    document.documentElement.classList.add('layout-' + window.htLayout);
+    // ?place= decides how the grid's box sits on the page: `absolute` takes it out of the flow, so content added
+    // above it moves nothing but what is inside the box; `flow` leaves it in the flow, where content added above it
+    // moves it and the browser keeps the page where the user looks by scrolling (scroll anchoring).
+    window.htPlace = ({ absolute: 'absolute', flow: 'flow' })[htParams.get('place') ?? 'absolute'];
+    if (!window.htPlace) {
+      throw new Error('Unknown ?place= value: ' + JSON.stringify(htParams.get('place')));
+    }
+    // ?clip= decides whether an ancestor clips the grid: `none` leaves it alone, `ancestor` puts it in a box 200px
+    // tall that hides what overflows, so a third of the grid is cut off.
+    window.htClip = ({ none: 'none', ancestor: 'ancestor' })[htParams.get('clip') ?? 'none'];
+    if (!window.htClip) {
+      throw new Error('Unknown ?clip= value: ' + JSON.stringify(htParams.get('clip')));
+    }
+    // ?rows= is the number of rows, so a grid can be long enough to scroll its edited cell out of the rendered range.
+    window.htRows = Number(htParams.get('rows') ?? '8');
+    if (!Number.isInteger(window.htRows) || window.htRows < 1 || window.htRows > 1000) {
+      throw new Error('?rows= must be a whole number from 1 to 1000');
+    }
+    document.documentElement.classList.add('layout-' + window.htLayout, 'place-' + window.htPlace);
   </script>
   <style>
     body { margin: 0; font-family: sans-serif; }
     #tall { height: 3000px; }
     #box { position: absolute; }
+    /* A box out of the flow keeps the page where it is: a case that wants the popup to move by the block's height
+       must not have the browser scroll the page by it (scroll anchoring). On the body: on the root element Chromium
+       keeps anchoring. */
+    html.place-absolute body { overflow-anchor: none; }
+    html.place-flow #box { position: static; }
     html.layout-gutter { scrollbar-gutter: stable both-edges; }
     html.layout-forced { overflow-y: scroll; }
     html.layout-forced #tall { height: 10px; }
@@ -72,13 +95,27 @@
     const container = document.getElementById('grid');
     const choices = Array.from({ length: 12 }, (_, index) => `Option number ${index}`);
 
-    box.style.left = `${window.htX}px`;
-    box.style.top = `${window.htTop}px`;
+    if (window.htPlace === 'flow') {
+      box.style.marginLeft = `${window.htX}px`;
+      box.style.paddingTop = `${window.htTop}px`;
+    } else {
+      box.style.left = `${window.htX}px`;
+      box.style.top = `${window.htTop}px`;
+    }
     container.className = `ht-theme-${window.htTheme}`;
+
+    if (window.htClip === 'ancestor') {
+      const clip = document.createElement('div');
+
+      clip.id = 'clip';
+      clip.style.cssText = 'overflow: hidden; height: 200px;';
+      box.insertBefore(clip, container);
+      clip.appendChild(container);
+    }
 
     try {
       window.hot = new Handsontable(container, {
-        data: Array.from({ length: 8 }, () => ['a', 'b', 'c', 'd', 'e']),
+        data: Array.from({ length: window.htRows }, () => ['a', 'b', 'c', 'd', 'e']),
         layoutDirection: 'inherit',
         colHeaders: true,
         rowHeaders: false,
