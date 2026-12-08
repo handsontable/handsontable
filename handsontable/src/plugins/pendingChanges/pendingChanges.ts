@@ -64,6 +64,19 @@ export class PendingChanges extends BasePlugin {
       autoStart: true,
       removed: 'strike',
       blockCommitOnInvalid: true,
+      showPrevious: false,
+    };
+  }
+
+  /**
+   * Returns the validators of the object option's keys. An invalid value is reported and ignored.
+   */
+  static get SETTINGS_VALIDATORS() {
+    return {
+      autoStart: (value: unknown) => typeof value === 'boolean',
+      removed: (value: unknown) => value === 'strike' || value === 'hide',
+      blockCommitOnInvalid: (value: unknown) => typeof value === 'boolean',
+      showPrevious: (value: unknown) => typeof value === 'boolean',
     };
   }
 

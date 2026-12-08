@@ -16,6 +16,12 @@ export interface PendingChangesSettings {
    * `commit()` refuses while a pending cell is invalid.
    */
   blockCommitOnInvalid?: boolean;
+  /**
+   * Shows the committed value of a changed cell, crossed out, before its new value. Only cells drawn by
+   * a text-like renderer (`text`, `numeric`, and the date and time renderers) show it; every changed cell
+   * is described as an unsaved change.
+   */
+  showPrevious?: boolean;
 }
 
 /**

@@ -6806,6 +6806,7 @@ export default (): Record<string, unknown> => {
      * | `autoStart`            | `true` (default) or `false`         | `true`: every edit is pending until a commit. `false`: only edits made after `start()` |
      * | `removed`              | `'strike'` (default) or `'hide'`    | How a row or column removed while changes are pending looks                 |
      * | `blockCommitOnInvalid` | `true` (default) or `false`         | Refuses a commit while a pending cell is invalid                            |
+     * | `showPrevious`         | `false` (default) or `true`         | Shows a changed cell's committed value, crossed out, before its new value   |
      *
      * Read more:
      * - [Plugins: `PendingChanges`](@/api/pendingChanges.md)
@@ -6825,6 +6826,11 @@ export default (): Record<string, unknown> => {
      * // hold edits only after `start()` is called
      * pendingChanges: {
      *   autoStart: false,
+     * },
+     *
+     * // show the committed value, crossed out, in every changed text cell
+     * pendingChanges: {
+     *   showPrevious: true,
      * },
      * ```
      */
