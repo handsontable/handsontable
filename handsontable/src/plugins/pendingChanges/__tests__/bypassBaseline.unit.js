@@ -123,6 +123,18 @@ describe('PendingChanges bypass write to a pending cell', () => {
     expect(afterSetSourceDataAtCell).toHaveBeenCalledWith([[0, 0, 'user', 'server']], BYPASS);
   });
 
+  it('leaves the committed value of a pending cell alone for the other pass-through sources', () => {
+    const plugin = createGrid();
+
+    hot.setDataAtCell(0, 0, 'user');
+    hot.setDataAtCell(0, 0, 'summary', 'ColumnSummary.set');
+
+    expect(data[0][0]).toBe('summary');
+    expect(plugin.getChanges().cells).toEqual([
+      { physicalRow: 0, prop: 0, oldValue: 'a', newValue: 'user', valid: true },
+    ]);
+  });
+
   it('keeps the other pending cells of the session', () => {
     const plugin = createGrid();
 
@@ -217,6 +229,37 @@ describe('PendingChanges bypass write to a pending cell', () => {
       // The source write ran no validator, and the meta still says the pending value is invalid; the
       // promise must answer from the revalidation, which agrees.
       await expect(plugin.commitAsync()).resolves.toBe(false);
+    });
+
+    it('stops counting a revalidation a loadData() dropped', async() => {
+      const plugin = createValidatedGrid();
+
+      hot.setDataAtCell(0, 0, 5);
+      await nextTask();
+      hot.setSourceDataAtCell(0, 0, 9, BYPASS);
+      hot.loadData([[1, 'b']]);
+
+      expect(plugin.hasPendingValidations()).toBe(false);
+    });
+
+    it('lets a commitAsync() go on when the cell it revalidates stopped being pending', async() => {
+      const plugin = createValidatedGrid();
+
+      hot.setDataAtCell([[0, 0, 5], [0, 1, 'x']]);
+      await nextTask();
+      // The first server write queues a revalidation; the second equals the pending value and drops the
+      // entry before the revalidation runs, so it ends without calling the validator.
+      hot.setSourceDataAtCell(0, 0, 9, BYPASS);
+      hot.setSourceDataAtCell(0, 0, 5, BYPASS);
+
+      const result = plugin.commitAsync();
+      const settled = jest.fn();
+
+      result.then(settled);
+      await nextTask();
+
+      expect(settled).toHaveBeenCalledWith(true);
+      expect(data[0]).toEqual([5, 'x']);
     });
 
     it('validates nothing when the server value drops the entry', async() => {

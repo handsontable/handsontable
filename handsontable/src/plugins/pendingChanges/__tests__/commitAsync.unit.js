@@ -1,9 +1,10 @@
 import Handsontable from 'handsontable/base';
-import { registerPlugin, PendingChanges } from 'handsontable/plugins';
+import { registerPlugin, PendingChanges, UndoRedo } from 'handsontable/plugins';
 import { registerAllCellTypes } from 'handsontable/cellTypes';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
 registerPlugin(PendingChanges);
+registerPlugin(UndoRedo);
 registerAllCellTypes();
 
 const nextTask = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -100,6 +101,20 @@ describe('PendingChanges commitAsync()', () => {
     await result;
 
     expect(order).toEqual(['postAfterValidate', 'commit']);
+  });
+
+  it('commits as an undo step of its own, not inside the step of the edit it waited for', async() => {
+    const plugin = createGrid({ undoRedo: true });
+
+    hot.setDataAtCell(0, 0, 5);
+
+    const result = plugin.commitAsync();
+
+    await answerAll();
+    await expect(result).resolves.toBe(true);
+
+    // The edit's step, then the commit's: a commit started inside the validator answer joined the edit's.
+    expect(hot.getPlugin('undoRedo').doneActions).toHaveLength(2);
   });
 
   it('returns the same promise to a call made while it waits', () => {
