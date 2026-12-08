@@ -53,7 +53,8 @@ const REGISTER_ALL = new Set(['registerAllPlugins', 'registerAllModules']);
  */
 const MODIFIERS = {
   import: [],
-  property: ['withKey', 'siblingKey', 'withoutSiblingKey', 'valueMatches', 'viaReference', 'valueIs', 'in', 'flags'],
+  property: ['withKey', 'siblingKey', 'withoutSiblingKey', 'valueMatches', 'viaReference', 'valueIs', 'in', 'above',
+    'flags'],
   annotatedObject: ['recordEntries', 'withKey', 'flags'],
   call: ['argMatches', 'argHasKey', 'receiver', 'flags'],
   hook: [],
@@ -247,10 +248,19 @@ function validateMatch(spec, files, where) {
     problems.push(`${where}.namespaceMember must be a member path after the namespace or a list of them`);
   }
 
-  const places = { regex: ['strings'], property: ['option-object', 'menu-item', 'column'] }[key] ?? ['option-object'];
+  const places = {
+    regex: ['strings'],
+    property: ['option-object', 'menu-item', 'column', 'grid', 'cell'],
+  }[key] ?? ['option-object'];
 
   if (spec.in !== undefined && !places.includes(spec.in)) {
     problems.push(`${where}.in must be ${places.map(place => `"${place}"`).join(' or ')}`);
+  }
+
+  const aboveIsName = typeof spec.above === 'string' && spec.above !== '';
+
+  if (spec.above !== undefined && (!aboveIsName || !['column', 'cell'].includes(spec.in))) {
+    problems.push(`${where}.above must be an option name, and goes with in "column" or "cell"`);
   }
 
   if (spec.in === 'menu-item' && files.some(file => file !== 'js')) {
@@ -1074,16 +1084,252 @@ function isUndefinedName(path) {
 }
 
 /**
- * Whether the object or element a property sits in is a column: an object of the `columns` option (or one that
- * `columns()` returns), or a `<HotColumn>` or `<hot-column>` element.
+ * The level of the cascade the object or element of a property configures: `grid` for the settings of a grid or a
+ * `<HotTable>` element, `column` for an object of the `columns` option (or one that `columns()` returns) or a
+ * `<HotColumn>` element, `cell` for an object of the `cell` option, one that `cells()` returns, or the object of
+ * `setCellMetaObject()`.
  *
  * @param {Env} env Part state.
  * @param {{object: object|null, element: object|null}} origin The object or element a property belongs to.
- * @returns {boolean} `true` for a column.
+ * @returns {string|undefined} `grid`, `column`, `cell`, or another role of `findOptionObjects`, or `undefined`.
  */
-function isColumnOrigin(env, origin) {
-  return origin.element ? env.bindings().getComponent(origin.element) === 'HotColumn'
-    : env.optionRoles().get(origin.object.node) === 'column';
+function roleOfOrigin(env, origin) {
+  if (origin.element) {
+    return { HotTable: 'grid', HotColumn: 'column' }[env.bindings().getComponent(origin.element)];
+  }
+
+  return env.optionRoles().get(origin.object.node);
+}
+
+/**
+ * The options that hold the objects of a lower level of the cascade: `columns` holds columns, `cell` and `cells` hold
+ * cells.
+ */
+const LOWER_LEVEL_OPTIONS = new Set(['columns', 'cell', 'cells']);
+
+/**
+ * Whether an object literal sets a key, or may set it through a spread the tool does not read.
+ *
+ * @param {object} node An `ObjectExpression` node.
+ * @param {string} key The key.
+ * @returns {boolean} `true` when the object names the key or has a spread.
+ */
+function objectMaySetKey(node, key) {
+  return node.properties.some(item => item.type === 'SpreadElement' || propertyName(item) === key);
+}
+
+/**
+ * Whether a JSX element sets a key: an attribute of that name, or a `settings` attribute that holds it or that the tool
+ * cannot read, or a spread attribute.
+ *
+ * @param {object} openingElement A `JSXOpeningElement` node.
+ * @param {string} key The key.
+ * @returns {boolean} `true` when the element may set the key.
+ */
+function elementMaySetKey(openingElement, key) {
+  return openingElement.attributes.some((attribute) => {
+    if (attribute.type === 'JSXSpreadAttribute' || attributeName(attribute) === key) {
+      return true;
+    }
+
+    if (attributeName(attribute) !== 'settings') {
+      return false;
+    }
+
+    const value = attribute.value?.type === 'JSXExpressionContainer' ? unwrapNode(attribute.value.expression) : null;
+
+    return value?.type !== 'ObjectExpression' || objectMaySetKey(value, key);
+  });
+}
+
+/**
+ * The grid or column that holds the object or element of a property, one level up the cascade: the object or wrapper
+ * element whose `columns`, `cell`, or `cells` option holds it, or the `<HotTable>` element around a `<HotColumn>`.
+ *
+ * @param {Env} env Part state.
+ * @param {{object: object|null, element: object|null}} origin The object or element a property belongs to.
+ * @returns {{object: object|null, element: object|null}|null} The holder, or `null` when the file does not show it
+ * (the option holds a name, or the object is built elsewhere).
+ */
+function holderAbove(env, origin) {
+  if (origin.element) {
+    const parent = origin.element.parent?.parent;
+
+    return parent?.node.type === 'JSXElement' && env.bindings().getComponent(parent) === 'HotTable'
+      ? { object: null, element: parent.get('openingElement') } : null;
+  }
+
+  for (let path = origin.object.parent; path && path.node.type !== 'Program'; path = path.parent) {
+    const { node } = path;
+
+    if (node.type === 'JSXAttribute' && LOWER_LEVEL_OPTIONS.has(attributeName(node))) {
+      return { object: null, element: path.parent };
+    }
+
+    if (['ObjectProperty', 'Property', 'ObjectMethod'].includes(node.type)
+      && LOWER_LEVEL_OPTIONS.has(propertyName(node))
+      && path.parent?.node.type === 'ObjectExpression') {
+      return { object: path.parent, element: null };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Whether a grid object or element has a column that may set a key: an object literal of its `columns` array, or a
+ * `<HotColumn>` child.
+ *
+ * @param {Env} env Part state.
+ * @param {{object: object|null, element: object|null}} holder The grid.
+ * @param {string} key The key.
+ * @returns {boolean} `true` when a column of the grid names the key.
+ */
+function columnMaySetKey(env, holder, key) {
+  const element = holder.element ?? settingsElementOf(holder.object);
+
+  if (element && hotColumnMaySetKey(env, element, key)) {
+    return true;
+  }
+
+  if (holder.element) {
+    return false;
+  }
+
+  const columns = holder.object.node.properties.find(item => propertyName(item) === 'columns');
+  const columnsValue = columns ? valueOfProperty(columns) : null;
+  const value = columnsValue ? unwrapNode(columnsValue) : null;
+
+  return value?.type === 'ArrayExpression'
+    && value.elements.some(item => item?.type === 'ObjectExpression' && objectMaySetKey(item, key));
+}
+
+/**
+ * Whether a `<HotColumn>` child of a wrapper element may set a key.
+ *
+ * @param {Env} env Part state.
+ * @param {object} openingElement NodePath of the `JSXOpeningElement` of the grid.
+ * @param {string} key The key.
+ * @returns {boolean} `true` when a `<HotColumn>` child names the key.
+ */
+function hotColumnMaySetKey(env, openingElement, key) {
+  const elementPath = openingElement.parent;
+
+  return elementPath.node.children.some((child, index) => child.type === 'JSXElement'
+      && env.bindings().getComponent(elementPath.get('children', index)) === 'HotColumn'
+      && elementMaySetKey(child.openingElement, key));
+}
+
+/**
+ * Whether an option object or wrapper element of a higher level than a role sets a key anywhere in the part: the
+ * fallback of the `above` modifier when the holder of a property is not in sight.
+ *
+ * @param {Env} env Part state.
+ * @param {string} role `column` or `cell`.
+ * @param {string} key The key.
+ * @returns {boolean} `true` when a grid (or, for a cell, a grid or a column) of the part names the key, counting only
+ * the objects the finder is sure of.
+ */
+function higherLevelSetsKey(env, role, key) {
+  const higher = role === 'cell' ? ['grid', 'column'] : ['grid'];
+
+  // An object the finder only guesses to be a grid (`medium`) is not a level above: a column preset built with
+  // `Object.assign({ type, dateFormat }, overrides)` has the keys of a grid.
+  for (const { path, role: level, confidence } of env.optionList()) {
+    if (confidence === 'high' && higher.includes(level) && path.node.type === 'ObjectExpression'
+      && path.node.properties.some(item => propertyName(item) === key)) {
+      return true;
+    }
+  }
+
+  const components = role === 'cell' ? ['HotTable', 'HotColumn'] : ['HotTable'];
+
+  return env.find(env.j.JSXOpeningElement).paths().some(path => components.includes(env.bindings().getComponent(path))
+    && path.node.attributes.some(attribute => attribute.type === 'JSXAttribute' && attributeName(attribute) === key));
+}
+
+/**
+ * Whether the level above the object or element of a property sets a key too (the `above` modifier).
+ *
+ * @param {Env} env Part state.
+ * @param {{object: object|null, element: object|null}} origin The object or element a property belongs to.
+ * @param {string} role `column` or `cell`.
+ * @param {string} key The key.
+ * @returns {boolean} `true` when the holder sets the key (or, for a cell, a column of it does), or, with no holder in
+ * sight, when a higher level of the part sets it.
+ */
+function setAbove(env, origin, role, key) {
+  const holder = holderAbove(env, origin);
+
+  // `updateSettings()` merges its argument into the settings the grid already has, so the level above is also what
+  // the constructor or an earlier call set, which only the whole part can tell.
+  if (holder === null || isUpdateSettingsArgument(env, holder.object)) {
+    return higherLevelSetsKey(env, role, key);
+  }
+
+  const own = holder.element
+    ? elementMaySetKey(holder.element.node, key) : holderObjectMaySetKey(env, holder.object, key);
+
+  return own || (role === 'cell' && columnMaySetKey(env, holder, key));
+}
+
+/**
+ * Whether a grid or column object may set a key: it names the key, or a spread of it may. A spread of an object literal
+ * of the file that nothing changes is read (`resolver().spreadsOf()` with `exact`, to any depth); any other spread may
+ * set the key.
+ *
+ * @param {Env} env Part state.
+ * @param {object} objectPath NodePath of an `ObjectExpression`.
+ * @param {string} key The key.
+ * @param {Set<object>} [seen] The objects read so far, so objects that spread each other end.
+ * @returns {boolean} `true` when the object or a spread of it may set the key.
+ */
+function holderObjectMaySetKey(env, objectPath, key, seen = new Set()) {
+  const { node } = objectPath;
+
+  if (seen.has(node)) {
+    return false;
+  }
+
+  seen.add(node);
+
+  if (node.properties.some(item => propertyName(item) === key)) {
+    return true;
+  }
+
+  if (!node.properties.some(item => item.type === 'SpreadElement' || item.type === 'SpreadProperty')) {
+    return false;
+  }
+
+  const spreads = env.resolver().spreadsOf(objectPath, { exact: true });
+
+  return spreads === null || spreads.some(spread => holderObjectMaySetKey(env, spread, key, seen));
+}
+
+/**
+ * Whether an object is the argument of an `updateSettings()` call of a grid, as the option object finder says.
+ *
+ * @param {Env} env Part state.
+ * @param {object|null} objectPath NodePath of an `ObjectExpression`, or `null`.
+ * @returns {boolean} `true` for `hot.updateSettings({ ... })`.
+ */
+function isUpdateSettingsArgument(env, objectPath) {
+  return objectPath !== null && env.optionList()
+    .some(item => item.path.node === objectPath.node && item.origin.startsWith('updateSettings'));
+}
+
+/**
+ * The `<HotTable>` element whose `settings` attribute is an object literal.
+ *
+ * @param {object} objectPath NodePath of an `ObjectExpression`.
+ * @returns {object|null} NodePath of the `JSXOpeningElement`, or `null` when the object is not such a value.
+ */
+function settingsElementOf(objectPath) {
+  const container = objectPath.parent;
+  const attribute = container?.node.type === 'JSXExpressionContainer' ? container.parent : null;
+
+  return attribute?.node.type === 'JSXAttribute' && attributeName(attribute.node) === 'settings'
+    ? attribute.parent : null;
 }
 
 /**
@@ -1102,7 +1348,7 @@ function matchProperty(env, node) {
   const { spec, re } = node;
   const paths = propertyPaths(spec);
   const place = spec.in ?? (env.requires === 'option-object' ? 'option-object' : null);
-  const optionOnly = place === 'option-object' || place === 'column';
+  const optionOnly = ['option-object', 'column', 'grid', 'cell'].includes(place);
   const seen = new Set();
   const matches = [];
 
@@ -1136,7 +1382,11 @@ function matchProperty(env, node) {
         continue;
       }
 
-      if (spec.in === 'column' && !isColumnOrigin(env, origin)) {
+      if (['column', 'grid', 'cell'].includes(spec.in) && roleOfOrigin(env, origin) !== spec.in) {
+        continue;
+      }
+
+      if (spec.above !== undefined && !setAbove(env, origin, spec.in, spec.above)) {
         continue;
       }
 
@@ -1233,7 +1483,19 @@ function matchProperty(env, node) {
     .filter(Boolean)
     .forEach(type => env.find(type).forEach(visit));
 
-  return spec.in === 'menu-item' ? matches : [...matches, ...matchDynamicProperty(env, node)];
+  if (spec.in === 'menu-item' || spec.in === 'grid') {
+    return matches;
+  }
+
+  // An assignment sets a key of an object the tool cannot place (`input.type = 'checkbox'` in a renderer), so only
+  // `setCellMeta()` counts as a cell, and with `above` a column reads no dynamic site: `setCellMeta()` sets a cell.
+  if (spec.above !== undefined && (spec.in !== 'cell' || !higherLevelSetsKey(env, spec.in, spec.above))) {
+    return matches;
+  }
+
+  const dynamic = matchDynamicProperty(env, node, spec.in === 'cell' ? site => site.form !== 'assignment' : null);
+
+  return [...matches, ...dynamic];
 }
 
 /**
@@ -1256,9 +1518,10 @@ function objectHasKey(value, key) {
  *
  * @param {Env} env Part state.
  * @param {Compiled} node The compiled matcher.
+ * @param {((site: object) => boolean)|null} [keep] Which sites may count, or `null` for every site.
  * @returns {Match[]} The matches.
  */
-function matchDynamicProperty(env, node) {
+function matchDynamicProperty(env, node, keep = null) {
   const { spec, re } = node;
 
   if (!env.bindings().isHotFile || spec.siblingKey !== undefined || spec.withoutSiblingKey !== undefined) {
@@ -1297,6 +1560,7 @@ function matchDynamicProperty(env, node) {
   return env.dynamicSites()
     // A call on a receiver the file shows to be another object (not the grid) sets nothing of ours.
     .filter(site => !site.receiver || receiverOfGrid(site.receiver, bindings) !== 'other')
+    .filter(site => keep === null || keep(site))
     .filter(site => paths.some(segments => matches(site, segments)))
     .map(site => ({ line: site.line }));
 }
@@ -1413,9 +1677,24 @@ function matchTemplateProperty(env, node) {
   const paths = propertyPaths(spec);
   const named = word => new RegExp(`(?<![\\w$])${word}(?![\\w$])`);
 
+  // A template has no nesting the tool reads, so the level above is any `<hot-table>` of the part that sets the key,
+  // or that binds `settings` to something other than an object literal (a name the tool does not follow).
+  // The two lists are asked for apart: a `settings` binding is read key by key only when `settings` is not a name asked for.
+  const table = site => /^hot-?table$/i.test(site.tag);
+
+  if (spec.above !== undefined && !templateOptionSites(env.markup(), [spec.above]).some(table)
+    && !templateOptionSites(env.markup(), ['settings']).some(site => table(site) && !/^\s*\{/.test(site.value ?? ''))) {
+    return [];
+  }
+
   return templateOptionSites(env.markup(), paths.map(segments => segments[0]))
     .filter((site) => {
       if (spec.in === 'column' && !/column/i.test(site.tag)) {
+        return false;
+      }
+
+      // A template has no element of a cell, and the grid is the `<hot-table>` element.
+      if (spec.in === 'cell' || (spec.in === 'grid' && !/^hot-?table$/i.test(site.tag))) {
         return false;
       }
 

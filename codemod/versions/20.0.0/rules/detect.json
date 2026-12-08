@@ -1,0 +1,75 @@
+{
+  "rules": [
+    {
+      "id": "20.0.0/list-editor-textarea-selector",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["js", "css", "template"],
+      "requires": "none",
+      "precheck": "textarea\\.handsontableInput",
+      "guide": "the-list-editors-edit-in-a-single-line-input",
+      "example": {
+        "before": ".handsontable textarea.handsontableInput {\n  font-weight: 600;\n}",
+        "after": ".handsontable .handsontableInput {\n  font-weight: 600;\n}"
+      },
+      "match": {
+        "selector": "(?<![\\w.#-])textarea\\.handsontableInput(?![\\w-])"
+      },
+      "message": "Select the editor field by its handsontableInput class, not by the textarea tag. Handsontable 20.0 edits autocomplete, dropdown, and handsontable cells in an <input type=\"text\">, so textarea.handsontableInput no longer matches their field. The text editor and the editors built on it keep the <textarea>, so the selector still matches theirs. In TypeScript, type the field of the three list editors as HTMLInputElement."
+    },
+    {
+      "id": "20.0.0/multi-select-search-field-id",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["js", "css", "template"],
+      "requires": "none",
+      "precheck": "ht-multi-select-editor-search-input",
+      "guide": "the-multi-select-editors-search-field-has-an-id-per-grid",
+      "example": {
+        "before": "#ht-multi-select-editor-search-input {\n  color: #1a42e8;\n}\n\nconst searchField = document.getElementById('ht-multi-select-editor-search-input');",
+        "after": ".handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input,\n.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input:hover,\n.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input:focus {\n  color: #1a42e8;\n}\n\nconst searchField = hot.rootElement.querySelector('.ht-multi-select-editor-search-input');"
+      },
+      "match": {
+        "anyOf": [
+          {
+            "selector": "#ht-multi-select-editor-search-input(?![\\w-])|\\[\\s*id\\s*[~|^]?=\\s*[\"']?ht-multi-select-editor-search-input(?![\\w-])"
+          },
+          {
+            "regex": "\\bgetElementById\\s*\\(\\s*(?:'ht-multi-select-editor-search-input'|\"ht-multi-select-editor-search-input\"|`ht-multi-select-editor-search-input`)\\s*,?\\s*\\)",
+            "code": true
+          }
+        ]
+      },
+      "message": "Select the multi-select editor's search field by its ht-multi-select-editor-search-input class, inside the grid's root element. Handsontable 20.0 starts the id of the field with the grid's own id (hot.guid), so the id ht-multi-select-editor-search-input matches nothing. In a stylesheet, the class alone is less specific than the Handsontable rules for the field, so put .handsontable in front of their selector and repeat it for :hover and :focus."
+    },
+    {
+      "id": "20.0.0/type-under-higher-type",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["js", "template"],
+      "guide": "a-column-or-cell-type-drops-the-options-of-a-higher-level-type",
+      "example": {
+        "before": "const hot = new Handsontable(container, {\n  type: 'numeric',\n  columns: [\n    { type: 'text' },\n  ],\n});",
+        "after": "const hot = new Handsontable(container, {\n  type: 'numeric',\n  columns: [\n    {\n      type: 'text',\n      validator: 'numeric',\n    },\n  ],\n});"
+      },
+      "match": {
+        "anyOf": [
+          {
+            "property": "type",
+            "in": "column",
+            "above": "type"
+          },
+          {
+            "property": "type",
+            "in": "cell",
+            "above": "type"
+          }
+        ]
+      },
+      "message": "Check that this type does not need an option of the type set above it. Set any such option next to this type. Handsontable 20.0 makes a column or cell type drop the options of a higher-level type that it does not declare itself: a text column in a numeric grid loses the numeric validator and valueSetter, and a text cell in a dropdown column loses strict and filter. The editor and the renderer do not change. A type equal to the one above it changes nothing."
+    }
+  ]
+}

@@ -54,6 +54,7 @@ const REVIEW = [
   '19.0.0/height-auto',
   '19.0.0/sizes-physical-index',
   '19.0.0/get-copyable-source-data',
+  '20.0.0/type-under-higher-type',
 ];
 
 describe('the class of a rule that only reports', () => {

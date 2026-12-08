@@ -16,6 +16,13 @@ How versions are chosen:
 
 ### Added
 
+- The draft migration to 20.0 (`--include-draft`) has its first three rules, all report-only: a selector of the list
+  editors' field as a `textarea` (`20.0.0/list-editor-textarea-selector`), the old `id` of the multi-select editor's
+  search field in a selector or a `getElementById()` call (`20.0.0/multi-select-search-field-id`), and a column or cell
+  `type` below a `type` set at a higher level, to review (`20.0.0/type-under-higher-type`). The other seven sections of
+  the guide are listed as changes with no rule. A run with `--include-draft` and no `--to` now ends at 20.0.0.
+- The `property` matcher of `detect` reads the grid level (`in: "grid"`) and the cell level (`in: "cell"`), and
+  `above: "<key>"` keeps a column or cell match only when a level above sets the same key.
 - The `--dry-run` diff of a `package.json` shows every string value that is a URL or a repository address (a dependency
   spec, but also `homepage` or `repository.url`) as `***`, because a secret can stand in the path of a URL. A secret in a message about a Handsontable package that is
   installed from a URL is hidden only in its user information and in a query or fragment parameter.

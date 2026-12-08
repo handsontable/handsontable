@@ -1,0 +1,11 @@
+#ht-multi-select-editor-search-input {
+  color: #1a42e8;
+}
+
+.handsontableEditor [id="ht-multi-select-editor-search-input"]:focus {
+  border-color: #1a42e8;
+}
+
+.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input {
+  color: #0f172a;
+}

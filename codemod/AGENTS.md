@@ -216,7 +216,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
   A missing anchor fails for a `released` manifest. For a `draft` one it is a test diagnostic (a line in the test
   output), because the guide of a draft is still edited by other people and a renamed heading there must not fail this
   package's CI. `test/draft-manifest.test.mjs` pins both halves with a temporary manifest and guide, and also pins
-  that a draft stays out of a default run and of the default `--to` (temporary manifests, and the shipped 20.0.0), that every change of every released guide, and of the 20.0 draft, has a
+  that a draft stays out of a default run and of the default `--to`, and that an empty one is never the end of a run (temporary manifests), that the shipped 20.0.0 is the end of a run with `--include-draft`, that every change of every released guide, and of the 20.0 draft, has a
   rule or a `notAutomated` entry and no entry names a section the guide lacks (a change is a numbered `h2` of a flat
   guide, or a numbered `h3` under an unnumbered `h2` group of a grouped one, never one under "Also new":
   `changeAnchorsOf()` in `test/helpers/guide-anchors.mjs`; read from the snapshot of the headings in
@@ -295,13 +295,13 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
    `package.json` range minimum. When both name a version and the range does not admit the installed one, it is a usage
    error that asks for `--from`. `--to` defaults to the latest
    `released` manifest, or to the latest manifest of any status with `--include-draft` (`defaultTo()`), and a manifest
-   with no rules never counts: an empty draft (20.0.0) is not the default target. The run says it ends at `endsAt` of
+   with no rules never counts: an empty draft is not the default target. The run says it ends at `endsAt` of
    `resolvePlan()`, the newest selected manifest that has rules (the `to` of the report, of the JSON document, and the
-   version in "Migrated up to"); an explicit `--to 20 --include-draft` may still select the empty draft, and the notes
+   version in "Migrated up to"); an explicit `--to` of its line with `--include-draft` may still select an empty draft, and the notes
    say that it has no rules yet. `draft` manifests need `--include-draft`.
    `--only` takes a full rule id or a prefix that ends in `*`. A pattern that selects no rule in range is a usage error,
    and when it selects a rule of a draft manifest that the run leaves out, the error names the draft and `--include-draft`,
-   also when the range is empty (`--from 19.0` with the pattern of a draft that has rules: `draftsOfOnly()`; the empty 20.0.0 has none, so its pattern is an unknown id).
+   also when the range is empty (`--from 19.0` with `--only '20.0.0/*'` and no `--include-draft`: `draftsOfOnly()`; a draft with no rules has nothing to select, so its pattern is an unknown id).
    A range with no manifest (`--from` not below `--to`) is a usage error that lists the known migrations. The
    auto-detect (`detectProjectVersion()`) runs once per path argument, from the path up to `cwd`, and paths that
    resolve to different versions are a usage error that asks for `--from`.
@@ -568,7 +568,7 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
 2. Generate the exports diff when the release changed the typings: run `tools/derive-type-map.mjs` on the two
    packed releases and save the result as `versions/<version>/exports-diff.generated.json`.
    `test/type-rules.test.mjs` loops over every diff file and fails until every removed export and every removed
-   `Handsontable` namespace member has a rule. A draft with no rules and no diff file is skipped, and a released manifest without the file fails.
+   `Handsontable` namespace member has a rule. A draft with no diff file and no type rule (`TYPE_KINDS`, or `callUnwrap`) is skipped, because the diff is made from packed releases that a draft may not have yet (20.0.0 has detect rules only), and a released manifest without the file fails.
 3. Give each rule an id `<version>/<slug>`, a `guide` anchor that exists on the page (leave it out when the page
    has no section for the rule), and `safe` (a boolean, except on `detect` and `exportRemoved` rules). Pick the kind
    and its fields from "Rule fields by kind". A malformed rule fails when the manifests load.
@@ -816,7 +816,7 @@ Traps of this migration:
 - `19.0.0/col-widths-null` reports through an `anyOf`: `colWidths` set to `null` (with `viaReference`, so a `const` that
   holds `null` or a conditional or `?? null` that can be `null` matches with the main message, and a name the tool cannot
   follow matches with `variableMessage`) and a column `width` set to `null`. The second uses `in: "column"` (an object
-  whose `role` is `column` in `findOptionObjects`, `<HotColumn>`, `<hot-column>`; `isColumnOrigin()`), because the `width:
+  whose `role` is `column` in `findOptionObjects`, `<HotColumn>`, `<hot-column>`; `roleOfOrigin()`), because the `width:
   null` of the grid is another change of the guide and must stay silent. The rule needs no new id, so the `--list` counts
   stay. `applyValueRules()` reads a part that names any option of the `match` (`matchedOptions()`), not only `colWidths`,
   so a file with `width: null` and no `colWidths` is read. The first sentence of `message` is the text of every TODO:
@@ -826,24 +826,36 @@ Traps of this migration:
 
 ### The next version (20.0.0 draft)
 
-`versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`) with
-no rules: the next release from `develop` is 20.0. Its migration guide page exists
-(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`), so the manifest has its `guide` and one
-`notAutomated` entry for each section of it (five today, each with the reason the tool has no rule for it yet). The
-guide is still edited by other people. The snapshot `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made
-from the Markdown with `slugOf()` (the page is not published, so there is no rendered page to read the ids from): refresh
-it from the rendered page once the guide is published, and cover each new section with a rule or an entry
-(`draft-manifest.test.mjs` holds the map of every guide, this draft included, to its snapshot). Add the rule files and
-the `include` list to `manifest.json` like any version, with a `guide` anchor on each rule (or `inGuide: false` for a
-change the guide does not describe), and drop the `notAutomated` entry of a section when a rule covers it. The id prefix
-of every rule is `20.0.0/` (`validateRule()` requires the prefix to equal the version). If the version of the release
-changes, rename the directory, the `version`, and the id prefix of every rule; the `from` line stays `19.0`. To flip it,
-follow step 6 of "How to add a version". `--list --from 19.0 --to 20 --include-draft` prints the line "Changes with no
-rule, to read in the guide: 5 in 20.0.0." and `0 rules: 0 rewrite, 0 report.`. A run that
-includes it with no `--to` does not select it: `defaultTo()` skips a manifest with no rules, so the run ends at the newest
-migration that has rules (19.0.0), and from 19.0 it is "Nothing to migrate" that lists 20.0.0 as `(draft, no rules
-yet)`. `--to 20 --include-draft` selects it and says "has no rules yet" on standard error. The run ends at the newest
-selected migration that has rules, or at the draft itself when it is the only one selected. Without `--include-draft`,
+`versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`): the next
+release from `develop` is 20.0. Its migration guide page exists
+(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, eight numbered changes under "Changes in
+specific features" and two under "TypeScript-only changes"), so the manifest has its `guide`, three `detect` rules in
+`rules/detect.json`, and one `notAutomated` entry for each other section (seven). The guide is still edited by other
+people. The snapshot `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with
+`slugOf()` (the page is not published, so there is no rendered page to read the ids from): refresh it from the rendered
+page once the guide is published, and cover each new section with a rule or an entry (`draft-manifest.test.mjs` holds
+the map of every guide, this draft included, to its snapshot). Add rules like for any version, with a `guide` anchor on
+each rule (or `inGuide: false` for a change the guide does not describe), and drop the `notAutomated` entry of a section
+when a rule covers it. The id prefix of every rule is `20.0.0/` (`validateRule()` requires the prefix to equal the
+version). If the version of the release changes, rename the directory, the `version`, and the id prefix of every rule;
+the `from` line stays `19.0`. To flip it, follow step 6 of "How to add a version".
+
+The rules:
+
+- `20.0.0/list-editor-textarea-selector` (`manual`): `selector` of `textarea.handsontableInput` in a stylesheet, a js
+  string, and a template. `requires: "none"` with a `precheck` of the selector, so a test helper that never says
+  Handsontable is read. The `text` editor keeps its `<textarea>`, so the message says the selector still matches there.
+  A `TEXTAREA` subclass and the `HTMLTextAreaElement` typing of the field are left to the compiler.
+- `20.0.0/multi-select-search-field-id` (`manual`): the old fixed `id` as a selector (`#...`, `[id=...]`, `[id^=...]`)
+  and in `getElementById('...')` (`code: true`, so a comment is not read). `requires: "none"` with a `precheck` of the
+  id. The class has the same name, so a plain string compare is not matched, and neither is the new per-grid id
+  (`${hot.guid}-...`), which ends with the old text: the selector needs the `#` or `id=` right before it.
+- `20.0.0/type-under-higher-type` (`review`): `property` of `type` with `in: "column"` or `in: "cell"` and
+  `above: "type"` (see the `detect` extensions trap). A column or cell type equal to the one above changes nothing, and
+  the tool does not compare the two values, so every spot is one to review.
+
+`--list --from 19.0 --to 20 --include-draft` prints "Changes with no rule, to read in the guide: 7 in 20.0.0." and
+`3 rules: 0 rewrite, 3 report.`. With `--include-draft` and no `--to`, a run ends at 20.0.0. Without `--include-draft`,
 `--to 20` leaves it out and says so ("20 is a draft migration (20.0.0) and was skipped. The run stops at 19.0.0."). A
 `--to 19.1` or `--to 19.2` names a version with no migration of its own: from 19.0 the range is empty (the draft is
 above it), and from an earlier line the run stops at 19.0.0 with "No migration for 19.1 is known." The draft writes no
@@ -1699,7 +1711,23 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   `findOptionObjects` adds the array's object elements at high confidence, with the role of the element type. An object
   annotated `Events` (also `Partial<Events>`) has the role `hooks`. `Events` is the exported hook map in 17.1 and 18.x;
   `Hooks` is the registry class and is not a map.
-- **`detect` extensions.** `property` takes `in: "column"` (js and template; see `19.0.0/col-widths-null`). It also takes `viaReference` (with `valueMatches`, or `valueIs` `array`, `function`, or `null`): a reference is resolved one hop and tested
+- **`detect` extensions.** `property` takes `in: "column"` (js and template; see `19.0.0/col-widths-null`), `in: "grid"`
+  (an object whose `role` is `grid`, `<HotTable>`, and a `hot-table` tag), and `in: "cell"` (role `cell`: a `cell` entry,
+  a `cells()` return, a `setCellMeta()` or `setCellMetaObject()` call; never a template, which has no cell level).
+  `roleOfOrigin()` reads the role. With `in: "column"` or `in: "cell"`, `above: "<key>"` keeps a match only when a level
+  above sets the key too (`setAbove()`): the holder of the column or cell object (the `columns`, `cell`, or `cells` key
+  of a settings object, the attribute of a `<HotTable>`, the `<HotTable>` around a `<HotColumn>`) sets it, may set it
+  through a spread or a `settings` prop that is not an object literal (`holderObjectMaySetKey()` reads a spread of an
+  object literal of the file that nothing changes through `resolver().spreadsOf()`, to any depth; `elementMaySetKey()`), or,
+  for a cell, one of the columns of that holder does (an element of its `columns` array, a `<HotColumn>` child, also of
+  the `<HotTable>` whose `settings` literal is the holder). When the holder is not in sight (a column array in a variable
+  the tool does not follow), or is the object of an `updateSettings()` call (which merges into the settings the grid
+  already has), the part decides (`higherLevelSetsKey()`): any object of a higher level that the finder is sure of
+  (`confidence: "high"`, so a column preset built with `Object.assign()` that only looks like a grid does not count), or a
+  wrapper element, that sets the key. An assignment is never a column or a cell (`input.type = 'checkbox'` in a
+  renderer), so with `above` a column reads no dynamic site and a cell reads `setCellMeta()` and `setCellMetaObject()`
+  only. In a template, `above` needs the key, or a `settings` binding that is not an object literal, on any `hot-table`
+  tag of the part (a template has no nesting the tool reads). `20.0.0/type-under-higher-type` is the user. It also takes `viaReference` (with `valueMatches`, or `valueIs` `array`, `function`, or `null`): a reference is resolved one hop and tested
   as the string it holds, an unresolved one (or one that resolves to another reference or a call) matches with
   `variable: true`, and `applyRule()` then uses the rule's `variableMessage`. An object or a non-matching string is not a
   match. `annotatedObject` takes `recordEntries` with `withKey`: each entry of an object annotated `Record<K, Type>` that
