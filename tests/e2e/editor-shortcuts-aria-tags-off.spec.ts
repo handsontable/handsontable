@@ -1,5 +1,4 @@
 import { test, expect } from '../fixtures/test';
-import type { Page } from '@playwright/test';
 import { EditorRejectionPage, COLUMN } from '../fixtures/pages/EditorRejectionPage';
 
 /**
@@ -11,18 +10,6 @@ import { EditorRejectionPage, COLUMN } from '../fixtures/pages/EditorRejectionPa
  * Fixture data: row 0 holds `ab` in the text column, which accepts fewer than three characters, and `Open` in
  * the select column, whose options are `Open`, `Closed`, and `Archived`.
  */
-
-/**
- * Reads the last selection range as `[row, col, row2, col2]`.
- *
- * @param {Page} page The page under test.
- * @returns {Promise<number[] | undefined>}
- */
-function selectedLast(page: Page): Promise<number[] | undefined> {
-  return page.evaluate(() => (window as unknown as {
-    hot: { getSelectedLast(): number[] | undefined };
-  }).hot.getSelectedLast());
-}
 
 /**
  * Reads the caret position in the text editor's field.
@@ -38,20 +25,14 @@ function caret(grid: EditorRejectionPage): Promise<number | null> {
  * Selects a cell through the API and checks the state the bug needs: the focus stays on `body` and no focus
  * scope is active yet, so the editor's field taking the focus is the scope's first activation.
  *
- * @param {Page} page The page under test.
  * @param {EditorRejectionPage} grid The page object.
  * @param {number} row The visual row index.
  * @param {number} col The visual column index.
  */
-async function selectCellLeavingFocusOnBody(page: Page, grid: EditorRejectionPage, row: number, col: number) {
+async function selectCellLeavingFocusOnBody(grid: EditorRejectionPage, row: number, col: number) {
   await grid.selectCell(row, col);
 
-  expect(await page.evaluate(() => ({
-    focusOnBody: document.activeElement === document.body,
-    activeScope: (window as unknown as {
-      hot: { getFocusScopeManager(): { getActiveScopeId(): string | null } };
-    }).hot.getFocusScopeManager().getActiveScopeId(),
-  }))).toEqual({ focusOnBody: true, activeScope: null });
+  expect(await grid.focusState()).toEqual({ focusOnBody: true, activeScope: null });
 }
 
 test.describe('An editor opened after an API selection, with ariaTags off', () => {
@@ -63,7 +44,7 @@ test.describe('An editor opened after an API selection, with ariaTags off', () =
   });
 
   test('text editor: End, ArrowLeft, and Home move the caret and keep the editor open', async({ page }) => {
-    await selectCellLeavingFocusOnBody(page, grid, 0, COLUMN.text);
+    await selectCellLeavingFocusOnBody(grid, 0, COLUMN.text);
     await page.keyboard.press('Enter');
     await expect(grid.textField()).toBeFocused();
 
@@ -77,11 +58,11 @@ test.describe('An editor opened after an API selection, with ariaTags off', () =
     expect(await caret(grid)).toBe(1);
 
     expect(await grid.isEditorOpened()).toBe(true);
-    expect(await selectedLast(page)).toEqual([0, COLUMN.text, 0, COLUMN.text]);
+    expect(await grid.selectedLast()).toEqual([0, COLUMN.text, 0, COLUMN.text]);
   });
 
   test('text editor: Escape closes the editor without saving', async({ page }) => {
-    await selectCellLeavingFocusOnBody(page, grid, 0, COLUMN.text);
+    await selectCellLeavingFocusOnBody(grid, 0, COLUMN.text);
     await page.keyboard.press('Enter');
     await expect(grid.textField()).toBeFocused();
     await page.keyboard.press('ControlOrMeta+A');
@@ -91,11 +72,11 @@ test.describe('An editor opened after an API selection, with ariaTags off', () =
 
     await expect.poll(() => grid.isEditorOpened()).toBe(false);
     expect(await grid.sourceAt(0, COLUMN.text)).toBe('ab');
-    expect(await selectedLast(page)).toEqual([0, COLUMN.text, 0, COLUMN.text]);
+    expect(await grid.selectedLast()).toEqual([0, COLUMN.text, 0, COLUMN.text]);
   });
 
   test('text editor: Enter confirms, and a value the validator rejects keeps the editor open', async({ page }) => {
-    await selectCellLeavingFocusOnBody(page, grid, 0, COLUMN.text);
+    await selectCellLeavingFocusOnBody(grid, 0, COLUMN.text);
     await page.keyboard.press('Enter');
     await expect(grid.textField()).toBeFocused();
     await page.keyboard.press('End');
@@ -116,11 +97,11 @@ test.describe('An editor opened after an API selection, with ariaTags off', () =
 
     await expect.poll(() => grid.isEditorOpened()).toBe(false);
     expect(await grid.sourceAt(0, COLUMN.text)).toBe('ab');
-    expect(await selectedLast(page)).toEqual([1, COLUMN.text, 1, COLUMN.text]);
+    expect(await grid.selectedLast()).toEqual([1, COLUMN.text, 1, COLUMN.text]);
   });
 
   test('select editor: ArrowDown changes the option and keeps the editor open', async({ page }) => {
-    await selectCellLeavingFocusOnBody(page, grid, 0, COLUMN.select);
+    await selectCellLeavingFocusOnBody(grid, 0, COLUMN.select);
     await page.keyboard.press('Enter');
     await expect(grid.selectField()).toBeFocused();
 
@@ -128,7 +109,7 @@ test.describe('An editor opened after an API selection, with ariaTags off', () =
 
     expect(await grid.isEditorOpened()).toBe(true);
     expect(await grid.editorValue()).toBe('Closed');
-    expect(await selectedLast(page)).toEqual([0, COLUMN.select, 0, COLUMN.select]);
+    expect(await grid.selectedLast()).toEqual([0, COLUMN.select, 0, COLUMN.select]);
 
     await page.keyboard.press('Enter');
 
@@ -137,7 +118,7 @@ test.describe('An editor opened after an API selection, with ariaTags off', () =
   });
 
   test('select editor: Escape closes the editor without saving', async({ page }) => {
-    await selectCellLeavingFocusOnBody(page, grid, 0, COLUMN.select);
+    await selectCellLeavingFocusOnBody(grid, 0, COLUMN.select);
     await page.keyboard.press('Enter');
     await expect(grid.selectField()).toBeFocused();
     await page.keyboard.press('ArrowDown');
@@ -147,11 +128,11 @@ test.describe('An editor opened after an API selection, with ariaTags off', () =
 
     await expect.poll(() => grid.isEditorOpened()).toBe(false);
     expect(await grid.sourceAt(0, COLUMN.select)).toBe('Open');
-    expect(await selectedLast(page)).toEqual([0, COLUMN.select, 0, COLUMN.select]);
+    expect(await grid.selectedLast()).toEqual([0, COLUMN.select, 0, COLUMN.select]);
   });
 
   test('multiselect editor: ArrowDown moves through the options and keeps the editor open', async({ page }) => {
-    await selectCellLeavingFocusOnBody(page, grid, 0, COLUMN.multiselect);
+    await selectCellLeavingFocusOnBody(grid, 0, COLUMN.multiselect);
     await page.keyboard.press('Enter');
     await expect(grid.multiselectSearch()).toBeFocused();
 
@@ -160,7 +141,7 @@ test.describe('An editor opened after an API selection, with ariaTags off', () =
 
     await expect(grid.multiselectOption('Green')).toBeFocused();
     expect(await grid.isEditorOpened()).toBe(true);
-    expect(await selectedLast(page)).toEqual([0, COLUMN.multiselect, 0, COLUMN.multiselect]);
+    expect(await grid.selectedLast()).toEqual([0, COLUMN.multiselect, 0, COLUMN.multiselect]);
 
     await page.keyboard.press('Escape');
 
@@ -176,32 +157,21 @@ test.describe('The comment editor opened after an API selection, with ariaTags o
     const grid = new EditorRejectionPage(page, theme, bundle);
 
     await grid.goto({ aria: 'off' });
-    await page.evaluate(() => (window as unknown as {
-      hot: { updateSettings(settings: object): void };
-    }).hot.updateSettings({ comments: true, dialog: true }));
+    await grid.enableCommentsAndDialog();
 
-    await selectCellLeavingFocusOnBody(page, grid, 0, COLUMN.text);
+    await selectCellLeavingFocusOnBody(grid, 0, COLUMN.text);
     await page.keyboard.press('Control+Alt+m');
     await expect(page.locator('.htCommentTextArea')).toBeFocused();
     await page.keyboard.type('Note');
     await page.keyboard.press('Escape');
     await expect(page.locator('.htCommentTextArea')).toBeHidden();
 
-    await page.evaluate(() => {
-      const { hot } = window as unknown as {
-        hot: { getPlugin(name: string): { show(options: object): void, hide(): void } };
-      };
-
-      hot.getPlugin('dialog').show({ content: 'Hello', closable: true });
-      hot.getPlugin('dialog').hide();
-    });
+    await grid.showAndHideDialog();
 
     await grid.selectCell(0, COLUMN.text);
     await page.keyboard.press('ArrowRight');
 
-    expect(await selectedLast(page)).toEqual([0, COLUMN.date, 0, COLUMN.date]);
-    expect(await page.evaluate(() => (window as unknown as {
-      hot: { getShortcutManager(): { getActiveContextName(): string } };
-    }).hot.getShortcutManager().getActiveContextName())).toBe('grid');
+    expect(await grid.selectedLast()).toEqual([0, COLUMN.date, 0, COLUMN.date]);
+    expect(await grid.shortcutsContext()).toBe('grid');
   });
 });

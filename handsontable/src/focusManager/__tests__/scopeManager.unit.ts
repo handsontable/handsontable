@@ -235,7 +235,11 @@ describe('FocusScopeManager#activateScope', () => {
     try {
       made.manager.registerScope('grid', made.container);
       made.setActiveEditor({ isOpened: () => isOpened, TD: cell });
+      // A context other than the default, so keeping the recorded name and recording the default differ.
+      made.setActiveContextName('plugin:x');
       made.manager.activateScope('grid');
+
+      expect(made.getActiveContextName()).toBe('grid');
 
       // A focus event outside every scope stands the scope aside and keeps the displaced name.
       outside.focus();
@@ -251,6 +255,56 @@ describe('FocusScopeManager#activateScope', () => {
       isOpened = false;
       made.setActiveContextName('grid');
       made.manager.deactivateScope('grid');
+
+      expect(made.getActiveContextName()).toBe('plugin:x');
+    } finally {
+      made.manager.destroy();
+    }
+  });
+
+  it('should take the context from a plugin while an editor is open and its cell is inside the scope', () => {
+    const made = makeManager();
+    const cell = document.createElement('td');
+
+    made.container.appendChild(cell);
+
+    try {
+      made.manager.registerScope('grid', made.container);
+      made.setActiveEditor({ isOpened: () => true, TD: cell });
+      made.setActiveContextName('plugin:x');
+
+      made.manager.activateScope('grid');
+
+      expect(made.getActiveContextName()).toBe('grid');
+
+      made.manager.deactivateScope('grid');
+
+      expect(made.getActiveContextName()).toBe('plugin:x');
+    } finally {
+      made.manager.destroy();
+    }
+  });
+
+  it('should record the default context when a scope with its own context keeps the context of an open editor', () => {
+    const made = makeManager();
+    const cell = document.createElement('td');
+    let isOpened = true;
+
+    made.container.appendChild(cell);
+
+    try {
+      made.manager.registerScope('app', made.container, { shortcutsContextName: 'app' });
+      made.setActiveEditor({ isOpened: () => isOpened, TD: cell });
+      made.setActiveContextName('editor');
+
+      made.manager.activateScope('app');
+
+      expect(made.getActiveContextName()).toBe('editor');
+
+      // The editor closes and hands the keyboard to the grid, and the application takes it back.
+      isOpened = false;
+      made.setActiveContextName('app');
+      made.manager.deactivateScope('app');
 
       expect(made.getActiveContextName()).toBe('grid');
     } finally {
