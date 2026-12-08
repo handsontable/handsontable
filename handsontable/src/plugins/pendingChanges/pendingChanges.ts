@@ -249,6 +249,42 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
+   * Checks whether anything is pending.
+   *
+   * @since 19.1.0
+   * @returns {boolean} `true` when anything is pending.
+   */
+  hasChanges(): boolean {
+    return this.#store.size > 0;
+  }
+
+  /**
+   * Checks whether a cell holds a pending value.
+   *
+   * @since 19.1.0
+   * @param {number} row Visual row index.
+   * @param {number} column Visual column index.
+   * @returns {boolean} `true` when the cell holds a pending value.
+   */
+  isCellChanged(row: number, column: number): boolean {
+    const address = this.#toAddress(row, column);
+
+    return address !== null && this.#store.has(address.physicalRow, address.prop);
+  }
+
+  /**
+   * Returns the value the data source holds for a cell, ignoring its pending value.
+   *
+   * @since 19.1.0
+   * @param {number} row Visual row index.
+   * @param {number} column Visual column index.
+   * @returns {*} The committed value.
+   */
+  getCommittedDataAtCell(row: number, column: number): unknown {
+    return this.hot._runWithoutValueOverlay(() => this.hot.getDataAtCell(row, column));
+  }
+
+  /**
    * Ends the session: drops the store, and opens a new session when `autoStart` is on.
    */
   #closeSession() {
@@ -274,6 +310,24 @@ export class PendingChanges extends BasePlugin {
 
       return changes;
     }, []);
+  }
+
+  /**
+   * Resolves a visual cell to its store address, or `null` when either index names no cell.
+   *
+   * @param {number} row Visual row index.
+   * @param {number} column Visual column index.
+   * @returns {object|null}
+   */
+  #toAddress(row: number, column: number): { physicalRow: number; prop: CellProp } | null {
+    const physicalRow = this.hot.toPhysicalRow(row);
+    const prop = this.hot.colToProp(column);
+
+    if (physicalRow === null || prop === null || prop === undefined) {
+      return null;
+    }
+
+    return { physicalRow, prop };
   }
 
   /**
