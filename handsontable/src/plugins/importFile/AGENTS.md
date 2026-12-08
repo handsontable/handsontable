@@ -283,7 +283,8 @@ The `importFile` plugin reads a workbook into the grid. Read this before touchin
   `_HotValidation<n>` (older exports wrote it very hidden; `validation.xlsx` has one), a list goes through `selectSheet()` and drops repeats), and then, with `apply` on, fills the sheets bar
   (`#fillSheetsBar`). Five rules. (1) Every tab is added through `addSheet(name, [], undefined, source)`
   BEFORE any sheet is mapped, and the previous tabs are removed after that (`#replaceTabs`, which renames a
-  tab the removal let keep a numbered name): the bar binds each added tab to an engine sheet of its own only
+  tab the removal let keep a numbered name; a removal or a rename the bar refuses, a `beforeSheetTabRemove`
+  listener's `false` for one, rejects the call, or a formula would read the old tab): the bar binds each added tab to an engine sheet of its own only
   when the bar already runs on a built engine (`formulas.engine` instance), and a cross-sheet formula is live
   only when its target sheet exists in the engine when the formula is mapped. With a grid-level engine CLASS
   every tab shares one engine sheet and such a formula imports its cached value, as `importFromBlob()`
@@ -294,10 +295,11 @@ The `importFile` plugin reads a workbook into the grid. Read this before touchin
   apply ticket; nothing else does, so a host `loadData()` between two sheets rejects the call. (4) **The
   bar refuses to switch while a validator answer is pending** (`_hasPendingValidation()`), and an applied
   result can leave one: MergeCells clears the cells a declared merge covers through a validated write, and
-  every validator answers in a microtask at the earliest. So before every switch the call waits in
+  every validator answers in a microtask at the earliest. So before the tabs are replaced (removing the active tab is a switch) and before every switch the call waits in
   `#settleValidation()`, released by `postAfterValidate` (core counts the answer out before that hook), by
   a foreign `loadData()` (which resets the count), by `disablePlugin()` and by `destroy()`, then re-checks
-  `#assertAlive` and `#assertLatest`. Never wait on a timer, and never switch in the same task as the apply.
+  `#assertAlive` and `#assertLatest`; it runs `#assertAlive` first too, since an `afterImport` listener can
+  destroy the grid. Never wait on a timer, and never switch in the same task as the apply.
   The `postAfterValidate` listener is added by the first wait and removed with the release, never in
   `enablePlugin()`: the plugin is on in every grid, and a permanent listener made every grid report
   `hasHook('postAfterValidate')`, which `src/__tests__/core/validateChangesLoadData.unit.js` checks.

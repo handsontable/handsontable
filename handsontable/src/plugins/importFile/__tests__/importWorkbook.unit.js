@@ -246,6 +246,64 @@ describe('ImportFile#importWorkbook()', () => {
     expect(hot.getDataAtCell(0, 0)).toBe('host');
   });
 
+  it('rejects the call when a beforeSheetTabRemove listener keeps a previous tab', async() => {
+    const importFile = build({ sheetsBar: true });
+    const bar = hot.getPlugin('sheetsBar');
+
+    bar.renameSheet(bar.getSheets()[0].id, 'Sales');
+    hot.addHook('beforeSheetTabRemove', () => false);
+
+    await expect(importFile.importWorkbook('xlsx', loadFixture('workbook')))
+      .rejects.toThrow('ImportFile: the sheets bar did not remove the previous tab "Sales"');
+  });
+
+  it('waits for a validator answer pending before the call, then replaces the previous tabs', async() => {
+    let answer = null;
+    const importFile = build({
+      sheetsBar: true,
+      validator: (value, callback) => {
+        answer = callback;
+      },
+    });
+    const read = nativeAdapter.read;
+
+    jest.spyOn(nativeAdapter, 'read').mockImplementation(async(...args) => {
+      const workbook = await read(...args);
+      let chain = Promise.resolve();
+
+      for (let hop = 0; hop < 10; hop += 1) {
+        chain = chain.then(() => undefined);
+      }
+
+      chain.then(() => answer(true));
+
+      return workbook;
+    });
+
+    hot.setDataAtCell(0, 0, 'edited');
+
+    expect(hot._hasPendingValidation()).toBe(true);
+
+    await importFile.importWorkbook('xlsx', loadFixture('workbook'));
+
+    expect(tabNames()).toEqual(['Summary', 'Sales']);
+    expect(hot.getDataAtCell(0, 0)).toBe('Total');
+  });
+
+  it('rejects with the destroyed message when an afterImport listener destroys the grid', async() => {
+    const importFile = build({
+      sheetsBar: true,
+      afterImport() {
+        hot.destroy();
+      },
+    });
+    const call = importFile.importWorkbook('xlsx', loadFixture('workbook'));
+
+    await expect(call).rejects.toThrow('ImportFile: the Handsontable instance was destroyed before the import ' +
+      'was applied.');
+    hot = null;
+  });
+
   it('maps every selected sheet without the sheets bar and leaves the grid alone with `apply: false`', async() => {
     const importFile = build();
     const read = jest.spyOn(nativeAdapter, 'read');

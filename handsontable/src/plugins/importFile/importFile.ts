@@ -1665,8 +1665,8 @@ export class ImportFile extends BasePlugin {
   }
 
   /**
-   * Replaces the sheets bar's tabs with one tab per selected sheet, then shows each tab, maps its
-   * sheet against it and applies the result. The tab switches and the applies run under `#isApplying`,
+   * Waits until no validator answer is pending, replaces the sheets bar's tabs with one tab per selected
+   * sheet, then shows each tab, maps its sheet against it and applies the result. The tab switches and the applies run under `#isApplying`,
    * so the loads they make take no apply ticket. Between two sheets the call waits until no validator
    * answer is pending (`#settleValidation()`): an applied result can write a validated change (MergeCells
    * clears the cells a merge covers), and the bar refuses to switch while one waits. A load or a newer
@@ -1680,6 +1680,8 @@ export class ImportFile extends BasePlugin {
     entitlement: XlsxEntitlement,
     ticket: number | null,
   ): Promise<ImportedWorkbookSheet[]> {
+    await this.#settleValidation(ticket);
+
     const tabIds = this.#whileApplying(() => this.#replaceTabs(selected.map(sheet => sheet.name)));
     const imported = await selected.reduce(async(previous: Promise<ImportedWorkbookSheet[]>, sheet, index) => {
       const entries = await previous;
@@ -1732,6 +1734,8 @@ export class ImportFile extends BasePlugin {
    * @returns {Promise<void>}
    */
   async #settleValidation(ticket: number | null): Promise<void> {
+    this.#assertAlive('before the import was applied');
+
     if (this.hot._hasPendingValidation()) {
       await new Promise<void>((resolve) => {
         if (this.#validationWaiters.length === 0) {
@@ -1770,7 +1774,8 @@ export class ImportFile extends BasePlugin {
   /**
    * Adds one empty tab per name, removes the tabs the bar held before, and gives each new tab the
    * name it asked for, which a collision with a removed tab had numbered (`Sheet1 (2)`). Every tab
-   * is added before a sheet is imported, so each sheet's formulas see the other sheets' names.
+   * is added before a sheet is imported, so each sheet's formulas see the other sheets' names. A removal or
+   * a rename the bar refuses rejects the import, because a formula would read the wrong tab.
    *
    * @param {string[]} names The sheet names, in tab order.
    * @returns {number[]} The new tabs' ids, in the same order.
@@ -1790,13 +1795,23 @@ export class ImportFile extends BasePlugin {
     });
 
     previous.forEach((id) => {
-      bar.removeSheet(id, IMPORT_WORKBOOK_SOURCE);
+      const name = bar.getSheets().find(candidate => candidate.id === id)?.name;
+
+      if (!bar.removeSheet(id, IMPORT_WORKBOOK_SOURCE)) {
+        throwWithCause(`ImportFile: the sheets bar did not remove the previous tab "${name}", so the workbook ` +
+          'was not imported.');
+      }
     });
     added.forEach((id, index) => {
       const tab = bar.getSheets().find(candidate => candidate.id === id);
 
-      if (tab !== undefined && tab.name !== names[index]) {
-        bar.renameSheet(id, names[index], IMPORT_WORKBOOK_SOURCE);
+      if (tab === undefined || tab.name === names[index]) {
+        return;
+      }
+
+      if (!bar.renameSheet(id, names[index], IMPORT_WORKBOOK_SOURCE)) {
+        throwWithCause(`ImportFile: the sheets bar did not rename the tab "${tab.name}" to "${names[index]}", so ` +
+          'the workbook was not imported.');
       }
     });
 
