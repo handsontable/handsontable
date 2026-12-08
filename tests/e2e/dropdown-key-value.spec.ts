@@ -127,9 +127,10 @@ test.describe('dropdown editor with a key/value source', { tag: THEMES_TAG }, ()
     await list.expectOpen();
     // The list always holds every entry, so only the highlight shows the deferred query of the emptied
     // input: it moves from the cell's own entry to nothing. Arrow keys pressed before that query runs
-    // would have their highlight dropped by it.
+    // would have their highlight dropped by it. The text is selected without a key: Ctrl+A queues a query
+    // of its own, which can still be waiting when the one this poll sees has run.
     await expect.poll(() => list.highlightedOption()).toBe(FIRST.value);
-    await page.keyboard.press('ControlOrMeta+a');
+    await list.input.selectText();
     await page.keyboard.press('Backspace');
     await expect(list.input).toHaveValue('');
     await expect.poll(() => list.highlightedOption()).toBeNull();

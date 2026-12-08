@@ -1,6 +1,7 @@
 import { hasOwnProperty, isObject, objectEach, inherit, extend } from '../../helpers/object';
 import { throwWithCause } from '../../helpers/errors';
-import { getCellType } from '../../cellTypes/registry';
+import { getCellType, hasCellType } from '../../cellTypes/registry';
+import metaSchemaFactory from './metaSchema';
 
 /**
  * Checks if the given property can be overwritten.
@@ -15,7 +16,44 @@ function canBeOverwritten(propertyName: string, metaObject: Record<string, unkno
   }
 
   return (metaObject._automaticallyAssignedMetaProps as Set<string> | undefined)?.has(propertyName) ||
+    TYPE_SUPPLIED_KEYS.get(metaObject)?.has(propertyName) === true ||
     !hasOwnProperty(metaObject, propertyName);
+}
+
+/**
+ * The keys a column or cell `type` expansion wrote onto a meta object, per object: the keys its own type
+ * declares and the keys `resetInheritedTypeKeys()` reset. The next expansion may replace or reset them.
+ * They are kept here, not in `_automaticallyAssignedMetaProps`:
+ * a cell meta has no set of its own and reaches its column's through the prototype, so a key added there
+ * for one cell would mark a value the user set on another cell of the same column as a type value.
+ */
+const TYPE_SUPPLIED_KEYS = new WeakMap<object, Set<string>>();
+
+/**
+ * Records that a type expansion wrote the key onto the meta object.
+ *
+ * @param {object} metaObject The meta object.
+ * @param {string} key The option name.
+ */
+function recordTypeSuppliedKey(metaObject: Record<string, unknown>, key: string) {
+  const keys = TYPE_SUPPLIED_KEYS.get(metaObject);
+
+  if (keys) {
+    keys.add(key);
+  } else {
+    TYPE_SUPPLIED_KEYS.set(metaObject, new Set([key]));
+  }
+}
+
+/**
+ * Forgets that a type expansion wrote the key onto the meta object. Called when the user writes the key,
+ * so the next expansion keeps the user's value.
+ *
+ * @param {object} metaObject The meta object.
+ * @param {string} key The option name.
+ */
+export function forgetTypeSuppliedKey(metaObject: Record<string, unknown>, key: string) {
+  TYPE_SUPPLIED_KEYS.get(metaObject)?.delete(key);
 }
 
 /**
@@ -128,6 +166,10 @@ export function extendByMetaType(
     });
   }
 
+  objectEach(settings, (_value: unknown, key: string) => {
+    forgetTypeSuppliedKey(metaObject, key);
+  });
+
   if (hasOwnProperty(settings, 'editor')) {
     TYPE_ASSIGNED_EDITOR.delete(metaObject);
   }
@@ -156,6 +198,10 @@ export function extendByMetaType(
     if (canBeOverwritten(property, settingsToCompareWith)) {
       expandedType[property] = value;
       (metaObject._automaticallyAssignedMetaProps as Set<string> | undefined)?.add(property);
+
+      if (settingsToCompareWith === metaObject) {
+        recordTypeSuppliedKey(metaObject, property);
+      }
       assigned?.set(property, value);
 
       if (property === 'editor') {
@@ -164,7 +210,153 @@ export function extendByMetaType(
     }
   });
 
+  if (settingsToCompareWith === metaObject) {
+    resetInheritedTypeKeys(metaObject, validType as Record<string, unknown>, expandedType);
+  }
+
   extend(metaObject, expandedType);
+}
+
+/**
+ * The keys a `type` expansion never resets when they come from a type set at a higher level. Every
+ * built-in type, `text` included, declares an `editor` and a `renderer`, so the keys only reach this
+ * path from a custom type that omits them. Such a type keeps the editor and the renderer it inherits,
+ * as it always did: walking past the grid-level type would leave the cell with no renderer at all.
+ */
+const KEYS_KEPT_FROM_INHERITED_TYPE = new Set(['CELL_TYPE', 'editor', 'renderer']);
+
+/**
+ * Resolves a `type` setting to its cell type object.
+ *
+ * @param {*} type The `type` setting: a registered name or a cell type object.
+ * @returns {object|null} The cell type object, or `null` when the value names none.
+ */
+function resolveCellTypeObject(type: unknown): Record<string, unknown> | null {
+  if (typeof type === 'string') {
+    return hasCellType(type) ? getCellType(type) as Record<string, unknown> : null;
+  }
+
+  return isObject(type) ? type as Record<string, unknown> : null;
+}
+
+/**
+ * Checks whether the layer's own `type` supplied the value the layer holds for the key.
+ *
+ * @param {object} layer The meta object that owns the key.
+ * @param {string} key The option name.
+ * @returns {boolean}
+ */
+function isSuppliedByOwnType(layer: Record<string, unknown>, key: string): boolean {
+  if (!hasOwnProperty(layer, 'type')) {
+    return false;
+  }
+
+  const cellType = resolveCellTypeObject(layer.type);
+
+  return cellType !== null && hasOwnProperty(cellType, key) && cellType[key] === layer[key];
+}
+
+/**
+ * Reads the value a key resolves to from the given layer upwards when every value a `type` supplied
+ * is skipped: the value set by the user at the nearest level, or the schema default.
+ *
+ * @param {object|null} layer The meta object to start from.
+ * @param {string} key The option name.
+ * @returns {*}
+ */
+function resolveValueAboveTypes(layer: Record<string, unknown> | null, key: string): unknown {
+  let owner = layer ? findPropertyOwner(layer, key) : null;
+
+  while (owner && isSuppliedByOwnType(owner, key)) {
+    const parent = Object.getPrototypeOf(owner) as Record<string, unknown> | null;
+
+    owner = parent ? findPropertyOwner(parent, key) : null;
+  }
+
+  if (owner) {
+    return owner[key];
+  }
+
+  const defaults = getSchemaDefaults();
+
+  return hasOwnProperty(defaults, key) ? defaults[key] : undefined;
+}
+
+let schemaDefaults: Record<string, unknown> | null = null;
+
+/**
+ * Returns the option defaults of the meta schema, built once.
+ *
+ * @returns {object}
+ */
+function getSchemaDefaults(): Record<string, unknown> {
+  schemaDefaults ??= metaSchemaFactory() as Record<string, unknown>;
+
+  return schemaDefaults;
+}
+
+/**
+ * Collects the keys that the types set at higher levels declare and the expanded type does not.
+ *
+ * @param {object} metaObject The meta object the type is being expanded into.
+ * @param {object} cellType The expanded cell type object.
+ * @returns {Set<string>}
+ */
+function collectInheritedTypeKeys(
+  metaObject: Record<string, unknown>,
+  cellType: Record<string, unknown>,
+): Set<string> {
+  const keys = new Set<string>();
+  let layer = Object.getPrototypeOf(metaObject) as Record<string, unknown> | null;
+
+  while (layer) {
+    const inheritedType = hasOwnProperty(layer, 'type') ? resolveCellTypeObject(layer.type) : null;
+
+    if (inheritedType !== null && inheritedType !== cellType) {
+      objectEach(inheritedType, (_value: unknown, key: string) => {
+        if (!KEYS_KEPT_FROM_INHERITED_TYPE.has(key) && !hasOwnProperty(cellType, key)) {
+          keys.add(key);
+        }
+      });
+    }
+
+    layer = Object.getPrototypeOf(layer) as Record<string, unknown> | null;
+  }
+
+  return keys;
+}
+
+/**
+ * Resets the keys a type set at a higher level supplied and the expanded type does not declare. A
+ * `type` describes the whole cell type, so `type: 'text'` on a cell of a `date` column must not keep
+ * the date `valueFormatter`, `validator` or `sourceDataValidator`. Each such key gets the value it would
+ * have without the inherited types: a value the user set at a higher level, or the schema default. Such
+ * a key is reset also when the meta object's previous own type wrote it. A key the user set on the same
+ * layer, and a key a higher level set next to its `type`, are kept.
+ *
+ * @param {object} metaObject The meta object the type is being expanded into.
+ * @param {object} cellType The expanded cell type object.
+ * @param {object} expandedType The keys the expansion writes, extended in place.
+ */
+function resetInheritedTypeKeys(
+  metaObject: Record<string, unknown>,
+  cellType: Record<string, unknown>,
+  expandedType: Record<string, unknown>,
+) {
+  collectInheritedTypeKeys(metaObject, cellType).forEach((key) => {
+    const canReset = !hasOwnProperty(metaObject, key) || TYPE_SUPPLIED_KEYS.get(metaObject)?.has(key) === true;
+
+    if (!canReset) {
+      return;
+    }
+
+    const value = resolveValueAboveTypes(Object.getPrototypeOf(metaObject), key);
+
+    if (metaObject[key] !== value) {
+      expandedType[key] = value;
+      recordTypeSuppliedKey(metaObject, key);
+    }
+  });
 }
 
 /**
