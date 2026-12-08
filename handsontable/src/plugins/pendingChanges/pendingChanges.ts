@@ -1,10 +1,19 @@
 import { BasePlugin } from '../base';
 import { warnOnce } from '../../helpers/console';
+import { stringify } from '../../helpers/mixed';
+import { formatCellValue, type RendererWithValueFormatter } from '../../renderers/renderCell';
+import { PENDING_CHANGES_CELL_CHANGED_FROM, PENDING_CHANGES_CELL_UNSAVED } from '../../i18n/constants';
+import {
+  decoratePendingCell,
+  undecoratePendingCell,
+  PENDING_CELL_CLASS_NAME,
+  TEXT_LIKE_RENDERER_TYPES,
+} from './decoration';
 import { detachValue, recordCellChange } from '../../dataMap/dataJournal';
 import { PendingStore, type PendingCellEntry } from './pendingStore';
 import { LICENSE } from './feature.generated';
 import type { CellValueOverlay, CellProp } from '../../dataMap/valueOverlay';
-import type { CellChange } from '../../settings';
+import type { CellChange, CellProperties } from '../../settings';
 import type { PendingChangeSet } from './types';
 
 export const PLUGIN_KEY = 'pendingChanges';
@@ -97,6 +106,10 @@ export class PendingChanges extends BasePlugin {
    */
   #autoStart = false;
   /**
+   * The `showPrevious` value the plugin applied last, so an update can tell that it changed.
+   */
+  #showPrevious = false;
+  /**
    * The overlay registered with core.
    */
   #overlay: CellValueOverlay = {
@@ -126,7 +139,12 @@ export class PendingChanges extends BasePlugin {
     this.hot._setValueOverlay(this.#overlay);
     this.#autoStart = this.getSetting('autoStart') === true;
     this.#isActive = this.#autoStart;
+    this.#showPrevious = this.getSetting('showPrevious') === true;
     this.addHook('afterLoadData', this.#onAfterLoadData);
+    this.addHook('afterRenderer', this.#onAfterRenderer);
+    // The decoration and its description part are plugin state, which `renderMode: 'onChange'` cannot
+    // see (`utils/cellDescription/AGENTS.md`).
+    this.hot.markAllCellsChanged();
 
     super.enablePlugin();
   }
@@ -149,6 +167,13 @@ export class PendingChanges extends BasePlugin {
 
     this.#autoStart = autoStart;
 
+    const showPrevious = this.getSetting('showPrevious') === true;
+
+    if (showPrevious !== this.#showPrevious) {
+      this.#showPrevious = showPrevious;
+      this.hot.markAllCellsChanged();
+    }
+
     super.updatePlugin();
   }
 
@@ -165,6 +190,12 @@ export class PendingChanges extends BasePlugin {
 
     this.hot._setValueOverlay(null);
     this.#resetSession();
+    // `afterRenderer` is gone, so the next paint would take off the class and the description only, and
+    // leave the marker in a cell whose renderer keeps its own DOM (a checkbox). The elements go now, and
+    // every cell is painted again for `renderMode: 'onChange'`.
+    this.hot.rootElement.querySelectorAll<HTMLTableCellElement>(`td.${PENDING_CELL_CLASS_NAME}`)
+      .forEach(TD => undecoratePendingCell(TD));
+    this.hot.markAllCellsChanged();
   }
 
   /**
@@ -219,6 +250,8 @@ export class PendingChanges extends BasePlugin {
       });
     }, undefined, COMMIT_SOURCE);
 
+    // The values on screen stay as they were, so `renderMode: 'onChange'` would skip these cells.
+    this.#markCellsChanged(changeSet);
     this.#closeSession();
     this.hot.render();
 
@@ -251,6 +284,7 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
+    this.#markCellsChanged(changeSet);
     this.#closeSession();
     this.hot.render();
     this.hot.runHooks('afterDiscardChanges', changeSet);
@@ -408,6 +442,45 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
+   * Marks the cells of a change set for the next paint, so `renderMode: 'onChange'` takes their decoration
+   * off (a commit leaves their values as they are on screen).
+   *
+   * @param {object} changeSet The change set.
+   */
+  #markCellsChanged(changeSet: PendingChangeSet) {
+    changeSet.cells.forEach(({ physicalRow, prop }) => {
+      const row = this.hot.toVisualRow(physicalRow);
+      const column = this.hot.propToCol(prop as string | number);
+
+      if (row !== null && Number.isInteger(column) && (column as number) >= 0) {
+        this.hot.markCellChanged(row, column as number);
+      }
+    });
+  }
+
+  /**
+   * Formats the committed value of a cell the way its renderer would, or returns `null` for a cell whose
+   * renderer is not text-like (`TEXT_LIKE_RENDERER_TYPES`). The value is read with the overlay suspended,
+   * so the column's `valueGetter` runs, then formatted by the precedence `formatCellValue()` owns.
+   *
+   * @param {number} row Visual row index.
+   * @param {number} column Visual column index.
+   * @param {object} cellProperties The cell meta object.
+   * @returns {string|null}
+   */
+  #formatPrevious(row: number, column: number, cellProperties: CellProperties): string | null {
+    const renderer = this.hot.getCellRenderer(cellProperties) as RendererWithValueFormatter & {
+      RENDERER_TYPE?: string;
+    };
+
+    if (typeof renderer?.RENDERER_TYPE !== 'string' || !TEXT_LIKE_RENDERER_TYPES.has(renderer.RENDERER_TYPE)) {
+      return null;
+    }
+
+    return stringify(formatCellValue(this.getCommittedDataAtCell(row, column), cellProperties, renderer));
+  }
+
+  /**
    * Drops the session state without firing anything.
    */
   #resetSession() {
@@ -422,6 +495,41 @@ export class PendingChanges extends BasePlugin {
   #onAfterLoadData = () => {
     this.#resetSession();
     this.#isActive = this.getSetting('autoStart') === true;
+    this.hot.markAllCellsChanged();
+  };
+
+  /**
+   * Decorates a cell that holds a pending value, and takes the decoration off a recycled cell element.
+   * Runs for every painted cell, so with nothing pending it costs one attribute check and one size check,
+   * and with pending values one index translation (`isCellChanged()`) and two map lookups.
+   *
+   * @param {HTMLTableCellElement} TD The rendered cell element.
+   * @param {number} row Visual row index.
+   * @param {number} column Visual column index.
+   * @param {string|number} prop The column property.
+   * @param {*} value The cell value.
+   * @param {object} cellProperties The cell meta object.
+   */
+  #onAfterRenderer = (
+    TD: HTMLTableCellElement, row: number, column: number, prop: string | number, value: unknown,
+    cellProperties: CellProperties,
+  ) => {
+    undecoratePendingCell(TD);
+
+    if (this.#store.size === 0 || !this.isCellChanged(row, column)) {
+      return;
+    }
+
+    const previousText = this.#showPrevious ? this.#formatPrevious(row, column, cellProperties) : null;
+
+    decoratePendingCell(TD, {
+      description: this.hot.getTranslatedPhrase(PENDING_CHANGES_CELL_UNSAVED) ?? '',
+      previousText,
+      previousMessage: previousText
+        ? this.hot.getTranslatedPhrase(PENDING_CHANGES_CELL_CHANGED_FROM, { value: previousText }) ?? ''
+        : '',
+      ariaTags: !!cellProperties.ariaTags,
+    });
   };
 
   /**
