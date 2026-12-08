@@ -1428,25 +1428,18 @@ export class Comments extends BasePlugin {
    * plugin's context back with the editor closed. With another scope active (an application's own scope
    * around the grid), it switches the context to `grid` at once, and the arrow keys move the selection.
    *
-   * A disabled grid scope (`navigableHeaders` with no row or column headers) is not activated: the `focusin`
-   * would deactivate it at once and unlisten the grid. The active scope is deactivated instead, so the
-   * `focusin` finds no scope to leave and the grid keeps listening.
+   * A disabled grid scope (`navigableHeaders` with no row or column headers) is left alone: the `focusin`
+   * would deactivate it at once and unlisten the grid, and the editor would lose its keys.
    */
   #giveKeyboardToGridScope(): void {
-    if (!isRootInstance(this.hot)) {
+    if (!isRootInstance(this.hot) || !isFocusScopeEnabled(this.hot, GRID_SCOPE)) {
       return;
     }
 
     const scopeManager = this.hot.getFocusScopeManager();
-    const activeScopeId = scopeManager.getActiveScopeId();
 
-    if (isFocusScopeEnabled(this.hot, GRID_SCOPE)) {
-      if (activeScopeId !== GRID_SCOPE) {
-        scopeManager.activateScope(GRID_SCOPE);
-      }
-
-    } else if (activeScopeId !== null) {
-      scopeManager.deactivateScope(activeScopeId);
+    if (scopeManager.getActiveScopeId() !== GRID_SCOPE) {
+      scopeManager.activateScope(GRID_SCOPE);
     }
   }
 

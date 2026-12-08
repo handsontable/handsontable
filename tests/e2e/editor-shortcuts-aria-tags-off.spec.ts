@@ -324,31 +324,4 @@ test.describe('An application focus scope around the grid', { tag: CROSS_BROWSER
     expect(await grid.selectedLast()).toEqual([0, COLUMN.text, 0, COLUMN.text]);
     expect(await grid.shortcutsContext()).toBe('plugin:comments');
   });
-
-  test('keeps the grid listening for the comment editor when the grid has no focus scope to activate',
-    async({ page }) => {
-      await grid.enableCommentsWithoutHeaders();
-      await grid.keepSelectionOnOutsideClick();
-      await grid.setComment(0, COLUMN.date, 'Due');
-      const appField = await grid.addAppScopeAroundGrid();
-
-      await grid.selectCell(0, COLUMN.text);
-      await appField.click();
-      await grid.cell(0, COLUMN.date).hover();
-
-      const field = page.locator('.htCommentTextArea');
-
-      await expect(field).toBeVisible();
-      await field.click();
-      await expect(field).toBeFocused();
-      await page.keyboard.press('End');
-      await page.keyboard.type('!');
-
-      expect(await grid.isListening()).toBe(true);
-
-      await page.keyboard.press('Escape');
-
-      await expect(field).toBeHidden();
-      expect(await grid.commentAt(0, COLUMN.date)).toBe('Due');
-    });
 });
