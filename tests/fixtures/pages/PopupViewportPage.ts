@@ -26,9 +26,10 @@ export interface PopupViewportOptions {
   top?: number;
   /**
    * `absolute` takes the grid's box out of the flow, `flow` leaves it in, so content inserted above it moves
-   * it and the browser keeps the page where the user looks by scrolling (scroll anchoring).
+   * it and the browser keeps the page where the user looks by scrolling (scroll anchoring), `fixed` pins it to the
+   * viewport, so a scroll of the window moves it on the page and not on the screen.
    */
-  place?: 'absolute' | 'flow';
+  place?: 'absolute' | 'flow' | 'fixed';
   /**
    * `ancestor` puts the grid in a box 200px tall that clips it, so the grid's root shows only partly.
    */
@@ -551,23 +552,25 @@ export class PopupViewportPage {
   }
 
   /**
-   * Waits until a popup's top is at a distance from its anchor's top again: the distance it had before the
-   * page moved. A window scroll moves both by the same amount, a reflow moves the anchor and asks the popup to
-   * come after it.
+   * Waits until a popup's edge is at a distance from its anchor's same edge again: the distance it had before
+   * the page moved. A window scroll moves both by the same amount, a reflow moves the anchor and asks the popup
+   * to come after it.
    *
    * @param {() => Promise<ViewportBox | null>} read Reads the popup's box.
    * @param {() => Promise<ViewportBox>} readAnchor Reads the anchor's box.
-   * @param {number} offset The popup's top less the anchor's top, before the page moved.
+   * @param {number} offset The popup's edge less the anchor's edge, before the page moved.
+   * @param {'top' | 'left'} edge The edge to compare, `top` by default.
    */
   async expectKeepsOffset(
     read: () => Promise<ViewportBox | null>,
     readAnchor: () => Promise<ViewportBox>,
-    offset: number
+    offset: number,
+    edge: 'top' | 'left' = 'top'
   ): Promise<void> {
     await expect.poll(async() => {
       const box = await read();
 
-      return box === null ? null : Math.round(box.top - (await readAnchor()).top);
+      return box === null ? null : Math.round(box[edge] - (await readAnchor())[edge]);
     }).toBe(Math.round(offset));
   }
 

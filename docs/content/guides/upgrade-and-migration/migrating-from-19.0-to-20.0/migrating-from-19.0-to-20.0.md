@@ -381,7 +381,9 @@ Second, a popup follows its anchor when the page reflows. Content inserted above
 sibling that grows moves the grid without a `scroll` or `resize` event. In 19.0 the open comment editor, editor
 lists, and menus stayed where they were, away from their cell. In 20.0 the comment editor, the `autocomplete`,
 `dropdown`, `handsontable`, and `multiselect` lists, the context menu, and the column menu move with the grid.
-A context menu or column menu closes when the grid leaves the document. The browser must support
+The context menu and the column menu also follow two moves that 19.0 ignored: a window resize that moves the grid
+on the page, and a scroll of the window under a grid in a `position: fixed` box. In 19.0 an open menu stayed where
+it opened in both cases. A context menu or column menu closes when the grid leaves the document. The browser must support
 `IntersectionObserver`. A menu that you render in the parent document of a grid in an iframe (a `uiContainer`
 in the parent) does not follow a reflow of the parent page that moves the iframe.
 

@@ -45,8 +45,9 @@
     }
     // ?place= decides how the grid's box sits on the page: `absolute` takes it out of the flow, so content added
     // above it moves nothing but what is inside the box; `flow` leaves it in the flow, where content added above it
-    // moves it and the browser keeps the page where the user looks by scrolling (scroll anchoring).
-    window.htPlace = ({ absolute: 'absolute', flow: 'flow' })[htParams.get('place') ?? 'absolute'];
+    // moves it and the browser keeps the page where the user looks by scrolling (scroll anchoring); `fixed` pins it to
+    // the viewport, so a scroll of the window moves it on the page and leaves it where it is on the screen.
+    window.htPlace = ({ absolute: 'absolute', flow: 'flow', fixed: 'fixed' })[htParams.get('place') ?? 'absolute'];
     if (!window.htPlace) {
       throw new Error('Unknown ?place= value: ' + JSON.stringify(htParams.get('place')));
     }
@@ -72,6 +73,7 @@
        keeps anchoring. */
     html.place-absolute body { overflow-anchor: none; }
     html.place-flow #box { position: static; }
+    html.place-fixed #box { position: fixed; }
     html.layout-gutter { scrollbar-gutter: stable both-edges; }
     html.layout-forced { overflow-y: scroll; }
     html.layout-forced #tall { height: 10px; }

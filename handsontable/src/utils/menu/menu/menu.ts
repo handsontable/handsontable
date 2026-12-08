@@ -359,7 +359,8 @@ export class Menu {
     this.parentMenu = this.options.parent || null;
 
     this.eventManager = new EventManager(this);
-    // No resize: a menu stays where it opened when the window is resized, as it always did.
+    // No resize listener: a resize that leaves the grid where it was on the page leaves the menu where it opened. A
+    // resize, or a window scroll, that moves the grid on the page reaches the menu through the anchor observer below.
     this.#follower = createPopupFollower({
       hot: this.hot,
       eventManager: this.eventManager,

@@ -202,6 +202,51 @@ test.describe('popups follow an anchor that scroll anchoring kept in place', { t
 });
 
 /**
+ * Two moves of the grid that come with an event the menus ignore: a window resize that moves the grid on the page,
+ * and a scroll of the window under a grid in a `position: fixed` box, which moves the grid on the page and leaves it
+ * where it is on the screen. Neither changes where the menu sits on the page, so only the observer on the grid's root
+ * finds out that its anchor moved.
+ */
+test.describe('an open menu follows a grid that a resize or a scroll moved on the page', { tag: THEMES_TAG }, () => {
+  const menus = [
+    { name: 'context menu', open: (grid: PopupViewportPage) => grid.openContextMenuOnCell(2, 1), read: 'contextMenuBox', row: 2 },
+    { name: 'column menu', open: (grid: PopupViewportPage) => grid.openColumnMenu(1), read: 'columnMenuBox', row: 0 },
+  ] as const;
+
+  for (const { name, open, read, row } of menus) {
+    test(`the ${name} moves with a grid that a window resize moved`, async({ page, theme, bundle }) => {
+      const grid = new PopupViewportPage(page, theme, bundle);
+
+      // An RTL page in the flow puts the grid at the viewport's right edge, so a narrower window moves it left.
+      await grid.goto({ dir: 'rtl', layout: 'plain', x: 200, place: 'flow' });
+
+      const cellBefore = await grid.cellBox(row, 1);
+      const offset = (await open(grid)).left - cellBefore.left;
+
+      await page.setViewportSize({ width: 1000, height: 720 });
+      // The precondition: the resize did move the anchor.
+      await expect.poll(async() => Math.round((await grid.cellBox(row, 1)).left - cellBefore.left)).toBe(-280);
+      await grid.expectKeepsOffset(() => grid[read](), () => grid.cellBox(row, 1), offset, 'left');
+    });
+
+    test(`the ${name} stays at a grid in a fixed box through a scroll of the window`, async({ page, theme, bundle }) => {
+      const grid = new PopupViewportPage(page, theme, bundle);
+
+      await grid.goto({ dir: 'ltr', layout: 'plain', x: 200, place: 'fixed' });
+
+      const cellBefore = await grid.cellBox(row, 1);
+      const offset = (await open(grid)).top - cellBefore.top;
+
+      await grid.scrollWindowBy(300);
+      // The precondition: the window scrolled and the grid stayed where it was on the screen.
+      await expect.poll(() => grid.scrollY()).toBe(300);
+      expect(Math.round((await grid.cellBox(row, 1)).top - cellBefore.top)).toBe(0);
+      await grid.expectKeepsOffset(() => grid[read](), () => grid.cellBox(row, 1), offset);
+    });
+  }
+});
+
+/**
  * A scroll of the window moves the anchor in the viewport and not on the page, and the page-absolute comment
  * editor rides along with it. It is not a reflow: the editor stays exactly where a window scroll leaves it,
  * focused or not, also when its cell has left the window (it does not hide and is not pinned to the edge).
