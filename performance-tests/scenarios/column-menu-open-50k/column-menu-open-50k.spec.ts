@@ -35,9 +35,12 @@ test(config.name, async({ page }) => {
       const state = await page.evaluate(() => {
         const hot = (window as any).__hot;
         const valueList = hot.getPlugin('filters').components.get('filter_by_value')
-          ?.getMultipleSelectElement().getItemsBox();
+          ?.getMultipleSelectElement();
 
-        return { opened: !!hot.getPlugin('dropdownMenu').menu?.isOpened(), values: valueList?.countRows() ?? 0 };
+        return {
+          opened: !!hot.getPlugin('dropdownMenu').menu?.isOpened(),
+          values: valueList?.getListedItems().length ?? 0,
+        };
       });
 
       if (!state.opened || state.values !== 50000) {

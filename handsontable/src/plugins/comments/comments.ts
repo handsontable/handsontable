@@ -18,6 +18,7 @@ import { BasePlugin } from '../base';
 import { throwWithCause } from '../../helpers/errors';
 import { isRootInstance } from '../../utils/rootInstance';
 import { GRID_SCOPE } from '../../shortcuts/contexts/constants';
+import { isFocusScopeEnabled } from '../../focusManager/scopeManager';
 import CommentEditor from './commentEditor';
 import { CommentResize } from './commentResize';
 import DisplaySwitch from './displaySwitch';
@@ -1401,8 +1402,8 @@ export class Comments extends BasePlugin {
 
   /**
    * Hook observer the "focus" event from the comments editor element. The hook takes the control of
-   * the keyboard shortcuts by switching the context to plugins one, after it activates the grid's focus
-   * scope when no scope is active (see `#activateGridScopeIfNone()`).
+   * the keyboard shortcuts by switching the context to plugins one, after it gives the keyboard to the grid's
+   * focus scope (see `#giveKeyboardToGridScope()`).
    */
   #onEditorFocus() {
     const { row, col } = this.#getRangeCoords();
@@ -1414,27 +1415,31 @@ export class Comments extends BasePlugin {
 
     this.#commentValueBeforeSave = this.getComment() ?? '';
     this.hot.listen();
-    this.#activateGridScopeIfNone();
+    this.#giveKeyboardToGridScope();
     this.hot.getShortcutManager().setActiveContextName(SHORTCUTS_CONTEXT_NAME);
   }
 
   /**
-   * Activates the grid's focus scope when no scope holds the keyboard, before the editor takes its context.
+   * Gives the keyboard to the grid's focus scope before the editor takes its context.
    *
-   * With `ariaTags: false` a cell selected through the API leaves the focus on `body`, so no scope is active.
-   * The `focusin` that follows this field's `focus` event would then activate the grid scope for the first
-   * time, which switches the context to `grid` and records the plugin's context as the one to restore. A
-   * later explicit deactivation of the scope (a dialog closing) would then put the plugin's context back
-   * with the editor closed, and the grid keys would stop working.
+   * The `focusin` that follows this field's `focus` event would otherwise do it, after the editor set its
+   * context. With no scope active (with `ariaTags: false` a cell selected through the API leaves the focus on
+   * `body`), that is the grid scope's first activation: it switches the context to `grid` and records the
+   * plugin's context as the one to restore, so a later explicit deactivation (a dialog closing) puts the
+   * plugin's context back with the editor closed. With another scope active (an application's own scope
+   * around the grid), it switches the context to `grid` at once, and the arrow keys move the selection.
+   *
+   * A disabled grid scope (`navigableHeaders` with no row or column headers) is left alone: the `focusin`
+   * would deactivate it at once and unlisten the grid, and the editor would lose its keys.
    */
-  #activateGridScopeIfNone(): void {
-    if (!isRootInstance(this.hot)) {
+  #giveKeyboardToGridScope(): void {
+    if (!isRootInstance(this.hot) || !isFocusScopeEnabled(this.hot, GRID_SCOPE)) {
       return;
     }
 
     const scopeManager = this.hot.getFocusScopeManager();
 
-    if (scopeManager.getActiveScopeId() === null) {
+    if (scopeManager.getActiveScopeId() !== GRID_SCOPE) {
       scopeManager.activateScope(GRID_SCOPE);
     }
   }

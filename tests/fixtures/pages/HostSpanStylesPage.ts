@@ -235,10 +235,10 @@ export class HostSpanStylesPage {
     this.operatorRadio = this.dropdownMenu.locator('.htFiltersMenuOperators input[type="radio"]').first();
     this.valueSearchInput = this.dropdownMenu.locator('.htUIMultipleSelectSearch input');
     this.valueCheckboxLabel = this.dropdownMenu
-      .locator('.htUIMultipleSelect .ht_master .htCheckboxRendererLabel').first();
-    this.valueCheckboxText = this.valueCheckboxLabel.locator('> span:not(.htCheckboxRendererBox)');
-    this.valueCheckboxBox = this.valueCheckboxLabel.locator('.htCheckboxRendererBox');
-    this.valueCheckboxInput = this.valueCheckboxLabel.locator('.htCheckboxRendererInput');
+      .locator('.htUIMultipleSelect .ht-filters-value-list .ht-checkbox').first();
+    this.valueCheckboxText = this.valueCheckboxLabel.locator('.ht-checkbox__label');
+    this.valueCheckboxBox = this.valueCheckboxLabel.locator('.ht-icon');
+    this.valueCheckboxInput = this.valueCheckboxLabel.locator('.ht-checkbox__input');
     this.okButton = this.dropdownMenu.locator('.htUIButtonOK input');
     this.cancelButton = this.dropdownMenu.locator('.htUIButtonCancel input');
 

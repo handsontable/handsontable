@@ -124,6 +124,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Pretraži',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Vrijednost',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Druga vrijednost',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'Prikazano [shown] od [total] vrijednosti',
 
   [C.PAGINATION_SECTION]: 'Paginacija',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Broj redaka',

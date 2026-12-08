@@ -247,6 +247,12 @@ export interface TabStripOptions {
    * draft keeps the current name and any other draft is taken as accepted.
    */
   committedLabel?: (id: number, draft: string) => string;
+  /**
+   * Answers, for one sheet by its id, whether its tab offers the sheet menu and the gestures that stand for its
+   * commands: the chevron, the menu itself, a rename on double-click, and a reorder by drag. `false` leaves the
+   * tab switching sheets only. Without it, every tab offers them.
+   */
+  tabMenuFor?: (id: number) => boolean;
 }
 
 /**
@@ -329,6 +335,13 @@ export class TabStrip {
    * The sheet whose tab holds an open rename input, or `null`.
    */
   #renamingId: number | null = null;
+  /**
+   * Answers whether one sheet's tab offers the menu (`TabStripOptions#tabMenuFor`), or `null` when every tab
+   * offers it.
+   *
+   * @type {Function|null}
+   */
+  #tabMenuFor: ((id: number) => boolean) | null = null;
   /**
    * The strip's `scrollLeft` right after the last reveal of the active tab, or `null` before the
    * first one. While the strip still sits there, the user has not paged it since, so a layout
@@ -413,6 +426,7 @@ export class TabStrip {
     this.#rootWindow = options.rootWindow;
     this.#labelIdPrefix = options.labelIdPrefix;
     this.#committedLabel = options.committedLabel ?? null;
+    this.#tabMenuFor = options.tabMenuFor ?? null;
     this.#drag = new TabDrag(
       {
         host: options.host,
@@ -1164,7 +1178,6 @@ export class TabStrip {
   #buildTab(sheet: SheetDescriptor): HTMLElement {
     const tab = this.#host.ownerDocument.createElement('button');
     const label = this.#host.ownerDocument.createElement('span');
-    const chevron = this.#host.ownerDocument.createElement('span');
 
     tab.type = 'button';
     tab.className = `ht-sheets-bar__tab${sheet.isActive ? ' ht-sheets-bar__tab--active' : ''}`;
@@ -1173,9 +1186,7 @@ export class TabStrip {
 
     // Only the active tab advertises the popup: on any other tab an activation moves to that
     // sheet, and a "menu button" that navigates instead would promise the wrong thing.
-    if (sheet.isActive) {
-      this.#setAria(tab, [['aria-current', 'true'], ['aria-haspopup', 'menu'], ['aria-expanded', 'false']]);
-    }
+    this.#setAria(tab, this.#activeTabAria(sheet));
 
     label.className = 'ht-sheets-bar__tab-label';
     label.id = this.#labelId(sheet.id);
@@ -1185,19 +1196,28 @@ export class TabStrip {
     label.title = sheet.name;
     label.dir = 'auto';
 
-    chevron.className = 'ht-sheets-bar__tab-chevron';
-    this.#syncIcon(chevron, CHEVRON_ICON_SLOT_CLASS, 'selectArrow');
-
-    // Pointer-only: the keyboard route to the same menu is the second activation of the tab,
-    // so the glyph is decoration to a screen reader rather than a control it should offer.
-    // The tab around it is what advertises the popup and takes the focus back.
-    this.#setAria(chevron, [['aria-hidden', 'true']]);
-
     tab.appendChild(label);
-    tab.appendChild(chevron);
+    this.#syncChevron(tab, sheet.id);
     this.#applyEntrance(tab, sheet.id);
 
     return tab;
+  }
+
+  /**
+   * Returns the ARIA attributes only the active tab carries. The popup is advertised only while the
+   * tabs offer the sheet menu.
+   *
+   * @param {object} sheet The sheet the tab represents.
+   * @returns {Array} The attribute name and value pairs.
+   */
+  #activeTabAria(sheet: SheetDescriptor): string[][] {
+    if (!sheet.isActive) {
+      return [];
+    }
+
+    return this.#offersTabMenu(sheet.id)
+      ? [['aria-current', 'true'], ['aria-haspopup', 'menu'], ['aria-expanded', 'false']]
+      : [['aria-current', 'true']];
   }
 
   /**
@@ -1213,8 +1233,51 @@ export class TabStrip {
   }
 
   /**
+   * Tells whether a sheet's tab offers the sheet menu, the rename on double-click and the reorder by drag.
+   *
+   * @param {number} id The sheet id.
+   * @returns {boolean}
+   */
+  #offersTabMenu(id: number): boolean {
+    return this.#tabMenuFor?.(id) ?? true;
+  }
+
+  /**
+   * Gives a tab the chevron when it offers the sheet menu and takes it away when it does not. Runs on every
+   * build and every in-place update, so a `tabMenu` value the host changed in place never leaves a chevron that
+   * opens nothing, or a tab that advertises a menu with no anchor for it.
+   *
+   * @param {HTMLElement} tab The tab, with its label in place.
+   * @param {number} id The sheet id.
+   */
+  #syncChevron(tab: HTMLElement, id: number) {
+    const chevron = tab.querySelector('.ht-sheets-bar__tab-chevron');
+
+    if (!this.#offersTabMenu(id)) {
+      chevron?.remove();
+
+      return;
+    }
+
+    if (chevron) {
+      return;
+    }
+
+    const glyph = this.#host.ownerDocument.createElement('span');
+
+    glyph.className = 'ht-sheets-bar__tab-chevron';
+    this.#syncIcon(glyph, CHEVRON_ICON_SLOT_CLASS, 'selectArrow');
+
+    // Pointer-only: the keyboard route to the same menu is the second activation of the tab,
+    // so the glyph is decoration to a screen reader rather than a control it should offer.
+    // The tab around it is what advertises the popup and takes the focus back.
+    this.#setAria(glyph, [['aria-hidden', 'true']]);
+    tab.appendChild(glyph);
+  }
+
+  /**
    * Updates a tab from the previous paint in place to show a sheet: its active state, its Tab
-   * stop, its ARIA and its label. The tab under an open rename keeps its input, and its ARIA
+   * stop, its ARIA, its label and its chevron. The tab under an open rename keeps its input, and its ARIA
    * stays as the rename set it. The motion a tab is in (an entrance, a slide, the marker's path)
    * is left as it is: it runs on, on the same element, with no restart.
    *
@@ -1233,12 +1296,10 @@ export class TabStrip {
       const label = tab.querySelector('.ht-sheets-bar__tab-label') as HTMLElement;
 
       removeAttribute(tab, ['aria-current', 'aria-haspopup', 'aria-expanded']);
-
-      if (sheet.isActive) {
-        this.#setAria(tab, [['aria-current', 'true'], ['aria-haspopup', 'menu'], ['aria-expanded', 'false']]);
-      }
+      this.#setAria(tab, this.#activeTabAria(sheet));
       label.textContent = sheet.name;
       label.title = sheet.name;
+      this.#syncChevron(tab, sheet.id);
     }
 
     return tab;
@@ -1373,6 +1434,10 @@ export class TabStrip {
    *   whether the menu preselects its first item.
    */
   #openMenuFor(sheet: SheetDescriptor, fromKeyboard: boolean): void {
+    if (!this.#offersTabMenu(sheet.id)) {
+      return;
+    }
+
     if (!sheet.isActive) {
       this.runLocalHooks('tabClick', sheet.id);
     }
@@ -1976,7 +2041,8 @@ export class TabStrip {
   #onTabDoubleClick = (event: MouseEvent) => {
     const target = this.#tabOfEvent(event);
 
-    if (target !== null && !this.#isWithinRenameInput(event) && !this.#isWithinChevron(event)) {
+    if (target !== null && this.#offersTabMenu(target.sheet.id) && !this.#isWithinRenameInput(event) &&
+      !this.#isWithinChevron(event)) {
       this.startRename(target.sheet.id);
     }
   };
@@ -1995,7 +2061,7 @@ export class TabStrip {
 
     this.#pressPointerType = event.pointerType;
 
-    if (event.button === 0 && !this.#isWithinRenameInput(event)) {
+    if (this.#offersTabMenu(target.sheet.id) && event.button === 0 && !this.#isWithinRenameInput(event)) {
       if (this.#cancelRename) {
         target.tab.focus({ preventScroll: true });
       }

@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/list-editor-textarea-selector",
+      "severity": "review",
+      "line": 14
+    }
+  ]
+}

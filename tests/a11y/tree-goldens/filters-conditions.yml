@@ -67,20 +67,27 @@
   - menuitem "Filter by value:":
     - group "Filter by value:":
       - text: "Filter by value:"
-      - textbox "Filter by value:":
-        - /placeholder: Search
+      - search:
+        - textbox "Filter by value:":
+          - /placeholder: Search
       - button "Select all"
       - button "Select none"
-      - checkbox "9" [checked]
-      - text: "9"
-      - checkbox "30" [checked]
-      - text: "30"
-      - checkbox "59" [checked]
-      - text: "59"
-      - checkbox "130" [checked]
-      - text: "130"
-      - checkbox "1890" [checked]
-      - text: "1890"
+      - list:
+        - listitem:
+          - checkbox "9" [checked]
+          - text: "9"
+        - listitem:
+          - checkbox "30" [checked]
+          - text: "30"
+        - listitem:
+          - checkbox "59" [checked]
+          - text: "59"
+        - listitem:
+          - checkbox "130" [checked]
+          - text: "130"
+        - listitem:
+          - checkbox "1890" [checked]
+          - text: "1890"
   - menuitem "Action bar":
     - button "OK"
     - button "Cancel"

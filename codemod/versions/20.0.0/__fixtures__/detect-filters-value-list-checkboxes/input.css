@@ -1,0 +1,16 @@
+.htUIMultipleSelectHot td label {
+  font-style: italic;
+}
+
+.htUISelectAll a,
+.htUIClearAll a {
+  text-decoration: underline;
+}
+
+.htUIMultipleSelect .htCheckboxRendererInput {
+  accent-color: #1a42e8;
+}
+
+.htUIMultipleSelect > div table tr:first-child td {
+  font-weight: 600;
+}

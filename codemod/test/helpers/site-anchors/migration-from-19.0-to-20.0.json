@@ -64,12 +64,17 @@
     },
     {
       "level": 3,
-      "markdown": "12. The multi-select editor's search field and options are shared controls",
+      "markdown": "12. The Filter by value list is a list of checkboxes",
+      "id": "the-filter-by-value-list-is-a-list-of-checkboxes"
+    },
+    {
+      "level": 3,
+      "markdown": "13. The multi-select editor's search field and options are shared controls",
       "id": "the-multi-select-editors-search-field-and-options-are-shared-controls"
     },
     {
       "level": 3,
-      "markdown": "13. The comment editor's textarea sits in a field named by a hidden label",
+      "markdown": "14. The comment editor's textarea sits in a field named by a hidden label",
       "id": "the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label"
     },
     {

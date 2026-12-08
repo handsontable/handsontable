@@ -307,6 +307,8 @@ These keyboard shortcuts work with the [column filter](@/guides/columns/column-f
 | <kbd>**Tab**</kbd> | <kbd>**Tab**</kbd> | Move focus to the next filtering component in the open filter menu. | &cross; | &cross; |
 | <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> | <kbd>⇧</kbd>+<kbd>**Tab**</kbd> | Move focus to the previous filtering component in the open filter menu. | &cross; | &cross; |
 | <kbd>**↑**</kbd> / <kbd>**↓**</kbd> | <kbd>**↑**</kbd> / <kbd>**↓**</kbd> | Move through the **Filter by value** list. <kbd>**↓**</kbd> in the filter search input moves the focus to the first value, and <kbd>**↑**</kbd> on the first value moves it back to the search input. | &cross; | &cross; |
+| <kbd>**Home**</kbd> / <kbd>**End**</kbd> | <kbd>**Home**</kbd> / <kbd>**End**</kbd> | In the **Filter by value** list, move to the first or the last value. | &cross; | &cross; |
+| <kbd>**Page Up**</kbd> / <kbd>**Page Down**</kbd> | <kbd>**Page Up**</kbd> / <kbd>**Page Down**</kbd> | In the **Filter by value** list, move up or down by the number of values the list shows. | &cross; | &cross; |
 | <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | When **Select all** or **Select none** is focused, run the action. | &cross; | &cross; |
 
 ### Comments keyboard shortcuts

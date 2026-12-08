@@ -364,10 +364,7 @@ test.describe('handsontable editor grid popup', { tag: [THEMES_TAG, CROSS_BROWSE
 
   test('writes no role anywhere with ariaTags: false, and the keys still work', async() => {
     await grid.goto({ ariaTags: false, twoListColumns: true });
-    // A press, not `selectCell()`: with ARIA off the cell takes no focus, so a selection laid through the
-    // API leaves the grid's focus scope inactive, and the editor's focus would activate it and hand the
-    // keys back to the grid.
-    await grid.clickCell(0, 0);
+    await grid.selectCell(0, 0);
     await grid.page.keyboard.press('Enter');
     await expect.poll(() => grid.isEditorOpened()).toBe(true);
     await expect.poll(() => grid.listCellCount()).toBe(6);

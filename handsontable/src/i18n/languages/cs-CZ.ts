@@ -118,6 +118,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Hledat',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Hodnota',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Druhá hodnota',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'Zobrazeno [shown] z [total] hodnot',
 
   [C.PAGINATION_SECTION]: 'Stránkování',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Počet řádků',

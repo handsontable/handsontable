@@ -1,0 +1,17 @@
+/* TODO(handsontable-codemod 20.0.0/list-editor-textarea-selector): Check whether this selector is meant for the field of a list editor. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-list-editors-edit-in-a-single-line-input */
+.handsontable textarea.handsontableInput {
+  font-weight: 600;
+}
+
+.handsontable {
+  textarea {
+    /* TODO(handsontable-codemod 20.0.0/list-editor-textarea-selector): Check whether this selector is meant for the field of a list editor. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-list-editors-edit-in-a-single-line-input */
+    &.handsontableInput {
+      color: #1a42e8;
+    }
+  }
+}
+
+.handsontable .handsontableInput {
+  border-radius: 2px;
+}

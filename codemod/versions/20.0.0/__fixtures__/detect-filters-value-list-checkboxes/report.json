@@ -1,0 +1,25 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/filters-value-list-checkboxes",
+      "severity": "manual",
+      "line": 1
+    },
+    {
+      "ruleId": "20.0.0/filters-value-list-checkboxes",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "20.0.0/filters-value-list-checkboxes",
+      "severity": "manual",
+      "line": 10
+    },
+    {
+      "ruleId": "20.0.0/filters-value-list-checkboxes",
+      "severity": "manual",
+      "line": 14
+    }
+  ]
+}
