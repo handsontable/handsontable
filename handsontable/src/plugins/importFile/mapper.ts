@@ -352,8 +352,8 @@ export function selectSheet(
  * Selects the sheets `importWorkbook()` imports, in workbook order for `'visible'` and `'all'`, and
  * in the given order for a list. `'visible'` takes the sheets whose state is `'visible'`, the way the
  * spreadsheet application shows the tabs. `'all'` adds the hidden and very hidden sheets, and never
- * takes the `_HotValidation` sheet an export writes for its dropdown lists, hidden or very hidden. A list takes each entry
- * the way the `sheet` option does, and a sheet named twice is imported once.
+ * takes the `_HotValidation` sheet an export writes for its dropdown lists, hidden or very hidden. A
+ * list takes each entry the way the `sheet` option does, and a sheet named twice is imported once.
  *
  * A workbook with no worksheet is refused the way `selectSheet()` refuses it, and so is a selection
  * that takes no sheet (a workbook whose every sheet is hidden, with `'visible'`).

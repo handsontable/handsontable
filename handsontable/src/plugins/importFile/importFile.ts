@@ -1672,11 +1672,12 @@ export class ImportFile extends BasePlugin {
 
   /**
    * Waits until no validator answer is pending, replaces the sheets bar's tabs with one tab per selected
-   * sheet, then shows each tab, maps its sheet against it and applies the result. The tab switches and the applies run under `#isApplying`,
-   * so the loads they make take no apply ticket. Between two sheets the call waits until no validator
-   * answer is pending (`#settleValidation()`): an applied result can write a validated change (MergeCells
-   * clears the cells a merge covers), and the bar refuses to switch while one waits. A load or a newer
-   * import made during that wait rejects the call, as one made during the read does.
+   * sheet, then shows each tab, maps its sheet against it and applies the result. The tab switches and the
+   * applies run under `#isApplying`, so the loads they make take no apply ticket. Between two sheets the
+   * call waits until no validator answer is pending (`#settleValidation()`): an applied result can write a
+   * validated change (MergeCells clears the cells a merge covers), and the bar refuses to switch while one
+   * waits. A load or a newer import made during that wait rejects the call, as one made during the read
+   * does.
    */
   async #fillSheetsBar(
     selected: SheetSnapshot[],
