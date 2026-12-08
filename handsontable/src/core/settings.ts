@@ -29,6 +29,7 @@ import type { ImportFileSettings, ImportResult } from '../plugins/importFile';
 import type { ExportFileSettings } from '../plugins/exportFile';
 import type { UndoRedoSettings } from '../plugins/undoRedo';
 import type { AsyncValueCancelReason, AsyncValuesSettings } from '../plugins/asyncValues';
+import type { PendingChangesSettings, PendingChangeSet } from '../plugins/pendingChanges';
 import type { PasteClipboardData } from '../plugins/copyPaste';
 import type { ColumnSortingConfig } from '../plugins/columnSorting';
 import type { NestedHeader } from '../plugins/nestedHeaders';
@@ -371,6 +372,7 @@ export interface GridSettings {
   nestedHeaders?: NestedHeader[][];
   nestedRows?: boolean;
   pagination?: boolean | object;
+  pendingChanges?: boolean | PendingChangesSettings;
   rowSelection?: boolean | RowSelectionSettings;
   search?: boolean | object;
   importFile?: boolean | ImportFileSettings;
@@ -486,6 +488,7 @@ export interface GridSettings {
   afterColumnSort?: (currentSortConfig: ColumnSortingConfig[], destinationSortConfigs: ColumnSortingConfig[],
     sortPossible: boolean) => void;
   afterColumnUnfreeze?: (columnIndex: number, isFreezingPerformed: boolean, finalIndex: number) => void;
+  afterCommitChanges?: (changes: PendingChangeSet) => void;
   afterContextMenuDefaultOptions?: (predefinedItems: Array<PredefinedMenuItemKey | MenuItemConfig>)
     => void;
   afterContextMenuHide?: (context: ContextMenu) => void;
@@ -505,6 +508,7 @@ export interface GridSettings {
   afterDialogFocus?: (focusSource: 'tab_from_above' | 'tab_from_below' | 'click' | 'show') => void;
   afterDialogHide?: () => void;
   afterDialogShow?: () => void;
+  afterDiscardChanges?: (changes: PendingChangeSet) => void;
   afterDocumentKeyDown?: (event: KeyboardEvent) => void;
   afterDrawSelection?: (currentRow: number, currentColumn: number, cornersOfSelection: number[],
     layerLevel?: number) => string | void;
@@ -640,6 +644,7 @@ export interface GridSettings {
   afterSheetTabRename?: (sheetId: number, oldName: string, newName: string, source: string) => void;
   afterSheetTabStateCapture?: (sheetId: number, viewState: SheetsBarViewState, source: string) => void;
   afterSheetTabStateRestore?: (sheetId: number, viewState: SheetsBarViewState, source: string) => void;
+  afterStartChanges?: () => void;
   afterSuspendExecution?: () => void;
   afterTrimRow?: (currentTrimConfig: number[], destinationTrimConfig?: number[],
     actionPossible?: boolean, stateChanged?: boolean) => void;
@@ -699,6 +704,7 @@ export interface GridSettings {
   beforeColumnUnfreeze?: (columnIndex: number, isUnfreezingPerformed: boolean, finalIndex: number) => void | boolean;
   beforeColumnWrap?: (isActionInterrupted: { value: boolean }, newCoords: WalkontableCellCoords,
     isColumnFlipped: boolean) => void;
+  beforeCommitChanges?: (changes: PendingChangeSet) => void | boolean;
   beforeCompositionStart?: (event: CompositionEvent) => void;
   beforeContextMenuSetItems?: (menuItems: Array<PredefinedMenuItemKey | MenuItemConfig>)
     => void;
@@ -712,6 +718,7 @@ export interface GridSettings {
   beforeDetachChild?: (parent: RowObject, element: RowObject, source?: string) => void;
   beforeDialogHide?: () => void;
   beforeDialogShow?: () => void;
+  beforeDiscardChanges?: (changes: PendingChangeSet) => void | boolean;
   beforeDrawBorders?: (corners: number[], borderClassName: string | undefined) => void;
   beforeDropdownMenuSetItems?: (menuItems: Array<PredefinedMenuItemKey | MenuItemConfig>) => void;
   beforeDropdownMenuShow?: (instance: DropdownMenu) => void;

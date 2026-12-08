@@ -1739,6 +1739,56 @@ export const REGISTERED_HOOKS = [
   'afterAsyncValuesIdle',
 
   /**
+   * Fired by the {@link PendingChanges} plugin when the first edit of a session becomes pending. It fires
+   * once per session: again only after a commit or a discard ends the session.
+   *
+   * @event Hooks#afterStartChanges
+   * @since 19.1.0
+   */
+  'afterStartChanges',
+
+  /**
+   * Fired by the {@link PendingChanges} plugin before it writes the pending changes to the data source.
+   * Return `false` to cancel the commit: the changes stay pending.
+   *
+   * @event Hooks#beforeCommitChanges
+   * @since 19.1.0
+   * @param {object} changes The pending changes, as {@link PendingChanges#getChanges} returns them.
+   * @returns {boolean|undefined} Return `false` to cancel the commit.
+   */
+  'beforeCommitChanges',
+
+  /**
+   * Fired by the {@link PendingChanges} plugin after it wrote the pending changes to the data source and
+   * fired `afterChange` with them.
+   *
+   * @event Hooks#afterCommitChanges
+   * @since 19.1.0
+   * @param {object} changes The changes that were committed, as {@link PendingChanges#getChanges} returned them.
+   */
+  'afterCommitChanges',
+
+  /**
+   * Fired by the {@link PendingChanges} plugin before it throws the pending changes away. Return `false`
+   * to cancel the discard: the changes stay pending.
+   *
+   * @event Hooks#beforeDiscardChanges
+   * @since 19.1.0
+   * @param {object} changes The pending changes, as {@link PendingChanges#getChanges} returns them.
+   * @returns {boolean|undefined} Return `false` to cancel the discard.
+   */
+  'beforeDiscardChanges',
+
+  /**
+   * Fired by the {@link PendingChanges} plugin after it threw the pending changes away.
+   *
+   * @event Hooks#afterDiscardChanges
+   * @since 19.1.0
+   * @param {object} changes The changes that were discarded, as {@link PendingChanges#getChanges} returned them.
+   */
+  'afterDiscardChanges',
+
+  /**
    * Fired before aligning the cell contents.
    *
    * @event Hooks#beforeCellAlignment

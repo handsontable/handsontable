@@ -6786,6 +6786,51 @@ export default (): Record<string, unknown> => {
     pagination: undefined,
 
     /**
+     * @description
+     * The `pendingChanges` option configures the [`PendingChanges`](@/api/pendingChanges.md) plugin, which
+     * holds the user's edits as pending changes. The grid shows them right away, but your data changes only
+     * when you commit them, and you can discard them all at once.
+     *
+     * You can set the `pendingChanges` option to one of the following:
+     *
+     * | Setting           | Description                                                                      |
+     * | ----------------- | -------------------------------------------------------------------------------- |
+     * | `false` (default) | Disable the [`PendingChanges`](@/api/pendingChanges.md) plugin                   |
+     * | `true`            | Enable the [`PendingChanges`](@/api/pendingChanges.md) plugin with the defaults  |
+     * | An object         | Enable the [`PendingChanges`](@/api/pendingChanges.md) plugin and configure it   |
+     *
+     * If you set the `pendingChanges` option to an object, you can configure the following settings:
+     *
+     * | Setting                | Possible values                     | Description                                                                 |
+     * | ---------------------- | ----------------------------------- | --------------------------------------------------------------------------- |
+     * | `autoStart`            | `true` (default) or `false`         | `true`: every edit is pending until a commit. `false`: only edits made after `start()` |
+     * | `removed`              | `'strike'` (default) or `'hide'`    | How a row or column removed while changes are pending looks                 |
+     * | `blockCommitOnInvalid` | `true` (default) or `false`         | Refuses a commit while a pending cell is invalid                            |
+     *
+     * Read more:
+     * - [Plugins: `PendingChanges`](@/api/pendingChanges.md)
+     *
+     * @memberof Options#
+     * @type {boolean|object}
+     * @default false
+     * @since 19.1.0
+     * @category PendingChanges
+     * @configScope grid
+     *
+     * @example
+     * ```js
+     * // enable the `PendingChanges` plugin
+     * pendingChanges: true,
+     *
+     * // hold edits only after `start()` is called
+     * pendingChanges: {
+     *   autoStart: false,
+     * },
+     * ```
+     */
+    pendingChanges: false,
+
+    /**
      * The `placeholder` option lets you display placeholder text in every empty cell.
      *
      * You can set the `placeholder` option to one of the following:

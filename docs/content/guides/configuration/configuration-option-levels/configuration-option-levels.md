@@ -238,6 +238,7 @@ Search for an option by name, or filter the list down to a single level.
 | <span data-option="outsideClickDeselects" data-levels="grid"></span>[`outsideClickDeselects`](@/api/options.md#outsideclickdeselects) | Yes | No | No | No | Core |  |
 | <span data-option="pagination" data-levels="grid"></span>[`pagination`](@/api/options.md#pagination) | Yes | No | No | No | Pagination |  |
 | <span data-option="parsePastedValue" data-levels="grid columns cells cell"></span>[`parsePastedValue`](@/api/options.md#parsepastedvalue) | Yes | Yes | Yes | Yes | CopyPaste |  |
+| <span data-option="pendingChanges" data-levels="grid"></span>[`pendingChanges`](@/api/options.md#pendingchanges) | Yes | No | No | No | PendingChanges |  |
 | <span data-option="placeholder" data-levels="grid columns cells cell"></span>[`placeholder`](@/api/options.md#placeholder) | Yes | Yes | Yes | Yes | Core |  |
 | <span data-option="placeholderCellClassName" data-levels="grid columns cells cell"></span>[`placeholderCellClassName`](@/api/options.md#placeholdercellclassname) | Yes | Yes | Yes | Yes | Core |  |
 | <span data-option="preserveNumericLiteral" data-levels="grid columns cells cell"></span>[`preserveNumericLiteral`](@/api/options.md#preservenumericliteral) | Yes | Yes | Yes | Yes | Core |  |

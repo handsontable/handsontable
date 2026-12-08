@@ -1,0 +1,52 @@
+# PendingChanges plugin – a pending layer over the data source
+
+Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store) and the core seam it registers
+(`../../dataMap/valueOverlay.ts`). Read this before touching any of them, or the overlay checks in
+`DataMap` and `DataSource`.
+
+## What it owns and what it does not
+
+- It owns the pending values and the session. It never writes the data source except in `commit()`,
+  through `Core#_runWithoutValueOverlay()`.
+- It does not own reading or writing: core asks the overlay at the raw primitives (`DataMap#readCell`,
+  `DataMap#setAtPhysicalRow`, `DataSource#getAtPhysicalCell`, `DataSource#getRawAtCellByProp`,
+  `DataSource#setAtCell`). A new raw read or write path in core must ask it too, or that path sees
+  committed values while the grid shows pending ones.
+
+## The traps
+
+- **Keys are physical rows.** A sort, a filter, a row move or a hidden row must not move a pending value
+  to another record. Translate visual rows with `toPhysicalRow()` at the API edge only.
+- **`holdChanges()` answers `true` exactly while a session is open.** With no session `write()` declines
+  every write, so the source was written and core must fire `afterChange` as usual. Holding it back then
+  would lose the call for good, since the store has nothing to replay on commit.
+- **The undo journal reads through the overlay.** `writeChange()` in `core.ts` reads old and new values
+  with `getRawAtCellByProp()`, so during a session it journals pending values. That is what makes an undo
+  inside a session update the overlay. Do not route the journal around the overlay.
+- **`commit()` flushes with the overlay suspended.** Without `_runWithoutValueOverlay()` the flush writes
+  go straight back into the store. The flush goes through `setSourceDataAtCell()`, so a column's
+  `valueSetter` and `sourceDataValidator` run once more on the already stored value: the built-in setters
+  are idempotent, a custom one must be too. With UndoRedo on, the flush is a step of its own (stage 6
+  merges a session into one step); no stage-1 test enables UndoRedo around a commit.
+- **`commit()` builds `afterChange` from the store, not from the held calls.** One tuple per cell, from
+  its committed value to its last pending value, with the visual row and the prop a plain `setDataAtCell()`
+  reports (the property, or the physical column index for array data). A cell whose record has no visual
+  row (trimmed) is written but left out of the call.
+- **`afterChange` is held, the other change hooks are not.** `beforeChange` and the validators run per
+  edit, so an app can still reject a single edit. `afterSetDataAtCell` and `afterSetSourceDataAtCell` still
+  fire per write; only `afterChange` is the "data changed" signal apps save on.
+- **A load ends the session silently.** `afterLoadData` drops the store: the data it described is gone.
+- **Disabling or updating the plugin drops the pending values**, with one warning per grid.
+
+## Where to look next
+
+- `../base/AGENTS.md` for the plugin contract.
+- `../undoRedo/AGENTS.md` for the journal (stage 6 merges a session into one step).
+- The design: `.ai/specs/2026-12-08-pending-changes-design.md`.
+- The `handsontable-plugin-dev` skill for the workflow.
+
+## Testing
+
+- `npm run test:unit --prefix handsontable -- --testPathPattern='pendingChanges'`
+- `npm run test:unit --prefix handsontable -- --testPathPattern='core/valueOverlay'` (the core seam)
+- The runner does not take a `|` alternation in the pattern, so run one pattern at a time.

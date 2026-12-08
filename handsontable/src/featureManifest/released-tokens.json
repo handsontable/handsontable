@@ -219,6 +219,9 @@
   "feat:pagination": [
     "token"
   ],
+  "feat:pending_changes": [
+    "token"
+  ],
   "feat:row_selection": [
     "token"
   ],

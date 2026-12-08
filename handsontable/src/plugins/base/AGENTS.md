@@ -505,6 +505,7 @@ without a priority in registration order. Registering two plugins on the same pr
 | 130 | manualColumnResize | 330 | trimRows |
 | 140 | manualRowMove | 335 | customBorders |
 | 150 | mergeCells | 340 | asyncValues |
+| | | 345 | pendingChanges |
 | 155 | stretchColumns | 350 | loading |
 | 160 | multipleSelectionHandles | 360 | dialog |
 | | | 370 | emptyDataState |
@@ -521,8 +522,8 @@ without a priority in registration order. Registering two plugins on the same pr
 
 Free slots to pick a new number from: 180 and the 401–890 range (plus the odd numbers between the rows
 above). `asyncValues` took 340, the gap between the trimming plugins (330) and the overlay plugins (350+);
-it relies on neither side, so a plugin that must enable after trimming and before the overlays can take
-345 (`customBorders` took 335, see below). `900`+ is reserved for plugins that
+it relies on neither side. `pendingChanges` took 345: it must enable after the trimming plugins and before
+UndoRedo (`customBorders` took 335, see below). `900`+ is reserved for plugins that
 must see every other plugin's state already settled (Pagination, DataProvider, UndoRedo).
 
 **Priority orders `enablePlugin()`, and nothing else.** It does *not* order hook callbacks by itself — it
