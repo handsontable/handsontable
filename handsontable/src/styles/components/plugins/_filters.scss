@@ -151,6 +151,9 @@
 
         &:focus {
           outline: 1px solid var(--ht-link-hover-color);
+          // The browser draws a focused link's outline 1px away from it, and a button's on its edge.
+          // These two were links until 20.0, so the ring keeps the distance it had.
+          outline-offset: 1px;
         }
       }
     }
