@@ -149,6 +149,52 @@ describe('ImportFile#importWorkbook()', () => {
     expect(hot.getDataAtCell(0, 1)).toBe(35);
   });
 
+  it('gives the tabs of a second import the sheet names, in the bar and in the engine', async() => {
+    const engine = HyperFormula.buildFromSheets({ Sheet1: [['x']] }, { licenseKey: 'internal-use-in-handsontable' });
+    const importFile = build({ sheetsBar: true, formulas: { engine } });
+
+    await importFile.importWorkbook('xlsx', loadFixture('workbook'));
+    await importFile.importWorkbook('xlsx', loadFixture('workbook'));
+
+    expect(tabNames()).toEqual(['Summary', 'Sales']);
+    expect(engine.getSheetNames()).toEqual(['Summary', 'Sales']);
+    expect(hot.getSourceDataAtCell(0, 1)).toBe('=Sales!B2+Sales!B3');
+    expect(hot.getDataAtCell(0, 1)).toBe(30);
+  });
+
+  it('shows each sheet\'s own imported styles on its tab with `importStyles: true`', async() => {
+    const importFile = build({ sheetsBar: true });
+
+    /**
+     * Returns the declarations of the imported rule the cell at (0, 0) carries.
+     *
+     * @returns {string}
+     */
+    function stylesOfFirstCell() {
+      const className = hot.getCellMeta(0, 0).className;
+      const sheet = hot.rootWrapperElement.querySelector('style[data-hot-imported-styles]');
+      const rule = sheet.textContent.split('}').find(text => text.includes(`td.${className}`));
+
+      return rule.slice(rule.indexOf('{') + 1);
+    }
+
+    await importFile.importWorkbook('xlsx', loadFixture('workbook'), { importStyles: true });
+
+    expect(hot.getCellMeta(0, 0).className).toMatch(/^htImported-/);
+    expect(stylesOfFirstCell()).toContain('background-color:#ffff00');
+    expect(stylesOfFirstCell()).not.toContain('font-weight');
+
+    showTab('Sales');
+
+    expect(hot.getCellMeta(0, 0).className).toMatch(/^htImported-/);
+    expect(stylesOfFirstCell()).toContain('font-weight:bold');
+    expect(stylesOfFirstCell()).not.toContain('background-color');
+
+    showTab('Summary');
+
+    expect(stylesOfFirstCell()).toContain('background-color:#ffff00');
+  });
+
   it('fires the import hooks once per sheet, while the sheet\'s tab is shown', async() => {
     const shown = [];
     const importFile = build({
@@ -175,7 +221,7 @@ describe('ImportFile#importWorkbook()', () => {
 
     showTab('Sales');
 
-    expect(hot.getDataAtCell(0, 0)).not.toBe('Region');
+    expect(hot.getData()).toEqual([]);
   });
 
   it('waits for a validator that answers later before it shows the next tab, and keeps the validated change', async() => {
@@ -302,6 +348,42 @@ describe('ImportFile#importWorkbook()', () => {
     await expect(call).rejects.toThrow('ImportFile: the Handsontable instance was destroyed before the import ' +
       'was applied.');
     hot = null;
+  });
+
+  /**
+   * Builds a grid whose validator never answers: it runs `release` a few microtasks after the first
+   * sheet's `afterImport` listener writes a validated change, while the call waits for that answer.
+   *
+   * @param {Function} release What to do in place of the answer.
+   * @returns {object} The ImportFile plugin.
+   */
+  function buildWithSilentValidator(release) {
+    return build({
+      sheetsBar: true,
+      validator: () => {
+        Promise.resolve().then(() => undefined).then(() => undefined).then(() => undefined).then(release);
+      },
+      afterImport(result) {
+        if (result.data[0][0] === 'Total') {
+          hot.setDataAtCell(0, 0, 'Grand total');
+        }
+      },
+    });
+  }
+
+  it('rejects the call when the grid is destroyed while it waits for a validator', async() => {
+    const importFile = buildWithSilentValidator(() => hot.destroy());
+
+    await expect(importFile.importWorkbook('xlsx', loadFixture('workbook')))
+      .rejects.toThrow('ImportFile: the Handsontable instance was destroyed before the import was applied.');
+    hot = null;
+  });
+
+  it('rejects the call when the plugin is turned off while it waits for a validator', async() => {
+    const importFile = buildWithSilentValidator(() => hot.updateSettings({ importFile: false }));
+
+    await expect(importFile.importWorkbook('xlsx', loadFixture('workbook')))
+      .rejects.toThrow('ImportFile: the plugin is disabled (`importFile: false`), so nothing can be imported.');
   });
 
   it('maps every selected sheet without the sheets bar and leaves the grid alone with `apply: false`', async() => {
