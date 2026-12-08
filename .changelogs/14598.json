@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed popups placed into a reserved scrollbar gutter, an editor list that flipped one row late, and popups that did not follow their cell when the page reflowed.",
+  "type": "fixed",
+  "issueOrPR": 14598,
+  "breaking": false,
+  "framework": "none"
+}
