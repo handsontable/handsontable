@@ -1589,11 +1589,17 @@ export class ImportFile extends BasePlugin {
    * sheets bar has to be enabled. A newer import, a {@link Core#loadData} call or turning the
    * plugin off while the file is being read rejects the call the way it rejects `importFromBlob()`.
    *
+   * The call is not a transaction. Once it replaces the tabs, a rejection (a `loadData()` call while it
+   * waits for a validator, or a newer import) leaves the tabs added so far, and the previous tabs are gone,
+   * so keep what you need from them before the call. A validator that throws never answers, so a call that
+   * waits for it never settles – make every validator call its callback.
+   *
    * @param {string} format The import format, e.g. `'xlsx'`.
    * @param {Blob|ArrayBuffer|ArrayBufferView} source The file, or its bytes.
    * @param {ImportWorkbookOptions} [options] Import options.
    * @returns {Promise<ImportWorkbookResult>}
    * @throws {Error} The returned promise rejects when the license key names tiers and none of them includes Import from file.
+   * @throws {Error} The returned promise rejects when the sheets bar refuses to remove a previous tab or to rename a new one (a `beforeSheetTabRemove` listener returned `false`).
    */
   async importWorkbook(
     format: string,

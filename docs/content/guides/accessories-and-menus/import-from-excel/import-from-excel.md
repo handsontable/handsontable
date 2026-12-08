@@ -283,6 +283,9 @@ const result = await hot.getPlugin('importFile').importWorkbook('xlsx', file, {
 - `result.sheets` holds each imported sheet's `name`, `state`, `index`, and `result`, the object `importFromBlob()` returns for that sheet. `result.workbookSheets` lists every sheet of the file.
 - A formula that reads another imported sheet, such as `=Sales!B2`, stays live when each tab has a sheet of its own in a shared formula engine: pass a HyperFormula instance in `formulas.engine`. Otherwise, the formula imports its cached value.
 - With `apply: false`, the grid doesn't change and the sheets bar is not needed.
+- The call rejects when the sheets bar refuses to remove a previous tab or to rename a new one, for example when a `beforeSheetTabRemove` listener returns `false`.
+- The call is not a transaction. Once it replaces the tabs, a rejection (a `loadData()` call while it waits for a validator, or a newer import) leaves the tabs it added so far, and the previous tabs are gone. Keep what you need from the previous tabs before you call it.
+- A validator that throws never answers, so a call that waits for it never settles. Make your validators call `callback` on every path.
 
 ## Options
 
