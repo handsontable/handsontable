@@ -130,6 +130,25 @@ Changed cells get a non-color cue (theme marker plus `aria-description` "Unsaved
 - `disablePlugin()` with pending changes: discards them (no events) and warns once.
 - `nestedRows`, `mergeCells`, `trimRows`, `hiddenRows`, `manualRowMove`: covered in tests; the store keys by physical index, so moves and hides do not break it.
 
+## Showing what a change does (beyond AG Grid)
+
+Reference: the 1771 Technologies LyteNyte Grid "Order Manager" demo. An edited cell shows its committed value crossed out next to the new one; a computed cell that depends on it (order value = qty × price) is recalculated from pending values and shows the difference next to its new value (`↑ $40,122`), in the accent color.
+
+### Old value in an edited cell (stage 2)
+
+- Option `pendingChanges.showPrevious: boolean` (default `false`). When on, the decoration renders the committed value, formatted by the cell's own renderer, crossed out (`<del>`) before the new value, inside `htPendingCell`.
+- Screen readers get it through the cell description ("Changed from 165.00"), not from the `<del>` text alone.
+
+### Impact on dependent cells (stage 9, after Formulas in stage 7)
+
+- Option `pendingChanges.showImpact: boolean` (default `false`). A cell is a *dependent* when:
+  - it is a formula cell that HyperFormula reports as depending, directly or not, on a pending cell; or
+  - its column declares `dependsOn: Array<string | number>` (props or physical column indexes of the same row) and one of those cells in its row is pending. This covers computed columns built with `valueGetter` or a renderer.
+- The committed value of a dependent is captured the first time it becomes a dependent in a session (formulas: the engine's value before the first pending write reached it; declared columns: the cell's value read with the overlay suspended).
+- Display: class `htPendingImpact` and, for numbers, a signed difference with an arrow (`↑` / `↓`) next to the new value; for non-numbers, the old value crossed out, like `showPrevious`. Difference formatting uses the cell's own number format.
+- `getChanges()` gets `affected: Array<{ physicalRow, prop, oldValue, newValue }>`, reported but never written on commit (the dependents recalculate by themselves).
+- Not in scope: dependents in other rows for declared columns (only formulas reach across rows), and computed columns without `dependsOn`.
+
 ## Errors and edge cases
 
 - `commit()` / `discard()` without pending changes return `false` and fire no hooks.
@@ -147,10 +166,11 @@ Changed cells get a non-color cue (theme marker plus `aria-description` "Unsaved
 ## Implementation stages (one PR)
 
 1. `pendingStore` + DataMap overlay + plugin skeleton (cells only, commit, discard, held-back `afterChange`).
-2. Decorations, theme tokens, a11y cues.
+2. Decorations, theme tokens, a11y cues, `showPrevious`.
 3. Committed reads in sorting, filters, columnSummary.
-4. Validation gate, `autoStart: false`, bypass source.
+4. Validation gate, `autoStart: false`, bypass source. `commit()` waits for, or refuses during, validations still in flight: an edit to a cell with an async validator (every `numeric` cell) reaches the store a task later, so a `commit()` in the same task would leave it for the next session (found in the stage 1 demo).
 5. Rows and columns (both `removed` modes).
 6. Undo/redo merge and drop.
 7. Formulas.
 8. Docs guide, API reference, changelog, wrappers prop types.
+9. Impact on dependent cells (`showImpact`, `dependsOn`, `getChanges().affected`). Beyond AG Grid; may ship as a follow-up PR.
