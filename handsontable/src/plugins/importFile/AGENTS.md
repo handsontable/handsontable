@@ -121,7 +121,11 @@ The `importFile` plugin reads a workbook into the grid. Read this before touchin
   (`selectSheet` in `mapper.ts`). The export writes its dropdown sources into a `_HotValidation` sheet,
   now `hidden` rather than `veryHidden` (Apple Numbers dropped every dropdown pointing at a very hidden
   one), so the very-hidden test alone stopped skipping it, and picking it by index would import a list
-  of options as data. Any other hidden sheet still counts. By name it is still reachable. A workbook
+  of options as data. Any other hidden sheet still counts. By name it is still reachable. So a
+  position in `result.sheetNames` (every sheet) is NOT the number `sheet` takes: `result.sheets`
+  (`listSheets` in `mapper.ts`) carries each sheet's `state` and that number (`null` for a skipped one),
+  and an out-of-range number lists only the sheets a number selects. The rule itself shipped in 19.0.0
+  and stays: counting every sheet would move every index past a very hidden one. A workbook
   with NO worksheet is refused with `The workbook has no worksheets.`, plus `It holds only chart sheets,
   which the import skips.` when `dropped` holds `chartSheets` (so `selectSheet` takes `dropped`); the
   old "Available sheets: ." listed nothing and explained nothing.

@@ -274,6 +274,19 @@ Escape is handled in two places, and both are needed (DEV-4008).
 
 Pinned by `tests/e2e/comments-escape-focus.spec.ts` and `__tests__/commentsEscapeHover.unit.js`.
 
+## The editor activates the grid scope before it takes the keyboard
+
+`#onEditorFocus` sets `plugin:comments` on the field's `focus` event, which fires before its `focusin`. With
+`ariaTags: false` a cell selected through the API leaves the focus on `body`, so no focus scope is active, and
+that `focusin` is the grid scope's first activation: it switches the context to `grid` and records
+`plugin:comments` as the context to restore. Ctrl+Alt+M sets the context again right after, which hid the
+switch, but the recorded name stayed, and a later explicit deactivation (a dialog closing) put
+`plugin:comments` back with the editor closed, so the arrow keys stopped moving the selection.
+`#activateGridScopeIfNone()` therefore activates the grid scope first when no scope is active, so the
+`focusin` finds it active and changes nothing. A cell editor gets the same protection in the scope manager
+instead (`isOpenEditorContextIn()` in `focusManager/scopeManager.ts`), because it sets its context and then
+focuses its field, in that order, from many editors. Pinned by `tests/e2e/editor-shortcuts-aria-tags-off.spec.ts`.
+
 ## What survives a disable, and what has to be registered again
 
 `disablePlugin()` removes every hook registered through the tracked `this.addHook()`, but the objects the

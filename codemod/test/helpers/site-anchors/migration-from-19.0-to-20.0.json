@@ -1,6 +1,6 @@
 {
   "page": "migration-from-19.0-to-20.0",
-  "note": "Headings of the guide as written in Markdown, with the id the docs build gives each one. The guide of 20.0 is a draft that is not published yet, so these ids come from slugOf() applied to the Markdown, the rule the 18.1 to 19.0 snapshot was checked against, and not from the rendered page. Refresh this file from the rendered page (the h2 to h6 ids) once the guide is published. test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
+  "note": "Headings of the guide as written in Markdown, with the id the docs build gives each one. The guide of 20.0 is a draft that is not published yet, so these ids come from slugOf() applied to the Markdown (every h2 to h6 outside a code fence, in document order), the rule the 18.1 to 19.0 snapshot was checked against, and not from the rendered page. Refresh this file from the rendered page (the h2 to h6 ids) once the guide is published. test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
   "headings": [
     {
       "level": 2,
@@ -24,12 +24,42 @@
     },
     {
       "level": 3,
-      "markdown": "9. The pagination page size select is wrapped in a field",
+      "markdown": "4. The column menu opens clear of its button when it opens above it",
+      "id": "the-column-menu-opens-clear-of-its-button-when-it-opens-above-it"
+    },
+    {
+      "level": 3,
+      "markdown": "5. A grid loaded inside an iframe listens to its parent page again",
+      "id": "a-grid-loaded-inside-an-iframe-listens-to-its-parent-page-again"
+    },
+    {
+      "level": 3,
+      "markdown": "6. Menus in a `uiContainer` open at their anchor",
+      "id": "menus-in-a-uicontainer-open-at-their-anchor"
+    },
+    {
+      "level": 3,
+      "markdown": "7. The comment editor follows its cell, and the multi-select list comes back after a scroll",
+      "id": "the-comment-editor-follows-its-cell-and-the-multi-select-list-comes-back-after-a-scroll"
+    },
+    {
+      "level": 3,
+      "markdown": "8. A column or cell `type` drops the options of a higher-level type",
+      "id": "a-column-or-cell-type-drops-the-options-of-a-higher-level-type"
+    },
+    {
+      "level": 3,
+      "markdown": "9. A custom editor built on `BaseEditor` gets the editor's keyboard shortcuts",
+      "id": "a-custom-editor-built-on-baseeditor-gets-the-editors-keyboard-shortcuts"
+    },
+    {
+      "level": 3,
+      "markdown": "10. The pagination page size select is wrapped in a field",
       "id": "the-pagination-page-size-select-is-wrapped-in-a-field"
     },
     {
       "level": 3,
-      "markdown": "10. A sheet tab is a `<button>` element",
+      "markdown": "11. A sheet tab is a `<button>` element",
       "id": "a-sheet-tab-is-a-button-element"
     },
     {

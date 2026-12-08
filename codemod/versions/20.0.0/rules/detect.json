@@ -1,6 +1,23 @@
 {
   "rules": [
     {
+      "id": "20.0.0/editor-shortcut-context",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["js"],
+      "requires": "hot-file",
+      "guide": "a-custom-editor-built-on-baseeditor-gets-the-editors-keyboard-shortcuts",
+      "match": {
+        "regex": "extends\\s+(?:[\\w$]+\\.)*BaseEditor\\b",
+        "code": true
+      },
+      "message": "Check the keyboard handling of this custom editor. Handsontable 20.0 activates the editor shortcut context before it calls open(), so Enter saves the value, Escape cancels the edit, and other keys, such as Backspace, Delete, and Ctrl/Cmd+A, reach the field, while the grid's shortcuts stop running as long as the editor is open. Remove your own Enter and Escape handling, which now runs beside the built-in one. To keep the grid's shortcuts, call this.hot.getShortcutManager().setActiveContextName('grid') at the end of open().",
+      "example": {
+        "after": "open() {\n  // ...show the editor\n  this.hot.getShortcutManager().setActiveContextName('grid');\n}"
+      }
+    },
+    {
       "id": "20.0.0/page-size-select-field",
       "kind": "detect",
       "safe": false,

@@ -33,7 +33,7 @@ import {
 } from './inference';
 import { alignmentClassNames, borderEntry, fontFillRule, type ImportedBorder, type StyleRule } from './styles';
 import type {
-  ImportColumn, ImportedConditionalFormatting, ImportedNestedHeader, ImportOptions, ImportResult,
+  ImportColumn, ImportedConditionalFormatting, ImportedNestedHeader, ImportedSheet, ImportOptions, ImportResult,
 } from './importFile';
 
 /**
@@ -275,14 +275,37 @@ const EXPORT_HELPER_SHEET_NAME = /^_HotValidation\d*$/;
  * Whether a sheet is skipped by a numeric `sheet` selector: a very hidden sheet, or the export's own
  * hidden dropdown helper.
  */
-function isHelperSheet(sheet: SheetSnapshot): boolean {
+function isHelperSheet(sheet: Pick<SheetSnapshot, 'name' | 'state'>): boolean {
   return sheet.state === 'veryHidden' || (sheet.state === 'hidden' && EXPORT_HELPER_SHEET_NAME.test(sheet.name));
+}
+
+/**
+ * Lists every sheet of the workbook with its visibility and the number that selects it with a
+ * numeric `sheet` selector, or `null` when no number does.
+ */
+export function listSheets(workbook: WorkbookSnapshot): ImportedSheet[] {
+  let nextIndex = 0;
+
+  return workbook.sheets.map(({ name, state }) => {
+    const index = isHelperSheet({ name, state }) ? null : nextIndex;
+
+    if (index !== null) {
+      nextIndex += 1;
+    }
+
+    return { name, state, index };
+  });
 }
 
 /**
  * Selects the sheet to import. A number indexes the sheets that are not very hidden and are not the
  * export's hidden `_HotValidation` helper (helper sheets never get picked by accident); a string
- * matches any sheet by name.
+ * matches any sheet by name. The number is looked up in {@link listSheets}, so it always selects the
+ * sheet `result.sheets` lists under that index.
+ *
+ * A number that selects no sheet is refused with the sheets a number does select, each with its
+ * number, so a very hidden sheet is never offered as an index. A name that matches no sheet is
+ * refused with every sheet name.
  *
  * A workbook with no worksheet at all is refused with its own sentence, which also says when the
  * read skipped chart sheets (`dropped` holds `chartSheets`): listing no available sheet explained
@@ -298,12 +321,29 @@ export function selectSheet(
       chartsOnly ? ' It holds only chart sheets, which the import skips.' : ''}`);
   }
 
-  const names = workbook.sheets.map(sheet => sheet.name).join(', ');
-  const sheet = typeof selector === 'number'
-    ? workbook.sheets.filter(candidate => !isHelperSheet(candidate))[selector]
-    : workbook.sheets.find(candidate => candidate.name === selector);
+  if (typeof selector === 'number') {
+    const listed = listSheets(workbook);
+    const sheet = workbook.sheets[listed.findIndex(candidate => candidate.index === selector)];
+
+    if (!sheet) {
+      const indexed = listed
+        .filter(candidate => candidate.index !== null)
+        .map(candidate => `${candidate.index} (${candidate.name})`)
+        .join(', ');
+
+      throwWithCause(`Sheet index ${selector} does not select a sheet in the workbook. ${indexed === ''
+        ? 'No sheet can be selected by index; select one by name.'
+        : `Sheet indexes: ${indexed}.`}`);
+    }
+
+    return sheet;
+  }
+
+  const sheet = workbook.sheets.find(candidate => candidate.name === selector);
 
   if (!sheet) {
+    const names = workbook.sheets.map(candidate => candidate.name).join(', ');
+
     throwWithCause(`Sheet "${selector}" was not found in the workbook. Available sheets: ${names}.`);
   }
 
@@ -2914,6 +2954,7 @@ export function mapWorkbook(
     styles: pass.styles.size > 0 ? Object.fromEntries(pass.styles) : undefined,
     customBorders: pass.borders.length > 0 ? pass.borders : undefined,
     sheetNames: workbook.sheets.map(candidate => candidate.name),
+    sheets: listSheets(workbook),
     dropped: dropped.list(),
   };
 

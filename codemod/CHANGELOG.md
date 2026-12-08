@@ -16,6 +16,16 @@ How versions are chosen:
 
 ### Added
 
+- The 16.x to 17.0 migration (`versions/17.0.0/`, from 16.1): 55 rules, 2 that rewrite and 53 that report. It raises the
+  package ranges to 17.0 and moves the core undo calls to the `undoRedo` plugin. It reports the legacy stylesheet in
+  `dist/`, the legacy wrapper packages, the `PersistentState` plugin, a `core-js` import that `package.json` does not
+  declare, and the 45 theme variables that 17.0 removed, each with the variables of the 16.2 themes that read it.
+  A project on 16.1 or 16.2 now runs through to 19.0, and the oldest version the tool migrates from is 16.1. In such a
+  run, the 18.0 rules leave the spots that 17.0 already reports alone: a read of the `undoRedo` property is reported
+  once, and the `PersistentState` types do not get the advice to use `GridSettings['persistentState']`.
+- A `namespaceType` rule can list paths in `except`, as an `exportRemoved` rule can list modules. A `methodMove` rule can
+  say in `undefinedWhen` when the old member was undefined, and a rule with `twins` can keep the text of the earliest
+  twin with `twinText: "earliest"`.
 - The `--dry-run` diff of a `package.json` shows every string value that is a URL or a repository address (a dependency
   spec, but also `homepage` or `repository.url`) as `***`, because a secret can stand in the path of a URL. A secret in a message about a Handsontable package that is
   installed from a URL is hidden only in its user information and in a query or fragment parameter.
@@ -88,10 +98,10 @@ How versions are chosen:
   valid. A released manifest still needs `guide`, and a rule or a `notAutomated` item of a manifest with no `guide`
   cannot name a guide anchor (the loader says so). `--list` and a run say "has no rules yet" for a selected migration
   with no rule.
-- `versions/20.0.0/`, a draft migration from 19.0 with no rules. It holds the guide of 20.0 and one `notAutomated` entry for each of its
-  sections. It is the place for the rules of changes
+- `versions/20.0.0/`, a draft migration from 19.0. It holds the guide of 20.0 and one `notAutomated` entry for each of its
+  sections that no rule covers. It is the place for the rules of changes
   that ship in the next release (20.0). A manifest with no rules is never the end of a run: a default run ignores it,
-  `--include-draft` stops at the newest migration with rules, and only an explicit `--to 20 --include-draft` selects
+  `--include-draft` stops at the newest migration with rules, and only an explicit `--to` with `--include-draft` selects
   it, when it changes and reports nothing.
 - A draft manifest may set `published: true` when its packages are on npm. The 19.0 manifest did until its release.
 - The package carries the repository's `LICENSE.txt`, and its `license` field points at it.
@@ -213,6 +223,9 @@ How versions are chosen:
 
 ### Fixed
 
+- Two entries of one rule on the same line no longer merge into one when the rule has a twin in another migration, such
+  as two `loadManualColumnWidths()` calls in one statement. A spot that the earlier twin rewrote no longer shifts which
+  entry of the later twin a reported spot of the same line pairs with.
 - A method rule that moves or removes a call on a grid instance (`hot.undo()` and the others) reports a name that holds a
   grid on one path and something else on another (`let board = new Handsontable(...); board = mock; board.undo()`),
   whatever it is called. Only a name like `hot` was reported before, and `board` was silent. The call is reported and

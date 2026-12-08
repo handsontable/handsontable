@@ -565,6 +565,20 @@ function guidance(spec, name) {
 }
 
 /**
+ * When the old member was `undefined` in the version a project migrates from, for the text of an entry that leaves
+ * a guarded or stored member alone. A rule says it in `undefinedWhen` (`{name}` stands for the member). A rule that
+ * does not gets the words of its call site, which fit a project on 17.x, where core had none of the members.
+ *
+ * @param {import('../types.mjs').Rule} rule A `methodMove` rule.
+ * @param {string} name The member.
+ * @param {string} fallback The words of the call site, for a rule without `undefinedWhen`.
+ * @returns {string} The words after "was undefined".
+ */
+function undefinedWhen(rule, name, fallback) {
+  return (rule.undefinedWhen ?? fallback).replaceAll('{name}', name);
+}
+
+/**
  * Act on one matched member access.
  *
  * @param {import('../types.mjs').Ctx} ctx Context.
@@ -600,9 +614,11 @@ function act(ctx, { path, spec, name, decision, usage, guard }, quote) {
   if (guard) {
     const why = guard === 'test' ? 'it is read in a test here' : `a test of ${name} on the same receiver guards it`;
 
+    const when = undefinedWhen(rule, name, 'on 17.x, because core had no {name}');
+
     manual(`${guidance(spec, name)} The tool left ${name}${isProperty ? '' : '()'} alone: ${why}, and ${name} was `
-      + `undefined on 17.x, because core had no ${name}. The plugin always exists, so a rewrite would change what that `
-      + 'test answers and which code it guards runs.');
+      + `undefined ${when}. The plugin always exists, so a rewrite would change what that test answers and which code `
+      + 'it guards runs.');
 
     return;
   }
@@ -637,7 +653,9 @@ function act(ctx, { path, spec, name, decision, usage, guard }, quote) {
   if (isProperty && !isMemberBase(path)) {
     // `hot.undoRedo.clear()` threw on 17.x, so moving it makes it work. A value that is stored, passed, or compared
     // was `undefined` there, and the plugin is not, so code that tests it later would take another branch.
-    manual(`${guidance(spec, name)} ${name} is read here as a value, and it was undefined on 17.x, so the tool left `
+    const when = undefinedWhen(rule, name, 'on 17.x');
+
+    manual(`${guidance(spec, name)} ${name} is read here as a value, and it was undefined ${when}, so the tool left `
       + 'it alone: the plugin is not undefined, and code that stores, passes, or tests the value would behave '
       + 'differently.');
 
@@ -930,8 +948,12 @@ const methods = {
           ruleId: spec.rule.id,
           severity: 'manual',
           line: lineOfNode(path.node),
-          message: `${guidance(spec, name)} '${name}' in ${chainText(path.node.right) ?? 'the grid'} is a test `
-            + `that never passed on 17.x, because core had no ${name}, and it passes now: the tool left it alone.`,
+          message: spec.rule.undefinedWhen === undefined
+            ? `${guidance(spec, name)} '${name}' in ${chainText(path.node.right) ?? 'the grid'} is a test `
+              + `that never passed on 17.x, because core had no ${name}, and it passes now: the tool left it alone.`
+            : `${guidance(spec, name)} '${name}' in ${chainText(path.node.right) ?? 'the grid'} is a test `
+              + `that failed ${undefinedWhen(spec.rule, name, '')}, and the plugin always has ${name}: the tool `
+              + 'left it alone.',
         });
       }
     });

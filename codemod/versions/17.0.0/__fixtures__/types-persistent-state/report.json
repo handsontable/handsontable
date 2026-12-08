@@ -1,0 +1,25 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "17.0.0/ns-persistent-state",
+      "severity": "manual",
+      "line": 9
+    },
+    {
+      "ruleId": "17.0.0/persistent-state-plugin",
+      "severity": "manual",
+      "line": 2
+    },
+    {
+      "ruleId": "17.0.0/persistent-state-types",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "17.0.0/persistent-state-types",
+      "severity": "manual",
+      "line": 3
+    }
+  ]
+}

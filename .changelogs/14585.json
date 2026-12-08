@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed a custom editor built on `BaseEditor` to get the editor's keyboard shortcuts while it is open: Enter saves, Escape cancels and gives the focus back to the cell, and Backspace and Delete edit its field instead of emptying the cell. To keep the grid's shortcuts, activate the `grid` shortcut context at the end of `open()`.",
+  "type": "changed",
+  "issueOrPR": 14585,
+  "breaking": true,
+  "framework": "none"
+}

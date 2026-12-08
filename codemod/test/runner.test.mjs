@@ -546,40 +546,48 @@ describe('which versions a run covers', () => {
   const noRepo = { repo: false };
 
   it('refuses a project below the oldest covered version and names the guides of the steps left out', async() => {
-    await assert.rejects(resolvePlan({ cwd: tmpdir(), from: '16.2' }), (error) => {
-      assert.match(error.message, /Handsontable 16\.2 is older than the oldest version this tool migrates from \(17\)/);
-      assert.ok(error.message.includes(`${GUIDES}migration-from-16.2-to-17.0`));
+    await assert.rejects(resolvePlan({ cwd: tmpdir(), from: '16.0' }), (error) => {
+      assert.match(error.message,
+        /Handsontable 16\.0 is older than the oldest version this tool migrates from \(16\.1\)/);
+      assert.ok(error.message.includes(`${GUIDES}migration-from-16.0-to-16.1`));
+      assert.equal(error.message.includes('migration-from-16.2-to-17.0'), false);
       assert.match(error.message, /--allow-uncovered/);
 
       return true;
     });
     await assert.rejects(resolvePlan({ cwd: tmpdir(), from: '15.0' }), (error) => {
-      for (const step of ['15.3-to-16.0', '16.0-to-16.1', '16.2-to-17.0']) {
+      for (const step of ['15.3-to-16.0', '16.0-to-16.1']) {
         assert.ok(error.message.includes(`${GUIDES}migration-from-${step}`), step);
       }
 
       assert.equal(error.message.includes('migration-from-14.6-to-15.0'), false);
+      assert.equal(error.message.includes('migration-from-16.2-to-17.0'), false);
 
       return true;
     });
   });
 
-  it('covers every 17.x project and runs an uncovered one with --allow-uncovered, noting what it skips', async() => {
-    const covered = await resolvePlan({ cwd: tmpdir(), from: '17.0.0' });
-    const allowed = await resolvePlan({ cwd: tmpdir(), from: '16.2', allowUncovered: true });
+  it('covers every 16.1 and later project and runs an uncovered one with --allow-uncovered, noting what it skips',
+    async() => {
+      for (const from of ['16.1', '16.2', '16', '17.0.0']) {
+        assert.deepEqual((await resolvePlan({ cwd: tmpdir(), from })).reportNotes, [], from);
+      }
 
-    assert.deepEqual(covered.reportNotes, []);
-    assert.equal(allowed.reportNotes.length, 1);
-    assert.ok(allowed.reportNotes[0].includes(`${GUIDES}migration-from-16.2-to-17.0`));
-    assert.deepEqual(allowed.selected.map(manifest => manifest.version), ['18.0.0', '18.1.0', '19.0.0']);
-  });
+      const covered = await resolvePlan({ cwd: tmpdir(), from: '16.2' });
+      const allowed = await resolvePlan({ cwd: tmpdir(), from: '16.0', allowUncovered: true });
+
+      assert.deepEqual(covered.selected.map(manifest => manifest.version), ['17.0.0', '18.0.0', '18.1.0', '19.0.0']);
+      assert.equal(allowed.reportNotes.length, 1);
+      assert.ok(allowed.reportNotes[0].includes(`${GUIDES}migration-from-16.0-to-16.1`));
+      assert.deepEqual(allowed.selected.map(manifest => manifest.version), ['17.0.0', '18.0.0', '18.1.0', '19.0.0']);
+    });
 
   it('puts the note about an uncovered start at the top of the report of a run', async() => {
     await withProject({ 'a.css': RADIUS_CSS }, async(dir) => {
-      const result = await run({ cwd: dir, from: '16.2', to: '18', allowUncovered: true });
+      const result = await run({ cwd: dir, from: '16.0', to: '18', allowUncovered: true });
 
       assert.equal(result.exitCode, 0);
-      assert.match(result.report.notes[0], /It does not cover:\n {2}16\.2 to 17\.0: /);
+      assert.match(result.report.notes[0], /It does not cover:\n {2}16\.0 to 16\.1: /);
     });
   });
 
@@ -624,7 +632,7 @@ describe('which versions a run covers', () => {
         assert.match(error.message,
           /^package\.json already names 19\.0\.0, so there is nothing to migrate to 19\.0\.0\./);
         assert.match(error.message,
-          /To run the migration again, pass --from <your previous version>, for example --from 17\.1\./);
+          /To run the migration again, pass --from <your previous version>, for example --from 16\.2\./);
 
         return true;
       });

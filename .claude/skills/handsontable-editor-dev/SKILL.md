@@ -46,6 +46,7 @@ A new registered editor also needs its entry in `src/editors/features.json` (`ed
 - Create DOM with `this.hot.rootDocument` (iframe support).
 - Use `EventManager` for listeners so they are cleaned up automatically.
 - Call `super` in lifecycle overrides (`super.init()`, `super.close()`, etc.).
+- `BaseEditor#beginEditing()` activates the `editor` shortcut context before it calls `open()`, and `#settleAnswer()` restores `grid` when editing finishes (a custom editor that calls `close()` itself leaves `editor` active). So `open()` needs no `setActiveContextName('editor')` of its own (the built-ins still call it, harmlessly); an `open()` that activates another context keeps it. An editor that overrides `beginEditing()` without `super` (`CheckboxEditor`) stays on `grid`.
 - Release DOM elements and listeners in `close()`; restore focus so keyboard navigation works after closing.
 - Support LTR and RTL: logical CSS properties or `this.hot.isRtl()`.
 - Give the editor's input an accessible name that says which cell it edits, from an i18n phrase, and add the editor to `tests/a11y/coverage.mjs` with a scan page (`handsontable-a11y` skill). Set it in `prepare()` with `setCellInputName()` (`src/utils/cellInputName.ts`), as the built-in editors do.
