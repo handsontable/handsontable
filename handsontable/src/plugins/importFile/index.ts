@@ -9,6 +9,7 @@ export type {
   ImportColumn,
   ImportedNestedHeader,
   ImportedConditionalFormatting,
+  ImportedSheet,
   ImportResult,
 } from './importFile';
 export type { ImportedBorder } from './styles';

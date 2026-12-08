@@ -80,6 +80,29 @@ describe('selectSheet', () => {
     expect(() => selectSheet(wb, 3)).toThrow(/Data/);
   });
 
+  it('should leave a very hidden sheet out of the indexes an out-of-range index lists', () => {
+    const secret = createSheetSnapshot('Secret');
+
+    secret.state = 'veryHidden';
+
+    const wb = workbook(secret, createSheetSnapshot('Data'));
+
+    expect(() => selectSheet(wb, 1))
+      .toThrow('Sheet index 1 does not select a sheet in the workbook. Sheet indexes: 0 (Data).');
+  });
+
+  it('should say to select by name when no sheet can be selected by index', () => {
+    const secret = createSheetSnapshot('Secret');
+
+    secret.state = 'veryHidden';
+
+    expect(() => selectSheet(workbook(secret), 0)).toThrow(
+      'Sheet index 0 does not select a sheet in the workbook. '
+      + 'No sheet can be selected by index; select one by name.'
+    );
+    expect(selectSheet(workbook(secret), 'Secret').name).toBe('Secret');
+  });
+
   it('should say the workbook has no worksheets instead of listing none', () => {
     // An empty `<sheets>` used to be refused with "Available sheets: ." and no reason.
     expect(() => map(workbook())).toThrow('The workbook has no worksheets.');

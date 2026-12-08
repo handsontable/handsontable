@@ -64,7 +64,8 @@ export interface ImportFileSettings {
 export interface ImportOptions {
   /**
    * Sheet to import, by exact name or by 0-based index. The index counts the sheets that are not
-   * very hidden and skips the `_HotValidation` sheet an export writes for its dropdown lists.
+   * very hidden and skips the `_HotValidation` sheet an export writes for its dropdown lists, so it
+   * does not always match a position in `sheetNames`. `result.sheets` gives each sheet's index.
    * Defaults to `0`.
    */
   sheet?: string | number;
@@ -198,6 +199,27 @@ export interface ImportedConditionalFormatting {
 }
 
 /**
+ * One sheet of the workbook, as listed in {@link ImportResult#sheets}.
+ */
+export interface ImportedSheet {
+  /**
+   * The sheet's name, as the workbook stores it. Pass it as `sheet` to import this sheet.
+   */
+  name: string;
+  /**
+   * The sheet's visibility in the workbook: a `'hidden'` sheet can be shown again from the
+   * spreadsheet application's menu, a `'veryHidden'` sheet only from code.
+   */
+  state: 'visible' | 'hidden' | 'veryHidden';
+  /**
+   * The number to pass as `sheet` to import this sheet, or `null` when no number selects it: a
+   * very hidden sheet, or the `_HotValidation` sheet an export writes for its dropdown lists. A
+   * sheet with `index: null` can still be imported by name.
+   */
+  index: number | null;
+}
+
+/**
  * What an import produced. Every optional key is present only when the workbook said something
  * about it, so applying the result never overrides a setting the file does not carry.
  */
@@ -324,9 +346,16 @@ export interface ImportResult {
    */
   customBorders?: ImportedBorder[];
   /**
-   * The names of every sheet in the workbook, regardless of which one was imported.
+   * The names of every sheet in the workbook, regardless of which one was imported, hidden and very
+   * hidden sheets included. A position in this list is not the number that `sheet` takes: use
+   * `sheets` for that.
    */
   sheetNames: string[];
+  /**
+   * Every sheet in the workbook, in workbook order, with its visibility and the number that selects
+   * it with `sheet`.
+   */
+  sheets: ImportedSheet[];
   /**
    * The engine that produced this result. `version` is always `null`: neither engine reports one.
    */
