@@ -7,7 +7,7 @@ import { HyperFormula } from 'hyperformula';
 import plPL from 'hyperformula/commonjs/i18n/languages/plPL';
 import { ImportFile, PLUGIN_KEY, PLUGIN_PRIORITY } from '../importFile';
 import { installImportedStyles } from '../applier';
-import { mapWorkbook, resolveImportOptions, selectSheet } from '../mapper';
+import { listSheets, mapWorkbook, resolveImportOptions, selectSheet } from '../mapper';
 import { nativeAdapter } from '../../../utils/xlsxEngine/adapters/native';
 import { excelJsAdapter } from '../../../utils/xlsxEngine/adapters/exceljs';
 import { DroppedFeatures } from '../../../utils/xlsxEngine/capabilities';
@@ -3293,6 +3293,9 @@ describe('selectSheet by index on an export with dropdowns', () => {
     expect(selectSheet(workbook, 2).name).toBe('Archive');
     // By name the helper is still reachable.
     expect(selectSheet(workbook, '_HotValidation').name).toBe('_HotValidation');
+    expect(listSheets(workbook).map(({ name, index }) => [name, index])).toEqual([
+      ['First', 0], ['_HotValidation', null], ['Second', 1], ['_HotValidation1', null], ['Archive', 2],
+    ]);
   });
 });
 

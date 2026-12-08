@@ -300,7 +300,8 @@ export function listSheets(workbook: WorkbookSnapshot): ImportedSheet[] {
 /**
  * Selects the sheet to import. A number indexes the sheets that are not very hidden and are not the
  * export's hidden `_HotValidation` helper (helper sheets never get picked by accident); a string
- * matches any sheet by name.
+ * matches any sheet by name. The number is looked up in {@link listSheets}, so it always selects the
+ * sheet `result.sheets` lists under that index.
  *
  * A number that selects no sheet is refused with the sheets a number does select, each with its
  * number, so a very hidden sheet is never offered as an index. A name that matches no sheet is
@@ -321,10 +322,11 @@ export function selectSheet(
   }
 
   if (typeof selector === 'number') {
-    const sheet = workbook.sheets.filter(candidate => !isHelperSheet(candidate))[selector];
+    const listed = listSheets(workbook);
+    const sheet = workbook.sheets[listed.findIndex(candidate => candidate.index === selector)];
 
     if (!sheet) {
-      const indexed = listSheets(workbook)
+      const indexed = listed
         .filter(candidate => candidate.index !== null)
         .map(candidate => `${candidate.index} (${candidate.name})`)
         .join(', ');
