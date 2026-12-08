@@ -314,7 +314,9 @@ export class PendingChanges extends BasePlugin {
 
   /**
    * Writes every pending change to the data source, then fires `afterChange` once with all of them.
-   * The session ends; with `autoStart: true` a new one opens right away.
+   * The session ends; with `autoStart: true` a new one opens right away. An open editor is saved first, as
+   * Enter saves it. A cell with a validator then waits for its answer, so `commit()` returns `false` and the
+   * value is pending.
    *
    * @since 19.1.0
    * @fires Hooks#beforeCommitChanges
@@ -325,71 +327,22 @@ export class PendingChanges extends BasePlugin {
    * returned `false`.
    */
   commit(): boolean {
+    // Before the in-flight check: a validated cell's save starts a validation, and the commit then refuses
+    // here. Its value is pending either way, never lost.
+    this.#saveOpenEditor();
+
     // A change still waiting for its validator would be left for the next session: never commit part of a set.
     if (this.hasPendingValidations()) {
       return false;
     }
 
-    if (this.#store.size === 0) {
-      return false;
-    }
-
-    const changeSet = this.getChanges();
-
-    if (this.#refusesInvalidChanges(changeSet)) {
-      return false;
-    }
-
-    if (this.hot.runHooks('beforeCommitChanges', changeSet) === false) {
-      return false;
-    }
-
-    const changes = this.#toAfterChangeTuples(changeSet);
-
-    // One render for the flush, the re-filter and the re-sort. Not `batch()`: listeners of the filter and
-    // sort hooks run inside, and `batch()` does not resume rendering when one of them throws.
-    this.hot.suspendRender();
-
-    try {
-      this.runOperation('commitChanges', () => {
-        // With the overlay in force the writes would go straight back into the store.
-        this.hot._runWithoutValueOverlay(() => {
-          changeSet.cells.forEach(({ physicalRow, prop, newValue }) => {
-            this.#writeSourceCell(physicalRow, prop, newValue);
-          });
-        });
-        // Before the re-apply, so a write a listener of the re-filter or the re-sort makes lands in the
-        // next session (as a write from an `afterChange` listener does), not in the store this clears.
-        this.#closeSession();
-        // Inside the operation, so with UndoRedo the re-filter and the re-sort join the commit step.
-        this.#reapplyCommittedViews(changeSet);
-      }, undefined, COMMIT_SOURCE);
-
-      // The values on screen stay as they were, so `renderMode: 'onChange'` would skip these cells.
-      this.#markCellsChanged(changeSet);
-      this.hot.render();
-    } finally {
-      this.hot.resumeRender();
-    }
-    // Before `afterChange`, so a listener that announces its own result (an app's toast) comes later and
-    // takes the live region: `announce()` writes 100 ms after the call and a newer polite call within that
-    // time cancels the pending write, so "N changes saved" is then REPLACED, never read before it.
-    this.#announce(changeSet.cells.length === 1
-      ? this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_SAVED_ONE)
-      : this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_SAVED_MANY, { count: changeSet.cells.length }));
-
-    if (changes.length > 0) {
-      this.hot.runHooks('afterChange', changes, COMMIT_SOURCE);
-    }
-
-    this.hot.runHooks('afterCommitChanges', changeSet);
-
-    return true;
+    return this.#commitStoredChanges();
   }
 
   /**
    * Throws every pending change away. The grid shows the data source again, and `afterChange` does not
-   * fire. The session ends; with `autoStart: true` a new one opens right away.
+   * fire. The session ends; with `autoStart: true` a new one opens right away. An open editor is closed
+   * without saving.
    *
    * @since 19.1.0
    * @fires Hooks#beforeDiscardChanges
@@ -412,6 +365,9 @@ export class PendingChanges extends BasePlugin {
     if (this.hot.runHooks('beforeDiscardChanges', changeSet) === false) {
       return false;
     }
+
+    // After the veto: a `false` from discard() changes nothing, the editor included.
+    this.#cancelOpenEditor();
 
     this.#markCellsChanged(changeSet);
     this.#closeSession();
@@ -498,6 +454,94 @@ export class PendingChanges extends BasePlugin {
   #closeSession() {
     this.#resetSession();
     this.#isActive = this.getSetting('autoStart') === true;
+  }
+
+  /**
+   * Commits what the store holds: the gate, `beforeCommitChanges`, the flush, the re-apply, the events.
+   *
+   * @returns {boolean} `false` when nothing is pending, a pending cell is invalid, or `beforeCommitChanges`
+   * returned `false`.
+   */
+  #commitStoredChanges(): boolean {
+    if (this.#store.size === 0) {
+      return false;
+    }
+
+    const changeSet = this.getChanges();
+
+    if (this.#refusesInvalidChanges(changeSet)) {
+      return false;
+    }
+
+    if (this.hot.runHooks('beforeCommitChanges', changeSet) === false) {
+      return false;
+    }
+
+    const changes = this.#toAfterChangeTuples(changeSet);
+
+    // One render for the flush, the re-filter and the re-sort. Not `batch()`: listeners of the filter and
+    // sort hooks run inside, and `batch()` does not resume rendering when one of them throws.
+    this.hot.suspendRender();
+
+    try {
+      this.runOperation('commitChanges', () => {
+        // With the overlay in force the writes would go straight back into the store.
+        this.hot._runWithoutValueOverlay(() => {
+          changeSet.cells.forEach(({ physicalRow, prop, newValue }) => {
+            this.#writeSourceCell(physicalRow, prop, newValue);
+          });
+        });
+        // Before the re-apply, so a write a listener of the re-filter or the re-sort makes lands in the
+        // next session (as a write from an `afterChange` listener does), not in the store this clears.
+        this.#closeSession();
+        // Inside the operation, so with UndoRedo the re-filter and the re-sort join the commit step.
+        this.#reapplyCommittedViews(changeSet);
+      }, undefined, COMMIT_SOURCE);
+
+      // The values on screen stay as they were, so `renderMode: 'onChange'` would skip these cells.
+      this.#markCellsChanged(changeSet);
+      this.hot.render();
+    } finally {
+      this.hot.resumeRender();
+    }
+    // Before `afterChange`, so a listener that announces its own result (an app's toast) comes later and
+    // takes the live region: `announce()` writes 100 ms after the call and a newer polite call within that
+    // time cancels the pending write, so "N changes saved" is then REPLACED, never read before it.
+    this.#announce(changeSet.cells.length === 1
+      ? this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_SAVED_ONE)
+      : this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_SAVED_MANY, { count: changeSet.cells.length }));
+
+    if (changes.length > 0) {
+      this.hot.runHooks('afterChange', changes, COMMIT_SOURCE);
+    }
+
+    this.hot.runHooks('afterCommitChanges', changeSet);
+
+    return true;
+  }
+
+  /**
+   * Saves an open editor before a commit, the way an outside click does, so the value the user is typing is
+   * part of the commit (AG Grid's `commitBatchEdit`). Only while a session is open: with none, the save would
+   * write the data source. An editor already saving (waiting for its validator) is left to finish.
+   */
+  #saveOpenEditor() {
+    const editor = this.hot.getActiveEditor();
+
+    if (this.#isActive && editor?.isOpened() && !editor.isWaiting()) {
+      this.hot._getEditorManager().closeEditorAndSaveChanges();
+    }
+  }
+
+  /**
+   * Closes an open editor without saving it, for a discard that goes ahead (AG Grid's `cancelBatchEdit`).
+   */
+  #cancelOpenEditor() {
+    const editor = this.hot.getActiveEditor();
+
+    if (editor?.isOpened() && !editor.isWaiting()) {
+      this.hot._getEditorManager().closeEditorAndRestoreOriginalValue(false);
+    }
   }
 
   /**
