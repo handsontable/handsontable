@@ -263,6 +263,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 件の変更を保存しました',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] 件の変更を保存しました',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: '変更を破棄しました',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: '変更を保存できませんでした: 1 件のセルが無効です',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: '変更を保存できませんでした: [count] 件のセルが無効です',
 };
 
 export default dictionary;

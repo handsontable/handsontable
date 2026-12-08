@@ -273,6 +273,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 Änderung gespeichert',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] Änderungen gespeichert',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Änderungen verworfen',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Änderungen nicht gespeichert: 1 Zelle ist ungültig',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Änderungen nicht gespeichert: [count] Zellen sind ungültig',
 };
 
 export default dictionary;

@@ -270,6 +270,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'Saglabāta 1 izmaiņa',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'Saglabātās izmaiņas: [count]',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Izmaiņas atmestas',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Izmaiņas nav saglabātas: 1 šūna nav derīga',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Izmaiņas nav saglabātas. Nederīgās šūnas: [count]',
 };
 
 export default dictionary;

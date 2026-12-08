@@ -275,6 +275,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 alteração salva',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] alterações salvas',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Alterações descartadas',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Alterações não salvas: 1 célula é inválida',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Alterações não salvas: [count] células são inválidas',
 };
 
 export default dictionary;

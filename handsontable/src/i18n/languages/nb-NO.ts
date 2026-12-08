@@ -274,6 +274,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 endring lagret',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] endringer lagret',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Endringer forkastet',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Endringene ble ikke lagret: 1 celle er ugyldig',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Endringene ble ikke lagret: [count] celler er ugyldige',
 };
 
 export default dictionary;

@@ -264,6 +264,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 change saved',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] changes saved',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Changes discarded',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Changes not saved: 1 cell is invalid',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Changes not saved: [count] cells are invalid',
 };
 
 export default dictionary;

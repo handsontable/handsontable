@@ -275,6 +275,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 cambio guardado',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] cambios guardados',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Cambios descartados',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Cambios no guardados: 1 celda no es válida',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Cambios no guardados: [count] celdas no son válidas',
 };
 
 export default dictionary;

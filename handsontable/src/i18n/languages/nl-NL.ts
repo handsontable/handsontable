@@ -273,6 +273,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 wijziging opgeslagen',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] wijzigingen opgeslagen',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Wijzigingen verworpen',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Wijzigingen niet opgeslagen: 1 cel is ongeldig',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Wijzigingen niet opgeslagen: [count] cellen zijn ongeldig',
 };
 
 export default dictionary;

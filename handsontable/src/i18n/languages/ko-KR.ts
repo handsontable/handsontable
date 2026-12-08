@@ -260,6 +260,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '변경 1개를 저장했습니다',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '변경 [count]개를 저장했습니다',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: '변경 사항을 취소했습니다',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: '변경을 저장하지 못했습니다: 잘못된 셀 1개',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: '변경을 저장하지 못했습니다: 잘못된 셀 [count]개',
 };
 
 export default dictionary;

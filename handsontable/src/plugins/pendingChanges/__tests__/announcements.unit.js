@@ -135,4 +135,62 @@ describe('PendingChanges announcements', () => {
 
     expect(announce).toHaveBeenCalledWith('Zapisane zmiany: 2', 'polite');
   });
+
+  function createValidatedGrid(settings = {}) {
+    return createGrid({
+      columns: [{ validator: (value, callback) => callback(typeof value === 'number') }, {}],
+      data: [[1, 'b'], [2, 'd']],
+      ...settings,
+    });
+  }
+
+  // The validator answers in a microtask; one task later the value is in the store.
+  const nextTask = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  it('announces a commit the gate refuses, politely, once', async() => {
+    createValidatedGrid();
+
+    hot.setDataAtCell(0, 0, 'x');
+    await nextTask();
+    announce.mockClear();
+
+    expect(hot.getPlugin('pendingChanges').commit()).toBe(false);
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith('Changes not saved: 1 cell is invalid', 'polite');
+  });
+
+  it('announces the number of invalid cells', async() => {
+    createValidatedGrid();
+
+    hot.setDataAtCell([[0, 0, 'x'], [1, 0, 'y'], [1, 1, 'z']]);
+    await nextTask();
+    announce.mockClear();
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith('Changes not saved: 2 cells are invalid', 'polite');
+  });
+
+  it('announces nothing for a refused commit with ariaTags off', async() => {
+    createValidatedGrid({ ariaTags: false });
+
+    hot.setDataAtCell(0, 0, 'x');
+    await nextTask();
+    announce.mockClear();
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('announces a refused commit in the grid language', async() => {
+    Handsontable.languages.registerLanguageDictionary(plPL);
+    createValidatedGrid({ language: 'pl-PL' });
+
+    hot.setDataAtCell([[0, 0, 'x'], [1, 0, 'y']]);
+    await nextTask();
+    announce.mockClear();
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(announce).toHaveBeenCalledWith('Nie zapisano zmian. Nieprawidłowe komórki: 2', 'polite');
+  });
 });

@@ -260,6 +260,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '已儲存 1 項變更',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '已儲存 [count] 項變更',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: '已捨棄變更',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: '未儲存變更：1 個儲存格無效',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: '未儲存變更：[count] 個儲存格無效',
 };
 
 export default dictionary;

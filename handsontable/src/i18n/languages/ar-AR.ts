@@ -266,6 +266,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'تم حفظ تغيير واحد',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'عدد التغييرات المحفوظة: [count]',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'تم تجاهل التغييرات',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'لم يتم حفظ التغييرات: خلية واحدة غير صالحة',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'لم يتم حفظ التغييرات. عدد الخلايا غير الصالحة: [count]',
 };
 
 export default dictionary;

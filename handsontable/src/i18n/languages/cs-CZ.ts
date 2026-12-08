@@ -270,6 +270,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'Uložena 1 změna',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'Uložené změny: [count]',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Změny zahozeny',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Změny nebyly uloženy: 1 buňka je neplatná',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Změny nebyly uloženy. Neplatné buňky: [count]',
 };
 
 export default dictionary;

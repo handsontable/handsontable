@@ -275,6 +275,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'Sačuvana 1 izmena',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'Sačuvane izmene: [count]',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Izmene odbačene',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Izmene nisu sačuvane: 1 ćelija nije ispravna',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Izmene nisu sačuvane. Neispravne ćelije: [count]',
 };
 
 export default dictionary;

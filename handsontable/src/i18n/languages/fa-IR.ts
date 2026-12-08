@@ -266,6 +266,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '۱ تغییر ذخیره شد',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'تعداد تغییرات ذخیره‌شده: [count]',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'تغییرات لغو شد',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'تغییرات ذخیره نشد: ۱ خانه نامعتبر است',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'تغییرات ذخیره نشد. تعداد خانه‌های نامعتبر: [count]',
 };
 
 export default dictionary;

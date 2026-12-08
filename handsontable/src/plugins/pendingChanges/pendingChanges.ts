@@ -4,6 +4,8 @@ import { stringify } from '../../helpers/mixed';
 import { formatCellValue, type RendererWithValueFormatter } from '../../renderers/renderCell';
 import { announce } from '../../utils/a11yAnnouncer';
 import {
+  PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY,
+  PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE,
   PENDING_CHANGES_ANNOUNCE_DISCARDED,
   PENDING_CHANGES_ANNOUNCE_SAVED_MANY,
   PENDING_CHANGES_ANNOUNCE_SAVED_ONE,
@@ -560,7 +562,9 @@ export class PendingChanges extends BasePlugin {
   /**
    * Tells whether `blockCommitOnInvalid` refuses the commit of a change set: the option is on and a pending
    * cell is invalid. Read at commit time, so an `updateSettings()` applies to the next commit. The gate runs
-   * before `beforeCommitChanges`: a refused commit is not about to happen, so nothing is told it is.
+   * before `beforeCommitChanges`: a refused commit is not about to happen, so nothing is told it is. A refused
+   * commit is announced (only with `ariaTags` on), since the user pressed "Save" and nothing else tells a
+   * screen reader user it did not happen.
    *
    * @param {object} changeSet The change set.
    * @returns {boolean}
@@ -570,7 +574,19 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
-    return changeSet.cells.some(({ valid }) => !valid);
+    const invalidCount = changeSet.cells.filter(({ valid }) => !valid).length;
+
+    if (invalidCount === 0) {
+      return false;
+    }
+
+    // Polite, like "N changes saved": the result of a command the user waits on, and an app that answers the
+    // `false` return with its own polite message replaces this one within 100 ms.
+    this.#announce(invalidCount === 1
+      ? this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE)
+      : this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY, { count: invalidCount }));
+
+    return true;
   }
 
   /**

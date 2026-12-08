@@ -272,6 +272,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'Сохранено 1 изменение',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'Сохранено изменений: [count]',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Изменения отменены',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Изменения не сохранены: 1 ячейка недопустима',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Изменения не сохранены. Недопустимых ячеек: [count]',
 };
 
 export default dictionary;

@@ -260,6 +260,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '已保存 1 项更改',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '已保存 [count] 项更改',
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: '已放弃更改',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: '未保存更改：1 个单元格无效',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: '未保存更改：[count] 个单元格无效',
 };
 
 export default dictionary;
