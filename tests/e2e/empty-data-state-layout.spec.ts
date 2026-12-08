@@ -172,9 +172,9 @@ test.describe('empty data state layout', { tag: THEMES_TAG }, () => {
     await page.keyboard.press('Tab');
     await expect(menu.locator('.htUIMultipleSelectSearch input')).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(menu.locator('.htUISelectAll a')).toBeFocused();
+    await expect(menu.locator('.htUISelectAll button')).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(menu.locator('.htUIClearAll a')).toBeFocused();
+    await expect(menu.locator('.htUIClearAll button')).toBeFocused();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
     await expect(menu.locator('.htUIButtonOK input')).toBeFocused();

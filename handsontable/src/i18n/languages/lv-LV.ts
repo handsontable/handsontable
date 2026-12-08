@@ -115,6 +115,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Meklēt',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Vērtība',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Otra vērtība',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'Rādītas [shown] no [total] vērtībām',
 
   [C.PAGINATION_SECTION]: 'Paginācija',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Rindu skaits',
