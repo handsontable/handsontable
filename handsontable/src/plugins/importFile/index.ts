@@ -11,6 +11,9 @@ export type {
   ImportedConditionalFormatting,
   ImportedSheet,
   ImportResult,
+  ImportWorkbookOptions,
+  ImportWorkbookResult,
+  ImportedWorkbookSheet,
 } from './importFile';
 export type { ImportedBorder } from './styles';
 export { inferColumnTypes, convertToInferredTypes } from '../../utils/columnTypeInference';

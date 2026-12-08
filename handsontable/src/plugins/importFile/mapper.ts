@@ -351,6 +351,44 @@ export function selectSheet(
 }
 
 /**
+ * Selects the sheets `importWorkbook()` imports, in workbook order for `'visible'` and `'all'`, and
+ * in the given order for a list. `'visible'` takes the sheets whose state is `'visible'`, the way the
+ * spreadsheet application shows the tabs. `'all'` adds the hidden and very hidden sheets, and never
+ * takes the `_HotValidation` sheet an export writes for its dropdown lists, hidden or very hidden. A
+ * list takes each entry the way the `sheet` option does, and a sheet named twice is imported once.
+ *
+ * A workbook with no worksheet is refused the way `selectSheet()` refuses it, and so is a selection
+ * that takes no sheet (a workbook whose every sheet is hidden, with `'visible'`).
+ */
+export function selectWorkbookSheets(
+  workbook: WorkbookSnapshot,
+  selection: 'visible' | 'all' | Array<string | number>,
+  dropped?: DroppedFeatures,
+): SheetSnapshot[] {
+  if (workbook.sheets.length === 0) {
+    return [selectSheet(workbook, 0, dropped)];
+  }
+
+  let selected: SheetSnapshot[];
+
+  if (selection === 'visible') {
+    selected = workbook.sheets.filter(sheet => sheet.state === 'visible' && !isHelperSheet(sheet));
+  } else if (selection === 'all') {
+    selected = workbook.sheets
+      .filter(sheet => !(sheet.state !== 'visible' && EXPORT_HELPER_SHEET_NAME.test(sheet.name)));
+  } else {
+    selected = Array.from(new Set(selection.map(selector => selectSheet(workbook, selector, dropped))));
+  }
+
+  if (selected.length === 0) {
+    throwWithCause(`The workbook has no ${selection === 'visible' ? 'visible ' : ''}sheet to import. Sheets: ${
+      listSheets(workbook).map(({ name, state }) => `${name} (${state})`).join(', ')}.`);
+  }
+
+  return selected;
+}
+
+/**
  * The rectangle of the sheet being imported, in 0-based sheet coordinates, after `range`,
  * header promotion and row-header removal.
  */

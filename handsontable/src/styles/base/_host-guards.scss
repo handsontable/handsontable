@@ -16,6 +16,8 @@
     span:where(.htCheckboxRendererBox),
     input:where(.htCheckboxRendererInput),
     span:where(.htCheckboxRendererLabelText),
+    span:where(.ht-checkbox__label),
+    input:where(.ht-checkbox__input),
     span:where(.ht_nestingLevel_empty),
     :where(.htUIInput) > input:where([type="text"], [type="date"], [type="datetime-local"], [type="time"], [type="button"]),
     :where(.htUIRadio) > input:where([type="radio"]),

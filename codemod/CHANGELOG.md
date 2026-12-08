@@ -16,6 +16,8 @@ How versions are chosen:
 
 ### Added
 
+- The `property` matcher of `detect` reads the grid level (`in: "grid"`) and the cell level (`in: "cell"`), and
+  `above: "<key>"` keeps a column or cell match only when a level above sets the same key to another value.
 - The 16.x to 17.0 migration (`versions/17.0.0/`, from 16.1): 55 rules, 2 that rewrite and 53 that report. It raises the
   package ranges to 17.0 and moves the core undo calls to the `undoRedo` plugin. It reports the legacy stylesheet in
   `dist/`, the legacy wrapper packages, the `PersistentState` plugin, a `core-js` import that `package.json` does not
@@ -154,12 +156,12 @@ How versions are chosen:
 
 - The 19.0 migration is released: `versions/19.0.0/` has `status: "released"` and no `published` flag, its `guide`
   anchors and the snapshot of the guide headings were checked against the guide in the repository and the live page, and
-  `--to` defaults to 19.0.0 with no `--include-draft`. `20.0.0` stays the empty draft. The README lists 18.1 to 19.0 under
+  `--to` defaults to 19.0.0 with no `--include-draft`. `20.0.0` stays a draft. The README lists 18.1 to 19.0 under
   "Supported migrations", and its "Draft migrations" section names 20.0.0 only.
 - A note for the whole run (`scope: "run"`, the note of a type rename) is counted as a note, not as a spot to review, in
   the summary line, the `Next:` lines, the Markdown report, and the `--json` counts. It stays under "Read once" and never
   causes exit code 3 with `--fail-on-manual`.
-- `--include-draft` without `--to` stops at the newest migration that has rules. The empty draft `20.0.0` is not the end
+- `--include-draft` without `--to` stops at the newest migration that has rules. A draft with no rules is not the end
   of a run any more: the report title and the `to` of the document say `19.0.0`, "Migrated up to" names it, and "Nothing to
   migrate" lists the draft as `(draft, no rules yet)`.
 - `--only` with the pattern of a draft migration that has rules, with no `--include-draft`, names the draft and the

@@ -277,6 +277,38 @@ The `importFile` plugin reads a workbook into the grid. Read this before touchin
   caller already replaced. A newer import that later fails its parse still cancelled the older one.
   Pinned by `importFile.unit.js` › "ImportFile overlapping imports"; the import guide's "Several imports
   at once" states the contract.
+- **`importWorkbook()` reads once and imports each sheet through the single-sheet apply path.** It parses
+  the file one time, picks the sheets with `selectWorkbookSheets()` (`mapper.ts`: `'visible'` is
+  `state === 'visible'` minus the helper sheet, `'all'` leaves out only a hidden or very hidden
+  `_HotValidation<n>` (older exports wrote it very hidden; `validation.xlsx` has one), a list goes through `selectSheet()` and drops repeats), and then, with `apply` on, fills the sheets bar
+  (`#fillSheetsBar`). Five rules. (1) Every tab is added through `addSheet(name, [], undefined, source)`
+  BEFORE any sheet is mapped, and the previous tabs are removed after that (`#replaceTabs`, which renames a
+  tab the removal let keep a numbered name; a removal or a rename the bar refuses, a `beforeSheetTabRemove`
+  listener's `false` for one, rejects the call, or a formula would read the old tab. The bar stores a name
+  trimmed (`clampSheetName()`, `src/utils/sheetName.ts`) and refuses a rename that changes nothing, so a tab is
+  compared with that form: compared with the raw name, a sheet named `Data ` rejected the whole import): the bar binds each added tab to an engine sheet of its own only
+  when the bar already runs on a built engine (`formulas.engine` instance), and a cross-sheet formula is live
+  only when its target sheet exists in the engine when the formula is mapped. With a grid-level engine CLASS
+  every tab shares one engine sheet and such a formula imports its cached value, as `importFromBlob()`
+  does. (2) Each sheet is mapped while its own tab is shown (`#mapSheet` reads the Formulas plugin's engine
+  and sheet name), from a `copy()` of the read-level `DroppedFeatures`, and the copies are `merge()`d into
+  one total that warns once per call; `merge()` keeps the 32-name bound on file-driven names. (3) The tab
+  switches and the applies run under `#isApplying` (`#whileApplying`), so the bar's own loads take no
+  apply ticket; nothing else does, so a host `loadData()` between two sheets rejects the call. (4) **The
+  bar refuses to switch while a validator answer is pending** (`_hasPendingValidation()`), and an applied
+  result can leave one: MergeCells clears the cells a declared merge covers through a validated write, and
+  every validator answers in a microtask at the earliest. So before the tabs are replaced (removing the active tab is a switch) and before every switch the call waits in
+  `#settleValidation()`, released by `postAfterValidate` (core counts the answer out before that hook), by
+  a foreign `loadData()` (which resets the count), by `disablePlugin()` and by `destroy()`, then re-checks
+  `#assertAlive` and `#assertLatest`; it runs `#assertAlive` first too, since an `afterImport` listener can
+  destroy the grid. Never wait on a timer, and never switch in the same task as the apply.
+  The `postAfterValidate` listener is added by the first wait and removed with the release, never in
+  `enablePlugin()`: the plugin is on in every grid, and a permanent listener made every grid report
+  `hasHook('postAfterValidate')`, which `src/__tests__/core/validateChangesLoadData.unit.js` checks.
+  A validator that throws fires no hook, so a wait on it never ends: a known limit. (5) A sheet whose
+  `beforeImport` returns `false` keeps its empty tab, and an error mid-way leaves the tabs added so far:
+  the call is not a transaction. Pinned by `__tests__/importWorkbook.unit.js`; the `workbook.xlsx` fixture
+  holds a cross-sheet formula, a merge, a hidden and a very hidden sheet.
 - **ColumnSummary endpoints are not re-derived by an import.** A `reversedRowCoords` endpoint keeps the
   destination row it computed for the previous data (`loadData` does the same), so the summary overwrites
   an imported value. ColumnSummary is deliberately not changed; the guide documents turning `columnSummary`
@@ -912,7 +944,9 @@ The plugin only exposes it. The rules and traps live in `../../utils/columnTypeI
   `selectSheet` imports one; measured 2.7× time and 2.4× heap on a 3-sheet file, ~240 ms / ~200 MB of it the
   snapshot build. The fix needs the selector at read time and a `materialize(name)` hook on
   `WorkbookSnapshot`, because `resolveListSource` reaches other sheets. Decision on #13551: not for now, no ticket; revisit only if
-  multi-sheet import cost is reported.
+  multi-sheet import cost is reported. `importWorkbook()` removes the main cost (one read per call, not
+  one per sheet); lazy per-tab import on first activation was left out, because a cross-sheet formula
+  would read an empty engine sheet until the user opened its tab.
 - **`MAX_SHEET_CELLS` stays at 5,000,000 (R18).** A file at the cap measured ~42 s frozen and 3.8 GB peak.
   The cap is a security bound on a declared rectangle, not a comfort promise; the guide's Security section
   says so. Lowering it would refuse legitimate files; a streaming read is the real fix and is out of scope.

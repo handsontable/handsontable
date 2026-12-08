@@ -213,3 +213,29 @@ async function save(name, workbook) {
   third.state = 'veryHidden';
   await save('multi-sheet', wb);
 }
+
+// workbook.xlsx: a whole workbook for `importWorkbook`, two visible sheets (one reads the other
+// through a cross-sheet formula), one hidden and one very hidden
+{
+  const wb = new ExcelJS.Workbook();
+  const summary = wb.addWorksheet('Summary');
+
+  summary.getCell('A1').value = 'Total';
+  summary.getCell('B1').value = { formula: 'Sales!B2+Sales!B3', result: 30 };
+  summary.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } };
+  const sales = wb.addWorksheet('Sales');
+
+  sales.addRows([['Region', 'Amount'], ['North', 10], ['South', 20]]);
+  sales.getCell('A1').font = { bold: true };
+  sales.mergeCells('A4:B4');
+  sales.getCell('A4').value = 'merged';
+  const archive = wb.addWorksheet('Archive');
+
+  archive.getCell('A1').value = 'archived';
+  archive.state = 'hidden';
+  const secret = wb.addWorksheet('Secret');
+
+  secret.getCell('A1').value = 'secret';
+  secret.state = 'veryHidden';
+  await save('workbook', wb);
+}

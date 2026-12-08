@@ -67,7 +67,7 @@ export function byValueBoxRootElement() {
   let root;
 
   if (plugin) {
-    root = byValueMultipleSelect().getItemsBox().rootElement;
+    root = byValueMultipleSelect().getListElement();
   }
 
   return root;
@@ -148,7 +148,7 @@ export async function uncheckByValueItem(label) {
   // The list reloads synchronously, so no wait is needed here.
   searchInput.dispatchEvent(new Event('input', { bubbles: true, cancelable: true }));
 
-  const row = Array.from(byValueBoxRootElement().querySelectorAll('tr'))
+  const row = Array.from(byValueBoxRootElement().querySelectorAll('li'))
     .find(tr => tr.textContent.trim() === label);
 
   if (!row) {

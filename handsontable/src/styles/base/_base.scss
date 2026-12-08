@@ -1051,9 +1051,8 @@
 
     // Grid-chrome links only (license notice, menus). A link a user renders inside a cell keeps
     // its own color (#4363). The grid renders no `<a>` into a DATA cell, so every `<a>` matched
-    // there is user content. Filters does render links (`.htUISelectAll a`, `.htUIClearAll a`)
-    // inside the menu grid's cells — those stay grid chrome because `$user-cell` excludes
-    // `td.htCustomMenuRenderer` (`_filters.scss` also colors them explicitly).
+    // there is user content. The Filters "Select all" and "Clear" controls are buttons, colored in
+    // `_filters.scss`.
     a:not(:where(#{$user-cell-content})) {
       color: var(--ht-link-color);
 

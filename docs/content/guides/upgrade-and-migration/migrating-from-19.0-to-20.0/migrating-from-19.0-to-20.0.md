@@ -40,6 +40,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [A custom editor gets the editor's keyboard shortcuts](#a-custom-editor-built-on-baseeditor-gets-the-editors-keyboard-shortcuts) | Custom editors that extend `BaseEditor` and don't activate a shortcut context in `open()` | Remove your own <kbd>**Enter**</kbd> and <kbd>**Escape**</kbd> handling, or activate the `grid` context in `open()` |
 | [The page size select is wrapped in a field](#the-pagination-page-size-select-is-wrapped-in-a-field) | CSS, code, or tests that select the pagination bar's page size select or its box through a child combinator, or that read its `aria-label` | Use descendant selectors; read the select's accessible name |
 | [A sheet tab is a `<button>`](#a-sheet-tab-is-a-button-element) | CSS, code, or tests that select sheet tabs by `div.ht-sheets-bar__tab` or `[role="button"]` | Select tabs by the `.ht-sheets-bar__tab` class alone |
+| [The **Filter by value** list is a list of checkboxes](#the-filter-by-value-list-is-a-list-of-checkboxes) | CSS, code, or tests that reach into the list of the column menu: `.htUIMultipleSelectHot`, its table cells, or the `<a>` of **Select all** and **Select none** | Target `.ht-filters-value-list`, its `li` items, and the two `button` elements |
 | [Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows](#popups-stay-inside-a-reserved-scrollbar-gutter-and-follow-their-anchor-when-the-page-reflows) | Pages with `scrollbar-gutter: stable both-edges` or a forced vertical scrollbar; code that moves the comment editor, a menu, or an editor list by hand after the page reflows; tests that assert where the `autocomplete`, `dropdown`, and `handsontable` lists flip; custom editors that override `getDropdownHeight()` | Remove the offsets and reposition code you added to work around it; override `getWantedDropdownHeight()` instead |
 
 ### 1. The list editors edit in a single-line input
@@ -49,7 +50,7 @@ The [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cel
 [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell editors used to edit in a
 `<textarea>`. In 20.0 they edit in an `<input type="text">`, the element the combobox pattern is defined for (ARIA in
 HTML doesn't allow `role="combobox"` on a `<textarea>`). The [`text`](@/guides/cell-types/text-cell-type/text-cell-type.md)
-editor and the editors built on it keep the `<textarea>`.
+and [`numeric`](@/guides/cell-types/numeric-cell-type/numeric-cell-type.md) editors keep the `<textarea>`.
 
 The field keeps its class, `handsontableInput`, its `data-hot-input` and `tabindex="-1"` attributes, and its place in
 the `handsontableInputHolder` element. It covers the edited cell as before, and the editor's `TEXTAREA` property keeps
@@ -60,7 +61,9 @@ its name, but holds an `HTMLInputElement`.
 `DropdownEditor`, or `HandsontableEditor` that assign a `<textarea>` to `TEXTAREA`; and cells or `source` labels whose
 values hold line breaks.
 
-**Do:** Target the field by its class, not by its tag. In TypeScript, type it as `HTMLInputElement`. Keep the values
+**Do:** Target the field by its class, not by its tag. Keep the selector at least as specific as Handsontable's own
+rule for the field, `.handsontableInputHolder .handsontableInput`, or the order in which the stylesheets load decides
+which rule wins. In TypeScript, type the field as `HTMLInputElement`. Keep the values
 of these cells on one line, or use a [`text`](@/guides/cell-types/text-cell-type/text-cell-type.md) cell, whose editor
 keeps line breaks.
 
@@ -75,7 +78,7 @@ Before:
 After:
 
 ```css
-.handsontable .handsontableInput {
+.handsontable .handsontableInputHolder .handsontableInput {
   font-weight: 600;
 }
 ```
@@ -426,7 +429,80 @@ After:
 const tabs = document.querySelectorAll('.ht-sheets-bar__tab');
 ```
 
-### 12. Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows
+### 12. The Filter by value list is a list of checkboxes
+
+In 19.0, the **Filter by value** list of the [column filter](@/guides/columns/column-filter/column-filter.md) menu
+was a Handsontable instance of its own, nested in the menu: a `div.htUIMultipleSelectHot` with a table whose cells
+each held a checkbox. In 20.0, it is a `ul.ht-filters-value-list` with one `li.ht-filters-value-list__item` per
+value, and each item holds a native checkbox in a `label`. The list draws only the items near its visible part, as
+before. The elements around it keep their class names: `.htUIMultipleSelect`, `.htUIMultipleSelectSearch`,
+`.htUISelectionControls`, `.htUISelectAll`, and `.htUIClearAll`.
+
+Three more things change in the same section of the menu:
+
+- **Select all** and **Select none** are `button` elements. In 19.0, each was an `a` with the `button` role.
+- A value too long for the list is cut with an ellipsis, and its full text is in the `title` of the label. In 19.0,
+  the list scrolled sideways.
+- With [`ariaTags`](@/api/options.md#ariatags) on, the search field sits in an element with the `search` role, and
+  after each search a screen reader hears how many values the list shows, for example "2 of 5 values shown".
+
+**Affects:** Stylesheets, scripts, and tests that select `.htUIMultipleSelectHot`, the list's `table`, `tr`, or `td`
+elements, the `.htCheckboxRendererLabel` and `.htCheckboxRendererInput` classes inside the list, or
+`.htUISelectAll a` and `.htUIClearAll a`. Such a selector now matches nothing. Code that reads the list as a
+Handsontable instance has nothing to read: the list fires no Handsontable hooks of its own.
+
+**Do:** Select the list, its items, and the two buttons by the new markup.
+
+Before:
+
+```css
+.htUIMultipleSelectHot td label {
+  font-style: italic;
+}
+
+.htUISelectAll a,
+.htUIClearAll a {
+  text-decoration: underline;
+}
+```
+
+```js
+const firstValue = document.querySelector('.htUIMultipleSelectHot tr:first-child input[type="checkbox"]');
+```
+
+After:
+
+```css
+.handsontable .ht-filters-value-list__item .ht-checkbox__label {
+  font-style: italic;
+}
+
+.handsontable .htUISelectAll button,
+.handsontable .htUIClearAll button {
+  text-decoration: underline;
+}
+```
+
+```js
+const firstValue = document.querySelector('.ht-filters-value-list li:first-child input[type="checkbox"]');
+```
+
+::: details Details: The Filter by value list is a list of checkboxes
+- The keys you already use work as before: <kbd>**↓**</kbd> in the search field moves to the first value,
+  <kbd>**↑**</kbd> on the first value moves back, <kbd>**Space**</kbd> and <kbd>**Enter**</kbd> check or uncheck a
+  value, and <kbd>**Tab**</kbd> leaves the list.
+- <kbd>**Home**</kbd>, <kbd>**End**</kbd>, <kbd>**Page Up**</kbd>, and <kbd>**Page Down**</kbd> now move through the
+  list. In 19.0, they did nothing there.
+- The room above the first value stays in place while the list scrolls. In 19.0, it scrolled away with the values.
+- A hook added with `Handsontable.hooks.add()` runs for every Handsontable instance on the page. In 19.0, that
+  included the list, so such a hook ran for it too, for example `modifyAutoColumnSizeSeed` once per listed value.
+  In 20.0, it does not.
+- The values, their order, the checked state, [`searchMode`](@/api/options.md#filters), and the
+  [`modifyFiltersMultiSelectValue`](@/api/hooks.md#modifyfiltersmultiselectvalue) hook work as before.
+
+:::
+
+### 13. Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows
 
 Three changes make the popups around the grid place themselves against the page more exactly.
 

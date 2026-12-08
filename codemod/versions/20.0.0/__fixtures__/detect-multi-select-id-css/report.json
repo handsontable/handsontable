@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/multi-select-search-field-id",
+      "severity": "manual",
+      "line": 1
+    },
+    {
+      "ruleId": "20.0.0/multi-select-search-field-id",
+      "severity": "manual",
+      "line": 5
+    }
+  ]
+}

@@ -118,6 +118,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Поиск',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Значение',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Второе значение',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'Показано [shown] из [total] значений',
 
   [C.PAGINATION_SECTION]: 'Пагинация',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Количество строк',
