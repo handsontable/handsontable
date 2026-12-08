@@ -6807,10 +6807,19 @@ export default (): Record<string, unknown> => {
      * | `removed`              | `'strike'` (default) or `'hide'`    | How a row or column removed while changes are pending looks                 |
      * | `blockCommitOnInvalid` | `true` (default) or `false`         | Refuses a commit while a pending cell is invalid                            |
      * | `showPrevious`         | `false` (default) or `true`         | Shows a changed cell's committed value, crossed out, before its new value, in text-like cells only (see below) |
+     * | `reapplyViewOnCommit`  | `true` (default) or `false`         | Filters and sorts the rows again on commit, by the committed values (see below) |
      *
      * `showPrevious` applies to cells drawn by the `text`, `numeric`, `date`, `time`, `intl-date`, `intl-time`
      * and `intl-datetime` renderers. Every other cell (a checkbox, a dropdown, a password, an `html` cell, a
      * custom renderer) gets the highlight and the description only, without the old value.
+     *
+     * While changes are pending, sorting, filters and column summaries use the committed values, so an edited
+     * row keeps its place and stays visible until you commit. This applies to a sort or a filter you apply
+     * during a session too: it hides and orders rows by their committed values, and the "filter by value"
+     * list shows the committed values. With `reapplyViewOnCommit: true`, a commit then filters and sorts the
+     * rows again, once: it re-filters only when a committed cell is in a column with an applied filter
+     * condition, and re-sorts only when a committed cell is in a sorted column. With `false`, the rows stay
+     * where they are after a commit, as after a plain edit.
      *
      * When you change the option with `updateSettings()`:
      * - An object merges into the current settings: a key the object leaves out keeps its current value.
@@ -6844,6 +6853,11 @@ export default (): Record<string, unknown> => {
      * // other cells get the highlight and the description only
      * pendingChanges: {
      *   showPrevious: true,
+     * },
+     *
+     * // keep the rows where they are after a commit
+     * pendingChanges: {
+     *   reapplyViewOnCommit: false,
      * },
      * ```
      */

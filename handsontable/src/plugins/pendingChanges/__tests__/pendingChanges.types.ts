@@ -49,6 +49,19 @@ new Handsontable(document.createElement('div'), {
 // @ts-expect-error `showPrevious` is a boolean, not a string
 const badShowPrevious: PendingChangesSettings = { showPrevious: 'yes' };
 
+// `reapplyViewOnCommit` is a boolean.
+const reapplySettings: PendingChangesSettings = { reapplyViewOnCommit: false };
+
+new Handsontable(document.createElement('div'), {
+  pendingChanges: { reapplyViewOnCommit: true },
+});
+new Handsontable(document.createElement('div'), {
+  pendingChanges: reapplySettings,
+});
+
+// @ts-expect-error `reapplyViewOnCommit` is a boolean, not a string
+const badReapply: PendingChangesSettings = { reapplyViewOnCommit: 'yes' };
+
 new Handsontable(document.createElement('div'), {
   // @ts-expect-error the option is a boolean or the object form
   pendingChanges: 'on',

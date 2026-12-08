@@ -22,6 +22,11 @@ export interface PendingChangesSettings {
    * is described as an unsaved change.
    */
   showPrevious?: boolean;
+  /**
+   * `true`: `commit()` filters and sorts the rows again by the committed values, when a committed cell is in
+   * a column with an applied filter condition or in a sorted column. `false`: the rows stay where they are.
+   */
+  reapplyViewOnCommit?: boolean;
 }
 
 /**

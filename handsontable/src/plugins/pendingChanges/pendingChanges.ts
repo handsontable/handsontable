@@ -37,6 +37,39 @@ const COMMIT_SOURCE = 'pendingChanges.commit';
 const AFTER_RENDERER_ORDER = 3;
 
 /**
+ * The sorting plugins `commit()` sorts again through. They never run together on one grid
+ * (`multiColumnSorting/AGENTS.md`), so at most one of them is sorted.
+ */
+const SORTING_PLUGIN_KEYS = ['multiColumnSorting', 'columnSorting'] as const;
+
+/**
+ * A sort config entry: a VISUAL column and its order.
+ */
+interface SortConfigEntry {
+  column: number;
+  sortOrder: string;
+}
+
+/**
+ * The part of a sorting plugin `commit()` reads and calls. Structural, so this file imports nothing from
+ * another plugin.
+ */
+interface SortingView {
+  isSorted(): boolean;
+  getSortConfig(): SortConfigEntry | SortConfigEntry[] | undefined;
+  sort(sortConfig?: SortConfigEntry | SortConfigEntry[]): void;
+}
+
+/**
+ * The part of the Filters plugin `commit()` reads and calls.
+ */
+interface FilteringView {
+  enabled: boolean;
+  _getAppliedConditionColumns(): number[];
+  _reapplyAppliedConditions(): void;
+}
+
+/**
  * @plugin PendingChanges
  * @class PendingChanges
  *
@@ -86,6 +119,7 @@ export class PendingChanges extends BasePlugin {
       removed: 'strike',
       blockCommitOnInvalid: true,
       showPrevious: false,
+      reapplyViewOnCommit: true,
     };
   }
 
@@ -100,6 +134,7 @@ export class PendingChanges extends BasePlugin {
       removed: (value: unknown) => value === undefined || value === 'strike' || value === 'hide',
       blockCommitOnInvalid: (value: unknown) => value === undefined || typeof value === 'boolean',
       showPrevious: (value: unknown) => value === undefined || typeof value === 'boolean',
+      reapplyViewOnCommit: (value: unknown) => value === undefined || typeof value === 'boolean',
     };
   }
 
@@ -271,6 +306,8 @@ export class PendingChanges extends BasePlugin {
           this.#writeSourceCell(physicalRow, prop, newValue);
         });
       });
+      // Inside the operation, so with UndoRedo the re-filter and the re-sort join the commit step.
+      this.#reapplyCommittedViews(changeSet);
     }, undefined, COMMIT_SOURCE);
 
     // The values on screen stay as they were, so `renderMode: 'onChange'` would skip these cells.
@@ -469,6 +506,76 @@ export class PendingChanges extends BasePlugin {
     }
 
     return this.hot.getCellMetaTransient(visualRow, visualColumn as number).valid !== false;
+  }
+
+  /**
+   * Filters and sorts the rows again by the values the commit wrote. During the session the filters and
+   * the sort read the committed values (`readsCommitted()`), so the rows kept the visibility and the order
+   * those gave them, and the commit changed them. Each runs once, and only when a committed cell is in a
+   * column it uses: a column with an applied condition, a sorted column. The filter goes first, because the
+   * sort orders only the rows the filter shows: a row the commit makes visible is then sorted into place.
+   * Nothing runs with `reapplyViewOnCommit: false`, or while a data provider backs the grid, which filters
+   * and sorts on the server.
+   *
+   * @param {object} changeSet The committed change set.
+   */
+  #reapplyCommittedViews(changeSet: PendingChangeSet) {
+    if (this.getSetting('reapplyViewOnCommit') === false || this.hot.runHooks('hasExternalDataSource') === true) {
+      return;
+    }
+
+    const committedColumns = this.#getPhysicalColumns(changeSet);
+    const filters: FilteringView | undefined = this.hot.getPlugin('filters');
+
+    // The applied conditions, not the live ones: a condition added and not applied yet stays unapplied.
+    if (filters?.enabled && filters._getAppliedConditionColumns().some(column => committedColumns.has(column))) {
+      filters._reapplyAppliedConditions();
+    }
+
+    SORTING_PLUGIN_KEYS.forEach((key) => {
+      const sorting: SortingView | undefined = this.hot.getPlugin(key);
+
+      if (sorting?.isSorted() && this.#isSortedByAny(sorting, committedColumns)) {
+        // The current config again: the plugin sorts from the order it took before the first sort.
+        sorting.sort(sorting.getSortConfig());
+      }
+    });
+  }
+
+  /**
+   * Checks whether a sorting plugin sorts by any of the given columns. A sort config names visual columns.
+   *
+   * @param {object} sorting The sorting plugin.
+   * @param {Set<number>} physicalColumns Physical column indexes.
+   * @returns {boolean}
+   */
+  #isSortedByAny(sorting: SortingView, physicalColumns: Set<number>): boolean {
+    const sortConfigs = sorting.getSortConfig();
+
+    return Array.isArray(sortConfigs) && sortConfigs.some(({ column }) => {
+      return physicalColumns.has(this.hot.toPhysicalColumn(column));
+    });
+  }
+
+  /**
+   * Returns the physical columns of a change set's cells. A cell is keyed by its column property, which
+   * `propToCol()` turns into a visual column; a property that names no visible column is left out.
+   *
+   * @param {object} changeSet The change set.
+   * @returns {Set<number>} Physical column indexes.
+   */
+  #getPhysicalColumns(changeSet: PendingChangeSet): Set<number> {
+    const columns = new Set<number>();
+
+    changeSet.cells.forEach(({ prop }) => {
+      const visualColumn = this.hot.propToCol(prop as string | number);
+
+      if (Number.isInteger(visualColumn)) {
+        columns.add(this.hot.toPhysicalColumn(visualColumn as number));
+      }
+    });
+
+    return columns;
   }
 
   /**

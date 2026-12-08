@@ -30,6 +30,18 @@ describe('PendingChanges settings', () => {
     expect(hot.getPlugin('pendingChanges').getSetting('showPrevious')).toBe(false);
   });
 
+  it('defaults reapplyViewOnCommit to true', () => {
+    const hot = createGrid(true);
+
+    expect(hot.getPlugin('pendingChanges').getSetting('reapplyViewOnCommit')).toBe(true);
+  });
+
+  it('reads reapplyViewOnCommit from the object option', () => {
+    const hot = createGrid({ reapplyViewOnCommit: false });
+
+    expect(hot.getPlugin('pendingChanges').getSetting('reapplyViewOnCommit')).toBe(false);
+  });
+
   it('reads showPrevious from the object option', () => {
     const hot = createGrid({ showPrevious: true });
 
@@ -41,6 +53,7 @@ describe('PendingChanges settings', () => {
     ['autoStart', 1],
     ['removed', 'fade'],
     ['blockCommitOnInvalid', null],
+    ['reapplyViewOnCommit', 'no'],
   ])('warns about an invalid %s and keeps the default', (key, value) => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const hot = createGrid({ [key]: value });
@@ -99,9 +112,15 @@ describe('PendingChanges settings', () => {
       expect(plugin.getSetting('blockCommitOnInvalid')).toBe(true);
     });
 
-    it.each(['showPrevious', 'autoStart', 'removed', 'blockCommitOnInvalid'])(
+    it.each(['showPrevious', 'autoStart', 'removed', 'blockCommitOnInvalid', 'reapplyViewOnCommit'])(
       'takes an undefined %s as its default, without a warning (a wrapper prop left unset)', (key) => {
-        const changed = { showPrevious: true, autoStart: false, removed: 'hide', blockCommitOnInvalid: false };
+        const changed = {
+          showPrevious: true,
+          autoStart: false,
+          removed: 'hide',
+          blockCommitOnInvalid: false,
+          reapplyViewOnCommit: false,
+        };
         const hot = createGrid(changed);
         const plugin = hot.getPlugin('pendingChanges');
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});

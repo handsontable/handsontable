@@ -2103,6 +2103,17 @@ export class Filters extends BasePlugin {
   }
 
   /**
+   * Returns the physical columns of the conditions the last {@link Filters#filter} call applied, not of the
+   * ones edited since. The PendingChanges plugin reads it to decide whether a commit changed a filtered column.
+   *
+   * @private
+   * @returns {number[]} Physical column indexes.
+   */
+  _getAppliedConditionColumns(): number[] {
+    return this.#previousConditionStack.map(({ column }) => column);
+  }
+
+  /**
    * Filters the grid again by the conditions the last {@link Filters#filter} call applied, evaluated on
    * the data as it is now. Conditions added or removed since and not applied yet stay as they are: they
    * are left out of this pass and kept in the collection, so a later `filter()` call still applies them.

@@ -295,7 +295,9 @@ captured when the plugin is enabled.
   The `@private` method (PendingChanges calls it after a commit) swaps `#previousConditionStack` into the
   collection, runs `filter()`, and imports the edited collection back, so an unapplied condition stays
   unapplied and a later `filter()` still applies it. When the two are equal it is a plain `filter()`, and with
-  nothing applied it does nothing (no hook fires). Pinned by `__tests__/reapplyAppliedConditions.unit.js`.
+  nothing applied it does nothing (no hook fires). `_getAppliedConditionColumns()` answers the physical
+  columns of that same applied set, which PendingChanges compares with the committed columns. Pinned by
+  `__tests__/reapplyAppliedConditions.unit.js`.
 - **Batch, don't loop, the update cascade.** `#onAfterChange` dedups changed columns per batch, and `importConditions` wraps its loop in `conditionUpdateObserver.groupChanges()`/`flush()` — the same pattern as the action-bar submit. Any new code path that adds/removes several conditions programmatically must group the same way, or every condition pays a full-dataset component update (this was a 55 s freeze for a 1,000-cell paste before DEV-2088).
 
 ## Filter-by-value display formatting
