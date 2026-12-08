@@ -1,4 +1,4 @@
-import { test, expect, THEMES_TAG } from '../fixtures/test';
+import { test, expect, THEMES_TAG, CROSS_BROWSER_TAG } from '../fixtures/test';
 import { PopupViewportPage } from '../fixtures/pages/PopupViewportPage';
 
 /**
@@ -13,7 +13,7 @@ test.use({ viewport: { width: 1280, height: 720 } });
 
 const BLOCK_HEIGHT = 100;
 
-test.describe('popups follow an anchor that a reflow moved', { tag: THEMES_TAG }, () => {
+test.describe('popups follow an anchor that a reflow moved', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
   for (const dir of ['ltr', 'rtl'] as const) {
     test.describe(`${dir} page`, () => {
       let grid: PopupViewportPage;
@@ -105,7 +105,7 @@ test.describe('popups follow an anchor that a reflow moved', { tag: THEMES_TAG }
  * move of a few pixels changes nothing about how much of it shows. The observer watches the part that shows, so
  * a move of that size is still found.
  */
-test.describe('popups follow a clipped anchor that moved by a few pixels', { tag: THEMES_TAG }, () => {
+test.describe('popups follow a clipped anchor that moved by a few pixels', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
   const SMALL_MOVE = 3;
 
   test('the comment editor moves with its cell', async({ page, theme, bundle }) => {
@@ -129,7 +129,7 @@ test.describe('popups follow a clipped anchor that moved by a few pixels', { tag
  * viewport and nothing the observer watches changes. A popup that sits in page coordinates (the comment editor,
  * a menu) is then a block too high, and only the window's `scroll` says so.
  */
-test.describe('popups follow an anchor that scroll anchoring kept in place', { tag: THEMES_TAG }, () => {
+test.describe('popups follow an anchor that scroll anchoring kept in place', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
   const SCROLLED_BY = 100;
   let grid: PopupViewportPage;
 
@@ -207,7 +207,7 @@ test.describe('popups follow an anchor that scroll anchoring kept in place', { t
  * where it is on the screen. Neither changes where the menu sits on the page, so only the observer on the grid's root
  * finds out that its anchor moved.
  */
-test.describe('an open menu follows a grid that a resize or a scroll moved on the page', { tag: THEMES_TAG }, () => {
+test.describe('an open menu follows a grid that a resize or a scroll moved on the page', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
   const menus = [
     { name: 'context menu', open: (grid: PopupViewportPage) => grid.openContextMenuOnCell(2, 1), read: 'contextMenuBox', row: 2 },
     { name: 'column menu', open: (grid: PopupViewportPage) => grid.openColumnMenu(1), read: 'columnMenuBox', row: 0 },
@@ -247,11 +247,42 @@ test.describe('an open menu follows a grid that a resize or a scroll moved on th
 });
 
 /**
+ * A sidebar that opens next to the grid narrows it and moves its left edge right. The grid's new box lies inside
+ * its old one, so the observer on the grid's root, whose root is shrunk to the old box, sees no entry: a menu
+ * has to find the move through the grid's size.
+ */
+test.describe('an open menu follows a grid that a sidebar narrowed and moved', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
+  const SIDEBAR_WIDTH = 200;
+  const menus = [
+    { name: 'context menu', open: (grid: PopupViewportPage) => grid.openContextMenuOnCell(2, 1), read: 'contextMenuBox', row: 2 },
+    { name: 'column menu', open: (grid: PopupViewportPage) => grid.openColumnMenu(1), read: 'columnMenuBox', row: 0 },
+  ] as const;
+
+  for (const { name, open, read, row } of menus) {
+    test(`the ${name} moves with the grid`, async({ page, theme, bundle }) => {
+      const grid = new PopupViewportPage(page, theme, bundle);
+
+      await grid.goto({ dir: 'ltr', layout: 'plain', x: 20, place: 'flow' });
+      await grid.makeGridFillRow();
+
+      const cellBefore = await grid.cellBox(row, 1);
+      const offset = (await open(grid)).left - cellBefore.left;
+
+      await grid.waitFrames(8);
+      await grid.openSidebar(SIDEBAR_WIDTH);
+      // The precondition: the sidebar moved the cell right, by its width.
+      await expect.poll(async() => Math.round((await grid.cellBox(row, 1)).left - cellBefore.left)).toBe(SIDEBAR_WIDTH);
+      await grid.expectKeepsOffset(() => grid[read](), () => grid.cellBox(row, 1), offset, 'left');
+    });
+  }
+});
+
+/**
  * A scroll of the window moves the anchor in the viewport and not on the page, and the page-absolute comment
  * editor rides along with it. It is not a reflow: the editor stays exactly where a window scroll leaves it,
  * focused or not, also when its cell has left the window (it does not hide and is not pinned to the edge).
  */
-test.describe('a scroll of the window leaves a shown comment editor where it is', { tag: THEMES_TAG }, () => {
+test.describe('a scroll of the window leaves a shown comment editor where it is', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
   for (const focused of [false, true]) {
     test(`${focused ? 'a focused' : 'an unfocused'} editor rides along through a scroll of the window and back`, async({ page, theme, bundle }) => {
       const grid = new PopupViewportPage(page, theme, bundle);
@@ -285,7 +316,7 @@ test.describe('a scroll of the window leaves a shown comment editor where it is'
  * An editor list that was closed, or hidden because its cell left the rendered range, is watched again once it
  * is back: a reflow after that still moves it.
  */
-test.describe('an editor list is watched again after it was closed or hidden', { tag: THEMES_TAG }, () => {
+test.describe('an editor list is watched again after it was closed or hidden', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
   const lists = [
     { name: 'autocomplete', row: 2, col: 4, open: 'openEditorList', read: 'editorListBox' },
     { name: 'multi-select', row: 2, col: 2, open: 'openMultiSelectList', read: 'multiSelectListBox' },

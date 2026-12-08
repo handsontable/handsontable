@@ -116,6 +116,119 @@ test.describe('popups and a reserved scrollbar gutter', { tag: THEMES_TAG }, () 
     }
   }
 
+  for (const dir of ['ltr', 'rtl'] as const) {
+    test.describe(`${dir} page, content inserted above the grid`, () => {
+      const INSERTED = 120;
+      // Frames the observer needs to arm and settle before the block goes in. An observer whose root is
+      // mis-measured by the gutter re-arms on each frame for dozens of frames, and a block inserted during
+      // that time is still found.
+      const SETTLE_FRAMES = 60;
+      let grid: PopupViewportPage;
+
+      test.beforeEach(async({ page, theme, bundle }) => {
+        grid = new PopupViewportPage(page, theme, bundle);
+
+        // A reserved gutter on both edges and scrollbars that are drawn: the observer's root is the
+        // document's viewport, which then spans less than 0 to `clientWidth`.
+        await grid.goto({ dir, layout: 'gutter', x: 200 });
+        await grid.expectScrollbarDrawn();
+
+        expect((await grid.viewportReads()).fixedLeft).toBeGreaterThan(0);
+      });
+
+      test('the comment editor follows its cell', async() => {
+        const before = await grid.showComment(2, 1);
+
+        await grid.waitFrames(SETTLE_FRAMES);
+        await grid.insertBlockAbove(INSERTED);
+        await grid.expectMovedDown(() => grid.commentBox(), before.top, INSERTED);
+      });
+
+      test('the context menu follows the cell it opened on', async() => {
+        const before = await grid.openContextMenuOnCell(2, 1);
+
+        await grid.waitFrames(SETTLE_FRAMES);
+        await grid.insertBlockAbove(INSERTED);
+        await grid.expectMovedDown(() => grid.contextMenuBox(), before.top, INSERTED);
+      });
+    });
+  }
+
+  test.describe('a transformed root element, the window scrolled horizontally', () => {
+    // The root element is the containing block of the absolutely positioned comment editor, and its box
+    // moves with the window's scroll, so the page's origin is not the box's left edge less the scroll.
+    for (const scrollX of [0, 50, 120]) {
+      test(`the comment editor sits at its cell at scrollX ${scrollX}`, async({ page, theme, bundle }) => {
+        const grid = new PopupViewportPage(page, theme, bundle);
+
+        await grid.goto({ dir: 'ltr', layout: 'plain', x: 200 });
+        await grid.expectScrollbarDrawn();
+        await grid.widenPage(null);
+        await grid.scrollWindowToX(scrollX);
+
+        const plain = offsetFromCell(await grid.showComment(2, 1), await grid.cellBox(2, 1));
+
+        await grid.goto({ dir: 'ltr', layout: 'plain', x: 200 });
+        await grid.expectScrollbarDrawn();
+        await grid.widenPage('translateX(20px)');
+        await grid.scrollWindowToX(scrollX);
+
+        const transformed = offsetFromCell(await grid.showComment(2, 1), await grid.cellBox(2, 1));
+
+        expect(Math.abs(transformed.left - plain.left)).toBeLessThanOrEqual(TOLERANCE);
+        expect(Math.abs(transformed.right - plain.right)).toBeLessThanOrEqual(TOLERANCE);
+      });
+    }
+  });
+
+  test.describe('a transformed root element, menus on a page the window scrolled horizontally', () => {
+    // The menu's container is absolute too, so its origin is read from the same page origin as the comment
+    // editor's: counting the window's scroll twice puts the menu a scroll's width away from the pointer.
+    for (const scrollX of [0, 50, 120]) {
+      test(`the context menu opens at the pointer at scrollX ${scrollX}`, async({ page, theme, bundle }) => {
+        const grid = new PopupViewportPage(page, theme, bundle);
+
+        await grid.goto({ dir: 'ltr', layout: 'plain', x: 200 });
+        await grid.expectScrollbarDrawn();
+        await grid.widenPage(null);
+        await grid.scrollWindowToX(scrollX);
+
+        const plain = offsetFromCell(await grid.openContextMenuOnCell(2, 1), await grid.cellBox(2, 1));
+
+        await grid.goto({ dir: 'ltr', layout: 'plain', x: 200 });
+        await grid.expectScrollbarDrawn();
+        await grid.widenPage('translateX(20px)');
+        await grid.scrollWindowToX(scrollX);
+
+        const transformed = offsetFromCell(await grid.openContextMenuOnCell(2, 1), await grid.cellBox(2, 1));
+
+        expect(Math.abs(transformed.left - plain.left)).toBeLessThanOrEqual(TOLERANCE);
+        expect(Math.abs(transformed.right - plain.right)).toBeLessThanOrEqual(TOLERANCE);
+      });
+
+      test(`the column menu opens at its header at scrollX ${scrollX}`, async({ page, theme, bundle }) => {
+        const grid = new PopupViewportPage(page, theme, bundle);
+
+        await grid.goto({ dir: 'ltr', layout: 'plain', x: 200 });
+        await grid.expectScrollbarDrawn();
+        await grid.widenPage(null);
+        await grid.scrollWindowToX(scrollX);
+
+        const plain = offsetFromCell(await grid.openColumnMenu(1), await grid.cellBox(0, 1));
+
+        await grid.goto({ dir: 'ltr', layout: 'plain', x: 200 });
+        await grid.expectScrollbarDrawn();
+        await grid.widenPage('translateX(20px)');
+        await grid.scrollWindowToX(scrollX);
+
+        const transformed = offsetFromCell(await grid.openColumnMenu(1), await grid.cellBox(0, 1));
+
+        expect(Math.abs(transformed.left - plain.left)).toBeLessThanOrEqual(TOLERANCE);
+        expect(Math.abs(transformed.right - plain.right)).toBeLessThanOrEqual(TOLERANCE);
+      });
+    }
+  });
+
   test.describe('rtl page, grid scrolled by the window', () => {
     test('an autocomplete list does not overhang the gutter', async({ page, theme, bundle }) => {
       const grid = new PopupViewportPage(page, theme, bundle);

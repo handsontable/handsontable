@@ -12,7 +12,10 @@ import { getViewportBox } from '../geometry';
  * @param {number} [layout.scrollX] The window's horizontal scroll offset.
  * @param {string} [layout.gutter] The root's computed `scrollbar-gutter`.
  * @param {{ left: number, width: number }} [layout.probe] The rectangle of a `fixed` probe, when it is measured.
- * @returns {{ probes: number }} How many probes were measured.
+ * @param {number} [layout.rootLeft] The root element's own left edge. A page with nothing between the viewport
+ * and the page has it at the negated scroll offset, which is the default.
+ * @param {{ left: number, width: number }} [layout.pageProbe] The rectangle of an `absolute` probe.
+ * @returns {{ probes: number, pageProbes: number }} How many `fixed` and how many `absolute` probes were measured.
  */
 function setUpPage(layout: {
   innerWidth: number;
@@ -21,8 +24,10 @@ function setUpPage(layout: {
   scrollX?: number;
   gutter?: string;
   probe?: { left: number, width: number };
-}): { probes: number } {
-  const result = { probes: 0 };
+  rootLeft?: number;
+  pageProbe?: { left: number, width: number };
+}): { probes: number, pageProbes: number } {
+  const result = { probes: 0, pageProbes: 0 };
   const { documentElement } = document;
 
   Object.defineProperty(window, 'innerWidth', { value: layout.innerWidth, configurable: true });
@@ -33,10 +38,20 @@ function setUpPage(layout: {
   const style = Object.assign(document.createElement('div').style, { scrollbarGutter: layout.gutter ?? 'auto' });
 
   jest.spyOn(window, 'getComputedStyle').mockImplementation(() => style);
-  jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => {
-    result.probes += 1;
+  jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function(this: HTMLElement) {
+    let rect = { left: 0, width: 0 };
 
-    const { left, width } = layout.probe ?? { left: 0, width: 0 };
+    if (this === documentElement) {
+      rect = { left: layout.rootLeft ?? -(layout.scrollX ?? 0), width: layout.clientWidth };
+    } else if (this.style.position === 'absolute') {
+      result.pageProbes += 1;
+      rect = layout.pageProbe ?? rect;
+    } else {
+      result.probes += 1;
+      rect = layout.probe ?? rect;
+    }
+
+    const { left, width } = rect;
 
     return { left, width, right: left + width, top: 0, bottom: 0, height: 0, x: left, y: 0, toJSON: () => ({}) };
   });
@@ -54,12 +69,73 @@ describe('getViewportBox', () => {
 
     expect(getViewportBox(document, window)).toEqual({ left: 0, top: 0, right: 1000, bottom: 700, originX: 0 });
     expect(page.probes).toBe(0);
+    expect(page.pageProbes).toBe(0);
   });
 
-  it('counts a window scroll in the origin only', () => {
-    setUpPage({ innerWidth: 1000, clientWidth: 1000, clientHeight: 700, scrollX: 120 });
+  it('counts a window scroll in the origin only, and measures no probe for it', () => {
+    const page = setUpPage({ innerWidth: 1000, clientWidth: 1000, clientHeight: 700, scrollX: 120 });
 
     expect(getViewportBox(document, window)).toEqual({ left: 0, top: 0, right: 1000, bottom: 700, originX: -120 });
+    expect(page.pageProbes).toBe(0);
+  });
+
+  it('reads the origin of a page with a gutter from the box and the scroll, with no page probe', () => {
+    const page = setUpPage({
+      innerWidth: 1000,
+      clientWidth: 1000,
+      clientHeight: 700,
+      scrollX: 50,
+      gutter: 'stable both-edges',
+      probe: { left: 15, width: 970 },
+      rootLeft: 15 - 50,
+    });
+
+    expect(getViewportBox(document, window).originX).toBe(15 - 50);
+    expect(page.pageProbes).toBe(0);
+  });
+
+  describe('a transformed root element', () => {
+    it('reads the origin from a page probe, where no scrollbar or gutter runs the box probe', () => {
+      const page = setUpPage({
+        innerWidth: 1000, clientWidth: 1000, clientHeight: 700, rootLeft: 20, pageProbe: { left: 20, width: 1 },
+      });
+
+      expect(getViewportBox(document, window).originX).toBe(20);
+      expect(page.pageProbes).toBe(1);
+    });
+
+    it('does not take the window\'s scroll off twice: the box already moves with it', () => {
+      const page = setUpPage({
+        innerWidth: 1000,
+        clientWidth: 985,
+        clientHeight: 700,
+        scrollX: 50,
+        // The root element is the containing block of the `fixed` probe, and sits at 20 less the scroll.
+        probe: { left: 20 - 50, width: 985 },
+        rootLeft: 20 - 50,
+        pageProbe: { left: 20 - 50, width: 1 },
+      });
+
+      const box = getViewportBox(document, window);
+
+      expect(box.left).toBe(-30);
+      // Page x = 0 is where the box's left edge is, whatever the scroll: -80 would be the scroll taken off twice.
+      expect(box.originX).toBe(-30);
+      expect(page.pageProbes).toBe(1);
+    });
+
+    it('falls back to the box less the scroll when the page probe measures nothing', () => {
+      setUpPage({
+        innerWidth: 1000,
+        clientWidth: 1000,
+        clientHeight: 700,
+        scrollX: 50,
+        rootLeft: 20 - 50,
+        pageProbe: { left: 0, width: 0 },
+      });
+
+      expect(getViewportBox(document, window).originX).toBe(-50);
+    });
   });
 
   it('runs the probe when the window is wider than the root, and starts after a gutter on the left', () => {
@@ -100,6 +176,7 @@ describe('getViewportBox', () => {
       scrollX: -200,
       gutter: 'stable both-edges',
       probe: { left: 15, width: 970 },
+      rootLeft: 15 + 200,
     });
 
     // Page x = 0 sits 215px from the viewport's left edge: the 15px gutter plus the 200px the page scrolled.

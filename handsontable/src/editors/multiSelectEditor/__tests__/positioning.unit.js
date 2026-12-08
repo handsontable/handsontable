@@ -20,7 +20,9 @@ import {
 function createHot({ rtl, clientWidth, rootRect, tableOffsetLeft = 600, scrollX = 3770 }) {
   // The viewport box reads the root element's owner document and window: a page with nothing reserved at its
   // edges, where the window is as wide as the root element.
-  const rootDocument = { documentElement: { clientWidth, clientHeight: 800 } };
+  const rootDocument = {
+    documentElement: { clientWidth, clientHeight: 800, getBoundingClientRect: () => ({ left: -scrollX }) },
+  };
 
   rootDocument.documentElement.ownerDocument = rootDocument;
   rootDocument.defaultView = { innerWidth: clientWidth, getComputedStyle: () => ({ scrollbarGutter: 'auto' }) };

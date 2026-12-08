@@ -1054,13 +1054,15 @@ export class AutocompleteEditor extends HandsontableEditor {
   }
 
   /**
-   * The height the list wants, from the choices it holds now, which the filter changes. The side the list opens
-   * on is decided with it, and `limitDropdownIfNeeded()` trims to the same height.
+   * The height the untrimmed list renders at, from the choices it holds now, which the filter changes. The side
+   * the list opens on is decided with it. It is {@link AutocompleteEditor#getTargetEditorHeight} (the size the
+   * list is written at) plus the vertical borders of the list's box, which the written size leaves out, so a list
+   * does not overhang the viewport by them before it flips. `limitDropdownIfNeeded()` trims from the written size.
    *
    * @returns {number}
    */
   protected getWantedDropdownHeight(): number {
-    return this.getTargetEditorHeight();
+    return this.getTargetEditorHeight() + this.getDropdownFrameHeight();
   }
 
   /**

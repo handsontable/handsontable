@@ -406,6 +406,11 @@ The shortcut context is a third case: `ShortcutManager` can create a context but
   measured this). The flip and the clamp do not guess a side: they read the viewport box
   (`getViewportBox()`, `../../utils/ui/AGENTS.md`), which is where a scrollbar or a reserved
   `scrollbar-gutter` of either side shows up.
+- **The editor's page origin comes from `box.originX`, which a transformed root element does not skew.**
+  `refreshEditor()` passes `getViewportBox().originX` to `computeCommentEditorPosition()` as `viewport.originX`
+  (where page x = 0 sits in the viewport). Computing it as `box.left - scrollX` counted the window scroll twice
+  under `html { transform: translateX(20px) }`: the editor sat 50px off at `scrollX` 50, where develop was a
+  constant 20px off. `popup-viewport-gutter.spec.ts` and `popup-viewport-gutter-hidden-scrollbars.spec.ts` pin it.
 - **The default height follows a merged range that spans more than one row.** The box is a fixed `88px`
   textarea (`_comments.scss`), so on a merged range it stuck out below a short one and ended short of a tall
   one. With no saved `style`, `refreshEditor()` sizes it to the merged block through

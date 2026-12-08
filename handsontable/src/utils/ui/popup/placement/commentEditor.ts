@@ -36,10 +36,12 @@ export interface CommentEditorPlacementInput {
   editor: { width: number; height: number };
   /**
    * The viewport's size with its scrollbars (`innerWidth`, `innerHeight`), and the box a `fixed` element
-   * is laid out in (`getViewportBox()`): its left edge and right edge. A page with nothing reserved at its
-   * edges has the box from 0 to `innerWidth` less the vertical scrollbar, which is what the two default to.
+   * is laid out in (`getViewportBox()`): its left edge and right edge, and where page x = 0 sits in it
+   * (`originX`). A page with nothing reserved at its edges has the box from 0 to `innerWidth` less the
+   * vertical scrollbar, which is what the two edges default to, and the origin defaults to the box's left
+   * edge less the scroll offset.
    */
-  viewport: { innerWidth: number; innerHeight: number; boxLeft?: number; boxRight?: number };
+  viewport: { innerWidth: number; innerHeight: number; boxLeft?: number; boxRight?: number; originX?: number };
   /**
    * The widths of the window's scrollbars that take space, 0 for a scrollbar that is not shown.
    */
@@ -93,7 +95,7 @@ export interface CommentEditorPosition {
 export function computeCommentEditorPosition(input: CommentEditorPlacementInput): CommentEditorPosition {
   const { cell, anchorWidth, editor, viewport, scrollbars, scroll } = input;
   // Where page x = 0 sits in the viewport. With nothing reserved at the left edge it is the negated scroll.
-  const originX = (viewport.boxLeft ?? 0) - scroll.x;
+  const originX = viewport.originX ?? (viewport.boxLeft ?? 0) - scroll.x;
   const boxRight = viewport.boxRight ?? viewport.innerWidth - scrollbars.vertical;
   let x = cell.left - originX + anchorWidth - (input.spansColumns ? 1 : 0);
   let y = cell.top + scroll.y + input.anchorRowOffset;

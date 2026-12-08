@@ -1,5 +1,6 @@
 import { getParentWindow, isHTMLElement } from '../../../helpers/dom/element';
 import type EventManager from '../../../eventManager';
+import { getViewportBox } from './placement/geometry';
 
 /**
  * What the follower reads from the grid it follows. It reads every field on every event, because a
@@ -200,6 +201,7 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
   const detachers: Array<() => void> = [];
   let started = false;
   let observer: IntersectionObserver | null = null;
+  let resizeObserver: ResizeObserver | null = null;
   let armed: ArmedAnchor | null = null;
   let baseline: FollowBaseline | null = null;
 
@@ -225,14 +227,19 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
   const unobserve = (): void => {
     observer?.disconnect();
     observer = null;
+    resizeObserver?.disconnect();
+    resizeObserver = null;
     armed = null;
   };
 
   /**
    * Builds the `rootMargin` that shrinks the observer's root to a box: each inset is the distance of the box
-   * from the matching edge of the document, floored to a whole pixel and negated.
+   * from the matching edge of the root, floored to a whole pixel and negated. The root's rectangle is the
+   * box a `fixed` element is laid out in (`getViewportBox()`), not 0 to `clientWidth`: a reserved scrollbar
+   * gutter or a scrollbar drawn on the inline-start side moves its left edge away from 0, and insets counted
+   * from 0 shrank the root twice, so the anchor read as clipped.
    *
-   * @param {Document} ownerDocument The document the root is.
+   * @param {Window} ownerWindow The window of the document the root is.
    * @param {object} box The box in viewport coordinates.
    * @param {number} box.top The top edge.
    * @param {number} box.right The right edge.
@@ -240,10 +247,10 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
    * @param {number} box.left The left edge.
    * @returns {string}
    */
-  const toRootMargin = (ownerDocument: Document, box: { top: number, right: number, bottom: number, left: number }) => {
-    const { clientWidth, clientHeight } = ownerDocument.documentElement;
+  const toRootMargin = (ownerWindow: Window, box: { top: number, right: number, bottom: number, left: number }) => {
+    const root = getViewportBox(ownerWindow.document, ownerWindow);
 
-    return [box.top, clientWidth - box.right, clientHeight - box.bottom, box.left]
+    return [box.top - root.top, root.right - box.right, root.bottom - box.bottom, box.left - root.left]
       .map(inset => `${-Math.floor(inset)}px`).join(' ');
   };
 
@@ -334,10 +341,31 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
       }
     }, {
       root: anchor.ownerDocument,
-      rootMargin: toRootMargin(anchor.ownerDocument, visible ?? box),
+      rootMargin: toRootMargin(ownerWindow, visible ?? box),
       threshold: Math.max(0, Math.min(1, threshold)) || 1,
     });
     observer.observe(anchor);
+
+    // A box that moves to a place inside its old box never leaves the shrunk root, so the observer sees no
+    // entry. A move that comes with a change of size (a sidebar that opens next to the grid, so the grid
+    // narrows and moves) is told by a `ResizeObserver` on the anchor, and the same page position check
+    // decides whether it is a move.
+    if (typeof ownerWindow.ResizeObserver === 'function') {
+      resizeObserver = new ownerWindow.ResizeObserver(() => {
+        if (armed !== state) {
+          return;
+        }
+
+        if (!started || !isAlive()) {
+          unobserve();
+        } else if (isMovedOnPage()) {
+          baseline = null;
+          onAnchorMove!.onMove();
+          observe();
+        }
+      });
+      resizeObserver.observe(anchor);
+    }
   };
 
   /**

@@ -78,6 +78,25 @@ describe('computeCommentEditorPosition', () => {
     });
   });
 
+  describe('with an origin the caller measured', () => {
+    // A transformed root element shifts the page's origin by 20px and its box moves with the scroll, so
+    // the origin is not the box's left edge less the scroll offset.
+    it('takes page x = 0 from `originX` and not from the box and the scroll', () => {
+      const scrolled = {
+        ...input,
+        viewport: { innerWidth: 1000, innerHeight: 800, boxLeft: -30, boxRight: 955, originX: -30 },
+        scroll: { x: 50, y: 70 },
+      };
+
+      // 200 + 30 + 100, where the box less the scroll would give 200 + 80 + 100.
+      expect(computeCommentEditorPosition(scrolled).x).toBe(330);
+      expect(computeCommentEditorPosition({
+        ...scrolled,
+        viewport: { innerWidth: 1000, innerHeight: 800, boxLeft: -30, boxRight: 955 },
+      }).x).toBe(380);
+    });
+  });
+
   describe('in an RTL grid', () => {
     const rtl = { ...input, direction: 'rtl' as const };
 

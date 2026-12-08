@@ -27,7 +27,9 @@ function createHot({ rtl, clientWidth, rootRect, boxLeft = 0, tableOffsetLeft = 
 
   return {
     isRtl: () => rtl,
-    rootDocument: { documentElement: { clientWidth } },
+    // The page origin is read from the root element's own box: a page with nothing between the viewport
+    // and the page puts it at `boxLeft - scrollX`.
+    rootDocument: { documentElement: { clientWidth, getBoundingClientRect: () => ({ left: boxLeft - scrollX }) } },
     rootElement: { getBoundingClientRect: () => rootRect },
     // What the LTR branch read before it used the root's box: the `offsetLeft` chain and the page's scroll.
     view: { getTableOffset: () => ({ left: tableOffsetLeft, top: 0 }) },

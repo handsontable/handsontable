@@ -1350,14 +1350,28 @@ export class HandsontableEditor extends TextEditor {
   }
 
   /**
-   * The height the list wants, before anything trims it to the room around its cell: the height the side the
-   * list opens on is decided with. {@link AutocompleteEditor} overrides it with the height of the choices it
+   * The height the untrimmed list renders at, before anything trims it to the room around its cell: the height
+   * the side the list opens on is decided with. It is the size the list is written at plus the frame of its box
+   * (`getDropdownFrameHeight()`). {@link AutocompleteEditor} overrides it with the height of the choices it
    * holds, which it re-measures as the filter changes them.
    *
    * @returns {number}
    */
   protected getWantedDropdownHeight(): number {
-    return this.#wantedDropdownHeight;
+    return this.#wantedDropdownHeight + this.getDropdownFrameHeight();
+  }
+
+  /**
+   * The height the list's box adds to the size the list is written at: its top and bottom borders. A list
+   * written at 350px renders 352px tall where the theme draws a 1px border, and a decision made with the
+   * written size lets the list overhang the viewport by the difference before it flips.
+   *
+   * @returns {number}
+   */
+  protected getDropdownFrameHeight(): number {
+    const { borderTopWidth, borderBottomWidth } = this.hot.rootWindow.getComputedStyle(this.htContainer);
+
+    return (parseFloat(borderTopWidth) || 0) + (parseFloat(borderBottomWidth) || 0);
   }
 
   /**

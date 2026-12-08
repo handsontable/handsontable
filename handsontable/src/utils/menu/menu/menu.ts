@@ -28,6 +28,7 @@ import {
   eventTargetEl,
   isChildOf,
   isHTMLElement,
+  isVisible,
   getParentWindow,
   hasClass,
   setAttribute,
@@ -1628,8 +1629,10 @@ export class Menu {
   /**
    * Runs when the grid moved on the page without a scroll to report it (the follower calls it for a reflow, not
    * for a scroll of the window, which the menu rides along with in its document coordinates). Keeps the menu at
-   * its anchor the way a scroll of an outside element does, and with no scrolled element, so an anchor-less menu
-   * follows the grid's root.
+   * its anchor the way a scroll of an outside element does, and with no scrolled element. A submenu, and a menu
+   * anchored in another menu, have no anchor of their own and follow the grid's root, which moved as much as the
+   * row they opened from. A top-level menu opened at a point with no anchor (an `open()` through the API with a
+   * literal, or with an event from outside the grid) stays where it was put.
    *
    * @private
    */
@@ -1638,8 +1641,13 @@ export class Menu {
       return;
     }
 
-    // The grid left the document: its cells measure as empty boxes at the page's corner, which is no place to follow.
-    if (!this.hot.rootElement.isConnected) {
+    if (!this.#anchorRectProvider && !this.isSubMenu() && !this.options.anchoredInMenu) {
+      return;
+    }
+
+    // The grid left the document, or something hid it (a closed tab or accordion panel): its cells measure as
+    // empty boxes at the page's corner, which is no place to follow, and nothing would bring the menu back.
+    if (!isVisible(this.hot.rootElement)) {
       this.close(true);
 
       return;

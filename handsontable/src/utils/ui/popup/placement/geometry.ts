@@ -25,10 +25,49 @@ export type ViewportBox = {
   /**
    * Where page x = 0 sits in the viewport: the box's left edge less the window's horizontal scroll
    * offset. A page coordinate is a viewport one less this value. It is not the negated scroll offset
-   * when a scrollbar gutter pushes the box's left edge away from the window's.
+   * when a scrollbar gutter pushes the box's left edge away from the window's, and not the box's left
+   * edge less the scroll offset when the root element is transformed (it is measured then).
    */
   originX: number;
 };
+
+/**
+ * Reads where page x = 0 sits in the viewport: the left edge of the box a page-absolute element is laid out in,
+ * which is the initial containing block, or the root element when that one is transformed or positioned.
+ *
+ * Without a transform the box's left edge less the window's scroll is that place, and no probe is needed. A
+ * transformed root element is the containing block of the box and of every absolute descendant, and its
+ * rectangle already moves with the window's scroll, so the same subtraction takes the scroll off twice. The
+ * root element's own rectangle tells the two apart: on a page with nothing between the viewport and the page,
+ * its left edge less the scroll offset (`rect.left + scrollX`) is the box's left edge. When it is not, an empty
+ * `position: absolute; left: 0` probe reads the place the engine laid out.
+ *
+ * @param {Document} rootDocument The document of the grid.
+ * @param {Window} rootWindow The window of the grid.
+ * @param {number} boxLeft The left edge of the box a `fixed` element is laid out in.
+ * @returns {number}
+ */
+function readPageOriginX(rootDocument: Document, rootWindow: Window, boxLeft: number): number {
+  const { documentElement } = rootDocument;
+  const { scrollX } = rootWindow;
+  const origin = boxLeft - scrollX;
+
+  if (Math.abs(documentElement.getBoundingClientRect().left + scrollX - boxLeft) < 1) {
+    return origin;
+  }
+
+  const probe = rootDocument.createElement('div');
+
+  probe.style.cssText = 'position: absolute; top: 0; left: 0; width: 1px; height: 0; visibility: hidden; '
+    + 'pointer-events: none; margin: 0; padding: 0; border: 0;';
+  documentElement.appendChild(probe);
+
+  const { left, width } = probe.getBoundingClientRect();
+
+  probe.remove();
+
+  return width > 0 ? left : origin;
+}
 
 /**
  * Measures the box every popup places itself in: the part of the viewport a `position: fixed` element
@@ -44,6 +83,9 @@ export type ViewportBox = {
  * `getFixedContainingBlockRect()` of the root element is the box of the viewport itself: no ancestor can
  * make a containing block for the root's fixed children.
  *
+ * `originX` is read apart from the box (`readPageOriginX()`), because a transformed root element makes
+ * the box scroll with the page.
+ *
  * @param {Document} rootDocument The document of the grid.
  * @param {Window} rootWindow The window of the grid.
  * @returns {ViewportBox}
@@ -56,7 +98,7 @@ export function getViewportBox(rootDocument: Document, rootWindow: Window): View
     top: block.top,
     right: block.left + block.width,
     bottom: block.top + block.height,
-    originX: block.left - rootWindow.scrollX,
+    originX: readPageOriginX(rootDocument, rootWindow, block.left),
   };
 }
 

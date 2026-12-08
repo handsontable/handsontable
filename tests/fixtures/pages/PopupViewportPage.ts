@@ -38,6 +38,10 @@ export interface PopupViewportOptions {
    * The number of rows, 8 by default. A long grid scrolls its edited cell out of the rendered range.
    */
   rows?: number;
+  /**
+   * `handsontable` adds a sixth column, of the `handsontable` cell type.
+   */
+  extra?: 'none' | 'handsontable';
 }
 
 /**
@@ -77,6 +81,7 @@ export interface ListFlipState {
 interface HotHandle {
   selectCell(row: number, col: number): boolean;
   scrollViewportTo(coords: { row?: number, col?: number }): boolean;
+  updateSettings(settings: { width: string }): void;
   getPlugin(name: 'contextMenu' | 'comments' | 'dropdownMenu'): {
     open?(position: { top: number, left: number, width: number, height: number } | Event): void;
     close?(): void;
@@ -86,7 +91,6 @@ interface HotHandle {
   getActiveEditor(): {
     beginEditing(): void,
     finishEditing(restore?: boolean): void,
-    getTargetEditorHeight(): number,
   };
 }
 
@@ -147,6 +151,7 @@ export class PopupViewportPage {
       place: options.place ?? 'absolute',
       clip: options.clip ?? 'none',
       rows: String(options.rows ?? 8),
+      extra: options.extra ?? 'none',
     });
 
     await this.page.goto(`/tests/fixtures/demo/popup-viewport.html?${query}`);
@@ -245,6 +250,32 @@ export class PopupViewportPage {
       (window as FixtureWindow).hot.scrollViewportTo({ row: target });
     }, row);
     await this.waitFrames(4);
+  }
+
+  /**
+   * Makes the page wider than the window, so the window can scroll horizontally, and sets a `transform` on the
+   * root element when one is given. Call it before the popup opens.
+   *
+   * @param {string | null} transform The root element's `transform`, or `null` to leave it alone.
+   */
+  async widenPage(transform: string | null): Promise<void> {
+    await this.page.evaluate((value) => {
+      document.getElementById('tall')!.style.width = '3000px';
+
+      if (value !== null) {
+        document.documentElement.style.transform = value;
+      }
+    }, transform);
+  }
+
+  /**
+   * Scrolls the window horizontally and waits until it got there.
+   *
+   * @param {number} x The window's `scrollX`.
+   */
+  async scrollWindowToX(x: number): Promise<void> {
+    await this.page.evaluate(left => window.scrollTo(left, 0), x);
+    await expect.poll(() => this.page.evaluate(() => window.scrollX)).toBe(x);
   }
 
   /**
@@ -530,6 +561,38 @@ export class PopupViewportPage {
   }
 
   /**
+   * Turns the page into a flex row whose grid fills what the row leaves it, so a sidebar added later narrows
+   * the grid and moves its left edge. Call it before the popup opens.
+   */
+  async makeGridFillRow(): Promise<void> {
+    await this.page.evaluate(() => {
+      const box = document.getElementById('box')!;
+
+      document.body.style.display = 'flex';
+      box.style.flex = '1';
+      box.style.minWidth = '0';
+      (window as FixtureWindow).hot.updateSettings({ width: '100%' });
+    });
+    await this.waitFrames(3);
+  }
+
+  /**
+   * Opens a sidebar next to the grid, on the left of it, so the grid narrows and its left edge moves right
+   * by the sidebar's width. The grid must fill its row (`makeGridFillRow()`).
+   *
+   * @param {number} width The sidebar's width in pixels.
+   */
+  async openSidebar(width: number): Promise<void> {
+    await this.page.evaluate((px) => {
+      const sidebar = document.createElement('div');
+
+      sidebar.id = 'sidebar';
+      sidebar.style.cssText = `flex: none; width: ${px}px; height: 50px;`;
+      document.body.insertBefore(sidebar, document.getElementById('box'));
+    }, width);
+  }
+
+  /**
    * Removes the grid's box, and with it every anchor a popup follows.
    */
   async removeGridBox(): Promise<void> {
@@ -631,13 +694,21 @@ export class PopupViewportPage {
   }
 
   /**
-   * The height the open autocomplete list wants, before the room around its cell trims it: what the editor
-   * measures from the choices it holds, in the figure its own decision of the side compares with that room.
+   * Scrolls the window so the room between a cell's bottom edge and the viewport's bottom edge is a given
+   * height, and waits for the scroll to settle.
    *
-   * @returns {Promise<number>} The height in pixels.
+   * @param {number} row The visual row index.
+   * @param {number} col The visual column index.
+   * @param {number} room The room below the cell in pixels.
    */
-  async wantedListHeight(): Promise<number> {
-    return this.page.evaluate(() => (window as FixtureWindow).hot.getActiveEditor().getTargetEditorHeight());
+  async placeCellWithRoomBelow(row: number, col: number, room: number): Promise<void> {
+    await this.page.evaluate(async([r, c, below]) => {
+      const { clientHeight } = document.documentElement;
+      const cell = document.querySelector(`[data-testid="cell-${r}-${c}"]`)!.getBoundingClientRect();
+
+      window.scrollBy(0, cell.bottom - (clientHeight - below));
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }, [row, col, room]);
   }
 
   /**

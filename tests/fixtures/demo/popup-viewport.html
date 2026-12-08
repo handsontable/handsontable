@@ -10,11 +10,14 @@
     // red leg, never a silently mislabeled green one.
     const htParams = new URLSearchParams(location.search);
 
-    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    // `none` loads no theme at all, which is the legacy look: no theme stylesheet and no theme class on the grid.
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic', none: 'none' })[htParams.get('theme') ?? 'main'];
     if (!window.htTheme) {
       throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
     }
-    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    if (window.htTheme !== 'none') {
+      document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    }
     window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
     if (!window.htBundle) {
       throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
@@ -62,6 +65,12 @@
     if (!Number.isInteger(window.htRows) || window.htRows < 1 || window.htRows > 1000) {
       throw new Error('?rows= must be a whole number from 1 to 1000');
     }
+    // ?extra= adds a column after the five: `handsontable` is a column of the `handsontable` cell type, whose list is
+    // a nested grid with twelve rows. It is off by default, so the layouts that count the last column keep it.
+    window.htExtra = ({ none: 'none', handsontable: 'handsontable' })[htParams.get('extra') ?? 'none'];
+    if (!window.htExtra) {
+      throw new Error('Unknown ?extra= value: ' + JSON.stringify(htParams.get('extra')));
+    }
     document.documentElement.classList.add('layout-' + window.htLayout, 'place-' + window.htPlace);
   </script>
   <style>
@@ -84,7 +93,8 @@
   <!--
     One grid in an absolutely positioned box, on a page the layout param can give a reserved scrollbar
     gutter. Column 0 and 1 are text cells with comments on row 2, column 2 is a multi-select, column 3 a
-    dropdown, column 4 an autocomplete with twelve options. The menus are on.
+    dropdown, column 4 an autocomplete with twelve options, and `?extra=handsontable` adds column 5, a `handsontable` cell with twelve
+    rows. The menus are on.
   -->
   <div id="box" data-testid="box"><div id="grid" data-testid="grid"></div></div>
   <div id="tall"></div>
@@ -104,7 +114,7 @@
       box.style.left = `${window.htX}px`;
       box.style.top = `${window.htTop}px`;
     }
-    container.className = `ht-theme-${window.htTheme}`;
+    container.className = window.htTheme === 'none' ? '' : `ht-theme-${window.htTheme}`;
 
     if (window.htClip === 'ancestor') {
       const clip = document.createElement('div');
@@ -119,6 +129,9 @@
       window.hot = new Handsontable(container, {
         data: Array.from({ length: window.htRows }, () => ['a', 'b', 'c', 'd', 'e']),
         layoutDirection: 'inherit',
+        // A grid with no theme class and no theme option gets the main theme from the theme manager. A name that
+        // `useTheme()` rejects leaves the grid with no theme at all, which is the legacy look this value is for.
+        ...(window.htTheme === 'none' ? { themeName: 'none' } : {}),
         colHeaders: true,
         rowHeaders: false,
         colWidths: 100,
@@ -134,6 +147,9 @@
           { type: 'multiselect', source: choices },
           { type: 'dropdown', source: choices },
           { type: 'autocomplete', source: choices },
+          ...(window.htExtra === 'handsontable'
+            ? [{ type: 'handsontable', handsontable: { data: choices.map(choice => [choice]), colHeaders: false } }]
+            : []),
         ],
         cell: [
           { row: 2, col: 0, comment: { value: 'A comment.' } },

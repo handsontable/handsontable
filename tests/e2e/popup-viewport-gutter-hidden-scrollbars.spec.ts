@@ -48,3 +48,33 @@ test.describe('editor lists and a gutter with no scrollbar', { tag: THEMES_TAG }
     });
   }
 });
+
+test.describe('a comment editor under a transformed root element, with no scrollbar drawn', { tag: THEMES_TAG }, () => {
+  // No scrollbar and no gutter: the probe for the box does not run, and the root element's own rectangle is
+  // what shows that the page's origin is not the negated scroll.
+  for (const scrollX of [0, 50]) {
+    test(`sits at its cell at scrollX ${scrollX}`, async({ page, theme, bundle }) => {
+      const grid = new PopupViewportPage(page, theme, bundle);
+
+      await grid.goto({ dir: 'ltr', layout: 'plain', x: 200 });
+      await grid.widenPage(null);
+      await grid.scrollWindowToX(scrollX);
+
+      const plain = offsetFromCell(await grid.showComment(2, 1), await grid.cellBox(2, 1));
+
+      await grid.goto({ dir: 'ltr', layout: 'plain', x: 200 });
+
+      const reads = await grid.viewportReads();
+
+      expect(reads.innerWidth).toBe(reads.clientWidth);
+
+      await grid.widenPage('translateX(20px)');
+      await grid.scrollWindowToX(scrollX);
+
+      const transformed = offsetFromCell(await grid.showComment(2, 1), await grid.cellBox(2, 1));
+
+      expect(transformed.left).toBeCloseTo(plain.left, 0);
+      expect(transformed.right).toBeCloseTo(plain.right, 0);
+    });
+  }
+});

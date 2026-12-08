@@ -1027,7 +1027,7 @@ export class Comments extends BasePlugin {
       spansColumns: metaColspan > 1,
       blockHeight,
       editor: { width: editorWidth, height: editorHeight },
-      viewport: { innerWidth: boxWidth, innerHeight, boxLeft: box.left, boxRight: box.right },
+      viewport: { innerWidth: boxWidth, innerHeight, boxLeft: box.left, boxRight: box.right, originX: box.originX },
       scrollbars: { vertical: 0, horizontal: horizontalScrollbarWidth },
       scroll: { x: rootWindow.scrollX, y: rootWindow.scrollY },
       direction: this.hot.isRtl() ? 'rtl' : 'ltr',

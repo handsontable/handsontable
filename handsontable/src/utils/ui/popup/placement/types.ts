@@ -52,8 +52,9 @@ export interface PlacementCursor {
   left: number;
   /**
    * What `top` and `left` are measured in. `viewport` (the default) is a literal the owner built
-   * from a box. `page` is a pointer event's `pageY` and `pageX`, with `width` and `height` the
-   * `clientWidth` and `clientHeight` of the event's target.
+   * from a box, and it is what the menu library passes. `page` is a pointer event's `pageY` and
+   * `pageX`, with `width` and `height` the `clientWidth` and `clientHeight` of the event's target.
+   * It stays for other callers of `computeMenuPosition()`, and its unit test covers it.
    */
   coordinates?: 'viewport' | 'page';
   /**

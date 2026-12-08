@@ -473,6 +473,22 @@ describe('createPopupFollower', () => {
       expect(FakeObserver.instances[0].thresholds).toEqual([1]);
     });
 
+    it('counts the insets from the box a fixed element is laid out in, so a gutter at the left edge counts once', () => {
+      // A reserved gutter: the root's rectangle spans 15 to 985, not 0 to `clientWidth` (1000).
+      const probeRect = createRect({ top: 0, left: 15, width: 970, height: 0 });
+      const spy = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(probeRect);
+
+      try {
+        place({ top: 100, left: 65, width: 200, height: 40 });
+        follow({ onAnchorMove: { anchor: () => anchor, onMove: jest.fn() } }).start();
+
+        // The anchor sits 50px from the root's left edge (65 - 15) and 720px from its right edge (985 - 265).
+        expect(FakeObserver.instances[0].rootMargin).toBe('-100px -720px -560px -50px');
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
     it('disconnects at stop(), and arms nothing before start()', () => {
       const follower = follow({ onAnchorMove: { anchor: () => anchor, onMove: jest.fn() } });
 
@@ -749,6 +765,141 @@ describe('createPopupFollower', () => {
       expect(onMove).not.toHaveBeenCalled();
       expect(FakeObserver.instances).toHaveLength(1);
       expect(FakeObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    describe('a size change of the anchor', () => {
+      /**
+       * An observer that records what it watches, and lets a test deliver a notification by hand.
+       */
+      class FakeResizeObserver implements ResizeObserver {
+        static instances: FakeResizeObserver[] = [];
+
+        targets: Element[] = [];
+
+        readonly disconnect = jest.fn();
+
+        constructor(readonly callback: () => void) {
+          FakeResizeObserver.instances.push(this);
+        }
+
+        observe(target: Element) {
+          this.targets.push(target);
+        }
+
+        unobserve() {}
+      }
+
+      const originalResizeObserver = window.ResizeObserver;
+
+      /**
+       * Delivers a notification to a resize observer, the latest one by default.
+       *
+       * @param {FakeResizeObserver} [target] The observer to deliver to.
+       */
+      function notify(target = FakeResizeObserver.instances[FakeResizeObserver.instances.length - 1]) {
+        target.callback();
+      }
+
+      beforeEach(() => {
+        FakeResizeObserver.instances = [];
+        window.ResizeObserver = FakeResizeObserver;
+      });
+
+      afterEach(() => {
+        window.ResizeObserver = originalResizeObserver;
+      });
+
+      it('is watched with the anchor from start(), and released at stop()', () => {
+        const follower = follow({ onAnchorMove: { anchor: () => anchor, onMove: jest.fn() } });
+
+        follower.start();
+
+        expect(FakeResizeObserver.instances).toHaveLength(1);
+        expect(FakeResizeObserver.instances[0].targets).toEqual([anchor]);
+
+        follower.stop();
+
+        expect(FakeResizeObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
+      });
+
+      it('runs onMove when the anchor moved to a place inside its old box, and arms both observers again', () => {
+        const onMove = jest.fn();
+
+        follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
+        // A sidebar opened on the left: the box narrowed from 200 to 100 and its left edge moved right. The new
+        // box lies inside the old one, so the intersection observer delivers nothing.
+        place({ top: 100, left: 150, width: 100, height: 40 });
+        notify();
+
+        expect(onMove).toHaveBeenCalledTimes(1);
+        expect(FakeObserver.instances).toHaveLength(2);
+        expect(FakeObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
+        expect(FakeObserver.instances[1].rootMargin).toBe('-100px -750px -560px -150px');
+        expect(FakeResizeObserver.instances).toHaveLength(2);
+        expect(FakeResizeObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
+      });
+
+      it('calls nothing for the first notification, or for a change that leaves the anchor where it was on the page', () => {
+        const onMove = jest.fn();
+
+        follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
+        notify();
+        scrollWindowTo(30);
+        place({ top: 70, left: 50, width: 200, height: 40 });
+        notify();
+
+        expect(onMove).not.toHaveBeenCalled();
+        expect(FakeObserver.instances).toHaveLength(1);
+      });
+
+      it('ignores a notification of an observer that was replaced', () => {
+        const onMove = jest.fn();
+        const follower = follow({ onAnchorMove: { anchor: () => anchor, onMove } });
+
+        follower.start();
+
+        const first = FakeResizeObserver.instances[0];
+
+        follower.watchAnchor();
+        place({ top: 100, left: 150, width: 100, height: 40 });
+        notify(first);
+
+        expect(onMove).not.toHaveBeenCalled();
+      });
+
+      it('calls nothing once the grid is destroyed, and releases what it watches', () => {
+        const onMove = jest.fn();
+
+        follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
+        grid.isDestroyed = true;
+        place({ top: 100, left: 150, width: 100, height: 40 });
+        notify();
+
+        expect(onMove).not.toHaveBeenCalled();
+        expect(FakeResizeObserver.instances).toHaveLength(1);
+        expect(FakeResizeObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
+        expect(FakeObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
+      });
+
+      it('is released with the intersection observer when the anchor goes away', () => {
+        let current: HTMLElement | null = anchor;
+        const follower = follow({ onAnchorMove: { anchor: () => current, onMove: jest.fn() } });
+
+        follower.start();
+        current = null;
+        follower.watchAnchor();
+
+        expect(FakeResizeObserver.instances).toHaveLength(1);
+        expect(FakeResizeObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
+      });
+
+      it('arms the intersection observer alone where ResizeObserver is missing', () => {
+        Reflect.deleteProperty(window, 'ResizeObserver');
+
+        expect(() => follow({ onAnchorMove: { anchor: () => anchor, onMove: jest.fn() } }).start()).not.toThrow();
+        expect(FakeObserver.instances).toHaveLength(1);
+        expect(FakeResizeObserver.instances).toHaveLength(0);
+      });
     });
 
     it('does nothing where IntersectionObserver is missing', () => {

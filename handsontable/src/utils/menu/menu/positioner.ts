@@ -320,6 +320,10 @@ export class Positioner {
     const { marginLeft, marginTop } = rootWindow.getComputedStyle(container);
     // The scroll read when the placement started, not a fresh one: a menu that makes the page scrollable can
     // clamp the window's scroll when it is moved above.
+    // Not `ViewportBox#originX`: the placement turns the viewport cursor into page coordinates with this same
+    // scroll offset, so this origin must be counted from it too. Under a transformed root element the box's
+    // `originX` is the true page origin, and mixing it with the scroll-based cursor moves the menu by the
+    // transform's offset (pinned by `tests/e2e/popup-viewport-gutter.spec.ts`, menus under a transformed root).
     const originX = this.#readBox().left - this.#scroll.x;
 
     return {
@@ -333,19 +337,22 @@ export class Positioner {
    * viewport coordinates and the size of its anchor; an event is read at its `clientX` and `clientY`, which
    * are viewport coordinates too, and the anchor is the event's target. Not at `pageX` and `pageY`: a page
    * coordinate is the viewport one plus the scroll offset, and a page whose left edge is shifted by a reserved
-   * gutter puts page x = 0 at the gutter's edge, so `pageX` is that far from the point the user pressed.
+   * gutter puts page x = 0 at the gutter's edge, so `pageX` is that far from the point the user pressed. An
+   * event that carries only `pageX` and `pageY` (a plain `Event` a script gave them) is read at those, less the
+   * window's scroll offset.
    *
    * @param {object|Event} coords The literal object or the event.
    * @returns {PlacementCursor}
    */
   #readCursor(coords: Event | DOMRect | Record<string, unknown>): PlacementCursor {
     if (coords instanceof Event) {
-      const { clientY, clientX } = coords as MouseEvent;
+      const { clientY, clientX, pageY, pageX } = coords as Partial<MouseEvent>;
       const target = eventTargetEl(coords)!;
+      const hasClientPoint = typeof clientX === 'number' && typeof clientY === 'number';
 
       return {
-        top: Number.parseInt(String(clientY), 10),
-        left: Number.parseInt(String(clientX), 10),
+        top: Number.parseInt(String(hasClientPoint ? clientY : (pageY ?? NaN) - this.#scroll.y), 10),
+        left: Number.parseInt(String(hasClientPoint ? clientX : (pageX ?? NaN) - this.#scroll.x), 10),
         width: target.clientWidth,
         height: target.clientHeight,
       };
