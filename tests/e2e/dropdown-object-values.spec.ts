@@ -28,12 +28,12 @@ test.describe('key/value source with object values (sourceLabel)', { tag: BUNDLE
   test('lists every option by its label in the dropdown', async() => {
     await grid.openEditor(0, 0);
 
-    await expect(grid.options()).toHaveText(['United States', 'Poland', 'Japan']);
+    await expect.poll(() => grid.list.optionLabels()).toEqual(['United States', 'Poland', 'Japan']);
   });
 
   test('stores the source entry picked with the mouse, nested object intact', async() => {
     await grid.openEditor(0, 0);
-    await grid.pickOption('Poland');
+    await grid.list.pickOption('Poland');
 
     await expect.poll(() => grid.storedEntryAt(0, 0)).toBe('entry:PL');
     await expect.poll(() => grid.cellLabel(0, 0)).toBe('Poland');
@@ -46,7 +46,7 @@ test.describe('key/value source with object values (sourceLabel)', { tag: BUNDLE
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('Japan');
     // The function label filters the list, so only the composed text of the typed entry remains.
-    await expect(grid.options()).toHaveText(['Japan (JPY)']);
+    await expect.poll(() => grid.list.optionLabels()).toEqual(['Japan (JPY)']);
 
     await page.keyboard.press('Enter');
 
@@ -90,7 +90,7 @@ test.describe('key/value source with object values (sourceLabel)', { tag: BUNDLE
   test('orders an alphabetical list (`sortByRelevance: false`) by the label', async() => {
     await grid.openEditor(0, 2);
 
-    await expect(grid.options()).toHaveText(['Japan', 'Poland', 'United States']);
+    await expect.poll(() => grid.list.optionLabels()).toEqual(['Japan', 'Poland', 'United States']);
   });
 
   test('keeps the list order of a key/value column without `sourceLabel` unchanged', async() => {
@@ -99,7 +99,7 @@ test.describe('key/value source with object values (sourceLabel)', { tag: BUNDLE
     // would reorder lists of existing configurations, which this change must not do.
     await grid.openEditor(0, 3);
 
-    await expect(grid.options()).toHaveText(['United States', 'Poland', 'Japan']);
+    await expect.poll(() => grid.list.optionLabels()).toEqual(['United States', 'Poland', 'Japan']);
   });
 
   test('copies the label `sourceLabel` derives, not `[object Object]`', async() => {
@@ -122,7 +122,7 @@ test.describe('key/value source with object values (sourceLabel)', { tag: BUNDLE
     // the editor holds empty text, which `getValue()` keeps empty, so the pick cleared the cell.
     await grid.openEditor(0, 4);
 
-    await expect(grid.options()).toHaveText(['Paris']);
+    await expect.poll(() => grid.list.optionLabels()).toEqual(['Paris']);
   });
 
   test('lists key/value entries of a mixed source by their labels and stores the one picked', async() => {
@@ -130,9 +130,9 @@ test.describe('key/value source with object values (sourceLabel)', { tag: BUNDLE
     // entry as `[object Object]`.
     await grid.openEditor(0, 5);
 
-    await expect(grid.options()).toHaveText(['Other', 'Poland', 'Japan', 'France']);
+    await expect.poll(() => grid.list.optionLabels()).toEqual(['Other', 'Poland', 'Japan', 'France']);
 
-    await grid.pickOption('Japan');
+    await grid.list.pickOption('Japan');
 
     await expect.poll(() => grid.storedEntryAt(0, 5)).toBe('entry:JP');
     await expect.poll(() => grid.cellLabel(0, 5)).toBe('Japan');
@@ -142,7 +142,7 @@ test.describe('key/value source with object values (sourceLabel)', { tag: BUNDLE
     // `getChoiceLabel()` hands a string `value` back unchanged, so the editor could not tell it was
     // relabeled: it listed `[object Object]`, and picking it stored that literal text.
     await grid.openEditor(1, 5);
-    await grid.pickOption('France');
+    await grid.list.pickOption('France');
 
     await expect.poll(() => grid.storedEntryAt(1, 5)).toBe('other:{"key":"FR","value":"France"}');
     await expect.poll(() => grid.cellLabel(1, 5)).toBe('France');
@@ -153,6 +153,6 @@ test.describe('key/value source with object values (sourceLabel)', { tag: BUNDLE
     // column of string entries - so the list must sort exactly as it did without the option.
     await grid.openEditor(0, 6);
 
-    await expect(grid.options()).toHaveText(['United States', 'Poland', 'Japan']);
+    await expect.poll(() => grid.list.optionLabels()).toEqual(['United States', 'Poland', 'Japan']);
   });
 });

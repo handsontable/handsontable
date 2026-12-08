@@ -198,6 +198,13 @@
      *
      * The 200 ms marker is an ordering guarantee rather than a guess: the debounce timer was
      * started first and is shorter, so it has fired or been cancelled by the time this resolves.
+     *
+     * Kept as a named exception to "drive the list like a user": the arm runs the list's own
+     * `afterScroll` hook directly. No route through the DOM or real input arms the refocus and closes
+     * the editor inside its 100 ms window in one task: this fixture's three-option list cannot
+     * scroll, so a wheel over it fires no `afterScroll`, and a synthetic scroll event does not run
+     * the hook either. A close that lands late proves nothing, because the refocus into an open
+     * editor is legitimate. One task is the only deterministic shape.
      */
     window.htFocusProbeDone = false;
     window.htRefocusAfterClose = 0;

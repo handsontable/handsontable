@@ -286,6 +286,21 @@ export class MenuPage {
   }
 
   /**
+   * How many elements of the menu were built by a document other than the one the menu is in. Such
+   * an element keeps the other document's realm after it is appended, so the menu grid cannot match
+   * it as one of its own elements, and a press on it runs nothing.
+   *
+   * @returns {Promise<number>} The count, 0 when every element belongs to the menu's document.
+   */
+  async elementsFromAnotherRealm(): Promise<number> {
+    return this.#root.evaluate((root) => {
+      const OwnElement = root.ownerDocument.defaultView!.Element;
+
+      return [root, ...root.querySelectorAll('*')].filter(element => !(element instanceof OwnElement)).length;
+    });
+  }
+
+  /**
    * The role of the element that holds the menu's items.
    *
    * @returns {Promise<string|null>} The role, or `null` when it has none.

@@ -137,6 +137,36 @@ test, so the `mouseleave` no longer takes the focus from the editor the user is 
   class turns it red) and `tests/e2e/undo-gestures.spec.ts` (WebKit leg, sends the `mouseleave` itself because
   a real one lands on a frame the layout decides, which is why the old test passed on a race).
 
+**The `mouseleave` workaround also stands aside while another focus scope holds the focus.**
+`#addContentEditableToHighlightedCell()` returns while `#isFocusHeldByOtherScope()` answers `true`: another
+scope is active (`isKeyboardInOtherScope()` in `shortcuts/guards.ts`) AND an element outside the grid's root
+has the focus. F6 into the notification region calls `hot.listen()`, so the listening check passes, and a
+toast's button is not a text control, so the check above passes too. The workaround then took the focus from
+the toast, and a timed toast's countdown started again. Every other scope is covered the same way: the
+pagination bar (a Tab or a click into it calls `hot.listen()`), the sheets bar, the Dialog, the empty data
+state, the license bars and lock screen, and a scope an application registers. While a control in one of them
+has the focus, Safari's Edit → Copy copies nothing from the grid, as a keyboard copy from there does not.
+
+- **The scope id alone is not enough.** Nothing moves the active scope when its focused control drops the
+  focus to the body: a pagination "Last page" button the press disabled, a control the scope removed. The
+  scope stays active, the grid keeps listening, Cmd+C still copies the selection, and a scope-only check left
+  Edit → Copy dead. So the workaround runs when the focus is on the body (there is nothing to take) or inside
+  the grid's root, a control in a shadow root a cell hosts included: `contains()` stops at the shadow boundary,
+  so the check also asks the hosts from `getShadowHostChain()`, as `scopeContains()` does.
+- **Keep the text-control check beside it.** An open cell editor and the comment editor sit inside the grid
+  scope, so the scope check alone would let the workaround take the focus from them again.
+- **The button rule above still holds inside the grid scope.** Do not replace the scope check with "the focus
+  is outside the grid's cells": a focused button that belongs to no other scope must keep the workaround.
+- **Not covered, on purpose:** the workaround runs only on a `mouseleave`. When the keyboard goes back to the
+  grid while the pointer is already outside the body (F6 into the region, pointer to the menu bar, Escape),
+  Edit → Copy stays off until the pointer comes back and leaves again, the same as for the listening and
+  text-control checks.
+- **Pinned by** the "while another focus scope holds the keyboard" cases of `__tests__/safariMouseLeave.unit.ts`
+  (a button in the scope and in a shadow root it hosts, the focus dropped to the body, a button inside the grid's root, a control in a cell's shadow root, the
+  grid scope back) and the real-pointer case of
+  `tests/e2e/notification-focus-pause.spec.ts` (WebKit leg: it moves the real pointer out of the body, waits for
+  the body's `mouseleave`, and ends on a positive control that runs the workaround with the focus in the grid).
+
 **The selection the `mouseleave` workaround makes must never show, and the cell's class cannot hide it
 alone.** `makeElementContentEditableAndSelectItsContent()` adds the `invisibleSelection` class and the
 `data-ht-invisible-selection` attribute, and `_base.scss` paints that selection transparent through either.

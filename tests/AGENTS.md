@@ -505,6 +505,13 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   review, because every assertion read columns and the top clone's rows, and
   nothing asked the master where its band was. Reference:
   `e2e/iframe-cross-realm-scroll.spec.ts` (`masterRowBand()`).
+- **The other cross-realm shape loads the bundle INSIDE the iframe**
+  (`demo/grid-in-iframe.html`, which frames `grid.html`). There the grid's realm is the iframe's and
+  every parent window is another realm, so an `instanceof` against the grid's own constructors rejects
+  the parent's `frameElement`. `getFrameElement()` once did exactly that, and every parent-window
+  listener (menus closing, `unlisten()` on an outside press) went dead with no spec noticing.
+  `e2e/grid-in-iframe-parent-window.spec.ts` presses the parent page and asserts both;
+  `GridInIframePage` reads the grid through the iframe's own frame.
 - **The xlsx license fixture reaches into the core package's Jest helpers.**
   `fixtures/xlsxLicenseKeys.ts` imports
   `handsontable/src/utils/entitlementLicenseKey/__tests__/xlsxLicenseKeys.js`
@@ -754,6 +761,99 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   `aria-setsize` and `aria-posinset`. A spec asserts what a reference resolves to, never the id it holds: today's ids
   encode the nested grid's coordinates. The input's attributes while the editor is closed come from
   `ListEditorGridPage.fieldAria()`, which reads the active editor's input through the API.
+  `ListEditorGridPage.data()` reads every cell value, so a spec of an accepted or refused edit compares the
+  whole data and sees a write to a neighboring cell.
+- `ComboboxPage` also reads `matchHighlights()` (the fragments each drawn option marks as the typed phrase),
+  `optionElementTags()` (the tag names of the elements drawn in each option, so an `allowHtml` option reads
+  as its markup, and a stripped one as none, where `optionLabels()` reads the same text for both) and
+  `hoveredOption()` (the option the pointer is over; a hover paints it and moves no highlight).
+  A list with no option to show is hidden while its editor stays open, and its drawn rows are then stale:
+  assert `expectClosed()` for it, never an empty `optionLabels()`. Specs of the editor's behavior (what it
+  commits, its keys, what its `source` is asked) build on `AutocompleteEditorGridPage`, which adds the
+  grid's public-API reads and a recorder (`installRecorder()`, `recorded()`) for what a spec's own
+  `source`, validator and hooks receive; its `queriedText()` is the text the list was last queried with,
+  and a spec polls it to equal what it typed before it asserts what the list shows or does not show.
+  A quick-edit case starts with the character it needs, typed with a real key (`e` keeps nine of the twelve
+  colors).
+- `ComboboxPage.geometry()` reads where the open list stands (its box, the width of its first option,
+  whether its content is wider than its box) and `visibleOptions`, the labels of the options that lie whole
+  inside the list's own scroll box. Only that box is measured: an ancestor that clips the list (the grid's
+  root, a modal) is not, so the read cannot show that such an ancestor cuts an option.
+  A list the viewport cuts is still correct when what it shows is a prefix and `isScrollable()` is true,
+  and it shows as many whole options as the room on its side of the cell holds:
+  `AutocompleteEditorPlacementPage.listRoom(box)` reads that room and the side from the list's box, and a
+  spec compares `Math.floor(room / optionPitch)` (`geometry()` reads the pitch) with the count of
+  `visibleOptions`.
+  Read inner-grid state (`htEditor.getSettings()`, `countRows()`) never.
+  `AutocompleteEditorListPage` (extends `AutocompleteEditorGridPage`) builds a grid over an array or a
+  function `source` with a recorder (`buildChoiceGrid()`), counts the editor's list refreshes
+  (`trackChoiceListUpdates()`) and its `beginEditing()` calls (`trackBeginEditing()`, which sees a duplicate
+  call that `afterBeginEditing` hides). A grid that hides its first row or column, or freezes rows, waits for
+  another cell through `UiHostPage.buildGrid(settings, { row, col })`. Specs that compare boxes
+  (`AutocompleteEditorPlacementPage`: the editor against its cell, the list against the cell and the
+  viewport) declare `THEMES_TAG`. That page asks the grid for the cell the selection highlights
+  (`getCell()` with `topmost`), never the editor, so a wrong choice of cell in the editor cannot agree with
+  itself. The editor's box starts on its cell edge or 1px before it, per row and column, and every theme
+  gives the same offsets. A list that has to be cut by the viewport sets the viewport from
+  `measureRowHeight()` (`page.setViewportSize()`), so no theme leaves room for it.
+- `ComboboxPage.listFit()` reads how the list's visible box fits its options (how many show whole, the
+  room left below the last of them, and whether it overflows either way), which stands for the nested
+  grid's declared size: a box too tall for its options shows as `slack`, not as a whole-option count.
+  `listContentWidth()` reads the width of the box's content area (a spec compares it with the cell, less
+  the scrollbar), and `listScrollbarWidth()` the width of the scrollbar the box draws, which is 0 in a
+  default headless launch, so a spec of the list's scrollbar drops `--hide-scrollbars` and asserts it is above 0
+  first (`e2e/dropdown-editor-scrollbar-width.spec.ts`).
+  `scrollListBy()` waits for the drawn options, wheels over the list and waits for
+  them to change. The specs that place an editor on its cell
+  use `EditorPlacementPage` (a `ListEditorGridPage` that adds `editorOffsetFromCell()`,
+  `cellWidth()` and `buildGridFittingRows()`, kept apart because they read computed styles and boxes, which the leg sweep
+  ties to the theme axis of every spec that imports the file). `UiHostPage.buildGrid(settings, { row, col })`
+  waits for a cell other than the master table's (0, 0), which a frozen band and a hidden first row or
+  column never draw there. `ListEditorGridPage.injectedHandlerRan()` settles on an image error of its
+  own before it reads the flag an option's `onerror` handler sets, and `watchEditorFocusLoss()` counts
+  the input's `focusout` events, which a debounced refocus would hide from a focus check.
+- `ComboboxPage` also reads what a spec needs beyond the labels. An option's label is its cells' trimmed
+  texts joined with a tab (`#readOptions()` owns the rule; every other reader of a label follows it). The
+  holder-independent readers see a list whose editor already closed or scroll-hid (its holder is marked
+  `ht_editor_hidden`, which `expectOpen()` and `expectClosed()` treat as no list), so a test of a closed
+  editor's list is never vacuous: `isDisplayed()`, `displayedListCount()` (assert `1` where one list must be
+  on screen, `0` where none may be: a closed editor that still shows its list fails there and nowhere
+  else), `renderedOptionLabels()`, `renderedHighlightedOption()`, `hasFocus()`, and `watchRedraws()` with
+  `redrawCount()` (DOM changes inside the list other than its own box's `style`, to prove a step leaves
+  the list alone, or that a step did redraw it: judge each step by whether the list's height moved, and
+  pair it with a step that does redraw the list; a list exists once its editor first opened, so watch
+  after opening every editor the steps use, and `redrawCount()` throws on a list that came later). The rest read the open list: `highlightedOption()` and
+  `highlightedOptions()` (every highlighted option, for "exactly one is current"), `markedOptions()` (each
+  option's label and the phrases marked as matching), `ariaAttributeNames()`, `exposedNonOptionCount()`
+  (nodes the accessibility tree could expose besides the options), `focusableElements()`,
+  `expectOptionVisible()`, `expectOptionHidden()`, `hoverOption()` and `tapOption()` (each throws unless
+  exactly one drawn option has the label), `optionScreenshot()` (a capture of one option, to compare how it
+  looks before and after a state change), `hoverList()`, `listBox()` (the table that holds the options,
+  which can be taller than the box that shows it), `firstOptionBox()`, `listHeight()`, `isScrollable()` and
+  `optionVisibleHeight()` (what the browser counts as on screen, through an IntersectionObserver). The page
+  object exposes no element of the list: a spec that needs a state of an option gets a reader. A computed
+  style of an option (the forced-colors outline) is read by the page object of that spec
+  (`ForcedColorsPage.highlightedOptionOutlineColor()`), not by `ComboboxPage`, because a computed style in
+  `ComboboxPage` would force `THEMES_TAG` on every spec that imports it. `readActiveEditorReferences()` (a
+  function beside the class) follows the ACTIVE editor's `aria-controls` and `aria-activedescendant`
+  through the editor's own field, so it still reads while the list is hidden, and tells whether the
+  descendant is the highlighted option itself; `references()` is scoped to a shown holder and times out
+  on a hidden list.
+  The exported `COMBOBOX_LIST`, `COMBOBOX_LIST_OPTIONS`, `COMBOBOX_LIST_SCROLLER`, `COMBOBOX_OPTION_ROWS`,
+  `COMBOBOX_OPTION_CELLS`, `COMBOBOX_MATCH_MARK` and `COMBOBOX_HIGHLIGHTED_CELL` are for a page object or a
+  harness that must read the list in the same evaluation as other grid state (the a11y harness and
+  walker, and the page objects that measure or restyle the list; `grep COMBOBOX_ tests` lists them);
+  a spec never writes them (`a11y/harness.ts` exports `EDITOR_LIST_SURFACE` for the reflow check).
+  Where the grid's own editor state matters (is the editor open, what it holds), read it through the public
+  API (`getActiveEditor().isOpened()`, `getDataAtCell()`), never through `getActiveEditor().htEditor`.
+  The nested grid is read only where it is the thing under test: `type: 'handsontable'` specs
+  (`handsontable-editor-grid-popup.spec.ts`, `EditorListA11yPage`'s handsontable-only methods), plus two
+  named exceptions that need a state no real input reaches. The `deferred active descendant` block of
+  that spec selects an undrawn row of an `autocomplete` list with the grid's own `selectCell()`, because
+  typing and the keyboard scroll to the row they highlight. The fixture
+  `demo/autocomplete-async-source.html` keeps `htArmRefocusThenClose()`, which runs the list's
+  `afterScroll` hook in one task: its three-option list cannot scroll, and no route through the DOM or
+  real input arms the refocus and closes the editor inside its 100 ms window in one task.
 - A menu root and the Filters panel are the visible container, so two grids in one scope work while only
   one menu is open. The Filters condition lists are read by their order in the scope: give each grid
   that uses Filters a scope of its own.
@@ -783,14 +883,25 @@ Loop over `UI_HOSTS` with one `test.describe` per host (`e2e/ui-hosts.spec.ts`).
 
 - Read cells through `gridScope` (`cell()`, `header()`, `columnCells()`, `cellText()`) and popups through
   `menu()`, `filterPanel()` and `combobox()`, which are bound to the right scope.
+- `selectCell()` hands the grid the keyboard, as a user's click does; `selectCellWithoutListening()` selects
+  through the API with `changeListener` off, as an application does while another element has the focus.
+  `cellMeta(row, col, key)` reads one cell meta value through `getCellMeta()`. `buildGrid(settings, showing)`
+  waits for the cell `showing` names when the grid never draws cell (0, 0) in its master table.
 - In the `trusted-types` host `goto()` first writes a string through `innerHTML` and fails unless the
   page throws, then clears the violation it raised. A typo in the fixture's `<meta>` would otherwise turn
   the host into a second `plain` one while `expectNoViolations()` stays green.
 - A spec that loops over the hosts declares `BUNDLES_TAG`: a shadow root, an iframe and Trusted Types
   are load surfaces the minified bundle changes ("Declaring the legs").
-- In the `ui-container` host a pointer press on an item of a menu (the context menu, a Filters condition
-  list) highlights and runs nothing, while the keyboard works. `e2e/ui-hosts.spec.ts` parks the tests
-  that click a menu item there with a tracked `test.fixme`, and runs a keyboard test in every host.
+- In the `ui-container` host the menus render in the parent page while the grid lives in the iframe, so a
+  node the menu builds through the iframe's document keeps the iframe's realm and the menu grid cannot
+  find the cell a press lands on. `MenuPage.elementsFromAnotherRealm()` counts such nodes, and
+  `e2e/menu-ui-container-pointer.spec.ts` pins it with real presses, in both directions.
+- `fixtures/demo/menu-ui-container-placement.html` (`?layout=`, page object
+  `MenuUiContainerPlacementPage`) puts the uiContainer away from the grid's frame: two frames up, past a
+  bordered frame, in a moved `position: relative` box, and in a translated box that scrolls.
+  `e2e/menu-ui-container-placement.spec.ts` asserts that the context menu opens at the pointer and the
+  column menu against its header button, in both directions, with both boxes read in top-page coordinates
+  in one evaluation.
 - `FilterPanelPage` throws when one condition's list is open and a step opens the other select: the open
   list can cover that select (it does in the `iframe` host). Close it in the spec first (Escape).
 
@@ -839,8 +950,10 @@ prove it places every popup where today's code did, in both directions.
   both edges within 1.5px is `viewport-fill`, otherwise the nearer edge within 10px names it. Every
   recorded relation clears those thresholds by 5px or more on all three themes, except where the code or
   the theme sets the distance exactly: the Filters condition list fills the cramped viewport to 1.5px, the
-  comment editor's 8px clamp sits 2px inside the 10px and leaves its bottom edge 4px from the viewport's, and on the classic theme the column menu's anchor,
-  the 12px icon in its header button, leaves its relations 3.5 to 4px from `TOUCH`. Check the margins again after a change that moves an offset.
+  comment editor's 8px clamp sits 2px inside the 10px and leaves its bottom edge 4px from the viewport's. A
+  column menu that opens above its button ends 4px above the button's top edge (`reads.trigger`), so its
+  relation to the icon it is anchored at is `above` and clears `TOUCH` by 16px or more. Check the margins
+  again after a change that moves an offset.
 - **What the fixtures do not cover:** the test browsers draw no classic scrollbars, so `innerWidth` equals
   `clientWidth` in every scenario, and the notes that set the two against each other describe the code;
   no scenario proves them.
@@ -1071,11 +1184,19 @@ read an empty row text that way on the `-min` legs (`Expected '' to equal
 'cyan'`). `editor.query` holds the text the list was last queried with, so read
 it in the SAME evaluation as the rows and poll until it equals what was typed
 (`AutocompleteChoicesListPage.listState()`); that read is also the positive
-control for a negative assertion such as "the phrase is not highlighted". The
-inner grid draws `visibleRows` rows, a sliver of the next one and one buffer
-row, so a 12-entry list draws all 12 only through that sliver: compare the
-drawn rows the user sees and read the whole list from `htEditor.getData()`
-instead of pinning the last drawn row (`e2e/autocomplete-choices-list.spec.ts`).
+control for a negative assertion such as "the phrase is not highlighted".
+`Ctrl`+`A` is a printable key to the editor and queues a query like a letter, so a
+spec that empties the input and then presses arrow keys selects its text with
+`ComboboxPage.input.selectText()` (`e2e/dropdown-key-value.spec.ts`): an earlier query
+can satisfy the poll while the one `Ctrl`+`A` queued still waits to reset the highlight. The
+list is virtualized and draws `visibleRows` rows, a sliver of the next one and one
+buffer row, so a 12-entry list draws all 12 only through that sliver. A spec never
+reads the editor's inner grid: it draws the list whole with `visibleRows` set to the
+list's length plus one and reads it with `ComboboxPage.optionLabels()` (polled), or
+gives the length of a list too long to draw through `aria-setsize` on its options
+(`ComboboxPage.optionAria()`; the editor writes `aria-setsize` only for an array `source`), never by
+pinning the last drawn row
+(`e2e/autocomplete-choices-list.spec.ts`).
 
 **`keyboard.press()` cannot make several presses share one animation frame
 reliably.** Each press is its own round trip, so presses land a few milliseconds

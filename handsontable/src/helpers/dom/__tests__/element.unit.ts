@@ -1,5 +1,7 @@
 import {
   addClass,
+  getFrameElement,
+  getParentWindow,
   normalizeClassNames,
   closest,
   closestDown,
@@ -2585,6 +2587,45 @@ describe('DomElement helper', () => {
       expect(cell.classList.contains('invisibleSelection')).toBe(false);
       expect(cell.hasAttribute('data-ht-invisible-selection')).toBe(false);
       expect(window.getSelection()?.toString()).toBe('Product 01');
+    });
+  });
+
+  describe('getFrameElement', () => {
+    const frames: HTMLIFrameElement[] = [];
+
+    afterEach(() => {
+      frames.splice(0).reverse().forEach(frame => frame.remove());
+    });
+
+    it('should return null for the top window', () => {
+      expect(getFrameElement(window)).toBe(null);
+      expect(getParentWindow(window)).toBe(null);
+    });
+
+    it('should return the iframe that holds a frame', () => {
+      const frame = document.createElement('iframe');
+
+      document.body.appendChild(frame);
+      frames.push(frame);
+
+      expect(getFrameElement(frame.contentWindow!)).toBe(frame);
+      expect(getParentWindow(frame.contentWindow!)).toBe(window);
+    });
+
+    it('should return an iframe that another document created', () => {
+      const other = document.createElement('iframe');
+
+      document.body.appendChild(other);
+      frames.push(other);
+
+      const inner = other.contentDocument!.createElement('iframe');
+
+      document.body.appendChild(inner);
+      frames.push(inner);
+
+      expect(inner instanceof HTMLIFrameElement).toBe(false);
+      expect(getFrameElement(inner.contentWindow!)).toBe(inner);
+      expect(getParentWindow(inner.contentWindow!)).toBe(window);
     });
   });
 });

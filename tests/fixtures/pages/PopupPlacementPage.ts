@@ -1,6 +1,7 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { awaitBundle, type Bundle } from '../bundle';
 import { MENU_SELECTOR } from './MenuViewportClampPage';
+import { COMBOBOX_LIST } from './ComboboxPage';
 
 /**
  * The popups whose placement is recorded, one per placement path of today's code.
@@ -148,6 +149,9 @@ export interface Observation {
     // For the comment editor, the size its placement computes with: the textarea's `offsetWidth` and
     // `offsetHeight` (`CommentEditor#getSize()`), which differ from the measured box. `null` for every other popup.
     commentInputSize: { width: number; height: number } | null;
+    // For the column menu, the box of the header button around the icon it is anchored at: a menu that opens
+    // above keeps its gap from the button's top edge (`DropdownMenu#getAboveOffset`). Absent for every other popup.
+    trigger?: Rect;
     // The box `written` is measured from: the viewport's client box for a fixed popup; for an absolutely
     // positioned one, the padding box of its nearest positioned ancestor, or the initial containing block
     // (`initial`: the viewport's size at the document's origin) when no ancestor is positioned.
@@ -170,10 +174,10 @@ type AnchorRef = { cell: [number, number]; point?: boolean } | { selector: strin
 
 /**
  * How a spec finds the popup's own element: a selector (the first visible match), or the active
- * editor's list container. `writtenOn: 'parent'` names a popup whose placement writes on its parent
+ * editor's list (`COMBOBOX_LIST` under its holder). `writtenOn: 'parent'` names a popup whose placement writes on its parent
  * element (the multi-select list's wrapper) rather than on the popup.
  */
-type PopupRef = { selector: string; writtenOn?: 'parent' } | { activeEditorList: true };
+type PopupRef = { selector: string; writtenOn?: 'parent' } | { activeEditorList: string };
 
 /**
  * The grid a popup needs: `cells` for the menus, the lists and the comment editor, `sheets` for the sheets
@@ -250,13 +254,13 @@ export const POPUP_SETUP: Record<PopupId, PopupSetup> = {
     surface: 'cells',
     placeAnchor: { cell: [ANCHOR_ROW, 2] },
     measureAnchor: { cell: [ANCHOR_ROW, 2] },
-    popup: { activeEditorList: true },
+    popup: { activeEditorList: COMBOBOX_LIST },
   },
   'dropdown-list': {
     surface: 'cells',
     placeAnchor: { cell: [ANCHOR_ROW, 3] },
     measureAnchor: { cell: [ANCHOR_ROW, 3] },
-    popup: { activeEditorList: true },
+    popup: { activeEditorList: COMBOBOX_LIST },
   },
   'multiselect-list': {
     surface: 'cells',
@@ -268,13 +272,13 @@ export const POPUP_SETUP: Record<PopupId, PopupSetup> = {
     surface: 'autocomplete-end',
     placeAnchor: { cell: [ANCHOR_ROW, LAST_COLUMN] },
     measureAnchor: { cell: [ANCHOR_ROW, LAST_COLUMN] },
-    popup: { activeEditorList: true },
+    popup: { activeEditorList: COMBOBOX_LIST },
   },
   'dropdown-list-last-column': {
     surface: 'dropdown-end',
     placeAnchor: { cell: [ANCHOR_ROW, LAST_COLUMN] },
     measureAnchor: { cell: [ANCHOR_ROW, LAST_COLUMN] },
-    popup: { activeEditorList: true },
+    popup: { activeEditorList: COMBOBOX_LIST },
   },
   'multiselect-list-last-column': {
     surface: 'multiselect-end',
@@ -286,13 +290,13 @@ export const POPUP_SETUP: Record<PopupId, PopupSetup> = {
     surface: 'autocomplete-holder',
     placeAnchor: { cell: HOLDER_LAST_CELL },
     measureAnchor: { cell: HOLDER_LAST_CELL },
-    popup: { activeEditorList: true },
+    popup: { activeEditorList: COMBOBOX_LIST },
   },
   'dropdown-list-holder-end': {
     surface: 'dropdown-holder',
     placeAnchor: { cell: HOLDER_LAST_CELL },
     measureAnchor: { cell: HOLDER_LAST_CELL },
-    popup: { activeEditorList: true },
+    popup: { activeEditorList: COMBOBOX_LIST },
   },
   'multiselect-list-holder-end': {
     surface: 'multiselect-holder',
@@ -519,6 +523,38 @@ export class PopupPlacementPage {
   }
 
   /**
+   * Opens the column menu with Shift+Alt+ArrowDown, its header button at a spot. The column is selected before
+   * the header is placed: a selection made afterwards can scroll the window off the spot.
+   *
+   * @param {Spot} spot Where the header button goes.
+   * @returns {Promise<Observation>} The placement's inputs and result.
+   */
+  async openColumnMenuWithKeyboardAt(spot: Spot): Promise<Observation> {
+    const setup = POPUP_SETUP['column-menu'];
+    const { selector, index } = setup.placeAnchor as { selector: string; index: number };
+    const column = await this.page.evaluate(([sel, i]) => {
+      const header = document.querySelectorAll(sel)[i]!.closest('th')!;
+      const col = window.hot.getCoords(header)!.col;
+
+      window.hot.selectColumns(col);
+
+      return col;
+    }, [selector, index] as const);
+
+    await this.placeAnchor(setup.placeAnchor, spot);
+
+    const anchorColumn = await this.page.evaluate(([sel, i]) => window.hot
+      .getCoords(document.querySelectorAll(sel)[i]!.closest('th')!)!.col, [selector, index] as const);
+
+    expect(anchorColumn, 'the placed header button belongs to the selected column').toBe(column);
+
+    await this.page.evaluate(() => window.hot.listen());
+    await this.page.keyboard.press('Shift+Alt+ArrowDown');
+
+    return this.stableObservation('column-menu');
+  }
+
+  /**
    * Closes the open popup and waits until it is gone, so the next spot opens it afresh.
    *
    * @param {PopupId} popup The popup.
@@ -735,7 +771,9 @@ export class PopupPlacementPage {
       })();
       const element = (() => {
         if ('activeEditorList' in popupRef) {
-          return (window.hot.getActiveEditor() as unknown as { htContainer: HTMLElement }).htContainer;
+          // Read off the active editor's holder, so a list left over from another cell is never the one measured.
+          return (window.hot.getActiveEditor() as unknown as { TEXTAREA_PARENT: HTMLElement })
+            .TEXTAREA_PARENT.querySelector<HTMLElement>(popupRef.activeEditorList);
         }
 
         return [...document.querySelectorAll<HTMLElement>(popupRef.selector)]
@@ -777,6 +815,9 @@ export class PopupPlacementPage {
           .getEditorInputElement()
         : null;
       const commentInputSize = commentInput && { width: commentInput.offsetWidth, height: commentInput.offsetHeight };
+      const triggerElement = popupId === 'column-menu' && 'selector' in anchorRef
+        ? document.querySelectorAll(anchorRef.selector)[anchorRef.index ?? 0]?.closest('.changeType')
+        : null;
       const parentMenuInsets = (() => {
         if (popupId !== 'submenu' || !('selector' in anchorRef)) {
           return null;
@@ -850,6 +891,7 @@ export class PopupPlacementPage {
           },
           parentMenuInsets,
           commentInputSize,
+          ...(triggerElement ? { trigger: toRect(triggerElement.getBoundingClientRect()) } : {}),
           containingBlock,
         },
         result: {

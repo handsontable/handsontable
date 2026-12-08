@@ -32,6 +32,11 @@ These changes apply only if you use the feature, option, or API the change names
 | [List editors use an `<input>`](#the-list-editors-edit-in-a-single-line-input) | CSS, code, or tests that treat the `autocomplete`, `dropdown`, or `handsontable` editor field as a `<textarea>`; values with line breaks | Target `.handsontableInput`; keep values on one line |
 | [The multi-select search field has an `id` per grid](#the-multi-select-editors-search-field-has-an-id-per-grid) | CSS, code, or tests that select the `multiselect` editor's search field by its `id` | Select the field by its `.ht-multi-select-editor-search-input` class, in a selector more specific than the Handsontable stylesheet's |
 | [<kbd>**←**</kbd> <kbd>**→**</kbd> move across `handsontable` list columns](#left-and-right-arrow-keys-move-across-the-columns-of-the-handsontable-editor-list) | `handsontable` editors with a multi-column list | Press <kbd>**↑**</kbd> to clear the highlight, or set `ariaTags: false` in `handsontable` |
+| [The column menu opens clear of its button](#the-column-menu-opens-clear-of-its-button-when-it-opens-above-it) | Visual tests, or code that reads the column menu's position, when the menu opens above its header button | Update the baseline screenshots |
+| [A grid in an iframe listens to the parent page again](#a-grid-loaded-inside-an-iframe-listens-to-its-parent-page-again) | Pages that load Handsontable inside an iframe | Nothing, unless your code expects the grid to keep the keyboard after a press outside the iframe |
+| [Menus in a `uiContainer` open at their anchor](#menus-in-a-uicontainer-open-at-their-anchor) | Grids in an iframe whose menus render in another document, `uiContainer` elements inside a positioned or transformed element, and pages whose `<body>` or `<html>` is positioned or transformed | Remove any offset your code or CSS adds to move the menus back to their anchor |
+| [The comment editor follows its cell, and the multi-select list comes back after a scroll](#the-comment-editor-follows-its-cell-and-the-multi-select-list-comes-back-after-a-scroll) | Code or tests that measure where the comment editor sits after a scroll or a resize, or that reopen a `multiselect` editor after its cell scrolled away | Nothing, unless your code moved or reopened them to work around it |
+| [A column or cell `type` drops the options of a higher-level type](#a-column-or-cell-type-drops-the-options-of-a-higher-level-type) | Columns or cells with a `type` under a grid or column with another `type` | Set the options you need next to the lower `type` |
 
 ### 1. The list editors edit in a single-line input
 
@@ -177,6 +182,122 @@ columns: [{
 - <kbd>**↑**</kbd> and <kbd>**↓**</kbd> keep the highlighted column instead of going back to the first one.
 - <kbd>**Enter**</kbd> and <kbd>**Tab**</kbd> write the value of the highlighted cell, as a click on that cell always
   did. With a cell of the first column highlighted, they write what they wrote before.
+
+:::
+
+### 4. The column menu opens clear of its button when it opens above it
+
+When there is no room below a column header's menu button, the [column menu](@/guides/accessories-and-menus/column-menu/column-menu.md)
+opens above the button. It used to end level with the bottom of the button's icon, so it covered the button, and a
+second press on the button reached the menu instead. In 20.0, the menu ends 4px above the button's top edge, which is
+the gap the sheets bar keeps around its menu buttons. That moves the menu up by the height of the button: 24px on the
+`main` and `horizon` themes, 22px on `classic`. The menu opens the same way from the button and from
+<kbd>**Shift**</kbd>+<kbd>**Alt**</kbd>+<kbd>**↓**</kbd>. When there is no room above the button
+either, the menu keeps its top edge at the top of the viewport, as before. A menu that opens below the button does not move.
+
+**Affects:** Visual tests that capture a column menu opened near the bottom of the viewport, and code that reads the
+menu's position.
+
+**Do:** Update the baseline screenshots of such tests. No API changed.
+
+### 5. A grid loaded inside an iframe listens to its parent page again
+
+Since 18.0, a grid whose page was loaded inside an iframe did not find the windows above it. A press in the
+parent page did not close an open context menu or column menu, and the grid kept the keyboard. In 20.0 the
+grid finds every parent window again, as it did before 18.0: a press in the parent page closes the open
+menus, and the grid stops listening to the keyboard.
+
+**Affects:** Pages that load Handsontable inside an iframe, and code that expects the grid to keep the
+keyboard after a press outside the iframe.
+
+**Do:** To give the keyboard back to the grid, call [`listen()`](@/api/core.md#listen) after the press.
+
+### 6. Menus in a `uiContainer` open at their anchor
+
+A context menu or column menu that renders in a [`uiContainer`](@/api/options.md#contextmenu) used to open away
+from the cell or header button that opened it in three cases: the grid sat two or more iframes below the
+`uiContainer`, the grid's iframe had a border, or the `uiContainer` sat inside a positioned, transformed, or
+scrolled element. In 20.0 the menu opens next to its anchor in all three cases. Menus in the default container
+don't move, unless `<body>` or `<html>` is positioned or transformed: there they now open at their anchor too.
+For example, with `body { position: relative }` and the default 8px body margin, a context menu used to open
+8px to the right of and below the pointer.
+
+**Affects:** Code or CSS that moves these menus by hand to make up for the offset, pages whose `<body>` or
+`<html>` is positioned or transformed, and tests that assert the old position.
+
+**Do:** Remove the offset your code or CSS adds.
+
+### 7. The comment editor follows its cell, and the multi-select list comes back after a scroll
+
+The [comment](@/guides/cell-features/comments/comments.md) editor used to stay where it opened when an element that
+contains the grid scrolled, or when the window was resized, so it no longer sat next to its cell. In 20.0 it moves
+with its cell in both cases. It hides when its cell leaves the window, or when the scrolled element no longer shows
+the cell, unless the user is typing in it. The grid's own scroll still hides the editor, except while the user types in
+it: the editor then moves with its cell. It keeps the size the user gave it: a window too small for the editor
+shrinks it on screen, and the saved size comes back when the window grows again. `showAtCell()` on a row the grid
+has not rendered returns `false` and shows nothing; in 19.0 it threw an error.
+
+The [`multiselect`](@/guides/cell-types/multiselect-cell-type/multiselect-cell-type.md) editor's list hides when the
+edited cell scrolls out of view. In 19.0 the list never came back: the cell stayed in edit mode with no list. In
+20.0 the list comes back when the cell scrolls into view again, with the picks, the search text, and its scroll
+position, and the focus returns to the search field or option that had it. While the list is hidden, the arrow keys
+do nothing, and the editor's `isOpened()` returns `false`, as it does for the other list editors.
+
+**Affects:** Code or tests that read the comment editor's position after an ancestor scroll or a window resize; code
+that repositions the comment editor, or hides it, to work around it staying behind; and code that closes or reopens a
+`multiselect` editor after its cell scrolled out of view.
+
+**Do:** Nothing, unless your code worked around the old behavior. Remove such a workaround: the editor and the list
+now follow their cells themselves.
+
+### 8. A column or cell `type` drops the options of a higher-level type
+
+A cell type is a set of options: a `date` column gets a `valueFormatter`, a `validator`, and a `sourceDataValidator`
+from it. In 19.0, a `type` set on a column or a cell wrote only the options its own cell type declares, and kept every
+other option of the type set at a higher level. A `text` cell in a `date` column kept the date `valueFormatter` and
+rendered `#bad-value#`, and a `text` column in a grid with `type: 'numeric'` kept the numeric `validator` and
+`valueSetter`. In 20.0, the column or cell drops those options. Each option takes the value it would have without the
+higher-level type: a value you set at a higher level, or its default. The `editor` and the `renderer` don't change.
+
+**Affects:** Grids with a `type` on a column or a cell under a grid or a column with another `type`, which rely on an
+option of the higher-level type that the lower `type` doesn't declare: for example, a `text` column that is still
+validated by the grid's `numeric` validator, a `text` cell of a `dropdown` column that keeps `strict` and `filter`, or a
+`text` column of a `password` grid that still blocks copying.
+
+**Do:** Set the options you need next to the lower `type`.
+
+Before:
+
+```js
+const hot = new Handsontable(container, {
+  type: 'numeric',
+  columns: [
+    { type: 'text' },
+  ],
+});
+```
+
+After:
+
+```js
+const hot = new Handsontable(container, {
+  type: 'numeric',
+  columns: [
+    {
+      type: 'text',
+      validator: 'numeric',
+    },
+  ],
+});
+```
+
+::: details Details: A column or cell type drops the options of a higher-level type
+- An option you set next to the higher-level `type` still applies: a `date` column with its own `valueFormatter` keeps
+  it on a `text` cell.
+- An option you set next to the higher-level `type` to the value that type already declares (the same function) counts
+  as part of the type, and the lower `type` drops it. Set it next to the lower `type` instead.
+- A custom cell type that declares no `editor` or `renderer` keeps the ones it inherits, as before.
+- A `text` column in a `numeric` grid stores typed values as text, because it no longer gets the numeric `valueSetter`.
 
 :::
 
