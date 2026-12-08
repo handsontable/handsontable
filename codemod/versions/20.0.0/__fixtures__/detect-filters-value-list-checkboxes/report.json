@@ -20,6 +20,11 @@
       "ruleId": "20.0.0/filters-value-list-checkboxes",
       "severity": "manual",
       "line": 14
+    },
+    {
+      "ruleId": "20.0.0/filters-value-list-checkboxes",
+      "severity": "manual",
+      "line": 18
     }
   ]
 }

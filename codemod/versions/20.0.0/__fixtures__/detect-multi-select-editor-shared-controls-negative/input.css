@@ -29,3 +29,8 @@
 .ht-multi-select-editor-search-input[type="search"] {
   color: blue;
 }
+
+/* Another ARIA attribute is not the aria-label the field lost. */
+.ht-multi-select-editor-search-input[aria-labelledby] {
+  color: green;
+}

@@ -965,17 +965,17 @@ mark of the grid).
   `.htUISelectAll` or `.htUIClearAll` (descendant or child), and, in a selector that starts at `.htUIMultipleSelect`,
   `.htCheckboxRendererLabel`, `.htCheckboxRendererInput`, or a `table`, `tbody`, `tr`, or `td` element. The 20.0
   classes (`.ht-filters-value-list__item`, `.htUISelectAll button`), `.htUIMultipleSelectSearch`, and the renderer's
-  classes outside the list (a checkbox cell keeps them) stay silent.
+  classes outside the list (a checkbox cell keeps them) stay silent. The selector may wrap over lines between the two parts.
 - `20.0.0/multi-select-editor-shared-controls` (guide section 13) reports a `div` or a `label` in an `li` that follows
   `.ht-multi-select-editor` in the same selector (`li div input`, `li > div > input`, `li label`, `li label[for]`), and
   `[aria-label]` in the compound of `.ht-multi-select-editor-search-input` on either side. `li label` still matches in
   20.0, but it now wraps the whole option, so it is reported too. `li .ht-checkbox__input`, `li .ht-checkbox__label`,
-  `li label.ht-checkbox`, a `div` of the search wrapper, the search input class alone, the same shapes under another
+  `li label.ht-checkbox`, a `div` of the search wrapper, the search input class alone, `[aria-labelledby]`, the same shapes under another
   list, and two strings of an array (`'.ht-multi-select-editor'`, `'li label'`) stay silent. The `textbox` role of a
   test's locator has no pattern of its own.
 - `20.0.0/comment-textarea-field` (guide section 14) reports a child combinator from `.htComments` to `textarea` or to
   `.htCommentTextArea`, and `[aria-label]` in the compound of `.htCommentTextArea` on either side. A descendant selector,
-  `.htCommentsContainer > .htComments`, `.htComments > .ht-field`, `.htCommentCell`, and an unrelated `[aria-label]`
+  `.htCommentsContainer > .htComments`, `.htComments > .ht-field`, `.htCommentCell`, `[aria-labelledby]`, and an unrelated `[aria-label]`
   stay silent. A read of `parentNode` has no pattern, so the rule covers selectors only.
 
 Match only the forms the guide says break, and add the new form to the fixtures of the rule (a positive and a negative

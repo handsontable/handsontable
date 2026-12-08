@@ -18,3 +18,9 @@
 .htUIMultipleSelect > div table tr:first-child td {
   font-weight: 600;
 }
+
+/* TODO(handsontable-codemod 20.0.0/filters-value-list-checkboxes): Update this selector for the new markup of the Filter by value list. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-filter-by-value-list-is-a-list-of-checkboxes */
+.htUIMultipleSelect
+  .htCheckboxRendererLabel {
+  color: red;
+}

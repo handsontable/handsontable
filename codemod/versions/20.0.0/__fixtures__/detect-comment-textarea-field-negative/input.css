@@ -17,3 +17,8 @@
 .my-comments > .my-textarea[aria-label] {
   color: green;
 }
+
+/* Another ARIA attribute is not the aria-label the textarea lost. */
+.htCommentTextArea[aria-labelledby] {
+  color: green;
+}

@@ -14,3 +14,8 @@
 .htUIMultipleSelect > div table tr:first-child td {
   font-weight: 600;
 }
+
+.htUIMultipleSelect
+  .htCheckboxRendererLabel {
+  color: red;
+}
