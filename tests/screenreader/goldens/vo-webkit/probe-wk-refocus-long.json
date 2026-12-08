@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scenario": "probe-wk-rewrite-small",
+  "scenario": "probe-wk-refocus-long",
   "project": "vo-webkit",
   "recorded": {
     "screenReader": "VoiceOver (macOS 26.7.2)",
@@ -11,6 +11,9 @@
   "steps": {
     "read-1": "",
     "read-2": "",
-    "read-3": ""
+    "read-3": "",
+    "read-4": "",
+    "read-5": "",
+    "read-6": ""
   }
 }

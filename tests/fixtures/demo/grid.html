@@ -84,20 +84,69 @@
      * have been quiet for 400 ms, so a browser that resolved the list before its cells were attached
      * resolves it again.
      */
-    if (htParams.get('ownsRewrite') === '1') {
-      let ownsRewriteTimer = null;
+    const htProbeFlags = ['ownsRewrite', 'masterLeads', 'refocus'].filter(name => htParams.get(name) === '1');
 
-      window.ownsRewriteCount = 0;
+    if (htProbeFlags.length > 0) {
+      let probeTimer = null;
+      let refocused = false;
+
+      const rewriteOwns = () => {
+        hot.rootElement.querySelectorAll('[aria-owns]').forEach((row) => {
+          const owned = row.getAttribute('aria-owns');
+
+          row.removeAttribute('aria-owns');
+          row.setAttribute('aria-owns', owned);
+        });
+      };
+      const moveOwnsToMasterRows = () => {
+        hot.rootElement.querySelectorAll('tr[aria-owns]').forEach((row) => {
+          const owned = row.getAttribute('aria-owns');
+          const masterCell = owned.split(' ')
+            .map(id => document.getElementById(id))
+            .find(cell => cell && cell.closest('.ht_master'));
+
+          if (!masterCell || row.closest('.ht_master')) {
+            return;
+          }
+
+          const masterRow = masterCell.parentElement;
+          const rowIndex = row.getAttribute('aria-rowindex');
+
+          row.removeAttribute('aria-owns');
+          row.removeAttribute('aria-rowindex');
+          row.setAttribute('role', 'presentation');
+          masterRow.setAttribute('role', 'row');
+          if (rowIndex !== null) {
+            masterRow.setAttribute('aria-rowindex', rowIndex);
+          }
+          masterRow.setAttribute('aria-owns', owned);
+        });
+      };
+      const refocusCell = () => {
+        const focused = document.activeElement;
+
+        if (refocused || !focused || !['TD', 'TH'].includes(focused.tagName)) {
+          return;
+        }
+        refocused = true;
+        focused.blur();
+        focused.focus({ preventScroll: true });
+      };
+
+      window.probePasses = 0;
       hot.addHook('afterRender', () => {
-        clearTimeout(ownsRewriteTimer);
-        ownsRewriteTimer = setTimeout(() => {
-          hot.rootElement.querySelectorAll('[aria-owns]').forEach((row) => {
-            const owned = row.getAttribute('aria-owns');
-
-            row.removeAttribute('aria-owns');
-            row.setAttribute('aria-owns', owned);
-          });
-          window.ownsRewriteCount += 1;
+        clearTimeout(probeTimer);
+        probeTimer = setTimeout(() => {
+          if (htProbeFlags.includes('masterLeads')) {
+            moveOwnsToMasterRows();
+          }
+          if (htProbeFlags.includes('ownsRewrite')) {
+            rewriteOwns();
+          }
+          if (htProbeFlags.includes('refocus')) {
+            refocusCell();
+          }
+          window.probePasses += 1;
         }, 400);
       });
     }

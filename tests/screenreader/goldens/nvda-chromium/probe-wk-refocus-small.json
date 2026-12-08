@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scenario": "probe-wk-rewrite-focus",
+  "scenario": "probe-wk-refocus-small",
   "project": "nvda-chromium",
   "recorded": {
     "screenReader": "NVDA 0.2.1-2026.2",
@@ -11,7 +11,6 @@
   "steps": {
     "read-1": "",
     "read-2": "",
-    "read-3": "",
-    "read-4": ""
+    "read-3": ""
   }
 }

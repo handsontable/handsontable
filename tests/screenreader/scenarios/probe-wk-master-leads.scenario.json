@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "id": "probe-wk-rewrite-small",
-  "surface": "Probe, not for merge: the reading cursor in the grid, variant probe-wk-rewrite-small.",
+  "id": "probe-wk-master-leads",
+  "surface": "Probe, not for merge: the reading cursor moves on from a focused cell, variant probe-wk-master-leads.",
   "group": "structure",
   "page": "grid",
-  "query": "ownsRewrite=1",
+  "query": "masterLeads=1&refocus=1",
   "start": "page",
   "criteria": [
     "1.3.1"
@@ -34,6 +34,27 @@
     },
     {
       "id": "read-3",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-4",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-5",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-6",
       "action": {
         "read": "next"
       },
