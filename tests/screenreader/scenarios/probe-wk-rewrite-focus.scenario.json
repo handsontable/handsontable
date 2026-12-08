@@ -1,14 +1,21 @@
 {
   "schema": 1,
-  "id": "probe-wk-height-only",
-  "surface": "Probe, not for merge: the reading cursor moves on from the first cell after the setup height-only.",
+  "id": "probe-wk-rewrite-focus",
+  "surface": "Probe, not for merge: the reading cursor in the grid, variant probe-wk-rewrite-focus.",
   "group": "structure",
   "page": "grid",
+  "query": "ownsRewrite=1",
   "start": "page",
   "criteria": [
     "1.3.1"
   ],
   "setup": [
+    {
+      "spreadsheetData": [
+        200,
+        3
+      ]
+    },
     {
       "updateSettings": {
         "height": 120,
@@ -43,6 +50,13 @@
     },
     {
       "id": "read-3",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-4",
       "action": {
         "read": "next"
       },

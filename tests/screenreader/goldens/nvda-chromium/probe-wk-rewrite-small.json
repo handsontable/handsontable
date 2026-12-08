@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scenario": "probe-wk-height-only",
+  "scenario": "probe-wk-rewrite-small",
   "project": "nvda-chromium",
   "recorded": {
     "screenReader": "NVDA 0.2.1-2026.2",

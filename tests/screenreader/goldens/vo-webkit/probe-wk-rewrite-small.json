@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scenario": "probe-wk-height-only",
+  "scenario": "probe-wk-rewrite-small",
   "project": "vo-webkit",
   "recorded": {
     "screenReader": "VoiceOver (macOS 26.7.2)",

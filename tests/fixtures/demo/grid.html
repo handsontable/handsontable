@@ -80,6 +80,29 @@
     window.hot = hot;
 
     /**
+     * Probe, not for merge. `?ownsRewrite=1` writes every `aria-owns` of the grid again once the renders
+     * have been quiet for 400 ms, so a browser that resolved the list before its cells were attached
+     * resolves it again.
+     */
+    if (htParams.get('ownsRewrite') === '1') {
+      let ownsRewriteTimer = null;
+
+      window.ownsRewriteCount = 0;
+      hot.addHook('afterRender', () => {
+        clearTimeout(ownsRewriteTimer);
+        ownsRewriteTimer = setTimeout(() => {
+          hot.rootElement.querySelectorAll('[aria-owns]').forEach((row) => {
+            const owned = row.getAttribute('aria-owns');
+
+            row.removeAttribute('aria-owns');
+            row.setAttribute('aria-owns', owned);
+          });
+          window.ownsRewriteCount += 1;
+        }, 400);
+      });
+    }
+
+    /**
      * `?huskChunkRows=<n>&huskGroupChunks=<n>` gives this instance smaller husk boxes, so a short walk
      * of a screen reader crosses the edge of a chunk and of a group. For tests only: every other grid
      * keeps 500 rows in a chunk and 50 chunks in a group. `?huskReport=1` defines `window.huskReport()`
