@@ -251,9 +251,11 @@
  * @property {(rules: Rule[], source: string, fileKinds: FileKind[]) => Rule[]} [rescue] The rules that may run on a file
  * the adapter's precheck rejected (`fileKinds` are the part kinds of that adapter). The runner calls it only for a file that fails the precheck, and runs the module with the
  * returned rules alone, so every other rule keeps the guard.
- * @property {{fileKinds: FileKind[], precheck?: RegExp}} [scan] Only for a module whose kinds run in phase 2.
+ * @property {{fileKinds: FileKind[], precheck?: RegExp|((rules: Rule[]) => RegExp)}} [scan] Only for a module whose kinds
+ * run in phase 2.
  * In phase 1 the runner also calls `apply`, with the module's rules, on parts of the listed `fileKinds`, so the
- * module can collect facts. The module must not edit in that call. `precheck` replaces the adapter's precheck for
+ * module can collect facts. The module must not edit in that call. `precheck` (a pattern, or a function of the rules of
+ * the step that returns one) replaces the adapter's precheck for
  * that visit, so a file that never names Handsontable can still be scanned. Tell the two calls apart by
  * `ctx.fileKind`: phase 2 visits `package.json` only, so `json` means edit and any other kind means scan.
  */

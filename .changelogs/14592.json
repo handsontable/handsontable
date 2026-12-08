@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the cell editor and the comment editor losing their keyboard shortcuts after a cell was selected through the API with `ariaTags` set to `false`.",
+  "type": "fixed",
+  "issueOrPR": 14592,
+  "breaking": false,
+  "framework": "none"
+}

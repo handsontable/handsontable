@@ -354,6 +354,85 @@ describe('ranges, overrides, and aliases in a chained run', () => {
   });
 });
 
+describe('the 16.x to 17.0 migration', () => {
+  it('reports a legacy wrapper once in a run from 16.2, from the migration that removed it', async() => {
+    const input = pkg({ dependencies: { handsontable: '^16.2.0', '@handsontable/react': '^16.2.0' } });
+
+    await migrate({ 'package.json': input }, { from: '16.2', to: '19.0' }, async({ result, read }) => {
+      const replaced = result.report.entries.filter(entry => entry.message.startsWith('@handsontable/react '));
+
+      assert.deepEqual(replaced.map(entry => [entry.ruleId, entry.severity]), [['17.0.0/dependencies', 'manual']]);
+      assert.match(replaced[0].message, /was removed in 17\.0/);
+      assert.match(await read('package.json'), /"handsontable": "\^19\.0\.0"/);
+      assert.match(await read('package.json'), /"@handsontable\/react": "\^16\.2\.0"/);
+    });
+  });
+
+  it('still reports a legacy wrapper from 18.0 in a run that starts on 17.x', async() => {
+    const input = pkg({ dependencies: { handsontable: '^17.1.0', '@handsontable/vue': '^16.2.0' } });
+
+    await migrate({ 'package.json': input }, { from: '17.1', to: '18.0' }, async({ result }) => {
+      const replaced = result.report.entries.filter(entry => entry.message.startsWith('@handsontable/vue '));
+
+      assert.deepEqual(replaced.map(entry => entry.ruleId), ['18.0.0/dependencies']);
+    });
+  });
+
+  it('parses a file that only names core-js when the 17.0 migration runs, and not otherwise', async() => {
+    const files = {
+      'package.json': pkg({ dependencies: { handsontable: '^17.1.0' } }),
+      'src/grid.js': 'import Handsontable from \'handsontable\';\n',
+      'src/p.js': '// core-js\nconst = ;\n',
+    };
+    const failures = result => result.report.entries.filter(entry => entry.ruleId === 'parse-error');
+
+    await migrate(files, { from: '17.1', to: '18.0' }, async({ result }) => {
+      assert.deepEqual(failures(result), []);
+    });
+    await migrate({ ...files, 'package.json': pkg({ dependencies: { handsontable: '^16.2.0' } }) },
+      { from: '16.2', to: '17.0', only: ['17.0.0/dependency-core-js'] }, async({ result }) => {
+        assert.equal(failures(result).length, 1);
+      });
+  });
+
+  it('reports core-js imported by a file that holds nothing of Handsontable', async() => {
+    const files = {
+      'package.json': pkg({ dependencies: { handsontable: '^16.2.0' } }),
+      'src/polyfills.js': 'import \'core-js/stable\';\n',
+      'src/grid.js': 'import Handsontable from \'handsontable\';\n',
+    };
+
+    await migrate(files, { from: '16.2', to: '17.0', only: ['17.0.0/dependency-core-js'] }, async({ result }) => {
+      assert.equal(result.report.entries.length, 1);
+      assert.match(result.report.entries[0].message, /src\/polyfills\.js:1 imports it/);
+    });
+  });
+
+  it('reports core-js once the code imports a module of it and package.json does not declare it', async() => {
+    const grid = 'import \'core-js/stable\';\nimport Handsontable from \'handsontable\';\n';
+    const missing = pkg({ dependencies: { handsontable: '^16.2.0' } });
+    const declared = pkg({ dependencies: { handsontable: '^16.2.0', 'core-js': '^3.37.0' } });
+    const only = ['17.0.0/dependency-core-js'];
+
+    await migrate({ 'package.json': missing, 'src/grid.js': grid }, { from: '16.2', to: '17.0', only },
+      async({ result }) => {
+        assert.equal(result.report.entries.length, 1);
+        const [{ message }] = result.report.entries;
+
+        assert.match(message, /^Add core-js to your dependencies\. src\/grid\.js:1 imports it, /);
+        assert.match(message, /Handsontable 16\.2\.0 shipped core-js \^3\.37\.0/);
+      });
+    await migrate({ 'package.json': declared, 'src/grid.js': grid }, { from: '16.2', to: '17.0', only },
+      async({ result }) => {
+        assert.deepEqual(result.report.entries, []);
+      });
+    await migrate({ 'package.json': missing, 'src/grid.js': 'import Handsontable from \'handsontable\';\n' },
+      { from: '16.2', to: '17.0', only }, async({ result }) => {
+        assert.deepEqual(result.report.entries, []);
+      });
+  });
+});
+
 describe('a spec over ssh or in scp style names a repository, and a Windows path names a folder', () => {
   it('reports the repository specs once, and edits nothing, without reading a port or a tag as the version', async() => {
     const input = pkg({

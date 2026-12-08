@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 import { main, renderList } from '../src/cli.mjs';
 import { UsageError } from '../src/errors.mjs';
 import { buildPlan, loadManifest, loadManifests } from '../src/manifest.mjs';
-import { resolvePlan } from '../src/runner.mjs';
+import { resolvePlan, run } from '../src/runner.mjs';
 import {
   anchorListOf, changeAnchorsOf, checkAnchors, missingAnchors, uncoveredChanges,
 } from './helpers/guide-anchors.mjs';
@@ -283,45 +283,69 @@ describe('a draft manifest with no guide yet', () => {
     });
   });
 
-  it('is what the shipped 20.0.0 manifest is: a draft from 19.0 with its guide, no rules, and its sections', async() => {
+  it('is what the shipped 20.0.0 manifest is: a draft from 19.0 with its guide, its rules, and its sections', async() => {
     const manifest = (await loadManifests()).find(item => item.version === '20.0.0');
 
     assert.equal(manifest.status, 'draft');
     assert.equal(manifest.from, '19.0');
     assert.equal(manifest.guide.url, 'https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0');
     assert.match(manifest.guide.source, /migrating-from-19\.0-to-20\.0\.md$/);
-    assert.deepEqual(manifest.rules, []);
-    // Every change of the guide is listed until a rule covers it (the map test below checks it against the snapshot).
-    assert.equal(manifest.notAutomated.length, 5);
+    assert.deepEqual(manifest.rules.map(item => item.id), ['20.0.0/editor-shortcut-context']);
+    // Every change of the guide that no rule covers is listed (the map test below checks it against the snapshot).
+    assert.equal(manifest.notAutomated.length, 10);
   });
 
-  it('stays out of a default run, and a draft with no rules is never the end of a run', async() => {
+  it('stays out of a default run, and a default --include-draft run ends at it', async() => {
     const normal = await resolvePlan({ cwd: tmpdir(), from: '19.0' }).catch(error => error);
     const upTo = await resolvePlan({ cwd: tmpdir(), from: '19.0', to: '20' }).catch(error => error);
     const noMigration = await resolvePlan({ cwd: tmpdir(), from: '19.0', to: '19.1', includeDraft: true })
       .catch(error => error);
-    const withDraft = await resolvePlan({ cwd: tmpdir(), from: '19.0', includeDraft: true }).catch(error => error);
+    const withDraft = await resolvePlan({ cwd: tmpdir(), from: '19.0', includeDraft: true });
 
     assert.ok(normal instanceof UsageError);
     assert.match(normal.message, /Nothing to migrate from 19\.0 to 19\.0\.0\./);
-    assert.match(normal.message, /Known migrations: .*20\.0\.0 \(draft, no rules yet\)/);
+    assert.match(normal.message, /Known migrations: .*20\.0\.0 \(draft\)/);
+    assert.doesNotMatch(normal.message, /no rules yet/);
     assert.ok(upTo instanceof UsageError);
     assert.match(upTo.message, /Only draft migrations are in range, add --include-draft to run them\./);
     // 19.1 names no migration of its own, and the draft of 20.0.0 is above it, so the flag changes nothing.
     assert.ok(noMigration instanceof UsageError);
     assert.match(noMigration.message, /Nothing to migrate from 19\.0 to 19\.1\./);
     assert.doesNotMatch(noMigration.message, /Only draft migrations/);
-    // The default target of --include-draft skips the empty draft, so from 19.0 there is nothing in range.
-    assert.ok(withDraft instanceof UsageError);
-    assert.match(withDraft.message, /Nothing to migrate from 19\.0 to 19\.0\.0\./);
-    assert.doesNotMatch(withDraft.message, /to 20\.0\.0/);
+    // The draft has a rule, so it is the default target of --include-draft and the end of the run.
+    assert.equal(withDraft.toText, '20.0.0');
+    assert.equal(withDraft.endsAt, '20.0.0');
+    assert.deepEqual(withDraft.selected.map(manifest => manifest.version), ['20.0.0']);
+
+    // A --only that names the rule of the draft needs the flag, and the error says so.
+    const only = ['20.0.0/editor-shortcut-context'];
+    const withoutFlag = await resolvePlan({ cwd: tmpdir(), from: '19.0', only }).catch(error => error);
+    const withFlag = await resolvePlan({ cwd: tmpdir(), from: '19.0', only, includeDraft: true });
+
+    assert.ok(withoutFlag instanceof UsageError);
+    assert.match(withoutFlag.message, /That rule belongs to the draft migration 20\.0\.0/);
+    assert.match(withoutFlag.message, /Add --include-draft to run it\./);
+    assert.deepEqual(withFlag.selected.map(manifest => manifest.version), ['20.0.0']);
 
     const listed = await cli(['migrate', '--list', '--from', '19.0', '--to', '20', '--include-draft']);
 
     assert.equal(listed.code, 0);
-    assert.equal(listed.out,
-      'Changes with no rule, to read in the guide: 5 in 20.0.0.\n\n0 rules: 0 rewrite, 0 report.\n');
-    assert.match(listed.err, /The draft migration 20\.0\.0 has no rules yet, so it changes and reports nothing\./);
+    assert.match(listed.out, /^20\.0\.0\/editor-shortcut-context +detect +report$/m);
+    assert.ok(listed.out.endsWith(
+      'Changes with no rule, to read in the guide: 10 in 20.0.0.\n\n1 rules: 0 rewrite, 1 report.\n'), listed.out);
+    assert.doesNotMatch(listed.err, /has no rules yet/);
+  });
+
+  it('says in the notes that a draft with no rules yet changes and reports nothing', async() => {
+    await withTempDir(async(root) => {
+      await writeVersion(root, '18.1.0', { from: '18.0', rules: [{ ...rule, id: '18.1.0/a' }] });
+      await writeVersion(root, '20.0.0', { ...draft, from: '18.1' });
+
+      const { notes } = await resolvePlan({ cwd: root, from: '18.0', to: '20', includeDraft: true, versionsDir: root });
+
+      assert.ok(notes.some(note => /The draft migration 20\.0\.0 has no rules yet, so it changes and reports nothing\./
+        .test(note)), notes.join('\n'));
+    });
   });
 
   it('ends a default --include-draft run at the newest migration that has rules', async() => {
@@ -354,24 +378,30 @@ describe('a draft manifest with no guide yet', () => {
 
   it('reports the newest migration with rules as the end of a real run, not the empty draft', async() => {
     await withTempDir(async(root) => {
-      await writeFile(join(root, 'package.json'), '{ "dependencies": { "handsontable": "^18.1.0" } }\n');
+      const versionsDir = join(root, 'versions');
+      const project = join(root, 'project');
 
-      // 21 is above every migration, 20 selects the empty draft: the run ends at 19.0.0 for both.
-      const above = JSON.parse((await cli(
-        ['migrate', '--from', '18.1', '--to', '21', '--include-draft', '--dry-run', '--json'], root,
-      )).out);
+      await mkdir(project, { recursive: true });
+      await writeFile(join(project, 'package.json'), '{ "dependencies": { "handsontable": "^18.0.0" } }\n');
+      await writeVersion(versionsDir, '18.1.0', { from: '18.0', rules: [{ ...rule, id: '18.1.0/a' }] });
+      await writeVersion(versionsDir, '20.0.0', { ...draft, from: '18.1' });
 
-      assert.equal(above.to, '19.0.0');
-      assert.match(above.notes.join('\n'), /Migrated up to 19\.0\.0\./);
-      assert.doesNotMatch(above.notes.join('\n'), /Migrated up to 20\.0\.0/);
+      // 21 is above every migration, 20 selects the empty draft: the run ends at 18.1.0 for both.
+      for (const to of ['21', '20']) {
+        const result = await run({ cwd: project,
+          from: '18.0',
+          to,
+          includeDraft: true,
+          dryRun: true,
+          allowDirty: true,
+          versionsDir });
 
-      const explicit = JSON.parse((await cli(
-        ['migrate', '--from', '18.1', '--to', '20', '--include-draft', '--dry-run', '--json'], root,
-      )).out);
+        assert.equal(result.to, '18.1.0', to);
+        const notes = [...result.notes, ...result.report.notes].join('\n');
 
-      assert.equal(explicit.to, '19.0.0');
-      assert.match(explicit.notes.join('\n'), /20\.0\.0 has no rules yet/);
-      assert.doesNotMatch(explicit.notes.join('\n'), /Migrated up to 20\.0\.0/);
+        assert.match(notes, to === '21' ? /Migrated up to 18\.1\.0\./ : /20\.0\.0 has no rules yet/, to);
+        assert.doesNotMatch(notes, /Migrated up to 20\.0\.0/, to);
+      }
     });
   });
 });
@@ -503,14 +533,15 @@ describe('notAutomated', () => {
       // The headings of each guide as the docs build gave them (see guide-anchors.test.mjs). The live guide is edited by
       // other people, and a new change there must not fail this package's CI, so the checks below read the snapshot,
       // which only changes when someone refreshes it. A refresh that adds a change then needs a rule or an entry.
-      // A flat guide (17.1 to 18.0, 18.0 to 18.1) has a numbered `##` heading per change. A grouped one (18.1 to 19.0) has
+      // A flat guide (16.2 to 17.0, 17.1 to 18.0, 18.0 to 18.1) has a numbered `##` heading per change. A grouped one (18.1 to 19.0) has
       // unnumbered `##` groups that hold the numbered `###` changes (`changeAnchorsOf()`).
       const GUIDES = {
+        '17.0.0': { snapshot: 'migration-from-16.2-to-17.0.json', changes: 8 },
         '18.0.0': { snapshot: 'migration-from-17.1-to-18.0.json', changes: 10 },
         '18.1.0': { snapshot: 'migration-from-18.0-to-18.1.json', changes: 7 },
         '19.0.0': { snapshot: 'migration-from-18.1-to-19.0.json', changes: 62 },
-        // The draft of 20.0 is held to the same map: the guide page exists, and no rule covers a section yet.
-        '20.0.0': { snapshot: 'migration-from-19.0-to-20.0.json', changes: 5 },
+        // The draft of 20.0 is held to the same map: the guide page exists, and each section has a rule or an entry.
+        '20.0.0': { snapshot: 'migration-from-19.0-to-20.0.json', changes: 11 },
       };
 
       /**

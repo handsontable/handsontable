@@ -54,15 +54,25 @@ export async function recordAnnouncements(page: Page): Promise<void> {
 }
 
 /**
+ * How far ahead of the page's time the clock is stopped. The clock moves on when a timer of the page
+ * fires or the page reads the time, so by the time the stop arrives it can be past the time that was
+ * read, and a clock cannot be stopped in the past.
+ */
+const PAUSE_MARGIN_MS = 1000;
+
+/**
  * Stops the clock `recordAnnouncements()` installed. An installed clock still runs in real time, so a step
  * that takes longer than the announcer's delay lets a pending message be written. A spec that proves a
  * message taken back is never written stops the clock first: a message is then written only when
  * {@link settleAnnouncements} runs the clock forward.
  *
+ * The clock stops {@link PAUSE_MARGIN_MS} ahead, which also writes a message that was already pending.
+ * Call it before the action whose announcement the spec counts.
+ *
  * @param {Page} page The page.
  */
 export async function pauseAnnouncementClock(page: Page): Promise<void> {
-  await page.clock.pauseAt(await page.evaluate(() => Date.now()));
+  await page.clock.pauseAt(await page.evaluate(margin => Date.now() + margin, PAUSE_MARGIN_MS));
 }
 
 /**
