@@ -129,6 +129,37 @@ describe('PendingChanges read-only cells of marked rows and columns', () => {
     expect(hot.getDataAtCell(2, 0)).toBe('z');
   });
 
+  it('a write made after the mark and before the next render is refused', () => {
+    const hot = createGrid();
+
+    // The cell meta is stored and its extension memoized until the next full render.
+    expect(hot.getCellMeta(1, 0).readOnly).toBe(false);
+
+    hot.suspendRender();
+    hot.alter('remove_row', 1, 1);
+
+    expect(hot.getCellMeta(1, 0).readOnly).toBe(true);
+
+    hot.populateFromArray(1, 0, [['y']], undefined, undefined, 'CopyPaste.paste');
+    hot.resumeRender();
+
+    expect(hot.getDataAtCell(1, 0)).toBe('c');
+  });
+
+  it('a row inserted and then marked is read-only, and editable after a discard', () => {
+    const hot = createGrid({ renderMode: 'onChange' });
+
+    hot.alter('insert_row_above', 0, 1);
+    hot.alter('remove_row', 0, 1);
+
+    expect(hot.getCell(0, 0).getAttribute('aria-readonly')).toBe('true');
+
+    hot.getPlugin('pendingChanges').discard();
+
+    expect(hot.getCell(0, 0).getAttribute('aria-readonly')).not.toBe('true');
+    expect(hot.getCellMeta(0, 0).readOnly).toBe(false);
+  });
+
   it('a column mark makes its cells read-only, in every row', () => {
     const hot = createGrid();
 

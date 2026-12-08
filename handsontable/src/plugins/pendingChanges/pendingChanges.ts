@@ -280,14 +280,10 @@ export class PendingChanges extends BasePlugin {
    * The structure the plugin has already accounted for (`#structureSignature()`): what its own last write
    * left, or what its last repaint showed. The observer of the flag maps repaints only when the maps hold
    * something else, which is a restore UndoRedo made or a shift of the flagged indexes. Compared by content,
-   * because inside a batch the observer is told after the batch, long after the write.
+   * because inside a batch the observer is told after the batch, long after the write. Outside a batch it is
+   * told during the write, before this is updated, and then only asks for a repaint the caller makes anyway.
    */
   #accountedStructure = '';
-  /**
-   * Whether the plugin is writing the flag maps right now. Outside a batch the observer is told during the
-   * write, before `#accountedStructure` is updated.
-   */
-  #isWritingStructure = false;
   /**
    * The `readOnly` a stored cell meta had before the plugin forced it on a marked cell: whether it was the
    * object's own property, and its value. A meta is given it back by the next meta extension after its mark
@@ -423,8 +419,7 @@ export class PendingChanges extends BasePlugin {
 
     this.hot._setValueOverlay(null);
     this.#resetSession();
-    // `afterGetCellMeta` is gone, so no later meta extension would give a marked cell its `readOnly` back.
-    this.#restoreForcedReadOnly();
+    this.#accountedStructure = '';
     this.#unobserveStructure?.();
     this.#unobserveStructure = null;
     this.#structure?.destroy();
@@ -576,13 +571,12 @@ export class PendingChanges extends BasePlugin {
     // After the veto: a `false` from discard() changes nothing, the editor included.
     this.#cancelOpenEditor();
 
-    // One render for the unmarked rows and columns, the meta refresh and the values.
+    // One render for the unmarked rows and columns and the values.
     this.hot.suspendRender();
 
     try {
       this.#markCellsChanged(changeSet);
       this.#closeSession();
-      this.#refreshAfterStructureEnd(changeSet);
       // After the close: the store is empty, so the validator reads the committed value.
       this.#revalidateDiscarded(changeSet);
       this.hot.render();
@@ -733,7 +727,6 @@ export class PendingChanges extends BasePlugin {
 
       // The values on screen stay as they were, so `renderMode: 'onChange'` would skip these cells.
       this.#markCellsChanged(changeSet);
-      this.#refreshAfterStructureEnd(changeSet);
       this.hot.render();
     } finally {
       this.hot.resumeRender();
@@ -988,18 +981,8 @@ export class PendingChanges extends BasePlugin {
    * @param {Function} write The write, handed the structure state.
    */
   #writeStructure(write: (structure: StructureState) => void) {
-    if (this.#structure === null) {
-      return;
-    }
-
-    const wasWriting = this.#isWritingStructure;
-
-    this.#isWritingStructure = true;
-
-    try {
+    if (this.#structure !== null) {
       write(this.#structure);
-    } finally {
-      this.#isWritingStructure = wasWriting;
       this.#accountedStructure = this.#structureSignature();
     }
   }
@@ -1047,19 +1030,6 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Refreshes the meta and the paint of every cell after a commit or a discard ended a session that inserted
-   * or marked rows or columns.
-   *
-   * @param {object} changeSet The change set the session ended with.
-   */
-  #refreshAfterStructureEnd(changeSet: PendingChangeSet) {
-    if (this.#forcedReadOnly.size > 0 || changeSet.insertedRows.length > 0 || changeSet.removedRows.length > 0 ||
-        changeSet.insertedColumns.length > 0 || changeSet.removedColumns.length > 0) {
-      this.#refreshMarkedMeta();
-    }
-  }
-
-  /**
    * Gives every cell meta the plugin forced `readOnly` on its own value back.
    */
   #restoreForcedReadOnly() {
@@ -1097,13 +1067,11 @@ export class PendingChanges extends BasePlugin {
 
   /**
    * Makes the hiding maps the view of the marks the `removed` option asks for: every marked row and column
-   * hidden in `'hide'`, none in `'strike'`. The marks are the truth. Unrecorded: a view changes, not the data,
-   * and UndoRedo must neither take it for an action nor count it into the next step.
+   * hidden in `'hide'`, none in `'strike'`. The marks are the truth. It is no undo step: it runs from a settings
+   * update or from a restore UndoRedo makes, and neither is recorded.
    */
   #syncRemovedView() {
-    this.hot._getOperationScope().suppress(() => {
-      this.#writeStructure(structure => structure.syncHiding(this.#removedMode === 'hide'));
-    });
+    this.#writeStructure(structure => structure.syncHiding(this.#removedMode === 'hide'));
   }
 
   /**
@@ -1627,6 +1595,9 @@ export class PendingChanges extends BasePlugin {
   #resetSession() {
     this.#store.clear();
     this.#writeStructure(structure => structure.reset(false, false));
+    // Nothing is marked any more. Not left to the next meta extension: a load or a disable may never run one
+    // for these objects, and the listener returns early only while this is empty.
+    this.#restoreForcedReadOnly();
     this.#unvalidatedWrites = [];
     // A load or a disable drops the cells those calls were for; a commit or a discard never gets here with
     // one running, because both refuse while it is above zero. Their answers are then ignored.
@@ -1714,7 +1685,7 @@ export class PendingChanges extends BasePlugin {
     this.#structure?.invalidate();
 
     // The plugin's own write (it painted, or the insert it ran in paints), or a shift of maps with no flag set.
-    if (this.#isWritingStructure || this.#structureSignature() === this.#accountedStructure) {
+    if (this.#structureSignature() === this.#accountedStructure) {
       return;
     }
 
