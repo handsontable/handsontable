@@ -714,11 +714,7 @@ class Endpoints {
       this.resetEndpointValue(endpoint, useOffset);
     });
 
-    if (this.cellsToSetCache.length) {
-      this.hot.setDataAtCell(this.cellsToSetCache as unknown[][], null, undefined, 'ColumnSummary.reset');
-    }
-
-    this.cellsToSetCache = [];
+    this.#writeCachedResults();
   }
 
   /**
@@ -739,11 +735,7 @@ class Endpoints {
     }, true);
     this.currentEndpoint = null;
 
-    if (this.cellsToSetCache.length) {
-      this.hot.setDataAtCell(this.cellsToSetCache as unknown[][], null, undefined, 'ColumnSummary.reset');
-    }
-
-    this.cellsToSetCache = [];
+    this.#writeCachedResults();
   }
 
   /**
@@ -790,11 +782,7 @@ class Endpoints {
       });
     }, true);
 
-    if (this.cellsToSetCache.length) {
-      this.hot.setDataAtCell(this.cellsToSetCache as unknown[][], null, undefined, 'ColumnSummary.reset');
-    }
-
-    this.cellsToSetCache = [];
+    this.#writeCachedResults();
   }
 
   /**
@@ -824,11 +812,7 @@ class Endpoints {
       });
     }, true);
 
-    if (this.cellsToSetCache.length) {
-      this.hot.setDataAtCell(this.cellsToSetCache as unknown[][], null, undefined, 'ColumnSummary.reset');
-    }
-
-    this.cellsToSetCache = [];
+    this.#writeCachedResults();
   }
 
   /**
@@ -933,7 +917,10 @@ class Endpoints {
     // hidden at the moment of a change shows a stale value until then.
     if (hasDestinationCell) {
       if (render) {
-        this.hot.setDataAtCell(destinationVisualRow, destinationVisualColumn, endpoint.result, 'ColumnSummary.set');
+        // Committed data, as in `#writeCachedResults()`.
+        this.hot._runOnCommittedValues('summary', () => {
+          this.hot.setDataAtCell(destinationVisualRow, destinationVisualColumn, endpoint.result, 'ColumnSummary.set');
+        });
       } else {
         this.cellsToSetCache.push([destinationVisualRow, destinationVisualColumn, endpoint.result]);
       }
@@ -941,6 +928,22 @@ class Endpoints {
 
     endpoint.alterRowOffset = undefined;
     endpoint.alterColumnOffset = undefined;
+  }
+
+  /**
+   * Writes the results the pass cached, as one `ColumnSummary.reset` change, and empties the cache. A
+   * result is derived from the committed values (`ColumnSummary#calculate()`), so it is committed data
+   * too: the write reaches the data source even while a value overlay holds pending values, and never
+   * becomes a pending change itself.
+   */
+  #writeCachedResults() {
+    if (this.cellsToSetCache.length) {
+      this.hot._runOnCommittedValues('summary', () => {
+        this.hot.setDataAtCell(this.cellsToSetCache as unknown[][], null, undefined, 'ColumnSummary.reset');
+      });
+    }
+
+    this.cellsToSetCache = [];
   }
 
   /**

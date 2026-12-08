@@ -386,10 +386,23 @@ export class ColumnSummary extends BasePlugin {
   /**
    * Calculates math for a single endpoint.
    *
+   * The summaries use the committed values while a value overlay holds pending ones (PendingChanges), as
+   * AG Grid aggregation does (`Core#_runOnCommittedValues()`). A `custom` function reads them too, since
+   * it runs inside.
+   *
    * @private
    * @param {object} endpoint Contains information about the endpoint.
    */
   calculate(endpoint: SummaryEndpoint): void {
+    this.hot._runOnCommittedValues('summary', () => this.#calculateResult(endpoint));
+  }
+
+  /**
+   * The body of `calculate()`: runs the endpoint's summary type and stores the result on the endpoint.
+   *
+   * @param {object} endpoint Contains information about the endpoint.
+   */
+  #calculateResult(endpoint: SummaryEndpoint): void {
     switch (endpoint.type!.toLowerCase()) {
       case 'sum':
         endpoint.result = this.calculateSum(endpoint);
