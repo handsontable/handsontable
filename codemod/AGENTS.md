@@ -849,9 +849,14 @@ extends `BaseEditor` (`extends` with any namespace in front, `code: true`, so a 
 for `19.0.0/editor-set-value`). In 20.0 `BaseEditor#beginEditing()` activates the `editor` shortcut context before it
 calls `open()`, so such an editor gets the keys of the built-in editors and a handler of its own for Enter or Escape runs
 beside them. It carries an `example` with the opt-out (`setActiveContextName('grid')` at the end of `open()`). It matches
-`extends BaseEditor` only: `editorFactory()`, `useHotEditor`, `EditorComponent`, and an Angular component editor already
-used the editor context, so none of them is a pattern (a React editor built with `useHotEditor` alone is the one the
-guide lists that the rule does not see). The two fixtures of the rule are `detect-editor-shortcut-context` and
+`extends BaseEditor` only. `editorFactory()`, `EditorComponent`, and an Angular component editor already used the editor
+context, so none of them is a pattern. A React editor built with `useHotEditor` alone did not: the guide lists it as
+affected, but it has no class to find, so the rule does not see it. The regex reads the text of one file, so it also
+misses these shapes, all known gaps rather than bugs: a renamed import (`import { BaseEditor as Base }`, then
+`extends Base`), a local alias (`const Base = Handsontable.editors.BaseEditor`, then `extends Base`), a mixin
+(`extends withLogging(BaseEditor)`), and a class that extends a project's own subclass of `BaseEditor` in another file
+(the file of that subclass is reported). Each needs a binding-aware matcher instead of the regex, and a new matcher
+needs a round in the codemod QA repository. The two fixtures of the rule are `detect-editor-shortcut-context` and
 `detect-editor-shortcut-context-negative`.
 
 `--list --from 19.0 --to 20 --include-draft` prints the rule, the line "Changes with no rule, to read in the guide: 10 in
