@@ -52,6 +52,17 @@ Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store) and the c
 - **Only `pendingChanges: false` drops the pending values** (`disablePlugin()`, base branch 1), with one
   warning per grid.
 
+## Before release: the theme tokens are not in Figma yet
+
+The four tokens (`pendingCellBackgroundColor`, `pendingCellForegroundColor`, `pendingCellMarkerColor`,
+`pendingRemovedForegroundColor`) were added in code only (Marek's decision, 2026-12-08), and no `tokens.json`
+export held them. Before release, add `component/pending-changes/*` to the Handsontable Design System in
+Figma (file `LGHQ25fTQMJouoO4qSdZJV`, `themes` collection), export `tokens.json` and run
+`npm run generate:themes`: the run must leave `src/themes/static` unchanged. The background is the design
+system's `cell-warning-background` (#FBE952 at 20%, 30% in horizon, the same in light and dark); alias it to
+`cellWarningBackgroundColor` once that token reaches code. The text aliases `foreground-color`, the bar
+`accent-color`, and the removed text `foreground-secondary-color`.
+
 ## Where to look next
 
 - `../base/AGENTS.md` for the plugin contract.

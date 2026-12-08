@@ -1,12 +1,12 @@
 {
   "css/icons/ht-icons-horizon.css": "206b132476d18c4ff859901fb468a79f2c66505ad3ee391c0c995ad07e9980b5",
   "css/icons/ht-icons-main.css": "f8ec7fd0c1b2aa033b6135ee7ae869f782f4c2c344a81f1d1f4c6af5e85923a5",
-  "css/theme/ht-theme-classic-no-icons.css": "9abe7d5eeb824e2f1e2c58517f6616d1855b8cdd3413eba3a1882d1d433fdd34",
-  "css/theme/ht-theme-classic.css": "2878fe07c4f161c96241f22f213e512db59e2a16cbdb6ecb0ee980be84507885",
-  "css/theme/ht-theme-horizon-no-icons.css": "d73f970c1478bf871190db23fba1e0aaca53d45b95f15952a325f65848119e6d",
-  "css/theme/ht-theme-horizon.css": "8533192a9bfd773d2cba173838f5dd65a6c8f4ea672bc0c443865ceb33a88b52",
-  "css/theme/ht-theme-main-no-icons.css": "748a66977dd8fdc858843c5e8bb03004a248efc978f7c2fd7e507f18411ea500",
-  "css/theme/ht-theme-main.css": "6d6ee3a859c32cf81dbb35b19897ff484aa767c23122b04777d5823ff59b8bea",
+  "css/theme/ht-theme-classic-no-icons.css": "8b0e7087c1e042b7309628c47a6aa0ff4a2f829a672f74aefc75040cd2475f9e",
+  "css/theme/ht-theme-classic.css": "8f94ee321f91bdb270bcc0141e8488f8ba2e8ee030201dad08caeff3d0a1ea4d",
+  "css/theme/ht-theme-horizon-no-icons.css": "5e3e2824b9719751d78982002029b72828f559c34f51130d655dff3e67fd36ec",
+  "css/theme/ht-theme-horizon.css": "f5e92ded7e1ffeab3450b913768974ba0af8de4e1d6d7906952e89deb3a1edc3",
+  "css/theme/ht-theme-main-no-icons.css": "287b848a049f98303f2dca0d7dfdbeecf070029a225221041da25d41d7fe8632",
+  "css/theme/ht-theme-main.css": "50821a7dd6e92ae758fff54b4a7226308492c391e5a584621d748720ff0a45c0",
   "variables/colors/ant.ts": "f7210f471bd84d7d4f08bdf08317bc4ab0a90645d369e07a3bf99008e2c373c4",
   "variables/colors/classic.ts": "8ce46ef86886b77aaebb0f29002bf9a203f6506f60e2ce2becdfba2af519e0bc",
   "variables/colors/horizon.ts": "327cd31f3ba9da70779962c4ef2e665fee20d0eb10b63160881aa9af752e15d9",
@@ -19,7 +19,7 @@
   "variables/icons/horizon.ts": "c1a251b7d3b86075217123b31982b9e67f9f8ca5dfd23b5ed08eddce920fdd4f",
   "variables/icons/main.ts": "daf204b69be66c36b36af491187ac68c694397d7e44f50879ffcd0dfa36dd469",
   "variables/sizing.ts": "427c8079cc33d4c9fad35193f339c274763ee4335b58383377b85317a426d274",
-  "variables/tokens/classic.ts": "4ecbab460bbe554c4a460f0f6f323d20f00d9c80ca918967f81fd47cdb5a6d26",
-  "variables/tokens/horizon.ts": "0698fd969aafb8113102436a463cbf4d2fb1ec6a2e6ea32f3d7b199dd8cba97b",
-  "variables/tokens/main.ts": "0f611ca7f94ae6d509fe496159a33873e6eae93423ecae2a89a716a59927729e"
+  "variables/tokens/classic.ts": "740f2965fa5220990fe5338ed75493ff4d73c0ebce7ce45b045ba161727f98b6",
+  "variables/tokens/horizon.ts": "789d72699bcc42b187624c996b15dba365c02f0e48ef2f72bc69475097d9de3a",
+  "variables/tokens/main.ts": "ec026de65e5c4003d789f913c1d1cd18998bea4db486aeb557abd23c5874ff19"
 }
