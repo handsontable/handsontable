@@ -24,6 +24,7 @@ import { LICENSE } from './feature.generated';
 import type { CellValueOverlay, CellProp } from '../../dataMap/valueOverlay';
 import type { CellChange, CellProperties } from '../../settings';
 import type { PendingChangeSet } from './types';
+import type { HotInstance } from '../../core/types';
 
 export const PLUGIN_KEY = 'pendingChanges';
 export const PLUGIN_PRIORITY = 345;
@@ -32,6 +33,22 @@ export const PLUGIN_PRIORITY = 345;
  * The change source of the commit's writes and of the `afterChange` call it fires.
  */
 const COMMIT_SOURCE = 'pendingChanges.commit';
+
+/**
+ * The source of the validator calls the plugin makes itself: a discarded cell's committed value, and a
+ * bypassed cell's pending value.
+ */
+const REVALIDATE_SOURCE = 'pendingChanges.revalidate';
+
+/**
+ * `HotInstance` augmented with the internal `_getValueToValidate` method. The method exists on the Core runtime
+ * object but is deliberately kept off the public `HotInstance` type (it is the value an edit of a cell
+ * validates, the stored entry for the list cell types). This plugin is an internal consumer and reaches it
+ * through this local type, the way ColumnSorting reaches `_getDataAtColumnForRows`.
+ */
+type HotInstanceInternal = HotInstance & {
+  _getValueToValidate(row: number, column: number): unknown;
+};
 
 /**
  * The change sources whose writes reach the data source during a session, with their `afterChange` fired at
@@ -418,6 +435,8 @@ export class PendingChanges extends BasePlugin {
 
     this.#markCellsChanged(changeSet);
     this.#closeSession();
+    // After the close: the store is empty, so the validator reads the committed value.
+    this.#revalidateDiscarded(changeSet);
     this.hot.render();
     this.#announce(this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_DISCARDED));
     this.hot.runHooks('afterDiscardChanges', changeSet);
@@ -640,6 +659,25 @@ export class PendingChanges extends BasePlugin {
 
       return changes;
     }, []);
+  }
+
+  /**
+   * Resolves a store address to its visual cell, or `null` when the record has no visual row or the property
+   * names no visible column.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   * @returns {object|null}
+   */
+  #toVisualCell(physicalRow: number, prop: CellProp): { row: number, column: number } | null {
+    const row = this.hot.toVisualRow(physicalRow);
+    const column = this.hot.propToCol(prop as string | number);
+
+    if (row === null || !Number.isInteger(column) || (column as number) < 0) {
+      return null;
+    }
+
+    return { row, column: column as number };
   }
 
   /**
@@ -923,13 +961,52 @@ export class PendingChanges extends BasePlugin {
    */
   #markCellsChanged(changeSet: PendingChangeSet) {
     changeSet.cells.forEach(({ physicalRow, prop }) => {
-      const row = this.hot.toVisualRow(physicalRow);
-      const column = this.hot.propToCol(prop as string | number);
+      const cell = this.#toVisualCell(physicalRow, prop);
 
-      if (row !== null && Number.isInteger(column) && (column as number) >= 0) {
-        this.hot.markCellChanged(row, column as number);
+      if (cell !== null) {
+        this.hot.markCellChanged(cell.row, cell.column);
       }
     });
+  }
+
+  /**
+   * Runs the validator again on the committed value of every discarded cell whose pending value was invalid:
+   * the validator wrote `valid` for the pending value, and the discard put the committed one back. A cell
+   * whose pending value was valid keeps its meta, which says valid, as it did before the edit.
+   *
+   * @param {object} changeSet The discarded change set.
+   */
+  #revalidateDiscarded(changeSet: PendingChangeSet) {
+    changeSet.cells.forEach(({ physicalRow, prop, valid }) => {
+      const cell = valid ? null : this.#toVisualCell(physicalRow, prop);
+
+      if (cell === null) {
+        return;
+      }
+
+      this.hot.validateCell(
+        this.#getValueToValidate(cell.row, cell.column),
+        this.hot.getCellMeta(cell.row, cell.column),
+        () => {
+          if (this.enabled) {
+            this.hot.render();
+          }
+        },
+        REVALIDATE_SOURCE,
+      );
+    });
+  }
+
+  /**
+   * Reads the value an edit of a cell would validate (`Core#_getValueToValidate()`), which is not on the
+   * public `HotInstance` type.
+   *
+   * @param {number} row Visual row index.
+   * @param {number} column Visual column index.
+   * @returns {*}
+   */
+  #getValueToValidate(row: number, column: number): unknown {
+    return (this.hot as HotInstanceInternal)._getValueToValidate(row, column);
   }
 
   /**
