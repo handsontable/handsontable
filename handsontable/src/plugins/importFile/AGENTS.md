@@ -284,7 +284,9 @@ The `importFile` plugin reads a workbook into the grid. Read this before touchin
   (`#fillSheetsBar`). Five rules. (1) Every tab is added through `addSheet(name, [], undefined, source)`
   BEFORE any sheet is mapped, and the previous tabs are removed after that (`#replaceTabs`, which renames a
   tab the removal let keep a numbered name; a removal or a rename the bar refuses, a `beforeSheetTabRemove`
-  listener's `false` for one, rejects the call, or a formula would read the old tab): the bar binds each added tab to an engine sheet of its own only
+  listener's `false` for one, rejects the call, or a formula would read the old tab. The bar stores a name
+  trimmed (`clampSheetName()`, `src/utils/sheetName.ts`) and refuses a rename that changes nothing, so a tab is
+  compared with that form: compared with the raw name, a sheet named `Data ` rejected the whole import): the bar binds each added tab to an engine sheet of its own only
   when the bar already runs on a built engine (`formulas.engine` instance), and a cross-sheet formula is live
   only when its target sheet exists in the engine when the formula is mapped. With a grid-level engine CLASS
   every tab shares one engine sheet and such a formula imports its cached value, as `importFromBlob()`

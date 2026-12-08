@@ -45,6 +45,7 @@ import type { HotInstance } from '../../core/types';
 import { LICENSE } from './feature.generated';
 import { assertLicensedCall } from '../../utils/licenseNotification';
 import { hasLicenseCapability } from '../../utils/licenseCapabilities';
+import { clampSheetName } from '../../utils/sheetName';
 
 export const PLUGIN_KEY = 'importFile';
 export const PLUGIN_PRIORITY = 245;
@@ -1780,9 +1781,11 @@ export class ImportFile extends BasePlugin {
 
   /**
    * Adds one empty tab per name, removes the tabs the bar held before, and gives each new tab the
-   * name it asked for, which a collision with a removed tab had numbered (`Sheet1 (2)`). Every tab
-   * is added before a sheet is imported, so each sheet's formulas see the other sheets' names. A removal or
-   * a rename the bar refuses rejects the import, because a formula would read the wrong tab.
+   * name it asked for, which a collision with a removed tab had numbered (`Sheet1 (2)`). A tab that
+   * already holds the name in the form the bar stores it (trimmed, as `clampSheetName()` gives it) is
+   * not renamed, because the bar refuses a rename that changes nothing. Every tab is added before a
+   * sheet is imported, so each sheet's formulas see the other sheets' names. A removal or a rename the
+   * bar refuses rejects the import, because a formula would read the wrong tab.
    *
    * @param {string[]} names The sheet names, in tab order.
    * @returns {number[]} The new tabs' ids, in the same order.
@@ -1812,7 +1815,7 @@ export class ImportFile extends BasePlugin {
     added.forEach((id, index) => {
       const tab = bar.getSheets().find(candidate => candidate.id === id);
 
-      if (tab === undefined || tab.name === names[index]) {
+      if (tab === undefined || tab.name === clampSheetName(names[index])) {
         return;
       }
 

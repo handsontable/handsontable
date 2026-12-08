@@ -162,6 +162,47 @@ describe('ImportFile#importWorkbook()', () => {
     expect(hot.getDataAtCell(0, 1)).toBe(30);
   });
 
+  /**
+   * Makes the reader give some of the fixture's sheets other names.
+   *
+   * @param {object} names The new names, keyed by the fixture's sheet names.
+   */
+  function renameReadSheets(names) {
+    const read = nativeAdapter.read;
+
+    jest.spyOn(nativeAdapter, 'read').mockImplementation(async(...args) => {
+      const workbook = await read(...args);
+
+      workbook.sheets.forEach((sheet) => {
+        sheet.name = names[sheet.name] ?? sheet.name;
+      });
+
+      return workbook;
+    });
+  }
+
+  it('imports a sheet whose name has a leading or trailing space under the name the bar stores', async() => {
+    const importFile = build({ sheetsBar: true });
+
+    renameReadSheets({ Summary: 'Summary ', Sales: ' Sales' });
+
+    await importFile.importWorkbook('xlsx', loadFixture('workbook'));
+
+    expect(tabNames()).toEqual(['Summary', 'Sales']);
+    expect(hot.getDataAtCell(0, 0)).toBe('Total');
+  });
+
+  it('gives the tabs of a second import the bar\'s form of a name with a trailing space', async() => {
+    const importFile = build({ sheetsBar: true });
+
+    renameReadSheets({ Summary: 'Summary ', Sales: 'Sales ' });
+
+    await importFile.importWorkbook('xlsx', loadFixture('workbook'));
+    await importFile.importWorkbook('xlsx', loadFixture('workbook'));
+
+    expect(tabNames()).toEqual(['Summary', 'Sales']);
+  });
+
   it('shows each sheet\'s own imported styles on its tab with `importStyles: true`', async() => {
     const importFile = build({ sheetsBar: true });
 
