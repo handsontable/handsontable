@@ -43,6 +43,7 @@ describe('built-in plugins', () => {
       'TrimRows',
       'CustomBorders',
       'AsyncValues',
+      'PendingChanges',
       'Loading',
       'Dialog',
       'EmptyDataState',
