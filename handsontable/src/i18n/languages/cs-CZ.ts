@@ -265,6 +265,11 @@ const dictionary = {
     'Bylo dosaženo limitu výběru ([count]). Chcete-li vybrat jinou možnost, zrušte výběr některé z ' +
     'vybraných.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentář k [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'neuložená změna',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'změněno z [value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'uložena 1 změna',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'uložené změny: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'změny zahozeny',
 };
 
 export default dictionary;

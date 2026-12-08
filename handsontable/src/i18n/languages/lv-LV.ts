@@ -265,6 +265,11 @@ const dictionary = {
     'Sasniegts atlases ierobežojums: [count]. Lai atlasītu citu opciju, noņemiet atzīmi kādai no ' +
     'atlasītajām.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentārs: [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'nesaglabāta izmaiņa',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'mainīts no [value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'saglabāta 1 izmaiņa',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'saglabātās izmaiņas: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'izmaiņas atmestas',
 };
 
 export default dictionary;

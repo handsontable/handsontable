@@ -261,6 +261,11 @@ const dictionary = {
     'به حد انتخاب [count] رسیدید. برای انتخاب گزینه‌ای دیگر، تیک یک گزینه را ' +
     'بردارید.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'کامنت [column]، [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'تغییر ذخیره‌نشده',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'تغییر از [value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '۱ تغییر ذخیره شد',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'تعداد تغییرات ذخیره‌شده: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'تغییرات لغو شد',
 };
 
 export default dictionary;

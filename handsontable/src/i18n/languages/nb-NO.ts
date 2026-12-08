@@ -269,6 +269,11 @@ const dictionary = {
     'Valggrensen på [count] er nådd. Fjern merket for et alternativ for å velge et ' +
     'annet.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Kommentar for [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'ulagret endring',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'endret fra [value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 endring lagret',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] endringer lagret',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'endringer forkastet',
 };
 
 export default dictionary;

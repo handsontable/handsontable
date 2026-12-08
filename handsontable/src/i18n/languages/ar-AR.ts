@@ -261,6 +261,11 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'لم يتم العثور على نتائج',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: 'تم بلوغ حد التحديد وهو [count]. ألغِ تحديد خيار لتحديد خيار آخر.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'تعليق على [column]، [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'تغيير غير محفوظ',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'تم التغيير من [value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'تم حفظ تغيير واحد',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'عدد التغييرات المحفوظة: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'تم تجاهل التغييرات',
 };
 
 export default dictionary;

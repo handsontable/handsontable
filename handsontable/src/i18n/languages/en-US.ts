@@ -259,6 +259,11 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'No results found',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: 'Selection limit of [count] reached. Uncheck an option to select another.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Comment for [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'unsaved change',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'changed from [value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 change saved',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] changes saved',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'changes discarded',
 };
 
 export default dictionary;

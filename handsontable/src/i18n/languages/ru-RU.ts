@@ -267,6 +267,11 @@ const dictionary = {
     'Достигнут лимит выбора: [count]. Снимите отметку с одного из вариантов, чтобы выбрать ' +
     'другой.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Комментарий к [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'несохранённое изменение',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'изменено с [value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'сохранено 1 изменение',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'сохранено изменений: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'изменения отменены',
 };
 
 export default dictionary;

@@ -255,6 +255,11 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_NO_RESULTS]: '未找到结果',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '已达到选择上限 [count] 项。取消选择一个选项以选择其他选项。',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]，[row] 的批注',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: '未保存的更改',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: '原值：[value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '已保存 1 项更改',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '已保存 [count] 项更改',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: '已放弃更改',
 };
 
 export default dictionary;

@@ -255,6 +255,11 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_NO_RESULTS]: '未找到結果',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '已達到選取上限 [count] 項。取消選取一個選項以選取其他選項。',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]，[row] 的評論',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: '未儲存的變更',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: '原值：[value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '已儲存 1 項變更',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '已儲存 [count] 項變更',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: '已捨棄變更',
 };
 
 export default dictionary;

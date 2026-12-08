@@ -255,6 +255,11 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_NO_RESULTS]: '결과를 찾을 수 없습니다',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '선택 한도 [count]개에 도달했습니다. 다른 옵션을 선택하려면 옵션 하나를 선택 해제하세요.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column], [row] 댓글',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: '저장되지 않은 변경',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: '이전 값: [value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '변경 1개를 저장했습니다',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '변경 [count]개를 저장했습니다',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: '변경 사항을 취소했습니다',
 };
 
 export default dictionary;

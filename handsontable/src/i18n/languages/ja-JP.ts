@@ -258,6 +258,11 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_NO_RESULTS]: '結果が見つかりません',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '選択の上限 ([count]) に達しました。別のオプションを選択するには、いずれかの選択を解除してください。',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]、[row] のコメント',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: '未保存の変更',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: '変更前: [value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 件の変更を保存しました',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] 件の変更を保存しました',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: '変更を破棄しました',
 };
 
 export default dictionary;

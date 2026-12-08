@@ -268,6 +268,11 @@ const dictionary = {
     'Limite di selezione di [count] raggiunto. Deseleziona un\'opzione per selezionarne ' +
     'un\'altra.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Commento per [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'modifica non salvata',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'modificato da [value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 modifica salvata',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] modifiche salvate',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'modifiche annullate',
 };
 
 export default dictionary;

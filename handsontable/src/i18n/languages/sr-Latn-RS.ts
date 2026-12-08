@@ -262,6 +262,11 @@ const dictionary = {
     'Dostignuto je ograničenje izbora od [count]. Poništite izbor jedne opcije da biste izabrali ' +
     'drugu.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentar za [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'nesačuvana izmena',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'promenjeno sa [value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'sačuvana 1 izmena',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'sačuvane izmene: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'izmene odbačene',
 };
 
 export default dictionary;

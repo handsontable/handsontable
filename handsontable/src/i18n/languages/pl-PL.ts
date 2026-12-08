@@ -265,6 +265,11 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nie znaleziono wyników',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: 'Osiągnięto limit wyboru: [count]. Odznacz opcję, aby wybrać inną.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentarz do [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'niezapisana zmiana',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'zmieniono z [value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'zapisano 1 zmianę',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'zapisane zmiany: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'odrzucono zmiany',
 };
 
 export default dictionary;

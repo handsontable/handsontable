@@ -268,6 +268,11 @@ const dictionary = {
     'Selectielimiet van [count] bereikt. Schakel een optie uit om een andere te ' +
     'selecteren.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Opmerking bij [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'niet-opgeslagen wijziging',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'gewijzigd van [value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 wijziging opgeslagen',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] wijzigingen opgeslagen',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'wijzigingen verworpen',
 };
 
 export default dictionary;

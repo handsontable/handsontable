@@ -270,6 +270,11 @@ const dictionary = {
     'Limite de seleção de [count] atingido. Desmarque uma opção para selecionar ' +
     'outra.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Comentário de [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'alteração não salva',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'alterado de [value]',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 alteração salva',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] alterações salvas',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'alterações descartadas',
 };
 
 export default dictionary;
