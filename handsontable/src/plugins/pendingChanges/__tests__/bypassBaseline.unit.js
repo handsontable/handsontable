@@ -155,4 +155,94 @@ describe('PendingChanges bypass write to a pending cell', () => {
 
     expect(hot.getCell(0, 0).classList.contains('htPendingCell')).toBe(false);
   });
+
+  describe('validity', () => {
+    const nextTask = () => new Promise(resolve => setTimeout(resolve, 0));
+
+    function createValidatedGrid(settings = {}) {
+      return createGrid({
+        data: [[1, 'b']],
+        columns: [{ validator: (value, callback) => callback(typeof value === 'number') }, {}],
+        ...settings,
+      });
+    }
+
+    it('keeps an invalid pending value invalid through a valid server value', async() => {
+      const plugin = createValidatedGrid();
+
+      hot.setDataAtCell(0, 0, 'user');
+      await nextTask();
+      hot.setDataAtCell(0, 0, 7, BYPASS);
+      await nextTask();
+
+      expect(plugin.getChanges().cells).toEqual([
+        { physicalRow: 0, prop: 0, oldValue: 7, newValue: 'user', valid: false },
+      ]);
+      expect(plugin.commit()).toBe(false);
+    });
+
+    it('keeps a valid pending value valid through an invalid server value', async() => {
+      const plugin = createValidatedGrid();
+
+      hot.setDataAtCell(0, 0, 5);
+      await nextTask();
+      hot.setDataAtCell(0, 0, 'bad server value', BYPASS);
+      await nextTask();
+
+      expect(plugin.getChanges().cells[0].valid).toBe(true);
+      expect(plugin.commit()).toBe(true);
+    });
+
+    it('counts the revalidation as a validation in flight until it answers', async() => {
+      const plugin = createValidatedGrid();
+
+      hot.setDataAtCell(0, 0, 5);
+      await nextTask();
+      hot.setSourceDataAtCell(0, 0, 9, BYPASS);
+
+      expect(plugin.hasPendingValidations()).toBe(true);
+
+      await nextTask();
+
+      expect(plugin.hasPendingValidations()).toBe(false);
+    });
+
+    it('lets a commitAsync() wait for the revalidation', async() => {
+      const plugin = createValidatedGrid();
+
+      hot.setDataAtCell(0, 0, 'user');
+      await nextTask();
+      hot.setSourceDataAtCell(0, 0, 9, BYPASS);
+
+      // The source write ran no validator, and the meta still says the pending value is invalid; the
+      // promise must answer from the revalidation, which agrees.
+      await expect(plugin.commitAsync()).resolves.toBe(false);
+    });
+
+    it('validates nothing when the server value drops the entry', async() => {
+      const validator = jest.fn((value, callback) => callback(true));
+      const plugin = createGrid({ data: [[1]], columns: [{ validator }] });
+
+      hot.setDataAtCell(0, 0, 5);
+      await nextTask();
+      validator.mockClear();
+      hot.setSourceDataAtCell(0, 0, 5, BYPASS);
+      await nextTask();
+
+      expect(validator).not.toHaveBeenCalled();
+      expect(plugin.hasChanges()).toBe(false);
+    });
+
+    it('keeps the pending value valid when the validator refuses the server value under allowInvalid: false', async() => {
+      const plugin = createValidatedGrid({ allowInvalid: false });
+
+      hot.setDataAtCell(0, 0, 5);
+      await nextTask();
+      hot.setDataAtCell(0, 0, 'bad server value', BYPASS);
+      await nextTask();
+
+      expect(data[0][0]).toBe(1);
+      expect(plugin.getChanges().cells[0].valid).toBe(true);
+    });
+  });
 });

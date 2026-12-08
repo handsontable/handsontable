@@ -215,6 +215,11 @@ export class PendingChanges extends BasePlugin {
    */
   #showPrevious = false;
   /**
+   * The plugin's own validator calls still running: a bypassed cell's pending value validated again
+   * (`#revalidatePending()`). Core does not list them, because they hold no change.
+   */
+  #revalidations = 0;
+  /**
    * The `commitAsync()` call waiting for validations in flight, or `null`. One at a time: a second call
    * gets the same promise.
    */
@@ -480,16 +485,18 @@ export class PendingChanges extends BasePlugin {
   /**
    * Checks whether a change waits for its validator. Such a change reaches the pending changes when the
    * validator answers, a moment after the edit (every `numeric` cell has a validator), so
-   * {@link PendingChanges#commit} and {@link PendingChanges#discard} return `false` meanwhile.
+   * {@link PendingChanges#commit} and {@link PendingChanges#discard} return `false` meanwhile, and
+   * {@link PendingChanges#commitAsync} waits. A pending value validated again after a
+   * `'pendingChanges.bypass'` write to its cell counts too, until its validator answers.
    *
    * @since 19.1.0
    * @returns {boolean} `true` while a change waits for its validator.
    */
   hasPendingValidations(): boolean {
-    // Core's own list of the change sets that wait for their validators, the one ColumnSorting's header sort
+    // The plugin's own revalidations, then core's own list of the change sets that wait for their validators, the one ColumnSorting's header sort
     // waits on. A set leaves it in the step that writes it, before the answer's `postAfterValidate`. A
     // pass-through set goes to the data source and never reaches the store, so it does not count.
-    return this.hot._getWaitingChangeSets()
+    return this.#revalidations > 0 || this.hot._getWaitingChangeSets()
       .some(({ source }) => source === undefined || !PASS_THROUGH_SOURCES.has(source));
   }
 
@@ -1021,6 +1028,55 @@ export class PendingChanges extends BasePlugin {
     // crossed-out committed value changed, or the decoration has to come off.
     if (cell !== null) {
       this.hot.markCellChanged(cell.row, cell.column);
+
+      // Only a cell with a validator: one without has no `valid` to fix, and counting it in flight would make
+      // a `commit()` right after the server write refuse for nothing.
+      if (this.#store.has(physicalRow, prop) &&
+          this.hot.getCellValidator(this.hot.getCellMetaTransient(cell.row, cell.column))) {
+        this.#revalidatePending(physicalRow, prop);
+      }
+    }
+  }
+
+  /**
+   * Validates the pending value of a bypassed cell again. A `setDataAtCell()` bypass write was validated, and
+   * its answer wrote the server value's `valid` onto the meta of a cell that shows, and will commit, the
+   * pending value. The call is made in a microtask, so no `beforeValidate` listener runs inside the data write,
+   * and it counts as a validation in flight (`hasPendingValidations()`) from now until it answers, so no commit
+   * reads the server value's answer. A `setSourceDataAtCell()` bypass is validated too: `write()` cannot tell
+   * the two apart, and it costs one validator call per server value written to an edited cell.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   */
+  #revalidatePending(physicalRow: number, prop: CellProp) {
+    this.#revalidations += 1;
+    this.hot._registerMicrotask(() => {
+      const cell = this.enabled && this.#store.has(physicalRow, prop) ? this.#toVisualCell(physicalRow, prop) : null;
+      const cellMeta = cell === null ? null : this.hot.getCellMeta(cell.row, cell.column);
+
+      if (cell === null || cellMeta === null || !this.hot.getCellValidator(cellMeta)) {
+        this.#endRevalidation();
+
+        return;
+      }
+
+      this.hot.validateCell(this.#getValueToValidate(cell.row, cell.column), cellMeta, () => {
+        this.#endRevalidation();
+      }, REVALIDATE_SOURCE);
+    });
+  }
+
+  /**
+   * Counts a revalidation out, repaints its cell and lets a waiting `commitAsync()` go on.
+   */
+  #endRevalidation() {
+    // Clamped: a load or a disable reset the count while this call ran.
+    this.#revalidations = Math.max(0, this.#revalidations - 1);
+
+    if (this.enabled) {
+      this.hot.render();
+      this.#checkCommitWait();
     }
   }
 
@@ -1101,6 +1157,9 @@ export class PendingChanges extends BasePlugin {
    */
   #resetSession() {
     this.#store.clear();
+    // A load or a disable drops the cells those calls were for; a commit or a discard never gets here with
+    // one running, because both refuse while it is above zero. `#endRevalidation()` clamps their answers.
+    this.#revalidations = 0;
     this.#hasStarted = false;
     this.#isActive = false;
   }
