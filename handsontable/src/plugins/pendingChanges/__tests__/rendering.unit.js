@@ -1,6 +1,6 @@
 import Handsontable from 'handsontable/base';
 import {
-  registerPlugin, PendingChanges,
+  registerPlugin, PendingChanges, AutoLink,
 } from 'handsontable/plugins';
 import {
   registerCellType, NumericCellType, CheckboxCellType, PasswordCellType,
@@ -9,6 +9,7 @@ import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 import { CELL_DESCRIPTION_ID_PREFIX } from '../../../helpers/a11y';
 
 registerPlugin(PendingChanges);
+registerPlugin(AutoLink);
 registerCellType(NumericCellType);
 registerCellType(CheckboxCellType);
 registerCellType(PasswordCellType);
@@ -302,6 +303,31 @@ describe('PendingChanges decoration in the render path', () => {
 
     expect(hot.getCell(0, 0).querySelector('.htPendingMarker')).toBeNull();
     expect(hot.getCell(0, 0).querySelector('.own')).not.toBeNull();
+  });
+
+  it('decorates after AutoLink, also when AutoLink is enabled later', () => {
+    createGrid({
+      pendingChanges: { showPrevious: true },
+      data: [{ url: 'https://old.example.com' }],
+      columns: [{ data: 'url' }],
+    });
+
+    // Enabled after PendingChanges, so its `afterRenderer` listener is added later.
+    hot.updateSettings({ autoLink: true });
+    hot.setDataAtCell(0, 0, 'https://new.example.com');
+
+    const td = hot.getCell(0, 0);
+    const links = td.querySelectorAll('a');
+
+    expect(links.length).toBe(1);
+    expect(links[0].getAttribute('href')).toMatch(/^https:\/\/new\.example\.com\/?$/);
+    expect(links[0].textContent).toBe('https://new.example.com');
+    expect(links[0].querySelector('del')).toBeNull();
+    expect(links[0].querySelector('.htPendingPreviousMessage')).toBeNull();
+    expect(td.querySelector('del').textContent).toBe('https://old.example.com');
+    expect(td.querySelector('.htPendingPreviousMessage').textContent)
+      .toBe(' changed from https://old.example.com');
+    expect(descriptionOf(0, 0)).toEqual(['unsaved change, link']);
   });
 
   it('takes the decoration off when new data is loaded', () => {

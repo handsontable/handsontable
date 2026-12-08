@@ -32,6 +32,11 @@ export const PLUGIN_PRIORITY = 345;
 const COMMIT_SOURCE = 'pendingChanges.commit';
 
 /**
+ * The `orderIndex` of the decorating `afterRenderer` listener: after every listener that rewrites the cell.
+ */
+const AFTER_RENDERER_ORDER = 3;
+
+/**
  * @plugin PendingChanges
  * @class PendingChanges
  *
@@ -150,7 +155,12 @@ export class PendingChanges extends BasePlugin {
     this.#isActive = this.#autoStart;
     this.#showPrevious = this.getSetting('showPrevious') === true;
     this.addHook('afterLoadData', this.#onAfterLoadData);
-    this.addHook('afterRenderer', this.#onAfterRenderer);
+    // Order 3: after every listener that rewrites a cell's content - the default-order ones (AutoLink, which
+    // links the cell's text and moves the content root into an anchor, the Formulas `HYPERLINK` wrap) and the
+    // Formulas show-formulas paint (1) and description (2). Run earlier, AutoLink linked the old value and the
+    // hidden message, and a later rewrite emptied the decoration. The description part still lands, because
+    // the cell painter composes the parts after the last listener.
+    this.addHook('afterRenderer', this.#onAfterRenderer, AFTER_RENDERER_ORDER);
     // The decoration and its description part are plugin state, which `renderMode: 'onChange'` cannot
     // see (`utils/cellDescription/AGENTS.md`).
     this.hot.markAllCellsChanged();
