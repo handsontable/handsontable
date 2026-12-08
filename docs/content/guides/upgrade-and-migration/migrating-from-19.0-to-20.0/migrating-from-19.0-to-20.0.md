@@ -330,14 +330,24 @@ editors built with the `useHotEditor` hook alone, without the `EditorComponent` 
 component editors in Angular already activate the `editor` context. An editor that overrides `beginEditing()`
 without calling `super.beginEditing()` is not affected and keeps the context it had.
 An editor that closes itself by calling `close()` now keeps the `editor` context, because the editor still counts as
-open: the arrow keys do nothing, and only <kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, <kbd>**Escape**</kbd>, or a click on a
-cell brings the grid's keys back. End the edit with `finishEditing()` or `cancelChanges()` instead.
+open. If it was opened with <kbd>**Enter**</kbd>, <kbd>**F2**</kbd>, or a double-click, the arrow keys then do
+nothing, and only <kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, <kbd>**Escape**</kbd>, or a click on a cell brings the
+grid's keys back. If it was opened by typing, an arrow key saves what the hidden field holds and moves the selection.
+End the edit with `finishEditing()` or `cancelChanges()` instead.
 
 **Do:** Remove your own <kbd>**Enter**</kbd> and <kbd>**Escape**</kbd> handling, which now runs beside the built-in
 one. After an <kbd>**Enter**</kbd> listener that calls `finishEditing()`, the built-in <kbd>**Enter**</kbd> still runs: the
 editor opens again on the same cell, and when the validator rejects the value under `allowInvalid: false`,
 `beforeChange` and the validator run twice. To keep such a listener, call `event.stopPropagation()` in it, or return
 `false` from a [`beforeKeyDown`](@/api/hooks.md#beforekeydown) callback, so the built-in shortcut does not run.
+
+The same goes for a control inside your editor, such as a button or a list. <kbd>**Enter**</kbd>,
+<kbd>**Tab**</kbd>, and <kbd>**Escape**</kbd> pressed on it save or cancel the edit, and their default action does
+not run, so <kbd>**Enter**</kbd> does not press a focused button. If the control needs one of these keys, call
+`event.stopPropagation()` in its `keydown` listener, or return `false` from a `beforeKeyDown` callback.
+
+Keep your editor's element inside `hot.rootElement` or `hot.rootPortalElement`. The grid stops listening to the
+keyboard when the focus moves outside them, so an editor appended to `document.body` gets none of these keys.
 
 To keep the grid's shortcuts while a class editor (JavaScript or Vue 3) is open, activate the `grid` context at the
 end of `open()`:
