@@ -132,4 +132,118 @@ describe('PendingStore', () => {
       expect(store.has(0, 'a')).toBe(false);
     });
   });
+
+  describe('structure', () => {
+    function filled() {
+      const store = new PendingStore();
+
+      store.set(0, 'a', 'a0', 'A0');
+      store.set(2, 'a', 'a2', 'A2');
+      store.set(2, 1, 'b2', 'B2');
+      store.set(5, 0, 'c5', 'C5');
+
+      return store;
+    }
+
+    function addresses(store) {
+      return store.entries().map(({ physicalRow, prop }) => [physicalRow, prop]);
+    }
+
+    it('insertRows() moves the rows at and after the first inserted row', () => {
+      const store = filled();
+
+      store.insertRows(2, 3);
+
+      expect(addresses(store)).toEqual([[0, 'a'], [5, 'a'], [5, 1], [8, 0]]);
+      expect(store.size).toBe(4);
+    });
+
+    it('removeRows() drops the removed rows and moves the later ones up', () => {
+      const store = filled();
+
+      store.removeRows([2, 3]);
+
+      expect(addresses(store)).toEqual([[0, 'a'], [3, 0]]);
+      expect(store.size).toBe(2);
+    });
+
+    it('removeRows() takes the removed rows in any order, listed once or twice', () => {
+      const store = filled();
+
+      store.removeRows([3, 0, 3]);
+
+      expect(addresses(store)).toEqual([[1, 'a'], [1, 1], [3, 0]]);
+      expect(store.size).toBe(3);
+    });
+
+    it('insertColumns() moves numeric props only', () => {
+      const store = filled();
+
+      store.insertColumns(0, 2);
+
+      expect(addresses(store)).toEqual([[0, 'a'], [2, 'a'], [2, 3], [5, 2]]);
+      expect(store.size).toBe(4);
+    });
+
+    it('insertColumns() leaves the numeric props before the first inserted column', () => {
+      const store = filled();
+
+      store.insertColumns(1, 1);
+
+      expect(addresses(store)).toEqual([[0, 'a'], [2, 'a'], [2, 2], [5, 0]]);
+    });
+
+    it('removeColumns() drops the removed numeric props and moves the later ones', () => {
+      const store = filled();
+
+      store.removeColumns([0]);
+
+      expect(addresses(store)).toEqual([[0, 'a'], [2, 'a'], [2, 0]]);
+      expect(store.size).toBe(3);
+      expect(store.has(5, 0)).toBe(false);
+    });
+
+    it('keeps the committed and pending values of a moved cell', () => {
+      const store = filled();
+
+      store.insertRows(0, 1);
+
+      expect(store.getCommitted(3, 1)).toBe('b2');
+      expect(store.get(3, 1)).toBe('B2');
+
+      store.insertColumns(0, 1);
+
+      expect(store.getCommitted(3, 2)).toBe('b2');
+      expect(store.get(3, 2)).toBe('B2');
+    });
+
+    it('keeps taking writes at the new addresses after a move', () => {
+      const store = filled();
+
+      store.removeRows([0]);
+      store.set(1, 'a', 'ignored', 'a2');
+
+      expect(store.has(1, 'a')).toBe(false);
+      expect(store.size).toBe(2);
+    });
+
+    it('does nothing on an empty store or a zero amount', () => {
+      const store = new PendingStore();
+
+      store.insertRows(0, 5);
+      store.removeRows([0]);
+      store.insertColumns(0, 5);
+      store.removeColumns([0]);
+      expect(store.size).toBe(0);
+
+      const other = filled();
+
+      other.insertRows(0, 0);
+      other.insertColumns(0, 0);
+      other.removeRows([]);
+      other.removeColumns([]);
+      expect(addresses(other)).toEqual([[0, 'a'], [2, 'a'], [2, 1], [5, 0]]);
+      expect(other.size).toBe(4);
+    });
+  });
 });

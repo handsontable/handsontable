@@ -1,3 +1,4 @@
+import { countLowerIndexes } from '../../translations/indexShift';
 import type { CellProp } from '../../dataMap/valueOverlay';
 
 /**
@@ -14,6 +15,23 @@ export interface PendingCellEntry {
 interface CellRecord {
   committed: unknown;
   pending: unknown;
+}
+
+/**
+ * Builds the map from an index before a removal to the index after it: `null` for a removed index, and a
+ * later one moved up by the number of removed indexes below it.
+ *
+ * @param {number[]} removedIndexes The removed physical indexes, in any order.
+ * @returns {Function}
+ */
+function toIndexAfterRemoval(removedIndexes: number[]): (index: number) => number | null {
+  const sorted = Array.from(new Set(removedIndexes)).sort((a, b) => a - b);
+
+  return (index) => {
+    const lower = countLowerIndexes(sorted, index);
+
+    return sorted[lower] === index ? null : index - lower;
+  };
 }
 
 /**
@@ -152,6 +170,54 @@ export class PendingStore {
   }
 
   /**
+   * Moves the cells of the rows at and after `firstRow` down by `amount`: that many rows were inserted
+   * there. O(held cells); nothing when the store is empty.
+   *
+   * @param {number} firstRow The first inserted physical row.
+   * @param {number} amount The number of inserted rows.
+   */
+  insertRows(firstRow: number, amount: number): void {
+    if (amount > 0 && this.#size > 0) {
+      this.#remapRows(row => (row >= firstRow ? row + amount : row));
+    }
+  }
+
+  /**
+   * Drops the cells of the removed rows and moves the cells of the later rows up.
+   *
+   * @param {number[]} physicalRows The removed physical rows, as they were before the removal.
+   */
+  removeRows(physicalRows: number[]): void {
+    if (physicalRows.length > 0 && this.#size > 0) {
+      this.#remapRows(toIndexAfterRemoval(physicalRows));
+    }
+  }
+
+  /**
+   * Moves the cells of the numeric props at and after `firstColumn` by `amount`. A numeric prop of
+   * array rows is the physical column index; other props never move.
+   *
+   * @param {number} firstColumn The first inserted physical column.
+   * @param {number} amount The number of inserted columns.
+   */
+  insertColumns(firstColumn: number, amount: number): void {
+    if (amount > 0 && this.#size > 0) {
+      this.#remapProps(column => (column >= firstColumn ? column + amount : column));
+    }
+  }
+
+  /**
+   * Drops the cells of the removed numeric props and moves the later ones.
+   *
+   * @param {number[]} physicalColumns The removed physical columns, as they were before the removal.
+   */
+  removeColumns(physicalColumns: number[]): void {
+    if (physicalColumns.length > 0 && this.#size > 0) {
+      this.#remapProps(toIndexAfterRemoval(physicalColumns));
+    }
+  }
+
+  /**
    * @returns {PendingCellEntry[]} Detached entries, by physical row, then by write order.
    */
   entries(): PendingCellEntry[] {
@@ -165,5 +231,58 @@ export class PendingStore {
     });
 
     return result;
+  }
+
+  /**
+   * Rebuilds the row map with every row moved by `toRow`, dropping the rows it maps to `null`.
+   *
+   * @param {Function} toRow Maps an old physical row to the new one, or `null`.
+   */
+  #remapRows(toRow: (row: number) => number | null) {
+    const rows = new Map<number, Map<CellProp, CellRecord>>();
+    let size = 0;
+
+    this.#rows.forEach((cells, row) => {
+      const target = toRow(row);
+
+      if (target !== null) {
+        rows.set(target, cells);
+        size += cells.size;
+      }
+    });
+
+    this.#rows = rows;
+    this.#size = size;
+  }
+
+  /**
+   * Rebuilds every row's cells with each numeric prop moved by `toColumn`, in write order, dropping the
+   * props it maps to `null`. Non-numeric props keep their place.
+   *
+   * @param {Function} toColumn Maps an old physical column to the new one, or `null`.
+   */
+  #remapProps(toColumn: (column: number) => number | null) {
+    const rows = new Map<number, Map<CellProp, CellRecord>>();
+    let size = 0;
+
+    this.#rows.forEach((cells, row) => {
+      const moved = new Map<CellProp, CellRecord>();
+
+      cells.forEach((record, prop) => {
+        const target = typeof prop === 'number' ? toColumn(prop) : prop;
+
+        if (target !== null) {
+          moved.set(target, record);
+        }
+      });
+
+      if (moved.size > 0) {
+        rows.set(row, moved);
+        size += moved.size;
+      }
+    });
+
+    this.#rows = rows;
+    this.#size = size;
   }
 }
