@@ -83,18 +83,28 @@ Changed cells get a non-color cue (theme marker plus `aria-description` "Unsaved
 - `decoration.ts`: adds and removes the CSS classes in the cell render path (pattern of `asyncValues/decoration.ts`).
 - `types.ts`, `feature.json`, `index.ts`, `AGENTS.md` (+ `CLAUDE.md` symlink), `__tests__/`.
 
-### Core change 1: value overlay in DataMap
+### Core change 1: value overlay in the data layer
 
-- `DataMap` gets an optional `valueOverlay` (`{ has(physicalRow, prop), get(physicalRow, prop), set(physicalRow, prop, value) }`) that the plugin registers in `enablePlugin()` and removes in `disablePlugin()`.
-- `setAtPhysicalRow()`: with an overlay set, and a write source other than the commit flush or `'pendingChanges.bypass'`, the value goes to the overlay, not the data source. `modifyData`, `valueSetter` and dot notation run as today.
-- `#readCell()`: overlay first, then the data source. An internal read option `{ layer: 'committed' }`, next to the existing `skipValueGetter`, skips the overlay.
+The overlay cannot live in `DataMap` alone: the undo journal reads old and new values through `DataSource#getRawAtCellByProp()` (`writeChange()` in `core.ts`), and `getSourceDataAtCell()` reads through `DataSource#getAtPhysicalCell()`, and both bypass `DataMap`. So the seam spans `DataMap` and `DataSource`.
+
+- Core holds one private `CellValueOverlay` (`dataMap/valueOverlay.ts`: `has(physicalRow, prop)`, `get(physicalRow, prop)`, `write(physicalRow, prop, value, committed)`, `holdChanges(changes, source)`), set with `Core#_setValueOverlay()` and read with `Core#_getValueOverlay()`. The plugin registers it in `enablePlugin()` and removes it in `disablePlugin()`. Addresses are physical rows.
+- The overlay is consulted at these primitives, and nowhere else:
+  - `DataMap#readCell` (through its raw read): overlay first, then the data source.
+  - `DataMap#setAtPhysicalRow`: the write is offered to the overlay after `modifyData`, `valueSetter` and dot notation ran as today; when it takes the write, the data source is not written.
+  - `DataMap#getAtColumnForRows`: its fast loop reads the rows directly, so it is off while an overlay is registered and every cell goes through the per-cell read.
+  - `DataSource#getAtPhysicalCell` and `DataSource#getRawAtCellByProp`: overlay first. The undo journal reads through the second, so during a session it journals pending values, and an undo inside a session updates the overlay.
+  - `DataSource#setAtCell`: the write is offered to the overlay.
+  - `DataSource#getData`: its fast path clones the rows, so it is off while an overlay is registered and the read goes through `getByRange()`, cell by cell.
+- Props are normalised by `toOverlayProp()` (`dataSource.ts`) at every one of those sites: a numeric string in an array row becomes its index, so `'1'` and `1` are one cell. An accessor function is its own address, compared by identity.
+- `applyChanges()` asks `holdChanges(changes, source)` before it fires `afterChange` (`runAfterChangeUnlessHeld()` in `core.ts`); `true` means the overlay holds the call back and core does not fire it. The plugin answers `true` exactly while a session is open.
+- The committed layer is read with `Core#_runWithoutValueOverlay(fn)`, which hides the overlay from every primitive for the duration of `fn` (nested calls count). It replaces the `{ layer: 'committed' }` read option first planned here.
 - Without the plugin the cost is one `null` check per read and write.
 - `'pendingChanges.bypass'` as the change source writes straight to the data source even during a session (AG Grid `setDataValue(..., 'data')`): for server pushes during a long edit.
 
 ### Who reads which layer
 
 - Pending layer (default): renderer, editors, copy/paste, autofill, validators, `getDataAtCell`, `getSourceDataAtCell`, `getData`, `getSourceData`, export.
-- Committed layer, only while the plugin is active: `columnSorting` / `multiColumnSorting` (`_getDataAtColumnForRows`), `filters` (condition values and the value list), `columnSummary`. Each switches its read with one parameter. Sort and filter results stay as they are until commit; a user editing a sorted column does not see the row jump.
+- Committed layer, only while the plugin is active: `columnSorting` / `multiColumnSorting` (`_getDataAtColumnForRows`), `filters` (condition values and the value list), `columnSummary`. Each wraps its read in `Core#_runWithoutValueOverlay()`. Sort and filter results stay as they are until commit; a user editing a sorted column does not see the row jump.
 - Formulas: an overlay write also goes to HyperFormula (`setCellContents`), so dependents recalculate at once. Values HyperFormula computes are written to the overlay, not to the source. `discard()` restores the committed contents in HyperFormula in one HF batch.
 
 ### Rows and columns
@@ -107,7 +117,7 @@ Changed cells get a non-color cue (theme marker plus `aria-description` "Unsaved
 
 1. With `blockCommitOnInvalid`, any pending cell with `valid === false` → return `false`, nothing changes, session stays open.
 2. `beforeCommitChanges(changes)`: `false` → return `false`.
-3. Inside `hot.batch()`: flush overlay values to the data source, remove pending-removed rows and columns, clear the store and the decorations.
+3. Inside `hot.batch()`: flush overlay values to the data source, remove pending-removed rows and columns, clear the store and the decorations. The flush runs under `Core#_runWithoutValueOverlay()` (otherwise the writes go straight back into the store) and writes each cell raw, with `DataSource#setAtCell(physicalRow, prop, value, true)`, journaled with `recordCellChange()` the way core's `writeSourceChange()` does. `modifySourceData` still runs. There is no `valueSetter` (the edit ran it before the value reached the store; a second run would apply it twice), no `sourceDataValidator` (an edit never runs it, so a value the grid accepted cannot be refused at commit) and no `afterSetSourceDataAtCell`.
 4. Fire held-back `afterChange` / `afterCreateRow` / `afterRemoveRow` / `afterCreateCol` / `afterRemoveCol`, then `afterCommitChanges(changes)`.
 5. Sorting and filters recalculate on the new data.
 

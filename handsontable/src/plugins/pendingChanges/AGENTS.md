@@ -10,8 +10,10 @@ Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store) and the c
   through `Core#_runWithoutValueOverlay()`.
 - It does not own reading or writing: core asks the overlay at the raw primitives (`DataMap#readCell`,
   `DataMap#setAtPhysicalRow`, `DataSource#getAtPhysicalCell`, `DataSource#getRawAtCellByProp`,
-  `DataSource#setAtCell`). A new raw read or write path in core must ask it too, or that path sees
-  committed values while the grid shows pending ones.
+  `DataSource#setAtCell`), turns off the fast paths of `DataMap#getAtColumnForRows` and
+  `DataSource#getData` while an overlay is registered, and normalises every prop with `toOverlayProp()`.
+  A new raw read or write path in core must ask it too, or that path sees committed values while the
+  grid shows pending ones.
 
 ## The traps
 
@@ -59,6 +61,15 @@ Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store) and the c
 
 ## Testing
 
-- `npm run test:unit --prefix handsontable -- --testPathPattern='pendingChanges'`
-- `npm run test:unit --prefix handsontable -- --testPathPattern='core/valueOverlay'` (the core seam)
+- Unit: `npm run test:unit --prefix handsontable -- --testPathPattern='pendingChanges'`
+- The core seam: `npm run test:unit --prefix handsontable -- --testPathPattern='core/valueOverlay'`
 - The runner does not take a `|` alternation in the pattern, so run one pattern at a time.
+- Types (`__tests__/pendingChanges.types.ts`, plus the option and hooks in
+  `src/__tests__/core/settings.types.ts`): `npm run test:types --prefix handsontable`, which builds the
+  declarations first.
+- E2E (Playwright, real key presses on the built bundle): `tests/e2e/pending-changes.spec.ts`, page object
+  `tests/fixtures/pages/PendingChangesPage.ts`, fixture `tests/fixtures/demo/pending-changes.html`. Rebuild
+  first (`npm run build --prefix handsontable`), then
+  `cd tests && npx playwright test --project=e2e-main e2e/pending-changes.spec.ts`. The spec declares no leg
+  tags, so it runs on `e2e-main` only. A `numeric` cell has a validator, so its edit reaches the pending
+  layer a task after the key: poll `getChanges()`, never read it right after typing.
