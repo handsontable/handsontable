@@ -4869,19 +4869,27 @@ describe('SheetsBar plugin', () => {
     host.remove();
   });
 
+  // The click carries no `pointerType`, as in Firefox and Safari: the press before it says it was a finger.
   it.each([
-    ['a touch click', { detail: 1, pointerType: 'touch' }],
-    ['a click with no pointer behind it', { detail: 0, pointerType: '' }],
-  ])('leaves the focus alone on %s', (_, { detail, pointerType }) => {
+    ['a touch tap', { detail: 1, pressPointerType: 'touch' }],
+    ['a click with no pointer behind it', { detail: 0, pressPointerType: null }],
+  ])('leaves the focus alone on %s', (_, { detail, pressPointerType }) => {
+    jest.spyOn(TabDrag.prototype, 'start').mockImplementation(() => {});
     const { host, strip } = buildTabStrip([
       { id: 1, name: 'A', isActive: true },
       { id: 2, name: 'B', isActive: false },
     ]);
     const tab = host.querySelector('[data-sheet-id="2"]');
-    const click = new MouseEvent('click', { bubbles: true, button: 0, detail });
+    const label = tab.querySelector('.ht-sheets-bar__tab-label');
 
-    Object.defineProperty(click, 'pointerType', { value: pointerType });
-    tab.querySelector('.ht-sheets-bar__tab-label').dispatchEvent(click);
+    if (pressPointerType !== null) {
+      const press = new MouseEvent('pointerdown', { bubbles: true, button: 0 });
+
+      Object.defineProperty(press, 'pointerType', { value: pressPointerType });
+      label.dispatchEvent(press);
+    }
+
+    label.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, detail }));
 
     expect(document.activeElement).not.toBe(tab);
 

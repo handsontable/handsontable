@@ -319,6 +319,12 @@ export class TabStrip {
    * leaves the outer pass restoring focus and scroll against tabs the inner pass has replaced.
    */
   #cancelRename: ((silent?: boolean) => void) | null = null;
+
+  /**
+   * The `pointerType` of the last press on a tab, read by the click that follows it. Firefox and
+   * Safari send `click` as a plain `MouseEvent`, with no `pointerType` of its own.
+   */
+  #pressPointerType: string | null = null;
   /**
    * The sheet whose tab holds an open rename input, or `null`.
    */
@@ -1941,7 +1947,11 @@ export class TabStrip {
     // arrow keys and the Tab order go on from the tab the user clicked. It waits for the click:
     // a focus on the press matches `:focus-visible` in Chromium, and the bar's reveal then
     // scrolled the tab away from under the pointer before the release.
-    if (event.detail > 0 && (event as PointerEvent).pointerType !== 'touch' && !target.tab.matches(':focus')) {
+    const pressPointerType = this.#pressPointerType;
+
+    this.#pressPointerType = null;
+
+    if (event.detail > 0 && pressPointerType !== 'touch' && !target.tab.matches(':focus')) {
       target.tab.focus({ preventScroll: true });
     }
 
@@ -1982,6 +1992,8 @@ export class TabStrip {
     if (target === null) {
       return;
     }
+
+    this.#pressPointerType = event.pointerType;
 
     if (event.button === 0 && !this.#isWithinRenameInput(event)) {
       if (this.#cancelRename) {
