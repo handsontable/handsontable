@@ -43,8 +43,10 @@ pressed. Read this before touching `checkboxHeader.ts`, `../../utils/checkboxCol
 - **The tick is an icon element, not the input's `::after`.** Since DEV-3003 a checkbox tick is an
   `<i class="ht-icon">` sibling of the input, laid over it by the checkbox renderer's
   `span.htCheckboxRendererBox` wrapper. The header checkbox lives in such a wrapper
-  (`htCheckboxHeaderBox`), and `syncIcon()` swaps its icon between `checkbox` and `collapseOff` (the
-  mixed state's dash). Pinned by `__tests__/checkboxHeader.unit.ts`.
+  (`htCheckboxHeaderBox`), built by `syncCheckboxControl()` (`../../utils/checkboxControl.ts`, shared with
+  RowSelection), which swaps its icon between `checkbox` and `collapseOff` (the mixed state's dash). Change
+  the markup there, never in one plugin: the two header checkboxes must stay the same control. Pinned by
+  `__tests__/checkboxHeader.unit.ts` and `../../utils/__tests__/checkboxControl.unit.ts`.
 - **The press is claimed on `mousedown`, the column toggles on the `mouseup` over the same checkbox, and the
   `click` is cancelled**, like RowSelection (WCAG 2.5.2 Pointer Cancellation: a pointer moved off the checkbox
   before the release cancels the toggle). `#onBeforeOnCellMouseDown` sets

@@ -209,12 +209,15 @@ The Handsontable theme already handles the radio indicator's ring, colors, and s
 
 ::: only-for javascript react vue
 
-Every cell type registered with `registerCellType` must include an editor. Because the renderer handles all interaction, the editor does nothing -- its only job is satisfying the cell-type API.
+Every cell type registered with `registerCellType` must include an editor. Because the renderer handles all interaction, the editor does nothing -- its only job is satisfying the cell-type API. A double-click or a typed key still opens it, so its `open()` activates the `grid` [shortcut context](@/guides/navigation/custom-shortcuts/custom-shortcuts.md): the arrow keys keep moving the selection while the empty editor is open.
 
 ```typescript
 class RadioEditor extends BaseEditor {
   init(): void {}
-  open(): void {}
+  open(): void {
+    // The editor shows nothing, so the grid keeps its keyboard shortcuts while it is open.
+    this.hot.getShortcutManager().setActiveContextName('grid');
+  }
   close(): void {}
   focus(): void {}
   getValue(): string { return this.originalValue as string; }
@@ -231,7 +234,10 @@ Angular uses the same `BaseEditor` stub as JavaScript. The renderer handles all 
 ```typescript
 class RadioEditor extends BaseEditor {
   init(): void {}
-  open(): void {}
+  open(): void {
+    // The editor shows nothing, so the grid keeps its keyboard shortcuts while it is open.
+    this.hot.getShortcutManager().setActiveContextName('grid');
+  }
   close(): void {}
   focus(): void {}
   getValue(): string { return this.originalValue as string; }

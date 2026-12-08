@@ -325,6 +325,12 @@ export class TabStrip {
    * leaves the outer pass restoring focus and scroll against tabs the inner pass has replaced.
    */
   #cancelRename: ((silent?: boolean) => void) | null = null;
+
+  /**
+   * The `pointerType` of the last press on a tab, read by the click that follows it. Firefox and
+   * Safari send `click` as a plain `MouseEvent`, with no `pointerType` of its own.
+   */
+  #pressPointerType: string | null = null;
   /**
    * The sheet whose tab holds an open rename input, or `null`.
    */
@@ -1158,7 +1164,9 @@ export class TabStrip {
   /**
    * Builds one tab: the control, its label, and its menu trigger.
    *
-   * The whole tab is the control: its label and its menu trigger are decoration inside it
+   * The tab is a native `<button type="button">`, so it has the button role, the Enter and Space
+   * activation and the disabled-state semantics of the platform with no ARIA of its own. The whole
+   * tab is the control: its label and its menu trigger are decoration inside it
    * rather than controls of their own, which is what lets the two activations mean different
    * things. The strip is one stop in the tab order (a roving tab stop, `#holdsTabStop()`), and
    * the arrow, Home and End keys move along it, so a strip of thirty sheets does not cost thirty
@@ -1168,19 +1176,17 @@ export class TabStrip {
    * @returns {HTMLElement} The tab element.
    */
   #buildTab(sheet: SheetDescriptor): HTMLElement {
-    const tab = this.#host.ownerDocument.createElement('div');
+    const tab = this.#host.ownerDocument.createElement('button');
     const label = this.#host.ownerDocument.createElement('span');
 
+    tab.type = 'button';
     tab.className = `ht-sheets-bar__tab${sheet.isActive ? ' ht-sheets-bar__tab--active' : ''}`;
     tab.dataset.sheetId = String(sheet.id);
     tab.tabIndex = this.#holdsTabStop(sheet) ? 0 : -1;
 
     // Only the active tab advertises the popup: on any other tab an activation moves to that
     // sheet, and a "menu button" that navigates instead would promise the wrong thing.
-    this.#setAria(tab, [
-      ['role', 'button'],
-      ...this.#activeTabAria(sheet),
-    ]);
+    this.#setAria(tab, this.#activeTabAria(sheet));
 
     label.className = 'ht-sheets-bar__tab-label';
     label.id = this.#labelId(sheet.id);
@@ -1290,10 +1296,7 @@ export class TabStrip {
       const label = tab.querySelector('.ht-sheets-bar__tab-label') as HTMLElement;
 
       removeAttribute(tab, ['aria-current', 'aria-haspopup', 'aria-expanded']);
-      this.#setAria(tab, [
-        ['role', 'button'],
-        ...this.#activeTabAria(sheet),
-      ]);
+      this.#setAria(tab, this.#activeTabAria(sheet));
       label.textContent = sheet.name;
       label.title = sheet.name;
       this.#syncChevron(tab, sheet.id);
@@ -1638,21 +1641,37 @@ export class TabStrip {
    * blur-driven commit keeps the focus where the user just moved it.
    */
   startRename(id: number): void {
-    const tab = this.getTab(id);
-    const label = tab?.querySelector('.ht-sheets-bar__tab-label') as HTMLElement | null;
+    const button = this.getTab(id);
+    const label = button?.querySelector('.ht-sheets-bar__tab-label') as HTMLElement | null;
 
-    if (!tab || !label) {
+    if (!button || !label) {
       return;
     }
 
     this.finishIndicator();
     this.finishSlide();
     this.finishLeaving();
+    // The rename `div` copies the button's class and inline style, so a tab still entering would
+    // start its slide again on the new element under the field. The rename ends it first.
+    this.#endEntrance(id);
 
     const input = this.#host.ownerDocument.createElement('input');
     const mirror = this.#host.ownerDocument.createElement('span');
-    const tabWidthBeforeEdit = tab.getBoundingClientRect().width;
+    const tabWidthBeforeEdit = button.getBoundingClientRect().width;
     const labelWidthBeforeEdit = label.getBoundingClientRect().width;
+    // An `<input>` may not sit inside a `<button>`: a button's content is phrasing content with no
+    // interactive descendant, and its children are presentational to assistive technology. The
+    // edit therefore runs in a `div` that takes the button's place and its attributes (class,
+    // sheet id, inline style, any attribute the host stamped), so every tab query, the reveal and
+    // the drag see the same tab. The popup state goes, since the field is not a menu trigger. The
+    // rename's end rebuilds the tab (`#canReuseTab()` finds no label in it), which brings the
+    // button back.
+    const tab = this.#host.ownerDocument.createElement('div');
+
+    Array.from(button.attributes).forEach(({ name, value }) => tab.setAttribute(name, value));
+    removeAttribute(tab, ['type', 'aria-haspopup', 'aria-expanded']);
+    tab.append(...Array.from(button.childNodes));
+    button.replaceWith(tab);
     const savedText = label.textContent ?? '';
     let finished = false;
     let reserve = 0;
@@ -1695,6 +1714,8 @@ export class TabStrip {
       // Ending the edit hands the focus back to the tab while this keystroke is still on its way
       // to the document, where the bar's shortcuts would read the same Enter as an activation of
       // the tab it just landed on. The input owns its keys; nothing above it gets them.
+      // Once the button is back and focused, a default left on Enter would activate it.
+      event.preventDefault();
       event.stopPropagation();
       stopImmediatePropagation(event);
       finish(event.key === 'Enter', true);
@@ -1744,10 +1765,8 @@ export class TabStrip {
 
     // The renaming class hides the menu chevron for the duration of the edit: the tab is a
     // text field at that point, and the trigger would open a menu acting on a name the user
-    // is still typing. The button role goes with it — a button's children are presentational
-    // to assistive technology, which would take the input out of the accessibility tree.
+    // is still typing.
     addClass(tab, 'ht-sheets-bar__tab--renaming');
-    removeAttribute(tab, ['role', 'aria-haspopup', 'aria-expanded']);
     tab.tabIndex = -1;
     label.replaceWith(input);
     tab.appendChild(mirror);
@@ -1988,6 +2007,19 @@ export class TabStrip {
       return;
     }
 
+    // Safari, and Firefox on macOS, give a clicked `<button>` no focus, where the `div` the tab
+    // used to be took it on every engine. A mouse or pen click focuses the tab itself, so the
+    // arrow keys and the Tab order go on from the tab the user clicked. It waits for the click:
+    // a focus on the press matches `:focus-visible` in Chromium, and the bar's reveal then
+    // scrolled the tab away from under the pointer before the release.
+    const pressPointerType = this.#pressPointerType;
+
+    this.#pressPointerType = null;
+
+    if (event.detail > 0 && pressPointerType !== 'touch' && !target.tab.matches(':focus')) {
+      target.tab.focus({ preventScroll: true });
+    }
+
     // The trigger is on every tab, but it only opens a menu for the sheet you are already
     // on. On any other tab the first click means "come here", and the second — now on the
     // active tab — opens the menu. A menu acts on a sheet, so it waits until that sheet is
@@ -2026,6 +2058,8 @@ export class TabStrip {
     if (target === null) {
       return;
     }
+
+    this.#pressPointerType = event.pointerType;
 
     if (this.#offersTabMenu(target.sheet.id) && event.button === 0 && !this.#isWithinRenameInput(event)) {
       if (this.#cancelRename) {

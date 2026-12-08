@@ -31,8 +31,9 @@
 </head>
 <body>
   <!--
-    The grid shows today's controls: a checkbox cell, the pagination bar's page size select, and,
-    in the column menu of column B, the Filters inputs and the operator radios.
+    The grid shows today's controls: a checkbox cell and, in the column menu of column B, the
+    Filters inputs and the operator radios. Its pagination bar's page size select is built by the
+    layer, so it is not one of them.
 
     #layer holds the markup the shared UI layer builds (`handsontable/src/utils/ui/`), written by
     hand: the layer is not part of the bundle's public API, and what is tested here is the
@@ -60,6 +61,10 @@
     <div class="ht-field" data-testid="field-select">
       <label class="ht-field__label ht-field__label--hidden" for="layer-select">Page size</label>
       <div class="ht-field__control ht-field__control--select" data-testid="select-box"><select id="layer-select" class="ht-select" data-testid="select"><option>5</option><option>10</option></select><i class="ht-icon ht-icon-arrow-down ht-field__icon ht-field__icon--end" aria-hidden="true"></i></div>
+    </div>
+    <div class="ht-field">
+      <label class="ht-field__label ht-field__label--hidden" for="layer-list-select">Condition</label>
+      <div class="ht-field__control"><button type="button" id="layer-list-select" class="ht-select ht-select--list" role="combobox" aria-haspopup="listbox" aria-expanded="false" data-testid="list-select"><span class="ht-select__value">None</span><i class="ht-icon ht-icon-select-arrow ht-select__icon" aria-hidden="true"></i></button></div>
     </div>
     <div class="ht-field">
       <label class="ht-field__label ht-field__label--hidden" for="layer-select-disabled">Page size, disabled</label>

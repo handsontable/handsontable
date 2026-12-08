@@ -9,9 +9,12 @@ import { UiLayerStylesPage, type ComparedControl } from '../fixtures/pages/UiLay
  *
  * A guard proves the comparison can fail: today's input against the layer's select differs.
  */
+// The select is not compared: today's select (the pagination page size select) is built on the
+// layer now, so the comparison would hold by construction. `pagination-select-background.spec.ts`
+// pins its look instead.
 const CONTROLS: ComparedControl[] = [
   'input', 'checkbox', 'checkbox-checked', 'radio', 'radio-checked', 'radio-first', 'radio-second',
-  'select', 'select-box',
+  'list-select',
 ];
 const WITH_BOX_AND_MARK: ComparedControl[] = ['checkbox', 'checkbox-checked', 'radio', 'radio-checked'];
 // The controls whose focus and disabled rules are compared with today's, state by state.
@@ -175,10 +178,12 @@ test.describe('the shared UI layer styles render as today\'s controls', { tag: T
     }
   });
 
-  test('the select\'s arrow sits where the page size select\'s arrow does', async() => {
-    const { today, layer } = await ui.selectArrowPlacement();
+  test('the list select\'s arrow sits where the condition select\'s arrow does', async() => {
+    const { today, layer } = await ui.iconPlacement('list-select', 'inside');
 
-    expect(layer).toEqual(today);
+    expect(today.isIcon).toBe(true);
+    // The two selects differ in width, so the arrow is compared from the end it is placed against.
+    expect({ ...layer, left: 0 }).toEqual({ ...today, left: 0 });
   });
 
   test('a button with an icon is as tall as a button without one', async() => {
@@ -267,7 +272,6 @@ test.describe('the shared UI layer styles render as today\'s controls', { tag: T
     const arrow = await ui.selectArrowPlacement();
 
     expect(arrow.layer.visibility).toBe('visible');
-    expect(arrow.layer.color).toBe(arrow.today.color);
 
     // A disabled button that stays focusable is gray, as a natively disabled one, with its icon.
     for (const selector of ['', ' .ht-icon']) {

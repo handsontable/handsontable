@@ -160,12 +160,12 @@ describe('SheetsBar UI contract', () => {
 
       tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
-      const input = tab.querySelector('.ht-sheets-bar__tab-rename');
+      const input = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab-rename');
 
       input.value = 'にほ';
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true }));
 
-      expect(tab.querySelector('.ht-sheets-bar__tab-rename')).toBe(input);
+      expect(hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab-rename')).toBe(input);
       expect(hot.getPlugin('sheetsBar').getSheets()[0].name).toBe('Alpha');
     });
 

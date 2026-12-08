@@ -42,7 +42,7 @@
   - button "Orders"
   - button "Notes"
   - button "Customers"
-- text: "Page size:"
+- text: Page size
 - combobox "Page size":
   - option "Auto"
   - option "5" [selected]

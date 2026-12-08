@@ -36,6 +36,10 @@ These changes apply only if you use the feature, option, or API the change names
 | [A grid in an iframe listens to the parent page again](#a-grid-loaded-inside-an-iframe-listens-to-its-parent-page-again) | Pages that load Handsontable inside an iframe | Nothing, unless your code expects the grid to keep the keyboard after a press outside the iframe |
 | [Menus in a `uiContainer` open at their anchor](#menus-in-a-uicontainer-open-at-their-anchor) | Grids in an iframe whose menus render in another document, `uiContainer` elements inside a positioned or transformed element, and pages whose `<body>` or `<html>` is positioned or transformed | Remove any offset your code or CSS adds to move the menus back to their anchor |
 | [The comment editor follows its cell, and the multi-select list comes back after a scroll](#the-comment-editor-follows-its-cell-and-the-multi-select-list-comes-back-after-a-scroll) | Code or tests that measure where the comment editor sits after a scroll or a resize, or that reopen a `multiselect` editor after its cell scrolled away | Nothing, unless your code moved or reopened them to work around it |
+| [A column or cell `type` drops the options of a higher-level type](#a-column-or-cell-type-drops-the-options-of-a-higher-level-type) | Columns or cells with a `type` under a grid or column with another `type` | Set the options you need next to the lower `type` |
+| [A custom editor gets the editor's keyboard shortcuts](#a-custom-editor-built-on-baseeditor-gets-the-editors-keyboard-shortcuts) | Custom editors that extend `BaseEditor` and don't activate a shortcut context in `open()` | Remove your own <kbd>**Enter**</kbd> and <kbd>**Escape**</kbd> handling, or activate the `grid` context in `open()` |
+| [The page size select is wrapped in a field](#the-pagination-page-size-select-is-wrapped-in-a-field) | CSS, code, or tests that select the pagination bar's page size select or its box through a child combinator, or that read its `aria-label` | Use descendant selectors; read the select's accessible name |
+| [A sheet tab is a `<button>`](#a-sheet-tab-is-a-button-element) | CSS, code, or tests that select sheet tabs by `div.ht-sheets-bar__tab` or `[role="button"]` | Select tabs by the `.ht-sheets-bar__tab` class alone |
 
 ### 1. The list editors edit in a single-line input
 
@@ -248,6 +252,178 @@ that repositions the comment editor, or hides it, to work around it staying behi
 
 **Do:** Nothing, unless your code worked around the old behavior. Remove such a workaround: the editor and the list
 now follow their cells themselves.
+
+### 8. A column or cell `type` drops the options of a higher-level type
+
+A cell type is a set of options: a `date` column gets a `valueFormatter`, a `validator`, and a `sourceDataValidator`
+from it. In 19.0, a `type` set on a column or a cell wrote only the options its own cell type declares, and kept every
+other option of the type set at a higher level. A `text` cell in a `date` column kept the date `valueFormatter` and
+rendered `#bad-value#`, and a `text` column in a grid with `type: 'numeric'` kept the numeric `validator` and
+`valueSetter`. In 20.0, the column or cell drops those options. Each option takes the value it would have without the
+higher-level type: a value you set at a higher level, or its default. The `editor` and the `renderer` don't change.
+
+**Affects:** Grids with a `type` on a column or a cell under a grid or a column with another `type`, which rely on an
+option of the higher-level type that the lower `type` doesn't declare: for example, a `text` column that is still
+validated by the grid's `numeric` validator, a `text` cell of a `dropdown` column that keeps `strict` and `filter`, or a
+`text` column of a `password` grid that still blocks copying.
+
+**Do:** Set the options you need next to the lower `type`.
+
+Before:
+
+```js
+const hot = new Handsontable(container, {
+  type: 'numeric',
+  columns: [
+    { type: 'text' },
+  ],
+});
+```
+
+After:
+
+```js
+const hot = new Handsontable(container, {
+  type: 'numeric',
+  columns: [
+    {
+      type: 'text',
+      validator: 'numeric',
+    },
+  ],
+});
+```
+
+::: details Details: A column or cell type drops the options of a higher-level type
+- An option you set next to the higher-level `type` still applies: a `date` column with its own `valueFormatter` keeps
+  it on a `text` cell.
+- An option you set next to the higher-level `type` to the value that type already declares (the same function) counts
+  as part of the type, and the lower `type` drops it. Set it next to the lower `type` instead.
+- A custom cell type that declares no `editor` or `renderer` keeps the ones it inherits, as before.
+- A `text` column in a `numeric` grid stores typed values as text, because it no longer gets the numeric `valueSetter`.
+
+:::
+
+### 9. A custom editor built on `BaseEditor` gets the editor's keyboard shortcuts
+
+A custom editor that extends [`BaseEditor`](@/api/baseEditor.md) used to keep the grid's keyboard shortcuts
+while it was open, unless its `open()` method activated the `editor` shortcut context itself, as every built-in
+editor that opens a field does. <kbd>**Enter**</kbd> did not save the value, <kbd>**Escape**</kbd> did not cancel the edit,
+<kbd>**Backspace**</kbd> and <kbd>**Delete**</kbd> emptied the selected cell instead of editing the field's text,
+and <kbd>**Ctrl**</kbd>/<kbd>**⌘**</kbd>+<kbd>**A**</kbd> selected the grid instead of the field's text. In 20.0, `beginEditing()` activates the `editor` context before it
+calls `open()`, so a custom editor gets the same keys as a built-in one:
+
+- <kbd>**Enter**</kbd> saves the value and moves the selection, as set by [`enterMoves`](@/api/options.md#entermoves).
+- <kbd>**Ctrl**</kbd>/<kbd>**⌘**</kbd>+<kbd>**Enter**</kbd> saves the value in every selected cell.
+- <kbd>**Escape**</kbd> closes the editor without saving.
+- <kbd>**Tab**</kbd>, <kbd>**Page Up**</kbd>, and <kbd>**Page Down**</kbd> save the value and move the selection.
+- In an editor opened with <kbd>**Enter**</kbd>, <kbd>**F2**</kbd>, or a double-click, the arrow keys stay in the
+  field. In an editor opened by typing, they save the value and move the selection.
+- Other keys, such as <kbd>**Backspace**</kbd>, <kbd>**Delete**</kbd>, and <kbd>**Ctrl**</kbd>/<kbd>**⌘**</kbd>+<kbd>**A**</kbd>,
+  reach the field.
+
+The `grid` context comes back when editing finishes, as before. An `open()` that activates another context keeps
+it, because `beginEditing()` switches the context before it calls `open()`.
+
+**Affects:** Custom editors that extend `BaseEditor` and do not activate a shortcut context in `open()`, in
+particular editors that save on <kbd>**Enter**</kbd> or cancel on <kbd>**Escape**</kbd> in a listener of their own,
+or that rely on a grid shortcut while they are open. This includes Vue 3 editors, which are `BaseEditor` classes, and React
+editors built with the `useHotEditor` hook alone, without the `EditorComponent` component. The built-in editors, `EditorComponent` editors in React, and
+component editors in Angular already activate the `editor` context. An editor that overrides `beginEditing()`
+without calling `super.beginEditing()` is not affected and keeps the context it had.
+An editor that closes itself by calling `close()` now keeps the `editor` context, because the editor still counts as
+open. If it was opened with <kbd>**Enter**</kbd>, <kbd>**F2**</kbd>, or a double-click, the arrow keys then do
+nothing, and only <kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, <kbd>**Escape**</kbd>, or a click on a cell brings the
+grid's keys back. If it was opened by typing, an arrow key saves what the hidden field holds and moves the selection.
+End the edit with `finishEditing()` or `cancelChanges()` instead.
+
+**Do:** Remove your own <kbd>**Enter**</kbd> and <kbd>**Escape**</kbd> handling, which now runs beside the built-in
+one. After an <kbd>**Enter**</kbd> listener that calls `finishEditing()`, the built-in <kbd>**Enter**</kbd> still runs: the
+editor opens again on the same cell, and when the validator rejects the value under `allowInvalid: false`,
+`beforeChange` and the validator run twice. To keep such a listener, call `event.stopPropagation()` in it, or return
+`false` from a [`beforeKeyDown`](@/api/hooks.md#beforekeydown) callback, so the built-in shortcut does not run.
+
+The same goes for a control inside your editor, such as a button or a list. <kbd>**Enter**</kbd>,
+<kbd>**Tab**</kbd>, and <kbd>**Escape**</kbd> pressed on it save or cancel the edit, and their default action does
+not run, so <kbd>**Enter**</kbd> does not press a focused button. If the control needs one of these keys, call
+`event.stopPropagation()` in its `keydown` listener, or return `false` from a `beforeKeyDown` callback.
+
+Keep your editor's element inside `hot.rootElement` or `hot.rootPortalElement`. The grid stops listening to the
+keyboard when the focus moves outside them, so an editor appended to `document.body` gets none of these keys.
+
+To keep the grid's shortcuts while a class editor (JavaScript or Vue 3) is open, activate the `grid` context at the
+end of `open()`:
+
+```js
+open() {
+  // ...show the editor
+  this.hot.getShortcutManager().setActiveContextName('grid');
+}
+```
+
+In React, an editor built with `EditorComponent` cannot use this opt-out, because `EditorComponent` activates the
+`editor` context after your `onOpen` callback runs. An editor built with the `useHotEditor` hook alone can: call
+`setActiveContextName('grid')` in its `onOpen` callback, on the instance from your `HotTable` ref.
+
+### 10. The pagination page size select is wrapped in a field
+
+In 19.0, the pagination bar's page size select sat in a `div.ht-page-size-section__select-wrapper`, a direct child of
+`.ht-page-size-section`, and was named by its `aria-label`. In 20.0, the select is the same control the rest of the
+grid's UI uses:
+
+- The box around the select is inside a new `div.ht-field`. The box keeps its `ht-page-size-section__select-wrapper`
+  class and also carries `ht-field__control` and `ht-field__control--select`.
+- The select has the `ht-select` class, keeps `name="pageSize"`, and is named by a visually hidden `<label>` instead of
+  an `aria-label` attribute. A screen reader reads the same name.
+- The arrow icon keeps its `ht-page-icon` class and also carries `ht-field__icon`.
+
+The visible "Page size" text and the look of the bar don't change.
+
+**Affects:** Stylesheets, scripts, and tests that reach the box with a child combinator from the section
+(`.ht-page-size-section > .ht-page-size-section__select-wrapper`), or that read the select's `aria-label`.
+
+**Do:** Use a descendant selector, and read the select's accessible name instead of its attribute.
+
+Before:
+
+```css
+.ht-page-size-section > .ht-page-size-section__select-wrapper {
+  outline: 1px solid #1a42e8;
+}
+```
+
+After:
+
+```css
+.ht-page-size-section .ht-page-size-section__select-wrapper {
+  outline: 1px solid #1a42e8;
+}
+```
+
+### 11. A sheet tab is a `<button>` element
+
+In 19.0, each tab of the sheets bar was a `div.ht-sheets-bar__tab` with `role="button"`. In 20.0, it is a
+`<button type="button" class="ht-sheets-bar__tab">`, with no `role` attribute: the browser gives it the button role,
+its name, and its keys. While you rename a tab, the tab is a `div.ht-sheets-bar__tab` that holds the name field,
+because a field cannot sit inside a button. The tab is a `<button>` again when the rename ends. The look of the bar
+doesn't change.
+
+**Affects:** Stylesheets, scripts, and tests that select a tab by `div.ht-sheets-bar__tab` or by
+`[role="button"].ht-sheets-bar__tab`, and code that keeps a reference to a tab element across a rename.
+
+**Do:** Select tabs by their class alone, and find a tab again after a rename starts or ends.
+
+Before:
+
+```js
+const tabs = document.querySelectorAll('div.ht-sheets-bar__tab[role="button"]');
+```
+
+After:
+
+```js
+const tabs = document.querySelectorAll('.ht-sheets-bar__tab');
+```
 
 ## TypeScript-only changes
 

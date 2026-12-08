@@ -8,6 +8,7 @@
 @use "./radio";
 @use "./button";
 @use "./list";
+@use "./popup";
 
 @mixin output {
   @include field.output;
@@ -17,4 +18,5 @@
   @include radio.output;
   @include button.output;
   @include list.output;
+  @include popup.output;
 }

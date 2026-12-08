@@ -103,6 +103,10 @@
           "items": { "type": "string" },
           "description": "Ids of the rules of earlier migrations that report the same spot. When one of them already marked a node, this rule leaves no second marker, and in a run that holds both it reports the spot once, under the earliest."
         },
+        "twinText": {
+          "enum": ["latest", "earliest"],
+          "description": "Which text the spot that a run with both twins reports once says. latest (the default): the text of this rule. earliest: the text of the earliest twin, for a rule whose text speaks of a start that a run holding the earlier twin never has."
+        },
         "example": {
           "type": "object",
           "description": "A concrete before and after for the report: the entries of the rule show it once, next to the guide link, and --json carries it on each entry. Use it on a rule that only reports, to show the shape the code should have. It never holds a sanitizer call, a license key, or a Browserslist edit.",
@@ -172,6 +176,7 @@
             "anyOf": [{ "required": ["to"] }, { "required": ["removed"] }],
             "properties": {
               "from": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" }, "minItems": 1 }], "description": "Handsontable.<path> or a list of paths. A * stands for one segment, as in Handsontable.plugins.*.Settings." },
+              "except": { "type": "array", "items": { "type": "string" }, "description": "Exact Handsontable.<path> paths that never match, such as a path an earlier migration already removed." },
               "to": { "type": "object", "required": ["source"], "description": "The named export that replaces the member. `name` defaults to the last segment of the path, `source` is a module or a list of candidate modules." },
               "note": { "type": "string", "description": "Text of a manual entry added once per file after a rewrite." },
               "reason": { "type": "string", "description": "Why the rename happens, appended to the entry of the rewrite. Say so when the old name still works in the target version." },
@@ -306,6 +311,7 @@
           "then": {
             "required": ["methods", "via", "receiver"],
             "properties": {
+              "undefinedWhen": { "type": "string", "description": "When the old member was undefined in the version a project migrates from, for the entry that leaves a guarded or stored member alone. {name} stands for the member. Default: on 17.x, because core had no {name}." },
               "methods": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Old method name to its name on the new home." },
               "via": {
                 "type": "object",
@@ -363,7 +369,7 @@
               },
               "reportMissing": {
                 "type": "array",
-                "description": "Packages to report when the package.json does not declare them and, with whenFact, phase 1 found that fact. Never added. Each item: name, optional whenFact, onlyIfDependsOn, and message.",
+                "description": "Packages to report when the package.json does not declare them and, with whenFact, phase 1 found that fact. Never added. Each item: name, optional range, shippedIn (the Handsontable release that shipped range, 17.1.0 when left out), whenFact, onlyIfDependsOn, and message.",
                 "items": { "type": "object", "required": ["name"] }
               },
               "reportPresent": {

@@ -60,6 +60,7 @@ export const COMMON_FIELDS = {
     message: 'string',
     advice: 'string',
     twins: 'strings',
+    twinText: 'string',
     severity: 'string',
     example: 'example',
   },
@@ -133,6 +134,7 @@ export const RULE_KINDS = {
     optional: {
       to: 'object',
       removed: 'boolean',
+      except: 'strings',
       positions: 'string',
       optionKeys: 'object',
       noKeyAdvice: 'string',
@@ -176,7 +178,7 @@ export const RULE_KINDS = {
   methodRemove: { required: { methods: 'strings', receiver: 'stringOrObject' }, optional: {} },
   methodMove: {
     required: { methods: 'object', via: 'object', receiver: 'stringOrObject' },
-    optional: { properties: 'object' },
+    optional: { properties: 'object', undefinedWhen: 'string' },
   },
   callUnwrap: { required: { callee: 'string' }, optional: { arg: 'index' } },
   cssVariable: {
@@ -326,6 +328,14 @@ export function validateRule(rule, version) {
       problems.push('"severity" names the class of what a rule only reports, and a rule with "safe": true rewrites: '
         + 'its entries are the work it could not do, which is always "manual"');
     }
+  }
+
+  if (typeof rule.twinText === 'string' && !['latest', 'earliest'].includes(rule.twinText)) {
+    problems.push('"twinText" must be latest or earliest');
+  }
+
+  if (typeof rule.twinText === 'string' && !Array.isArray(rule.twins)) {
+    problems.push('"twinText" needs "twins"');
   }
 
   if ('minConfidence' in rule && typeof rule.minConfidence === 'string' && !CONFIDENCES.includes(rule.minConfidence)) {

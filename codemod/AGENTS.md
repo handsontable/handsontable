@@ -284,6 +284,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/lib/leading-trivia.mjs` | `splitBom()`, `maskShebang()` and `unmaskShebang()`, and `assertLeadingTrivia()`: what stands before the first statement of a printed js part (see Traps). |
 | `src/lib/unreached-package.mjs` | `unreachedPackageNotes()`: the note for the `package.json` above a folder of the run, which phase 2 never reads. |
 | `versions/<semver>/` | `manifest.json`, optional `custom/*.mjs`, optional extra rule files, `__fixtures__/`. |
+| `tools/derive-type-map.mjs`, `tools/derive-css-variables.mjs` | Dev-only. They read two extracted `npm pack` packages as data and write the exports diff of a version and the `cssVariable` removal rules of 17.0 (`versions/17.0.0/rules/css-variables.json`). Not part of the package. |
 | `test/*.test.mjs`, `test/helpers/` | Tests (`node:test`). Helpers are not listed in the test script. |
 
 ## Run model
@@ -295,13 +296,14 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
    `package.json` range minimum. When both name a version and the range does not admit the installed one, it is a usage
    error that asks for `--from`. `--to` defaults to the latest
    `released` manifest, or to the latest manifest of any status with `--include-draft` (`defaultTo()`), and a manifest
-   with no rules never counts: an empty draft (20.0.0) is not the default target. The run says it ends at `endsAt` of
+   with no rules never counts: an empty draft is not the default target (the shipped 20.0.0 has a rule, so it is; a
+   temporary manifest in `draft-manifest.test.mjs` keeps the empty case covered). The run says it ends at `endsAt` of
    `resolvePlan()`, the newest selected manifest that has rules (the `to` of the report, of the JSON document, and the
-   version in "Migrated up to"); an explicit `--to 20 --include-draft` may still select the empty draft, and the notes
+   version in "Migrated up to"); an explicit `--to` may still select an empty draft, and the notes
    say that it has no rules yet. `draft` manifests need `--include-draft`.
    `--only` takes a full rule id or a prefix that ends in `*`. A pattern that selects no rule in range is a usage error,
    and when it selects a rule of a draft manifest that the run leaves out, the error names the draft and `--include-draft`,
-   also when the range is empty (`--from 19.0` with the pattern of a draft that has rules: `draftsOfOnly()`; the empty 20.0.0 has none, so its pattern is an unknown id).
+   also when the range is empty (`--from 19.0` with the pattern of a draft that has rules: `draftsOfOnly()`; the pattern of a draft with no rules is an unknown id).
    A range with no manifest (`--from` not below `--to`) is a usage error that lists the known migrations. The
    auto-detect (`detectProjectVersion()`) runs once per path argument, from the path up to `cwd`, and paths that
    resolve to different versions are a usage error that asks for `--from`.
@@ -501,7 +503,7 @@ Rules for transforms:
 ## Rule kinds and manifest fields
 
 `RULE_KINDS` in `src/manifest.mjs` is the validator's table: required and optional fields per kind, on top of
-the common fields (`id`, `kind`, optional `guide`, `safe`, `minConfidence`, `message`, `advice`, `twins`, `severity`, `example`). `safe` is
+the common fields (`id`, `kind`, optional `guide`, `safe`, `minConfidence`, `message`, `advice`, `twins`, `twinText`, `severity`, `example`). `safe` is
 required for every kind except `detect` and `exportRemoved` (see "The `safe` contract"). The field sets
 are provisional. The author of a kind's transform owns its row: add the fields the transform reads and mirror the
 change in `src/manifest.schema.json`. Extra properties on a rule are allowed. `test/manifest.test.mjs` pins the
@@ -530,14 +532,14 @@ across kinds. Every kind also takes the common fields, and `safe` is required ex
 |---|---|
 | `importSource` | `from*` module, `exports*` (name to `{ to, note }` or `{ removed, advice }`), `fallback`, `moduleRemoved`, `todo` |
 | `exportRename` | `source*` (module or list), `from*`, `to*`, `toSource`, `note`, `todo` |
-| `namespaceType` | `from*` (path or list), `to: { name?, source }` or `removed` + `advice`, `positions`, `optionKeys`, `noKeyAdvice`, `note`, `todo` |
+| `namespaceType` | `from*` (path or list), `to: { name?, source }` or `removed` + `advice`, `except`, `positions`, `optionKeys`, `noKeyAdvice`, `note`, `todo` |
 | `exportRemoved` | `source*` (module, list, or `handsontable/plugins/*`), `name*`, `advice*`, `except`, `optionKeys`, `noKeyAdvice`, `message` (replaces the lead sentence "is no longer exported from"; same placeholders as `advice`) |
 | `optionRename` | `from*`, `to*`, `context: { callArg: [methods], receiver?: { plugin } }` |
 | `optionMove` | `from*` (`<option>.<key>`), `to*` (a sibling), `report`, `reportWithout`, `readerAdvice`, `levels`, `levelAdvice` |
 | `optionRemove` | `name*`, `todo`, `advice` |
 | `optionValue` | `name*`, `from*` (`null`), `to*` (a scalar), `levels`, `unlessFileMentions` (a regular expression on the text of the part: a file that matches keeps its values and the rule reports them, `col-widths-null` says `modifyColWidth|getColWidth`, because 18.1.3 passed `null` to that hook and returned it from `getColWidth()`; a hook written in another file, or under a key built at run time, is not seen, and the changed message says so), `changedMessage`, `leftover` (`manual` or `review`, the class of the entries for the spots the rule leaves), `match`, `files`, `requires`, `unlessFileMatches`, `variableMessage` (the last four go with `match`) |
 | `methodRemove` | `methods*`, `receiver*` (`"any"`, `"instance"`, or `{ plugin: key or keys }`), `advice` |
-| `methodMove` | `methods*` (old to new name), `via*` (`{ method, args }`), `receiver*` (`"instance"` or `{ plugin }`), `properties` |
+| `methodMove` | `methods*` (old to new name), `via*` (`{ method, args }`), `receiver*` (`"instance"` or `{ plugin }`), `properties`, `undefinedWhen` (when the old member was undefined, for the entry of a guarded or stored member and of an `in` test; default: on 17.x) |
 | `callUnwrap` | `callee*` (dotted path), `arg` |
 | `cssVariable`, `themeToken` | `from*`, then `to` or `removed` + `advice`; `themeToken` also `callees` |
 | `dependency` | `bump`, `replaced`, `add`, `reportMissing`, `reportPresent`, `facts`, `browserslist` (item fields below) |
@@ -548,7 +550,8 @@ across kinds. Every kind also takes the common fields, and `safe` is required ex
 manual text that names its replacement. `add` items take `name*`, `range*`, `onlyIfDependsOn*` (a package
 name or a non-empty list; the item applies when the `package.json` declares one of them, and the section it adds to
 is the one that holds the first of them), `whenFact`. `reportMissing` items (the package
-is not declared) take `name*`, `whenFact`, `onlyIfDependsOn`, `message`. `reportPresent` items (the package is
+is not declared) take `name*`, `range` (named in the message as a safe start), `shippedIn` (the release that shipped
+`range`, 17.1.0 when left out), `whenFact`, `onlyIfDependsOn`, `message`. `reportPresent` items (the package is
 declared) take `name*`, `message*`, `whenFact`, `onlyIfDependsOn`. `whenFact` names a fact that phase 1 found for the
 project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `{ import: "<module>" }` or
 `{ property: "<key>", withKey?: "<key>" }`, and phase 1 adds the fact when a js part matches. `browserslist` is one object, not a list: `minimums*` (Browserslist name of a browser to its lowest version), `release*` (the name a message uses, `Handsontable 19.0`), `onlyIfDependsOn*` (a package name or a list: a `package.json` that declares none of them is not checked), `names` (display name per browser), and `aliases` (other Browserslist names of a browser in `minimums`: `ios`, `ff`, `fx`). `assertBrowserslist()` checks it when the manifest loads. The rule that holds it is `safe: false` and never edits.
@@ -568,7 +571,7 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
 2. Generate the exports diff when the release changed the typings: run `tools/derive-type-map.mjs` on the two
    packed releases and save the result as `versions/<version>/exports-diff.generated.json`.
    `test/type-rules.test.mjs` loops over every diff file and fails until every removed export and every removed
-   `Handsontable` namespace member has a rule. A draft with no rules and no diff file is skipped, and a released manifest without the file fails.
+   `Handsontable` namespace member has a rule. A draft with no type rule and no diff file is skipped (the 20.0 draft has report rules only), and a released manifest without the file fails.
 3. Give each rule an id `<version>/<slug>`, a `guide` anchor that exists on the page (leave it out when the page
    has no section for the rule), and `safe` (a boolean, except on `detect` and `exportRemoved` rules). Pick the kind
    and its fields from "Rule fields by kind". A malformed rule fails when the manifests load.
@@ -597,7 +600,7 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
    - The draft-only tests of that manifest deleted (a test that reads the shipped manifest as a draft), and the tests
      about the behavior of the previous release pinned with `to`, because a default run now carries past it (see the
      `to: '18.1'` and `--to 18.1` cases in `test/`). A draft mechanic that those tests covered stays covered by a
-     temporary manifest (`draft-manifest.test.mjs`) or by the empty draft 20.0.0.
+     temporary manifest (`draft-manifest.test.mjs`), also the empty draft, which no shipped manifest is any more.
    - A changelog entry.
    `notAutomated` (optional, top level) lists the guide sections that no rule covers, as `{ guide, reason }`, or
    `{ title, reason }` for a change the guide has no section for (a row of the deprecation table). It changes
@@ -605,6 +608,68 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
    counts. Write one sentence of reason per entry, and drop an entry when a rule starts to cover its section.
 7. Run the package tests, the lint, and the smoke test. `manifest.test.mjs` checks that every manifest loads, ids
    are unique and prefixed, `from` is valid, and the guide source file and anchors exist.
+
+### The 17.0 migration
+
+`versions/17.0.0/` is released (`status: "released"`, `from: "16.1"`). It follows the guide `migrating-from-16.2-to-17.0`
+(eight numbered `##` changes, a flat guide). `from` is `16.1` and not `16`: the guide `migrating-from-16.0-to-16.1` has a
+breaking section, so a project on 16.0 gets the usage error that names it (`EARLIER_GUIDES` in `versions.mjs`), while
+`--from 16`, `--from 16.1`, and `--from 16.2` run. No guide covers 16.1 to 16.2. The snapshot
+`test/helpers/site-anchors/migration-from-16.2-to-17.0.json` holds the 57 heading ids of the published JavaScript page (a
+heading inside an `only-for` block of another framework, `Global theme management in Angular`, is not on it). The
+exports diff compares `handsontable` 16.2.0 with 17.0.0 and the three wrappers at the same versions; only `PersistentState`
+went away.
+
+What the release changed, and what the tool does with it:
+
+- **No theme variable was renamed.** The stylesheets of 16.2.0 and 17.0.0 differ by 45 removed variables, all
+  `--ht-color-*` (the palette) and `--ht-common-*` (the semantic colors), which the 16.2 theme customization page
+  documented. 17.0 reads a `light-dark()` palette of its own (`--ht-colors-palette-*`, `--ht-colors-primary-*`), and no
+  17.0 variable holds the value of a removed one in every theme, so a rename would guess. Each removed variable is a
+  `cssVariable` rule with `removed: true` and `inGuide: false` (the guide does not list them). The rules are generated:
+  `tools/derive-css-variables.mjs --old <16.2.0 package> --new <17.0.0 package> --version 17.0.0 --out
+  versions/17.0.0/rules/css-variables.json`, and the advice of each names the 16.2 variables that read it (through other
+  removed variables too) and that 17.0 still declares. Regenerate the file, never edit a rule of it by hand. The prefix of
+  a removed variable never matches a 17.0 name (`--ht-color-` is not `--ht-colors-`), and `css-var-negative` pins it. No
+  `themeToken` rule exists: the Theme API is new in 17.0, so 16.2 has no token to rename.
+- **Changes the guide does not describe** carry `inGuide: false`: the package bump with `replaced` for the legacy wrappers
+  (`17.0.0/dependencies`), their imports (`17.0.0/legacy-wrapper-imports`), the core undo methods
+  (`17.0.0/core-undo-methods`, the same rule as `18.0.0/core-undo-methods` under its own id, see "The 19.0 migration"
+  for rules that exist in two migrations), and the `PersistentState` plugin (two `exportRemoved` rules, one
+  `namespaceType` rule, and `17.0.0/persistent-state`). The deprecation policy page lists the plugin and the undo methods
+  under "Removed in version 17.0".
+- **`17.0.0/persistent-state` does not use the `hook` matcher.** The three hooks are not in `src/lib/hook-names.json` (a
+  copy of `REGISTERED_HOOKS`; the core lists them in `REMOVED_HOOKS`), and `detect.test.mjs` fails for a rule that
+  names a hook the list lacks. The rule reads the keys with `property` and the names passed to `addHook()` with a `regex`
+  over strings.
+- **`17.0.0/dependency-core-js`** reports a `core-js` import that `package.json` does not declare (16.2.0 depended on
+  `core-js ^3.37.0`). The phase 1 precheck of `dependencies.mjs` is built from the plan (`scanPrecheck()`: the base
+  names plus every module a fact of the rules imports), so a file that imports `core-js` and nothing of Handsontable is
+  scanned when 17.0 runs, and a run from 17.x parses no more files than before. The item sets `shippedIn: "16.2.0"`, so the message names the release that shipped the range.
+- **A run from 16.x reports a 17.0 removal once.** `18.0.0/core-undo-methods` lists `17.0.0/core-undo-methods` in
+  `twins` (the 17.0 rule moves the calls, so the 18.0 one finds only a read of `undoRedo`, which both report), and
+  `twin-rules.test.mjs` derives a `methodMove` signature, so the pair cannot lose the link. On 16.x the members existed
+  while the plugin was on (it deleted them from the core when it was disabled), so the 17.0 rule sets `undefinedWhen`
+  and its entry for a guarded or stored member, or for an `in` test, names 16.x, not 17.x. A run that holds both rules
+  always starts on 16.x, so `18.0.0/core-undo-methods` sets `twinText: "earliest"`: the kept entry keeps the 17.0 text
+  instead of taking the 18.0 one, which speaks of a start on 17.x.
+- **`17.0.0/persistent-state-template`** reads the option as a template binding (Angular `[persistentState]`, Vue
+  `:persistent-state`), which the js rule cannot reach. The wildcard plugin `Settings`
+  rules of 18.0 (`18.0.0/type-plugin-settings`, `18.0.0/ns-plugin-settings`) list `persistentState` in `except`: their
+  advice, `GridSettings['persistentState']`, names an option 17.0 removed, and the 17.0 rules already say to remove the
+  type. On 17.x that module and path no longer exist, so a leftover import was already a compile error there; a run
+  from 17.x now leaves it to the compiler instead of giving the wrong advice. `test/migration-17.test.mjs` runs the
+  17.0 to 19.0 chain over both spots.
+- **`notAutomated`:** the CSS-based themes (optional), the numbro.js and Moment.js formats, DOMPurify, and HyperFormula
+  (deprecated in 17.0 and still working; the 18.0 rules report them in a run that goes past 17.0), and the base cell
+  classes of custom renderers (no pattern).
+
+Traps of this migration:
+
+- A chained run from 16.2 moves `hot.undo()` with the 17.0 rule, and the 18.0 rule then finds a `getPlugin('undoRedo')`
+  receiver and leaves it.
+- The legacy stylesheet rule matches the `dist/` files only. `handsontable/styles/handsontable.min.css` exists in both
+  releases and stays silent (`detect-legacy-stylesheet-negative`).
 
 ### The 19.0 migration
 
@@ -826,28 +891,73 @@ Traps of this migration:
 
 ### The next version (20.0.0 draft)
 
-`versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`) with
-no rules: the next release from `develop` is 20.0. Its migration guide page exists
-(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`), so the manifest has its `guide` and one
-`notAutomated` entry for each section of it (five today, each with the reason the tool has no rule for it yet). The
-guide is still edited by other people. The snapshot `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made
-from the Markdown with `slugOf()` (the page is not published, so there is no rendered page to read the ids from): refresh
-it from the rendered page once the guide is published, and cover each new section with a rule or an entry
-(`draft-manifest.test.mjs` holds the map of every guide, this draft included, to its snapshot). Add the rule files and
-the `include` list to `manifest.json` like any version, with a `guide` anchor on each rule (or `inGuide: false` for a
-change the guide does not describe), and drop the `notAutomated` entry of a section when a rule covers it. The id prefix
-of every rule is `20.0.0/` (`validateRule()` requires the prefix to equal the version). If the version of the release
-changes, rename the directory, the `version`, and the id prefix of every rule; the `from` line stays `19.0`. To flip it,
-follow step 6 of "How to add a version". `--list --from 19.0 --to 20 --include-draft` prints the line "Changes with no
-rule, to read in the guide: 5 in 20.0.0." and `0 rules: 0 rewrite, 0 report.`. A run that
-includes it with no `--to` does not select it: `defaultTo()` skips a manifest with no rules, so the run ends at the newest
-migration that has rules (19.0.0), and from 19.0 it is "Nothing to migrate" that lists 20.0.0 as `(draft, no rules
-yet)`. `--to 20 --include-draft` selects it and says "has no rules yet" on standard error. The run ends at the newest
-selected migration that has rules, or at the draft itself when it is the only one selected. Without `--include-draft`,
-`--to 20` leaves it out and says so ("20 is a draft migration (20.0.0) and was skipped. The run stops at 19.0.0."). A
-`--to 19.1` or `--to 19.2` names a version with no migration of its own: from 19.0 the range is empty (the draft is
-above it), and from an earlier line the run stops at 19.0.0 with "No migration for 19.1 is known." The draft writes no
-range, and prints no "Next:" advice about release candidates, because it has no `dependency` rule.
+`versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`): the next
+release from `develop` is 20.0. Its migration guide page exists
+(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`), so the manifest has its `guide`, the rule
+files in `include`, and one `notAutomated` entry for each section of the guide that no rule covers (ten today, each with
+the reason the tool has no rule for it yet). The guide is still edited by other people. The snapshot
+`test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with `slugOf()` (every `h2` to `h6`
+outside a code fence; the page is not published, so there is no rendered page to read the ids from): refresh it from the
+rendered page once the guide is published, and cover each new section with a rule or an entry
+(`draft-manifest.test.mjs` holds the map of every guide, this draft included, to its snapshot, and its `changes` count for
+`20.0.0` is the number of numbered changes of the snapshot). Add the rule files to the `include` list of `manifest.json`
+like any version, with a `guide` anchor on each rule (or `inGuide: false` for a change the guide does not describe), and drop
+the `notAutomated` entry of a section when a rule covers it. The id prefix of every rule is `20.0.0/` (`validateRule()`
+requires the prefix to equal the version). If the version of the release changes, rename the directory, the `version`,
+and the id prefix of every rule (also in `REVIEW` of `review-class.test.mjs` and in `draft-manifest.test.mjs`); the `from`
+line stays `19.0`. To flip it, follow step 6 of "How to add a version". No changelog entry is needed for a rule of a
+draft: the entry is part of the flip.
+
+The draft has three rules. The first is `20.0.0/editor-shortcut-context`, a `detect` rule with `severity: "review"` for a custom editor that
+extends `BaseEditor` (`extends` with any namespace in front, `code: true`, so a comment is not read, and a string is, as
+for `19.0.0/editor-set-value`). In 20.0 `BaseEditor#beginEditing()` activates the `editor` shortcut context before it
+calls `open()`, so such an editor gets the keys of the built-in editors and a handler of its own for Enter or Escape runs
+beside them. It carries an `example` with the opt-out (`setActiveContextName('grid')` at the end of `open()`). It matches
+`extends BaseEditor` only. `editorFactory()`, `EditorComponent`, and an Angular component editor already used the editor
+context, so none of them is a pattern. A React editor built with `useHotEditor` alone did not: the guide lists it as
+affected, but it has no class to find, so the rule does not see it. The regex reads the text of one file, so it also
+misses these shapes, all known gaps rather than bugs: a renamed import (`import { BaseEditor as Base }`, then
+`extends Base`), a local alias (`const Base = Handsontable.editors.BaseEditor`, then `extends Base`), a mixin
+(`extends withLogging(BaseEditor)`), and a class that extends a project's own subclass of `BaseEditor` in another file
+(the file of that subclass is reported). Each needs a binding-aware matcher instead of the regex, and a new matcher
+needs a round in the codemod QA repository. The two fixtures of the rule are `detect-editor-shortcut-context` and
+`detect-editor-shortcut-context-negative`.
+
+The other two report a selector that stops matching after a DOM change. Both are `selector` matchers over
+stylesheets, js strings, and templates, with `severity: "manual"`. Both say `requires: "none"` with a `precheck` of the
+class root (`ht-page-size-section`, `ht-sheets-bar__tab`), as `19.0.0/non-commercial-license-key` does, because the
+guide's "Affects" line names tests, and a spec or a selectors module of a project often never names `handsontable`: the
+`hot-file` gate and the js precheck would skip it. The class names are `ht-` names, so the gate adds no safety, and a
+stylesheet needs no `unmarked` (`CSS_PRECHECK` counts an `ht-` name as a mark of the grid).
+
+- `20.0.0/page-size-select-field` (guide section 10) reports a child combinator from `.ht-page-size-section` to
+  `.ht-page-size-section__select-wrapper`, and a `select[aria-label]` selector that follows the section or its box in the
+  same selector, or has `[name=pageSize]` in its own compound. A descendant selector, `select[name="pageSize"]`, an
+  `aria-label` on another control of the bar (`button[aria-label]`), and two unrelated queries on one page stay silent,
+  because they still match (the aria-label branch reads no quote, comma, brace, or semicolon between the section and
+  the `select`, so it never joins two strings of an inline script). A read of `getAttribute('aria-label')` has no
+  pattern of its own, so the rule covers selectors only.
+- `20.0.0/sheets-bar-tab-button` (guide section 11) reports `div.ht-sheets-bar__tab` (a `div` compound with the class,
+  also with attributes or other classes between), `[role="button"]` in the compound of `.ht-sheets-bar__tab` on either
+  side, the quoted, unquoted, and single-quoted `role` forms, and the same with a state modifier of the class
+  (`--active`, `--dragging`). The class alone, `button.ht-sheets-bar__tab`, a modifier alone, `div.ht-sheets-bar__tab-label`,
+  `div.ht-sheets-bar__tabs`, and a `[role="button"]` of another element stay silent.
+
+Match only the forms the guide says break, and add the new form to the fixtures of the rule (a positive and a negative
+case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,
+because a sixth collapses the entries into one (`COLLAPSE_AFTER`).
+
+`--list --from 19.0 --to 20 --include-draft` prints the three rules, the line "Changes with no rule, to read in the guide: 10 in
+20.0.0." and `3 rules: 0 rewrite, 3 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
+newest manifest that has rules, so from 19.0 the run goes to 20.0.0, and without `--include-draft` it is "Nothing to
+migrate" that lists `20.0.0 (draft)`. Without the flag, `--to 20` leaves it out and says so ("20 is a draft migration
+(20.0.0) and was skipped. The run stops at 19.0.0."), and `--only 20.0.0/editor-shortcut-context` is the usage error
+that names the draft and `--include-draft`. A `--to 19.1` or `--to 19.2` names a version with no migration of its own: from
+19.0 the range is empty (the draft is above it), and from an earlier line the run stops at 19.0.0 with "No migration for
+19.1 is known." The draft writes no range, and prints no "Next:" advice about release candidates, because it has no
+`dependency` rule. The empty-draft behavior (`defaultTo()` skips a manifest with no rules, the run ends at the newest
+migration that has rules, `--to` selects it and says "has no rules yet") is pinned with temporary manifests in
+`draft-manifest.test.mjs`, because the shipped draft is not empty.
 
 ## How to add a rule
 
@@ -1389,8 +1499,8 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   for unlisted names, and `moduleRemoved` (report every namespace import, `export *`, dynamic import, and `require`
   of the module, not only the ones that name an entry of `exports`). `exportRename`: `source` (module or list), `from`,
   `to`, optional `toSource` (module or candidates) and `note`. `namespaceType`: `from` (path or list, `*` is one
-  segment), `to: { name?, source }` or `removed: true` with `advice`, `positions` `type` (default) or `any`.
-  `exportRemoved`: `source` (module, list, or `handsontable/plugins/*`), optional `except`, `name` (or list), `advice`.
+  segment), `to: { name?, source }` or `removed: true` with `advice`, `positions` `type` (default) or `any`, optional
+  `except` (exact `Handsontable.<path>` paths that never match). `exportRemoved`: `source` (module, list, or `handsontable/plugins/*`), optional `except`, `name` (or list), `advice`.
   Advice placeholders: `{plugin}`, `{optionKey}`, `{name}`, `{source}`. `optionKeys` maps a plugin to its option key
   (default: the plugin name with a lower-case first letter, `null` for a plugin with no option, which then uses
   `noKeyAdvice`, which `validateRule()` requires when the advice uses `{optionKey}`; it replaces the advice only, and `export-removed.mjs` expands a `message` with the message itself in that place, so `validateRule()` rejects `{optionKey}` in a `message` when `optionKeys` has a `null`, whatever `noKeyAdvice` says). Within one run the first matching rule wins for `exportRemoved` and `namespaceType`, so a specific
@@ -1737,7 +1847,9 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
 - **Twin rules report one spot once (`twins`).** A rule of a later migration that repeats a rule of an earlier one
   (`19.0.0/resize-state-methods`, `helper-sanitize`, `export-column-headers`) lists the earlier ids in `twins`, which
   `test/twin-rules.test.mjs` checks (an earlier rule of the same kind). `createContext()` in `runner.mjs` then gives the
-  entries of the pair one merge key per line (`twin:<earliest id>:<line>`, policy `earliest`), so in a run that holds
+  entries of the pair one merge key per line and per entry of the rule on that line (`twin:<earliest id>:<line>:<n>`,
+  policy `earliest`, so two spots of one rule on one line stay two entries; only `manual` and `review` entries count,
+  because a later twin never sees a spot the earlier one rewrote), so in a run that holds
   both the earliest rule owns the entry, and a later rule's `ctx.todo()` and generic marker are skipped. When only the
   later migration runs, over code the earlier one marked, `ctx.comment()` and `applyMarkers()` look for a comment that
   starts `TODO(handsontable-codemod <twin id>)` on the target and the anchors above it (`hasTwinTodo()`) and leave
@@ -1748,7 +1860,7 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   fails for a rule that repeats an earlier signature without listing it, so the next pair cannot be missed. **The kept
   entry says what the latest twin of the plan says.** When a later twin reports the spot the earlier one already owns
   (`adopt()` in `createContext()`), a `manual` entry from a twin path (a `mergeKey` is not one: the Pikaday pair keeps
-  the earlier text on purpose) takes the later message, the pending marker takes it too (`mark.text`), and a comment that
+  the earlier text on purpose, and so does a later rule with `twinText: "earliest"`) takes the later message, the pending marker takes it too (`mark.text`), and a comment that
   `ctx.todo()` wrote into the tree in this run is restated (`restateTodo()`, from the `sink` of `addJsTodo()`). Id, guide
   link, and anchor stay those of the earlier rule. A CSS comment and a comment of an earlier run keep their words, so the
   entry and a marker of an earlier run can differ in the first sentence. Every rule finds its own marker of an

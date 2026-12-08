@@ -61,6 +61,10 @@ function assertRule(rule) {
     throw new Error(`Rule ${rule.id} needs "advice" with "removed": true.`);
   }
 
+  if (toList(rule.except).some(path => typeof path !== 'string' || !path.startsWith(NAMESPACE_PREFIX))) {
+    throw new Error(`Rule ${rule.id}: every path of "except" must start with "${NAMESPACE_PREFIX}".`);
+  }
+
   if (rule.positions !== undefined && rule.positions !== 'type' && rule.positions !== 'any') {
     throw new Error(`Rule ${rule.id}: "positions" must be "type" or "any".`);
   }
@@ -76,6 +80,10 @@ function assertRule(rule) {
  */
 function findRule(rules, member, isType) {
   for (const rule of rules) {
+    if (toList(rule.except).includes(`${NAMESPACE_PREFIX}${member}`)) {
+      continue;
+    }
+
     const positions = rule.positions ?? 'type';
     const captures = memberPatterns(rule).map(pattern => matchDotted(pattern, member)).find(Boolean);
 

@@ -22,10 +22,33 @@ const SECTIONS = ['dependencies', 'devDependencies', 'peerDependencies', 'option
 const ADD_SECTIONS = ['dependencies', 'devDependencies'];
 
 /**
- * Cheap test for the phase 1 scan. It is a superset of every module name a fact rule can look for, so a file
- * that imports `moment` without ever naming Handsontable is still parsed.
+ * Cheap test for the phase 1 scan: the names every run looks for. `scanPrecheck()` adds the modules that the facts of
+ * the rules in the plan import, so a file that imports `moment` without ever naming Handsontable is still parsed,
+ * and a module only one migration asks about (`core-js`) makes the scan parse more files only when that migration
+ * runs.
  */
 const SCAN_PRECHECK = /handsontable|hyperformula|numbro|moment|dompurify|pikaday/i;
+const prechecks = new WeakMap();
+
+/**
+ * The phase 1 precheck for the `dependency` rules of a plan.
+ *
+ * @param {import('../types.mjs').Rule[]} rules The rules of the step.
+ * @returns {RegExp} `SCAN_PRECHECK`, plus every module a fact of the rules imports that it does not name.
+ */
+function scanPrecheck(rules) {
+  if (!prechecks.has(rules)) {
+    const imports = rules.flatMap(rule => (rule.facts ?? []).flatMap(fact => [].concat(fact.when?.import ?? [])));
+    const modules = [...new Set(imports)]
+      .filter(name => typeof name === 'string' && !SCAN_PRECHECK.test(name))
+      .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+
+    prechecks.set(rules, modules.length === 0
+      ? SCAN_PRECHECK : new RegExp(`${SCAN_PRECHECK.source}|${modules.join('|')}`, 'i'));
+  }
+
+  return prechecks.get(rules);
+}
 
 /**
  * An `npm:` alias spec: `npm:handsontable@^17.0.0` names the package and its range.
@@ -679,7 +702,15 @@ function reportCdnPins(ctx, rule) {
 function reportReplaced(ctx, rule) {
   for (const [name, advice] of Object.entries(isObject(rule.replaced) ? rule.replaced : {})) {
     if (declares(ctx.root, name)) {
-      ctx.report({ ruleId: rule.id, severity: 'manual', message: `${name} ${advice}` });
+      // Two migrations can name the same package (17.0 removed the legacy wrappers, 18.0 still names them): a chained
+      // run reports it once, from the earliest migration.
+      ctx.report({
+        ruleId: rule.id,
+        severity: 'manual',
+        message: `${name} ${advice}`,
+        mergeKey: `replaced:${name}`,
+        merge: 'earliest',
+      });
     }
   }
 }
@@ -1067,7 +1098,8 @@ function assertBrowserslist(rule) {
  *
  * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
  * @param {import('../types.mjs').Rule} rule A rule with a `reportMissing` list of
- * `{ name, whenFact?, onlyIfDependsOn?, message? }`.
+ * `{ name, range?, shippedIn?, whenFact?, onlyIfDependsOn?, message? }`. `shippedIn` is the release that shipped
+ * `range` (17.1.0 when left out).
  * @returns {void}
  */
 function reportMissing(ctx, rule) {
@@ -1080,7 +1112,8 @@ function reportMissing(ctx, rule) {
     const site = item.whenFact ? factSite(ctx, item.whenFact) : null;
     const where = site ? `${site} imports it` : 'Your code imports it';
     const version = item.range
-      ? ` Handsontable 17.1.0 shipped ${item.name} ${item.range}, so that range is a safe start.` : '';
+      ? ` Handsontable ${item.shippedIn ?? '17.1.0'} shipped ${item.name} ${item.range}, so that range is a safe start.`
+      : '';
 
     ctx.report({
       ruleId: rule.id,
@@ -1105,7 +1138,7 @@ function reportMissing(ctx, rule) {
 const dependencies = {
   kinds: ['dependency'],
   fileKinds: ['json', 'js', 'template'],
-  scan: { fileKinds: ['js', 'template'], precheck: SCAN_PRECHECK },
+  scan: { fileKinds: ['js', 'template'], precheck: scanPrecheck },
 
   /**
    * @param {import('../types.mjs').Rule} rule A `dependency` rule.

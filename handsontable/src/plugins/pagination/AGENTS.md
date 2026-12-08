@@ -240,18 +240,34 @@ ignores the argument. Every existing pagination paste spec selects the destinati
 which refreshes the ranges, so none of them can tell the two sources apart; the pin is
 `tests/e2e/pagination-paste-fragment-selection.spec.ts`, which copies, moves the selection and then pastes.
 
-## Styling: the page-size select fill lives on the wrapper, not the select
+## Styling: the page-size select is the shared layer's native select
 
-In `../../styles/components/plugins/_pagination.scss`, the page-size control's background, border-radius
-and hover/focus fills sit on `.ht-page-size-section__select-wrapper` (a `<div>`), and the inner `<select>`
-is `background-color: transparent`. **Do not move the fill back onto the `<select>`.** A native `<select>`
-clips its own `background-color` to a radius smaller than its `border-radius`, so its rounded corners stay
-unfilled and the layer behind shows through (DEV-42); a `<div>` fills them correctly. The select fills the
-wrapper exactly (asserted in `tests/e2e/pagination-select-background.spec.ts`), so the wrapper's `:hover` /
-`:focus-within` stand in for the select's `:hover` / `:focus` — needed because `:has()` is banned in core
-CSS. The select's `:disabled` background was dropped: it is safe only because `setPageSizeSectionVisibility`
-in `ui.ts` sets `pageSizeSelect.disabled` *only* while it hides the section (`display: none`), so a disabled
-select is never rendered. That coupling is pinned by `__tests__/ui.unit.js` — keep it.
+The page-size select is built by `createNativeSelect()` (`../../utils/ui/select/nativeSelect.ts`) from the
+context `pagination.ts` passes in (`createUiContext()` on the plugin's event manager, and an id from
+`createControlId()`, so `ui.ts` keeps no `hot` reference). Its fill, radius, hover and focus fills and the
+arrow are the layer's rules on `.ht-field__control--select` and `.ht-select`
+(`../../styles/components/ui/_select.scss`); `_pagination.scss` no longer styles the select or its box.
+**Do not move the fill back onto the `<select>`.** A native `<select>` clips its own `background-color` to a
+radius smaller than its `border-radius`, so its rounded corners stay unfilled (DEV-42); the box is a `<div>`
+and fills them. The select fills the box exactly (asserted in `tests/e2e/pagination-select-background.spec.ts`).
+Four things ride along:
+
+- **The name comes from a visually hidden `<label>`** (`hideLabel: true`, the translated page-size phrase),
+  not from `aria-label`. The visible `span.ht-page-size-section__label` stays as it was, because the host guard
+  and the bar's text metrics rules address it. A language change rewrites the hidden label's text through the
+  handle's `label`. The visible span carries `aria-hidden="true"` while `ariaTags` is on: the hidden label is
+  exposed as text too, so without it a screen reader reading the page heard the phrase twice before the
+  combobox (the `pagination` tree golden shows one text node, as before the move).
+- **The box keeps `ht-page-size-section__select-wrapper` as a legacy alias**, and the arrow keeps
+  `ht-page-icon` beside the layer's `SELECT_ARROW_ICON_CLASS_NAME`: `refreshIcons()` still calls
+  `syncIcon(controlBox, 'ht-page-icon', 'arrowDown')`, which reuses the layer's element (one arrow after a
+  `useTheme()`, pinned in `tests/e2e/icon-elements.spec.ts`). The box now sits inside a `div.ht-field`, so a
+  host selector with a child combinator from `.ht-page-size-section` to the wrapper no longer matches (a
+  migration step of 20.0).
+- **`setDisabled()` is called only while the section is hidden** (`setPageSizeSectionVisibility`), so a
+  disabled select is never rendered. That coupling is pinned by `__tests__/ui.unit.js` – keep it.
+- **The `change` listener sits on the plugin's event manager** (the handle's `onChange()`), and the options are
+  written with `setOptions()` and `setValue()`, never a `textContent = ''` rebuild.
 
 ## Icons are built once, not per render
 
