@@ -938,8 +938,33 @@ The rules:
   needs a round in the codemod QA repository. The two fixtures of the rule are `detect-editor-shortcut-context` and
   `detect-editor-shortcut-context-negative`.
 
-`--list --from 19.0 --to 20 --include-draft` prints the rules, the line "Changes with no rule, to read in the guide: 7 in
-20.0.0." and `4 rules: 0 rewrite, 4 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
+`20.0.0/page-size-select-field` and `20.0.0/sheets-bar-tab-button` report a selector that stops matching after a DOM
+change. Both are `selector` matchers over
+stylesheets, js strings, and templates, with `severity: "manual"`. Both say `requires: "none"` with a `precheck` of the
+class root (`ht-page-size-section`, `ht-sheets-bar__tab`), as `19.0.0/non-commercial-license-key` does, because the
+guide's "Affects" line names tests, and a spec or a selectors module of a project often never names `handsontable`: the
+`hot-file` gate and the js precheck would skip it. The class names are `ht-` names, so the gate adds no safety, and a
+stylesheet needs no `unmarked` (`CSS_PRECHECK` counts an `ht-` name as a mark of the grid).
+
+- `20.0.0/page-size-select-field` (guide section 10) reports a child combinator from `.ht-page-size-section` to
+  `.ht-page-size-section__select-wrapper`, and a `select[aria-label]` selector that follows the section or its box in the
+  same selector, or has `[name=pageSize]` in its own compound. A descendant selector, `select[name="pageSize"]`, an
+  `aria-label` on another control of the bar (`button[aria-label]`), and two unrelated queries on one page stay silent,
+  because they still match (the aria-label branch reads no quote, comma, brace, or semicolon between the section and
+  the `select`, so it never joins two strings of an inline script). A read of `getAttribute('aria-label')` has no
+  pattern of its own, so the rule covers selectors only.
+- `20.0.0/sheets-bar-tab-button` (guide section 11) reports `div.ht-sheets-bar__tab` (a `div` compound with the class,
+  also with attributes or other classes between), `[role="button"]` in the compound of `.ht-sheets-bar__tab` on either
+  side, the quoted, unquoted, and single-quoted `role` forms, and the same with a state modifier of the class
+  (`--active`, `--dragging`). The class alone, `button.ht-sheets-bar__tab`, a modifier alone, `div.ht-sheets-bar__tab-label`,
+  `div.ht-sheets-bar__tabs`, and a `[role="button"]` of another element stay silent.
+
+Match only the forms the guide says break, and add the new form to the fixtures of the rule (a positive and a negative
+case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,
+because a sixth collapses the entries into one (`COLLAPSE_AFTER`).
+
+`--list --from 19.0 --to 20 --include-draft` prints the six rules, the line "Changes with no rule, to read in the guide: 7 in
+20.0.0." and `6 rules: 0 rewrite, 6 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
 newest manifest that has rules, so from 19.0 the run goes to 20.0.0, and without `--include-draft` it is "Nothing to
 migrate" that lists `20.0.0 (draft)`. Without the flag, `--to 20` leaves it out and says so ("20 is a draft migration
 (20.0.0) and was skipped. The run stops at 19.0.0."), and `--only 20.0.0/editor-shortcut-context` is the usage error

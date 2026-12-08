@@ -1,0 +1,15 @@
+.ht-page-size-section .ht-page-size-section__select-wrapper {
+  outline: 1px solid #1a42e8;
+}
+
+.ht-page-size-section__select-wrapper > select[name="pageSize"] {
+  color: red;
+}
+
+.ht-page-size-section {
+  display: flex;
+}
+
+.ht-page-size-section__select-wrapper .ht-select {
+  color: blue;
+}
