@@ -120,7 +120,7 @@ describe('SheetsBar: `tabMenu` option', () => {
 
       expect(tabs.length).toBe(3);
       expect(hot.rootWrapperElement.querySelectorAll('.ht-sheets-bar__tab-chevron').length).toBe(0);
-      expect(active.getAttribute('role')).toBe('button');
+      expect(active.tagName).toBe('BUTTON');
       expect(active.getAttribute('aria-current')).toBe('true');
       expect(active.hasAttribute('aria-haspopup')).toBe(false);
       expect(active.hasAttribute('aria-expanded')).toBe(false);
@@ -199,7 +199,7 @@ describe('SheetsBar: `tabMenu` option', () => {
       tabOf('First').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
 
       expect(tabOf('First').querySelectorAll('input').length).toBe(0);
-      expect(tabOf('First').getAttribute('role')).toBe('button');
+      expect(tabOf('First').tagName).toBe('BUTTON');
       expect(sheetStates(plugin)).toEqual(['First*', 'Second', 'Third']);
     });
 

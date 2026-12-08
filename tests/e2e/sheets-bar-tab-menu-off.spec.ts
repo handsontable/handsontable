@@ -12,7 +12,7 @@ test.describe('sheets bar with the tab menu turned off', { tag: THEMES_TAG }, ()
     await fixture.goto({ tabMenu: false });
 
     await expect(fixture.chevron(0)).toHaveCount(0);
-    await expect(fixture.activeTab).toHaveAttribute('role', 'button');
+    await expect(fixture.activeTab).toHaveRole('button');
     await expect(fixture.activeTab).toHaveAccessibleName('Sheet 1');
     await expect(fixture.activeTab).toHaveAttribute('aria-current', 'true');
     await expect(fixture.activeTab).not.toHaveAttribute('aria-haspopup');
@@ -37,7 +37,7 @@ test.describe('sheets bar with the tab menu turned off', { tag: THEMES_TAG }, ()
 
     await fixture.label(0).dblclick();
     await expect(fixture.renameInput).toHaveCount(0);
-    await expect(fixture.tab(0)).toHaveAttribute('role', 'button');
+    await expect(fixture.tab(0)).toHaveRole('button');
 
     expect(await fixture.sheetStates()).toEqual(['Sheet 1*', 'Sheet 2', 'Sheet 3']);
   });
