@@ -165,6 +165,29 @@ describe('PendingChanges commitAsync()', () => {
     await expect(result).resolves.toBe(false);
   });
 
+  it('resolves false when the grid is destroyed while it waits', async() => {
+    const plugin = createGrid();
+
+    hot.setDataAtCell(0, 0, 5);
+
+    const result = plugin.commitAsync();
+
+    hot.destroy();
+    hot = null;
+
+    await expect(result).resolves.toBe(false);
+  });
+
+  it('resolves false at once while the plugin is disabled', async() => {
+    const plugin = createGrid();
+
+    hot.updateSettings({ pendingChanges: false });
+    // A change waiting for its validator would otherwise make the call wait for good.
+    hot.setDataAtCell(0, 0, 5);
+
+    await expect(plugin.commitAsync()).resolves.toBe(false);
+  });
+
   it('saves the open editor, waits for its validator, then commits it', async() => {
     const plugin = createGrid();
 

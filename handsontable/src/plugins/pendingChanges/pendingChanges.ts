@@ -332,6 +332,14 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
+   * Destroys the plugin instance. A waiting `commitAsync()` resolves to `false`: nothing would settle it later.
+   */
+  destroy() {
+    this.#dropCommitWait();
+    super.destroy();
+  }
+
+  /**
    * Opens a session. Edits made from now on are pending until {@link PendingChanges#commit} or
    * {@link PendingChanges#discard}. With `autoStart: true` a session is always open, and this does nothing.
    *
@@ -389,7 +397,11 @@ export class PendingChanges extends BasePlugin {
    * validations are done (the validator refused the value under `allowInvalid: false`), and when
    * `loadData()` or disabling the plugin drops the pending changes during the wait. A call made while
    * another waits returns the same promise. It rejects with the error of a listener that throws during the
-   * commit; after a wait, that error is also logged to the console.
+   * commit; after a wait, that error is also logged to the console. It resolves to `false` at once while the
+   * plugin is disabled, and when the grid is destroyed during the wait.
+   *
+   * A validator that never answers keeps the promise pending until `loadData()`, disabling the plugin or
+   * destroying the grid.
    *
    * @since 19.1.0
    * @fires Hooks#beforeCommitChanges
@@ -398,6 +410,11 @@ export class PendingChanges extends BasePlugin {
    * @returns {Promise<boolean>} Resolves to `true` when the changes were committed.
    */
   commitAsync(): Promise<boolean> {
+    // Nothing settles a wait started now: no `postAfterValidate` listener runs.
+    if (!this.enabled) {
+      return Promise.resolve(false);
+    }
+
     if (this.#commitWait !== null) {
       return this.#commitWait.promise;
     }
