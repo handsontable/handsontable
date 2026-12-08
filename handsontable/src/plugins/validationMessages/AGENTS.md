@@ -47,7 +47,12 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
 - **Stacking**: the Comments editor follows the same `ErrorPopup` placement (`../comments/AGENTS.md`). When the
   cell's comment box is shown (Comments' `range` names the cell and the box is `display: block`), the popup goes under it on the same inline-start edge, `--ht-gap-size` apart (read with
   `stylesHandler.getResolvedLength()`: 4px in main, 6px in horizon, 2px in classic; 0 when the theme declares
-  none), or above it when there is no room below, inside the same limit. The comment box is not moved.
+  none), or above it when there is no room below. The two never overlap while the viewport has room: with no room
+  under or over the box inside the grid's box (a grid of a few rows), the same is tried inside the viewport, then
+  beside the box (inline end, then inline start, top-aligned), and only then is the popup clamped to the viewport.
+  `ErrorPopup` never stacks, so that order is ours. The comment box is not moved.
+- **A popup larger than the grid's box** takes the viewport as its limit, so it is not clamped over the column
+  headers of a small grid while the page has room. `ErrorPopup` keeps to the grid's box there.
 - **Rejected edit** (`allowInvalid: false`): the popup anchors to the edited cell while the editor stays open, ignores
   the pointer and the focus leaving (the focus is in the editor's field), and closes when the edit ends, through the
   editor's finish listener.

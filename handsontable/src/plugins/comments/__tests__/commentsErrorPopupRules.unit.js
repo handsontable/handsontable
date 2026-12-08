@@ -176,13 +176,31 @@ describe('Comments: the editor follows the Formula Builder error popup rules', (
       expect(getPosition()).toEqual({ left: 150, top: 100 });
     });
 
-    it('caps its size to the room inside the grid box, and keeps the saved size in the cell meta', () => {
+    it('takes the viewport as its limit when it is larger than the grid box', () => {
       build();
       rootRect = { top: 0, left: 0, width: 1024, height: 100 };
+      cellRect = { ...cellRect, top: 50 };
       hot.getPlugin('comments').showAtCell(0, 1);
 
-      expect(hot.getPlugin('comments').getEditorInputElement().style.height).toBe('76px');
-      expect(hot.getPlugin('comments').getCommentMeta(0, 1, 'style')).toBeUndefined();
+      expect(getPosition()).toEqual({ left: 150, top: 50 });
+      expect(hot.getPlugin('comments').getEditorInputElement().style.height).toBe('');
+    });
+
+    it('caps its size to the room inside the viewport, and keeps the saved size in the cell meta', () => {
+      const { innerHeight } = window;
+
+      build();
+      rootRect = { top: 0, left: 0, width: 1024, height: 100 };
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 100 });
+
+      try {
+        hot.getPlugin('comments').showAtCell(0, 1);
+
+        expect(hot.getPlugin('comments').getEditorInputElement().style.height).toBe('76px');
+        expect(hot.getPlugin('comments').getCommentMeta(0, 1, 'style')).toBeUndefined();
+      } finally {
+        Object.defineProperty(window, 'innerHeight', { configurable: true, value: innerHeight });
+      }
     });
   });
 

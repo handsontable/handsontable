@@ -106,10 +106,26 @@ function capToLimit(popup: { width: number; height: number }, limit: ErrorPopupB
 }
 
 /**
+ * Checks whether a popup of this size fits inside a limit with the padding on every side.
+ *
+ * @param {{ width: number, height: number }} popup The popup's size.
+ * @param {ErrorPopupBounds} limit The limit.
+ * @returns {boolean}
+ */
+function fitsInLimit(popup: { width: number; height: number }, limit: ErrorPopupBounds): boolean {
+  return popup.width <= limit.right - limit.left - (ERROR_POPUP_PADDING * 2) &&
+    popup.height <= limit.bottom - limit.top - (ERROR_POPUP_PADDING * 2);
+}
+
+/**
  * Works out where an error popup opens next to its cell: top-aligned with the cell, at the cell's inline end
  * (the right in LTR, the left in RTL), on the other side when it does not fit, then moved back inside the limit.
  * The port of hyperformula-ui's `EndViewportAnchoredStrategy`, so the popup opens where the Formula Builder
  * error popup opens.
+ *
+ * The limit is the grid's box cut to the viewport. A popup larger than that box (a grid of a few rows) takes the
+ * viewport as its limit instead, so it is not capped and clamped over the column headers while the page has room
+ * for it. That is not in `ErrorPopup`, whose limit is always the grid's box.
  *
  * @param {object} input What the placement reads.
  * @param {{ left: number, top: number, width: number, height: number }} input.cell The cell's box.
@@ -127,7 +143,8 @@ export function computeErrorPopupPosition(input: {
   direction: PlacementDirection;
 }): ErrorPopupPosition {
   const { cell, popup, direction } = input;
-  const limit = resolveErrorPopupLimit(input.viewport, input.bounds);
+  const gridLimit = resolveErrorPopupLimit(input.viewport, input.bounds);
+  const limit = fitsInLimit(popup, gridLimit) ? gridLimit : resolveErrorPopupLimit(input.viewport);
   const size = capToLimit(popup, limit);
   let left;
 
@@ -149,9 +166,77 @@ export function computeErrorPopupPosition(input: {
 }
 
 /**
- * Works out where an error popup opens when another popup of the same cell (a comment box) is shown: flush
- * under that box, on its inline-start edge, or flush above it when there is no room below inside the limit.
- * The box it stacks on is not moved. Then the popup is moved back inside the limit, as at its cell.
+ * Works out the top of a popup stacked under or over a base box inside a limit: under it when there is room,
+ * otherwise over it, or `null` when neither fits.
+ *
+ * @param {ErrorPopupBounds} base The box the popup stacks on.
+ * @param {number} height The popup's height.
+ * @param {number} gap The gap between the two.
+ * @param {ErrorPopupBounds} limit The limit.
+ * @returns {number|null}
+ */
+function stackTop(base: ErrorPopupBounds, height: number, gap: number, limit: ErrorPopupBounds): number | null {
+  if (base.bottom + gap + height <= limit.bottom - ERROR_POPUP_PADDING) {
+    return base.bottom + gap;
+  }
+
+  if (base.top - gap - height >= limit.top + ERROR_POPUP_PADDING) {
+    return base.top - gap - height;
+  }
+
+  return null;
+}
+
+/**
+ * Works out the left edge of a popup put beside a base box inside a limit: on its inline-end side when there is
+ * room, otherwise on its inline-start side, or `null` when neither fits.
+ *
+ * @param {ErrorPopupBounds} base The box the popup goes beside.
+ * @param {number} width The popup's width.
+ * @param {number} gap The gap between the two.
+ * @param {ErrorPopupBounds} limit The limit.
+ * @param {PlacementDirection} direction The grid's direction.
+ * @returns {number|null}
+ */
+function besideLeft(
+  base: ErrorPopupBounds,
+  width: number,
+  gap: number,
+  limit: ErrorPopupBounds,
+  direction: PlacementDirection,
+): number | null {
+  const right = base.right + gap;
+  const left = base.left - gap - width;
+  const fitsRight = right + width <= limit.right - ERROR_POPUP_PADDING;
+  const fitsLeft = left >= limit.left + ERROR_POPUP_PADDING;
+
+  if (direction === 'rtl') {
+    if (fitsLeft) {
+      return left;
+    }
+
+    return fitsRight ? right : null;
+  }
+
+  if (fitsRight) {
+    return right;
+  }
+
+  return fitsLeft ? left : null;
+}
+
+/**
+ * Works out where an error popup opens when another popup of the same cell (a comment box) is shown. The two
+ * never overlap while the viewport has room for both. The box it stacks on is not moved. In order:
+ *
+ * 1. Under the box, on its inline-start edge, `gap` apart, then over it, inside the grid's box cut to the
+ * viewport.
+ * 2. The same two inside the viewport: the grid's box is the limit the popup prefers, not one it must keep to.
+ * 3. Beside the box, top-aligned with it, `gap` apart: on its inline-end side, then on its inline-start side,
+ * inside the viewport.
+ * 4. When nothing fits, on the inline-end side, moved back inside the viewport (the one case that overlaps).
+ *
+ * `ErrorPopup` never stacks on another popup, so this order is Handsontable's own.
  *
  * @param {object} input What the placement reads.
  * @param {ErrorPopupBounds} input.base The box of the popup this one stacks on.
@@ -171,11 +256,24 @@ export function computeStackedErrorPopupPosition(input: {
   direction: PlacementDirection;
 }): ErrorPopupPosition {
   const { base, popup, gap, direction } = input;
-  const limit = resolveErrorPopupLimit(input.viewport, input.bounds);
-  const size = capToLimit(popup, limit);
-  const left = direction === 'rtl' ? base.right - size.width : base.left;
-  const fitsBelow = base.bottom + gap + size.height <= limit.bottom - ERROR_POPUP_PADDING;
-  const top = fitsBelow ? base.bottom + gap : base.top - gap - size.height;
+  const viewportLimit = resolveErrorPopupLimit(input.viewport);
+  const limits = [resolveErrorPopupLimit(input.viewport, input.bounds), viewportLimit];
 
-  return clampIntoLimit({ left, top }, size, popup, limit);
+  for (let index = 0; index < limits.length; index++) {
+    const limit = limits[index];
+    const size = capToLimit(popup, limit);
+    const top = stackTop(base, size.height, gap, limit);
+
+    if (top !== null) {
+      const left = direction === 'rtl' ? base.right - size.width : base.left;
+
+      return clampIntoLimit({ left, top }, size, popup, limit);
+    }
+  }
+
+  const size = capToLimit(popup, viewportLimit);
+  const inlineEnd = direction === 'rtl' ? base.left - gap - size.width : base.right + gap;
+  const left = besideLeft(base, size.width, gap, viewportLimit, direction) ?? inlineEnd;
+
+  return clampIntoLimit({ left, top: base.top }, size, popup, viewportLimit);
 }

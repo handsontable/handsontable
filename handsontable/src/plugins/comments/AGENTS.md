@@ -12,7 +12,8 @@ this section wins.
 
 - **Placement**: `computeErrorPopupPosition()` (`../../utils/ui/popup/placement/errorPopup.ts`): top-aligned with
   the cell at its inline end (inline start under RTL), flipped to the other side when it leaves the limit, kept 12px
-  inside the limit. The limit is the grid root's box cut to the viewport. The editor's size (a saved `style`, or the
+  inside the limit. The limit is the grid root's box cut to the viewport, or the viewport for a box larger than the
+  grid's (a grid of a few rows). The editor's size (a saved `style`, or the
   merged block's height) is the popup size; a box larger than the room is capped with `setSize()` before
   `observeSize()`, so the cap is never saved to `META_STYLE`. The editor stays `position: absolute` in page
   coordinates: the result is shifted by `getViewportBox().originX` and `scrollY`. `computeCommentEditorPosition()`,
