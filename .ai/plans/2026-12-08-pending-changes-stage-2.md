@@ -14,6 +14,14 @@
 
 ---
 
+## Decisions by Marek (2026-12-08) – these override anything below
+
+1. **Colors.** The pending-cell background takes the values of the design system's `cell-warning-background` token from Figma (exists there, not yet exported to code): `#FBE952` at **20%** in main and classic, **30%** in horizon, in light and dark. Name the code token `pendingCellBackgroundColor`; when `cellWarningBackgroundColor` reaches code, alias it to that. Text color: alias of `foregroundColor`. Inline-start bar: alias of `accentColor`. Removed text (stage 5): alias of `foregroundSecondaryColor`. No separate token for the struck-through old value: it uses `foregroundSecondaryColor` through the SCSS.
+2. **`showPrevious` scope.** Text-like renderers only (Decision 1 below). The old value never wraps the cell: it is truncated with an ellipsis (`white-space: nowrap; overflow: hidden; text-overflow: ellipsis` on the `<del>`, with a `max-width` that leaves the new value visible), also with `wordWrap: true`.
+3. **Figma.** Skip Figma for now. Add the tokens in code only: `scripts/themes/figma/tokensKeys.mjs`, hand-edit `tokens.json` with the values above (record in the plugin `AGENTS.md` and in the PR description that Figma must be updated before release), then `generate:themes` and the rest of Task 8. Do not stop for an export.
+4. **Ticket.** No ClickUp task yet. Keep branch `feature/pending-changes` and commit subjects without an ID. Skip Task 11 (visual test, whose docblock lint needs a real ticket id) until the task exists; leave a note in the plugin `AGENTS.md`.
+5. **Accepted as proposed:** the name channel for "Changed from …" (deviation below), lowercase phrases ("unsaved change"), announcing commit/discard whenever `ariaTags` is on.
+
 ## Deviation from the spec (decided here, flagged for review)
 
 The spec says screen readers get the old value "through the cell description ("Changed from 165.00")". `src/utils/cellDescription/AGENTS.md` forbids exactly that: "A part with free text per cell does not belong here. One element per distinct text is only cheap for a short list of phrases", and the elements "stay in the root until the grid is destroyed". A long session with `showPrevious` would leave one hidden element per distinct old value. So:
