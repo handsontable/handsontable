@@ -378,6 +378,23 @@ describe('the 16.x to 17.0 migration', () => {
     });
   });
 
+  it('parses a file that only names core-js when the 17.0 migration runs, and not otherwise', async() => {
+    const files = {
+      'package.json': pkg({ dependencies: { handsontable: '^17.1.0' } }),
+      'src/grid.js': 'import Handsontable from \'handsontable\';\n',
+      'src/p.js': '// core-js\nconst = ;\n',
+    };
+    const failures = result => result.report.entries.filter(entry => entry.ruleId === 'parse-error');
+
+    await migrate(files, { from: '17.1', to: '18.0' }, async({ result }) => {
+      assert.deepEqual(failures(result), []);
+    });
+    await migrate({ ...files, 'package.json': pkg({ dependencies: { handsontable: '^16.2.0' } }) },
+      { from: '16.2', to: '17.0', only: ['17.0.0/dependency-core-js'] }, async({ result }) => {
+        assert.equal(failures(result).length, 1);
+      });
+  });
+
   it('reports core-js imported by a file that holds nothing of Handsontable', async() => {
     const files = {
       'package.json': pkg({ dependencies: { handsontable: '^16.2.0' } }),

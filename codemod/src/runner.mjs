@@ -809,7 +809,12 @@ export async function transformFile({
     return unchanged('no-transform');
   }
 
-  const precheckOf = step => (step.scan && step.transform.scan.precheck) || adapter.precheck;
+  // A module's precheck is a pattern, or a function of the rules of its step that returns one.
+  const precheckOf = (step) => {
+    const own = step.scan ? step.transform.scan.precheck : undefined;
+
+    return (typeof own === 'function' ? own(step.rules) : own) || adapter.precheck;
+  };
   const steps = candidates.flatMap((step) => {
     if (precheckOf(step).test(source)) {
       return [step];

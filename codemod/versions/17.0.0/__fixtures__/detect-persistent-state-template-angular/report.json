@@ -5,6 +5,11 @@
       "ruleId": "17.0.0/persistent-state-template",
       "severity": "manual",
       "line": 1
+    },
+    {
+      "ruleId": "17.0.0/persistent-state-template",
+      "severity": "manual",
+      "line": 2
     }
   ]
 }

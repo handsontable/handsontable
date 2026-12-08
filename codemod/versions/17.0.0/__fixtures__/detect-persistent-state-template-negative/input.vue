@@ -1,6 +1,7 @@
 <template>
   <hot-table :persistent-state-key="key" :data="rows"></hot-table>
   <layout-store :persistent="true"></layout-store>
+  <hot-table :persistent-state-saved="x" @persistent-state-loaded="onLoaded"></hot-table>
   <p>persistentState was removed in 17.0.</p>
 </template>
 

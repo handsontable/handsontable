@@ -391,9 +391,11 @@ A run that includes a draft whose packages are not on npm yet, and that rewrites
 
 The migration follows the guide `migration-from-16.2-to-17.0`, and runs for a project on 16.1 or 16.2 (no migration
 guide covers 16.1 to 16.2). The tool raises the version ranges in `package.json` to 17.0 and moves the core undo calls
-(`hot.undo()`, `hot.redo()`, `hot.clearUndo()`, `hot.isUndoAvailable()`, `hot.isRedoAvailable()`, and `hot.undoRedo`)
-to the `undoRedo` plugin, as it does from 17.x. It reports:
+(`hot.undo()`, `hot.redo()`, `hot.clearUndo()`, `hot.isUndoAvailable()`, `hot.isRedoAvailable()`, and a call through
+`hot.undoRedo`, such as `hot.undoRedo.clear()`) to the `undoRedo` plugin, as it does from 17.x. It reports:
 
+- A `hot.undoRedo` that is stored, passed, or tested, and a guarded undo call. On 16.x they were undefined while the
+  plugin was off, and the plugin always exists, so a move would change what that code does.
 - The legacy stylesheet (`dist/handsontable.css`, `dist/handsontable.full.css`, and their `.min` files) in a js import
   or `require()`, a CSS or SCSS `@import`, and an HTML `<link>`. 17.0 removed it: use a theme. The tool does not read
   `angular.json`, so a legacy stylesheet in its `styles` array is yours to remove.

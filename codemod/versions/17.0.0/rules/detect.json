@@ -98,7 +98,24 @@
         "template"
       ],
       "match": {
-        "property": "persistentState"
+        "anyOf": [
+          {
+            "property": "persistentState"
+          },
+          {
+            "property": "persistentStateSave"
+          },
+          {
+            "property": "persistentStateLoad"
+          },
+          {
+            "property": "persistentStateReset"
+          },
+          {
+            "regex": "(?:@|v-on:|\\()(?:persistent-state-(?:save|load|reset)|persistentState(?:Save|Load|Reset))(?=[\\s=)])",
+            "code": true
+          }
+        ]
       },
       "message": "Replace the PersistentState plugin with your own storage. Handsontable 17.0 removed the plugin, its persistentState option, and the persistentStateSave, persistentStateLoad, and persistentStateReset hooks, so the grid no longer saves or restores that state. Save and restore it in your application code, for example with localStorage in the afterColumnResize and afterColumnSort hooks."
     }

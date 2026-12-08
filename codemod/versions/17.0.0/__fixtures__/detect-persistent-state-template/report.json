@@ -10,6 +10,11 @@
       "ruleId": "17.0.0/persistent-state-template",
       "severity": "manual",
       "line": 3
+    },
+    {
+      "ruleId": "17.0.0/persistent-state-template",
+      "severity": "manual",
+      "line": 4
     }
   ]
 }

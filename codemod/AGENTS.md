@@ -642,8 +642,9 @@ What the release changed, and what the tool does with it:
   names a hook the list lacks. The rule reads the keys with `property` and the names passed to `addHook()` with a `regex`
   over strings.
 - **`17.0.0/dependency-core-js`** reports a `core-js` import that `package.json` does not declare (16.2.0 depended on
-  `core-js ^3.37.0`). `SCAN_PRECHECK` of `dependencies.mjs` names `core-js`, so a file that imports it and nothing of
-  Handsontable is scanned. The item sets `shippedIn: "16.2.0"`, so the message names the release that shipped the range.
+  `core-js ^3.37.0`). The phase 1 precheck of `dependencies.mjs` is built from the plan (`scanPrecheck()`: the base
+  names plus every module a fact of the rules imports), so a file that imports `core-js` and nothing of Handsontable is
+  scanned when 17.0 runs, and a run from 17.x parses no more files than before. The item sets `shippedIn: "16.2.0"`, so the message names the release that shipped the range.
 - **A run from 16.x reports a 17.0 removal once.** `18.0.0/core-undo-methods` lists `17.0.0/core-undo-methods` in
   `twins` (the 17.0 rule moves the calls, so the 18.0 one finds only a read of `undoRedo`, which both report), and
   `twin-rules.test.mjs` derives a `methodMove` signature, so the pair cannot lose the link. On 16.x the members existed

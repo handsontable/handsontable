@@ -8,7 +8,14 @@ document.getElementById('undo').addEventListener('click', () => {
   }
 });
 
+document.getElementById('redo').addEventListener('click', () => {
+  if (hot.getPlugin('undoRedo').isRedoAvailable()) {
+    hot.getPlugin('undoRedo').redo();
+  }
+});
+
 document.getElementById('reset').addEventListener('click', () => {
+  hot.getPlugin('undoRedo').clear();
   hot.getPlugin('undoRedo').clear();
 });
 

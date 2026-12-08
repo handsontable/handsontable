@@ -1,2 +1,3 @@
 <hot-table [persistentState]="true" [data]="rows"></hot-table>
+<hot-table (persistentStateLoad)="onLoad($event)"></hot-table>
 <hot-table [settings]="settings"></hot-table>

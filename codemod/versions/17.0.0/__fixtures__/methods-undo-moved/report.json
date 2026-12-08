@@ -18,8 +18,23 @@
     },
     {
       "ruleId": "17.0.0/core-undo-methods",
+      "severity": "changed",
+      "line": 13
+    },
+    {
+      "ruleId": "17.0.0/core-undo-methods",
+      "severity": "changed",
+      "line": 18
+    },
+    {
+      "ruleId": "17.0.0/core-undo-methods",
+      "severity": "changed",
+      "line": 19
+    },
+    {
+      "ruleId": "17.0.0/core-undo-methods",
       "severity": "manual",
-      "line": 15
+      "line": 22
     }
   ]
 }
