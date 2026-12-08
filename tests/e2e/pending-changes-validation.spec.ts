@@ -1,6 +1,9 @@
 import { test, expect } from '../fixtures/test';
 import { PendingChangesDecorationPage } from '../fixtures/pages/PendingChangesDecorationPage';
 
+// leg-declarations: ignore computed-style -- the page object's colors() reads computed styles, and this spec never calls it: it asserts classes, text, ARIA and data
+// leg-declarations: ignore css-token -- the page object's colors() and backgroundToken() read theme tokens, and this spec calls neither
+
 /**
  * PendingChanges, stage 4: a commit refuses an invalid pending cell and says so to a screen reader, a
  * commit saves the editor the user is typing in, a discard closes it, and `commitAsync()` waits for a
