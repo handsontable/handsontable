@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/editor-shortcut-context",
+      "severity": "review",
+      "line": 4
+    },
+    {
+      "ruleId": "20.0.0/editor-shortcut-context",
+      "severity": "review",
+      "line": 10
+    }
+  ]
+}

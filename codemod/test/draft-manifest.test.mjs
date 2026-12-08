@@ -294,6 +294,7 @@ describe('a draft manifest with no guide yet', () => {
       '20.0.0/list-editor-textarea-selector',
       '20.0.0/multi-select-search-field-id',
       '20.0.0/type-under-higher-type',
+      '20.0.0/editor-shortcut-context',
     ]);
     assert.ok(manifest.rules.every(item => item.kind === 'detect'));
     // Every change of the guide that no rule covers is listed (the map test below checks it against the snapshot).
@@ -350,7 +351,7 @@ describe('a draft manifest with no guide yet', () => {
     assert.equal(listed.code, 0);
     assert.match(listed.out, /^20\.0\.0\/list-editor-textarea-selector +detect +report$/m);
     assert.match(listed.out, /\nChanges with no rule, to read in the guide: 7 in 20\.0\.0\.\n\n/);
-    assert.match(listed.out, /\n3 rules: 0 rewrite, 3 report\.\n$/);
+    assert.match(listed.out, /\n4 rules: 0 rewrite, 4 report\.\n$/);
     assert.doesNotMatch(listed.err, /no rules yet/);
   });
 
@@ -540,7 +541,7 @@ describe('notAutomated', () => {
         '18.1.0': { snapshot: 'migration-from-18.0-to-18.1.json', changes: 7 },
         '19.0.0': { snapshot: 'migration-from-18.1-to-19.0.json', changes: 62 },
         // The draft of 20.0 is held to the same map: the guide page exists, and the snapshot is refreshed by hand.
-        '20.0.0': { snapshot: 'migration-from-19.0-to-20.0.json', changes: 10 },
+        '20.0.0': { snapshot: 'migration-from-19.0-to-20.0.json', changes: 11 },
       };
 
       /**

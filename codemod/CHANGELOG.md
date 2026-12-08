@@ -16,11 +16,6 @@ How versions are chosen:
 
 ### Added
 
-- The draft migration to 20.0 (`--include-draft`) has its first three rules, all report-only: a selector of the list
-  editors' field as a `textarea` (`20.0.0/list-editor-textarea-selector`), the old `id` of the multi-select editor's
-  search field in a selector or a `getElementById()` call (`20.0.0/multi-select-search-field-id`), and a column or cell
-  `type` below a `type` set at a higher level, to review (`20.0.0/type-under-higher-type`). The other seven sections of
-  the guide are listed as changes with no rule. A run with `--include-draft` and no `--to` now ends at 20.0.0.
 - The `property` matcher of `detect` reads the grid level (`in: "grid"`) and the cell level (`in: "cell"`), and
   `above: "<key>"` keeps a column or cell match only when a level above sets the same key to another value.
 - The 16.x to 17.0 migration (`versions/17.0.0/`, from 16.1): 55 rules, 2 that rewrite and 53 that report. It raises the
@@ -108,7 +103,7 @@ How versions are chosen:
 - `versions/20.0.0/`, a draft migration from 19.0. It holds the guide of 20.0 and one `notAutomated` entry for each of its
   sections that no rule covers. It is the place for the rules of changes
   that ship in the next release (20.0). A manifest with no rules is never the end of a run: a default run ignores it,
-  `--include-draft` stops at the newest migration with rules, and only an explicit `--to 20 --include-draft` selects
+  `--include-draft` stops at the newest migration with rules, and only an explicit `--to` with `--include-draft` selects
   it, when it changes and reports nothing.
 - A draft manifest may set `published: true` when its packages are on npm. The 19.0 manifest did until its release.
 - The package carries the repository's `LICENSE.txt`, and its `license` field points at it.
