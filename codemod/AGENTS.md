@@ -843,11 +843,12 @@ the `from` line stays `19.0`. To flip it, follow step 6 of "How to add a version
 The rules:
 
 - `20.0.0/list-editor-textarea-selector` (`manual`): `selector` of `textarea.handsontableInput` in a stylesheet, a js
-  string, and a template. `requires: "none"` with a `precheck` of the selector, so a test helper that never says
+  string, and a template, in any letter case (`flags: "i"`, as CSS reads a tag), and not after `.`, `#`, or `/` (a class
+  named `textarea`, a docs URL). `requires: "none"` with a `precheck` of the selector, so a test helper that never says
   Handsontable is read. The `text` editor keeps its `<textarea>`, so the message says the selector still matches there.
   A `TEXTAREA` subclass and the `HTMLTextAreaElement` typing of the field are left to the compiler.
-- `20.0.0/multi-select-search-field-id` (`manual`): the old fixed `id` as a selector (`#...`, `[id=...]`, `[id^=...]`)
-  and in `getElementById('...')` (`code: true`, so a comment is not read). `requires: "none"` with a `precheck` of the
+- `20.0.0/multi-select-search-field-id` (`manual`): the old fixed `id` as a selector (`#...`, `[id=...]`, `[id^=...]`,
+  the Playwright `id=...` locator) and in `getElementById('...')` (`code: true`, so a comment is not read). `requires: "none"` with a `precheck` of the
   id. The class has the same name, so a plain string compare is not matched, and neither is the new per-grid id
   (`${hot.guid}-...`), which ends with the old text: the selector needs the `#` or `id=` right before it.
 - `20.0.0/type-under-higher-type` (`review`): `property` of `type` with `in: "column"` or `in: "cell"` and

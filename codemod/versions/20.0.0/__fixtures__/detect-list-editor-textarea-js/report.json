@@ -10,6 +10,11 @@
       "ruleId": "20.0.0/list-editor-textarea-selector",
       "severity": "manual",
       "line": 7
+    },
+    {
+      "ruleId": "20.0.0/list-editor-textarea-selector",
+      "severity": "manual",
+      "line": 15
     }
   ]
 }

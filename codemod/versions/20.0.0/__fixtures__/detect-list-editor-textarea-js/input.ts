@@ -10,3 +10,9 @@ export function editorFields(root: HTMLElement): NodeListOf<HTMLElement> {
 export function anyField(root: HTMLElement): HTMLElement | null {
   return root.querySelector('.handsontableInput');
 }
+
+export function legacyField(root: HTMLElement): HTMLElement | null {
+  return root.querySelector('TEXTAREA.handsontableInput');
+}
+
+export const EDITOR_DOCS = 'https://example.com/docs/textarea.handsontableInput.html';

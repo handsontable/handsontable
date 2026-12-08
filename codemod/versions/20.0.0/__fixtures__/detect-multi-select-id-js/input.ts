@@ -17,3 +17,7 @@ export function searchFieldFormatted(): HTMLElement | null {
     'ht-multi-select-editor-search-input',
   );
 }
+
+export async function clearSearch(page: Page) {
+  await page.locator('id=ht-multi-select-editor-search-input').clear();
+}

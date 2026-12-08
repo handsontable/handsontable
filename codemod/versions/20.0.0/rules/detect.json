@@ -14,7 +14,8 @@
         "after": ".handsontable .handsontableInput {\n  font-weight: 600;\n}"
       },
       "match": {
-        "selector": "(?<![\\w.#-])textarea\\.handsontableInput(?![\\w-])"
+        "selector": "(?<![\\w.#/-])textarea\\.handsontableInput(?![\\w-])",
+        "flags": "i"
       },
       "message": "Select the editor field by its handsontableInput class, not by the textarea tag. Handsontable 20.0 edits autocomplete, dropdown, and handsontable cells in an <input type=\"text\">, so textarea.handsontableInput no longer matches their field. The text editor and the editors built on it keep the <textarea>, so the selector still matches theirs. In TypeScript, type the field of the three list editors as HTMLInputElement."
     },
@@ -34,7 +35,7 @@
       "match": {
         "anyOf": [
           {
-            "selector": "#ht-multi-select-editor-search-input(?![\\w-])|\\[\\s*id\\s*[~|^]?=\\s*[\"']?ht-multi-select-editor-search-input(?![\\w-])"
+            "selector": "#ht-multi-select-editor-search-input(?![\\w-])|\\[\\s*id\\s*[~|^]?=\\s*[\"']?ht-multi-select-editor-search-input(?![\\w-])|(?<![\\w-])id=ht-multi-select-editor-search-input(?![\\w-])"
           },
           {
             "regex": "\\bgetElementById\\s*\\(\\s*(?:'ht-multi-select-editor-search-input'|\"ht-multi-select-editor-search-input\"|`ht-multi-select-editor-search-input`)\\s*,?\\s*\\)",
