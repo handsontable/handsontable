@@ -27,11 +27,23 @@
 
     window.htTheme = htPick(
       { main: 'main', horizon: 'horizon', classic: 'classic' }, htParams.get('theme'), 'main', 'theme');
-    // Written into <head> so the themed stylesheet is present before first render.
-    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
-
     window.htBundle = htPick(
       { umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' }, htParams.get('bundle'), 'umd', 'bundle');
+    // `?engine=1` builds the theme through the theme engine (`dist/themes/<theme>.js`, the `theme` and
+    // `colorScheme` options) instead of the theme's stylesheet and class; `?scheme=` picks light or dark.
+    window.htEngine = htPick({ 0: false, 1: true }, htParams.get('engine'), '0', 'engine');
+    window.htScheme = htPick({ light: 'light', dark: 'dark' }, htParams.get('scheme'), 'light', 'scheme');
+    window.htShowPrevious = htPick({ 0: false, 1: true }, htParams.get('showPrevious'), '0', 'showPrevious');
+    window.htRenderMode = htPick(
+      { always: 'always', onChange: 'onChange' }, htParams.get('renderMode'), 'always', 'renderMode');
+    // `?rows=exact` gives every row an exact height (`rowHeights: 40`), which moves the cell's nodes into
+    // the `.htCellClip` wrapper.
+    window.htRowHeights = htPick({ auto: undefined, exact: 40 }, htParams.get('rows'), 'auto', 'rows');
+
+    if (!window.htEngine) {
+      // Written into <head> so the themed stylesheet is present before first render.
+      document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    }
   </script>
   <style> body { font-family: sans-serif; margin: 1rem; } </style>
   <script src="/tests/fixtures/demo/test-license-key.js"></script>
@@ -39,8 +51,10 @@
 <body>
   <!--
     Fixture for the PendingChanges plugin. One grid over `window.appData`, the application's own array
-    of records, with a text column (`name`) and a numeric one (`qty`). `pendingChanges: true` opens a
-    session at init, so every edit is pending until `commit()`. `window.afterChangeCalls` records the
+    of records, with a text column (`name`), a numeric one (`qty`) and a narrow (130px) currency column
+    (`price`) whose committed values are long. `pendingChanges: { showPrevious }` opens a session at init
+    (`autoStart` defaults to true), so every edit is pending until `commit()`. The query params
+    `showPrevious`, `renderMode`, `rows`, `engine` and `scheme` are described in the head script. `window.afterChangeCalls` records the
     source of each `afterChange` call made after the grid was built. Cells carry
     data-testid="cell-<row>-<col>" by visual position, stamped in `afterRenderer` so each column keeps
     its own renderer.
@@ -49,31 +63,52 @@
 
   <script>
     document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+
+    if (window.htEngine) {
+      // The theme engine's config of a base theme comes from its own self-registering script.
+      document.write('<scr' + 'ipt src="/handsontable/dist/themes/' + window.htTheme + '.js"></scr' + 'ipt>');
+    }
   </script>
   <script>
     window.appData = [
-      { name: 'Alpha', qty: 1 },
-      { name: 'Bravo', qty: 2 },
-      { name: 'Charlie', qty: 3 },
+      { name: 'Alpha', qty: 1, price: 1234567.89 },
+      { name: 'Bravo', qty: 2, price: 2345678.9 },
+      { name: 'Charlie', qty: 3, price: 3456789.01 },
     ];
     window.afterChangeCalls = [];
 
     const container = document.getElementById('grid');
 
-    container.className = `ht-theme-${window.htTheme}`;
-
     try {
+      // The theme engine builds its theme only for a container with no `ht-theme-*` class.
+      const themeOptions = window.htEngine
+        ? { theme: Handsontable.themes.getTheme(window.htTheme), colorScheme: window.htScheme }
+        : {};
+
+      if (!window.htEngine) {
+        container.className = `ht-theme-${window.htTheme}${window.htScheme === 'dark' ? '-dark' : ''}`;
+      }
+
       const hot = new Handsontable(container, {
+        ...themeOptions,
         data: window.appData,
         columns: [
           { data: 'name' },
           { data: 'qty', type: 'numeric' },
+          {
+            data: 'price',
+            type: 'numeric',
+            numericFormat: { style: 'currency', currency: 'USD', minimumFractionDigits: 2 },
+          },
         ],
-        colHeaders: ['Name', 'Qty'],
+        colHeaders: ['Name', 'Qty', 'Price'],
+        colWidths: [120, 80, 130],
         rowHeaders: true,
-        width: 400,
+        rowHeights: window.htRowHeights,
+        width: 500,
         height: 200,
-        pendingChanges: true,
+        renderMode: window.htRenderMode,
+        pendingChanges: { showPrevious: window.htShowPrevious },
         afterRenderer(td, row, col) {
           td.setAttribute('data-testid', `cell-${row}-${col}`);
         },
