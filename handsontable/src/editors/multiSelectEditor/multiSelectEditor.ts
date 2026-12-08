@@ -299,6 +299,13 @@ export class MultiSelectEditor extends BaseEditor {
       },
       onScroll: followIfOpened,
       onResize: followIfOpened,
+      // A reflow moves the cell without a scroll or a resize event: it moves the grid's root, which is the box
+      // to watch (a cell has no stable element: the grid redraws them).
+      onAnchorMove: {
+        // Read by the `open()` that arms it, before `beginEditing()` has set `_opened`: the list shown is the gate.
+        anchor: () => (this.#editorContainer?.style.display === '' ? this.hot.rootElement : null),
+        onMove: followIfOpened,
+      },
       scrollInsideGrid: 'skip',
       frames: 'own',
     });
@@ -491,6 +498,7 @@ export class MultiSelectEditor extends BaseEditor {
    */
   destroy(): void {
     this.close();
+    this.#follower?.stop();
     this.dropdownController!.reset();
     // The editor's own DOM listeners - the document `scroll` follow this editor registers on
     // `open()`. Nothing used this event manager before that listener existed, which is why
@@ -607,10 +615,12 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Hides the outer editor container by setting its `display` style to `'none'`.
+   * Hides the outer editor container by setting its `display` style to `'none'`, and releases the observer
+   * that watches the grid for a reflow: its anchor is the list shown, so there is nothing to follow.
    */
   #hideEditableElement(): void {
     this.#editorContainer!.style.display = 'none';
+    this.#follower?.watchAnchor();
   }
 
   /**
@@ -771,6 +781,8 @@ export class MultiSelectEditor extends BaseEditor {
       this._opened = true;
       this.#scrollHide = null;
       this.#showEditableElement();
+      // The list is back: watch the grid for a reflow again, as `open()` does (the hide released the observer).
+      this.#follower?.watchAnchor();
       this.dropdownContainerElement!.scrollTop = hidden.listScrollTop;
     }
 
@@ -837,12 +849,19 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Starts following the page's or an ancestor's scroll and a resize, which move the cell without the
-   * grid's own scroll reporting it. Started on the first open, for the editor's life; the listeners are
+   * Starts following the page's or an ancestor's scroll, a resize and a move of the cell itself, which
+   * move the cell without the grid's own scroll reporting it. Started on the first open, for the editor's life; the listeners are
    * gated on the editor being open, and the event manager releases them with the editor.
    */
   #bindScrollFollow(): void {
-    this.#follower!.start();
+    const follower = this.#follower!;
+
+    // Started once, for the editor's life; each open arms the root observer again, at the box the root has now.
+    if (follower.isStarted()) {
+      follower.watchAnchor();
+    } else {
+      follower.start();
+    }
   }
 
   /**

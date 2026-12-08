@@ -666,6 +666,8 @@ export class HandsontableEditor extends TextEditor {
     this.#disposePendingPress();
     this.removeHooksByKey('beforeKeyDown');
     super.close();
+    // The anchor is gone with the open state: release the observer that watches the grid for a reflow.
+    this.#follower?.watchAnchor();
     this.collapseListPopup();
   }
 
@@ -687,6 +689,8 @@ export class HandsontableEditor extends TextEditor {
       this.htEditor.rootElement.style.display = 'none';
     }
 
+    // The list is not shown, so there is no anchor to watch: release the observer until it comes back.
+    this.#follower?.watchAnchor();
     this.collapseListPopup();
 
     return true;
@@ -702,9 +706,20 @@ export class HandsontableEditor extends TextEditor {
   showAfterScroll(): void {
     if (this.htEditor) {
       this.htEditor.rootElement.style.display = '';
+      // `_opened` is back (`TextEditor#refreshDimensions()` restores it first): watch the grid for a reflow again.
+      this.#follower?.watchAnchor();
       this.reflowDropdown();
       this.expandListPopup();
     }
+  }
+
+  /**
+   * Arms the reflow watch again for the open editor (the grid root while the editor is open, nothing
+   * otherwise). {@link AutocompleteEditor} calls it when the cell scrolls back with no choice to show, so the
+   * list it shows on the next keystroke still follows a reflow.
+   */
+  protected watchListAnchor(): void {
+    this.#follower?.watchAnchor();
   }
 
   /**
@@ -1004,8 +1019,12 @@ export class HandsontableEditor extends TextEditor {
     //
     // Only the part of that box the viewport shows counts: a transformed ancestor scrolls with the
     // page, so its bottom can lie below the viewport's.
+    //
+    // The side is decided by the height the list WANTS, not the height it has now: a list trimmed to fit the
+    // room below its cell is shorter than it needs to be, so the room it has left would put off the flip by one
+    // row of scrolling. The write of `top` keeps the height the list has, which is what it is laid out at.
     const { flips: flipNeeded, spaceAbove, spaceBelow } = decideEditorListBlockSide(
-      this.#readBlockPlacement(cellRect)
+      this.#readBlockPlacement(cellRect, this.getWantedDropdownHeight())
     );
 
     if (flipNeeded) {
@@ -1221,15 +1240,20 @@ export class HandsontableEditor extends TextEditor {
    *
    * @param {{ top: number, height: number }} [cellRect] The edited cell's box in viewport
    * coordinates. Only the decision of the side reads it; a write does not.
+   * @param {number} [listHeight] The height the list is laid out at (the default), or the height the decision
+   * of the side compares with the room around the cell.
    * @returns {EditorListBlockRead}
    */
-  #readBlockPlacement(cellRect: { top: number, height: number } = { top: 0, height: 0 }): EditorListBlockRead {
+  #readBlockPlacement(
+    cellRect: { top: number, height: number } = { top: 0, height: 0 },
+    listHeight: number = this.getDropdownHeight()
+  ): EditorListBlockRead {
     return {
       cell: cellRect,
       holder: this.#holderRect(),
       block: this.#containingBlockRect(),
       viewportHeight: this.hot.rootDocument.documentElement.clientHeight,
-      listHeight: this.getDropdownHeight(),
+      listHeight,
     };
   }
 
@@ -1272,18 +1296,25 @@ export class HandsontableEditor extends TextEditor {
    */
   #bindScrollFollow(): void {
     if (this.#follower) {
+      // Armed again for this open, at the root's box now.
+      this.#follower.watchAnchor();
+
       return;
     }
 
     // A window resize or a device rotation moves the cell without scrolling anything, which strands a
     // `fixed` list; an `absolute` one rode along with the holder. A page reflow that moves the grid
-    // without either (a lazy image landing above it, a sibling expanding) is a known gap: it needs the
-    // list to observe its own anchor.
+    // without either (a lazy image landing above it, a sibling expanding) is found by observing the
+    // grid's root (`onAnchorMove`): a cell has no stable element, the grid redraws them.
     this.#follower = createPopupFollower({
       hot: this.hot,
       eventManager: this.eventManager,
       onScroll: () => this.#repositionDropdown(),
       onResize: () => this.#repositionDropdown(),
+      onAnchorMove: {
+        anchor: () => (this.isOpened() ? this.hot.rootElement : null),
+        onMove: () => this.#repositionDropdown(),
+      },
       scrollInsideGrid: 'skip',
       frames: 'own',
     });
@@ -1316,6 +1347,31 @@ export class HandsontableEditor extends TextEditor {
    */
   getDropdownHeight(): number {
     return this.htEditor.getTableHeight();
+  }
+
+  /**
+   * The height the untrimmed list renders at, before anything trims it to the room around its cell: the height
+   * the side the list opens on is decided with. It is the size the list is written at plus the frame of its box
+   * (`getDropdownFrameHeight()`). {@link AutocompleteEditor} overrides it with the height of the choices it
+   * holds, which it re-measures as the filter changes them.
+   *
+   * @returns {number}
+   */
+  protected getWantedDropdownHeight(): number {
+    return this.#wantedDropdownHeight + this.getDropdownFrameHeight();
+  }
+
+  /**
+   * The height the list's box adds to the size the list is written at: its top and bottom borders. A list
+   * written at 350px renders 352px tall where the theme draws a 1px border, and a decision made with the
+   * written size lets the list overhang the viewport by the difference before it flips.
+   *
+   * @returns {number}
+   */
+  protected getDropdownFrameHeight(): number {
+    const { borderTopWidth, borderBottomWidth } = this.hot.rootWindow.getComputedStyle(this.htContainer);
+
+    return (parseFloat(borderTopWidth) || 0) + (parseFloat(borderBottomWidth) || 0);
   }
 
   /**
@@ -1355,6 +1411,7 @@ export class HandsontableEditor extends TextEditor {
   assignHooks(): void {
     this.hot.addHook('afterDestroy', () => {
       this.#disposePendingPress();
+      this.#follower?.stop();
 
       if (this.htEditor) {
         this.htEditor.rootPortalElement = null as unknown as HTMLElement;
