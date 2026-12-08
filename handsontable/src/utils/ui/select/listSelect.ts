@@ -415,6 +415,8 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
   return {
     element: field.element,
     control: button,
+    label: field.label,
+    controlBox: field.controlBox,
     setDisabled: (state) => {
       if (state) {
         close();

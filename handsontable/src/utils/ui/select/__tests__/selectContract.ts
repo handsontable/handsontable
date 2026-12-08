@@ -60,6 +60,15 @@ export function describeSelectContract(variant: SelectVariant): void {
       expect(label.textContent).toBe('Condition');
     });
 
+    it('exposes its label and the box around the control', async() => {
+      const { element, control, label, controlBox } = create();
+
+      expect(label).toBe(element.querySelector('label'));
+      expect(controlBox.classList.contains('ht-field__control')).toBe(true);
+      expect(controlBox.parentElement).toBe(element);
+      expect(controlBox.contains(control)).toBe(true);
+    });
+
     it('starts with the given value', async() => {
       expect(create({ value: 'neq' }).getValue()).toBe('neq');
     });

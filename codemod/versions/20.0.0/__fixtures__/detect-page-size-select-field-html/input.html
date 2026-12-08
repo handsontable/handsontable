@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+  <head>
+    <style>
+      .ht-page-size-section > .ht-page-size-section__select-wrapper {
+        outline: 1px solid #1a42e8;
+      }
+
+      .ht-page-size-section .ht-page-size-section__select-wrapper {
+        outline: 1px solid #1a42e8;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="grid"></div>
+    <script src="https://cdn.jsdelivr.net/npm/handsontable/dist/handsontable.full.min.js"></script>
+    <script>
+      // Two unrelated queries on one page are not one selector.
+      const section = document.querySelector('.ht-page-size-section button');
+      const country = document.querySelector('select[aria-label="Country"]');
+    </script>
+  </body>
+</html>

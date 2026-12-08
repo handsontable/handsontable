@@ -1786,16 +1786,20 @@ describe('SheetsBar plugin', () => {
 
     tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
-    const input = tab.querySelector('.ht-sheets-bar__tab-rename');
+    // An input may not sit inside a button, so the rename swaps the tab for a `div`.
+    const renamingTab = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab--renaming');
+    const input = renamingTab.querySelector('.ht-sheets-bar__tab-rename');
 
-    expect(tab.getAttribute('role')).toBe(null);
+    expect(renamingTab.tagName).toBe('DIV');
+    expect(renamingTab.getAttribute('role')).toBe(null);
+    expect(input.closest('button')).toBe(null);
 
     input.value = 'B';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     expect(hot.getPlugin('sheetsBar').getSheets()[0].name).toBe('A');
     expect(announce).toHaveBeenCalledWith('Sheet name not changed: B is already in use', 'polite');
-    expect(hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab--active').getAttribute('role')).toBe('button');
+    expect(hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab--active').tagName).toBe('BUTTON');
   });
 
   /**
@@ -1808,7 +1812,7 @@ describe('SheetsBar plugin', () => {
 
     tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
-    const input = tab.querySelector('.ht-sheets-bar__tab-rename');
+    const input = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab-rename');
 
     input.value = name;
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -1857,7 +1861,7 @@ describe('SheetsBar plugin', () => {
     const tab = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab--active');
 
     tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-    tab.querySelector('.ht-sheets-bar__tab-rename')
+    hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab-rename')
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     expect(afterRename).not.toHaveBeenCalled();
@@ -1873,12 +1877,12 @@ describe('SheetsBar plugin', () => {
 
     tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
-    const input = tab.querySelector('.ht-sheets-bar__tab-rename');
+    const input = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab-rename');
 
     input.value = 'にほ';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }));
 
-    expect(tab.querySelector('.ht-sheets-bar__tab-rename')).toBe(input);
+    expect(hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab-rename')).toBe(input);
 
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
@@ -1894,7 +1898,7 @@ describe('SheetsBar plugin', () => {
 
     tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
-    const input = tab.querySelector('.ht-sheets-bar__tab-rename');
+    const input = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab-rename');
     const family = '👨‍👩‍👧‍👦';
 
     expect(input.hasAttribute('maxlength')).toBe(false);
@@ -4388,8 +4392,10 @@ describe('SheetsBar plugin', () => {
 
     tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
-    expect(tab.classList.contains('ht-sheets-bar__tab--renaming')).toBe(true);
-    expect(tab.querySelector('.ht-sheets-bar__tab-chevron')).not.toBe(null);
+    const renamingTab = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab');
+
+    expect(renamingTab.classList.contains('ht-sheets-bar__tab--renaming')).toBe(true);
+    expect(renamingTab.querySelector('.ht-sheets-bar__tab-chevron')).not.toBe(null);
   });
 
   it('restores the tab menu trigger once the rename ends', () => {
@@ -4838,6 +4844,100 @@ describe('SheetsBar plugin', () => {
     label.dispatchEvent(event);
 
     expect(startSpy).toHaveBeenCalledWith(event, tab, 1);
+
+    strip.destroy();
+    host.remove();
+  });
+
+  it('focuses a tab a mouse click lands on, which a native button does not do on every engine', () => {
+    const { host, strip } = buildTabStrip([
+      { id: 1, name: 'A', isActive: true },
+      { id: 2, name: 'B', isActive: false },
+    ]);
+    const tab = host.querySelector('[data-sheet-id="2"]');
+    const label = tab.querySelector('.ht-sheets-bar__tab-label');
+
+    label.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+
+    expect(document.activeElement).not.toBe(tab);
+
+    label.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, detail: 1 }));
+
+    expect(document.activeElement).toBe(tab);
+
+    strip.destroy();
+    host.remove();
+  });
+
+  // The click carries no `pointerType`, as in Firefox and Safari: the press before it says it was a finger.
+  it.each([
+    ['a touch tap', { detail: 1, pressPointerType: 'touch' }],
+    ['a click with no pointer behind it', { detail: 0, pressPointerType: null }],
+  ])('leaves the focus alone on %s', (_, { detail, pressPointerType }) => {
+    jest.spyOn(TabDrag.prototype, 'start').mockImplementation(() => {});
+    const { host, strip } = buildTabStrip([
+      { id: 1, name: 'A', isActive: true },
+      { id: 2, name: 'B', isActive: false },
+    ]);
+    const tab = host.querySelector('[data-sheet-id="2"]');
+    const label = tab.querySelector('.ht-sheets-bar__tab-label');
+
+    if (pressPointerType !== null) {
+      const press = new MouseEvent('pointerdown', { bubbles: true, button: 0 });
+
+      Object.defineProperty(press, 'pointerType', { value: pressPointerType });
+      label.dispatchEvent(press);
+    }
+
+    label.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, detail }));
+
+    expect(document.activeElement).not.toBe(tab);
+
+    strip.destroy();
+    host.remove();
+  });
+
+  it('carries the button\'s attributes over to the rename element, without the button-only ones', () => {
+    const { host, strip } = buildTabStrip([
+      { id: 1, name: 'A', isActive: true },
+      { id: 2, name: 'B', isActive: false },
+    ]);
+    const button = host.querySelector('[data-sheet-id="1"]');
+
+    button.setAttribute('data-testid', 'sheet-tab-1');
+    button.style.setProperty('--probe', '1');
+
+    expect(button.tagName).toBe('BUTTON');
+    expect(button.getAttribute('aria-haspopup')).not.toBeNull();
+
+    const className = button.className;
+
+    strip.startRename(1);
+
+    const tab = host.querySelector('[data-sheet-id="1"]');
+
+    expect(tab.tagName).toBe('DIV');
+    expect(tab.getAttribute('data-testid')).toBe('sheet-tab-1');
+    expect(tab.style.getPropertyValue('--probe')).toBe('1');
+    expect(tab.className.split(' ')).toEqual(expect.arrayContaining(className.split(' ')));
+    expect(tab.hasAttribute('type')).toBe(false);
+    expect(tab.hasAttribute('aria-haspopup')).toBe(false);
+    expect(tab.hasAttribute('aria-expanded')).toBe(false);
+
+    strip.destroy();
+    host.remove();
+  });
+
+  it.each(['Enter', 'Escape'])('prevents the default of %s in the rename field', (key) => {
+    const { host, strip } = buildTabStrip([{ id: 1, name: 'A', isActive: true }]);
+
+    strip.startRename(1);
+
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+
+    host.querySelector('.ht-sheets-bar__tab-rename').dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
 
     strip.destroy();
     host.remove();
@@ -5392,7 +5492,9 @@ describe('SheetsBar plugin', () => {
 
     // The tab is the control: it takes the focus, carries the popup semantics, and is named by
     // the sheet name it contains. The trigger glyph is decoration hidden from assistive tech.
-    expect(tab.getAttribute('role')).toBe('button');
+    expect(tab.tagName).toBe('BUTTON');
+    expect(tab.type).toBe('button');
+    expect(tab.hasAttribute('role')).toBe(false);
     expect(tab.tabIndex).toBe(0);
     expect(tab.getAttribute('aria-haspopup')).toBe('menu');
     expect(tab.getAttribute('aria-expanded')).toBe('false');
