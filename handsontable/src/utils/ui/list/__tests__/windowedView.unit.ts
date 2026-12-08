@@ -140,6 +140,21 @@ describe('createWindowedView', () => {
     expect(first.getAttribute('aria-posinset')).toBe('46');
   });
 
+  it('returns no element for an index before the list, with and without a pinned item', async() => {
+    layOut(100);
+
+    const { view, state } = viewOf(rowsOf(100));
+
+    view.render();
+
+    expect(view.getItemElement(-1)).toBe(null);
+
+    state.pinned = 2;
+    view.redraw();
+
+    expect(view.getItemElement(-1)).toBe(null);
+  });
+
   it('keeps the pinned item drawn before the range, with the rows between as margin', async() => {
     layOut(100);
 

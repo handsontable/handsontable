@@ -76,6 +76,11 @@ export function createWindowedView<T extends ListItem>(options: WindowedViewOpti
    * @returns {number}
    */
   const toPosition = (index: number): number => {
+    // No item has a negative index, and `-1` is also how `extra` says that nothing is pinned.
+    if (index < 0) {
+      return -1;
+    }
+
     if (index === extra) {
       return extra < range.first ? 0 : range.last - range.first + 1;
     }
