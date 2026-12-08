@@ -14,6 +14,7 @@ import { UiLayerStylesPage, type ComparedControl } from '../fixtures/pages/UiLay
 // pins its look instead.
 const CONTROLS: ComparedControl[] = [
   'input', 'checkbox', 'checkbox-checked', 'radio', 'radio-checked', 'radio-first', 'radio-second',
+  'list-select',
 ];
 const WITH_BOX_AND_MARK: ComparedControl[] = ['checkbox', 'checkbox-checked', 'radio', 'radio-checked'];
 // The controls whose focus and disabled rules are compared with today's, state by state.
@@ -175,6 +176,14 @@ test.describe('the shared UI layer styles render as today\'s controls', { tag: T
 
       expect(await ui.styleOf(`${control}-disabled`, 'color', ' + .ht-icon'), control).not.toBe(enabledMark);
     }
+  });
+
+  test('the list select\'s arrow sits where the condition select\'s arrow does', async() => {
+    const { today, layer } = await ui.iconPlacement('list-select', 'inside');
+
+    expect(today.isIcon).toBe(true);
+    // The two selects differ in width, so the arrow is compared from the end it is placed against.
+    expect({ ...layer, left: 0 }).toEqual({ ...today, left: 0 });
   });
 
   test('a button with an icon is as tall as a button without one', async() => {
