@@ -298,7 +298,29 @@ captured when the plugin is enabled.
   nothing applied it does nothing (no hook fires). `_getAppliedConditionColumns()` answers the physical
   columns of that same applied set, which PendingChanges compares with the committed columns. Pinned by
   `__tests__/reapplyAppliedConditions.unit.js`.
+  - **It never reselects.** `filter()` ends with `selectCell()` on the first visible cell; while
+    `#isReapplyingAppliedConditions` is set, the pass skips that step. The caller owns the selection:
+    PendingChanges lays it again by record after the re-filter and the re-sort, and a `selectCell()` here
+    moved the selection to row 0 and scrolled there on every commit.
+  - **It keeps the applied set's reference when the pass applied the same conditions.** `captureState()`
+    compares `#previousConditionStack` by identity, so a new array with equal content would record a
+    change, and UndoRedo would restore it on undo. That restore path imports the applied set over the live
+    collection and drops a condition added and not applied yet. Do not replace the comparison with an
+    unconditional reassignment, and do not deep-clone the stack on the way out.
+
 - **Batch, don't loop, the update cascade.** `#onAfterChange` dedups changed columns per batch, and `importConditions` wraps its loop in `conditionUpdateObserver.groupChanges()`/`flush()` — the same pattern as the action-bar submit. Any new code path that adds/removes several conditions programmatically must group the same way, or every condition pays a full-dataset component update (this was a 55 s freeze for a 1,000-cell paste before DEV-2088).
+
+## Committed values under a value overlay
+
+`_readColumn()` and the unconditioned value list's `getDataAtCol()` (`#getUnconditionedValueList()`) run
+inside `this.hot._runOnCommittedValues('filter', …)`. They are the two funnels of every value the plugin
+reads; a new read must go through one of them, or it sees pending values while the conditions see committed
+ones. The overlay is asked once per column read, not per cell. With PendingChanges on (it answers `true`),
+a filter applied during a session hides and shows rows by their committed values, the "filter by value"
+list shows committed values, and the public `getDataMapAtColumn()` (a thin wrapper of `_readColumn()`)
+returns committed values. With no overlay the wrap is one `null` check. Pinned by
+`__tests__/committedReads.unit.js`. The re-filter on commit is PendingChanges' side:
+`../pendingChanges/AGENTS.md`, "Sorting, filters and summaries".
 
 ## Filter-by-value display formatting
 
@@ -375,6 +397,14 @@ The condition list (`.htFiltersConditionsMenu`, built in `ui/select.ts`) is a st
 
 - Coordinate translation rules and `IndexMapper` usage: `coordinate-systems` skill and `handsontable/.ai/ARCHITECTURE.md`.
 - Plugin contract, hooks, settings validation, IndexMapper integration: `handsontable-plugin-dev` skill.
+
+## Testing
+
+- `npm run test:unit --prefix handsontable -- --testPathPattern='filters'` (includes
+  `__tests__/committedReads.unit.js` and `__tests__/reapplyAppliedConditions.unit.js`).
+- `npm run test:e2e --prefix handsontable -- --testPathPattern='filters'` (legacy, on the built bundle).
+- The re-filter on a PendingChanges commit, in a real browser:
+  `tests/e2e/pending-changes-committed-views.spec.ts`.
 
 ## The condition-select arrow and the radio dot refresh their icon on every menu show
 

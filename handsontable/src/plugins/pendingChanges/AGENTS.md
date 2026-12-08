@@ -7,8 +7,15 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 
 ## What it owns and what it does not
 
-- It owns the pending values and the session. It never writes the data source except in `commit()`,
-  through `Core#_runWithoutValueOverlay()`.
+- It owns the pending values and the session. It never writes the data source itself except in
+  `commit()`, through `Core#_runWithoutValueOverlay()`. During a session only the pass-through sources
+  (`PASS_THROUGH_SOURCES`, see "Sorting, filters and summaries") reach the data source.
+- **It decides which features read committed values** (`readsCommitted()`: sorting, filters, ColumnSummary,
+  always `true`). The features ask through `Core#_runOnCommittedValues(purpose, fn)` and never name this
+  plugin. A new feature that must not move rows under a pending edit takes a new purpose there, not a
+  `getPlugin('pendingChanges')` check. The dependency runs one way only: `commit()` re-applies the views
+  through `getPlugin('filters' | 'multiColumnSorting' | 'columnSorting')`, and those plugins never learn
+  PendingChanges exists.
 - It does not own reading or writing: core asks the overlay at the raw primitives (`DataMap#readCell`,
   `DataMap#setAtPhysicalRow`, `DataSource#getAtPhysicalCell`, `DataSource#getRawAtCellByProp`,
   `DataSource#setAtCell`), turns off the fast paths of `DataMap#getAtColumnForRows` and
@@ -20,9 +27,11 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 
 - **Keys are physical rows.** A sort, a filter, a row move or a hidden row must not move a pending value
   to another record. Translate visual rows with `toPhysicalRow()` at the API edge only.
-- **`holdChanges()` answers `true` exactly while a session is open.** With no session `write()` declines
-  every write, so the source was written and core must fire `afterChange` as usual. Holding it back then
-  would lose the call for good, since the store has nothing to replay on commit.
+- **`holdChanges()` answers `true` exactly while a session is open, and not for a pass-through source.**
+  With no session `write()` declines every write, so the source was written and core must fire
+  `afterChange` as usual. Holding it back then would lose the call for good, since the store has nothing
+  to replay on commit. The same holds for a pass-through source during a session: `write()` declined its
+  writes, so `holdChanges()` must answer `false` for it too, or its `afterChange` is never fired.
 - **The undo journal reads through the overlay.** `writeChange()` in `core.ts` reads old and new values
   with `getRawAtCellByProp()`, so during a session it journals pending values. That is what makes an undo
   inside a session update the overlay. Do not route the journal around the overlay.
@@ -57,6 +66,75 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   every key to its default (`__tests__/settingsValidation.unit.js`). `undefined` must stay valid in every
   `SETTINGS_VALIDATORS` entry: a wrapper re-sends a prop the app left unset as `undefined` on every render,
   and a validator that refused it would warn on each one.
+
+## Sorting, filters and summaries (stage 3)
+
+- **During a session the sort, the filter conditions and the "filter by value" list use committed
+  values** (AG Grid parity). That includes a sort or a filter applied during the session (Marek's
+  decision 4): a filter applied then hides a row whose pending value passes and committed value fails, and
+  keeps one whose pending value fails. AG Grid does the same. Do not "fix" it per row. The public
+  `Filters#getDataMapAtColumn()` reads through the same funnel, so it returns committed values while
+  values are pending; that is accepted and documented, not a bug.
+- **`commit()` order: flush, `#closeSession()`, then the re-apply** (`#reapplyCommittedViews()`), all
+  inside the `commitChanges` operation. `#closeSession()` must stay BEFORE the re-apply: a listener of the
+  re-filter or the re-sort (`afterFilter`, `afterColumnSort`) that writes a cell then lands in the next
+  session, as a write from an `afterChange` listener does. Closed after, the write went into the store the
+  close then cleared, and was lost. `discard()` re-applies nothing: the committed data never changed.
+- **The re-apply is filter, then sort, and only when relevant** (Marek's decision 3). It re-filters when a
+  committed cell is in a column with an APPLIED condition (`Filters#_getAppliedConditionColumns()`, so a
+  condition added and not applied yet neither triggers nor joins it), through
+  `Filters#_reapplyAppliedConditions()`, never `filter()`. It re-sorts when a committed cell is in a sorted
+  column (any column of a multi-column sort) **or when it re-filtered**: the sort orders only the rows the
+  filter shows, and a row the re-filter shows again keeps its unsorted slot otherwise. The columns are
+  compared as physical indexes (`#getPhysicalColumns()`, `#isSortedByAny()`). A vetoed re-sort or
+  re-filter (`beforeColumnSort` / `beforeFilter` returning `false`) does not fail the commit.
+- **`reapplyViewOnCommit: false` turns the re-apply off** (Marek's decision 2, default `true`): rows stay
+  where they are, as after a plain edit. A grid whose data provider answers `hasExternalDataSource`
+  re-applies nothing either: the server filters and sorts.
+- **The whole commit renders once, through `suspendRender()` with `resumeRender()` in a `finally`.** Not
+  `batch()`: the hooks of the re-filter and the re-sort are host code that runs inside, and `batch()` does
+  not resume rendering when one of them throws, which would leave the grid frozen.
+- **The selection follows its records, not its visual coordinates** (`#captureSelection()` before the
+  re-apply, `#restoreSelection()` after). Every layer is read as physical rows and columns (a header
+  keeps its negative index) and laid again with `selectCells(coords, false, false)`: no scroll, no
+  `listen()`, no focus change. The rules:
+  - **The active record is hidden now: the selection is deselected.** Core drops a selection a trim
+    strands the same way, and AG Grid clears the focus there too. Moving it to a neighbour would make the
+    next key (Delete, typing) act on a record the user never picked.
+  - A layer that spanned every row (a column selection) keeps spanning every row, whichever row hides.
+  - Any other layer whose first corner is hidden is dropped; one whose second corner is hidden shrinks to
+    its first corner.
+  - Nothing re-applied (no relevant column, the option off, a data provider): the selection is untouched,
+    `#captureSelection()` never runs.
+- **The pass-through sources** (`PASS_THROUGH_SOURCES`): their writes reach the data source during a
+  session and their `afterChange` fires at once.
+  - `ColumnSummary.set` and `ColumnSummary.reset`: a summary result is calculated from committed values,
+    so it is committed data. Held as pending, every summary cell was pending from init (the source held
+    `null`, the view the result), and every `commit()` left one new pending total behind, because the
+    refresh on the commit's `afterChange` wrote into the reopened session.
+  - `pendingChanges.bypass`: an application's write that must skip the session (a server push during a
+    long edit; AG Grid's `setDataValue(…, 'data')`).
+  - The source reaches the overlay through `CellValueOverlay#write(…, source)`; core passes the change
+    source of `setDataAtCell()` and `setSourceDataAtCell()` writes, the deferred write after an
+    asynchronous validator included. Remember the matching `holdChanges()` answer (see "The traps").
+- **ColumnSummary does not suspend the overlay around its writes.** The pass-through is by source, so the
+  change hooks of a summary write run with the pending layer in force: a listener that reacts to a
+  `ColumnSummary.reset` write and writes another cell writes a pending change. An earlier draft suspended
+  the overlay there, which sent those listener writes to the data source, and a numeric (validated)
+  destination landed after the suspension ended and became a pending total anyway.
+- **The commit's `afterChange`, and so the summary refresh, runs after the commit operation**: one more
+  undo step (stage 6).
+- **Known limits.**
+  - Two columns sharing one `data` prop, or a `columns` function that creates new accessor functions on
+    every call: `#getPhysicalColumns()` resolves a cell's prop with `propToCol()`, which finds the first
+    column only, and an accessor is compared by identity, so the re-apply can miss a relevant column.
+  - A pass-through write to a cell that holds a pending value reaches the source, but the grid keeps
+    showing the pending value, and `commit()` writes the pending value over it.
+  - Undo of a commit (with its re-filter and re-sort) is stage 6.
+  - `dataProvider` has no conflict registered yet (stage 8); only the re-apply checks
+    `hasExternalDataSource`.
+  - `selectCells()` takes no highlight, so the active cell inside a restored multi-cell layer restarts at
+    the layer's first corner.
 
 ## Drawing a pending cell (`decoration.ts`)
 
@@ -175,7 +253,12 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 ## Testing
 
 - Unit: `npm run test:unit --prefix handsontable -- --testPathPattern='pendingChanges'` (store, editing,
-  commit and discard, settings, `decoration`, `rendering`, `announcements`).
+  commit and discard, settings, `decoration`, `rendering`, `announcements`). Stage 3 adds
+  `committedReads` (the `readsCommitted()` answer), `committedViews` (the re-apply, its relevance rules,
+  the option), `committedViewsWithoutSorting` (the re-apply with no sorting plugin registered),
+  `commitSideEffects` (the selection by record, a listener write landing in the next session, the single
+  render, the re-sort after a re-filter, a vetoed re-filter, undo keeping an unapplied condition) and
+  `passThroughSources` (the bypass source).
 - The core seam: `npm run test:unit --prefix handsontable -- --testPathPattern='core/valueOverlay'`
 - The runner does not take a `|` alternation in the pattern, so run one pattern at a time.
 - Types (`__tests__/pendingChanges.types.ts`, `showPrevious` included, plus the option and hooks in
@@ -191,6 +274,15 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
     `showPrevious` box in a narrow column and a short number that never breaks in the 80px one (auto and
     exact rows), the colors from the theme engine in light and dark, and forced colors. It declares `THEMES_TAG`, so it runs on `e2e-main`, `e2e-horizon` and
     `e2e-classic`.
+  - `tests/e2e/pending-changes-committed-views.spec.ts` (page object `PendingChangesCommittedViewsPage`,
+    its own fixture `tests/fixtures/demo/pending-changes-committed-views.html`): a pending edit in a sorted
+    or filtered column keeps its row until `commit()`, the commit moves or hides it and keeps the
+    selection on its record, `reapplyViewOnCommit: false`, an edit in another column, the ColumnSummary
+    total (text and numeric) and `discard()`. It declares `CROSS_BROWSER_TAG`, so it also runs on the
+    engine legs (`e2e-firefox`, `e2e-webkit`, `tests/playwright-engines.config.ts`).
+  - Performance: `performance-tests/scenarios/sorting-pending-changes` (the `sorting` grid with
+    PendingChanges on and one pending edit in the sorted column) guards the sort gather's fast path; see
+    `../columnSorting/AGENTS.md`.
   - Rebuild first (`npm run build --prefix handsontable`), then
     `cd tests && npx playwright test --project=e2e-main --project=e2e-horizon --project=e2e-classic e2e/pending-changes*.spec.ts`.
   - A `numeric` cell has a validator, so its edit reaches the pending layer a task after the key: poll

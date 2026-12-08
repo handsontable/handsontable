@@ -23,6 +23,7 @@ pendingChanges: {
   removed: 'strike',          // 'strike' | 'hide': how pending-removed rows and columns look
   blockCommitOnInvalid: true, // commit() refuses while any pending cell has valid === false
   showPrevious: false,        // stage 2: show the committed value of a text-like cell, crossed out
+  reapplyViewOnCommit: true,  // stage 3: commit() filters and sorts again, once, when a committed cell is in a filtered or sorted column
 }
 ```
 
@@ -122,7 +123,7 @@ With `showPrevious` the old value is on the **name** channel, not the descriptio
 
 The overlay cannot live in `DataMap` alone: the undo journal reads old and new values through `DataSource#getRawAtCellByProp()` (`writeChange()` in `core.ts`), and `getSourceDataAtCell()` reads through `DataSource#getAtPhysicalCell()`, and both bypass `DataMap`. So the seam spans `DataMap` and `DataSource`.
 
-- Core holds one private `CellValueOverlay` (`dataMap/valueOverlay.ts`: `has(physicalRow, prop)`, `get(physicalRow, prop)`, `write(physicalRow, prop, value, committed)`, `holdChanges(changes, source)`), set with `Core#_setValueOverlay()` and read with `Core#_getValueOverlay()`. The plugin registers it in `enablePlugin()` and removes it in `disablePlugin()`. Addresses are physical rows.
+- Core holds one private `CellValueOverlay` (`dataMap/valueOverlay.ts`: `has(physicalRow, prop)`, `get(physicalRow, prop)`, `write(physicalRow, prop, value, committed, source)`, `holdChanges(changes, source)`, `readsCommitted(purpose)`), set with `Core#_setValueOverlay()` and read with `Core#_getValueOverlay()`. The plugin registers it in `enablePlugin()` and removes it in `disablePlugin()`. Addresses are physical rows.
 - The overlay is consulted at these primitives, and nowhere else:
   - `DataMap#readCell` (through its raw read): overlay first, then the data source.
   - `DataMap#setAtPhysicalRow`: the write is offered to the overlay after `modifyData`, `valueSetter` and dot notation ran as today; when it takes the write, the data source is not written.
@@ -134,12 +135,16 @@ The overlay cannot live in `DataMap` alone: the undo journal reads old and new v
 - `applyChanges()` asks `holdChanges(changes, source)` before it fires `afterChange` (`runAfterChangeUnlessHeld()` in `core.ts`); `true` means the overlay holds the call back and core does not fire it. The plugin answers `true` exactly while a session is open.
 - The committed layer is read with `Core#_runWithoutValueOverlay(fn)`, which hides the overlay from every primitive for the duration of `fn` (nested calls count). It replaces the `{ layer: 'committed' }` read option first planned here.
 - Without the plugin the cost is one `null` check per read and write.
+- `write()` gets the change source of the write: core passes it from `setDataAtCell()` and `setSourceDataAtCell()`, the deferred write after an asynchronous validator included. A new raw write path in core must pass it on. The plugin declines (writes to the data source) the pass-through sources `'ColumnSummary.set'`, `'ColumnSummary.reset'` and `'pendingChanges.bypass'`, and `holdChanges()` answers `false` for them, so their `afterChange` fires at once.
 - `'pendingChanges.bypass'` as the change source writes straight to the data source even during a session (AG Grid `setDataValue(..., 'data')`): for server pushes during a long edit.
+- Features that read committed values call `Core#_runOnCommittedValues(purpose, fn)` (`'sort' | 'filter' | 'summary'`); the overlay answers `readsCommitted(purpose)` (the plugin: always `true`). No overlay: one `null` check. When the answer is `true`, `fn` runs inside `_runWithoutValueOverlay()`, so the fast paths of `getAtColumnForRows` and `getData` are on again. Inside any suspension the overlay is `null`, so a nested call of any purpose reads committed values without asking: the outermost call decides. The features never name the plugin.
 
 ### Who reads which layer
 
 - Pending layer (default): renderer, editors, copy/paste, autofill, validators, `getDataAtCell`, `getSourceDataAtCell`, `getData`, `getSourceData`, export.
-- Committed layer, only while the plugin is active: `columnSorting` / `multiColumnSorting` (`_getDataAtColumnForRows`), `filters` (condition values and the value list), `columnSummary`. Each wraps its read in `Core#_runWithoutValueOverlay()`. Sort and filter results stay as they are until commit; a user editing a sorted column does not see the row jump.
+- Committed layer, only while the plugin is active (AG Grid parity): `columnSorting` / `multiColumnSorting` (the gather, `_getDataAtColumnForRows`, once per sort), `filters` (`_readColumn()` and the value list's `getDataAtCol()`: the condition values and the "filter by value" list), `columnSummary` (`calculate()`, `custom` functions included, and the re-anchor emptiness probe). Each reads through `Core#_runOnCommittedValues()`, and none of them knows PendingChanges. Sort and filter results stay as they are until commit; a user editing a sorted column does not see the row jump.
+- A sort or a filter applied during a session uses committed values too (Marek's decision 4): a filter hides and shows rows by their committed values, and the "filter by value" list shows committed values. The public `Filters#getDataMapAtColumn()` returns committed values while values are pending (accepted and documented).
+- ColumnSummary writes its results with no suspension, under its own sources (`'ColumnSummary.set'`, `'ColumnSummary.reset'`), which the plugin lets through to the data source, so a result is never a pending change, while the change hooks of a summary write run with the pending layer in force (a listener's write in reply is a pending change).
 - Formulas: an overlay write also goes to HyperFormula (`setCellContents`), so dependents recalculate at once. Values HyperFormula computes are written to the overlay, not to the source. `discard()` restores the committed contents in HyperFormula in one HF batch.
 
 ### Rows and columns
@@ -152,9 +157,17 @@ The overlay cannot live in `DataMap` alone: the undo journal reads old and new v
 
 1. With `blockCommitOnInvalid`, any pending cell with `valid === false` → return `false`, nothing changes, session stays open.
 2. `beforeCommitChanges(changes)`: `false` → return `false`.
-3. Inside `hot.batch()`: flush overlay values to the data source, remove pending-removed rows and columns, clear the store and the decorations. The flush runs under `Core#_runWithoutValueOverlay()` (otherwise the writes go straight back into the store) and writes each cell raw, with `DataSource#setAtCell(physicalRow, prop, value, true)`, journaled with `recordCellChange()` the way core's `writeSourceChange()` does. `modifySourceData` still runs. There is no `valueSetter` (the edit ran it before the value reached the store; a second run would apply it twice), no `sourceDataValidator` (an edit never runs it, so a value the grid accepted cannot be refused at commit) and no `afterSetSourceDataAtCell`.
-4. Fire `afterChange` once, built from the store (one tuple per pending cell, source `'pendingChanges.commit'`), then the structure hooks for stage 5 (`afterCreateRow` / `afterRemoveRow` / `afterCreateCol` / `afterRemoveCol`), then `afterCommitChanges(changes)`. Core's own `afterChange` calls during the session are dropped, not queued.
-5. Sorting and filters recalculate on the new data.
+3. Rendering is suspended for steps 4 to 6 (`suspendRender()`, with `resumeRender()` in a `finally`), so the flush, the re-filter and the re-sort render once. Not `hot.batch()`: host hooks of the re-filter and the re-sort run inside, and `batch()` does not resume rendering when one of them throws.
+4. Inside the `commitChanges` operation: flush overlay values to the data source, remove pending-removed rows and columns (stage 5). The flush runs under `Core#_runWithoutValueOverlay()` (otherwise the writes go straight back into the store) and writes each cell raw, with `DataSource#setAtCell(physicalRow, prop, value, true)`, journaled with `recordCellChange()` the way core's `writeSourceChange()` does. `modifySourceData` still runs. There is no `valueSetter` (the edit ran it before the value reached the store; a second run would apply it twice), no `sourceDataValidator` (an edit never runs it, so a value the grid accepted cannot be refused at commit) and no `afterSetSourceDataAtCell`. Then the session is closed (store cleared, a new session opened with `autoStart`), BEFORE step 5, so a write a listener of the re-filter or the re-sort makes lands in the next session instead of in the store the close clears.
+5. Still inside the operation (so with UndoRedo the re-apply joins the commit step), the view is re-applied once on the new data, through the plugins' public API (`getPlugin()`; the views never learn PendingChanges exists). Only with `reapplyViewOnCommit: true` (the default) and when `hasExternalDataSource` does not answer `true` (a server-backed grid filters and sorts on the server); with `false`, rows stay where they are, as after a plain edit.
+   - Re-filter, through the `@private` `Filters#_reapplyAppliedConditions()`, when a committed cell is in a column with an APPLIED condition (`_getAppliedConditionColumns()`). It re-runs the applied set only, so a condition added with `addCondition()` and not applied stays unapplied; it never reselects, and keeps the applied set's reference when it applied the same conditions (UndoRedo's `captureState()` compares it by identity).
+   - Then re-sort (`sort(getSortConfig())` of the active sorting plugin) when a committed cell is in a sorted column (any column of a multi-column sort), or when the re-filter ran: the sort orders only the rows the filter shows, so a row the re-filter shows again would otherwise keep its unsorted slot.
+   - Columns are compared as physical indexes. Nothing else is re-applied: an edit in another column moves no rows. A vetoed re-filter or re-sort does not fail the commit.
+   - The selection is kept by record: read as physical rows and columns before, laid again with `selectCells(…, false, false)` after, with no scroll, no `listen()` and no focus change. When the active cell's record is hidden now, the selection is deselected (core drops a selection a trim strands the same way, and AG Grid clears the focus; a neighbour would make the next key act on a record the user never picked). A layer that spans every row keeps spanning; any other layer whose first corner is hidden is dropped, and one whose second corner is hidden shrinks to its first. Nothing re-applied: the selection is untouched.
+6. Mark the committed cells changed (`renderMode: 'onChange'`), render, and resume rendering.
+7. Announce the save, then fire `afterChange` once, built from the store (one tuple per pending cell, source `'pendingChanges.commit'`), then the structure hooks for stage 5 (`afterCreateRow` / `afterRemoveRow` / `afterCreateCol` / `afterRemoveCol`), then `afterCommitChanges(changes)`. Core's own `afterChange` calls during the session are dropped, not queued. ColumnSummary recalculates on this `afterChange`; it runs after the operation, so the refresh is one more undo step until stage 6.
+
+Discard re-applies nothing: the committed data never changed.
 
 ### Discard
 
@@ -170,7 +183,7 @@ The overlay cannot live in `DataMap` alone: the undo journal reads old and new v
 
 ### Interactions
 
-- `dataProvider`: registered as a conflict in PR 1 (plugin throws or warns per the `base` plugin conflict contract).
+- `dataProvider`: not registered as a conflict yet; planned for stage 8 (plugin throws or warns per the `base` plugin conflict contract). Until then the only guard is the commit's re-apply, which is skipped while `hasExternalDataSource` answers `true`.
 - `loadData` / `updateData` / `updateSettings({ data })`: clears pending changes without events (source data replaced).
 - `disablePlugin()` with pending changes: discards them (no events) and warns once.
 - `nestedRows`, `mergeCells`, `trimRows`, `hiddenRows`, `manualRowMove`: covered in tests; the store keys by physical index, so moves and hides do not break it.

@@ -9303,7 +9303,9 @@ export default function Core(
   /**
    * Registers the cell value layer over the data source, or removes it with `null`. While a layer is
    * registered, the raw reads of `DataMap` and `DataSource` ask it first, their raw writes are offered
-   * to it, and `afterChange` of an applied change set fires only when the layer does not hold it back.
+   * to it with their change source (`CellValueOverlay#write()`), and `afterChange` of an applied change set
+   * fires only when the layer does not hold it back. A new raw write path must offer its writes too and
+   * pass its change source on, or the layer cannot decline a source it lets through.
    *
    * @private
    * @param {CellValueOverlay|null} overlay The layer.
@@ -9324,7 +9326,8 @@ export default function Core(
   };
 
   /**
-   * Runs `fn` with the cell value layer out of the way: reads and writes reach the data source.
+   * Runs `fn` with the cell value layer out of the way: reads and writes reach the data source. Calls
+   * nest: the layer comes back only when the outermost call returns or throws.
    *
    * @private
    * @param {Function} fn The work.

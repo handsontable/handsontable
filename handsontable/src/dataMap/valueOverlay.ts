@@ -17,7 +17,8 @@ export type CommittedReadPurpose = 'sort' | 'filter' | 'summary';
 /**
  * A layer of cell values that sits over the data source. While one is registered
  * (`Core#_setValueOverlay()`), every raw read asks it first and every raw write is offered to it.
- * Only the PendingChanges plugin registers one. Addresses are physical rows.
+ * Only the PendingChanges plugin registers one. Addresses are physical rows. Sorting, filters and
+ * ColumnSummary ask it `readsCommitted(purpose)` through `Core#_runOnCommittedValues()`.
  *
  * An address's property is what the data layer writes the cell under: the property name, the array
  * index (a numeric string in an array row becomes its index, see `toOverlayProp()` in `dataSource.ts`),
@@ -53,8 +54,11 @@ export interface CellValueOverlay {
    * @param {string|number|Function} prop The column property.
    * @param {*} value The value being written.
    * @param {*} committed What the data source holds now.
-   * @param {string} [source] The change source of the write (`setDataAtCell()`, `setSourceDataAtCell()`), or
-   * `undefined` for a write made through another path. An overlay can decline a write by its source.
+   * @param {string} [source] The change source of the write (`setDataAtCell()`, `setSourceDataAtCell()`, and
+   * the deferred write after an asynchronous validator), or `undefined` for a write made through another
+   * path. An overlay can decline a write by its source (PendingChanges lets `ColumnSummary.set`,
+   * `ColumnSummary.reset` and `pendingChanges.bypass` through), so a new raw write path in core that has a
+   * change source must pass it on, or that source's writes are taken into the overlay.
    * @returns {boolean} `true` when the overlay took the write, so the data source must not be written.
    */
   write(physicalRow: number, prop: CellProp, value: unknown, committed: unknown, source?: string): boolean;
@@ -72,8 +76,12 @@ export interface CellValueOverlay {
    */
   holdChanges(changes: CellChange[], source: string): boolean;
   /**
-   * Tells whether a feature reads, and writes its own results, past the overlay. Asked once per read
-   * pass (`Core#_runOnCommittedValues()`), not per cell.
+   * Tells whether a feature reads past the overlay, on the committed values. Asked once per read pass
+   * (`Core#_runOnCommittedValues()`), not per cell, and only by the outermost call: inside a suspension
+   * the overlay is out of the way, so a nested call of any purpose reads the committed values without
+   * asking. Any write made inside such a pass reaches the data source too; a feature that must write its
+   * results past the overlay while its listeners keep the pending layer uses a change source `write()`
+   * declines instead (ColumnSummary does).
    *
    * @param {string} purpose The feature: `'sort'`, `'filter'` or `'summary'`.
    * @returns {boolean} `true` when the feature reads the data source, ignoring the overlay.
