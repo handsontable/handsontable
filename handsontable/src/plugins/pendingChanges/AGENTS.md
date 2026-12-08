@@ -9,7 +9,8 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 
 - It owns the pending values and the session. It never writes the data source itself except in
   `commit()`, through `Core#_runWithoutValueOverlay()`. During a session only the pass-through sources
-  (`PASS_THROUGH_SOURCES`, see "Sorting, filters and summaries") reach the data source.
+  (`PASS_THROUGH_SOURCES`, see "Sorting, filters and summaries") reach the data source. A bypass write to a
+  cell that holds a pending value also changes that cell's committed value in the store (stage 4).
 - **It decides which features read committed values** (`readsCommitted()`: sorting, filters, ColumnSummary,
   always `true`). The features ask through `Core#_runOnCommittedValues(purpose, fn)` and never name this
   plugin. A new feature that must not move rows under a pending edit takes a new purpose there, not a
@@ -128,13 +129,170 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   - Two columns sharing one `data` prop, or a `columns` function that creates new accessor functions on
     every call: `#getPhysicalColumns()` resolves a cell's prop with `propToCol()`, which finds the first
     column only, and an accessor is compared by identity, so the re-apply can miss a relevant column.
-  - A pass-through write to a cell that holds a pending value reaches the source, but the grid keeps
-    showing the pending value, and `commit()` writes the pending value over it.
+  - A `ColumnSummary.set` / `ColumnSummary.reset` write to a cell that holds a pending value reaches the
+    source, but the grid keeps showing the pending value, and `commit()` writes the pending value over it.
+    A `'pendingChanges.bypass'` write rebases the cell instead (see "Validation, validations in flight and
+    the bypass source").
   - Undo of a commit (with its re-filter and re-sort) is stage 6.
   - `dataProvider` has no conflict registered yet (stage 8); only the re-apply checks
     `hasExternalDataSource`.
   - `selectCells()` takes no highlight, so the active cell inside a restored multi-cell layer restarts at
     the layer's first corner.
+
+## Validation, validations in flight and the bypass source (stage 4)
+
+`commit()` never writes a set the user did not finish. The rules, by part:
+
+- **The validation gate** (`#refusesInvalidChanges()`, option `blockCommitOnInvalid`, default `true`).
+  - **It runs before `beforeCommitChanges`, and a blocked commit fires no hook**: `commit()` returns `false`,
+    nothing changes, the session stays open. A refused commit is not about to happen, so a listener that
+    starts a save spinner would have no `after` hook to stop it. The app learns it from the `false` return
+    and from `getChanges().cells[].valid`. The option is read at commit time (`getSetting()`), so an
+    `updateSettings()` applies to the next commit.
+  - **The refusal is announced politely**: "Changes not saved: 1 cell is invalid" / "Changes not saved:
+    [count] cells are invalid", through `#announce()` (only with `ariaTags` on). Polite, not assertive,
+    although it is an error: it is the result of a command the user waits on, like "N changes saved", and an
+    app that answers the `false` return with its own polite message replaces it within 100 ms. Not announced:
+    nothing pending, a `beforeCommitChanges` veto (the app owns that message), a change still in flight.
+  - **Every pending value the gate reads must have an answer of its own.** The gate reads `valid` from the
+    cell meta, which holds the answer of the last validator call for that cell, whatever value it was for.
+    A new way for a value to reach the store needs its own validation, or the gate reads a stale answer:
+    - `setSourceDataAtCell()` runs no validator (only the `sourceDataValidator`, which never writes
+      `valid`), so `#onOverlayWrite()` records every store write in `#unvalidatedWrites` and
+      `afterSetSourceDataAtCell` validates the recorded cells again (`#revalidateIfValidated()`).
+    - Core's `holdChanges()` call marks the end of a change set core validated itself, and
+      `#onOverlayHoldChanges()` clears the record there, in its first line. **Do not move that clear**, not
+      below the `#isActive` / pass-through return and not into another hook: an edit `setDataAtCell()`
+      already validated would stay recorded, and the next `setSourceDataAtCell()` call would validate it a
+      second time (`commitGate.unit.js`, "does not validate again a value an edit already validated").
+    - A row with no visual position (a filter or another trimming map hides it) is read from the meta
+      stored for its physical row and column (`getCellMetaIfExists()` in `#isEntryValid()`), where the
+      validator's answer stays. `getCellMetaTransient()` takes visual indexes, so it cannot name that row,
+      and counting it valid let an invalid value in a filtered-out row through the gate.
+- **Validations in flight** (`hasPendingValidations()`). A cell with a validator (every `numeric` cell)
+  reaches the store when the validator answers, a microtask or more after the edit.
+  - **The answer is core's `_getWaitingChangeSets()` plus `#revalidations`.** The list is the one
+    ColumnSorting's header sort waits on; a set leaves it in the step that writes it, before that answer's
+    `postAfterValidate`. Not `_hasPendingValidation()`: that counter drops before the write, so it reads
+    "done" while the value is not in the store yet. API writes count, unlike in ColumnSorting: a late API
+    write is exactly what a commit would leave behind. **A waiting set's `source` can be `undefined`**
+    (`setDataAtCell()` called without one), and such a set counts: test `source === undefined` before
+    `PASS_THROUGH_SOURCES.has(source)`.
+  - **A pass-through set counts only when it writes a cell that holds a pending value**
+    (`#writesPendingCell()`). Any other pass-through write goes to the data source and never reaches the
+    store, so waiting for it would block a commit for nothing. On a pending cell, a commit made before it
+    lands would write the pending value, and then the pass-through value over it.
+  - **`commit()` and `discard()` return `false` while it is `true`**, and change nothing. A commit then
+    would leave the late value for the next session (a partial set, silently); a discard would let it land
+    afterwards and come back as pending. There is no `discardAsync()`.
+  - **A revalidation's answer is tagged with `#revalidationGeneration`**, which `#resetSession()` raises
+    when it zeroes the count (a load, a disable). `#endRevalidation()` ignores an answer from an older
+    generation. Do not go back to a counter clamped at zero: the late answer of a revalidation a load dropped
+    then counted out a revalidation started after the load, and `hasPendingValidations()` read `false`
+    while that one still ran.
+- **`commitAsync()`**: saves the open editor, waits for the validations in flight, then commits what the
+  store holds then (a value that landed during the wait goes in too).
+  - **One shared promise** (`#commitWait`): a call made while another waits returns the same promise, so a
+    double click on "Save" commits once.
+  - **The commit runs through `_runAfterValidatorAnswer()`.** `#checkCommitWait()` runs from
+    `postAfterValidate` (and from the end of a revalidation), inside the answer's hold on the edit's
+    operation; a commit started there joined the edit's undo step. Deferred, it is an undo step of its own.
+  - **The deferred commit must never throw into core's answer loop.** A listener that throws
+    (`beforeCommitChanges`, `afterChange`, `afterCommitChanges`, a re-filter or re-sort listener) is caught:
+    the promise rejects with the error, and the error is logged (`logError`), because nothing else would
+    show it there. Thrown on, it left core's loop of queued answer callbacks and stranded the ones queued
+    after it (an editor's reopen on a rejected value).
+  - **The immediate path is built with `new Promise`**, with the commit inside the executor, not
+    `Promise.resolve(this.#commitStoredChanges())`: a listener that throws then rejects the promise, and
+    `commitAsync()` itself never throws.
+  - **It settles `false`** on `afterLoadData`, `disablePlugin()` and `destroy()` (`#dropCommitWait()`: the
+    changes it waited for are gone, and after a destroy nothing would settle it), at once while the plugin is
+    disabled (no `postAfterValidate` listener would ever check the wait), when an editor is open once the
+    validations are done (the validator refused the value under `allowInvalid: false` and reopened it, so
+    the commit would leave that edit out), and when the gate or `beforeCommitChanges` refuses.
+  - **A validator that never answers keeps the promise pending** until a load, a disable or a destroy.
+    `commit()` returns `false` and `hasPendingValidations()` returns `true` meanwhile, so the app can tell.
+  - **The `postAfterValidate` order `Number.MAX_SAFE_INTEGER` is defensive, not load-bearing.** It queues
+    the commit after any callback an editor's own listener queues (its reopen on the Pagination page a
+    rejected record moved to). An editor that waits for such a reopen still reads `isOpened()`, so the wait
+    resolves `false` either way; `commitAsyncPagination.unit.js` pins the result, not the order.
+- **An open editor** (AG Grid's `commitBatchEdit` / `cancelBatchEdit`).
+  - **`commit()` and `commitAsync()` save it first, only while a session is open** (`#saveOpenEditor()`).
+    With no session the save would write the data source, with an `afterChange` the app did not ask for.
+  - **`discard()` cancels it only when the discard goes ahead** (`#cancelOpenEditor()`, after the in-flight
+    check, the empty check and `beforeDiscardChanges`): a `false` from `discard()` changes nothing, so a
+    vetoed discard keeps what the user types.
+  - **`commit()` after saving a validated editor returns `false`, and the value stays pending.** The save
+    starts a validation, and the in-flight check refuses. It is the one `false` with a side effect, on
+    purpose: the value is saved as Enter saves it, never lost. `commitAsync()` is the API for that case.
+- **Discard.**
+  - **`discard()` validates again the restored value of every cell whose pending value was invalid**
+    (`#revalidateDiscarded()`, source `'pendingChanges.revalidate'`, after `#closeSession()`, so the
+    validator reads the committed value). The validator wrote `valid` for the pending value, and without
+    this `htInvalid` and `aria-invalid` stayed on the value the discard put back. A cell whose pending value
+    was valid keeps its meta.
+  - **No `render()` per validator answer**, here or in `#revalidatePending()`. Core's answer repaints a
+    rendered cell itself and marks its meta changed for the next paint, so the mark comes off under
+    `renderMode: 'onChange'` and on a cell that was not rendered when the validator answered. A `render()`
+    in each callback was one full render per discarded invalid cell (`discardValidity.unit.js`, "the
+    repaint").
+- **The bypass source on a cell that holds a pending value** (Marek's decision, 2026-12-08).
+  - **`PendingStore#rebase()` makes the server value the committed baseline** (`#rebaseCell()`, from
+    `#onOverlayWrite()`). The write still goes to the data source; the grid keeps showing the user's value,
+    `discard()` returns to the server value, `commit()` writes the user's, and `getChanges()` reports the
+    server value as `oldValue`. **Only `'pendingChanges.bypass'` rebases.** The ColumnSummary pass-through
+    sources leave the record alone: a summary result written over a pending value is not a new baseline the
+    user should fall back to.
+  - **A server value equal to the pending value drops the entry** (`Object.is`, the store's own
+    comparison): nothing is left to change.
+  - **The pending value is validated again, only when the cell has a validator** (`#revalidateIfValidated()`,
+    then `#revalidatePending()` in a microtask, so no `beforeValidate` listener runs inside a data write).
+    A validated bypass `setDataAtCell()` stored the SERVER value's answer on the meta of a cell that shows,
+    and will commit, the pending value. It counts in `hasPendingValidations()` until it answers. A cell
+    with no validator has no `valid` to fix, and counting it made a `commit()` right after the write refuse
+    for nothing.
+  - **`#rebaseCell()` calls `markCellChanged()`.** The cell shows the same pending value and no meta was
+    written, so `renderMode: 'onChange'` would skip it, while with `showPrevious` the crossed-out value is
+    now the server value, and after an equal value the decoration has to come off.
+  - **`setSourceDataAtCell()` never fires `afterChange`**, with or without a session. A bypass through it
+    reports via `afterSetSourceDataAtCell` (physical rows), a bypass through `setDataAtCell()` via
+    `afterChange`, at once. In both, the tuple's old value is the DISPLAYED (pending) value, not the previous
+    committed one, because the old value is read through the pending layer. No hook announces the conflict.
+- **Other traps.**
+  - **`getSourceDataAtCell()` reads through the pending layer** (`DataSource#getAtPhysicalCell`). A test of
+    what the data source holds reads the data array itself or `getCommittedDataAtCell()`; a
+    `getSourceDataAtCell()` assertion passes on the pending value.
+  - **`_getValueToValidate()` goes through the local `HotInstanceInternal` type** (`#getValueToValidate()`).
+    The method is kept off the public `HotInstance` type on purpose; do not add it there and do not cast to
+    `any`. ColumnSorting reaches `_getDataAtColumnForRows` the same way.
+- **Known limits.**
+  - Undo after a rebase is stage 6. The journal reads old and new values through the overlay, so a bypass
+    write to a cell that stays pending journals nothing: Ctrl+Z does not undo a server push. What an undo
+    of the user's own edit restores after a rebase is not decided or tested yet.
+  - Core's write ledger (`core/writeLedger.ts`) orders the writes to one cell and takes out a write a newer
+    one has overtaken. With asynchronous validators, an edit made while a bypass `setDataAtCell()` still
+    waits for its validator can overtake it, so the server value may never be written and the cell is not
+    rebased. Core's rule, not pinned by a test here.
+  - A second `commitAsync()` made between `#checkCommitWait()` scheduling the commit and the commit running
+    (from a `postAfterValidate` listener) finds no wait and commits at once. The first promise then resolves
+    `false`, although its changes were committed.
+  - The bypass write's `afterChange` fires before the revalidation (a microtask later): a listener that
+    reads `getChanges().cells[].valid` there reads the server value's answer. `hasPendingValidations()` is
+    already `true` then.
+  - A pending value in a trimmed row cannot be validated again (core validates visual cells): after a bypass
+    or a `setSourceDataAtCell()` write it keeps the answer its meta holds.
+  - The discard revalidation is not counted in `hasPendingValidations()` (`#revalidateDiscarded()` calls
+    `validateCell()` directly): with an asynchronous validator the invalid mark stays on the restored value
+    until the answer, and `commitAsync()` does not wait for it.
+  - Two writes to one cell in one `setSourceDataAtCell()` call are recorded twice, so the cell is validated
+    twice.
+  - A waiting pass-through set is matched by the VISUAL row of its changes, translated when
+    `hasPendingValidations()` is asked. A sort, a filter or a row move during the wait can make it name
+    another record.
+  - A committed value that was already invalid before a valid edit reads valid after the discard, until it
+    is validated again.
+  - No hook reports a server value that conflicts with a pending one (`afterPendingBaselineChange` is a
+    later product question); `getChanges()` shows the new `oldValue`.
 
 ## Drawing a pending cell (`decoration.ts`)
 
@@ -179,7 +337,8 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   Keep that path free of DOM reads and phrase lookups.
 - **Announcements.** `commit()` ("1 change saved" / "[count] changes saved") and `discard()` ("Changes
   discarded") announce politely, before `afterChange` / `afterDiscardChanges`, only with `ariaTags` on and
-  only when the call returns `true`. A later polite announcement within 100 ms replaces it (an app's toast
+  only when the call returns `true`. A commit the validation gate refuses announces "Changes not saved:
+  [count] cells are invalid" the same way (stage 4). A later polite announcement within 100 ms replaces it (an app's toast
   in `afterChange` wins, which is why the plugin goes first). One and many are two phrases: the phrase
   formatters cannot pluralize and substitute in one call. Cell phrases are lowercase, announcements
   sentence case.
@@ -240,8 +399,10 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   fills the cell, the old value's margin can push it into the cell's padding by that margin (still
   visible). The `<del>`'s margin is at least `0.35em`: `classic`'s 2px gap made a struck `4` before `5`
   read as `45`.
-- **Translations.** The five phrases in the 21 non-English language files are machine translations and
-  need a native review.
+- **Translations.** The seven phrases in the 21 non-English language files are machine translations and
+  need a native review. Stage 4 added two, `PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE` ("Changes not
+  saved: 1 cell is invalid") and `_MANY` ("Changes not saved: [count] cells are invalid"). The packs that
+  cannot pluralize with one form use "label: [count]" for the many phrase, as their saved phrase does.
 
 ## Where to look next
 
@@ -258,15 +419,22 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   the option), `committedViewsWithoutSorting` (the re-apply with no sorting plugin registered),
   `commitSideEffects` (the selection by record, a listener write landing in the next session, the single
   render, the re-sort after a re-filter, a vetoed re-filter, undo keeping an unapplied condition) and
-  `passThroughSources` (the bypass source).
+  `passThroughSources` (the bypass source). Stage 4 adds `commitGate` (the gate, the option read at
+  commit time, a `setSourceDataAtCell()` value validated, a filtered-out invalid row), the blocked message
+  in `announcements`, `validationsInFlight` (`hasPendingValidations()`, `commit()` and `discard()`
+  refusing, the pass-through rule, a revalidation a load dropped), `openEditor` (saved on commit,
+  cancelled on discard), `commitAsync` (the wait, the undo step of its own, the shared promise, every
+  `false`, a listener that throws), `commitAsyncPagination` (an editor reopened on another page),
+  `discardValidity` (the revalidation and its repaint) and `bypassBaseline` (the rebase, the equal value,
+  the hooks, the repaint, the validity), plus the `rebase()` cases in `pendingStore`.
 - The core seam: `npm run test:unit --prefix handsontable -- --testPathPattern='core/valueOverlay'`
 - The runner does not take a `|` alternation in the pattern, so run one pattern at a time.
 - Types (`__tests__/pendingChanges.types.ts`, `showPrevious` included, plus the option and hooks in
   `src/__tests__/core/settings.types.ts`): `npm run test:types --prefix handsontable`, which builds the
   declarations first.
-- E2E (Playwright, real key presses on the built bundle), one fixture for both specs,
-  `tests/fixtures/demo/pending-changes.html` (params `showPrevious`, `renderMode`, `rows=exact`,
-  `engine`, `scheme`):
+- E2E (Playwright, real key presses on the built bundle), one fixture for the first two specs and the two
+  stage 4 ones, `tests/fixtures/demo/pending-changes.html` (params `showPrevious`, `renderMode`,
+  `rows=exact`, `engine`, `scheme`, `autoStart`):
   - `tests/e2e/pending-changes.spec.ts` (page object `PendingChangesPage`): the pending layer and
     `afterChange`. It declares no leg tags, so it runs on `e2e-main` only.
   - `tests/e2e/pending-changes-decoration.spec.ts` (page object `PendingChangesDecorationPage`, which
@@ -280,6 +448,21 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
     selection on its record, `reapplyViewOnCommit: false`, an edit in another column, the ColumnSummary
     total (text and numeric) and `discard()`. It declares `CROSS_BROWSER_TAG`, so it also runs on the
     engine legs (`e2e-firefox`, `e2e-webkit`, `tests/playwright-engines.config.ts`).
+  - `tests/e2e/pending-changes-validation.spec.ts` (page object `PendingChangesDecorationPage`): the gate,
+    its polite announcement and the cell's `aria-invalid`, the invalid mark taken off by `discard()`, an
+    open text editor saved by `commit()`, an open numeric editor that `commit()` saves and refuses while
+    `commitAsync()` waits and commits, and an open editor closed by `discard()`. No leg tags: `e2e-main`
+    only.
+  - `tests/e2e/pending-changes-session.spec.ts` (same page object): a bypass write to a changed cell through
+    `setDataAtCell()` and through `setSourceDataAtCell()` (`showPrevious`, `renderMode: 'onChange'`), the
+    equal value that leaves no change, a valid bypass write to an invalid pending numeric cell, and the
+    `autoStart: false` flow. `e2e-main` only.
+  - Both start with two `// leg-declarations: ignore` lines (`computed-style` and `css-token`). The
+    leg-declarations check reads the page object a spec imports: `PendingChangesDecorationPage` has
+    `colors()` and `backgroundToken()`, which read computed styles and theme tokens, so the check asks the
+    spec for `THEMES_TAG`. These two specs call neither and assert classes, text, ARIA and data, which do
+    not differ per theme. Keep the lines, and their reasons, while that stays true; a new test that reads a
+    color needs the tag instead.
   - Performance: `performance-tests/scenarios/sorting-pending-changes` (the `sorting` grid with
     PendingChanges on and one pending edit in the sorted column) guards the sort gather's fast path; see
     `../columnSorting/AGENTS.md`.

@@ -36,8 +36,10 @@ warns and keeps the previous one, and `pendingChanges: true` resets every key to
 | Method | Returns | Notes |
 |---|---|---|
 | `start()` | `void` | Opens a session. No-op when one is open. With `autoStart: true` a session is always open. |
-| `commit()` | `boolean` | Writes everything to the data source. `false` when blocked (invalid cells, `beforeCommitChanges` returned `false`) or nothing is pending. |
-| `discard()` | `boolean` | Throws pending changes away and restores the display. `false` when `beforeDiscardChanges` returned `false` or nothing is pending. |
+| `commit()` | `boolean` | Writes everything to the data source. `false` when blocked (a change waiting for its validator, invalid cells with `blockCommitOnInvalid`, `beforeCommitChanges` returned `false`) or nothing is pending. Saves an open editor first, while a session is open. |
+| `commitAsync()` | `Promise<boolean>` | Saves an open editor, waits for the changes waiting for their validators, then commits as `commit()` does. One promise for calls made during the wait. Rejects with the error of a listener that throws during the commit. Stage 4. |
+| `discard()` | `boolean` | Throws pending changes away and restores the display. `false` when a change waits for its validator, `beforeDiscardChanges` returned `false`, or nothing is pending. Closes an open editor without saving, only when it goes ahead. |
+| `hasPendingValidations()` | `boolean` | A change waits for its validator, so `commit()` and `discard()` return `false`. Stage 4. |
 | `isActive()` | `boolean` | A session is open. |
 | `hasChanges()` | `boolean` | Anything pending. |
 | `getChanges()` | `PendingChangeSet` | See below. Detached copy. |
@@ -106,7 +108,7 @@ Changed cells get a non-color cue: the marker (a border, kept in forced colors) 
 
 With `showPrevious` the old value is on the **name** channel, not the description: the description channel keeps one shared element per distinct text for the grid's life, so a per-cell "changed from <old>" there would leak one element per old value. The cell holds it as visually hidden text (`span.htPendingPreviousMessage`, starting with a space), and the visible `<del>` is `aria-hidden`, so the old value is heard once and no reader says "deletion". An edited cell with `showPrevious` reads with the name "<new> changed from <old>" and the description "unsaved change".
 
-`commit()` announces "1 change saved" or "[count] changes saved", `discard()` "Changes discarded": polite, through the core announcer, only with `ariaTags` on and only when the call returns `true`, before `afterChange`. A later polite announcement within 100 ms replaces it.
+`commit()` announces "1 change saved" or "[count] changes saved", `discard()` "Changes discarded": polite, through the core announcer, only with `ariaTags` on and only when the call returns `true`, before `afterChange`. A commit refused by `blockCommitOnInvalid` announces "Changes not saved: 1 cell is invalid" or "Changes not saved: [count] cells are invalid" the same way (polite, so an app's own message can replace it). A later polite announcement within 100 ms replaces it.
 
 ## Architecture
 
@@ -137,6 +139,9 @@ The overlay cannot live in `DataMap` alone: the undo journal reads old and new v
 - Without the plugin the cost is one `null` check per read and write.
 - `write()` gets the change source of the write: core passes it from `setDataAtCell()` and `setSourceDataAtCell()`, the deferred write after an asynchronous validator included. A new raw write path in core must pass it on. The plugin declines (writes to the data source) the pass-through sources `'ColumnSummary.set'`, `'ColumnSummary.reset'` and `'pendingChanges.bypass'`, and `holdChanges()` answers `false` for them, so their `afterChange` fires at once.
 - `'pendingChanges.bypass'` as the change source writes straight to the data source even during a session (AG Grid `setDataValue(..., 'data')`): for server pushes during a long edit.
+- A bypass write to a cell that holds a pending value rebases the cell (Marek's decision, 2026-12-08): `PendingStore#rebase()` makes the written value that cell's committed value. The grid keeps showing the pending value, `discard()` returns to the written value, `commit()` writes the pending one, and `getChanges()` reports the written value as `oldValue`. A written value equal to the pending one drops the entry. Only `'pendingChanges.bypass'` rebases; the ColumnSummary sources leave the record alone. The cell is marked changed (`renderMode: 'onChange'` sees neither a new displayed value nor a meta write, and with `showPrevious` the crossed-out value changed).
+- The pending value of a rebased cell is validated again when the cell has a validator, in a microtask, with the source `'pendingChanges.revalidate'`, and counts in `hasPendingValidations()` until it answers: a validated bypass `setDataAtCell()` stored the server value's answer on the meta of a cell that commits the pending value.
+- No new hook reports the conflict. A bypass through `setDataAtCell()` fires `afterChange` at once; a bypass through `setSourceDataAtCell()` fires `afterSetSourceDataAtCell` only (`setSourceDataAtCell()` never fires `afterChange`). In both, the tuple's old value is the displayed (pending) value, because the old value is read through the overlay. The undo journal records nothing for a bypass write to a cell that stays pending (old and new read the same pending value); stage 6 owns undo after a rebase.
 - Features that read committed values call `Core#_runOnCommittedValues(purpose, fn)` (`'sort' | 'filter' | 'summary'`); the overlay answers `readsCommitted(purpose)` (the plugin: always `true`). No overlay: one `null` check. When the answer is `true`, `fn` runs inside `_runWithoutValueOverlay()`, so the fast paths of `getAtColumnForRows` and `getData` are on again. Inside any suspension the overlay is `null`, so a nested call of any purpose reads committed values without asking: the outermost call decides. The features never name the plugin.
 
 ### Who reads which layer
@@ -155,7 +160,10 @@ The overlay cannot live in `DataMap` alone: the undo journal reads old and new v
 
 ### Commit
 
-1. With `blockCommitOnInvalid`, any pending cell with `valid === false` → return `false`, nothing changes, session stays open.
+0. Save an open editor, as Enter saves it (only while a session is open; with none the save would write the data source). Then, while a change waits for its validator (`hasPendingValidations()`) → return `false`, nothing changes. A validated editor's save starts such a wait, so `commit()` then returns `false` with the value pending; `commitAsync()` is the call for that case.
+   - `hasPendingValidations()` reads core's `Core#_getWaitingChangeSets()` (the list ColumnSorting's header sort waits on; a set leaves it in the step that writes it) plus the plugin's own revalidations. API writes count, and a set without a source counts. A pass-through set counts only when it writes a cell that holds a pending value.
+   - `commitAsync()` returns `Promise.resolve(false)` while the plugin is disabled. With nothing in flight it runs steps 1 to 7 at once, inside a `new Promise` executor, so a listener that throws rejects the promise. Otherwise it stores one wait (a second call gets the same promise), re-checks on every `postAfterValidate` and at the end of every revalidation, and runs steps 1 to 7 through `Core#_runAfterValidatorAnswer()`, so the commit is an undo step of its own and not part of the edit's. An editor open by then (a refused value reopened it) resolves it `false`. A listener that throws there rejects the promise and is logged, never thrown into core's answer loop. A load, a disable and a destroy resolve a waiting promise `false`.
+1. The validation gate. With `blockCommitOnInvalid` (read at commit time), any pending cell with `valid === false` → return `false`, nothing changes, session stays open. `beforeCommitChanges` does not fire: a refused commit is not about to happen. The refusal is announced politely ("Changes not saved: 1 cell is invalid" / "Changes not saved: [count] cells are invalid", only with `ariaTags` on). `valid` is the cell meta's answer; a row with no visual position is read from the meta stored for its physical row and column; a cell never validated counts as valid. A value that reached the store through `setSourceDataAtCell()`, which runs no validator, is validated from `afterSetSourceDataAtCell`, so the gate reads an answer for the value it commits.
 2. `beforeCommitChanges(changes)`: `false` → return `false`.
 3. Rendering is suspended for steps 4 to 6 (`suspendRender()`, with `resumeRender()` in a `finally`), so the flush, the re-filter and the re-sort render once. Not `hot.batch()`: host hooks of the re-filter and the re-sort run inside, and `batch()` does not resume rendering when one of them throws.
 4. Inside the `commitChanges` operation: flush overlay values to the data source, remove pending-removed rows and columns (stage 5). The flush runs under `Core#_runWithoutValueOverlay()` (otherwise the writes go straight back into the store) and writes each cell raw, with `DataSource#setAtCell(physicalRow, prop, value, true)`, journaled with `recordCellChange()` the way core's `writeSourceChange()` does. `modifySourceData` still runs. There is no `valueSetter` (the edit ran it before the value reached the store; a second run would apply it twice), no `sourceDataValidator` (an edit never runs it, so a value the grid accepted cannot be refused at commit) and no `afterSetSourceDataAtCell`. Then the session is closed (store cleared, a new session opened with `autoStart`), BEFORE step 5, so a write a listener of the re-filter or the re-sort makes lands in the next session instead of in the store the close clears.
@@ -171,9 +179,12 @@ Discard re-applies nothing: the committed data never changed.
 
 ### Discard
 
+0. While a change waits for its validator (`hasPendingValidations()`) → return `false`, nothing changes: the late value would land after the discard and come back as pending. No `discardAsync()`.
 1. `beforeDiscardChanges(changes)`: `false` → return `false`.
-2. Inside `hot.batch()`: clear the overlay, remove inserted rows and columns, restore removed ones, restore HyperFormula, clear decorations.
-3. `afterDiscardChanges(changes)`. No change events.
+2. Close an open editor without saving it. After step 1, so a vetoed discard, or one with nothing pending, keeps what the user is typing.
+3. Clear the overlay, remove inserted rows and columns, restore removed ones, restore HyperFormula, clear decorations (the last four: stages 5 and 7).
+4. Validate again the restored value of each cell whose pending value was invalid (source `'pendingChanges.revalidate'`): the validator wrote `valid` for the pending value. No render per answer: core's answer repaints the cell. This revalidation is not counted in `hasPendingValidations()`.
+5. Render, announce "Changes discarded", then `afterDiscardChanges(changes)`. No change events.
 
 ### Core change 2: undo/redo
 
@@ -214,6 +225,19 @@ Reference: the 1771 Technologies LyteNyte Grid "Order Manager" demo. An edited c
 - `commit()` / `discard()` without pending changes return `false` and fire no hooks.
 - A hook handler that throws during commit leaves the data source untouched if it throws before step 3; once step 3 starts, the flush finishes and the error is rethrown after the held-back events.
 - Invalid cells are reported through `getChanges()` (`valid` copied from meta) so the app can show which cells block the save.
+- A commit the gate refuses fires no hook and announces the refusal. A commit or a discard refused because a change waits for its validator fires no hook and announces nothing; `commit()` may have saved an open editor before it refused (the value is pending, not lost).
+- `commitAsync()` never throws: an error of a listener rejects its promise (after a wait it is also logged). It resolves `false` for everything `commit()` refuses, when an editor is open once the validations are done, when `loadData()`, disabling the plugin or destroying the grid ends the wait, and at once while the plugin is disabled. A validator that never answers keeps the promise pending until one of those three; `commit()` returns `false` and `hasPendingValidations()` returns `true` meanwhile.
+- `getSourceDataAtCell()` reads through the pending layer; the committed value is `getCommittedDataAtCell()` or the data array itself.
+- Known limits of stage 4:
+  - A second `commitAsync()` made between the moment the wait schedules its commit and the commit running commits at once; the first promise then resolves `false` although its changes were committed.
+  - Core's write ledger can let an edit overtake a bypass `setDataAtCell()` that still waits for an asynchronous validator, so the server value may never be written.
+  - The bypass write's `afterChange` fires before the pending value is validated again: `getChanges().cells[].valid` read in that listener is the server value's answer.
+  - A pending value in a trimmed row cannot be validated again (core validates visual cells); it keeps the answer its meta holds.
+  - The discard revalidation is not counted in `hasPendingValidations()`.
+  - Two writes to one cell in one `setSourceDataAtCell()` call validate the cell twice.
+  - A waiting pass-through set is matched to pending cells by visual row, translated when asked.
+  - A committed value that was already invalid before a valid edit reads valid after a discard, until it is validated again.
+  - Undo after a rebase belongs to stage 6.
 
 ## Testing
 
@@ -228,7 +252,7 @@ Reference: the 1771 Technologies LyteNyte Grid "Order Manager" demo. An edited c
 1. `pendingStore` + DataMap overlay + plugin skeleton (cells only, commit, discard, held-back `afterChange`).
 2. Decorations, theme tokens, a11y cues, `showPrevious`.
 3. Committed reads in sorting, filters, columnSummary.
-4. Validation gate, `autoStart: false`, bypass source. `commit()` waits for, or refuses during, validations still in flight: an edit to a cell with an async validator (every `numeric` cell) reaches the store a task later, so a `commit()` in the same task would leave it for the next session (found in the stage 1 demo).
+4. Validation gate, `autoStart: false`, bypass source. `commit()` waits for, or refuses during, validations still in flight: an edit to a cell with an async validator (every `numeric` cell) reaches the store a task later, so a `commit()` in the same task would leave it for the next session (found in the stage 1 demo). Done: the `blockCommitOnInvalid` gate (before `beforeCommitChanges`, polite announcement), `hasPendingValidations()` and `commitAsync()` on core's waiting change sets, `commit()` and `discard()` refusing meanwhile, the open editor saved on commit and cancelled on discard, the discard revalidation, the bypass rebase, and the `autoStart: false` and bypass E2E flows.
 5. Rows and columns (both `removed` modes).
 6. Undo/redo merge and drop.
 7. Formulas.

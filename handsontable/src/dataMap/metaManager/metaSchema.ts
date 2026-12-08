@@ -6805,13 +6805,26 @@ export default (): Record<string, unknown> => {
      * | ---------------------- | ----------------------------------- | --------------------------------------------------------------------------- |
      * | `autoStart`            | `true` (default) or `false`         | `true`: every edit is pending until a commit. `false`: only edits made after `start()` |
      * | `removed`              | `'strike'` (default) or `'hide'`    | How a row or column removed while changes are pending looks                 |
-     * | `blockCommitOnInvalid` | `true` (default) or `false`         | Refuses a commit while a pending cell is invalid                            |
+     * | `blockCommitOnInvalid` | `true` (default) or `false`         | Refuses a commit while a pending cell is invalid (see below)                |
      * | `showPrevious`         | `false` (default) or `true`         | Shows a changed cell's committed value, crossed out, before its new value, in text-like cells only (see below) |
      * | `reapplyViewOnCommit`  | `true` (default) or `false`         | Filters and sorts the rows again on commit, by the committed values (see below) |
      *
      * `showPrevious` applies to cells drawn by the `text`, `numeric`, `date`, `time`, `intl-date`, `intl-time`
      * and `intl-datetime` renderers. Every other cell (a checkbox, a dropdown, a password, an `html` cell, a
      * custom renderer) gets the highlight and the description only, without the old value.
+     *
+     * With `blockCommitOnInvalid: true`, `commit()` returns `false` and changes nothing while a pending cell
+     * is invalid, and the session stays open: fix the cell, then commit again. `beforeCommitChanges` does not
+     * fire for such a commit, and `getChanges()` reports which cells are invalid. With `false`, invalid values
+     * are committed like any other. The option is read on each commit. A cell with a validator (every
+     * `numeric` cell) reaches the pending changes a moment after the edit, when its validator answers. Until
+     * then `commit()` and `discard()` return `false` whatever this option says, and `commitAsync()` waits for
+     * the validator, then commits. Both `commit()` and `commitAsync()` save an open editor first.
+     *
+     * A write made with the change source `'pendingChanges.bypass'` (for example, a value your server pushes)
+     * goes to your data even while changes are pending. When the user changed that cell, the grid keeps
+     * showing the user's value, and the written value becomes the value the cell is changed from: a discard
+     * goes back to it, and a commit replaces it with the user's value.
      *
      * While changes are pending, sorting, filters and column summaries use the committed values, so an edited
      * row keeps its place and stays visible until you commit. This applies to a sort or a filter you apply

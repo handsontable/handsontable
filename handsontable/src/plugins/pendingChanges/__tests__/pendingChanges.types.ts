@@ -127,6 +127,8 @@ plugin.start();
 const active: boolean = plugin.isActive();
 const committed: boolean = plugin.commit();
 const discarded: boolean = plugin.discard();
+const committedLater: Promise<boolean> = plugin.commitAsync();
+const validating: boolean = plugin.hasPendingValidations();
 const hasChanges: boolean = plugin.hasChanges();
 const changed: boolean = plugin.isCellChanged(0, 0);
 const committedValue: unknown = plugin.getCommittedDataAtCell(0, 0);
@@ -148,11 +150,17 @@ cell.prop === 0;
 // @ts-expect-error commit() reports a boolean, not the change set
 const notAChangeSet: PendingChangeSet = plugin.commit();
 
+// @ts-expect-error commitAsync() resolves to a boolean, it does not return one
+const notSynchronous: boolean = plugin.commitAsync();
+
+// @ts-expect-error hasPendingValidations() reports a boolean, not a count
+const notACount: number = plugin.hasPendingValidations();
+
 // @ts-expect-error isCellChanged() takes a row and a column
 plugin.isCellChanged(0);
 
 [
   active, committed, discarded, hasChanges, changed, committedValue, physicalRow, valid, oldValue, newValue,
   insertedRows, removedRows, insertedColumns, removedColumns, badRemoved, badAutoStart, notAChangeSet,
-  badShowPrevious, umdPlugin, constructed,
+  badShowPrevious, umdPlugin, constructed, committedLater, validating, notSynchronous, notACount,
 ].forEach(value => value);
