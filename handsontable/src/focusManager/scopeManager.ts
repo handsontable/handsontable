@@ -384,6 +384,10 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
     // the focus on `body`), and switching to the scope's context then would leave the editor open on the
     // grid's keys. The scope keeps what it recorded before, or records the default when it has nothing,
     // never the editor's context, which is gone once the editor closes.
+    //
+    // A scope that does take the context from an open editor (the focus moved to an application's own field
+    // outside the grid) records `editor`, so the focus returning to the editor's field gives the editor its
+    // keys back. A record of `editor` is read as the default once the editor has closed.
     if (!wasActive && isOpenEditorContextIn(scope, currentContextName)) {
       if (scope.getDisplacedShortcutsContextName() === null) {
         scope.setDisplacedShortcutsContextName(DEFAULT_SHORTCUTS_CONTEXT);
@@ -432,6 +436,12 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
     // An activation the focus did not cause (the notification region hands the keyboard back to the grid
     // through the API while the focus is still in the region) leaves the editor its keys.
     if (!isHTMLElement(focused) || !scopeContains(scope, focused)) {
+      return true;
+    }
+
+    // A sandboxed host (Lightning Web Security) reports the focus on a shadow host that wraps the grid,
+    // which the grid scope does not contain. The focus is in the grid then as far as the page can tell.
+    if (getShadowHostChain(hotInstance.rootElement).includes(focused)) {
       return true;
     }
 
@@ -504,7 +514,30 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
       return;
     }
 
-    shortcutManager.setActiveContextName(displacedContextName);
+    shortcutManager.setActiveContextName(resolveDisplacedContextName(displacedContextName));
+  }
+
+  /**
+   * Reads a displaced shortcuts context as the default one when it belongs to a cell editor that is no
+   * longer open.
+   *
+   * A scope that takes the context from an open editor (an application's field outside the grid) records
+   * `editor`, so that the focus coming back to the editor's field rolls back to it. Once the editor has
+   * closed, that record would put the editor's context back with no editor open, and the grid keys would
+   * stop working.
+   *
+   * @param {string} contextName The displaced context name.
+   * @returns {string}
+   */
+  function resolveDisplacedContextName(contextName: string): string {
+    if (contextName !== EDITOR_SCOPE) {
+      return contextName;
+    }
+
+    // The editor manager does not exist yet while the grid is built.
+    const editor = hotInstance.getActiveEditor();
+
+    return editor !== undefined && editor.isOpened() ? contextName : DEFAULT_SHORTCUTS_CONTEXT;
   }
 
   /**

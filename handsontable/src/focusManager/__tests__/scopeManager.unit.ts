@@ -28,6 +28,7 @@ function makeManager() {
   const hot = {
     rootDocument: document,
     rootWindow: window,
+    rootElement: container,
     rootWrapperElement: wrapper,
     rootPortalElement: portal,
     getShortcutManager: () => ({
@@ -367,6 +368,126 @@ describe('FocusScopeManager#activateScope', () => {
       made.manager.activateScope('grid');
 
       expect(made.manager.getActiveScopeId()).toBe('grid');
+      expect(made.getActiveContextName()).toBe('editor');
+    } finally {
+      made.manager.destroy();
+    }
+  });
+
+  it('should restore the default context, not a closed editor\'s, after a scope wrapping the grid took it', () => {
+    [undefined, 'app'].forEach((appContextName) => {
+      const made = makeManager();
+      const app = document.createElement('div');
+      const cell = document.createElement('td');
+      const otherCell = document.createElement('input');
+      const appField = document.createElement('input');
+
+      made.container.append(cell, otherCell);
+      made.container.replaceWith(app);
+      app.append(made.container, appField);
+
+      try {
+        made.manager.registerScope('grid', made.container);
+        made.manager.registerScope('app', app, { shortcutsContextName: appContextName });
+        made.setActiveEditor({ isOpened: () => true, TD: cell });
+        made.setActiveContextName('editor');
+        appField.focus();
+
+        // A click on another cell closes the editor, and a dialog then takes the keyboard and gives it back.
+        made.setActiveEditor({ isOpened: () => false, TD: cell });
+        otherCell.focus();
+
+        expect(made.manager.getActiveScopeId()).toBe('grid');
+
+        made.manager.deactivateScope('grid');
+
+        expect(made.getActiveContextName()).toBe('grid');
+      } finally {
+        made.manager.destroy();
+      }
+    });
+  });
+
+  it('should restore the default context when the application deactivates its scope after the editor closed', () => {
+    [undefined, 'app'].forEach((appContextName) => {
+      const made = makeManager();
+      const app = document.createElement('div');
+      const cell = document.createElement('td');
+      const appField = document.createElement('input');
+
+      made.container.appendChild(cell);
+      made.container.replaceWith(app);
+      app.append(made.container, appField);
+
+      try {
+        made.manager.registerScope('grid', made.container);
+        made.manager.registerScope('app', app, { shortcutsContextName: appContextName });
+        made.setActiveEditor({ isOpened: () => true, TD: cell });
+        made.setActiveContextName('editor');
+        appField.focus();
+        made.setActiveEditor({ isOpened: () => false, TD: cell });
+        made.manager.deactivateScope('app');
+
+        expect(made.getActiveContextName()).toBe('grid');
+      } finally {
+        made.manager.destroy();
+      }
+    });
+  });
+
+  it('should give the editor its context back when the focus returns from the scope wrapping the grid', () => {
+    const made = makeManager();
+    const app = document.createElement('div');
+    const cell = document.createElement('td');
+    const editorField = document.createElement('textarea');
+    const appField = document.createElement('input');
+
+    made.container.append(cell, editorField);
+    made.container.replaceWith(app);
+    app.append(made.container, appField);
+
+    try {
+      made.manager.registerScope('grid', made.container);
+      made.manager.registerScope('app', app, { shortcutsContextName: 'app' });
+      made.setActiveEditor({ isOpened: () => true, TD: cell });
+      made.setActiveContextName('editor');
+      appField.focus();
+
+      expect(made.getActiveContextName()).toBe('app');
+
+      editorField.focus();
+
+      expect(made.manager.getActiveScopeId()).toBe('grid');
+      expect(made.getActiveContextName()).toBe('editor');
+    } finally {
+      made.manager.destroy();
+    }
+  });
+
+  it('should keep the context of an open editor when the focus reads as a shadow host that wraps the grid', () => {
+    const made = makeManager();
+    const app = document.createElement('div');
+    const host = document.createElement('div');
+    const cell = document.createElement('td');
+    const editorField = document.createElement('textarea');
+
+    // A closed shadow root stands in for Lightning Web Security, which reports the focus on the host.
+    const shadowRoot = host.attachShadow({ mode: 'closed' });
+
+    made.container.append(cell, editorField);
+    made.container.replaceWith(app);
+    shadowRoot.appendChild(made.container);
+    app.appendChild(host);
+
+    try {
+      made.manager.registerScope('grid', made.container);
+      made.manager.registerScope('app', app, { shortcutsContextName: 'app' });
+      made.setActiveEditor({ isOpened: () => true, TD: cell });
+      made.setActiveContextName('editor');
+      editorField.focus();
+      made.manager.activateScope('app');
+
+      expect(made.manager.getActiveScopeId()).toBe('app');
       expect(made.getActiveContextName()).toBe('editor');
     } finally {
       made.manager.destroy();

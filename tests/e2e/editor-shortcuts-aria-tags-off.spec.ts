@@ -241,4 +241,114 @@ test.describe('The comment editor opened after an API selection, with ariaTags o
     await expect(page.locator('.htCommentTextArea')).toBeHidden();
     await expect.poll(() => grid.commentAt(0, COLUMN.text)).toBe('Note');
   });
+
+  test('closes on Escape without saving when the grid has no focus scope to activate', async({ page }) => {
+    await grid.enableCommentsWithoutHeaders();
+
+    await selectCellLeavingFocusOnBody(grid, 0, COLUMN.text);
+    await page.keyboard.press('Control+Alt+m');
+    await expect(page.locator('.htCommentTextArea')).toBeFocused();
+    await page.keyboard.type('Note');
+    await page.keyboard.press('Escape');
+
+    await expect(page.locator('.htCommentTextArea')).toBeHidden();
+    // Leaving the editor stores what it held when it opened (an empty comment), not the typed text.
+    await expect.poll(() => grid.commentAt(0, COLUMN.text)).toBe('');
+  });
+});
+
+test.describe('An application focus scope around the grid', { tag: CROSS_BROWSER_TAG }, () => {
+  let grid: EditorRejectionPage;
+
+  test.beforeEach(async({ page, theme, bundle }) => {
+    grid = new EditorRejectionPage(page, theme, bundle);
+    await grid.goto();
+  });
+
+  test('gets Enter in its own field while a cell editor stays open', async({ page }) => {
+    const appField = await grid.addAppScopeAroundGrid('app');
+
+    await grid.cell(0, COLUMN.text).click();
+    await page.keyboard.press('Enter');
+    // The validator rejects `abx`, so the editor stays open when the click leaves it.
+    await page.keyboard.type('x');
+    await appField.click();
+    await page.keyboard.press('Enter');
+
+    expect(await grid.appEnterCount()).toBe(1);
+    expect(await grid.isEditorOpened()).toBe(true);
+    expect(await grid.sourceAt(0, COLUMN.text)).toBe('ab');
+  });
+
+  test('leaves the grid keys working after its field took them from an editor and a dialog came and went',
+    async({ page }) => {
+      // With ariaTags off the click, not a focus move, activates the grid scope, after the editor closed.
+      await grid.goto({ aria: 'off' });
+      await grid.enableCommentsAndDialog();
+      const appField = await grid.addAppScopeAroundGrid();
+
+      await grid.cell(0, COLUMN.text).click();
+      await page.keyboard.press('Enter');
+      // An application shortcut moves the focus into its field and leaves the editor open (a click there
+      // would close it).
+      await appField.focus();
+      expect(await grid.isEditorOpened()).toBe(true);
+      await grid.cell(1, COLUMN.text).click();
+      await expect.poll(() => grid.isEditorOpened()).toBe(false);
+
+      await grid.showAndHideDialog();
+      await page.keyboard.press('ArrowDown');
+
+      expect(await grid.shortcutsContext()).toBe('grid');
+      expect(await grid.selectedLast()).toEqual([2, COLUMN.text, 2, COLUMN.text]);
+    });
+
+  test('gives the comment editor its keys when its field is clicked after a hover', async({ page }) => {
+    await grid.enableCommentsAndDialog();
+    await grid.keepSelectionOnOutsideClick();
+    await grid.setComment(0, COLUMN.date, 'Due');
+    const appField = await grid.addAppScopeAroundGrid();
+
+    await grid.selectCell(0, COLUMN.text);
+    await appField.click();
+    await grid.cell(0, COLUMN.date).hover();
+
+    const field = page.locator('.htCommentTextArea');
+
+    await expect(field).toBeVisible();
+    await field.click();
+    await expect(field).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+
+    await expect(field).toBeFocused();
+    expect(await grid.selectedLast()).toEqual([0, COLUMN.text, 0, COLUMN.text]);
+    expect(await grid.shortcutsContext()).toBe('plugin:comments');
+  });
+
+  test('keeps the grid listening for the comment editor when the grid has no focus scope to activate',
+    async({ page }) => {
+      await grid.enableCommentsWithoutHeaders();
+      await grid.keepSelectionOnOutsideClick();
+      await grid.setComment(0, COLUMN.date, 'Due');
+      const appField = await grid.addAppScopeAroundGrid();
+
+      await grid.selectCell(0, COLUMN.text);
+      await appField.click();
+      await grid.cell(0, COLUMN.date).hover();
+
+      const field = page.locator('.htCommentTextArea');
+
+      await expect(field).toBeVisible();
+      await field.click();
+      await expect(field).toBeFocused();
+      await page.keyboard.press('End');
+      await page.keyboard.type('!');
+
+      expect(await grid.isListening()).toBe(true);
+
+      await page.keyboard.press('Escape');
+
+      await expect(field).toBeHidden();
+      expect(await grid.commentAt(0, COLUMN.date)).toBe('Due');
+    });
 });

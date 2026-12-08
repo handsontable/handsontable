@@ -256,6 +256,59 @@ export class EditorRejectionPage {
   }
 
   /**
+   * Registers an application's focus scope around the grid, with a field of its own next to it. With a
+   * context name, the scope switches to that context, which counts the Enter presses it gets.
+   *
+   * @param contextName The scope's shortcuts context, or none to keep the default `grid` one.
+   */
+  async addAppScopeAroundGrid(contextName?: string): Promise<Locator> {
+    await this.page.evaluate((name) => {
+      const { hot } = window;
+      const toolbar = document.createElement('div');
+      const field = document.createElement('input');
+      const gridElement = document.querySelector('[data-testid="grid"]') as HTMLElement;
+
+      field.type = 'text';
+      field.setAttribute('aria-label', 'Search');
+      field.setAttribute('data-testid', 'app-field');
+      toolbar.appendChild(field);
+      document.body.appendChild(toolbar);
+      (window as any).appEnterCount = 0;
+
+      if (name) {
+        hot.getShortcutManager().addContext(name).addShortcut({
+          keys: [['Enter']],
+          group: 'app',
+          callback: () => {
+            (window as any).appEnterCount += 1;
+          },
+        });
+      }
+
+      hot.getFocusScopeManager().registerScope('app', toolbar, {
+        ...(name ? { shortcutsContextName: name } : {}),
+        contains: (target: HTMLElement) => toolbar.contains(target) || gridElement.contains(target),
+      });
+    }, contextName);
+
+    return this.page.getByTestId('app-field');
+  }
+
+  /**
+   * Keeps the selection when a click lands outside the grid.
+   */
+  async keepSelectionOnOutsideClick(): Promise<void> {
+    await this.page.evaluate(() => window.hot.updateSettings({ outsideClickDeselects: false }));
+  }
+
+  /**
+   * How many Enter presses the application scope's context got.
+   */
+  async appEnterCount(): Promise<number> {
+    return this.page.evaluate(() => (window as any).appEnterCount);
+  }
+
+  /**
    * Shows the dialog and hides it in one task, which deactivates its focus scope explicitly.
    */
   async showAndHideDialog(): Promise<void> {

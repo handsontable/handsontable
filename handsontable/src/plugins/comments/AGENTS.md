@@ -274,7 +274,7 @@ Escape is handled in two places, and both are needed (DEV-4008).
 
 Pinned by `tests/e2e/comments-escape-focus.spec.ts` and `__tests__/commentsEscapeHover.unit.js`.
 
-## The editor activates the grid scope before it takes the keyboard
+## The editor gives the keyboard to the grid scope before it takes it
 
 `#onEditorFocus` sets `plugin:comments` on the field's `focus` event, which fires before its `focusin`. With
 `ariaTags: false` a cell selected through the API leaves the focus on `body`, so no focus scope is active, and
@@ -284,12 +284,17 @@ after, which hid the switch, but the recorded name stayed, and a later explicit 
 closing) put `plugin:comments` back with the editor closed, so the arrow keys stopped moving the selection.
 A click into the field of a comment a hover showed sets nothing after the `focusin`, so the editor ran on
 the grid's keys at once: typed text stayed, but the arrow keys moved the grid's selection.
-`#activateGridScopeIfNone()` therefore activates the grid scope first when no scope is active, so the
-`focusin` finds it active and changes nothing. It skips a disabled grid scope (`isFocusScopeEnabled()` in
+An application's own focus scope around the grid gives the same result by another route: the `focusin`
+activates the grid scope, which switches the context to `grid` at once. `#giveKeyboardToGridScope()`
+therefore activates the grid scope first whenever another scope (or none) holds the keyboard, so the
+`focusin` finds it active and changes nothing. A disabled grid scope (`isFocusScopeEnabled()` in
 `focusManager/scopeManager.ts`; with `navigableHeaders` and no row or column headers the scope is always
-disabled): `activateScope()` does not ask `runOnlyIf`, and the `focusin` that finds no enabled scope
-holding the field deactivates the active one and unlistens the grid, so Escape, Ctrl+Enter and Tab did
-nothing and the note was lost. A cell editor gets the same protection in the scope manager
+disabled) is not activated: `activateScope()` does not ask `runOnlyIf`, and the `focusin` that finds no
+enabled scope holding the field deactivates the active one and unlistens the grid, so Escape, Ctrl+Enter
+and Tab did nothing and the note was lost. The method deactivates the active scope instead (explicitly, so
+its context rolls back), and the `focusin` then finds no scope to leave. An application scope is therefore
+inactive after the comment editor took the keyboard, until the focus enters it again.
+A cell editor gets the same protection in the scope manager
 instead (`isOpenEditorContextIn()` in `focusManager/scopeManager.ts`), because it sets its context and then
 focuses its field, in that order, from many editors. Pinned by `tests/e2e/editor-shortcuts-aria-tags-off.spec.ts`.
 
