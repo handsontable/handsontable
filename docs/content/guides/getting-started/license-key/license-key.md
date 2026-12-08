@@ -296,8 +296,7 @@ the grid. To purchase a commercial license, contact our [Sales Team](https://han
 
 The console warns you before the expiration date. How early depends on the notice period stored in
 your key. After the expiration date, the console reports an error. The grid itself displays no
-message, and it never stops working. To renew your subscription, contact our
-[Sales Team](https://handsontable.com/get-a-quote).
+message. To renew your subscription, contact our [Sales Team](https://handsontable.com/get-a-quote).
 
 The expiration date is a full calendar day in UTC. Your license runs to the end of the named day,
 wherever you are.
