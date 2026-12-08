@@ -20,6 +20,7 @@ interface ListEditorWindow {
       isOpened(): boolean;
       TEXTAREA: HTMLElement;
     } | undefined;
+    getData(): unknown[][];
     getDataAtCell(row: number, col: number): unknown;
     getSourceDataAtCell(row: number, col: number): unknown;
     setDataAtCell(row: number, col: number, value: unknown): void;
@@ -57,6 +58,16 @@ export class ListEditorGridPage extends UiHostPage {
    */
   async isEditorOpened(): Promise<boolean> {
     return this.page.evaluate(() => (window as unknown as ListEditorWindow).hot.getActiveEditor()?.isOpened() ?? false);
+  }
+
+  /**
+   * Every cell value of the grid, read through `getData()`, so a spec can tell that an edit wrote
+   * nowhere but the cell it named.
+   *
+   * @returns {Promise<unknown[][]>} The values, row by row.
+   */
+  async data(): Promise<unknown[][]> {
+    return this.page.evaluate(() => (window as unknown as ListEditorWindow).hot.getData());
   }
 
   /**

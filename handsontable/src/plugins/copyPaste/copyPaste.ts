@@ -32,6 +32,7 @@ import copyWithColumnHeadersItem from './contextMenuItem/copyWithColumnHeaders';
 import cutItem from './contextMenuItem/cut';
 import { registerMenuEntries } from '../../utils/menu/menuEntries';
 import PasteEvent from './pasteEvent';
+import { hasOpenFocusLayer } from '../../utils/ui/popup/focusLayer';
 import { PasteClipboardSnapshot, SOURCE_DATA_HTML_MIME_TYPE, type PasteClipboardSource } from './pasteClipboardData';
 import {
   CopyableRangesFactory,
@@ -1182,7 +1183,7 @@ export class CopyPaste extends BasePlugin {
     const eventTarget = this.#resolveClipboardEventTarget(event);
 
     if (
-      !this.hot.isListening() && !this.#isTriggeredByCopy ||
+      !this.#isTriggeredByCopy && (!this.hot.isListening() || hasOpenFocusLayer(this.hot)) ||
       this.isEditorOpened() ||
       !this.#isGridClipboardTarget(eventTarget)
     ) {
@@ -1238,7 +1239,7 @@ export class CopyPaste extends BasePlugin {
     const eventTarget = this.#resolveClipboardEventTarget(event);
 
     if (
-      !this.hot.isListening() && !this.#isTriggeredByCut ||
+      !this.#isTriggeredByCut && (!this.hot.isListening() || hasOpenFocusLayer(this.hot)) ||
       this.isEditorOpened() ||
       !this.#isGridClipboardTarget(eventTarget)
     ) {
@@ -1293,6 +1294,8 @@ export class CopyPaste extends BasePlugin {
 
     if (
       !this.hot.isListening() ||
+      // A native paste under an open popup; `paste()` called through the API still writes.
+      !(event instanceof PasteEvent) && hasOpenFocusLayer(this.hot) ||
       this.isEditorOpened() ||
       !this.hot.getSelected() ||
       !this.#isGridClipboardTarget(eventTarget)

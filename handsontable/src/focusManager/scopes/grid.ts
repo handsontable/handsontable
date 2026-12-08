@@ -7,7 +7,37 @@ import {
 import { GRID_SCOPE, GRID_GROUP, GRID_TAB_NAVIGATION_GROUP } from '../../shortcuts/contexts';
 import { hasRenderedCells } from '../../shortcuts/guards';
 import { getTabReentryCoords, setTabReentryCoords, setLeftByTab } from '../tabReentry';
+import { FOCUS_OWNER_SELECTOR, isInsideFocusOwnerOf } from '../../utils/ui/popup/marker';
 import { createTabWrapState } from '../../shortcuts/contexts/commands/tabWrapState';
+
+/**
+ * Tells whether an element belongs to the grid's focus scope: the grid's own content and its
+ * portal, without the elements that manage their focus themselves.
+ *
+ * @param {HTMLElement} container The container of the grid's scope.
+ * @param {HTMLElement} portal The grid's portal element.
+ * @param {HTMLElement} target The element to place.
+ * @returns {boolean}
+ */
+export function isInGridScope(container: HTMLElement, portal: HTMLElement, target: HTMLElement): boolean {
+  // First: a popup with its own focus scope may render inside the grid's element.
+  if (isInsideFocusOwnerOf(container, target)) {
+    return false;
+  }
+
+  if (container === target || container.contains(target)) {
+    return true;
+  }
+
+  if (target.closest(FOCUS_OWNER_SELECTOR) !== null) {
+    // A menu of the menu library manages its focus by hand, and a popup with a focus layer has a
+    // focus scope of its own: neither is part of the grid's scope, though both render into the
+    // portal.
+    return false;
+  }
+
+  return portal.contains(target);
+}
 
 /**
  * @param {Handsontable} hot The Handsontable instance.
@@ -98,20 +128,7 @@ export function focusGridScope(hot: HotInstance) {
   const container = hot.rootGridContentElement ?? hot.rootElement;
 
   hot.getFocusScopeManager().registerScope('grid', container, {
-    contains: (target: HTMLElement) => {
-      if (container === target || container.contains(target)) {
-        return true;
-      }
-
-      if (target.closest('.htMenu') !== null) {
-        // TODO: Skip switching focus scope to 'grid' for context and dropdown menus since
-        // focus management is not implemented for them. Their focus management
-        // is handled manually.
-        return false;
-      }
-
-      return hot.rootPortalElement.contains(target);
-    },
+    contains: (target: HTMLElement) => isInGridScope(container, hot.rootPortalElement, target),
     runOnlyIf: () => {
       const { navigableHeaders } = hot.getSettings();
 
