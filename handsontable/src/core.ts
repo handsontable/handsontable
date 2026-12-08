@@ -115,6 +115,7 @@ import type { FocusScopeManager } from './focusManager/scopeManager';
 import type { SelectionTableProps } from './selection/types';
 import type { default as DataMapInstance } from './dataMap/dataMap';
 import type { default as DataSourceInstance } from './dataMap/dataSource';
+import type { CellValueOverlay } from './dataMap/valueOverlay';
 import type { default as EditorManagerInstance } from './editorManager';
 import type { BaseEditor } from './editors/baseEditor';
 import type { default as MetaManagerInstance } from './dataMap/metaManager';
@@ -652,6 +653,14 @@ export default function Core(
   };
   let datamap: DataMapInstance;
   let dataSource: DataSourceInstance;
+  /**
+   * The cell value layer the PendingChanges plugin registers over the data source, or `null`.
+   */
+  let valueOverlay: CellValueOverlay | null = null;
+  /**
+   * How many `_runWithoutValueOverlay()` calls are open.
+   */
+  let valueOverlaySuspendDepth = 0;
   let grid: GridHelperInstance;
   let editorManager: EditorManagerInstance;
   let focusGridManager: FocusGridManager;
@@ -4374,6 +4383,22 @@ export default function Core(
   }
 
   /**
+   * Fires `afterChange` for an applied change set, unless the registered cell value layer holds the
+   * call back (the PendingChanges plugin fires it on commit instead).
+   *
+   * @param {Array} changes The applied changes.
+   * @param {string} source The change source.
+   * @fires Hooks#afterChange
+   */
+  function runAfterChangeUnlessHeld(changes: CellChange[], source: string) {
+    const overlay = instance._getValueOverlay();
+
+    if (overlay === null || !overlay.holdChanges(changes, source)) {
+      instance.runHooks('afterChange', changes, source);
+    }
+  }
+
+  /**
    * Internal function to apply changes. Called after validateChanges.
    *
    * @private
@@ -4423,7 +4448,7 @@ export default function Core(
         editorManager?.prepareEditor();
       }
 
-      instance.runHooks('afterChange', changes, source || 'edit');
+      runAfterChangeUnlessHeld(changes, source || 'edit');
 
       if (!instance) {
         return;
@@ -9271,6 +9296,46 @@ export default function Core(
   };
 
   /**
+   * Registers the cell value layer over the data source, or removes it with `null`. While a layer is
+   * registered, the raw reads of `DataMap` and `DataSource` ask it first, their raw writes are offered
+   * to it, and `afterChange` of an applied change set fires only when the layer does not hold it back.
+   *
+   * @private
+   * @param {CellValueOverlay|null} overlay The layer.
+   */
+  this._setValueOverlay = function(overlay: CellValueOverlay | null) {
+    valueOverlay = overlay;
+  };
+
+  /**
+   * Returns the cell value layer in force: `null` when none is registered or while
+   * `_runWithoutValueOverlay()` runs.
+   *
+   * @private
+   * @returns {CellValueOverlay|null}
+   */
+  this._getValueOverlay = function(): CellValueOverlay | null {
+    return valueOverlaySuspendDepth > 0 ? null : valueOverlay;
+  };
+
+  /**
+   * Runs `fn` with the cell value layer out of the way: reads and writes reach the data source.
+   *
+   * @private
+   * @param {Function} fn The work.
+   * @returns {*} What `fn` returns.
+   */
+  this._runWithoutValueOverlay = function<T>(fn: () => T): T {
+    valueOverlaySuspendDepth += 1;
+
+    try {
+      return fn();
+    } finally {
+      valueOverlaySuspendDepth -= 1;
+    }
+  };
+
+  /**
    * Returns value at visual `row` and `prop` indexes.
    *
    * __Note__: If data is reordered, sorted or trimmed, the currently visible order will be used.
@@ -11779,6 +11844,7 @@ export default function Core(
     }
 
     dataSource = null!;
+    valueOverlay = null;
 
     if (isRootInstance(this)) {
       uninstallAccessibilityAnnouncer(instance.rootPortalElement);
