@@ -193,6 +193,11 @@ export class PendingChanges extends BasePlugin {
    */
   #showPrevious = false;
   /**
+   * The `commitAsync()` call waiting for validations in flight, or `null`. One at a time: a second call
+   * gets the same promise.
+   */
+  #commitWait: { promise: Promise<boolean>, resolve: (committed: boolean) => void } | null = null;
+  /**
    * The overlay registered with core.
    */
   #overlay: CellValueOverlay = {
@@ -230,6 +235,8 @@ export class PendingChanges extends BasePlugin {
     this.#isActive = this.#autoStart;
     this.#showPrevious = this.getSetting('showPrevious') === true;
     this.addHook('afterLoadData', this.#onAfterLoadData);
+    // Last, so an editor's own listener decides first whether its wait is over (ColumnSorting does the same).
+    this.addHook('postAfterValidate', this.#onPostAfterValidate, Number.MAX_SAFE_INTEGER);
     // Order 3: after every listener that rewrites a cell's content - the default-order ones (AutoLink, which
     // links the cell's text and moves the content root into an anchor, the Formulas `HYPERLINK` wrap) and the
     // Formulas show-formulas paint (1) and description (2). Run earlier, AutoLink linked the old value and the
@@ -276,6 +283,7 @@ export class PendingChanges extends BasePlugin {
    */
   disablePlugin() {
     super.disablePlugin();
+    this.#dropCommitWait();
 
     if (this.#store.size > 0) {
       warnOnce(this.hot, 'pendingChanges.disabledWithChanges',
@@ -316,7 +324,7 @@ export class PendingChanges extends BasePlugin {
    * Writes every pending change to the data source, then fires `afterChange` once with all of them.
    * The session ends; with `autoStart: true` a new one opens right away. An open editor is saved first, as
    * Enter saves it. A cell with a validator then waits for its answer, so `commit()` returns `false` and the
-   * value is pending.
+   * value is pending; {@link PendingChanges#commitAsync} waits for it.
    *
    * @since 19.1.0
    * @fires Hooks#beforeCommitChanges
@@ -337,6 +345,45 @@ export class PendingChanges extends BasePlugin {
     }
 
     return this.#commitStoredChanges();
+  }
+
+  /**
+   * Waits for every change that waits for its validator, then commits, as {@link PendingChanges#commit}
+   * does. An open editor is saved first. Use it for a "Save" button: an edit to a cell with a validator
+   * (every `numeric` cell) reaches the pending changes a moment after the edit, and `commit()` returns
+   * `false` until then.
+   *
+   * The promise resolves to `false` when nothing is pending, when a pending cell is invalid
+   * (`blockCommitOnInvalid`), when `beforeCommitChanges` returns `false`, when an editor is open once the
+   * validations are done (the validator refused the value under `allowInvalid: false`), and when
+   * `loadData()` or disabling the plugin drops the pending changes during the wait. A call made while
+   * another waits returns the same promise.
+   *
+   * @since 19.1.0
+   * @fires Hooks#beforeCommitChanges
+   * @fires Hooks#afterChange
+   * @fires Hooks#afterCommitChanges
+   * @returns {Promise<boolean>} Resolves to `true` when the changes were committed.
+   */
+  commitAsync(): Promise<boolean> {
+    if (this.#commitWait !== null) {
+      return this.#commitWait.promise;
+    }
+
+    this.#saveOpenEditor();
+
+    if (!this.hasPendingValidations()) {
+      return Promise.resolve(this.#commitStoredChanges());
+    }
+
+    let resolve!: (committed: boolean) => void;
+    const promise = new Promise<boolean>((resolvePromise) => {
+      resolve = resolvePromise;
+    });
+
+    this.#commitWait = { promise, resolve };
+
+    return promise;
   }
 
   /**
@@ -919,6 +966,33 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
+   * Ends the `commitAsync()` wait once no change waits for its validator. The commit runs after the validator
+   * answer that ran last has let go of the edit's undo step (`_runAfterValidatorAnswer()`): started inside it,
+   * the commit would join the edit's step. An editor open by then (the validator refused its value and
+   * reopened it) holds a value the commit would leave out, so the wait resolves to `false`.
+   */
+  #checkCommitWait() {
+    if (this.#commitWait === null || this.hasPendingValidations()) {
+      return;
+    }
+
+    const { resolve } = this.#commitWait;
+
+    this.#commitWait = null;
+    this.hot._runAfterValidatorAnswer(() => {
+      resolve(this.hot.getActiveEditor()?.isOpened() ? false : this.#commitStoredChanges());
+    });
+  }
+
+  /**
+   * Resolves a waiting `commitAsync()` with `false`: the changes it waited to commit are gone.
+   */
+  #dropCommitWait() {
+    this.#commitWait?.resolve(false);
+    this.#commitWait = null;
+  }
+
+  /**
    * Drops the session state without firing anything.
    */
   #resetSession() {
@@ -931,9 +1005,17 @@ export class PendingChanges extends BasePlugin {
    * A load replaces the data the pending values described, so the session ends silently.
    */
   #onAfterLoadData = () => {
+    this.#dropCommitWait();
     this.#resetSession();
     this.#isActive = this.getSetting('autoStart') === true;
     this.hot.markAllCellsChanged();
+  };
+
+  /**
+   * Checks the `commitAsync()` wait after every validator answer.
+   */
+  #onPostAfterValidate = () => {
+    this.#checkCommitWait();
   };
 
   /**

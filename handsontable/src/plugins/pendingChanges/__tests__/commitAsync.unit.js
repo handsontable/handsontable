@@ -1,0 +1,194 @@
+import Handsontable from 'handsontable/base';
+import { registerPlugin, PendingChanges } from 'handsontable/plugins';
+import { registerAllCellTypes } from 'handsontable/cellTypes';
+import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
+
+registerPlugin(PendingChanges);
+registerAllCellTypes();
+
+const nextTask = () => new Promise(resolve => setTimeout(resolve, 0));
+
+// `commitAsync()` waits for every change that waits for its validator, then commits. Column 0 holds its
+// validator's callback until the test answers it.
+describe('PendingChanges commitAsync()', () => {
+  let container;
+  let hot;
+  let data;
+  let held;
+
+  beforeEach(() => {
+    held = [];
+    container = document.createElement('div');
+    document.body.appendChild(container);
+  });
+
+  afterEach(() => {
+    hot?.destroy();
+    hot = null;
+    container.remove();
+  });
+
+  function createGrid(settings = {}) {
+    data = [[1, 'a'], [2, 'b']];
+    hot = new Handsontable(container, {
+      data,
+      columns: [{
+        validator(value, callback) {
+          held.push({ value, callback });
+        },
+      }, {}],
+      pendingChanges: true,
+      licenseKey: TEST_LICENSE_KEY,
+      ...settings,
+    });
+
+    return hot.getPlugin('pendingChanges');
+  }
+
+  async function answerAll(valid = true) {
+    await nextTask();
+    held.splice(0).forEach(({ callback }) => callback(valid));
+    await nextTask();
+  }
+
+  it('commits at once when nothing waits', async() => {
+    const plugin = createGrid();
+
+    hot.setDataAtCell(0, 1, 'x');
+
+    const result = plugin.commitAsync();
+
+    // Committed in the call: the promise only reports it.
+    expect(data[0][1]).toBe('x');
+    await expect(result).resolves.toBe(true);
+  });
+
+  it('resolves false at once when nothing is pending', async() => {
+    await expect(createGrid().commitAsync()).resolves.toBe(false);
+  });
+
+  it('waits for a change in flight, then commits it with the rest', async() => {
+    const plugin = createGrid();
+
+    hot.setDataAtCell(0, 1, 'x');
+    hot.setDataAtCell(0, 0, 5);
+
+    const result = plugin.commitAsync();
+
+    await nextTask();
+    expect(data[0]).toEqual([1, 'a']);
+
+    await answerAll();
+
+    await expect(result).resolves.toBe(true);
+    expect(data[0]).toEqual([5, 'x']);
+    expect(plugin.hasChanges()).toBe(false);
+  });
+
+  it('commits after the last postAfterValidate listener, outside the validator answer', async() => {
+    const order = [];
+    const plugin = createGrid({
+      postAfterValidate: () => order.push('postAfterValidate'),
+      afterCommitChanges: () => order.push('commit'),
+    });
+
+    hot.setDataAtCell(0, 0, 5);
+
+    const result = plugin.commitAsync();
+
+    await answerAll();
+    await result;
+
+    expect(order).toEqual(['postAfterValidate', 'commit']);
+  });
+
+  it('returns the same promise to a call made while it waits', () => {
+    const plugin = createGrid();
+
+    hot.setDataAtCell(0, 0, 5);
+
+    expect(plugin.commitAsync()).toBe(plugin.commitAsync());
+  });
+
+  it('resolves false when the change it waited for is invalid, and commits nothing', async() => {
+    const afterCommitChanges = jest.fn();
+    const plugin = createGrid({ afterCommitChanges });
+
+    hot.setDataAtCell(0, 0, 'x');
+
+    const result = plugin.commitAsync();
+
+    await answerAll(false);
+
+    await expect(result).resolves.toBe(false);
+    expect(data[0][0]).toBe(1);
+    expect(afterCommitChanges).not.toHaveBeenCalled();
+    expect(plugin.getChanges().cells).toEqual([expect.objectContaining({ newValue: 'x', valid: false })]);
+  });
+
+  it('resolves false when loadData() drops the change it waited for', async() => {
+    const plugin = createGrid();
+
+    hot.setDataAtCell(0, 0, 5);
+
+    const result = plugin.commitAsync();
+
+    hot.loadData([[9, 'z']]);
+
+    await expect(result).resolves.toBe(false);
+  });
+
+  it('resolves false when the plugin is disabled while it waits', async() => {
+    const plugin = createGrid();
+
+    hot.setDataAtCell(0, 0, 5);
+
+    const result = plugin.commitAsync();
+
+    hot.updateSettings({ pendingChanges: false });
+
+    await expect(result).resolves.toBe(false);
+  });
+
+  it('saves the open editor, waits for its validator, then commits it', async() => {
+    const plugin = createGrid();
+
+    hot.selectCell(0, 0);
+
+    const editor = hot.getActiveEditor();
+
+    editor.beginEditing();
+    editor.setValue('5');
+
+    const result = plugin.commitAsync();
+
+    // The save started: core keeps a validated editor open in its waiting state until the validator answers.
+    expect(editor.isWaiting()).toBe(true);
+
+    await answerAll();
+
+    await expect(result).resolves.toBe(true);
+    expect(editor.isOpened()).toBe(false);
+    expect(data[0][0]).toBe('5');
+  });
+
+  it('resolves false when the validator refused the editor value and reopened the editor', async() => {
+    const plugin = createGrid({ allowInvalid: false });
+
+    hot.setDataAtCell(1, 1, 'y');
+    hot.selectCell(0, 0);
+
+    const editor = hot.getActiveEditor();
+
+    editor.beginEditing();
+    editor.setValue('bad');
+
+    const result = plugin.commitAsync();
+
+    await answerAll(false);
+
+    await expect(result).resolves.toBe(false);
+    expect(editor.isOpened()).toBe(true);
+    expect(data[1][1]).toBe('b');
+  });
+});
