@@ -469,7 +469,7 @@
       "id": "target-size",
       "title": "Links and checkboxes are smaller than 24 by 24 px, or sit closer than that to their neighbors",
       "defectClass": "C08",
-      "tracker": "DEV-3495",
+      "tracker": "DEV-4117",
       "match": [
         { "source": "axe", "rules": ["target-size"] },
         { "source": "checks", "checks": ["axe-discovery"], "rules": ["target-size"] }
