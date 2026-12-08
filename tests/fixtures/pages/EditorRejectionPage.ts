@@ -213,6 +213,49 @@ export class EditorRejectionPage {
   }
 
   /**
+   * Turns on the Comments plugin with `navigableHeaders` and no headers, which disables the grid's focus
+   * scope: with no headers to move to, the scope runs only when nothing at all is rendered.
+   */
+  async enableCommentsWithoutHeaders(): Promise<void> {
+    await this.page.evaluate(() => window.hot.updateSettings({
+      comments: true,
+      navigableHeaders: true,
+      colHeaders: false,
+      rowHeaders: false,
+    }));
+  }
+
+  /**
+   * Puts a comment on a cell.
+   */
+  async setComment(row: number, col: number, value: string): Promise<void> {
+    await this.page.evaluate(([r, c, v]) => {
+      window.hot.getPlugin('comments').setCommentAtCell(r, c, v);
+    }, [row, col, value] as const);
+  }
+
+  /**
+   * The comment of a cell, `undefined` for none.
+   */
+  async commentAt(row: number, col: number): Promise<string | undefined> {
+    return this.page.evaluate(([r, c]) => window.hot.getPlugin('comments').getCommentAtCell(r, c), [row, col]);
+  }
+
+  /**
+   * Whether the grid listens to the keyboard.
+   */
+  async isListening(): Promise<boolean> {
+    return this.page.evaluate(() => window.hot.isListening());
+  }
+
+  /**
+   * Waits until the browser focus has fallen to `body`, after a hidden field gave it up.
+   */
+  async waitForFocusOnBody(): Promise<void> {
+    await expect.poll(() => this.page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  }
+
+  /**
    * Shows the dialog and hides it in one task, which deactivates its focus scope explicitly.
    */
   async showAndHideDialog(): Promise<void> {

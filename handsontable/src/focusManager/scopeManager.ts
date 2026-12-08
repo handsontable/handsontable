@@ -5,7 +5,7 @@ import { createFocusScope } from './scope';
 import { useEventListener } from './eventListener';
 import { FOCUS_SOURCES, DEFAULT_SHORTCUTS_CONTEXT } from './constants';
 import { FOCUS_OWNER_SELECTOR } from '../utils/ui/popup/marker';
-import { EDITOR_SCOPE } from '../shortcuts/contexts/constants';
+import { EDITOR_SCOPE, GRID_SCOPE } from '../shortcuts/contexts/constants';
 import {
   getComposedEventTargetEl,
   getDeepActiveElement,
@@ -69,6 +69,26 @@ export function refreshFocusCatchers(hot: HotInstance): void {
   if (refresh) {
     refresh();
   }
+}
+
+/**
+ * The enabled check of each instance's scope manager, kept off the public type the same way.
+ */
+const scopeEnabledCheckers: WeakMap<object, (scopeId: string) => boolean> = new WeakMap();
+
+/**
+ * Checks whether a focus scope of an instance is registered and enabled (its `runOnlyIf` answers `true`).
+ * `activateScope()` does not ask it, and a scope activated while disabled is deactivated by the next
+ * `focusin` inside it, which also unlistens the grid.
+ *
+ * @param {Handsontable} hot The Handsontable instance.
+ * @param {string} scopeId The ID of the scope.
+ * @returns {boolean} `false` for an instance with no scope manager.
+ */
+export function isFocusScopeEnabled(hot: HotInstance, scopeId: string): boolean {
+  const isEnabled = scopeEnabledCheckers.get(hot);
+
+  return isEnabled !== undefined && isEnabled(scopeId);
 }
 
 /**
@@ -383,10 +403,13 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
   }
 
   /**
-   * Checks whether the shortcuts context belongs to an open cell editor whose cell is inside the scope.
+   * Checks whether the shortcuts context belongs to an open cell editor whose cell is inside the scope, while
+   * the focus is inside the grid.
    *
    * The edited cell decides, not the editor's field: an editor without a text field (the select editor)
-   * focuses an element of its own, and a cell is what every editor has.
+   * focuses an element of its own, and a cell is what every editor has. The focus must still be in the grid,
+   * so a scope an application wraps around the grid takes the context when the focus moves to its own field
+   * outside the grid with the editor left open, and the application's shortcuts run there.
    *
    * @param {object} scope The scope being activated.
    * @param {string} contextName The name of the active shortcuts context.
@@ -400,7 +423,14 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
     // The editor manager does not exist yet while the grid is built.
     const editor = hotInstance.getActiveEditor();
 
-    return editor !== undefined && editor.isOpened() && scopeContains(scope, editor.TD);
+    if (editor === undefined || !editor.isOpened() || !scopeContains(scope, editor.TD)) {
+      return false;
+    }
+
+    const gridScope = SCOPES.getItem(GRID_SCOPE) as ReturnType<typeof createFocusScope> | undefined;
+    const focused = getDeepActiveElement(hotInstance.rootDocument);
+
+    return gridScope !== undefined && isHTMLElement(focused) && scopeContains(gridScope, focused);
   }
 
   /**
@@ -666,6 +696,9 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
 
   eventListener.mount();
   catcherRefreshers.set(hotInstance, updateScopesFocusVisibilityState);
+  scopeEnabledCheckers.set(hotInstance, scopeId => (
+    SCOPES.hasItem(scopeId) && (SCOPES.getItem(scopeId) as ReturnType<typeof createFocusScope>).runOnlyIf()
+  ));
 
   return {
     getActiveScopeId,
@@ -676,6 +709,7 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
     deactivateScope: scopeId => deactivateScopeById(scopeId),
     destroy: () => {
       catcherRefreshers.delete(hotInstance);
+      scopeEnabledCheckers.delete(hotInstance);
       clickStartState = null;
       eventListener.unmount();
     },

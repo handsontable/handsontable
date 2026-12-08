@@ -279,11 +279,17 @@ Pinned by `tests/e2e/comments-escape-focus.spec.ts` and `__tests__/commentsEscap
 `#onEditorFocus` sets `plugin:comments` on the field's `focus` event, which fires before its `focusin`. With
 `ariaTags: false` a cell selected through the API leaves the focus on `body`, so no focus scope is active, and
 that `focusin` is the grid scope's first activation: it switches the context to `grid` and records
-`plugin:comments` as the context to restore. Ctrl+Alt+M sets the context again right after, which hid the
-switch, but the recorded name stayed, and a later explicit deactivation (a dialog closing) put
-`plugin:comments` back with the editor closed, so the arrow keys stopped moving the selection.
+`plugin:comments` as the context to restore. Two flows show it. Ctrl+Alt+M sets the context again right
+after, which hid the switch, but the recorded name stayed, and a later explicit deactivation (a dialog
+closing) put `plugin:comments` back with the editor closed, so the arrow keys stopped moving the selection.
+A click into the field of a comment a hover showed sets nothing after the `focusin`, so the editor ran on
+the grid's keys at once: typed text stayed, but the arrow keys moved the grid's selection.
 `#activateGridScopeIfNone()` therefore activates the grid scope first when no scope is active, so the
-`focusin` finds it active and changes nothing. A cell editor gets the same protection in the scope manager
+`focusin` finds it active and changes nothing. It skips a disabled grid scope (`isFocusScopeEnabled()` in
+`focusManager/scopeManager.ts`; with `navigableHeaders` and no headers the scope runs only when nothing is
+rendered): `activateScope()` does not ask `runOnlyIf`, and the `focusin` that finds no enabled scope
+holding the field deactivates the active one and unlistens the grid, so Escape, Ctrl+Enter and Tab did
+nothing and the note was lost. A cell editor gets the same protection in the scope manager
 instead (`isOpenEditorContextIn()` in `focusManager/scopeManager.ts`), because it sets its context and then
 focuses its field, in that order, from many editors. Pinned by `tests/e2e/editor-shortcuts-aria-tags-off.spec.ts`.
 

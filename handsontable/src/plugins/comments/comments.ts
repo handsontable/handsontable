@@ -18,6 +18,7 @@ import { BasePlugin } from '../base';
 import { throwWithCause } from '../../helpers/errors';
 import { isRootInstance } from '../../utils/rootInstance';
 import { GRID_SCOPE } from '../../shortcuts/contexts/constants';
+import { isFocusScopeEnabled } from '../../focusManager/scopeManager';
 import CommentEditor from './commentEditor';
 import { CommentResize } from './commentResize';
 import DisplaySwitch from './displaySwitch';
@@ -1425,9 +1426,12 @@ export class Comments extends BasePlugin {
    * time, which switches the context to `grid` and records the plugin's context as the one to restore. A
    * later explicit deactivation of the scope (a dialog closing) would then put the plugin's context back
    * with the editor closed, and the grid keys would stop working.
+   *
+   * A disabled grid scope (`navigableHeaders` with no headers and no cells) is left alone: the `focusin`
+   * would deactivate it at once and unlisten the grid, and the editor would lose its keys.
    */
   #activateGridScopeIfNone(): void {
-    if (!isRootInstance(this.hot)) {
+    if (!isRootInstance(this.hot) || !isFocusScopeEnabled(this.hot, GRID_SCOPE)) {
       return;
     }
 

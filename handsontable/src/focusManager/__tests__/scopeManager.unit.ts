@@ -1,4 +1,4 @@
-import { createFocusScopeManager, refreshFocusCatchers } from '../scopeManager';
+import { createFocusScopeManager, isFocusScopeEnabled, refreshFocusCatchers } from '../scopeManager';
 import type { FocusScopeManager } from '../scopeManager';
 import type { HotInstance } from '../../core/types';
 import { FOCUS_LAYER_ATTRIBUTE } from '../../utils/ui/popup/marker';
@@ -173,16 +173,18 @@ describe('FocusScopeManager#activateScope', () => {
   it('should keep the context of an open editor whose cell is inside the scope it activates for the first time', () => {
     const made = makeManager();
     const cell = document.createElement('td');
+    const field = document.createElement('textarea');
     let isOpened = true;
 
-    made.container.appendChild(cell);
+    made.container.append(cell, field);
 
     try {
       made.manager.registerScope('grid', made.container);
       made.setActiveEditor({ isOpened: () => isOpened, TD: cell });
       made.setActiveContextName('editor');
 
-      made.manager.activateScope('grid');
+      // The editor's field taking the focus is what activates the scope for the first time.
+      field.focus();
 
       expect(made.manager.getActiveScopeId()).toBe('grid');
       expect(made.getActiveContextName()).toBe('editor');
@@ -226,10 +228,11 @@ describe('FocusScopeManager#activateScope', () => {
   it('should keep the displaced name it recorded before when an open editor holds the context on re-activation', () => {
     const made = makeManager();
     const cell = document.createElement('td');
+    const field = document.createElement('textarea');
     const outside = document.createElement('button');
     let isOpened = false;
 
-    made.container.appendChild(cell);
+    made.container.append(cell, field);
     document.body.appendChild(outside);
 
     try {
@@ -248,8 +251,9 @@ describe('FocusScopeManager#activateScope', () => {
 
       isOpened = true;
       made.setActiveContextName('editor');
-      made.manager.activateScope('grid');
+      field.focus();
 
+      expect(made.manager.getActiveScopeId()).toBe('grid');
       expect(made.getActiveContextName()).toBe('editor');
 
       isOpened = false;
@@ -287,18 +291,25 @@ describe('FocusScopeManager#activateScope', () => {
 
   it('should record the default context when a scope with its own context keeps the context of an open editor', () => {
     const made = makeManager();
+    const app = document.createElement('div');
     const cell = document.createElement('td');
+    const field = document.createElement('textarea');
     let isOpened = true;
 
-    made.container.appendChild(cell);
+    made.container.append(cell, field);
+    made.container.before(app);
+    app.appendChild(made.container);
 
     try {
-      made.manager.registerScope('app', made.container, { shortcutsContextName: 'app' });
+      // The grid's scope is disabled, so the application's scope that wraps it takes the focus of the field.
+      made.manager.registerScope('grid', made.container, { runOnlyIf: () => false });
+      made.manager.registerScope('app', app, { shortcutsContextName: 'app' });
       made.setActiveEditor({ isOpened: () => isOpened, TD: cell });
       made.setActiveContextName('editor');
 
-      made.manager.activateScope('app');
+      field.focus();
 
+      expect(made.manager.getActiveScopeId()).toBe('app');
       expect(made.getActiveContextName()).toBe('editor');
 
       // The editor closes and hands the keyboard to the grid, and the application takes it back.
@@ -307,6 +318,32 @@ describe('FocusScopeManager#activateScope', () => {
       made.manager.deactivateScope('app');
 
       expect(made.getActiveContextName()).toBe('grid');
+    } finally {
+      made.manager.destroy();
+    }
+  });
+
+  it('should give the context to a scope wrapping the grid when the focus leaves the grid for its own field', () => {
+    const made = makeManager();
+    const app = document.createElement('div');
+    const cell = document.createElement('td');
+    const appField = document.createElement('input');
+
+    made.container.appendChild(cell);
+    made.container.before(app);
+    app.append(made.container, appField);
+
+    try {
+      made.manager.registerScope('grid', made.container);
+      made.manager.registerScope('app', app, { shortcutsContextName: 'app' });
+      made.setActiveEditor({ isOpened: () => true, TD: cell });
+      made.setActiveContextName('editor');
+
+      // The editor is left open while the focus moves to the application's field outside the grid.
+      appField.focus();
+
+      expect(made.manager.getActiveScopeId()).toBe('app');
+      expect(made.getActiveContextName()).toBe('app');
     } finally {
       made.manager.destroy();
     }
@@ -333,6 +370,31 @@ describe('FocusScopeManager#activateScope', () => {
     } finally {
       made.manager.destroy();
     }
+  });
+});
+
+describe('isFocusScopeEnabled', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it('should answer whether a registered scope is enabled, and `false` for an unknown scope or a destroyed manager', () => {
+    const made = makeManager();
+    let enabled = true;
+
+    made.manager.registerScope('grid', made.container, { runOnlyIf: () => enabled });
+
+    expect(isFocusScopeEnabled(made.hot, 'grid')).toBe(true);
+    expect(isFocusScopeEnabled(made.hot, 'other')).toBe(false);
+
+    enabled = false;
+
+    expect(isFocusScopeEnabled(made.hot, 'grid')).toBe(false);
+
+    enabled = true;
+    made.manager.destroy();
+
+    expect(isFocusScopeEnabled(made.hot, 'grid')).toBe(false);
   });
 });
 
