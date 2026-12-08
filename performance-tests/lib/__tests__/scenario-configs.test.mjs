@@ -35,6 +35,7 @@ const FIVE_ITERATIONS = [
   'search-query',
   'sheetsbar-structural-ops',
   'sorting',
+  'sorting-pending-changes',
   'source-data-validator-load',
   'undo-edit',
   'undo-remove-rows',
