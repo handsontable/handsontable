@@ -72,6 +72,27 @@ interface SortingView {
 }
 
 /**
+ * A cell by record: physical row and column, or a header's negative index.
+ */
+interface RecordCoords {
+  row: number;
+  col: number;
+  isHeaderRow: boolean;
+  isHeaderColumn: boolean;
+}
+
+/**
+ * One selection layer by record, as `commit()` keeps it across the re-filter and the re-sort.
+ */
+interface CapturedSelectionLayer {
+  from: RecordCoords;
+  to: RecordCoords;
+  highlight: RecordCoords;
+  spansAllRows: boolean;
+  rowsDownwards: boolean;
+}
+
+/**
  * The part of the Filters plugin `commit()` reads and calls.
  */
 interface FilteringView {
@@ -312,21 +333,31 @@ export class PendingChanges extends BasePlugin {
 
     const changes = this.#toAfterChangeTuples(changeSet);
 
-    this.runOperation('commitChanges', () => {
-      // With the overlay in force the writes would go straight back into the store.
-      this.hot._runWithoutValueOverlay(() => {
-        changeSet.cells.forEach(({ physicalRow, prop, newValue }) => {
-          this.#writeSourceCell(physicalRow, prop, newValue);
-        });
-      });
-      // Inside the operation, so with UndoRedo the re-filter and the re-sort join the commit step.
-      this.#reapplyCommittedViews(changeSet);
-    }, undefined, COMMIT_SOURCE);
+    // One render for the flush, the re-filter and the re-sort. Not `batch()`: listeners of the filter and
+    // sort hooks run inside, and `batch()` does not resume rendering when one of them throws.
+    this.hot.suspendRender();
 
-    // The values on screen stay as they were, so `renderMode: 'onChange'` would skip these cells.
-    this.#markCellsChanged(changeSet);
-    this.#closeSession();
-    this.hot.render();
+    try {
+      this.runOperation('commitChanges', () => {
+        // With the overlay in force the writes would go straight back into the store.
+        this.hot._runWithoutValueOverlay(() => {
+          changeSet.cells.forEach(({ physicalRow, prop, newValue }) => {
+            this.#writeSourceCell(physicalRow, prop, newValue);
+          });
+        });
+        // Before the re-apply, so a write a listener of the re-filter or the re-sort makes lands in the
+        // next session (as a write from an `afterChange` listener does), not in the store this clears.
+        this.#closeSession();
+        // Inside the operation, so with UndoRedo the re-filter and the re-sort join the commit step.
+        this.#reapplyCommittedViews(changeSet);
+      }, undefined, COMMIT_SOURCE);
+
+      // The values on screen stay as they were, so `renderMode: 'onChange'` would skip these cells.
+      this.#markCellsChanged(changeSet);
+      this.hot.render();
+    } finally {
+      this.hot.resumeRender();
+    }
     // Before `afterChange`, so a listener that announces its own result (an app's toast) comes later and
     // takes the live region: `announce()` writes 100 ms after the call and a newer polite call within that
     // time cancels the pending write, so "N changes saved" is then REPLACED, never read before it.
@@ -524,11 +555,12 @@ export class PendingChanges extends BasePlugin {
   /**
    * Filters and sorts the rows again by the values the commit wrote. During the session the filters and
    * the sort read the committed values (`readsCommitted()`), so the rows kept the visibility and the order
-   * those gave them, and the commit changed them. Each runs once, and only when a committed cell is in a
-   * column it uses: a column with an applied condition, a sorted column. The filter goes first, because the
-   * sort orders only the rows the filter shows: a row the commit makes visible is then sorted into place.
-   * Nothing runs with `reapplyViewOnCommit: false`, or while a data provider backs the grid, which filters
-   * and sorts on the server.
+   * those gave them, and the commit changed them. The filter runs when a committed cell is in a column with
+   * an applied condition. The sort runs when a committed cell is in a sorted column, or when the filter
+   * ran: the sort orders only the rows the filter shows, so a row the re-filter shows would otherwise keep
+   * its unsorted place. The filter goes first for the same reason. The selection follows its records
+   * (`#captureSelection()`). Nothing runs with `reapplyViewOnCommit: false`, or while a data provider backs
+   * the grid, which filters and sorts on the server.
    *
    * @param {object} changeSet The committed change set.
    */
@@ -539,20 +571,156 @@ export class PendingChanges extends BasePlugin {
 
     const committedColumns = this.#getPhysicalColumns(changeSet);
     const filters: FilteringView | undefined = this.hot.getPlugin('filters');
-
     // The applied conditions, not the live ones: a condition added and not applied yet stays unapplied.
-    if (filters?.enabled && filters._getAppliedConditionColumns().some(column => committedColumns.has(column))) {
+    const refilters = filters?.enabled === true &&
+      filters._getAppliedConditionColumns().some(column => committedColumns.has(column));
+    const sorting = SORTING_PLUGIN_KEYS
+      .map((key): SortingView | undefined => this.hot.getPlugin(key))
+      .find(plugin => plugin?.isSorted() === true);
+    const resorts = sorting !== undefined && (refilters || this.#isSortedByAny(sorting, committedColumns));
+
+    if (!refilters && !resorts) {
+      return;
+    }
+
+    const selection = this.#captureSelection();
+
+    if (refilters) {
       filters._reapplyAppliedConditions();
     }
 
-    SORTING_PLUGIN_KEYS.forEach((key) => {
-      const sorting: SortingView | undefined = this.hot.getPlugin(key);
+    if (resorts) {
+      // The current config again: the plugin sorts from the order it took before the first sort.
+      sorting.sort(sorting.getSortConfig());
+    }
 
-      if (sorting?.isSorted() && this.#isSortedByAny(sorting, committedColumns)) {
-        // The current config again: the plugin sorts from the order it took before the first sort.
-        sorting.sort(sorting.getSortConfig());
+    this.#restoreSelection(selection);
+  }
+
+  /**
+   * Reads the selection by record: every layer's corners and the active cell as physical rows and columns
+   * (a header keeps its negative index), and whether a layer spans every row, as a column selection does.
+   *
+   * @returns {object[]|null} The layers, the active one last, or `null` with nothing selected.
+   */
+  #captureSelection(): CapturedSelectionLayer[] | null {
+    const ranges = this.hot.getSelectedRange();
+
+    if (!ranges || ranges.length === 0) {
+      return null;
+    }
+
+    const lastRow = this.hot.countRows() - 1;
+
+    return ranges.map(({ from, to, highlight }) => ({
+      from: this.#toRecordCoords(from),
+      to: this.#toRecordCoords(to),
+      highlight: this.#toRecordCoords(highlight),
+      spansAllRows: lastRow > 0 && Math.min(from.row ?? 0, to.row ?? 0) <= 0 &&
+        Math.max(from.row ?? 0, to.row ?? 0) >= lastRow,
+      rowsDownwards: (from.row ?? 0) <= (to.row ?? 0),
+    }));
+  }
+
+  /**
+   * Selects the records `#captureSelection()` read, where they are now, without scrolling the viewport and
+   * without taking the keyboard or the browser focus. When the active cell's record is hidden now, the
+   * selection is dropped: the core drops a selection a trim strands the same way, and moving it to another
+   * record would make the next key act on a row the user never picked. Any other layer whose first corner
+   * is hidden is dropped, and one whose second corner is hidden shrinks to its first.
+   *
+   * @param {object[]|null} layers The captured layers.
+   */
+  #restoreSelection(layers: CapturedSelectionLayer[] | null) {
+    if (layers === null) {
+      return;
+    }
+
+    const active = layers[layers.length - 1];
+
+    // A layer that spans every row (a column selection) keeps spanning them, whichever row hides.
+    if (!active.spansAllRows && this.#toVisualCoords(active.highlight) === null) {
+      this.hot.deselectCell();
+
+      return;
+    }
+
+    const lastRow = this.hot.countRows() - 1;
+    const coords: number[][] = [];
+
+    layers.forEach((layer) => {
+      if (layer.spansAllRows) {
+        // A header row keeps its index, so a column selection keeps its header.
+        const headerRows = [layer.from, layer.to].filter(({ isHeaderRow }) => isHeaderRow).map(({ row }) => row);
+        const top = headerRows.length > 0 ? Math.min(...headerRows) : 0;
+        const fromColumn = this.#toVisualColumn(layer.from);
+        const toColumn = this.#toVisualColumn(layer.to);
+
+        if (fromColumn !== null && toColumn !== null) {
+          coords.push(layer.rowsDownwards
+            ? [top, fromColumn, lastRow, toColumn]
+            : [lastRow, fromColumn, top, toColumn]);
+        }
+
+        return;
+      }
+
+      const from = this.#toVisualCoords(layer.from);
+      const to = this.#toVisualCoords(layer.to);
+
+      if (from !== null) {
+        coords.push(to === null ? [from.row, from.col, from.row, from.col] : [from.row, from.col, to.row, to.col]);
       }
     });
+
+    if (coords.length === 0) {
+      this.hot.deselectCell();
+
+      return;
+    }
+
+    this.hot.selectCells(coords, false, false);
+  }
+
+  /**
+   * Turns visual coordinates into record coordinates: physical rows and columns, a header kept as it is.
+   *
+   * @param {object} coords The visual coordinates.
+   * @returns {object}
+   */
+  #toRecordCoords(coords: { row: number | null, col: number | null }): RecordCoords {
+    const row = coords.row ?? 0;
+    const col = coords.col ?? 0;
+
+    return {
+      row: row < 0 ? row : this.hot.toPhysicalRow(row),
+      col: col < 0 ? col : this.hot.toPhysicalColumn(col),
+      isHeaderRow: row < 0,
+      isHeaderColumn: col < 0,
+    };
+  }
+
+  /**
+   * Turns record coordinates back into visual ones, or `null` when the record has no visual row or column.
+   *
+   * @param {object} coords The record coordinates.
+   * @returns {object|null}
+   */
+  #toVisualCoords(coords: RecordCoords): { row: number, col: number } | null {
+    const row = coords.isHeaderRow ? coords.row : this.hot.toVisualRow(coords.row);
+    const col = this.#toVisualColumn(coords);
+
+    return row === null || col === null ? null : { row, col };
+  }
+
+  /**
+   * Turns the column of record coordinates back into a visual one, or `null` when it has none.
+   *
+   * @param {object} coords The record coordinates.
+   * @returns {number|null}
+   */
+  #toVisualColumn(coords: RecordCoords): number | null {
+    return coords.isHeaderColumn ? coords.col : this.hot.toVisualColumn(coords.col);
   }
 
   /**

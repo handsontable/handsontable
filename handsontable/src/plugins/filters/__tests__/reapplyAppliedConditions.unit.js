@@ -95,6 +95,48 @@ describe('Filters#_reapplyAppliedConditions', () => {
     expect(filters.exportConditions()).toEqual([]);
   });
 
+  it('imports nothing when the live conditions are the applied ones', () => {
+    createFilteredGrid();
+
+    const filters = hot.getPlugin('filters');
+    const importConditions = jest.spyOn(filters, 'importConditions');
+
+    hot.setSourceDataAtCell(1, 0, 'a');
+    filters._reapplyAppliedConditions();
+
+    expect(importConditions).not.toHaveBeenCalled();
+    expect(hot.getDataAtCol(1)).toEqual([1, 2, 3]);
+
+    importConditions.mockRestore();
+  });
+
+  it('keeps the applied set by reference after a pass that applied the same conditions', () => {
+    createFilteredGrid();
+
+    const filters = hot.getPlugin('filters');
+    const before = filters.captureState(null);
+
+    filters.addCondition(1, 'eq', [1]); // not applied
+    filters._reapplyAppliedConditions();
+
+    // An unchanged reference is what tells UndoRedo the applied set did not change.
+    expect(filters.captureState(before)).toBe(before);
+  });
+
+  it('does not select a cell after the pass', () => {
+    createFilteredGrid();
+    hot.selectCell(1, 1);
+
+    const selectCell = jest.spyOn(hot, 'selectCell');
+
+    hot.setSourceDataAtCell(1, 0, 'a');
+    hot.getPlugin('filters')._reapplyAppliedConditions();
+
+    expect(selectCell).not.toHaveBeenCalled();
+
+    selectCell.mockRestore();
+  });
+
   it('fires the filter hooks once', () => {
     const beforeFilter = jest.fn();
     const afterFilter = jest.fn();

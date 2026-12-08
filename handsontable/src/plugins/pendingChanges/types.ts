@@ -23,8 +23,9 @@ export interface PendingChangesSettings {
    */
   showPrevious?: boolean;
   /**
-   * `true`: `commit()` filters and sorts the rows again by the committed values, when a committed cell is in
-   * a column with an applied filter condition or in a sorted column. `false`: the rows stay where they are.
+   * `true`: `commit()` filters the rows again when a committed cell is in a column with an applied filter
+   * condition, and sorts them again when a committed cell is in a sorted column or the rows were filtered
+   * again. `false`: the rows stay where they are.
    */
   reapplyViewOnCommit?: boolean;
 }

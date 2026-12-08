@@ -6818,8 +6818,10 @@ export default (): Record<string, unknown> => {
      * during a session too: it hides and orders rows by their committed values, and the "filter by value"
      * list shows the committed values. With `reapplyViewOnCommit: true`, a commit then filters and sorts the
      * rows again, once: it re-filters only when a committed cell is in a column with an applied filter
-     * condition, and re-sorts only when a committed cell is in a sorted column. With `false`, the rows stay
-     * where they are after a commit, as after a plain edit.
+     * condition, and re-sorts when a committed cell is in a sorted column or when it re-filtered (so a row
+     * the filter shows again is sorted into place). The selection stays on the same records, and the
+     * viewport and the focus stay where they are. With `false`, the rows stay where they are after a commit,
+     * as after a plain edit.
      *
      * When you change the option with `updateSettings()`:
      * - An object merges into the current settings: a key the object leaves out keeps its current value.

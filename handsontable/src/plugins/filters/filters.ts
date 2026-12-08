@@ -395,6 +395,12 @@ export class Filters extends BasePlugin {
    * @type {Array}
    */
   #previousConditionStack: ColumnConditions[] = [];
+  /**
+   * Whether `_reapplyAppliedConditions()` is running its pass. The pass then leaves the selection to the
+   * caller: the selection a user's `filter()` call ends with (`selectCell()` on the selected column, which
+   * scrolls and takes the keyboard) is not what a re-filter made as a side effect of a commit should do.
+   */
+  #isReapplyingAppliedConditions = false;
 
   /**
    * Snapshot of `#previousConditionStack` at the start of `filter()` when the DataProvider plugin is active.
@@ -2118,7 +2124,8 @@ export class Filters extends BasePlugin {
    * the data as it is now. Conditions added or removed since and not applied yet stay as they are: they
    * are left out of this pass and kept in the collection, so a later `filter()` call still applies them.
    * Does nothing when no condition is applied. The PendingChanges plugin calls it after a commit, so the
-   * rows follow the committed values.
+   * rows follow the committed values. Unlike `filter()`, it does not select a cell afterwards: the caller
+   * owns the selection.
    *
    * @private
    */
@@ -2130,21 +2137,34 @@ export class Filters extends BasePlugin {
     }
 
     const live = this.exportConditions();
+    const wasReapplying = this.#isReapplyingAppliedConditions;
 
-    // The applied set is a plain copy taken by the last pass, so equal JSON means nothing was edited since.
-    if (JSON.stringify(live) === JSON.stringify(applied)) {
-      this.filter();
+    this.#isReapplyingAppliedConditions = true;
 
-      return;
+    try {
+      // The applied set is a plain copy taken by the last pass, so equal JSON means nothing was edited since.
+      if (JSON.stringify(live) === JSON.stringify(applied)) {
+        this.filter();
+
+      } else {
+        this.runOperation('filter', () => {
+          // `filter()` applies the collection, so the applied set goes in for the pass and the edited one
+          // comes back after it. The pass leaves `#previousConditionStack` at the applied set.
+          this.importConditions(deepClone(applied) as ColumnConditions[]);
+          this.filter();
+          this.importConditions(deepClone(live) as ColumnConditions[]);
+        });
+      }
+    } finally {
+      this.#isReapplyingAppliedConditions = wasReapplying;
     }
 
-    this.runOperation('filter', () => {
-      // `filter()` applies the collection, so the applied set goes in for the pass and the edited one
-      // comes back after it. The pass leaves `#previousConditionStack` at the applied set.
-      this.importConditions(deepClone(applied) as ColumnConditions[]);
-      this.filter();
-      this.importConditions(deepClone(live) as ColumnConditions[]);
-    });
+    // The pass applied the same conditions, so the applied set keeps its reference: `captureState()`
+    // compares by identity, and a new array would make UndoRedo restore it on undo, and that restore
+    // imports the applied set over the live one, dropping a condition added and not applied yet.
+    if (JSON.stringify(this.#previousConditionStack) === JSON.stringify(applied)) {
+      this.#previousConditionStack = applied;
+    }
   }
 
   /**
@@ -2301,7 +2321,8 @@ export class Filters extends BasePlugin {
     const currentHighlightColumn = this.hot.getSelectedRangeActive()?.highlight.col;
     const columnToSelect = currentHighlightColumn ?? selectedHighlightColumn;
 
-    if (!isSelectionDropped && columnToSelect !== null && columnToSelect !== undefined) {
+    if (!isSelectionDropped && !this.#isReapplyingAppliedConditions &&
+        columnToSelect !== null && columnToSelect !== undefined) {
       this.hot.selectCell(
         navigableHeaders ? -1 : 0,
         columnToSelect,
