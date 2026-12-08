@@ -114,6 +114,27 @@ describe('PaginationUI', () => {
     expect(label.classList.contains('ht-field__label--hidden')).toBe(true);
   });
 
+  it('should keep the visible page-size text out of the accessibility tree, so the name is heard once', () => {
+    expect(uiContainer.querySelector('.ht-page-size-section__label').getAttribute('aria-hidden')).toBe('true');
+
+    const plain = new PaginationUI({
+      rootElement,
+      uiContainer: document.createElement('div'),
+      isRtl: false,
+      themeName: 'ht-theme-main',
+      phraseTranslator: key => String(key),
+      a11yAnnouncer: () => {},
+      syncIcon: stubSyncIcon,
+      uiContext: createTestContext({ ariaTags: false }),
+      pageSizeSelectId: 'page-size-2',
+    });
+
+    expect(plain.getContainer().querySelector('.ht-page-size-section__label').hasAttribute('aria-hidden'))
+      .toBe(false);
+
+    plain.destroy();
+  });
+
   it('should write the select options and pick the page size', () => {
     const select = uiContainer.querySelector('.ht-pagination select');
     const state = {

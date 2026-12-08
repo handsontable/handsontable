@@ -255,7 +255,9 @@ Four things ride along:
 - **The name comes from a visually hidden `<label>`** (`hideLabel: true`, the translated page-size phrase),
   not from `aria-label`. The visible `span.ht-page-size-section__label` stays as it was, because the host guard
   and the bar's text metrics rules address it. A language change rewrites the hidden label's text through the
-  handle's `label`.
+  handle's `label`. The visible span carries `aria-hidden="true"` while `ariaTags` is on: the hidden label is
+  exposed as text too, so without it a screen reader reading the page heard the phrase twice before the
+  combobox (the `pagination` tree golden shows one text node, as before the move).
 - **The box keeps `ht-page-size-section__select-wrapper` as a legacy alias**, and the arrow keeps
   `ht-page-icon` beside the layer's `SELECT_ARROW_ICON_CLASS_NAME`: `refreshIcons()` still calls
   `syncIcon(controlBox, 'ht-page-icon', 'arrowDown')`, which reuses the layer's element (one arrow after a

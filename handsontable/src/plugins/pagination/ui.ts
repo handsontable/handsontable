@@ -7,7 +7,7 @@ import {
   removeClass,
   setAttribute,
 } from '../../helpers/dom/element';
-import { A11Y_DISABLED, A11Y_LABEL } from '../../helpers/a11y';
+import { A11Y_DISABLED, A11Y_HIDDEN, A11Y_LABEL } from '../../helpers/a11y';
 import { applyUiContainerTheme } from '../../utils/uiContainerTheme';
 import type { IconKey } from '../../themes/types';
 import type { IconSlotSync } from '../../themes/engine/icons';
@@ -260,6 +260,7 @@ export class PaginationUI {
       next,
       last,
       pageSizeSection,
+      pageSizeLabel,
     } = elements.refs as unknown as PaginationRefs;
 
     this.#refs = elements.refs as unknown as PaginationRefs;
@@ -282,6 +283,12 @@ export class PaginationUI {
     addClickListener('click', last, () => this.runLocalHooks('lastPageClick'));
 
     const pageSizeSelect = this.#createPageSizeSelect();
+
+    // The select's own hidden label names it. The visible text says the same, so a screen reader
+    // reading the page would hear the phrase twice; it is kept for the eye only.
+    if (this.#uiContext.ariaTags) {
+      setAttribute(pageSizeLabel, [A11Y_HIDDEN()]);
+    }
 
     pageSizeSection.appendChild(pageSizeSelect.element);
     pageSizeSelect.onChange((selected) => {
