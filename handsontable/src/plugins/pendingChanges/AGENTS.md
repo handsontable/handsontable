@@ -36,7 +36,13 @@ Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store) and the c
   edit, so an app can still reject a single edit. `afterSetDataAtCell` and `afterSetSourceDataAtCell` still
   fire per write; only `afterChange` is the "data changed" signal apps save on.
 - **A load ends the session silently.** `afterLoadData` drops the store: the data it described is gone.
-- **Disabling or updating the plugin drops the pending values**, with one warning per grid.
+- **`updatePlugin()` must not reset the session.** The React and Vue wrappers send `pendingChanges` again
+  on every render, so the usual `disablePlugin()` + `enablePlugin()` update would drop the user's edits on
+  every re-render. It re-reads the settings in place: the store and the overlay stay, `autoStart` turned on
+  opens a session, and `autoStart` turned off closes it only when nothing is pending (otherwise it stays
+  open until `commit()` or `discard()`). It still calls `super.updatePlugin()` for the ready-step bookkeeping.
+- **Only `pendingChanges: false` drops the pending values** (`disablePlugin()`, base branch 1), with one
+  warning per grid.
 
 ## Where to look next
 

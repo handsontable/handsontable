@@ -79,6 +79,10 @@ export class PendingChanges extends BasePlugin {
    */
   #hasStarted = false;
   /**
+   * The `autoStart` value the plugin applied last, so an update can tell that it changed.
+   */
+  #autoStart = false;
+  /**
    * The overlay registered with core.
    */
   #overlay: CellValueOverlay = {
@@ -106,18 +110,31 @@ export class PendingChanges extends BasePlugin {
     }
 
     this.hot._setValueOverlay(this.#overlay);
-    this.#isActive = this.getSetting('autoStart') === true;
+    this.#autoStart = this.getSetting('autoStart') === true;
+    this.#isActive = this.#autoStart;
     this.addHook('afterLoadData', this.#onAfterLoadData);
 
     super.enablePlugin();
   }
 
   /**
-   * Updates the plugin's state. Pending changes are dropped, as on a disable.
+   * Applies new settings in place. The store, the session and the overlay registration stay: the React
+   * and Vue wrappers send the option again on every render, and a reset would drop the user's edits.
+   * `autoStart` turned on opens a session. Turned off, it closes the session only when nothing is
+   * pending; otherwise the session stays open until `commit()` or `discard()`.
    */
   updatePlugin() {
-    this.disablePlugin();
-    this.enablePlugin();
+    const autoStart = this.getSetting('autoStart') === true;
+
+    if (autoStart) {
+      this.#isActive = true;
+
+    } else if (this.#autoStart && this.#store.size === 0) {
+      this.#isActive = false;
+    }
+
+    this.#autoStart = autoStart;
+
     super.updatePlugin();
   }
 
