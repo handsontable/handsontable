@@ -1,4 +1,4 @@
-import { getViewportBox } from '../geometry';
+import { getViewportBox, getObserverRootBox, getVisibleRangeX } from '../geometry';
 
 /**
  * Gives the jsdom window the sizes and the scroll a case states, and makes every probe the box reader
@@ -160,8 +160,22 @@ describe('getViewportBox', () => {
     expect(page.probes).toBeGreaterThan(0);
   });
 
-  it('does not run the probe for a plain stable gutter, which clientWidth already counts', () => {
-    const page = setUpPage({ innerWidth: 1000, clientWidth: 1000, clientHeight: 700, gutter: 'stable' });
+  it('runs the probe for a gutter on one edge on a page that does not overflow, which clientWidth does not count', () => {
+    // No scrollbar is drawn, so the window and the root are as wide, while the gutter narrows the fixed box.
+    const page = setUpPage({
+      innerWidth: 1000,
+      clientWidth: 1000,
+      clientHeight: 700,
+      gutter: 'stable',
+      probe: { left: 0, width: 985 },
+    });
+
+    expect(getViewportBox(document, window)).toEqual({ left: 0, top: 0, right: 985, bottom: 700, originX: 0 });
+    expect(page.probes).toBeGreaterThan(0);
+  });
+
+  it('does not run the probe when the root reserves no gutter and the window is as wide as the root', () => {
+    const page = setUpPage({ innerWidth: 1000, clientWidth: 1000, clientHeight: 700, gutter: 'auto' });
 
     getViewportBox(document, window);
 
@@ -181,6 +195,69 @@ describe('getViewportBox', () => {
 
     // Page x = 0 sits 215px from the viewport's left edge: the 15px gutter plus the 200px the page scrolled.
     expect(getViewportBox(document, window).originX).toBe(215);
+  });
+
+  describe('getObserverRootBox', () => {
+    it('is the viewport box on a page with nothing reserved', () => {
+      setUpPage({ innerWidth: 1000, clientWidth: 1000, clientHeight: 700 });
+
+      expect(getObserverRootBox(document, window)).toEqual({ left: 0, top: 0, right: 1000, bottom: 700 });
+    });
+
+    it('starts after a gutter on both edges, which the observer root leaves out', () => {
+      setUpPage({
+        innerWidth: 1000,
+        clientWidth: 985,
+        clientHeight: 700,
+        gutter: 'stable both-edges',
+        probe: { left: 15, width: 970 },
+      });
+
+      expect(getObserverRootBox(document, window)).toEqual({ left: 15, top: 0, right: 970 + 15, bottom: 700 });
+    });
+
+    it('stops at the root element\'s client area when a transformed root element spans past it', () => {
+      // A classic scrollbar of 15px on the right runs the probe: the window is wider than the root.
+      setUpPage({
+        innerWidth: 1015,
+        clientWidth: 1000,
+        clientHeight: 700,
+        probe: { left: 20, width: 1000 },
+        pageProbe: { left: 20, width: 1 },
+        rootLeft: 20,
+      });
+
+      // The viewport box is the transformed root's rectangle (20 to 1020), the observer's root is not.
+      expect(getViewportBox(document, window).right).toBe(1020);
+      expect(getObserverRootBox(document, window).right).toBe(1000);
+    });
+  });
+
+  describe('getVisibleRangeX', () => {
+    afterEach(() => {
+      document.documentElement.style.transform = '';
+    });
+
+    it('is the box where nothing makes the root element the box', () => {
+      setUpPage({
+        innerWidth: 1000,
+        clientWidth: 985,
+        clientHeight: 700,
+        gutter: 'stable both-edges',
+        probe: { left: 15, width: 970 },
+      });
+
+      expect(getVisibleRangeX(document, window, { left: 15, right: 985 })).toEqual({ left: 15, right: 985 });
+    });
+
+    it('does not follow the box of a transformed root element, which moves with the transform and the scroll', () => {
+      setUpPage({ innerWidth: 1015, clientWidth: 1000, clientHeight: 700, probe: { left: 70, width: 1000 } });
+      document.documentElement.style.transform = 'translateX(20px)';
+      // The real `getComputedStyle` reports the transform, where the page's mock does not.
+      jest.restoreAllMocks();
+
+      expect(getVisibleRangeX(document, window, { left: 70, right: 1070 })).toEqual({ left: 0, right: 1000 });
+    });
   });
 
   it('falls back to the viewport when the probe measures nothing', () => {

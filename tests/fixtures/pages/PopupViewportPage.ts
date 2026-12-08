@@ -11,7 +11,7 @@ export interface PopupViewportOptions {
    * `plain` reserves nothing, `gutter` is `scrollbar-gutter: stable both-edges`, `forced` is a vertical
    * scrollbar on a page too short to scroll.
    */
-  layout?: 'plain' | 'gutter' | 'forced';
+  layout?: 'plain' | 'gutter' | 'stable' | 'forced';
   /**
    * `grid` gives the grid its own size, `window` leaves the window to scroll its columns.
    */
@@ -95,6 +95,18 @@ interface HotHandle {
 }
 
 type FixtureWindow = Window & { hot: HotHandle };
+
+/**
+ * What the init script of `trackObservers()` counts: the observers the page built, and every `error` event.
+ */
+interface ObserverTally {
+  intersection: number;
+  resize: number;
+  errors: string[];
+  frames: number;
+}
+
+type TalliedWindow = Window & { __observerTally?: ObserverTally };
 
 const CONTEXT_MENU = '.htContextMenu:not([class*="htContextMenuSub_"]):not(.htGhostTable)';
 const COLUMN_MENU = '.htDropdownMenu:not([class*="htDropdownMenuSub_"]):not(.htGhostTable)';
@@ -218,6 +230,102 @@ export class PopupViewportPage {
   }
 
   /**
+   * Counts the `IntersectionObserver` and `ResizeObserver` objects the page builds and the frames it draws, and collects
+   * every window `error` event (the browser reports `ResizeObserver loop completed with undelivered notifications` there). Call it before
+   * `goto()`: it is an init script.
+   */
+  async trackObservers(): Promise<void> {
+    await this.page.addInitScript(() => {
+      const tally: ObserverTally = { intersection: 0, resize: 0, errors: [], frames: 0 };
+      const NativeIntersection = window.IntersectionObserver;
+      const NativeResize = window.ResizeObserver;
+
+      Object.assign(window, { __observerTally: tally });
+      window.IntersectionObserver = class extends NativeIntersection {
+        constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+          super(callback, options);
+          tally.intersection += 1;
+        }
+      };
+      window.ResizeObserver = class extends NativeResize {
+        constructor(callback: ResizeObserverCallback) {
+          super(callback);
+          tally.resize += 1;
+        }
+      };
+      window.addEventListener('error', (event) => {
+        tally.errors.push(event.message);
+      });
+
+      const countFrame = () => {
+        tally.frames += 1;
+        requestAnimationFrame(countFrame);
+      };
+
+      requestAnimationFrame(countFrame);
+    });
+  }
+
+  /**
+   * Starts counting again from zero, and forgets the errors collected so far.
+   */
+  async resetObserverTally(): Promise<void> {
+    await this.page.evaluate(() => {
+      const tally = (window as TalliedWindow).__observerTally!;
+
+      tally.intersection = 0;
+      tally.resize = 0;
+      tally.errors = [];
+      tally.frames = 0;
+    });
+  }
+
+  /**
+   * What `trackObservers()` counted since the page loaded or since `resetObserverTally()`.
+   *
+   * @returns {Promise<ObserverTally>} The observers built, the error messages, and the frames drawn.
+   */
+  async observerTally(): Promise<ObserverTally> {
+    return this.page.evaluate(() => {
+      const { intersection, resize, errors, frames } = (window as TalliedWindow).__observerTally!;
+
+      return { intersection, resize, errors: [...errors], frames };
+    });
+  }
+
+  /**
+   * Gives the grid's box a width of its own, and makes the grid fill it, so the box can narrow later.
+   *
+   * @param {number} width The box's width in pixels.
+   */
+  async sizeBox(width: number): Promise<void> {
+    await this.page.evaluate((px) => {
+      document.getElementById('box')!.style.width = `${px}px`;
+      (window as FixtureWindow).hot.updateSettings({ width: '100%' });
+    }, width);
+    await this.waitFrames(3);
+  }
+
+  /**
+   * Moves the grid's box to a new `top` and `width` with a CSS transition, and returns at once. The anchor moves on
+   * every frame of the transition, and the grid narrows while it runs.
+   *
+   * @param {object} target Where the box ends.
+   * @param {number} target.top The box's `top` in pixels.
+   * @param {number} target.width The box's width in pixels.
+   * @param {number} duration The transition's length in milliseconds.
+   */
+  async animateBox(target: { top: number, width: number }, duration: number): Promise<void> {
+    await this.page.evaluate(({ top, width, ms }) => {
+      const box = document.getElementById('box')!;
+
+      box.style.transition = `top ${ms}ms linear, width ${ms}ms linear`;
+      box.style.top = `${top}px`;
+      box.style.width = `${width}px`;
+    }, { ...target, ms: duration });
+  }
+
+  /**
    * Waits for a number of animation frames, long enough for an observer that delivers its entry a frame after
    * the change to have run, so a case that expects nothing to move has given a late move time to show.
    *
@@ -276,6 +384,30 @@ export class PopupViewportPage {
   async scrollWindowToX(x: number): Promise<void> {
     await this.page.evaluate(left => window.scrollTo(left, 0), x);
     await expect.poll(() => this.page.evaluate(() => window.scrollX)).toBe(x);
+  }
+
+  /**
+   * Scrolls the window on both axes and waits until it got there.
+   *
+   * @param {number} x The window's `scrollX`.
+   * @param {number} y The window's `scrollY`.
+   */
+  async scrollWindowToPosition(x: number, y: number): Promise<void> {
+    await this.page.evaluate(([left, top]) => window.scrollTo(left, top), [x, y]);
+    await expect.poll(() => this.page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([x, y]);
+  }
+
+  /**
+   * Moves the grid's box sideways by a number of pixels, the way a change of the page's layout would.
+   *
+   * @param {number} dx How far to move it; positive is toward the viewport's right edge.
+   */
+  async moveBoxBy(dx: number): Promise<void> {
+    await this.page.evaluate((delta) => {
+      const box = document.getElementById('box')!;
+
+      box.style.left = `${parseFloat(box.style.left) + delta}px`;
+    }, dx);
   }
 
   /**

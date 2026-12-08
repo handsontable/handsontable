@@ -428,9 +428,10 @@ describe('createPopupFollower', () => {
      * @param {number} intersectionRatio The ratio the entry reports.
      * @param {object} [visible] The part of the anchor that is visible, for a clipped one.
      * @param {FakeObserver} [latest] The observer to deliver to, the latest one by default.
+     * @param {object} [rootBounds] The rectangle the entry reports for the root, margin applied.
      */
     function deliver(intersectionRatio: number, visible?: Box,
-                     latest = FakeObserver.instances[FakeObserver.instances.length - 1]) {
+                     latest = FakeObserver.instances[FakeObserver.instances.length - 1], rootBounds?: Box) {
       const box = visible ?? { top: 100, left: 50, width: 200, height: 40 };
 
       latest.callback([{
@@ -438,7 +439,7 @@ describe('createPopupFollower', () => {
         isIntersecting: intersectionRatio > 0,
         time: 0,
         target: anchor,
-        rootBounds: null,
+        rootBounds: rootBounds ? createRect(rootBounds) : null,
         boundingClientRect: anchor.getBoundingClientRect(),
         intersectionRect: createRect(box),
       }], latest);
@@ -487,6 +488,50 @@ describe('createPopupFollower', () => {
       } finally {
         spy.mockRestore();
       }
+    });
+
+    it('does not count the part of a transformed root element that lies past the viewport', () => {
+      // A transformed root element is the containing block of the probe: its rectangle starts 20px in
+      // and spans 1000px, so it ends at 1020, past the 1000px the observer's root covers.
+      const probeRect = createRect({ top: 0, left: 20, width: 1000, height: 0 });
+      const spy = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(probeRect);
+
+      try {
+        place({ top: 100, left: 65, width: 200, height: 40 });
+        follow({ onAnchorMove: { anchor: () => anchor, onMove: jest.fn() } }).start();
+
+        // The right edge of the root is 1000, not 1020: 735 from the anchor's right edge (1000 - 265), where the
+        // box alone would read 755, and a root the anchor never fits inside.
+        expect(FakeObserver.instances[0].rootMargin).toBe('-100px -735px -560px -45px');
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('arms again from the root the entry reports, with no measurement of the page', () => {
+      // The root spans 15 to 985: what the entry's `rootBounds` says once the margin of the first arming is
+      // taken off. Measured from the root element, the page would read 0 to 1000.
+      const onMove = jest.fn();
+
+      follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
+      place({ top: 130, left: 50, width: 200, height: 40 });
+      deliver(0.5, undefined, undefined, { top: 100, left: 65, width: 170, height: 40 });
+
+      expect(onMove).toHaveBeenCalledTimes(1);
+      expect(FakeObserver.instances).toHaveLength(2);
+      // 130 from the top, 735 from the right edge (985 - 250), 530 from the bottom (700 - 170), 35 from the left (50 - 15).
+      expect(FakeObserver.instances[1].rootMargin).toBe('-130px -735px -530px -35px');
+    });
+
+    it('measures the root again when the entry carries none', () => {
+      const onMove = jest.fn();
+
+      follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
+      place({ top: 130, left: 50, width: 200, height: 40 });
+      deliver(0.5);
+
+      // The page's own 1000 by 700 root, with no `rootBounds` to read.
+      expect(FakeObserver.instances[1].rootMargin).toBe('-130px -750px -530px -50px');
     });
 
     it('disconnects at stop(), and arms nothing before start()', () => {
@@ -822,7 +867,7 @@ describe('createPopupFollower', () => {
         expect(FakeResizeObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
       });
 
-      it('runs onMove when the anchor moved to a place inside its old box, and arms both observers again', () => {
+      it('runs onMove when the anchor moved to a place inside its old box, and arms the intersection observer again', () => {
         const onMove = jest.fn();
 
         follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
@@ -835,8 +880,46 @@ describe('createPopupFollower', () => {
         expect(FakeObserver.instances).toHaveLength(2);
         expect(FakeObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
         expect(FakeObserver.instances[1].rootMargin).toBe('-100px -750px -560px -150px');
+      });
+
+      it('keeps one resize observer through every arming, and builds another only for another anchor', () => {
+        const other = document.createElement('div');
+        let current: HTMLElement = anchor;
+        const follower = follow({ onAnchorMove: { anchor: () => current, onMove: jest.fn() } });
+
+        other.getBoundingClientRect = () => createRect({ top: 300, left: 50, width: 200, height: 40 });
+        document.body.appendChild(other);
+        follower.start();
+        // A move told by the resize observer, a window scroll the intersection observer reports, and a reopen.
+        place({ top: 100, left: 150, width: 100, height: 40 });
+        notify();
+        scrollWindowTo(30);
+        place({ top: 70, left: 150, width: 100, height: 40 });
+        deliver(0.5);
+        follower.watchAnchor();
+
+        expect(FakeObserver.instances.length).toBeGreaterThan(3);
+        expect(FakeResizeObserver.instances).toHaveLength(1);
+        expect(FakeResizeObserver.instances[0].disconnect).not.toHaveBeenCalled();
+
+        current = other;
+        follower.watchAnchor();
+
         expect(FakeResizeObserver.instances).toHaveLength(2);
         expect(FakeResizeObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
+        expect(FakeResizeObserver.instances[1].targets).toEqual([other]);
+        other.remove();
+      });
+
+      it('arms against the root the last arming had, since a size change of the anchor does not change it', () => {
+        follow({ onAnchorMove: { anchor: () => anchor, onMove: jest.fn() } }).start();
+        place({ top: 130, left: 50, width: 200, height: 40 });
+        deliver(0.5, undefined, undefined, { top: 100, left: 65, width: 170, height: 40 });
+        // The root spans 15 to 985 from here on, and a narrowing of the anchor arms against it again.
+        place({ top: 130, left: 150, width: 100, height: 40 });
+        notify();
+
+        expect(FakeObserver.instances[2].rootMargin).toBe('-130px -735px -530px -135px');
       });
 
       it('calls nothing for the first notification, or for a change that leaves the anchor where it was on the page', () => {
@@ -850,21 +933,6 @@ describe('createPopupFollower', () => {
 
         expect(onMove).not.toHaveBeenCalled();
         expect(FakeObserver.instances).toHaveLength(1);
-      });
-
-      it('ignores a notification of an observer that was replaced', () => {
-        const onMove = jest.fn();
-        const follower = follow({ onAnchorMove: { anchor: () => anchor, onMove } });
-
-        follower.start();
-
-        const first = FakeResizeObserver.instances[0];
-
-        follower.watchAnchor();
-        place({ top: 100, left: 150, width: 100, height: 40 });
-        notify(first);
-
-        expect(onMove).not.toHaveBeenCalled();
       });
 
       it('calls nothing once the grid is destroyed, and releases what it watches', () => {

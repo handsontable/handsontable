@@ -397,7 +397,13 @@ The shortcut context is a third case: `ShortcutManager` can create a context but
 - **The RTL flip compares against the viewport, not the document extent.** The branch is keyed on the
   grid's direction (`hot.isRtl()`), not the page's, so `scrollX` can be zero, negative (RTL page), or
   positive (RTL grid on an LTR page). The viewport's left edge in document coordinates is
-  `rootWindow.scrollX` in all three. The document's leftmost x (`-(scrollWidth - clientWidth)`) matches
+  `rootWindow.scrollX` in all three **on a page nothing moves**; under a transformed root element it is
+  `visible.left - box.originX`, where `visible` is `getVisibleRangeX()` (`popup/placement/geometry.ts`), because
+  the transform moves page x = 0 away from where the scroll offset puts it (an RTL editor that fit 10px inside
+  the viewport flipped under `translateX(20px)`, and one 10px outside it did not under `translateX(-20px)`). The flip, the
+  clamp and the LTR right-edge test all read that range, never `box.left` and `box.right` of a transformed root,
+  which move with the transform. A scrollbar drawn on the left of a transformed page is not told apart from the
+  shift and reads as 0. The document's leftmost x (`-(scrollWidth - clientWidth)`) matches
   it only for an RTL page scrolled all the way to its inline end, so other scroll states missed the flip
   and `clampPositionToViewport` put the editor on the cell. Never reduce the check to a sign-based or
   document-based one. Where an RTL page's vertical scrollbar sits is not settled: headless Chromium draws it on

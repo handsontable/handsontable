@@ -30,7 +30,7 @@ import {
   type CommentMeta,
 } from './constants';
 import { shrinkSizeToViewport, clampPositionToViewport } from '../../utils/ui/popup/placement/rules/overflow';
-import { getViewportBox } from '../../utils/ui/popup/placement/geometry';
+import { getViewportBox, getVisibleRangeX } from '../../utils/ui/popup/placement/geometry';
 import {
   computeCommentEditorPosition,
   computeSelectionBorderReach,
@@ -1017,7 +1017,10 @@ export class Comments extends BasePlugin {
     // The box a fixed element is laid out in leaves out a vertical scrollbar and a reserved gutter, on either
     // side, so the editor reads its horizontal edges from it and never guesses whether a scrollbar is drawn.
     const box = getViewportBox(this.hot.rootDocument, this.hot.rootWindow);
-    const boxWidth = box.right - box.left;
+    // A transformed root element is the box and moves with the page, so the edges the editor stays inside
+    // are the part of the viewport the window shows.
+    const visible = getVisibleRangeX(this.hot.rootDocument, this.hot.rootWindow, box);
+    const boxWidth = visible.right - visible.left;
     const scrollbarWidth = getScrollbarWidth(this.hot.rootDocument);
     const horizontalScrollbarWidth = hasHorizontalScrollbar(this.hot.rootWindow) ? scrollbarWidth : 0;
     const position = computeCommentEditorPosition({
@@ -1027,7 +1030,13 @@ export class Comments extends BasePlugin {
       spansColumns: metaColspan > 1,
       blockHeight,
       editor: { width: editorWidth, height: editorHeight },
-      viewport: { innerWidth: boxWidth, innerHeight, boxLeft: box.left, boxRight: box.right, originX: box.originX },
+      viewport: {
+        innerWidth: boxWidth,
+        innerHeight,
+        boxLeft: visible.left,
+        boxRight: visible.right,
+        originX: box.originX,
+      },
       scrollbars: { vertical: 0, horizontal: horizontalScrollbarWidth },
       scroll: { x: rootWindow.scrollX, y: rootWindow.scrollY },
       direction: this.hot.isRtl() ? 'rtl' : 'ltr',
@@ -1051,7 +1060,8 @@ export class Comments extends BasePlugin {
       {
         innerWidth: boxWidth,
         innerHeight,
-        scrollX: rootWindow.scrollX,
+        // The visible left edge in page coordinates: the window's scroll offset on a page nothing moves.
+        scrollX: visible.left - box.originX,
         scrollY: rootWindow.scrollY,
         verticalScrollbarWidth: 0,
         horizontalScrollbarWidth,

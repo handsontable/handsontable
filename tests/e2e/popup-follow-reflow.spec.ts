@@ -379,3 +379,61 @@ test.describe('an editor list is watched again after it was closed or hidden', {
     await grid.expectMovedDown(() => grid.editorListBox(), before.top, BLOCK_HEIGHT);
   });
 });
+
+/**
+ * A grid box that moves and narrows on every frame for a second (a CSS transition on `top` and `width`) is the
+ * hardest case for the follower: every frame is a move. The `ResizeObserver` it keeps on the anchor must not
+ * raise `ResizeObserver loop completed with undelivered notifications` (error trackers log it as a window
+ * `error` event), and the popup must end at its anchor. Chromium only: the message is the engine's own.
+ */
+test.describe('a grid box that moves and narrows for a second', { tag: THEMES_TAG }, () => {
+  const TRANSITION_MS = 1000;
+  const DISTANCE = 120;
+  // The intersection observer is armed again at every place the box reaches, so the most a frame asks for is one.
+  // A follower that also re-arms from the callback of a `ResizeObserver` it built again on each arming is near two.
+  const SPARE_OBSERVERS = 5;
+  const popups = [
+    {
+      name: 'comment editor',
+      open: (grid: PopupViewportPage) => grid.showComment(2, 1),
+      read: (grid: PopupViewportPage) => grid.commentBox(),
+    },
+    {
+      name: 'context menu',
+      open: (grid: PopupViewportPage) => grid.openContextMenuOnCell(2, 1),
+      read: (grid: PopupViewportPage) => grid.contextMenuBox(),
+    },
+  ] as const;
+
+  for (const { name, open, read } of popups) {
+    test(`the ${name} ends at its anchor, with no ResizeObserver error`, async({ page, theme, bundle }) => {
+      const grid = new PopupViewportPage(page, theme, bundle);
+
+      await grid.trackObservers();
+      await grid.goto({ dir: 'ltr', layout: 'plain', x: 200, top: 120 });
+      await grid.sizeBox(700);
+
+      const cellBefore = await grid.cellBox(2, 1);
+      const popupBefore = await open(grid);
+      const offset = { top: popupBefore.top - cellBefore.top, left: popupBefore.left - cellBefore.left };
+
+      await grid.waitFrames(30);
+      await grid.resetObserverTally();
+      await grid.animateBox({ top: 120 + DISTANCE, width: 500 }, TRANSITION_MS);
+      // The precondition: the box really moves by the distance.
+      await expect.poll(async() => Math.round((await grid.cellBox(2, 1)).top - cellBefore.top), { timeout: 5000 })
+        .toBe(DISTANCE);
+      await grid.waitFrames(30);
+
+      await grid.expectKeepsOffset(() => read(grid), () => grid.cellBox(2, 1), offset.top, 'top');
+      await grid.expectKeepsOffset(() => read(grid), () => grid.cellBox(2, 1), offset.left, 'left');
+
+      const tally = await grid.observerTally();
+
+      expect(tally.errors).toEqual([]);
+      expect(tally.intersection).toBeLessThanOrEqual(tally.frames + SPARE_OBSERVERS);
+      // The resize observer lives as long as the anchor watch does: it is not built again on each arming.
+      expect(tally.resize).toBeLessThanOrEqual(2);
+    });
+  }
+});

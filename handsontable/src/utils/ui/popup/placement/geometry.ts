@@ -10,6 +10,7 @@ import type { HotInstance } from '../../../../core/types';
  * exposes every helper of that module as `Handsontable.dom`, and is re-exported here.
  */
 import { getFixedContainingBlockRect } from '../../../../helpers/dom/element';
+import { establishesFixedContainingBlock } from '../../../../helpers/dom/fixedContainingBlock';
 
 export { getFixedContainingBlockRect };
 
@@ -99,6 +100,82 @@ export function getViewportBox(rootDocument: Document, rootWindow: Window): View
     right: block.left + block.width,
     bottom: block.top + block.height,
     originX: readPageOriginX(rootDocument, rootWindow, block.left),
+  };
+}
+
+/**
+ * The rectangle an `IntersectionObserver` with the document as its root intersects against, in viewport
+ * coordinates: the part of the viewport box (`getViewportBox()`) the viewport shows.
+ *
+ * The two are the same box until a transformed root element makes the root element itself the box a `fixed`
+ * element is laid out in. That box moves with the window's scroll and spans the whole document, while the
+ * observer's root stays the viewport: counting `rootMargin` insets against the box then shrinks the root past
+ * the anchor (the box's right edge lies beyond the viewport's, its left edge goes negative when the page is
+ * scrolled), the anchor reads as clipped and nothing is armed. Each edge is therefore the one that is nearer to
+ * the middle: the box's, or the viewport's. The left edge also keeps the width of a reserved gutter on both
+ * edges, which the viewport's own left edge is moved by and a box that lost the gutter to the scroll is not.
+ * Where the page is not transformed the box lies inside the viewport already, and nothing changes.
+ *
+ * Measured against `IntersectionObserverEntry#rootBounds` in Chromium and WebKit, with and without a gutter, a
+ * transformed root element, and the window scrolled on either axis.
+ *
+ * @param {Document} rootDocument The document of the observer's root.
+ * @param {Window} rootWindow The window of that document.
+ * @returns {{ left: number, top: number, right: number, bottom: number }} The root rectangle.
+ */
+export function getObserverRootBox(
+  rootDocument: Document,
+  rootWindow: Window
+): { left: number, top: number, right: number, bottom: number } {
+  const box = getViewportBox(rootDocument, rootWindow);
+  const { documentElement } = rootDocument;
+  const { scrollbarGutter } = rootWindow.getComputedStyle(documentElement);
+  const gutter = typeof scrollbarGutter === 'string' && scrollbarGutter.includes('both-edges')
+    ? Math.max(rootWindow.innerWidth - documentElement.clientWidth, 0)
+    : 0;
+
+  return {
+    left: Math.max(box.left, gutter, 0),
+    top: Math.max(box.top, 0),
+    right: Math.min(box.right, documentElement.clientWidth),
+    bottom: Math.min(box.bottom, documentElement.clientHeight),
+  };
+}
+
+/**
+ * Reads the horizontal stretch of the viewport the window shows, in viewport coordinates: from 0, or from
+ * the width of what is reserved at the left (a gutter on both edges, a scrollbar drawn on the left), to the
+ * root element's client width.
+ *
+ * Where nothing makes the root element the box a `fixed` element is laid out in, that box is the stretch.
+ * A transformed root element is the box instead, and its edges move with the transform and the window's
+ * scroll, so the stretch is read from what the page reserves: the width of a gutter on both edges, or 0, to
+ * `clientWidth`. A scrollbar drawn on the left of a transformed page is not told apart from the shift, and
+ * reads as 0.
+ *
+ * @param {Document} rootDocument The document of the grid.
+ * @param {Window} rootWindow The window of the grid.
+ * @param {{ left: number, right: number }} box The box a `fixed` element is laid out in (`getViewportBox()`).
+ * @returns {{ left: number, right: number }} The edges, the left one never below 0.
+ */
+export function getVisibleRangeX(
+  rootDocument: Document,
+  rootWindow: Window,
+  box: { left: number, right: number }
+): { left: number, right: number } {
+  const { documentElement } = rootDocument;
+  const style = rootWindow.getComputedStyle(documentElement);
+
+  if (!establishesFixedContainingBlock(style)) {
+    return { left: Math.max(box.left, 0), right: box.right };
+  }
+
+  const { scrollbarGutter } = style;
+  const reservesGutter = typeof scrollbarGutter === 'string' && scrollbarGutter.includes('both-edges');
+
+  return {
+    left: reservesGutter ? Math.max(rootWindow.innerWidth - documentElement.clientWidth, 0) : 0,
+    right: documentElement.clientWidth,
   };
 }
 

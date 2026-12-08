@@ -29,8 +29,9 @@
     }
     document.documentElement.dir = window.htDir;
     // ?layout= decides what reserves room at the viewport's edges: `plain` nothing, `gutter` a stable
-    // scrollbar gutter on both edges, `forced` a vertical scrollbar on a page too short to scroll.
-    window.htLayout = ({ plain: 'plain', gutter: 'gutter', forced: 'forced' })[htParams.get('layout') ?? 'plain'];
+    // scrollbar gutter on both edges, `stable` one on the inline-end edge of a page too short to scroll, `forced` a
+    // vertical scrollbar on a page too short to scroll.
+    window.htLayout = ({ plain: 'plain', gutter: 'gutter', stable: 'stable', forced: 'forced' })[htParams.get('layout') ?? 'plain'];
     if (!window.htLayout) {
       throw new Error('Unknown ?layout= value: ' + JSON.stringify(htParams.get('layout')));
     }
@@ -84,6 +85,8 @@
     html.place-flow #box { position: static; }
     html.place-fixed #box { position: fixed; }
     html.layout-gutter { scrollbar-gutter: stable both-edges; }
+    html.layout-stable { scrollbar-gutter: stable; }
+    html.layout-stable #tall { height: 10px; }
     html.layout-forced { overflow-y: scroll; }
     html.layout-forced #tall { height: 10px; }
   </style>

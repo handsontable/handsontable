@@ -132,6 +132,32 @@ describe('computeCommentEditorPosition', () => {
       expect(computeCommentEditorPosition({ ...rtl, cell: { ...input.cell, left: 239 } }).x).toBe(390);
     });
 
+    describe('under a transformed root element', () => {
+      // The origin is where the transform and the scroll put it, so the visible left edge (viewport x = 0, which
+      // `boxLeft` is here) is `-originX` in page coordinates, and is the scroll offset only on a page nothing moves.
+      const shifted = (originX: number, left: number) => ({
+        ...rtl,
+        cell: { ...input.cell, left },
+        scroll: { x: -50, y: 70 },
+        viewport: { innerWidth: 1000, innerHeight: 800, boxLeft: 0, boxRight: 1000, originX },
+      });
+
+      it('stays on the left of the cell while the editor starts inside the viewport, for a page shifted right', () => {
+        // 250 - 20 - 240 = -10: 10px inside the viewport, which the scroll offset (-50) would not tell.
+        expect(computeCommentEditorPosition(shifted(20, 250)).x).toBe(-10);
+        // The same editor flips once it starts before the viewport: 230 - 20 + 100 + 1.
+        expect(computeCommentEditorPosition(shifted(20, 230)).x).toBe(311);
+      });
+
+      it('flips when the editor starts before the viewport, for a page shifted left', () => {
+        // 250 + 20 - 240 = 30: 10px inside the viewport.
+        expect(computeCommentEditorPosition(shifted(-20, 250)).x).toBe(30);
+        // 230 + 20 - 240 = 10: 10px before the viewport, and past the scroll offset (-50) the old test used:
+        // 230 + 20 + 100 + 1.
+        expect(computeCommentEditorPosition(shifted(-20, 230)).x).toBe(351);
+      });
+    });
+
     it('reads no viewport width', () => {
       const position = computeCommentEditorPosition({
         ...rtl,

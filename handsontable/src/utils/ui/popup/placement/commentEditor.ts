@@ -39,7 +39,8 @@ export interface CommentEditorPlacementInput {
    * is laid out in (`getViewportBox()`): its left edge and right edge, and where page x = 0 sits in it
    * (`originX`). A page with nothing reserved at its edges has the box from 0 to `innerWidth` less the
    * vertical scrollbar, which is what the two edges default to, and the origin defaults to the box's left
-   * edge less the scroll offset.
+   * edge less the scroll offset. The two edges are the part of the viewport the window shows
+   * (`getVisibleRangeX()`), which is the box itself unless the root element is transformed.
    */
   viewport: { innerWidth: number; innerHeight: number; boxLeft?: number; boxRight?: number; originX?: number };
   /**
@@ -81,8 +82,9 @@ export interface CommentEditorPosition {
  * - In an LTR grid it flips to the left of the cell when it does not fit before the box's right
  *   edge (the viewport's less the vertical scrollbar); it then ends 1px before the cell.
  * - In an RTL grid it opens on the left of the cell, and flips to the right of it only when it would
- *   start before the window's scroll offset; it then starts 1px past the anchor. The RTL test reads no
- *   viewport width.
+ *   start before the visible left edge of the viewport (the window's scroll offset in page coordinates on a
+ *   page nothing moves, and not under a transformed root element); it then starts 1px past the anchor. The
+ *   RTL test reads no viewport width.
  * - It flips up when it does not fit above the viewport's bottom edge less the horizontal scrollbar;
  *   its bottom then sits 1px above the bottom of the merged block, or of the cell.
  *
@@ -104,8 +106,9 @@ export function computeCommentEditorPosition(input: CommentEditorPlacementInput)
   if (input.direction === 'rtl') {
     x -= (editor.width + anchorWidth);
 
-    // The box's left edge is `scroll.x` in page coordinates, whatever is reserved at the viewport's edge.
-    if (x < scroll.x) {
+    // The visible left edge in page coordinates: where the shown part of the viewport starts, less where page
+    // x = 0 sits. It is the scroll offset on a page nothing moves, and not that under a transformed root element.
+    if (x < Math.max(viewport.boxLeft ?? 0, 0) - originX) {
       x = cell.left - originX + anchorWidth + 1;
     }
 

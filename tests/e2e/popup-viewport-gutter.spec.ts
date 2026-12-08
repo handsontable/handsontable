@@ -154,6 +154,98 @@ test.describe('popups and a reserved scrollbar gutter', { tag: THEMES_TAG }, () 
     });
   }
 
+  for (const dir of ['ltr', 'rtl'] as const) {
+    test.describe(`${dir} page, a stable gutter on one edge of a page that does not overflow`, () => {
+      // `scrollbar-gutter: stable` on a page too short to scroll draws no scrollbar, so `innerWidth` and `clientWidth`
+      // are equal (1000), while the gutter narrows the box a fixed element is laid out in (985) and, with it, the
+      // observer's root. A box read from `clientWidth` shrank that root twice, so the anchor read as clipped and every
+      // re-arm built a new observer without a popup ever following.
+      const INSERTED = 120;
+      const SETTLE_FRAMES = 60;
+      // One move builds one observer to arm again at the new place. A little room is left for a re-arm a scroll
+      // event or a late entry asks for.
+      const OBSERVERS_PER_MOVE = 3;
+      let grid: PopupViewportPage;
+
+      test.beforeEach(async({ page, theme, bundle }) => {
+        grid = new PopupViewportPage(page, theme, bundle);
+
+        await grid.trackObservers();
+        await grid.goto({ dir, layout: 'stable', x: 200, top: 300 });
+
+        const reads = await grid.viewportReads();
+
+        expect(reads.innerWidth).toBe(reads.clientWidth);
+        expect(reads.fixedRight - reads.fixedLeft).toBeLessThan(reads.clientWidth);
+      });
+
+      test('the comment editor follows its cell, and the observers are built once for the move', async() => {
+        const before = await grid.showComment(2, 1);
+
+        await grid.waitFrames(SETTLE_FRAMES);
+        await grid.resetObserverTally();
+        await grid.insertBlockAbove(INSERTED);
+        await grid.expectMovedDown(() => grid.commentBox(), before.top, INSERTED);
+        await grid.waitFrames(SETTLE_FRAMES);
+
+        expect((await grid.observerTally()).intersection).toBeLessThanOrEqual(OBSERVERS_PER_MOVE);
+      });
+
+      test('the context menu follows the cell it opened on, and the observers are built once for the move', async() => {
+        const before = await grid.openContextMenuOnCell(2, 1);
+
+        await grid.waitFrames(SETTLE_FRAMES);
+        await grid.resetObserverTally();
+        await grid.insertBlockAbove(INSERTED);
+        await grid.expectMovedDown(() => grid.contextMenuBox(), before.top, INSERTED);
+        await grid.waitFrames(SETTLE_FRAMES);
+
+        expect((await grid.observerTally()).intersection).toBeLessThanOrEqual(OBSERVERS_PER_MOVE);
+      });
+    });
+  }
+
+  for (const layout of ['plain', 'gutter'] as const) {
+    test.describe(`a transformed root element, content inserted above the grid (${layout} layout)`, () => {
+      // The fixed box the placement reads is the root element's own rectangle there: it moves with the window's
+      // scroll and spans the document. The observer's root is the viewport, which neither does, so insets counted
+      // against that rectangle shrink the root past the anchor and nothing follows the reflow.
+      const INSERTED = 120;
+      const SETTLE_FRAMES = 60;
+
+      for (const [scrollX, scrollY] of [[0, 200], [50, 0], [50, 200]]) {
+        test.describe(`scrolled to ${scrollX}, ${scrollY}`, () => {
+          let grid: PopupViewportPage;
+
+          test.beforeEach(async({ page, theme, bundle }) => {
+            grid = new PopupViewportPage(page, theme, bundle);
+
+            await grid.goto({ dir: 'ltr', layout, x: 200, top: 300 });
+            await grid.expectScrollbarDrawn();
+            await grid.widenPage('translateX(20px)');
+            await grid.scrollWindowToPosition(scrollX, scrollY);
+          });
+
+          test('the comment editor follows its cell', async() => {
+            const before = await grid.showComment(2, 1);
+
+            await grid.waitFrames(SETTLE_FRAMES);
+            await grid.insertBlockAbove(INSERTED);
+            await grid.expectMovedDown(() => grid.commentBox(), before.top, INSERTED);
+          });
+
+          test('the context menu follows the cell it opened on', async() => {
+            const before = await grid.openContextMenuOnCell(2, 1);
+
+            await grid.waitFrames(SETTLE_FRAMES);
+            await grid.insertBlockAbove(INSERTED);
+            await grid.expectMovedDown(() => grid.contextMenuBox(), before.top, INSERTED);
+          });
+        });
+      }
+    });
+  }
+
   test.describe('a transformed root element, the window scrolled horizontally', () => {
     // The root element is the containing block of the absolutely positioned comment editor, and its box
     // moves with the window's scroll, so the page's origin is not the box's left edge less the scroll.
@@ -178,6 +270,67 @@ test.describe('popups and a reserved scrollbar gutter', { tag: THEMES_TAG }, () 
         expect(Math.abs(transformed.left - plain.left)).toBeLessThanOrEqual(TOLERANCE);
         expect(Math.abs(transformed.right - plain.right)).toBeLessThanOrEqual(TOLERANCE);
       });
+    }
+  });
+
+  test.describe('a transformed root element, an RTL comment editor near the visible left edge', () => {
+    // The editor opens on the left of its cell and flips to the right of it only when it would start before the
+    // visible left edge of the viewport. A transformed root element moves where page x = 0 sits by the transform
+    // and the scroll, so the edge is not the window's scroll offset in page coordinates.
+    for (const transform of ['translateX(20px)', 'translateX(-20px)']) {
+      for (const scrollX of [0, -50, -120]) {
+        test.describe(`${transform}, scrolled to ${scrollX}`, () => {
+          let grid: PopupViewportPage;
+          let editorWidth: number;
+          let anchorLeft: number;
+
+          test.beforeEach(async({ page, theme, bundle }) => {
+            grid = new PopupViewportPage(page, theme, bundle);
+
+            await grid.goto({ dir: 'rtl', layout: 'plain', x: 200 });
+            await grid.expectScrollbarDrawn();
+            await grid.widenPage(transform);
+            await grid.scrollWindowToPosition(scrollX, 0);
+
+            const first = await grid.showComment(2, 4);
+
+            editorWidth = first.right - first.left;
+            anchorLeft = (await grid.cellBox(2, 4)).left;
+          });
+
+          /**
+           * Moves the grid so the editor, if it stays on the left of its cell, would start `edge` pixels from
+           * the viewport's left edge.
+           *
+           * @param {number} edge Where the editor would start, in the viewport.
+           * @returns {Promise<{ editor: ViewportBox, cell: ViewportBox }>} The boxes after the move.
+           */
+          async function placeEditorStartingAt(edge: number) {
+            // The editor ends 2px before its cell: its own border and the 1px gap.
+            await grid.moveBoxBy(edge + editorWidth + 2 - anchorLeft);
+
+            const editor = await grid.showComment(2, 4);
+            const cell = await grid.cellBox(2, 4);
+
+            expect(Math.abs(cell.left - editorWidth - 2 - edge)).toBeLessThanOrEqual(TOLERANCE);
+
+            return { editor, cell };
+          }
+
+          test('stays on the left of its cell while it fits before the visible edge', async() => {
+            const { editor, cell } = await placeEditorStartingAt(10);
+
+            expect(editor.right).toBeLessThanOrEqual(cell.left + TOLERANCE);
+            expect(editor.left).toBeGreaterThanOrEqual(-TOLERANCE);
+          });
+
+          test('flips to the right of its cell when it would start before the visible edge', async() => {
+            const { editor, cell } = await placeEditorStartingAt(-10);
+
+            expect(editor.left).toBeGreaterThanOrEqual(cell.right - TOLERANCE);
+          });
+        });
+      }
     }
   });
 

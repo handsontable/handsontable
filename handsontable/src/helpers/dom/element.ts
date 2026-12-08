@@ -4,6 +4,7 @@ import { throwWithCause } from '../../helpers/errors';
 import { warnOnce } from '../../helpers/console';
 import type { SanitizerContext, TrustedHTMLLike } from '../../core/settings';
 import { OVERLAY_RAIL_CLASS_NAME } from '../../3rdparty/walkontable/src/overlay/constants';
+import { establishesFixedContainingBlock } from './fixedContainingBlock';
 
 /**
  * Get the parent of the specified node in the DOM tree.
@@ -1216,93 +1217,21 @@ function elementTrapsAxis(el: HTMLElement, axis: OverflowAxis, rootWindow: Windo
 }
 
 /**
- * The CSS properties whose presence on an element makes it the containing block for its
- * `position: fixed` descendants, instead of the viewport.
- *
- * Every one of them is checked because any single one is enough: a grid inside a centred modal
- * (`transform: translate(-50%, -50%)`) is the common case, and `filter`, `backdrop-filter`,
- * `perspective`, `contain` and the matching `will-change` hints all do the same thing.
- */
-const FIXED_CONTAINING_BLOCK_PROPS = [
-  'transform',
-  'translate',
-  'rotate',
-  'scale',
-  'perspective',
-  'filter',
-  'backdropFilter',
-] as const;
-
-/**
- * The `contain` values that make an element the containing block for fixed descendants. `size` and
- * `inline-size` alone do not.
- */
-const FIXED_CONTAINING_BLOCK_CONTAIN = ['paint', 'layout', 'strict', 'content'];
-
-/**
- * The `will-change` hints that make an element the containing block for fixed descendants, even
- * while the property they name is still `none`: one per property checked above, plus `contain`.
- * `container-type` is left out on purpose - a hint naming it does not.
- */
-const FIXED_CONTAINING_BLOCK_WILL_CHANGE = [
-  'transform',
-  'translate',
-  'rotate',
-  'scale',
-  'perspective',
-  'filter',
-  'backdrop-filter',
-  'contain',
-];
-
-/**
- * Tells whether an element is the containing block for its `position: fixed` descendants.
- *
- * @param {CSSStyleDeclaration} style The element's computed style.
- * @returns {boolean}
- */
-function establishesFixedContainingBlock(style: CSSStyleDeclaration): boolean {
-  const hasProp = FIXED_CONTAINING_BLOCK_PROPS.some((prop) => {
-    const value = (style as unknown as Record<string, string>)[prop];
-
-    return value !== undefined && value !== '' && value !== 'none';
-  });
-
-  if (hasProp) {
-    return true;
-  }
-
-  const containValue = style.contain ?? '';
-
-  if (FIXED_CONTAINING_BLOCK_CONTAIN.some(token => containValue.split(/\s+/).includes(token))) {
-    return true;
-  }
-
-  const willChange = style.willChange ?? '';
-
-  // `container-type` is deliberately NOT checked. It once implied layout containment, which does
-  // make an element the containing block, but the CSS working group dropped that: measured in
-  // Chromium 148 and 151, Firefox 153 and WebKit 26.5, no value of it (`size`, `inline-size`,
-  // `scroll-state`) anchors a fixed descendant. Checking it moved the list away from its cell by the
-  // container's offset in every container-query layout - measured 208px on the clip fixture.
-  return FIXED_CONTAINING_BLOCK_WILL_CHANGE.some(token => willChange.split(/[\s,]+/).includes(token));
-}
-
-/**
- * Tells whether the root element reserves a scrollbar gutter on both inline edges
- * (`scrollbar-gutter: stable both-edges`). The gutter is there whether or not the browser draws a
- * scrollbar, so `innerWidth` and `clientWidth` are equal while the box a fixed element is laid out in
- * starts after the left gutter. A plain `stable` gutter reserves the inline-end side only, which
- * `clientWidth` already counts.
+ * Tells whether the root element reserves a scrollbar gutter (`scrollbar-gutter` other than `auto`): on the
+ * scrollbar's side (`stable`) or on both inline edges (`stable both-edges`). The gutter is there whether or
+ * not the browser draws a scrollbar. `innerWidth` and `clientWidth` are equal while the box a fixed element is
+ * laid out in starts after the left gutter or ends before the right one, and a page that does not overflow
+ * has the gutter on one side only, which `clientWidth` does not count either (1000 where the fixed box
+ * spans 985).
  *
  * @param {Window} rootWindow The window of the grid.
  * @param {HTMLElement} documentElement The root element.
  * @returns {boolean}
  */
-function reservesGutterOnBothEdges(rootWindow: Window, documentElement: HTMLElement): boolean {
+function reservesGutter(rootWindow: Window, documentElement: HTMLElement): boolean {
   const { scrollbarGutter } = rootWindow.getComputedStyle(documentElement);
 
-  return typeof scrollbarGutter === 'string' && scrollbarGutter.includes('both-edges');
+  return typeof scrollbarGutter === 'string' && scrollbarGutter !== '' && scrollbarGutter !== 'auto';
 }
 
 /**
@@ -1310,12 +1239,13 @@ function reservesGutterOnBothEdges(rootWindow: Window, documentElement: HTMLElem
  * containing block for it, as an empty `left: 0; right: 0` probe reports it.
  *
  * A root scrollbar drawn on the inline-start side (a right-to-left browser UI, Firefox's
- * `layout.scrollbar.side`) or a `scrollbar-gutter: stable both-edges` leaves a gutter at the left
- * edge, and the fixed box starts after it. No property answers that portably: `clientLeft` also
+ * `layout.scrollbar.side`) or a reserved `scrollbar-gutter` leaves a gutter at an edge, and the fixed box
+ * starts after it or ends before it. No property answers that portably: `clientLeft` also
  * counts the `border-left` of `<html>` in Chromium but not in Firefox, and reads 0 for a reserved
  * `scrollbar-gutter`. The probe reads what the engine laid out. It is only run when the window is
  * wider than the viewport, which is the sign of a gutter on some side, or when the root reserves a
- * gutter on both edges, which draws no scrollbar under a launch that hides them. It falls back to the
+ * gutter (any `scrollbar-gutter` but `auto`), which a launch that hides the scrollbars or a page that does not
+ * overflow leaves without a window wider than the viewport. It falls back to the
  * given viewport when it measures nothing.
  *
  * @param {Document} rootDocument The document of the grid.
@@ -1330,7 +1260,7 @@ function measureViewportFixedBox(
 ): { top: number, left: number, width: number, height: number } {
   const { documentElement } = rootDocument;
 
-  if (rootWindow.innerWidth <= documentElement.clientWidth && !reservesGutterOnBothEdges(rootWindow, documentElement)) {
+  if (rootWindow.innerWidth <= documentElement.clientWidth && !reservesGutter(rootWindow, documentElement)) {
     return viewport;
   }
 
