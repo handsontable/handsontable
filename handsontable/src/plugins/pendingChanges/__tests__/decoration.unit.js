@@ -5,7 +5,6 @@ import {
   MARKER_CLASS_NAME,
   PREVIOUS_CLASS_NAME,
   PREVIOUS_MESSAGE_CLASS_NAME,
-  TEXT_LIKE_RENDERER_TYPES,
 } from '../decoration';
 import { CELL_CLIP_CLASS } from '../../../helpers/dom/element';
 import { LINE_CLAMP_WRAPPER_CLASS_NAME } from '../../../renderers/baseRenderer/textTruncation';
@@ -197,13 +196,5 @@ describe('undecoratePendingCell', () => {
     undecoratePendingCell(td);
 
     expect(td.outerHTML).toBe(before);
-  });
-});
-
-describe('TEXT_LIKE_RENDERER_TYPES', () => {
-  it('lists the renderers that write one text node, and none that build their own DOM', () => {
-    expect([...TEXT_LIKE_RENDERER_TYPES].sort()).toEqual([
-      'date', 'intl-date', 'intl-datetime', 'intl-time', 'numeric', 'text', 'time',
-    ]);
   });
 });

@@ -2,17 +2,16 @@ import Handsontable from 'handsontable/base';
 import {
   registerPlugin, PendingChanges, AutoLink,
 } from 'handsontable/plugins';
-import {
-  registerCellType, NumericCellType, CheckboxCellType, PasswordCellType,
-} from 'handsontable/cellTypes';
+import { registerAllCellTypes } from 'handsontable/cellTypes';
+import { registerRenderer, htmlRenderer } from 'handsontable/renderers';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 import { CELL_DESCRIPTION_ID_PREFIX } from '../../../helpers/a11y';
+import plPL from '../../../i18n/languages/pl-PL';
 
 registerPlugin(PendingChanges);
 registerPlugin(AutoLink);
-registerCellType(NumericCellType);
-registerCellType(CheckboxCellType);
-registerCellType(PasswordCellType);
+registerAllCellTypes();
+registerRenderer(htmlRenderer);
 
 // The numeric validator answers a task after the write.
 const nextTask = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -186,25 +185,6 @@ describe('PendingChanges decoration in the render path', () => {
     expect(hot.getCell(0, 0).querySelector('.htPendingPreviousMessage')).toBeNull();
   });
 
-  // jsdom lays nothing out, so the grid renders its first columns only: each case puts its column second.
-  it.each([
-    ['checkbox', 'done', true],
-    ['password', 'secret', 'new'],
-  ])('shows no old value in a %s cell (its renderer builds its own DOM or hides the value)', (type, data, value) => {
-    createGrid({ pendingChanges: { showPrevious: true }, columns: [{ data: 'name' }, { data, type }] });
-
-    hot.setDataAtCell(0, 1, value);
-
-    const td = hot.getCell(0, 1);
-
-    expect(td.classList.contains('htPendingCell')).toBe(true);
-    expect(td.querySelector('.htPendingMarker')).not.toBeNull();
-    expect(td.querySelector('del')).toBeNull();
-    expect(td.querySelector('.htPendingPreviousMessage')).toBeNull();
-    expect(td.textContent).not.toContain('old');
-    expect(descriptionOf(0, 1)).toEqual(['unsaved change']);
-  });
-
   it('shows the old value only after showPrevious is turned on, under renderMode onChange too', () => {
     createGrid({ renderMode: 'onChange' });
 
@@ -328,6 +308,83 @@ describe('PendingChanges decoration in the render path', () => {
     expect(td.querySelector('.htPendingPreviousMessage').textContent)
       .toBe(' changed from https://old.example.com');
     expect(descriptionOf(0, 0)).toEqual(['unsaved change, link']);
+  });
+
+  describe('the old value by cell type', () => {
+    // jsdom lays nothing out, so the grid renders its first columns only: the typed column goes second. Row 1
+    // holds the old value of row 0 and is not edited, so its text is what the renderer makes of that value.
+    function createTypedGrid(column, oldValue, newValue) {
+      createGrid({
+        pendingChanges: { showPrevious: true },
+        data: [{ name: 'a', value: oldValue }, { name: 'b', value: oldValue }],
+        columns: [{ data: 'name' }, { data: 'value', ...column }],
+      });
+
+      hot.setDataAtCell(0, 1, newValue);
+    }
+
+    it.each([
+      ['text', { type: 'text' }, 'old', 'new'],
+      ['numeric', { type: 'numeric', numericFormat: { minimumFractionDigits: 2 } }, 165, 170],
+      ['date', { type: 'date', dateFormat: { year: 'numeric', month: 'long', day: 'numeric' } },
+        '2024-01-15', '2024-02-20'],
+      ['time', { type: 'time', timeFormat: { hour: '2-digit', minute: '2-digit' } }, '09:30', '17:45'],
+      ['intl-date', { type: 'intl-date', dateFormat: { year: 'numeric', month: 'short', day: 'numeric' } },
+        '2024-01-15', '2024-02-20'],
+      ['intl-time', { type: 'intl-time', timeFormat: { hour: '2-digit', minute: '2-digit' } }, '09:30', '17:45'],
+      ['intl-datetime', { type: 'intl-datetime', datetimeFormat: { dateStyle: 'medium', timeStyle: 'short' } },
+        '2024-01-15T09:30', '2024-02-20T17:45'],
+    ])('shows it, formatted by the renderer, in a cell of type %s', async(label, column, oldValue, newValue) => {
+      createTypedGrid(column, oldValue, newValue);
+      // A validator answers a task after the write.
+      await nextTask();
+
+      const td = hot.getCell(0, 1);
+      const formattedOld = hot.getCell(1, 1).textContent;
+
+      expect(hot.getPlugin('pendingChanges').isCellChanged(0, 1)).toBe(true);
+      expect(formattedOld).not.toBe('');
+      // Every type but `text` formats the value, so the old value is the renderer's text, not the raw one.
+      expect(formattedOld === String(oldValue)).toBe(column.type === 'text');
+      expect(td.querySelector('del.htPendingPrevious').textContent).toBe(formattedOld);
+      expect(td.querySelector('.htPendingPreviousMessage').textContent).toBe(` changed from ${formattedOld}`);
+    });
+
+    it.each([
+      ['checkbox', { type: 'checkbox' }, false, true],
+      ['password', { type: 'password' }, 'old', 'new'],
+      ['dropdown', { type: 'dropdown', source: ['old', 'new'] }, 'old', 'new'],
+      ['autocomplete', { type: 'autocomplete', source: ['old', 'new'] }, 'old', 'new'],
+      ['select', { type: 'select', selectOptions: ['old', 'new'] }, 'old', 'new'],
+      ['html', { renderer: 'html' }, '<b>old</b>', '<b>new</b>'],
+      ['custom renderer', {
+        renderer: (instance, TD, row, col, prop, value) => {
+          TD.textContent = String(value);
+        },
+      }, 'old', 'new'],
+    ])('shows none, but highlights and describes, a cell of type %s', async(label, column, oldValue, newValue) => {
+      createTypedGrid(column, oldValue, newValue);
+      await nextTask();
+
+      const td = hot.getCell(0, 1);
+
+      expect(hot.getPlugin('pendingChanges').isCellChanged(0, 1)).toBe(true);
+      expect(td.classList.contains('htPendingCell')).toBe(true);
+      expect(td.querySelector('.htPendingMarker')).not.toBeNull();
+      expect(td.querySelector('del')).toBeNull();
+      expect(td.querySelector('.htPendingPreviousMessage')).toBeNull();
+      expect(descriptionOf(0, 1)).toEqual(['unsaved change']);
+    });
+  });
+
+  it('says "changed from" in the grid language', () => {
+    Handsontable.languages.registerLanguageDictionary(plPL);
+    createGrid({ language: 'pl-PL', pendingChanges: { showPrevious: true } });
+
+    hot.setDataAtCell(0, 0, 'Anna');
+
+    expect(hot.getCell(0, 0).querySelector('.htPendingPreviousMessage').textContent).toBe(' zmieniono z Ann');
+    expect(descriptionOf(0, 0)).toEqual(['niezapisana zmiana']);
   });
 
   it('takes the decoration off when new data is loaded', () => {
