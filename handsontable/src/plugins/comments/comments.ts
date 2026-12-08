@@ -1400,7 +1400,8 @@ export class Comments extends BasePlugin {
 
   /**
    * Hook observer the "focus" event from the comments editor element. The hook takes the control of
-   * the keyboard shortcuts by switching the context to plugins one.
+   * the keyboard shortcuts by switching the context to plugins one, after it activates the grid's focus
+   * scope when no scope is active (see `#activateGridScopeIfNone()`).
    */
   #onEditorFocus() {
     const { row, col } = this.#getRangeCoords();
