@@ -532,9 +532,10 @@ describe('notAutomated', () => {
       // The headings of each guide as the docs build gave them (see guide-anchors.test.mjs). The live guide is edited by
       // other people, and a new change there must not fail this package's CI, so the checks below read the snapshot,
       // which only changes when someone refreshes it. A refresh that adds a change then needs a rule or an entry.
-      // A flat guide (17.1 to 18.0, 18.0 to 18.1) has a numbered `##` heading per change. A grouped one (18.1 to 19.0) has
+      // A flat guide (16.2 to 17.0, 17.1 to 18.0, 18.0 to 18.1) has a numbered `##` heading per change. A grouped one (18.1 to 19.0) has
       // unnumbered `##` groups that hold the numbered `###` changes (`changeAnchorsOf()`).
       const GUIDES = {
+        '17.0.0': { snapshot: 'migration-from-16.2-to-17.0.json', changes: 8 },
         '18.0.0': { snapshot: 'migration-from-17.1-to-18.0.json', changes: 10 },
         '18.1.0': { snapshot: 'migration-from-18.0-to-18.1.json', changes: 7 },
         '19.0.0': { snapshot: 'migration-from-18.1-to-19.0.json', changes: 62 },

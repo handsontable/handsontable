@@ -100,9 +100,9 @@ a source is not a version: `file:`, `link:`, `workspace:`, `portal:`, a git or `
 
 ### Which versions it covers
 
-The tool migrates a project that is on Handsontable 17.0 or later (see "Supported migrations"). A project on an
+The tool migrates a project that is on Handsontable 16.1 or later (see "Supported migrations"). A project on an
 older version stops with exit code 2 and a message that names the earlier migration guides, for example
-`migration-from-16.2-to-17.0`. Follow those guides first. To run the covered migrations anyway, pass
+`migration-from-16.0-to-16.1`. Follow those guides first. To run the covered migrations anyway, pass
 `--allow-uncovered`: the report then starts with the guides of the steps the tool does not cover.
 
 `--to` above the newest migration the tool knows (`--to 21`, `--to 19.2`) is not an error when a migration is left to
@@ -344,6 +344,7 @@ Each migration follows one page of the Handsontable migration guide, and each ru
 
 | Migration | Rules | Rewrite | Report |
 |---|---|---|---|
+| 16.1 to 17.0 | 55 | 2 | 53 |
 | 17.x to 18.0 | 106 | 41 | 65 |
 | 18.0 to 18.1 | 8 | 1 | 7 |
 | 18.1 to 19.0 | 44 | 8 | 36 |
@@ -355,19 +356,19 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 |---|---|---|---|
 | `importSource` | 3 | 0 | Named imports that moved to another entry point, such as `handsontable/common`. |
 | `exportRename` | 15 | 0 | Type names that changed. A rename to a type of another shape is applied, and its rule reports one note that says what changed in the shape. |
-| `namespaceType` | 15 | 13 | `Handsontable.X` types that became named imports, and the ones that were removed. |
-| `exportRemoved` | 0 | 35 | Names that an entry point no longer exports. The import stays and gets a TODO. |
+| `namespaceType` | 15 | 14 | `Handsontable.X` types that became named imports, and the ones that were removed. |
+| `exportRemoved` | 0 | 37 | Names that an entry point no longer exports. The import stays and gets a TODO. |
 | `optionRename` | 2 | 0 | An option that changed its name. |
 | `optionMove` | 1 | 0 | An option that moved, such as `numericFormat.culture` to `locale`. |
 | `optionRemove` | 2 | 0 | An option that Handsontable ignores. The tool deletes it and leaves a TODO. |
 | `optionValue` | 1 | 0 | A value of an option that means something else now, such as `colWidths: null`. The tool changes the value where it is certain, and reports the other spots. |
 | `methodRemove` | 3 | 0 | Methods that do nothing now. |
-| `methodMove` | 1 | 0 | Methods that moved to a plugin. |
+| `methodMove` | 2 | 0 | Methods that moved to a plugin. |
 | `callUnwrap` | 0 | 2 | A call that is a pass-through now. The 17.x call did work, so it is reported. |
-| `cssVariable` | 1 | 2 | CSS custom properties that were renamed or removed. |
+| `cssVariable` | 1 | 47 | CSS custom properties that were renamed or removed. |
 | `themeToken` | 1 | 2 | Theme tokens that were renamed or removed. |
-| `detect` | 0 | 48 | Code that needs a decision. It only reports. |
-| `dependency` | 4 | 4 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
+| `detect` | 0 | 52 | Code that needs a decision. It only reports. |
+| `dependency` | 5 | 5 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
 | `custom` | 1 | 2 | Rules that a file implements in code. `19.0.0/loading-without-dialog` rewrites where the change is certain and reports the rest. The two sanitizer rules of 18.1 only report. |
 
 ### Draft migrations
@@ -389,6 +390,31 @@ handsontable-codemod migrate --from 19.0 --to 20 --include-draft --dry-run
 A run that includes a draft whose packages are not on npm yet, and that rewrites a `package.json`, prints a note under its
 "Next:" lines: a range without a prerelease tag never matches a release candidate, so install the candidate with
 `npm install handsontable@rc` until the release.
+
+### 16.1 to 17.0
+
+The migration follows the guide `migration-from-16.2-to-17.0`, and runs for a project on 16.1 or 16.2 (no migration
+guide covers 16.1 to 16.2). The tool raises the version ranges in `package.json` to 17.0 and moves the core undo calls
+(`hot.undo()`, `hot.redo()`, `hot.clearUndo()`, `hot.isUndoAvailable()`, `hot.isRedoAvailable()`, and a call through
+`hot.undoRedo`, such as `hot.undoRedo.clear()`) to the `undoRedo` plugin, as it does from 17.x. It reports:
+
+- A `hot.undoRedo` that is stored, passed, or tested, and a guarded undo call. On 16.x they were undefined while the
+  plugin was off, and the plugin always exists, so a move would change what that code does.
+- The legacy stylesheet (`dist/handsontable.css`, `dist/handsontable.full.css`, and their `.min` files) in a js import
+  or `require()`, a CSS or SCSS `@import`, and an HTML `<link>`. 17.0 removed it: use a theme. The tool does not read
+  `angular.json`, so a legacy stylesheet in its `styles` array is yours to remove.
+- The legacy wrappers `@handsontable/react`, `@handsontable/angular`, and `@handsontable/vue`, in `package.json` and in
+  imports. 17.0 removed them, and the current wrappers have other components and props.
+- The `PersistentState` plugin: its option (in code, in JSX, and as an Angular or Vue template binding), its three
+  hooks, `getPlugin('persistentState')`, and its exported types.
+- The 45 theme variables that 17.0 removed (`--ht-color-*` and `--ht-common-*`), each with the variables of the 16.2
+  themes that read it. 17.0 has no variable that takes their place one for one, so nothing is renamed. The rules were
+  derived from the stylesheets of the two packages with `tools/derive-css-variables.mjs`.
+- `core-js` imported by your code and not declared in `package.json`. 16.2 installed it, and 17.0 does not.
+
+The numbro.js formats, the Moment.js formats, the built-in DOMPurify, and the bundled HyperFormula still work in 17.0,
+so this migration lists them under "Changes with no rule" and the 18.0 migration reports them in a run that goes past
+17.0.
 
 ### 17.x to 18.0
 

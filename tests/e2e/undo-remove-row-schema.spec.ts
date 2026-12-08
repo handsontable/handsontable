@@ -30,7 +30,7 @@ test.describe('undo of remove_row with a function dataSchema', () => {
 
     // A second cycle proves the plugin was not wedged by the first undo.
     await grid.removeRowViaContextMenu('getter', 0);
-    await grid.undoWithKeyboard('getter');
+    await grid.undoWithKeyboard('getter', 0, 1);
     await expect(grid.cell('getter', 0, 3)).toHaveText('7');
   });
 
@@ -51,7 +51,7 @@ test.describe('undo of remove_row with a function dataSchema', () => {
     await grid.removeRowViaContextMenu('accessor', 0);
     await expect(grid.cell('accessor', 0, 1)).toHaveText('Frank Honest');
 
-    await grid.undoWithKeyboard('accessor');
+    await grid.undoWithKeyboard('accessor', 0, 1);
 
     await expect(grid.cell('accessor', 0, 1)).toHaveText('Ted Right');
     await expect(grid.cell('accessor', 0, 2)).toHaveText('A');

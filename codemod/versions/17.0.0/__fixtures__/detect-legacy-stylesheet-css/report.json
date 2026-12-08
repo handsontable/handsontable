@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "17.0.0/legacy-stylesheet",
+      "severity": "manual",
+      "line": 1
+    },
+    {
+      "ruleId": "17.0.0/legacy-stylesheet",
+      "severity": "manual",
+      "line": 2
+    }
+  ]
+}

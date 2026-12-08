@@ -1,0 +1,1 @@
+{ "only": ["17.0.0/persistent-state-plugin", "17.0.0/persistent-state-types", "17.0.0/ns-persistent-state"] }

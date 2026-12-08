@@ -1,5 +1,6 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 import { awaitBundle, awaitFixtureBuilt, type Bundle } from '../bundle';
+import './windowTypes';
 
 /**
  * Columns of the editor-rejection fixture. Every one keeps its editor open on a value its validator
@@ -178,5 +179,48 @@ export class EditorRejectionPage {
     await this.page.evaluate((i) => {
       (window as unknown as { releaseHeldAnswer(index: number): void }).releaseHeldAnswer(i);
     }, index);
+  }
+
+  /**
+   * The last selection range as `[row, col, row2, col2]`.
+   */
+  async selectedLast(): Promise<number[] | undefined> {
+    return this.page.evaluate(() => window.hot.getSelectedLast());
+  }
+
+  /**
+   * Whether the browser focus is on `body`, and which focus scope is active (`null` for none).
+   */
+  async focusState(): Promise<{ focusOnBody: boolean, activeScope: string | null }> {
+    return this.page.evaluate(() => ({
+      focusOnBody: document.activeElement === document.body,
+      activeScope: window.hot.getFocusScopeManager().getActiveScopeId(),
+    }));
+  }
+
+  /**
+   * The name of the active shortcuts context.
+   */
+  async shortcutsContext(): Promise<string> {
+    return this.page.evaluate(() => window.hot.getShortcutManager().getActiveContextName());
+  }
+
+  /**
+   * Turns on the Comments and Dialog plugins.
+   */
+  async enableCommentsAndDialog(): Promise<void> {
+    await this.page.evaluate(() => window.hot.updateSettings({ comments: true, dialog: true }));
+  }
+
+  /**
+   * Shows the dialog and hides it in one task, which deactivates its focus scope explicitly.
+   */
+  async showAndHideDialog(): Promise<void> {
+    await this.page.evaluate(() => {
+      const dialog = window.hot.getPlugin('dialog');
+
+      dialog.show({ content: 'Hello', closable: true });
+      dialog.hide();
+    });
   }
 }

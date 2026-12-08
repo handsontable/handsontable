@@ -47,6 +47,14 @@ export interface ListboxOptions extends UiContext {
    */
   visibleRows?: number;
   /**
+   * Tells whether an option is the chosen one. Give it for a list whose owner holds a value apart
+   * from the current option: a select, where the arrows move the current option and the chosen
+   * value stays until Enter. `aria-selected` then marks the chosen option, and `data-ht-selected`
+   * with it, and neither follows the current option. Without it, `aria-selected` marks the current
+   * option, which fits a list under an input the user types in.
+   */
+  isSelected?(option: ListboxOption, index: number): boolean;
+  /**
    * Called when the user chooses an option.
    */
   onChoose(option: ListboxOption, index: number): void;

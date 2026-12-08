@@ -30,6 +30,11 @@ const SHAPES = {
     ids: { '18.0.0': ['type-dataprovider-options'], '19.0.0': ['data-provider-options-type'] },
     file: 'a.ts',
   },
+  'a read of the undoRedo property of the core': {
+    code: 'const history = hot.undoRedo;\n',
+    ids: ['core-undo-methods'],
+    versions: ['17.0.0', '18.0.0'],
+  },
   'a Pikaday selector in a stylesheet': {
     code: '.pika-single {\n  border-radius: 4px;\n}\n',
     ids: { '18.0.0': ['pikaday-leftovers'], '18.1.0': ['pikaday-theme-leftovers'] },
@@ -114,11 +119,36 @@ describe('twin rules of two migrations report one spot once', () => {
     assert.equal(manual(result).length, 2);
   });
 
+  it('keeps an entry for each of two spots on one line, each owned by the earliest', async() => {
+    const source = `${HEAD}const widths = hot.getPlugin('manualColumnResize').loadManualColumnWidths(), `
+      + 'heights = hot.getPlugin(\'manualRowResize\').loadManualRowHeights();\n';
+    const result = await run(source, ['18.0.0', '19.0.0'], ['resize-state-methods']);
+
+    assert.deepEqual(manual(result).map(entry => entry.ruleId), [
+      '18.0.0/resize-state-methods',
+      '18.0.0/resize-state-methods',
+    ]);
+  });
+
+  it('pairs a spot with the later twin after the earlier one rewrote another spot of the line', async() => {
+    const source = `${HEAD}hot.getPlugin('manualColumnResize').saveManualColumnWidths(); `
+      + 'const widths = hot.getPlugin(\'manualColumnResize\').loadManualColumnWidths();\n';
+    const result = await run(source, ['18.0.0', '19.0.0'], ['resize-state-methods']);
+
+    assert.deepEqual(result.entries.map(entry => `${entry.ruleId}:${entry.severity}`), [
+      '18.0.0/resize-state-methods:changed',
+      '18.0.0/resize-state-methods:manual',
+    ]);
+    assert.match(manual(result)[0].message, /loadManualColumnWidths\(\) is removed in 19\.0/);
+  });
+
   it('declares as twins every rule that repeats a rule of an earlier migration', () => {
     const fields = {
       exportRename: rule => [rule.source, rule.from, rule.to],
       optionRename: rule => [rule.from, rule.to, rule.context],
       methodRemove: rule => [[...(rule.methods ?? [])].sort(), rule.receiver],
+      methodMove: rule => [Object.entries(rule.methods ?? {}).sort(), Object.keys(rule.properties ?? {}).sort(),
+        rule.receiver, rule.via],
       callUnwrap: rule => [rule.callee],
       cssVariable: rule => [rule.from, rule.to],
       themeToken: rule => [rule.from, rule.to],

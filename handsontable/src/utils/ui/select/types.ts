@@ -1,11 +1,14 @@
+import type { HotInstance } from '../../../core/types';
 import type { ControlHandle, ControlOptions, FieldOptions } from '../controls/types';
+import type { PopupPlacementProfile } from '../popup/types';
 
 /**
  * One option of a select.
  */
 export interface SelectOption {
   /**
-   * The value the select reports when the option is chosen.
+   * The value the select reports when the option is chosen. Unique among the options of one
+   * select: the list variant keys its options by it.
    */
   value: string;
   /**
@@ -30,6 +33,28 @@ export interface SelectOptions extends ControlOptions, Omit<FieldOptions, 'rootD
    * The initially chosen value.
    */
   value?: string;
+}
+
+/**
+ * The options of the list variant: what `SelectOptions` holds, and what its popup needs.
+ */
+export interface ListSelectOptions extends SelectOptions {
+  /**
+   * The grid the select belongs to: its portal element is the default container of the list.
+   */
+  hot: HotInstance;
+  /**
+   * How the surface places the list against the select's button.
+   */
+  profile: PopupPlacementProfile;
+  /**
+   * The element the list's popup is appended to. Defaults to the grid's portal element.
+   */
+  container?: HTMLElement;
+  /**
+   * The number of options shown before the list scrolls.
+   */
+  visibleRows?: number;
 }
 
 /**
@@ -74,4 +99,10 @@ export type NativeSelectHandle = SelectHandle<HTMLSelectElement>;
 /**
  * The handle of the list variant.
  */
-export type ListSelectHandle = SelectHandle<HTMLButtonElement>;
+export interface ListSelectHandle extends SelectHandle<HTMLButtonElement> {
+  /**
+   * Closes the list without a choice. For the surface around the select: a panel that closes
+   * while the list is open closes the list in its own `onClose`.
+   */
+  close(): void;
+}

@@ -23,6 +23,16 @@ How versions are chosen:
   the guide are listed as changes with no rule. A run with `--include-draft` and no `--to` now ends at 20.0.0.
 - The `property` matcher of `detect` reads the grid level (`in: "grid"`) and the cell level (`in: "cell"`), and
   `above: "<key>"` keeps a column or cell match only when a level above sets the same key.
+- The 16.x to 17.0 migration (`versions/17.0.0/`, from 16.1): 55 rules, 2 that rewrite and 53 that report. It raises the
+  package ranges to 17.0 and moves the core undo calls to the `undoRedo` plugin. It reports the legacy stylesheet in
+  `dist/`, the legacy wrapper packages, the `PersistentState` plugin, a `core-js` import that `package.json` does not
+  declare, and the 45 theme variables that 17.0 removed, each with the variables of the 16.2 themes that read it.
+  A project on 16.1 or 16.2 now runs through to 19.0, and the oldest version the tool migrates from is 16.1. In such a
+  run, the 18.0 rules leave the spots that 17.0 already reports alone: a read of the `undoRedo` property is reported
+  once, and the `PersistentState` types do not get the advice to use `GridSettings['persistentState']`.
+- A `namespaceType` rule can list paths in `except`, as an `exportRemoved` rule can list modules. A `methodMove` rule can
+  say in `undefinedWhen` when the old member was undefined, and a rule with `twins` can keep the text of the earliest
+  twin with `twinText: "earliest"`.
 - The `--dry-run` diff of a `package.json` shows every string value that is a URL or a repository address (a dependency
   spec, but also `homepage` or `repository.url`) as `***`, because a secret can stand in the path of a URL. A secret in a message about a Handsontable package that is
   installed from a URL is hidden only in its user information and in a query or fragment parameter.
@@ -220,6 +230,9 @@ How versions are chosen:
 
 ### Fixed
 
+- Two entries of one rule on the same line no longer merge into one when the rule has a twin in another migration, such
+  as two `loadManualColumnWidths()` calls in one statement. A spot that the earlier twin rewrote no longer shifts which
+  entry of the later twin a reported spot of the same line pairs with.
 - A method rule that moves or removes a call on a grid instance (`hot.undo()` and the others) reports a name that holds a
   grid on one path and something else on another (`let board = new Handsontable(...); board = mock; board.undo()`),
   whatever it is called. Only a name like `hot` was reported before, and `board` was silent. The call is reported and
