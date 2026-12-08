@@ -591,7 +591,7 @@ describe('which versions a run covers', () => {
       assert.equal(selected[selected.length - 1].version, '19.0.0');
     }
 
-    // 20 names the line of the empty draft (20.0.0), which a run without --include-draft leaves out.
+    // 20 names the line of the draft (20.0.0), which a run without --include-draft leaves out.
     const draftLine = await resolvePlan({ cwd: tmpdir(), from: '17', to: '20' });
 
     assert.deepEqual(draftLine.reportNotes, [

@@ -358,8 +358,8 @@ describe('cli', () => {
     try {
       await writeFile(join(dir, 'package.json'), input);
 
-      // 19.0.0 is released and 20.0.0 is a draft with no rules yet. A default run ends at 19.0.0 with no flag, and the
-      // flag changes nothing, because the empty draft is never the end of a run.
+      // 19.0.0 is released and 20.0.0 is a draft with report rules and no dependency rule. A default run ends at 19.0.0.
+      // The flag adds the 20.0 rules to the run, and the draft writes no range and prints no candidate advice.
       for (const flags of [[], ['--include-draft']]) {
         await writeFile(join(dir, 'package.json'), input);
 
