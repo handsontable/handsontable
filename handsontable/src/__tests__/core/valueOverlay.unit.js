@@ -77,6 +77,18 @@ describe('Core value overlay', () => {
     hot.destroy();
   });
 
+  it('reads a column for physical rows (the sort gather loop) through the overlay', () => {
+    const hot = new Handsontable(container, { data: [['a'], ['b']], licenseKey: TEST_LICENSE_KEY });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+    overlay.values.set('1|0', 'Z');
+
+    expect(hot._getDataAtColumnForRows(0, [0, 1])).toEqual(['a', 'Z']);
+
+    hot.destroy();
+  });
+
   it('writes to the source while the overlay is suspended', () => {
     const data = [['a']];
     const hot = new Handsontable(container, { data, licenseKey: TEST_LICENSE_KEY });
@@ -183,7 +195,7 @@ describe('Core value overlay', () => {
     const data = [['a']];
     const hot = new Handsontable(container, {
       data,
-      undo: true,
+      undoRedo: true,
       licenseKey: TEST_LICENSE_KEY,
     });
 
@@ -192,7 +204,7 @@ describe('Core value overlay', () => {
 
     expect(hot.getDataAtCell(0, 0)).toBe('X');
 
-    hot.undo();
+    hot.getPlugin('undoRedo').undo();
 
     expect(hot.getDataAtCell(0, 0)).toBe('a');
     expect(data[0][0]).toBe('a');

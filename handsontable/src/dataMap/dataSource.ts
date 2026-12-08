@@ -1,4 +1,5 @@
 import type { HotInstance } from '../core/types';
+import type { CellProp } from './valueOverlay';
 import {
   createObjectPropListener,
   getProperty,
@@ -305,6 +306,10 @@ class DataSource {
 
     const dataRow = this.modifyRowData(normalizedRow);
 
+    if (this.#writeToValueOverlay(normalizedRow, column, dataRow, value)) {
+      return;
+    }
+
     if (typeof column === 'function') {
       // The accessor owns the write, the same way it owns the read in `getAtPhysicalCell`.
       if (dataRow !== undefined && dataRow !== null) {
@@ -336,6 +341,63 @@ class DataSource {
   }
 
   /**
+   * Offers a write to the registered value overlay, under the property the write would reach: the
+   * accessor function, the array index of an array row (a numeric string included), or the column as
+   * given for an object row. That is the property `DataMap` writes the same cell under, so a
+   * `setSourceDataAtCell()` and a `setDataAtCell()` of one cell share one overlay address.
+   *
+   * @param {number} row The physical row index.
+   * @param {number|string|Function} column The column the write names.
+   * @param {Array|object} dataRow The row the write would reach.
+   * @param {*} value The final value of the write.
+   * @returns {boolean} `true` when the overlay took the write, so the row must not be written.
+   */
+  #writeToValueOverlay(row: number, column: CellProp, dataRow: unknown, value: unknown): boolean {
+    const hot = this.hot!;
+    const overlay = hot._getValueOverlay();
+
+    if (overlay === null) {
+      return false;
+    }
+
+    const prop = this.#resolveWrittenProp(column, dataRow);
+
+    if (prop === null) {
+      return false;
+    }
+
+    const committed = hot._runWithoutValueOverlay(() => this.getRawAtCellByProp(row, prop));
+
+    return overlay.write(row, prop, value, committed);
+  }
+
+  /**
+   * Resolves the property `setAtCell()` writes a column to, or `null` when it writes nothing there.
+   *
+   * @param {number|string|Function} column The column the write names.
+   * @param {Array|object} dataRow The row the write would reach.
+   * @returns {number|string|Function|null}
+   */
+  #resolveWrittenProp(column: CellProp, dataRow: unknown): CellProp | null {
+    if (typeof column === 'function') {
+      return dataRow === undefined || dataRow === null ? null : column;
+    }
+
+    if (Array.isArray(dataRow)) {
+      const index = Number(column);
+
+      // A numeric string past the first row's keys is not written, the same as in `setAtCell()`.
+      if (typeof column === 'string' && !(Number.isInteger(index) && index >= 0 && index < this.countFirstRowKeys())) {
+        return null;
+      }
+
+      return index;
+    }
+
+    return isObject(dataRow) ? column : null;
+  }
+
+  /**
    * Writes a property name into an object row. A replay (`byProp`) writes the key the way `DataMap#set`
    * wrote it, since that is the key the journal recorded: a key the row owns is a literal key, a dotted
    * name is walked only with `dataDotNotation`, and any other name is a literal key. Any other write
@@ -358,7 +420,8 @@ class DataSource {
   }
 
   /**
-   * Get data from the source data set using the physical indexes.
+   * Get data from the source data set using the physical indexes. A cell the registered value overlay
+   * holds reads the overlay's value in place of the row's.
    *
    * @private
    * @param {number} row Physical row index.
@@ -367,7 +430,9 @@ class DataSource {
    * @returns {*} Value at the provided coordinates.
    */
   getAtPhysicalCell(row: number, column: number | string | DataAccessorFn, dataRow: unknown): unknown {
-    let result = this.#readFromRow(column, dataRow);
+    const overlay = this.hot!._getValueOverlay();
+    let result = overlay !== null && overlay.has(row, column) ?
+      overlay.get(row, column) : this.#readFromRow(column, dataRow);
 
     if (this.hot!.hasHook('modifySourceData')) {
       const valueHolder = createObjectPropListener(result);
@@ -425,7 +490,8 @@ class DataSource {
    * reports the engine's formula there, and the engine already holds the NEW value while a change is
    * being applied – so a caller that must know what the source really held (the change journal)
    * reads through this method. The `modifyRowData` hook still runs: it decides which row object the
-   * physical index names.
+   * physical index names. A cell the registered value overlay holds reads the overlay's value, so the
+   * journal records the pending values a write replaces; `Core#_runWithoutValueOverlay()` reads the source.
    *
    * A property name resolves the way `DataMap#get` resolves it, so the journal records the key the
    * grid wrote: a key the row owns is read as a literal key, even with a dot in its name.
@@ -436,6 +502,12 @@ class DataSource {
    * @returns {*}
    */
   getRawAtCellByProp(row: number, prop: number | string | DataAccessorFn): unknown {
+    const overlay = this.hot!._getValueOverlay();
+
+    if (overlay !== null && overlay.has(row, prop)) {
+      return overlay.get(row, prop);
+    }
+
     const dataRow = this.modifyRowData(row);
 
     if (typeof prop === 'string' && isObject(dataRow) && hasOwnProperty(dataRow as object, prop)) {
