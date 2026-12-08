@@ -141,6 +141,23 @@ describe('PendingChanges commit gate', () => {
     expect(data[0][0]).toBe(1);
   });
 
+  it('does not validate again a value an edit already validated, on a later setSourceDataAtCell() call', async() => {
+    const validator = jest.fn(isNumber);
+    const plugin = createGrid(true, { columns: [{ validator }, {}] });
+
+    hot.setDataAtCell(0, 0, 5);
+    await nextTask();
+    validator.mockClear();
+    hot.setSourceDataAtCell(1, 1, 'x');
+
+    expect(plugin.hasPendingValidations()).toBe(false);
+
+    await nextTask();
+
+    expect(validator).not.toHaveBeenCalled();
+    expect(plugin.commit()).toBe(true);
+  });
+
   it('counts a pending cell of a column with no validator as valid', () => {
     const plugin = createGrid();
 
