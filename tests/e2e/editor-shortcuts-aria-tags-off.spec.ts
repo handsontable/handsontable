@@ -168,3 +168,40 @@ test.describe('An editor opened after an API selection, with ariaTags off', () =
     expect(await grid.sourceAt(0, COLUMN.multiselect)).toEqual(['Red']);
   });
 });
+
+test.describe('The comment editor opened after an API selection, with ariaTags off', () => {
+  test('leaves the grid shortcuts working after it closes and a dialog comes and goes', async({
+    page, theme, bundle,
+  }) => {
+    const grid = new EditorRejectionPage(page, theme, bundle);
+
+    await grid.goto({ aria: 'off' });
+    await page.evaluate(() => (window as unknown as {
+      hot: { updateSettings(settings: object): void };
+    }).hot.updateSettings({ comments: true, dialog: true }));
+
+    await selectCellLeavingFocusOnBody(page, grid, 0, COLUMN.text);
+    await page.keyboard.press('Control+Alt+m');
+    await expect(page.locator('.htCommentTextArea')).toBeFocused();
+    await page.keyboard.type('Note');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.htCommentTextArea')).toBeHidden();
+
+    await page.evaluate(() => {
+      const { hot } = window as unknown as {
+        hot: { getPlugin(name: string): { show(options: object): void, hide(): void } };
+      };
+
+      hot.getPlugin('dialog').show({ content: 'Hello', closable: true });
+      hot.getPlugin('dialog').hide();
+    });
+
+    await grid.selectCell(0, COLUMN.text);
+    await page.keyboard.press('ArrowRight');
+
+    expect(await selectedLast(page)).toEqual([0, COLUMN.date, 0, COLUMN.date]);
+    expect(await page.evaluate(() => (window as unknown as {
+      hot: { getShortcutManager(): { getActiveContextName(): string } };
+    }).hot.getShortcutManager().getActiveContextName())).toBe('grid');
+  });
+});

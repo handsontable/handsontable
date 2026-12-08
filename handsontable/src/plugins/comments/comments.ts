@@ -16,6 +16,8 @@ import { deepClone, deepExtend } from '../../helpers/object';
 import { CellRange } from '../../3rdparty/walkontable/src';
 import { BasePlugin } from '../base';
 import { throwWithCause } from '../../helpers/errors';
+import { isRootInstance } from '../../utils/rootInstance';
+import { GRID_SCOPE } from '../../shortcuts/contexts/constants';
 import CommentEditor from './commentEditor';
 import { CommentResize } from './commentResize';
 import DisplaySwitch from './displaySwitch';
@@ -1410,7 +1412,29 @@ export class Comments extends BasePlugin {
 
     this.#commentValueBeforeSave = this.getComment() ?? '';
     this.hot.listen();
+    this.#activateGridScopeIfNone();
     this.hot.getShortcutManager().setActiveContextName(SHORTCUTS_CONTEXT_NAME);
+  }
+
+  /**
+   * Activates the grid's focus scope when no scope holds the keyboard, before the editor takes its context.
+   *
+   * With `ariaTags: false` a cell selected through the API leaves the focus on `body`, so no scope is active.
+   * The `focusin` that follows this field's `focus` event would then activate the grid scope for the first
+   * time, which switches the context to `grid` and records the plugin's context as the one to restore. A
+   * later explicit deactivation of the scope (a dialog closing) would then put the plugin's context back
+   * with the editor closed, and the grid keys would stop working.
+   */
+  #activateGridScopeIfNone(): void {
+    if (!isRootInstance(this.hot)) {
+      return;
+    }
+
+    const scopeManager = this.hot.getFocusScopeManager();
+
+    if (scopeManager.getActiveScopeId() === null) {
+      scopeManager.activateScope(GRID_SCOPE);
+    }
   }
 
   /**
