@@ -275,7 +275,7 @@ Pass these options as the third argument of `importFromArrayBuffer(format, buffe
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `sheet` | `string \| number` | `0` | Sheet to import, by name or by index. The index counts the sheets that are not very hidden and skips the `_HotValidation` sheet an export writes for its dropdown lists. |
+| `sheet` | `string \| number` | `0` | Sheet to import, by name or by index. The index counts the sheets that are not very hidden and skips the `_HotValidation` sheet an export writes for its dropdown lists, so it can differ from the sheet's position in `result.sheetNames`. `result.sheets` lists every sheet with its `state` (`'visible'`, `'hidden'`, or `'veryHidden'`) and the `index` that selects it, or `null` when only its name does. |
 | `colHeaders` | `boolean \| 'firstRow'` | `false` | `'firstRow'` promotes the first row to column headers. `true` behaves like `false`: the grid keeps its current `colHeaders`. |
 | `headerRows` | `number` | `1` | How many rows the header band spans, with `colHeaders: 'firstRow'`. Above `1`, those rows become [nested headers](@/guides/columns/column-groups/column-groups.md) and the data starts after them. Has to be an integer of at least `1`. |
 | `rowHeaders` | `boolean` | `false` | Drop the first column and turn generated row headers on. |

@@ -641,6 +641,22 @@ describe('methodMove: a member that code tests before it uses', () => {
     assert.ok(output.includes('hot.getPlugin(\'undoRedo\').undo()'), output);
   });
 
+  it('keeps the words of the 18.0 rule for a stored member, a guarded member, and an in test', async() => {
+    const stored = await twice('function f() { return hot.undoRedo; }');
+    const guarded = await twice('function f() { if (hot.undo) { hot.undo(); } }');
+    const inTest = await twice('function f() { return \'undo\' in hot && hot.undo(); }');
+
+    assert.ok(manual(stored.entries)[0].message.endsWith('undoRedo is read here as a value, and it was undefined on '
+      + '17.x, so the tool left it alone: the plugin is not undefined, and code that stores, passes, or tests the '
+      + 'value would behave differently.'), manual(stored.entries)[0].message);
+    assert.ok(manual(guarded.entries).some(entry => entry.message.endsWith('and undo was undefined on 17.x, because '
+      + 'core had no undo. The plugin always exists, so a rewrite would change what that test answers and which code '
+      + 'it guards runs.')), JSON.stringify(manual(guarded.entries)));
+    assert.ok(manual(inTest.entries).some(entry => entry.message.endsWith('\'undo\' in hot is a test that never '
+      + 'passed on 17.x, because core had no undo, and it passes now: the tool left it alone.')),
+    JSON.stringify(manual(inTest.entries)));
+  });
+
   it('still moves a plain call, and a plain read of the property, on a confirmed instance', async() => {
     const { entries, output } = await twice('function f() { hot.undo(); hot.undoRedo.clear(); }');
 

@@ -1,0 +1,291 @@
+{
+  "page": "migration-from-16.2-to-17.0",
+  "note": "Headings of the guide as written in Markdown (the JavaScript page: a heading inside an `only-for` block of another framework is left out), with the id the docs build gives each one. The ids were read from the published page https://handsontable.com/docs/javascript-data-grid/migration-from-16.2-to-17.0/ (its h2 to h6 ids, without the table of contents, equal these 57, in the same levels). test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
+  "headings": [
+    {
+      "level": 2,
+      "markdown": "1. Remove legacy styles",
+      "id": "remove-legacy-styles"
+    },
+    {
+      "level": 3,
+      "markdown": "What changed",
+      "id": "what-changed"
+    },
+    {
+      "level": 3,
+      "markdown": "How to migrate",
+      "id": "how-to-migrate"
+    },
+    {
+      "level": 4,
+      "markdown": "Option 1: Using the Theme API (recommended)",
+      "id": "option-1-using-the-theme-api-recommended"
+    },
+    {
+      "level": 4,
+      "markdown": "Option 2: Using CSS files with theme as string",
+      "id": "option-2-using-css-files-with-theme-as-string"
+    },
+    {
+      "level": 3,
+      "markdown": "Why migrate to Classic?",
+      "id": "why-migrate-to-classic"
+    },
+    {
+      "level": 2,
+      "markdown": "2. Migrate from CSS-based themes to the Theme API",
+      "id": "migrate-from-css-based-themes-to-the-theme-api"
+    },
+    {
+      "level": 3,
+      "markdown": "What changed",
+      "id": "what-changed-1"
+    },
+    {
+      "level": 3,
+      "markdown": "How to migrate",
+      "id": "how-to-migrate-1"
+    },
+    {
+      "level": 4,
+      "markdown": "Before: CSS-based theme",
+      "id": "before-css-based-theme"
+    },
+    {
+      "level": 4,
+      "markdown": "After: Theme API",
+      "id": "after-theme-api"
+    },
+    {
+      "level": 3,
+      "markdown": "Advanced: Customizing theme parameters",
+      "id": "advanced-customizing-theme-parameters"
+    },
+    {
+      "level": 3,
+      "markdown": "Available themes",
+      "id": "available-themes"
+    },
+    {
+      "level": 2,
+      "markdown": "3. Migrate from numbro format to Intl.NumberFormat",
+      "id": "migrate-from-numbro-format-to-intlnumberformat"
+    },
+    {
+      "level": 3,
+      "markdown": "What changed",
+      "id": "what-changed-2"
+    },
+    {
+      "level": 3,
+      "markdown": "Why this change",
+      "id": "why-this-change"
+    },
+    {
+      "level": 3,
+      "markdown": "How to migrate",
+      "id": "how-to-migrate-2"
+    },
+    {
+      "level": 3,
+      "markdown": "What to expect",
+      "id": "what-to-expect"
+    },
+    {
+      "level": 3,
+      "markdown": "Timeline",
+      "id": "timeline"
+    },
+    {
+      "level": 2,
+      "markdown": "Related resources",
+      "id": "related-resources"
+    },
+    {
+      "level": 2,
+      "markdown": "4. Migrate from Moment.js format to Intl.DateTimeFormat",
+      "id": "migrate-from-momentjs-format-to-intldatetimeformat"
+    },
+    {
+      "level": 3,
+      "markdown": "What changed",
+      "id": "what-changed-3"
+    },
+    {
+      "level": 3,
+      "markdown": "Why this change",
+      "id": "why-this-change-1"
+    },
+    {
+      "level": 3,
+      "markdown": "How to migrate",
+      "id": "how-to-migrate-3"
+    },
+    {
+      "level": 3,
+      "markdown": "What to expect",
+      "id": "what-to-expect-1"
+    },
+    {
+      "level": 3,
+      "markdown": "Timeline",
+      "id": "timeline-1"
+    },
+    {
+      "level": 3,
+      "markdown": "Related resources",
+      "id": "related-resources-1"
+    },
+    {
+      "level": 2,
+      "markdown": "5. Migrate from built-in DOMPurify to the sanitizer option",
+      "id": "migrate-from-built-in-dompurify-to-the-sanitizer-option"
+    },
+    {
+      "level": 3,
+      "markdown": "What changed",
+      "id": "what-changed-4"
+    },
+    {
+      "level": 3,
+      "markdown": "Why this change",
+      "id": "why-this-change-2"
+    },
+    {
+      "level": 3,
+      "markdown": "How to migrate",
+      "id": "how-to-migrate-4"
+    },
+    {
+      "level": 4,
+      "markdown": "Option 1: Keep using DOMPurify (recommended if you need rich HTML)",
+      "id": "option-1-keep-using-dompurify-recommended-if-you-need-rich-html"
+    },
+    {
+      "level": 4,
+      "markdown": "Option 2: Strip all HTML (plain text only)",
+      "id": "option-2-strip-all-html-plain-text-only"
+    },
+    {
+      "level": 4,
+      "markdown": "Option 3: Trusted Types (CSP)",
+      "id": "option-3-trusted-types-csp"
+    },
+    {
+      "level": 3,
+      "markdown": "What to expect",
+      "id": "what-to-expect-2"
+    },
+    {
+      "level": 3,
+      "markdown": "Timeline",
+      "id": "timeline-2"
+    },
+    {
+      "level": 3,
+      "markdown": "Related resources",
+      "id": "related-resources-2"
+    },
+    {
+      "level": 2,
+      "markdown": "6. `core-js` dependency removed",
+      "id": "core-js-dependency-removed"
+    },
+    {
+      "level": 3,
+      "markdown": "What changed",
+      "id": "what-changed-5"
+    },
+    {
+      "level": 3,
+      "markdown": "Why this change",
+      "id": "why-this-change-3"
+    },
+    {
+      "level": 3,
+      "markdown": "How to migrate",
+      "id": "how-to-migrate-5"
+    },
+    {
+      "level": 3,
+      "markdown": "What to expect",
+      "id": "what-to-expect-3"
+    },
+    {
+      "level": 3,
+      "markdown": "Timeline",
+      "id": "timeline-3"
+    },
+    {
+      "level": 3,
+      "markdown": "Related resources",
+      "id": "related-resources-3"
+    },
+    {
+      "level": 2,
+      "markdown": "7. Built-in HyperFormula (deprecation notice)",
+      "id": "built-in-hyperformula-deprecation-notice"
+    },
+    {
+      "level": 3,
+      "markdown": "What to expect",
+      "id": "what-to-expect-4"
+    },
+    {
+      "level": 3,
+      "markdown": "How to prepare",
+      "id": "how-to-prepare"
+    },
+    {
+      "level": 2,
+      "markdown": "8. Custom renderers always receive the base cell classes",
+      "id": "custom-renderers-always-receive-the-base-cell-classes"
+    },
+    {
+      "level": 3,
+      "markdown": "What changed",
+      "id": "what-changed-6"
+    },
+    {
+      "level": 3,
+      "markdown": "Why this change",
+      "id": "why-this-change-4"
+    },
+    {
+      "level": 3,
+      "markdown": "How to migrate",
+      "id": "how-to-migrate-6"
+    },
+    {
+      "level": 3,
+      "markdown": "What to expect",
+      "id": "what-to-expect-5"
+    },
+    {
+      "level": 3,
+      "markdown": "Timeline",
+      "id": "timeline-4"
+    },
+    {
+      "level": 3,
+      "markdown": "Related resources",
+      "id": "related-resources-4"
+    },
+    {
+      "level": 2,
+      "markdown": "Summary of breaking changes",
+      "id": "summary-of-breaking-changes"
+    },
+    {
+      "level": 2,
+      "markdown": "Result",
+      "id": "result"
+    },
+    {
+      "level": 2,
+      "markdown": "Related resources",
+      "id": "related-resources-5"
+    }
+  ]
+}

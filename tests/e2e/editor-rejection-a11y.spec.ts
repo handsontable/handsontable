@@ -730,9 +730,7 @@ test.describe('A value the validator rejects, with ariaTags off', () => {
     await grid.goto({ aria: 'off' });
     await expect(grid.assertiveAnnouncer()).toHaveCount(1);
 
-    // A click, not a selection through the API: with ariaTags off, the editor opened after an API selection stays
-    // on the grid's shortcuts, so its Enter would not confirm and the test would pass without a rejection.
-    await grid.cell(0, COLUMN.text).click();
+    await grid.selectCell(0, COLUMN.text);
     await page.keyboard.press('Enter');
     await expect(grid.textField()).toBeFocused();
     await page.keyboard.press('End');
@@ -763,10 +761,7 @@ test.describe('A value the validator rejects, with ariaTags off', () => {
     await grid.goto({ aria: 'off' });
     await expect(grid.assertiveAnnouncer()).toHaveCount(1);
 
-    // A click on a text cell, not on the multiselect cell: a centered press there can land on a chip's remove
-    // button or the arrow. The arrow key then moves the selection with the grid listening.
-    await grid.cell(0, COLUMN.customOwnState).click();
-    await page.keyboard.press('ArrowRight');
+    await grid.selectCell(0, COLUMN.multiselect);
     await page.keyboard.press('Enter');
     await expect(grid.multiselectSearch()).toBeFocused();
     await page.keyboard.press('ArrowDown');

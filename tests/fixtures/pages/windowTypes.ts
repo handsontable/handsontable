@@ -197,7 +197,8 @@ export interface FixtureHotInstance {
     isVisible(): boolean,
   };
   getPlugin(name: 'dialog'): {
-    show(options: { content: string }): void,
+    show(options: { content: string, closable?: boolean }): void,
+    hide(): void,
   };
   getFocusScopeManager(): {
     getActiveScopeId(): string | null,
