@@ -37,8 +37,10 @@ export interface TreeRow {
   index: number;
   /** Whether it is a held row: kept in the DOM without its cells. */
   held: boolean;
-  /** How many cells the row has, its own and the ones it owns through `aria-owns`. */
+  /** How many data cells the row has, its own and the ones it owns through `aria-owns`. */
   cells: number;
+  /** How many row headers the row has, its own and the ones it owns through `aria-owns`. */
+  headers: number;
   /** The row index the element had when `markRows()` first saw it, or `null` when it never did. */
   mark: number | null;
   /** The row's height in pixels. */
@@ -174,13 +176,18 @@ export class RowHoldPage {
         return rect.height > 0 && rect.bottom > viewTop + 1 && rect.top < viewBottom - 1;
       };
       const markOf = (element: Element) => (element as unknown as { rowHoldMark?: number }).rowHoldMark ?? null;
+      const idScope = root.getRootNode() as Document | ShadowRoot;
       const treeRows = Array.from(root.querySelectorAll('tbody [role="row"]')).map((row) => {
-        const owned = (row.getAttribute('aria-owns') ?? '').split(' ').filter(id => id !== '');
+        const owned = (row.getAttribute('aria-owns') ?? '').split(' ').filter(id => id !== '')
+          .map(id => idScope.getElementById(id));
+        const rowCells = new Set<Element | null>([...owned, ...Array.from(row.children)]);
+        const count = (tagName: string) => Array.from(rowCells).filter(cell => cell?.tagName === tagName).length;
 
         return {
           index: Number(row.getAttribute('aria-rowindex')),
           held: row.classList.contains('htHeldRow'),
-          cells: owned.length + row.querySelectorAll(':scope > td').length,
+          cells: count('TD') + (rowCells.has(null) ? 1 : 0),
+          headers: count('TH'),
           mark: markOf(row),
           height: round(row.getBoundingClientRect().height),
         };

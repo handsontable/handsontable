@@ -101,9 +101,14 @@ export interface AriaCellsTable {
    */
   getTreeRows?(): Array<{ row: HTMLElement, gridRow: number }> | null;
   /**
-   * Returns the body rows that lost their cells since the last call.
+   * Returns the body rows that lost their cells since the last call (the rows that became husks of a row
+   * hold), with their grid rows.
    */
-  takeEmptiedRows?(): HTMLElement[];
+  takeEmptiedRows?(): Array<{ row: HTMLElement, gridRow: number }>;
+  /**
+   * Returns the husk that stands for a grid row during a row hold, `null` when the body holds none for it.
+   */
+  getHuskRow?(gridRow: number): HTMLElement | null;
 }
 
 /**
@@ -132,26 +137,30 @@ export function getRowBand(layout: OverlayOwnershipLayout, row: number): RowBand
 }
 
 /**
- * Returns the column segment whose tables hold the first cells of every row: the tables of that segment
- * carry the grid's rows, and their rows take the cells of the other segments (`aria-owns`). The start
- * segment leads when the grid has row headers or frozen start columns, otherwise the columns between, and
- * the end segment only when every column is a frozen end column.
+ * Returns the column segment whose tables carry the grid's rows: their rows are the `row` elements, and
+ * each takes the cells of the other segments (`aria-owns`, in column order). The columns between the frozen
+ * ones lead whenever the grid has such a column, so the row of a data cell is the cell's own parent: a
+ * reader that starts from a focused cell reads on from the row the cell stands in (VoiceOver with WebKit
+ * read nothing from a cell whose parent row was not the grid row). The start segment leads only when no
+ * column stands between the frozen ones (every column is frozen, or the grid has row headers and no
+ * column), and the end segment when the grid has no row header and no frozen start column either.
  *
  * @param {AriaTreeLayout} layout The layout.
  * @returns {ColumnSegment}
  */
 export function getLeadingSegment(layout: AriaTreeLayout): ColumnSegment {
-  if (layout.rowHeadersCount > 0 || layout.fixedColumnsStart > 0) {
-    return 'start';
+  if (layout.totalColumns - layout.fixedColumnsStart - layout.fixedColumnsEnd > 0) {
+    return 'main';
   }
 
-  return layout.totalColumns - layout.fixedColumnsEnd > 0 ? 'main' : 'end';
+  return layout.rowHeadersCount > 0 || layout.fixedColumnsStart > 0 ? 'start' : 'end';
 }
 
 /**
  * Checks whether a table's row is the one that stands for the grid row in the accessibility tree: the table
  * draws the row's band (a frozen top row is a row of the top tables, not of the master, which draws a copy
- * of it underneath), and it belongs to the leading column segment.
+ * of it underneath), and it belongs to the leading column segment (`getLeadingSegment`): with a column
+ * between the frozen ones, the master, the top clone and the bottom clone.
  *
  * @param {string} tableName The table's name: `master` or a clone type.
  * @param {AriaTreeLayout} layout The layout.
@@ -654,9 +663,9 @@ function joinBandRows(tables: Array<Map<number, RowSlice> | undefined>, leading:
     const lists: Element[][] = [];
     let takesCells = false;
 
-    // The leading table is the first one of the band that holds cells, so the tables' order is the column
-    // order. The row's own cells are listed too: WebKit drops the natural children of a row that owns
-    // others (measured in WebKit 18.2), and a full list reads the same in Chromium and Firefox.
+    // The tables stand in reading order, so their order is the column order whichever of them leads. The
+    // row's own cells are listed too: WebKit drops the natural children of a row that owns others
+    // (measured in WebKit 18.2), and a full list reads the same in Chromium and Firefox.
     for (let index = 0; index < tables.length; index++) {
       const cells = tables[index]?.get(gridRow)?.ownCells;
 
@@ -673,6 +682,64 @@ function joinBandRows(tables: Array<Map<number, RowSlice> | undefined>, leading:
       writeOwned(slice.row, owned, guid);
     }
   });
+}
+
+/**
+ * Joins the rows that became husks of a row hold since the last pass. A husk is not among the rows a table
+ * lists (`getTreeRows`), so it is joined here, once, when it loses its cells: the husk of the leading table
+ * stays the grid row and takes the cells the husks of the other tables keep (the inline-start clone's husk
+ * keeps its row headers), and no other husk lists a cell.
+ *
+ * @param {Array<AriaCellsTable | undefined>} tables The tables of the band, in reading order.
+ * @param {number} leading The index of the leading table.
+ * @param {string} guid The grid's instance id.
+ */
+function joinEmptiedRows(tables: Array<AriaCellsTable | undefined>, leading: number, guid: string): void {
+  const emptied = new Map<number, HTMLElement | null>();
+
+  tables.forEach((table, index) => {
+    table?.takeEmptiedRows?.().forEach(({ row, gridRow }) => {
+      if (index === leading) {
+        emptied.set(gridRow, row);
+
+      } else {
+        dropOwned(row);
+        emptied.set(gridRow, emptied.get(gridRow) ?? null);
+      }
+    });
+  });
+
+  emptied.forEach((emptiedRow, gridRow) => {
+    const husk = emptiedRow ?? tables[leading]?.getHuskRow?.(gridRow) ?? null;
+
+    if (husk !== null) {
+      writeOwned(husk, readKeptHuskCells(tables, leading, gridRow), guid);
+    }
+  });
+}
+
+/**
+ * Returns the cells the husks of the tables beside the leading one keep for a grid row, per table, in
+ * reading order.
+ *
+ * @param {Array<AriaCellsTable | undefined>} tables The tables of the band, in reading order.
+ * @param {number} leading The index of the leading table.
+ * @param {number} gridRow The grid row.
+ * @returns {Element[][]}
+ */
+function readKeptHuskCells(tables: Array<AriaCellsTable | undefined>, leading: number, gridRow: number): Element[][] {
+  const kept: Element[][] = [];
+
+  tables.forEach((table, index) => {
+    const husk = index === leading ? null : table?.getHuskRow?.(gridRow) ?? null;
+    const cells = husk === null ? [] : Array.from(husk.children).filter(cell => !hiddenCells.has(cell));
+
+    if (cells.length > 0) {
+      kept.push(cells);
+    }
+  });
+
+  return kept;
 }
 
 /**
@@ -771,8 +838,10 @@ export function drawsSpanningCell(table: AriaCellsTable): boolean {
  * leaves exactly one copy of each cell exposed: the one in the table that owns it, which is the copy the
  * user sees and the one that takes the focus (`resolveOwningOverlay`); every other copy gets `aria-hidden`.
  * It then joins each grid row, whose cells are spread over up to three tables, into one row: the row of the
- * leading table (`isGridRowOfTable`, which the row renderers use to give it the `row` role) takes the cells
- * the other tables own (`aria-owns`, in column order).
+ * leading table (`isGridRowOfTable`, which the row renderers use to give it the `row` role; the master and
+ * the top and bottom clones whenever a column stands between the frozen ones, `getLeadingSegment`) takes the
+ * cells the other tables own (`aria-owns`, in column order: row headers, frozen start columns, the columns
+ * between, frozen end columns).
  *
  * The pass is the only writer of both attributes, and it runs for every rendered row whatever the cell
  * renderers painted: a cell that kept its content (`renderMode: 'onChange'`) can still change its owner,
@@ -809,12 +878,13 @@ export function reconcileAriaCells(
   (Object.keys(BAND_TABLES) as RowBand[]).forEach((band) => {
     const heads: Array<Map<number, RowSlice> | undefined> = [];
     const bodies: Array<Map<number, RowSlice> | undefined> = [];
+    const bandTables = BAND_TABLES[band].map(tableName => byName.get(tableName));
 
-    BAND_TABLES[band].forEach((tableName) => {
-      const table = byName.get(tableName);
+    joinEmptiedRows(bandTables, leading, guid);
+
+    bandTables.forEach((table, tableIndex) => {
+      const tableName = BAND_TABLES[band][tableIndex];
       const isDrawn = table !== undefined && table.columnFilter !== null && table.rowFilter !== null;
-
-      table?.takeEmptiedRows?.().forEach(dropOwned);
 
       heads.push(isDrawn && table.THEAD && !HIDDEN_HEADS.has(tableName)
         ? reconcileSection(table, table.THEAD, context, index => index - columnHeadersCount)

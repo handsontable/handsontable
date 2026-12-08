@@ -112,10 +112,11 @@
        * numbers, with whether they lie on both sides of a chunk edge and of a group edge). It only
        * reads the DOM after each change of a table body, and changes nothing.
        *
-       * A husk is a row of the master table with no cells. With row headers the master rows carry no
-       * `aria-rowindex`: the grid rows are the rows of the inline-start clone, which holds the same
-       * rows in the same order, and a husk there keeps its row header. So the row number comes from
-       * the row of the clone at the same place. `unpaired` counts the reads where the two tables held
+       * A husk is a row of the master table with no cells. The master rows are the grid rows and
+       * carry `aria-rowindex` whenever a column stands between the frozen ones. When every column is
+       * frozen at the start, the grid rows are the rows of the inline-start clone, which holds the
+       * same rows in the same order, and the row number comes from the row of the clone at the same
+       * place. `unpaired` counts the reads where the two tables held
        * a different number of rows; those reads are left out.
        */
       const htHuskLog = {

@@ -81,6 +81,7 @@ test.describe('Row hold: a scroll no input explains', { tag: [THEMES_TAG, CROSS_
       expect(held.map(row => row.index), 'the held rows follow each other in index order, from the first row')
         .toEqual(held.map((_, position) => held[0].index + position));
       expect(held.map(row => row.cells), 'a held row has no cells').toEqual(held.map(() => 0));
+      expect(held.map(row => row.headers), 'a held row keeps its row header').toEqual(held.map(() => 1));
       expect(held.map(row => row.mark), 'a held row is the element that drew that row before the scroll')
         .toEqual(held.map(row => row.index));
       expect(snapshot.masterHeldMarks, 'the master table keeps the same row elements too, in the same order')

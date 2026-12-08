@@ -378,10 +378,20 @@ class Table {
   /**
    * Returns the rows that lost their cells since the last call (`RowsRenderer#takeEmptiedRows`).
    *
-   * @returns {HTMLElement[]}
+   * @returns {Array<{ row: HTMLElement, gridRow: number }>}
    */
-  takeEmptiedRows(): HTMLElement[] {
+  takeEmptiedRows(): Array<{ row: HTMLElement, gridRow: number }> {
     return this.tableRenderer.takeEmptiedRows();
+  }
+
+  /**
+   * Returns the husk that stands for a grid row during a row hold (`RowsRenderer#getHuskRow`).
+   *
+   * @param {number} gridRow The grid row.
+   * @returns {HTMLElement | null}
+   */
+  getHuskRow(gridRow: number): HTMLElement | null {
+    return this.tableRenderer.getHuskRow(gridRow);
   }
 
   /**

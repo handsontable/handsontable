@@ -60,7 +60,7 @@ export class ColumnHeaderRowsRenderer extends BaseRenderer {
     const { columnHeadersCount } = this.table;
 
     // As in the body (`RowsRenderer`): a head row is a `row` only while it holds a cell, and, in a grid that
-    // joins its tables into one tree, only in the table that holds the head rows' first cells.
+    // joins its tables into one tree, only in the table of the leading column segment (`isGridRowOfTable`).
     const ariaEnabled = this.table.isAriaEnabled();
     const treeLayout = ariaEnabled && columnHeadersCount > 0 ? this.table.getAriaTreeLayout() : null;
     const areGridRows = this.table.columnsToRender + this.table.rowHeadersCount > 0 && (

@@ -225,11 +225,12 @@ export class RowsRenderer extends BaseRenderer {
   #lastBandRow: HTMLElement | null = null;
 
   /**
-   * The rows that became husks since the accessibility pass last asked (`takeEmptiedRows`).
+   * The rows that became husks since the accessibility pass last asked (`takeEmptiedRows`), with the
+   * grid row each one stands for.
    *
-   * @type {HTMLElement[]}
+   * @type {Array<{ row: HTMLElement, gridRow: number }>}
    */
-  #emptiedRows: HTMLElement[] = [];
+  #emptiedRows: Array<{ row: HTMLElement, gridRow: number }> = [];
 
   /**
    * The boxes the husks of a row hold stand in.
@@ -369,17 +370,32 @@ export class RowsRenderer extends BaseRenderer {
   }
 
   /**
-   * Returns the rows that lost their cells since the last call, and forgets them. The pass that joins
-   * the tables into one accessibility tree takes the cells of other tables off such a row.
+   * Returns the rows that lost their cells since the last call, with the grid row each one stands for,
+   * and forgets them. The pass that joins the tables into one accessibility tree takes the cells that
+   * are gone off such a row.
    *
-   * @returns {HTMLElement[]}
+   * @returns {Array<{ row: HTMLElement, gridRow: number }>}
    */
-  takeEmptiedRows(): HTMLElement[] {
+  takeEmptiedRows(): Array<{ row: HTMLElement, gridRow: number }> {
     const rows = this.#emptiedRows;
 
     this.#emptiedRows = [];
 
     return rows;
+  }
+
+  /**
+   * Returns the husk that stands for a grid row during a row hold: the row element that lost its cells
+   * (a husk of a table that mirrors the master keeps its row headers).
+   *
+   * @param {number} gridRow The grid row.
+   * @returns {HTMLElement | null} The husk, `null` when the table holds no husk for that row.
+   */
+  getHuskRow(gridRow: number): HTMLElement | null {
+    const held = this.#held;
+    const row = held === null ? undefined : held.rows[gridRow - held.start];
+
+    return row !== undefined && held!.husks.has(row) ? row : null;
   }
 
   /**
@@ -426,7 +442,7 @@ export class RowsRenderer extends BaseRenderer {
     const rowsHoldCells = this.table.columnsToRender + this.table.rowHeadersCount > 0;
     const ariaEnabled = this.table.isAriaEnabled();
     // In a grid that joins its tables into one tree, a grid row is a `row` in one table only: the one that
-    // draws the row's band and holds the row's first cells (`isGridRowOfTable`).
+    // draws the row's band and belongs to the leading column segment (`isGridRowOfTable`).
     const treeLayout = ariaEnabled ? this.table.getAriaTreeLayout() : null;
     let gridRows = 0;
 
@@ -849,9 +865,9 @@ export class RowsRenderer extends BaseRenderer {
   /**
    * Turns a held row into a husk: the element stays, with the height recorded for it, and its cells
    * are removed. In a table that mirrors the master's held rows (the inline-start clone) the husk
-   * keeps its row headers: the master's own row headers are hidden, so a reader takes the header of
-   * a master row from the clone's row at the same position, and that needs a row header for every
-   * row element of the master. The order views the cell and row header renderers keep for the row
+   * keeps its row headers: the master's own row headers are hidden, so the master's husk, which is
+   * the grid row, takes the header from the clone's row at the same position (`aria-owns`), and that
+   * needs a row header for every row element of the master. The order views the cell and row header renderers keep for the row
    * are dropped with the cells: each lists the cells of the row's last render, so the removed cells
    * would stay in memory for as long as the husk does. The row that comes back gets new views, which
    * count the children the row still holds. The emptied row then moves into a husk box, next to the
@@ -880,7 +896,7 @@ export class RowsRenderer extends BaseRenderer {
     }
 
     held.husks.add(TR);
-    this.#emptiedRows.push(TR);
+    this.#emptiedRows.push({ row: TR, gridRow: held.start + index });
     TR.style.height = `${held.heights[index]}px`;
     addClass(TR, HELD_ROW_CLASSNAME);
     this.#huskBoxes.box(TR, held.start + index, held.heights[index]);

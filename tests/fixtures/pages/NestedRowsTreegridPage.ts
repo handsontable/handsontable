@@ -57,9 +57,11 @@ export class NestedRowsTreegridPage extends NestedRowsPage {
   /**
    * The treegrid attributes of every rendered row, top to bottom, read in one evaluation so a
    * re-render between two reads cannot mix two layouts. A grid row is a `row` in one table only, the
-   * inline-start clone, which holds its row header; the master's copy carries no role, and none of the
-   * attributes is allowed on it. Throws when the master copy of a row carries one, when a clone row is
-   * no `row`, and when a row element carries `aria-expanded`, which belongs to the row header.
+   * master, which draws the columns between the frozen ones and owns the row header the inline-start
+   * clone draws; the clone's copy carries no role, and none of the attributes is allowed on it. The
+   * expanded state is read from the clone's row header, the copy assistive technology gets. Throws when
+   * the clone's copy of a row carries a tree attribute, when a master row is no `row`, and when a row
+   * element carries `aria-expanded`, which belongs to the row header.
    */
   rowAttributes(): Promise<TreegridRowAttributes[]> {
     return this.page.evaluate(() => {
@@ -78,35 +80,41 @@ export class NestedRowsTreegridPage extends NestedRowsPage {
         });
       const master = read('.ht_master');
       const clone = read('.ht_clone_inline_start');
-      const cloneRoles = Array.from(document.querySelectorAll('.ht_clone_inline_start tbody tr'), TR => TR.getAttribute('role'));
+      const masterRoles = Array.from(document.querySelectorAll('.ht_master tbody tr'), TR => TR.getAttribute('role'));
 
-      if (master.some(item => item.level !== null || item.posinset !== null || item.setsize !== null)) {
-        throw new Error(`A master row, which is no row for assistive technology, carries a tree attribute: ${JSON.stringify(master)}`);
+      if (clone.some(item => item.level !== null || item.posinset !== null || item.setsize !== null)) {
+        throw new Error(`A clone row, which is no row for assistive technology, carries a tree attribute: ${JSON.stringify(clone)}`);
       }
-      if (cloneRoles.some(role => role !== 'row')) {
-        throw new Error(`A row of the inline-start clone is no row: ${JSON.stringify(cloneRoles)}`);
+      if (masterRoles.some(role => role !== 'row')) {
+        throw new Error(`A row of the master is no row: ${JSON.stringify(masterRoles)}`);
+      }
+      if (clone.length !== master.length) {
+        throw new Error(`The master holds ${master.length} rows and the inline-start clone ${clone.length}`);
       }
 
-      return clone;
+      return master.map((item, index) => ({ ...item, expanded: clone[index].expanded }));
     });
   }
 
   /**
    * The treegrid attributes of every grid row, in grid order, each read from the one copy of the row that
-   * carries the `row` role, wherever it is drawn: the inline-start clone for the rows between the freeze lines,
-   * the top or bottom inline-start corner for a frozen row. Also counts the copies that carry a tree attribute
+   * carries the `row` role, wherever it is drawn: the master for the rows between the freeze lines, the top or
+   * bottom clone for a frozen row. The expanded state is read from the row header the row owns. Also counts the copies that carry a tree attribute
    * without being that row, which must be none. Read in one evaluation.
    */
   gridRowAttributes(): Promise<{ rows: TreegridRowAttributes[], strayCopies: number }> {
     return this.page.evaluate(() => {
       const grid = document.querySelector('[data-testid="grid"]')!;
+      const ownedHeader = (TR: Element) => (TR.getAttribute('aria-owns') ?? '').split(' ')
+        .map(id => (id === '' ? null : document.getElementById(id)))
+        .find(cell => cell?.tagName === 'TH') ?? null;
       const rows = Array.from(grid.querySelectorAll('tbody tr[role="row"]'))
         .sort((a, b) => Number(a.getAttribute('aria-rowindex')) - Number(b.getAttribute('aria-rowindex')))
         .map(TR => ({
           level: TR.getAttribute('aria-level'),
           posinset: TR.getAttribute('aria-posinset'),
           setsize: TR.getAttribute('aria-setsize'),
-          expanded: TR.querySelector('th')?.getAttribute('aria-expanded') ?? null,
+          expanded: ownedHeader(TR)?.getAttribute('aria-expanded') ?? null,
         }));
       const strayCopies = grid.querySelectorAll(
         'tbody tr:not([role="row"]):is([aria-level], [aria-posinset], [aria-setsize])'

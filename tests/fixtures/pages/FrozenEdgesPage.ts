@@ -293,6 +293,30 @@ export class FrozenEdgesPage {
   }
 
   /**
+   * The row and the row group the focused cell sits in, as the DOM states them: the `role` of the cell's
+   * parent and of that row's table section, the `role` of the row that lists the cell in `aria-owns`
+   * (`null` when no row lists it), and whether that row is the cell's parent.
+   *
+   * @returns The roles.
+   */
+  async focusedCellRow(): Promise<{
+    parentRole: string | null, sectionRole: string | null, ownerRole: string | null, ownerIsParent: boolean,
+  }> {
+    return this.page.evaluate(() => {
+      const cell = document.activeElement;
+      const row = cell?.parentElement ?? null;
+      const owner = cell?.id ? document.querySelector(`[aria-owns~="${cell.id}"]`) : null;
+
+      return {
+        parentRole: row?.getAttribute('role') ?? null,
+        sectionRole: row?.parentElement?.getAttribute('role') ?? null,
+        ownerRole: owner?.getAttribute('role') ?? null,
+        ownerIsParent: owner !== null && owner === row,
+      };
+    });
+  }
+
+  /**
    * The tag name of the element that holds the browser focus.
    *
    * @returns The tag name, or `null` when nothing holds the focus.

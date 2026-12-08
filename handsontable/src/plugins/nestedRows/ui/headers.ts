@@ -245,8 +245,9 @@ class HeadersUI extends BaseUI {
 
     const treePosition = physicalRow === null ? null : this.dataManager!.getRowTreePosition(physicalRow);
 
-    // A grid row is a `row` in one table only (the one that holds its row header for assistive technology);
-    // the copies of it in the other tables carry no role, and none of the three attributes is allowed there.
+    // A grid row is a `row` in one table only (the master's, or a frozen band's, whenever a column stands
+    // between the frozen ones); the copies of it in the other tables carry no role, and none of the three
+    // attributes is allowed there. Each table draws its copy of the row header, so the hook reaches that row.
     if (!treePosition || !this.hot.getSettings().ariaTags || TR.getAttribute('role') !== 'row') {
       clearRowAttributes(TR);
 

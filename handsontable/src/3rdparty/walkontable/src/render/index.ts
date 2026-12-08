@@ -243,10 +243,20 @@ class Renderer {
   /**
    * Returns the rows that lost their cells since the last call (see `RowsRenderer#takeEmptiedRows`).
    *
-   * @returns {HTMLElement[]}
+   * @returns {Array<{ row: HTMLElement, gridRow: number }>}
    */
-  takeEmptiedRows(): HTMLElement[] {
+  takeEmptiedRows(): Array<{ row: HTMLElement, gridRow: number }> {
     return this.renderer.rows?.takeEmptiedRows() ?? [];
+  }
+
+  /**
+   * Returns the husk that stands for a grid row during a row hold (see `RowsRenderer#getHuskRow`).
+   *
+   * @param {number} gridRow The grid row.
+   * @returns {HTMLElement | null}
+   */
+  getHuskRow(gridRow: number): HTMLElement | null {
+    return this.renderer.rows?.getHuskRow(gridRow) ?? null;
   }
 
   /**

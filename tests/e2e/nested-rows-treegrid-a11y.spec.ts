@@ -37,7 +37,7 @@ function row(level: number, posinset: number, setsize: number, expanded: boolean
 }
 
 test.describe('NestedRows treegrid accessibility', () => {
-  test('a frozen row carries its tree attributes on the copy that is its row, in the corner overlay',
+  test('a frozen row carries its tree attributes on the copy that is its row, in the top or bottom overlay',
     async({ page, theme, bundle }) => {
       const nestedRows = new NestedRowsTreegridPage(page, theme, bundle);
       const expected = [
@@ -55,13 +55,14 @@ test.describe('NestedRows treegrid accessibility', () => {
       await nestedRows.goto();
       await nestedRows.updateSettings({ fixedRowsTop: 1, fixedRowsBottom: 1 });
 
-      // The first and the last row are frozen: the top and the bottom inline-start corners hold their row.
+      // The first and the last row are frozen: the top and the bottom clones hold their row.
       await expect.poll(() => nestedRows.gridRowAttributes()).toEqual({ rows: expected, strayCopies: 0 });
       expect(await page.evaluate(() => [
-        document.querySelector('.ht_clone_top_inline_start_corner tbody tr')?.getAttribute('aria-level'),
-        document.querySelector('.ht_clone_bottom_inline_start_corner tbody tr')?.getAttribute('aria-level'),
-        document.querySelector('.ht_clone_inline_start tbody tr')?.getAttribute('aria-level') ?? null,
-      ])).toEqual(['1', '2', null]);
+        document.querySelector('.ht_clone_top tbody tr')?.getAttribute('aria-level'),
+        document.querySelector('.ht_clone_bottom tbody tr')?.getAttribute('aria-level'),
+        document.querySelector('.ht_master tbody tr')?.getAttribute('aria-level') ?? null,
+        document.querySelector('.ht_clone_top_inline_start_corner tbody tr')?.getAttribute('aria-level') ?? null,
+      ])).toEqual(['1', '2', null, null]);
     });
 
   test('every row carries its level, position and set size, and a parent header its expanded state',

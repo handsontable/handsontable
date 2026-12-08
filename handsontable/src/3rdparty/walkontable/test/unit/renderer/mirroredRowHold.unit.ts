@@ -268,7 +268,7 @@ describe('a table that mirrors the row hold of the master table', () => {
     expect(clone.rowOf(0).firstElementChild).toBe(header);
     expect(clone.rowOf(0).style.height).toBe('');
     expect(clone.renderer.isRowKeptOutsideBand(clone.rowOf(0))).toBe(true);
-    expect(clone.renderer.takeEmptiedRows().includes(clone.rowOf(0))).toBe(false);
+    expect(clone.renderer.takeEmptiedRows().some(({ row }) => row === clone.rowOf(0))).toBe(false);
     expect(master.rowOf(1).parentNode).not.toBe(master.rootNode);
     expect(clone.rowOf(1).parentNode).not.toBe(clone.rootNode);
   });
@@ -309,7 +309,11 @@ describe('a table that mirrors the row hold of the master table', () => {
     expect(master.rowOf(0).parentNode).not.toBe(master.rootNode);
     expect(clone.rowOf(0).childElementCount).toBe(1);
     expect(clone.rowOf(0).parentNode).not.toBe(clone.rootNode);
-    expect(master.renderer.takeEmptiedRows()).toEqual([master.rowOf(8), master.rowOf(0)]);
+    expect(master.renderer.takeEmptiedRows())
+      .toEqual([{ row: master.rowOf(8), gridRow: 8 }, { row: master.rowOf(0), gridRow: 0 }]);
+    expect(master.renderer.getHuskRow(0)).toBe(master.rowOf(0));
+    expect(clone.renderer.getHuskRow(0)).toBe(clone.rowOf(0));
+    expect(master.renderer.getHuskRow(9)).toBe(null);
     expect(clone.sources()).toEqual(master.sources());
   });
 
@@ -590,13 +594,17 @@ describe('the rows a row hold reports for the accessibility tree', () => {
 
     const emptied = master.renderer.takeEmptiedRows();
 
-    expect(emptied.map(row => Number(row.dataset.source))).toEqual([0, 1, 2]);
-    expect(emptied.every(row => row.childElementCount === 0)).toBe(true);
+    expect(emptied.map(({ row }) => Number(row.dataset.source))).toEqual([0, 1, 2]);
+    expect(emptied.map(({ gridRow }) => gridRow)).toEqual([0, 1, 2]);
+    expect(emptied.every(({ row }) => row.childElementCount === 0)).toBe(true);
+    expect(emptied.map(({ gridRow }) => master.renderer.getHuskRow(gridRow))).toEqual(emptied.map(({ row }) => row));
+    expect(master.renderer.getHuskRow(3)).toBe(null);
     expect(master.renderer.takeEmptiedRows()).toEqual([]);
 
     master.draw(5, 10);
     master.draw(1, 10);
 
-    expect(master.renderer.takeEmptiedRows().map(row => Number(row.dataset.source))).toEqual([3, 4]);
+    expect(master.renderer.takeEmptiedRows().map(({ row }) => Number(row.dataset.source))).toEqual([3, 4]);
+    expect(master.renderer.getHuskRow(1)).toBe(null);
   });
 });

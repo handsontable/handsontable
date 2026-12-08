@@ -2140,9 +2140,9 @@ taken when the `scroll` event arrives and kept for the draw, because the draw ca
   (`core/viewportScroll/utils.ts`), the FreezeBar wheel handler, and the FormulaBuilder auto-scroll
   target, whose `scrollTop` setter notes each step. A new `scrollTop` write on the axis owner that skips
   the note behaves like a reader: the rows that leave stay as husks until the next explained scroll.
-- **A forwarded clone scroll carries the attribution of its origin.** With row headers the grid rows
-  are the rows of the inline-start clone, so a reader's cursor on a row header makes the browser
-  scroll the clone holder, not the master. `NativeScrollInput#onCloneScroll` puts the holder back and
+- **A forwarded clone scroll carries the attribution of its origin.** With row headers the row header
+  cells are elements of the inline-start clone (the master's rows own them through `aria-owns`), so a
+  reader's cursor on a row header makes the browser scroll the clone holder, not the master. `NativeScrollInput#onCloneScroll` puts the holder back and
   moves the axis owner by the same distance. That write goes through
   `Overlays#forwardVerticalScroll(delta, originAttributed)` and `noteForwardedWrite()`, never through
   `scrollVertically()`: an engine note there called the reader's scroll the engine's own, so a stop
@@ -2223,23 +2223,28 @@ two passes would leave an id that names nothing.
 
 ### The hold and the one-tree row model
 
-With row headers or frozen start columns, the grid row (`role="row"`, `aria-rowindex`) is the `tr` of
-the inline-start clone, the master `tr` of the same row is `role="presentation"`, and the clone row
-lists the master cells in `aria-owns` (see "A painted element's accessibility attributes are
-reconciled"). The hold keeps that model:
+Whenever a column stands between the frozen ones, the grid row (`role="row"`, `aria-rowindex`) is the
+`tr` of the master, the inline-start clone's `tr` of the same row is `role="presentation"`, and the
+master row lists the clone's row headers and frozen cells before its own in `aria-owns` (see "A painted
+element's accessibility attributes are reconciled"). The inline-start clone leads only when every column
+is frozen at the start. The hold keeps that model:
 
 - **The master decides, the inline-start clone mirrors.** `createCalculatorsThroughRowHold()` resolves
   the hold for the master; `mirrorMasterRowHold()` hands the clone the master's held range
   (`HeldRowsMirror`: `start` and `count`) so both tables hold the same rows, husk for husk. The clone
   never classifies a scroll itself.
-- **The husk that readers see is the grid row.** With the clone leading, the clone's husk is the
-  `role="row"` element: it keeps its `th` (so a husk row still has its `rowheader`), loses its frozen
-  `td`s, and loses `aria-owns`. The master's husk of the same row is an empty `role="presentation"`
-  `tr`: its cells are removed, not kept and not reused. With no leading clone the master's husk is the
-  `role="row"` element and has no cells.
+- **The husk that readers see is the grid row.** The master's husk is the `role="row"` element: its
+  cells are removed, not kept and not reused. The clone's husk of the same row is a
+  `role="presentation"` `tr` that keeps its `th` and loses its frozen `td`s, and the master's husk lists
+  that `th` in `aria-owns`, so a husk row still has its `rowheader`. Without row headers the master's
+  husk has no list and no cells. When the clone leads (every column frozen at the start), the clone's
+  husk is the `role="row"` element with its own `th`, and no husk has a list.
 - **`reconcileAriaTree` stays the only writer of `aria-owns` and `aria-hidden`.** The renderer reports,
   it does not write: `Table#takeEmptiedRows()` hands the pass the rows that became husks since the last
-  pass, and the pass drops what they owned; `Table#getTreeRows()` hands it the body rows with their
+  pass, with their grid rows, and the pass drops what they owned and gives the leading table's husk the
+  cells the other husks keep (`joinEmptiedRows`, which finds a husk emptied on an earlier pass through
+  `Table#getHuskRow()`); a husk is joined once, when it is emptied, and is not among the rows a later
+  pass walks; `Table#getTreeRows()` hands it the body rows with their
   grid rows when the TBODY holds more than the band (husk runs, a kept row), because the pass otherwise
   maps `tbody.children[i]` to `rowFilter.renderedToSource(i)`. A second writer in the renderer would
   race the pass and leave an id that names a removed cell.
@@ -2247,8 +2252,8 @@ reconciled"). The hold keeps that model:
   tells each table the source row that holds the focus in the other one
   (`TableRenderer#setFocusedRowKeeping(keeps, partnerFocusedRow)`, read from
   `RowsRenderer#getFocusedSourceRow()`), and each keeps its own row for that index exactly as if it
-  held the focus. So the clone row that owns the focused master cell stays whole, and a focused row
-  header keeps the master cells its row owns. Without it the grid row of the focused cell is a husk
+  held the focus. So the clone row whose row header the focused master row owns stays whole, and a
+  focused row header keeps the master row that owns it. Without it the grid row of the focused cell is a husk
   that owns nothing, and the focused cell falls out of its row.
 - **Not covered: the inline-end clone (`fixedColumnsEnd`).** It neither holds nor keeps a row; during a
   hold it repaints its cells in place and has no element for a kept row outside the band, so that row's
@@ -2368,7 +2373,8 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
   role is removed when a section is drawn with no rows, and only a `rowgroup` role is removed: a role another
   module wrote on such a section stays. "Holds rows" means rows with a cell that stand for grid rows: in a grid
   that joins its tables into one tree, only the rows `isGridRowOfTable` names (see "The grid is one tree of
-  rows" below), so with row headers the master's TBODY holds rows with cells and is still no `rowgroup`. A side clone that is turned off
+  rows" below), so the inline-start clone's TBODY holds rows with cells and is still no `rowgroup` while a
+  column stands between the frozen ones. A side clone that is turned off
   (`rowHeaders: false`, `fixedColumnsStart` or `fixedColumnsEnd` back to 0) is drawn one last time with the
   master's rows and none of its columns, and is never drawn again, so its rows stayed in the tree as rows with
   nothing in them; both renderers therefore key the section's role and each row's `row` role and
@@ -2392,12 +2398,15 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     the user sees and the one the focus manager focuses (`getCell(coords, true)` uses the same function, so
     the two cannot disagree and the focused copy is never hidden). Every other copy gets `aria-hidden`.
   - *One table row stands for each grid row* (`isGridRowOfTable`): the row of the table that draws the row's
-    band (top, middle, bottom) and belongs to the leading column segment (`getLeadingSegment`: the start
-    tables with row headers or frozen start columns, else the master/top/bottom tables, else the end tables).
+    band (top, middle, bottom) and belongs to the leading column segment (`getLeadingSegment`: the
+    master/top/bottom tables whenever a column stands between the frozen ones; else the start tables with
+    row headers or frozen start columns; else the end tables). The main segment leads because a reader's
+    cursor is mostly in it: a data cell there is a DOM child of its `role="row"`, and only the row headers
+    and the frozen cells are reached through `aria-owns`.
     `render/rows.ts` and `render/columnHeaderRows.ts` give only that row the `row` role and its index, and
     only a section that holds such a row is a `rowgroup`. That row takes the cells the other tables own
-    (`aria-owns`). A row that takes cells lists every exposed cell of the grid row in column order, its own
-    first: WebKit 18.2 drops the natural children of a row that owns others, and a list without them read 10
+    (`aria-owns`). A row that takes cells lists every exposed cell of the grid row in column order (row
+    headers, frozen start columns, the columns between, frozen end columns), its own included: WebKit 18.2 drops the natural children of a row that owns others, and a list without them read 10
     of 13 cells there. A row that takes none has no list, and its cells get no id.
   Rules that come with it:
   - **`reconcileAriaTree` is the only writer of `aria-hidden` and of a row's `aria-owns`, and it runs after
