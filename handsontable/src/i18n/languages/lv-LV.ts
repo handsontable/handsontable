@@ -267,9 +267,9 @@ const dictionary = {
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentārs: [column], [row]',
   [C.PENDING_CHANGES_CELL_UNSAVED]: 'nesaglabāta izmaiņa',
   [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'mainīts no [value]',
-  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'saglabāta 1 izmaiņa',
-  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'saglabātās izmaiņas: [count]',
-  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'izmaiņas atmestas',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'Saglabāta 1 izmaiņa',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'Saglabātās izmaiņas: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Izmaiņas atmestas',
 };
 
 export default dictionary;

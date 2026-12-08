@@ -273,7 +273,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'endret fra [value]',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 endring lagret',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] endringer lagret',
-  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'endringer forkastet',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Endringer forkastet',
 };
 
 export default dictionary;

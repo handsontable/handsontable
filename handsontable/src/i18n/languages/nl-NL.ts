@@ -272,7 +272,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'gewijzigd van [value]',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 wijziging opgeslagen',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] wijzigingen opgeslagen',
-  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'wijzigingen verworpen',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Wijzigingen verworpen',
 };
 
 export default dictionary;

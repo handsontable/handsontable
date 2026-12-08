@@ -70,7 +70,7 @@ describe('PendingChanges announcements', () => {
     hot.getPlugin('pendingChanges').discard();
 
     expect(announce).toHaveBeenCalledTimes(1);
-    expect(announce).toHaveBeenCalledWith('changes discarded', 'polite');
+    expect(announce).toHaveBeenCalledWith('Changes discarded', 'polite');
   });
 
   it('announces before afterChange runs, so an app announcing its own result comes later', () => {
@@ -133,6 +133,6 @@ describe('PendingChanges announcements', () => {
     announce.mockClear();
     hot.getPlugin('pendingChanges').commit();
 
-    expect(announce).toHaveBeenCalledWith('zapisane zmiany: 2', 'polite');
+    expect(announce).toHaveBeenCalledWith('Zapisane zmiany: 2', 'polite');
   });
 });

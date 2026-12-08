@@ -269,9 +269,9 @@ const dictionary = {
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Комментарий к [column], [row]',
   [C.PENDING_CHANGES_CELL_UNSAVED]: 'несохранённое изменение',
   [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'изменено с [value]',
-  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'сохранено 1 изменение',
-  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'сохранено изменений: [count]',
-  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'изменения отменены',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'Сохранено 1 изменение',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'Сохранено изменений: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Изменения отменены',
 };
 
 export default dictionary;

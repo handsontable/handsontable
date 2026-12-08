@@ -267,9 +267,9 @@ const dictionary = {
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentář k [column], [row]',
   [C.PENDING_CHANGES_CELL_UNSAVED]: 'neuložená změna',
   [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'změněno z [value]',
-  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'uložena 1 změna',
-  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'uložené změny: [count]',
-  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'změny zahozeny',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'Uložena 1 změna',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'Uložené změny: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Změny zahozeny',
 };
 
 export default dictionary;

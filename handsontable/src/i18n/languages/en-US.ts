@@ -263,7 +263,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'changed from [value]',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 change saved',
   [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] changes saved',
-  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'changes discarded',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Changes discarded',
 };
 
 export default dictionary;

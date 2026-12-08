@@ -273,9 +273,9 @@ const dictionary = {
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentar za [column], [row]',
   [C.PENDING_CHANGES_CELL_UNSAVED]: 'nespremljena promjena',
   [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'promijenjeno s [value]',
-  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'spremljena 1 promjena',
-  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'spremljene promjene: [count]',
-  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'promjene odbačene',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'Spremljena 1 promjena',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'Spremljene promjene: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Promjene odbačene',
 };
 
 export default dictionary;
