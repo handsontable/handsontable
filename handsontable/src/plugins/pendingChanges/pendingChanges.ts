@@ -1011,7 +1011,8 @@ export class PendingChanges extends BasePlugin {
   /**
    * Runs the validator again on the committed value of every discarded cell whose pending value was invalid:
    * the validator wrote `valid` for the pending value, and the discard put the committed one back. A cell
-   * whose pending value was valid keeps its meta, which says valid, as it did before the edit.
+   * whose pending value was valid keeps its meta, which says valid, as it did before the edit. No render per
+   * answer: core's answer repaints a rendered cell itself and marks its meta changed for the next paint.
    *
    * @param {object} changeSet The discarded change set.
    */
@@ -1026,11 +1027,7 @@ export class PendingChanges extends BasePlugin {
       this.hot.validateCell(
         this.#getValueToValidate(cell.row, cell.column),
         this.hot.getCellMeta(cell.row, cell.column),
-        () => {
-          if (this.enabled) {
-            this.hot.render();
-          }
-        },
+        () => {},
         REVALIDATE_SOURCE,
       );
     });
@@ -1095,14 +1092,14 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Counts a revalidation out, repaints its cell and lets a waiting `commitAsync()` go on.
+   * Counts a revalidation out and lets a waiting `commitAsync()` go on. Core's answer has already repainted
+   * the cell.
    */
   #endRevalidation() {
     // Clamped: a load or a disable reset the count while this call ran.
     this.#revalidations = Math.max(0, this.#revalidations - 1);
 
     if (this.enabled) {
-      this.hot.render();
       this.#checkCommitWait();
     }
   }

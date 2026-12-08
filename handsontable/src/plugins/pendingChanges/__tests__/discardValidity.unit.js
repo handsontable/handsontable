@@ -1,8 +1,9 @@
 import Handsontable from 'handsontable/base';
-import { registerPlugin, PendingChanges } from 'handsontable/plugins';
+import { registerPlugin, PendingChanges, HiddenRows } from 'handsontable/plugins';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
 registerPlugin(PendingChanges);
+registerPlugin(HiddenRows);
 
 const nextTask = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -73,5 +74,83 @@ describe('PendingChanges discard and cell validity', () => {
     await nextTask();
 
     expect(sources).toEqual(['pendingChanges.revalidate']);
+  });
+
+  describe('the repaint', () => {
+    function recreate(settings) {
+      hot.destroy();
+      hot = new Handsontable(container, {
+        columns: [{ validator }, {}],
+        pendingChanges: true,
+        licenseKey: TEST_LICENSE_KEY,
+        ...settings,
+      });
+    }
+
+    it('renders the grid at most once more than the discard itself, however many cells it validates', async() => {
+      recreate({ data: Array.from({ length: 5 }, (_, row) => [row, 'a']) });
+
+      let renders = 0;
+
+      hot.addHook('afterRender', () => {
+        renders += 1;
+      });
+      hot.setDataAtCell(Array.from({ length: 5 }, (_, row) => [row, 0, 'x']));
+      await nextTask();
+
+      renders = 0;
+      hot.getPlugin('pendingChanges').discard();
+
+      const discardRenders = renders;
+
+      await nextTask();
+
+      expect(validator).toHaveBeenCalledTimes(10);
+      expect(renders - discardRenders).toBeLessThanOrEqual(1);
+      expect(hot.getCell(0, 0).classList.contains('htInvalid')).toBe(false);
+      expect(hot.getCellMeta(4, 0).valid).toBe(true);
+    });
+
+    it('takes the invalid mark off under renderMode: onChange', async() => {
+      recreate({ data: [[1, 'a'], [2, 'b']], renderMode: 'onChange' });
+
+      hot.setDataAtCell(0, 0, 'x');
+      await nextTask();
+
+      expect(hot.getCell(0, 0).classList.contains('htInvalid')).toBe(true);
+
+      hot.getPlugin('pendingChanges').discard();
+      await nextTask();
+      hot.render();
+
+      expect(hot.getCell(0, 0).classList.contains('htInvalid')).toBe(false);
+      expect(hot.getCell(0, 0).hasAttribute('aria-invalid')).toBe(false);
+    });
+
+    it('takes the invalid mark off a cell that was not rendered when its validator answered', async() => {
+      // jsdom has no layout, so the viewport renders every row: a hidden row stands in for one scrolled out of
+      // view. Its cell is not rendered when the validator answers, so only its meta can carry the answer.
+      recreate({ data: [[1, 'a'], [2, 'b'], [3, 'c']], renderMode: 'onChange', hiddenRows: true });
+
+      const hiddenRows = hot.getPlugin('hiddenRows');
+
+      hot.setDataAtCell(1, 0, 'x');
+      await nextTask();
+      hiddenRows.hideRow(1);
+      hot.render();
+
+      expect(hot.getCell(1, 0)).toBeNull();
+
+      hot.getPlugin('pendingChanges').discard();
+      await nextTask();
+
+      expect(hot.getCellMeta(1, 0).valid).toBe(true);
+
+      hiddenRows.showRow(1);
+      hot.render();
+
+      expect(hot.getCell(1, 0).classList.contains('htInvalid')).toBe(false);
+      expect(hot.getCell(1, 0).hasAttribute('aria-invalid')).toBe(false);
+    });
   });
 });
