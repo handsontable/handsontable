@@ -126,6 +126,22 @@ test.describe('pending changes decoration', { tag: THEMES_TAG }, () => {
     });
   }
 
+  for (const rows of ['auto', 'exact'] as const) {
+    test(`showPrevious never breaks a short number in an 80px column (rows: ${rows})`, async() => {
+      await grid.gotoWith({ showPrevious: true, rows });
+      // Column 1 is 80px wide; its committed value is `1`. With `horizon`'s padding, room kept back for the
+      // old value broke the new `15` into `1` over `5`.
+      await grid.typeIntoCell(0, 1, '15');
+
+      const newValue = grid.newValue(0, 1);
+
+      await expect(grid.cell(0, 1)).toHaveClass(/\bhtPendingCell\b/);
+      await expect(newValue).toHaveText('15');
+      expect(await grid.textLineCount(newValue)).toBe(1);
+      expect(await grid.isFullyVisibleInCell(newValue, 0, 1)).toBe(true);
+    });
+  }
+
   test('the pending colors resolve from the theme engine in light and dark', async() => {
     const foregrounds: string[] = [];
 
