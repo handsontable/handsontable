@@ -59,12 +59,14 @@
     }
 
     // The committed value, crossed out. It never wraps and never takes more than half of the cell, and it
-    // only gets the room the new value leaves: it is the one item that shrinks, cut with an ellipsis.
+    // only gets the room the new value leaves: it is the one item that shrinks, cut with an ellipsis, down
+    // to nothing when the new value needs the whole cell.
     .htPendingPrevious {
       flex: 0 1 auto;
       min-width: 0;
       max-width: 50%;
-      margin-inline-end: var(--ht-gap-size);
+      // At least about a word space: `classic` has a 2px gap, and a struck `4` before `5` read as `45`.
+      margin-inline-end: max(var(--ht-gap-size), 0.35em);
       overflow: hidden;
       color: var(--ht-foreground-secondary-color);
       text-decoration: line-through;
@@ -72,16 +74,18 @@
       white-space: nowrap;
     }
 
-    // The new value: the renderer's own nodes. It does not shrink, so it keeps its whole width (a shrinking
-    // item next to a `<del>` held at its `max-width` was the one the flex algorithm shrank, and `$165.00`
-    // broke after `$165.0`). It leaves 3em for the old value, so a cut old value still shows its start and
-    // its ellipsis. Wider than that, it inherits the cell's `white-space`: with `wordWrap` it wraps inside
-    // its own box while the old value stays on the first line, and without it is cut with an ellipsis.
+    // The new value: the renderer's own nodes. It has priority and never breaks inside a word or a number.
+    // It does not shrink, so it keeps its whole width up to the cell's: a shrinking item next to a `<del>`
+    // held at its `max-width` was the one the flex algorithm shrank (`$165.00` broke after `$165.0`), and
+    // room kept back for the old value (`calc(100% - 3em)`, with `overflow-wrap: anywhere`) broke `15` into
+    // `1` over `5` in an 80px `horizon` column and clipped `$260.00` on an exact-height row. Wider than the
+    // cell, it inherits the cell's `white-space`: with `wordWrap` it wraps at the usual break points (between
+    // words), and without it is cut with an ellipsis, like a plain cell. When it fills the cell, the old
+    // value's margin may push it into the cell's padding by that margin, which stays visible.
     .htPendingNew {
       flex: 0 0 auto;
-      max-width: calc(100% - 3em);
+      max-width: 100%;
       overflow: hidden;
-      overflow-wrap: anywhere;
       text-overflow: ellipsis;
     }
 
