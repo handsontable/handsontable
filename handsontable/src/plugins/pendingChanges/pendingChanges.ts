@@ -1,5 +1,6 @@
 import { BasePlugin } from '../base';
 import { warnOnce } from '../../helpers/console';
+import { detachValue, recordCellChange } from '../../dataMap/dataJournal';
 import { PendingStore, type PendingCellEntry } from './pendingStore';
 import { LICENSE } from './feature.generated';
 import type { CellValueOverlay, CellProp } from '../../dataMap/valueOverlay';
@@ -197,16 +198,13 @@ export class PendingChanges extends BasePlugin {
     const changes = this.#toAfterChangeTuples(changeSet);
 
     this.runOperation('commitChanges', () => {
-      // With the overlay in force the flush would go straight back into the store.
+      // With the overlay in force the writes would go straight back into the store.
       this.hot._runWithoutValueOverlay(() => {
-        this.hot.setSourceDataAtCell(
-          changeSet.cells.map(({ physicalRow, prop, newValue }) => [physicalRow, prop, newValue]),
-          undefined,
-          undefined,
-          COMMIT_SOURCE,
-        );
+        changeSet.cells.forEach(({ physicalRow, prop, newValue }) => {
+          this.#writeSourceCell(physicalRow, prop, newValue);
+        });
       });
-    });
+    }, undefined, COMMIT_SOURCE);
 
     this.#closeSession();
     this.hot.render();
@@ -307,6 +305,37 @@ export class PendingChanges extends BasePlugin {
   #closeSession() {
     this.#resetSession();
     this.#isActive = this.getSetting('autoStart') === true;
+  }
+
+  /**
+   * Writes a stored value to the data source as it is, and records the write in the open undo step.
+   * `setDataAtCell()` already ran the column's `valueSetter` before the value reached the store, so the
+   * write skips `setSourceDataAtCell()`, which would run the setter (and the `sourceDataValidator`, which
+   * an edit never runs) once more. The data source still runs `modifySourceData`. Runs with the overlay
+   * suspended, so both reads see the data source.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   * @param {*} value The stored value.
+   */
+  #writeSourceCell(physicalRow: number, prop: CellProp, value: unknown) {
+    const dataSource = this.hot._getDataSource();
+    const rawOldValue = dataSource.getRawAtCellByProp(physicalRow, prop);
+    const oldValue = detachValue(rawOldValue);
+
+    // `byProp`: a numeric prop names the property, the form the undo journal records and replays.
+    dataSource.setAtCell(physicalRow, prop, value, true);
+
+    const rawNewValue = dataSource.getRawAtCellByProp(physicalRow, prop);
+
+    if (rawNewValue !== rawOldValue) {
+      recordCellChange(this.hot._getOperationScope(), {
+        physicalRow,
+        prop,
+        oldValue,
+        newValue: detachValue(rawNewValue),
+      });
+    }
   }
 
   /**

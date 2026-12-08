@@ -24,10 +24,16 @@ Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store) and the c
   with `getRawAtCellByProp()`, so during a session it journals pending values. That is what makes an undo
   inside a session update the overlay. Do not route the journal around the overlay.
 - **`commit()` flushes with the overlay suspended.** Without `_runWithoutValueOverlay()` the flush writes
-  go straight back into the store. The flush goes through `setSourceDataAtCell()`, so a column's
-  `valueSetter` and `sourceDataValidator` run once more on the already stored value: the built-in setters
-  are idempotent, a custom one must be too. With UndoRedo on, the flush is a step of its own (stage 6
-  merges a session into one step); no stage-1 test enables UndoRedo around a commit.
+  go straight back into the store.
+- **`commit()` writes the stored values raw, never through `setSourceDataAtCell()`.** `setDataAtCell()`
+  ran the column's `valueSetter` before the value reached the store, and `setSourceDataAtCell()` would run
+  it again (a setter that appends stores the suffix twice) and would also run the `sourceDataValidator`,
+  which an edit never runs (a value the grid accepted could be refused at commit). `#writeSourceCell()`
+  calls `DataSource#setAtCell(…, byProp = true)`, which still runs `modifySourceData`, and journals the
+  write with `recordCellChange()` the way core's `writeSourceChange()` does, so with UndoRedo on the
+  commit is one `commitChanges` step (stage 6 decides how it relates to the session; no stage-1 test
+  enables UndoRedo around a commit). A commit fires `afterChange` once and `afterCommitChanges`; it does not
+  fire `afterSetSourceDataAtCell`.
 - **`commit()` builds `afterChange` from the store, not from the held calls.** One tuple per cell, from
   its committed value to its last pending value, with the visual row and the prop a plain `setDataAtCell()`
   reports (the property, or the physical column index for array data). A cell whose record has no visual
