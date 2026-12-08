@@ -2323,6 +2323,11 @@ export class Filters extends BasePlugin {
    * call, so a filter run never holds a whole column of those objects alive at once. Rows that
    * already store per-cell meta keep their own object, so per-cell overrides stay exact.
    *
+   * Reads the committed values while a value overlay says filters read them (`Core#_runOnCommittedValues()`):
+   * the conditions, the condition observer and the "filter by value" list all read through here, so a
+   * filter applied during a PendingChanges session hides and shows rows by their committed values. The
+   * overlay is asked once per column read, not per cell.
+   *
    * @private
    * @param {number} physicalColumn The physical column index.
    * @param {number[]} [physicalRows] When provided, only these physical rows are read (in the given
@@ -2330,6 +2335,18 @@ export class Filters extends BasePlugin {
    * @returns {ColumnDataMap} The column read.
    */
   _readColumn(physicalColumn: number, physicalRows?: number[]): ColumnDataMap {
+    return this.hot._runOnCommittedValues('filter', () => this.#readColumnValues(physicalColumn, physicalRows));
+  }
+
+  /**
+   * The body of `_readColumn()`, run on the values the overlay's answer selects.
+   *
+   * @param {number} physicalColumn The physical column index.
+   * @param {number[]} [physicalRows] When provided, only these physical rows are read (in the given
+   * order) instead of every source row.
+   * @returns {ColumnDataMap} The column read.
+   */
+  #readColumnValues(physicalColumn: number, physicalRows?: number[]): ColumnDataMap {
     const rowsCount = physicalRows ? physicalRows.length : this.hot.countSourceRows();
 
     if (rowsCount === 0) {
@@ -3098,8 +3115,11 @@ export class Filters extends BasePlugin {
    * @returns {Array<{value: *, meta: CellProperties}>}
    */
   #getUnconditionedValueList(column: number, physicalColumn: number): Record<string, unknown>[] {
-    // `getDataAtCol()` reads one `null` from a grid with no rows, which is not a value to list.
-    const visibleValues = this.hot.countRows() === 0 ? [] : this.hot.getDataAtCol(column);
+    // `getDataAtCol()` reads one `null` from a grid with no rows, which is not a value to list. The list
+    // shows the committed values while a value overlay holds pending ones, as the conditions do.
+    const visibleValues = this.hot.countRows() === 0
+      ? []
+      : this.hot._runOnCommittedValues('filter', () => this.hot.getDataAtCol(column));
 
     if (!this.#hasRowsFoldedInFilterScope()) {
       return this.#getVisibleValueList(column, visibleValues);
