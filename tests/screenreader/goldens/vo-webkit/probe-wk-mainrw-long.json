@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scenario": "probe-wk-mainleads-long",
+  "scenario": "probe-wk-mainrw-long",
   "project": "vo-webkit",
   "recorded": {
     "screenReader": "VoiceOver (macOS 26.7.2)",

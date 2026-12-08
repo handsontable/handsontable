@@ -1,14 +1,16 @@
 {
   "schema": 1,
-  "scenario": "probe-wk-mainleads-long",
-  "project": "vo-chromium",
+  "scenario": "probe-wk-mainrw-sentinel",
+  "project": "vo-webkit",
   "recorded": {
     "screenReader": "VoiceOver (macOS 26.7.2)",
-    "browser": "chromium 151.0.7922.34",
+    "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-07T14:42:36.798Z"
+    "at": "2026-12-07T13:31:51.040Z"
   },
   "steps": {
+    "to-grid": "",
+    "enter-grid": "",
     "read-1": "",
     "read-2": "",
     "read-3": "",

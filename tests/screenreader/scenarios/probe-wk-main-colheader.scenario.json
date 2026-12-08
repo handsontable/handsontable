@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "id": "probe-wk-mainleads-b2",
-  "surface": "Probe, not for merge: the reading cursor in a grid whose master rows lead, variant probe-wk-mainleads-b2.",
+  "id": "probe-wk-main-colheader",
+  "surface": "Probe, not for merge: the reading cursor in a grid whose master rows lead, variant probe-wk-main-colheader.",
   "group": "structure",
   "page": "grid",
   "query": "probeMainLeads=1",
@@ -11,9 +11,14 @@
   ],
   "setup": [
     {
+      "updateSettings": {
+        "navigableHeaders": true
+      }
+    },
+    {
       "selectCell": [
-        1,
-        1
+        -1,
+        0
       ]
     }
   ],

@@ -1,15 +1,14 @@
 {
   "schema": 1,
-  "scenario": "probe-wk-mainleads-sentinel",
-  "project": "nvda-chromium",
+  "scenario": "probe-wk-mainrw-long",
+  "project": "vo-chromium",
   "recorded": {
-    "screenReader": "NVDA 0.2.1-2026.2",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
-    "platform": "win32 10.0.26100",
-    "at": "2026-12-07T13:26:33.726Z"
+    "platform": "darwin 25.6.0",
+    "at": "2026-12-07T14:42:36.798Z"
   },
   "steps": {
-    "to-grid": "",
     "read-1": "",
     "read-2": "",
     "read-3": "",
