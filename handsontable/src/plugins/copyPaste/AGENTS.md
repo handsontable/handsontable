@@ -57,8 +57,9 @@ that `#isGridClipboardTarget()` rejects (the same predicate `onCopy`, `onCut` an
   put back a shortcut the application removed.
 - **The group is not `gridDefault`**, so `removeShortcutsByGroup('gridDefault')` keeps its old meaning.
 - **Only the keydown is cancelled.** The context menu items, `copy()`, `cut()` and `paste()` never touch a
-  keydown, so they keep working. A custom editor that keeps the `grid` context (a plain `BaseEditor`
-  subclass) is covered by the `isEditorOpened()` check, not by the context.
+  keydown, so they keep working. `BaseEditor#beginEditing()` activates the `editor` context, so a custom
+  editor keeps the `grid` context only when its `open()` activates it again (the documented opt-out) or it overrides
+  `beginEditing()` without calling super. Such an editor is covered by the `isEditorOpened()` check, not by the context.
 - **The active context follows the fallback chain.** `#isGridShortcutContextActive()` walks
   `getFallbackContext()` from the active context until it reaches `grid`, so the empty data state overlay
   (`plugin:emptyDataState`, which falls back to `grid`) is covered. Do not hardcode context names.
