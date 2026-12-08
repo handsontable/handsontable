@@ -34,7 +34,7 @@
       "safe": false,
       "from": "--ht-color-accent-400-12",
       "removed": true,
-      "advice": "Set the variables that read this one in the old themes instead, because Handsontable 17.0 removed it. Those variables are --ht-menu-item-active-color. The new themes read a palette of their own, so check the values."
+      "advice": "Set the variable that reads this one in the old themes instead, because Handsontable 17.0 removed it. That variable is --ht-menu-item-active-color. The new themes read a palette of their own, so check the value."
     },
     {
       "id": "17.0.0/css-color-accent-400-40",
@@ -43,7 +43,7 @@
       "safe": false,
       "from": "--ht-color-accent-400-40",
       "removed": true,
-      "advice": "Set the variables that read this one in the old themes instead, because Handsontable 17.0 removed it. Those variables are --ht-cell-mobile-handle-background-color. The new themes read a palette of their own, so check the values."
+      "advice": "Set the variable that reads this one in the old themes instead, because Handsontable 17.0 removed it. That variable is --ht-cell-mobile-handle-background-color. The new themes read a palette of their own, so check the value."
     },
     {
       "id": "17.0.0/css-color-accent-400-8",
@@ -52,7 +52,7 @@
       "safe": false,
       "from": "--ht-color-accent-400-8",
       "removed": true,
-      "advice": "Set the variables that read this one in the old themes instead, because Handsontable 17.0 removed it. Those variables are --ht-menu-item-hover-color. The new themes read a palette of their own, so check the values."
+      "advice": "Set the variable that reads this one in the old themes instead, because Handsontable 17.0 removed it. That variable is --ht-menu-item-hover-color. The new themes read a palette of their own, so check the value."
     },
     {
       "id": "17.0.0/css-color-accent-450",
@@ -106,7 +106,7 @@
       "safe": false,
       "from": "--ht-color-gray-275",
       "removed": true,
-      "advice": "Set the variables that read this one in the old themes instead, because Handsontable 17.0 removed it. Those variables are --ht-primary-button-disabled-background-color. The new themes read a palette of their own, so check the values."
+      "advice": "Set the variable that reads this one in the old themes instead, because Handsontable 17.0 removed it. That variable is --ht-primary-button-disabled-background-color. The new themes read a palette of their own, so check the value."
     },
     {
       "id": "17.0.0/css-color-gray-300",
@@ -160,7 +160,7 @@
       "safe": false,
       "from": "--ht-color-gray-800-25",
       "removed": true,
-      "advice": "Set the variables that read this one in the old themes instead, because Handsontable 17.0 removed it. Those variables are --ht-move-backlight-color. The new themes read a palette of their own, so check the values."
+      "advice": "Set the variable that reads this one in the old themes instead, because Handsontable 17.0 removed it. That variable is --ht-move-backlight-color. The new themes read a palette of their own, so check the value."
     },
     {
       "id": "17.0.0/css-color-gray-800-4",
@@ -196,7 +196,7 @@
       "safe": false,
       "from": "--ht-color-gray-850",
       "removed": true,
-      "advice": "Set the variables that read this one in the old themes instead, because Handsontable 17.0 removed it. Those variables are --ht-header-active-border-color. The new themes read a palette of their own, so check the values."
+      "advice": "Set the variable that reads this one in the old themes instead, because Handsontable 17.0 removed it. That variable is --ht-header-active-border-color. The new themes read a palette of their own, so check the value."
     },
     {
       "id": "17.0.0/css-color-gray-850-4",
@@ -232,7 +232,7 @@
       "safe": false,
       "from": "--ht-color-notification-error",
       "removed": true,
-      "advice": "Set the variables that read this one in the old themes instead, because Handsontable 17.0 removed it. Those variables are --ht-cell-error-background-color. The new themes read a palette of their own, so check the values."
+      "advice": "Set the variable that reads this one in the old themes instead, because Handsontable 17.0 removed it. That variable is --ht-cell-error-background-color. The new themes read a palette of their own, so check the value."
     },
     {
       "id": "17.0.0/css-color-notification-informational",
@@ -313,7 +313,7 @@
       "safe": false,
       "from": "--ht-common-active-header-border",
       "removed": true,
-      "advice": "Set the variables that read this one in the old themes instead, because Handsontable 17.0 removed it. Those variables are --ht-header-active-border-color. The new themes read a palette of their own, so check the values."
+      "advice": "Set the variable that reads this one in the old themes instead, because Handsontable 17.0 removed it. That variable is --ht-header-active-border-color. The new themes read a palette of their own, so check the value."
     },
     {
       "id": "17.0.0/css-common-background",
@@ -367,7 +367,7 @@
       "safe": false,
       "from": "--ht-common-foreground-secondary",
       "removed": true,
-      "advice": "Set the variables that read this one in the old themes instead, because Handsontable 17.0 removed it. Those variables are --ht-foreground-secondary-color. The new themes read a palette of their own, so check the values."
+      "advice": "Set the variable that reads this one in the old themes instead, because Handsontable 17.0 removed it. That variable is --ht-foreground-secondary-color. The new themes read a palette of their own, so check the value."
     },
     {
       "id": "17.0.0/css-common-overlay",
@@ -376,7 +376,7 @@
       "safe": false,
       "from": "--ht-common-overlay",
       "removed": true,
-      "advice": "Set the variables that read this one in the old themes instead, because Handsontable 17.0 removed it. Those variables are --ht-dialog-semi-transparent-background-color. The new themes read a palette of their own, so check the values."
+      "advice": "Set the variable that reads this one in the old themes instead, because Handsontable 17.0 removed it. That variable is --ht-dialog-semi-transparent-background-color. The new themes read a palette of their own, so check the value."
     },
     {
       "id": "17.0.0/css-common-placeholder",
@@ -385,7 +385,7 @@
       "safe": false,
       "from": "--ht-common-placeholder",
       "removed": true,
-      "advice": "Set the variables that read this one in the old themes instead, because Handsontable 17.0 removed it. Those variables are --ht-placeholder-color. The new themes read a palette of their own, so check the values."
+      "advice": "Set the variable that reads this one in the old themes instead, because Handsontable 17.0 removed it. That variable is --ht-placeholder-color. The new themes read a palette of their own, so check the value."
     },
     {
       "id": "17.0.0/css-common-read-only",
@@ -394,7 +394,7 @@
       "safe": false,
       "from": "--ht-common-read-only",
       "removed": true,
-      "advice": "Set the variables that read this one in the old themes instead, because Handsontable 17.0 removed it. Those variables are --ht-read-only-color. The new themes read a palette of their own, so check the values."
+      "advice": "Set the variable that reads this one in the old themes instead, because Handsontable 17.0 removed it. That variable is --ht-read-only-color. The new themes read a palette of their own, so check the value."
     },
     {
       "id": "17.0.0/css-common-shadow",
