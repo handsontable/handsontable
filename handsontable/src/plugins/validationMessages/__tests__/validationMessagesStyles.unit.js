@@ -114,13 +114,26 @@ describe('ValidationMessages styles', () => {
     expect(ownStyles).toMatch(/\.htValidationMessage__title \{\s*@include mixins\.font-family;/);
   });
 
-  it('draws the title bold, and the message under it with the gap the Formula Builder error popup reads', () => {
-    expect(title.get('font-weight')).toBe('600');
+  it('draws the title and the message as the Formula Builder error popup does', () => {
+    expect(errorTitle.has('font-weight')).toBe(false);
+    expect(title.has('font-weight')).toBe(false);
+    expect(box.get('font-weight')).toBe('400');
 
     expect(errorMessage.get('margin-top')).toBe('var(--hfe-gap)');
     expect(message.get('margin-top')).toBe(readThemeMapping('--hfe-gap'));
-    expect(message.get('font-size')).toBe('var(--ht-font-size)');
-    expect(message.get('line-height')).toBe('var(--ht-line-height)');
-    expect(message.get('color')).toBe('var(--ht-foreground-color)');
+    expect(errorMessage.get('font-size')).toBe('12px');
+    expect(message.get('font-size')).toBe(errorMessage.get('font-size'));
+    expect(errorMessage.get('line-height')).toBe('16px');
+    expect(message.get('line-height')).toBe(errorMessage.get('line-height'));
+    expect(errorMessage.get('color')).toBe('var(--hfe-color-foreground-secondary)');
+    expect(message.get('color')).toBe(readThemeMapping('--hfe-color-foreground-secondary'));
+    expect(errorMessage.get('font-family')).toBe('var(--hfe-font-family)');
+    expect(ownStyles).toMatch(/\.htValidationMessage__message \{\s*@include mixins\.font-family;/);
+  });
+
+  it('stacks at the z-index of the Formula Builder error popup, and wraps text as it does', () => {
+    expect(box.get('z-index')).toBe(errorBox.get('z-index'));
+    expect(errorBox.has('overflow-wrap')).toBe(false);
+    expect(box.has('overflow-wrap')).toBe(false);
   });
 });

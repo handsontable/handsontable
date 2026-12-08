@@ -69,8 +69,6 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
   between the popup and the comment box: across the gap `relatedTarget` is the cell or the grid under it, which is
   not part of either popup, and the next `mouseover` on the other popup cancels the pending leave. Treating the gap
   itself as a bridge was not possible: it is no element.
-- **Title plus message**: "Error" in bold, then the message in the grid's text color, font size and line height
-  (`.hfe-error__message` uses 12px secondary text, which reads too faint next to it).
 
 ## Traps
 
@@ -85,7 +83,8 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
   Comments' `#onMouseOver` keeps its box for a target inside such an element. The popup's own `mousedown` stops the
   event, so Comments' `mousedown` hide never sees it.
 - The popup's `mousedown` is prevented, as hyperformula-ui's `BasePopup` does, so the message text cannot be selected.
-- `z-index` is 1060, not `ErrorPopup`'s 1000, so the popup stays above the Comments editor (1059) it stacks on.
+- `z-index` is `ErrorPopup`'s 1000, under the Comments editor (1059). Stacked popups do not overlap while the viewport
+  has room; in the last fallback (clamped to the viewport) the comment box covers the popup.
 
 ## Shortcuts (proof of concept)
 
@@ -93,7 +92,11 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
   `MutationObserver`, and reads `range` and `getEditorInputElement()` of the Comments plugin.
 - The editor's own `EDITOR_VALUE_REJECTED` announcement is left as it is; the message is not appended to it.
 - The title phrase is English ("Error") in every language file; translations are missing.
-- No theme variable holds a bold weight, so the title sets `font-weight: 600`.
+- **The look is `ErrorPopup`'s, so a user cannot tell the two apart**: "Error" in the error color and the grid's font
+  size, then the message in 12px, 16px line height, secondary text color. The 12px and 16px are the package's own
+  literal values, copied: no Handsontable variable resolves to them in every theme. The package sets no weight and
+  inherits the page's; the popup sets 400, the weight of a page that sets none.
+  `overflow-wrap` is left at `normal`, as the package leaves it, so a long word overflows the 280px box in both.
 - Both delays come from `utils/ui/popup/hoverPopup.ts` (`POPUP_HOVER_SHOW_DELAY`, `POPUP_HOVER_HIDE_DELAY`), which
   Comments' `DisplaySwitch` reads too.
 - No Playwright spec yet: the behavior is pinned in jsdom with stubbed boxes.

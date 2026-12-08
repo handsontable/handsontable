@@ -1,20 +1,21 @@
 @use "../../utils/mixins";
 
 // Validation messages
-// The popup looks like the Formula Builder error popup (hyperformula-ui's `.hfe-error`). It reads the
-// Handsontable variables that `_formula-builder.scss` maps the package's `--hfe-*` variables to, so the
-// two stay the same in every theme and color scheme. The error color has no Handsontable variable: the
-// package's own `--hfe-color-error` is read, with the package's default as the fallback for a page that
-// does not load hyperformula-ui. The message below the title reads the grid's own text variables, not the
-// package's smaller secondary text. No theme variable holds a bold weight, so the title sets 600.
-// `validationMessagesStyles.unit.js` pins the mapping.
+// The popup looks like the Formula Builder error popup (hyperformula-ui's `.hfe-error`), so a user cannot tell the
+// two apart. It reads the Handsontable variables that `_formula-builder.scss` maps the package's `--hfe-*`
+// variables to, so the two stay the same in every theme and color scheme. The error color has no Handsontable
+// variable: the package's own `--hfe-color-error` is read, with the package's default as the fallback for a page
+// that does not load hyperformula-ui. The message's 12px size and 16px line height are the package's own literal
+// values, copied: no Handsontable variable resolves to them in every theme. The package sets no weight and
+// inherits the page's; the box sets 400, the weight of a page that sets none. `validationMessagesStyles.unit.js`
+// pins the mapping.
 
 @mixin output {
   .htValidationMessage {
     @include mixins.menu-box-shadow;
 
     position: fixed;
-    z-index: 1060;
+    z-index: 1000;
     box-sizing: border-box;
     max-width: 280px;
     padding: var(--ht-comments-textarea-vertical-padding) var(--ht-comments-textarea-horizontal-padding);
@@ -22,8 +23,8 @@
     border: 0;
     border-inline-start: var(--ht-cell-editor-border-width) solid var(--hfe-color-error, #fa4d56);
     border-radius: 0;
+    font-weight: 400;
     white-space: normal;
-    overflow-wrap: break-word;
 
     &[hidden] {
       display: none;
@@ -35,7 +36,6 @@
 
     font-size: var(--ht-font-size);
     line-height: normal;
-    font-weight: 600;
     color: var(--hfe-color-error, #fa4d56);
   }
 
@@ -43,9 +43,8 @@
     @include mixins.font-family;
 
     margin-top: var(--ht-gap-size);
-    font-size: var(--ht-font-size);
-    line-height: var(--ht-line-height);
-    font-weight: var(--ht-font-weight);
-    color: var(--ht-foreground-color);
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ht-foreground-secondary-color);
   }
 }
