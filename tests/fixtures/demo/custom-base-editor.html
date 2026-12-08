@@ -26,6 +26,11 @@
     if (!window.htBundle) {
       throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
     }
+    // `imeFastEdit` puts the grid in the `mixed` focus mode. Same fail-loud allowlist.
+    window.htImeFastEdit = ({ off: false, on: true })[htParams.get('imeFastEdit') ?? 'off'];
+    if (window.htImeFastEdit === undefined) {
+      throw new Error('Unknown ?imeFastEdit= value: ' + JSON.stringify(htParams.get('imeFastEdit')));
+    }
   </script>
   <style> body { font-family: sans-serif; margin: 1rem; } </style>
   <script src="/tests/fixtures/demo/test-license-key.js"></script>
@@ -38,6 +43,7 @@
       0 Task      text
       1 Priority  the guide's SelectEditor: a <select>, ArrowUp/ArrowDown cycle the options through beforeKeyDown
       2 Owner     an <input> editor
+      3 Status    a toggle editor: a <button> that holds the focus and flips Open/Done on a click
   -->
   <div id="grid" data-testid="grid"></div>
 
@@ -165,19 +171,64 @@
       }
     }
 
+    /**
+     * A toggle editor whose focus sits on a <button>, not on a form field.
+     */
+    class ToggleEditor extends Handsontable.editors.BaseEditor {
+      init() {
+        this.button = this.hot.rootDocument.createElement('button');
+        this.button.type = 'button';
+        this.button.setAttribute('data-testid', 'custom-toggle');
+        this.button.style.position = 'absolute';
+        this.button.style.display = 'none';
+        this.button.addEventListener('click', () => {
+          this.setValue(this.value === 'Done' ? 'Open' : 'Done');
+        });
+        this.hot.rootElement.appendChild(this.button);
+      }
+
+      getValue() {
+        return this.value;
+      }
+
+      setValue(value) {
+        this.value = value;
+        this.button.textContent = `Status: ${value}`;
+      }
+
+      open() {
+        const rect = this.getEditedCellRect();
+
+        this.button.style.top = `${rect.top}px`;
+        this.button.style.left = `${rect.start}px`;
+        this.button.style.width = `${rect.width}px`;
+        this.button.style.display = 'block';
+      }
+
+      close() {
+        this.button.style.display = 'none';
+      }
+
+      focus() {
+        this.button.focus({ preventScroll: true });
+      }
+    }
+
     try {
       window.hot = new Handsontable(container, {
         data: [
-          ['Update API docs', 'Medium', 'Ana Garcia'],
-          ['Deploy hotfix', 'High', 'James Okafor'],
-          ['Fix login bug', 'Low', 'Li Wei'],
+          ['Update API docs', 'Medium', 'Ana Garcia', 'Open'],
+          ['Deploy hotfix', 'High', 'James Okafor', 'Done'],
+          ['Fix login bug', 'Low', 'Li Wei', 'Open'],
         ],
-        colHeaders: ['Task', 'Priority', 'Owner'],
+        colHeaders: ['Task', 'Priority', 'Owner', 'Status'],
+        imeFastEdit: window.htImeFastEdit,
         rowHeaders: true,
         columns: [
           {},
           { editor: SelectEditor, selectOptions: ['Low', 'Medium', 'High', 'Critical'] },
           { editor: InputEditor },
+          { editor: ToggleEditor },
         ],
         afterRenderer(td, row, col) {
           td.setAttribute('data-testid', `cell-${row}-${col}`);

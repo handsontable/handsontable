@@ -8,10 +8,11 @@ export const COLUMN = {
   task: 0,
   priority: 1,
   owner: 2,
+  status: 3,
 } as const;
 
 /**
- * Page Object for the custom-base-editor fixture: two custom editors built on `BaseEditor` the way the
+ * Page Object for the custom-base-editor fixture: three custom editors built on `BaseEditor` the way the
  * cell editor guide builds them, whose `open()` never touches the shortcut manager.
  */
 export class CustomBaseEditorPage {
@@ -28,8 +29,12 @@ export class CustomBaseEditorPage {
   /**
    * Navigate to the fixture and wait for the grid to render.
    */
-  async goto(): Promise<void> {
-    await this.page.goto(`/tests/fixtures/demo/custom-base-editor.html?theme=${this.theme}&bundle=${this.bundle}`);
+  async goto({ imeFastEdit = false }: { imeFastEdit?: boolean } = {}): Promise<void> {
+    const ime = imeFastEdit ? 'on' : 'off';
+
+    await this.page.goto(
+      `/tests/fixtures/demo/custom-base-editor.html?theme=${this.theme}&bundle=${this.bundle}&imeFastEdit=${ime}`
+    );
     await awaitBundle(this.page);
     await awaitFixtureBuilt(this.page);
     await expect(this.cell(0, 0)).toBeVisible();
@@ -47,6 +52,22 @@ export class CustomBaseEditorPage {
    */
   selectField(): Locator {
     return this.page.getByTestId('custom-select');
+  }
+
+  /**
+   * The `<button>` of the toggle editor.
+   */
+  toggleButton(): Locator {
+    return this.page.getByTestId('custom-toggle');
+  }
+
+  /**
+   * Select cells through the API, from one corner to the other.
+   */
+  async selectRange(fromRow: number, fromCol: number, toRow: number, toCol: number): Promise<void> {
+    await this.page.evaluate(([r1, c1, r2, c2]) => {
+      (window as unknown as { hot: { selectCell(...args: number[]): void } }).hot.selectCell(r1, c1, r2, c2);
+    }, [fromRow, fromCol, toRow, toCol] as const);
   }
 
   /**

@@ -22,12 +22,18 @@ type Surface = 'useHotEditor' | 'EditorComponent';
  */
 const grid: { hot?: Handsontable } = {};
 
+/**
+ * The `onOpen` callback of the editor under test, so a test can check that it ran: a test that expects the
+ * `editor` context after an opt-out proves nothing when the opt-out never ran.
+ */
+let onOpen: jest.Mock;
+
 function editorFor(surface: Surface, optOut: boolean): React.FC {
-  const onOpen = () => {
+  onOpen = jest.fn(() => {
     if (optOut) {
       grid.hot!.getShortcutManager().setActiveContextName('grid');
     }
-  };
+  });
 
   if (surface === 'useHotEditor') {
     return function HookEditor() {
@@ -80,6 +86,7 @@ describe('The shortcut context of an open React editor', () => {
   it.each(['useHotEditor', 'EditorComponent'] as const)('is the editor context in the %s editor', async(surface) => {
     const hot = await openEditor(surface, false);
 
+    expect(onOpen).toHaveBeenCalledTimes(1);
     expect(hot.getActiveEditor()!.isOpened()).toBe(true);
     expect(hot.getShortcutManager().getActiveContextName()).toBe('editor');
   });
@@ -87,13 +94,17 @@ describe('The shortcut context of an open React editor', () => {
   it('is the grid context when a useHotEditor editor activates it in onOpen', async() => {
     const hot = await openEditor('useHotEditor', true);
 
+    expect(onOpen).toHaveBeenCalledTimes(1);
     expect(hot.getActiveEditor()!.isOpened()).toBe(true);
     expect(hot.getShortcutManager().getActiveContextName()).toBe('grid');
   });
 
+  // The cell editor guide says an `EditorComponent` editor cannot opt out, because the component activates the
+  // `editor` context after `onOpen` runs. This case pins that note.
   it('stays the editor context when an EditorComponent editor activates the grid context in onOpen', async() => {
     const hot = await openEditor('EditorComponent', true);
 
+    expect(onOpen).toHaveBeenCalledTimes(1);
     expect(hot.getActiveEditor()!.isOpened()).toBe(true);
     expect(hot.getShortcutManager().getActiveContextName()).toBe('editor');
   });
