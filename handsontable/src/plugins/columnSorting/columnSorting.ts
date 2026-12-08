@@ -1180,11 +1180,15 @@ export class ColumnSorting extends BasePlugin {
     // the accessor resolves them once; it falls back to the per-cell path, value for value, whenever
     // anything on the read path could transform a value. The physical rows the loop above computed
     // are handed over rather than translated a second time inside every read.
-    const columnValues: unknown[][] = arrayMap(
+    // The read runs on the committed values when a value overlay says sorting reads them (PendingChanges:
+    // an edited row keeps its place until commit). Without an overlay it is a plain call, and with one it
+    // turns the accessor's fast loop back on. One call for every sorted column, so the overlay is asked
+    // once per sort.
+    const columnValues: unknown[][] = this.hot._runOnCommittedValues('sort', () => arrayMap(
       sortConfigs,
       (sortConfig: SortConfig) =>
         (this.hot as HotInstanceInternal)._getDataAtColumnForRows(sortConfig.column, physicalRows)
-    );
+    ));
 
     return { physicalRows, columnValues, highestPhysicalIndex };
   }
