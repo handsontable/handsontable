@@ -646,12 +646,11 @@ export class PendingChanges extends BasePlugin {
   /**
    * Saves an open editor before a commit, the way an outside click does, so the value the user is typing is
    * part of the commit (AG Grid's `commitBatchEdit`). Only while a session is open: with none, the save would
-   * write the data source. An editor already saving (waiting for its validator) is left to finish.
+   * write the data source. An editor already saving (waiting for its validator) is left to finish:
+   * `BaseEditor#finishEditing()` returns at once while it waits.
    */
   #saveOpenEditor() {
-    const editor = this.hot.getActiveEditor();
-
-    if (this.#isActive && editor?.isOpened() && !editor.isWaiting()) {
+    if (this.#isActive && this.hot.getActiveEditor()?.isOpened()) {
       this.hot._getEditorManager().closeEditorAndSaveChanges();
     }
   }
@@ -660,9 +659,8 @@ export class PendingChanges extends BasePlugin {
    * Closes an open editor without saving it, for a discard that goes ahead (AG Grid's `cancelBatchEdit`).
    */
   #cancelOpenEditor() {
-    const editor = this.hot.getActiveEditor();
-
-    if (editor?.isOpened() && !editor.isWaiting()) {
+    // An editor waiting for its validator never gets here: `discard()` refuses while a change is in flight.
+    if (this.hot.getActiveEditor()?.isOpened()) {
       this.hot._getEditorManager().closeEditorAndRestoreOriginalValue(false);
     }
   }
