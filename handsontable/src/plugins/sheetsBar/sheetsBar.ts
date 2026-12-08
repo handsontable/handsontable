@@ -22,6 +22,11 @@ import {
   type SheetsBarAnimationSettings,
   type SheetsBarMotion,
 } from './ui/animationSettings';
+import {
+  isValidControlsSetting,
+  resolveControlsSetting,
+  type SheetsBarControlsSettings,
+} from './ui/controlsSettings';
 import { SheetsBarMenus } from './ui/menus';
 import { OverflowController } from './ui/overflow';
 import {
@@ -167,7 +172,7 @@ export interface SheetsBarSheetConfig {
 export interface SheetsBarSettings {
   sheets?: SheetsBarSheetConfig[] | null;
   activeSheet?: number;
-  controls?: boolean;
+  controls?: boolean | SheetsBarControlsSettings;
   tabMenu?: boolean;
   paging?: boolean;
   position?: 'top' | 'bottom';
@@ -176,6 +181,7 @@ export interface SheetsBarSettings {
 }
 
 export type { SheetsBarAnimationSettings } from './ui/animationSettings';
+export type { SheetsBarControlsSettings } from './ui/controlsSettings';
 
 /**
  * The tab positions a change that moves tabs recorded before the repaint, the transition the
@@ -774,7 +780,7 @@ export class SheetsBar extends BasePlugin {
       sheets: (value: unknown) => value === null || value === undefined
         || (Array.isArray(value) && value.every(isValidSheetEntry)),
       activeSheet: (value: unknown) => typeof value === 'number',
-      controls: (value: unknown) => typeof value === 'boolean',
+      controls: isValidControlsSetting,
       tabMenu: (value: unknown) => typeof value === 'boolean',
       paging: (value: unknown) => typeof value === 'boolean',
       position: (value: unknown) => value === 'top' || value === 'bottom',
@@ -1369,7 +1375,7 @@ export class SheetsBar extends BasePlugin {
         ariaTags: this.hot.getSettings().ariaTags,
         syncIcon: syncIconForHot,
       });
-      this.#ui.setControlsVisible(this.getSetting<boolean>('controls') !== false);
+      this.#ui.setControlsVisible(resolveControlsSetting(this.getSetting('controls')));
       this.#ui
         // Adding from the bar switches to what was just created, the way a spreadsheet does —
         // the user asked for a new sheet in order to work in it. The API `addSheet()` stays

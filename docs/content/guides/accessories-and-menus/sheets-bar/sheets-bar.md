@@ -107,7 +107,8 @@ const configurationOptions = {
     // activate on initialization. To switch sheets later, call
     // `setActiveSheet()`
     activeSheet: 0,
-    // Show or hide the add-sheet and all-sheets menu controls
+    // Show or hide the add-sheet and all-sheets menu buttons
+    // (see Hide the bar buttons)
     controls: true,
     // Offer the tab menu, rename on double-click, and reorder by drag
     tabMenu: true,
@@ -292,6 +293,31 @@ To capture and restore a view without the sheets bar, see [Save and restore the 
 
 To run your code when a sheet's state is saved or restored, use the [`afterSheetTabStateCapture`](@/api/hooks.md#aftersheettabstatecapture) and [`afterSheetTabStateRestore`](@/api/hooks.md#aftersheettabstaterestore) hooks.
 
+## Hide the bar buttons
+
+The bar shows two buttons in front of the tabs: **+** adds a sheet, and the list button opens a menu of all sheets. Set `controls` to `false` to hide both:
+
+```javascript
+sheetsBar: {
+  controls: false,
+},
+```
+
+To hide only one button, pass an object. A key you leave out or set to `undefined` stays shown:
+
+- `addSheet`: the **+** button.
+- `allSheets`: the all-sheets menu button.
+
+For example, a read-only workbook can keep the list of sheets and hide **+**:
+
+```javascript
+sheetsBar: {
+  controls: { addSheet: false },
+},
+```
+
+A hidden button is also left out of the <kbd>**Tab**</kbd> order. The API methods, such as [`addSheet()`](@/api/sheetsBar.md#addsheet), still work. You can change `controls` later with [`updateSettings()`](@/api/core.md#updatesettings).
+
 ## Tab animations
 
 Tab changes animate. The grid itself switches at once.
@@ -308,7 +334,7 @@ sheetsBar: {
 },
 ```
 
-To turn off only some animations, pass an object. Each key controls one animation, and a key you leave out stays on:
+To turn off only some animations, pass an object. Each key controls one animation, and a key you leave out or set to `undefined` stays on:
 
 - `switch`: the active tab marker's slide.
 - `add`: the entrance of a new or duplicated tab.

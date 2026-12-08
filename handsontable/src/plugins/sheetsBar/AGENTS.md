@@ -73,6 +73,17 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
 
 ## Traps
 
+- **`controls` hides the "+" and "≡" buttons one by one** (`ui/controlsSettings.ts`, the same shape as
+  `animation`: a boolean, or `{ addSheet, allSheets }` with an omitted key on; `isValidControlsSetting()` is the
+  `SETTINGS_VALIDATORS` entry, so an invalid value warns and the previous one stays). `SheetsBarUI#setControlsVisible`
+  takes the resolved flags and sets `hidden` on each button, and on the section only when both are hidden, so the
+  section's padding and scrolled-strip divider go with the last button. The button's own `display: flex` wins over the
+  browser's `[hidden]` default, so `_sheets-bar.scss` carries `.ht-sheets-bar__button[hidden] { display: none }`;
+  drop it and a hidden button stays on screen and in the Tab order. `getFocusableElements()` skips a hidden button
+  through `closest('[hidden]')`, which matches the button itself. A change of one key rebuilds the bar through
+  `#readUiSettings` (compared structurally, so an equal object a wrapper sends again keeps the bar). The API
+  `addSheet()` is not gated. Pinned by `__tests__/controlsSettings.unit.js` and
+  `tests/e2e/sheets-bar-controls-option.spec.ts`.
 - **The Add, All sheets and page arrow buttons have a 24 px floor, and the strip's reserved padding must
   follow it.** `.ht-sheets-bar__button` sets `min-width` and `min-height` to
   `--ht-icon-button-hit-area-size` (WCAG 2.2 2.5.8), because the classic theme's 12 px icon alone gives
