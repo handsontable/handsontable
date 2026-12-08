@@ -206,4 +206,73 @@ describe('PendingChanges commitAsync()', () => {
     expect(editor.isOpened()).toBe(true);
     expect(data[1][1]).toBe('b');
   });
+
+  describe('a listener that throws', () => {
+    let consoleError;
+
+    beforeEach(() => {
+      consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      consoleError.mockRestore();
+    });
+
+    it('rejects the promise of a waiting call with the error, and reports it', async() => {
+      const failure = new Error('afterCommitChanges failed');
+      const plugin = createGrid({
+        afterCommitChanges: () => {
+          throw failure;
+        },
+      });
+
+      hot.setDataAtCell(0, 0, 5);
+
+      // The handler goes on before the answer: the rejection happens inside it.
+      const rejected = expect(plugin.commitAsync()).rejects.toBe(failure);
+
+      await answerAll();
+      await rejected;
+
+      expect(consoleError).toHaveBeenCalledWith(expect.any(String), failure);
+    });
+
+    it('lets core run the validator-answer callbacks queued after the commit', async() => {
+      const queuedLater = jest.fn();
+      const plugin = createGrid({
+        afterCommitChanges: () => {
+          throw new Error('afterCommitChanges failed');
+        },
+      });
+
+      // The same order as the plugin's listener, registered later, so its callback is queued after the commit.
+      hot.addHook('postAfterValidate', () => hot._runAfterValidatorAnswer(queuedLater), Number.MAX_SAFE_INTEGER);
+      hot.setDataAtCell(0, 0, 5);
+
+      const rejected = expect(plugin.commitAsync()).rejects.toThrow('afterCommitChanges failed');
+
+      await answerAll();
+      await rejected;
+
+      expect(queuedLater).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects the promise of a call that commits at once, instead of throwing', async() => {
+      const failure = new Error('beforeCommitChanges failed');
+      const plugin = createGrid({
+        beforeCommitChanges: () => {
+          throw failure;
+        },
+      });
+
+      hot.setDataAtCell(0, 1, 'x');
+
+      let result;
+
+      expect(() => {
+        result = plugin.commitAsync();
+      }).not.toThrow();
+      await expect(result).rejects.toBe(failure);
+    });
+  });
 });

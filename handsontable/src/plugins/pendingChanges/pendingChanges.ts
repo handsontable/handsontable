@@ -1,5 +1,5 @@
 import { BasePlugin } from '../base';
-import { warnOnce } from '../../helpers/console';
+import { error as logError, warnOnce } from '../../helpers/console';
 import { stringify } from '../../helpers/mixed';
 import { formatCellValue, type RendererWithValueFormatter } from '../../renderers/renderCell';
 import { announce } from '../../utils/a11yAnnouncer';
@@ -223,7 +223,11 @@ export class PendingChanges extends BasePlugin {
    * The `commitAsync()` call waiting for validations in flight, or `null`. One at a time: a second call
    * gets the same promise.
    */
-  #commitWait: { promise: Promise<boolean>, resolve: (committed: boolean) => void } | null = null;
+  #commitWait: {
+    promise: Promise<boolean>,
+    resolve: (committed: boolean) => void,
+    reject: (reason: unknown) => void,
+  } | null = null;
   /**
    * The overlay registered with core.
    */
@@ -384,7 +388,8 @@ export class PendingChanges extends BasePlugin {
    * (`blockCommitOnInvalid`), when `beforeCommitChanges` returns `false`, when an editor is open once the
    * validations are done (the validator refused the value under `allowInvalid: false`), and when
    * `loadData()` or disabling the plugin drops the pending changes during the wait. A call made while
-   * another waits returns the same promise.
+   * another waits returns the same promise. It rejects with the error of a listener that throws during the
+   * commit; after a wait, that error is also logged to the console.
    *
    * @since 19.1.0
    * @fires Hooks#beforeCommitChanges
@@ -400,15 +405,20 @@ export class PendingChanges extends BasePlugin {
     this.#saveOpenEditor();
 
     if (!this.hasPendingValidations()) {
-      return Promise.resolve(this.#commitStoredChanges());
+      // Inside the executor, so a listener that throws rejects the promise instead of throwing from the call.
+      return new Promise<boolean>((resolvePromise) => {
+        resolvePromise(this.#commitStoredChanges());
+      });
     }
 
     let resolve!: (committed: boolean) => void;
-    const promise = new Promise<boolean>((resolvePromise) => {
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<boolean>((resolvePromise, rejectPromise) => {
       resolve = resolvePromise;
+      reject = rejectPromise;
     });
 
-    this.#commitWait = { promise, resolve };
+    this.#commitWait = { promise, resolve, reject };
 
     return promise;
   }
@@ -1130,17 +1140,29 @@ export class PendingChanges extends BasePlugin {
    * answer that ran last has let go of the edit's undo step (`_runAfterValidatorAnswer()`): started inside it,
    * the commit would join the edit's step. An editor open by then (the validator refused its value and
    * reopened it) holds a value the commit would leave out, so the wait resolves to `false`.
+   *
+   * A listener that throws during the commit (`beforeCommitChanges`, `afterChange`, `afterCommitChanges`, a
+   * re-filter or re-sort listener) rejects the promise with its error, which is also logged: the commit runs
+   * inside core's validator answer, where nothing else would show it. The error is not thrown on, because it
+   * would leave core's loop of queued answer callbacks and strand the ones queued after this one (an editor's
+   * reopen on a rejected value).
    */
   #checkCommitWait() {
     if (this.#commitWait === null || this.hasPendingValidations()) {
       return;
     }
 
-    const { resolve } = this.#commitWait;
+    const { resolve, reject } = this.#commitWait;
 
     this.#commitWait = null;
     this.hot._runAfterValidatorAnswer(() => {
-      resolve(this.hot.getActiveEditor()?.isOpened() ? false : this.#commitStoredChanges());
+      try {
+        resolve(this.hot.getActiveEditor()?.isOpened() ? false : this.#commitStoredChanges());
+
+      } catch (error) {
+        logError('The PendingChanges commit that commitAsync() waited for threw an error:', error);
+        reject(error);
+      }
     });
   }
 
