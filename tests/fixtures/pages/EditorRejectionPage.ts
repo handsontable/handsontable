@@ -213,8 +213,8 @@ export class EditorRejectionPage {
   }
 
   /**
-   * Turns on the Comments plugin with `navigableHeaders` and no headers, which disables the grid's focus
-   * scope: with no headers to move to, the scope runs only when nothing at all is rendered.
+   * Turns on the Comments plugin with `navigableHeaders` and no row or column headers, which disables the
+   * grid's focus scope.
    */
   async enableCommentsWithoutHeaders(): Promise<void> {
     await this.page.evaluate(() => window.hot.updateSettings({

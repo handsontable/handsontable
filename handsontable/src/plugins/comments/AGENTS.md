@@ -286,8 +286,8 @@ A click into the field of a comment a hover showed sets nothing after the `focus
 the grid's keys at once: typed text stayed, but the arrow keys moved the grid's selection.
 `#activateGridScopeIfNone()` therefore activates the grid scope first when no scope is active, so the
 `focusin` finds it active and changes nothing. It skips a disabled grid scope (`isFocusScopeEnabled()` in
-`focusManager/scopeManager.ts`; with `navigableHeaders` and no headers the scope runs only when nothing is
-rendered): `activateScope()` does not ask `runOnlyIf`, and the `focusin` that finds no enabled scope
+`focusManager/scopeManager.ts`; with `navigableHeaders` and no row or column headers the scope is always
+disabled): `activateScope()` does not ask `runOnlyIf`, and the `focusin` that finds no enabled scope
 holding the field deactivates the active one and unlistens the grid, so Escape, Ctrl+Enter and Tab did
 nothing and the note was lost. A cell editor gets the same protection in the scope manager
 instead (`isOpenEditorContextIn()` in `focusManager/scopeManager.ts`), because it sets its context and then

@@ -297,7 +297,7 @@ describe('FocusScopeManager#activateScope', () => {
     let isOpened = true;
 
     made.container.append(cell, field);
-    made.container.before(app);
+    made.container.replaceWith(app);
     app.appendChild(made.container);
 
     try {
@@ -330,7 +330,7 @@ describe('FocusScopeManager#activateScope', () => {
     const appField = document.createElement('input');
 
     made.container.appendChild(cell);
-    made.container.before(app);
+    made.container.replaceWith(app);
     app.append(made.container, appField);
 
     try {
@@ -344,6 +344,30 @@ describe('FocusScopeManager#activateScope', () => {
 
       expect(made.manager.getActiveScopeId()).toBe('app');
       expect(made.getActiveContextName()).toBe('app');
+    } finally {
+      made.manager.destroy();
+    }
+  });
+
+  it('should keep the context of an open editor when the API activates the scope with the focus outside it', () => {
+    const made = makeManager();
+    const cell = document.createElement('td');
+    const outside = document.createElement('button');
+
+    made.container.appendChild(cell);
+    document.body.appendChild(outside);
+
+    try {
+      made.manager.registerScope('grid', made.container);
+      made.setActiveEditor({ isOpened: () => true, TD: cell });
+      made.setActiveContextName('editor');
+      outside.focus();
+
+      // The notification region hands the keyboard back this way, before the focus leaves it.
+      made.manager.activateScope('grid');
+
+      expect(made.manager.getActiveScopeId()).toBe('grid');
+      expect(made.getActiveContextName()).toBe('editor');
     } finally {
       made.manager.destroy();
     }

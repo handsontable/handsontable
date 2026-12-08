@@ -1427,7 +1427,7 @@ export class Comments extends BasePlugin {
    * later explicit deactivation of the scope (a dialog closing) would then put the plugin's context back
    * with the editor closed, and the grid keys would stop working.
    *
-   * A disabled grid scope (`navigableHeaders` with no headers and no cells) is left alone: the `focusin`
+   * A disabled grid scope (`navigableHeaders` with no row or column headers) is left alone: the `focusin`
    * would deactivate it at once and unlisten the grid, and the editor would lose its keys.
    */
   #activateGridScopeIfNone(): void {

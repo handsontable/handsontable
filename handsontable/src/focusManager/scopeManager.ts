@@ -403,13 +403,13 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
   }
 
   /**
-   * Checks whether the shortcuts context belongs to an open cell editor whose cell is inside the scope, while
-   * the focus is inside the grid.
+   * Checks whether the shortcuts context belongs to an open cell editor whose cell is inside the scope, and
+   * the focus is not on the scope's own part outside the grid.
    *
    * The edited cell decides, not the editor's field: an editor without a text field (the select editor)
-   * focuses an element of its own, and a cell is what every editor has. The focus must still be in the grid,
-   * so a scope an application wraps around the grid takes the context when the focus moves to its own field
-   * outside the grid with the editor left open, and the application's shortcuts run there.
+   * focuses an element of its own, and a cell is what every editor has. A scope an application wraps around
+   * the grid still takes the context when the focus moves to its own field outside the grid with the editor
+   * left open, so the application's shortcuts run there.
    *
    * @param {object} scope The scope being activated.
    * @param {string} contextName The name of the active shortcuts context.
@@ -427,10 +427,17 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
       return false;
     }
 
-    const gridScope = SCOPES.getItem(GRID_SCOPE) as ReturnType<typeof createFocusScope> | undefined;
     const focused = getDeepActiveElement(hotInstance.rootDocument);
 
-    return gridScope !== undefined && isHTMLElement(focused) && scopeContains(gridScope, focused);
+    // An activation the focus did not cause (the notification region hands the keyboard back to the grid
+    // through the API while the focus is still in the region) leaves the editor its keys.
+    if (!isHTMLElement(focused) || !scopeContains(scope, focused)) {
+      return true;
+    }
+
+    const gridScope = SCOPES.getItem(GRID_SCOPE) as ReturnType<typeof createFocusScope> | undefined;
+
+    return gridScope !== undefined && scopeContains(gridScope, focused);
   }
 
   /**
