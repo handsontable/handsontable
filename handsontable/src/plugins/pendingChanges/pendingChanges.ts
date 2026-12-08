@@ -22,6 +22,7 @@ import { detachValue, recordCellChange } from '../../dataMap/dataJournal';
 import { PendingStore, type PendingCellEntry } from './pendingStore';
 import { LICENSE } from './feature.generated';
 import { toOverlayProp } from '../../dataMap/dataSource';
+import { getFirstInsertedIndex } from '../../translations/indexShift';
 import type { CellValueOverlay, CellProp } from '../../dataMap/valueOverlay';
 import type { CellChange, CellProperties } from '../../settings';
 import type { PendingChangeSet } from './types';
@@ -273,6 +274,12 @@ export class PendingChanges extends BasePlugin {
     }
 
     this.hot._setValueOverlay(this.#overlay);
+    // The mapper hooks, not `afterCreateRow` / `afterRemoveRow`: they fire for every physical insert and
+    // removal (a bypass, an UndoRedo replay, a data fit) and carry physical indexes.
+    this.hot.rowIndexMapper.addLocalHook('indexesInserted', this.#onRowIndexesInserted);
+    this.hot.rowIndexMapper.addLocalHook('indexesRemoved', this.#onRowIndexesRemoved);
+    this.hot.columnIndexMapper.addLocalHook('indexesInserted', this.#onColumnIndexesInserted);
+    this.hot.columnIndexMapper.addLocalHook('indexesRemoved', this.#onColumnIndexesRemoved);
     this.#autoStart = this.getSetting('autoStart') === true;
     this.#isActive = this.#autoStart;
     this.#showPrevious = this.getSetting('showPrevious') === true;
@@ -329,6 +336,10 @@ export class PendingChanges extends BasePlugin {
    */
   disablePlugin() {
     super.disablePlugin();
+    this.hot.rowIndexMapper.removeLocalHook('indexesInserted', this.#onRowIndexesInserted);
+    this.hot.rowIndexMapper.removeLocalHook('indexesRemoved', this.#onRowIndexesRemoved);
+    this.hot.columnIndexMapper.removeLocalHook('indexesInserted', this.#onColumnIndexesInserted);
+    this.hot.columnIndexMapper.removeLocalHook('indexesRemoved', this.#onColumnIndexesRemoved);
     this.#dropCommitWait();
 
     if (this.#store.size > 0) {
@@ -1276,6 +1287,60 @@ export class PendingChanges extends BasePlugin {
     this.#resetSession();
     this.#isActive = this.getSetting('autoStart') === true;
     this.hot.markAllCellsChanged();
+  };
+
+  /**
+   * Moves the pending values of the rows after an insert with their records. The mapper fires this for every
+   * physical insert, pending or not (a bypass, an UndoRedo replay), before its maps take the new slots.
+   *
+   * @param {number[]} insertedIndexes The physical indexes the row index mapper inserted.
+   * @param {'start'|'end'} [mode] Where the rows go.
+   */
+  #onRowIndexesInserted = (insertedIndexes: number[], mode: 'start' | 'end' = 'start') => {
+    if (insertedIndexes.length === 0) {
+      return;
+    }
+
+    const countBefore = this.hot.rowIndexMapper.getNumberOfIndexes() - insertedIndexes.length;
+
+    this.#store.insertRows(getFirstInsertedIndex(insertedIndexes, mode, countBefore), insertedIndexes.length);
+  };
+
+  /**
+   * Drops the pending values of removed rows and moves the later ones up.
+   *
+   * @param {number[]} removedIndexes The physical rows the row index mapper removed.
+   */
+  #onRowIndexesRemoved = (removedIndexes: number[]) => {
+    this.#store.removeRows(removedIndexes);
+  };
+
+  /**
+   * Moves the pending values of array data after a column insert. Only array rows with no `columns`
+   * option can gain a column, and there a numeric prop is the physical column.
+   *
+   * @param {number[]} insertedIndexes The physical indexes the column index mapper inserted.
+   * @param {'start'|'end'} [mode] Where the columns go.
+   */
+  #onColumnIndexesInserted = (insertedIndexes: number[], mode: 'start' | 'end' = 'start') => {
+    if (insertedIndexes.length === 0 || !this.hot.isColumnModificationAllowed()) {
+      return;
+    }
+
+    const countBefore = this.hot.columnIndexMapper.getNumberOfIndexes() - insertedIndexes.length;
+
+    this.#store.insertColumns(getFirstInsertedIndex(insertedIndexes, mode, countBefore), insertedIndexes.length);
+  };
+
+  /**
+   * Drops the pending values of removed columns of array data and moves the later ones.
+   *
+   * @param {number[]} removedIndexes The physical columns the column index mapper removed.
+   */
+  #onColumnIndexesRemoved = (removedIndexes: number[]) => {
+    if (this.hot.isColumnModificationAllowed()) {
+      this.#store.removeColumns(removedIndexes);
+    }
   };
 
   /**
