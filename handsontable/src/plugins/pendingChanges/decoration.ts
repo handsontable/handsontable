@@ -39,6 +39,11 @@ export const TEXT_LIKE_RENDERER_TYPES: ReadonlySet<string> = new Set([
 const DECORATION_ATTRIBUTE = 'data-ht-pending';
 
 /**
+ * Selects every decorated cell element.
+ */
+export const DECORATED_CELL_SELECTOR = `td[${DECORATION_ATTRIBUTE}]`;
+
+/**
  * Selects every element the decoration adds. A descendant selector, not the cell's children: a row with an
  * exact height moves every child of the cell into its clip wrapper after the paint, and the `<del>` sits in
  * the content root or the line clamp wrapper from the start.

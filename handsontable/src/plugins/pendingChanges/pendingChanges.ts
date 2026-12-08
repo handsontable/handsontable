@@ -2,11 +2,18 @@ import { BasePlugin } from '../base';
 import { warnOnce } from '../../helpers/console';
 import { stringify } from '../../helpers/mixed';
 import { formatCellValue, type RendererWithValueFormatter } from '../../renderers/renderCell';
-import { PENDING_CHANGES_CELL_CHANGED_FROM, PENDING_CHANGES_CELL_UNSAVED } from '../../i18n/constants';
+import { announce } from '../../utils/a11yAnnouncer';
+import {
+  PENDING_CHANGES_ANNOUNCE_DISCARDED,
+  PENDING_CHANGES_ANNOUNCE_SAVED_MANY,
+  PENDING_CHANGES_ANNOUNCE_SAVED_ONE,
+  PENDING_CHANGES_CELL_CHANGED_FROM,
+  PENDING_CHANGES_CELL_UNSAVED,
+} from '../../i18n/constants';
 import {
   decoratePendingCell,
   undecoratePendingCell,
-  PENDING_CELL_CLASS_NAME,
+  DECORATED_CELL_SELECTOR,
   TEXT_LIKE_RENDERER_TYPES,
 } from './decoration';
 import { detachValue, recordCellChange } from '../../dataMap/dataJournal';
@@ -191,9 +198,9 @@ export class PendingChanges extends BasePlugin {
     this.hot._setValueOverlay(null);
     this.#resetSession();
     // `afterRenderer` is gone, so the next paint would take off the class and the description only, and
-    // leave the marker in a cell whose renderer keeps its own DOM (a checkbox). The elements go now, and
-    // every cell is painted again for `renderMode: 'onChange'`.
-    this.hot.rootElement.querySelectorAll<HTMLTableCellElement>(`td.${PENDING_CELL_CLASS_NAME}`)
+    // leave the marker in a cell whose renderer keeps its own DOM (a custom renderer that does not empty
+    // the cell). The elements go now, and every cell is painted again for `renderMode: 'onChange'`.
+    this.hot.rootElement.querySelectorAll<HTMLTableCellElement>(DECORATED_CELL_SELECTOR)
       .forEach(TD => undecoratePendingCell(TD));
     this.hot.markAllCellsChanged();
   }
@@ -254,6 +261,11 @@ export class PendingChanges extends BasePlugin {
     this.#markCellsChanged(changeSet);
     this.#closeSession();
     this.hot.render();
+    // Before `afterChange`, so a listener that announces its own result (an app's toast) comes later
+    // and wins the live region.
+    this.#announce(changeSet.cells.length === 1
+      ? this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_SAVED_ONE)
+      : this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_SAVED_MANY, { count: changeSet.cells.length }));
 
     if (changes.length > 0) {
       this.hot.runHooks('afterChange', changes, COMMIT_SOURCE);
@@ -287,6 +299,7 @@ export class PendingChanges extends BasePlugin {
     this.#markCellsChanged(changeSet);
     this.#closeSession();
     this.hot.render();
+    this.#announce(this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_DISCARDED));
     this.hot.runHooks('afterDiscardChanges', changeSet);
 
     return true;
@@ -456,6 +469,17 @@ export class PendingChanges extends BasePlugin {
         this.hot.markCellChanged(row, column as number);
       }
     });
+  }
+
+  /**
+   * Announces the result of a commit or a discard as a status, while the grid writes ARIA attributes.
+   *
+   * @param {string|null} message The translated message.
+   */
+  #announce(message: string | null) {
+    if (this.hot.getSettings().ariaTags && message) {
+      announce(message, 'polite');
+    }
   }
 
   /**
