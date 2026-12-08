@@ -701,6 +701,10 @@ export class AutocompleteEditor extends HandsontableEditor {
   showAfterScroll(): void {
     if (this.htEditor && this.strippedChoices.length > 0) {
       super.showAfterScroll();
+    } else {
+      // The list stays hidden, but the edit is open again: `hideForScroll()` released the reflow watch, so
+      // arm it here, or the list the next keystroke shows would not follow a reflow.
+      this.watchListAnchor();
     }
   }
 

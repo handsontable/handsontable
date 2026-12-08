@@ -427,9 +427,10 @@ describe('createPopupFollower', () => {
      *
      * @param {number} intersectionRatio The ratio the entry reports.
      * @param {object} [visible] The part of the anchor that is visible, for a clipped one.
+     * @param {FakeObserver} [latest] The observer to deliver to, the latest one by default.
      */
-    function deliver(intersectionRatio: number, visible?: Box) {
-      const latest = FakeObserver.instances[FakeObserver.instances.length - 1];
+    function deliver(intersectionRatio: number, visible?: Box,
+                     latest = FakeObserver.instances[FakeObserver.instances.length - 1]) {
       const box = visible ?? { top: 100, left: 50, width: 200, height: 40 };
 
       latest.callback([{
@@ -550,9 +551,38 @@ describe('createPopupFollower', () => {
         follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
         scrollWindowTo(30);
         place({ top: 70, left: 50, width: 200, height: 40 });
-        deliver(1);
+        // What the browser reports then: the overlap with the root armed at the old box, 10px of the 40.
+        deliver(0.25, { top: 100, left: 50, width: 200, height: 10 });
 
         expect(onMove).not.toHaveBeenCalled();
+        // Armed again at the box the anchor has now, never on the stale strip.
+        expect(FakeObserver.instances).toHaveLength(2);
+        expect(FakeObserver.instances[1].rootMargin).toBe('-70px -750px -590px -50px');
+        expect(FakeObserver.instances[1].thresholds).toEqual([1]);
+      });
+
+      it('keeps following through a scroll that lasts several frames', () => {
+        const onMove = jest.fn();
+
+        follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
+        deliver(1);
+        // Two frames of one scroll: each entry finds the anchor further up than the box it was armed at.
+        scrollWindowTo(30);
+        place({ top: 70, left: 50, width: 200, height: 40 });
+        deliver(0.25, { top: 100, left: 50, width: 200, height: 10 });
+        scrollWindowTo(80);
+        place({ top: 20, left: 50, width: 200, height: 40 });
+        deliver(0, { top: 0, left: 0, width: 0, height: 0 });
+
+        expect(onMove).not.toHaveBeenCalled();
+        expect(FakeObserver.instances).toHaveLength(3);
+        expect(FakeObserver.instances[2].rootMargin).toBe('-20px -750px -640px -50px');
+
+        // The scroll stopped; content inserted above the grid moves it 100px down the page.
+        place({ top: 120, left: 50, width: 200, height: 40 });
+        deliver(0.5);
+
+        expect(onMove).toHaveBeenCalledTimes(1);
       });
 
       it('is a move when the anchor also moved on the page', () => {
@@ -652,6 +682,40 @@ describe('createPopupFollower', () => {
         expect(FakeObserver.instances[1].rootMargin).toBe('-100px -830px -560px -50px');
         expect(FakeObserver.instances[1].thresholds).toEqual([0.6]);
       });
+    });
+
+    it('adds up moves too small to see one by one, and calls onMove once they reach a pixel', () => {
+      const onMove = jest.fn();
+
+      follow({ onAnchorMove: { anchor: () => anchor, onMove } }).start();
+      deliver(1);
+      // A sibling above the grid grows 0.6px a frame: each entry sees the anchor 0.6px further down.
+      place({ top: 100.6, left: 50, width: 200, height: 40 });
+      deliver(0.99);
+
+      expect(onMove).not.toHaveBeenCalled();
+
+      place({ top: 101.2, left: 50, width: 200, height: 40 });
+      deliver(0.99);
+
+      expect(onMove).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores an entry of an observer that was replaced', () => {
+      const onMove = jest.fn();
+      const follower = follow({ onAnchorMove: { anchor: () => anchor, onMove } });
+
+      follower.start();
+
+      const first = FakeObserver.instances[0];
+
+      follower.watchAnchor();
+      place({ top: 300, left: 50, width: 200, height: 40 });
+      deliver(0.5, undefined, first);
+
+      expect(onMove).not.toHaveBeenCalled();
+      expect(FakeObserver.instances).toHaveLength(2);
+      expect(FakeObserver.instances[1].disconnect).not.toHaveBeenCalled();
     });
 
     it('arms nothing for a missing anchor or one with no box, and watchAnchor() arms it when it appears', () => {

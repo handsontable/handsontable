@@ -98,6 +98,9 @@ const COMMENT_TEXTAREA = '.htCommentTextArea';
 const SUBMENU = '.htContextMenuSub_Alignment';
 const EDITOR_LIST = '.handsontableInputHolder:not(.ht_editor_hidden) .handsontableEditor';
 const MULTI_SELECT_LIST = '.ht-multi-select-editor';
+const CONDITION_SELECT = '.htDropdownMenu .htFiltersMenuCondition .htUISelect';
+const CONDITION_LIST = '.htFiltersConditionsMenu';
+const EDITOR_INPUT = '.handsontableInputHolder:not(.ht_editor_hidden) .handsontableInput';
 
 /**
  * Page object for `demo/popup-viewport.html`: a grid in an absolutely positioned box on a page whose
@@ -410,6 +413,41 @@ export class PopupViewportPage {
    */
   async columnMenuBox(): Promise<ViewportBox | null> {
     return this.#boxIfShown(this.page.locator(COLUMN_MENU).filter({ visible: true }));
+  }
+
+  /**
+   * Opens the column menu of a column, then the Filters condition list under its first condition select, and
+   * returns the list's box.
+   *
+   * @param {number} col The visual column index.
+   * @returns {Promise<ViewportBox>} The list's box.
+   */
+  async openConditionList(col: number): Promise<ViewportBox> {
+    await this.openColumnMenu(col);
+    await this.page.locator(CONDITION_SELECT).first().click();
+
+    return this.#box(this.page.locator(CONDITION_LIST).filter({ visible: true }));
+  }
+
+  /**
+   * The Filters condition list's box, or `null` while it is closed.
+   *
+   * @returns {Promise<ViewportBox | null>} The box.
+   */
+  async conditionListBox(): Promise<ViewportBox | null> {
+    return this.#boxIfShown(this.page.locator(CONDITION_LIST).filter({ visible: true }));
+  }
+
+  /**
+   * Replaces the text of the open editor with real key presses, so the editor queries its list for it.
+   *
+   * @param {string} text The text to type.
+   */
+  async replaceEditorText(text: string): Promise<void> {
+    const input = this.page.locator(EDITOR_INPUT);
+
+    await input.selectText();
+    await this.page.keyboard.type(text);
   }
 
   /**

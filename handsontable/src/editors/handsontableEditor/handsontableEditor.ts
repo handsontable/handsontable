@@ -714,6 +714,15 @@ export class HandsontableEditor extends TextEditor {
   }
 
   /**
+   * Arms the reflow watch again for the open editor (the grid root while the editor is open, nothing
+   * otherwise). {@link AutocompleteEditor} calls it when the cell scrolls back with no choice to show, so the
+   * list it shows on the next keystroke still follows a reflow.
+   */
+  protected watchListAnchor(): void {
+    this.#follower?.watchAnchor();
+  }
+
+  /**
    * Re-anchors the re-shown dropdown to the edited cell's new viewport position. Split from
    * {@link HandsontableEditor#showAfterScroll} so {@link AutocompleteEditor} can re-measure the list to
    * its choices before the flip pass reads its size.

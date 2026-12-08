@@ -78,6 +78,17 @@ test.describe('popups follow an anchor that a reflow moved', { tag: THEMES_TAG }
     await grid.expectMovedDown(() => grid.submenuBox(), submenu.top, BLOCK_HEIGHT * 1.5);
   });
 
+  test('the Filters condition list follows with the column menu it opened in', async({ page, theme, bundle }) => {
+    const grid = new PopupViewportPage(page, theme, bundle);
+
+    await grid.goto({ dir: 'ltr', layout: 'plain', x: 200 });
+
+    const before = await grid.openConditionList(1);
+
+    await grid.insertBlockAbove(BLOCK_HEIGHT);
+    await grid.expectMovedDown(() => grid.conditionListBox(), before.top, BLOCK_HEIGHT);
+  });
+
   test('the context menu closes when the grid it belongs to is removed', async({ page, theme, bundle }) => {
     const grid = new PopupViewportPage(page, theme, bundle);
 
@@ -271,4 +282,24 @@ test.describe('an editor list is watched again after it was closed or hidden', {
       await grid.expectMovedDown(() => grid[read](), before.top, BLOCK_HEIGHT);
     });
   }
+
+  test('an autocomplete list that came back with no choice to show, then got one from a keystroke', async({ page, theme, bundle }) => {
+    const grid = new PopupViewportPage(page, theme, bundle);
+
+    await grid.goto({ dir: 'ltr', layout: 'plain', x: 200, rows: 200 });
+    await grid.openEditorList(2, 4);
+    await grid.replaceEditorText('zz');
+    await expect.poll(() => grid.editorListBox()).toBeNull();
+
+    await grid.scrollGridTo(199);
+    await grid.scrollGridTo(0);
+    await grid.waitFrames();
+    await grid.replaceEditorText('Option');
+    await expect.poll(() => grid.editorListBox()).not.toBeNull();
+
+    const before = (await grid.editorListBox())!;
+
+    await grid.insertBlockAbove(BLOCK_HEIGHT);
+    await grid.expectMovedDown(() => grid.editorListBox(), before.top, BLOCK_HEIGHT);
+  });
 });

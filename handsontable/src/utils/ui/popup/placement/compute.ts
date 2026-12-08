@@ -69,10 +69,10 @@ interface ReadCursor {
 }
 
 /**
- * Reads the cursor the way `Cursor` does. A literal holds viewport coordinates: `parseInt()` of
- * each, then the window's scroll offset added. An event holds page coordinates: `parseInt()` of
- * each, and the scroll offset subtracted for the viewport ones. The two differ when the scroll
- * offset has a fraction.
+ * Reads the cursor the way `Cursor` does. A viewport cursor (a literal, or an event, which the positioner
+ * reads at its `clientX` and `clientY`): `parseInt()` of each, then the window's scroll offset added. A cursor
+ * marked `coordinates: 'page'` holds page coordinates: `parseInt()` of each, and the scroll offset subtracted
+ * for the viewport ones. The two differ when the scroll offset has a fraction.
  *
  * @param {PlacementCursor} cursor The point and the size of its anchor.
  * @param {PlacementScroll} scroll The window's scroll offset.
