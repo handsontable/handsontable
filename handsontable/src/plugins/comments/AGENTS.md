@@ -28,12 +28,25 @@ this section wins.
   and the hide `POPUP_HOVER_HIDE_DELAY` (250ms) after the pointer left the cell and the popups; a return to either
   (or to a `HOVER_BRIDGE_ATTRIBUTE` popup) cancels it. `DisplaySwitch` keeps its own timers (its edge cases are pinned
   below) and reads both delays from `hoverPopup.ts`, which the ValidationMessages plugin reads too.
-- **Escape**: a capture-phase `keydown` on the window (`#onWindowKeyDown`) closes a comment a hover opened, calls
-  `preventDefault()` and `stopPropagation()`, and keeps that cell closed until the pointer (`#pointerCell`, from
-  `mouseover`) and the selection's highlight have both left it (`#releaseSuppression()`, on `mouseover` and
+- **Focus**: a commented cell that gets the focus shows its comment at once, read only, with the field not focused,
+  as the ValidationMessages popup opens (`focusin` and `focusout` on `rootElement`; the grid focuses the highlighted
+  cell of a selection, so a range selection opens the highlighted cell's comment only). A focus on a cell without a
+  comment, or a focus that leaves the cells, moves the comment to the commented cell the pointer holds, or hides it;
+  a move into the comment field is an edit and is left alone. When the pointer leaves a cell it opened, the comment
+  moves to the focused commented cell. The pointer, the focus and the Escape suppression are kept in
+  `PopupCellSources` (`../../utils/ui/popup/cellSources.ts`), shared with the ValidationMessages popup. A comment
+  the API or a shortcut opened (`show()` clears `#shownBySource`) does not follow either source. Ctrl+Alt+M and
+  "Edit comment" still open it with the field focused; a printable key still opens the cell editor, and
+  `afterBeginEditing` hides the comment. Screen readers: the comment text already reaches the cell's description
+  (`utils/cellDescription/`), and the box takes no focus and gets no `aria-errormessage`, so a reader hears the
+  same as before (unverified with a reader).
+- **Escape**: a capture-phase `keydown` on the window (`#onWindowKeyDown`) closes a comment the pointer or the focus
+  opened, calls `preventDefault()` and `stopPropagation()`, and keeps that cell closed until the pointer, the focus
+  and the selection's highlight have all left it (`#releaseSuppression()`, on `mouseover`, `focusin`, `focusout` and
   `afterSelection`). The guard is `isPopupEscape()`: no IME composition, no open cell editor, and the focus on the
-  grid or on nothing. A comment opened for editing has the focus and keeps the `plugin:comments` Escape; a comment the
-  API opened stays.
+  grid or on nothing. A comment opened for editing has the focus and keeps the `plugin:comments` Escape, which now
+  suppresses the cell too: the focus returns to the cell, which would open the comment again. A comment the API
+  opened stays.
 - **Stacking**: the comment box takes the position above, and the ValidationMessages popup of the same cell goes under
   it, `--ht-gap-size` apart, inside the same limit. That plugin still watches the box with a `MutationObserver`:
   Comments has no show, hide or move hook to tell it.
@@ -41,7 +54,9 @@ this section wins.
   opt-in or a major release. The changes users can see: the box no longer reaches the selection border, no longer
   flips up, stays inside the grid's box (a small grid caps it), follows the grid's own scroll instead of hiding,
   stays when its cell leaves the window, takes Escape from the page (a dialog around the grid no longer closes on
-  the same press), and no longer closes on Escape while the focus is in a field outside the grid.
+  the same press), no longer closes on Escape while the focus is in a field outside the grid, shows when its cell
+  gets the focus (a keyboard selection, `selectCell()` on a listening grid), and stays closed after the editing
+  Escape while the focus stays on its cell.
 
 Pinned by `__tests__/commentsErrorPopupRules.unit.js`, `__tests__/commentsFollowCell.unit.js`, and
 `__tests__/commentsScrollHide.unit.js`. The Jasmine and Playwright specs that pin the older placement, scroll hide

@@ -140,6 +140,10 @@ Code: `popup.ts` (`createPopup`), `focusLayer.ts` (`createFocusLayer`, which onl
   popup): `POPUP_HOVER_SHOW_DELAY` and `POPUP_HOVER_HIDE_DELAY` (250ms each), `isPopupEscape()` (an Escape the popup
   may take: no IME composition, no open cell editor, the focus on the grid or on nothing), and `followScrollInFrames()`
   (a capture-phase `scroll` listener on the window and the grid's shadow root, one animation frame per scroll burst).
+- **`cellSources.ts` holds the sources of those two popups**: `PopupCellSources` keeps the cell under the pointer,
+  the cell that holds the focus, and the cell Escape closed the popup of, with the rules both owners follow (the
+  pointer's cell remains first, then the focus's; the suppression ends once neither holds its cell). Each owner
+  still decides when a source enters and leaves, and what it shows.
 - **`marker.ts` also holds the hover bridge**: `HOVER_BRIDGE_ATTRIBUTE` (`data-ht-hover-bridge`) and `isInsideHoverBridge()`. A hover popup that opens next to another hover popup of the same cell carries it, and the other popup's owner treats a pointer inside it as still over its own popup. The ValidationMessages popup carries it, and the Comments editor reads it (`../../plugins/comments/AGENTS.md`).
 
 - **The popup element** is `div.ht-popup.handsontable`, closed until `open()`. Its state is `data-ht-open`; the stylesheet hides a popup without it (`styles/components/ui/_popup.scss`). It takes the grid's direction as `dir`, and its `position` from its profile, inline. The `handsontable` class is what the layer's styles are scoped to.

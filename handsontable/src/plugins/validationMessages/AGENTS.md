@@ -22,7 +22,8 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
 
 ## Behavior (the port of `ErrorPopup`)
 
-- **Two sources, tracked apart**: the invalid cell under the pointer (`mouseover`/`mouseout` on `hot.rootElement`) and
+- **Two sources, tracked apart** (`PopupCellSources`, `utils/ui/popup/cellSources.ts`, shared with the Comments
+  editor): the invalid cell under the pointer (`mouseover`/`mouseout` on `hot.rootElement`) and
   the one that holds the focus (`focusin`/`focusout`; the grid focuses the selected cell). The focus opens the popup
   at once, as `ErrorPopup` does. The pointer opens it after the Comments `displayDelay` (see Divergences). A "marked cell" is a `TD` of this grid that `getMessage()` answers for
   (hyperformula-ui marks its cells with `data-hfe-error`; this grid has no marker attribute).
@@ -61,8 +62,8 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
 
 - **Pointer show delay**: the comment box opens after Comments' `displayDelay` (`DisplaySwitch`), so the popup
   waits as long and both appear together. The delay is `hot.getPlugin('comments').getSetting('displayDelay')` while
-  Comments is on, 250ms (Comments' default) otherwise. Comments shows nothing on a keyboard selection, so the focus
-  path keeps `ErrorPopup`'s instant show.
+  Comments is on, 250ms (Comments' default) otherwise. The focus path keeps `ErrorPopup`'s instant show, and the
+  comment box of a focused cell opens at once too, so both stack on a keyboard selection as on a hover.
 - **Pointer hide delay**: Comments hides its box 250ms after the pointer left (`DEFAULT_HIDE_DELAY` of its display
   switch). The popup waits as long, so stacked popups close together. The same grace lets the pointer cross the gap
   between the popup and the comment box: across the gap `relatedTarget` is the cell or the grid under it, which is

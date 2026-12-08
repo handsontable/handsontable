@@ -33,6 +33,7 @@ import {
   followScrollInFrames,
   isPopupEscape,
 } from '../../utils/ui/popup/hoverPopup';
+import { PopupCellSources, isSamePopupCell } from '../../utils/ui/popup/cellSources';
 import addEditCommentItem from './contextMenuItem/addEditComment';
 import removeCommentItem from './contextMenuItem/removeComment';
 import readOnlyCommentItem from './contextMenuItem/readOnlyComment';
@@ -303,21 +304,18 @@ export class Comments extends BasePlugin {
    */
   #preventEditorHiding = false;
   /**
-   * Whether a pointer hover opened the comment on screen. Escape in the grid's shortcut context hides
-   * only such a comment: one the API or a shortcut opened is left alone.
+   * Whether the pointer or the focus opened the comment on screen (read only). Escape hides only such a
+   * comment, and only such a comment follows the pointer and the focus: one the API or a shortcut opened is
+   * left alone.
    *
    * @type {boolean}
    */
-  #shownByHover = false;
+  #shownBySource = false;
   /**
-   * The cell whose hover comment Escape closed. A hover does not open it again until the pointer and the
-   * selection have both left the cell.
+   * The cell of this grid under the pointer (from the last `mouseover`), the cell that holds the focus, and
+   * the cell Escape closed the comment of, shared in shape with the ValidationMessages popup.
    */
-  #suppressedCell: { row: number; col: number } | null = null;
-  /**
-   * The cell of this grid under the pointer, from the last `mouseover`.
-   */
-  #pointerCell: { row: number; col: number } | null = null;
+  #sources = new PopupCellSources();
   /**
    * The scroll listeners, which place the shown editor again once per animation frame.
    */
@@ -398,18 +396,13 @@ export class Comments extends BasePlugin {
 
     if (!this.#displaySwitch) {
       this.#displaySwitch = new DisplaySwitch(this.getSetting<number>('displayDelay'));
-      this.#displaySwitch.addLocalHook('hide', () => this.hide());
+      this.#displaySwitch.addLocalHook('hide', () => this.#onPointerLeft());
       this.#displaySwitch.addLocalHook('show', (row: number, col: number) => {
-        if (this.#isSuppressed(row, col)) {
+        if (this.#sources.isSuppressed({ row, col })) {
           return;
         }
 
-        // Set after the show, which clears the flag, and only when the show succeeded: a failed one
-        // (the cell left the grid inside the display delay) returns before it clears anything, and
-        // the comment on screen may be one the API opened.
-        if (this.showAtCell(row, col)) {
-          this.#shownByHover = true;
-        }
+        this.#showForSource({ row, col });
       });
     }
 
@@ -472,8 +465,7 @@ export class Comments extends BasePlugin {
     this.hide();
     this.#scrollFollow?.cancel();
     this.#scrollFollow = null;
-    this.#suppressedCell = null;
-    this.#pointerCell = null;
+    this.#sources.reset();
 
     // The hold flag outlives a disable, because it is an instance field and `enablePlugin()` never
     // touches it. A disable that lands between the editor's own "mousedown" and the document's
@@ -533,6 +525,7 @@ export class Comments extends BasePlugin {
       keys: [['Escape']],
       callback: () => {
         this.#editor?.setValue(this.#commentValueBeforeSave);
+        this.#sources.suppressed = this.#getRangeCoords();
         this.hide();
         manager.setActiveContextName('grid');
         this.#returnFocusToCell();
@@ -631,6 +624,8 @@ export class Comments extends BasePlugin {
     this.eventManager.addEventListener(rootDocument, 'mousedown', onMouseDown);
     this.eventManager.addEventListener(rootDocument, 'mouseup', onMouseUp);
     this.eventManager.addEventListener(this.hot.rootWindow, 'keydown', this.#onWindowKeyDown, { capture: true });
+    this.eventManager.addEventListener(this.hot.rootElement, 'focusin', this.#onFocusIn);
+    this.eventManager.addEventListener(this.hot.rootElement, 'focusout', this.#onFocusOut);
 
     if (this.#gridShadowRoot) {
       this.eventManager.addEventListener(this.#gridShadowRoot, 'mouseover', onMouseOver);
@@ -839,8 +834,8 @@ export class Comments extends BasePlugin {
 
     const meta = this.hot.getCellMeta<{ [META_COMMENT]?: CommentMeta }>(row, col);
 
-    // Every show starts as "not by hover"; the hover path sets the flag after this call returns.
-    this.#shownByHover = false;
+    // Every show starts as "not by a source"; the pointer and focus paths set the flag after this call returns.
+    this.#shownBySource = false;
     this.#displaySwitch?.cancelHiding();
     const commentMeta = meta[META_COMMENT];
 
@@ -889,7 +884,7 @@ export class Comments extends BasePlugin {
    * Hides the comment editor.
    */
   hide(): void {
-    this.#shownByHover = false;
+    this.#shownBySource = false;
     this.#follower?.stop();
     this.#resize?.cancel();
     this.#editor?.hide();
@@ -1265,7 +1260,7 @@ export class Comments extends BasePlugin {
       return;
     }
 
-    this.#pointerCell = this.#cellOf(target);
+    this.#sources.pointer = this.#cellOf(target);
     this.#releaseSuppression();
 
     if (this.#preventEditorAutoSwitch || this.#editor.isFocused() || hasClass(target, 'wtBorder')
@@ -1296,26 +1291,147 @@ export class Comments extends BasePlugin {
   };
 
   /**
-   * `keydown` event callback of the window, in the capture phase: Escape closes a comment that a hover opened,
-   * as the Formula Builder error popup closes, and keeps it closed for its cell until the pointer and the
-   * selection have both left the cell. The key is consumed. An open cell editor, an IME composition, and a
-   * focus on a surface outside the grid's cells keep their Escape (`isPopupEscape()`). A comment opened for
-   * editing has the focus and keeps its own Escape (the `plugin:comments` shortcut); a comment the API opened
-   * stays.
+   * `keydown` event callback of the window, in the capture phase: Escape closes a comment that the pointer or
+   * the focus opened, as the Formula Builder error popup closes, and keeps it closed for its cell until the
+   * pointer, the focus, and the selection have all left the cell. The key is consumed. An open cell editor, an
+   * IME composition, and a focus on a surface outside the grid's cells keep their Escape (`isPopupEscape()`).
+   * A comment opened for editing has the focus and keeps its own Escape (the `plugin:comments` shortcut); a
+   * comment the API opened stays.
    *
    * @param {Event} event The `keydown` event.
    */
   #onWindowKeyDown = (event: Event) => {
-    if (!this.#shownByHover || !this.#editor?.isVisible() || this.#editor.isFocused() ||
+    if (!this.#shownBySource || !this.#editor?.isVisible() || this.#editor.isFocused() ||
         !isPopupEscape(this.hot, event as KeyboardEvent)) {
       return;
     }
 
     event.preventDefault();
     event.stopPropagation();
-    this.#suppressedCell = this.#getRangeCoords();
+    this.#sources.suppressed = this.#getRangeCoords();
     this.hide();
   };
+
+  /**
+   * `focusin` event callback of the grid's root: a commented cell that gets the focus (the grid focuses the
+   * highlighted cell of a selection) shows its comment at once, read only, as the ValidationMessages popup
+   * opens. A range selection keeps the focus on its highlighted cell, so only that cell opens one. A focus
+   * on a cell without a comment moves the comment to the cell the pointer holds, or hides it.
+   *
+   * @param {Event} event The `focusin` event.
+   */
+  #onFocusIn = (event: Event) => {
+    const target = eventTargetEl(event);
+    const cell = target ? this.#cellOf(target) : null;
+
+    this.#sources.focus = cell;
+    this.#releaseSuppression();
+
+    if (!cell || !this.#editor || this.#editor.isFocused() || this.#preventEditorHiding) {
+      return;
+    }
+
+    if (this.#hasComment(cell) && !this.#sources.isSuppressed(cell)) {
+      this.#displaySwitch?.cancelShow();
+      this.#showForSource(cell);
+
+      return;
+    }
+
+    this.#anchorToRemainingSource();
+  };
+
+  /**
+   * `focusout` event callback of the grid's root: the focus that leaves the grid's cells (for a field, a
+   * menu, the page) takes the comment it opened along, unless the pointer still holds a commented cell. A
+   * move to another cell is left to `focusin`, and a move into the comment field is an edit.
+   *
+   * @param {Event} event The `focusout` event.
+   */
+  #onFocusOut = (event: Event) => {
+    const related = (event as FocusEvent).relatedTarget;
+
+    if (isHTMLElement(related) && (this.#cellOf(related) !== null || related === this.getEditorInputElement())) {
+      return;
+    }
+
+    this.#sources.focus = null;
+    this.#releaseSuppression();
+    this.#anchorToRemainingSource();
+  };
+
+  /**
+   * The display switch's delayed hide: the pointer left the commented cell. The comment moves to the cell
+   * the focus holds, or hides.
+   */
+  #onPointerLeft(): void {
+    const focus = this.#sources.focus;
+
+    if (focus && this.#editor?.isVisible() && !this.#editor.isFocused() &&
+        this.#hasComment(focus) && !this.#sources.isSuppressed(focus)) {
+      this.#showForSource(focus);
+
+      return;
+    }
+
+    this.hide();
+  }
+
+  /**
+   * After a source left: keeps a comment the pointer or the focus opened on the cell a source still holds,
+   * moves it to that cell when the cell has a comment, or hides it. A comment the API or a shortcut opened
+   * is left alone.
+   */
+  #anchorToRemainingSource(): void {
+    if (!this.#shownBySource || !this.#editor?.isVisible() || this.#editor.isFocused()) {
+      return;
+    }
+
+    const cell = this.#sources.remaining();
+
+    if (cell && this.#hasComment(cell) && !this.#sources.isSuppressed(cell)) {
+      this.#showForSource(cell);
+
+      return;
+    }
+
+    this.hide();
+  }
+
+  /**
+   * Shows the comment of a cell for the pointer or the focus, read only. A comment already on screen at the
+   * cell stays as it is.
+   *
+   * @param {{ row: number, col: number }} cell The cell.
+   */
+  #showForSource(cell: { row: number; col: number }): void {
+    if (this.#editor?.isVisible()) {
+      const shown = this.#getRangeCoords();
+
+      if (this.range.from && isSamePopupCell(shown, cell)) {
+        return;
+      }
+    }
+
+    // Set after the show, which clears the flag, and only when the show succeeded: a failed one
+    // (the cell left the grid inside the display delay) returns before it clears anything, and
+    // the comment on screen may be one the API opened.
+    if (this.showAtCell(cell.row, cell.col)) {
+      this.#shownBySource = true;
+    }
+  }
+
+  /**
+   * Checks whether a cell has a comment.
+   *
+   * @param {{ row: number, col: number }} cell The cell.
+   * @returns {boolean}
+   */
+  #hasComment(cell: { row: number; col: number }): boolean {
+    const comment = this.getCommentAtCell(cell.row, cell.col);
+
+    return comment !== undefined && comment !== null && comment !== '';
+  }
 
   /**
    * Returns the cell of this grid an element is in, or `null`.
@@ -1331,36 +1447,19 @@ export class Comments extends BasePlugin {
   }
 
   /**
-   * Checks whether Escape closed the hover comment of a cell, and neither the pointer nor the selection has
-   * left it since.
-   *
-   * @param {number} row Visual row index.
-   * @param {number} col Visual column index.
-   * @returns {boolean}
-   */
-  #isSuppressed(row: number, col: number): boolean {
-    const cell = this.#suppressedCell;
-
-    return cell !== null && cell.row === row && cell.col === col;
-  }
-
-  /**
-   * Ends the Escape suppression once the pointer and the selection's highlight are both off its cell.
+   * Ends the Escape suppression once the pointer, the focus, and the selection's highlight are all off its
+   * cell.
    */
   #releaseSuppression(): void {
-    const cell = this.#suppressedCell;
+    const cell = this.#sources.suppressed;
 
     if (!cell) {
       return;
     }
 
     const highlight = this.hot.getSelectedRangeActive()?.highlight;
-    const isOn = (other: { row: number | null; col: number | null } | null | undefined) =>
-      !!other && other.row === cell.row && other.col === cell.col;
 
-    if (!isOn(this.#pointerCell) && !isOn(highlight)) {
-      this.#suppressedCell = null;
-    }
+    this.#sources.releaseSuppression(!!highlight && highlight.row === cell.row && highlight.col === cell.col);
   }
 
   /**

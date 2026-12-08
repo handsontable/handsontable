@@ -7,6 +7,7 @@ import {
   followScrollInFrames,
   isPopupEscape,
 } from '../../utils/ui/popup/hoverPopup';
+import { PopupCellSources, isSamePopupCell } from '../../utils/ui/popup/cellSources';
 import {
   computeErrorPopupPosition,
   computeStackedErrorPopupPosition,
@@ -44,17 +45,6 @@ interface CellPoint {
  */
 interface CellMessage extends CellPoint {
   message: string;
-}
-
-/**
- * Checks whether two cells are the same cell.
- *
- * @param {CellPoint|null} a The first cell.
- * @param {CellPoint|null} b The second cell.
- * @returns {boolean}
- */
-function isSameCell(a: CellPoint | null, b: CellPoint | null): boolean {
-  return a !== null && b !== null && a.row === b.row && a.col === b.col;
 }
 
 /**
@@ -139,17 +129,9 @@ export class ValidationMessages extends BasePlugin {
    */
   #activeCell: CellPoint | null = null;
   /**
-   * The invalid cell under the pointer.
+   * The invalid cells under the pointer and in the focus, and the cell whose popup Escape closed.
    */
-  #pointerCell: CellPoint | null = null;
-  /**
-   * The invalid cell that holds the focus.
-   */
-  #focusCell: CellPoint | null = null;
-  /**
-   * The cell whose popup Escape closed. It opens no popup until the pointer and the focus have left it.
-   */
-  #suppressedCell: CellPoint | null = null;
+  #sources = new PopupCellSources();
   /**
    * The cell whose edited value an `allowInvalid: false` validator rejected, while its editor stays open.
    */
@@ -319,9 +301,7 @@ export class ValidationMessages extends BasePlugin {
     this.#scrollFollow?.cancel();
     this.#unobserveCommentBox();
     this.#close();
-    this.#pointerCell = null;
-    this.#focusCell = null;
-    this.#suppressedCell = null;
+    this.#sources.reset();
     this.#rejected = null;
     this.#popup?.remove();
     this.#popup = null;
@@ -499,23 +479,23 @@ export class ValidationMessages extends BasePlugin {
     }
 
     if (viaPointer) {
-      this.#pointerCell = cell;
+      this.#sources.pointer = cell;
       this.#cancelHide();
     } else {
-      this.#focusCell = cell;
+      this.#sources.focus = cell;
     }
 
-    if (isSameCell(cell, this.#suppressedCell)) {
+    if (this.#sources.isSuppressed(cell)) {
       this.#cancelShow();
 
-      if (this.#isVisible() && !isSameCell(this.#activeCell, cell)) {
+      if (this.#isVisible() && !isSamePopupCell(this.#activeCell, cell)) {
         this.#close();
       }
 
       return;
     }
 
-    if (viaPointer && !(this.#isVisible() && isSameCell(cell, this.#activeCell))) {
+    if (viaPointer && !(this.#isVisible() && isSamePopupCell(cell, this.#activeCell))) {
       this.#scheduleShow(cell);
 
       return;
@@ -536,7 +516,7 @@ export class ValidationMessages extends BasePlugin {
     this.#showTimer = this.hot._registerTimeout(() => {
       this.#showTimer = null;
 
-      if (isSameCell(this.#pointerCell, cell)) {
+      if (isSamePopupCell(this.#sources.pointer, cell)) {
         this.#anchorTo(cell);
       }
     }, this.#getDisplayDelay());
@@ -589,7 +569,7 @@ export class ValidationMessages extends BasePlugin {
     }
 
     if (!viaPointer) {
-      this.#focusCell = null;
+      this.#sources.focus = null;
       this.#leave();
 
       return;
@@ -600,7 +580,7 @@ export class ValidationMessages extends BasePlugin {
     if (this.#hideTimer === null) {
       this.#hideTimer = this.hot._registerTimeout(() => {
         this.#hideTimer = null;
-        this.#pointerCell = null;
+        this.#sources.pointer = null;
         this.#leave();
       }, POPUP_HOVER_HIDE_DELAY);
     }
@@ -614,13 +594,11 @@ export class ValidationMessages extends BasePlugin {
       return;
     }
 
-    if (this.#isVisible() && (this.#pointerCell || this.#focusCell) && this.#anchorToRemainingCell()) {
+    if (this.#isVisible() && this.#sources.remaining() && this.#anchorToRemainingCell()) {
       return;
     }
 
-    if (!this.#isSuppressedCellHeld()) {
-      this.#suppressedCell = null;
-    }
+    this.#sources.releaseSuppression(this.#isSuppressedCellHeld());
 
     this.#close();
   }
@@ -631,13 +609,13 @@ export class ValidationMessages extends BasePlugin {
    * @returns {boolean}
    */
   #isSuppressedCellHeld(): boolean {
-    const suppressed = this.#suppressedCell;
+    const suppressed = this.#sources.suppressed;
 
     if (suppressed === null) {
       return false;
     }
 
-    if (isSameCell(this.#pointerCell, suppressed) || isSameCell(this.#focusCell, suppressed)) {
+    if (this.#sources.isSuppressionHeld()) {
       return true;
     }
 
@@ -653,13 +631,13 @@ export class ValidationMessages extends BasePlugin {
    * @returns {boolean} `false` when that cell must not open the popup.
    */
   #anchorToRemainingCell(): boolean {
-    const cell = this.#pointerCell ?? this.#focusCell;
+    const cell = this.#sources.remaining();
 
-    if (!cell || isSameCell(cell, this.#activeCell)) {
+    if (!cell || isSamePopupCell(cell, this.#activeCell)) {
       return true;
     }
 
-    if (isSameCell(cell, this.#suppressedCell) || this.getMessage(cell.row, cell.col) === null) {
+    if (this.#sources.isSuppressed(cell) || this.getMessage(cell.row, cell.col) === null) {
       return false;
     }
 
@@ -675,7 +653,7 @@ export class ValidationMessages extends BasePlugin {
    * @param {CellPoint} cell The cell.
    */
   #anchorTo(cell: CellPoint): void {
-    if (this.#rejected && !isSameCell(cell, this.#rejected)) {
+    if (this.#rejected && !isSamePopupCell(cell, this.#rejected)) {
       return;
     }
 
@@ -685,7 +663,7 @@ export class ValidationMessages extends BasePlugin {
       return;
     }
 
-    if (!isSameCell(cell, this.#activeCell)) {
+    if (!isSamePopupCell(cell, this.#activeCell)) {
       this.#setErrorMessageLink(false);
       this.#activeCell = { row: cell.row, col: cell.col };
     }
@@ -957,7 +935,7 @@ export class ValidationMessages extends BasePlugin {
     event.preventDefault();
     event.stopPropagation();
     this.#cancelShow();
-    this.#suppressedCell = this.#activeCell;
+    this.#sources.suppressed = this.#activeCell;
     this.#close();
   };
 
