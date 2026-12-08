@@ -296,13 +296,14 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
    `package.json` range minimum. When both name a version and the range does not admit the installed one, it is a usage
    error that asks for `--from`. `--to` defaults to the latest
    `released` manifest, or to the latest manifest of any status with `--include-draft` (`defaultTo()`), and a manifest
-   with no rules never counts: an empty draft (20.0.0) is not the default target. The run says it ends at `endsAt` of
+   with no rules never counts: an empty draft is not the default target (the shipped 20.0.0 has a rule, so it is; a
+   temporary manifest in `draft-manifest.test.mjs` keeps the empty case covered). The run says it ends at `endsAt` of
    `resolvePlan()`, the newest selected manifest that has rules (the `to` of the report, of the JSON document, and the
-   version in "Migrated up to"); an explicit `--to 20 --include-draft` may still select the empty draft, and the notes
+   version in "Migrated up to"); an explicit `--to` may still select an empty draft, and the notes
    say that it has no rules yet. `draft` manifests need `--include-draft`.
    `--only` takes a full rule id or a prefix that ends in `*`. A pattern that selects no rule in range is a usage error,
    and when it selects a rule of a draft manifest that the run leaves out, the error names the draft and `--include-draft`,
-   also when the range is empty (`--from 19.0` with the pattern of a draft that has rules: `draftsOfOnly()`; the empty 20.0.0 has none, so its pattern is an unknown id).
+   also when the range is empty (`--from 19.0` with the pattern of a draft that has rules: `draftsOfOnly()`; the pattern of a draft with no rules is an unknown id).
    A range with no manifest (`--from` not below `--to`) is a usage error that lists the known migrations. The
    auto-detect (`detectProjectVersion()`) runs once per path argument, from the path up to `cwd`, and paths that
    resolve to different versions are a usage error that asks for `--from`.
@@ -570,7 +571,7 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
 2. Generate the exports diff when the release changed the typings: run `tools/derive-type-map.mjs` on the two
    packed releases and save the result as `versions/<version>/exports-diff.generated.json`.
    `test/type-rules.test.mjs` loops over every diff file and fails until every removed export and every removed
-   `Handsontable` namespace member has a rule. A draft with no rules and no diff file is skipped, and a released manifest without the file fails.
+   `Handsontable` namespace member has a rule. A draft with no type rule and no diff file is skipped (the 20.0 draft has report rules only), and a released manifest without the file fails.
 3. Give each rule an id `<version>/<slug>`, a `guide` anchor that exists on the page (leave it out when the page
    has no section for the rule), and `safe` (a boolean, except on `detect` and `exportRemoved` rules). Pick the kind
    and its fields from "Rule fields by kind". A malformed rule fails when the manifests load.
@@ -599,7 +600,7 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
    - The draft-only tests of that manifest deleted (a test that reads the shipped manifest as a draft), and the tests
      about the behavior of the previous release pinned with `to`, because a default run now carries past it (see the
      `to: '18.1'` and `--to 18.1` cases in `test/`). A draft mechanic that those tests covered stays covered by a
-     temporary manifest (`draft-manifest.test.mjs`) or by the empty draft 20.0.0.
+     temporary manifest (`draft-manifest.test.mjs`), also the empty draft, which no shipped manifest is any more.
    - A changelog entry.
    `notAutomated` (optional, top level) lists the guide sections that no rule covers, as `{ guide, reason }`, or
    `{ title, reason }` for a change the guide has no section for (a row of the deprecation table). It changes
@@ -890,28 +891,49 @@ Traps of this migration:
 
 ### The next version (20.0.0 draft)
 
-`versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`) with
-no rules: the next release from `develop` is 20.0. Its migration guide page exists
-(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`), so the manifest has its `guide` and one
-`notAutomated` entry for each section of it (five today, each with the reason the tool has no rule for it yet). The
-guide is still edited by other people. The snapshot `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made
-from the Markdown with `slugOf()` (the page is not published, so there is no rendered page to read the ids from): refresh
-it from the rendered page once the guide is published, and cover each new section with a rule or an entry
-(`draft-manifest.test.mjs` holds the map of every guide, this draft included, to its snapshot). Add the rule files and
-the `include` list to `manifest.json` like any version, with a `guide` anchor on each rule (or `inGuide: false` for a
-change the guide does not describe), and drop the `notAutomated` entry of a section when a rule covers it. The id prefix
-of every rule is `20.0.0/` (`validateRule()` requires the prefix to equal the version). If the version of the release
-changes, rename the directory, the `version`, and the id prefix of every rule; the `from` line stays `19.0`. To flip it,
-follow step 6 of "How to add a version". `--list --from 19.0 --to 20 --include-draft` prints the line "Changes with no
-rule, to read in the guide: 5 in 20.0.0." and `0 rules: 0 rewrite, 0 report.`. A run that
-includes it with no `--to` does not select it: `defaultTo()` skips a manifest with no rules, so the run ends at the newest
-migration that has rules (19.0.0), and from 19.0 it is "Nothing to migrate" that lists 20.0.0 as `(draft, no rules
-yet)`. `--to 20 --include-draft` selects it and says "has no rules yet" on standard error. The run ends at the newest
-selected migration that has rules, or at the draft itself when it is the only one selected. Without `--include-draft`,
-`--to 20` leaves it out and says so ("20 is a draft migration (20.0.0) and was skipped. The run stops at 19.0.0."). A
-`--to 19.1` or `--to 19.2` names a version with no migration of its own: from 19.0 the range is empty (the draft is
-above it), and from an earlier line the run stops at 19.0.0 with "No migration for 19.1 is known." The draft writes no
-range, and prints no "Next:" advice about release candidates, because it has no `dependency` rule.
+`versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`): the next
+release from `develop` is 20.0. Its migration guide page exists
+(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`), so the manifest has its `guide`, the rule
+files in `include`, and one `notAutomated` entry for each section of the guide that no rule covers (ten today, each with
+the reason the tool has no rule for it yet). The guide is still edited by other people. The snapshot
+`test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with `slugOf()` (every `h2` to `h6`
+outside a code fence; the page is not published, so there is no rendered page to read the ids from): refresh it from the
+rendered page once the guide is published, and cover each new section with a rule or an entry
+(`draft-manifest.test.mjs` holds the map of every guide, this draft included, to its snapshot, and its `changes` count for
+`20.0.0` is the number of numbered changes of the snapshot). Add the rule files to the `include` list of `manifest.json`
+like any version, with a `guide` anchor on each rule (or `inGuide: false` for a change the guide does not describe), and drop
+the `notAutomated` entry of a section when a rule covers it. The id prefix of every rule is `20.0.0/` (`validateRule()`
+requires the prefix to equal the version). If the version of the release changes, rename the directory, the `version`,
+and the id prefix of every rule (also in `REVIEW` of `review-class.test.mjs` and in `draft-manifest.test.mjs`); the `from`
+line stays `19.0`. To flip it, follow step 6 of "How to add a version". No changelog entry is needed for a rule of a
+draft: the entry is part of the flip.
+
+The draft has one rule, `20.0.0/editor-shortcut-context`, a `detect` rule with `severity: "review"` for a custom editor that
+extends `BaseEditor` (`extends` with any namespace in front, `code: true`, so a comment is not read, and a string is, as
+for `19.0.0/editor-set-value`). In 20.0 `BaseEditor#beginEditing()` activates the `editor` shortcut context before it
+calls `open()`, so such an editor gets the keys of the built-in editors and a handler of its own for Enter or Escape runs
+beside them. It carries an `example` with the opt-out (`setActiveContextName('grid')` at the end of `open()`). It matches
+`extends BaseEditor` only. `editorFactory()`, `EditorComponent`, and an Angular component editor already used the editor
+context, so none of them is a pattern. A React editor built with `useHotEditor` alone did not: the guide lists it as
+affected, but it has no class to find, so the rule does not see it. The regex reads the text of one file, so it also
+misses these shapes, all known gaps rather than bugs: a renamed import (`import { BaseEditor as Base }`, then
+`extends Base`), a local alias (`const Base = Handsontable.editors.BaseEditor`, then `extends Base`), a mixin
+(`extends withLogging(BaseEditor)`), and a class that extends a project's own subclass of `BaseEditor` in another file
+(the file of that subclass is reported). Each needs a binding-aware matcher instead of the regex, and a new matcher
+needs a round in the codemod QA repository. The two fixtures of the rule are `detect-editor-shortcut-context` and
+`detect-editor-shortcut-context-negative`.
+
+`--list --from 19.0 --to 20 --include-draft` prints the rule, the line "Changes with no rule, to read in the guide: 10 in
+20.0.0." and `1 rules: 0 rewrite, 1 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
+newest manifest that has rules, so from 19.0 the run goes to 20.0.0, and without `--include-draft` it is "Nothing to
+migrate" that lists `20.0.0 (draft)`. Without the flag, `--to 20` leaves it out and says so ("20 is a draft migration
+(20.0.0) and was skipped. The run stops at 19.0.0."), and `--only 20.0.0/editor-shortcut-context` is the usage error
+that names the draft and `--include-draft`. A `--to 19.1` or `--to 19.2` names a version with no migration of its own: from
+19.0 the range is empty (the draft is above it), and from an earlier line the run stops at 19.0.0 with "No migration for
+19.1 is known." The draft writes no range, and prints no "Next:" advice about release candidates, because it has no
+`dependency` rule. The empty-draft behavior (`defaultTo()` skips a manifest with no rules, the run ends at the newest
+migration that has rules, `--to` selects it and says "has no rules yet") is pinned with temporary manifests in
+`draft-manifest.test.mjs`, because the shipped draft is not empty.
 
 ## How to add a rule
 

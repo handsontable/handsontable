@@ -111,11 +111,11 @@ same line at the top of the report, with exit code 0. When none is left (`--from
 newest migration already), the run is a "Nothing to migrate" refusal with exit code 2, as it is for any `--to` that no
 migration lies below. A job that passes a `--to` it never reaches gets 0 from an older project and 2 from a current one. The `handsontable` ranges in `package.json` go to that newest known version, never beyond it. When the
 line `--to` names holds only a draft migration and you did not pass `--include-draft`, the line says so instead
-("20 is a draft migration (20.0.0) and was skipped. The run stops at 19.0.0."). A draft with no rules (the
-next release, 20.0) changes and reports nothing, so a run never ends at it: with `--include-draft` and no `--to` the run
-goes up to the newest migration that has rules, the report and the JSON `to` say that version, and "Nothing to migrate"
-lists the empty draft as `(draft, no rules yet)`. Only an explicit `--to 20 --include-draft` selects it, and the run
-says that it has no rules. A `--only` pattern that names a rule of a draft migration with rules, without the flag, is a
+("20 is a draft migration (20.0.0) and was skipped. The run stops at 19.0.0."). A draft with no rules changes and
+reports nothing, so a run never ends at it: with `--include-draft` and no `--to` the run goes up to the newest migration
+that has rules, the report and the JSON `to` say that version, and "Nothing to migrate" lists such a draft as
+`(draft, no rules yet)`. Only an explicit `--to <version> --include-draft` selects it, and the run says that it has no
+rules. A `--only` pattern that names a rule of a draft migration with rules, without the flag, is a
 usage error that names the draft and `--include-draft`.
 
 ### Install from the repository
@@ -377,7 +377,7 @@ A draft migration is one that is not final yet. It is not in the table above, a 
 `--to` defaults to the newest released migration, or to the newest draft that has rules with `--include-draft`. To run it, or to list
 its rules, pass `--include-draft`. The rules and messages of a draft can change before its release.
 
-One migration is a draft: the next release (20.0), held under `20.0.0`. It has no rules yet, so a run never ends at it, even with `--include-draft`: that run stops at the newest migration with rules. Only `--to 20 --include-draft` selects it, changes and reports nothing, and `--list` says so. `--list` also counts the five sections of the 20.0 guide that have no rule yet ("Changes with no rule, to read in the guide: 5 in 20.0.0.").
+One migration is a draft: the next release (20.0), held under `20.0.0`. It has one rule so far, a report-only one for custom editors that extend `BaseEditor` (20.0 gives them the keyboard shortcuts of the editor), so `--include-draft` selects it and a run from 19.0 ends at it. `--list` also counts the ten sections of the 20.0 guide that have no rule yet ("Changes with no rule, to read in the guide: 10 in 20.0.0.").
 
 ```bash
 handsontable-codemod migrate --from 19.0 --to 20 --include-draft --dry-run
