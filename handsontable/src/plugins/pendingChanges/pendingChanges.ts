@@ -21,6 +21,7 @@ import {
 import { detachValue, recordCellChange } from '../../dataMap/dataJournal';
 import { PendingStore, type PendingCellEntry } from './pendingStore';
 import { LICENSE } from './feature.generated';
+import { toOverlayProp } from '../../dataMap/dataSource';
 import type { CellValueOverlay, CellProp } from '../../dataMap/valueOverlay';
 import type { CellChange, CellProperties } from '../../settings';
 import type { PendingChangeSet } from './types';
@@ -526,11 +527,14 @@ export class PendingChanges extends BasePlugin {
    * @returns {boolean} `true` while a change waits for its validator.
    */
   hasPendingValidations(): boolean {
-    // The plugin's own revalidations, then core's own list of the change sets that wait for their validators, the one ColumnSorting's header sort
-    // waits on. A set leaves it in the step that writes it, before the answer's `postAfterValidate`. A
-    // pass-through set goes to the data source and never reaches the store, so it does not count.
+    // The plugin's own revalidations, then core's own list of the change sets that wait for their
+    // validators, the one ColumnSorting's header sort waits on. A set leaves it in the step that writes it,
+    // before the answer's `postAfterValidate`. A pass-through set goes to the data source and never reaches
+    // the store, so it counts only when it writes a cell that holds a pending value: a commit made before it
+    // lands would write the pending value and then the pass-through value over it.
     return this.#revalidations > 0 || this.hot._getWaitingChangeSets()
-      .some(({ source }) => source === undefined || !PASS_THROUGH_SOURCES.has(source));
+      .some(({ changes, source }) => source === undefined || !PASS_THROUGH_SOURCES.has(source) ||
+        this.#writesPendingCell(changes));
   }
 
   /**
@@ -704,6 +708,29 @@ export class PendingChanges extends BasePlugin {
 
       return changes;
     }, []);
+  }
+
+  /**
+   * Checks whether a change set writes a cell the store holds. The changes carry visual rows and the props
+   * `setDataAtCell()` resolved; the store keys a numeric string of an array row as its index
+   * (`toOverlayProp()`).
+   *
+   * @param {Array} changes The changes, `[visualRow, prop, oldValue, newValue]`.
+   * @returns {boolean}
+   */
+  #writesPendingCell(changes: CellChange[]): boolean {
+    if (this.#store.size === 0) {
+      return false;
+    }
+
+    const dataSource = this.hot._getDataSource();
+
+    return changes.some(([row, prop]) => {
+      const physicalRow = this.hot.toPhysicalRow(row);
+
+      return physicalRow !== null &&
+        this.#store.has(physicalRow, toOverlayProp(prop as CellProp, dataSource.modifyRowData(physicalRow)));
+    });
   }
 
   /**

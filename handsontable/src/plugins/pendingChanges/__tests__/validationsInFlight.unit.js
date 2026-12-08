@@ -117,6 +117,26 @@ describe('PendingChanges validations in flight', () => {
     expect(hot.getPlugin('pendingChanges').hasPendingValidations()).toBe(false);
   });
 
+  it('counts a pass-through write that waits for its validator on a cell that holds a pending value', async() => {
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(0, 0, 5);
+    await answerAll();
+    hot.setDataAtCell(0, 0, 7, 'pendingChanges.bypass');
+
+    // Committed now, the user's value would be written first and the server value over it.
+    expect(plugin.hasPendingValidations()).toBe(true);
+    expect(plugin.commit()).toBe(false);
+
+    // The server value lands and rebases the cell; the pending value is validated again.
+    await answerAll();
+    await answerAll();
+
+    expect(plugin.hasPendingValidations()).toBe(false);
+    expect(plugin.commit()).toBe(true);
+    expect(data[0][0]).toBe(5);
+  });
+
   it('does not count validateCells(), which holds no change', async() => {
     hot.validateCells();
     // The validator is called a microtask after `validateCell()`; the test holds its answer.
