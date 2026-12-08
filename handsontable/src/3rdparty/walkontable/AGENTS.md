@@ -2160,15 +2160,20 @@ made VoiceOver with WebKit and NVDA with Firefox read a focused cell again when 
 cell the focus jumped to as a move, with its column and row. An attribute that keeps its value does neither: the
 reader keeps the object of the cell the recycled element showed before and says nothing (checkbox toggles, async
 values, `Ctrl+ArrowDown` to a row the grid renders only then). The rebuild is
-`rebuildAccessibilityObject()` (`helpers/a11y.ts`), asked for in three places, each for the cells that need it:
+`rebuildAccessibilityObject()` (`helpers/a11y.ts`), asked for in two places, each for the cells that need it:
 
-- **A focus move onto a data cell** (`FocusGridManager#announceCellFocus`, `focusManager/grid.ts`): the cell's
-  `role` is rebuilt right before `focus()`, unless the cell holds the focus already, and the cell's state is
-  recorded (`rememberAnnouncedCell()`). A column header only gets the record. This is the case the old strip
-  covered for the cell about to take the focus. The rebuild runs for the root grid only: the lists and menus the
-  editors build are grids of their own, a reader reaches their options through the editor that keeps the focus,
-  and a rebuilt option lost the speech of the list (autocomplete and dropdown arrow keys, the intl date editor).
-  Those grids still record the cell, so a checkbox toggled in a menu list is read again.
+- **A focus move is NOT one of them (DEV-4345).** `FocusGridManager#announceCellFocus` (`focusManager/grid.ts`)
+  only records the state of the cell or header that takes the focus (`rememberAnnouncedCell()`), in every grid,
+  the lists and menus the editors build included, so a checkbox toggled in a menu list is read again. It rebuilt
+  the cell's `role` right before `focus()` from DEV-4151 until DEV-4345, and that made VoiceOver in Safari 27
+  say nothing on every cell move: WebKit drops the accessibility object of an element whose `role` is removed at
+  once and attaches the new one in a later task (`AXObjectCache::handleRoleChanged`), so a `focus()` in the same
+  task lands on an object the reader does not know yet. Measured on a page with no Handsontable: the rewrite and
+  the focus in one task are silent, also with a forced layout or a microtask in between; the focus in a later
+  task, or a rewrite done well before it, reads. A reader reads a focus move on its own, also onto a recycled
+  element and after `Ctrl+ArrowDown`. **Never rewrite the `role` of an element in the task that moves the focus
+  onto it.** No lane shows this: `vo-webkit` runs Playwright's WebKit 26.5, where the rewrite before the focus
+  reads, and only the real Safari 27 is silent.
 - **The focused cell or header changes in place, or the grid draws the selected cell into it**
   (`FocusGridManager#announceChangeInPlace`, `focusManager/grid.ts`, on `afterRender`): when the element that holds
   the focus is the cell the selection points at (`getCell()` of the highlight, not the `current` class, which a grid
@@ -2200,7 +2205,8 @@ Pinned by `test/unit/renderer/ariaAttributes.unit.ts`, `test/unit/renderer/cells
 showed a custom-rendered row and then a plain one ends with the default attributes only, a renderer starts
 from the same attributes on a new and a recycled element, a redraw plus a vertical scroll write no
 accessibility attribute on an element that already holds it (a `MutationObserver`, with a horizontal scroll
-as the positive control), and the three rebuilds above happen once, for the cell that needs them.
+as the positive control), the two rebuilds above happen once, for the cell that needs them, and a focus move
+writes no `role`.
 
 ## The corner header is a plain `gridcell` with no name of its own
 

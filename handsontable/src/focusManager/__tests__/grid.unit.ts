@@ -574,18 +574,25 @@ describe('FocusGridManager focus on a cell that a reader reads', () => {
     return log;
   }
 
-  it('builds a new accessibility object for the cell, then focuses it', () => {
+  // A `role` rewritten in the task that moves the focus makes VoiceOver in Safari 27 say nothing (DEV-4345).
+  it('focuses the cell without writing its role, and records it so a change in place is read', () => {
     const grid = makeDeferredFocusGrid();
 
     grid.td.setAttribute('role', 'gridcell');
     grid.td.tabIndex = -1;
+    grid.td.textContent = 'before';
     grid.state.rendered = true;
 
     const log = logRoleAndFocus(grid.td);
 
     grid.manager.focusOnHighlightedCell();
 
-    expect(log).toEqual(['remove role', 'set role=gridcell', 'focus']);
+    expect(log).toEqual(['focus']);
+
+    grid.td.textContent = 'after';
+    grid.run('afterRender');
+
+    expect(log).toEqual(['focus', 'remove role', 'set role=gridcell']);
   });
 
   it('leaves a cell that holds the focus already alone', () => {
