@@ -1,7 +1,8 @@
 # PendingChanges plugin – a pending layer over the data source
 
-Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store) and the core seam it registers
-(`../../dataMap/valueOverlay.ts`). Read this before touching any of them, or the overlay checks in
+Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store), `decoration.ts` (how a pending cell
+is drawn), the stylesheet `../../styles/components/plugins/_pending-changes.scss`, and the core seam it
+registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of them, or the overlay checks in
 `DataMap` and `DataSource`.
 
 ## What it owns and what it does not
@@ -51,17 +52,99 @@ Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store) and the c
   open until `commit()` or `discard()`). It still calls `super.updatePlugin()` for the ready-step bookkeeping.
 - **Only `pendingChanges: false` drops the pending values** (`disablePlugin()`, base branch 1), with one
   warning per grid.
+- **The object settings merge on update.** A key the update leaves out keeps its value, `undefined` means
+  "use the default", an invalid value warns and keeps the previous one, and `pendingChanges: true` resets
+  every key to its default (`__tests__/settingsValidation.unit.js`). `undefined` must stay valid in every
+  `SETTINGS_VALIDATORS` entry: a wrapper re-sends a prop the app left unset as `undefined` on every render,
+  and a validator that refused it would warn on each one.
 
-## Before release: the theme tokens are not in Figma yet
+## Drawing a pending cell (`decoration.ts`)
 
-The four tokens (`pendingCellBackgroundColor`, `pendingCellForegroundColor`, `pendingCellMarkerColor`,
-`pendingRemovedForegroundColor`) were added in code only (Marek's decision, 2026-12-08), and no `tokens.json`
-export held them. Before release, add `component/pending-changes/*` to the Handsontable Design System in
-Figma (file `LGHQ25fTQMJouoO4qSdZJV`, `themes` collection), export `tokens.json` and run
-`npm run generate:themes`: the run must leave `src/themes/static` unchanged. The background is the design
-system's `cell-warning-background` (#FBE952 at 20%, 30% in horizon, the same in light and dark); alias it to
-`cellWarningBackgroundColor` once that token reaches code. The text aliases `foreground-color`, the bar
-`accent-color`, and the removed text `foreground-secondary-color`.
+- **The decoration runs last: `afterRenderer` at orderIndex 3**, after AutoLink (default order 0) and the
+  Formulas listeners (the show-formulas paint at 1, its description at 2). Run earlier, AutoLink linked the
+  old value and the hidden message, and the formula paint emptied the decoration. The description part
+  still lands, because `cellPainter` composes the description after the last listener. A new listener that
+  rewrites a cell's content needs an order below 3.
+- **`renderMode: 'onChange'` cannot see plugin state.** `commit()` leaves every value on screen as it was,
+  so it must mark the cells of the change set (`#markCellsChanged()`), or the decoration stays on cells
+  that are no longer pending; a mutation test pins it (`tests/e2e/pending-changes-decoration.spec.ts`,
+  the commit test, and the unit `rendering` suite). Discard, an edit and a revert change the value and
+  repaint the cell on their own (`discard()` marks its cells anyway). Enabling the plugin, a `showPrevious`
+  toggle, a load and disabling mark every cell (`markAllCellsChanged()`).
+- **`disablePlugin()` sweeps `td[data-ht-pending]`.** With the `afterRenderer` listener gone, the next
+  paint takes off the class and the description only, and a renderer that keeps its DOM (one that does not
+  empty the cell) would keep the marker. `DECORATED_CELL_SELECTOR` finds every decorated cell and
+  `undecoratePendingCell()` takes the elements off before every cell is marked for a repaint.
+- **Find the value host before appending the marker.** `findValueHost()` reads the cell's content root,
+  and the `.htCellClip` wrapper of an exact-height row counts as the root only while it is the cell's one
+  child; the marker appended first made the cell itself the host. `undecoratePendingCell()` searches
+  descendants, not children, for the same reason: an exact row moves the cell's nodes into `.htCellClip`
+  after the paint.
+- **The `.htPendingValue` / `.htPendingNew` box.** With `showPrevious` the old and new values sit in one
+  flex box (`span.htPendingValue > del.htPendingPrevious + span.htPendingNew > <the renderer's nodes>`).
+  It exists because, laid out inline, `wordWrap` (`pre-wrap`) broke the line between the old and the new
+  value, and an exact-height row then clipped the new value on its second line. The `<del>` is the one
+  item that shrinks (ellipsis, at most half the cell); the new value keeps its width. The box is
+  `width: 100%`, so its items are placed by the cell's `htLeft` / `htCenter` / `htRight` class only; a
+  custom class that sets `text-align` does not move them.
+- **The old value only in `TEXT_LIKE_RENDERER_TYPES`** (`text`, `numeric`, `date`, `time`, `intl-date`,
+  `intl-time`, `intl-datetime`): these write one text node that their next paint replaces. Checkbox,
+  dropdown arrow, chips, `html`, `handsontable` and custom renderers build their own DOM, so they get the
+  background, the marker and the description only. **Never `password`**: its old value must not show.
+- **The old value is on the name channel, not the description.** The description holds the constant
+  "unsaved change" (rank `PENDING_CHANGE`). "changed from <old>" differs per cell, and the description
+  channel keeps one element per distinct text for the grid's life, so it is visually hidden text in the
+  cell (`span.htPendingPreviousMessage`, starting with a space, `white-space: pre`), and the `<del>` is
+  `aria-hidden`. The accessible name reads "<new> changed from <old>".
+- **Performance.** With nothing pending a painted cell costs one `hasAttribute` (in
+  `undecoratePendingCell()`) and one `size` check (`#store.size === 0`) before the listener returns.
+  Keep that path free of DOM reads and phrase lookups.
+- **Announcements.** `commit()` ("1 change saved" / "[count] changes saved") and `discard()` ("Changes
+  discarded") announce politely, before `afterChange` / `afterDiscardChanges`, only with `ariaTags` on and
+  only when the call returns `true`. A later polite announcement within 100 ms replaces it (an app's toast
+  in `afterChange` wins, which is why the plugin goes first). One and many are two phrases: the phrase
+  formatters cannot pluralize and substitute in one call. Cell phrases are lowercase, announcements
+  sentence case.
+- **Known limits.**
+  - AutoColumnSize measures through the ghost table, which runs no `afterRenderer`, so it does not count
+    the `<del>`: a column is not widened for the old value.
+  - A merged block that crosses a freeze line puts the `<del>` on its own line.
+  - With formulas shown, the `<del>` holds the formatted old value, not the old formula.
+  - In RTL the ellipsis of a Latin old value shows the end of the value, not its start.
+  - `justify-content: left` / `right` (the `htLeft` / `htRight` placement) has been verified in Chromium
+    only.
+
+## Before release
+
+- **Figma.** The four tokens (`pendingCellBackgroundColor`, `pendingCellForegroundColor`,
+  `pendingCellMarkerColor`, `pendingRemovedForegroundColor`) were added in code only (Marek's decision,
+  2026-12-08). There is no `tokens.json` in the repo: the generated files came from a script that reuses
+  the generator's own write functions. Before release, add `component/pending-changes/*` to the
+  Handsontable Design System in Figma (file `LGHQ25fTQMJouoO4qSdZJV`, `themes` collection), export a real
+  `tokens.json` and run `npm run generate:themes`: the run must leave `src/themes/static` unchanged. The
+  background is the design system's `cell-warning-background` (#FBE952 at 20%, 30% in horizon, the same
+  in light and dark); alias it to `cellWarningBackgroundColor` once that token reaches code. The text
+  aliases `foreground-color`, the bar `accent-color`, and the removed text `foreground-secondary-color`.
+- **Contrast, awaiting the designer.** WCAG ratios against the pending background. The bar needs 3:1, the
+  old value (`foregroundSecondaryColor`) 4.5:1; the failing ones are in bold. Do not change the colors
+  and do not assert a contrast in a test until the designer decides.
+
+  | Theme | Bar (`accentColor`) | Old value (`foregroundSecondaryColor`) |
+  |---|---|---|
+  | main light | 6.70 | 5.23 |
+  | main dark | **2.82** | 5.09 |
+  | horizon light | **2.28** | **4.48** |
+  | horizon dark | 5.02 | **4.04** |
+  | classic light | **2.94** | **4.27** |
+  | classic dark | 5.02 | **4.00** |
+
+- **The axe page** (plan Task 10): a `pending-changes` page in `tests/a11y/pages.mjs`, and the
+  `pendingChanges` entry in `tests/a11y/coverage.mjs` turned from `none` to `pages: ['pending-changes']`.
+  Blocked on the color decision above.
+- **The visual test** (plan Task 11): blocked until a ClickUp task exists, because the visual spec's
+  docblock lint needs a real ticket id.
+- **Translations.** The five phrases in the 21 non-English language files are machine translations and
+  need a native review.
 
 ## Where to look next
 
@@ -72,15 +155,26 @@ system's `cell-warning-background` (#FBE952 at 20%, 30% in horizon, the same in 
 
 ## Testing
 
-- Unit: `npm run test:unit --prefix handsontable -- --testPathPattern='pendingChanges'`
+- Unit: `npm run test:unit --prefix handsontable -- --testPathPattern='pendingChanges'` (store, editing,
+  commit and discard, settings, `decoration`, `rendering`, `announcements`).
 - The core seam: `npm run test:unit --prefix handsontable -- --testPathPattern='core/valueOverlay'`
 - The runner does not take a `|` alternation in the pattern, so run one pattern at a time.
-- Types (`__tests__/pendingChanges.types.ts`, plus the option and hooks in
+- Types (`__tests__/pendingChanges.types.ts`, `showPrevious` included, plus the option and hooks in
   `src/__tests__/core/settings.types.ts`): `npm run test:types --prefix handsontable`, which builds the
   declarations first.
-- E2E (Playwright, real key presses on the built bundle): `tests/e2e/pending-changes.spec.ts`, page object
-  `tests/fixtures/pages/PendingChangesPage.ts`, fixture `tests/fixtures/demo/pending-changes.html`. Rebuild
-  first (`npm run build --prefix handsontable`), then
-  `cd tests && npx playwright test --project=e2e-main e2e/pending-changes.spec.ts`. The spec declares no leg
-  tags, so it runs on `e2e-main` only. A `numeric` cell has a validator, so its edit reaches the pending
-  layer a task after the key: poll `getChanges()`, never read it right after typing.
+- E2E (Playwright, real key presses on the built bundle), one fixture for both specs,
+  `tests/fixtures/demo/pending-changes.html` (params `showPrevious`, `renderMode`, `rows=exact`,
+  `engine`, `scheme`):
+  - `tests/e2e/pending-changes.spec.ts` (page object `PendingChangesPage`): the pending layer and
+    `afterChange`. It declares no leg tags, so it runs on `e2e-main` only.
+  - `tests/e2e/pending-changes-decoration.spec.ts` (page object `PendingChangesDecorationPage`, which
+    extends it): the class and marker, the accessible name and description, the polite announcements, the
+    `showPrevious` box in a narrow column (auto and exact rows), the colors from the theme engine in light
+    and dark, and forced colors. It declares `THEMES_TAG`, so it runs on `e2e-main`, `e2e-horizon` and
+    `e2e-classic`.
+  - Rebuild first (`npm run build --prefix handsontable`), then
+    `cd tests && npx playwright test --project=e2e-main --project=e2e-horizon --project=e2e-classic e2e/pending-changes*.spec.ts`.
+  - A `numeric` cell has a validator, so its edit reaches the pending layer a task after the key: poll
+    `getChanges()` or wait on the cell's class, never read it right after typing.
+  - The forced-colors test resets the emulation (`forcedColors: null`) in its `finally`: a browser left in
+    forced colors colored later screenshots once.

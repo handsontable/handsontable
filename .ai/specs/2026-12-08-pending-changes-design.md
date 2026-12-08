@@ -22,8 +22,13 @@ pendingChanges: {
   autoStart: true,            // true: every edit is pending until commit(); false: only after start()
   removed: 'strike',          // 'strike' | 'hide': how pending-removed rows and columns look
   blockCommitOnInvalid: true, // commit() refuses while any pending cell has valid === false
+  showPrevious: false,        // stage 2: show the committed value of a text-like cell, crossed out
 }
 ```
+
+An object update merges into the previous settings: a key left out keeps its value, `undefined` means
+"use the default" (a wrapper re-sends unset props on every render, so it must not warn), an invalid value
+warns and keeps the previous one, and `pendingChanges: true` resets every key to its default.
 
 ### Methods
 
@@ -66,11 +71,41 @@ While a session is open, `afterChange`, `afterCreateRow`, `afterRemoveRow`, `aft
 
 ### CSS
 
-`htPendingCell` (changed cell), `htPendingRow` (inserted row, cells of an inserted column), `htPendingRemoved` (removed row or column with `removed: 'strike'`). Colors come from new theme tokens (pending cell background and text, removed text), added through the four-layer token process in `handsontable-css-dev`. Classes go away on commit and discard.
+`htPendingCell` (changed cell), `htPendingRow` (inserted row, cells of an inserted column), `htPendingRemoved` (removed row or column with `removed: 'strike'`). Stage 2 ships `htPendingCell` only; the other two come with stage 5. Classes go away on commit and discard.
+
+A changed cell also holds `span.htPendingMarker` (`aria-hidden`), a 3px `border-inline-start` at the cell's inline-start edge: a border, so forced-colors mode keeps it. With `showPrevious` a text-like cell's value host holds `span.htPendingValue` (a flex box, `width: 100%`) with `del.htPendingPrevious` (`aria-hidden`) and `span.htPendingNew` (the renderer's own nodes, moved), and the cell holds the visually hidden `span.htPendingPreviousMessage`. The `<del>` never wraps, takes at most half the cell and shrinks first, cut with an ellipsis; the new value does not shrink. The box is placed by the cell's `htLeft` / `htCenter` / `htRight` class, not by `text-align`.
+
+Colors come from four theme tokens, added through the four-layer token process in `handsontable-css-dev` (in code only for now; Figma `component/pending-changes/*` and a real `tokens.json` export must follow before release):
+
+| Token | CSS variable | Value |
+|---|---|---|
+| `pendingCellBackgroundColor` | `--ht-pending-cell-background-color` | the design system's `cell-warning-background`: `#FBE952` at 20% (main, classic) or 30% (horizon), light and dark |
+| `pendingCellForegroundColor` | `--ht-pending-cell-foreground-color` | alias of `foregroundColor` |
+| `pendingCellMarkerColor` | `--ht-pending-cell-marker-color` | alias of `accentColor` |
+| `pendingRemovedForegroundColor` | `--ht-pending-removed-foreground-color` | alias of `foregroundSecondaryColor`, reserved for stage 5 |
+
+The struck old value uses `foregroundSecondaryColor` directly.
+
+**Known contrast issue, awaiting the designer.** WCAG ratios against the pending background:
+
+| Theme | Bar (`accentColor`, needs 3:1) | Old value (`foregroundSecondaryColor`, needs 4.5:1) |
+|---|---|---|
+| main light | 6.70 | 5.23 |
+| main dark | 2.82 | 5.09 |
+| horizon light | 2.28 | 4.48 |
+| horizon dark | 5.02 | 4.04 |
+| classic light | 2.94 | 4.27 |
+| classic dark | 5.02 | 4.00 |
+
+The bar fails in main dark, horizon light and classic light; the old value fails in horizon and classic. Colors stay as they are until the designer decides.
 
 ### Accessibility
 
-Changed cells get a non-color cue (theme marker plus `aria-description` "Unsaved change"; removed rows "Marked for removal"). Commit and discard announce the result through the core announcer ("12 changes saved", "Changes discarded"). Details are settled in the a11y plan before coding (`handsontable-a11y` skill).
+Changed cells get a non-color cue: the marker (a border, kept in forced colors) and, with `ariaTags` on, a description part "unsaved change" (rank `PENDING_CHANGE` in `utils/cellDescription/`); removed rows "Marked for removal" (stage 5). Cell phrases are lowercase (`'unsaved change'`, `'changed from [value]'`), announcements sentence case.
+
+With `showPrevious` the old value is on the **name** channel, not the description: the description channel keeps one shared element per distinct text for the grid's life, so a per-cell "changed from <old>" there would leak one element per old value. The cell holds it as visually hidden text (`span.htPendingPreviousMessage`, starting with a space), and the visible `<del>` is `aria-hidden`, so the old value is heard once and no reader says "deletion". An edited cell with `showPrevious` reads with the name "<new> changed from <old>" and the description "unsaved change".
+
+`commit()` announces "1 change saved" or "[count] changes saved", `discard()` "Changes discarded": polite, through the core announcer, only with `ariaTags` on and only when the call returns `true`, before `afterChange`. A later polite announcement within 100 ms replaces it.
 
 ## Architecture
 
@@ -146,8 +181,10 @@ Reference: the 1771 Technologies LyteNyte Grid "Order Manager" demo. An edited c
 
 ### Old value in an edited cell (stage 2)
 
-- Option `pendingChanges.showPrevious: boolean` (default `false`). When on, the decoration renders the committed value, formatted by the cell's own renderer, crossed out (`<del>`) before the new value, inside `htPendingCell`.
-- Screen readers get it through the cell description ("Changed from 165.00"), not from the `<del>` text alone.
+- Option `pendingChanges.showPrevious: boolean` (default `false`). When on, the decoration renders the committed value, formatted the way the cell's renderer formats it (`formatCellValue()`, read with the overlay suspended so the column's `valueGetter` runs), crossed out (`<del>`) before the new value, inside `htPendingCell`.
+- Only cells whose renderer type is text-like show it (`text`, `numeric`, `date`, `time`, `intl-date`, `intl-time`, `intl-datetime`), never `password`. Checkbox, dropdown, autocomplete, select, multiselect, `html`, `handsontable` and custom renderers get the background, the marker and the description only.
+- The old value never wraps the cell: it sits with the new value in one flex box (`.htPendingValue`), is cut with an ellipsis, and shrinks into the room the new value leaves, also with `wordWrap` and in a row with an exact height.
+- Screen readers get it through the cell's accessible name ("<new> changed from <old>", from visually hidden text), not through the description and not from the `<del>`, which is `aria-hidden` (see Accessibility).
 
 ### Impact on dependent cells (stage 9, after Formulas in stage 7)
 
