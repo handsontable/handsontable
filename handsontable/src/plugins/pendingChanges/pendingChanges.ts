@@ -32,6 +32,17 @@ export const PLUGIN_PRIORITY = 345;
 const COMMIT_SOURCE = 'pendingChanges.commit';
 
 /**
+ * The change sources whose writes reach the data source during a session, with their `afterChange` fired at
+ * once: ColumnSummary's results (derived from the committed values, so committed data themselves), and
+ * `'pendingChanges.bypass'`, the source an application writes with to keep a write out of the session.
+ */
+const PASS_THROUGH_SOURCES: ReadonlySet<string> = new Set([
+  'ColumnSummary.set',
+  'ColumnSummary.reset',
+  'pendingChanges.bypass',
+]);
+
+/**
  * The `orderIndex` of the decorating `afterRenderer` listener: after every listener that rewrites the cell.
  */
 const AFTER_RENDERER_ORDER = 3;
@@ -164,8 +175,10 @@ export class PendingChanges extends BasePlugin {
   #overlay: CellValueOverlay = {
     has: (physicalRow, prop) => this.#isActive && this.#store.has(physicalRow, prop),
     get: (physicalRow, prop) => this.#store.get(physicalRow, prop),
-    write: (physicalRow, prop, value, committed) => this.#onOverlayWrite(physicalRow, prop, value, committed),
-    holdChanges: changes => this.#onOverlayHoldChanges(changes),
+    write: (physicalRow, prop, value, committed, source) => (
+      this.#onOverlayWrite(physicalRow, prop, value, committed, source)
+    ),
+    holdChanges: (changes, source) => this.#onOverlayHoldChanges(changes, source),
     // Sorting, filters and ColumnSummary use the committed values until commit (AG Grid parity), and
     // a summary result is written past the store, so it never becomes a pending change. `true` with an
     // empty store too: the reads are the same then, and the sort gather keeps its fast path.
@@ -687,10 +700,13 @@ export class PendingChanges extends BasePlugin {
    * @param {string|number|Function} prop The column property.
    * @param {*} value The value being written.
    * @param {*} committed What the data source holds now.
+   * @param {string} [source] The change source.
    * @returns {boolean} `true` when the write went into the store.
    */
-  #onOverlayWrite(physicalRow: number, prop: CellProp, value: unknown, committed: unknown): boolean {
-    if (!this.#isActive) {
+  #onOverlayWrite(
+    physicalRow: number, prop: CellProp, value: unknown, committed: unknown, source?: string,
+  ): boolean {
+    if (!this.#isActive || (source !== undefined && PASS_THROUGH_SOURCES.has(source))) {
       return false;
     }
 
@@ -704,10 +720,11 @@ export class PendingChanges extends BasePlugin {
    * to the source (`write()` declined it), so core must fire the call as usual.
    *
    * @param {Array} changes The applied changes.
+   * @param {string} source The change source. A pass-through source wrote its whole set to the data source.
    * @returns {boolean} `true` when the `afterChange` call is held back.
    */
-  #onOverlayHoldChanges(changes: CellChange[]): boolean {
-    if (!this.#isActive) {
+  #onOverlayHoldChanges(changes: CellChange[], source: string): boolean {
+    if (!this.#isActive || PASS_THROUGH_SOURCES.has(source)) {
       return false;
     }
 

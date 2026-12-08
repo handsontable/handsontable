@@ -53,9 +53,11 @@ export interface CellValueOverlay {
    * @param {string|number|Function} prop The column property.
    * @param {*} value The value being written.
    * @param {*} committed What the data source holds now.
+   * @param {string} [source] The change source of the write (`setDataAtCell()`, `setSourceDataAtCell()`), or
+   * `undefined` for a write made through another path. An overlay can decline a write by its source.
    * @returns {boolean} `true` when the overlay took the write, so the data source must not be written.
    */
-  write(physicalRow: number, prop: CellProp, value: unknown, committed: unknown): boolean;
+  write(physicalRow: number, prop: CellProp, value: unknown, committed: unknown, source?: string): boolean;
   /**
    * Offers the `afterChange` call of an applied change set.
    *

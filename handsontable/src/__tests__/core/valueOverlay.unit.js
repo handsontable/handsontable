@@ -2,6 +2,7 @@ import Handsontable from 'handsontable/base';
 import { registerPlugin, UndoRedo } from 'handsontable/plugins';
 import { TEST_LICENSE_KEY } from '../../../test/helpers/licenseKey';
 import { createMapOverlay } from '../../../test/helpers/valueOverlay';
+import { waitUntil } from '../../../test/helpers/common';
 
 registerPlugin(UndoRedo);
 
@@ -490,6 +491,73 @@ describe('Core#_runOnCommittedValues', () => {
       throw new Error('boom');
     })).toThrow('boom');
     expect(hot._getValueOverlay()).toBe(overlay);
+
+    hot.destroy();
+  });
+});
+
+describe('Core value overlay write source', () => {
+  let container;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+  });
+
+  afterEach(() => {
+    container.remove();
+  });
+
+  it('offers a setDataAtCell write with its change source', () => {
+    const hot = new Handsontable(container, { data: [['a', 'b']], licenseKey: TEST_LICENSE_KEY });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+    hot.setDataAtCell(0, 1, 'x', 'mySource');
+    hot.setDataAtCell([[0, 0, 'y']], 'myBatch');
+
+    expect(overlay.sources).toEqual(['mySource', 'myBatch']);
+
+    hot.destroy();
+  });
+
+  it('offers a setSourceDataAtCell write with its change source', () => {
+    const hot = new Handsontable(container, { data: [['a', 'b']], licenseKey: TEST_LICENSE_KEY });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+    hot.setSourceDataAtCell(0, 1, 'x', 'mySource');
+
+    expect(overlay.writes).toEqual([[0, 1, 'x', 'b']]);
+    expect(overlay.sources).toEqual(['mySource']);
+
+    hot.destroy();
+  });
+
+  it('offers a write that waited for an asynchronous validator with its change source', async() => {
+    const answers = [];
+    const hot = new Handsontable(container, {
+      data: [['a', 'b']],
+      columns: [{}, {
+        validator(value, callback) {
+          answers.push(callback);
+        },
+      }],
+      licenseKey: TEST_LICENSE_KEY,
+    });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+    hot.setDataAtCell(0, 1, 'x', 'mySource');
+
+    expect(overlay.sources).toEqual([]);
+
+    await waitUntil(() => answers.length > 0);
+    answers.forEach(answer => answer(true));
+    await waitUntil(() => overlay.sources.length > 0);
+
+    expect(overlay.writes).toEqual([[0, 1, 'x', 'b']]);
+    expect(overlay.sources).toEqual(['mySource']);
 
     hot.destroy();
   });

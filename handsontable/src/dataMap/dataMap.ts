@@ -1577,9 +1577,10 @@ class DataMap {
    * @param {number|string|Function|null} prop The column property, a `columns[].data` accessor
    *   function, or `null` when the caller's column index named no column (see `colToProp()`).
    * @param {string} value The value to set.
+   * @param {string} [source] The change source, handed to the value overlay.
    */
-  set(row: number, prop: string | number | DataAccessorFn | null, value: unknown) {
-    this.setAtPhysicalRow(this.hot!.toPhysicalRow(row), prop, value, row);
+  set(row: number, prop: string | number | DataAccessorFn | null, value: unknown, source?: string) {
+    this.setAtPhysicalRow(this.hot!.toPhysicalRow(row), prop, value, row, source);
   }
 
   /**
@@ -1593,9 +1594,11 @@ class DataMap {
    * @param {string} value The value to set.
    * @param {number|null} row The visual row index the `modifyData` hook receives (`null` for a row the visual
    *   space does not hold).
+   * @param {string} [source] The change source, handed to the value overlay.
    */
   setAtPhysicalRow(
     physicalRow: number, prop: string | number | DataAccessorFn | null, value: unknown, row: number | null,
+    source?: string,
   ) {
     // No column, nothing to write. Falling through would add a literal `"null"` key to the row.
     if (this.#namesNoColumn(prop)) {
@@ -1620,7 +1623,7 @@ class DataMap {
       }
     }
 
-    if (prop !== null && this.#writeToValueOverlay(physicalRow, prop, dataRow, newValue)) {
+    if (prop !== null && this.#writeToValueOverlay(physicalRow, prop, dataRow, newValue, source)) {
       return;
     }
 
@@ -1679,9 +1682,12 @@ class DataMap {
    * @param {number|string|Function} prop The column property.
    * @param {Array|object} dataRow The row the write reaches.
    * @param {*} value The final value of the write.
+   * @param {string} [source] The change source.
    * @returns {boolean} `true` when the overlay took the write, so the source must not be written.
    */
-  #writeToValueOverlay(physicalRow: number, prop: CellProp, dataRow: unknown, value: unknown): boolean {
+  #writeToValueOverlay(
+    physicalRow: number, prop: CellProp, dataRow: unknown, value: unknown, source?: string,
+  ): boolean {
     const hot = this.hot!;
     const overlay = hot._getValueOverlay();
 
@@ -1694,7 +1700,7 @@ class DataMap {
       () => hot._getDataSource().getRawAtCellByProp(physicalRow, overlayProp)
     );
 
-    return overlay.write(physicalRow, overlayProp, value, committed);
+    return overlay.write(physicalRow, overlayProp, value, committed, source);
   }
 
   /**

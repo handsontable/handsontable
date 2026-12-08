@@ -4228,6 +4228,7 @@ export default function Core(
    */
   function writeChange(
     visualRow: number, prop: string | number, value: unknown, run: ReversedCellRun, recordRow?: number,
+    source?: string,
   ) {
     let physicalRow: number | null = null;
 
@@ -4236,7 +4237,7 @@ export default function Core(
     }
 
     if (physicalRow === null || !Number.isInteger(physicalRow)) {
-      writeValue(visualRow, prop, value, recordRow);
+      writeValue(visualRow, prop, value, recordRow, source);
 
       return;
     }
@@ -4245,7 +4246,7 @@ export default function Core(
     // `CellDelta` for why neither the change tuple nor a hooked read would do.
     const oldValue = detachValue(dataSource.getRawAtCellByProp(physicalRow, prop));
 
-    writeValue(visualRow, prop, value, recordRow);
+    writeValue(visualRow, prop, value, recordRow, source);
 
     // `writeChangesToData()` writes its changes from the last one to the first. A write of the value
     // the cell already held is journaled too: an edit is a step even when it changed nothing, as it
@@ -4266,13 +4267,16 @@ export default function Core(
    * @param {string|number} prop The column property.
    * @param {*} value The value to write.
    * @param {number} [recordRow] The physical row of the record, for a change that waited for its validator.
+   * @param {string} [source] The change source, handed to the value overlay.
    */
-  function writeValue(visualRow: number, prop: string | number, value: unknown, recordRow?: number) {
+  function writeValue(
+    visualRow: number, prop: string | number, value: unknown, recordRow?: number, source?: string,
+  ) {
     if (recordRow === undefined) {
-      datamap.set(visualRow, prop, value);
+      datamap.set(visualRow, prop, value, source);
 
     } else {
-      datamap.setAtPhysicalRow(recordRow, prop, value, visualRow);
+      datamap.setAtPhysicalRow(recordRow, prop, value, visualRow, source);
     }
   }
 
@@ -4310,9 +4314,10 @@ export default function Core(
    * @param {Function} [getRecordRow] Returns the physical row of the record a change that waited for its
    *   validator was resolved to, or `undefined` for a change that is written by its visual row. Left out for a
    *   set that captured no record, so a set no validator waited on pays no lookup per change.
+   * @param {string} [source] The change source, handed to the value overlay.
    */
   function writeChangesToData(
-    changes: CellChange[], getRecordRow?: (change: CellChange) => number | undefined,
+    changes: CellChange[], getRecordRow?: (change: CellChange) => number | undefined, source?: string,
   ) {
     const run: ReversedCellRun = { op: null };
 
@@ -4378,7 +4383,7 @@ export default function Core(
         continue;
       }
 
-      writeChange(changes[i][0], changes[i][1] as string | number, changes[i][3], run, recordRow);
+      writeChange(changes[i][0], changes[i][1] as string | number, changes[i][3], run, recordRow, source);
     }
   }
 
@@ -4413,7 +4418,7 @@ export default function Core(
   ) {
     // The rows and columns created to fit the changes are not an `alter()`'s own change - see
     // `runInShiftScope()`.
-    runInShiftScope(() => writeChangesToData(changes, getRecordRow), false);
+    runInShiftScope(() => writeChangesToData(changes, getRecordRow, source), false);
 
     const hasChanges = changes.length > 0;
     // The editor manager does not exist yet inside a hook that fires while the grid is being built.
@@ -9342,6 +9347,10 @@ export default function Core(
    * runs. The sort gather, the filter column reads and ColumnSummary call it unconditionally, once per
    * read pass, so with no layer it costs one `null` check.
    *
+   * Inside any suspension (an outer `_runOnCommittedValues()` or `_runWithoutValueOverlay()`) the layer
+   * answers `null`, so a nested call of any purpose reads the committed values without asking
+   * `readsCommitted()`: the outermost call's answer decides for everything inside it.
+   *
    * @private
    * @param {string} purpose The feature: `'sort'`, `'filter'` or `'summary'`.
    * @param {Function} fn The work.
@@ -9692,7 +9701,7 @@ export default function Core(
         // changeProp is a physical column index, a prop name, or a `columns[].data` accessor
         // function for array-based data sources. An undo or a redo writes the prop the journal
         // recorded – a numeric one can name a key past the columns an object row declares (#5409).
-        writeSourceChange(changeRow, changeProp, newValue, isReplay);
+        writeSourceChange(changeRow, changeProp, newValue, isReplay, source);
       }
     });
 
@@ -9728,14 +9737,16 @@ export default function Core(
    * @param {*} value The value to write.
    * @param {boolean} [byProp=false] `true` to write a numeric `prop` as the key it names, past the columns
    *   the first row declares (see `DataSource#setAtCell`).
+   * @param {string} [source] The change source, handed to the value overlay.
    */
   function writeSourceChange(
     row: number | string, prop: string | number | ColumnDataGetterSetterFunction, value: unknown, byProp = false,
+    source?: string,
   ) {
     const physicalRow = Number(row);
 
     if (operationScope.getRecordingTransaction() === null || !Number.isInteger(physicalRow) || physicalRow < 0) {
-      dataSource.setAtCell(row, prop, value, byProp);
+      dataSource.setAtCell(row, prop, value, byProp, source);
 
       return;
     }
@@ -9743,7 +9754,7 @@ export default function Core(
     const rawOldValue = dataSource.getRawAtCellByProp(physicalRow, prop);
     const oldValue = detachValue(rawOldValue);
 
-    dataSource.setAtCell(row, prop, value, byProp);
+    dataSource.setAtCell(row, prop, value, byProp, source);
 
     const rawNewValue = dataSource.getRawAtCellByProp(physicalRow, prop);
 

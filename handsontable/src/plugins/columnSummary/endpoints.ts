@@ -631,10 +631,13 @@ class Endpoints {
         const destinationVisualColumn = this.hot.toVisualColumn(endpoint.destinationColumn!);
 
         if (isRemoval) {
-          // A column that cannot be read cannot be proven empty either, so the endpoint stays parked.
+          // A column that cannot be read cannot be proven empty either, so the endpoint stays parked. The
+          // slot is read on the committed values, as the summaries are (`Core#_runOnCommittedValues()`).
           const targetValue = destinationVisualColumn === null
             ? null
-            : this.hot.getSourceDataAtCell(newDestinationRow, destinationVisualColumn);
+            : this.hot._runOnCommittedValues(
+              'summary', () => this.hot.getSourceDataAtCell(newDestinationRow, destinationVisualColumn)
+            );
 
           if (destinationVisualColumn === null ||
             (targetValue !== null && targetValue !== undefined && targetValue !== '')) {
@@ -917,10 +920,7 @@ class Endpoints {
     // hidden at the moment of a change shows a stale value until then.
     if (hasDestinationCell) {
       if (render) {
-        // Committed data, as in `#writeCachedResults()`.
-        this.hot._runOnCommittedValues('summary', () => {
-          this.hot.setDataAtCell(destinationVisualRow, destinationVisualColumn, endpoint.result, 'ColumnSummary.set');
-        });
+        this.hot.setDataAtCell(destinationVisualRow, destinationVisualColumn, endpoint.result, 'ColumnSummary.set');
       } else {
         this.cellsToSetCache.push([destinationVisualRow, destinationVisualColumn, endpoint.result]);
       }
@@ -933,14 +933,12 @@ class Endpoints {
   /**
    * Writes the results the pass cached, as one `ColumnSummary.reset` change, and empties the cache. A
    * result is derived from the committed values (`ColumnSummary#calculate()`), so it is committed data
-   * too: the write reaches the data source even while a value overlay holds pending values, and never
-   * becomes a pending change itself.
+   * too: a value overlay lets the `ColumnSummary.reset` and `ColumnSummary.set` sources through to the data
+   * source (PendingChanges), while the change hooks of the write still run with the overlay in force.
    */
   #writeCachedResults() {
     if (this.cellsToSetCache.length) {
-      this.hot._runOnCommittedValues('summary', () => {
-        this.hot.setDataAtCell(this.cellsToSetCache as unknown[][], null, undefined, 'ColumnSummary.reset');
-      });
+      this.hot.setDataAtCell(this.cellsToSetCache as unknown[][], null, undefined, 'ColumnSummary.reset');
     }
 
     this.cellsToSetCache = [];

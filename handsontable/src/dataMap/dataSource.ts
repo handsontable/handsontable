@@ -291,8 +291,11 @@ class DataSource {
    * @param {*} value The value to be set at the provided coordinates.
    * @param {boolean} [byProp=false] `true` to write a numeric `column` as the property it names even past
    *   the keys of the first row – the way `DataMap` wrote it and the undo journal recorded it.
+   * @param {string} [source] The change source, handed to the value overlay.
    */
-  setAtCell(row: number | string, column: string | number | DataAccessorFn, value: unknown, byProp = false) {
+  setAtCell(
+    row: number | string, column: string | number | DataAccessorFn, value: unknown, byProp = false, source?: string,
+  ) {
     // Normalize row: accept string numeric indices (e.g. '0', '1') passed by setSourceDataAtCell,
     // but reject prototype-pollution keys like '__proto__', 'constructor', 'prototype'.
     let normalizedRow: number;
@@ -330,7 +333,7 @@ class DataSource {
 
     const dataRow = this.modifyRowData(normalizedRow);
 
-    if (this.#writeToValueOverlay(normalizedRow, column, dataRow, value)) {
+    if (this.#writeToValueOverlay(normalizedRow, column, dataRow, value, source)) {
       return;
     }
 
@@ -374,9 +377,10 @@ class DataSource {
    * @param {number|string|Function} column The column the write names.
    * @param {Array|object} dataRow The row the write would reach.
    * @param {*} value The final value of the write.
+   * @param {string} [source] The change source.
    * @returns {boolean} `true` when the overlay took the write, so the row must not be written.
    */
-  #writeToValueOverlay(row: number, column: CellProp, dataRow: unknown, value: unknown): boolean {
+  #writeToValueOverlay(row: number, column: CellProp, dataRow: unknown, value: unknown, source?: string): boolean {
     const hot = this.hot!;
     const overlay = hot._getValueOverlay();
 
@@ -392,7 +396,7 @@ class DataSource {
 
     const committed = hot._runWithoutValueOverlay(() => this.getRawAtCellByProp(row, prop));
 
-    return overlay.write(row, prop, value, committed);
+    return overlay.write(row, prop, value, committed, source);
   }
 
   /**
