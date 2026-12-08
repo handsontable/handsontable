@@ -284,6 +284,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/lib/leading-trivia.mjs` | `splitBom()`, `maskShebang()` and `unmaskShebang()`, and `assertLeadingTrivia()`: what stands before the first statement of a printed js part (see Traps). |
 | `src/lib/unreached-package.mjs` | `unreachedPackageNotes()`: the note for the `package.json` above a folder of the run, which phase 2 never reads. |
 | `versions/<semver>/` | `manifest.json`, optional `custom/*.mjs`, optional extra rule files, `__fixtures__/`. |
+| `tools/derive-type-map.mjs`, `tools/derive-css-variables.mjs` | Dev-only. They read two extracted `npm pack` packages as data and write the exports diff of a version and the `cssVariable` removal rules of 17.0 (`versions/17.0.0/rules/css-variables.json`). Not part of the package. |
 | `test/*.test.mjs`, `test/helpers/` | Tests (`node:test`). Helpers are not listed in the test script. |
 
 ## Run model
@@ -530,14 +531,14 @@ across kinds. Every kind also takes the common fields, and `safe` is required ex
 |---|---|
 | `importSource` | `from*` module, `exports*` (name to `{ to, note }` or `{ removed, advice }`), `fallback`, `moduleRemoved`, `todo` |
 | `exportRename` | `source*` (module or list), `from*`, `to*`, `toSource`, `note`, `todo` |
-| `namespaceType` | `from*` (path or list), `to: { name?, source }` or `removed` + `advice`, `positions`, `optionKeys`, `noKeyAdvice`, `note`, `todo` |
+| `namespaceType` | `from*` (path or list), `to: { name?, source }` or `removed` + `advice`, `except`, `positions`, `optionKeys`, `noKeyAdvice`, `note`, `todo` |
 | `exportRemoved` | `source*` (module, list, or `handsontable/plugins/*`), `name*`, `advice*`, `except`, `optionKeys`, `noKeyAdvice`, `message` (replaces the lead sentence "is no longer exported from"; same placeholders as `advice`) |
 | `optionRename` | `from*`, `to*`, `context: { callArg: [methods], receiver?: { plugin } }` |
 | `optionMove` | `from*` (`<option>.<key>`), `to*` (a sibling), `report`, `reportWithout`, `readerAdvice`, `levels`, `levelAdvice` |
 | `optionRemove` | `name*`, `todo`, `advice` |
 | `optionValue` | `name*`, `from*` (`null`), `to*` (a scalar), `levels`, `unlessFileMentions` (a regular expression on the text of the part: a file that matches keeps its values and the rule reports them, `col-widths-null` says `modifyColWidth|getColWidth`, because 18.1.3 passed `null` to that hook and returned it from `getColWidth()`; a hook written in another file, or under a key built at run time, is not seen, and the changed message says so), `changedMessage`, `leftover` (`manual` or `review`, the class of the entries for the spots the rule leaves), `match`, `files`, `requires`, `unlessFileMatches`, `variableMessage` (the last four go with `match`) |
 | `methodRemove` | `methods*`, `receiver*` (`"any"`, `"instance"`, or `{ plugin: key or keys }`), `advice` |
-| `methodMove` | `methods*` (old to new name), `via*` (`{ method, args }`), `receiver*` (`"instance"` or `{ plugin }`), `properties` |
+| `methodMove` | `methods*` (old to new name), `via*` (`{ method, args }`), `receiver*` (`"instance"` or `{ plugin }`), `properties`, `undefinedWhen` (when the old member was undefined, for the entry of a guarded or stored member; default: on 17.x) |
 | `callUnwrap` | `callee*` (dotted path), `arg` |
 | `cssVariable`, `themeToken` | `from*`, then `to` or `removed` + `advice`; `themeToken` also `callees` |
 | `dependency` | `bump`, `replaced`, `add`, `reportMissing`, `reportPresent`, `facts`, `browserslist` (item fields below) |
@@ -548,7 +549,8 @@ across kinds. Every kind also takes the common fields, and `safe` is required ex
 manual text that names its replacement. `add` items take `name*`, `range*`, `onlyIfDependsOn*` (a package
 name or a non-empty list; the item applies when the `package.json` declares one of them, and the section it adds to
 is the one that holds the first of them), `whenFact`. `reportMissing` items (the package
-is not declared) take `name*`, `whenFact`, `onlyIfDependsOn`, `message`. `reportPresent` items (the package is
+is not declared) take `name*`, `range` (named in the message as a safe start), `shippedIn` (the release that shipped
+`range`, 17.1.0 when left out), `whenFact`, `onlyIfDependsOn`, `message`. `reportPresent` items (the package is
 declared) take `name*`, `message*`, `whenFact`, `onlyIfDependsOn`. `whenFact` names a fact that phase 1 found for the
 project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `{ import: "<module>" }` or
 `{ property: "<key>", withKey?: "<key>" }`, and phase 1 adds the fact when a js part matches. `browserslist` is one object, not a list: `minimums*` (Browserslist name of a browser to its lowest version), `release*` (the name a message uses, `Handsontable 19.0`), `onlyIfDependsOn*` (a package name or a list: a `package.json` that declares none of them is not checked), `names` (display name per browser), and `aliases` (other Browserslist names of a browser in `minimums`: `ios`, `ff`, `fx`). `assertBrowserslist()` checks it when the manifest loads. The rule that holds it is `safe: false` and never edits.
@@ -605,6 +607,63 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
    counts. Write one sentence of reason per entry, and drop an entry when a rule starts to cover its section.
 7. Run the package tests, the lint, and the smoke test. `manifest.test.mjs` checks that every manifest loads, ids
    are unique and prefixed, `from` is valid, and the guide source file and anchors exist.
+
+### The 17.0 migration
+
+`versions/17.0.0/` is released (`status: "released"`, `from: "16.1"`). It follows the guide `migrating-from-16.2-to-17.0`
+(eight numbered `##` changes, a flat guide). `from` is `16.1` and not `16`: the guide `migrating-from-16.0-to-16.1` has a
+breaking section, so a project on 16.0 gets the usage error that names it (`EARLIER_GUIDES` in `versions.mjs`), while
+`--from 16`, `--from 16.1`, and `--from 16.2` run. No guide covers 16.1 to 16.2. The snapshot
+`test/helpers/site-anchors/migration-from-16.2-to-17.0.json` holds the 57 heading ids of the published JavaScript page (a
+heading inside an `only-for` block of another framework, `Global theme management in Angular`, is not on it). The
+exports diff compares `handsontable` 16.2.0 with 17.0.0 and the three wrappers at the same versions; only `PersistentState`
+went away.
+
+What the release changed, and what the tool does with it:
+
+- **No theme variable was renamed.** The stylesheets of 16.2.0 and 17.0.0 differ by 45 removed variables, all
+  `--ht-color-*` (the palette) and `--ht-common-*` (the semantic colors), which the 16.2 theme customization page
+  documented. 17.0 reads a `light-dark()` palette of its own (`--ht-colors-palette-*`, `--ht-colors-primary-*`), and no
+  17.0 variable holds the value of a removed one in every theme, so a rename would guess. Each removed variable is a
+  `cssVariable` rule with `removed: true` and `inGuide: false` (the guide does not list them). The rules are generated:
+  `tools/derive-css-variables.mjs --old <16.2.0 package> --new <17.0.0 package> --version 17.0.0 --out
+  versions/17.0.0/rules/css-variables.json`, and the advice of each names the 16.2 variables that read it (through other
+  removed variables too) and that 17.0 still declares. Regenerate the file, never edit a rule of it by hand. The prefix of
+  a removed variable never matches a 17.0 name (`--ht-color-` is not `--ht-colors-`), and `css-var-negative` pins it. No
+  `themeToken` rule exists: the Theme API is new in 17.0, so 16.2 has no token to rename.
+- **Changes the guide does not describe** carry `inGuide: false`: the package bump with `replaced` for the legacy wrappers
+  (`17.0.0/dependencies`), their imports (`17.0.0/legacy-wrapper-imports`), the core undo methods
+  (`17.0.0/core-undo-methods`, the same rule as `18.0.0/core-undo-methods` under its own id, see "The 19.0 migration"
+  for rules that exist in two migrations), and the `PersistentState` plugin (two `exportRemoved` rules, one
+  `namespaceType` rule, and `17.0.0/persistent-state`). The deprecation policy page lists the plugin and the undo methods
+  under "Removed in version 17.0".
+- **`17.0.0/persistent-state` does not use the `hook` matcher.** The three hooks are not in `src/lib/hook-names.json` (a
+  copy of `REGISTERED_HOOKS`; the core lists them in `REMOVED_HOOKS`), and `detect.test.mjs` fails for a rule that
+  names a hook the list lacks. The rule reads the keys with `property` and the names passed to `addHook()` with a `regex`
+  over strings.
+- **`17.0.0/dependency-core-js`** reports a `core-js` import that `package.json` does not declare (16.2.0 depended on
+  `core-js ^3.37.0`). `SCAN_PRECHECK` of `dependencies.mjs` names `core-js`, so a file that imports it and nothing of
+  Handsontable is scanned. The item sets `shippedIn: "16.2.0"`, so the message names the release that shipped the range.
+- **A run from 16.x reports a 17.0 removal once.** `18.0.0/core-undo-methods` lists `17.0.0/core-undo-methods` in
+  `twins` (the 17.0 rule moves the calls, so the 18.0 one finds only a read of `undoRedo`, which both report), and
+  `twin-rules.test.mjs` derives a `methodMove` signature, so the pair cannot lose the link. On 16.x the members existed
+  while the plugin was on (it deleted them from the core when it was disabled), so the 17.0 rule sets `undefinedWhen`
+  and its entry for a guarded or stored member names 16.x, not 17.x. In a run that also holds 18.0, the kept entry takes
+  the 18.0 text, as every twin does. The wildcard plugin `Settings`
+  rules of 18.0 (`18.0.0/type-plugin-settings`, `18.0.0/ns-plugin-settings`) list `persistentState` in `except`: their
+  advice, `GridSettings['persistentState']`, names an option 17.0 removed, and the 17.0 rules already say to remove the
+  type. A 17.x project cannot import that module, so the lists change nothing for it. `test/migration-17.test.mjs` runs
+  the 17.0 to 19.0 chain over both spots.
+- **`notAutomated`:** the CSS-based themes (optional), the numbro.js and Moment.js formats, DOMPurify, and HyperFormula
+  (deprecated in 17.0 and still working; the 18.0 rules report them in a run that goes past 17.0), and the base cell
+  classes of custom renderers (no pattern).
+
+Traps of this migration:
+
+- A chained run from 16.2 moves `hot.undo()` with the 17.0 rule, and the 18.0 rule then finds a `getPlugin('undoRedo')`
+  receiver and leaves it.
+- The legacy stylesheet rule matches the `dist/` files only. `handsontable/styles/handsontable.min.css` exists in both
+  releases and stays silent (`detect-legacy-stylesheet-negative`).
 
 ### The 19.0 migration
 
@@ -1389,8 +1448,8 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   for unlisted names, and `moduleRemoved` (report every namespace import, `export *`, dynamic import, and `require`
   of the module, not only the ones that name an entry of `exports`). `exportRename`: `source` (module or list), `from`,
   `to`, optional `toSource` (module or candidates) and `note`. `namespaceType`: `from` (path or list, `*` is one
-  segment), `to: { name?, source }` or `removed: true` with `advice`, `positions` `type` (default) or `any`.
-  `exportRemoved`: `source` (module, list, or `handsontable/plugins/*`), optional `except`, `name` (or list), `advice`.
+  segment), `to: { name?, source }` or `removed: true` with `advice`, `positions` `type` (default) or `any`, optional
+  `except` (exact `Handsontable.<path>` paths that never match). `exportRemoved`: `source` (module, list, or `handsontable/plugins/*`), optional `except`, `name` (or list), `advice`.
   Advice placeholders: `{plugin}`, `{optionKey}`, `{name}`, `{source}`. `optionKeys` maps a plugin to its option key
   (default: the plugin name with a lower-case first letter, `null` for a plugin with no option, which then uses
   `noKeyAdvice`, which `validateRule()` requires when the advice uses `{optionKey}`; it replaces the advice only, and `export-removed.mjs` expands a `message` with the message itself in that place, so `validateRule()` rejects `{optionKey}` in a `message` when `optionKeys` has a `null`, whatever `noKeyAdvice` says). Within one run the first matching rule wins for `exportRemoved` and `namespaceType`, so a specific
@@ -1737,7 +1796,8 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
 - **Twin rules report one spot once (`twins`).** A rule of a later migration that repeats a rule of an earlier one
   (`19.0.0/resize-state-methods`, `helper-sanitize`, `export-column-headers`) lists the earlier ids in `twins`, which
   `test/twin-rules.test.mjs` checks (an earlier rule of the same kind). `createContext()` in `runner.mjs` then gives the
-  entries of the pair one merge key per line (`twin:<earliest id>:<line>`, policy `earliest`), so in a run that holds
+  entries of the pair one merge key per line and per entry of the rule on that line (`twin:<earliest id>:<line>:<n>`,
+  policy `earliest`, so two spots of one rule on one line stay two entries), so in a run that holds
   both the earliest rule owns the entry, and a later rule's `ctx.todo()` and generic marker are skipped. When only the
   later migration runs, over code the earlier one marked, `ctx.comment()` and `applyMarkers()` look for a comment that
   starts `TODO(handsontable-codemod <twin id>)` on the target and the anchors above it (`hasTwinTodo()`) and leave

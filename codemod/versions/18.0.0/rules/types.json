@@ -139,6 +139,7 @@
         "handsontable/plugins/nestedHeaders",
         "handsontable/plugins/multipleSelectionHandles",
         "handsontable/plugins/notification",
+        "handsontable/plugins/persistentState",
         "handsontable/plugins/touchScroll"
       ],
       "name": "Settings",
@@ -677,6 +678,7 @@
       "guide": "replace-settings",
       "safe": false,
       "from": "Handsontable.plugins.*.Settings",
+      "except": ["Handsontable.plugins.PersistentState.Settings"],
       "removed": true,
       "optionKeys": {
         "Autofill": "fillHandle",

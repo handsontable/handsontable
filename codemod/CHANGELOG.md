@@ -16,6 +16,14 @@ How versions are chosen:
 
 ### Added
 
+- The 16.x to 17.0 migration (`versions/17.0.0/`, from 16.1): 54 rules, 2 that rewrite and 52 that report. It raises the
+  package ranges to 17.0 and moves the core undo calls to the `undoRedo` plugin. It reports the legacy stylesheet in
+  `dist/`, the legacy wrapper packages, the `PersistentState` plugin, a `core-js` import that `package.json` does not
+  declare, and the 45 theme variables that 17.0 removed, each with the variables of the 16.2 themes that read it.
+  A project on 16.1 or 16.2 now runs through to 19.0, and the oldest version the tool migrates from is 16.1. In such a
+  run, the 18.0 rules leave the spots that 17.0 already reports alone: a read of the `undoRedo` property is reported
+  once, and the `PersistentState` types do not get the advice to use `GridSettings['persistentState']`.
+- A `namespaceType` rule can list paths in `except`, as an `exportRemoved` rule can list modules.
 - The `--dry-run` diff of a `package.json` shows every string value that is a URL or a repository address (a dependency
   spec, but also `homepage` or `repository.url`) as `***`, because a secret can stand in the path of a URL. A secret in a message about a Handsontable package that is
   installed from a URL is hidden only in its user information and in a query or fragment parameter.
@@ -213,6 +221,8 @@ How versions are chosen:
 
 ### Fixed
 
+- Two entries of one rule on the same line no longer merge into one when the rule has a twin in another migration, such
+  as two `loadManualColumnWidths()` calls in one statement, or an undo call and an `undoRedo` read on one line.
 - A method rule that moves or removes a call on a grid instance (`hot.undo()` and the others) reports a name that holds a
   grid on one path and something else on another (`let board = new Handsontable(...); board = mock; board.undo()`),
   whatever it is called. Only a name like `hot` was reported before, and `board` was silent. The call is reported and

@@ -393,11 +393,26 @@ function createContext({
   const merged = new Map();
   const marks = [];
   const twinTargets = new Set([...plan.rulesById.values()].flatMap(rule => rule.twins ?? []));
-  // Rules of different migrations that report one spot share a key: the earliest owns the entry and the marker.
-  const twinKeyOf = (rule, line) => {
+  // Rules of different migrations that report one spot share a key: the earliest owns the entry and the marker. The
+  // key counts the entries of each rule on a line, so the n-th entry of a later twin pairs with the n-th of the
+  // earlier one, and two entries of one rule on one line stay two.
+  // `claim: false` only looks at the key the next entry of the rule on the line gets.
+  const twinCounts = new Map();
+  const twinKeyOf = (rule, line, { claim = true } = {}) => {
     const root = rule?.twins?.[0] ?? (twinTargets.has(rule?.id) ? rule.id : null);
 
-    return root && Number.isInteger(line) ? `twin:${root}:${line}` : undefined;
+    if (!root || !Number.isInteger(line)) {
+      return undefined;
+    }
+
+    const counted = `${rule.id}:${line}`;
+    const index = twinCounts.get(counted) ?? 0;
+
+    if (claim) {
+      twinCounts.set(counted, index + 1);
+    }
+
+    return `twin:${root}:${line}:${index}`;
   };
   const annotatable = part.fileKind === 'js' || part.fileKind === 'css';
   // The comments `todo()` wrote into the tree, by report entry, so a later twin can restate them.
@@ -573,11 +588,13 @@ function createContext({
   const comment = (target, ruleId, text) => commentInto(target, ruleId, text, null);
 
   const todo = (target, ruleId, text, shortText) => {
-    const twinKey = twinKeyOf(plan.rulesById.get(ruleId), lineOf(target) ?? undefined);
+    const owner = plan.rulesById.get(ruleId);
+    const twinKey = twinKeyOf(owner, lineOf(target) ?? undefined, { claim: false });
 
     // A rule of an earlier migration already reports this spot in this run, and it owns the marker. It says what this
     // later rule says.
     if (twinKey && merged.has(twinKey)) {
+      twinKeyOf(owner, lineOf(target) ?? undefined);
       adopt(merged.get(twinKey), ruleId, shortText ?? text, text);
 
       return false;
@@ -589,8 +606,6 @@ function createContext({
       { mark: false });
 
     if (sink.length > 0) {
-      const owner = plan.rulesById.get(ruleId);
-
       written.set(stored, { ruleId, guideUrl: owner?.guide ? owner.guideUrl : null, comments: sink });
     }
 

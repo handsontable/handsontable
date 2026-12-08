@@ -565,6 +565,19 @@ function guidance(spec, name) {
 }
 
 /**
+ * When the old member was `undefined` in the version a project migrates from, for the text of an entry that leaves
+ * a guarded or stored member alone. A rule says it in `undefinedWhen` (`{name}` stands for the member); the default
+ * fits a project on 17.x, where core had none of the members.
+ *
+ * @param {import('../types.mjs').Rule} rule A `methodMove` rule.
+ * @param {string} name The member.
+ * @returns {string} The words after "was undefined".
+ */
+function undefinedWhen(rule, name) {
+  return (rule.undefinedWhen ?? 'on 17.x, because core had no {name}').replaceAll('{name}', name);
+}
+
+/**
  * Act on one matched member access.
  *
  * @param {import('../types.mjs').Ctx} ctx Context.
@@ -601,7 +614,7 @@ function act(ctx, { path, spec, name, decision, usage, guard }, quote) {
     const why = guard === 'test' ? 'it is read in a test here' : `a test of ${name} on the same receiver guards it`;
 
     manual(`${guidance(spec, name)} The tool left ${name}${isProperty ? '' : '()'} alone: ${why}, and ${name} was `
-      + `undefined on 17.x, because core had no ${name}. The plugin always exists, so a rewrite would change what that `
+      + `undefined ${undefinedWhen(rule, name)}. The plugin always exists, so a rewrite would change what that `
       + 'test answers and which code it guards runs.');
 
     return;
@@ -637,7 +650,9 @@ function act(ctx, { path, spec, name, decision, usage, guard }, quote) {
   if (isProperty && !isMemberBase(path)) {
     // `hot.undoRedo.clear()` threw on 17.x, so moving it makes it work. A value that is stored, passed, or compared
     // was `undefined` there, and the plugin is not, so code that tests it later would take another branch.
-    manual(`${guidance(spec, name)} ${name} is read here as a value, and it was undefined on 17.x, so the tool left `
+    const when = undefinedWhen(rule, name);
+
+    manual(`${guidance(spec, name)} ${name} is read here as a value, and it was undefined ${when}, so the tool left `
       + 'it alone: the plugin is not undefined, and code that stores, passes, or tests the value would behave '
       + 'differently.');
 

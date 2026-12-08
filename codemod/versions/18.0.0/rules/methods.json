@@ -18,6 +18,7 @@
     {
       "id": "18.0.0/core-undo-methods",
       "kind": "methodMove",
+      "twins": ["17.0.0/core-undo-methods"],
       "inGuide": false,
       "safe": true,
       "receiver": "instance",

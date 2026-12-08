@@ -133,6 +133,7 @@ export const RULE_KINDS = {
     optional: {
       to: 'object',
       removed: 'boolean',
+      except: 'strings',
       positions: 'string',
       optionKeys: 'object',
       noKeyAdvice: 'string',
@@ -176,7 +177,7 @@ export const RULE_KINDS = {
   methodRemove: { required: { methods: 'strings', receiver: 'stringOrObject' }, optional: {} },
   methodMove: {
     required: { methods: 'object', via: 'object', receiver: 'stringOrObject' },
-    optional: { properties: 'object' },
+    optional: { properties: 'object', undefinedWhen: 'string' },
   },
   callUnwrap: { required: { callee: 'string' }, optional: { arg: 'index' } },
   cssVariable: {

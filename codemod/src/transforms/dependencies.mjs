@@ -25,7 +25,7 @@ const ADD_SECTIONS = ['dependencies', 'devDependencies'];
  * Cheap test for the phase 1 scan. It is a superset of every module name a fact rule can look for, so a file
  * that imports `moment` without ever naming Handsontable is still parsed.
  */
-const SCAN_PRECHECK = /handsontable|hyperformula|numbro|moment|dompurify|pikaday/i;
+const SCAN_PRECHECK = /handsontable|hyperformula|numbro|moment|dompurify|pikaday|core-js/i;
 
 /**
  * An `npm:` alias spec: `npm:handsontable@^17.0.0` names the package and its range.
@@ -679,7 +679,15 @@ function reportCdnPins(ctx, rule) {
 function reportReplaced(ctx, rule) {
   for (const [name, advice] of Object.entries(isObject(rule.replaced) ? rule.replaced : {})) {
     if (declares(ctx.root, name)) {
-      ctx.report({ ruleId: rule.id, severity: 'manual', message: `${name} ${advice}` });
+      // Two migrations can name the same package (17.0 removed the legacy wrappers, 18.0 still names them): a chained
+      // run reports it once, from the earliest migration.
+      ctx.report({
+        ruleId: rule.id,
+        severity: 'manual',
+        message: `${name} ${advice}`,
+        mergeKey: `replaced:${name}`,
+        merge: 'earliest',
+      });
     }
   }
 }
@@ -1067,7 +1075,8 @@ function assertBrowserslist(rule) {
  *
  * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
  * @param {import('../types.mjs').Rule} rule A rule with a `reportMissing` list of
- * `{ name, whenFact?, onlyIfDependsOn?, message? }`.
+ * `{ name, range?, shippedIn?, whenFact?, onlyIfDependsOn?, message? }`. `shippedIn` is the release that shipped
+ * `range` (17.1.0 when left out).
  * @returns {void}
  */
 function reportMissing(ctx, rule) {
@@ -1080,7 +1089,8 @@ function reportMissing(ctx, rule) {
     const site = item.whenFact ? factSite(ctx, item.whenFact) : null;
     const where = site ? `${site} imports it` : 'Your code imports it';
     const version = item.range
-      ? ` Handsontable 17.1.0 shipped ${item.name} ${item.range}, so that range is a safe start.` : '';
+      ? ` Handsontable ${item.shippedIn ?? '17.1.0'} shipped ${item.name} ${item.range}, so that range is a safe start.`
+      : '';
 
     ctx.report({
       ruleId: rule.id,
