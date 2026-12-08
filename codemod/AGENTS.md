@@ -1811,7 +1811,8 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   changes through `resolver().spreadsOf()`, to any depth) and its `settings` prop (a literal, or a name that holds one,
   one hop; `elementValues()`), and, for a cell, the columns of that holder (an element of its `columns` array, also of a
   `columns` prop or of the `columns` of a `settings` prop, and a `<HotColumn>` child; `columnValues()`). A grid that
-  `new Handsontable(element, { ... })` makes also counts the object of each `updateSettings()` call on a name that holds
+  `new Handsontable(element, { ... })` makes (the settings written there, or held by a name, one hop; two grids made
+  from one settings object share it) also counts the object of each `updateSettings()` call on a name that holds
   it (`gridsOfPart()`, read once per part), because each call merges into its settings; so does an `updateSettings()`
   object of such a grid, and a `setCellMeta()` call on such a name reads only that grid (`gridOfReceiver()`). When the
   holder is not in sight (a column array in a variable the tool does not follow, a `<HotColumn>` in a fragment), or is

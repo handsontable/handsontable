@@ -585,6 +585,16 @@ function shadow(undefined) {
     // An updateSettings() argument the tool cannot read may set the key.
     assert.deepEqual((await run(column, `${head}const g = new Handsontable(el, { columns: [{ type: "text" }] });\n`
       + 'g.updateSettings(next);\n')).lines, [2]);
+
+    // Settings held in a name count like settings written in the constructor, also when two grids share them.
+    assert.deepEqual((await run(column, `${head}const settings = { columns: [{ type: "text" }] };\n`
+      + 'const g = new Handsontable(el, settings);\ng.updateSettings({ type: "numeric" });\n')).lines, [2]);
+    assert.deepEqual((await run(column, `${head}const settings = { columns: [{ type: "text" }] };\n`
+      + 'const g = new Handsontable(el, settings);\nconst h = new Handsontable(el2, settings);\n'
+      + 'h.updateSettings({ type: "numeric" });\n')).lines, [2]);
+    assert.deepEqual((await run(cell, `${head}const settings = { type: "numeric" };\n`
+      + 'const g = new Handsontable(el, settings);\nconst h = new Handsontable(el2, {});\n'
+      + 'h.setCellMeta(0, 0, "type", "text");\ng.setCellMeta(0, 0, "type", "text");\n')).lines, [6]);
   });
 
   it('reads an assignment to the object that a cells function returns as a cell', async() => {

@@ -1344,7 +1344,8 @@ function holderAbove(env, origin) {
 
 /**
  * The grids of the part that a `new` expression makes, each with the object literals of its settings: the settings
- * object of `new Handsontable(element, { ... })`, which the finder is sure of, and the argument of each
+ * object of `new Handsontable(element, { ... })` that the finder is sure of, written there or held by a name of the file
+ * for its whole life (one hop; two grids made from one such object share it), and the argument of each
  * `updateSettings()` call on a name that holds the grid for its whole life (`null` for an argument that is not an
  * object literal). Read once per part.
  *
@@ -1356,24 +1357,22 @@ function gridsOfPart(env) {
   return env.cached('gridsOfPart', () => {
     const byCreation = new Map();
     const bySettings = new Map();
+    const sure = new Set(env.optionList()
+      .filter(item => item.role === 'grid' && item.confidence === 'high')
+      .map(item => item.path.node));
 
-    for (const item of env.optionList()) {
-      let path = item.path;
+    env.find(env.j.NewExpression).forEach((path) => {
+      const settings = path.node.arguments.length > 1 ? literalOf(env, path.get('arguments', 1), 'ObjectExpression')
+        : null;
 
-      while (['TSAsExpression', 'TSSatisfiesExpression', 'ParenthesizedExpression'].includes(path.parent?.node.type)) {
-        path = path.parent;
+      if (settings && sure.has(settings.node)) {
+        // Two grids made from one settings object share it, so the updates of either count above its columns.
+        const grid = bySettings.get(settings.node) ?? { settings, updates: [] };
+
+        byCreation.set(path.node, grid);
+        bySettings.set(settings.node, grid);
       }
-
-      const creation = path.parent?.node.type === 'NewExpression' && path.parent.node.arguments[1] === path.node
-        ? path.parent.node : null;
-
-      if (item.role === 'grid' && item.confidence === 'high' && creation) {
-        const grid = { settings: item.path, updates: [] };
-
-        byCreation.set(creation, grid);
-        bySettings.set(item.path.node, grid);
-      }
-    }
+    });
 
     env.find(env.j.CallExpression).forEach((path) => {
       const callee = unwrapNode(path.node.callee);
@@ -1914,8 +1913,9 @@ function matchDynamicProperty(env, node, keep = null) {
   return env.dynamicSites()
     // A call on a receiver the file shows to be another object (not the grid) sets nothing of ours.
     .filter(site => !site.receiver || receiverOfGrid(site.receiver, bindings) !== 'other')
-    .filter(site => keep === null || keep(site))
     .filter(site => paths.some(segments => matches(site, segments)))
+    // After the name test, so only the sites of the key pay for the more costly test of `keep`.
+    .filter(site => keep === null || keep(site))
     .map(site => ({ line: site.line }));
 }
 
