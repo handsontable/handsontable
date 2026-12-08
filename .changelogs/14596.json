@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Added an object form of the Sheets bar `controls` option, so you can hide the \"+\" and \"All sheets\" buttons one by one.",
+  "type": "added",
+  "issueOrPR": 14596,
+  "breaking": false,
+  "framework": "none"
+}
