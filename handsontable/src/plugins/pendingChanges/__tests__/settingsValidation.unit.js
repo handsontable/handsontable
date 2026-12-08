@@ -61,4 +61,69 @@ describe('PendingChanges settings', () => {
     expect(plugin.hasChanges()).toBe(true);
     expect(plugin.getSetting('showPrevious')).toBe(true);
   });
+
+  describe('on update (an object merges into the previous one)', () => {
+    it('keeps the value of a key the update leaves out', () => {
+      const hot = createGrid({ showPrevious: true, autoStart: false });
+      const plugin = hot.getPlugin('pendingChanges');
+
+      hot.updateSettings({ pendingChanges: { blockCommitOnInvalid: false } });
+
+      expect(plugin.getSetting('showPrevious')).toBe(true);
+      expect(plugin.getSetting('autoStart')).toBe(false);
+      expect(plugin.getSetting('blockCommitOnInvalid')).toBe(false);
+    });
+
+    it('warns about an invalid value and keeps the previous one', () => {
+      const hot = createGrid({ showPrevious: true });
+      const plugin = hot.getPlugin('pendingChanges');
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      hot.updateSettings({ pendingChanges: { showPrevious: 'no' } });
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('"showPrevious" option is not valid'));
+      expect(plugin.getSetting('showPrevious')).toBe(true);
+
+      warn.mockRestore();
+    });
+
+    it('resets every key to its default on pendingChanges: true', () => {
+      const hot = createGrid({ showPrevious: true, autoStart: false, blockCommitOnInvalid: false });
+      const plugin = hot.getPlugin('pendingChanges');
+
+      hot.updateSettings({ pendingChanges: true });
+
+      expect(plugin.getSetting('showPrevious')).toBe(false);
+      expect(plugin.getSetting('autoStart')).toBe(true);
+      expect(plugin.getSetting('blockCommitOnInvalid')).toBe(true);
+    });
+
+    it.each(['showPrevious', 'autoStart', 'removed', 'blockCommitOnInvalid'])(
+      'takes an undefined %s as its default, without a warning (a wrapper prop left unset)', (key) => {
+        const changed = { showPrevious: true, autoStart: false, removed: 'hide', blockCommitOnInvalid: false };
+        const hot = createGrid(changed);
+        const plugin = hot.getPlugin('pendingChanges');
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+        // A wrapper sends the option again on every render.
+        hot.updateSettings({ pendingChanges: { ...changed, [key]: undefined } });
+        hot.updateSettings({ pendingChanges: { ...changed, [key]: undefined } });
+
+        expect(warn).not.toHaveBeenCalled();
+        expect(plugin.getSetting(key)).toBe(PendingChanges.DEFAULT_SETTINGS[key]);
+
+        warn.mockRestore();
+      });
+
+    it('takes an undefined key as its default at init too', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const hot = createGrid({ showPrevious: undefined });
+
+      expect(warn).not.toHaveBeenCalled();
+      expect(hot.getPlugin('pendingChanges').getSetting('showPrevious')).toBe(false);
+
+      warn.mockRestore();
+    });
+  });
 });

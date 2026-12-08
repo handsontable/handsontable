@@ -85,14 +85,16 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Returns the validators of the object option's keys. An invalid value is reported and ignored.
+   * Returns the validators of the object option's keys. An invalid value is reported and ignored. `undefined`
+   * is accepted and reads as the key's default: a wrapper sends a prop left unset as `undefined` on every
+   * render, and a rejected value would warn on each of them (Loading's `title` does the same).
    */
   static get SETTINGS_VALIDATORS() {
     return {
-      autoStart: (value: unknown) => typeof value === 'boolean',
-      removed: (value: unknown) => value === 'strike' || value === 'hide',
-      blockCommitOnInvalid: (value: unknown) => typeof value === 'boolean',
-      showPrevious: (value: unknown) => typeof value === 'boolean',
+      autoStart: (value: unknown) => value === undefined || typeof value === 'boolean',
+      removed: (value: unknown) => value === undefined || value === 'strike' || value === 'hide',
+      blockCommitOnInvalid: (value: unknown) => value === undefined || typeof value === 'boolean',
+      showPrevious: (value: unknown) => value === undefined || typeof value === 'boolean',
     };
   }
 

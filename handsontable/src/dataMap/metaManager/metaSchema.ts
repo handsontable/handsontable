@@ -6806,7 +6806,18 @@ export default (): Record<string, unknown> => {
      * | `autoStart`            | `true` (default) or `false`         | `true`: every edit is pending until a commit. `false`: only edits made after `start()` |
      * | `removed`              | `'strike'` (default) or `'hide'`    | How a row or column removed while changes are pending looks                 |
      * | `blockCommitOnInvalid` | `true` (default) or `false`         | Refuses a commit while a pending cell is invalid                            |
-     * | `showPrevious`         | `false` (default) or `true`         | Shows a changed cell's committed value, crossed out, before its new value   |
+     * | `showPrevious`         | `false` (default) or `true`         | Shows a changed cell's committed value, crossed out, before its new value, in text-like cells only (see below) |
+     *
+     * `showPrevious` applies to cells drawn by the `text`, `numeric`, `date`, `time`, `intl-date`, `intl-time`
+     * and `intl-datetime` renderers. Every other cell (a checkbox, a dropdown, a password, an `html` cell, a
+     * custom renderer) gets the highlight and the description only, without the old value.
+     *
+     * When you change the option with `updateSettings()`:
+     * - An object merges into the current settings: a key the object leaves out keeps its current value.
+     *   Pass `pendingChanges: true` to bring every key back to its default.
+     * - An invalid value logs a warning and is ignored: the key keeps its current value.
+     * - A key set to `undefined` takes its default, without a warning (a framework wrapper sends a prop you
+     *   left unset that way).
      *
      * Read more:
      * - [Plugins: `PendingChanges`](@/api/pendingChanges.md)
@@ -6828,7 +6839,9 @@ export default (): Record<string, unknown> => {
      *   autoStart: false,
      * },
      *
-     * // show the committed value, crossed out, in every changed text cell
+     * // show the committed value, crossed out, in every changed text-like cell
+     * // (`text`, `numeric`, `date`, `time`, `intl-date`, `intl-time`, `intl-datetime`);
+     * // other cells get the highlight and the description only
      * pendingChanges: {
      *   showPrevious: true,
      * },
