@@ -55,6 +55,16 @@ A subcommand name that matches no submenu entry is a `warnOnce()` and a no-op. I
 
 Note what none of this does: it does not attach a predefined subcommand's callback to a caller's item. `{ 'alignment:left': { name: 'Left' } }` renders and no longer throws, but it does nothing when clicked, because no `callback` was supplied. Resolving predefined subcommand keys at any menu level is the open request in issue #5027 and was deliberately not built — it would mean changing the shallow `extend` merge that #9894 depends on.
 
+### A command in a submenu at any depth reaches the root menu, and its key names every level
+
+A menu's owner listens for `executeCommand` on the ROOT menu only (ContextMenu, DropdownMenu, the sheets bar menus). `Menu#executeCommand()` used to run that local hook on the menu itself and on its direct parent, so a command picked two submenus down never reached the owner: no callback ran, and the menus stayed open. Three things carry a command up now, and none changes a one-level submenu:
+
+- `Menu#executeCommand()` walks `parentMenu` to the root and runs the hook once on each ancestor.
+- `Menu#close(true)` passes the flag on (`parentMenu.close(true)`), so the root closes from any depth. Without the flag (Escape, ArrowLeft) a menu still closes only itself.
+- `CommandExecutor#findCommand()` resolves one name per level: `parent:child:grandchild` walks the `submenu.items` of `parent`, then of the entry whose key has `child` as its second segment, and so on (`findSubCommand()`). A name with three segments used to return the top-level entry, which has a submenu, so `execute()` did nothing. A nested item's key therefore starts with its parent's key (`pivot:summarize:sum` under `pivot:summarize`), as a one-level submenu's keys always have. An entry with no submenu that is met before the last name is the command only when its own key holds the names that are left (a key with two colons in a one-level submenu). A level with no entry of that name is the same `warnOnce()` and no-op as before.
+
+Pinned by `__tests__/commandExecutor.unit.js` and `tests/e2e/menu-nested-submenu-command.spec.ts` (a second listener on the root menu counts the hook, with a one-level command as the control).
+
 Both menus now rebuild their item list on every `open()` (`prepareMenuItems()`), so the list tracks the current settings. Before that, `DropdownMenu` built its list once in `enablePlugin`, which left it frozen: a plugin enabled later through `updateSettings` never reached the menu, and one disabled later kept entries that still ran. Do not move item building back into `enablePlugin` — and note that the `Menu` instance and its local hooks are still created there, deliberately, so `prepareMenuItems()` stays safe to call repeatedly. `DropdownMenu` still builds once there, quietly, so that a key of a plugin that enables later (Filters) is not reported as unresolved – see `../../plugins/dropdownMenu/AGENTS.md`, "The enable-time build is quiet".
 
 One thing a rebuild does **not** cover: `CommandExecutor` never evicts a command it registered, and `execute()` gates on `disabled`, not `hidden`. So an item contributed by a plugin that is now off is still reachable through `plugin.executeCommand(key)`. An item whose availability depends on its plugin being enabled needs that check on **both** `hidden()` and `disabled()`.

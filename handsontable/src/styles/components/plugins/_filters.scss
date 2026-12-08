@@ -71,9 +71,10 @@
       margin: 0 calc(var(--ht-gap-size, 2px) * -1);
     }
 
-    // The list of the "Filter by value" section (`plugins/filters/ui/valueList.ts`): a `ul` of native
-    // checkboxes. It runs from one edge of the menu item to the other, so it takes back the item's
-    // inline padding and gives it to its rows.
+    // The list of the "Filter by value" section (`plugins/filters/ui/valueList.ts`, the shared value
+    // list of `utils/ui/valueList/` under this class name): a `ul` of native checkboxes. It runs
+    // from one edge of the menu item to the other, so it takes back the item's inline padding and
+    // gives it to its rows. These rules stay complete: they do not rely on `ui/_value-list.scss`.
     .ht-filters-value-list {
       --ht-filters-value-list-inline-padding: calc(
         var(--ht-menu-item-horizontal-padding, 2px) +

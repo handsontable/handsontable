@@ -72,7 +72,16 @@ export type IconKey =
   | 'chipClose'
   | 'search'
   | 'plus'
-  | 'menuList';
+  | 'menuList'
+  | 'grip'
+  | 'edit'
+  | 'delete'
+  | 'swap'
+  | 'more'
+  | 'pivotFilters'
+  | 'pivotColumns'
+  | 'pivotRows'
+  | 'pivotValues';
 
 /**
  * Fills an icon element by hand. Used for icon libraries that need text content, such as

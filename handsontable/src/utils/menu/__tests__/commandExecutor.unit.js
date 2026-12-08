@@ -240,4 +240,90 @@ describe('contextMenu/CommandExecutor', () => {
       expect(commonCallback).toHaveBeenCalledWith('alignment:left');
     });
   });
+
+  describe('a command in a submenu of a submenu', () => {
+    const registerNested = (executor, callbacks) => {
+      executor.registerCommand('pivot', {
+        key: 'pivot',
+        submenu: {
+          items: [
+            { key: 'pivot:plain', callback: callbacks.plain },
+            {
+              key: 'pivot:summarize',
+              submenu: {
+                items: [
+                  { key: 'pivot:summarize:sum', callback: callbacks.sum },
+                  { key: 'pivot:summarize:count', callback: callbacks.count, disabled: () => true },
+                ],
+              },
+            },
+          ],
+        },
+      });
+    };
+
+    it('runs the entry a three-level name points at, with the full name as the first argument', () => {
+      const executor = new CommandExecutor(hot);
+      const callbacks = { plain: jest.fn(), sum: jest.fn(), count: jest.fn() };
+      const commonCallback = jest.fn();
+
+      registerNested(executor, callbacks);
+      executor.setCommonCallback(commonCallback);
+      executor.execute('pivot:summarize:sum', 'selection');
+
+      expect(callbacks.sum).toHaveBeenCalledTimes(1);
+      expect(callbacks.sum).toHaveBeenCalledWith('pivot:summarize:sum', 'selection');
+      expect(commonCallback).toHaveBeenCalledWith('pivot:summarize:sum', 'selection');
+      expect(callbacks.plain).not.toHaveBeenCalled();
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it('still runs a two-level name, and does nothing for an entry that opens a submenu', () => {
+      const executor = new CommandExecutor(hot);
+      const callbacks = { plain: jest.fn(), sum: jest.fn(), count: jest.fn() };
+
+      registerNested(executor, callbacks);
+      executor.execute('pivot:plain');
+      executor.execute('pivot:summarize');
+
+      expect(callbacks.plain).toHaveBeenCalledTimes(1);
+      expect(callbacks.sum).not.toHaveBeenCalled();
+    });
+
+    it('respects `disabled` of the nested entry', () => {
+      const executor = new CommandExecutor(hot);
+      const callbacks = { plain: jest.fn(), sum: jest.fn(), count: jest.fn() };
+
+      registerNested(executor, callbacks);
+      executor.execute('pivot:summarize:count');
+
+      expect(callbacks.count).not.toHaveBeenCalled();
+    });
+
+    it('warns and does nothing when a level holds no entry of that name', () => {
+      const executor = new CommandExecutor(hot);
+      const callbacks = { plain: jest.fn(), sum: jest.fn(), count: jest.fn() };
+
+      registerNested(executor, callbacks);
+
+      expect(() => executor.execute('pivot:summarize:average')).not.toThrow();
+      expect(() => executor.execute('pivot:plain:sum')).not.toThrow();
+      expect(callbacks.plain).not.toHaveBeenCalled();
+      expect(callbacks.sum).not.toHaveBeenCalled();
+      expect(warnSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('runs a one-level submenu entry whose own key holds two colons', () => {
+      const executor = new CommandExecutor(hot);
+      const callback = jest.fn();
+
+      executor.registerCommand('borders', {
+        key: 'borders',
+        submenu: { items: [{ key: 'borders:top:thick', callback }] },
+      });
+      executor.execute('borders:top:thick');
+
+      expect(callback).toHaveBeenCalledTimes(1);
+    });
+  });
 });

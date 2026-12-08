@@ -10,6 +10,39 @@ import mainIcons from '../../static/variables/icons/main';
 import horizonIcons from '../../static/variables/icons/horizon';
 
 describe('icon utils', () => {
+  // The icons the pivot table UI draws: a drag grip, the field actions, the swap of rows and
+  // columns, the "More" button, and one icon per zone.
+  describe('the pivot UI icons', () => {
+    const PIVOT_UI_ICONS = [
+      'grip', 'edit', 'delete', 'swap', 'more', 'pivotFilters', 'pivotColumns', 'pivotRows', 'pivotValues',
+    ];
+
+    it.each(PIVOT_UI_ICONS)('ships `%s` as an SVG glyph in every built-in icon set', (name) => {
+      expect(ICON_NAMES).toContain(name);
+
+      [mainIcons, horizonIcons].forEach((icons) => {
+        expect(isGlyphValue(icons[name])).toBe(true);
+        expect(icons[name].startsWith('data:image/svg+xml;charset=utf-8,%3Csvg ')).toBe(true);
+        expect(decodeURIComponent(icons[name])).toMatch(/viewBox='0 0 16 16'.*currentColor.*<\/svg>$/);
+      });
+    });
+
+    it('draws each of them, and no icon the set already had, with its own artwork', () => {
+      [mainIcons, horizonIcons].forEach((icons) => {
+        const others = Object.keys(icons).filter(name => !PIVOT_UI_ICONS.includes(name)).map(name => icons[name]);
+        const glyphs = PIVOT_UI_ICONS.map(name => icons[name]);
+
+        expect(new Set(glyphs).size).toBe(PIVOT_UI_ICONS.length);
+        expect(glyphs.filter(glyph => others.includes(glyph))).toEqual([]);
+      });
+    });
+
+    it('derives their class and variable names', () => {
+      expect(getIconClassName('pivotFilters')).toBe('ht-icon-pivot-filters');
+      expect(getIconCssVariable('grip')).toBe('--ht-icon-grip');
+    });
+  });
+
   it('derives kebab-case class and variable names', () => {
     expect(getIconClassName('arrowRightWithBar')).toBe('ht-icon-arrow-right-with-bar');
     expect(getIconCssVariable('caretHiddenUp')).toBe('--ht-icon-caret-hidden-up');

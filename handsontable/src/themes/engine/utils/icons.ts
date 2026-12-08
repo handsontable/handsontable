@@ -14,6 +14,7 @@ export const ICON_NAMES = [
   'selectArrow', 'arrowNarrowUp', 'arrowNarrowDown', 'check', 'checkbox', 'caretHiddenLeft',
   'caretHiddenRight', 'caretHiddenUp', 'caretHiddenDown', 'collapseOff', 'collapseOn', 'radio',
   'chipClose', 'search', 'plus', 'menuList',
+  'grip', 'edit', 'delete', 'swap', 'more', 'pivotFilters', 'pivotColumns', 'pivotRows', 'pivotValues',
 ] as const satisfies readonly IconKey[];
 
 type MissingIconName = Exclude<IconKey, (typeof ICON_NAMES)[number]>;

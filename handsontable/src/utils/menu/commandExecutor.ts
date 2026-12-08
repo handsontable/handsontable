@@ -118,9 +118,7 @@ export class CommandExecutor {
    *                             entry in its parent's submenu.
    */
   #findCommand(commandName: string): CommandDescriptor | undefined {
-    const commandSplit = commandName.split(':');
-    const commandNamePrimary = commandSplit[0];
-    const subCommandName = commandSplit.length === 2 ? commandSplit[1] : null;
+    const [commandNamePrimary, ...subCommandNames] = commandName.split(':');
 
     // The primary name is resolved FIRST so a parent's submenu keeps precedence over a top-level
     // command registered under the same `parent:child` key. Both exist whenever object-form
@@ -130,11 +128,11 @@ export class CommandExecutor {
     if (hasOwnProperty(this.commands, commandNamePrimary)) {
       const command = this.commands[commandNamePrimary];
 
-      if (!subCommandName || !command.submenu) {
+      if (subCommandNames.length === 0 || !command.submenu) {
         return command;
       }
 
-      const subCommand = findSubCommand(subCommandName, command.submenu.items);
+      const subCommand = findSubCommand(subCommandNames, command.submenu.items);
 
       // Nothing to run. Reported rather than thrown, so a mistyped subcommand is as findable as
       // a mistyped parent (which throws below) without crashing a click handler.
@@ -163,22 +161,36 @@ export class CommandExecutor {
 }
 
 /**
- * @param {string} subCommandName The subcommand name.
- * @param {string[]} subCommands The collection of the commands.
- * @returns {boolean}
+ * Walks the submenus of a command, one name per level, and returns the entry the last name points at.
+ * An entry matches a level when the segment of its key at that level (`parent:child:grandchild`
+ * split on the colon) equals the name.
+ *
+ * @param {string[]} subCommandNames The subcommand names, from the first submenu level down.
+ * @param {object[]} subCommands The entries of the first submenu.
+ * @returns {object|undefined} The command, or `undefined` when a level holds no entry of that name.
  */
-function findSubCommand(subCommandName: string, subCommands: CommandDescriptor[]) {
+function findSubCommand(subCommandNames: string[], subCommands: CommandDescriptor[]) {
   let command: CommandDescriptor | undefined;
+  let levelCommands: CommandDescriptor[] | undefined = subCommands;
+  let level = 0;
 
-  arrayEach(subCommands, (cmd) => {
-    const cmds = (cmd as CommandDescriptor).key ? (cmd as CommandDescriptor).key!.split(':') : null;
+  for (; level < subCommandNames.length && levelCommands; level++) {
+    const name = subCommandNames[level];
+    const keyIndex = level + 1;
 
-    if (Array.isArray(cmds) && cmds[1] === subCommandName) {
-      command = cmd as CommandDescriptor;
+    command = levelCommands.find(({ key }) => typeof key === 'string' && key.split(':')[keyIndex] === name);
+    levelCommands = command?.submenu?.items;
 
-      return false;
+    if (!command) {
+      return undefined;
     }
-  });
+  }
+
+  // An entry with no submenu ended the walk before the last name. It is the command only when its
+  // own key holds the names that are left (a key with more than one colon in a one-level submenu).
+  if (level < subCommandNames.length && command!.key!.split(':').slice(1).join(':') !== subCommandNames.join(':')) {
+    return undefined;
+  }
 
   return command;
 }

@@ -846,7 +846,8 @@ export class Menu {
   /**
    * Close menu.
    *
-   * @param {boolean} [closeParent=false] If `true` try to close parent menu if exists.
+   * @param {boolean} [closeParent=false] If `true`, a submenu closes the root menu, and with it every
+   *                                      menu between them.
    */
   close(closeParent = false) {
     if (!this.isOpened()) {
@@ -854,7 +855,9 @@ export class Menu {
     }
 
     if (closeParent && this.isSubMenu()) {
-      this.parentMenu!.close();
+      // Passed on, so a submenu at any depth reaches the root. A parent closed without it closed
+      // only itself, and a command picked two levels down left the root menu open.
+      this.parentMenu!.close(true);
 
     } else {
       // Set before the teardown, which runs sub-menu and grid hooks: a `close()` or `open()`
@@ -1258,8 +1261,13 @@ export class Menu {
 
     this.runLocalHooks('executeCommand', selectedItem!.key, normalizedSelection, event);
 
-    if (this.isSubMenu()) {
-      this.parentMenu!.runLocalHooks('executeCommand', selectedItem!.key, normalizedSelection, event);
+    // The command goes up to every ancestor menu, once each, so a listener on the root menu (the
+    // one the plugins add) hears a command picked in a submenu at any depth.
+    let ancestorMenu = this.parentMenu;
+
+    while (ancestorMenu) {
+      ancestorMenu.runLocalHooks('executeCommand', selectedItem!.key, normalizedSelection, event);
+      ancestorMenu = ancestorMenu.parentMenu;
     }
   }
 

@@ -1,0 +1,48 @@
+@use "../../utils/mixins";
+
+// The value list of the shared UI layer (`utils/ui/valueList/valueList.ts`): a `ul` of native
+// checkboxes that scrolls in itself. Only what every value list needs is here. Its height, its
+// inline padding, and the room around it are the surface's own (the Filters menu sets them on
+// `ht-filters-value-list`, in `plugins/_filters.scss`, which comes later and wins).
+
+@mixin output {
+  .handsontable {
+    // The list counts its rows from the top of its scroll content, so nothing but rows may be
+    // inside it: a surface that wants room above the first value sets a border, not padding.
+    .ht-value-list {
+      box-sizing: border-box;
+      padding-block: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
+    .ht-value-list__item {
+      box-sizing: border-box;
+      // One height for every value, also for one with an empty label: the list measures its rows
+      // from the first one.
+      min-block-size: calc(var(--ht-line-height) + 8px);
+      padding-block: 4px;
+      line-height: var(--ht-line-height);
+
+      // The value the keyboard is on.
+      &[data-ht-active] {
+        box-shadow: inset 0 0 0 1px var(--ht-accent-color);
+
+        @include mixins.forced-colors-item-mark;
+      }
+
+      // A label wider than the list is cut; its title holds the whole of it.
+      .ht-checkbox {
+        display: flex;
+        min-inline-size: 0;
+      }
+
+      .ht-checkbox__label {
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+  }
+}
