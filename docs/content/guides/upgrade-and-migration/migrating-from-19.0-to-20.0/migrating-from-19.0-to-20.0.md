@@ -36,6 +36,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [A grid in an iframe listens to the parent page again](#a-grid-loaded-inside-an-iframe-listens-to-its-parent-page-again) | Pages that load Handsontable inside an iframe | Nothing, unless your code expects the grid to keep the keyboard after a press outside the iframe |
 | [Menus in a `uiContainer` open at their anchor](#menus-in-a-uicontainer-open-at-their-anchor) | Grids in an iframe whose menus render in another document, `uiContainer` elements inside a positioned or transformed element, and pages whose `<body>` or `<html>` is positioned or transformed | Remove any offset your code or CSS adds to move the menus back to their anchor |
 | [The comment editor follows its cell, and the multi-select list comes back after a scroll](#the-comment-editor-follows-its-cell-and-the-multi-select-list-comes-back-after-a-scroll) | Code or tests that measure where the comment editor sits after a scroll or a resize, or that reopen a `multiselect` editor after its cell scrolled away | Nothing, unless your code moved or reopened them to work around it |
+| [Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows](#popups-stay-inside-a-reserved-scrollbar-gutter-and-follow-their-anchor-when-the-page-reflows) | Pages with `scrollbar-gutter: stable both-edges` or a forced vertical scrollbar; code that moves the comment editor, a menu, or an editor list by hand after the page reflows; tests that assert where the `autocomplete` and `dropdown` lists flip | Remove the offsets and reposition code you added to work around it |
 
 ### 1. The list editors edit in a single-line input
 
@@ -248,6 +249,37 @@ that repositions the comment editor, or hides it, to work around it staying behi
 
 **Do:** Nothing, unless your code worked around the old behavior. Remove such a workaround: the editor and the list
 now follow their cells themselves.
+
+### 8. Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows
+
+Three changes make the popups around the grid place themselves against the page more exactly.
+
+First, a popup now measures the room it has against the box a `position: fixed` element is laid out in. A page
+with `scrollbar-gutter: stable both-edges` reserves a gutter on both edges of the window, even where the browser
+draws no scrollbar, and a page with a forced vertical scrollbar reserves one on the inline-end edge. In 19.0 the
+popups read the window's width instead. The comment editor opened 15px away from its cell on a page with a gutter,
+the context menu could open in the gutter, an `autocomplete`, `dropdown`, or `handsontable` list in an RTL page
+that the window scrolls could overhang it, and the comment editor could run under the scrollbar of a page too
+short to scroll. In 20.0 each of them stays inside the box. Pages without a reserved gutter see no change.
+
+Second, a popup follows its anchor when the page reflows. Content inserted above the grid, an image that loads, or a
+sibling that grows moves the grid without a `scroll` or `resize` event. In 19.0 the open comment editor, editor
+lists, and menus stayed where they were, away from their cell. In 20.0 the comment editor, the `autocomplete`,
+`dropdown`, `handsontable`, and `multiselect` lists, the context menu, and the column menu move with the grid.
+A context menu or column menu closes when the grid leaves the document. The browser must support
+`IntersectionObserver`, and a grid in an iframe from another origin does not report a reflow of its parent page.
+
+Third, the `autocomplete` and `dropdown` lists decide whether to open above their cell from the height the list
+wants, not from the height the room around the cell trimmed it to. In 19.0 a trimmed list flipped up to one row of
+scrolling later than a list that fit. In 20.0 it flips as soon as the room below cannot hold the whole list and
+there is more room above.
+
+**Affects:** Pages with `scrollbar-gutter: stable both-edges` or a forced vertical scrollbar, code or CSS that
+moves a popup by hand to make up for the gutter or for a reflow, and tests that assert the scroll position at which
+an `autocomplete` or `dropdown` list flips.
+
+**Do:** Remove the offsets and the repositioning code you added to work around it. Update any test that pins the
+scroll position of the flip.
 
 ## TypeScript-only changes
 

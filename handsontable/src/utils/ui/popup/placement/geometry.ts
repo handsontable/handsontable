@@ -9,7 +9,56 @@ import type { HotInstance } from '../../../../core/types';
  * `getFixedContainingBlockRect()` stays declared in `helpers/dom/element.ts`, because the full build
  * exposes every helper of that module as `Handsontable.dom`, and is re-exported here.
  */
-export { getFixedContainingBlockRect } from '../../../../helpers/dom/element';
+import { getFixedContainingBlockRect } from '../../../../helpers/dom/element';
+
+export { getFixedContainingBlockRect };
+
+/**
+ * The box a `position: fixed` element is laid out in, in viewport coordinates, and where the page's
+ * own x origin sits in it.
+ */
+export type ViewportBox = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  /**
+   * Where page x = 0 sits in the viewport: the box's left edge less the window's horizontal scroll
+   * offset. A page coordinate is a viewport one less this value. It is not the negated scroll offset
+   * when a scrollbar gutter pushes the box's left edge away from the window's.
+   */
+  originX: number;
+};
+
+/**
+ * Measures the box every popup places itself in: the part of the viewport a `position: fixed` element
+ * covers. A popup reads its edges from here and never from `scrollX`, `innerWidth` or `clientWidth` on
+ * its own, because a reserved scrollbar gutter (`scrollbar-gutter: stable both-edges`), a vertical
+ * scrollbar and a scrollbar drawn on the left each move the box away from them in a different way.
+ *
+ * The box is measured on every call, with an empty `left: 0; right: 0` probe that runs only when the page
+ * can have a gutter (see `getFixedContainingBlockRect()`). The vertical edges are the viewport's: `top` is
+ * 0 and `bottom` is `clientHeight`. A menu that is not placed yet can make the document overflow, so an
+ * owner that must read the box after it wrote the menu's top reads it again then.
+ *
+ * `getFixedContainingBlockRect()` of the root element is the box of the viewport itself: no ancestor can
+ * make a containing block for the root's fixed children.
+ *
+ * @param {Document} rootDocument The document of the grid.
+ * @param {Window} rootWindow The window of the grid.
+ * @returns {ViewportBox}
+ */
+export function getViewportBox(rootDocument: Document, rootWindow: Window): ViewportBox {
+  const block = getFixedContainingBlockRect(rootDocument.documentElement);
+
+  return {
+    left: block.left,
+    top: block.top,
+    right: block.left + block.width,
+    bottom: block.top + block.height,
+    originX: block.left - rootWindow.scrollX,
+  };
+}
 
 /**
  * The vertical stretch of the viewport an editor's `fixed` list can be seen in, in viewport coordinates.
@@ -110,11 +159,14 @@ export type WindowScrollInlineMetrics = {
  */
 export function getWindowScrollInlineMetrics(hot: HotInstance): WindowScrollInlineMetrics {
   // The space is viewport-relative, so the inline-end boundary is the viewport's too, not the holder's
-  // `offsetWidth`.
+  // `offsetWidth`. Both edges are the box's, so a reserved gutter is not counted as room.
+  const box = getViewportBox(hot.rootDocument, hot.rootWindow);
+
   return computeWindowScrollInlineMetrics(
     hot.rootElement.getBoundingClientRect(),
-    hot.rootDocument.documentElement.clientWidth,
-    hot.isRtl()
+    box.right - box.left,
+    hot.isRtl(),
+    box.left
   );
 }
 
@@ -123,17 +175,19 @@ export function getWindowScrollInlineMetrics(hot: HotInstance): WindowScrollInli
  * and its fixture replay share it with the editors.
  *
  * @param {{ left: number, right: number }} rootRect The grid root's box in viewport coordinates.
- * @param {number} viewportWidth The viewport's width (`documentElement.clientWidth`).
+ * @param {number} viewportWidth The width of the box the popup is laid out in (`getViewportBox()`).
  * @param {boolean} isRtl Whether the grid's layout direction is RTL.
+ * @param {number} [boxLeft] The left edge of that box. 0 for a page with no gutter on the left.
  * @returns {WindowScrollInlineMetrics}
  */
 export function computeWindowScrollInlineMetrics(
   rootRect: { left: number, right: number },
   viewportWidth: number,
-  isRtl: boolean
+  isRtl: boolean,
+  boxLeft = 0
 ): WindowScrollInlineMetrics {
   return {
-    inlineStartOffset: isRtl ? viewportWidth - rootRect.right : rootRect.left,
+    inlineStartOffset: isRtl ? boxLeft + viewportWidth - rootRect.right : rootRect.left - boxLeft,
     viewportWidth,
   };
 }

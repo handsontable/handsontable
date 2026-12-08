@@ -56,6 +56,28 @@ describe('computeCommentEditorPosition', () => {
     });
   });
 
+  describe('with a gutter at the left edge', () => {
+    // A 15px gutter on both edges: the box runs from 15 to 985, and page x = 0 sits 15px from the viewport's
+    // left edge when the window is not scrolled.
+    const gutter = {
+      ...input,
+      viewport: { innerWidth: 1000, innerHeight: 800, boxLeft: 15, boxRight: 985 },
+      scroll: { x: 0, y: 70 },
+    };
+
+    it('opens at the cell\'s inline end in page coordinates, which the gutter shifts from the viewport\'s', () => {
+      // 200 - 15 + 100
+      expect(computeCommentEditorPosition(gutter).x).toBe(285);
+    });
+
+    it('flips to the left of the cell when it does not fit before the box\'s right edge', () => {
+      // 200 + 100 + 240 = 540 fits a box ending at 540, and not one ending at 539.
+      expect(computeCommentEditorPosition({ ...gutter, viewport: { ...gutter.viewport, boxRight: 540 } }).x).toBe(285);
+      expect(computeCommentEditorPosition({ ...gutter, viewport: { ...gutter.viewport, boxRight: 539 } }).x)
+        .toBe(200 - 15 - 240 - 1);
+    });
+  });
+
   describe('in an RTL grid', () => {
     const rtl = { ...input, direction: 'rtl' as const };
 

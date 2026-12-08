@@ -260,6 +260,15 @@ export class Menu {
    */
   #scrollFollowBaseline: { offsetLeft: number; offsetTop: number } | null = null;
   /**
+   * Where the grid's root sat in page coordinates (its box plus the window's scroll) when the menu last
+   * followed it. A window scroll moves the root in the viewport and leaves it here, so `onAnchorMoved()`
+   * tells a reflow, which moves the root in the page, from the window scroll the menu already rides along
+   * with in its document coordinates.
+   *
+   * @type {object|null}
+   */
+  #rootPagePosition: { x: number; y: number } | null = null;
+  /**
    * When `true`, `afterOnCellMouseOver` ignores the hover instead of opening/closing a
    * sub-menu. Armed for a couple of animation frames right after `#followAnchor` moves
    * the menu: repositioning a menu item out from under a stationary mouse cursor makes
@@ -350,6 +359,12 @@ export class Menu {
       hot: this.hot,
       eventManager: this.eventManager,
       onScroll: event => this.onDocumentScroll(event),
+      // A reflow that moves the grid moves every anchor in it (a cell, a header button, a parent item
+      // that follows its own menu), so the grid's root is the box to watch.
+      onAnchorMove: {
+        anchor: () => this.hot.rootElement,
+        onMove: () => this.onAnchorMoved(),
+      },
       scrollInsideGrid: 'report',
       frames: 'ancestors',
     });
@@ -867,6 +882,7 @@ export class Menu {
     this.#lastPosition = null;
     this.#cappedHolderHeight = null;
     this.#scrollFollowBaseline = null;
+    this.#rootPagePosition = null;
     this.#follower.stop();
 
     if (this.#suppressHoverSubMenuToggleFrameId !== null) {
@@ -1298,6 +1314,19 @@ export class Menu {
       offsetLeft: menuRect.left - anchorRect.left,
       offsetTop: menuRect.top - anchorRect.top,
     };
+    this.#rootPagePosition = this.#readRootPagePosition();
+  }
+
+  /**
+   * Reads where the grid's root sits in page coordinates.
+   *
+   * @returns {{ x: number, y: number }}
+   */
+  #readRootPagePosition(): { x: number; y: number } {
+    const { left, top } = this.hot.rootElement.getBoundingClientRect();
+    const { scrollX, scrollY } = this.hot.rootWindow;
+
+    return { x: left + scrollX, y: top + scrollY };
   }
 
   /**
@@ -1571,6 +1600,38 @@ export class Menu {
   }
 
   /**
+   * Runs when the grid moved without a scroll to report it. Keeps the menu at its anchor the way a scroll of an
+   * outside element does, and with no scrolled element, so an anchor-less menu follows the grid's root.
+   *
+   * @private
+   */
+  onAnchorMoved() {
+    if (!this.isOpened() || this.#scrollFollowBaseline === null) {
+      return;
+    }
+
+    // The grid left the document: its cells measure as empty boxes at the page's corner, which is no place to follow.
+    if (!this.hot.rootElement.isConnected) {
+      this.close(true);
+
+      return;
+    }
+
+    const { x, y } = this.#readRootPagePosition();
+    const previous = this.#rootPagePosition;
+
+    // The root moved in the viewport and not in the page: a window scroll, which the menu follows in its
+    // document coordinates already, and which `onDocumentScroll()` ignores for the same reason. Following it
+    // here would put a menu back to the offset it had when it opened, undoing a move the menu made itself.
+    if (previous !== null && Math.abs(x - previous.x) < 0.5 && Math.abs(y - previous.y) < 0.5) {
+      return;
+    }
+
+    this.#rootPagePosition = { x, y };
+    this.#followAnchor();
+  }
+
+  /**
    * Repositions the menu to restore its captured offset to the anchor. The correction
    * is computed from MEASURED rects (desired document position minus actual document
    * position) and applied as an increment to the current inline `left`/`top` styles,
@@ -1580,14 +1641,18 @@ export class Menu {
    * or — when no provider is available — when the scroll happened inside the grid root
    * element (an anchor-less menu cannot track content movement within the grid).
    *
-   * @param {HTMLElement} scrolledElement The element whose scroll triggered the update.
+   * @param {HTMLElement} [scrolledElement] The element whose scroll triggered the update. Missing for a move
+   * no scroll reported.
    */
-  #followAnchor(scrolledElement: HTMLElement) {
+  #followAnchor(scrolledElement?: HTMLElement) {
     let anchorRect: DOMRect | null;
 
     if (this.#anchorRectProvider) {
       anchorRect = this.#anchorRectProvider();
-    } else if (scrolledElement === this.hot.rootElement || isChildOf(scrolledElement, this.hot.rootElement)) {
+    } else if (
+      scrolledElement &&
+      (scrolledElement === this.hot.rootElement || isChildOf(scrolledElement, this.hot.rootElement))
+    ) {
       this.close(true);
 
       return;

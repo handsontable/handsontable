@@ -76,18 +76,30 @@ interface ReadCursor {
  *
  * @param {PlacementCursor} cursor The point and the size of its anchor.
  * @param {PlacementScroll} scroll The window's scroll offset.
+ * @param {number} originX Where page x = 0 sits in the viewport (`readOriginX()`).
  * @returns {ReadCursor}
  */
-function readCursor(cursor: PlacementCursor, scroll: PlacementScroll): ReadCursor {
+function readCursor(cursor: PlacementCursor, scroll: PlacementScroll, originX: number): ReadCursor {
   const top = Math.trunc(cursor.top);
   const left = Math.trunc(cursor.left);
   const size = { width: cursor.width ?? 0, height: cursor.height ?? 0 };
 
   if (cursor.coordinates === 'page') {
-    return { top, left, topRelative: top - scroll.y, leftRelative: left - scroll.x, ...size };
+    return { top, left, topRelative: top - scroll.y, leftRelative: left + originX, ...size };
   }
 
-  return { top: top + scroll.y, left: left + scroll.x, topRelative: top, leftRelative: left, ...size };
+  return { top: top + scroll.y, left: left - originX, topRelative: top, leftRelative: left, ...size };
+}
+
+/**
+ * Where page x = 0 sits in the viewport: the box's left edge less the window's horizontal scroll offset.
+ * With no gutter at the left that is the negated scroll offset.
+ *
+ * @param {MenuPlacementInput} input The placement input.
+ * @returns {number}
+ */
+function readOriginX(input: MenuPlacementInput): number {
+  return (input.viewport.boxLeft ?? 0) - input.scroll.x;
 }
 
 /**
@@ -160,6 +172,17 @@ function leftOnLeft(cursor: ReadCursor, input: MenuPlacementInput, width: number
 }
 
 /**
+ * The width of the box a popup is laid out in, which a scrollbar gutter on the left makes narrower than
+ * the viewport's client width.
+ *
+ * @param {PlacementViewport} viewport The viewport the placement reads.
+ * @returns {number}
+ */
+function readBoxWidth(viewport: PlacementViewport): number {
+  return viewport.boxWidth ?? viewport.clientWidth;
+}
+
+/**
  * Picks the inline side of a `fit` menu (`Positioner#updateHorizontalPosition`). An RTL container
  * prefers the left of its point and needs only the room there; an LTR one prefers the right and
  * counts the anchor's width in the room it needs. Neither test reads the `left` offset.
@@ -170,11 +193,13 @@ function leftOnLeft(cursor: ReadCursor, input: MenuPlacementInput, width: number
  * @returns {'left' | 'right'}
  */
 function pickInlineSide(cursor: ReadCursor, input: MenuPlacementInput, width: number): 'left' | 'right' {
+  const boxLeft = input.viewport.boxLeft ?? 0;
+
   if (input.containerDirection === 'rtl') {
-    return cursor.leftRelative >= width ? 'left' : 'right';
+    return cursor.leftRelative - boxLeft >= width ? 'left' : 'right';
   }
 
-  return cursor.leftRelative + cursor.width + width <= input.viewport.clientWidth ? 'right' : 'left';
+  return cursor.leftRelative - boxLeft + cursor.width + width <= readBoxWidth(input.viewport) ? 'right' : 'left';
 }
 
 /**
@@ -190,7 +215,7 @@ function pickInlineSide(cursor: ReadCursor, input: MenuPlacementInput, width: nu
 export function computeMenuSidePosition(
   input: MenuPlacementInput, side: 'above' | 'below' | 'left' | 'right'
 ): number {
-  const cursor = readCursor(input.cursor, input.scroll);
+  const cursor = readCursor(input.cursor, input.scroll, readOriginX(input));
 
   switch (side) {
     case 'above': return topAbove(cursor, input);
@@ -212,7 +237,7 @@ export function computeMenuSidePosition(
  * @returns {number} The top in page coordinates.
  */
 export function computeMenuUnclampedTop(input: MenuPlacementInput): number {
-  const cursor = readCursor(input.cursor, input.scroll);
+  const cursor = readCursor(input.cursor, input.scroll, readOriginX(input));
   const { height } = input.popup;
 
   if (input.mode !== 'fit') {
@@ -236,7 +261,7 @@ export function computeMenuUnclampedTop(input: MenuPlacementInput): number {
  * @returns {number} The left in page coordinates.
  */
 export function computeMenuUnclampedLeft(input: MenuPlacementInput): number {
-  const cursor = readCursor(input.cursor, input.scroll);
+  const cursor = readCursor(input.cursor, input.scroll, readOriginX(input));
   const { width } = input.popup;
 
   if (input.mode !== 'fit' || pickInlineSide(cursor, input, width) === 'right') {
@@ -267,6 +292,6 @@ export function computeMenuPosition(input: MenuPlacementInput): PageAbsolutePosi
   return {
     top: mode === 'free' ? top : clampTopToViewport(top, height, scroll.y, viewport.clientHeight),
     left: mode === 'fit' ?
-      clampLeftToViewport(left, width, scroll.x, viewport.clientWidth, input.documentDirection === 'rtl') : left,
+      clampLeftToViewport(left, width, scroll.x, readBoxWidth(viewport), input.documentDirection === 'rtl') : left,
   };
 }

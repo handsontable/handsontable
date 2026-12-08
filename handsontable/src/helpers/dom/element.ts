@@ -1289,6 +1289,23 @@ function establishesFixedContainingBlock(style: CSSStyleDeclaration): boolean {
 }
 
 /**
+ * Tells whether the root element reserves a scrollbar gutter on both inline edges
+ * (`scrollbar-gutter: stable both-edges`). The gutter is there whether or not the browser draws a
+ * scrollbar, so `innerWidth` and `clientWidth` are equal while the box a fixed element is laid out in
+ * starts after the left gutter. A plain `stable` gutter reserves the inline-end side only, which
+ * `clientWidth` already counts.
+ *
+ * @param {Window} rootWindow The window of the grid.
+ * @param {HTMLElement} documentElement The root element.
+ * @returns {boolean}
+ */
+function reservesGutterOnBothEdges(rootWindow: Window, documentElement: HTMLElement): boolean {
+  const { scrollbarGutter } = rootWindow.getComputedStyle(documentElement);
+
+  return typeof scrollbarGutter === 'string' && scrollbarGutter.includes('both-edges');
+}
+
+/**
  * Measures the box a `position: fixed` element is laid out in when no ancestor establishes a
  * containing block for it, as an empty `left: 0; right: 0` probe reports it.
  *
@@ -1297,8 +1314,9 @@ function establishesFixedContainingBlock(style: CSSStyleDeclaration): boolean {
  * edge, and the fixed box starts after it. No property answers that portably: `clientLeft` also
  * counts the `border-left` of `<html>` in Chromium but not in Firefox, and reads 0 for a reserved
  * `scrollbar-gutter`. The probe reads what the engine laid out. It is only run when the window is
- * wider than the viewport, which is the sign of a gutter on some side, and falls back to the given
- * viewport when it measures nothing.
+ * wider than the viewport, which is the sign of a gutter on some side, or when the root reserves a
+ * gutter on both edges, which draws no scrollbar under a launch that hides them. It falls back to the
+ * given viewport when it measures nothing.
  *
  * @param {Document} rootDocument The document of the grid.
  * @param {Window} rootWindow The window of the grid.
@@ -1312,7 +1330,7 @@ function measureViewportFixedBox(
 ): { top: number, left: number, width: number, height: number } {
   const { documentElement } = rootDocument;
 
-  if (rootWindow.innerWidth <= documentElement.clientWidth) {
+  if (rootWindow.innerWidth <= documentElement.clientWidth && !reservesGutterOnBothEdges(rootWindow, documentElement)) {
     return viewport;
   }
 

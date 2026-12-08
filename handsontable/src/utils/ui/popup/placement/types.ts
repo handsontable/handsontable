@@ -16,6 +16,16 @@ export interface PlacementViewport {
   innerHeight: number;
   clientWidth: number;
   clientHeight: number;
+  /**
+   * The left edge of the box a `fixed` popup is laid out in (`getViewportBox()`). Defaults to 0, which is
+   * right for a page with nothing reserved on its left edge, as in every recorded placement.
+   */
+  boxLeft?: number;
+  /**
+   * The width of that box. Defaults to `clientWidth`, which is right for a page with no scrollbar gutter on
+   * the left.
+   */
+  boxWidth?: number;
 }
 
 /**

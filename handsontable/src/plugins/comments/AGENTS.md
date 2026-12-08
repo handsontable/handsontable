@@ -312,7 +312,7 @@ The shortcut context is a third case: `ShortcutManager` can create a context but
   of where the editor opens changes in the engine, and its fixture replay
   (`placement/__tests__/commentEditorReplay.unit.ts`) and hand-worked cases (`commentEditor.unit.ts`) with it.
 - **The editor hides on the grid's own scroll, and follows an ancestor's scroll and a resize.** One popup
-  follower (`../../utils/ui/popup/follower.ts`), created in `enablePlugin()`, carries three sources.
+  follower (`../../utils/ui/popup/follower.ts`), created in `enablePlugin()`, carries four sources.
   - `gridScroll` hides the editor on `afterScroll`, registered through the plugin's `addHook()`, so a disable
     removes it. A focused editor follows its cell there instead (`#followCell()`): a grid without a height
     scrolls with the element around it, and that scroll reaches the grid as its own `afterScroll`, right after
@@ -327,6 +327,12 @@ The shortcut context is a third case: `ShortcutManager` can create a context but
     (`getShadowHostChain()`), in `#onScrollOutsideGrid`. A window scroll's target is the document and already
     carries the page-absolute editor along; the editor's own textarea, another popup's list and an unrelated
     element move no cell.
+  - `onAnchorMove` finds a reflow: content inserted above the grid, an image that loads, a sibling that grows
+    moves the cell and fires no `scroll` or `resize`. The follower observes the grid root's own box
+    (`IntersectionObserver`; a cell has no stable element, the grid redraws them) while the editor is shown, and
+    each move runs `#followCell()`. It is blind in a frame from another origin, and it also fires on a window
+    scroll, which `#followCell()` answers like any other follow: it places in page coordinates and hides a cell
+    that left the window.
   - A follow hides the editor when its cell left the window, or when the scrolled ancestor no longer shows any of
     it; otherwise the viewport clamp would pin it to the window's edge, away from its cell. A focused editor (or
     one `#preventEditorHiding` holds) is placed and never hidden, so a resize while the user types does not end
@@ -377,8 +383,12 @@ The shortcut context is a third case: `ShortcutManager` can create a context but
   `rootWindow.scrollX` in all three. The document's leftmost x (`-(scrollWidth - clientWidth)`) matches
   it only for an RTL page scrolled all the way to its inline end, so other scroll states missed the flip
   and `clampPositionToViewport` put the editor on the cell. Never reduce the check to a sign-based or
-  document-based one. Chrome and Firefox put an RTL page's vertical scrollbar on the left, which neither
-  the flip nor the clamp accounts for yet.
+  document-based one. Where an RTL page's vertical scrollbar sits is not settled: headless Chromium draws it on
+  the right (measured with and without `--force-ui-direction=rtl`), and Firefox's `layout.scrollbar.side` and
+  desktop Chrome on an RTL system were not measured (headless Firefox did not start in the environment that
+  measured this). The flip and the clamp do not guess a side: they read the viewport box
+  (`getViewportBox()`, `../../utils/ui/AGENTS.md`), which is where a scrollbar or a reserved
+  `scrollbar-gutter` of either side shows up.
 - **The default height follows a merged range that spans more than one row.** The box is a fixed `88px`
   textarea (`_comments.scss`), so on a merged range it stuck out below a short one and ended short of a tall
   one. With no saved `style`, `refreshEditor()` sizes it to the merged block through

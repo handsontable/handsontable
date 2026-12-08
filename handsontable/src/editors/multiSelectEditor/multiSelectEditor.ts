@@ -299,6 +299,13 @@ export class MultiSelectEditor extends BaseEditor {
       },
       onScroll: followIfOpened,
       onResize: followIfOpened,
+      // A reflow moves the cell without a scroll or a resize event: it moves the grid's root, which is the box
+      // to watch (a cell has no stable element: the grid redraws them).
+      onAnchorMove: {
+        // Read by the `open()` that arms it, before `beginEditing()` has set `_opened`: the list shown is the gate.
+        anchor: () => (this.#editorContainer?.style.display === '' ? this.hot.rootElement : null),
+        onMove: followIfOpened,
+      },
       scrollInsideGrid: 'skip',
       frames: 'own',
     });
@@ -837,12 +844,19 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Starts following the page's or an ancestor's scroll and a resize, which move the cell without the
-   * grid's own scroll reporting it. Started on the first open, for the editor's life; the listeners are
+   * Starts following the page's or an ancestor's scroll, a resize and a move of the cell itself, which
+   * move the cell without the grid's own scroll reporting it. Started on the first open, for the editor's life; the listeners are
    * gated on the editor being open, and the event manager releases them with the editor.
    */
   #bindScrollFollow(): void {
-    this.#follower!.start();
+    const follower = this.#follower!;
+
+    // Started once, for the editor's life; each open arms the root observer again, at the box the root has now.
+    if (follower.isStarted()) {
+      follower.watchAnchor();
+    } else {
+      follower.start();
+    }
   }
 
   /**

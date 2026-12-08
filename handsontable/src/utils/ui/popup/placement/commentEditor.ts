@@ -35,9 +35,11 @@ export interface CommentEditorPlacementInput {
    */
   editor: { width: number; height: number };
   /**
-   * The viewport's size with its scrollbars (`innerWidth`, `innerHeight`).
+   * The viewport's size with its scrollbars (`innerWidth`, `innerHeight`), and the box a `fixed` element
+   * is laid out in (`getViewportBox()`): its left edge and right edge. A page with nothing reserved at its
+   * edges has the box from 0 to `innerWidth` less the vertical scrollbar, which is what the two default to.
    */
-  viewport: { innerWidth: number; innerHeight: number };
+  viewport: { innerWidth: number; innerHeight: number; boxLeft?: number; boxRight?: number };
   /**
    * The widths of the window's scrollbars that take space, 0 for a scrollbar that is not shown.
    */
@@ -74,8 +76,8 @@ export interface CommentEditorPosition {
  * Works out where the Comments editor opens: top-aligned with its cell and at the cell's inline end,
  * or flipped.
  *
- * - In an LTR grid it flips to the left of the cell when it does not fit before the viewport's right
- *   edge less the vertical scrollbar; it then ends 1px before the cell.
+ * - In an LTR grid it flips to the left of the cell when it does not fit before the box's right
+ *   edge (the viewport's less the vertical scrollbar); it then ends 1px before the cell.
  * - In an RTL grid it opens on the left of the cell, and flips to the right of it only when it would
  *   start before the window's scroll offset; it then starts 1px past the anchor. The RTL test reads no
  *   viewport width.
@@ -90,19 +92,23 @@ export interface CommentEditorPosition {
  */
 export function computeCommentEditorPosition(input: CommentEditorPlacementInput): CommentEditorPosition {
   const { cell, anchorWidth, editor, viewport, scrollbars, scroll } = input;
-  let x = cell.left + scroll.x + anchorWidth - (input.spansColumns ? 1 : 0);
+  // Where page x = 0 sits in the viewport. With nothing reserved at the left edge it is the negated scroll.
+  const originX = (viewport.boxLeft ?? 0) - scroll.x;
+  const boxRight = viewport.boxRight ?? viewport.innerWidth - scrollbars.vertical;
+  let x = cell.left - originX + anchorWidth - (input.spansColumns ? 1 : 0);
   let y = cell.top + scroll.y + input.anchorRowOffset;
   let flipsUp = false;
 
   if (input.direction === 'rtl') {
     x -= (editor.width + anchorWidth);
 
+    // The box's left edge is `scroll.x` in page coordinates, whatever is reserved at the viewport's edge.
     if (x < scroll.x) {
-      x = cell.left + scroll.x + anchorWidth + 1;
+      x = cell.left - originX + anchorWidth + 1;
     }
 
-  } else if (cell.left + cell.width + editor.width > viewport.innerWidth - scrollbars.vertical) {
-    x = cell.left + scroll.x - editor.width - 1;
+  } else if (cell.left + cell.width + editor.width > boxRight) {
+    x = cell.left - originX - editor.width - 1;
   }
 
   if (cell.top + editor.height > viewport.innerHeight - scrollbars.horizontal) {

@@ -1,4 +1,5 @@
 import { eventTargetEl } from '../../../helpers/dom/element';
+import { getViewportBox } from '../../ui/popup/placement/geometry';
 import {
   computeMenuSidePosition,
   computeMenuUnclampedLeft,
@@ -204,11 +205,12 @@ export class Positioner {
     this.#writeLeft(left);
 
     // Read again: the write above may have changed what the document overflows by.
+    const box = getViewportBox(rootWindow.document, rootWindow);
     const clampedLeft = clampLeftToViewport(
       left,
       container.offsetWidth,
       this.#scroll.x,
-      documentElement.clientWidth,
+      box.right - box.left,
       rootWindow.getComputedStyle(documentElement).direction === 'rtl'
     );
 
@@ -305,9 +307,12 @@ export class Positioner {
 
     const { left, top } = container.getBoundingClientRect();
     const { marginLeft, marginTop } = rootWindow.getComputedStyle(container);
+    // The scroll read when the placement started, not a fresh one: a menu that makes the page scrollable can
+    // clamp the window's scroll when it is moved above.
+    const originX = getViewportBox(rootWindow.document, rootWindow).left - this.#scroll.x;
 
     return {
-      x: left + this.#scroll.x - (Number.parseFloat(marginLeft) || 0) - inlineLeft,
+      x: left - originX - (Number.parseFloat(marginLeft) || 0) - inlineLeft,
       y: top + this.#scroll.y - (Number.parseFloat(marginTop) || 0) - inlineTop,
     };
   }
@@ -354,6 +359,7 @@ export class Positioner {
     const container = this.#container!;
     const rootWindow = container.ownerDocument.defaultView as Window;
     const { documentElement } = rootWindow.document;
+    const box = getViewportBox(rootWindow.document, rootWindow);
 
     return {
       mode,
@@ -365,6 +371,8 @@ export class Positioner {
         innerHeight: rootWindow.innerHeight,
         clientWidth: documentElement.clientWidth,
         clientHeight: documentElement.clientHeight,
+        boxLeft: box.left,
+        boxWidth: box.right - box.left,
       },
       scroll: this.#scroll,
       containerDirection: container.dir === 'rtl' ? 'rtl' : 'ltr',

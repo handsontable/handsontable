@@ -73,6 +73,20 @@ export interface PopupFollowerOptions {
    * Runs for a `resize` of the grid's window, between `start()` and `stop()`.
    */
   onResize?: () => void;
+  /**
+   * Follows the anchor's own box, for a move no event reports: content inserted above the grid, an image
+   * that loads, a sibling that grows. The anchor sits at another place and nothing scrolled or resized.
+   * `anchor` returns the element the popup is attached to, or `null` while there is none (a closed popup,
+   * a cell the grid does not render), and an `IntersectionObserver` watches it between `start()` and
+   * `stop()`. `onMove` runs once for each move, in the frame it happened in, and the observer is armed
+   * again at the new place. A window scroll fires it too, so an owner places its popup the way it does
+   * for a scroll and compares in page coordinates. Where `IntersectionObserver` is missing (jsdom) or
+   * cannot see the anchor (a frame from another origin), nothing is armed and nothing moves.
+   */
+  onAnchorMove?: {
+    anchor: () => Element | null;
+    onMove: () => void;
+  };
 }
 
 /**
@@ -91,6 +105,13 @@ export interface PopupFollower {
    * Whether the DOM listeners are added.
    */
   isStarted(): boolean;
+  /**
+   * Arms the anchor observer again from `onAnchorMove.anchor()`: at the anchor's current box, or not at
+   * all when there is none. `start()` arms it already, so only an owner whose follower runs while its
+   * popup is closed (an editor's list, started on the first open) calls it, each time the popup opens.
+   * Does nothing while the follower is stopped or has no `onAnchorMove`.
+   */
+  watchAnchor(): void;
 }
 
 /**
@@ -104,9 +125,12 @@ export interface PopupFollower {
  * @returns {PopupFollower}
  */
 export function createPopupFollower(options: PopupFollowerOptions): PopupFollower {
-  const { hot, eventManager, gridScroll, onScroll, onResize, scrollInsideGrid = 'skip', frames = 'own' } = options;
+  const {
+    hot, eventManager, gridScroll, onScroll, onResize, onAnchorMove, scrollInsideGrid = 'skip', frames = 'own',
+  } = options;
   const detachers: Array<() => void> = [];
   let started = false;
+  let observer: IntersectionObserver | null = null;
 
   // The liveness check comes first, the order `handsontable/AGENTS.md` requires of any callback that
   // can outlive a task boundary: a `scroll` dispatched just before `destroy()` can run after it, and
@@ -142,6 +166,93 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
     }
   };
 
+  const unobserve = (): void => {
+    observer?.disconnect();
+    observer = null;
+  };
+
+  /**
+   * Watches the anchor's box. The observer's root is the anchor's document and its `rootMargin` shrinks that
+   * root to the anchor's own box, so the anchor is wholly inside it (ratio 1) until it moves, and any move
+   * of a pixel or more drops the ratio and fires one callback in the frame it happened in. An anchor the
+   * viewport or an ancestor clips shows a ratio below 1 from the start, so the ratio it has then is the
+   * threshold: a move changes that ratio too. The first entry only reports where the anchor is, and counts as a
+   * move only when the anchor's box is no longer the one it was armed at (a move or a removal in the frames
+   * before the entry arrived). A callback that moved the popup arms the observer again at the new box.
+   *
+   * @param {number} [threshold] The ratio the observer fires on.
+   */
+  const observe = (threshold = 1): void => {
+    unobserve();
+
+    const anchor = started && isAlive() ? onAnchorMove?.anchor() ?? null : null;
+    const ownerWindow = anchor?.ownerDocument.defaultView;
+
+    if (!anchor || !ownerWindow || typeof ownerWindow.IntersectionObserver !== 'function') {
+      return;
+    }
+
+    const { top, left, width, height } = anchor.getBoundingClientRect();
+    const { clientWidth, clientHeight } = anchor.ownerDocument.documentElement;
+
+    // A box with no area has nothing to intersect; the popup follows its anchor once it has one.
+    if (!width || !height) {
+      return;
+    }
+
+    let isFirstEntry = true;
+    const margin = [
+      top,
+      clientWidth - (left + width),
+      clientHeight - (top + height),
+      left,
+    ].map(inset => `${-Math.floor(inset)}px`).join(' ');
+
+    /**
+     * Whether the anchor's box is not the one the observer was armed at. The first entry arrives a frame or more
+     * after `observe()`, so a move or a removal in between reaches the observer as its starting state and no
+     * change of ratio ever follows it.
+     *
+     * @returns {boolean}
+     */
+    const hasMovedSinceArmed = (): boolean => {
+      const now = anchor.getBoundingClientRect();
+
+      return Math.abs(now.top - top) >= 1 || Math.abs(now.left - left) >= 1 ||
+        Math.abs(now.width - width) >= 1 || Math.abs(now.height - height) >= 1;
+    };
+
+    observer = new ownerWindow.IntersectionObserver((entries) => {
+      const ratio = entries[entries.length - 1].intersectionRatio;
+      const wasFirstEntry = isFirstEntry;
+
+      isFirstEntry = false;
+
+      if (wasFirstEntry && !hasMovedSinceArmed()) {
+        // A clipped anchor: arm again on the ratio it has. Nothing is seen of one that is out of view.
+        if (ratio !== threshold && ratio > 0) {
+          observe(ratio);
+        }
+
+        return;
+      }
+
+      if (!wasFirstEntry && ratio === threshold) {
+        return;
+      }
+
+      if (started && isAlive()) {
+        onAnchorMove!.onMove();
+        observe(threshold);
+      }
+    }, {
+      root: anchor.ownerDocument,
+      rootMargin: margin,
+      threshold: Math.max(0, Math.min(1, threshold)) || 1,
+    });
+    observer.observe(anchor);
+  };
+
   return {
     start() {
       if (started) {
@@ -171,14 +282,24 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
       if (onResize) {
         detachers.push(eventManager.addEventListener(hot.rootWindow, 'resize', handleResize, { passive: true }));
       }
+
+      if (onAnchorMove) {
+        observe();
+      }
     },
     stop() {
       detachers.forEach(detach => detach());
       detachers.length = 0;
       started = false;
+      unobserve();
     },
     isStarted() {
       return started;
+    },
+    watchAnchor() {
+      if (onAnchorMove && started) {
+        observe();
+      }
     },
   };
 }

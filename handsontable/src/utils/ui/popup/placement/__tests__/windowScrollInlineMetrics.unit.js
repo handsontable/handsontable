@@ -1,4 +1,12 @@
 import { getWindowScrollInlineMetrics } from '../geometry';
+import { getFixedContainingBlockRect } from '../../../../../helpers/dom/element';
+
+// The box a fixed element is laid out in is what a case states; the probe that measures it is
+// `viewportBox.unit.ts`'s subject.
+jest.mock('../../../../../helpers/dom/element', () => ({
+  ...jest.requireActual('../../../../../helpers/dom/element'),
+  getFixedContainingBlockRect: jest.fn(),
+}));
 
 /**
  * A grid instance reduced to the DOM measurements the helper reads, so each case can state the layout it
@@ -10,10 +18,13 @@ import { getWindowScrollInlineMetrics } from '../geometry';
  * @param {number} layout.clientWidth The viewport's width (`documentElement.clientWidth`).
  * @param {object} layout.rootRect The grid root's box in viewport coordinates.
  * @param {number} [layout.tableOffsetLeft] The holder's left edge in document coordinates.
+ * @param {number} [layout.boxLeft] The left edge of the box a fixed element is laid out in (a gutter's width).
  * @param {number} [layout.scrollX] The page's horizontal scroll.
  * @returns {object} The stand-in instance.
  */
-function createHot({ rtl, clientWidth, rootRect, tableOffsetLeft = 600, scrollX = 3770 }) {
+function createHot({ rtl, clientWidth, rootRect, boxLeft = 0, tableOffsetLeft = 600, scrollX = 3770 }) {
+  getFixedContainingBlockRect.mockReturnValue({ left: boxLeft, top: 0, width: clientWidth, height: 720 });
+
   return {
     isRtl: () => rtl,
     rootDocument: { documentElement: { clientWidth } },
@@ -59,5 +70,25 @@ describe('getWindowScrollInlineMetrics', () => {
     });
 
     expect(getWindowScrollInlineMetrics(hot)).toEqual({ inlineStartOffset: -3130, viewportWidth: 1280 });
+  });
+
+  it('counts a gutter at the left edge as no room: the offset runs from the box, and the width is the box\'s', () => {
+    // A 15px gutter on both edges: the box is 1265px wide and starts at 15. In LTR the root's left edge is
+    // measured from the box's, in RTL the box's right edge (1280) is where the offset starts.
+    const ltr = createHot({
+      rtl: false,
+      clientWidth: 1265,
+      boxLeft: 15,
+      rootRect: { left: 115, right: 795, width: 680 },
+    });
+    const rtl = createHot({
+      rtl: true,
+      clientWidth: 1265,
+      boxLeft: 15,
+      rootRect: { left: 300, right: 980, width: 680 },
+    });
+
+    expect(getWindowScrollInlineMetrics(ltr)).toEqual({ inlineStartOffset: 100, viewportWidth: 1265 });
+    expect(getWindowScrollInlineMetrics(rtl)).toEqual({ inlineStartOffset: 300, viewportWidth: 1265 });
   });
 });
