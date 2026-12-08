@@ -84,10 +84,23 @@ describe('Comments: the shown editor follows its cell', () => {
     target.dispatchEvent(new Event('scroll'));
   }
 
-  it('places the editor again when an element that contains the grid scrolls', () => {
+  /**
+   * Waits for the next animation frame, in which the editor follows a scroll.
+   *
+   * @returns {Promise<void>}
+   */
+  function nextFrame() {
+    return new Promise(resolve => requestAnimationFrame(() => resolve()));
+  }
+
+  it('places the editor again, in the next frame, when an element that contains the grid scrolls', async() => {
     const placements = showAndCountPlacements();
 
     scroll(scroller);
+
+    expect(placements).not.toHaveBeenCalled();
+
+    await nextFrame();
 
     expect(placements).toHaveBeenCalled();
     expect(isEditorVisible()).toBe(true);
@@ -102,40 +115,35 @@ describe('Comments: the shown editor follows its cell', () => {
     expect(isEditorVisible()).toBe(true);
   });
 
-  it('does nothing on a window scroll, which carries the page-absolute editor along', () => {
+  it('places the editor again on a window scroll, since it stays inside the grid box cut to the viewport', async() => {
     const placements = showAndCountPlacements();
 
     scroll(document);
+    await nextFrame();
 
-    expect(placements).not.toHaveBeenCalled();
+    expect(placements).toHaveBeenCalled();
     expect(isEditorVisible()).toBe(true);
   });
 
-  it('does nothing when its own text scrolls', () => {
+  it('places the editor once per frame, whatever scrolled in it', async() => {
     const placements = showAndCountPlacements();
 
     scroll(document.querySelector('.htCommentTextArea'));
-
-    expect(placements).not.toHaveBeenCalled();
-    expect(isEditorVisible()).toBe(true);
-  });
-
-  it('does nothing when an element that does not contain the grid scrolls', () => {
-    const placements = showAndCountPlacements();
-
     scroll(unrelated);
+    scroll(scroller);
+    await nextFrame();
 
-    expect(placements).not.toHaveBeenCalled();
-    expect(isEditorVisible()).toBe(true);
+    expect(placements.mock.calls.filter(([,, key]) => key === 'style')).toHaveLength(1);
   });
 
-  it('hides when an ancestor scroll takes its cell out of the window', () => {
+  it('keeps the editor shown when an ancestor scroll takes its cell out of the window', async() => {
     showAndCountPlacements();
     cellRect = { ...cellRect, top: -100 };
 
     scroll(scroller);
+    await nextFrame();
 
-    expect(isEditorVisible()).toBe(false);
+    expect(isEditorVisible()).toBe(true);
   });
 
   it.each([
@@ -143,21 +151,24 @@ describe('Comments: the shown editor follows its cell', () => {
     ['below', { top: 10000 }],
     ['before the inline start', { left: -100 }],
     ['past the inline end', { left: 10000 }],
-  ])('hides when a resize leaves its cell %s the window', (_, offset) => {
+  ])('keeps the editor shown when a resize leaves its cell %s the window', (_, offset) => {
     showAndCountPlacements();
     cellRect = { ...cellRect, ...offset };
 
     window.dispatchEvent(new Event('resize'));
 
-    expect(isEditorVisible()).toBe(false);
+    expect(isEditorVisible()).toBe(true);
   });
 
-  it('hides when the scrolled ancestor no longer shows its cell', () => {
+  it('hides, in the next frame, when a scroll leaves its row unrendered', async() => {
     showAndCountPlacements();
-    // The cell stays inside the window, outside the ancestor's box.
-    scrollerRect = { top: 300, left: 0, width: 400, height: 200 };
+    jest.spyOn(hot.view._wt, 'getCell').mockReturnValue(-2);
 
     scroll(scroller);
+
+    expect(isEditorVisible()).toBe(true);
+
+    await nextFrame();
 
     expect(isEditorVisible()).toBe(false);
   });
@@ -250,19 +261,22 @@ describe('Comments: the shown editor follows its cell', () => {
     expect(placements).not.toHaveBeenCalled();
   });
 
-  it('hides an unfocused editor on the grid\'s own scroll', () => {
-    showAndCountPlacements();
+  it('keeps an unfocused editor shown, placed again, on the grid\'s own scroll', async() => {
+    const placements = showAndCountPlacements();
 
-    hot.runHooks('afterScroll');
+    scroll(hot.rootElement.querySelector('.wtHolder'));
+    await nextFrame();
 
-    expect(isEditorVisible()).toBe(false);
+    expect(placements).toHaveBeenCalled();
+    expect(isEditorVisible()).toBe(true);
   });
 
-  it('keeps a focused editor shown, placed again, on the grid\'s own scroll', () => {
+  it('keeps a focused editor shown, placed again, on the grid\'s own scroll', async() => {
     const placements = showAndCountPlacements();
 
     document.querySelector('.htCommentTextArea').focus();
-    hot.runHooks('afterScroll');
+    scroll(hot.rootElement.querySelector('.wtHolder'));
+    await nextFrame();
 
     expect(placements).toHaveBeenCalled();
     expect(isEditorVisible()).toBe(true);
@@ -302,7 +316,7 @@ describe('Comments: the editor of a grid in a shadow root follows its cell', () 
     rectSpy.mockRestore();
   });
 
-  it('places the editor again when a scroller around the shadow host scrolls', () => {
+  it('places the editor again when a scroller around the shadow host scrolls', async() => {
     const plugin = hot.getPlugin('comments');
 
     plugin.showAtCell(0, 1);
@@ -310,6 +324,7 @@ describe('Comments: the editor of a grid in a shadow root follows its cell', () 
     const placements = jest.spyOn(plugin, 'getCommentMeta');
 
     scroller.dispatchEvent(new Event('scroll'));
+    await new Promise(resolve => requestAnimationFrame(() => resolve()));
 
     expect(placements).toHaveBeenCalled();
   });

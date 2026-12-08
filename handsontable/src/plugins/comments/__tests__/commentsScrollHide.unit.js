@@ -1,7 +1,7 @@
 import Handsontable from '../../../index';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
-describe('Comments: the editor hides on the grid\'s own scroll', () => {
+describe('Comments: the editor follows the grid\'s own scroll', () => {
   let container;
   let hot;
 
@@ -31,30 +31,42 @@ describe('Comments: the editor hides on the grid\'s own scroll', () => {
     return document.querySelector('.htComments').style.display === 'block';
   }
 
-  it('hides an open editor when the grid scrolls its cells', () => {
+  /**
+   * Scrolls the grid's holder and waits for the frame the editor follows it in.
+   *
+   * @returns {Promise<void>}
+   */
+  function scrollGrid() {
+    hot.rootElement.querySelector('.wtHolder').dispatchEvent(new Event('scroll'));
+
+    return new Promise(resolve => requestAnimationFrame(() => resolve()));
+  }
+
+  it('keeps an open editor when the grid scrolls its cells', async() => {
     hot.getPlugin('comments').showAtCell(0, 1);
 
     expect(isEditorVisible()).toBe(true);
 
-    hot.runHooks('afterScroll');
+    await scrollGrid();
 
-    expect(isEditorVisible()).toBe(false);
+    expect(isEditorVisible()).toBe(true);
   });
 
-  it('hides once per scroll after the plugin was updated twice', () => {
+  it('places the editor once per scroll after the plugin was updated twice', async() => {
     const plugin = hot.getPlugin('comments');
 
     hot.updateSettings({ comments: { displayDelay: 100 } });
     hot.updateSettings({ comments: { displayDelay: 200 } });
+    plugin.showAtCell(0, 1);
 
-    const hide = jest.spyOn(plugin, 'hide');
+    const placements = jest.spyOn(plugin, 'getCommentMeta');
 
-    hot.runHooks('afterScroll');
+    await scrollGrid();
 
-    expect(hide).toHaveBeenCalledTimes(1);
+    expect(placements.mock.calls.filter(([,, key]) => key === 'style')).toHaveLength(1);
   });
 
-  it('does nothing on a scroll once the plugin is disabled', () => {
+  it('does nothing on a scroll once the plugin is disabled', async() => {
     const plugin = hot.getPlugin('comments');
     const hide = jest.spyOn(plugin, 'hide');
 
@@ -62,6 +74,7 @@ describe('Comments: the editor hides on the grid\'s own scroll', () => {
     hide.mockClear();
 
     expect(() => hot.runHooks('afterScroll')).not.toThrow();
+    await scrollGrid();
     expect(hide).not.toHaveBeenCalled();
   });
 });

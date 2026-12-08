@@ -4,6 +4,48 @@ The `comments` plugin stores a note on a cell and shows a floating editor for it
 `comments.ts`, `commentEditor.ts`, `displaySwitch.ts`, `editorResizeObserver.ts`, `viewport.ts`, `utils.ts`
 or anything in `contextMenuItem/`.
 
+## Proof of concept: the editor follows the Formula Builder error popup rules
+
+On this branch the comment box follows the rules of hyperformula-ui's `ErrorPopup`, the same rules as the
+ValidationMessages popup (`../validationMessages/AGENTS.md`). Where a section below describes the older behavior,
+this section wins.
+
+- **Placement**: `computeErrorPopupPosition()` (`../../utils/ui/popup/placement/errorPopup.ts`): top-aligned with
+  the cell at its inline end (inline start under RTL), flipped to the other side when it leaves the limit, kept 12px
+  inside the limit. The limit is the grid root's box cut to the viewport. The editor's size (a saved `style`, or the
+  merged block's height) is the popup size; a box larger than the room is capped with `setSize()` before
+  `observeSize()`, so the cap is never saved to `META_STYLE`. The editor stays `position: absolute` in page
+  coordinates: the result is shifted by `getViewportBox().originX` and `scrollY`. `computeCommentEditorPosition()`,
+  the 8px viewport shrink and clamp, the flip up, and the reach up to the selection border are no longer used here.
+- **Scroll**: `followScrollInFrames()` (`../../utils/ui/popup/hoverPopup.ts`): a capture-phase `scroll` on the window
+  and on the grid's shadow root, one animation frame, then `#followCell()`, which places the editor again from the
+  cell it reads by coordinates and hides it only when that cell is no longer rendered (focused or not). A cell
+  outside the window no longer hides the editor; it stays clamped inside the limit, as the ValidationMessages popup
+  does. The follower keeps the resize and the anchor-move sources; its `gridScroll` and `onScroll` sources and the
+  `afterScroll` hide are gone.
+- **Hover timing**: one rule for both popups. The show waits `displayDelay` (default `POPUP_HOVER_SHOW_DELAY`, 250ms)
+  and the hide `POPUP_HOVER_HIDE_DELAY` (250ms) after the pointer left the cell and the popups; a return to either
+  (or to a `HOVER_BRIDGE_ATTRIBUTE` popup) cancels it. `DisplaySwitch` keeps its own timers (its edge cases are pinned
+  below) and reads both delays from `hoverPopup.ts`, which the ValidationMessages plugin reads too.
+- **Escape**: a capture-phase `keydown` on the window (`#onWindowKeyDown`) closes a comment a hover opened, calls
+  `preventDefault()` and `stopPropagation()`, and keeps that cell closed until the pointer (`#pointerCell`, from
+  `mouseover`) and the selection's highlight have both left it (`#releaseSuppression()`, on `mouseover` and
+  `afterSelection`). The guard is `isPopupEscape()`: no IME composition, no open cell editor, and the focus on the
+  grid or on nothing. A comment opened for editing has the focus and keeps the `plugin:comments` Escape; a comment the
+  API opened stays.
+- **Stacking**: the comment box takes the position above, and the ValidationMessages popup of the same cell goes under
+  it, `--ht-gap-size` apart, inside the same limit. That plugin still watches the box with a `MutationObserver`:
+  Comments has no show, hide or move hook to tell it.
+- **Shortcut (changes shipped behavior):** no opt-in option and no breaking-change handling. A real version needs an
+  opt-in or a major release. The changes users can see: the box no longer reaches the selection border, no longer
+  flips up, stays inside the grid's box (a small grid caps it), follows the grid's own scroll instead of hiding,
+  stays when its cell leaves the window, takes Escape from the page (a dialog around the grid no longer closes on
+  the same press), and no longer closes on Escape while the focus is in a field outside the grid.
+
+Pinned by `__tests__/commentsErrorPopupRules.unit.js`, `__tests__/commentsFollowCell.unit.js`, and
+`__tests__/commentsScrollHide.unit.js`. The Jasmine and Playwright specs that pin the older placement, scroll hide
+and Escape still expect it and were not changed.
+
 ## A comment is cell meta, under a nested key
 
 ```

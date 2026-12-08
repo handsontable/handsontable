@@ -1,6 +1,12 @@
 import { BasePlugin } from '../base';
-import { closest, getDeepActiveElement, isHTMLElement, isShadowRoot } from '../../helpers/dom/element';
+import { closest, getDeepActiveElement, isHTMLElement } from '../../helpers/dom/element';
 import { HOVER_BRIDGE_ATTRIBUTE } from '../../utils/ui/popup/marker';
+import {
+  POPUP_HOVER_HIDE_DELAY,
+  POPUP_HOVER_SHOW_DELAY,
+  followScrollInFrames,
+  isPopupEscape,
+} from '../../utils/ui/popup/hoverPopup';
 import {
   computeErrorPopupPosition,
   computeStackedErrorPopupPosition,
@@ -19,16 +25,6 @@ const POPUP_TITLE_CLASS_NAME = 'htValidationMessage__title';
 const POPUP_MESSAGE_CLASS_NAME = 'htValidationMessage__message';
 const COMMENT_BOX_CLASS_NAME = 'htComments';
 const ERROR_MESSAGE_ATTRIBUTE = 'aria-errormessage';
-/**
- * The Comments plugin's default `displayDelay`, used while Comments is off.
- */
-const COMMENTS_DEFAULT_DISPLAY_DELAY = 250;
-/**
- * The time the Comments editor waits before it hides once the pointer left it (`DEFAULT_HIDE_DELAY` of its
- * display switch). The popup waits as long, so two stacked popups close together, and the pointer can cross
- * the gap between them.
- */
-const POINTER_HIDE_DELAY = 250;
 /**
  * The theme variable the gap between the popup and a comment box it stacks on is read from. It is the one
  * `_formula-builder.scss` maps `--hfe-gap` to.
@@ -159,9 +155,9 @@ export class ValidationMessages extends BasePlugin {
    */
   #rejected: CellMessage | null = null;
   /**
-   * The animation frame of a pending placement after a scroll.
+   * The scroll listeners, which place the popup again once per animation frame.
    */
-  #scrollFrame: number | null = null;
+  #scrollFollow: { cancel: () => void } | null = null;
   /**
    * Watches the Comments editor's box, so the popup moves when the comment box shows, hides, moves or is resized.
    */
@@ -208,13 +204,11 @@ export class ValidationMessages extends BasePlugin {
     this.eventManager.addEventListener(popup, 'mouseout', this.#onOut);
     this.eventManager.addEventListener(popup, 'focusout', this.#onFocusOut);
     this.eventManager.addEventListener(popup, 'mousedown', this.#onPopupMouseDown);
-    this.eventManager.addEventListener(rootWindow, 'scroll', this.#onScroll, { capture: true });
-
-    const rootNode = rootElement.getRootNode();
-
-    if (isShadowRoot(rootNode)) {
-      this.eventManager.addEventListener(rootNode, 'scroll', this.#onScroll, { capture: true });
-    }
+    this.#scrollFollow = followScrollInFrames({
+      hot: this.hot,
+      eventManager: this.eventManager,
+      onFrame: this.#onScrollFrame,
+    });
 
     this.eventManager.addEventListener(rootWindow, 'keydown', this.#onKeyDown, { capture: true });
 
@@ -322,7 +316,7 @@ export class ValidationMessages extends BasePlugin {
   #teardown(): void {
     this.#cancelShow();
     this.#cancelHide();
-    this.#cancelScrollReposition();
+    this.#scrollFollow?.cancel();
     this.#unobserveCommentBox();
     this.#close();
     this.#pointerCell = null;
@@ -557,7 +551,7 @@ export class ValidationMessages extends BasePlugin {
     const comments = this.hot.getPlugin('comments');
     const delay = comments?.enabled ? comments.getSetting<number>('displayDelay') : undefined;
 
-    return typeof delay === 'number' && delay >= 0 ? delay : COMMENTS_DEFAULT_DISPLAY_DELAY;
+    return typeof delay === 'number' && delay >= 0 ? delay : POPUP_HOVER_SHOW_DELAY;
   }
 
   /**
@@ -608,7 +602,7 @@ export class ValidationMessages extends BasePlugin {
         this.#hideTimer = null;
         this.#pointerCell = null;
         this.#leave();
-      }, POINTER_HIDE_DELAY);
+      }, POPUP_HOVER_HIDE_DELAY);
     }
   }
 
@@ -890,57 +884,6 @@ export class ValidationMessages extends BasePlugin {
   }
 
   /**
-   * Places the popup again in the next animation frame, once per frame.
-   */
-  #scheduleScrollReposition(): void {
-    if (this.#scrollFrame !== null) {
-      return;
-    }
-
-    this.#scrollFrame = this.hot.rootWindow.requestAnimationFrame(() => {
-      this.#scrollFrame = null;
-
-      if (this.#isVisible() && !this.#reposition()) {
-        this.#close();
-      }
-    });
-  }
-
-  /**
-   * Cancels a pending placement after a scroll.
-   */
-  #cancelScrollReposition(): void {
-    if (this.#scrollFrame === null) {
-      return;
-    }
-
-    this.hot.rootWindow.cancelAnimationFrame(this.#scrollFrame);
-    this.#scrollFrame = null;
-  }
-
-  /**
-   * Checks whether Escape belongs to another surface: an open cell editor, or a focus outside the grid's
-   * cells (the Comments editor, a menu, a dialog, a field of the page). The popup takes Escape only while the
-   * focus is on the grid itself or on nothing.
-   *
-   * @returns {boolean}
-   */
-  #escapeBelongsElsewhere(): boolean {
-    if (this.hot.getActiveEditor()?.isOpened()) {
-      return true;
-    }
-
-    const { rootDocument, rootElement } = this.hot;
-    const active = getDeepActiveElement(rootDocument);
-
-    if (!active || active === rootDocument.body) {
-      return false;
-    }
-
-    return !rootElement.contains(active);
-  }
-
-  /**
    * `mouseover` event callback of the grid's root element.
    *
    * @param {Event} event The `mouseover` event.
@@ -989,11 +932,12 @@ export class ValidationMessages extends BasePlugin {
   };
 
   /**
-   * `scroll` event callback, in the capture phase: the cell may have moved.
+   * Runs once per animation frame in which anything scrolled: places the shown popup again, or closes it when
+   * its cell is no longer rendered.
    */
-  #onScroll = (): void => {
-    if (this.#isVisible()) {
-      this.#scheduleScrollReposition();
+  #onScrollFrame = (): void => {
+    if (this.#isVisible() && !this.#reposition()) {
+      this.#close();
     }
   };
 
@@ -1006,9 +950,7 @@ export class ValidationMessages extends BasePlugin {
    * @param {Event} event The `keydown` event.
    */
   #onKeyDown = (event: Event): void => {
-    const { key, isComposing } = event as KeyboardEvent;
-
-    if (key !== 'Escape' || isComposing || !this.#isVisible() || this.#rejected || this.#escapeBelongsElsewhere()) {
+    if (!isPopupEscape(this.hot, event as KeyboardEvent) || !this.#isVisible() || this.#rejected) {
       return;
     }
 

@@ -1,9 +1,10 @@
 import { debounce } from '../../helpers/function';
 import { mixin } from '../../helpers/object';
 import localHooks from '../../mixins/localHooks';
+import { POPUP_HOVER_HIDE_DELAY, POPUP_HOVER_SHOW_DELAY } from '../../utils/ui/popup/hoverPopup';
 
-const DEFAULT_DISPLAY_DELAY = 250;
-const DEFAULT_HIDE_DELAY = 250;
+const DEFAULT_DISPLAY_DELAY = POPUP_HOVER_SHOW_DELAY;
+const DEFAULT_HIDE_DELAY = POPUP_HOVER_HIDE_DELAY;
 
 /**
  * Display switch for the Comments plugin. Manages the time of delayed displaying / hiding comments.

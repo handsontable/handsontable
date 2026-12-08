@@ -33,16 +33,19 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
 - **Escape** (a capture-phase `keydown` on the window) closes a shown popup, calls `preventDefault()` and
   `stopPropagation()`, and keeps that cell closed until the pointer and the focus have both left it. It is not taken
   while a cell editor is open (the rejected edit's Escape cancels the edit), while an IME composes, or while the focus
-  is on an element outside `hot.rootElement` (a menu, a dialog, the comment field, a field of the page). That last
+  is on an element outside `hot.rootElement` (a menu, a dialog, the comment field, a field of the page). The
+  guard is `isPopupEscape()` (`utils/ui/popup/hoverPopup.ts`), which the Comments editor uses too. That last
   rule is not in `ErrorPopup`: a window capture listener that stops the key would kill those surfaces' own Escape.
 - **Scroll**: a capture-phase `scroll` on the window and on the shadow root that holds the grid, coalesced to one
-  animation frame, places the popup again. A render (`afterRender`) refreshes the popup too.
+  animation frame, places the popup again, or closes it when its cell is no longer rendered
+  (`followScrollInFrames()` in `utils/ui/popup/hoverPopup.ts`, shared with the Comments editor). A render
+  (`afterRender`) refreshes the popup too.
 - **Placement**: `utils/ui/popup/placement/errorPopup.ts`, the port of `EndViewportAnchoredStrategy` and
   `resolveLimit()`: top-aligned with the cell at its inline end, flipped to the other side when it leaves the limit,
   then kept 12px inside the limit, with `max-width` and `max-height` capped to the room. The limit is the grid root's
   box cut to the viewport. The popup is `position: fixed`, in viewport coordinates.
-- **Stacking**: when the cell's comment box is shown (Comments' `range` names the cell and the box is
-  `display: block`), the popup goes under it on the same inline-start edge, `--ht-gap-size` apart (read with
+- **Stacking**: the Comments editor follows the same `ErrorPopup` placement (`../comments/AGENTS.md`). When the
+  cell's comment box is shown (Comments' `range` names the cell and the box is `display: block`), the popup goes under it on the same inline-start edge, `--ht-gap-size` apart (read with
   `stylesHandler.getResolvedLength()`: 4px in main, 6px in horizon, 2px in classic; 0 when the theme declares
   none), or above it when there is no room below, inside the same limit. The comment box is not moved.
 - **Rejected edit** (`allowInvalid: false`): the popup anchors to the edited cell while the editor stays open, ignores
@@ -85,7 +88,8 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
 - The editor's own `EDITOR_VALUE_REJECTED` announcement is left as it is; the message is not appended to it.
 - The title phrase is English ("Error") in every language file; translations are missing.
 - No theme variable holds a bold weight, so the title sets `font-weight: 600`.
-- The 250ms hide delay is a copy of Comments' `DEFAULT_HIDE_DELAY`, which is a module constant of that plugin.
+- Both delays come from `utils/ui/popup/hoverPopup.ts` (`POPUP_HOVER_SHOW_DELAY`, `POPUP_HOVER_HIDE_DELAY`), which
+  Comments' `DisplaySwitch` reads too.
 - No Playwright spec yet: the behavior is pinned in jsdom with stubbed boxes.
 
 ## Accessibility notes
