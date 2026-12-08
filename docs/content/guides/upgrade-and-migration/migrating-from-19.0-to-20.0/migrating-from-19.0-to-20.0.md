@@ -329,8 +329,9 @@ or that rely on a grid shortcut while they are open. This includes Vue 3 editors
 editors built with the `useHotEditor` hook alone, without the `EditorComponent` component. The built-in editors, `EditorComponent` editors in React, and
 component editors in Angular already activate the `editor` context. An editor that overrides `beginEditing()`
 without calling `super.beginEditing()` is not affected and keeps the context it had.
-An editor that closes itself by calling `close()` now keeps the `editor` context until the selection moves,
-because the editor still counts as open. End the edit with `finishEditing()` or `cancelChanges()` instead.
+An editor that closes itself by calling `close()` now keeps the `editor` context, because the editor still counts as
+open: the arrow keys do nothing, and only <kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, <kbd>**Escape**</kbd>, or a click on a
+cell brings the grid's keys back. End the edit with `finishEditing()` or `cancelChanges()` instead.
 
 **Do:** Remove your own <kbd>**Enter**</kbd> and <kbd>**Escape**</kbd> handling, which now runs beside the built-in
 one. After an <kbd>**Enter**</kbd> listener that calls `finishEditing()`, the built-in <kbd>**Enter**</kbd> still runs: the
