@@ -287,10 +287,10 @@ test.describe('accessibility attributes on recycled cells and headers', () => {
       await grid.page.keyboard.press('ControlOrMeta+ArrowDown');
       await expect.poll(() => grid.page.evaluate(() => document.activeElement?.textContent)).toBe('A200');
 
-      // The focus moves to another element, which a reader reads as a move on its own. Neither that cell nor
-      // the element that held the focus before, recycled for another row, is rebuilt: a `role` rewritten in
-      // the task that moves the focus makes VoiceOver in Safari 27 say nothing.
-      expect(rebuilds(await grid.takeRoleMutations())).toEqual({ removals: 0, writes: 0, others: 0 });
+      // The cell that takes the focus gets a new accessibility object, so a reader reads it as a move, with
+      // its column and row, and not as a name that changed. The element that held the focus before is recycled
+      // for another row and is not rebuilt.
+      expect(rebuilds(await grid.takeRoleMutations())).toEqual({ removals: 1, writes: 1, others: 0 });
     });
 
     test('the grid scrolls while the selection stays, and recycles the focused element for other rows', async() => {
@@ -311,9 +311,31 @@ test.describe('accessibility attributes on recycled cells and headers', () => {
       await grid.page.keyboard.press('ArrowDown');
       await expect.poll(() => grid.page.evaluate(() => document.activeElement?.textContent)).toBe('A5');
 
-      // A reader reads a focus move on its own. A `role` rewritten in the task that moves the focus makes
-      // VoiceOver in Safari 27 say nothing, so the cell that takes the focus is left as it is.
+      expect(rebuilds(await grid.takeRoleMutations())).toEqual({ removals: 1, writes: 1, others: 0 });
+    });
+
+    test('in Safari the cell that takes the focus keeps its role as it is', async() => {
+      // A `role` rewritten in the task that moves the focus makes VoiceOver in Safari 27 say nothing, so the
+      // grid skips the rebuild there. The grid reads the browser from the user agent and the vendor, and
+      // Chromium's user agent names Safari already.
+      await grid.page.addInitScript(() => {
+        Object.defineProperty(navigator, 'vendor', { get: () => 'Apple Computer, Inc.' });
+      });
+      await grid.goto();
+      expect(await grid.selectCell(3, 0)).toBe(true);
+      await grid.startRoleRecorder();
+      await grid.page.keyboard.press('ArrowDown');
+      await expect.poll(() => grid.page.evaluate(() => document.activeElement?.textContent)).toBe('A5');
+
       expect(rebuilds(await grid.takeRoleMutations())).toEqual({ removals: 0, writes: 0, others: 0 });
+
+      // The focused cell that changes in place is still rebuilt.
+      await grid.makeCheckboxCell(2, 0, false);
+      expect(await grid.selectCell(2, 0)).toBe(true);
+      await grid.startRoleRecorder();
+      await grid.page.keyboard.press('Space');
+
+      expect(rebuilds(await grid.takeRoleMutations())).toEqual({ removals: 1, writes: 1, others: 0 });
     });
 
     test('a cell that already holds the focus is not rebuilt when it is selected again', async() => {

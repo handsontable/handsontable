@@ -10,6 +10,8 @@ import {
   isOutsideInput,
 } from '../helpers/dom/element';
 import { debounce } from '../helpers/function';
+import { isSafari } from '../helpers/browser';
+import { isRootInstance } from '../utils/rootInstance';
 
 /**
  * Possible focus modes.
@@ -454,22 +456,31 @@ export class FocusGridManager {
   }
 
   /**
-   * Records what a cell or header shows as it takes the focus, so that the draw after a change made while it
-   * holds the focus can tell it from a repeated paint (`#announceChangeInPlace`). A cell that has the focus
-   * already keeps the record it has: nothing moved.
+   * Makes a screen reader read a data cell that is about to take the focus as a move onto that cell, with its
+   * column and row. The cell is drawn into an element the grid recycles, and the draw leaves the element's
+   * attributes as they were when they hold the same values, so the browser would keep the accessibility object
+   * of the cell the element showed before, and a reader hears a name change or nothing. A cell that has the
+   * focus already is left alone: nothing moved. The state of the cell or header is recorded, so that the draw
+   * after a change made while it holds the focus can tell it from a repeated paint.
    *
-   * The element is NOT touched here. A focus move is read by the screen reader on its own, and a `role` that is
-   * removed and written back in the task that also moves the focus makes VoiceOver in Safari 27 say nothing:
-   * WebKit drops the element's accessibility object at once and attaches the new one in a later task, so the
-   * focus lands on an object the reader does not know yet (DEV-4345). Do not rebuild the accessibility object
-   * of an element that is about to take the focus.
+   * Only the grid the application created gets the rebuild: the lists the editors build are grids of their own,
+   * a reader reaches their options through the editor that keeps the focus, and a rebuilt option can lose the
+   * reference the editor holds to it. Their cells are still recorded, so a checkbox in a menu list that is
+   * toggled is read again.
+   *
+   * Safari gets no rebuild either. WebKit drops the accessibility object of an element whose `role` is removed
+   * at once and attaches the new one in a later task, so a `focus()` in the same task lands on an object
+   * VoiceOver does not know yet, and Safari 27 says nothing on every cell move (DEV-4345). Without the rebuild
+   * it reads the move on its own.
    *
    * @param {HTMLElement} elementToBeFocused The element that is about to take the focus.
    * @param {HTMLElement | null} cell The highlighted cell or header, which the `modifyFocusedElement` hook may have
    * replaced.
    */
   #announceCellFocus(elementToBeFocused: HTMLElement, cell: HTMLElement | null): void {
-    if (elementToBeFocused !== cell || (elementToBeFocused.nodeName !== 'TD' && elementToBeFocused.nodeName !== 'TH')) {
+    const isDataCell = elementToBeFocused.nodeName === 'TD';
+
+    if (elementToBeFocused !== cell || (!isDataCell && elementToBeFocused.nodeName !== 'TH')) {
       return;
     }
 
@@ -485,6 +496,10 @@ export class FocusGridManager {
       rememberAnnouncedCell(elementToBeFocused, coords.row, coords.col, true);
 
       return;
+    }
+
+    if (isDataCell && isRootInstance(this.#hot) && !isSafari()) {
+      rebuildAccessibilityObject(elementToBeFocused);
     }
 
     rememberAnnouncedCell(elementToBeFocused, coords.row, coords.col);
