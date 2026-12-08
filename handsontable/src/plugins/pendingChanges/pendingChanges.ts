@@ -318,7 +318,8 @@ export class PendingChanges extends BasePlugin {
    * @fires Hooks#beforeCommitChanges
    * @fires Hooks#afterChange
    * @fires Hooks#afterCommitChanges
-   * @returns {boolean} `false` when nothing is pending or `beforeCommitChanges` returned `false`.
+   * @returns {boolean} `false` when nothing is pending, a pending cell is invalid (`blockCommitOnInvalid`), or
+   * `beforeCommitChanges` returned `false`.
    */
   commit(): boolean {
     if (this.#store.size === 0) {
@@ -326,6 +327,10 @@ export class PendingChanges extends BasePlugin {
     }
 
     const changeSet = this.getChanges();
+
+    if (this.#refusesInvalidChanges(changeSet)) {
+      return false;
+    }
 
     if (this.hot.runHooks('beforeCommitChanges', changeSet) === false) {
       return false;
@@ -550,6 +555,22 @@ export class PendingChanges extends BasePlugin {
     }
 
     return this.hot.getCellMetaTransient(visualRow, visualColumn as number).valid !== false;
+  }
+
+  /**
+   * Tells whether `blockCommitOnInvalid` refuses the commit of a change set: the option is on and a pending
+   * cell is invalid. Read at commit time, so an `updateSettings()` applies to the next commit. The gate runs
+   * before `beforeCommitChanges`: a refused commit is not about to happen, so nothing is told it is.
+   *
+   * @param {object} changeSet The change set.
+   * @returns {boolean}
+   */
+  #refusesInvalidChanges(changeSet: PendingChangeSet): boolean {
+    if (this.getSetting('blockCommitOnInvalid') === false) {
+      return false;
+    }
+
+    return changeSet.cells.some(({ valid }) => !valid);
   }
 
   /**
