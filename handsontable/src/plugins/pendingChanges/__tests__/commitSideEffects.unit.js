@@ -151,6 +151,29 @@ describe('PendingChanges commit side effects', () => {
       expect(hot.getSelected()).toBeUndefined();
     });
 
+    it('is dropped when the record of the active cell hides, though another layer stays visible', () => {
+      createFilteredGrid();
+      hot.selectCells([[3, 0, 3, 0], [0, 1, 0, 1]]); // the active layer is the last one, physical row 0
+
+      hot.setDataAtCell(0, 0, 'x');
+      hot.getPlugin('pendingChanges').commit();
+
+      expect(hot.getSelected()).toBeUndefined();
+    });
+
+    it('is left alone by a commit that neither filters nor sorts again', () => {
+      createFilteredGrid();
+      hot.selectCell(2, 1);
+
+      const selectCells = jest.spyOn(hot, 'selectCells');
+
+      hot.setDataAtCell(0, 1, 100); // column 1 has no condition
+      hot.getPlugin('pendingChanges').commit();
+
+      expect(selectCells).not.toHaveBeenCalled();
+      expect(hot.getSelected()).toEqual([[2, 1, 2, 1]]);
+    });
+
     it('leaves the focus on an input outside the grid that commits from its handler', () => {
       createFilteredGrid();
 
