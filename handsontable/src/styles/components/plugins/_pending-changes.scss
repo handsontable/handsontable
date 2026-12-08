@@ -33,11 +33,36 @@
       pointer-events: none;
     }
 
-    // The committed value, crossed out, before the new one. It never wraps the cell and never takes more
-    // than half of it: an inline block of its own, cut with an ellipsis, also with `wordWrap` (the cell
-    // is `pre-wrap`) and inside the `.htLineClamp` wrapper.
+    // The old value and the new one sit side by side in one flex box, so the line never breaks
+    // between them: an inline block followed by text could break there whenever the host (the cell, the
+    // `.htCellClip` or the `.htLineClamp` wrapper) is `pre-wrap`, which `wordWrap` makes it, and the new
+    // value then dropped to a second line that an exact-height row clips. As wide as the cell, so the
+    // percentages below resolve against the cell and not against a box sized by its own content (which
+    // left a one-digit new value 0px wide). The cell's alignment class therefore places the items, not
+    // `text-align`: `start` mirrors with `direction`, and `htLeft`/`htRight` are physical in either.
+    .htPendingValue {
+      display: flex;
+      width: 100%;
+      justify-content: flex-start;
+    }
+
+    .htCenter .htPendingValue {
+      justify-content: center;
+    }
+
+    .htLeft .htPendingValue {
+      justify-content: left;
+    }
+
+    .htRight .htPendingValue {
+      justify-content: right;
+    }
+
+    // The committed value, crossed out. It never wraps and never takes more than half of the cell, and it
+    // only gets the room the new value leaves: it is the one item that shrinks, cut with an ellipsis.
     .htPendingPrevious {
-      display: inline-block;
+      flex: 0 1 auto;
+      min-width: 0;
       max-width: 50%;
       margin-inline-end: var(--ht-gap-size);
       overflow: hidden;
@@ -45,7 +70,27 @@
       text-decoration: line-through;
       text-overflow: ellipsis;
       white-space: nowrap;
-      vertical-align: bottom;
+    }
+
+    // The new value: the renderer's own nodes. It does not shrink, so it keeps its whole width (a shrinking
+    // item next to a `<del>` held at its `max-width` was the one the flex algorithm shrank, and `$165.00`
+    // broke after `$165.0`). It leaves 3em for the old value, so a cut old value still shows its start and
+    // its ellipsis. Wider than that, it inherits the cell's `white-space`: with `wordWrap` it wraps inside
+    // its own box while the old value stays on the first line, and without it is cut with an ellipsis.
+    .htPendingNew {
+      flex: 0 0 auto;
+      max-width: calc(100% - 3em);
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      text-overflow: ellipsis;
+    }
+
+    // `textEllipsis` with a line count: the clamp wrapper does not count the lines inside a flex box, so the
+    // clamp moves to the new value's own box, with the wrapper's line count (the custom property).
+    .htLineClamp .htPendingNew {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: var(--ht-text-line-clamp);
     }
 
     .htPendingPreviousMessage {
