@@ -16,6 +16,14 @@
 
 ---
 
+## Decisions by Marek (2026-12-08) – these override anything below
+
+1. **Mechanism:** (b), `Core#_runOnCommittedValues(purpose, fn)` with `CellValueOverlay#readsCommitted(purpose)`. The PendingChanges plugin triggers the re-apply through `getPlugin()`. `getDataMapAtColumn()` returning committed values during a session is accepted and documented. The `afterChange` summary-write limit (open question 6) is accepted as a known limit. Formulas: decide in stage 7.
+2. **Re-apply on commit is an option, on by default.** Add `pendingChanges.reapplyViewOnCommit: boolean` (default `true`): `DEFAULT_SETTINGS`, the `SETTINGS_VALIDATORS` entry (accept `undefined` like the other keys), `types.ts`, the `metaSchema.ts` JSDoc, the type test. With `false`, `commit()` re-applies nothing and rows stay where they are, like a plain edit.
+3. **Re-apply only when relevant.** `commit()` re-sorts only when a committed cell is in a sorted column (any column of a multi-column sort), and re-filters only when a committed cell is in a column that has an APPLIED filter condition. Edits in other columns move no rows. Task 7 compares the change set's physical columns with the sort config's columns and the applied conditions' columns (both translated to physical indexes).
+4. **A filter applied during a session uses committed values.** AG Grid parity. Document it in the plugin `AGENTS.md`, the spec, and the `pendingChanges` option JSDoc.
+5. **Re-filter applies only the conditions that were already applied.** `filter()` would also apply conditions added with `addCondition()` and never applied. Add a small `@private` Filters method (e.g. `_reapplyAppliedConditions()`) that re-runs the last applied set, and have `commit()` call it through `getPlugin('filters')`. Put the method in Task 5 or Task 7, whichever the code makes natural, with its own unit test, and record it in `filters/AGENTS.md`.
+
 ## Decisions (settled here, each with its reasoning)
 
 ### 1. Mechanism: (b), a purpose-tagged core seam
