@@ -220,6 +220,11 @@ export class PendingChanges extends BasePlugin {
    */
   #revalidations = 0;
   /**
+   * The cells written into the store since core last finished a validated change set. A write that
+   * `setSourceDataAtCell()` makes runs no validator, so `afterSetSourceDataAtCell` validates these again.
+   */
+  #unvalidatedWrites: Array<{ physicalRow: number, prop: CellProp }> = [];
+  /**
    * The `commitAsync()` call waiting for validations in flight, or `null`. One at a time: a second call
    * gets the same promise.
    */
@@ -266,6 +271,7 @@ export class PendingChanges extends BasePlugin {
     this.#isActive = this.#autoStart;
     this.#showPrevious = this.getSetting('showPrevious') === true;
     this.addHook('afterLoadData', this.#onAfterLoadData);
+    this.addHook('afterSetSourceDataAtCell', this.#onAfterSetSourceDataAtCell);
     // Last, so an editor's own listener decides first whether its wait is over (ColumnSorting does the same).
     this.addHook('postAfterValidate', this.#onPostAfterValidate, Number.MAX_SAFE_INTEGER);
     // Order 3: after every listener that rewrites a cell's content - the default-order ones (AutoLink, which
@@ -738,8 +744,9 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Reads the `valid` flag of a pending cell. A cell with no visual position, or never validated, counts
-   * as valid.
+   * Reads the `valid` flag of a pending cell. A row with no visual position (a filter or another trimming map
+   * hides it) is read from the meta stored for its physical row, where the validator's answer stays. A cell
+   * whose property names no column, or a cell never validated (its column has no validator), counts as valid.
    *
    * @param {object} entry The store entry.
    * @returns {boolean}
@@ -748,8 +755,15 @@ export class PendingChanges extends BasePlugin {
     const visualRow = this.hot.toVisualRow(entry.physicalRow);
     const visualColumn = this.hot.propToCol(entry.prop as string | number);
 
-    if (visualRow === null || !Number.isInteger(visualColumn)) {
+    if (!Number.isInteger(visualColumn)) {
       return true;
+    }
+
+    if (visualRow === null) {
+      const physicalColumn = this.hot.toPhysicalColumn(visualColumn as number);
+
+      return physicalColumn === null || this.hot._getMetaManager()
+        .getCellMetaIfExists(entry.physicalRow, physicalColumn)?.valid !== false;
     }
 
     return this.hot.getCellMetaTransient(visualRow, visualColumn as number).valid !== false;
@@ -1052,13 +1066,24 @@ export class PendingChanges extends BasePlugin {
     // crossed-out committed value changed, or the decoration has to come off.
     if (cell !== null) {
       this.hot.markCellChanged(cell.row, cell.column);
+    }
 
-      // Only a cell with a validator: one without has no `valid` to fix, and counting it in flight would make
-      // a `commit()` right after the server write refuse for nothing.
-      if (this.#store.has(physicalRow, prop) &&
-          this.hot.getCellValidator(this.hot.getCellMetaTransient(cell.row, cell.column))) {
-        this.#revalidatePending(physicalRow, prop);
-      }
+    this.#revalidateIfValidated(physicalRow, prop);
+  }
+
+  /**
+   * Validates a pending value again when its cell has a validator. A cell without one has no `valid` to fix,
+   * and counting it in flight would make a `commit()` right after the write refuse for nothing. A cell with no
+   * visual position cannot be validated (core validates visual cells), so it keeps the answer it has.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   */
+  #revalidateIfValidated(physicalRow: number, prop: CellProp) {
+    const cell = this.#store.has(physicalRow, prop) ? this.#toVisualCell(physicalRow, prop) : null;
+
+    if (cell !== null && this.hot.getCellValidator(this.hot.getCellMetaTransient(cell.row, cell.column))) {
+      this.#revalidatePending(physicalRow, prop);
     }
   }
 
@@ -1193,6 +1218,7 @@ export class PendingChanges extends BasePlugin {
    */
   #resetSession() {
     this.#store.clear();
+    this.#unvalidatedWrites = [];
     // A load or a disable drops the cells those calls were for; a commit or a discard never gets here with
     // one running, because both refuse while it is above zero. `#endRevalidation()` clamps their answers.
     this.#revalidations = 0;
@@ -1215,6 +1241,17 @@ export class PendingChanges extends BasePlugin {
    */
   #onPostAfterValidate = () => {
     this.#checkCommitWait();
+  };
+
+  /**
+   * Validates the pending values a `setSourceDataAtCell()` call put into the store. It runs no validator, so
+   * the cell meta still held the answer for the value before, and the gate would have read that.
+   */
+  #onAfterSetSourceDataAtCell = () => {
+    const writes = this.#unvalidatedWrites;
+
+    this.#unvalidatedWrites = [];
+    writes.forEach(({ physicalRow, prop }) => this.#revalidateIfValidated(physicalRow, prop));
   };
 
   /**
@@ -1277,6 +1314,7 @@ export class PendingChanges extends BasePlugin {
     }
 
     this.#store.set(physicalRow, prop, committed, value);
+    this.#unvalidatedWrites.push({ physicalRow, prop });
 
     return true;
   }
@@ -1290,6 +1328,9 @@ export class PendingChanges extends BasePlugin {
    * @returns {boolean} `true` when the `afterChange` call is held back.
    */
   #onOverlayHoldChanges(changes: CellChange[], source: string): boolean {
+    // Core offers the call at the end of a change set it validated: its writes have their answers.
+    this.#unvalidatedWrites = [];
+
     if (!this.#isActive || PASS_THROUGH_SOURCES.has(source)) {
       return false;
     }

@@ -1,8 +1,16 @@
 import Handsontable from 'handsontable/base';
-import { registerPlugin, PendingChanges } from 'handsontable/plugins';
+import {
+  registerPlugin, PendingChanges, Filters, DropdownMenu, HiddenRows, AutoColumnSize,
+} from 'handsontable/plugins';
+import { registerAllCellTypes } from 'handsontable/cellTypes';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
 registerPlugin(PendingChanges);
+registerPlugin(Filters);
+registerPlugin(DropdownMenu);
+registerPlugin(HiddenRows);
+registerPlugin(AutoColumnSize);
+registerAllCellTypes();
 
 // The validator answers in a microtask; one task later the value is in the store.
 const nextTask = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -101,13 +109,65 @@ describe('PendingChanges commit gate', () => {
     expect(data[0][0]).toBe('x');
   });
 
-  it('counts a pending cell that was never validated as valid', () => {
+  it('validates a pending value a setSourceDataAtCell() write put in, so the gate reads its own answer', async() => {
     const plugin = createGrid();
 
-    // `setSourceDataAtCell()` runs no validator, so the cell meta has no `valid` flag.
-    hot.setSourceDataAtCell(0, 0, 'x');
+    hot.setDataAtCell(0, 0, 'abc');
+    await nextTask();
+    // `setSourceDataAtCell()` runs no validator: the meta still holds the answer for 'abc'.
+    hot.setSourceDataAtCell(0, 0, 5);
 
+    expect(plugin.hasPendingValidations()).toBe(true);
+    expect(plugin.commit()).toBe(false);
+
+    await nextTask();
+
+    expect(plugin.hasPendingValidations()).toBe(false);
+    expect(plugin.getChanges().cells).toEqual([
+      { physicalRow: 0, prop: 0, oldValue: 1, newValue: 5, valid: true },
+    ]);
+    expect(plugin.commit()).toBe(true);
+    expect(data[0][0]).toBe(5);
+  });
+
+  it('refuses a commit of an invalid value a setSourceDataAtCell() write put in', async() => {
+    const plugin = createGrid();
+
+    hot.setSourceDataAtCell(0, 0, 'x');
+    await nextTask();
+
+    expect(plugin.getChanges().cells[0].valid).toBe(false);
+    expect(plugin.commit()).toBe(false);
+    expect(data[0][0]).toBe(1);
+  });
+
+  it('counts a pending cell of a column with no validator as valid', () => {
+    const plugin = createGrid();
+
+    hot.setSourceDataAtCell(0, 1, 'x');
+
+    expect(plugin.hasPendingValidations()).toBe(false);
     expect(plugin.getChanges().cells[0].valid).toBe(true);
     expect(plugin.commit()).toBe(true);
+  });
+
+  it('refuses a commit while an invalid pending value sits in a row a filter hides', async() => {
+    const plugin = createGrid(true, { filters: true });
+
+    hot.setDataAtCell(0, 0, 'x');
+    await nextTask();
+
+    const filters = hot.getPlugin('filters');
+
+    // The filter reads the committed values: row 0 holds 'a' in column 1, so it is trimmed.
+    filters.addCondition(1, 'eq', ['b']);
+    filters.filter();
+
+    expect(hot.countRows()).toBe(1);
+    expect(plugin.getChanges().cells).toEqual([
+      { physicalRow: 0, prop: 0, oldValue: 1, newValue: 'x', valid: false },
+    ]);
+    expect(plugin.commit()).toBe(false);
+    expect(data[0][0]).toBe(1);
   });
 });
