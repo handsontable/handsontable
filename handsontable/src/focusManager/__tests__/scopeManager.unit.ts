@@ -1,6 +1,8 @@
 import { createFocusScopeManager, refreshFocusCatchers } from '../scopeManager';
 import type { FocusScopeManager } from '../scopeManager';
 import type { HotInstance } from '../../core/types';
+import { FOCUS_LAYER_ATTRIBUTE } from '../../utils/ui/popup/marker';
+import { isInGridScope } from '../scopes/grid';
 
 /**
  * Builds the smallest instance the scope manager reads: a shortcut manager that remembers the active
@@ -15,6 +17,8 @@ function makeManager() {
 
   const portal = document.createElement('div');
 
+  // The class the core gives every grid's wrapper.
+  wrapper.className = 'ht-root-wrapper';
   wrapper.appendChild(container);
   document.body.appendChild(wrapper);
   document.body.appendChild(portal);
@@ -214,6 +218,62 @@ describe('FocusScopeManager focus catchers', () => {
     manager.deactivateScope('grid');
 
     expect(catchers().map(catcher => catcher.tabIndex)).toEqual([-1, -1]);
+  });
+
+  it('should keep the catchers out of the Tab order while a popup with a focus layer holds the focus', () => {
+    const popup = document.createElement('div');
+
+    // The marker of the shared UI layer's popup (`utils/ui/popup/marker.ts`), with no `htMenu` class.
+    popup.setAttribute(FOCUS_LAYER_ATTRIBUTE, '');
+    focusIn(popup, portal);
+    manager.deactivateScope('grid');
+
+    expect(catchers().map(catcher => catcher.tabIndex)).toEqual([-1, -1]);
+  });
+
+  it('should keep the catchers out of the Tab order while such a popup inside the grid\'s element holds the focus', () => {
+    const popup = document.createElement('div');
+
+    // An editor list renders inside the grid's own element (`container: hot.rootElement`).
+    popup.setAttribute(FOCUS_LAYER_ATTRIBUTE, '');
+    // The grid's scope leaves such a popup out, as the real one does.
+    manager.unregisterScope('grid');
+    manager.registerScope('grid', container, {
+      contains: (target: HTMLElement) => isInGridScope(container, portal, target),
+    });
+    focusIn(popup, container);
+    manager.deactivateScope('grid');
+
+    expect(catchers().map(catcher => catcher.tabIndex)).toEqual([-1, -1]);
+  });
+
+  it('should keep them armed while a popup of a grid nested in a cell holds the focus', () => {
+    const nestedWrapper = document.createElement('div');
+    const popup = document.createElement('div');
+
+    // Another instance built inside a cell: its wrapper sits in this grid's, and a popup rendered
+    // in its element is its own, not this grid's.
+    nestedWrapper.className = 'ht-root-wrapper';
+    container.appendChild(nestedWrapper);
+    popup.setAttribute(FOCUS_LAYER_ATTRIBUTE, '');
+    manager.unregisterScope('grid');
+    manager.registerScope('grid', container, {
+      contains: (target: HTMLElement) => isInGridScope(container, portal, target),
+    });
+    focusIn(popup, nestedWrapper);
+    manager.deactivateScope('grid');
+
+    expect(catchers().map(catcher => catcher.tabIndex)).toEqual([0, 0]);
+  });
+
+  it('should keep them armed while a popup without a focus layer holds an element with the focus', () => {
+    const popup = document.createElement('div');
+
+    popup.className = 'ht-popup';
+    focusIn(popup, portal);
+    manager.deactivateScope('grid');
+
+    expect(catchers().map(catcher => catcher.tabIndex)).toEqual([0, 0]);
   });
 
   it('should keep them armed while a menu of another instance holds the focus', () => {

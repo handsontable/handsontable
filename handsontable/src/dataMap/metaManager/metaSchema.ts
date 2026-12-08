@@ -9138,6 +9138,15 @@ export default (): Record<string, unknown> => {
      * and validator. A grid-level `editor`, `renderer`, or `validator` set earlier, or in the same call,
      * keeps winning over the type.
      *
+     * A `type` set on a column or a cell replaces the type set at a higher level. The options the higher-level
+     * type supplies and the new type doesn't declare (for example, the `valueFormatter` and `validator` of a
+     * `date` column) don't reach the column or the cell. For example, a `text` cell in a `date` column renders
+     * its value as text. An option set next to the higher-level `type` (for example, a column's own
+     * `valueFormatter`) still applies. A custom cell type that declares no `editor` or `renderer` keeps the ones
+     * it inherits. An option set next to the higher-level `type` to the same value that type declares (the same
+     * function, for example) counts as supplied by the type, so it doesn't reach the column or the cell either.
+     * To keep such an option, set it next to the lower-level `type`.
+     *
      * Read more:
      * - [Cell type](@/guides/cell-types/cell-type/cell-type.md)
      * - [Cell renderer](@/guides/cell-functions/cell-renderer/cell-renderer.md)

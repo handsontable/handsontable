@@ -1,6 +1,6 @@
 import { test, expect, BUNDLES_TAG } from '../fixtures/test';
 import { UI_HOSTS, UiHostPage, type UiHostWindow } from '../fixtures/pages/UiHostPage';
-import { readActiveEditorReferences } from '../fixtures/pages/ComboboxPage';
+import { type ComboboxGeometry, readActiveEditorReferences } from '../fixtures/pages/ComboboxPage';
 
 const FRUITS = ['Apple', 'Banana', 'Cherry'];
 const CODES = ['Alpha', 'Alfa', 'Alto'];
@@ -362,6 +362,47 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     });
   });
 
+  // leg-declarations: ignore geometry-helper -- the fixture fixes `visibleRows`, so the whole-option count is 3 on every theme
+  test('a list longer than its box reports how it fits and scrolls with the wheel', async() => {
+    const choices = Array.from({ length: 12 }, (_, index) => `Choice ${index + 1}`);
+
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'dropdown', source: choices, visibleRows: 3 }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await expect.poll(() => list.listFit()).toEqual({
+      wholeOptions: 3,
+      slack: 0,
+      scrollsVertically: true,
+      scrollsHorizontally: false,
+    });
+
+    expect(await list.listContentWidth()).toBeGreaterThan(0);
+    // The value depends on the launch (a headless one draws no scrollbar), so only the read is checked.
+    expect(await list.listScrollbarWidth()).toBeGreaterThanOrEqual(0);
+
+    await list.scrollListBy(80);
+    expect((await list.optionLabels())[0]).not.toBe('Choice 1');
+  });
+
+  test('a list option written as markup reads as its elements', async() => {
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'dropdown', source: ['<b>one <span>two</span></b>', 'three'], allowHtml: true }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await expect.poll(() => list.optionElementTags()).toEqual([['b', 'span'], []]);
+  });
+
   test('picking an option whose label matches two rows fails', async() => {
     await grid.buildGrid({
       data: [['']],
@@ -373,5 +414,82 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
 
     await list.expectOpen();
     await expect(list.pickOption('Same')).rejects.toThrow('found 2');
+  });
+
+  test('the list reads its hover, its marked phrase and whether it scrolls', async({ page }) => {
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'autocomplete', source: ['Alpha', 'Alfa', 'Alto'], visibleRows: 2 }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await page.keyboard.type('al');
+    await expect.poll(() => list.matchHighlights()).toEqual([['Al'], ['Al'], ['Al']]);
+    await expect.poll(async() => ((await list.isScrollable()) ? 'scrolls' : 'fits')).toBe('scrolls');
+
+    // The pointer rests off the list, so no option is hovered until `hoverOption()` moves it over one. A
+    // hover paints the option and moves no highlight, which belongs to the keys.
+    expect(await list.hoveredOption()).toBeNull();
+    await list.hoverOption('Alfa');
+    await expect.poll(() => list.hoveredOption()).toBe('Alfa');
+    expect(await list.highlightedOption()).toBeNull();
+  });
+
+  test('the list reads its box, its first option and the options it shows whole', async() => {
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'autocomplete', source: ['Alpha', 'Alfa', 'Alto', 'Alder'], visibleRows: 2 }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+
+    let geometry!: ComboboxGeometry;
+
+    await expect.poll(async() => {
+      geometry = await list.geometry();
+
+      return geometry.visibleOptions;
+    }).toEqual(['Alpha', 'Alfa']);
+
+    // The options shown whole are the first drawn ones, and the box is as wide as the option it holds.
+    expect((await list.optionLabels()).slice(0, geometry.visibleOptions.length)).toEqual(geometry.visibleOptions);
+    expect(geometry.firstOptionWidth).toBeGreaterThan(0);
+    expect(geometry.box.width).toBeGreaterThanOrEqual(geometry.firstOptionWidth);
+    expect(geometry.overflowsHorizontally ? 'overflows' : 'fits').toBe('fits');
+  });
+
+  test('the grid reads its cell meta, and waits for the first cell a hidden first row leaves', async() => {
+    await grid.buildGrid({
+      ...SETTINGS,
+      hiddenRows: { rows: [0] },
+      columns: [{ readOnly: true }, {}, {}],
+    }, { row: 1, col: 0 });
+
+    expect(await grid.cellMeta(0, 0, 'readOnly')).toBe(true);
+    expect(await grid.cellMeta(0, 1, 'readOnly')).toBeFalsy();
+    await expect(grid.cell(1, 0)).toBeVisible();
+  });
+
+  test('a cell selected without handing the grid the keyboard is highlighted and ignores the arrow keys', async({ page }) => {
+    await grid.buildGrid(SETTINGS);
+    await grid.selectCellWithoutListening(0, 1);
+
+    await expect(grid.cell(0, 1)).toHaveClass(/current/);
+
+    // The grid does not listen, so the key moves nothing. Positive control: the same selection through
+    // `selectCell()` hands the grid the keyboard, and the same key moves the highlight.
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.cell(0, 1)).toHaveClass(/current/);
+
+    await grid.selectCell(0, 1);
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.cell(1, 1)).toHaveClass(/current/);
+    await expect(grid.cell(0, 1)).not.toHaveClass(/current/);
   });
 });
