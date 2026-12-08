@@ -1,0 +1,38 @@
+{
+  "rules": [
+    {
+      "id": "17.0.0/persistent-state-plugin",
+      "kind": "exportRemoved",
+      "inGuide": false,
+      "source": [
+        "handsontable/plugins/persistentState",
+        "handsontable/plugins"
+      ],
+      "name": "PersistentState",
+      "advice": "Remove the import and its registration, because 17.0 removed the PersistentState plugin. Keep the state you saved with it in your application code, such as localStorage or your own store."
+    },
+    {
+      "id": "17.0.0/persistent-state-types",
+      "kind": "exportRemoved",
+      "inGuide": false,
+      "source": "handsontable/plugins/persistentState",
+      "name": [
+        "Settings",
+        "ValueHolder"
+      ],
+      "advice": "Remove the type, because 17.0 removed the PersistentState plugin. Type the values you persist yourself."
+    },
+    {
+      "id": "17.0.0/ns-persistent-state",
+      "kind": "namespaceType",
+      "inGuide": false,
+      "safe": false,
+      "from": [
+        "Handsontable.plugins.PersistentState",
+        "Handsontable.plugins.PersistentState.Settings"
+      ],
+      "removed": true,
+      "advice": "Remove the type, because 17.0 removed the PersistentState plugin. Keep the state you saved with it in your application code."
+    }
+  ]
+}

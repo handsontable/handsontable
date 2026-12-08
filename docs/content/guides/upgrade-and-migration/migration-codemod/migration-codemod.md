@@ -2,7 +2,7 @@
 type: how-to
 title: How to run the migration codemod
 metaTitle: How to run the migration codemod | Handsontable DataGrid for JavaScript
-description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 17.x to 18.0, 18.1, or 19.0, and get a report of the steps it leaves to you.
+description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 16.1 or 16.2 to 17.0, 18.0, 18.1, or 19.0, and get a report of the steps it leaves to you.
 permalink: /migration-codemod
 canonicalUrl: /migration-codemod
 tags:
@@ -58,13 +58,14 @@ The codemod makes no network request and sends no telemetry. The only program it
 
 The codemod covers these migrations:
 
+- 16.1 and 16.2 to 17.0
 - 17.x to 18.0
 - 18.0 to 18.1
 - 18.1 to 19.0
 
-Each migration follows one page of the migration guide: [Migrating from 17.1 to 18.0](@/guides/upgrade-and-migration/migrating-from-17.1-to-18.0/migrating-from-17.1-to-18.0.md), [Migrating from 18.0 to 18.1](@/guides/upgrade-and-migration/migrating-from-18.0-to-18.1/migrating-from-18.0-to-18.1.md), and [Migrating from 18.1 to 19.0](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md). Every entry in the report links to its guide section.
+Each migration follows one page of the migration guide: [Migrating from 16.2 to 17.0](@/guides/upgrade-and-migration/migrating-from-16.2-to-17.0/migrating-from-16.2-to-17.0.md), [Migrating from 17.1 to 18.0](@/guides/upgrade-and-migration/migrating-from-17.1-to-18.0/migrating-from-17.1-to-18.0.md), [Migrating from 18.0 to 18.1](@/guides/upgrade-and-migration/migrating-from-18.0-to-18.1/migrating-from-18.0-to-18.1.md), and [Migrating from 18.1 to 19.0](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md). Every entry in the report links to its guide section.
 
-A project on a version older than 17.0 stops with exit code 2. The message names the earlier migration guides. Follow those guides first, or pass `--allow-uncovered` to run the covered migrations anyway.
+A project on a version older than 16.1 stops with exit code 2. The message names the earlier migration guides. Follow those guides first, or pass `--allow-uncovered` to run the covered migrations anyway.
 
 The codemod handles these files:
 
@@ -130,6 +131,11 @@ To fail a CI job when manual steps are left, add `--fail-on-manual`. The run the
 
 ## What the codemod rewrites
 
+For the 16.x to 17.0 migration, the codemod rewrites:
+
+- The `handsontable` and wrapper ranges in `package.json`, which it raises to `^17.0.0`.
+- Calls to `undo()`, `redo()`, `clearUndo()`, `isUndoAvailable()`, and `isRedoAvailable()` on a grid instance, which move to the `UndoRedo` plugin: `hot.getPlugin('undoRedo').undo()`.
+
 For the 17.x to 18.0 migration, the codemod rewrites:
 
 - Imports from `handsontable/common`, and the theme registry names, to the entry points that export them now.
@@ -154,6 +160,16 @@ For the 18.1 to 19.0 migration, the codemod rewrites these kinds of change:
 - The `Loading` plugin without the `Dialog` plugin. When you register `Loading` with `registerPlugin(Loading)` as a whole statement, the codemod adds `Dialog` to the import and a `registerPlugin(Dialog)` call before it. It reports a registration it cannot place, for example one inside an `if` without braces, one that `require()` takes, one with a comment between the call and its end or after it, and a place where the name `Dialog` already means something else, such as a local variable or a parameter. A file that calls `registerAllPlugins()` or `registerAllModules()`, or that runs the full `handsontable` package, registers `Dialog` too and gets no entry. The order of the two registrations does not matter, because 19.0 throws when a grid is created.
 
 ## What the codemod only reports
+
+For the 16.x to 17.0 migration, the codemod reports:
+
+- The legacy stylesheet (`dist/handsontable.css`, `dist/handsontable.full.css`, and their `.min.css` files), which 17.0 removed. The codemod does not read `angular.json`, so remove a legacy stylesheet from its `styles` array yourself.
+- The `@handsontable/react`, `@handsontable/angular`, and `@handsontable/vue` packages, which 17.0 removed.
+- The `PersistentState` plugin, its `persistentState` option (also as a template binding), its hooks, and its types, which 17.0 removed.
+- Overrides of the theme variables that 17.0 removed (`--ht-color-*` and `--ht-common-*`). Each entry names the variables that read the removed one, so you know which ones to set instead.
+- A `core-js` import that `package.json` does not declare. Handsontable 17.0 no longer installs `core-js`.
+
+The numbro.js and Moment.js formats, the built-in DOMPurify, and the bundled HyperFormula still work in 17.0. The 18.0 migration reports them.
 
 For the 17.x to 18.0 migration, the codemod reports:
 
