@@ -2181,7 +2181,17 @@ values, `Ctrl+ArrowDown` to a row the grid renders only then). The rebuild is
     rebuild behind the focus instead:** a rewrite one task after the focus left one of five moves silent in
     Safari 27. No lane shows the silence: `vo-webkit` runs Playwright's WebKit 26.5, where the rewrite before
     the focus reads. That lane counts as Safari too, so it gets no rebuild and says nothing on Shift+Tab back
-    onto a cell (`license-missing-features`, `shift-tab-to-grid`), as before DEV-4151.
+    onto a cell (`license-missing-features`, `shift-tab-to-grid`), as before DEV-4151, and its `status` report
+    counts that step as a regression. The real Safari 27.2 reads the same move without the rebuild ("City Oslo
+    column 3, row 1"), as 19.0.0 does, and says nothing with it.
+  - **The gate has no version, on purpose.** Every Safari gets no rebuild: older versions, iOS, and the other
+    browsers on iOS, which are WebKit too. Only Safari 27.2 on macOS is measured, and the version the silence
+    starts at is not known, so a version gate would leave a Safari between the lane's 26.5 and 27.2 on the
+    path that goes silent. Without the rebuild Safari takes the path 19.0.0 shipped with. What an older
+    Safari loses is what the rebuild added after 19.0.0, such as the lane's Shift+Tab step.
+  - **`Cmd+ArrowDown` goes through this path too, not through the change in place:** the jump moves the focus
+    to another element, so in Safari it writes no `role` (pinned by the Safari case of the spec), and Safari
+    27.2 reads the cell it lands on.
   - **Two other paths can still rewrite the `role` of a cell in the task that focuses it, in Safari too**:
     the header count rebuild below (`updateSettings({ rowHeaders: true })`, then `selectCell()`), and a
     renderer that sets a `role` of its own on a cell whose value changed (`setDataAtCell()`, then

@@ -336,6 +336,16 @@ test.describe('accessibility attributes on recycled cells and headers', () => {
       await grid.page.keyboard.press('Space');
 
       expect(rebuilds(await grid.takeRoleMutations())).toEqual({ removals: 1, writes: 1, others: 0 });
+
+      // A jump to a row the grid renders only then moves the focus to another element, so it writes no role
+      // either.
+      await grid.loadSmallViewportSpreadsheet(200, 3, 120);
+      expect(await grid.selectCell(0, 0)).toBe(true);
+      await grid.startRoleRecorder();
+      await grid.page.keyboard.press('ControlOrMeta+ArrowDown');
+      await expect.poll(() => grid.page.evaluate(() => document.activeElement?.textContent)).toBe('A200');
+
+      expect(rebuilds(await grid.takeRoleMutations())).toEqual({ removals: 0, writes: 0, others: 0 });
     });
 
     test('a cell that already holds the focus is not rebuilt when it is selected again', async() => {
