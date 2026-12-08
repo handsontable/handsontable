@@ -20,6 +20,7 @@ import {
 } from './decoration';
 import { detachValue, recordCellChange } from '../../dataMap/dataJournal';
 import { PendingStore, type PendingCellEntry } from './pendingStore';
+import { EMPTY_STRUCTURE, INSERTED, StructureState, type StructureAxis, type StructureSnapshot } from './structure';
 import { LICENSE } from './feature.generated';
 import { toOverlayProp } from '../../dataMap/dataSource';
 import { getFirstInsertedIndex } from '../../translations/indexShift';
@@ -66,6 +67,20 @@ const PASS_THROUGH_SOURCES: ReadonlySet<string> = new Set([
   'ColumnSummary.set',
   'ColumnSummary.reset',
   BYPASS_SOURCE,
+]);
+
+/**
+ * The change source of the rows and columns `discard()` removes.
+ */
+const DISCARD_SOURCE = 'pendingChanges.discard';
+
+/**
+ * The sources whose inserts and removals change the structure at once instead of joining the session: the
+ * plugin's own commit and discard, UndoRedo's replays (the snapshot restores the flags) and the bypass source.
+ * Not `'auto'`: a paste past the last row inserts with it, and its rows hold the pasted pending values.
+ */
+const STRUCTURE_PASS_THROUGH_SOURCES: ReadonlySet<string> = new Set([
+  COMMIT_SOURCE, DISCARD_SOURCE, 'UndoRedo.undo', 'UndoRedo.redo', BYPASS_SOURCE,
 ]);
 
 /**
@@ -241,6 +256,15 @@ export class PendingChanges extends BasePlugin {
     reject: (reason: unknown) => void,
   } | null = null;
   /**
+   * The rows and columns the session inserted and marked, in registered index maps. `null` while the plugin is
+   * disabled.
+   */
+  #structure: StructureState | null = null;
+  /**
+   * Stops observing the flag maps, or `null` while the plugin is disabled.
+   */
+  #unobserveStructure: (() => void) | null = null;
+  /**
    * The overlay registered with core.
    */
   #overlay: CellValueOverlay = {
@@ -283,6 +307,12 @@ export class PendingChanges extends BasePlugin {
     this.#autoStart = this.getSetting('autoStart') === true;
     this.#isActive = this.#autoStart;
     this.#showPrevious = this.getSetting('showPrevious') === true;
+    // Here and never on the first insert or mark: registering an index map drops the undo history.
+    this.#structure = new StructureState(this.hot);
+    // A restore UndoRedo makes writes the maps with no code of this plugin running.
+    this.#unobserveStructure = this.#structure.observe(this.#onStructureMapChange);
+    this.addHook('afterCreateRow', this.#onAfterCreateRow);
+    this.addHook('afterCreateCol', this.#onAfterCreateCol);
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('afterSetSourceDataAtCell', this.#onAfterSetSourceDataAtCell);
     // Last (ColumnSorting does the same), so the commit is queued after any callback an editor's own listener
@@ -315,7 +345,7 @@ export class PendingChanges extends BasePlugin {
     if (autoStart) {
       this.#isActive = true;
 
-    } else if (this.#autoStart && this.#store.size === 0) {
+    } else if (this.#autoStart && !this.hasChanges()) {
       this.#isActive = false;
     }
 
@@ -342,13 +372,17 @@ export class PendingChanges extends BasePlugin {
     this.hot.columnIndexMapper.removeLocalHook('indexesRemoved', this.#onColumnIndexesRemoved);
     this.#dropCommitWait();
 
-    if (this.#store.size > 0) {
+    if (this.hasChanges()) {
       warnOnce(this.hot, 'pendingChanges.disabledWithChanges',
         'The PendingChanges plugin was disabled with pending changes. They were discarded.');
     }
 
     this.hot._setValueOverlay(null);
     this.#resetSession();
+    this.#unobserveStructure?.();
+    this.#unobserveStructure = null;
+    this.#structure?.destroy();
+    this.#structure = null;
     // `afterRenderer` is gone, so the next paint would take off the class and the description only, and
     // leave the marker in a cell whose renderer keeps its own DOM (a custom renderer that does not empty
     // the cell). The elements go now, and every cell is painted again for `renderMode: 'onChange'`.
@@ -483,7 +517,7 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
-    if (this.#store.size === 0) {
+    if (!this.hasChanges()) {
       return false;
     }
 
@@ -508,20 +542,26 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Returns the pending changes: the cells, by physical row and column property, and the inserted and
-   * removed rows and columns (always empty in this release). The result is a detached copy.
+   * Returns the pending changes: the cells, by physical row and column property, and the rows and columns
+   * inserted and removed during the session, by physical index, ascending. The cells of an inserted or removed
+   * row or column are part of it and are not listed in `cells`. A row or column inserted and then removed in
+   * the same session is in neither list. The result is a detached copy.
    *
    * @since 19.1.0
    * @returns {object} The pending change set: `cells`, `insertedRows`, `removedRows`, `insertedColumns`,
    * `removedColumns`.
    */
   getChanges(): PendingChangeSet {
+    const structure = this.#readStructure();
+
     return {
-      cells: this.#store.entries().map(entry => ({ ...entry, valid: this.#isEntryValid(entry) })),
-      insertedRows: [],
-      removedRows: [],
-      insertedColumns: [],
-      removedColumns: [],
+      cells: this.#store.entries()
+        .filter(entry => !this.#isStructureCell(entry.physicalRow, entry.prop))
+        .map(entry => ({ ...entry, valid: this.#isEntryValid(entry) })),
+      insertedRows: structure.insertedRows.slice(),
+      removedRows: structure.removedRows.slice(),
+      insertedColumns: structure.insertedColumns.slice(),
+      removedColumns: structure.removedColumns.slice(),
     };
   }
 
@@ -532,7 +572,7 @@ export class PendingChanges extends BasePlugin {
    * @returns {boolean} `true` when anything is pending.
    */
   hasChanges(): boolean {
-    return this.#store.size > 0;
+    return this.#store.size > 0 || !this.#readStructure().isEmpty;
   }
 
   /**
@@ -557,7 +597,8 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Checks whether a cell holds a pending value.
+   * Checks whether a cell holds a pending value. A cell of a row or column inserted or removed during the
+   * session is part of that row or column, so it answers `false`.
    *
    * @since 19.1.0
    * @param {number} row Visual row index.
@@ -567,7 +608,8 @@ export class PendingChanges extends BasePlugin {
   isCellChanged(row: number, column: number): boolean {
     const address = this.#toAddress(row, column);
 
-    return address !== null && this.#store.has(address.physicalRow, address.prop);
+    return address !== null && this.#store.has(address.physicalRow, address.prop) &&
+      !this.#isStructureCell(address.physicalRow, address.prop);
   }
 
   /**
@@ -597,7 +639,7 @@ export class PendingChanges extends BasePlugin {
    * returned `false`.
    */
   #commitStoredChanges(): boolean {
-    if (this.#store.size === 0) {
+    if (!this.hasChanges()) {
       return false;
     }
 
@@ -611,7 +653,10 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
-    const changes = this.#toAfterChangeTuples(changeSet);
+    // Every stored cell, the ones of an inserted row or column included: `changeSet.cells` leaves those out,
+    // and they are written and reported with the rest.
+    const storedCells = this.#store.entries();
+    const changes = this.#toAfterChangeTuples(storedCells);
 
     // One render for the flush, the re-filter and the re-sort. Not `batch()`: listeners of the filter and
     // sort hooks run inside, and `batch()` does not resume rendering when one of them throws.
@@ -621,7 +666,7 @@ export class PendingChanges extends BasePlugin {
       this.runOperation('commitChanges', () => {
         // With the overlay in force the writes would go straight back into the store.
         this.hot._runWithoutValueOverlay(() => {
-          changeSet.cells.forEach(({ physicalRow, prop, newValue }) => {
+          storedCells.forEach(({ physicalRow, prop, newValue }) => {
             this.#writeSourceCell(physicalRow, prop, newValue);
           });
         });
@@ -708,15 +753,15 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Turns a change set into `afterChange` tuples `[visualRow, prop, oldValue, newValue]`, one per cell,
+   * Turns stored cells into `afterChange` tuples `[visualRow, prop, oldValue, newValue]`, one per cell,
    * with the prop a plain `setDataAtCell()` reports. A cell whose record has no visual row (trimmed) is
    * left out.
    *
-   * @param {object} changeSet The change set.
+   * @param {object[]} cells The stored cells.
    * @returns {Array}
    */
-  #toAfterChangeTuples(changeSet: PendingChangeSet): CellChange[] {
-    return changeSet.cells.reduce<CellChange[]>((changes, cell) => {
+  #toAfterChangeTuples(cells: PendingCellEntry[]): CellChange[] {
+    return cells.reduce<CellChange[]>((changes, cell) => {
       const visualRow = this.hot.toVisualRow(cell.physicalRow);
 
       if (visualRow !== null) {
@@ -748,6 +793,87 @@ export class PendingChanges extends BasePlugin {
       return physicalRow !== null &&
         this.#store.has(physicalRow, toOverlayProp(prop as CellProp, dataSource.modifyRowData(physicalRow)));
     });
+  }
+
+  /**
+   * Returns the structure of the session, or an empty one while the plugin is disabled.
+   *
+   * @returns {object}
+   */
+  #readStructure(): Readonly<StructureSnapshot> {
+    return this.#structure === null ? EMPTY_STRUCTURE : this.#structure.read();
+  }
+
+  /**
+   * Checks whether a cell belongs to a row or column the session inserted or marked: such a cell is part of
+   * that row or column, not a change of its own. A numeric prop names a physical column only where a column
+   * can be inserted or removed at all (array rows with no `columns` option).
+   *
+   * @param {number} physicalRow The physical row.
+   * @param {string|number|Function} prop The column property.
+   * @returns {boolean}
+   */
+  #isStructureCell(physicalRow: number, prop: CellProp): boolean {
+    const structure = this.#structure;
+
+    if (structure === null || structure.read().isEmpty) {
+      return false;
+    }
+
+    return structure.flagsOf('row', physicalRow) !== 0 ||
+      (typeof prop === 'number' && this.hot.isColumnModificationAllowed() && structure.flagsOf('column', prop) !== 0);
+  }
+
+  /**
+   * Fires `afterStartChanges` on the first change of the session, a cell or a row or column.
+   */
+  #notifyStarted() {
+    if (!this.#hasStarted) {
+      this.#hasStarted = true;
+      this.hot.runHooks('afterStartChanges');
+    }
+  }
+
+  /**
+   * Checks whether an insert or a removal joins the session.
+   *
+   * @param {string} [source] The change source.
+   * @returns {boolean}
+   */
+  #holdsStructure(source?: string): boolean {
+    return this.#isActive && (source === undefined || !STRUCTURE_PASS_THROUGH_SOURCES.has(source));
+  }
+
+  /**
+   * Flags the rows or columns an insert created during the session, except the fillers the `min*` options
+   * append. Runs inside the insert's operation, so UndoRedo records the flag in the insert's step.
+   *
+   * @param {string} axis `'row'` or `'column'`.
+   * @param {number|null} firstPhysicalIndex The physical index of the first created row or column.
+   * @param {number} amount The number of created rows or columns.
+   * @param {string} [source] The change source.
+   */
+  #flagInserted(axis: StructureAxis, firstPhysicalIndex: number | null, amount: number, source?: string) {
+    if (this.#structure === null || firstPhysicalIndex === null || amount <= 0 || !this.#holdsStructure(source)) {
+      return;
+    }
+
+    const physicalIndexes: number[] = [];
+
+    for (let physicalIndex = firstPhysicalIndex; physicalIndex < firstPhysicalIndex + amount; physicalIndex++) {
+      const isFiller = axis === 'row'
+        ? this.hot._isTrailingFillerRow(physicalIndex)
+        : this.hot._isTrailingFillerColumn(physicalIndex);
+
+      if (!isFiller) {
+        physicalIndexes.push(physicalIndex);
+      }
+    }
+
+    if (physicalIndexes.length > 0) {
+      this.#structure.addFlag(axis, physicalIndexes, INSERTED, false);
+      this.#notifyStarted();
+    }
   }
 
   /**
@@ -1270,6 +1396,7 @@ export class PendingChanges extends BasePlugin {
    */
   #resetSession() {
     this.#store.clear();
+    this.#structure?.reset(false, false);
     this.#unvalidatedWrites = [];
     // A load or a disable drops the cells those calls were for; a commit or a discard never gets here with
     // one running, because both refuse while it is above zero. Their answers are then ignored.
@@ -1297,6 +1424,8 @@ export class PendingChanges extends BasePlugin {
    * @param {'start'|'end'} [mode] Where the rows go.
    */
   #onRowIndexesInserted = (insertedIndexes: number[], mode: 'start' | 'end' = 'start') => {
+    this.#structure?.invalidate();
+
     if (insertedIndexes.length === 0) {
       return;
     }
@@ -1312,6 +1441,7 @@ export class PendingChanges extends BasePlugin {
    * @param {number[]} removedIndexes The physical rows the row index mapper removed.
    */
   #onRowIndexesRemoved = (removedIndexes: number[]) => {
+    this.#structure?.invalidate();
     this.#store.removeRows(removedIndexes);
   };
 
@@ -1323,6 +1453,8 @@ export class PendingChanges extends BasePlugin {
    * @param {'start'|'end'} [mode] Where the columns go.
    */
   #onColumnIndexesInserted = (insertedIndexes: number[], mode: 'start' | 'end' = 'start') => {
+    this.#structure?.invalidate();
+
     if (insertedIndexes.length === 0 || !this.hot.isColumnModificationAllowed()) {
       return;
     }
@@ -1338,9 +1470,41 @@ export class PendingChanges extends BasePlugin {
    * @param {number[]} removedIndexes The physical columns the column index mapper removed.
    */
   #onColumnIndexesRemoved = (removedIndexes: number[]) => {
+    this.#structure?.invalidate();
+
     if (this.hot.isColumnModificationAllowed()) {
       this.#store.removeColumns(removedIndexes);
     }
+  };
+
+  /**
+   * Drops the cached structure after a flag map changed.
+   */
+  #onStructureMapChange = () => {
+    this.#structure?.invalidate();
+  };
+
+  /**
+   * Flags the rows an insert created during the session. The hook carries the visual index of the first
+   * created row, which core resolves from its physical index after the insert.
+   *
+   * @param {number} visualRow The visual index of the first created row.
+   * @param {number} amount The number of created rows.
+   * @param {string} [source] The change source.
+   */
+  #onAfterCreateRow = (visualRow: number, amount: number, source?: string) => {
+    this.#flagInserted('row', this.hot.toPhysicalRow(visualRow), amount, source);
+  };
+
+  /**
+   * Flags the columns an insert created during the session.
+   *
+   * @param {number} visualColumn The visual index of the first created column.
+   * @param {number} amount The number of created columns.
+   * @param {string} [source] The change source.
+   */
+  #onAfterCreateCol = (visualColumn: number, amount: number, source?: string) => {
+    this.#flagInserted('column', this.hot.toPhysicalColumn(visualColumn), amount, source);
   };
 
   /**
@@ -1442,9 +1606,8 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
-    if (!this.#hasStarted && this.#store.size > 0 && changes.length > 0) {
-      this.#hasStarted = true;
-      this.hot.runHooks('afterStartChanges');
+    if (this.#store.size > 0 && changes.length > 0) {
+      this.#notifyStarted();
     }
 
     return true;
