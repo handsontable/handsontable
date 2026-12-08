@@ -4,6 +4,7 @@ import type {
   CellProperties, CellCoords, RangeType, RemoveIndexSignature, OmitHooks, Events, HotInstance, CellChange, ChangeSource,
   AppliedCellChange,
 } from 'handsontable';
+import type { PendingChangeSet } from 'handsontable/plugins/pendingChanges';
 
 // Helpers to verify multiple different settings and prevent TS control-flow from eliminating unreachable values
 declare function oneOf<T extends Array<string | number | boolean | undefined | null | object>>(...args: T): T[number];
@@ -244,6 +245,7 @@ const allSettings: Required<Handsontable.GridSettings> = {
   preserveNumericLiteral: true,
   observeDOMVisibility: true,
   outsideClickDeselects: oneOf(true, (target: HTMLElement) => false),
+  pendingChanges: oneOf(true, { autoStart: false, removed: 'hide' as const, blockCommitOnInvalid: false }),
   pagination: oneOf(true, {
     pageSize: 10,
     pageSizeList: [5, 10, 20, 50, 100],
@@ -698,6 +700,23 @@ const allSettings: Required<Handsontable.GridSettings> = {
   afterSheetTabRename: (sheetId, oldName, newName, source) => {},
   afterSheetTabStateCapture: (sheetId, viewState) => {},
   afterSheetTabStateRestore: (sheetId, viewState) => {},
+  afterStartChanges: () => {},
+  beforeCommitChanges: (changes) => {
+    const _changes: PendingChangeSet = changes;
+
+    return false;
+  },
+  afterCommitChanges: (changes) => {
+    const _changes: PendingChangeSet = changes;
+  },
+  beforeDiscardChanges: (changes) => {
+    const _changes: PendingChangeSet = changes;
+
+    return false;
+  },
+  afterDiscardChanges: (changes) => {
+    const _changes: PendingChangeSet = changes;
+  },
   afterSuspendExecution: () => {},
   afterTrimRow: (rows) => {},
   afterUndo: (action) => {},

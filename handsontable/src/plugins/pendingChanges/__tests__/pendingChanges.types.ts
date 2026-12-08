@@ -1,0 +1,132 @@
+import Handsontable from 'handsontable';
+import type { PendingChanges } from 'handsontable/plugins';
+import type {
+  PendingCellChange,
+  PendingChangeSet,
+  PendingChangesSettings,
+} from 'handsontable/plugins/pendingChanges';
+
+// The option takes a boolean or the object form.
+new Handsontable(document.createElement('div'), {
+  pendingChanges: true,
+});
+new Handsontable(document.createElement('div'), {
+  pendingChanges: false,
+});
+new Handsontable(document.createElement('div'), {
+  pendingChanges: {},
+});
+
+const settings: PendingChangesSettings = {
+  autoStart: false,
+  removed: 'hide',
+  blockCommitOnInvalid: false,
+};
+const strikeSettings: PendingChangesSettings = { removed: 'strike' };
+
+new Handsontable(document.createElement('div'), {
+  pendingChanges: settings,
+});
+new Handsontable(document.createElement('div'), {
+  pendingChanges: strikeSettings,
+});
+
+// @ts-expect-error `removed` takes 'strike' or 'hide'
+const badRemoved: PendingChangesSettings = { removed: 'delete' };
+// @ts-expect-error `autoStart` is a boolean
+const badAutoStart: PendingChangesSettings = { autoStart: 'yes' };
+
+new Handsontable(document.createElement('div'), {
+  // @ts-expect-error the option is a boolean or the object form
+  pendingChanges: 'on',
+});
+
+// The five hooks, as options.
+const hot = new Handsontable(document.createElement('div'), {
+  pendingChanges: true,
+  afterStartChanges() {},
+  beforeCommitChanges(changes) {
+    const typed: PendingChangeSet = changes;
+
+    return typed.cells.length > 0 ? undefined : false;
+  },
+  afterCommitChanges(changes) {
+    const typed: PendingChangeSet = changes;
+
+    typed.insertedRows.length === 0;
+  },
+  beforeDiscardChanges(changes) {
+    const typed: PendingChangeSet = changes;
+
+    return typed.removedRows.length > 0;
+  },
+  afterDiscardChanges(changes) {
+    const typed: PendingChangeSet = changes;
+
+    typed.removedColumns.length === 0;
+  },
+});
+
+// The five hooks, through addHook.
+hot.addHook('afterStartChanges', () => {});
+hot.addHook('beforeCommitChanges', (changes) => {
+  const typed: PendingChangeSet = changes;
+
+  return typed.cells.length === 0 ? false : undefined;
+});
+hot.addHook('afterCommitChanges', (changes) => {
+  const typed: PendingChangeSet = changes;
+
+  typed.insertedColumns.length === 0;
+});
+hot.addHook('beforeDiscardChanges', (changes) => {
+  const typed: PendingChangeSet = changes;
+
+  return typed.cells.length === 0 ? false : undefined;
+});
+hot.addHook('afterDiscardChanges', (changes) => {
+  const typed: PendingChangeSet = changes;
+
+  typed.cells.length === 0;
+});
+
+// The methods.
+const plugin: PendingChanges = hot.getPlugin('pendingChanges');
+const umdPlugin: Handsontable.plugins.PendingChanges = hot.getPlugin('pendingChanges');
+const PluginCtor = Handsontable.plugins.PendingChanges;
+const constructed: Handsontable.plugins.PendingChanges = new PluginCtor(hot);
+
+plugin.start();
+
+const active: boolean = plugin.isActive();
+const committed: boolean = plugin.commit();
+const discarded: boolean = plugin.discard();
+const hasChanges: boolean = plugin.hasChanges();
+const changed: boolean = plugin.isCellChanged(0, 0);
+const committedValue: unknown = plugin.getCommittedDataAtCell(0, 0);
+const changeSet: PendingChangeSet = plugin.getChanges();
+const cell: PendingCellChange = changeSet.cells[0];
+
+const physicalRow: number = cell.physicalRow;
+const valid: boolean = cell.valid;
+const oldValue: unknown = cell.oldValue;
+const newValue: unknown = cell.newValue;
+const insertedRows: number[] = changeSet.insertedRows;
+const removedRows: number[] = changeSet.removedRows;
+const insertedColumns: number[] = changeSet.insertedColumns;
+const removedColumns: number[] = changeSet.removedColumns;
+
+cell.prop === 'name';
+cell.prop === 0;
+
+// @ts-expect-error commit() reports a boolean, not the change set
+const notAChangeSet: PendingChangeSet = plugin.commit();
+
+// @ts-expect-error isCellChanged() takes a row and a column
+plugin.isCellChanged(0);
+
+[
+  active, committed, discarded, hasChanges, changed, committedValue, physicalRow, valid, oldValue, newValue,
+  insertedRows, removedRows, insertedColumns, removedColumns, badRemoved, badAutoStart, notAChangeSet,
+  umdPlugin, constructed,
+].forEach(value => value);
