@@ -477,7 +477,7 @@ export class RowsRenderer extends BaseRenderer {
       this.orderView.end();
     }
 
-    if (ariaEnabled && gridRows > 0) {
+    if (ariaEnabled && (gridRows > 0 || (globalThis as { htProbe?: Record<string, boolean> }).htProbe?.rowGroups)) {
       giveRowGroupRole(this.rootNode as HTMLElement);
 
     } else if (ariaEnabled) {

@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "id": "probe-wk-noowns-refocus",
-  "surface": "Probe, not for merge: the reading cursor moves on from a focused cell, variant probe-wk-noowns-refocus.",
+  "id": "probe-wk-notree-append",
+  "surface": "Probe, not for merge: the reading cursor moves on from a focused cell, variant probe-wk-notree-append.",
   "group": "structure",
   "page": "grid",
-  "query": "noOwns=1&refocus=1",
+  "query": "probeNoTree=1&probeAppendClones=1",
   "start": "page",
   "criteria": [
     "1.3.1"
@@ -34,6 +34,13 @@
     },
     {
       "id": "read-3",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-4",
       "action": {
         "read": "next"
       },

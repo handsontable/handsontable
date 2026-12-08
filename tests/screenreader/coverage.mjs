@@ -24,7 +24,7 @@
 
 /** @type {Record<string, ScreenReaderCoverage>} */
 export const SR_PAGE_COVERAGE = {
-  grid: { scenarios: ['reading-mode-traversal', 'reading-mode-traversal-plain', 'default-mode', 'virtualization', 'virtualization-reading', 'virtualization-reading-long', 'virtualization-reading-boxes', 'virtualization-reading-sentinel', 'grid-core', 'grid-core-horizon', 'grid-core-single-tab-stop', 'row-selection-corner', 'probe-wk-noowns-small', 'probe-wk-noowns-long', 'probe-wk-noowns-refocus', 'probe-wk-ownslocal'] },
+  grid: { scenarios: ['reading-mode-traversal', 'reading-mode-traversal-plain', 'default-mode', 'virtualization', 'virtualization-reading', 'virtualization-reading-long', 'virtualization-reading-boxes', 'virtualization-reading-sentinel', 'grid-core', 'grid-core-horizon', 'grid-core-single-tab-stop', 'row-selection-corner', 'probe-wk-notree', 'probe-wk-notree-append', 'probe-wk-append', 'probe-wk-rowgroups'] },
   'shared-demo': { scenarios: ['shared-demo'] },
   'complex-demo': { scenarios: ['complex-demo'] },
   'read-only': { scenarios: ['read-only'] },

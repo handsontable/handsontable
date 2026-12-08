@@ -789,7 +789,9 @@ export abstract class Overlay {
    * @param {HTMLElement} masterRoot The master table's root element.
    */
   #insertClone(clone: HTMLElement, tableParent: Node, masterRoot: HTMLElement) {
-    if (!TOP_CLONE_TYPES.includes(this.type)) {
+    const probe = (globalThis as { htProbe?: Record<string, boolean> }).htProbe;
+
+    if (!TOP_CLONE_TYPES.includes(this.type) || probe?.appendClones) {
       tableParent.appendChild(clone);
 
       return;

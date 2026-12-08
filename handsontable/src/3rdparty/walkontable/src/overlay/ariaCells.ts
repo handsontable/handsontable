@@ -845,7 +845,9 @@ interface AriaTreeSettings {
  * @returns {AriaTreeLayout | null}
  */
 export function readAriaTreeLayout(wtSettings: AriaTreeSettings): AriaTreeLayout | null {
-  if (!wtSettings.getSetting('ariaTags') || !wtSettings.getSetting('guid')) {
+  const probe = (globalThis as { htProbe?: Record<string, boolean> }).htProbe;
+
+  if (!wtSettings.getSetting('ariaTags') || !wtSettings.getSetting('guid') || probe?.noTree) {
     return null;
   }
 

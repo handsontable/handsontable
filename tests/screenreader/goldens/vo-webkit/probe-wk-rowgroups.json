@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scenario": "probe-wk-noowns-small",
+  "scenario": "probe-wk-rowgroups",
   "project": "vo-webkit",
   "recorded": {
     "screenReader": "VoiceOver (macOS 26.7.2)",
@@ -11,6 +11,7 @@
   "steps": {
     "read-1": "",
     "read-2": "",
-    "read-3": ""
+    "read-3": "",
+    "read-4": ""
   }
 }

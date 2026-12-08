@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scenario": "probe-wk-noowns-long",
+  "scenario": "probe-wk-notree-append",
   "project": "nvda-firefox",
   "recorded": {
     "screenReader": "NVDA 0.2.1-2026.2",
@@ -12,8 +12,6 @@
     "read-1": "",
     "read-2": "",
     "read-3": "",
-    "read-4": "",
-    "read-5": "",
-    "read-6": ""
+    "read-4": ""
   }
 }
