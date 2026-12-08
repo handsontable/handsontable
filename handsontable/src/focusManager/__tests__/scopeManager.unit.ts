@@ -48,6 +48,10 @@ function makeManager() {
     isListening() {
       return this.listening;
     },
+    activeEditor: undefined,
+    getActiveEditor() {
+      return this.activeEditor;
+    },
   } as unknown as HotInstance;
 
   return {
@@ -58,6 +62,9 @@ function makeManager() {
     getActiveContextName: () => activeContextName,
     setActiveContextName: (name: string) => {
       activeContextName = name;
+    },
+    setActiveEditor: (editor: { isOpened(): boolean, TD: HTMLElement | null } | undefined) => {
+      (hot as unknown as { activeEditor: unknown }).activeEditor = editor;
     },
   };
 }
@@ -158,6 +165,117 @@ describe('FocusScopeManager#activateScope', () => {
 
       expect(onDeactivate).toHaveBeenCalledTimes(1);
       expect(made.getActiveContextName()).toBe('grid');
+    } finally {
+      made.manager.destroy();
+    }
+  });
+
+  it('should keep the context of an open editor whose cell is inside the scope it activates for the first time', () => {
+    const made = makeManager();
+    const cell = document.createElement('td');
+    let isOpened = true;
+
+    made.container.appendChild(cell);
+
+    try {
+      made.manager.registerScope('grid', made.container);
+      made.setActiveEditor({ isOpened: () => isOpened, TD: cell });
+      made.setActiveContextName('editor');
+
+      made.manager.activateScope('grid');
+
+      expect(made.manager.getActiveScopeId()).toBe('grid');
+      expect(made.getActiveContextName()).toBe('editor');
+
+      // The editor closes and gives the context back. A later rollback must not restore the editor's context.
+      isOpened = false;
+      made.setActiveContextName('grid');
+      made.manager.deactivateScope('grid');
+
+      expect(made.getActiveContextName()).toBe('grid');
+    } finally {
+      made.manager.destroy();
+    }
+  });
+
+  it('should take the context from an open editor whose cell is outside the scope it activates', () => {
+    const made = makeManager();
+    const cell = document.createElement('td');
+    const otherContainer = document.createElement('div');
+
+    made.container.appendChild(cell);
+    document.body.appendChild(otherContainer);
+
+    try {
+      made.manager.registerScope('plugin', otherContainer, { shortcutsContextName: 'plugin' });
+      made.setActiveEditor({ isOpened: () => true, TD: cell });
+      made.setActiveContextName('editor');
+
+      made.manager.activateScope('plugin');
+
+      expect(made.getActiveContextName()).toBe('plugin');
+
+      made.manager.deactivateScope('plugin');
+
+      expect(made.getActiveContextName()).toBe('editor');
+    } finally {
+      made.manager.destroy();
+    }
+  });
+
+  it('should keep the displaced name it recorded before when an open editor holds the context on re-activation', () => {
+    const made = makeManager();
+    const cell = document.createElement('td');
+    const outside = document.createElement('button');
+    let isOpened = false;
+
+    made.container.appendChild(cell);
+    document.body.appendChild(outside);
+
+    try {
+      made.manager.registerScope('grid', made.container);
+      made.setActiveEditor({ isOpened: () => isOpened, TD: cell });
+      made.manager.activateScope('grid');
+
+      // A focus event outside every scope stands the scope aside and keeps the displaced name.
+      outside.focus();
+
+      expect(made.manager.getActiveScopeId()).toBe(null);
+
+      isOpened = true;
+      made.setActiveContextName('editor');
+      made.manager.activateScope('grid');
+
+      expect(made.getActiveContextName()).toBe('editor');
+
+      isOpened = false;
+      made.setActiveContextName('grid');
+      made.manager.deactivateScope('grid');
+
+      expect(made.getActiveContextName()).toBe('grid');
+    } finally {
+      made.manager.destroy();
+    }
+  });
+
+  it('should take the scope context when no editor is open, the editor is closed, or it has no cell', () => {
+    const made = makeManager();
+    const cell = document.createElement('td');
+
+    made.container.appendChild(cell);
+
+    try {
+      made.manager.registerScope('grid', made.container);
+
+      [undefined, { isOpened: () => false, TD: cell }, { isOpened: () => true, TD: null }].forEach((editor) => {
+        made.setActiveEditor(editor);
+        made.setActiveContextName('editor');
+        made.manager.activateScope('grid');
+
+        expect(made.getActiveContextName()).toBe('grid');
+
+        made.manager.deactivateScope('grid');
+      });
     } finally {
       made.manager.destroy();
     }
