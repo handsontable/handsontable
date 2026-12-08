@@ -19,6 +19,18 @@ export const MARKER_CLASS_NAME = 'htPendingMarker';
 export const PREVIOUS_CLASS_NAME = 'htPendingPrevious';
 
 /**
+ * The class of the flex box that holds the old value and the new one side by side, so the line
+ * never breaks between them: with `wordWrap` the cell is `pre-wrap`, and the old value filled the first
+ * line and pushed the new one to a second, which a row with an exact height clips.
+ */
+export const VALUE_CLASS_NAME = 'htPendingValue';
+
+/**
+ * The class of the flex item that holds the renderer's own nodes (the new value), moved, never copied.
+ */
+export const NEW_VALUE_CLASS_NAME = 'htPendingNew';
+
+/**
  * The class of the visually hidden text that tells assistive technology the committed value.
  */
 export const PREVIOUS_MESSAGE_CLASS_NAME = 'htPendingPreviousMessage';
@@ -115,35 +127,62 @@ function findValueHost(TD: HTMLTableCellElement): HTMLElement {
 }
 
 /**
+ * Puts the old value, crossed out, before the renderer's nodes, in one flex box:
+ * `span.htPendingValue > del.htPendingPrevious + span.htPendingNew > <the renderer's nodes>`.
+ *
+ * @param {HTMLElement} host The element the renderer wrote the value into.
+ * @param {string} previousText The formatted old value.
+ */
+function showPrevious(host: HTMLElement, previousText: string): void {
+  const rootDocument = host.ownerDocument;
+  const value = createElement(rootDocument, 'span', VALUE_CLASS_NAME, '');
+  const previous = createElement(rootDocument, 'del', PREVIOUS_CLASS_NAME, previousText);
+  const newValue = createElement(rootDocument, 'span', NEW_VALUE_CLASS_NAME, '');
+
+  // The hidden message says it in words; read from the `<del>` too, the old value would be heard twice,
+  // and some readers announce the `<del>` itself as "deletion".
+  previous.setAttribute('aria-hidden', 'true');
+
+  // The renderer's nodes move into the flex item as they are. The renderer's next paint empties the host,
+  // which holds one element now, so the box goes with it (`fastInnerText()` takes the slow lane for an
+  // element child, and the clamp path rewrites its wrapper the same way).
+  while (host.firstChild) {
+    newValue.appendChild(host.firstChild);
+  }
+
+  value.appendChild(previous);
+  value.appendChild(newValue);
+  host.appendChild(value);
+}
+
+/**
  * Decorates a cell element that holds a pending value: the class, the marker, the description part,
  * and, when `previousText` is a non-empty string, the old value crossed out and its hidden message.
  *
- * The old value is a `<del>` of its own, holding only that text and placed before the value's text node,
- * so the stylesheet can cut it with an ellipsis (`display: inline-block`, `max-width`, `overflow: hidden`,
- * `white-space: nowrap`) and the new value stays whole, also with `wordWrap`.
+ * With an old value the host's content becomes `span.htPendingValue > del.htPendingPrevious +
+ * span.htPendingNew > <the renderer's nodes>`. The `<del>` holds only the old text, so the stylesheet cuts
+ * it with an ellipsis and lets it shrink into the room the new value leaves; the line never breaks between
+ * the two, also with `wordWrap`.
  *
  * @param {HTMLTableCellElement} TD The cell element.
  * @param {object} decoration What to draw.
  */
 export function decoratePendingCell(TD: HTMLTableCellElement, decoration: PendingCellDecoration): void {
   const rootDocument = TD.ownerDocument;
-  // Found before the marker goes in: the clip wrapper counts as the content root only while it is the
-  // cell's one child.
-  const host = decoration.previousText ? findValueHost(TD) : null;
   const marker = createElement(rootDocument, 'span', MARKER_CLASS_NAME, '');
+
+  // Before the marker goes in: the clip wrapper counts as the content root only while it is the cell's one
+  // child, and the renderer's nodes are the host's children at this point.
+  if (decoration.previousText) {
+    showPrevious(findValueHost(TD), decoration.previousText);
+  }
 
   marker.setAttribute('aria-hidden', 'true');
   addClass(TD, PENDING_CELL_CLASS_NAME);
   TD.setAttribute(DECORATION_ATTRIBUTE, '');
   TD.appendChild(marker);
 
-  if (host && decoration.previousText) {
-    const previous = createElement(rootDocument, 'del', PREVIOUS_CLASS_NAME, decoration.previousText);
-
-    // The hidden message says it in words; read from the `<del>` too, the old value would be heard twice,
-    // and some readers announce the `<del>` itself as "deletion".
-    previous.setAttribute('aria-hidden', 'true');
-    host.insertBefore(previous, host.firstChild);
+  if (decoration.previousText) {
     // The leading space keeps the message apart from the value: a screen reader that reads the cell as one
     // run of text (VoiceOver with WebKit) joined the two into one word (see `asyncValues/decoration.ts`).
     TD.appendChild(createElement(
@@ -171,4 +210,10 @@ export function undecoratePendingCell(TD: HTMLTableCellElement): void {
 
   removeAttribute(TD, [DECORATION_ATTRIBUTE]);
   TD.querySelectorAll(ELEMENTS_SELECTOR).forEach(element => element.remove());
+  // A renderer that keeps its DOM (it did not empty the host) gets its nodes back where they were.
+  TD.querySelectorAll(`.${VALUE_CLASS_NAME}`).forEach((value) => {
+    const newValue = value.querySelector(`.${NEW_VALUE_CLASS_NAME}`);
+
+    value.replaceWith(...Array.from(newValue?.childNodes ?? []));
+  });
 }

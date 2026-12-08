@@ -163,6 +163,37 @@ describe('PendingChanges decoration in the render path', () => {
     expect(descriptionOf(0, 1)).toEqual(['unsaved change']);
   });
 
+  it.each([
+    ['a plain cell', {}],
+    ['a clamped cell', { textEllipsis: 2 }],
+    ['a cell of an exact-height row', { rowHeights: 40 }],
+  ])('keeps one value box per paint in %s', (label, settings) => {
+    createGrid({ pendingChanges: { showPrevious: true }, ...settings });
+
+    hot.setDataAtCell(0, 0, 'Anna');
+    hot.render();
+    hot.render();
+
+    const td = hot.getCell(0, 0);
+    const value = td.querySelectorAll('.htPendingValue');
+
+    expect(value.length).toBe(1);
+    expect(td.querySelectorAll('del').length).toBe(1);
+    expect(td.querySelectorAll('.htPendingMarker').length).toBe(1);
+    expect(td.querySelectorAll('.htPendingPreviousMessage').length).toBe(1);
+    expect(value[0].querySelector('.htPendingNew').textContent).toBe('Anna');
+    expect(td.textContent).toBe('AnnAnna changed from Ann');
+
+    if (settings.textEllipsis) {
+      expect(value[0].parentElement.classList.contains('htLineClamp')).toBe(true);
+    }
+
+    hot.setDataAtCell(0, 0, 'Ann');
+
+    expect(td.querySelector('.htPendingValue, .htPendingNew, del')).toBeNull();
+    expect(td.textContent).toBe('Ann');
+  });
+
   it('formats the old value through the column valueFormatter', () => {
     createGrid({
       pendingChanges: { showPrevious: true },

@@ -5,9 +5,12 @@ import {
   MARKER_CLASS_NAME,
   PREVIOUS_CLASS_NAME,
   PREVIOUS_MESSAGE_CLASS_NAME,
+  VALUE_CLASS_NAME,
+  NEW_VALUE_CLASS_NAME,
 } from '../decoration';
 import { CELL_CLIP_CLASS } from '../../../helpers/dom/element';
 import { LINE_CLAMP_WRAPPER_CLASS_NAME } from '../../../renderers/baseRenderer/textTruncation';
+import { textRenderer } from '../../../renderers/textRenderer/textRenderer';
 import {
   applyCellDescription,
   beginCellDescription,
@@ -58,17 +61,29 @@ describe('decoratePendingCell', () => {
 
     decoratePendingCell(td, withPrevious);
 
-    const del = td.firstChild;
+    // One flex box holds both values, so the line can never break between them (`wordWrap`
+    // makes the cell `pre-wrap`): the old value shrinks into the room the new one leaves.
+    const value = td.firstChild;
+    const [del, newValue, ...rest] = value.childNodes;
 
+    expect(value.tagName).toBe('SPAN');
+    expect(value.className).toBe(VALUE_CLASS_NAME);
+    expect(value.hasAttribute('role')).toBe(false);
+    expect(rest).toEqual([]);
     expect(del.tagName).toBe('DEL');
     expect(del.className).toBe(PREVIOUS_CLASS_NAME);
     expect(del.textContent).toBe('165.00');
     expect(del.getAttribute('aria-hidden')).toBe('true');
-    // The old value is the only content of its element, so the stylesheet can cut it with an ellipsis
-    // (`display: inline-block` and a `max-width`) and leave the new value whole.
+    // The old value is the only content of its element, so the stylesheet can cut it with an ellipsis.
     expect(del.childNodes.length).toBe(1);
-    expect(del.nextSibling.nodeType).toBe(Node.TEXT_NODE);
-    expect(del.nextSibling.textContent).toBe('170.00');
+    // The renderer's own nodes move, unchanged, into one flex item, which the stylesheet can wrap or clamp.
+    expect(newValue.tagName).toBe('SPAN');
+    expect(newValue.className).toBe(NEW_VALUE_CLASS_NAME);
+    expect(newValue.hasAttribute('role')).toBe(false);
+    expect(newValue.childNodes.length).toBe(1);
+    expect(newValue.firstChild.nodeType).toBe(Node.TEXT_NODE);
+    expect(newValue.textContent).toBe('170.00');
+    expect(td.textContent).toBe('165.00170.00 changed from 165.00');
     // A leading space keeps the message apart from the value for a reader that reads the cell as one run.
     expect(td.querySelector(`.${PREVIOUS_MESSAGE_CLASS_NAME}`).textContent).toBe(' changed from 165.00');
     expect(td.querySelector(`.${PREVIOUS_MESSAGE_CLASS_NAME}`).hasAttribute('aria-hidden')).toBe(false);
@@ -79,6 +94,8 @@ describe('decoratePendingCell', () => {
 
     decoratePendingCell(td, { ...plain, previousText: '', previousMessage: 'changed from ' });
 
+    expect(td.querySelector(`.${VALUE_CLASS_NAME}`)).toBeNull();
+    expect(td.firstChild.nodeType).toBe(Node.TEXT_NODE);
     expect(td.querySelector(`.${PREVIOUS_CLASS_NAME}`)).toBeNull();
     expect(td.querySelector(`.${PREVIOUS_MESSAGE_CLASS_NAME}`)).toBeNull();
     expect(td.querySelector(`.${MARKER_CLASS_NAME}`)).not.toBeNull();
@@ -95,8 +112,10 @@ describe('decoratePendingCell', () => {
 
     decoratePendingCell(td, withPrevious);
 
-    expect(clip.firstChild.tagName).toBe('DEL');
-    expect(clip.firstChild.nextSibling.textContent).toBe('170.00');
+    expect(clip.childNodes.length).toBe(1);
+    expect(clip.firstChild.className).toBe(VALUE_CLASS_NAME);
+    expect(clip.firstChild.firstChild.tagName).toBe('DEL');
+    expect(clip.firstChild.lastChild.textContent).toBe('170.00');
   });
 
   it('puts the old value inside the line clamp wrapper', () => {
@@ -110,8 +129,12 @@ describe('decoratePendingCell', () => {
 
     decoratePendingCell(td, { ...plain, previousText: 'old', previousMessage: 'changed from old' });
 
-    expect(wrapper.firstChild.tagName).toBe('DEL');
-    expect(wrapper.firstChild.textContent).toBe('old');
+    expect(wrapper.childNodes.length).toBe(1);
+    expect(wrapper.firstChild.className).toBe(VALUE_CLASS_NAME);
+    expect(wrapper.firstChild.firstChild.tagName).toBe('DEL');
+    expect(wrapper.firstChild.firstChild.textContent).toBe('old');
+    expect(wrapper.firstChild.lastChild.className).toBe(NEW_VALUE_CLASS_NAME);
+    expect(wrapper.firstChild.lastChild.textContent).toBe('long text');
   });
 
   it('builds no markup from the old value', () => {
@@ -159,13 +182,19 @@ describe('undecoratePendingCell', () => {
 
     own.className = 'rendererOwn';
     td.appendChild(own);
-    decoratePendingCell(td, withPrevious);
 
+    const rendered = [...td.childNodes];
+
+    decoratePendingCell(td, withPrevious);
     undecoratePendingCell(td);
 
+    // The renderer's nodes are back where they were: the same nodes, in the same order, and nothing else.
+    expect([...td.childNodes]).toEqual(rendered);
     expect(td.querySelector(`.${MARKER_CLASS_NAME}`)).toBeNull();
     expect(td.querySelector(`.${PREVIOUS_CLASS_NAME}`)).toBeNull();
     expect(td.querySelector(`.${PREVIOUS_MESSAGE_CLASS_NAME}`)).toBeNull();
+    expect(td.querySelector(`.${VALUE_CLASS_NAME}`)).toBeNull();
+    expect(td.querySelector(`.${NEW_VALUE_CLASS_NAME}`)).toBeNull();
     expect(td.querySelector('.rendererOwn')).not.toBeNull();
     expect(td.textContent).toBe('170.00');
     expect(td.hasAttribute('data-ht-pending')).toBe(false);
@@ -187,6 +216,60 @@ describe('undecoratePendingCell', () => {
 
     expect(clip.textContent).toBe('170.00');
     expect(clip.children.length).toBe(0);
+  });
+
+  it('leaves nothing behind once the text renderer paints the recycled cell again', () => {
+    const td = createCell('170.00', '');
+
+    decoratePendingCell(td, withPrevious);
+    textRenderer({}, td, 0, 0, 'a', 'next', {});
+
+    // The renderer empties a cell that holds more than one node, the decoration included.
+    expect(td.querySelector(`.${VALUE_CLASS_NAME}`)).toBeNull();
+
+    undecoratePendingCell(td);
+
+    expect(td.childNodes.length).toBe(1);
+    expect(td.textContent).toBe('next');
+  });
+
+  it('leaves nothing behind once the text renderer paints a clamped cell again', () => {
+    const td = createCell('', '');
+    const meta = { textEllipsis: 2 };
+
+    textRenderer({}, td, 0, 0, 'a', 'long text', meta);
+    decoratePendingCell(td, { ...withPrevious, previousText: 'old' });
+    textRenderer({}, td, 0, 0, 'a', 'next', meta);
+    undecoratePendingCell(td);
+
+    const wrapper = td.firstChild;
+
+    expect(td.childNodes.length).toBe(1);
+    expect(wrapper.className).toBe(LINE_CLAMP_WRAPPER_CLASS_NAME);
+    expect(wrapper.childNodes.length).toBe(1);
+    expect(wrapper.firstChild.nodeType).toBe(Node.TEXT_NODE);
+    expect(wrapper.textContent).toBe('next');
+  });
+
+  it('leaves nothing behind in the clip wrapper once the text renderer paints it again', () => {
+    const td = document.createElement('td');
+    const clip = document.createElement('div');
+
+    clip.className = CELL_CLIP_CLASS;
+    clip.appendChild(document.createTextNode('170.00'));
+    td.appendChild(clip);
+    document.body.appendChild(td);
+
+    decoratePendingCell(td, withPrevious);
+    // The engine folds the cell's children into the clip wrapper after the paint.
+    [...td.childNodes].filter(node => node !== clip).forEach(node => clip.appendChild(node));
+    textRenderer({}, td, 0, 0, 'a', 'next', {});
+    undecoratePendingCell(td);
+
+    expect(td.childNodes.length).toBe(1);
+    expect(td.firstChild).toBe(clip);
+    expect(clip.childNodes.length).toBe(1);
+    expect(clip.textContent).toBe('next');
   });
 
   it('does nothing to a cell it never decorated', () => {
