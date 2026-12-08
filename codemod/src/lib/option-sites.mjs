@@ -96,6 +96,7 @@ export function templateOptionSites(source, names) {
  * @property {object|null} value The value node, or `null` when it is not known.
  * @property {'assignment'|'setCellMeta'|'setCellMetaObject'} form How the option is set. For `setCellMetaObject`,
  * it is the name of the method that makes the call.
+ * @property {object} [path] For an `assignment`, the NodePath of the `AssignmentExpression`.
  * @property {object} [receiver] For `setCellMeta` and `setCellMetaObject`, the NodePath of the receiver of the call,
  * so the caller can tell a confirmed grid instance, whose object is an option object, a receiver the file shows to be
  * another object, and one it does not show.
@@ -126,7 +127,7 @@ export function dynamicOptionSites(j, root) {
     const parent = ['MemberExpression', 'OptionalMemberExpression'].includes(holder.type) ? memberName(holder) : null;
 
     if (name !== null) {
-      sites.push({ name, parent, line: path.node.loc?.start.line, value: right, form: 'assignment' });
+      sites.push({ name, parent, line: path.node.loc?.start.line, value: right, form: 'assignment', path });
     }
   });
 
