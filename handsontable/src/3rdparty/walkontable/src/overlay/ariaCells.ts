@@ -141,7 +141,10 @@ export function getRowBand(layout: OverlayOwnershipLayout, row: number): RowBand
  * @returns {ColumnSegment}
  */
 export function getLeadingSegment(layout: AriaTreeLayout): ColumnSegment {
-  if (layout.rowHeadersCount > 0 || layout.fixedColumnsStart > 0) {
+  const probe = (globalThis as { htProbe?: Record<string, boolean> }).htProbe;
+  const mainLeads = probe?.mainLeads && layout.totalColumns - layout.fixedColumnsEnd > 0;
+
+  if ((layout.rowHeadersCount > 0 || layout.fixedColumnsStart > 0) && !mainLeads) {
     return 'start';
   }
 

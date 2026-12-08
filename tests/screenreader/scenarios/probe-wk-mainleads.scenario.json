@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "id": "probe-wk-keeprows",
-  "surface": "Probe, not for merge: the reading cursor moves on from a focused cell, variant probe-wk-keeprows.",
+  "id": "probe-wk-mainleads",
+  "surface": "Probe, not for merge: the reading cursor in a grid whose master rows lead, variant probe-wk-mainleads.",
   "group": "structure",
   "page": "grid",
-  "query": "probeKeepRows=1",
+  "query": "probeMainLeads=1",
   "start": "page",
   "criteria": [
     "1.3.1"
@@ -41,6 +41,20 @@
     },
     {
       "id": "read-4",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-5",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-6",
       "action": {
         "read": "next"
       },

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scenario": "probe-wk-keeprows-noowns",
+  "scenario": "probe-wk-mainleads",
   "project": "vo-chromium",
   "recorded": {
     "screenReader": "VoiceOver (macOS 26.7.2)",
@@ -12,6 +12,8 @@
     "read-1": "",
     "read-2": "",
     "read-3": "",
-    "read-4": ""
+    "read-4": "",
+    "read-5": "",
+    "read-6": ""
   }
 }

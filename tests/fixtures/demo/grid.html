@@ -13,7 +13,7 @@
     // typo in the project config must be one red leg, never a silently
     // mislabeled green one (nothing else asserts which file actually loaded).
     const htParams = new URLSearchParams(location.search);
-    window.htProbe = Object.fromEntries(['noTree', 'appendClones', 'rowGroups', 'keepRows', 'noHidden', 'noOwns']
+    window.htProbe = Object.fromEntries(['noTree', 'appendClones', 'rowGroups', 'keepRows', 'noHidden', 'noOwns', 'mainLeads']
       .map(name => [name, htParams.get('probe' + name[0].toUpperCase() + name.slice(1)) === '1']));
 
     window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];

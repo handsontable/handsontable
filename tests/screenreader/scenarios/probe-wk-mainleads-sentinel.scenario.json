@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "id": "probe-wk-mainleads-sentinel",
+  "surface": "Probe, not for merge: the reading cursor in a grid whose master rows lead, variant probe-wk-mainleads-sentinel.",
+  "group": "structure",
+  "page": "grid",
+  "query": "huskReport=1&probeMainLeads=1",
+  "start": "page",
+  "criteria": [
+    "1.3.1"
+  ],
+  "setup": [
+    {
+      "spreadsheetData": [
+        200,
+        3
+      ]
+    },
+    {
+      "updateSettings": {
+        "height": 120,
+        "colHeaders": [
+          "Alpha",
+          "Bravo",
+          "Charlie"
+        ]
+      }
+    },
+    {
+      "sentinels": true
+    },
+    {
+      "focus": "[data-sr-sentinel=\"before\"]"
+    }
+  ],
+  "steps": [
+    {
+      "id": "to-grid",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "enter-grid",
+      "action": {
+        "read": "in"
+      },
+      "unsupported": {
+        "nvda": "NVDA has no interaction level: browse mode reads into a table without entering it, so there is nothing to enter."
+      },
+      "expect": []
+    },
+    {
+      "id": "read-1",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-2",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-3",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-4",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-5",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-6",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-7",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-8",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    }
+  ]
+}
