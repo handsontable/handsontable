@@ -1,5 +1,6 @@
 import { ViewSizeSet } from './viewSizeSet';
 import { WORKING_SPACE_TOP, WORKING_SPACE_BOTTOM } from './constants';
+import { noteAttached } from '../attachedRows';
 
 /**
  * Executive model for each table renderer. It's responsible for injecting DOM nodes in a
@@ -208,6 +209,7 @@ export class OrderView {
       } else {
         rootNode.insertBefore(newNode, rootNode.firstChild);
       }
+      noteAttached(newNode, rootNode);
       childElementCount += 1;
     }
 
@@ -254,10 +256,12 @@ export class OrderView {
       // slot should exist. Recreate it rather than dereferencing `undefined` if that ever breaks.
       node = this.nodesPool();
       rootNode.insertBefore(node, this.reservedTrailing > 0 ? rootNode.lastElementChild : null);
+      noteAttached(node, rootNode);
     } else if (node.tagName !== this.childNodeType) {
       const newNode = this.nodesPool();
 
       node.replaceWith(newNode);
+      noteAttached(newNode, rootNode);
       node = newNode;
     }
 

@@ -1,5 +1,6 @@
 import { addClass, setAttribute } from '../../../../helpers/dom/element';
 import { A11Y_PRESENTATION } from '../../../../helpers/a11y';
+import { noteAttached } from '../utils/attachedRows';
 
 /**
  * The most husk rows one chunk box holds. A chunk is the unit the browser lays out when a husk enters
@@ -353,7 +354,7 @@ export class HuskBoxes {
 
     const rows = this.#rowsOf(chunk);
 
-    rows.insertBefore(TR, atEnd ? null : rows.firstChild);
+    noteAttached(rows.insertBefore(TR, atEnd ? null : rows.firstChild));
     this.#heights.set(TR, height);
     this.#resize(chunk, height);
   }
@@ -383,7 +384,7 @@ export class HuskBoxes {
     const height = this.#heights.get(TR)!;
 
     this.#heights.delete(TR);
-    this.#rootNode.insertBefore(TR, isFirst ? run : run.nextSibling);
+    noteAttached(this.#rootNode.insertBefore(TR, isFirst ? run : run.nextSibling));
     this.#resize(chunk, -height);
     this.#dropEmpty(chunk);
   }

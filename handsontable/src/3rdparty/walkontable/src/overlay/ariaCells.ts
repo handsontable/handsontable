@@ -10,6 +10,7 @@ import {
   CLONE_TOP_INLINE_START_CORNER,
 } from './constants';
 import { MASTER_TABLE, resolveOwningOverlay } from './overlayOwnership';
+import { takeAttached } from '../utils/attachedRows';
 import type { OverlayOwnershipLayout } from './overlayOwnership';
 
 const [HIDDEN, HIDDEN_VALUE] = A11Y_HIDDEN();
@@ -643,43 +644,76 @@ function reconcileSection(
 }
 
 /**
+ * The cells a grid row lists, and whether a renderer put one of its rows into a table since the last pass.
+ */
+interface BandRow {
+  owned: Element[][];
+  wasAttached: boolean;
+}
+
+/**
+ * Reads what the row of the leading table lists for one grid row: its own cells and the cells the other
+ * tables of the band own, in reading order. The record of an attached row is taken from every table's row.
+ *
+ * @param {Array<Map<number, RowSlice> | undefined>} tables The rows of the band's tables, in reading order.
+ * @param {number} leading The index of the leading table.
+ * @param {number} gridRow The grid row.
+ * @returns {BandRow}
+ */
+function readBandRow(tables: Array<Map<number, RowSlice> | undefined>, leading: number, gridRow: number): BandRow {
+  const lists: Element[][] = [];
+  let takesCells = false;
+  let wasAttached = false;
+
+  // The tables stand in reading order, so their order is the column order whichever of them leads. The
+  // row's own cells are listed too: WebKit drops the natural children of a row that owns others
+  // (measured in WebKit 18.2), and a full list reads the same in Chromium and Firefox.
+  for (let index = 0; index < tables.length; index++) {
+    const slice = tables[index]?.get(gridRow);
+
+    if (slice !== undefined) {
+      wasAttached = takeAttached(slice.row) || wasAttached;
+
+      if (slice.ownCells.length > 0) {
+        lists.push(slice.ownCells);
+        takesCells = takesCells || index !== leading;
+      }
+    }
+  }
+
+  // A row that takes no cell from another table needs no list.
+  return { owned: takesCells ? lists : [], wasAttached };
+}
+
+/**
  * Joins the rows of one band: the row of the leading table takes the cells the other tables of the band own.
+ *
+ * A list is written when it changed, and written again, unchanged, when a renderer put the row or the row
+ * of a listed cell into a table since the last pass (`noteAttached`): assistive technology resolves the
+ * list when the attribute is written, and it does not resolve it again for an element that left its place
+ * and came back. A pass over rows that no renderer attached writes nothing. The record of a row that stands
+ * for no grid row is dropped here too, so it cannot make a later pass write.
  *
  * @param {Array<Map<number, RowSlice> | undefined>} tables The rows of the band's tables, in reading order.
  * @param {number} leading The index of the leading table.
  * @param {string} guid The grid's instance id.
  */
 function joinBandRows(tables: Array<Map<number, RowSlice> | undefined>, leading: number, guid: string): void {
-  const leadingRows = tables[leading];
+  tables[leading]?.forEach((slice, gridRow) => {
+    const { owned, wasAttached } = readBandRow(tables, leading, gridRow);
+
+    if (wasAttached || !isOwnedListCurrent(slice.row, owned)) {
+      writeOwned(slice.row, owned, guid, wasAttached);
+    }
+  });
 
   tables.forEach((rows, index) => {
     if (index !== leading) {
       // A row that does not stand for a grid row takes no cells.
-      rows?.forEach(slice => dropOwned(slice.row));
-    }
-  });
-
-  leadingRows?.forEach((slice, gridRow) => {
-    const lists: Element[][] = [];
-    let takesCells = false;
-
-    // The tables stand in reading order, so their order is the column order whichever of them leads. The
-    // row's own cells are listed too: WebKit drops the natural children of a row that owns others
-    // (measured in WebKit 18.2), and a full list reads the same in Chromium and Firefox.
-    for (let index = 0; index < tables.length; index++) {
-      const cells = tables[index]?.get(gridRow)?.ownCells;
-
-      if (cells && cells.length > 0) {
-        lists.push(cells);
-        takesCells = takesCells || index !== leading;
-      }
-    }
-
-    // A row that takes no cell from another table needs no list.
-    const owned = takesCells ? lists : [];
-
-    if (!isOwnedListCurrent(slice.row, owned)) {
-      writeOwned(slice.row, owned, guid);
+      rows?.forEach((slice) => {
+        dropOwned(slice.row);
+        takeAttached(slice.row);
+      });
     }
   });
 }
@@ -713,7 +747,8 @@ function joinEmptiedRows(tables: Array<AriaCellsTable | undefined>, leading: num
     const husk = emptiedRow ?? tables[leading]?.getHuskRow?.(gridRow) ?? null;
 
     if (husk !== null) {
-      writeOwned(husk, readKeptHuskCells(tables, leading, gridRow), guid);
+      takeAttached(husk);
+      writeOwned(husk, readKeptHuskCells(tables, leading, gridRow), guid, true);
     }
   });
 }
@@ -786,8 +821,10 @@ function isOwnedListCurrent(row: Element, others: Element[][]): boolean {
  * @param {Element} row The row.
  * @param {Element[][]} others The cells the row takes, per table, in reading order.
  * @param {string} guid The grid's instance id.
+ * @param {boolean} [rewrite] Whether to write the list again when it did not change: the attribute is
+ * removed and set in the same step, which makes assistive technology resolve the list again.
  */
-function writeOwned(row: Element, others: Element[][], guid: string): void {
+function writeOwned(row: Element, others: Element[][], guid: string, rewrite = false): void {
   const cells = others.flat();
 
   if (cells.length === 0) {
@@ -803,6 +840,10 @@ function writeOwned(row: Element, others: Element[][], guid: string): void {
 
   // A renderer that writes its own id on every paint changes the ids back and forth, not the list.
   if (row.getAttribute(OWNS) !== owned) {
+    row.setAttribute(OWNS, owned);
+
+  } else if (rewrite) {
+    row.removeAttribute(OWNS);
     row.setAttribute(OWNS, owned);
   }
 }

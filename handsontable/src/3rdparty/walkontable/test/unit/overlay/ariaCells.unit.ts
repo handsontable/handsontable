@@ -11,6 +11,7 @@ import {
   reconcileAriaTree,
 } from 'walkontable/overlay/ariaCells';
 import type { AriaCellsTable, AriaTreeLayout, CellBlock } from 'walkontable/overlay/ariaCells';
+import { noteAttached } from 'walkontable/utils/attachedRows';
 
 const GUID = 'ht_1';
 
@@ -547,7 +548,7 @@ describe('reconcileAriaCells', () => {
     container.remove();
   });
 
-  it('keeps the pairing of rows that rotate together on a vertical scroll and writes nothing', () => {
+  it('keeps the pairing of rows that move together and writes nothing while no renderer reported an attached row', () => {
     const tables = [
       table('master', { rows: [0, 1, 2], columns: [0, 1], rowHeaders: 1 }),
       table('inline_start', { rows: [0, 1, 2], columns: [], rowHeaders: 1 }),
@@ -572,6 +573,136 @@ describe('reconcileAriaCells', () => {
     setAttribute.mockRestore();
     removeAttribute.mockRestore();
     expect(owned(tables[0].TBODY!.children[2], tables)).toEqual(['0:h0', '0:0', '0:1']);
+  });
+
+  describe('a row or a cell that a renderer attached again', () => {
+    /**
+     * Runs the pass and returns the rows whose `aria-owns` it removed and the rows it set, in call order.
+     *
+     * @param {AriaCellsTable[]} tables The tables.
+     * @returns {{ removed: Element[], set: Element[], order: string[] }}
+     */
+    function ownsWrites(tables: AriaCellsTable[]): { removed: Element[], set: Element[], order: string[] } {
+      const writes = { removed: [] as Element[], set: [] as Element[], order: [] as string[] };
+      const setAttribute = jest.spyOn(Element.prototype, 'setAttribute').mockImplementation(function(
+        this: Element, name: string,
+      ) {
+        if (name === 'aria-owns') {
+          writes.set.push(this);
+          writes.order.push('set');
+        }
+      });
+      const removeAttribute = jest.spyOn(Element.prototype, 'removeAttribute').mockImplementation(function(
+        this: Element, name: string,
+      ) {
+        if (name === 'aria-owns') {
+          writes.removed.push(this);
+          writes.order.push('remove');
+        }
+      });
+
+      try {
+        reconcileAriaCells(tables, layout(), 0, GUID);
+      } finally {
+        setAttribute.mockRestore();
+        removeAttribute.mockRestore();
+      }
+
+      return writes;
+    }
+
+    /**
+     * Builds a master table and the inline-start clone that draws its row headers, joined once.
+     *
+     * @returns {AriaCellsTable[]}
+     */
+    function joinedTables(): AriaCellsTable[] {
+      const tables = [
+        table('master', { rows: [0, 1, 2], columns: [0, 1], rowHeaders: 1 }),
+        table('inline_start', { rows: [0, 1, 2], columns: [], rowHeaders: 1 }),
+      ];
+
+      reconcileAriaCells(tables, layout(), 0, GUID);
+
+      return tables;
+    }
+
+    it('writes the unchanged list of an owner row again, removed and then set, when the row was attached', () => {
+      const tables = joinedTables();
+      const row = tables[0].TBODY!.children[1];
+      const list = row.getAttribute('aria-owns');
+
+      noteAttached(tables[0].TBODY!.insertBefore(row, row.nextSibling));
+
+      const writes = ownsWrites(tables);
+
+      expect(writes.removed).toEqual([row]);
+      expect(writes.set).toEqual([row]);
+      expect(writes.order).toEqual(['remove', 'set']);
+      expect(row.getAttribute('aria-owns')).toBe(list);
+    });
+
+    it('writes the list of the owner row again when the row of a cell it lists was attached', () => {
+      const tables = joinedTables();
+      const owner = tables[0].TBODY!.children[2];
+      const headerRow = tables[1].TBODY!.children[2];
+
+      noteAttached(tables[1].TBODY!.appendChild(headerRow));
+
+      const writes = ownsWrites(tables);
+
+      expect(writes.removed).toEqual([owner]);
+      expect(writes.set).toEqual([owner]);
+    });
+
+    it('writes the list of the owner row again when a listed cell was put into its row', () => {
+      const tables = joinedTables();
+      const owner = tables[0].TBODY!.children[0];
+      const header = tables[1].TBODY!.children[0].children[0];
+
+      noteAttached(header.parentNode!.appendChild(header));
+
+      expect(ownsWrites(tables).set).toEqual([owner]);
+    });
+
+    it('writes the list once: the pass after it writes nothing', () => {
+      const tables = joinedTables();
+
+      noteAttached(tables[0].TBODY!.appendChild(tables[0].TBODY!.children[0]));
+      tables.forEach((item) => {
+        item.rowFilter = { renderedToSource: (index: number) => [1, 2, 0][index] };
+      });
+      tables[1].TBODY!.appendChild(tables[1].TBODY!.children[0]);
+      ownsWrites(tables);
+
+      expect(ownsWrites(tables)).toEqual({ removed: [], set: [], order: [] });
+    });
+
+    it('writes nothing when no row and no cell was attached', () => {
+      expect(ownsWrites(joinedTables())).toEqual({ removed: [], set: [], order: [] });
+    });
+
+    it('drops the record of a row that stands for no grid row, so a later pass does not write for it', () => {
+      const tables = [
+        table('master', { rows: [0, 1], columns: [0, 1], rowHeaders: 1 }),
+        table('inline_start', { rows: [0, 1, 2], columns: [], rowHeaders: 1 }),
+      ];
+
+      reconcileAriaCells(tables, layout(), 0, GUID);
+      noteAttached(tables[1].TBODY!.appendChild(tables[1].TBODY!.children[2]));
+      ownsWrites(tables);
+
+      const row = tables[0].TBODY!.appendChild(tables[0].TBODY!.children[0].cloneNode(true)) as Element;
+
+      row.removeAttribute('aria-owns');
+      Array.from(row.children).forEach(cell => cell.removeAttribute('id'));
+      tables[0].rowFilter = { renderedToSource: (index: number) => index };
+
+      const writes = ownsWrites(tables);
+
+      expect(writes.removed).toEqual([]);
+      expect(writes.set).toEqual([row]);
+    });
   });
 
   it('gives a recycled cell whose renderer cleared its id the same id back', () => {

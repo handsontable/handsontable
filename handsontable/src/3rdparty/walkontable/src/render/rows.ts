@@ -29,6 +29,7 @@ import {
   planHeldRowsMirrorTrim,
 } from './heldRows';
 import { HuskBoxes } from './huskBoxes';
+import { noteAttached } from '../utils/attachedRows';
 import type { HeldRowRange, HeldRowsPlan } from './heldRows';
 
 const ROW_CLASSNAMES = {
@@ -762,7 +763,7 @@ export class RowsRenderer extends BaseRenderer {
 
     for (let row = held.start - 1; row >= held.start - plan.prepend; row--) {
       const TR = this.#adoptPersistedRow(row) ??
-        rootNode.insertBefore(this.nodesPool!.obtain() as HTMLElement, reference);
+        noteAttached(rootNode.insertBefore(this.nodesPool!.obtain() as HTMLElement, reference));
 
       prepended.unshift(TR);
       reference = TR;
@@ -778,7 +779,7 @@ export class RowsRenderer extends BaseRenderer {
 
     for (let i = 0; i < plan.append; i++) {
       const TR = this.#adoptPersistedRow(held.start + held.rows.length) ??
-        rootNode.insertBefore(this.nodesPool!.obtain() as HTMLElement, last.nextSibling);
+        noteAttached(rootNode.insertBefore(this.nodesPool!.obtain() as HTMLElement, last.nextSibling));
 
       held.rows.push(TR);
       held.heights.push(0);
@@ -1288,10 +1289,10 @@ export class RowsRenderer extends BaseRenderer {
     const rootNode = this.rootNode as HTMLElement;
 
     for (let i = 0; i < change.addFront; i++) {
-      rootNode.insertBefore(freed.pop() ?? this.nodesPool!.obtain(), beforeFront());
+      noteAttached(rootNode.insertBefore(freed.pop() ?? this.nodesPool!.obtain(), beforeFront()));
     }
     for (let i = 0; i < change.addBack; i++) {
-      rootNode.insertBefore(freed.pop() ?? this.nodesPool!.obtain(), beforeBack());
+      noteAttached(rootNode.insertBefore(freed.pop() ?? this.nodesPool!.obtain(), beforeBack()));
     }
   }
 
@@ -1503,7 +1504,7 @@ export class RowsRenderer extends BaseRenderer {
     if (delta > 0) {
       // Scrolled down: the first `delta` rows left the band – send them to the bottom, in order.
       for (let i = 0; i < delta; i++) {
-        fragment.appendChild(rootNode.firstElementChild!);
+        noteAttached(fragment.appendChild(rootNode.firstElementChild!));
       }
       rootNode.appendChild(fragment);
 
@@ -1515,10 +1516,10 @@ export class RowsRenderer extends BaseRenderer {
       const rotated = Math.min(shift, leaving);
 
       for (let i = 0; i < rotated; i++) {
-        fragment.insertBefore(rootNode.lastElementChild!, fragment.firstChild);
+        noteAttached(fragment.insertBefore(rootNode.lastElementChild!, fragment.firstChild));
       }
       for (let i = rotated; i < shift; i++) {
-        fragment.insertBefore(this.nodesPool!.obtain() as HTMLElement, fragment.firstChild);
+        noteAttached(fragment.insertBefore(this.nodesPool!.obtain() as HTMLElement, fragment.firstChild));
       }
       rootNode.insertBefore(fragment, rootNode.firstChild);
     }
@@ -1540,8 +1541,8 @@ export class RowsRenderer extends BaseRenderer {
       const survivor = rootNode.children[nextSize - 1];
       const after = focusedRow.nextSibling;
 
-      rootNode.insertBefore(focusedRow, survivor);
-      rootNode.insertBefore(survivor, after);
+      noteAttached(rootNode.insertBefore(focusedRow, survivor));
+      noteAttached(rootNode.insertBefore(survivor, after));
     }
 
     return focusedElement as HTMLElement;

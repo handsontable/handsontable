@@ -266,6 +266,116 @@ export class FrozenEdgesPage {
   }
 
   /**
+   * Replaces the data with a generated grid of the given size and sets the grid's height, in one
+   * `updateSettings()` call, which renders before it returns.
+   *
+   * @param rows The number of rows.
+   * @param columns The number of columns.
+   * @param height The grid's height in pixels.
+   */
+  async replaceDataAndHeight(rows: number, columns: number, height: number): Promise<void> {
+    await this.page.evaluate(([rowCount, columnCount, gridHeight]) => {
+      const { hot, Handsontable } = window as unknown as {
+        hot: { updateSettings(settings: object): void },
+        Handsontable: { helper: { createSpreadsheetData(rows: number, columns: number): unknown[][] } },
+      };
+
+      hot.updateSettings({ data: Handsontable.helper.createSpreadsheetData(rowCount, columnCount), height: gridHeight });
+    }, [rows, columns, height] as const);
+  }
+
+  /**
+   * Renders the grid again with nothing changed.
+   */
+  async render(): Promise<void> {
+    await this.page.evaluate(() => (window as unknown as { hot: { render(): void } }).hot.render());
+  }
+
+  /**
+   * Starts to record, in the page, every row or cell a renderer puts into a table and every write of a
+   * row's `aria-owns`, in the order they happen. Read the record with `ownedListWrites()`.
+   */
+  async watchOwnedLists(): Promise<void> {
+    await this.page.evaluate(() => {
+      const root = (window as unknown as { hot: { rootElement: HTMLElement } }).hot.rootElement;
+      const record = { step: 0, attached: new Map<Node, number>(), written: new Map<Node, number>(), writes: 0 };
+      const noteRow = (row: Node) => record.attached.set(row, record.step);
+      const consume = (mutations: MutationRecord[]) => {
+        mutations.forEach((mutation) => {
+          record.step += 1;
+
+          if (mutation.type === 'attributes') {
+            record.written.set(mutation.target, record.step);
+            record.writes += 1;
+
+            return;
+          }
+          mutation.addedNodes.forEach((node) => {
+            if (node.nodeName === 'TR') {
+              noteRow(node);
+
+            } else if (node.nodeName === 'TD' || node.nodeName === 'TH') {
+              noteRow(mutation.target);
+            }
+          });
+        });
+      };
+      const observer = new MutationObserver(consume);
+
+      observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-owns'] });
+      (window as unknown as { htOwnedLists: object }).htOwnedLists = { record, read: () => consume(observer.takeRecords()) };
+    });
+  }
+
+  /**
+   * What happened to the rows that list cells in `aria-owns` since the last call (or since
+   * `watchOwnedLists()`), read in one evaluation: `owners` is the number of such rows now, `attached` the
+   * number of them that were put into a table again, or list a cell whose row was, `missed` the number of
+   * those whose `aria-owns` was not written after that, and `writes` the number of `aria-owns` writes on
+   * any row. The record starts over after the read.
+   *
+   * @returns The counts.
+   */
+  async ownedListWrites(): Promise<{ owners: number, attached: number, missed: number, writes: number }> {
+    return this.page.evaluate(() => {
+      const { hot, htOwnedLists } = window as unknown as {
+        hot: { rootElement: HTMLElement },
+        htOwnedLists: {
+          record: { attached: Map<Node, number>, written: Map<Node, number>, writes: number },
+          read(): void,
+        },
+      };
+
+      htOwnedLists.read();
+
+      const { record } = htOwnedLists;
+      const owners = Array.from(hot.rootElement.querySelectorAll('tr[aria-owns]'));
+      let attached = 0;
+      let missed = 0;
+
+      owners.forEach((row) => {
+        const listed = (row.getAttribute('aria-owns') ?? '').split(' ')
+          .map(id => hot.rootElement.ownerDocument.getElementById(id)?.parentNode)
+          .filter(parent => parent !== null && parent !== undefined) as Node[];
+        const lastAttached = Math.max(-1, ...[row, ...listed].map(item => record.attached.get(item) ?? -1));
+
+        if (lastAttached >= 0) {
+          attached += 1;
+          missed += (record.written.get(row) ?? -1) > lastAttached ? 0 : 1;
+        }
+      });
+
+      const result = { owners: owners.length, attached, missed, writes: record.writes };
+
+      record.attached.clear();
+      record.written.clear();
+      record.writes = 0;
+
+      return result;
+    });
+  }
+
+  /**
    * Selects a cell through the API, so the keyboard acts on the grid from it.
    *
    * @param row The row.

@@ -2417,8 +2417,30 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     `isKeptForAriaTree` (`render/ariaAttributes.ts`) spares the pass's `aria-hidden`, and the column header
     renderer spares an id the pass gave (`hasAriaTreeId`); without that each paint would remove and the pass
     write again, on every draw. The pass records what it wrote in `WeakSet`/`WeakMap`s and writes only on a
-    change, so a redraw and a vertical scroll write nothing (`cell-aria-recycle.spec.ts` still proves it). An
-    `aria-hidden` a cell renderer writes itself is not kept and not removed by the pass.
+    change or for a row a renderer attached again (next bullet), so a redraw and a scroll step that keeps
+    every row element in place write nothing. An `aria-hidden` a cell renderer writes itself is not kept and
+    not removed by the pass.
+  - **A list is written again, unchanged, when a renderer put its row or the row of a listed cell into a
+    table again.** Assistive technology resolves `aria-owns` when the attribute is written, and it does not
+    resolve it again for an element that left its place and came back, so the same string on a row that was
+    moved names nothing for the reader. The renderers report each insert with `noteAttached()`
+    (`utils/attachedRows.ts`: a `WeakSet` of rows; an inserted cell records its row), and `joinBandRows`
+    takes the record of every table's row for a grid row (`takeAttached`). A recorded row makes the pass
+    remove the attribute and set it again in the same step (`writeOwned(…, rewrite)`). No observer, no
+    timer, and nothing per cell: a draw that inserts nothing records nothing and writes nothing. **The sites
+    that report:** `OrderView#start()` and `#render()` (every row added to a section and every cell added to
+    or replaced in a row, head rows included), and in `render/rows.ts` the rows a hold grows by
+    (`#growHeldRows`), the rows a changed band adds (`#addRows`), the rows a scroll step rotates through the
+    fragment (the rows that stay in place are not moved and are not reported), and the two rows the focused
+    row swap moves; in `render/huskBoxes.ts` a husk put into a chunk and a row put back into the TBODY.
+    `joinEmptiedRows` always writes a husk's list again, because a husk was just moved into a box. **The
+    sites that do not report:** the box splits and merges of `HuskBoxes` (`#splitAfter`, `#moveRowsAfter`,
+    the tail run), which move husks the pass does not walk, so a husk's list is not written again after a
+    split; a row a hold adopts back (`#adoptPersistedRow`); and anything outside the renderers that moves a
+    row or a cell (a cell renderer, a plugin). A new insert of a row or a cell in a renderer calls
+    `noteAttached()`. Pinned by `test/unit/utils/attachedRows.unit.ts`, the "a row or a cell that a renderer
+    attached again" block of `test/unit/overlay/ariaCells.unit.ts` and
+    `tests/e2e/grid-tree-owned-list-rewrite.spec.ts`.
   - **A cell's id belongs to the element.** A cell another table's row lists gets `${guid}-cell-<n>` once and
     keeps it while the element lives, so a recycled element reaches its renderer with that id and a new one
     without: the one exception to "a new and a recycled element start equal". An id a renderer wrote is kept
