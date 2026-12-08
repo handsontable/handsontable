@@ -196,13 +196,31 @@ export class StructureState {
   }
 
   /**
-   * Sets the hiding maps from the `REMOVED` flags: after a switch of the `removed` option.
+   * Sets the hiding maps from the `REMOVED` flags: after a switch of the `removed` option, and after a
+   * restore put other marks back. Writes only an axis whose hiding map differs.
    *
    * @param {boolean} hide Whether `removed: 'hide'` is in force.
    */
   syncHiding(hide: boolean) {
+    const stale = AXES.filter((axis) => {
+      // Nothing marked and nothing hidden: the usual state, answered without building an array per axis.
+      if (this.#hiding[axis].isAllDefault() && (!hide || this.read().isEmpty)) {
+        return false;
+      }
+
+      const hidden = this.#hiding[axis].getValues();
+
+      return this.#flags(axis).some((flags, physicalIndex) => {
+        return (hide && hasFlag(flags, REMOVED)) !== hidden[physicalIndex];
+      });
+    });
+
+    if (stale.length === 0) {
+      return;
+    }
+
     this.#hot.batchExecution(() => {
-      AXES.forEach((axis) => {
+      stale.forEach((axis) => {
         this.#hiding[axis].setValues(this.#flags(axis).map(flags => hide && hasFlag(flags, REMOVED)));
       });
     }, true);

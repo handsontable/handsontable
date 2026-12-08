@@ -20,7 +20,15 @@ import {
 } from './decoration';
 import { detachValue, recordCellChange } from '../../dataMap/dataJournal';
 import { PendingStore, type PendingCellEntry } from './pendingStore';
-import { EMPTY_STRUCTURE, INSERTED, StructureState, type StructureAxis, type StructureSnapshot } from './structure';
+import {
+  EMPTY_STRUCTURE,
+  INSERTED,
+  REMOVED,
+  StructureState,
+  hasFlag,
+  type StructureAxis,
+  type StructureSnapshot,
+} from './structure';
 import { LICENSE } from './feature.generated';
 import { toOverlayProp } from '../../dataMap/dataSource';
 import { getFirstInsertedIndex } from '../../translations/indexShift';
@@ -256,6 +264,10 @@ export class PendingChanges extends BasePlugin {
     reject: (reason: unknown) => void,
   } | null = null;
   /**
+   * The `removed` value the plugin applied last, so an update can tell that it changed.
+   */
+  #removedMode: 'strike' | 'hide' = 'strike';
+  /**
    * The rows and columns the session inserted and marked, in registered index maps. `null` while the plugin is
    * disabled.
    */
@@ -307,12 +319,16 @@ export class PendingChanges extends BasePlugin {
     this.#autoStart = this.getSetting('autoStart') === true;
     this.#isActive = this.#autoStart;
     this.#showPrevious = this.getSetting('showPrevious') === true;
+    this.#removedMode = this.getSetting('removed') === 'hide' ? 'hide' : 'strike';
     // Here and never on the first insert or mark: registering an index map drops the undo history.
     this.#structure = new StructureState(this.hot);
     // A restore UndoRedo makes writes the maps with no code of this plugin running.
     this.#unobserveStructure = this.#structure.observe(this.#onStructureMapChange);
     this.addHook('afterCreateRow', this.#onAfterCreateRow);
     this.addHook('afterCreateCol', this.#onAfterCreateCol);
+    // Last, so NestedRows has widened the list and every other listener could veto first.
+    this.addHook('beforeRemoveRow', this.#onBeforeRemoveRow, Number.MAX_SAFE_INTEGER);
+    this.addHook('beforeRemoveCol', this.#onBeforeRemoveCol, Number.MAX_SAFE_INTEGER);
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('afterSetSourceDataAtCell', this.#onAfterSetSourceDataAtCell);
     // Last (ColumnSorting does the same), so the commit is queued after any callback an editor's own listener
@@ -355,6 +371,14 @@ export class PendingChanges extends BasePlugin {
 
     if (showPrevious !== this.#showPrevious) {
       this.#showPrevious = showPrevious;
+      this.hot.markAllCellsChanged();
+    }
+
+    const removedMode = this.getSetting('removed') === 'hide' ? 'hide' : 'strike';
+
+    if (removedMode !== this.#removedMode) {
+      this.#removedMode = removedMode;
+      this.#syncRemovedView();
       this.hot.markAllCellsChanged();
     }
 
@@ -874,6 +898,72 @@ export class PendingChanges extends BasePlugin {
       this.#structure.addFlag(axis, physicalIndexes, INSERTED, false);
       this.#notifyStarted();
     }
+  }
+
+  /**
+   * Marks rows or columns for removal, hides them in `'hide'`, closes an editor open on one of them without
+   * saving (as a real removal does) and repaints.
+   *
+   * @param {string} axis `'row'` or `'column'`.
+   * @param {number[]} physicalIndexes The physical indexes.
+   */
+  #mark(axis: StructureAxis, physicalIndexes: number[]) {
+    this.#structure?.addFlag(axis, physicalIndexes, REMOVED, this.#removedMode === 'hide');
+    this.#closeEditorOnMarked();
+    this.#notifyStarted();
+    this.#refreshMarkedMeta();
+  }
+
+  /**
+   * Closes an editor open on a marked cell, dropping what it holds.
+   */
+  #closeEditorOnMarked() {
+    const highlight = this.hot.getSelectedRangeActive()?.highlight;
+
+    if (highlight && this.hot.getActiveEditor()?.isOpened() &&
+        this.#isMarkedVisual(highlight.row ?? -1, highlight.col ?? -1)) {
+      this.hot._getEditorManager().closeEditorAndRestoreOriginalValue(false);
+    }
+  }
+
+  /**
+   * Checks whether a visual cell is in a row or a column marked for removal. A header index (negative) names
+   * no row or column.
+   *
+   * @param {number} row Visual row index.
+   * @param {number} column Visual column index.
+   * @returns {boolean}
+   */
+  #isMarkedVisual(row: number, column: number): boolean {
+    const structure = this.#structure;
+
+    if (structure === null) {
+      return false;
+    }
+
+    const physicalRow = row >= 0 ? this.hot.toPhysicalRow(row) : null;
+    const physicalColumn = column >= 0 ? this.hot.toPhysicalColumn(column) : null;
+
+    return (physicalRow !== null && hasFlag(structure.flagsOf('row', physicalRow), REMOVED)) ||
+      (physicalColumn !== null && hasFlag(structure.flagsOf('column', physicalColumn), REMOVED));
+  }
+
+  /**
+   * Paints the grid again after a mark or its end.
+   */
+  #refreshMarkedMeta() {
+    this.hot.render();
+  }
+
+  /**
+   * Makes the hiding maps the view of the marks the `removed` option asks for: every marked row and column
+   * hidden in `'hide'`, none in `'strike'`. The marks are the truth. Unrecorded: a view changes, not the data,
+   * and UndoRedo must neither take it for an action nor count it into the next step.
+   */
+  #syncRemovedView() {
+    this.hot._getOperationScope().suppress(() => {
+      this.#structure?.syncHiding(this.#removedMode === 'hide');
+    });
   }
 
   /**
@@ -1482,6 +1572,9 @@ export class PendingChanges extends BasePlugin {
    */
   #onStructureMapChange = () => {
     this.#structure?.invalidate();
+    // A restore UndoRedo made put the marks of another moment back, and the hiding maps of that moment with
+    // them, which may be the ones of the other `removed` mode.
+    this.#syncRemovedView();
   };
 
   /**
@@ -1505,6 +1598,46 @@ export class PendingChanges extends BasePlugin {
    */
   #onAfterCreateCol = (visualColumn: number, amount: number, source?: string) => {
     this.#flagInserted('column', this.hot.toPhysicalColumn(visualColumn), amount, source);
+  };
+
+  /**
+   * Turns a row removal during the session into a mark: the rows stay in the data until `commit()`. Runs
+   * last, so the list is final (NestedRows widened a parent to its subtree) and an earlier veto shows as a
+   * `false` first argument. Returning `false` makes core remove and journal nothing.
+   *
+   * @param {number|boolean} index The visual index, or `false` after an earlier veto.
+   * @param {number} amount The number of rows.
+   * @param {number[]} physicalRows The physical rows to remove.
+   * @param {string} [source] The change source.
+   * @returns {boolean|undefined} `false` when the rows were marked.
+   */
+  #onBeforeRemoveRow = (index: number | boolean, amount: number, physicalRows: number[], source?: string) => {
+    if (index === false || !this.#holdsStructure(source)) {
+      return undefined;
+    }
+
+    this.#mark('row', physicalRows);
+
+    return false;
+  };
+
+  /**
+   * Turns a column removal during the session into a mark, as `#onBeforeRemoveRow` does for rows.
+   *
+   * @param {number|boolean} index The visual index, or `false` after an earlier veto.
+   * @param {number} amount The number of columns.
+   * @param {number[]} physicalColumns The physical columns to remove.
+   * @param {string} [source] The change source.
+   * @returns {boolean|undefined} `false` when the columns were marked.
+   */
+  #onBeforeRemoveCol = (index: number | boolean, amount: number, physicalColumns: number[], source?: string) => {
+    if (index === false || !this.#holdsStructure(source)) {
+      return undefined;
+    }
+
+    this.#mark('column', physicalColumns);
+
+    return false;
   };
 
   /**
