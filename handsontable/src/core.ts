@@ -11845,6 +11845,7 @@ export default function Core(
 
     dataSource = null!;
     valueOverlay = null;
+    valueOverlaySuspendDepth = 0;
 
     if (isRootInstance(this)) {
       uninstallAccessibilityAnnouncer(instance.rootPortalElement);

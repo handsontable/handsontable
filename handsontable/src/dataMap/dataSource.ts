@@ -27,6 +27,28 @@ export type DataAccessorFn = {
 }['bivarianceHack'];
 
 /**
+ * Returns the overlay address of a column in a row: the array index a numeric string names in an
+ * array row (the index `DataSource#setAtCell()` writes it to), or the property as given. Every read
+ * and write that asks the cell value overlay goes through it, so `'1'` and `1` in an array row are one
+ * cell for a type-strict overlay.
+ *
+ * @param {number|string|Function} prop The column property.
+ * @param {Array|object} dataRow The row the property addresses.
+ * @returns {number|string|Function}
+ */
+export function toOverlayProp(prop: CellProp, dataRow: unknown): CellProp {
+  if (typeof prop === 'string' && Array.isArray(dataRow)) {
+    const index = Number(prop);
+
+    if (Number.isInteger(index) && index >= 0) {
+      return index;
+    }
+  }
+
+  return prop;
+}
+
+/**
  * Checks whether the passed value is a `columns[].data` accessor function.
  *
  * @param {*} value The value to test.
@@ -126,7 +148,9 @@ class DataSource {
       return this.data;
     }
 
+    // A registered value overlay is asked per cell, which the fast path, cloning the rows, never does.
     if (!toArray
+        && this.hot!._getValueOverlay() === null
         && !this.hot!.hasHook('modifySourceData')
         && !this.hot!.hasHook('modifyRowData')) {
       return this.data.map(cloneRow);
@@ -384,14 +408,15 @@ class DataSource {
     }
 
     if (Array.isArray(dataRow)) {
-      const index = Number(column);
+      const prop = toOverlayProp(column, dataRow);
 
-      // A numeric string past the first row's keys is not written, the same as in `setAtCell()`.
-      if (typeof column === 'string' && !(Number.isInteger(index) && index >= 0 && index < this.countFirstRowKeys())) {
+      // A string that names no index, or an index past the first row's keys, is not written, the same as
+      // in `setAtCell()`.
+      if (typeof column === 'string' && (typeof prop !== 'number' || prop >= this.countFirstRowKeys())) {
         return null;
       }
 
-      return index;
+      return prop;
     }
 
     return isObject(dataRow) ? column : null;
@@ -431,8 +456,9 @@ class DataSource {
    */
   getAtPhysicalCell(row: number, column: number | string | DataAccessorFn, dataRow: unknown): unknown {
     const overlay = this.hot!._getValueOverlay();
-    let result = overlay !== null && overlay.has(row, column) ?
-      overlay.get(row, column) : this.#readFromRow(column, dataRow);
+    const overlayProp = overlay === null ? column : toOverlayProp(column, dataRow);
+    let result = overlay !== null && overlay.has(row, overlayProp) ?
+      overlay.get(row, overlayProp) : this.#readFromRow(column, dataRow);
 
     if (this.hot!.hasHook('modifySourceData')) {
       const valueHolder = createObjectPropListener(result);
@@ -503,12 +529,15 @@ class DataSource {
    */
   getRawAtCellByProp(row: number, prop: number | string | DataAccessorFn): unknown {
     const overlay = this.hot!._getValueOverlay();
-
-    if (overlay !== null && overlay.has(row, prop)) {
-      return overlay.get(row, prop);
-    }
-
     const dataRow = this.modifyRowData(row);
+
+    if (overlay !== null) {
+      const overlayProp = toOverlayProp(prop, dataRow);
+
+      if (overlay.has(row, overlayProp)) {
+        return overlay.get(row, overlayProp);
+      }
+    }
 
     if (typeof prop === 'string' && isObject(dataRow) && hasOwnProperty(dataRow as object, prop)) {
       return (dataRow as Record<string, unknown>)[prop];

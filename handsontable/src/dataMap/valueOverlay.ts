@@ -11,6 +11,20 @@ export type CellProp = string | number | DataAccessorFn;
  * A layer of cell values that sits over the data source. While one is registered
  * (`Core#_setValueOverlay()`), every raw read asks it first and every raw write is offered to it.
  * Only the PendingChanges plugin registers one. Addresses are physical rows.
+ *
+ * An address's property is what the data layer writes the cell under: the property name, the array
+ * index (a numeric string in an array row becomes its index, see `toOverlayProp()` in `dataSource.ts`),
+ * or the `columns[].data` accessor function itself. Compare properties by identity.
+ *
+ * Known gaps, where a read still shows the source's value while the grid shows the pending one:
+ * - `DataSource#getAtRow()` for an object row read whole (`getSourceDataAtRow(row)`, and
+ *   `getSourceData()` without a range) walks the row's own top-level keys, so it misses a pending value under a dotted property, under an accessor column,
+ *   and under a key the row object does not own yet.
+ * - A column declared `{ data: null }` has no property, so its cells never reach the overlay: their
+ *   writes go to the source, and the `afterChange` call they are part of is still offered to `holdChanges()`.
+ * - With `dataDotNotation: false`, `setSourceDataAtCell(row, 'a.b', value)` and `setDataAtCell()` of
+ *   an `'a.b'` column share the address `'a.b'`, while the source writes of the two differ (the first
+ *   walks the dots, the second writes the literal `'a.b'` key), so a commit replays one of them as the other.
  */
 export interface CellValueOverlay {
   /**
@@ -37,6 +51,11 @@ export interface CellValueOverlay {
   write(physicalRow: number, prop: CellProp, value: unknown, committed: unknown): boolean;
   /**
    * Offers the `afterChange` call of an applied change set.
+   *
+   * The answer covers the whole change set. An overlay that declined some of its writes (`write()`
+   * answered `false`), or a set that holds cells of a `{ data: null }` column, which never reach the
+   * overlay, had part of the set written to the source: an overlay that holds the call back must fire
+   * `afterChange` itself for that part.
    *
    * @param {Array} changes The applied changes.
    * @param {string} source The change source.

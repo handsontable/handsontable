@@ -5,24 +5,46 @@ import { TEST_LICENSE_KEY } from '../../../test/helpers/licenseKey';
 registerPlugin(UndoRedo);
 
 /**
- * Creates a cell value overlay backed by a `Map`, keyed by `physicalRow|prop`.
+ * Creates a cell value overlay keyed the way the PendingChanges store keys it: by physical row, then by
+ * the property itself (identity, so `1` and `'1'` are two cells). A write of the committed value drops
+ * the cell, as the store does. Every offered write is recorded as `[physicalRow, prop, value, committed]`.
  *
  * @param {object} [options] The options.
  * @param {boolean} [options.holdChanges=false] Whether the overlay holds `afterChange` back.
  * @returns {object}
  */
 function createMapOverlay({ holdChanges = false } = {}) {
-  const values = new Map();
-  const key = (physicalRow, prop) => `${physicalRow}|${String(prop)}`;
+  const rows = new Map();
   const held = [];
+  const writes = [];
+  const set = (physicalRow, prop, value) => {
+    if (!rows.has(physicalRow)) {
+      rows.set(physicalRow, new Map());
+    }
+
+    rows.get(physicalRow).set(prop, value);
+  };
+  const remove = (physicalRow, prop) => {
+    rows.get(physicalRow)?.delete(prop);
+  };
 
   return {
-    values,
     held,
-    has: (physicalRow, prop) => values.has(key(physicalRow, prop)),
-    get: (physicalRow, prop) => values.get(key(physicalRow, prop)),
-    write(physicalRow, prop, value) {
-      values.set(key(physicalRow, prop), value);
+    writes,
+    set,
+    has: (physicalRow, prop) => rows.get(physicalRow)?.has(prop) === true,
+    get: (physicalRow, prop) => rows.get(physicalRow)?.get(prop),
+    entries: () => [...rows].flatMap(([physicalRow, props]) => [...props].map(
+      ([prop, value]) => [physicalRow, prop, value]
+    )),
+    write(physicalRow, prop, value, committed) {
+      writes.push([physicalRow, prop, value, committed]);
+
+      if (Object.is(value, committed)) {
+        remove(physicalRow, prop);
+      } else {
+        set(physicalRow, prop, value);
+      }
 
       return true;
     },
@@ -69,7 +91,7 @@ describe('Core value overlay', () => {
     const overlay = createMapOverlay();
 
     hot._setValueOverlay(overlay);
-    overlay.values.set('2|0', 'Z');
+    overlay.set(2, 0, 'Z');
     hot.rowIndexMapper.setIndexesSequence([2, 1, 0]);
 
     expect(hot.getDataAtCell(0, 0)).toBe('Z');
@@ -82,7 +104,7 @@ describe('Core value overlay', () => {
     const overlay = createMapOverlay();
 
     hot._setValueOverlay(overlay);
-    overlay.values.set('1|0', 'Z');
+    overlay.set(1, 0, 'Z');
 
     expect(hot._getDataAtColumnForRows(0, [0, 1])).toEqual(['a', 'Z']);
 
@@ -164,8 +186,7 @@ describe('Core value overlay', () => {
 
     hot.setDataAtCell(1, 0, 'D');
 
-    expect(overlay.values.size).toBe(1);
-    expect(overlay.values.get('1|0')).toBe('D');
+    expect(overlay.entries()).toEqual([[1, 0, 'D']]);
     expect(data[1][0]).toBe('c');
 
     hot.destroy();
@@ -183,7 +204,7 @@ describe('Core value overlay', () => {
     hot._setValueOverlay(overlay);
     hot.setDataAtCell(0, 0, 'N');
 
-    expect([...overlay.values.keys()]).toEqual(['0|name']);
+    expect(overlay.entries()).toEqual([[0, 'name', 'N']]);
     expect(data[0].name).toBe('a');
     expect(hot.getDataAtCell(0, 0)).toBe('N');
     expect(hot.getSourceDataAtCell(0, 0)).toBe('N');
@@ -199,7 +220,9 @@ describe('Core value overlay', () => {
       licenseKey: TEST_LICENSE_KEY,
     });
 
-    hot._setValueOverlay(createMapOverlay());
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
     hot.setDataAtCell(0, 0, 'X');
 
     expect(hot.getDataAtCell(0, 0)).toBe('X');
@@ -207,7 +230,197 @@ describe('Core value overlay', () => {
     hot.getPlugin('undoRedo').undo();
 
     expect(hot.getDataAtCell(0, 0)).toBe('a');
-    expect(data[0][0]).toBe('a');
+    // The undo wrote the committed value back through the overlay, which dropped the cell.
+    expect(overlay.writes).toEqual([[0, 0, 'X', 'a'], [0, 0, 'a', 'a']]);
+    expect(overlay.has(0, 0)).toBe(false);
+
+    hot.destroy();
+  });
+
+  it('passes the SOURCE value as committed on a second write to a pending cell', () => {
+    const data = [['a', 'b']];
+    const hot = new Handsontable(container, { data, licenseKey: TEST_LICENSE_KEY });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+    hot.setDataAtCell(0, 0, 'X');
+    hot.setDataAtCell(0, 0, 'Y');
+    hot.setSourceDataAtCell(0, 1, 'S');
+    hot.setSourceDataAtCell(0, 1, 'T');
+
+    expect(overlay.writes).toEqual([
+      [0, 0, 'X', 'a'],
+      [0, 0, 'Y', 'a'],
+      [0, 1, 'S', 'b'],
+      [0, 1, 'T', 'b'],
+    ]);
+    expect(data).toEqual([['a', 'b']]);
+
+    hot.destroy();
+  });
+
+  it('keys a numeric-string column of array data by its index, so undo reaches the pending value', () => {
+    const data = [['a', 'b']];
+    const hot = new Handsontable(container, { data, undoRedo: true, licenseKey: TEST_LICENSE_KEY });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+    hot.setSourceDataAtCell(0, '1', 'x');
+
+    expect(overlay.entries()).toEqual([[0, 1, 'x']]);
+    expect(hot.getDataAtCell(0, 1)).toBe('x');
+    expect(hot.getSourceDataAtCell(0, 1)).toBe('x');
+
+    hot.getPlugin('undoRedo').undo();
+
+    expect(overlay.entries()).toEqual([]);
+    expect(hot.getDataAtCell(0, 1)).toBe('b');
+    expect(data).toEqual([['a', 'b']]);
+
+    hot.destroy();
+  });
+
+  it('keys an accessor column by the accessor function', () => {
+    const data = [{ name: 'a' }];
+    const accessor = (row, value) => {
+      if (value === undefined) {
+        return row.name;
+      }
+
+      row.name = value;
+    };
+    const hot = new Handsontable(container, {
+      data,
+      columns: [{ data: accessor }],
+      licenseKey: TEST_LICENSE_KEY,
+    });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+    hot.setDataAtCell(0, 0, 'N');
+
+    expect(overlay.entries()).toEqual([[0, accessor, 'N']]);
+    expect(overlay.writes).toEqual([[0, accessor, 'N', 'a']]);
+    expect(hot.getDataAtCell(0, 0)).toBe('N');
+    expect(hot.getSourceDataAtCell(0, 0)).toBe('N');
+
+    hot.setSourceDataAtCell(0, accessor, 'S');
+
+    expect(overlay.entries()).toEqual([[0, accessor, 'S']]);
+    expect(data).toEqual([{ name: 'a' }]);
+
+    hot.destroy();
+  });
+
+  it('keys a dotted property with dataDotNotation on by the whole path', () => {
+    const data = [{ a: { b: 'x' } }];
+    const hot = new Handsontable(container, {
+      data,
+      columns: [{ data: 'a.b' }],
+      licenseKey: TEST_LICENSE_KEY,
+    });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+    hot.setDataAtCell(0, 0, 'N');
+
+    expect(overlay.writes).toEqual([[0, 'a.b', 'N', 'x']]);
+    expect(hot.getDataAtCell(0, 0)).toBe('N');
+    expect(hot.getSourceDataAtCell(0, 0)).toBe('N');
+
+    hot.setSourceDataAtCell(0, 'a.b', 'S');
+
+    expect(overlay.entries()).toEqual([[0, 'a.b', 'S']]);
+    expect(overlay.writes[1]).toEqual([0, 'a.b', 'S', 'x']);
+    expect(data).toEqual([{ a: { b: 'x' } }]);
+
+    hot.destroy();
+  });
+
+  it('keys a dotted property with dataDotNotation off by the literal key', () => {
+    const data = [{ 'a.b': 'x' }];
+    const hot = new Handsontable(container, {
+      data,
+      dataDotNotation: false,
+      columns: [{ data: 'a.b' }],
+      licenseKey: TEST_LICENSE_KEY,
+    });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+    hot.setDataAtCell(0, 0, 'N');
+
+    expect(overlay.writes).toEqual([[0, 'a.b', 'N', 'x']]);
+    expect(hot.getDataAtCell(0, 0)).toBe('N');
+    expect(data).toEqual([{ 'a.b': 'x' }]);
+
+    hot.destroy();
+  });
+
+  it('keys by the physical index while modifyRowData swaps the row objects', () => {
+    const data = [['a'], ['b']];
+    const hot = new Handsontable(container, {
+      data,
+      modifyRowData: physicalRow => data[1 - physicalRow],
+      licenseKey: TEST_LICENSE_KEY,
+    });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+    hot.setDataAtCell(0, 0, 'X');
+
+    // The committed value is read from the row object the hook names for physical row 0.
+    expect(overlay.writes).toEqual([[0, 0, 'X', 'b']]);
+    expect(hot.getDataAtCell(0, 0)).toBe('X');
+    expect(hot.getSourceDataAtCell(0, 0)).toBe('X');
+    expect(hot.getDataAtCell(1, 0)).toBe('a');
+    expect(data).toEqual([['a'], ['b']]);
+
+    hot.destroy();
+  });
+
+  it('reads the committed value inside _runWithoutValueOverlay', () => {
+    const hot = new Handsontable(container, { data: [['a']], licenseKey: TEST_LICENSE_KEY });
+
+    hot._setValueOverlay(createMapOverlay());
+    hot.setDataAtCell(0, 0, 'X');
+
+    expect(hot._runWithoutValueOverlay(() => hot.getDataAtCell(0, 0))).toBe('a');
+    expect(hot._runWithoutValueOverlay(() => hot.getSourceDataAtCell(0, 0))).toBe('a');
+    expect(hot._runWithoutValueOverlay(() => hot.getSourceData())).toEqual([['a']]);
+    expect(hot.getDataAtCell(0, 0)).toBe('X');
+
+    hot.destroy();
+  });
+
+  it('does not offer a write the source would not take', () => {
+    const data = [{ name: 'a' }];
+    const hot = new Handsontable(container, {
+      data,
+      columns: [{ data: 'name' }],
+      licenseKey: TEST_LICENSE_KEY,
+    });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+    hot.setDataAtRowProp(0, '__proto__', 'x');
+    hot.setDataAtRowProp(0, 'constructor.prototype', 'x');
+
+    expect(overlay.writes).toEqual([]);
+    expect(Object.getPrototypeOf(data[0])).toBe(Object.prototype);
+
+    hot.destroy();
+  });
+
+  it('returns pending values from getSourceData()', () => {
+    const data = [['a', 'b'], ['c', 'd']];
+    const hot = new Handsontable(container, { data, licenseKey: TEST_LICENSE_KEY });
+
+    hot._setValueOverlay(createMapOverlay());
+    hot.setDataAtCell(1, 1, 'X');
+
+    expect(hot.getSourceData()).toEqual([['a', 'b'], ['c', 'X']]);
+    expect(data).toEqual([['a', 'b'], ['c', 'd']]);
 
     hot.destroy();
   });
