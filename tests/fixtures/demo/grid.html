@@ -84,7 +84,7 @@
      * have been quiet for 400 ms, so a browser that resolved the list before its cells were attached
      * resolves it again.
      */
-    const htProbeFlags = ['ownsRewrite', 'masterLeads', 'refocus'].filter(name => htParams.get(name) === '1');
+    const htProbeFlags = ['ownsRewrite', 'masterLeads', 'refocus', 'noOwns', 'ownsLocal'].filter(name => htParams.get(name) === '1');
 
     if (htProbeFlags.length > 0) {
       let probeTimer = null;
@@ -122,6 +122,23 @@
           masterRow.setAttribute('aria-owns', owned);
         });
       };
+      const splitOwns = (keepLocal) => {
+        hot.rootElement.querySelectorAll('tr[aria-owns]').forEach((row) => {
+          const cells = row.getAttribute('aria-owns').split(' ').map(id => document.getElementById(id)).filter(Boolean);
+          const rowIndex = row.getAttribute('aria-rowindex');
+
+          row.removeAttribute('aria-owns');
+          new Set(cells.map(cell => cell.parentElement)).forEach((parent) => {
+            parent.setAttribute('role', 'row');
+            if (rowIndex !== null) {
+              parent.setAttribute('aria-rowindex', rowIndex);
+            }
+            if (keepLocal) {
+              parent.setAttribute('aria-owns', cells.filter(cell => cell.parentElement === parent).map(cell => cell.id).join(' '));
+            }
+          });
+        });
+      };
       const refocusCell = () => {
         const focused = document.activeElement;
 
@@ -142,6 +159,9 @@
           }
           if (htProbeFlags.includes('ownsRewrite')) {
             rewriteOwns();
+          }
+          if (htProbeFlags.includes('noOwns') || htProbeFlags.includes('ownsLocal')) {
+            splitOwns(htProbeFlags.includes('ownsLocal'));
           }
           if (htProbeFlags.includes('refocus')) {
             refocusCell();

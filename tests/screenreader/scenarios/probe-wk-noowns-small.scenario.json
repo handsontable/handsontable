@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "id": "probe-wk-refocus-small",
-  "surface": "Probe, not for merge: the reading cursor moves on from a focused cell, variant probe-wk-refocus-small.",
+  "id": "probe-wk-noowns-small",
+  "surface": "Probe, not for merge: the reading cursor moves on from a focused cell, variant probe-wk-noowns-small.",
   "group": "structure",
   "page": "grid",
-  "query": "ownsRewrite=1&refocus=1",
+  "query": "noOwns=1",
   "start": "page",
   "criteria": [
     "1.3.1"
