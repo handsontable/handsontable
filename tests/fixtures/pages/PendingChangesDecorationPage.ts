@@ -9,6 +9,7 @@ import { PendingChangesPage } from './PendingChangesPage';
 export interface PendingChangesDecorationOptions {
   showPrevious?: boolean;
   renderMode?: 'always' | 'onChange';
+  autoStart?: boolean;
   rows?: 'auto' | 'exact';
   engine?: boolean;
   scheme?: 'light' | 'dark';
@@ -47,6 +48,7 @@ export class PendingChangesDecorationPage extends PendingChangesPage {
       bundle: this.bundle,
       showPrevious: options.showPrevious ? '1' : '0',
       renderMode: options.renderMode ?? 'always',
+      autoStart: options.autoStart === false ? '0' : '1',
       rows: options.rows ?? 'auto',
       engine: options.engine ? '1' : '0',
       scheme: options.scheme ?? 'light',

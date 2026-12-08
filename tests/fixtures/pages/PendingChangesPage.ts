@@ -100,4 +100,79 @@ export class PendingChangesPage {
   async discard(): Promise<boolean> {
     return this.page.evaluate(() => (window as any).hot.getPlugin('pendingChanges').discard());
   }
+
+  /**
+   * Calls `commitAsync()` and returns what its promise resolves to.
+   */
+  async commitAsync(): Promise<boolean> {
+    return this.page.evaluate(() => (window as any).hot.getPlugin('pendingChanges').commitAsync());
+  }
+
+  /**
+   * Whether a change waits for its validator.
+   */
+  async hasPendingValidations(): Promise<boolean> {
+    return this.page.evaluate(() => (window as any).hot.getPlugin('pendingChanges').hasPendingValidations());
+  }
+
+  /**
+   * Opens a session (`autoStart: false`).
+   */
+  async start(): Promise<void> {
+    await this.page.evaluate(() => (window as any).hot.getPlugin('pendingChanges').start());
+  }
+
+  /**
+   * Whether a session is open.
+   */
+  async isActive(): Promise<boolean> {
+    return this.page.evaluate(() => (window as any).hot.getPlugin('pendingChanges').isActive());
+  }
+
+  /**
+   * Whether the cell's editor is open, read through the grid's own state: a closed editor stays in the DOM.
+   */
+  async isEditorOpened(): Promise<boolean> {
+    return this.page.evaluate(() => (window as any).hot.getActiveEditor()?.isOpened() === true);
+  }
+
+  /**
+   * Writes a value the way a server push does: with the `'pendingChanges.bypass'` source, through
+   * `setDataAtCell()` (visual row) or `setSourceDataAtCell()` (physical row).
+   */
+  async writeWithBypass(
+    method: 'setDataAtCell' | 'setSourceDataAtCell', row: number, prop: string, value: unknown,
+  ): Promise<void> {
+    await this.page.evaluate(([m, r, p, v]) => {
+      const hot = (window as any).hot;
+
+      if (m === 'setDataAtCell') {
+        hot.setDataAtCell(r, hot.propToCol(p), v, 'pendingChanges.bypass');
+      } else {
+        hot.setSourceDataAtCell(r, p, v, 'pendingChanges.bypass');
+      }
+    }, [method, row, prop, value] as const);
+  }
+
+  /**
+   * Starts recording the sources of `afterSetSourceDataAtCell` calls, which a `setSourceDataAtCell()` write
+   * fires instead of `afterChange`.
+   */
+  async recordSetSourceDataAtCell(): Promise<void> {
+    await this.page.evaluate(() => {
+      const w = window as any;
+
+      w.afterSetSourceDataAtCellCalls = [];
+      w.hot.addHook('afterSetSourceDataAtCell', (changes: unknown, source: string) => {
+        w.afterSetSourceDataAtCellCalls.push(source);
+      });
+    });
+  }
+
+  /**
+   * The sources of the `afterSetSourceDataAtCell` calls since {@link recordSetSourceDataAtCell}.
+   */
+  async afterSetSourceDataAtCellSources(): Promise<string[]> {
+    return this.page.evaluate(() => [...(window as any).afterSetSourceDataAtCellCalls]);
+  }
 }

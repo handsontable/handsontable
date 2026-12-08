@@ -36,6 +36,8 @@
     window.htShowPrevious = htPick({ 0: false, 1: true }, htParams.get('showPrevious'), '0', 'showPrevious');
     window.htRenderMode = htPick(
       { always: 'always', onChange: 'onChange' }, htParams.get('renderMode'), 'always', 'renderMode');
+    // `?autoStart=0` opens no session at init: edits reach `appData` until `start()`.
+    window.htAutoStart = htPick({ 0: false, 1: true }, htParams.get('autoStart'), '1', 'autoStart');
     // `?rows=exact` gives every row an exact height (`rowHeights: 40`), which moves the cell's nodes into
     // the `.htCellClip` wrapper.
     window.htRowHeights = htPick({ auto: undefined, exact: 40 }, htParams.get('rows'), 'auto', 'rows');
@@ -54,7 +56,7 @@
     of records, with a text column (`name`), a numeric one (`qty`) and a narrow (130px) currency column
     (`price`) whose committed values are long. `pendingChanges: { showPrevious }` opens a session at init
     (`autoStart` defaults to true), so every edit is pending until `commit()`. The query params
-    `showPrevious`, `renderMode`, `rows`, `engine` and `scheme` are described in the head script. `window.afterChangeCalls` records the
+    `showPrevious`, `renderMode`, `autoStart`, `rows`, `engine` and `scheme` are described in the head script. `window.afterChangeCalls` records the
     source of each `afterChange` call made after the grid was built. Cells carry
     data-testid="cell-<row>-<col>" by visual position, stamped in `afterRenderer` so each column keeps
     its own renderer.
@@ -108,7 +110,7 @@
         width: 500,
         height: 200,
         renderMode: window.htRenderMode,
-        pendingChanges: { showPrevious: window.htShowPrevious },
+        pendingChanges: { showPrevious: window.htShowPrevious, autoStart: window.htAutoStart },
         afterRenderer(td, row, col) {
           td.setAttribute('data-testid', `cell-${row}-${col}`);
         },
