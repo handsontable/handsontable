@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "id": "probe-wk-fix-plain",
+  "surface": "Probe, not for merge: the reading cursor walks into the grid, variant probe-wk-fix-plain.",
+  "group": "structure",
+  "page": "grid",
+  "start": "page",
+  "criteria": [
+    "1.3.1"
+  ],
+  "setup": [],
+  "steps": [
+    {
+      "id": "to-grid",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "enter-grid",
+      "action": {
+        "read": "in"
+      },
+      "unsupported": {
+        "nvda": "NVDA has no interaction level: browse mode reads into a table without entering it, so there is nothing to enter."
+      },
+      "expect": []
+    },
+    {
+      "id": "read-1",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-2",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-3",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-4",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-5",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-6",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-7",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-8",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    }
+  ]
+}

@@ -702,8 +702,10 @@ function joinBandRows(tables: Array<Map<number, RowSlice> | undefined>, leading:
   tables[leading]?.forEach((slice, gridRow) => {
     const { owned, wasAttached } = readBandRow(tables, leading, gridRow);
 
-    if (wasAttached || !isOwnedListCurrent(slice.row, owned)) {
-      writeOwned(slice.row, owned, guid, wasAttached);
+    const force = (globalThis as { htProbe?: Record<string, boolean> }).htProbe?.alwaysRewrite === true;
+
+    if (wasAttached || force || !isOwnedListCurrent(slice.row, owned)) {
+      writeOwned(slice.row, owned, guid, wasAttached || force);
     }
   });
 

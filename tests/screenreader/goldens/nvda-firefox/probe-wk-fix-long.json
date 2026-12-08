@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "scenario": "probe-wk-fix-long",
+  "project": "nvda-firefox",
+  "recorded": {
+    "screenReader": "NVDA 0.2.1-2026.2",
+    "browser": "firefox 153.0",
+    "platform": "win32 10.0.26100",
+    "at": "2026-12-07T13:26:37.681Z"
+  },
+  "steps": {
+    "to-grid": "",
+    "read-1": "",
+    "read-2": "",
+    "read-3": "",
+    "read-4": "",
+    "read-5": "",
+    "read-6": "",
+    "read-7": "",
+    "read-8": ""
+  }
+}
