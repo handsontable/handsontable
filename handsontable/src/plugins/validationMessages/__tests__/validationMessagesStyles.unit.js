@@ -64,6 +64,8 @@ describe('ValidationMessages styles', () => {
   const title = readRule(ownStyles, '.htValidationMessage__title');
   const errorBox = readRule(packageSource, '.hfe-error');
   const errorTitle = readRule(packageSource, '.hfe-error__title');
+  const message = readRule(ownStyles, '.htValidationMessage__message');
+  const errorMessage = readRule(packageSource, '.hfe-error__message');
 
   it('reads the same variables as the Formula Builder error popup for the box', () => {
     expect(errorBox.get('background')).toBe('var(--hfe-color-background)');
@@ -110,5 +112,15 @@ describe('ValidationMessages styles', () => {
 
     expect(readThemeMapping('--hfe-font-family')).toBe('#{mixins.$font-family-stack}');
     expect(ownStyles).toMatch(/\.htValidationMessage__title \{\s*@include mixins\.font-family;/);
+  });
+
+  it('draws the title bold, and the message under it with the gap the Formula Builder error popup reads', () => {
+    expect(title.get('font-weight')).toBe('600');
+
+    expect(errorMessage.get('margin-top')).toBe('var(--hfe-gap)');
+    expect(message.get('margin-top')).toBe(readThemeMapping('--hfe-gap'));
+    expect(message.get('font-size')).toBe('var(--ht-font-size)');
+    expect(message.get('line-height')).toBe('var(--ht-line-height)');
+    expect(message.get('color')).toBe('var(--ht-foreground-color)');
   });
 });

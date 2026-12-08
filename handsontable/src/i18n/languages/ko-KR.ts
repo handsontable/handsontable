@@ -249,6 +249,7 @@ const dictionary = {
   [C.EDITOR_CHOICE_AVAILABLE]: '선택 항목 [count]개 사용 가능: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '선택 항목 [count]개 사용 가능. 첫 번째: [first]',
   [C.EDITOR_VALUE_REJECTED]: '잘못된 값입니다. 수정하거나, 취소하려면 Esc 키를 누르세요.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Error',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: '불완전한 날짜는 무시되었습니다. 변경된 내용이 없습니다.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: '옵션 선택',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '옵션 찾기',

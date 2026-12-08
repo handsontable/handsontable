@@ -13,7 +13,8 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
   created). The option is not named `invalidReason` on purpose: a cell-level `validationMessage` option would be
   overwritten and deleted by the answer. `postAfterValidate` (an internal hook) gets the message as its 6th argument.
 - **The plugin owns only the UI**: one popup in `hot.rootPortalElement` (`.htValidationMessage` with a
-  `.htValidationMessage__title` child), `role="tooltip"`, id `<guid>-validation-message`, and the `aria-errormessage`
+  `.htValidationMessage__title` child that reads "Error", `ValidationMessages:title`, and a
+  `.htValidationMessage__message` child under it), `role="tooltip"`, id `<guid>-validation-message`, and the `aria-errormessage`
   link from the anchored cell to it. Core's `aria-invalid` on the cell stays as it is.
 - **One message slot per cell.** A cell whose value in the Formulas engine is an error (an object with `type`, the
   test `hyperformula-ui`'s `cellErrorMessage()` uses) gets no popup, because FormulaBuilder's error popup covers it.
@@ -22,12 +23,13 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
 ## Behavior (the port of `ErrorPopup`)
 
 - **Two sources, tracked apart**: the invalid cell under the pointer (`mouseover`/`mouseout` on `hot.rootElement`) and
-  the one that holds the focus (`focusin`/`focusout`; the grid focuses the selected cell). The popup opens at once,
-  with no delay, for the cell a source entered. A "marked cell" is a `TD` of this grid that `getMessage()` answers for
+  the one that holds the focus (`focusin`/`focusout`; the grid focuses the selected cell). The focus opens the popup
+  at once, as `ErrorPopup` does. The pointer opens it after the Comments `displayDelay` (see Divergences). A "marked cell" is a `TD` of this grid that `getMessage()` answers for
   (hyperformula-ui marks its cells with `data-hfe-error`; this grid has no marker attribute).
 - **Leaving**: a `relatedTarget` inside another invalid cell, the popup, or the shown comment box of the cell keeps the
   popup. Otherwise the source is cleared and the popup moves to the cell the other source still holds, or closes. The
-  popup root and the observed comment box listen for `mouseout` too, and the root for `focusout`.
+  popup root and the observed comment box listen for `mouseout` too, and the root for `focusout`. A pointer leave
+  waits the Comments hide delay first; a `mouseover` on a marked cell, the popup or the comment box cancels it.
 - **Escape** (a capture-phase `keydown` on the window) closes a shown popup, calls `preventDefault()` and
   `stopPropagation()`, and keeps that cell closed until the pointer and the focus have both left it. It is not taken
   while a cell editor is open (the rejected edit's Escape cancels the edit), while an IME composes, or while the focus
@@ -40,11 +42,26 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
   then kept 12px inside the limit, with `max-width` and `max-height` capped to the room. The limit is the grid root's
   box cut to the viewport. The popup is `position: fixed`, in viewport coordinates.
 - **Stacking**: when the cell's comment box is shown (Comments' `range` names the cell and the box is
-  `display: block`), the popup goes flush under it on the same inline-start edge, or flush above it when there is no
-  room below, inside the same limit. The comment box is not moved.
+  `display: block`), the popup goes under it on the same inline-start edge, `--ht-gap-size` apart (read with
+  `stylesHandler.getResolvedLength()`: 4px in main, 6px in horizon, 2px in classic; 0 when the theme declares
+  none), or above it when there is no room below, inside the same limit. The comment box is not moved.
 - **Rejected edit** (`allowInvalid: false`): the popup anchors to the edited cell while the editor stays open, ignores
   the pointer and the focus leaving (the focus is in the editor's field), and closes when the edit ends, through the
   editor's finish listener.
+
+## Divergences from `ErrorPopup` the user asked for
+
+- **Pointer show delay**: the comment box opens after Comments' `displayDelay` (`DisplaySwitch`), so the popup
+  waits as long and both appear together. The delay is `hot.getPlugin('comments').getSetting('displayDelay')` while
+  Comments is on, 250ms (Comments' default) otherwise. Comments shows nothing on a keyboard selection, so the focus
+  path keeps `ErrorPopup`'s instant show.
+- **Pointer hide delay**: Comments hides its box 250ms after the pointer left (`DEFAULT_HIDE_DELAY` of its display
+  switch). The popup waits as long, so stacked popups close together. The same grace lets the pointer cross the gap
+  between the popup and the comment box: across the gap `relatedTarget` is the cell or the grid under it, which is
+  not part of either popup, and the next `mouseover` on the other popup cancels the pending leave. Treating the gap
+  itself as a bridge was not possible: it is no element.
+- **Title plus message**: "Error" in bold, then the message in the grid's text color, font size and line height
+  (`.hfe-error__message` uses 12px secondary text, which reads too faint next to it).
 
 ## Traps
 
@@ -66,6 +83,9 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
 - Comments has no show or hide hook, so the plugin watches the comment box's `style` (and its field's) with a
   `MutationObserver`, and reads `range` and `getEditorInputElement()` of the Comments plugin.
 - The editor's own `EDITOR_VALUE_REJECTED` announcement is left as it is; the message is not appended to it.
+- The title phrase is English ("Error") in every language file; translations are missing.
+- No theme variable holds a bold weight, so the title sets `font-weight: 600`.
+- The 250ms hide delay is a copy of Comments' `DEFAULT_HIDE_DELAY`, which is a module constant of that plugin.
 - No Playwright spec yet: the behavior is pinned in jsdom with stubbed boxes.
 
 ## Accessibility notes

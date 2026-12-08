@@ -206,7 +206,22 @@ describe('ValidationMessages', () => {
 
     afterEach(() => {
       rectSpy.mockRestore();
+      jest.useRealTimers();
     });
+
+    /**
+     * The delay the popup waits on a pointer enter and a pointer leave: the Comments defaults.
+     */
+    const POINTER_DELAY = 250;
+
+    /**
+     * Returns the message element of the popup.
+     *
+     * @returns {HTMLElement}
+     */
+    function getMessageElement() {
+      return getPopup().querySelector('.htValidationMessage__message');
+    }
 
     /**
      * Builds a grid with invalid values in column A: `500` at row 0 and `600` at row 1, both rejected by
@@ -223,8 +238,16 @@ describe('ValidationMessages', () => {
       });
       hot.validateCells();
       await flush();
+      useFakeTimers();
 
       return hot;
+    }
+
+    /**
+     * Replaces the timers, once the validators answered: their answers wait on timers of their own.
+     */
+    function useFakeTimers() {
+      jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'] });
     }
 
     /**
@@ -248,13 +271,29 @@ describe('ValidationMessages', () => {
     }
 
     /**
-     * Fires a pointer or a focus event on an element.
+     * Fires a pointer or a focus event on an element. After a pointer event, the time the popup waits on a
+     * pointer enter or leave passes.
      *
      * @param {Element} element The element.
      * @param {string} type The event type.
      * @param {Element|null} [relatedTarget] The element the pointer or the focus comes from or goes to.
      */
     function fire(element, type, relatedTarget = null) {
+      fireNow(element, type, relatedTarget);
+
+      if (type.startsWith('mouse')) {
+        jest.advanceTimersByTime(POINTER_DELAY);
+      }
+    }
+
+    /**
+     * Fires a pointer or a focus event on an element, and lets no time pass.
+     *
+     * @param {Element} element The element.
+     * @param {string} type The event type.
+     * @param {Element|null} [relatedTarget] The element the pointer or the focus comes from or goes to.
+     */
+    function fireNow(element, type, relatedTarget = null) {
       const EventClass = type.startsWith('focus') ? FocusEvent : MouseEvent;
 
       element.dispatchEvent(new EventClass(type, { bubbles: true, relatedTarget }));
@@ -290,7 +329,7 @@ describe('ValidationMessages', () => {
         fire(TD, 'mouseover');
 
         expect(getPopup().hidden).toBe(false);
-        expect(getPopup().textContent).toBe('Qty must be 1 to 100');
+        expect(getMessageElement().textContent).toBe('Qty must be 1 to 100');
         expect(hot.getPlugin('validationMessages').getVisibleMessage())
           .toEqual({ row: 0, col: 0, message: 'Qty must be 1 to 100' });
 
@@ -414,19 +453,118 @@ describe('ValidationMessages', () => {
         const comments = hot.getPlugin('comments');
 
         comments.showAtCell(0, 0);
-        jest.useFakeTimers();
+        fire(hot.getCell(0, 0), 'mouseover');
+        fire(hot.getCell(0, 0), 'mouseout', getPopup());
+        fire(getPopup(), 'mouseover', hot.getCell(0, 0));
+        jest.advanceTimersByTime(1000);
 
-        try {
-          fire(hot.getCell(0, 0), 'mouseover');
-          fire(hot.getCell(0, 0), 'mouseout', getPopup());
-          fire(getPopup(), 'mouseover', hot.getCell(0, 0));
-          jest.advanceTimersByTime(1000);
+        expect(getPopup().hidden).toBe(false);
+        expect(comments.getEditorInputElement().closest('.htComments').style.display).toBe('block');
+      });
+    });
 
-          expect(getPopup().hidden).toBe(false);
-          expect(comments.getEditorInputElement().closest('.htComments').style.display).toBe('block');
-        } finally {
-          jest.useRealTimers();
-        }
+    describe('the hover timing', () => {
+      it('opens after the Comments default display delay on a pointer enter', async() => {
+        await buildInvalid();
+
+        fireNow(hot.getCell(0, 0), 'mouseover');
+        jest.advanceTimersByTime(249);
+
+        expect(getPopup().hidden).toBe(true);
+
+        jest.advanceTimersByTime(1);
+
+        expect(getPopup().hidden).toBe(false);
+      });
+
+      it('waits the displayDelay of the Comments plugin when it is on', async() => {
+        await buildInvalid({ comments: { displayDelay: 600 } });
+
+        fireNow(hot.getCell(0, 0), 'mouseover');
+        jest.advanceTimersByTime(599);
+
+        expect(getPopup().hidden).toBe(true);
+
+        jest.advanceTimersByTime(1);
+
+        expect(getPopup().hidden).toBe(false);
+      });
+
+      it('opens nothing when the pointer leaves before the delay', async() => {
+        await buildInvalid();
+
+        fireNow(hot.getCell(0, 0), 'mouseover');
+        jest.advanceTimersByTime(100);
+        fireNow(hot.getCell(0, 0), 'mouseout', document.body);
+        jest.advanceTimersByTime(1000);
+
+        expect(getPopup().hidden).toBe(true);
+      });
+
+      it('opens at once on focusin, as the selected cell gets the focus', async() => {
+        await buildInvalid();
+
+        fireNow(hot.getCell(0, 0), 'focusin');
+
+        expect(getPopup().hidden).toBe(false);
+      });
+
+      it('closes after the Comments hide delay once the pointer left, and stays when it comes back in time', async() => {
+        await buildInvalid();
+        const TD = hot.getCell(0, 0);
+
+        fire(TD, 'mouseover');
+        fireNow(TD, 'mouseout', document.body);
+        jest.advanceTimersByTime(249);
+
+        expect(getPopup().hidden).toBe(false);
+
+        fireNow(TD, 'mouseover', document.body);
+        jest.advanceTimersByTime(1000);
+
+        expect(getPopup().hidden).toBe(false);
+
+        fireNow(TD, 'mouseout', document.body);
+        jest.advanceTimersByTime(250);
+
+        expect(getPopup().hidden).toBe(true);
+      });
+
+      it('stays open while the pointer crosses the gap from the popup to the stacked comment box', async() => {
+        await buildInvalid({
+          comments: true,
+          cell: [{ row: 0, col: 0, comment: { value: 'A note' } }],
+        });
+        const comments = hot.getPlugin('comments');
+        const commentBox = comments.getEditorInputElement().closest('.htComments');
+
+        comments.showAtCell(0, 0);
+        fire(hot.getCell(0, 0), 'mouseover');
+        fire(hot.getCell(0, 0), 'mouseout', getPopup());
+        fireNow(getPopup(), 'mouseout', hot.getCell(0, 1));
+        jest.advanceTimersByTime(100);
+        fireNow(commentBox, 'mouseover', hot.getCell(0, 1));
+        jest.advanceTimersByTime(1000);
+
+        expect(getPopup().hidden).toBe(false);
+      });
+    });
+
+    describe('the content', () => {
+      it('shows the translated title, then the message under it', async() => {
+        await buildInvalid();
+
+        fire(hot.getCell(0, 0), 'mouseover');
+
+        const [title, message] = getPopup().children;
+
+        expect(title.className).toBe('htValidationMessage__title');
+        expect(title.textContent).toBe(hot.getTranslatedPhrase('ValidationMessages:title'));
+        expect(title.textContent).toBe('Error');
+        expect(message.className).toBe('htValidationMessage__message');
+        expect(message.textContent).toBe('Qty must be 1 to 100');
+        expect(getPopup().textContent).toBe('ErrorQty must be 1 to 100');
+        expect(hot.getCell(0, 0).getAttribute('aria-errormessage')).toBe(getPopup().id);
       });
     });
 
@@ -644,11 +782,13 @@ describe('ValidationMessages', () => {
         }
       });
 
-      it('goes flush under the comment box of the same cell, and back to the cell when the comment hides', async() => {
+      it('goes under the comment box of the same cell, a theme gap apart, and back to the cell when it hides', async() => {
         await buildInvalid({
           comments: true,
           cell: [{ row: 0, col: 0, comment: { value: 'A note' } }],
         });
+        jest.spyOn(hot.stylesHandler, 'getResolvedLength')
+          .mockImplementation(expression => (expression === 'var(--ht-gap-size)' ? 4 : null));
         setCellRect(0, 0, { top: 100, left: 100, width: 50, height: 23 });
         commentRect = { top: 100, left: 150, width: 200, height: 90 };
 
@@ -659,7 +799,7 @@ describe('ValidationMessages', () => {
         hot.getPlugin('comments').showAtCell(0, 0);
         await flush();
 
-        expect(getPopupPosition()).toEqual({ left: 150, top: 190 });
+        expect(getPopupPosition()).toEqual({ left: 150, top: 194 });
 
         hot.getPlugin('comments').hide();
         await flush();
@@ -667,18 +807,20 @@ describe('ValidationMessages', () => {
         expect(getPopupPosition()).toEqual({ left: 150, top: 100 });
       });
 
-      it('goes flush above the comment box when there is no room below it', async() => {
+      it('goes above the comment box, a theme gap apart, when there is no room below it', async() => {
         await buildInvalid({
           comments: true,
           cell: [{ row: 0, col: 0, comment: { value: 'A note' } }],
         });
+        jest.spyOn(hot.stylesHandler, 'getResolvedLength')
+          .mockImplementation(expression => (expression === 'var(--ht-gap-size)' ? 4 : null));
         setCellRect(0, 0, { top: 600, left: 100, width: 50, height: 23 });
         commentRect = { top: 600, left: 150, width: 200, height: 150 };
 
         hot.getPlugin('comments').showAtCell(0, 0);
         fire(hot.getCell(0, 0), 'mouseover');
 
-        expect(getPopupPosition()).toEqual({ left: 150, top: 600 - POPUP_SIZE.height });
+        expect(getPopupPosition()).toEqual({ left: 150, top: 600 - 4 - POPUP_SIZE.height });
       });
 
       it('does not stack under the comment box of another cell', async() => {
@@ -712,7 +854,7 @@ describe('ValidationMessages', () => {
         expect(editor.isOpened()).toBe(true);
         expect(hot.getDataAtCell(0, 0)).toBe(10);
         expect(getPopup().hidden).toBe(false);
-        expect(getPopup().textContent).toBe('Qty must be 1 to 100');
+        expect(getMessageElement().textContent).toBe('Qty must be 1 to 100');
         expect(getPopupPosition()).toEqual({ left: 150, top: 100 });
         expect(hot.getCell(0, 0).getAttribute('aria-errormessage')).toBe(getPopup().id);
 
@@ -736,6 +878,7 @@ describe('ValidationMessages', () => {
         editor.setValue('500');
         editor.finishEditing();
         await flush();
+        useFakeTimers();
 
         fire(hot.getCell(0, 0), 'mouseout', document.body);
 
@@ -753,6 +896,7 @@ describe('ValidationMessages', () => {
 
         hot.validateCells();
         await flush();
+        useFakeTimers();
 
         expect(hot.getCellMeta(0, 1).valid).toBe(false);
         expect(hot.getCellMeta(1, 1).valid).toBe(false);
@@ -764,7 +908,7 @@ describe('ValidationMessages', () => {
         fire(hot.getCell(1, 1), 'mouseover');
 
         expect(getPopup().hidden).toBe(false);
-        expect(getPopup().textContent).toBe('Not allowed');
+        expect(getMessageElement().textContent).toBe('Not allowed');
       });
     });
 

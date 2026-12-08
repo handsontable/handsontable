@@ -5,7 +5,9 @@
 // Handsontable variables that `_formula-builder.scss` maps the package's `--hfe-*` variables to, so the
 // two stay the same in every theme and color scheme. The error color has no Handsontable variable: the
 // package's own `--hfe-color-error` is read, with the package's default as the fallback for a page that
-// does not load hyperformula-ui. `validationMessagesStyles.unit.js` pins the mapping.
+// does not load hyperformula-ui. The message below the title reads the grid's own text variables, not the
+// package's smaller secondary text. No theme variable holds a bold weight, so the title sets 600.
+// `validationMessagesStyles.unit.js` pins the mapping.
 
 @mixin output {
   .htValidationMessage {
@@ -33,7 +35,17 @@
 
     font-size: var(--ht-font-size);
     line-height: normal;
-    font-weight: normal;
+    font-weight: 600;
     color: var(--hfe-color-error, #fa4d56);
+  }
+
+  .htValidationMessage__message {
+    @include mixins.font-family;
+
+    margin-top: var(--ht-gap-size);
+    font-size: var(--ht-font-size);
+    line-height: var(--ht-line-height);
+    font-weight: var(--ht-font-weight);
+    color: var(--ht-foreground-color);
   }
 }

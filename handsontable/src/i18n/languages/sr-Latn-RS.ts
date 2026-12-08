@@ -254,6 +254,7 @@ const dictionary = {
   [C.EDITOR_CHOICE_AVAILABLE]: 'Dostupan izbor: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: 'Broj dostupnih izbora: [count]. Prvi: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Nevažeća vrednost. Ispravite je ili pritisnite Escape da otkažete.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Error',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Nepotpun datum je odbačen. Ništa nije promenjeno.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Izaberi opcije',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Pretraga opcija',

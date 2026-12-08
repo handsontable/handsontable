@@ -257,6 +257,7 @@ const dictionary = {
   [C.EDITOR_CHOICE_AVAILABLE]: 'Dostupná volba: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: 'Počet dostupných voleb: [count]. První: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Neplatná hodnota. Opravte ji, nebo ji stisknutím klávesy Escape zrušte.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Error',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Neúplné datum bylo zahozeno. Nic nebylo změněno.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Vybrat možnosti',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Hledat možnosti',

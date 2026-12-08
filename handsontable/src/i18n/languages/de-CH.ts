@@ -260,6 +260,7 @@ const dictionary = {
   [C.EDITOR_CHOICE_AVAILABLE]: '[count] Option verfügbar: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] Optionen verfügbar. Erste: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Ungültiger Wert. Korrigieren Sie ihn, oder brechen Sie mit Escape ab.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Error',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Unvollständiges Datum verworfen. Es wurde nichts geändert.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Optionen auswählen',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Optionen suchen',

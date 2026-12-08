@@ -259,6 +259,7 @@ const dictionary = {
   [C.EDITOR_CHOICE_AVAILABLE]: 'Доступен вариант: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: 'Число доступных вариантов: [count]. Первый: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Недопустимое значение. Исправьте его или нажмите Escape, чтобы отменить.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Error',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Неполная дата не сохранена. Ничего не изменено.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Выбрать варианты',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Поиск вариантов',

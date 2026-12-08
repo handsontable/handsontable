@@ -294,6 +294,9 @@ export const EDITOR_MULTISELECT_SEARCH_PLACEHOLDER = `${EDITOR_NAMESPACE}placeho
 export const EDITOR_MULTISELECT_NO_RESULTS = `${EDITOR_NAMESPACE}labels.multiSelectNoResults`;
 export const EDITOR_MULTISELECT_LIMIT_REACHED = `${EDITOR_NAMESPACE}announcement.multiSelectLimitReached`;
 
+export const VALIDATION_MESSAGES_NAMESPACE = 'ValidationMessages:';
+export const VALIDATION_MESSAGES_TITLE = `${VALIDATION_MESSAGES_NAMESPACE}title`;
+
 export const COMMENTS_NAMESPACE = 'Comments:';
 export const COMMENTS_EDITOR_LABEL = `${COMMENTS_NAMESPACE}labels.editor`;
 export const COMMENTS_EDITOR_LABEL_ROW_HEADER = `${COMMENTS_NAMESPACE}labels.editorWithRowHeader`;

@@ -6,6 +6,7 @@ import {
   computeStackedErrorPopupPosition,
 } from '../../utils/ui/popup/placement/errorPopup';
 import type { ErrorPopupPosition } from '../../utils/ui/popup/placement/errorPopup';
+import { VALIDATION_MESSAGES_TITLE } from '../../i18n/constants';
 import type { CellProperties } from '../../settings';
 import type { CellCoords } from '../../3rdparty/walkontable/src';
 import { LICENSE } from './feature.generated';
@@ -15,8 +16,24 @@ export const PLUGIN_PRIORITY = 395;
 
 const POPUP_CLASS_NAME = 'htValidationMessage';
 const POPUP_TITLE_CLASS_NAME = 'htValidationMessage__title';
+const POPUP_MESSAGE_CLASS_NAME = 'htValidationMessage__message';
 const COMMENT_BOX_CLASS_NAME = 'htComments';
 const ERROR_MESSAGE_ATTRIBUTE = 'aria-errormessage';
+/**
+ * The Comments plugin's default `displayDelay`, used while Comments is off.
+ */
+const COMMENTS_DEFAULT_DISPLAY_DELAY = 250;
+/**
+ * The time the Comments editor waits before it hides once the pointer left it (`DEFAULT_HIDE_DELAY` of its
+ * display switch). The popup waits as long, so two stacked popups close together, and the pointer can cross
+ * the gap between them.
+ */
+const POINTER_HIDE_DELAY = 250;
+/**
+ * The theme variable the gap between the popup and a comment box it stacks on is read from. It is the one
+ * `_formula-builder.scss` maps `--hfe-gap` to.
+ */
+const STACK_GAP_EXPRESSION = 'var(--ht-gap-size)';
 
 /**
  * A cell, by its visual coordinates.
@@ -106,9 +123,21 @@ export class ValidationMessages extends BasePlugin {
    */
   #popup: HTMLElement | null = null;
   /**
-   * The title element of the popup, which holds the message.
+   * The title element of the popup ("Error").
    */
   #popupTitle: HTMLElement | null = null;
+  /**
+   * The element of the popup that holds the message.
+   */
+  #popupMessage: HTMLElement | null = null;
+  /**
+   * The timer that opens the popup for the cell under the pointer, after the Comments display delay.
+   */
+  #showTimer: number | null = null;
+  /**
+   * The timer that runs a pointer leave, after the Comments hide delay.
+   */
+  #hideTimer: number | null = null;
   /**
    * The cell the popup is anchored to.
    */
@@ -175,6 +204,7 @@ export class ValidationMessages extends BasePlugin {
     this.eventManager.addEventListener(rootElement, 'mouseout', this.#onOut);
     this.eventManager.addEventListener(rootElement, 'focusin', this.#onFocusIn);
     this.eventManager.addEventListener(rootElement, 'focusout', this.#onFocusOut);
+    this.eventManager.addEventListener(popup, 'mouseover', this.#onBridgeOver);
     this.eventManager.addEventListener(popup, 'mouseout', this.#onOut);
     this.eventManager.addEventListener(popup, 'focusout', this.#onFocusOut);
     this.eventManager.addEventListener(popup, 'mousedown', this.#onPopupMouseDown);
@@ -252,7 +282,7 @@ export class ValidationMessages extends BasePlugin {
       return null;
     }
 
-    return { row: cell.row, col: cell.col, message: this.#popupTitle?.textContent ?? '' };
+    return { row: cell.row, col: cell.col, message: this.#popupMessage?.textContent ?? '' };
   }
 
   /**
@@ -290,6 +320,8 @@ export class ValidationMessages extends BasePlugin {
    * Removes the popup, its state, and the cell's link to it.
    */
   #teardown(): void {
+    this.#cancelShow();
+    this.#cancelHide();
     this.#cancelScrollReposition();
     this.#unobserveCommentBox();
     this.#close();
@@ -300,11 +332,13 @@ export class ValidationMessages extends BasePlugin {
     this.#popup?.remove();
     this.#popup = null;
     this.#popupTitle = null;
+    this.#popupMessage = null;
   }
 
   /**
    * Builds the popup element: a `tooltip` with an id the anchored cell points at through `aria-errormessage`,
-   * holding a title in the error color, the structure of the Formula Builder error popup. It is a hover
+   * holding a title ("Error") and the message under it, the structure of the Formula Builder error popup
+   * (`.hfe-error__title`, `.hfe-error__message`). It is a hover
    * bridge (`HOVER_BRIDGE_ATTRIBUTE`): the Comments editor of the same cell stays open while the pointer is
    * over it.
    */
@@ -312,6 +346,7 @@ export class ValidationMessages extends BasePlugin {
     const { rootDocument } = this.hot;
     const popup = rootDocument.createElement('div');
     const title = rootDocument.createElement('div');
+    const message = rootDocument.createElement('div');
 
     popup.className = POPUP_CLASS_NAME;
     popup.id = `${this.hot.guid}-validation-message`;
@@ -320,11 +355,13 @@ export class ValidationMessages extends BasePlugin {
     popup.setAttribute('dir', this.hot.isRtl() ? 'rtl' : 'ltr');
     popup.hidden = true;
     title.className = POPUP_TITLE_CLASS_NAME;
-    popup.appendChild(title);
+    message.className = POPUP_MESSAGE_CLASS_NAME;
+    popup.append(title, message);
 
     this.hot.rootPortalElement.appendChild(popup);
     this.#popup = popup;
     this.#popupTitle = title;
+    this.#popupMessage = message;
   }
 
   /**
@@ -469,14 +506,23 @@ export class ValidationMessages extends BasePlugin {
 
     if (viaPointer) {
       this.#pointerCell = cell;
+      this.#cancelHide();
     } else {
       this.#focusCell = cell;
     }
 
     if (isSameCell(cell, this.#suppressedCell)) {
+      this.#cancelShow();
+
       if (this.#isVisible() && !isSameCell(this.#activeCell, cell)) {
         this.#close();
       }
+
+      return;
+    }
+
+    if (viaPointer && !(this.#isVisible() && isSameCell(cell, this.#activeCell))) {
+      this.#scheduleShow(cell);
 
       return;
     }
@@ -485,8 +531,60 @@ export class ValidationMessages extends BasePlugin {
   }
 
   /**
+   * Opens the popup for the cell under the pointer after the Comments display delay, so the popup and the
+   * comment box of a commented cell appear together. The delay is the Comments plugin's `displayDelay` while
+   * it is on, and its default otherwise.
+   *
+   * @param {CellPoint} cell The cell.
+   */
+  #scheduleShow(cell: CellPoint): void {
+    this.#cancelShow();
+    this.#showTimer = this.hot._registerTimeout(() => {
+      this.#showTimer = null;
+
+      if (isSameCell(this.#pointerCell, cell)) {
+        this.#anchorTo(cell);
+      }
+    }, this.#getDisplayDelay());
+  }
+
+  /**
+   * Returns the delay before the popup opens for the cell under the pointer.
+   *
+   * @returns {number}
+   */
+  #getDisplayDelay(): number {
+    const comments = this.hot.getPlugin('comments');
+    const delay = comments?.enabled ? comments.getSetting<number>('displayDelay') : undefined;
+
+    return typeof delay === 'number' && delay >= 0 ? delay : COMMENTS_DEFAULT_DISPLAY_DELAY;
+  }
+
+  /**
+   * Cancels a pending open.
+   */
+  #cancelShow(): void {
+    if (this.#showTimer !== null) {
+      this.hot.rootWindow.clearTimeout(this.#showTimer);
+      this.#showTimer = null;
+    }
+  }
+
+  /**
+   * Cancels a pending pointer leave.
+   */
+  #cancelHide(): void {
+    if (this.#hideTimer !== null) {
+      this.hot.rootWindow.clearTimeout(this.#hideTimer);
+      this.#hideTimer = null;
+    }
+  }
+
+  /**
    * The pointer or the focus left an element. Moving into another invalid cell or into the popup keeps it.
-   * Otherwise the popup moves to the cell the other source still holds, or closes.
+   * Otherwise the popup moves to the cell the other source still holds, or closes: at once for the focus, and
+   * after the Comments hide delay for the pointer, which a return to the cell, the popup or the stacked comment
+   * box cancels (the pointer crosses the gap between the popup and the comment box that way).
    *
    * @param {EventTarget|null} relatedTarget The element the pointer or the focus moved to.
    * @param {boolean} viaPointer Whether the pointer left, or the focus.
@@ -496,12 +594,28 @@ export class ValidationMessages extends BasePlugin {
       return;
     }
 
-    if (viaPointer) {
-      this.#pointerCell = null;
-    } else {
+    if (!viaPointer) {
       this.#focusCell = null;
+      this.#leave();
+
+      return;
     }
 
+    this.#cancelShow();
+
+    if (this.#hideTimer === null) {
+      this.#hideTimer = this.hot._registerTimeout(() => {
+        this.#hideTimer = null;
+        this.#pointerCell = null;
+        this.#leave();
+      }, POINTER_HIDE_DELAY);
+    }
+  }
+
+  /**
+   * Moves the popup to the cell the remaining source holds, or closes it, once a source left.
+   */
+  #leave(): void {
     if (this.#rejected) {
       return;
     }
@@ -582,8 +696,14 @@ export class ValidationMessages extends BasePlugin {
       this.#activeCell = { row: cell.row, col: cell.col };
     }
 
-    if (this.#popupTitle!.textContent !== message) {
-      this.#popupTitle!.textContent = message;
+    const title = this.hot.getTranslatedPhrase(VALIDATION_MESSAGES_TITLE) ?? '';
+
+    if (this.#popupTitle!.textContent !== title) {
+      this.#popupTitle!.textContent = title;
+    }
+
+    if (this.#popupMessage!.textContent !== message) {
+      this.#popupMessage!.textContent = message;
     }
 
     this.#popup!.hidden = false;
@@ -629,7 +749,7 @@ export class ValidationMessages extends BasePlugin {
       position = computeStackedErrorPopupPosition({
         base: commentBox.getBoundingClientRect(),
         popup: { width, height },
-        gap: 0,
+        gap: this.hot.stylesHandler.getResolvedLength(STACK_GAP_EXPRESSION) ?? 0,
         viewport,
         bounds,
         direction,
@@ -748,7 +868,13 @@ export class ValidationMessages extends BasePlugin {
       this.#commentBoxObserver.observe(commentBox, { attributes: true, attributeFilter: ['style'], subtree: true });
     }
 
-    this.#removeCommentBoxListener = this.eventManager.addEventListener(commentBox, 'mouseout', this.#onOut);
+    const removeOut = this.eventManager.addEventListener(commentBox, 'mouseout', this.#onOut);
+    const removeOver = this.eventManager.addEventListener(commentBox, 'mouseover', this.#onBridgeOver);
+
+    this.#removeCommentBoxListener = () => {
+      removeOut();
+      removeOver();
+    };
     this.#observedCommentBox = commentBox;
   }
 
@@ -888,8 +1014,17 @@ export class ValidationMessages extends BasePlugin {
 
     event.preventDefault();
     event.stopPropagation();
+    this.#cancelShow();
     this.#suppressedCell = this.#activeCell;
     this.#close();
+  };
+
+  /**
+   * `mouseover` event callback of the popup and the stacked comment box: the pointer is back over the popup,
+   * so a pending leave is canceled.
+   */
+  #onBridgeOver = (): void => {
+    this.#cancelHide();
   };
 
   /**
