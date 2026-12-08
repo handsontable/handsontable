@@ -27,6 +27,17 @@ export function noteAttached<T extends Node>(node: T, parent: Node | null = node
 }
 
 /**
+ * Records every row inside an element that was moved in the document with its rows: an overlay clone put
+ * into its rail or taken out of it. The rows left their place and came back with it, as a row that was
+ * inserted itself does. It walks the element's rows, so call it only where a move happens.
+ *
+ * @param {Element} ancestor The element that was moved.
+ */
+export function noteAttachedRows(ancestor: Element): void {
+  ancestor.querySelectorAll('tr').forEach(row => attachedRows.add(row));
+}
+
+/**
  * Tells whether a row, or a cell of it, was put into a table since the record was last taken, and drops
  * the record.
  *

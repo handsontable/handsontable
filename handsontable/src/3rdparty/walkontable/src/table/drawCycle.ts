@@ -331,6 +331,10 @@ function runMasterDrawCycle(table: Table, ctx: DrawContext): void {
 
   placeFixedOverlays(table);
 
+  if (wtOverlays.takeMovedClones()) {
+    reconcileAriaTree(wtSettings, wtOverlays.getTables(), wtOverlays.ariaTreeLayout);
+  }
+
   // No reconciliation draw. Both `innerBorder*` classes used to trade a gridline between the header
   // and the first body row, which shifted the layout by 1px AFTER the overlay positions had been
   // computed, so the master and every clone were re-drawn (`wtOverlays.refreshAll()`, a nested

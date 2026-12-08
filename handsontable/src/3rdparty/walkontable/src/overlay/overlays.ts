@@ -530,6 +530,22 @@ class Overlays {
   }
 
   /**
+   * Tells whether an overlay moved its clone into or out of its rail since the last call. Every overlay is
+   * asked, so each starts over.
+   *
+   * @returns {boolean}
+   */
+  takeMovedClones(): boolean {
+    let moved = false;
+
+    this.#overlays.forEach((overlay) => {
+      moved = overlay.takeMovedClone() || moved;
+    });
+
+    return moved;
+  }
+
+  /**
    * Returns the tables the grid draws: the overlay clones' tables, then the master table. The engine builds
    * the accessibility tree over this list (`overlay/ariaCells.ts`).
    *

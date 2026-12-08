@@ -292,8 +292,9 @@ export class FrozenEdgesPage {
   }
 
   /**
-   * Starts to record, in the page, every row or cell a renderer puts into a table and every write of a
-   * row's `aria-owns`, in the order they happen. Read the record with `ownedListWrites()`.
+   * Starts to record, in the page, every row or cell put into a table, every row of a table that was itself
+   * put into the grid again, and every write of a row's `aria-owns`, in the order they happen. Read the
+   * record with `ownedListWrites()`.
    */
   async watchOwnedLists(): Promise<void> {
     await this.page.evaluate(() => {
@@ -316,6 +317,9 @@ export class FrozenEdgesPage {
 
             } else if (node.nodeName === 'TD' || node.nodeName === 'TH') {
               noteRow(mutation.target);
+
+            } else if (node instanceof Element) {
+              node.querySelectorAll('tr').forEach(noteRow);
             }
           });
         });
@@ -330,7 +334,7 @@ export class FrozenEdgesPage {
   /**
    * What happened to the rows that list cells in `aria-owns` since the last call (or since
    * `watchOwnedLists()`), read in one evaluation: `owners` is the number of such rows now, `attached` the
-   * number of them that were put into a table again, or list a cell whose row was, `missed` the number of
+   * number of them that were put into the grid again, or list a cell whose row was, `missed` the number of
    * those whose `aria-owns` was not written after that, and `writes` the number of `aria-owns` writes on
    * any row. The record starts over after the read.
    *

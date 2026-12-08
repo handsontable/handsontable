@@ -2433,12 +2433,26 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     (`#growHeldRows`), the rows a changed band adds (`#addRows`), the rows a scroll step rotates through the
     fragment (the rows that stay in place are not moved and are not reported), and the two rows the focused
     row swap moves; in `render/huskBoxes.ts` a husk put into a chunk and a row put back into the TBODY.
-    `joinEmptiedRows` always writes a husk's list again, because a husk was just moved into a box. **The
-    sites that do not report:** the box splits and merges of `HuskBoxes` (`#splitAfter`, `#moveRowsAfter`,
+    `joinEmptiedRows` always writes a husk's list again, because a husk was just moved into a box. A move
+    above the row level reports too: `OverlayRail#pin()` and `#release()` record every row of the clone
+    (`noteAttachedRows()`, one walk of the clone's rows) when they really move it into or out of its rail,
+    through `#moveClone`. A height set on a window-scrolled grid, or removed again, moves the `top`,
+    `inline_start` and corner clones that way: no row or cell is inserted, the lists stay equal, and
+    WebKit then read no corner and no row header. The draw cycle places the overlays
+    (`placeFixedOverlays`) after the accessibility pass, so it asks `Overlays#takeMovedClones()` right
+    after and runs `reconcileAriaTree` once more in the same draw when a clone moved; without that the
+    lists waited for the next draw, which nothing schedules. A re-pin that moves nothing records nothing
+    and asks for no second pass, so the draws of a window-scrolled grid still write no `aria-owns`. **The sites that do not report:** the clone
+    factory (`Overlay#makeClone` and `#insertClone` run once, in the overlay's constructor, with an empty
+    table, and never move the master), the wrappers `table/domScaffold.ts` builds around a table at
+    construction, the measuring probes (`masterTable.ts`, `rootWidthBound.ts`), and the scrollbar proxies
+    and the clearance filler, which hold no table row; the box splits and merges of `HuskBoxes` (`#splitAfter`, `#moveRowsAfter`,
     the tail run), which move husks the pass does not walk, so a husk's list is not written again after a
     split; a row a hold adopts back (`#adoptPersistedRow`); and anything outside the renderers that moves a
     row or a cell (a cell renderer, a plugin). A new insert of a row or a cell in a renderer calls
-    `noteAttached()`. Pinned by `test/unit/utils/attachedRows.unit.ts`, the "a row or a cell that a renderer
+    `noteAttached()`, and a new move of a clone or of any ancestor of table rows calls `noteAttachedRows()`.
+    Pinned by `test/unit/utils/attachedRows.unit.ts`, the "rows of a clone it moves" block of
+    `test/unit/overlay/overlayRail.unit.ts`, the "a row or a cell that a renderer
     attached again" block of `test/unit/overlay/ariaCells.unit.ts` and
     `tests/e2e/grid-tree-owned-list-rewrite.spec.ts`.
   - **A cell's id belongs to the element.** A cell another table's row lists gets `${guid}-cell-<n>` once and

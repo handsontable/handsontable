@@ -57,6 +57,32 @@ test.describe('the cells a grid row owns, after a renderer attached them again',
     expect(await grid.ownedListWrites()).toMatchObject({ attached: 0, missed: 0, writes: 0 });
   });
 
+  test('writes the list of every row again when a height takes the header tables out of their rails', async() => {
+    await grid.updateSettings({ height: 120 });
+
+    const afterHeight = await grid.ownedListWrites();
+
+    expect(afterHeight.owners).toBeGreaterThan(0);
+    expect(afterHeight.attached, 'the header tables were put into the grid again').toBe(afterHeight.owners);
+    expect(afterHeight.missed).toBe(0);
+
+    await grid.render();
+
+    expect(await grid.ownedListWrites(), 'a render with nothing changed').toMatchObject({ attached: 0, writes: 0 });
+
+    await grid.updateSettings({ height: 'auto' });
+
+    const afterNoHeight = await grid.ownedListWrites();
+
+    expect(afterNoHeight.owners).toBeGreaterThan(0);
+    expect(afterNoHeight.attached, 'the header tables went back into their rails').toBe(afterNoHeight.owners);
+    expect(afterNoHeight.missed).toBe(0);
+
+    await grid.render();
+
+    expect(await grid.ownedListWrites(), 'a render with nothing changed').toMatchObject({ attached: 0, writes: 0 });
+  });
+
   test('writes the list again after a load of fewer rows and a load of more', async() => {
     await grid.replaceDataAndHeight(200, 5, 120);
     await grid.loadData([['a', 'b', 'c', 'd', 'e'], ['f', 'g', 'h', 'i', 'j']]);

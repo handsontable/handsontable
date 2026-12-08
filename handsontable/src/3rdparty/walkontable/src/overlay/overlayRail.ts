@@ -4,6 +4,7 @@ import {
   isHTMLElement,
 } from '../../../../helpers/dom/element';
 import { OVERLAY_RAIL_CLASS_NAME } from './constants';
+import { noteAttachedRows } from '../utils/attachedRows';
 
 /**
  * Where a clone sits on the block (vertical) axis inside its rail.
@@ -133,6 +134,12 @@ export class OverlayRail {
    * @type {boolean}
    */
   #pinsBlock = false;
+  /**
+   * Whether the clone was moved into or out of the rail since `takeMoved()` was last called.
+   *
+   * @type {boolean}
+   */
+  #moved = false;
 
   /**
    * @param {HTMLElement} clone The clone root element.
@@ -168,6 +175,21 @@ export class OverlayRail {
    */
   pinsBlock(): boolean {
     return this.#pinsBlock;
+  }
+
+  /**
+   * Tells whether the clone was moved into or out of the rail since the last call, and starts over. A
+   * re-pin moves nothing. The draw cycle asks after it placed the overlays, which is after the
+   * accessibility pass of the draw: a moved clone needs that pass once more.
+   *
+   * @returns {boolean}
+   */
+  takeMoved(): boolean {
+    const moved = this.#moved;
+
+    this.#moved = false;
+
+    return moved;
   }
 
   /**
@@ -336,6 +358,10 @@ export class OverlayRail {
    * frozen-column, header or corner cell is in this clone. Only while the document has the focus, as
    * in `render/rows.ts`.
    *
+   * The move also takes every row of the clone out of the accessibility tree and puts it back, so the rows
+   * are recorded as attached (`noteAttachedRows`) and the next accessibility pass writes again the
+   * `aria-owns` of each grid row that has a row here. A re-pin moves nothing and records nothing.
+   *
    * @param {Function} move The DOM move.
    */
   #moveClone(move: () => void): void {
@@ -348,6 +374,8 @@ export class OverlayRail {
     ) ? focused : null;
 
     move();
+    noteAttachedRows(clone);
+    this.#moved = true;
 
     if (focusedInClone !== null && getDeepActiveElement(rootDocument) !== focusedInClone) {
       focusedInClone.focus({ preventScroll: true });
