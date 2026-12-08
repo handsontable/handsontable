@@ -320,10 +320,16 @@ export class PendingChanges extends BasePlugin {
    * @fires Hooks#beforeCommitChanges
    * @fires Hooks#afterChange
    * @fires Hooks#afterCommitChanges
-   * @returns {boolean} `false` when nothing is pending, a pending cell is invalid (`blockCommitOnInvalid`), or
-   * `beforeCommitChanges` returned `false`.
+   * @returns {boolean} `false` when nothing is pending, a change waits for its validator
+   * (`hasPendingValidations()`), a pending cell is invalid (`blockCommitOnInvalid`), or `beforeCommitChanges`
+   * returned `false`.
    */
   commit(): boolean {
+    // A change still waiting for its validator would be left for the next session: never commit part of a set.
+    if (this.hasPendingValidations()) {
+      return false;
+    }
+
     if (this.#store.size === 0) {
       return false;
     }
@@ -388,9 +394,15 @@ export class PendingChanges extends BasePlugin {
    * @since 19.1.0
    * @fires Hooks#beforeDiscardChanges
    * @fires Hooks#afterDiscardChanges
-   * @returns {boolean} `false` when nothing is pending or `beforeDiscardChanges` returned `false`.
+   * @returns {boolean} `false` when nothing is pending, a change waits for its validator
+   * (`hasPendingValidations()`), or `beforeDiscardChanges` returned `false`.
    */
   discard(): boolean {
+    // A change still waiting for its validator would land after the discard and come back as pending.
+    if (this.hasPendingValidations()) {
+      return false;
+    }
+
     if (this.#store.size === 0) {
       return false;
     }
@@ -436,6 +448,22 @@ export class PendingChanges extends BasePlugin {
    */
   hasChanges(): boolean {
     return this.#store.size > 0;
+  }
+
+  /**
+   * Checks whether a change waits for its validator. Such a change reaches the pending changes when the
+   * validator answers, a moment after the edit (every `numeric` cell has a validator), so
+   * {@link PendingChanges#commit} and {@link PendingChanges#discard} return `false` meanwhile.
+   *
+   * @since 19.1.0
+   * @returns {boolean} `true` while a change waits for its validator.
+   */
+  hasPendingValidations(): boolean {
+    // Core's own list of the change sets that wait for their validators, the one ColumnSorting's header sort
+    // waits on. A set leaves it in the step that writes it, before the answer's `postAfterValidate`. A
+    // pass-through set goes to the data source and never reaches the store, so it does not count.
+    return this.hot._getWaitingChangeSets()
+      .some(({ source }) => source === undefined || !PASS_THROUGH_SOURCES.has(source));
   }
 
   /**
