@@ -100,6 +100,32 @@ export class PendingStore {
   }
 
   /**
+   * Replaces the committed value of a cell the store holds: the data source got a new value while the user's
+   * value stays pending (a `'pendingChanges.bypass'` write). The cell drops when the new committed value equals
+   * the pending one, as a `set()` back to the committed value does. A cell the store does not hold is left
+   * alone.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   * @param {*} committed What the data source holds now.
+   */
+  rebase(physicalRow: number, prop: CellProp, committed: unknown): void {
+    const record = this.#rows.get(physicalRow)?.get(prop);
+
+    if (record === undefined) {
+      return;
+    }
+
+    if (Object.is(committed, record.pending)) {
+      this.delete(physicalRow, prop);
+
+      return;
+    }
+
+    record.committed = committed;
+  }
+
+  /**
    * @param {number} physicalRow The physical row index.
    * @param {string|number|Function} prop The column property.
    */

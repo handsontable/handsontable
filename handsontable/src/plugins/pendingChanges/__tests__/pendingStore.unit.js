@@ -87,4 +87,49 @@ describe('PendingStore', () => {
     expect(store.get(0, 'a')).toBeUndefined();
     expect(store.getCommitted(0, 'a')).toBeUndefined();
   });
+
+  describe('rebase()', () => {
+    it('replaces the committed value of a held cell and keeps its pending value', () => {
+      const store = new PendingStore();
+
+      store.set(0, 'a', 'old', 'user');
+      store.rebase(0, 'a', 'server');
+
+      expect(store.getCommitted(0, 'a')).toBe('server');
+      expect(store.get(0, 'a')).toBe('user');
+      expect(store.entries()).toEqual([{ physicalRow: 0, prop: 'a', oldValue: 'server', newValue: 'user' }]);
+    });
+
+    it('drops the cell when the new committed value equals the pending one', () => {
+      const store = new PendingStore();
+
+      store.set(0, 'a', 'old', 'user');
+      store.set(1, 'a', 'x', 'y');
+      store.rebase(0, 'a', 'user');
+
+      expect(store.has(0, 'a')).toBe(false);
+      expect(store.size).toBe(1);
+    });
+
+    it('does nothing for a cell it does not hold', () => {
+      const store = new PendingStore();
+
+      store.rebase(0, 'a', 'server');
+
+      expect(store.size).toBe(0);
+      expect(store.has(0, 'a')).toBe(false);
+    });
+
+    it('keeps the new committed value through a later edit of the cell', () => {
+      const store = new PendingStore();
+
+      store.set(0, 'a', 'old', 'user');
+      store.rebase(0, 'a', 'server');
+      store.set(0, 'a', 'ignored', 'user2');
+
+      expect(store.getCommitted(0, 'a')).toBe('server');
+      store.set(0, 'a', 'ignored', 'server');
+      expect(store.has(0, 'a')).toBe(false);
+    });
+  });
 });
