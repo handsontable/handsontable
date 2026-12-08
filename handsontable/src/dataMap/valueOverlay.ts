@@ -8,6 +8,13 @@ import type { CellChange } from '../settings';
 export type CellProp = string | number | DataAccessorFn;
 
 /**
+ * A feature that can read the committed values while a value overlay holds pending ones. The overlay
+ * decides per purpose (`CellValueOverlay#readsCommitted()`); the feature asks through
+ * `Core#_runOnCommittedValues()` and never learns who registered the overlay.
+ */
+export type CommittedReadPurpose = 'sort' | 'filter' | 'summary';
+
+/**
  * A layer of cell values that sits over the data source. While one is registered
  * (`Core#_setValueOverlay()`), every raw read asks it first and every raw write is offered to it.
  * Only the PendingChanges plugin registers one. Addresses are physical rows.
@@ -62,4 +69,12 @@ export interface CellValueOverlay {
    * @returns {boolean} `true` when the overlay holds the call back, so core must not fire it.
    */
   holdChanges(changes: CellChange[], source: string): boolean;
+  /**
+   * Tells whether a feature reads, and writes its own results, past the overlay. Asked once per read
+   * pass (`Core#_runOnCommittedValues()`), not per cell.
+   *
+   * @param {string} purpose The feature: `'sort'`, `'filter'` or `'summary'`.
+   * @returns {boolean} `true` when the feature reads the data source, ignoring the overlay.
+   */
+  readsCommitted(purpose: CommittedReadPurpose): boolean;
 }

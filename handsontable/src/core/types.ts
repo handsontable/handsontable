@@ -23,7 +23,7 @@ import type { MinimumSizes } from './minimumSizes';
 import type { TrackedRecordHandle } from './waitingRecords';
 import type { default as EditorManagerInstance } from '../editorManager';
 import type { default as DataSourceInstance } from '../dataMap/dataSource';
-import type { CellValueOverlay } from '../dataMap/valueOverlay';
+import type { CellValueOverlay, CommittedReadPurpose } from '../dataMap/valueOverlay';
 import type { default as MetaManagerInstance } from '../dataMap/metaManager';
 import type { OperationScope } from './operationScope';
 import type { BaseEditor as BaseEditorInstance } from '../editors/baseEditor/baseEditor';
@@ -349,6 +349,7 @@ export interface HotInstance {
   _setValueOverlay(overlay: CellValueOverlay | null): void;
   _getValueOverlay(): CellValueOverlay | null;
   _runWithoutValueOverlay<T>(fn: () => T): T;
+  _runOnCommittedValues<T>(purpose: CommittedReadPurpose, fn: () => T): T;
   _batchExecutionWithoutHooks<T>(wrappedOperations: () => T, forceFlushChanges?: boolean): T;
   _isDataLoadPending(): boolean;
   _runInPluginLifecyclePass<T>(callback: () => T): T;

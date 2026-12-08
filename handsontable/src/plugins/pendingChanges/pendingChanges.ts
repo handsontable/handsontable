@@ -131,6 +131,8 @@ export class PendingChanges extends BasePlugin {
     get: (physicalRow, prop) => this.#store.get(physicalRow, prop),
     write: (physicalRow, prop, value, committed) => this.#onOverlayWrite(physicalRow, prop, value, committed),
     holdChanges: changes => this.#onOverlayHoldChanges(changes),
+    // No feature reads past the store yet; the next change turns the committed reads on.
+    readsCommitted: () => false,
   };
 
   /**

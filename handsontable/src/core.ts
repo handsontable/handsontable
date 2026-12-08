@@ -115,7 +115,7 @@ import type { FocusScopeManager } from './focusManager/scopeManager';
 import type { SelectionTableProps } from './selection/types';
 import type { default as DataMapInstance } from './dataMap/dataMap';
 import type { default as DataSourceInstance } from './dataMap/dataSource';
-import type { CellValueOverlay } from './dataMap/valueOverlay';
+import type { CellValueOverlay, CommittedReadPurpose } from './dataMap/valueOverlay';
 import type { default as EditorManagerInstance } from './editorManager';
 import type { BaseEditor } from './editors/baseEditor';
 import type { default as MetaManagerInstance } from './dataMap/metaManager';
@@ -9333,6 +9333,28 @@ export default function Core(
     } finally {
       valueOverlaySuspendDepth -= 1;
     }
+  };
+
+  /**
+   * Runs `fn` on the committed values when the registered cell value layer says the feature reads them
+   * (`readsCommitted(purpose)`): reads and writes inside reach the data source, as in
+   * `_runWithoutValueOverlay()`. With no layer, or a layer that keeps the feature on its values, `fn` just
+   * runs. The sort gather, the filter column reads and ColumnSummary call it unconditionally, once per
+   * read pass, so with no layer it costs one `null` check.
+   *
+   * @private
+   * @param {string} purpose The feature: `'sort'`, `'filter'` or `'summary'`.
+   * @param {Function} fn The work.
+   * @returns {*} What `fn` returns.
+   */
+  this._runOnCommittedValues = function<T>(purpose: CommittedReadPurpose, fn: () => T): T {
+    const overlay = instance._getValueOverlay();
+
+    if (overlay === null || !overlay.readsCommitted(purpose)) {
+      return fn();
+    }
+
+    return instance._runWithoutValueOverlay(fn);
   };
 
   /**

@@ -1,62 +1,9 @@
 import Handsontable from 'handsontable/base';
 import { registerPlugin, UndoRedo } from 'handsontable/plugins';
 import { TEST_LICENSE_KEY } from '../../../test/helpers/licenseKey';
+import { createMapOverlay } from '../../../test/helpers/valueOverlay';
 
 registerPlugin(UndoRedo);
-
-/**
- * Creates a cell value overlay keyed the way the PendingChanges store keys it: by physical row, then by
- * the property itself (identity, so `1` and `'1'` are two cells). A write of the committed value drops
- * the cell, as the store does. Every offered write is recorded as `[physicalRow, prop, value, committed]`.
- *
- * @param {object} [options] The options.
- * @param {boolean} [options.holdChanges=false] Whether the overlay holds `afterChange` back.
- * @returns {object}
- */
-function createMapOverlay({ holdChanges = false } = {}) {
-  const rows = new Map();
-  const held = [];
-  const writes = [];
-  const set = (physicalRow, prop, value) => {
-    if (!rows.has(physicalRow)) {
-      rows.set(physicalRow, new Map());
-    }
-
-    rows.get(physicalRow).set(prop, value);
-  };
-  const remove = (physicalRow, prop) => {
-    rows.get(physicalRow)?.delete(prop);
-  };
-
-  return {
-    held,
-    writes,
-    set,
-    has: (physicalRow, prop) => rows.get(physicalRow)?.has(prop) === true,
-    get: (physicalRow, prop) => rows.get(physicalRow)?.get(prop),
-    entries: () => [...rows].flatMap(([physicalRow, props]) => [...props].map(
-      ([prop, value]) => [physicalRow, prop, value]
-    )),
-    write(physicalRow, prop, value, committed) {
-      writes.push([physicalRow, prop, value, committed]);
-
-      if (Object.is(value, committed)) {
-        remove(physicalRow, prop);
-      } else {
-        set(physicalRow, prop, value);
-      }
-
-      return true;
-    },
-    holdChanges(changes, source) {
-      if (holdChanges) {
-        held.push([changes, source]);
-      }
-
-      return holdChanges;
-    },
-  };
-}
 
 describe('Core value overlay', () => {
   let container;
@@ -421,6 +368,128 @@ describe('Core value overlay', () => {
 
     expect(hot.getSourceData()).toEqual([['a', 'b'], ['c', 'X']]);
     expect(data).toEqual([['a', 'b'], ['c', 'd']]);
+
+    hot.destroy();
+  });
+});
+
+describe('Core#_runOnCommittedValues', () => {
+  let container;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+  });
+
+  afterEach(() => {
+    container.remove();
+  });
+
+  it('runs the work and returns its result when no overlay is registered', () => {
+    const hot = new Handsontable(container, { data: [['a']], licenseKey: TEST_LICENSE_KEY });
+
+    expect(hot._runOnCommittedValues('sort', () => hot.getDataAtCell(0, 0))).toBe('a');
+
+    hot.destroy();
+  });
+
+  it('reads the committed value for a purpose the overlay sends to the committed layer', () => {
+    const hot = new Handsontable(container, { data: [['a']], licenseKey: TEST_LICENSE_KEY });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+    overlay.set(0, 0, 'pending');
+
+    expect(hot._runOnCommittedValues('filter', () => hot.getDataAtCell(0, 0))).toBe('a');
+    expect(hot.getDataAtCell(0, 0)).toBe('pending');
+    expect(overlay.readsCommitted).toHaveBeenCalledWith('filter');
+
+    hot.destroy();
+  });
+
+  it('reads the pending value for a purpose the overlay keeps on the pending layer', () => {
+    const hot = new Handsontable(container, { data: [['a']], licenseKey: TEST_LICENSE_KEY });
+    const overlay = createMapOverlay({ readsCommitted: purpose => purpose !== 'sort' });
+
+    hot._setValueOverlay(overlay);
+    overlay.set(0, 0, 'pending');
+
+    expect(hot._runOnCommittedValues('sort', () => hot.getDataAtCell(0, 0))).toBe('pending');
+    expect(hot._runOnCommittedValues('summary', () => hot.getDataAtCell(0, 0))).toBe('a');
+
+    hot.destroy();
+  });
+
+  it('asks the overlay once per call, not once per read inside the work', () => {
+    const hot = new Handsontable(container, { data: [['a'], ['b'], ['c']], licenseKey: TEST_LICENSE_KEY });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+    hot._runOnCommittedValues('sort', () => hot.getDataAtCol(0));
+
+    expect(overlay.readsCommitted).toHaveBeenCalledTimes(1);
+
+    hot.destroy();
+  });
+
+  it('writes to the source inside the work and fires afterChange', () => {
+    const data = [['a']];
+    const afterChange = jest.fn();
+    const hot = new Handsontable(container, { data, afterChange, licenseKey: TEST_LICENSE_KEY });
+    const overlay = createMapOverlay({ holdChanges: true });
+
+    hot._setValueOverlay(overlay);
+    afterChange.mockClear();
+    hot._runOnCommittedValues('summary', () => hot.setDataAtCell(0, 0, 'total'));
+
+    expect(data[0][0]).toBe('total');
+    expect(overlay.writes).toEqual([]);
+    expect(afterChange).toHaveBeenCalledTimes(1);
+
+    hot.destroy();
+  });
+
+  it('turns the column fast path back on inside the work', () => {
+    const hot = new Handsontable(container, { data: [['a'], ['b']], licenseKey: TEST_LICENSE_KEY });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+
+    // The fast loops of `DataMap#getAtColumnForRows` and `DataSource#getData` run only while this is `null`.
+    expect(hot._runOnCommittedValues('sort', () => hot._getValueOverlay())).toBeNull();
+    expect(hot._getValueOverlay()).toBe(overlay);
+
+    hot.destroy();
+  });
+
+  it('runs a nested call as plain work, without asking the overlay again', () => {
+    const hot = new Handsontable(container, { data: [['a']], licenseKey: TEST_LICENSE_KEY });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+    overlay.set(0, 0, 'pending');
+
+    const value = hot._runOnCommittedValues('sort', () => hot._runOnCommittedValues('filter', () => {
+      return hot.getDataAtCell(0, 0);
+    }));
+
+    expect(value).toBe('a');
+    expect(overlay.readsCommitted).toHaveBeenCalledTimes(1);
+    expect(hot._getValueOverlay()).toBe(overlay);
+
+    hot.destroy();
+  });
+
+  it('puts the overlay back when the work throws', () => {
+    const hot = new Handsontable(container, { data: [['a']], licenseKey: TEST_LICENSE_KEY });
+    const overlay = createMapOverlay();
+
+    hot._setValueOverlay(overlay);
+
+    expect(() => hot._runOnCommittedValues('sort', () => {
+      throw new Error('boom');
+    })).toThrow('boom');
+    expect(hot._getValueOverlay()).toBe(overlay);
 
     hot.destroy();
   });
