@@ -1925,6 +1925,37 @@ export default (): Record<string, unknown> => {
 
     /**
      * @description
+     * The `validationMessages` option configures the [`ValidationMessages`](@/api/validationMessages.md)
+     * plugin, which shows the message of an invalid cell next to the cell.
+     *
+     * You can set the `validationMessages` option to one of the following:
+     *
+     * | Setting   | Description                                                                 |
+     * | --------- | --------------------------------------------------------------------------- |
+     * | `false`   | Disable the plugin                                                          |
+     * | `true`    | Enable the plugin                                                           |
+     * | An object | Enable the plugin, and set `displayDelay`: the hover delay in milliseconds  |
+     *
+     * @memberof Options#
+     * @type {boolean|object}
+     * @default false
+     * @since 19.1.0
+     * @category ValidationMessages
+     * @configScope grid
+     *
+     * @example
+     * ```js
+     * validationMessages: true,
+     *
+     * validationMessages: {
+     *   displayDelay: 100,
+     * },
+     * ```
+     */
+    validationMessages: false,
+
+    /**
+     * @description
      * The `contextMenu` option configures the [`ContextMenu`](@/api/contextMenu.md) plugin.
      *
      * You can set the `contextMenu` option to one of the following:
@@ -9375,6 +9406,42 @@ export default (): Record<string, unknown> => {
      * ```
      */
     validator: undefined,
+
+    /**
+     * @description
+     * The `validationMessage` option sets the text that tells why a cell's value is invalid.
+     *
+     * A validator can pass its own message as the second argument of its callback
+     * (`callback(false, 'Enter a number from 1 to 100')`). That message wins over this option.
+     * The message is kept on the cell meta as `invalidReason` while the cell is invalid, and removed
+     * when the cell becomes valid. The [`ValidationMessages`](@/api/validationMessages.md) plugin shows it.
+     *
+     * You can set the `validationMessage` option to a string, or to a function that gets the value
+     * and the cell meta and returns a string.
+     *
+     * @memberof Options#
+     * @type {string|Function}
+     * @default undefined
+     * @since 19.1.0
+     * @category Core
+     * @configScope grid columns cells cell
+     *
+     * @example
+     * ```js
+     * columns: [
+     *   {
+     *     validator: 'numeric',
+     *     validationMessage: 'Enter a number',
+     *   },
+     *   {
+     *     validator(value, callback) {
+     *       callback(value >= 1 && value <= 100, 'Enter a number from 1 to 100');
+     *     },
+     *   },
+     * ],
+     * ```
+     */
+    validationMessage: undefined,
 
     /**
      * @description

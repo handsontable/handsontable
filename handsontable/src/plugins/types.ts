@@ -55,6 +55,7 @@ import type { StretchColumns } from './stretchColumns';
 import type { TouchScroll } from './touchScroll';
 import type { TrimRows } from './trimRows';
 import type { UndoRedo } from './undoRedo';
+import type { ValidationMessages } from './validationMessages';
 import type { ViewState } from './viewState';
 
 /**
@@ -112,5 +113,6 @@ export interface PluginTypeMap {
   touchScroll: TouchScroll;
   trimRows: TrimRows;
   undoRedo: UndoRedo;
+  validationMessages: ValidationMessages;
   viewState: ViewState;
 }

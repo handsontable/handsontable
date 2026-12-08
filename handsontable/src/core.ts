@@ -3818,6 +3818,7 @@ export default function Core(
     pendingRowMetas.forEach((cellProperties) => {
       if ((cellProperties.row as number) >= sourceRowsCount) {
         delete cellProperties.valid;
+        writeInvalidReason(cellProperties, undefined);
       }
     });
   }
@@ -3842,9 +3843,14 @@ export default function Core(
       }
 
       cellMeta.valid = valid;
+
+      if (valid) {
+        writeInvalidReason(cellMeta, undefined);
+      }
     }
 
-    persistValidationResult(answerMeta, valid, structureVersion);
+    persistValidationResult(answerMeta, valid, structureVersion, valid ? undefined :
+      (cellMeta as { invalidReason?: string }).invalidReason);
   }
 
   /**
@@ -4180,6 +4186,7 @@ export default function Core(
                 // we canceled the change, so cell value is still valid
                 if (!displacedMetas.has(cellPropertiesReference)) {
                   cellPropertiesReference.valid = true;
+                  writeInvalidReason(cellPropertiesReference, undefined);
                 }
 
                 // ...and the stored meta has to hear about it too, or a cache clear that landed while
@@ -4526,7 +4533,8 @@ export default function Core(
   function persistValidationResult(
     cellProperties: Record<string, unknown> & { row?: number, col?: number, visualRow?: number, visualCol?: number },
     valid: boolean,
-    structureVersion: number
+    structureVersion: number,
+    reason?: string,
   ) {
     if (metaManager.getStructureVersion() !== structureVersion) {
       return;
@@ -4551,6 +4559,7 @@ export default function Core(
 
     if (storedCellProperties !== undefined) {
       (storedCellProperties as { valid?: boolean }).valid = valid;
+      writeInvalidReason(storedCellProperties, reason);
       markCellMetaChanged(storedCellProperties);
 
     } else if (valid === false) {
@@ -4561,7 +4570,49 @@ export default function Core(
       }) as { valid?: boolean };
 
       materializedCellProperties.valid = valid;
+      writeInvalidReason(materializedCellProperties, reason);
       markCellMetaChanged(materializedCellProperties);
+    }
+  }
+
+  /**
+   * Returns the message that tells why a cell's value is invalid: the one the validator passed to its callback, or
+   * else the `validationMessage` option of the cell (a string, or a function of the value and the cell meta).
+   *
+   * @private
+   * @param {unknown} validatorMessage The second argument the validator passed to its callback.
+   * @param {unknown} value The validated value.
+   * @param {object} cellProperties The cell meta the validator was handed.
+   * @returns {string|undefined}
+   */
+  function resolveInvalidReason(
+    validatorMessage: unknown,
+    value: unknown,
+    cellProperties: Record<string, unknown>,
+  ): string | undefined {
+    if (typeof validatorMessage === 'string' && validatorMessage !== '') {
+      return validatorMessage;
+    }
+
+    const option = cellProperties.validationMessage;
+    const message = isFunction(option) ?
+      (option as (value: unknown, cellProperties: unknown) => unknown)(value, cellProperties) : option;
+
+    return typeof message === 'string' && message !== '' ? message : undefined;
+  }
+
+  /**
+   * Writes the reason of an invalid value on a cell meta (`invalidReason`), or removes it when there is none.
+   *
+   * @private
+   * @param {object} cellMeta The cell meta.
+   * @param {string|undefined} reason The reason, or `undefined` for a valid value.
+   */
+  function writeInvalidReason(cellMeta: object, reason: string | undefined) {
+    if (reason === undefined) {
+      delete (cellMeta as { invalidReason?: string }).invalidReason;
+    } else {
+      (cellMeta as { invalidReason?: string }).invalidReason = reason;
     }
   }
 
@@ -4735,7 +4786,7 @@ export default function Core(
         validatorAnswerDepth += 1;
 
         try {
-          hold.resume(() => validator.call(cellProperties, value, (valid: boolean) => {
+          hold.resume(() => validator.call(cellProperties, value, (valid: boolean, message?: string) => {
             if (!instance) {
               countAnswer();
               hold.release();
@@ -4758,12 +4809,15 @@ export default function Core(
                   return;
                 }
 
+                const reason = valid ? undefined : resolveInvalidReason(message, value, cellProperties);
+
                 if (answerMeta === cellProperties) {
                   cellProperties.valid = valid;
+                  writeInvalidReason(cellProperties, reason);
                   markCellMetaChanged(cellProperties);
                 }
 
-                persistValidationResult(answerMeta, valid, structureVersion);
+                persistValidationResult(answerMeta, valid, structureVersion, reason);
                 countAnswer();
 
                 done(valid, true, answerMeta);
@@ -4778,7 +4832,7 @@ export default function Core(
 
                 try {
                   instance.runHooks(
-                    'postAfterValidate', valid, value, answerMeta.visualRow, getColArg(), source
+                    'postAfterValidate', valid, value, answerMeta.visualRow, getColArg(), source, reason
                   );
                 } finally {
                   isAnsweringStaleValidation = wasAnsweringStaleValidation;
@@ -4807,6 +4861,7 @@ export default function Core(
       // dependents of every edit, and a hold would record each edit a tick late.
       instance._registerMicrotask(() => {
         cellProperties.valid = true;
+        writeInvalidReason(cellProperties, undefined);
         markCellMetaChanged(cellProperties);
         done(cellProperties.valid, false);
       });
@@ -10502,6 +10557,7 @@ export default function Core(
             const storedCellMeta = instance.getCellMeta(row, column, { skipMetaExtension: true });
 
             storedCellMeta.valid = false;
+            writeInvalidReason(storedCellMeta, (cellMeta as { invalidReason?: string }).invalidReason);
             markCellMetaChanged(storedCellMeta);
           }
           waitingForValidator.removeValidatorFormQueue();

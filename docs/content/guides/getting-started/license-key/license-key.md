@@ -382,6 +382,7 @@ The table lists the tier that includes each feature. For prices, see the
 | Sheets bar | Yes |
 | Trim rows | Yes |
 | Undo and redo | Yes |
+| Validation messages | Yes |
 | View state | Yes |
 | Cell type: Autocomplete | Yes |
 | Cell type: Checkbox | Yes |

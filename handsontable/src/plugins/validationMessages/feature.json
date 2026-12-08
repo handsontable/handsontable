@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "capabilities": [
+    {
+      "id": "feat:validation_messages",
+      "kind": "plugin",
+      "module": "ValidationMessages",
+      "name": "Validation messages",
+      "description": "Shows why a cell's value is invalid, in a popup next to the cell.",
+      "since": "19.1.0",
+      "status": "planned",
+      "licensing": "token",
+      "gate": "enable",
+      "tiers": [
+        "professional"
+      ]
+    }
+  ]
+}

@@ -46,6 +46,7 @@ import { StretchColumns } from './stretchColumns';
 import { TouchScroll } from './touchScroll';
 import { TrimRows } from './trimRows';
 import { UndoRedo } from './undoRedo';
+import { ValidationMessages } from './validationMessages';
 import { ViewState } from './viewState';
 import { Dialog } from './dialog';
 import { Loading } from './loading';
@@ -109,6 +110,7 @@ declare module './registry' {
     touchScroll: typeof TouchScroll;
     trimRows: typeof TrimRows;
     undoRedo: typeof UndoRedo;
+    validationMessages: typeof ValidationMessages;
     viewState: typeof ViewState;
     dialog: typeof Dialog;
     loading: typeof Loading;
@@ -168,6 +170,7 @@ export function registerAllPlugins() {
   registerPlugin(TouchScroll);
   registerPlugin(TrimRows);
   registerPlugin(UndoRedo);
+  registerPlugin(ValidationMessages);
   registerPlugin(ViewState);
   registerPlugin(Dialog);
   registerPlugin(Loading);
@@ -223,6 +226,7 @@ export {
   TouchScroll,
   TrimRows,
   UndoRedo,
+  ValidationMessages,
   ViewState,
   Dialog,
   Loading,

@@ -167,6 +167,7 @@ export interface CellMeta extends Omit<RemoveIndexSignature<ColumnSettings>, 'fi
   className?: string | string[];
   readOnly?: boolean;
   valid?: boolean;
+  invalidReason?: string;
   comment?: CommentObject;
   asyncState?: 'pending' | 'error' | null;
   asyncError?: string | null;

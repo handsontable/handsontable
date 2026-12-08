@@ -459,7 +459,10 @@ describe('feature manifest', () => {
       const released = JSON.parse(buildCommittedOutputs(changed).find(({ file }) => file === RELEASED_FILE).content);
 
       expect(released['renderer:html']).toEqual(['none']);
-      expect(Object.keys(released)).toEqual(expect.arrayContaining([...byId.keys()]));
+      const stableIds = [...byId.entries()].filter(([, entry]) => entry.status === 'stable').map(([id]) => id);
+
+      expect(Object.keys(released)).toEqual(expect.arrayContaining(stableIds));
+      expect(stableIds.length).toBeGreaterThan(100);
     });
 
     it('should refuse to put a released id back to planned', () => {

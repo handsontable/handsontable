@@ -17,6 +17,7 @@
 @use "./plugins/filters";
 @use "./plugins/formula-builder";
 @use "./plugins/comments";
+@use "./plugins/validation-messages";
 @use "./plugins/custom-borders";
 @use "./plugins/column-sorting";
 @use "./plugins/multi-column-sorting";
@@ -99,6 +100,7 @@
   @include filters.output();
   @include formula-builder.output();
   @include comments.output();
+  @include validation-messages.output();
   @include custom-borders.output();
   @include column-sorting.output();
   @include multi-column-sorting.output();

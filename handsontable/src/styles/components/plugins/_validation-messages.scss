@@ -1,0 +1,31 @@
+@use "../../utils/mixins";
+
+// Validation messages
+
+@mixin output {
+  .htValidationMessage {
+    @include mixins.font-family;
+    @include mixins.menu-box-shadow;
+
+    position: absolute;
+    z-index: 1059;
+    max-width: 240px;
+    padding: var(--ht-comments-textarea-vertical-padding)
+      var(--ht-comments-textarea-horizontal-padding);
+    font-size: var(--ht-font-size);
+    line-height: var(--ht-line-height);
+    font-weight: var(--ht-font-weight);
+    color: var(--ht-notification-foreground-color);
+    background-color: var(--ht-notification-background-color, #ffffff);
+    border: 1px solid var(--ht-notification-border-color, transparent);
+    border-inline-start: 3px solid var(--ht-notification-error-accent, #d32f2f);
+    box-sizing: border-box;
+    pointer-events: none;
+    white-space: normal;
+    overflow-wrap: break-word;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+}

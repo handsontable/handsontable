@@ -267,7 +267,9 @@ export interface GridSettings {
   trimWhitespace?: boolean;
   undo?: boolean | UndoRedoSettings;
   // Handsontable calls a function validator with the cell properties object as `this`.
-  validator?: string | RegExp | ((this: CellProperties, value: unknown, callback: (valid: boolean) => void) => void);
+  validator?: string | RegExp |
+    ((this: CellProperties, value: unknown, callback: (valid: boolean, message?: string) => void) => void);
+  validationMessage?: string | ((value: unknown, cellProperties: CellProperties) => string);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   valueParser?(value: any, cellProperties: CellProperties): CellValue;
   wordWrap?: boolean;
@@ -338,6 +340,7 @@ export interface GridSettings {
   collapsibleColumns?: boolean | { row: number; col: number; collapsible?: boolean; [key: string]: unknown }[];
   columnSummary?: object[] | (() => object[]);
   comments?: boolean | object | object[];
+  validationMessages?: boolean | { displayDelay?: number };
   contextMenu?: boolean | object | string[];
   customBorders?: boolean | object[];
   customBordersProgressive?: boolean | { chunkSize?: number };
