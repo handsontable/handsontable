@@ -1,0 +1,63 @@
+// Handsontable PendingChanges
+
+@mixin output {
+  .handsontable {
+    // Above the row-striping rule (`tr.ht__row_even > td`), without `!important`, so the selection fill
+    // (`td.area::before`, drawn over the cell) still reads over a pending cell, and `.htInvalid` and
+    // `.htSearchResult`, which set their background with `!important`, still win.
+    tbody tr > td.htPendingCell {
+      position: relative;
+      // The fallbacks are the values the tokens hold, so a theme built from an older token set still
+      // paints the state (the AsyncValues precedent).
+      background-color: var(--ht-pending-cell-background-color, #fbe95233);
+      color: var(--ht-pending-cell-foreground-color, var(--ht-foreground-color));
+    }
+
+    // On a row with an exact height the engine moves the marker into the `.htCellClip` wrapper, which is
+    // then its containing block and clips it. The wrapper is inset by the cell padding, so the bar landed
+    // inside the padding, over the first letter. The wrapper reaches the cell's inline-start edge here and
+    // carries that padding itself: the content stays where it was, the bar goes to the cell edge.
+    tr.htExactRow > td.htPendingCell > .htCellClip {
+      inset-inline-start: 0;
+      padding-inline-start: var(--ht-cell-horizontal-padding);
+    }
+
+    // A border, not a background or a shadow, so forced-colors mode keeps it (it repaints the border in
+    // the system text color).
+    .htPendingMarker {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      width: 0;
+      border-inline-start: 3px solid var(--ht-pending-cell-marker-color, var(--ht-accent-color));
+      pointer-events: none;
+    }
+
+    // The committed value, crossed out, before the new one. It never wraps the cell and never takes more
+    // than half of it: an inline block of its own, cut with an ellipsis, also with `wordWrap` (the cell
+    // is `pre-wrap`) and inside the `.htLineClamp` wrapper.
+    .htPendingPrevious {
+      display: inline-block;
+      max-width: 50%;
+      margin-inline-end: var(--ht-gap-size);
+      overflow: hidden;
+      color: var(--ht-foreground-secondary-color);
+      text-decoration: line-through;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: bottom;
+    }
+
+    .htPendingPreviousMessage {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      // `pre`, not `nowrap`: the text starts with a space that keeps it apart from the value for a screen
+      // reader, and `nowrap` collapses a space at the start of a box.
+      white-space: pre;
+      user-select: none;
+    }
+  }
+}
