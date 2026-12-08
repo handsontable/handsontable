@@ -1,12 +1,18 @@
 import { BasePlugin } from '../base';
 import { warnOnce } from '../../helpers/console';
-import { PendingStore } from './pendingStore';
+import { PendingStore, type PendingCellEntry } from './pendingStore';
 import { LICENSE } from './feature.generated';
 import type { CellValueOverlay, CellProp } from '../../dataMap/valueOverlay';
 import type { CellChange } from '../../settings';
+import type { PendingChangeSet } from './types';
 
 export const PLUGIN_KEY = 'pendingChanges';
 export const PLUGIN_PRIORITY = 345;
+
+/**
+ * The change source of the commit's writes and of the `afterChange` call it fires.
+ */
+const COMMIT_SOURCE = 'pendingChanges.commit';
 
 /**
  * @plugin PendingChanges
@@ -128,6 +134,164 @@ export class PendingChanges extends BasePlugin {
 
     this.hot._setValueOverlay(null);
     this.#resetSession();
+  }
+
+  /**
+   * Opens a session. Edits made from now on are pending until {@link PendingChanges#commit} or
+   * {@link PendingChanges#discard}. With `autoStart: true` a session is always open, and this does nothing.
+   *
+   * @since 19.1.0
+   */
+  start(): void {
+    this.#isActive = true;
+  }
+
+  /**
+   * Checks whether a session is open, so edits are held as pending changes.
+   *
+   * @since 19.1.0
+   * @returns {boolean} `true` while a session is open.
+   */
+  isActive(): boolean {
+    return this.#isActive;
+  }
+
+  /**
+   * Writes every pending change to the data source, then fires `afterChange` once with all of them.
+   * The session ends; with `autoStart: true` a new one opens right away.
+   *
+   * @since 19.1.0
+   * @fires Hooks#beforeCommitChanges
+   * @fires Hooks#afterChange
+   * @fires Hooks#afterCommitChanges
+   * @returns {boolean} `false` when nothing is pending or `beforeCommitChanges` returned `false`.
+   */
+  commit(): boolean {
+    if (this.#store.size === 0) {
+      return false;
+    }
+
+    const changeSet = this.getChanges();
+
+    if (this.hot.runHooks('beforeCommitChanges', changeSet) === false) {
+      return false;
+    }
+
+    const changes = this.#toAfterChangeTuples(changeSet);
+
+    this.runOperation('commitChanges', () => {
+      // With the overlay in force the flush would go straight back into the store.
+      this.hot._runWithoutValueOverlay(() => {
+        this.hot.setSourceDataAtCell(
+          changeSet.cells.map(({ physicalRow, prop, newValue }) => [physicalRow, prop, newValue]),
+          undefined,
+          undefined,
+          COMMIT_SOURCE,
+        );
+      });
+    });
+
+    this.#closeSession();
+    this.hot.render();
+
+    if (changes.length > 0) {
+      this.hot.runHooks('afterChange', changes, COMMIT_SOURCE);
+    }
+
+    this.hot.runHooks('afterCommitChanges', changeSet);
+
+    return true;
+  }
+
+  /**
+   * Throws every pending change away. The grid shows the data source again, and `afterChange` does not
+   * fire. The session ends; with `autoStart: true` a new one opens right away.
+   *
+   * @since 19.1.0
+   * @fires Hooks#beforeDiscardChanges
+   * @fires Hooks#afterDiscardChanges
+   * @returns {boolean} `false` when nothing is pending or `beforeDiscardChanges` returned `false`.
+   */
+  discard(): boolean {
+    if (this.#store.size === 0) {
+      return false;
+    }
+
+    const changeSet = this.getChanges();
+
+    if (this.hot.runHooks('beforeDiscardChanges', changeSet) === false) {
+      return false;
+    }
+
+    this.#closeSession();
+    this.hot.render();
+    this.hot.runHooks('afterDiscardChanges', changeSet);
+
+    return true;
+  }
+
+  /**
+   * Returns the pending changes: the cells, by physical row and column property, and the inserted and
+   * removed rows and columns (always empty in this release). The result is a detached copy.
+   *
+   * @since 19.1.0
+   * @returns {object} The pending change set: `cells`, `insertedRows`, `removedRows`, `insertedColumns`,
+   * `removedColumns`.
+   */
+  getChanges(): PendingChangeSet {
+    return {
+      cells: this.#store.entries().map(entry => ({ ...entry, valid: this.#isEntryValid(entry) })),
+      insertedRows: [],
+      removedRows: [],
+      insertedColumns: [],
+      removedColumns: [],
+    };
+  }
+
+  /**
+   * Ends the session: drops the store, and opens a new session when `autoStart` is on.
+   */
+  #closeSession() {
+    this.#resetSession();
+    this.#isActive = this.getSetting('autoStart') === true;
+  }
+
+  /**
+   * Turns a change set into `afterChange` tuples `[visualRow, prop, oldValue, newValue]`, one per cell,
+   * with the prop a plain `setDataAtCell()` reports. A cell whose record has no visual row (trimmed) is
+   * left out.
+   *
+   * @param {object} changeSet The change set.
+   * @returns {Array}
+   */
+  #toAfterChangeTuples(changeSet: PendingChangeSet): CellChange[] {
+    return changeSet.cells.reduce<CellChange[]>((changes, cell) => {
+      const visualRow = this.hot.toVisualRow(cell.physicalRow);
+
+      if (visualRow !== null) {
+        changes.push([visualRow, cell.prop, cell.oldValue, cell.newValue] as CellChange);
+      }
+
+      return changes;
+    }, []);
+  }
+
+  /**
+   * Reads the `valid` flag of a pending cell. A cell with no visual position, or never validated, counts
+   * as valid.
+   *
+   * @param {object} entry The store entry.
+   * @returns {boolean}
+   */
+  #isEntryValid(entry: PendingCellEntry): boolean {
+    const visualRow = this.hot.toVisualRow(entry.physicalRow);
+    const visualColumn = this.hot.propToCol(entry.prop as string | number);
+
+    if (visualRow === null || !Number.isInteger(visualColumn)) {
+      return true;
+    }
+
+    return this.hot.getCellMetaTransient(visualRow, visualColumn as number).valid !== false;
   }
 
   /**
