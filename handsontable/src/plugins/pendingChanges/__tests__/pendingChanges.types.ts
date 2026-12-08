@@ -36,6 +36,19 @@ const badRemoved: PendingChangesSettings = { removed: 'delete' };
 // @ts-expect-error `autoStart` is a boolean
 const badAutoStart: PendingChangesSettings = { autoStart: 'yes' };
 
+// `showPrevious` is a boolean.
+const showPreviousSettings: PendingChangesSettings = { showPrevious: true };
+
+new Handsontable(document.createElement('div'), {
+  pendingChanges: { showPrevious: false },
+});
+new Handsontable(document.createElement('div'), {
+  pendingChanges: showPreviousSettings,
+});
+
+// @ts-expect-error `showPrevious` is a boolean, not a string
+const badShowPrevious: PendingChangesSettings = { showPrevious: 'yes' };
+
 new Handsontable(document.createElement('div'), {
   // @ts-expect-error the option is a boolean or the object form
   pendingChanges: 'on',
@@ -128,5 +141,5 @@ plugin.isCellChanged(0);
 [
   active, committed, discarded, hasChanges, changed, committedValue, physicalRow, valid, oldValue, newValue,
   insertedRows, removedRows, insertedColumns, removedColumns, badRemoved, badAutoStart, notAChangeSet,
-  umdPlugin, constructed,
+  badShowPrevious, umdPlugin, constructed,
 ].forEach(value => value);
