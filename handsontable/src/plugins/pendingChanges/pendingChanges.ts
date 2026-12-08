@@ -131,8 +131,10 @@ export class PendingChanges extends BasePlugin {
     get: (physicalRow, prop) => this.#store.get(physicalRow, prop),
     write: (physicalRow, prop, value, committed) => this.#onOverlayWrite(physicalRow, prop, value, committed),
     holdChanges: changes => this.#onOverlayHoldChanges(changes),
-    // No feature reads past the store yet; the next change turns the committed reads on.
-    readsCommitted: () => false,
+    // Sorting, filters and ColumnSummary use the committed values until commit (AG Grid parity), and
+    // a summary result is written past the store, so it never becomes a pending change. `true` with an
+    // empty store too: the reads are the same then, and the sort gather keeps its fast path.
+    readsCommitted: () => true,
   };
 
   /**
