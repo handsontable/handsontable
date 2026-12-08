@@ -771,9 +771,9 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
         expect(transforms[dir]).not.toBe('matrix(-1, 0, 0, 1, 0, 0)');
       }
 
-      // The caret uses its own `transform: translateY(-50%)` for vertical centring (it carries
-      // no `.ht-icon--flip-rtl`, so it never fights over the `transform` property), and that
-      // value must be identical in both writing directions.
+      // The caret is the shared UI layer's select arrow (`.ht-field__icon`), centred without a
+      // `transform` of its own, and it carries no `.ht-icon--flip-rtl`, so its `transform` must
+      // be identical in both writing directions.
       expect(transforms.ltr).toBe(transforms.rtl);
     });
 

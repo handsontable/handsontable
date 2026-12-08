@@ -24,9 +24,10 @@ from a "select all" checkbox (PRO-87, modeled on AG Grid's `rowSelection`). Read
 - **The tick is an icon element, not the input's `::after`.** Since DEV-3003 a checkbox tick is an
   `<i class="ht-icon">` sibling of the input (an `<input>` holds no children), laid over the input by the
   checkbox renderer's `span.htCheckboxRendererBox` wrapper. `#renderCheckbox()` builds that wrapper
-  (`htRowSelectionCheckboxBox`) and keeps its icon in step through `syncIcon()`: `checkbox`, or
-  `collapseOff` (the dash) for the mixed state. A bare input shows an empty box, and margin overrides go
-  on the wrapper, not the input. Pinned by `__tests__/rowSelection.unit.ts`.
+  (`htRowSelectionCheckboxBox`) through `syncCheckboxControl()` (`../../utils/checkboxControl.ts`, shared
+  with CheckboxHeader), which keeps its icon in step: `checkbox`, or `collapseOff` (the dash) for the
+  mixed state. A bare input shows an empty box, and margin overrides go on the wrapper, not the input.
+  Pinned by `__tests__/rowSelection.unit.ts` and `../../utils/__tests__/checkboxControl.unit.ts`.
 - **Mixed → select all.** `resolveHeaderToggleTarget()` follows the checkbox cell type's Space rule
   (`changeSelectedCheckboxesState`). MUI deselects from mixed and its users asked for the opposite.
 - **HiddenRows and TrimRows rows are out of every scope, Filters rows are not out of `'all'`.** The map

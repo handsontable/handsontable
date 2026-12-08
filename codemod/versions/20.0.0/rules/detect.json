@@ -16,6 +16,50 @@
       "example": {
         "after": "open() {\n  // ...show the editor\n  this.hot.getShortcutManager().setActiveContextName('grid');\n}"
       }
+    },
+    {
+      "id": "20.0.0/page-size-select-field",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "ht-page-size-section",
+      "guide": "the-pagination-page-size-select-is-wrapped-in-a-field",
+      "example": {
+        "before": ".ht-page-size-section > .ht-page-size-section__select-wrapper { outline: 1px solid #1a42e8; }",
+        "after": ".ht-page-size-section .ht-page-size-section__select-wrapper { outline: 1px solid #1a42e8; }"
+      },
+      "match": {
+        "selector": "\\.ht-page-size-section(?![\\w-])\\s*>\\s*\\.ht-page-size-section__select-wrapper(?![\\w-])|(?:\\.ht-page-size-section(?![\\w-])|\\.ht-page-size-section__select-wrapper(?![\\w-]))[^,{}'\"`;]*?\\bselect(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\[aria-label|\\[name\\s*=\\s*[\"']?pageSize[\"']?\\s*\\](?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\[aria-label|\\[aria-label[^\\]]*\\](?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\[name\\s*=\\s*[\"']?pageSize[\"']?\\s*\\]"
+      },
+      "message": "Update this selector for the new markup of the pagination page size select. Handsontable 20.0 puts the box around the select inside a div.ht-field, so a child combinator from .ht-page-size-section to .ht-page-size-section__select-wrapper matches nothing. Use a descendant selector instead. The select no longer has an aria-label attribute, because a hidden label names it, so a selector on [aria-label] matches nothing either. Read the accessible name of the select instead. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/sheets-bar-tab-button",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "ht-sheets-bar__tab",
+      "guide": "a-sheet-tab-is-a-button-element",
+      "example": {
+        "before": "document.querySelectorAll('div.ht-sheets-bar__tab[role=\"button\"]');",
+        "after": "document.querySelectorAll('.ht-sheets-bar__tab');"
+      },
+      "match": {
+        "selector": "(?<![\\w.#:\\[-])div(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.ht-sheets-bar__tab(?:--[\\w-]+)?(?![\\w-])|\\[role\\s*=\\s*[\"']?button[\"']?\\s*\\](?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.ht-sheets-bar__tab(?:--[\\w-]+)?(?![\\w-])|\\.ht-sheets-bar__tab(?:--[\\w-]+)?(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\[role\\s*=\\s*[\"']?button[\"']?\\s*\\]"
+      },
+      "message": "Select the sheet tab by its class alone. Handsontable 20.0 renders a tab as a button element with no role attribute, so div.ht-sheets-bar__tab and [role=\"button\"].ht-sheets-bar__tab match nothing. While a tab is renamed, it is a div that holds the name field. Find the tab again after a rename starts or ends. The migration guide has the new markup."
     }
   ]
 }

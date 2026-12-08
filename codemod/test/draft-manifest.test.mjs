@@ -290,7 +290,11 @@ describe('a draft manifest with no guide yet', () => {
     assert.equal(manifest.from, '19.0');
     assert.equal(manifest.guide.url, 'https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0');
     assert.match(manifest.guide.source, /migrating-from-19\.0-to-20\.0\.md$/);
-    assert.deepEqual(manifest.rules.map(item => item.id), ['20.0.0/editor-shortcut-context']);
+    assert.deepEqual(manifest.rules.map(item => item.id), [
+      '20.0.0/editor-shortcut-context',
+      '20.0.0/page-size-select-field',
+      '20.0.0/sheets-bar-tab-button',
+    ]);
     // Every change of the guide that no rule covers is listed (the map test below checks it against the snapshot).
     assert.equal(manifest.notAutomated.length, 10);
   });
@@ -331,8 +335,10 @@ describe('a draft manifest with no guide yet', () => {
 
     assert.equal(listed.code, 0);
     assert.match(listed.out, /^20\.0\.0\/editor-shortcut-context +detect +report$/m);
+    assert.match(listed.out, /^20\.0\.0\/page-size-select-field +detect +report$/m);
+    assert.match(listed.out, /^20\.0\.0\/sheets-bar-tab-button +detect +report$/m);
     assert.ok(listed.out.endsWith(
-      'Changes with no rule, to read in the guide: 10 in 20.0.0.\n\n1 rules: 0 rewrite, 1 report.\n'), listed.out);
+      'Changes with no rule, to read in the guide: 10 in 20.0.0.\n\n3 rules: 0 rewrite, 3 report.\n'), listed.out);
     assert.doesNotMatch(listed.err, /has no rules yet/);
   });
 
@@ -541,7 +547,7 @@ describe('notAutomated', () => {
         '18.1.0': { snapshot: 'migration-from-18.0-to-18.1.json', changes: 7 },
         '19.0.0': { snapshot: 'migration-from-18.1-to-19.0.json', changes: 62 },
         // The draft of 20.0 is held to the same map: the guide page exists, and each section has a rule or an entry.
-        '20.0.0': { snapshot: 'migration-from-19.0-to-20.0.json', changes: 11 },
+        '20.0.0': { snapshot: 'migration-from-19.0-to-20.0.json', changes: 13 },
       };
 
       /**
