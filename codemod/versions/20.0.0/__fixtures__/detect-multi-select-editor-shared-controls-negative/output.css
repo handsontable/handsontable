@@ -1,0 +1,31 @@
+.ht-multi-select-editor li .ht-checkbox__input {
+  accent-color: #1a42e8;
+}
+
+.ht-multi-select-editor li .ht-checkbox__label {
+  font-weight: 600;
+}
+
+.ht-multi-select-editor li label.ht-checkbox:hover {
+  cursor: pointer;
+}
+
+.ht-multi-select-editor-search-input-wrapper > div {
+  color: red;
+}
+
+.ht-multi-select-editor-search-input {
+  color: blue;
+}
+
+.my-list li div input {
+  color: green;
+}
+
+.ht-multi-select-editor-search-input-wrapper .ht-multi-select-editor-search-icon {
+  opacity: 0.8;
+}
+
+.ht-multi-select-editor-search-input[type="search"] {
+  color: blue;
+}

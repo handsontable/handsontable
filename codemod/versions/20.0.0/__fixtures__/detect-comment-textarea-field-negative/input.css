@@ -1,0 +1,19 @@
+.htComments .htCommentTextArea {
+  font-family: Georgia, serif;
+}
+
+.htCommentsContainer > .htComments {
+  z-index: 1;
+}
+
+.htComments textarea.ht-textarea {
+  resize: none;
+}
+
+.htCommentCell::after {
+  border-color: red;
+}
+
+.my-comments > .my-textarea[aria-label] {
+  color: green;
+}
