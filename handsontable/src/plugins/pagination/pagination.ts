@@ -11,6 +11,8 @@ import { warn } from '../../helpers/console';
 import { isPlainObject } from '../../helpers/object';
 import { registerConflict } from '../base/conflictRegistry';
 import { LICENSE } from './feature.generated';
+import { createUiContext } from '../../utils/ui/context';
+import { createControlId } from '../../utils/ui/controls/ids';
 
 // Hard conflicts: Pagination stays off while any of these top-level settings is truthy.
 registerConflict('pagination', [
@@ -379,6 +381,8 @@ export class Pagination extends BasePlugin {
           name: Parameters<typeof syncIcon>[3],
           options?: Parameters<typeof syncIcon>[4],
         ) => syncIcon(this.hot, container, slotClass, name, options),
+        uiContext: createUiContext(this.hot, this.eventManager),
+        pageSizeSelectId: createControlId(this.hot, 'page-size'),
       });
 
       this.#updateSectionsVisibilityState();

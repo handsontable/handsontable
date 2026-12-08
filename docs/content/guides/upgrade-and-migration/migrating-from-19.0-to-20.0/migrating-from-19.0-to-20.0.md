@@ -38,6 +38,8 @@ These changes apply only if you use the feature, option, or API the change names
 | [The comment editor follows its cell, and the multi-select list comes back after a scroll](#the-comment-editor-follows-its-cell-and-the-multi-select-list-comes-back-after-a-scroll) | Code or tests that measure where the comment editor sits after a scroll or a resize, or that reopen a `multiselect` editor after its cell scrolled away | Nothing, unless your code moved or reopened them to work around it |
 | [A column or cell `type` drops the options of a higher-level type](#a-column-or-cell-type-drops-the-options-of-a-higher-level-type) | Columns or cells with a `type` under a grid or column with another `type` | Set the options you need next to the lower `type` |
 | [A custom editor gets the editor's keyboard shortcuts](#a-custom-editor-built-on-baseeditor-gets-the-editors-keyboard-shortcuts) | Custom editors that extend `BaseEditor` and don't activate a shortcut context in `open()` | Remove your own <kbd>**Enter**</kbd> and <kbd>**Escape**</kbd> handling, or activate the `grid` context in `open()` |
+| [The page size select is wrapped in a field](#the-pagination-page-size-select-is-wrapped-in-a-field) | CSS, code, or tests that select the pagination bar's page size select or its box through a child combinator, or that read its `aria-label` | Use descendant selectors; read the select's accessible name |
+| [A sheet tab is a `<button>`](#a-sheet-tab-is-a-button-element) | CSS, code, or tests that select sheet tabs by `div.ht-sheets-bar__tab` or `[role="button"]` | Select tabs by the `.ht-sheets-bar__tab` class alone |
 | [The **Filter by value** list is a list of checkboxes](#the-filter-by-value-list-is-a-list-of-checkboxes) | CSS, code, or tests that reach into the list of the column menu: `.htUIMultipleSelectHot`, its table cells, or the `<a>` of **Select all** and **Select none** | Target `.ht-filters-value-list`, its `li` items, and the two `button` elements |
 
 ### 1. The list editors edit in a single-line input
@@ -364,7 +366,67 @@ In React, an editor built with `EditorComponent` cannot use this opt-out, becaus
 `editor` context after your `onOpen` callback runs. An editor built with the `useHotEditor` hook alone can: call
 `setActiveContextName('grid')` in its `onOpen` callback, on the instance from your `HotTable` ref.
 
-### 10. The Filter by value list is a list of checkboxes
+### 10. The pagination page size select is wrapped in a field
+
+In 19.0, the pagination bar's page size select sat in a `div.ht-page-size-section__select-wrapper`, a direct child of
+`.ht-page-size-section`, and was named by its `aria-label`. In 20.0, the select is the same control the rest of the
+grid's UI uses:
+
+- The box around the select is inside a new `div.ht-field`. The box keeps its `ht-page-size-section__select-wrapper`
+  class and also carries `ht-field__control` and `ht-field__control--select`.
+- The select has the `ht-select` class, keeps `name="pageSize"`, and is named by a visually hidden `<label>` instead of
+  an `aria-label` attribute. A screen reader reads the same name.
+- The arrow icon keeps its `ht-page-icon` class and also carries `ht-field__icon`.
+
+The visible "Page size" text and the look of the bar don't change.
+
+**Affects:** Stylesheets, scripts, and tests that reach the box with a child combinator from the section
+(`.ht-page-size-section > .ht-page-size-section__select-wrapper`), or that read the select's `aria-label`.
+
+**Do:** Use a descendant selector, and read the select's accessible name instead of its attribute.
+
+Before:
+
+```css
+.ht-page-size-section > .ht-page-size-section__select-wrapper {
+  outline: 1px solid #1a42e8;
+}
+```
+
+After:
+
+```css
+.ht-page-size-section .ht-page-size-section__select-wrapper {
+  outline: 1px solid #1a42e8;
+}
+```
+
+### 11. A sheet tab is a `<button>` element
+
+In 19.0, each tab of the sheets bar was a `div.ht-sheets-bar__tab` with `role="button"`. In 20.0, it is a
+`<button type="button" class="ht-sheets-bar__tab">`, with no `role` attribute: the browser gives it the button role,
+its name, and its keys. While you rename a tab, the tab is a `div.ht-sheets-bar__tab` that holds the name field,
+because a field cannot sit inside a button. The tab is a `<button>` again when the rename ends. The look of the bar
+doesn't change.
+
+**Affects:** Stylesheets, scripts, and tests that select a tab by `div.ht-sheets-bar__tab` or by
+`[role="button"].ht-sheets-bar__tab`, and code that keeps a reference to a tab element across a rename.
+
+**Do:** Select tabs by their class alone, and find a tab again after a rename starts or ends.
+
+Before:
+
+```js
+const tabs = document.querySelectorAll('div.ht-sheets-bar__tab[role="button"]');
+```
+
+After:
+
+```js
+const tabs = document.querySelectorAll('.ht-sheets-bar__tab');
+```
+
+### 12. The Filter by value list is a list of checkboxes
 
 In 19.0, the **Filter by value** list of the [column filter](@/guides/columns/column-filter/column-filter.md) menu
 was a Handsontable instance of its own, nested in the menu: a `div.htUIMultipleSelectHot` with a table whose cells

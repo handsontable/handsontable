@@ -377,7 +377,7 @@ A draft migration is one that is not final yet. It is not in the table above, a 
 `--to` defaults to the newest released migration, or to the newest draft that has rules with `--include-draft`. To run it, or to list
 its rules, pass `--include-draft`. The rules and messages of a draft can change before its release.
 
-One migration is a draft: the next release (20.0), held under `20.0.0`. It has one rule so far, a report-only one for custom editors that extend `BaseEditor` (20.0 gives them the keyboard shortcuts of the editor), so `--include-draft` selects it and a run from 19.0 ends at it. `--list` also counts the ten sections of the 20.0 guide that have no rule yet ("Changes with no rule, to read in the guide: 10 in 20.0.0.").
+One migration is a draft: the next release (20.0), held under `20.0.0`. It has three rules so far, and all of them only report: custom editors that extend `BaseEditor` (20.0 gives them the keyboard shortcuts of the editor), a selector or a query that stops matching the pagination page size select, and a selector that stops matching a sheet tab of the sheets bar. So `--include-draft` selects it and a run from 19.0 ends at it. `--list` also counts the ten sections of the 20.0 guide that have no rule yet ("Changes with no rule, to read in the guide: 10 in 20.0.0.").
 
 ```bash
 handsontable-codemod migrate --from 19.0 --to 20 --include-draft --dry-run

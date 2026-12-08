@@ -36,9 +36,8 @@ const TODAY = {
   'radio-checked': '.htUIRadio > input[type="radio"]:checked',
   'radio-first': '.htUIRadio:first-child',
   'radio-second': '.htUIRadio:not(:first-child)',
-  // The page size select of the pagination bar, and the box around it.
-  select: '.ht-page-size-section__select-wrapper select',
-  'select-box': '.ht-page-size-section__select-wrapper',
+  // The pagination bar's page size select is not here: it is built by the layer now, so it would
+  // be compared with itself. `pagination-select-background.spec.ts` and the visual suite pin it.
   // The condition select of the Filters panel: the element that shows the chosen condition.
   'list-select': '.htFiltersMenuCondition .htUISelectCaption',
 } as const;
@@ -248,9 +247,9 @@ export class UiLayerStylesPage {
   /**
    * Where the arrow of a select sits in the box around the select: its distance to the box's
    * right and top edges, the box's height, how much wider the box is than the select, and the
-   * arrow's color and visibility.
+   * arrow's color and visibility, read on the layer's select box.
    *
-   * @returns {Promise<{ today: object, layer: object }>}
+   * @returns {Promise<{ layer: object }>}
    */
   async selectArrowPlacement() {
     const read = (box: Element) => {
@@ -271,7 +270,6 @@ export class UiLayerStylesPage {
     };
 
     return {
-      today: await this.page.locator(TODAY['select-box']).evaluate(read),
       layer: await this.control('select-box').evaluate(read),
     };
   }
