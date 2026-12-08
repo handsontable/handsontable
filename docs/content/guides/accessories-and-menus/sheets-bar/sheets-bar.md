@@ -412,6 +412,14 @@ If you declare `sheets`, give each sheet the same engine and use its tab name as
 
 An import with the [`ImportFile`](@/api/importFile.md) plugin changes the active sheet only: its data, layout, and cell styles. The imported layout becomes part of that sheet's settings, so change it with [`updateSheetSettings()`](@/api/sheetsBar.md#updatesheetsettings).
 
+To import a whole workbook, call [`importWorkbook()`](@/api/importFile.md#importworkbook). It reads the file once, replaces the tabs with one tab per sheet, and imports each sheet into its own tab:
+
+```js
+await hot.getPlugin('importFile').importWorkbook('xlsx', file);
+```
+
+See [Import into a sheets bar workbook](@/guides/accessories-and-menus/import-from-excel/import-from-excel.md#import-into-a-sheets-bar-workbook).
+
 The [`ExportFile`](@/api/exportFile.md) plugin exports the active sheet only, as a worksheet named `Sheet1`. To use the tab's name instead, pass the grid in the `sheets` option:
 
 ```js
