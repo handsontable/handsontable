@@ -42,6 +42,15 @@ export interface SelectOptions extends ControlOptions, Omit<FieldOptions, 'rootD
 export interface SelectHandle<C extends HTMLSelectElement | HTMLButtonElement = HTMLSelectElement | HTMLButtonElement>
   extends ControlHandle<HTMLDivElement, C> {
   /**
+   * The `label` element. A surface whose language can change writes the new name here.
+   */
+  label: HTMLLabelElement;
+  /**
+   * The element around the control (`ht-field__control`), see `FieldHandle#controlBox`. It holds the
+   * arrow and paints the fill.
+   */
+  controlBox: HTMLDivElement;
+  /**
    * Returns the chosen value. With no `value` in the options, it is the first enabled option's.
    */
   getValue(): string;
