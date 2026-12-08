@@ -2103,6 +2103,40 @@ export class Filters extends BasePlugin {
   }
 
   /**
+   * Filters the grid again by the conditions the last {@link Filters#filter} call applied, evaluated on
+   * the data as it is now. Conditions added or removed since and not applied yet stay as they are: they
+   * are left out of this pass and kept in the collection, so a later `filter()` call still applies them.
+   * Does nothing when no condition is applied. The PendingChanges plugin calls it after a commit, so the
+   * rows follow the committed values.
+   *
+   * @private
+   */
+  _reapplyAppliedConditions(): void {
+    const applied = this.#previousConditionStack;
+
+    if (applied.length === 0) {
+      return;
+    }
+
+    const live = this.exportConditions();
+
+    // The applied set is a plain copy taken by the last pass, so equal JSON means nothing was edited since.
+    if (JSON.stringify(live) === JSON.stringify(applied)) {
+      this.filter();
+
+      return;
+    }
+
+    this.runOperation('filter', () => {
+      // `filter()` applies the collection, so the applied set goes in for the pass and the edited one
+      // comes back after it. The pass leaves `#previousConditionStack` at the applied set.
+      this.importConditions(deepClone(applied) as ColumnConditions[]);
+      this.filter();
+      this.importConditions(deepClone(live) as ColumnConditions[]);
+    });
+  }
+
+  /**
    * Returns the conditions the grid is filtered by – the ones the last `filter()` call applied, not
    * the ones edited since. Undo and redo restore these, so undoing a filter also drops the conditions
    * that were added for it.
