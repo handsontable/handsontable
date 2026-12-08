@@ -118,7 +118,7 @@ The overlay cannot live in `DataMap` alone: the undo journal reads old and new v
 1. With `blockCommitOnInvalid`, any pending cell with `valid === false` → return `false`, nothing changes, session stays open.
 2. `beforeCommitChanges(changes)`: `false` → return `false`.
 3. Inside `hot.batch()`: flush overlay values to the data source, remove pending-removed rows and columns, clear the store and the decorations. The flush runs under `Core#_runWithoutValueOverlay()` (otherwise the writes go straight back into the store) and writes each cell raw, with `DataSource#setAtCell(physicalRow, prop, value, true)`, journaled with `recordCellChange()` the way core's `writeSourceChange()` does. `modifySourceData` still runs. There is no `valueSetter` (the edit ran it before the value reached the store; a second run would apply it twice), no `sourceDataValidator` (an edit never runs it, so a value the grid accepted cannot be refused at commit) and no `afterSetSourceDataAtCell`.
-4. Fire held-back `afterChange` / `afterCreateRow` / `afterRemoveRow` / `afterCreateCol` / `afterRemoveCol`, then `afterCommitChanges(changes)`.
+4. Fire `afterChange` once, built from the store (one tuple per pending cell, source `'pendingChanges.commit'`), then the structure hooks for stage 5 (`afterCreateRow` / `afterRemoveRow` / `afterCreateCol` / `afterRemoveCol`), then `afterCommitChanges(changes)`. Core's own `afterChange` calls during the session are dropped, not queued.
 5. Sorting and filters recalculate on the new data.
 
 ### Discard
