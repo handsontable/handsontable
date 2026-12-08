@@ -343,7 +343,9 @@ Alternatively, you can load theme CSS files and pass the theme name as a string 
 
 #### Step 1. Load CSS files
 
-To ensure Handsontable renders correctly, it's required to load both the base and theme CSS files. The base file contains structural styles, while the theme file includes colors, sizes, and other variables needed for the grid.
+To ensure Handsontable renders correctly, load the theme CSS file. The theme file includes colors, sizes, and other variables needed for the grid. Without it, Handsontable logs a warning that the theme stylesheets are missing, and the grid renders without the theme.
+
+Handsontable injects the base styles, which hold the structure of the grid, by default. Load the base file yourself only when you set [`injectCoreCss`](@/api/options.md#injectcorecss) to `false`. For details, see [CSS files](#css-files).
 
 ```js
 // ESM (ECMAScript modules)
