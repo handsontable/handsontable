@@ -17,11 +17,13 @@ const BLOCK = 'ht-checkbox';
  * @returns {CheckboxHandle}
  */
 export function createCheckbox(options: CheckboxOptions): CheckboxHandle {
-  const { rootDocument, ariaTags, label, ariaLabel, className, checked = false, disabled = false } = options;
+  const {
+    rootDocument, ariaTags, label, ariaLabel, className, checked = false, disabled = false, keepFocusable = false,
+  } = options;
   const element = rootDocument.createElement('label');
   const input = rootDocument.createElement('input');
   const text = rootDocument.createElement('span');
-  const disabledModel = { ariaTags };
+  const disabledModel = { ariaTags, keepFocusable };
 
   const setChecked = (state: CheckedState) => {
     input.indeterminate = state === 'mixed';

@@ -28,6 +28,8 @@ function createTextControl<C extends HTMLInputElement | HTMLTextAreaElement>(con
   return {
     element: field.element,
     control,
+    label: field.label,
+    controlBox: field.controlBox,
     setDisabled: (state: boolean) => setControlDisabled(control, state, disabledModel),
     focus: () => control.focus(),
     getValue: () => control.value,

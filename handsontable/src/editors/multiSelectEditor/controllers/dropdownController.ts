@@ -5,6 +5,7 @@ import localHooks from '../../../mixins/localHooks';
 import { getCheckboxElement, includesValue } from '../utils/utils';
 import EventManager from '../../../eventManager';
 import { InputController } from './inputController';
+import type { TextInputHandle } from '../../../utils/ui/controls/types';
 import { isControlDisabled } from '../../../utils/ui/controls/state';
 import { opensAboveCell } from '../../../utils/ui/popup/placement/editorList';
 import {
@@ -15,9 +16,8 @@ import {
   selectItem,
   deselectItem,
   createSearchInputWrapper,
-  createSearchIcon,
+  createSearchField,
   refreshSearchIcon,
-  createSearchInputElement,
   applySearchInputTexts,
   createSeparatorElement,
   createListElement,
@@ -83,9 +83,9 @@ export class DropdownController {
    */
   #itemTexts: string[] = [];
   /**
-   * The `<input>` element used for filtering dropdown entries.
+   * The search field (the shared layer's search input) used for filtering dropdown entries.
    */
-  #searchInputElement: HTMLInputElement | null = null;
+  #searchField: TextInputHandle | null = null;
   /**
    * The horizontal rule element separating the search input from the item list.
    */
@@ -169,24 +169,24 @@ export class DropdownController {
       return;
     }
     this.#dropdownListElement = createListElement({ root: this.#rootDocument });
-    this.#searchInputElement = createSearchInputElement({
-      root: this.#rootDocument,
+    this.#searchField = createSearchField({
+      hotInstance: this.#hotInstance,
       instanceId: this.#instanceId,
+      eventManager: this.#eventManager,
     });
 
     this.#searchInputWrapper = createSearchInputWrapper({ root: this.#rootDocument });
     this.#separatorElement = createSeparatorElement({ root: this.#rootDocument });
     this.#noResultsElement = createNoResultsElement({ root: this.#rootDocument });
 
-    this.#searchInputWrapper!.appendChild(createSearchIcon({ hotInstance: this.#hotInstance }));
-    this.#searchInputWrapper!.appendChild(this.#searchInputElement);
+    this.#searchInputWrapper.appendChild(this.#searchField.element);
     this.#containerElement.appendChild(this.#searchInputWrapper);
     this.#containerElement.appendChild(this.#separatorElement);
     this.#containerElement.appendChild(this.#dropdownListElement);
     this.#containerElement.appendChild(this.#noResultsElement);
 
     this.#inputController = new InputController({
-      input: this.#searchInputElement,
+      input: this.#searchField.control,
       eventManager: this.#eventManager,
     });
   }
@@ -201,8 +201,8 @@ export class DropdownController {
    * @param {string} texts.placeholder The search input's placeholder.
    */
   setSearchInputTexts(texts: { label: string; placeholder: string }): void {
-    if (this.#searchInputElement) {
-      applySearchInputTexts(this.#searchInputElement, texts);
+    if (this.#searchField) {
+      applySearchInputTexts(this.#searchField, texts);
     }
   }
 
@@ -256,8 +256,8 @@ export class DropdownController {
    * revision moved.
    */
   refreshIcons(): void {
-    if (this.#searchInputWrapper) {
-      refreshSearchIcon({ hotInstance: this.#hotInstance, wrapper: this.#searchInputWrapper });
+    if (this.#searchField) {
+      refreshSearchIcon({ hotInstance: this.#hotInstance, controlBox: this.#searchField.controlBox });
     }
   }
 
@@ -458,8 +458,8 @@ export class DropdownController {
    * Transfers DOM focus to the search input element.
    */
   focusSearchInput(): void {
-    if (this.#searchInputElement) {
-      this.#searchInputElement.focus();
+    if (this.#searchField) {
+      this.#searchField.focus();
     }
   }
 
@@ -471,8 +471,8 @@ export class DropdownController {
     this.setNoResultsVisibility(false);
     this.#resetCache();
 
-    if (this.#searchInputElement) {
-      this.#searchInputElement.value = '';
+    if (this.#searchField) {
+      this.#searchField.setValue('');
     }
 
     if (this.#containerElement) {
@@ -739,6 +739,7 @@ export class DropdownController {
       checked,
       disabled,
       ariaTags,
+      eventManager: this.#eventManager,
       hotInstance: this.#hotInstance,
     });
 
@@ -778,10 +779,12 @@ export class DropdownController {
     const itemClickListener = (event: Event): void => {
       const target = eventTargetEl(event)!;
 
+      // A press inside the checkbox's `label` (its box, its icon, or its text) already reaches the
+      // input through the label, so toggling here as well would undo it.
       if (
         target === checkbox ||
         isControlDisabled(checkbox) ||
-        target.tagName === 'LABEL'
+        checkbox.closest('label')?.contains(target)
       ) {
         return;
       }

@@ -50,8 +50,11 @@
       // The browser's own search field look and its clear button are not part of the design.
       appearance: none;
 
+      // Not drawn and given no room: with `appearance: none` alone, the clear button still takes
+      // the end of the field and cuts a long placeholder short.
       &::-webkit-search-cancel-button,
       &::-webkit-search-decoration {
+        display: none;
         appearance: none;
       }
     }

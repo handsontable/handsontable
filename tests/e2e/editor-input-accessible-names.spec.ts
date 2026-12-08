@@ -189,6 +189,25 @@ test.describe('editor input accessible names', { tag: CROSS_BROWSER_TAG }, () =>
     await expect(page.getByRole('textbox', { name: 'Comment for Note, row 2', exact: true })).toBeFocused();
   });
 
+  test('names the comment editor through its label with ariaTags disabled', async({ page }) => {
+    await grid.build({
+      data: [['Ann', ''], ['Bob', '']],
+      colHeaders: ['Name', 'Note'],
+      comments: true,
+      ariaTags: false,
+    });
+    await grid.selectCell(0, 0);
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Control+Alt+M');
+
+    // Unlike a cell editor, whose name is an ARIA attribute, the comment editor is named by a hidden `label`.
+    await expect(grid.commentInput).toBeVisible();
+    await expect(grid.commentInput).not.toHaveAttribute('aria-label');
+    await expect(page.getByRole('textbox', { name: 'Comment for Note, row 2', exact: true })).toBeFocused();
+  });
+
   test('reads a header with markup as the text a user sees', async({ page }) => {
     await grid.build({
       data: [['Ann', 31], ['Bob', 42]],

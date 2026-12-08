@@ -30,6 +30,19 @@
       position: absolute;
     }
 
+    // The shared field around the textarea. The container is not a `.handsontable` element, so the
+    // layer's field rules do not reach it: the field is a plain block and adds nothing to the box.
+    .ht-field,
+    .ht-field__control {
+      display: block;
+      margin: 0;
+      padding: 0;
+    }
+
+    .ht-field__label--hidden {
+      @include mixins.visually-hidden;
+    }
+
     .htCommentTextArea {
       @include mixins.font-family;
       @include mixins.menu-box-shadow;

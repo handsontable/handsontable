@@ -217,7 +217,7 @@ export class EditorListA11yPage {
    * The multi-select editor's search field, by its accessible name.
    */
   multiSelectSearch(): Locator {
-    return this.page.getByRole('textbox', { name: 'Search options', exact: true });
+    return this.page.getByRole('searchbox', { name: 'Search options', exact: true });
   }
 
   /**

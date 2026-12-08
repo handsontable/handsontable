@@ -76,6 +76,29 @@ describe('createCheckbox', () => {
 
     checkbox.element.remove();
   });
+
+  it('keeps a disabled checkbox focusable with keepFocusable, and mirrors the state in aria-disabled', async() => {
+    const checkbox = createCheckbox({ ...createTestContext(), label: 'A', disabled: true, keepFocusable: true });
+
+    expect(checkbox.control.disabled).toBe(false);
+    expect(checkbox.control.hasAttribute('data-ht-disabled')).toBe(true);
+    expect(checkbox.control.getAttribute('aria-disabled')).toBe('true');
+
+    checkbox.setDisabled(false);
+
+    expect(checkbox.control.hasAttribute('data-ht-disabled')).toBe(false);
+    expect(checkbox.control.hasAttribute('aria-disabled')).toBe(false);
+  });
+
+  it('keeps the keepFocusable state in data-ht-disabled only, with ariaTags off', async() => {
+    const checkbox = createCheckbox({
+      ...createTestContext({ ariaTags: false }), label: 'A', disabled: true, keepFocusable: true,
+    });
+
+    expect(checkbox.control.disabled).toBe(false);
+    expect(checkbox.control.hasAttribute('data-ht-disabled')).toBe(true);
+    expect(checkbox.control.hasAttribute('aria-disabled')).toBe(false);
+  });
 });
 
 describe('createRadioGroup', () => {
