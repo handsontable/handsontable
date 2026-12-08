@@ -378,6 +378,19 @@ describe('the 16.x to 17.0 migration', () => {
     });
   });
 
+  it('reports core-js imported by a file that holds nothing of Handsontable', async() => {
+    const files = {
+      'package.json': pkg({ dependencies: { handsontable: '^16.2.0' } }),
+      'src/polyfills.js': 'import \'core-js/stable\';\n',
+      'src/grid.js': 'import Handsontable from \'handsontable\';\n',
+    };
+
+    await migrate(files, { from: '16.2', to: '17.0', only: ['17.0.0/dependency-core-js'] }, async({ result }) => {
+      assert.equal(result.report.entries.length, 1);
+      assert.match(result.report.entries[0].message, /src\/polyfills\.js:1 imports it/);
+    });
+  });
+
   it('reports core-js once the code imports a module of it and package.json does not declare it', async() => {
     const grid = 'import \'core-js/stable\';\nimport Handsontable from \'handsontable\';\n';
     const missing = pkg({ dependencies: { handsontable: '^16.2.0' } });

@@ -109,6 +109,12 @@ function adviceOf(variable, readers, release) {
   const listed = readers.slice(0, MAX_LISTED).join(', ');
   const more = readers.length > MAX_LISTED ? `, and ${readers.length - MAX_LISTED} more` : '';
 
+  if (readers.length === 1) {
+    return 'Set the variable that reads this one in the old themes instead, because Handsontable '
+      + `${release} removed it. That variable is ${listed}. The new themes read a palette of their own, so check the `
+      + 'value.';
+  }
+
   return `Set the variables that read this one in the old themes instead, because Handsontable ${release} removed it. `
     + `Those variables are ${listed}${more}. The new themes read a palette of their own, so check the values.`;
 }

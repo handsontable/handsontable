@@ -2,7 +2,7 @@
 type: how-to
 title: How to run the migration codemod
 metaTitle: How to run the migration codemod | Handsontable DataGrid for JavaScript
-description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 16.x to 17.0, 18.0, 18.1, or 19.0, and get a report of the steps it leaves to you.
+description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 16.1 or 16.2 to 17.0, 18.0, 18.1, or 19.0, and get a report of the steps it leaves to you.
 permalink: /migration-codemod
 canonicalUrl: /migration-codemod
 tags:
@@ -163,9 +163,9 @@ For the 18.1 to 19.0 migration, the codemod rewrites these kinds of change:
 
 For the 16.x to 17.0 migration, the codemod reports:
 
-- The legacy stylesheet (`dist/handsontable.full.min.css` and the other files in `dist/` that end in `.css`), which 17.0 removed.
+- The legacy stylesheet (`dist/handsontable.css`, `dist/handsontable.full.css`, and their `.min.css` files), which 17.0 removed. The codemod does not read `angular.json`, so remove a legacy stylesheet from its `styles` array yourself.
 - The `@handsontable/react`, `@handsontable/angular`, and `@handsontable/vue` packages, which 17.0 removed.
-- The `PersistentState` plugin, its `persistentState` option, its hooks, and its types, which 17.0 removed.
+- The `PersistentState` plugin, its `persistentState` option (also as a template binding), its hooks, and its types, which 17.0 removed.
 - Overrides of the theme variables that 17.0 removed (`--ht-color-*` and `--ht-common-*`). Each entry names the variables that read the removed one, so you know which ones to set instead.
 - A `core-js` import that `package.json` does not declare. Handsontable 17.0 no longer installs `core-js`.
 

@@ -420,8 +420,11 @@ function createContext({
   // A rule of a chain keeps its id, its link, and its marker, and says what the latest twin of the plan says: the entry
   // gets the message of the later twin, and so does the marker, as long as it is not placed yet or is a comment this
   // run wrote. A comment of an earlier run stays as it was.
+  // A later rule with `twinText: "earliest"` leaves the text alone: its own text speaks of a start that a run holding the
+  // earlier twin never has.
   const adopt = (existing, ruleId, commentText, message) => {
-    if ((existing.severity !== 'manual' && existing.severity !== 'review') || existing.ruleId === ruleId) {
+    if ((existing.severity !== 'manual' && existing.severity !== 'review') || existing.ruleId === ruleId
+      || plan.rulesById.get(ruleId)?.twinText === 'earliest') {
       return;
     }
 
@@ -444,7 +447,10 @@ function createContext({
     // transforms say `manual` for work left to the user, and the rule turns it into a spot to look at.
     const severity = entry.severity === 'manual' && owner && !rewrites(owner) && owner.severity === 'review'
       ? 'review' : entry.severity;
-    const key = entry.mergeKey ?? twinKeyOf(owner, entry.line);
+    // Only work left to the user pairs with a twin: a later twin never sees a spot the earlier one rewrote, so counting
+    // a `changed` entry would shift the n-th entry of the later twin onto another spot.
+    const key = entry.mergeKey
+      ?? (severity === 'manual' || severity === 'review' ? twinKeyOf(owner, entry.line) : undefined);
     const policy = entry.mergeKey === undefined && key ? 'earliest' : entry.merge;
 
     if (entry.severity === 'changed' && owner && !rewrites(owner)) {

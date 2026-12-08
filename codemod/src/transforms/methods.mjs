@@ -945,8 +945,12 @@ const methods = {
           ruleId: spec.rule.id,
           severity: 'manual',
           line: lineOfNode(path.node),
-          message: `${guidance(spec, name)} '${name}' in ${chainText(path.node.right) ?? 'the grid'} is a test `
-            + `that never passed on 17.x, because core had no ${name}, and it passes now: the tool left it alone.`,
+          message: spec.rule.undefinedWhen === undefined
+            ? `${guidance(spec, name)} '${name}' in ${chainText(path.node.right) ?? 'the grid'} is a test `
+              + `that never passed on 17.x, because core had no ${name}, and it passes now: the tool left it alone.`
+            : `${guidance(spec, name)} '${name}' in ${chainText(path.node.right) ?? 'the grid'} is a test `
+              + `that failed ${undefinedWhen(spec.rule, name)}, and the plugin always has ${name}: the tool left it `
+              + 'alone.',
         });
       }
     });

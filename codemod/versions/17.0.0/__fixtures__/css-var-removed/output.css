@@ -6,11 +6,11 @@
   --ht-color-accent-350: #255b35;
   /* TODO(handsontable-codemod 17.0.0/css-color-accent-400): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-accent-400: #4ab66a;
-  /* TODO(handsontable-codemod 17.0.0/css-color-accent-400-12): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
+  /* TODO(handsontable-codemod 17.0.0/css-color-accent-400-12): Set the variable that reads this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-accent-400-12: #6f119f;
-  /* TODO(handsontable-codemod 17.0.0/css-color-accent-400-40): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
+  /* TODO(handsontable-codemod 17.0.0/css-color-accent-400-40): Set the variable that reads this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-accent-400-40: #946cd4;
-  /* TODO(handsontable-codemod 17.0.0/css-color-accent-400-8): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
+  /* TODO(handsontable-codemod 17.0.0/css-color-accent-400-8): Set the variable that reads this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-accent-400-8: #b9c709;
   /* TODO(handsontable-codemod 17.0.0/css-color-accent-450): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-accent-450: #de223e;
@@ -22,7 +22,7 @@
   --ht-color-gray-200: #4d33dd;
   /* TODO(handsontable-codemod 17.0.0/css-color-gray-250): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-gray-250: #728e12;
-  /* TODO(handsontable-codemod 17.0.0/css-color-gray-275): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
+  /* TODO(handsontable-codemod 17.0.0/css-color-gray-275): Set the variable that reads this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-gray-275: #97e947;
   /* TODO(handsontable-codemod 17.0.0/css-color-gray-300): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-gray-300: #bc447c;
@@ -34,7 +34,7 @@
   --ht-color-gray-500: #2b551b;
   /* TODO(handsontable-codemod 17.0.0/css-color-gray-800): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-gray-800: #50b050;
-  /* TODO(handsontable-codemod 17.0.0/css-color-gray-800-25): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
+  /* TODO(handsontable-codemod 17.0.0/css-color-gray-800-25): Set the variable that reads this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-gray-800-25: #750b85;
   /* TODO(handsontable-codemod 17.0.0/css-color-gray-800-4): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-gray-800-4: #9a66ba;
@@ -42,7 +42,7 @@
   --ht-color-gray-800-40: #bfc1ef;
   /* TODO(handsontable-codemod 17.0.0/css-color-gray-800-8): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-gray-800-8: #e41c24;
-  /* TODO(handsontable-codemod 17.0.0/css-color-gray-850): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
+  /* TODO(handsontable-codemod 17.0.0/css-color-gray-850): Set the variable that reads this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-gray-850: #097759;
   /* TODO(handsontable-codemod 17.0.0/css-color-gray-850-4): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-gray-850-4: #2ed28e;
@@ -50,7 +50,7 @@
   --ht-color-gray-850-6: #532dc3;
   /* TODO(handsontable-codemod 17.0.0/css-color-gray-900): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-gray-900: #7888f8;
-  /* TODO(handsontable-codemod 17.0.0/css-color-notification-error): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
+  /* TODO(handsontable-codemod 17.0.0/css-color-notification-error): Set the variable that reads this one in the old themes instead, because Handsontable 17.0... */
   --ht-color-notification-error: #9de32d;
   /* TODO(handsontable-codemod 17.0.0/css-color-notification-informational): Remove this variable, because Handsontable 17.0 removed it and no variable of 17.0 took its place. */
   --ht-color-notification-informational: #c23e62;
@@ -68,7 +68,7 @@
   --ht-common-accent: #a060a0;
   /* TODO(handsontable-codemod 17.0.0/css-common-active-header-background): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
   --ht-common-active-header-background: #c5bbd5;
-  /* TODO(handsontable-codemod 17.0.0/css-common-active-header-border): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
+  /* TODO(handsontable-codemod 17.0.0/css-common-active-header-border): Set the variable that reads this one in the old themes instead, because Handsontable 17.0... */
   --ht-common-active-header-border: #ea160a;
   /* TODO(handsontable-codemod 17.0.0/css-common-background): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
   --ht-common-background: #0f713f;
@@ -80,13 +80,13 @@
   --ht-common-disabled: #7e82de;
   /* TODO(handsontable-codemod 17.0.0/css-common-foreground): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
   --ht-common-foreground: #a3dd13;
-  /* TODO(handsontable-codemod 17.0.0/css-common-foreground-secondary): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
+  /* TODO(handsontable-codemod 17.0.0/css-common-foreground-secondary): Set the variable that reads this one in the old themes instead, because Handsontable 17.0... */
   --ht-common-foreground-secondary: #c83848;
-  /* TODO(handsontable-codemod 17.0.0/css-common-overlay): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
+  /* TODO(handsontable-codemod 17.0.0/css-common-overlay): Set the variable that reads this one in the old themes instead, because Handsontable 17.0... */
   --ht-common-overlay: #ed937d;
-  /* TODO(handsontable-codemod 17.0.0/css-common-placeholder): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
+  /* TODO(handsontable-codemod 17.0.0/css-common-placeholder): Set the variable that reads this one in the old themes instead, because Handsontable 17.0... */
   --ht-common-placeholder: #12eeb2;
-  /* TODO(handsontable-codemod 17.0.0/css-common-read-only): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
+  /* TODO(handsontable-codemod 17.0.0/css-common-read-only): Set the variable that reads this one in the old themes instead, because Handsontable 17.0... */
   --ht-common-read-only: #3749e7;
   /* TODO(handsontable-codemod 17.0.0/css-common-shadow): Set the variables that read this one in the old themes instead, because Handsontable 17.0... */
   --ht-common-shadow: #5ca41c;

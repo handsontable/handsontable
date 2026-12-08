@@ -130,6 +130,18 @@ describe('twin rules of two migrations report one spot once', () => {
     ]);
   });
 
+  it('pairs a spot with the later twin after the earlier one rewrote another spot of the line', async() => {
+    const source = `${HEAD}hot.getPlugin('manualColumnResize').saveManualColumnWidths(); `
+      + 'const widths = hot.getPlugin(\'manualColumnResize\').loadManualColumnWidths();\n';
+    const result = await run(source, ['18.0.0', '19.0.0'], ['resize-state-methods']);
+
+    assert.deepEqual(result.entries.map(entry => `${entry.ruleId}:${entry.severity}`), [
+      '18.0.0/resize-state-methods:changed',
+      '18.0.0/resize-state-methods:manual',
+    ]);
+    assert.match(manual(result)[0].message, /loadManualColumnWidths\(\) is removed in 19\.0/);
+  });
+
   it('declares as twins every rule that repeats a rule of an earlier migration', () => {
     const fields = {
       exportRename: rule => [rule.source, rule.from, rule.to],

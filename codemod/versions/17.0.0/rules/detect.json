@@ -25,7 +25,7 @@
           }
         ]
       },
-      "message": "Replace this legacy stylesheet with a theme. Handsontable 17.0 removed dist/handsontable.css and dist/handsontable.full.css (and their .min files). For the same look, pass the Classic theme to the grid (import { classicTheme } from 'handsontable/themes', then theme: classicTheme), or load handsontable/styles/handsontable.min.css and handsontable/styles/ht-theme-classic.min.css and set theme: 'ht-theme-classic'.",
+      "message": "Replace this legacy stylesheet with a theme. Handsontable 17.0 removed dist/handsontable.css and dist/handsontable.full.css (and their .min files). For the same look, pass the Classic theme to the grid (import { classicTheme } from 'handsontable/themes', then theme: classicTheme), or load handsontable/styles/ht-theme-classic.min.css and set theme: 'ht-theme-classic'. The tool does not read angular.json: remove a legacy stylesheet from its styles array by hand.",
       "example": {
         "before": "import 'handsontable/dist/handsontable.full.min.css';",
         "after": "import { classicTheme } from 'handsontable/themes';\n\nconst hot = new Handsontable(container, {\n  theme: classicTheme,\n});"
@@ -81,10 +81,24 @@
           },
           {
             "call": "getPlugin",
-            "argMatches": "^persistentState$",
+            "argMatches": "^[Pp]ersistentState$",
             "receiver": "instance"
           }
         ]
+      },
+      "message": "Replace the PersistentState plugin with your own storage. Handsontable 17.0 removed the plugin, its persistentState option, and the persistentStateSave, persistentStateLoad, and persistentStateReset hooks, so the grid no longer saves or restores that state. Save and restore it in your application code, for example with localStorage in the afterColumnResize and afterColumnSort hooks."
+    },
+    {
+      "id": "17.0.0/persistent-state-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "inGuide": false,
+      "files": [
+        "template"
+      ],
+      "match": {
+        "property": "persistentState"
       },
       "message": "Replace the PersistentState plugin with your own storage. Handsontable 17.0 removed the plugin, its persistentState option, and the persistentStateSave, persistentStateLoad, and persistentStateReset hooks, so the grid no longer saves or restores that state. Save and restore it in your application code, for example with localStorage in the afterColumnResize and afterColumnSort hooks."
     }

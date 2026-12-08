@@ -502,7 +502,7 @@ Rules for transforms:
 ## Rule kinds and manifest fields
 
 `RULE_KINDS` in `src/manifest.mjs` is the validator's table: required and optional fields per kind, on top of
-the common fields (`id`, `kind`, optional `guide`, `safe`, `minConfidence`, `message`, `advice`, `twins`, `severity`, `example`). `safe` is
+the common fields (`id`, `kind`, optional `guide`, `safe`, `minConfidence`, `message`, `advice`, `twins`, `twinText`, `severity`, `example`). `safe` is
 required for every kind except `detect` and `exportRemoved` (see "The `safe` contract"). The field sets
 are provisional. The author of a kind's transform owns its row: add the fields the transform reads and mirror the
 change in `src/manifest.schema.json`. Extra properties on a rule are allowed. `test/manifest.test.mjs` pins the
@@ -538,7 +538,7 @@ across kinds. Every kind also takes the common fields, and `safe` is required ex
 | `optionRemove` | `name*`, `todo`, `advice` |
 | `optionValue` | `name*`, `from*` (`null`), `to*` (a scalar), `levels`, `unlessFileMentions` (a regular expression on the text of the part: a file that matches keeps its values and the rule reports them, `col-widths-null` says `modifyColWidth|getColWidth`, because 18.1.3 passed `null` to that hook and returned it from `getColWidth()`; a hook written in another file, or under a key built at run time, is not seen, and the changed message says so), `changedMessage`, `leftover` (`manual` or `review`, the class of the entries for the spots the rule leaves), `match`, `files`, `requires`, `unlessFileMatches`, `variableMessage` (the last four go with `match`) |
 | `methodRemove` | `methods*`, `receiver*` (`"any"`, `"instance"`, or `{ plugin: key or keys }`), `advice` |
-| `methodMove` | `methods*` (old to new name), `via*` (`{ method, args }`), `receiver*` (`"instance"` or `{ plugin }`), `properties`, `undefinedWhen` (when the old member was undefined, for the entry of a guarded or stored member; default: on 17.x) |
+| `methodMove` | `methods*` (old to new name), `via*` (`{ method, args }`), `receiver*` (`"instance"` or `{ plugin }`), `properties`, `undefinedWhen` (when the old member was undefined, for the entry of a guarded or stored member and of an `in` test; default: on 17.x) |
 | `callUnwrap` | `callee*` (dotted path), `arg` |
 | `cssVariable`, `themeToken` | `from*`, then `to` or `removed` + `advice`; `themeToken` also `callees` |
 | `dependency` | `bump`, `replaced`, `add`, `reportMissing`, `reportPresent`, `facts`, `browserslist` (item fields below) |
@@ -648,12 +648,16 @@ What the release changed, and what the tool does with it:
   `twins` (the 17.0 rule moves the calls, so the 18.0 one finds only a read of `undoRedo`, which both report), and
   `twin-rules.test.mjs` derives a `methodMove` signature, so the pair cannot lose the link. On 16.x the members existed
   while the plugin was on (it deleted them from the core when it was disabled), so the 17.0 rule sets `undefinedWhen`
-  and its entry for a guarded or stored member names 16.x, not 17.x. In a run that also holds 18.0, the kept entry takes
-  the 18.0 text, as every twin does. The wildcard plugin `Settings`
+  and its entry for a guarded or stored member, or for an `in` test, names 16.x, not 17.x. A run that holds both rules
+  always starts on 16.x, so `18.0.0/core-undo-methods` sets `twinText: "earliest"`: the kept entry keeps the 17.0 text
+  instead of taking the 18.0 one, which speaks of a start on 17.x.
+- **`17.0.0/persistent-state-template`** reads the option as a template binding (Angular `[persistentState]`, Vue
+  `:persistent-state`), which the js rule cannot reach. The wildcard plugin `Settings`
   rules of 18.0 (`18.0.0/type-plugin-settings`, `18.0.0/ns-plugin-settings`) list `persistentState` in `except`: their
   advice, `GridSettings['persistentState']`, names an option 17.0 removed, and the 17.0 rules already say to remove the
-  type. A 17.x project cannot import that module, so the lists change nothing for it. `test/migration-17.test.mjs` runs
-  the 17.0 to 19.0 chain over both spots.
+  type. On 17.x that module and path no longer exist, so a leftover import was already a compile error there; a run
+  from 17.x now leaves it to the compiler instead of giving the wrong advice. `test/migration-17.test.mjs` runs the
+  17.0 to 19.0 chain over both spots.
 - **`notAutomated`:** the CSS-based themes (optional), the numbro.js and Moment.js formats, DOMPurify, and HyperFormula
   (deprecated in 17.0 and still working; the 18.0 rules report them in a run that goes past 17.0), and the base cell
   classes of custom renderers (no pattern).
@@ -1797,7 +1801,8 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   (`19.0.0/resize-state-methods`, `helper-sanitize`, `export-column-headers`) lists the earlier ids in `twins`, which
   `test/twin-rules.test.mjs` checks (an earlier rule of the same kind). `createContext()` in `runner.mjs` then gives the
   entries of the pair one merge key per line and per entry of the rule on that line (`twin:<earliest id>:<line>:<n>`,
-  policy `earliest`, so two spots of one rule on one line stay two entries), so in a run that holds
+  policy `earliest`, so two spots of one rule on one line stay two entries; only `manual` and `review` entries count,
+  because a later twin never sees a spot the earlier one rewrote), so in a run that holds
   both the earliest rule owns the entry, and a later rule's `ctx.todo()` and generic marker are skipped. When only the
   later migration runs, over code the earlier one marked, `ctx.comment()` and `applyMarkers()` look for a comment that
   starts `TODO(handsontable-codemod <twin id>)` on the target and the anchors above it (`hasTwinTodo()`) and leave
@@ -1808,7 +1813,7 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   fails for a rule that repeats an earlier signature without listing it, so the next pair cannot be missed. **The kept
   entry says what the latest twin of the plan says.** When a later twin reports the spot the earlier one already owns
   (`adopt()` in `createContext()`), a `manual` entry from a twin path (a `mergeKey` is not one: the Pikaday pair keeps
-  the earlier text on purpose) takes the later message, the pending marker takes it too (`mark.text`), and a comment that
+  the earlier text on purpose, and so does a later rule with `twinText: "earliest"`) takes the later message, the pending marker takes it too (`mark.text`), and a comment that
   `ctx.todo()` wrote into the tree in this run is restated (`restateTodo()`, from the `sink` of `addJsTodo()`). Id, guide
   link, and anchor stay those of the earlier rule. A CSS comment and a comment of an earlier run keep their words, so the
   entry and a marker of an earlier run can differ in the first sentence. Every rule finds its own marker of an

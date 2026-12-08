@@ -344,7 +344,7 @@ Each migration follows one page of the Handsontable migration guide, and each ru
 
 | Migration | Rules | Rewrite | Report |
 |---|---|---|---|
-| 16.1 to 17.0 | 54 | 2 | 52 |
+| 16.1 to 17.0 | 55 | 2 | 53 |
 | 17.x to 18.0 | 106 | 41 | 65 |
 | 18.0 to 18.1 | 8 | 1 | 7 |
 | 18.1 to 19.0 | 44 | 8 | 36 |
@@ -367,7 +367,7 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 | `callUnwrap` | 0 | 2 | A call that is a pass-through now. The 17.x call did work, so it is reported. |
 | `cssVariable` | 1 | 47 | CSS custom properties that were renamed or removed. |
 | `themeToken` | 1 | 2 | Theme tokens that were renamed or removed. |
-| `detect` | 0 | 51 | Code that needs a decision. It only reports. |
+| `detect` | 0 | 52 | Code that needs a decision. It only reports. |
 | `dependency` | 5 | 5 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
 | `custom` | 1 | 2 | Rules that a file implements in code. `19.0.0/loading-without-dialog` rewrites where the change is certain and reports the rest. The two sanitizer rules of 18.1 only report. |
 
@@ -395,10 +395,12 @@ guide covers 16.1 to 16.2). The tool raises the version ranges in `package.json`
 to the `undoRedo` plugin, as it does from 17.x. It reports:
 
 - The legacy stylesheet (`dist/handsontable.css`, `dist/handsontable.full.css`, and their `.min` files) in a js import
-  or `require()`, a CSS or SCSS `@import`, and an HTML `<link>`. 17.0 removed it: use a theme.
+  or `require()`, a CSS or SCSS `@import`, and an HTML `<link>`. 17.0 removed it: use a theme. The tool does not read
+  `angular.json`, so a legacy stylesheet in its `styles` array is yours to remove.
 - The legacy wrappers `@handsontable/react`, `@handsontable/angular`, and `@handsontable/vue`, in `package.json` and in
   imports. 17.0 removed them, and the current wrappers have other components and props.
-- The `PersistentState` plugin: its option, its three hooks, `getPlugin('persistentState')`, and its exported types.
+- The `PersistentState` plugin: its option (in code, in JSX, and as an Angular or Vue template binding), its three
+  hooks, `getPlugin('persistentState')`, and its exported types.
 - The 45 theme variables that 17.0 removed (`--ht-color-*` and `--ht-common-*`), each with the variables of the 16.2
   themes that read it. 17.0 has no variable that takes their place one for one, so nothing is renamed. The rules were
   derived from the stylesheets of the two packages with `tools/derive-css-variables.mjs`.

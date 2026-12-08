@@ -103,6 +103,10 @@
           "items": { "type": "string" },
           "description": "Ids of the rules of earlier migrations that report the same spot. When one of them already marked a node, this rule leaves no second marker, and in a run that holds both it reports the spot once, under the earliest."
         },
+        "twinText": {
+          "enum": ["latest", "earliest"],
+          "description": "Which text the spot that a run with both twins reports once says. latest (the default): the text of this rule. earliest: the text of the earliest twin, for a rule whose text speaks of a start that a run holding the earlier twin never has."
+        },
         "example": {
           "type": "object",
           "description": "A concrete before and after for the report: the entries of the rule show it once, next to the guide link, and --json carries it on each entry. Use it on a rule that only reports, to show the shape the code should have. It never holds a sanitizer call, a license key, or a Browserslist edit.",
