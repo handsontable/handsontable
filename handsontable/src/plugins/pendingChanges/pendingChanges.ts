@@ -277,6 +277,25 @@ export class PendingChanges extends BasePlugin {
    */
   #unobserveStructure: (() => void) | null = null;
   /**
+   * The structure the plugin has already accounted for (`#structureSignature()`): what its own last write
+   * left, or what its last repaint showed. The observer of the flag maps repaints only when the maps hold
+   * something else, which is a restore UndoRedo made or a shift of the flagged indexes. Compared by content,
+   * because inside a batch the observer is told after the batch, long after the write.
+   */
+  #accountedStructure = '';
+  /**
+   * Whether the plugin is writing the flag maps right now. Outside a batch the observer is told during the
+   * write, before `#accountedStructure` is updated.
+   */
+  #isWritingStructure = false;
+  /**
+   * The `readOnly` a stored cell meta had before the plugin forced it on a marked cell: whether it was the
+   * object's own property, and its value. A meta is given it back by the next meta extension after its mark
+   * is gone, and all of them are once nothing is marked or the plugin is disabled. Empty while nothing is
+   * marked, so the listener can return early.
+   */
+  #forcedReadOnly = new Map<CellProperties, { own: boolean, value: CellProperties['readOnly'] }>();
+  /**
    * The overlay registered with core.
    */
   #overlay: CellValueOverlay = {
@@ -329,6 +348,7 @@ export class PendingChanges extends BasePlugin {
     // Last, so NestedRows has widened the list and every other listener could veto first.
     this.addHook('beforeRemoveRow', this.#onBeforeRemoveRow, Number.MAX_SAFE_INTEGER);
     this.addHook('beforeRemoveCol', this.#onBeforeRemoveCol, Number.MAX_SAFE_INTEGER);
+    this.addHook('afterGetCellMeta', this.#onAfterGetCellMeta);
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('afterSetSourceDataAtCell', this.#onAfterSetSourceDataAtCell);
     // Last (ColumnSorting does the same), so the commit is queued after any callback an editor's own listener
@@ -403,6 +423,8 @@ export class PendingChanges extends BasePlugin {
 
     this.hot._setValueOverlay(null);
     this.#resetSession();
+    // `afterGetCellMeta` is gone, so no later meta extension would give a marked cell its `readOnly` back.
+    this.#restoreForcedReadOnly();
     this.#unobserveStructure?.();
     this.#unobserveStructure = null;
     this.#structure?.destroy();
@@ -554,11 +576,19 @@ export class PendingChanges extends BasePlugin {
     // After the veto: a `false` from discard() changes nothing, the editor included.
     this.#cancelOpenEditor();
 
-    this.#markCellsChanged(changeSet);
-    this.#closeSession();
-    // After the close: the store is empty, so the validator reads the committed value.
-    this.#revalidateDiscarded(changeSet);
-    this.hot.render();
+    // One render for the unmarked rows and columns, the meta refresh and the values.
+    this.hot.suspendRender();
+
+    try {
+      this.#markCellsChanged(changeSet);
+      this.#closeSession();
+      this.#refreshAfterStructureEnd(changeSet);
+      // After the close: the store is empty, so the validator reads the committed value.
+      this.#revalidateDiscarded(changeSet);
+      this.hot.render();
+    } finally {
+      this.hot.resumeRender();
+    }
     this.#announce(this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_DISCARDED));
     this.hot.runHooks('afterDiscardChanges', changeSet);
 
@@ -703,6 +733,7 @@ export class PendingChanges extends BasePlugin {
 
       // The values on screen stay as they were, so `renderMode: 'onChange'` would skip these cells.
       this.#markCellsChanged(changeSet);
+      this.#refreshAfterStructureEnd(changeSet);
       this.hot.render();
     } finally {
       this.hot.resumeRender();
@@ -895,23 +926,25 @@ export class PendingChanges extends BasePlugin {
     }
 
     if (physicalIndexes.length > 0) {
-      this.#structure.addFlag(axis, physicalIndexes, INSERTED, false);
+      // No repaint of the plugin's own: the insert paints its rows or columns itself.
+      this.#writeStructure(structure => structure.addFlag(axis, physicalIndexes, INSERTED, false));
       this.#notifyStarted();
     }
   }
 
   /**
    * Marks rows or columns for removal, hides them in `'hide'`, closes an editor open on one of them without
-   * saving (as a real removal does) and repaints.
+   * saving (as a real removal does) and asks for a repaint of every cell, which the removal's own closing
+   * render makes.
    *
    * @param {string} axis `'row'` or `'column'`.
    * @param {number[]} physicalIndexes The physical indexes.
    */
   #mark(axis: StructureAxis, physicalIndexes: number[]) {
-    this.#structure?.addFlag(axis, physicalIndexes, REMOVED, this.#removedMode === 'hide');
+    this.#writeStructure(structure => structure.addFlag(axis, physicalIndexes, REMOVED, this.#removedMode === 'hide'));
     this.#closeEditorOnMarked();
     this.#notifyStarted();
-    this.#refreshMarkedMeta();
+    this.#refreshMarkedMeta(false);
   }
 
   /**
@@ -949,10 +982,117 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Paints the grid again after a mark or its end.
+   * Writes the flag maps and notes what they hold then, so the map observer does not repaint for it: the
+   * caller paints once, or not at all when the action it runs in paints anyway.
+   *
+   * @param {Function} write The write, handed the structure state.
    */
-  #refreshMarkedMeta() {
-    this.hot.render();
+  #writeStructure(write: (structure: StructureState) => void) {
+    if (this.#structure === null) {
+      return;
+    }
+
+    const wasWriting = this.#isWritingStructure;
+
+    this.#isWritingStructure = true;
+
+    try {
+      write(this.#structure);
+    } finally {
+      this.#isWritingStructure = wasWriting;
+      this.#accountedStructure = this.#structureSignature();
+    }
+  }
+
+  /**
+   * Returns a text that names the flagged rows and columns, empty with none: two equal texts mean the same
+   * structure.
+   *
+   * @returns {string}
+   */
+  #structureSignature(): string {
+    const structure = this.#readStructure();
+
+    return structure.isEmpty ? '' : JSON.stringify([
+      structure.insertedRows, structure.removedRows, structure.insertedColumns, structure.removedColumns,
+      Array.from(structure.keptRows),
+    ]);
+  }
+
+  /**
+   * Makes every cell meta run its extension again, so `afterGetCellMeta` sets or restores `readOnly` after a
+   * mark or its end, and paints the grid. The memo of the extensions is dropped here and not left to the
+   * render: a mark is made inside `alter()`, and a `getCellMeta()` call made before the next full render would
+   * read the meta from before it. Every cell is marked for the paint, because `renderMode: 'onChange'` cannot
+   * see plugin state.
+   *
+   * @param {boolean} [render] `false` leaves the paint to the caller's own full render: a mark is made from
+   * inside `alter()`, which paints at its end, and a render from inside one of its hooks would paint state the
+   * call has not finished writing.
+   */
+  #refreshMarkedMeta(render = true) {
+    if (this.#readStructure().isEmpty) {
+      this.#restoreForcedReadOnly();
+    }
+
+    this.#accountedStructure = this.#structureSignature();
+    this.hot._getMetaManager().invalidateMetaExtensions();
+    this.hot.markAllCellsChanged();
+
+    if (render) {
+      this.hot.render();
+    } else {
+      this.hot.forceFullRender = true;
+    }
+  }
+
+  /**
+   * Refreshes the meta and the paint of every cell after a commit or a discard ended a session that inserted
+   * or marked rows or columns.
+   *
+   * @param {object} changeSet The change set the session ended with.
+   */
+  #refreshAfterStructureEnd(changeSet: PendingChangeSet) {
+    if (this.#forcedReadOnly.size > 0 || changeSet.insertedRows.length > 0 || changeSet.removedRows.length > 0 ||
+        changeSet.insertedColumns.length > 0 || changeSet.removedColumns.length > 0) {
+      this.#refreshMarkedMeta();
+    }
+  }
+
+  /**
+   * Gives every cell meta the plugin forced `readOnly` on its own value back.
+   */
+  #restoreForcedReadOnly() {
+    this.#forcedReadOnly.forEach((original, cellProperties) => {
+      this.#restoreReadOnly(cellProperties, original);
+    });
+    this.#forcedReadOnly.clear();
+  }
+
+  /**
+   * Gives a cell meta the `readOnly` it had before the plugin forced it: its own value, or none, so the
+   * column's and the grid's value show through again.
+   *
+   * @param {object} cellProperties The cell meta.
+   * @param {object} original Whether `readOnly` was the meta's own property, and its value.
+   */
+  #restoreReadOnly(cellProperties: CellProperties, original: { own: boolean, value: CellProperties['readOnly'] }) {
+    if (original.own) {
+      cellProperties.readOnly = original.value;
+    } else {
+      delete cellProperties.readOnly;
+    }
+  }
+
+  /**
+   * Checks whether a cell meta object is the one the grid stores for its cell, not a transient copy
+   * (`getCellMetaTransient()`).
+   *
+   * @param {object} cellProperties The cell meta, stamped with its physical row and column.
+   * @returns {boolean}
+   */
+  #isStoredMeta(cellProperties: CellProperties): boolean {
+    return this.hot._getMetaManager().getCellMetaIfExists(cellProperties.row, cellProperties.col) === cellProperties;
   }
 
   /**
@@ -962,7 +1102,7 @@ export class PendingChanges extends BasePlugin {
    */
   #syncRemovedView() {
     this.hot._getOperationScope().suppress(() => {
-      this.#structure?.syncHiding(this.#removedMode === 'hide');
+      this.#writeStructure(structure => structure.syncHiding(this.#removedMode === 'hide'));
     });
   }
 
@@ -1486,7 +1626,7 @@ export class PendingChanges extends BasePlugin {
    */
   #resetSession() {
     this.#store.clear();
-    this.#structure?.reset(false, false);
+    this.#writeStructure(structure => structure.reset(false, false));
     this.#unvalidatedWrites = [];
     // A load or a disable drops the cells those calls were for; a commit or a discard never gets here with
     // one running, because both refuse while it is above zero. Their answers are then ignored.
@@ -1572,9 +1712,19 @@ export class PendingChanges extends BasePlugin {
    */
   #onStructureMapChange = () => {
     this.#structure?.invalidate();
+
+    // The plugin's own write (it painted, or the insert it ran in paints), or a shift of maps with no flag set.
+    if (this.#isWritingStructure || this.#structureSignature() === this.#accountedStructure) {
+      return;
+    }
+
     // A restore UndoRedo made put the marks of another moment back, and the hiding maps of that moment with
     // them, which may be the ones of the other `removed` mode.
     this.#syncRemovedView();
+    // A restore runs with rendering suspended, so the render asked for here is made once, at its end. With
+    // rendering on, the maps changed inside an insert or a removal (the flagged indexes moved), which makes a
+    // full render when it is done: one from here would paint state that call has not finished writing.
+    this.#refreshMarkedMeta(this.hot.isRenderSuspended());
   };
 
   /**
@@ -1638,6 +1788,43 @@ export class PendingChanges extends BasePlugin {
     this.#mark('column', physicalColumns);
 
     return false;
+  };
+
+  /**
+   * Makes a cell of a marked row or column read-only, and gives a cell whose mark is gone its own `readOnly`
+   * back. Through meta, so the editor, Delete, paste, Autofill and the checkbox toggle all refuse the cell and
+   * it carries `aria-readonly`. With nothing marked and nothing forced it costs two checks.
+   *
+   * @param {number} row Visual row index.
+   * @param {number} column Visual column index.
+   * @param {object} cellProperties The cell meta.
+   */
+  #onAfterGetCellMeta = (row: number, column: number, cellProperties: CellProperties) => {
+    const isEmpty = this.#readStructure().isEmpty;
+
+    if (isEmpty && this.#forcedReadOnly.size === 0) {
+      return;
+    }
+
+    const original = this.#forcedReadOnly.get(cellProperties);
+
+    if (!isEmpty && this.#isMarkedVisual(row, column)) {
+      // Only a stored meta is remembered: a transient one is thrown away after the read, with the forced value.
+      if (original === undefined && this.#isStoredMeta(cellProperties)) {
+        this.#forcedReadOnly.set(cellProperties, {
+          own: Object.prototype.hasOwnProperty.call(cellProperties, 'readOnly'),
+          value: cellProperties.readOnly,
+        });
+      }
+
+      if (cellProperties.readOnly !== true) {
+        cellProperties.readOnly = true;
+      }
+
+    } else if (original !== undefined) {
+      this.#restoreReadOnly(cellProperties, original);
+      this.#forcedReadOnly.delete(cellProperties);
+    }
   };
 
   /**

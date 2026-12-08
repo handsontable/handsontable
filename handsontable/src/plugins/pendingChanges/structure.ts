@@ -154,7 +154,13 @@ export class StructureState {
    * @param {boolean} hide Whether `removed: 'hide'` is in force.
    */
   addFlag(axis: StructureAxis, physicalIndexes: number[], flag: number, hide: boolean) {
-    this.#hot.batchExecution(() => {
+    const mapper = axis === 'row' ? this.#hot.rowIndexMapper : this.#hot.columnIndexMapper;
+
+    // The axis's own mapper, not `batchExecution()`: one cache update for the flags and the hiding map, with
+    // no execution hooks and no render of its own (the insert, or the plugin after a mark, paints).
+    mapper.suspendOperations();
+
+    try {
       physicalIndexes.forEach((physicalIndex) => {
         const flags = this.flagsOf(axis, physicalIndex);
 
@@ -166,7 +172,9 @@ export class StructureState {
           this.#hiding[axis].setValueAtIndex(physicalIndex, true);
         }
       });
-    }, true);
+    } finally {
+      mapper.resumeOperations();
+    }
     this.invalidate();
   }
 
