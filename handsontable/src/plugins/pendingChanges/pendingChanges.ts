@@ -221,6 +221,11 @@ export class PendingChanges extends BasePlugin {
    */
   #revalidations = 0;
   /**
+   * Raised when the session state is dropped (a load, a disable), so the answer of a revalidation started
+   * before it is not counted against the revalidations started after it.
+   */
+  #revalidationGeneration = 0;
+  /**
    * The cells written into the store since core last finished a validated change set. A write that
    * `setSourceDataAtCell()` makes runs no validator, so `afterSetSourceDataAtCell` validates these again.
    */
@@ -1129,19 +1134,21 @@ export class PendingChanges extends BasePlugin {
    * @param {string|number|Function} prop The column property.
    */
   #revalidatePending(physicalRow: number, prop: CellProp) {
+    const generation = this.#revalidationGeneration;
+
     this.#revalidations += 1;
     this.hot._registerMicrotask(() => {
       const cell = this.enabled && this.#store.has(physicalRow, prop) ? this.#toVisualCell(physicalRow, prop) : null;
       const cellMeta = cell === null ? null : this.hot.getCellMeta(cell.row, cell.column);
 
       if (cell === null || cellMeta === null || !this.hot.getCellValidator(cellMeta)) {
-        this.#endRevalidation();
+        this.#endRevalidation(generation);
 
         return;
       }
 
       this.hot.validateCell(this.#getValueToValidate(cell.row, cell.column), cellMeta, () => {
-        this.#endRevalidation();
+        this.#endRevalidation(generation);
       }, REVALIDATE_SOURCE);
     });
   }
@@ -1149,10 +1156,16 @@ export class PendingChanges extends BasePlugin {
   /**
    * Counts a revalidation out and lets a waiting `commitAsync()` go on. Core's answer has already repainted
    * the cell.
+   *
+   * @param {number} generation The `#revalidationGeneration` the revalidation started in.
    */
-  #endRevalidation() {
-    // Clamped: a load or a disable reset the count while this call ran.
-    this.#revalidations = Math.max(0, this.#revalidations - 1);
+  #endRevalidation(generation: number) {
+    // A load or a disable reset the count while this call ran: it is no longer counted.
+    if (generation !== this.#revalidationGeneration) {
+      return;
+    }
+
+    this.#revalidations -= 1;
 
     if (this.enabled) {
       this.#checkCommitWait();
@@ -1250,8 +1263,9 @@ export class PendingChanges extends BasePlugin {
     this.#store.clear();
     this.#unvalidatedWrites = [];
     // A load or a disable drops the cells those calls were for; a commit or a discard never gets here with
-    // one running, because both refuse while it is above zero. `#endRevalidation()` clamps their answers.
+    // one running, because both refuse while it is above zero. Their answers are then ignored.
     this.#revalidations = 0;
+    this.#revalidationGeneration += 1;
     this.#hasStarted = false;
     this.#isActive = false;
   }

@@ -137,6 +137,35 @@ describe('PendingChanges validations in flight', () => {
     expect(data[0][0]).toBe(5);
   });
 
+  it('ignores the answer of a revalidation a loadData() dropped', async() => {
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(0, 0, 5);
+    await answerAll();
+    // A server value to a pending cell: the pending value is validated again, and the test holds the answer.
+    hot.setSourceDataAtCell(0, 0, 9, 'pendingChanges.bypass');
+    await nextTask();
+
+    const [stale] = held.splice(0);
+
+    hot.loadData([[1, 'a'], [2, 'b']]);
+    hot.setDataAtCell(0, 0, 6);
+    await answerAll();
+    hot.setSourceDataAtCell(0, 0, 8, 'pendingChanges.bypass');
+    await nextTask();
+
+    expect(plugin.hasPendingValidations()).toBe(true);
+
+    // The answer for the loaded-over data must not count the new revalidation out.
+    stale.callback(true);
+
+    expect(plugin.hasPendingValidations()).toBe(true);
+
+    await answerAll();
+
+    expect(plugin.hasPendingValidations()).toBe(false);
+  });
+
   it('does not count validateCells(), which holds no change', async() => {
     hot.validateCells();
     // The validator is called a microtask after `validateCell()`; the test holds its answer.
