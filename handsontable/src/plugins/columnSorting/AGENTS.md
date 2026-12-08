@@ -374,9 +374,11 @@ the fast loop taken under an overlay).
 The performance guard is `performance-tests/scenarios/sorting-pending-changes`: the `sorting` scenario's
 grid (100000 x 100) with PendingChanges on and one pending edit in the sorted column, so the gather runs
 while the overlay holds a value. Local run on this branch (Apple M4 Pro, five iterations, 2026-12-08):
-hook time 35 ms for `sorting` and 35 ms for `sorting-pending-changes` (total 37 ms and 39 ms). The run
-before the wrap (the per-cell path) was not recorded in the repository; the plan expected it to be markedly
-slower, so a regression of the wrap shows as `sorting-pending-changes` drifting away from `sorting`.
+hook time 35 ms for `sorting` and 35 ms for `sorting-pending-changes` (total 37 ms and 39 ms). An A/B over
+three interleaved rounds against two worktree builds measured the hook time of `sorting-pending-changes` at
+42 / 44 / 45 ms on the commit before the wrap (`dbad3d9b17`, the per-cell path) and 34 / 35 / 35 ms after
+it, with `sorting` at 34-35 ms on `develop`, before and after. So a regression of the wrap shows as
+`sorting-pending-changes` drifting about 25% away from `sorting`.
 
 ## Fixed rows are out of the sort by default, and the flag is grid-level (DEV-1713, DEV-59)
 
