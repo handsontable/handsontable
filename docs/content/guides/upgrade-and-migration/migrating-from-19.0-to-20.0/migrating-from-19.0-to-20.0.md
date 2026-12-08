@@ -45,7 +45,7 @@ The [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cel
 [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell editors used to edit in a
 `<textarea>`. In 20.0 they edit in an `<input type="text">`, the element the combobox pattern is defined for (ARIA in
 HTML doesn't allow `role="combobox"` on a `<textarea>`). The [`text`](@/guides/cell-types/text-cell-type/text-cell-type.md)
-editor and the editors built on it keep the `<textarea>`.
+and [`numeric`](@/guides/cell-types/numeric-cell-type/numeric-cell-type.md) editors keep the `<textarea>`.
 
 The field keeps its class, `handsontableInput`, its `data-hot-input` and `tabindex="-1"` attributes, and its place in
 the `handsontableInputHolder` element. It covers the edited cell as before, and the editor's `TEXTAREA` property keeps
@@ -56,7 +56,9 @@ its name, but holds an `HTMLInputElement`.
 `DropdownEditor`, or `HandsontableEditor` that assign a `<textarea>` to `TEXTAREA`; and cells or `source` labels whose
 values hold line breaks.
 
-**Do:** Target the field by its class, not by its tag. In TypeScript, type it as `HTMLInputElement`. Keep the values
+**Do:** Target the field by its class, not by its tag. Keep the selector at least as specific as Handsontable's own
+rule for the field, `.handsontableInputHolder .handsontableInput`, or the order in which the stylesheets load decides
+which rule wins. In TypeScript, type the field as `HTMLInputElement`. Keep the values
 of these cells on one line, or use a [`text`](@/guides/cell-types/text-cell-type/text-cell-type.md) cell, whose editor
 keeps line breaks.
 
@@ -71,7 +73,7 @@ Before:
 After:
 
 ```css
-.handsontable .handsontableInput {
+.handsontable .handsontableInputHolder .handsontableInput {
   font-weight: 600;
 }
 ```

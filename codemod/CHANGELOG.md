@@ -22,7 +22,7 @@ How versions are chosen:
   `type` below a `type` set at a higher level, to review (`20.0.0/type-under-higher-type`). The other seven sections of
   the guide are listed as changes with no rule. A run with `--include-draft` and no `--to` now ends at 20.0.0.
 - The `property` matcher of `detect` reads the grid level (`in: "grid"`) and the cell level (`in: "cell"`), and
-  `above: "<key>"` keeps a column or cell match only when a level above sets the same key.
+  `above: "<key>"` keeps a column or cell match only when a level above sets the same key to another value.
 - The 16.x to 17.0 migration (`versions/17.0.0/`, from 16.1): 55 rules, 2 that rewrite and 53 that report. It raises the
   package ranges to 17.0 and moves the core undo calls to the `undoRedo` plugin. It reports the legacy stylesheet in
   `dist/`, the legacy wrapper packages, the `PersistentState` plugin, a `core-js` import that `package.json` does not
@@ -105,8 +105,8 @@ How versions are chosen:
   valid. A released manifest still needs `guide`, and a rule or a `notAutomated` item of a manifest with no `guide`
   cannot name a guide anchor (the loader says so). `--list` and a run say "has no rules yet" for a selected migration
   with no rule.
-- `versions/20.0.0/`, a draft migration from 19.0 with no rules. It holds the guide of 20.0 and one `notAutomated` entry for each of its
-  sections. It is the place for the rules of changes
+- `versions/20.0.0/`, a draft migration from 19.0. It holds the guide of 20.0 and one `notAutomated` entry for each of its
+  sections that no rule covers. It is the place for the rules of changes
   that ship in the next release (20.0). A manifest with no rules is never the end of a run: a default run ignores it,
   `--include-draft` stops at the newest migration with rules, and only an explicit `--to 20 --include-draft` selects
   it, when it changes and reports nothing.
@@ -161,12 +161,12 @@ How versions are chosen:
 
 - The 19.0 migration is released: `versions/19.0.0/` has `status: "released"` and no `published` flag, its `guide`
   anchors and the snapshot of the guide headings were checked against the guide in the repository and the live page, and
-  `--to` defaults to 19.0.0 with no `--include-draft`. `20.0.0` stays the empty draft. The README lists 18.1 to 19.0 under
+  `--to` defaults to 19.0.0 with no `--include-draft`. `20.0.0` stays a draft. The README lists 18.1 to 19.0 under
   "Supported migrations", and its "Draft migrations" section names 20.0.0 only.
 - A note for the whole run (`scope: "run"`, the note of a type rename) is counted as a note, not as a spot to review, in
   the summary line, the `Next:` lines, the Markdown report, and the `--json` counts. It stays under "Read once" and never
   causes exit code 3 with `--fail-on-manual`.
-- `--include-draft` without `--to` stops at the newest migration that has rules. The empty draft `20.0.0` is not the end
+- `--include-draft` without `--to` stops at the newest migration that has rules. A draft with no rules is not the end
   of a run any more: the report title and the `to` of the document say `19.0.0`, "Migrated up to" names it, and "Nothing to
   migrate" lists the draft as `(draft, no rules yet)`.
 - `--only` with the pattern of a draft migration that has rules, with no `--include-draft`, names the draft and the

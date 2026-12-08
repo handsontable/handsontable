@@ -599,7 +599,7 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
    - The draft-only tests of that manifest deleted (a test that reads the shipped manifest as a draft), and the tests
      about the behavior of the previous release pinned with `to`, because a default run now carries past it (see the
      `to: '18.1'` and `--to 18.1` cases in `test/`). A draft mechanic that those tests covered stays covered by a
-     temporary manifest (`draft-manifest.test.mjs`) or by the empty draft 20.0.0.
+     temporary manifest (`draft-manifest.test.mjs`).
    - A changelog entry.
    `notAutomated` (optional, top level) lists the guide sections that no rule covers, as `{ guide, reason }`, or
    `{ title, reason }` for a change the guide has no section for (a row of the deprecation table). It changes
@@ -906,18 +906,19 @@ the `from` line stays `19.0`. To flip it, follow step 6 of "How to add a version
 
 The rules:
 
-- `20.0.0/list-editor-textarea-selector` (`manual`): `selector` of `textarea.handsontableInput` in a stylesheet, a js
+- `20.0.0/list-editor-textarea-selector` (`review`, because a selector meant for a `text` or `numeric` cell still works): `selector` of `textarea.handsontableInput` in a stylesheet, a js
   string, and a template, in any letter case (`flags: "i"`, as CSS reads a tag), and not after `.`, `#`, or `/` (a class
   named `textarea`, a docs URL). `requires: "none"` with a `precheck` of the selector, so a test helper that never says
-  Handsontable is read. The `text` editor keeps its `<textarea>`, so the message says the selector still matches there.
+  Handsontable is read. The `text` and `numeric` editors keep their `<textarea>` (the date, time, and password editors
+  already used an `<input>` in 19.0), so the message says the selector still matches there.
   A `TEXTAREA` subclass and the `HTMLTextAreaElement` typing of the field are left to the compiler.
 - `20.0.0/multi-select-search-field-id` (`manual`): the old fixed `id` as a selector (`#...`, `[id=...]`, `[id^=...]`,
   the Playwright `id=...` locator) and in `getElementById('...')` (`code: true`, so a comment is not read). `requires: "none"` with a `precheck` of the
   id. The class has the same name, so a plain string compare is not matched, and neither is the new per-grid id
   (`${hot.guid}-...`), which ends with the old text: the selector needs the `#` or `id=` right before it.
 - `20.0.0/type-under-higher-type` (`review`): `property` of `type` with `in: "column"` or `in: "cell"` and
-  `above: "type"` (see the `detect` extensions trap). A column or cell type equal to the one above changes nothing, and
-  the tool does not compare the two values, so every spot is one to review.
+  `above: "type"` (see the `detect` extensions trap). A column or cell type equal to the one above changes nothing, so
+  a string literal equal to every value above is not reported; a value the tool cannot read is.
 
 `--list --from 19.0 --to 20 --include-draft` prints "Changes with no rule, to read in the guide: 7 in 20.0.0." and
 `3 rules: 0 rewrite, 3 report.`. With `--include-draft` and no `--to`, a run ends at 20.0.0. Without `--include-draft`,
@@ -1780,18 +1781,26 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   (an object whose `role` is `grid`, `<HotTable>`, and a `hot-table` tag), and `in: "cell"` (role `cell`: a `cell` entry,
   a `cells()` return, a `setCellMeta()` or `setCellMetaObject()` call; never a template, which has no cell level).
   `roleOfOrigin()` reads the role. With `in: "column"` or `in: "cell"`, `above: "<key>"` keeps a match only when a level
-  above sets the key too (`setAbove()`): the holder of the column or cell object (the `columns`, `cell`, or `cells` key
-  of a settings object, the attribute of a `<HotTable>`, the `<HotTable>` around a `<HotColumn>`) sets it, may set it
-  through a spread or a `settings` prop that is not an object literal (`holderObjectMaySetKey()` reads a spread of an
-  object literal of the file that nothing changes through `resolver().spreadsOf()`, to any depth; `elementMaySetKey()`), or,
-  for a cell, one of the columns of that holder does (an element of its `columns` array, a `<HotColumn>` child, also of
-  the `<HotTable>` whose `settings` literal is the holder). When the holder is not in sight (a column array in a variable
-  the tool does not follow), or is the object of an `updateSettings()` call (which merges into the settings the grid
-  already has), the part decides (`higherLevelSetsKey()`): any object of a higher level that the finder is sure of
-  (`confidence: "high"`, so a column preset built with `Object.assign()` that only looks like a grid does not count), or a
-  wrapper element, that sets the key. An assignment is never a column or a cell (`input.type = 'checkbox'` in a
-  renderer), so with `above` a column reads no dynamic site and a cell reads `setCellMeta()` and `setCellMetaObject()`
-  only. In a template, `above` needs the key, or a `settings` binding that is not an object literal, on any `hot-table`
+  above sets the key to another value (`valuesAbove()`, then `differsAbove()`). `valuesAbove()` collects the values the
+  level above gives the key, and `UNKNOWN_VALUE` for one it cannot read: the holder of the column or cell object (the
+  `columns`, `cell`, or `cells` key of a settings object, the attribute of a `<HotTable>`, the `<HotTable>` around a
+  `<HotColumn>`), through its spreads (`objectValues()` reads a spread of an object literal of the file that nothing
+  changes through `resolver().spreadsOf()`, to any depth) and its `settings` prop (a literal, or a name that holds one,
+  one hop; `elementValues()`), and, for a cell, the columns of that holder (an element of its `columns` array, also of a
+  `columns` prop or of the `columns` of a `settings` prop, and a `<HotColumn>` child; `columnValues()`). A grid that
+  `new Handsontable(element, { ... })` makes also counts the object of each `updateSettings()` call on a name that holds
+  it (`gridsOfPart()`, read once per part), because each call merges into its settings; so does an `updateSettings()`
+  object of such a grid, and a `setCellMeta()` call on such a name reads only that grid (`gridOfReceiver()`). When the
+  holder is not in sight (a column array in a variable the tool does not follow, a `<HotColumn>` in a fragment), or is
+  the object of an `updateSettings()` call on a receiver the tool cannot follow, the part decides (`higherLevelValues()`,
+  read once per part, role, and key, so a file of thousands of `<HotColumn>` elements stays linear): the own values of
+  any object of a higher level that the finder is sure of (`confidence: "high"`, so a column preset built with
+  `Object.assign()` that only looks like a grid does not count), and of any wrapper element. `differsAbove()` drops a
+  match whose own value is a string literal equal to every value above (`{ type: 'text', columns: [{ type: 'text' }] }`).
+  An assignment is a cell only on the object a `cells` function returns (`cellOfAssignment()`: a `const`, `let`, or
+  `var` of that function that holds an object literal, as in `cellProperties.type = 'text'`), never in a renderer
+  (`input.type = 'checkbox'`), so with `above` a column reads no dynamic site and a cell reads that assignment,
+  `setCellMeta()`, and `setCellMetaObject()`. In a template, `above` needs the key, or a `settings` binding that is not an object literal, on any `hot-table`
   tag of the part (a template has no nesting the tool reads). `20.0.0/type-under-higher-type` is the user. It also takes `viaReference` (with `valueMatches`, or `valueIs` `array`, `function`, or `null`): a reference is resolved one hop and tested
   as the string it holds, an unresolved one (or one that resolves to another reference or a call) matches with
   `variable: true`, and `applyRule()` then uses the rule's `variableMessage`. An object or a non-matching string is not a

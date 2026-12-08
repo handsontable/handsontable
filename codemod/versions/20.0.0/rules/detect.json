@@ -4,20 +4,20 @@
       "id": "20.0.0/list-editor-textarea-selector",
       "kind": "detect",
       "safe": false,
-      "severity": "manual",
+      "severity": "review",
       "files": ["js", "css", "template"],
       "requires": "none",
       "precheck": "textarea\\.handsontableInput",
       "guide": "the-list-editors-edit-in-a-single-line-input",
       "example": {
         "before": ".handsontable textarea.handsontableInput {\n  font-weight: 600;\n}",
-        "after": ".handsontable .handsontableInput {\n  font-weight: 600;\n}"
+        "after": ".handsontable .handsontableInputHolder .handsontableInput {\n  font-weight: 600;\n}"
       },
       "match": {
         "selector": "(?<![\\w.#/-])textarea\\.handsontableInput(?![\\w-])",
         "flags": "i"
       },
-      "message": "Select the editor field by its handsontableInput class, not by the textarea tag. Handsontable 20.0 edits autocomplete, dropdown, and handsontable cells in an <input type=\"text\">, so textarea.handsontableInput no longer matches their field. The text editor and the editors built on it keep the <textarea>, so the selector still matches theirs. In TypeScript, type the field of the three list editors as HTMLInputElement."
+      "message": "Check whether this selector is meant for the field of a list editor. If it is, select the field by its handsontableInput class. Handsontable 20.0 edits autocomplete, dropdown, and handsontable cells in an <input type=\"text\">, so textarea.handsontableInput no longer matches their field. The text and numeric editors keep the <textarea>, so the selector still matches theirs. Keep the new selector at least as specific as Handsontable's own rule for the field, .handsontableInputHolder .handsontableInput, for example .handsontable .handsontableInputHolder .handsontableInput: otherwise the order in which the stylesheets load decides which rule wins. In TypeScript, type the field of the three list editors as HTMLInputElement."
     },
     {
       "id": "20.0.0/multi-select-search-field-id",

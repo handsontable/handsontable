@@ -543,6 +543,89 @@ function shadow(undefined) {
         .lines, [2]);
     });
 
+  it('follows a settings name and the columns of a wrapper element to the level above', async() => {
+    const column = rule({ match: { property: 'type', in: 'column', above: 'type' } });
+    const cell = rule({ match: { property: 'type', in: 'cell', above: 'type' } });
+    const script = lines => 'import { HotTable, HotColumn } from "@handsontable/react-wrapper";\n'
+      + `${lines.join('\n')}\n`;
+
+    // A settings name that holds an object literal is read: only the one with a type sets the key.
+    assert.deepEqual((await run(column, script([
+      'const plain = { licenseKey: "non-commercial-and-evaluation", colHeaders: true };',
+      'const typed = { type: "numeric" };',
+      'const a = <HotTable settings={plain}><HotColumn type="text" /></HotTable>;',
+      'const b = <HotTable settings={typed}><HotColumn type="text" /></HotTable>;',
+    ]), 'a.jsx')).lines, [5]);
+
+    // A cell reads the columns prop of the grid, and the columns of its settings, as the columns above it.
+    assert.deepEqual((await run(cell, script([
+      'const a = <HotTable cells={(row, col) => ({ type: "text" })} columns={[{ type: "dropdown" }]} />;',
+      'const b = <HotTable cells={(row, col) => ({ type: "text" })} settings={{ columns: [{ type: "dropdown" }] }} />;',
+      'const c = <HotTable cells={(row, col) => ({ type: "text" })} columns={[{ data: "x" }]} />;',
+    ]), 'a.jsx')).lines, [2, 3]);
+  });
+
+  it('reads the grid of a call on a name that holds it, with each of its updateSettings() objects', async() => {
+    const column = rule({ match: { property: 'type', in: 'column', above: 'type' } });
+    const cell = rule({ match: { property: 'type', in: 'cell', above: 'type' } });
+    const head = 'import Handsontable from "handsontable";\n';
+
+    // A setCellMeta() call on a grid with no type is not reported, though another grid of the part has one.
+    assert.deepEqual((await run(cell, `${head}const a = new Handsontable(el1, { type: "numeric" });\n`
+      + 'const b = new Handsontable(el2, { colHeaders: true });\nb.setCellMeta(0, 0, "type", "text");\n'
+      + 'a.setCellMeta(0, 0, "type", "text");\n')).lines, [5]);
+
+    // A later updateSettings() call of the same grid sets a type above the columns of its constructor; one of another
+    // grid does not.
+    assert.deepEqual((await run(column, `${head}const g = new Handsontable(el, { columns: [{ type: "text" }] });\n`
+      + 'g.updateSettings({ type: "numeric" });\n')).lines, [2]);
+    assert.deepEqual((await run(column, `${head}const g = new Handsontable(el, { columns: [{ type: "text" }] });\n`
+      + 'const h = new Handsontable(el2, {});\nh.updateSettings({ type: "numeric" });\n')).entries, []);
+
+    // An updateSettings() argument the tool cannot read may set the key.
+    assert.deepEqual((await run(column, `${head}const g = new Handsontable(el, { columns: [{ type: "text" }] });\n`
+      + 'g.updateSettings(next);\n')).lines, [2]);
+  });
+
+  it('reads an assignment to the object that a cells function returns as a cell', async() => {
+    const cell = rule({ match: { property: 'type', in: 'cell', above: 'type' } });
+    const grid = body => 'import Handsontable from "handsontable";\nnew Handsontable(el, {\n  type: "numeric",\n'
+      + `  cells(row, col) {\n${body}\n  },\n});\n`;
+
+    assert.deepEqual((await run(cell, grid('    const cellProperties = {};\n    cellProperties.type = "text";\n'
+      + '    return cellProperties;'))).lines, [6]);
+    // An object the function does not return, and an object made outside it, are not the cell.
+    assert.deepEqual((await run(cell, grid('    const input = {};\n    input.type = "checkbox";\n'
+      + '    return {};'))).entries, []);
+    assert.deepEqual((await run(cell, grid('    shared.type = "text";\n    return shared;'))).entries, []);
+    // A cells function under a grid with no type sets nothing below one.
+    assert.deepEqual((await run(cell, grid('    const cellProperties = {};\n    cellProperties.type = "text";\n'
+      + '    return cellProperties;').replace('  type: "numeric",\n', ''))).entries, []);
+  });
+
+  it('does not report a type equal to every type set above it', async() => {
+    const column = rule({ match: { property: 'type', in: 'column', above: 'type' } });
+    const cell = rule({ match: { property: 'type', in: 'cell', above: 'type' } });
+    const head = 'import Handsontable from "handsontable";\n'
+      + 'import { HotTable, HotColumn } from "@handsontable/react-wrapper";\n';
+
+    assert.deepEqual((await run(column, `${head}new Handsontable(el, { type: "text", columns: [{ type: "text" }] });\n`
+      + 'new Handsontable(el, { type: "text", columns: [{ type: "numeric" }] });\n'
+      + 'new Handsontable(el, { type: kind, columns: [{ type: "text" }] });\n'
+      + 'new Handsontable(el, { type: "text", columns: [{ type: kind }] });\n'
+      + 'const a = <HotTable type="text"><HotColumn type="text" /></HotTable>;\n'
+      + 'const b = <HotTable type={"text"}><HotColumn type={`numeric`} /></HotTable>;\n', 'a.jsx'))
+      .lines, [4, 5, 6, 8]);
+
+    // A cell compares with the grid and with every column above it.
+    assert.deepEqual((await run(cell, `${head}const hot = new Handsontable(el, {\n`
+      + '  type: "text", columns: [{ type: "text" }] });\n'
+      + 'hot.setCellMeta(0, 0, "type", "text");\nhot.setCellMeta(0, 0, "type", "numeric");\n', 'a.jsx')).lines, [6]);
+    assert.deepEqual((await run(cell, `${head}const hot = new Handsontable(el, {\n`
+      + '  type: "text", columns: [{ type: "date" }] });\n'
+      + 'hot.setCellMeta(0, 0, "type", "text");\n', 'a.jsx')).lines, [5]);
+  });
+
   it('reads a settings binding of a hot-table that the tool cannot read as a level above in a template', async() => {
     const column = rule({ files: ['js', 'template'], match: { property: 'type', in: 'column', above: 'type' } });
     const template = binding => `<template>\n  <hot-table ${binding}>\n`
