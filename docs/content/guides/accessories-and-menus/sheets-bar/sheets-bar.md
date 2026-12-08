@@ -268,7 +268,7 @@ sheetsBar: {
 },
 ```
 
-To hide only one button, pass an object. A key you leave out stays shown:
+To hide only one button, pass an object. A key you leave out or set to `undefined` stays shown:
 
 - `addSheet`: the **+** button.
 - `allSheets`: the all-sheets menu button.
@@ -299,7 +299,7 @@ sheetsBar: {
 },
 ```
 
-To turn off only some animations, pass an object. Each key controls one animation, and a key you leave out stays on:
+To turn off only some animations, pass an object. Each key controls one animation, and a key you leave out or set to `undefined` stays on:
 
 - `switch`: the active tab marker's slide.
 - `add`: the entrance of a new or duplicated tab.

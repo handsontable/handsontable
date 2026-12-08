@@ -1,6 +1,6 @@
 {
   "issuesOrigin": "private",
-  "title": "Added an object form of the Sheets bar `controls` option, so you can hide the \"+\" and \"All sheets\" buttons one by one.",
+  "title": "Added an object form of the Sheets bar `controls` option, so you can hide the \"+\" and \"All sheets\" buttons one by one. The `controls` and `animation` objects now accept a key set to `undefined` as a key left out.",
   "type": "added",
   "issueOrPR": 14596,
   "breaking": false,

@@ -30,6 +30,11 @@ describe('sheets bar controls settings', () => {
       expect(resolveControlsSetting({ addSheet: false, allSheets: false })).toEqual(BOTH_HIDDEN);
     });
 
+    it('keeps a key set to `undefined` shown', () => {
+      expect(resolveControlsSetting({ addSheet: false, allSheets: undefined }))
+        .toEqual({ addSheet: false, allSheets: true });
+    });
+
     it('shows both buttons for a missing value', () => {
       expect(resolveControlsSetting(undefined)).toEqual(BOTH_SHOWN);
     });
@@ -54,10 +59,15 @@ describe('sheets bar controls settings', () => {
           expect(validate({})).toBe(true);
         });
 
+        it('accepts a key set to `undefined`, as a key left out', () => {
+          expect(validate({ addSheet: undefined })).toBe(true);
+          expect(validate({ addSheet: false, allSheets: undefined })).toBe(true);
+        });
+
         it('rejects an unknown key, a non-boolean value, and a value that is not an object', () => {
           expect(validate({ add: false })).toBe(false);
           expect(validate({ addSheet: 'no' })).toBe(false);
-          expect(validate({ addSheet: undefined })).toBe(false);
+          expect(validate({ addSheet: null })).toBe(false);
           expect(validate('addSheet')).toBe(false);
           expect(validate(null)).toBe(false);
           expect(validate([])).toBe(false);
@@ -141,6 +151,15 @@ describe('sheets bar controls settings', () => {
       createGrid({ allSheets: false });
 
       expect(hiddenParts()).toEqual({ section: false, addSheet: false, allSheets: true });
+    });
+
+    it('takes a key bound to an unset value as a key left out, with no warning', () => {
+      const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      createGrid({ addSheet: false, allSheets: undefined });
+
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(hiddenParts()).toEqual({ section: false, addSheet: true, allSheets: false });
     });
 
     it('hides the whole section when the object hides both buttons, as `false` does', () => {

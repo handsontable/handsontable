@@ -1,4 +1,5 @@
 import { isPlainObject } from '../../../helpers/object';
+import { isFlag } from './animationSettings';
 
 /**
  * The object form of the sheets bar's `controls` setting: one flag per button in front of the tabs.
@@ -39,7 +40,7 @@ function isControl(key: string): key is SheetsBarControl {
 
 /**
  * Tells whether a value is a valid `controls` setting: a boolean, or a plain object whose own keys
- * name buttons and hold booleans.
+ * name buttons and hold booleans or `undefined`.
  */
 export function isValidControlsSetting(value: unknown): boolean {
   if (typeof value === 'boolean') {
@@ -50,7 +51,7 @@ export function isValidControlsSetting(value: unknown): boolean {
     return false;
   }
 
-  return Object.keys(value).every(key => isControl(key) && typeof value[key] === 'boolean');
+  return Object.keys(value).every(key => isControl(key) && isFlag(value[key]));
 }
 
 /**
