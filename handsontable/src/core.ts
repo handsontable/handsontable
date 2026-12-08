@@ -115,7 +115,7 @@ import type { FocusScopeManager } from './focusManager/scopeManager';
 import type { SelectionTableProps } from './selection/types';
 import type { default as DataMapInstance } from './dataMap/dataMap';
 import type { default as DataSourceInstance } from './dataMap/dataSource';
-import type { CellValueOverlay, CommittedReadPurpose } from './dataMap/valueOverlay';
+import type { CellValueOverlay, CommittedReadPurpose, KeptInPlacePurpose } from './dataMap/valueOverlay';
 import type { default as EditorManagerInstance } from './editorManager';
 import type { BaseEditor } from './editors/baseEditor';
 import type { default as MetaManagerInstance } from './dataMap/metaManager';
@@ -9367,6 +9367,44 @@ export default function Core(
     }
 
     return instance._runWithoutValueOverlay(fn);
+  };
+
+  /**
+   * Returns the physical rows the registered cell value layer keeps out of a sort or a filter, or `null`
+   * when there are none. Reads the registered layer even inside `_runWithoutValueOverlay()`: the sort gather
+   * runs there, and which rows stay where they are is not a value read. With no layer: one `null` check.
+   *
+   * @private
+   * @param {string} purpose `'sort'` or `'filter'`.
+   * @returns {Set<number>|null}
+   */
+  this._getRowsKeptInPlace = function(purpose: KeptInPlacePurpose): ReadonlySet<number> | null {
+    const kept = valueOverlay?.rowsKeptInPlace?.(purpose) ?? null;
+
+    return kept !== null && kept.size > 0 ? kept : null;
+  };
+
+  /**
+   * Checks whether a physical row is one of the filler rows `minRows` / `minSpareRows` appended at the end
+   * of the data (`DataMap#isTrailingFillerRow`). A row a paste or an edit past the last row created is not.
+   *
+   * @private
+   * @param {number} physicalRow The physical row index.
+   * @returns {boolean}
+   */
+  this._isTrailingFillerRow = function(physicalRow: number): boolean {
+    return datamap.isTrailingFillerRow(physicalRow);
+  };
+
+  /**
+   * The column counterpart of `_isTrailingFillerRow()` (`minCols` / `minSpareCols`).
+   *
+   * @private
+   * @param {number} physicalColumn The physical column index.
+   * @returns {boolean}
+   */
+  this._isTrailingFillerColumn = function(physicalColumn: number): boolean {
+    return datamap.isTrailingFillerColumn(physicalColumn);
   };
 
   /**

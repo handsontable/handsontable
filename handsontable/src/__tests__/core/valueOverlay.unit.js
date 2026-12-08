@@ -562,3 +562,143 @@ describe('Core value overlay write source', () => {
     hot.destroy();
   });
 });
+
+describe('Core structure seams of the value overlay', () => {
+  let container;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+  });
+
+  afterEach(() => {
+    container.remove();
+  });
+
+  function createGrid(settings = {}) {
+    return new Handsontable(container, { data: [['a'], ['b'], ['c']], licenseKey: TEST_LICENSE_KEY, ...settings });
+  }
+
+  function noopOverlay() {
+    return {
+      has: () => false,
+      get: () => undefined,
+      write: () => false,
+      holdChanges: () => false,
+      readsCommitted: () => false,
+    };
+  }
+
+  describe('_getRowsKeptInPlace()', () => {
+    it('answers null with no overlay', () => {
+      const hot = createGrid();
+
+      expect(hot._getRowsKeptInPlace('sort')).toBe(null);
+      expect(hot._getRowsKeptInPlace('filter')).toBe(null);
+
+      hot.destroy();
+    });
+
+    it('answers null for an overlay that keeps no rows, answers null, or answers an empty set', () => {
+      const hot = createGrid();
+
+      hot._setValueOverlay(noopOverlay());
+      expect(hot._getRowsKeptInPlace('filter')).toBe(null);
+
+      hot._setValueOverlay({ ...noopOverlay(), rowsKeptInPlace: () => null });
+      expect(hot._getRowsKeptInPlace('filter')).toBe(null);
+
+      hot._setValueOverlay({ ...noopOverlay(), rowsKeptInPlace: () => new Set() });
+      expect(hot._getRowsKeptInPlace('filter')).toBe(null);
+
+      hot.destroy();
+    });
+
+    it('returns the rows the registered overlay keeps, asked with the purpose', () => {
+      const hot = createGrid();
+      const rowsKeptInPlace = jest.fn(purpose => new Set(purpose === 'sort' ? [2] : [0, 1]));
+
+      hot._setValueOverlay({ ...noopOverlay(), rowsKeptInPlace });
+
+      expect(hot._getRowsKeptInPlace('sort')).toEqual(new Set([2]));
+      expect(hot._getRowsKeptInPlace('filter')).toEqual(new Set([0, 1]));
+      expect(rowsKeptInPlace.mock.calls).toEqual([['sort'], ['filter']]);
+
+      hot.destroy();
+    });
+
+    it('asks the registered overlay also while it is suspended', () => {
+      const hot = createGrid();
+      const rowsKeptInPlace = jest.fn(() => new Set([2]));
+
+      hot._setValueOverlay({ ...noopOverlay(), rowsKeptInPlace });
+
+      expect(hot._runWithoutValueOverlay(() => {
+        // The value reads are suspended, the kept rows are not a value read.
+        expect(hot._getValueOverlay()).toBe(null);
+
+        return hot._getRowsKeptInPlace('sort');
+      })).toEqual(new Set([2]));
+      expect(rowsKeptInPlace).toHaveBeenCalledWith('sort');
+
+      hot.destroy();
+    });
+
+    it('answers null again once the overlay is unregistered', () => {
+      const hot = createGrid();
+
+      hot._setValueOverlay({ ...noopOverlay(), rowsKeptInPlace: () => new Set([1]) });
+      hot._setValueOverlay(null);
+
+      expect(hot._getRowsKeptInPlace('sort')).toBe(null);
+
+      hot.destroy();
+    });
+  });
+
+  describe('_isTrailingFillerRow()', () => {
+    it('answers true for a row minSpareRows appended, false for a data row and a pasted one', () => {
+      const hot = createGrid({ data: [['a'], ['b']], minSpareRows: 1 });
+
+      expect(hot._isTrailingFillerRow(2)).toBe(true);
+      expect(hot._isTrailingFillerRow(1)).toBe(false);
+
+      hot.populateFromArray(3, 0, [['x']]);
+
+      expect(hot.countSourceRows()).toBe(5);
+      expect(hot._isTrailingFillerRow(2)).toBe(false);
+      expect(hot._isTrailingFillerRow(3)).toBe(false);
+      expect(hot._isTrailingFillerRow(4)).toBe(true);
+
+      hot.destroy();
+    });
+
+    it('answers false for every row of a grid with no filler rows', () => {
+      const hot = createGrid();
+
+      expect(hot._isTrailingFillerRow(2)).toBe(false);
+
+      hot.alter('insert_row_below', 2, 1);
+
+      expect(hot._isTrailingFillerRow(3)).toBe(false);
+
+      hot.destroy();
+    });
+  });
+
+  describe('_isTrailingFillerColumn()', () => {
+    it('answers true for a column minSpareCols appended, false for a data column and an inserted one', () => {
+      const hot = createGrid({ data: [['a', 'b']], minSpareCols: 1 });
+
+      expect(hot._isTrailingFillerColumn(2)).toBe(true);
+      expect(hot._isTrailingFillerColumn(1)).toBe(false);
+
+      hot.alter('insert_col_start', 0, 1);
+
+      expect(hot._isTrailingFillerColumn(0)).toBe(false);
+      expect(hot._isTrailingFillerColumn(3)).toBe(true);
+
+      hot.destroy();
+    });
+  });
+});

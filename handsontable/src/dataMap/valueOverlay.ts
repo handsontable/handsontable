@@ -15,6 +15,12 @@ export type CellProp = string | number | DataAccessorFn;
 export type CommittedReadPurpose = 'sort' | 'filter' | 'summary';
 
 /**
+ * A feature that reorders or hides rows by their values: the sort and the filter. An overlay can keep rows
+ * out of it (`CellValueOverlay#rowsKeptInPlace()`), asked through `Core#_getRowsKeptInPlace()`.
+ */
+export type KeptInPlacePurpose = 'sort' | 'filter';
+
+/**
  * A layer of cell values that sits over the data source. While one is registered
  * (`Core#_setValueOverlay()`), every raw read asks it first and every raw write is offered to it.
  * Only the PendingChanges plugin registers one. Addresses are physical rows. Sorting, filters and
@@ -87,4 +93,15 @@ export interface CellValueOverlay {
    * @returns {boolean} `true` when the feature reads the data source, ignoring the overlay.
    */
   readsCommitted(purpose: CommittedReadPurpose): boolean;
+
+  /**
+   * Returns the physical rows a sort or a filter must leave where they are. PendingChanges keeps the rows
+   * inserted during a session there: they have no committed values yet, so a sort would drop them to the
+   * bottom and a filter would hide them. Asked once per sort or filter pass. An overlay that keeps no rows
+   * in place leaves it out.
+   *
+   * @param {string} purpose `'sort'` or `'filter'`.
+   * @returns {Set<number>|null} Physical rows, or `null`.
+   */
+  rowsKeptInPlace?(purpose: KeptInPlacePurpose): ReadonlySet<number> | null;
 }
