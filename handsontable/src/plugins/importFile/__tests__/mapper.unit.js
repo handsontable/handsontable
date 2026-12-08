@@ -87,6 +87,15 @@ describe('selectWorkbookSheets', () => {
       .toEqual(['Data', 'Hidden', 'Secret']);
   });
 
+  it('should leave out a very hidden helper sheet for \'all\', the way older exports wrote it', () => {
+    const helper = createSheetSnapshot('_HotValidation2');
+
+    helper.state = 'veryHidden';
+
+    expect(selectWorkbookSheets(workbook(createSheetSnapshot('Data'), helper), 'all').map(sheet => sheet.name))
+      .toEqual(['Data']);
+  });
+
   it('should take a listed sheet once, in the order of the list, by name or by index', () => {
     expect(selectWorkbookSheets(mixedWorkbook(), ['Secret', 1, 'Hidden', 0]).map(sheet => sheet.name))
       .toEqual(['Secret', 'Hidden', 'Data']);

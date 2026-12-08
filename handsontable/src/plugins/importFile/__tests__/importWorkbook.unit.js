@@ -98,6 +98,14 @@ describe('ImportFile#importWorkbook()', () => {
     expect(hot.getDataAtCell(0, 0)).toBe('secret');
   });
 
+  it('gives no tab to a very hidden `_HotValidation` helper sheet with `sheets: \'all\'`', async() => {
+    const importFile = build({ sheetsBar: true });
+
+    await importFile.importWorkbook('xlsx', loadFixture('validation'), { sheets: 'all' });
+
+    expect(tabNames()).toEqual(['Data']);
+  });
+
   it('imports the sheets a list names, by name or by index, each once', async() => {
     const importFile = build({ sheetsBar: true });
 

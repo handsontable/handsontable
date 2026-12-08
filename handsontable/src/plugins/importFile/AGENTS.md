@@ -279,8 +279,8 @@ The `importFile` plugin reads a workbook into the grid. Read this before touchin
   at once" states the contract.
 - **`importWorkbook()` reads once and imports each sheet through the single-sheet apply path.** It parses
   the file one time, picks the sheets with `selectWorkbookSheets()` (`mapper.ts`: `'visible'` is
-  `state === 'visible'` minus the helper sheet, `'all'` leaves out only a hidden `_HotValidation<n>`, a list
-  goes through `selectSheet()` and drops repeats), and then, with `apply` on, fills the sheets bar
+  `state === 'visible'` minus the helper sheet, `'all'` leaves out only a hidden or very hidden
+  `_HotValidation<n>` (older exports wrote it very hidden; `validation.xlsx` has one), a list goes through `selectSheet()` and drops repeats), and then, with `apply` on, fills the sheets bar
   (`#fillSheetsBar`). Five rules. (1) Every tab is added through `addSheet(name, [], undefined, source)`
   BEFORE any sheet is mapped, and the previous tabs are removed after that (`#replaceTabs`, which renames a
   tab the removal let keep a numbered name): the bar binds each added tab to an engine sheet of its own only
