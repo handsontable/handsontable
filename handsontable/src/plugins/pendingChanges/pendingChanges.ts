@@ -273,7 +273,10 @@ export class PendingChanges extends BasePlugin {
     this.#showPrevious = this.getSetting('showPrevious') === true;
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('afterSetSourceDataAtCell', this.#onAfterSetSourceDataAtCell);
-    // Last, so an editor's own listener decides first whether its wait is over (ColumnSorting does the same).
+    // Last (ColumnSorting does the same), so the commit is queued after any callback an editor's own listener
+    // queues, such as its reopen on the Pagination page a rejected record moved to. Not load-bearing today: an
+    // editor that waits for such a reopen still reads `isOpened()`, so the wait resolves to `false` either way
+    // (`commitAsyncPagination.unit.js` pins the result, not the order).
     this.addHook('postAfterValidate', this.#onPostAfterValidate, Number.MAX_SAFE_INTEGER);
     // Order 3: after every listener that rewrites a cell's content - the default-order ones (AutoLink, which
     // links the cell's text and moves the content root into an anchor, the Formulas `HYPERLINK` wrap) and the
