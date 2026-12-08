@@ -96,7 +96,7 @@ How versions are chosen:
 - The first rule of the 20.0 draft, `20.0.0/editor-shortcut-context`: it reports a custom editor that extends `BaseEditor`
   (20.0 activates the `editor` shortcut context before `open()`, so a handler of its own for Enter or
   Escape runs beside the built-in one), with the opt-out as its `example`. `--include-draft` now selects 20.0.0 by default, and the draft counts
-  nine guide sections with no rule.
+  ten guide sections with no rule.
 - A draft manifest may set `published: true` when its packages are on npm. The 19.0 manifest did until its release.
 - The package carries the repository's `LICENSE.txt`, and its `license` field points at it.
 - `detect` `call` matchers take `receiver: "grid"`: a confirmed grid instance, or a receiver the file does not show,

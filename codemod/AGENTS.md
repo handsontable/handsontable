@@ -830,7 +830,7 @@ Traps of this migration:
 `versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`): the next
 release from `develop` is 20.0. Its migration guide page exists
 (`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`), so the manifest has its `guide`, the rule
-files in `include`, and one `notAutomated` entry for each section of the guide that no rule covers (nine today, each with
+files in `include`, and one `notAutomated` entry for each section of the guide that no rule covers (ten today, each with
 the reason the tool has no rule for it yet). The guide is still edited by other people. The snapshot
 `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with `slugOf()` (every `h2` to `h6`
 outside a code fence; the page is not published, so there is no rendered page to read the ids from): refresh it from the
@@ -854,7 +854,7 @@ used the editor context, so none of them is a pattern (a React editor built with
 guide lists that the rule does not see). The two fixtures of the rule are `detect-editor-shortcut-context` and
 `detect-editor-shortcut-context-negative`.
 
-`--list --from 19.0 --to 20 --include-draft` prints the rule, the line "Changes with no rule, to read in the guide: 9 in
+`--list --from 19.0 --to 20 --include-draft` prints the rule, the line "Changes with no rule, to read in the guide: 10 in
 20.0.0." and `1 rules: 0 rewrite, 1 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
 newest manifest that has rules, so from 19.0 the run goes to 20.0.0, and without `--include-draft` it is "Nothing to
 migrate" that lists `20.0.0 (draft)`. Without the flag, `--to 20` leaves it out and says so ("20 is a draft migration

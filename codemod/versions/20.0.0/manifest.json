@@ -40,6 +40,10 @@
       "reason": "It changes how two editors react to a scroll or a resize, and a workaround for the old behavior has no pattern the tool can read."
     },
     {
+      "guide": "a-column-or-cell-type-drops-the-options-of-a-higher-level-type",
+      "reason": "It changes which options a lower-level type keeps, and no pattern in your code shows whether it relies on the options of a higher-level type."
+    },
+    {
       "guide": "a-validator-function-gets-this-typed-as-cellproperties",
       "reason": "It only changes a type, so the TypeScript compiler reports it where it matters, and no pattern in your code marks it."
     },

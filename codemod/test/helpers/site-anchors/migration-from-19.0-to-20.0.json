@@ -44,7 +44,12 @@
     },
     {
       "level": 3,
-      "markdown": "8. A custom editor built on `BaseEditor` gets the editor's keyboard shortcuts",
+      "markdown": "8. A column or cell `type` drops the options of a higher-level type",
+      "id": "a-column-or-cell-type-drops-the-options-of-a-higher-level-type"
+    },
+    {
+      "level": 3,
+      "markdown": "9. A custom editor built on `BaseEditor` gets the editor's keyboard shortcuts",
       "id": "a-custom-editor-built-on-baseeditor-gets-the-editors-keyboard-shortcuts"
     },
     {
