@@ -96,6 +96,17 @@ for (const direction of DIRECTIONS) {
       await expect(fixture.tab(0)).toHaveAttribute('tabindex', '-1');
     });
 
+    test('a mouse click on a tab leaves the focus on it, so the arrow keys go on from there', async({ page }) => {
+      await fixture.label(1).click();
+
+      await expect(fixture.tab(1)).toHaveClass(/ht-sheets-bar__tab--active/);
+      await expect(fixture.tab(1)).toBeFocused();
+
+      await page.keyboard.press(direction.next);
+
+      await expect(fixture.tab(2)).toBeFocused();
+    });
+
     test('a click with no key (a screen reader activation) switches the sheet once', async({ page }) => {
       await page.evaluate(() => {
         (document.querySelectorAll('.ht-sheets-bar__tab')[2] as HTMLButtonElement).click();
@@ -109,6 +120,30 @@ for (const direction of DIRECTIONS) {
       expect(await tabChanges(page)).toBe(1);
       await expect(fixture.openMenu).toHaveCount(0);
     });
+
+    test('the rename element stands where the button stood, and the button comes back to the same box',
+      async({ page }) => {
+        const readBox = () => page.evaluate(() => {
+          const tab = document.querySelector('.ht-sheets-bar__tab[data-sheet-id]') as HTMLElement;
+          const { x, y, width, height } = tab.getBoundingClientRect();
+
+          return { tag: tab.tagName, x, y, width, height };
+        });
+        const before = await readBox();
+
+        await fixture.label(0).dblclick();
+        await expect(fixture.renameInput).toBeFocused();
+
+        const during = await readBox();
+
+        expect(during.tag).toBe('DIV');
+        expect({ y: during.y, height: during.height }).toEqual({ y: before.y, height: before.height });
+
+        await page.keyboard.press('Escape');
+        await expect(fixture.tab(0)).toHaveJSProperty('tagName', 'BUTTON');
+
+        expect(await readBox()).toEqual(before);
+      });
 
     for (const key of ['Enter', 'Escape'] as const) {
       test(`a rename holds its field outside any button, and ${key} gives the focus back to the tab button`,

@@ -52,6 +52,11 @@ test.describe('Sheets bar under host element rules', { tag: THEMES_TAG }, () => 
           font: style.font,
           letterSpacing: style.letterSpacing,
           textTransform: style.textTransform,
+          borderRadius: style.borderRadius,
+          boxShadow: style.boxShadow,
+          opacity: style.opacity,
+          textDecoration: style.textDecorationLine,
+          verticalAlign: style.verticalAlign,
         };
       }));
 
@@ -66,6 +71,8 @@ test.describe('Sheets bar under host element rules', { tag: THEMES_TAG }, () => 
       button {
         padding: 14px; margin: 8px; border: 3px solid red; height: 50px; box-sizing: border-box;
         font: italic 20px serif; letter-spacing: 3px; text-transform: uppercase;
+        border-radius: 12px; box-shadow: 0 0 0 4px red; min-width: 200px;
+        opacity: 0.5; text-decoration: underline; vertical-align: middle;
       }
     `);
 

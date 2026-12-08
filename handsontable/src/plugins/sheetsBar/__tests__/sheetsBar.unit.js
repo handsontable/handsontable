@@ -4849,6 +4849,92 @@ describe('SheetsBar plugin', () => {
     host.remove();
   });
 
+  it('focuses a tab a mouse click lands on, which a native button does not do on every engine', () => {
+    const { host, strip } = buildTabStrip([
+      { id: 1, name: 'A', isActive: true },
+      { id: 2, name: 'B', isActive: false },
+    ]);
+    const tab = host.querySelector('[data-sheet-id="2"]');
+    const label = tab.querySelector('.ht-sheets-bar__tab-label');
+
+    label.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+
+    expect(document.activeElement).not.toBe(tab);
+
+    label.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, detail: 1 }));
+
+    expect(document.activeElement).toBe(tab);
+
+    strip.destroy();
+    host.remove();
+  });
+
+  it.each([
+    ['a touch click', { detail: 1, pointerType: 'touch' }],
+    ['a click with no pointer behind it', { detail: 0, pointerType: '' }],
+  ])('leaves the focus alone on %s', (_, { detail, pointerType }) => {
+    const { host, strip } = buildTabStrip([
+      { id: 1, name: 'A', isActive: true },
+      { id: 2, name: 'B', isActive: false },
+    ]);
+    const tab = host.querySelector('[data-sheet-id="2"]');
+    const click = new MouseEvent('click', { bubbles: true, button: 0, detail });
+
+    Object.defineProperty(click, 'pointerType', { value: pointerType });
+    tab.querySelector('.ht-sheets-bar__tab-label').dispatchEvent(click);
+
+    expect(document.activeElement).not.toBe(tab);
+
+    strip.destroy();
+    host.remove();
+  });
+
+  it('carries the button\'s attributes over to the rename element, without the button-only ones', () => {
+    const { host, strip } = buildTabStrip([
+      { id: 1, name: 'A', isActive: true },
+      { id: 2, name: 'B', isActive: false },
+    ]);
+    const button = host.querySelector('[data-sheet-id="1"]');
+
+    button.setAttribute('data-testid', 'sheet-tab-1');
+    button.style.setProperty('--probe', '1');
+
+    expect(button.tagName).toBe('BUTTON');
+    expect(button.getAttribute('aria-haspopup')).not.toBeNull();
+
+    const className = button.className;
+
+    strip.startRename(1);
+
+    const tab = host.querySelector('[data-sheet-id="1"]');
+
+    expect(tab.tagName).toBe('DIV');
+    expect(tab.getAttribute('data-testid')).toBe('sheet-tab-1');
+    expect(tab.style.getPropertyValue('--probe')).toBe('1');
+    expect(tab.className.split(' ')).toEqual(expect.arrayContaining(className.split(' ')));
+    expect(tab.hasAttribute('type')).toBe(false);
+    expect(tab.hasAttribute('aria-haspopup')).toBe(false);
+    expect(tab.hasAttribute('aria-expanded')).toBe(false);
+
+    strip.destroy();
+    host.remove();
+  });
+
+  it.each(['Enter', 'Escape'])('prevents the default of %s in the rename field', (key) => {
+    const { host, strip } = buildTabStrip([{ id: 1, name: 'A', isActive: true }]);
+
+    strip.startRename(1);
+
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+
+    host.querySelector('.ht-sheets-bar__tab-rename').dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+
+    strip.destroy();
+    host.remove();
+  });
+
   it('starts a drag on pointerdown on the tab-menu trigger', () => {
     const startSpy = jest.spyOn(TabDrag.prototype, 'start');
     const { host, strip } = buildTabStrip([{ id: 1, name: 'A', isActive: true }]);

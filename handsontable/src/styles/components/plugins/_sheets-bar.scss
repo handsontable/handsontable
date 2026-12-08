@@ -285,10 +285,21 @@ $all-sheets-visible-items: 8;
       .ht-sheets-bar__tab {
         // A tab is a native `<button>` (a `div` while it is renamed). The user agent's button
         // look is reset to the box and text a `div` has, so both elements draw the same tab.
+        // A host page's `button` rule reaches the tab too, so every property such a rule commonly
+        // sets is declared here at the value a `div` has: the component rule then wins over it.
         appearance: none;
         box-sizing: content-box;
         margin: 0;
         border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        min-inline-size: auto;
+        max-inline-size: none;
+        min-block-size: auto;
+        max-block-size: none;
+        opacity: 1;
+        text-decoration: none;
+        vertical-align: baseline;
         font: inherit;
         letter-spacing: inherit;
         word-spacing: inherit;
@@ -316,6 +327,13 @@ $all-sheets-visible-items: 8;
         // sweep a text selection through the names it passes. The rename input takes selection
         // back for itself, since editing a name needs it.
         user-select: none;
+
+        // A forced palette paints a `<button>` in the button colors, and the tab was a `div` on the
+        // canvas colors. The system colors are kept by the forced palette, so the tab stays on them.
+        @media (forced-colors: active) {
+          color: CanvasText;
+          background-color: Canvas;
+        }
 
         // The drag is pointer-events-based so it works with touch as well as a mouse. On touch a
         // swipe scrolls the strip, so the browser keeps both pans; a tab held still for the long

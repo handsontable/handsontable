@@ -940,8 +940,10 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   to a tab across a rename**: a test that queried the rename input inside a tab element read before the
   double-click found nothing. `_sheets-bar.scss` resets the button's own look on `.ht-sheets-bar__tab`
   (`appearance`, `margin`, `border`, `font: inherit` and the other text properties), and the host guard
-  (`_host-guards.scss`) reverts a host `button { height }` on it; the rest of a host `button` rule loses to the
-  component's own declarations. Pinned by `tests/e2e/sheets-bar-native-tab-button.spec.ts` (LTR and RTL, on
+  (`_host-guards.scss`) reverts a host `button { height }` on it. A host `button` rule beats the component rule
+  for every property the component rule leaves out, so the tab rule also declares the radius, shadow, size
+  limits, opacity, text decoration and vertical align at the values a `div` has: a property a host rule may set
+  that the tab rule leaves out shows on the tab. Pinned by `tests/e2e/sheets-bar-native-tab-button.spec.ts` (LTR and RTL, on
   the Firefox and WebKit legs too) and the `button` cases in `tests/e2e/sheets-bar-host-element-css.spec.ts`.
 - **The grid takes its accessible name from the active tab's label** (`aria-labelledby` on
   `hot.rootElement`, `#syncGridName`), and follows a rename and a switch. A name the host set

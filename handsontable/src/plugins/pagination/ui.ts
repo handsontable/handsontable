@@ -24,11 +24,6 @@ import type { UiContext } from '../../utils/ui/types';
 const ICON_SLOT_CLASS = 'ht-page-icon';
 
 /**
- * The class of the block that holds the body open while there are no rows to draw.
- *
- * @type {string}
- */
-/**
  * The class the page-size select's box keeps from the 19.x markup, where it was the pager's own
  * wrapper around the select.
  *
@@ -36,6 +31,11 @@ const ICON_SLOT_CLASS = 'ht-page-icon';
  */
 const SELECT_BOX_LEGACY_CLASS_NAME = 'ht-page-size-section__select-wrapper';
 
+/**
+ * The class of the block that holds the body open while there are no rows to draw.
+ *
+ * @type {string}
+ */
 const EMPTY_BODY_RESERVE_CLASS_NAME = 'ht-pagination-placeholder';
 
 /**
@@ -327,7 +327,7 @@ export class PaginationUI {
     pageSizeSelect.control.name = 'pageSize';
     pageSizeSelect.control.setAttribute('data-hot-input', '');
     addClass(pageSizeSelect.controlBox, SELECT_BOX_LEGACY_CLASS_NAME);
-    pageSizeSelect.controlBox.querySelector('.ht-field__icon')?.classList.add(ICON_SLOT_CLASS);
+    pageSizeSelect.controlBox.querySelector('.ht-field__icon')!.classList.add(ICON_SLOT_CLASS);
 
     this.#pageSizeSelect = pageSizeSelect;
 

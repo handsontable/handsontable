@@ -1580,6 +1580,9 @@ export class TabStrip {
     this.finishIndicator();
     this.finishSlide();
     this.finishLeaving();
+    // The rename `div` copies the button's class and inline style, so a tab still entering would
+    // start its slide again on the new element under the field. The rename ends it first.
+    this.#endEntrance(id);
 
     const input = this.#host.ownerDocument.createElement('input');
     const mirror = this.#host.ownerDocument.createElement('span');
@@ -1640,6 +1643,8 @@ export class TabStrip {
       // Ending the edit hands the focus back to the tab while this keystroke is still on its way
       // to the document, where the bar's shortcuts would read the same Enter as an activation of
       // the tab it just landed on. The input owns its keys; nothing above it gets them.
+      // Once the button is back and focused, a default left on Enter would activate it.
+      event.preventDefault();
       event.stopPropagation();
       stopImmediatePropagation(event);
       finish(event.key === 'Enter', true);
@@ -1929,6 +1934,15 @@ export class TabStrip {
 
     if (target === null || this.#isWithinRenameInput(event)) {
       return;
+    }
+
+    // Safari, and Firefox on macOS, give a clicked `<button>` no focus, where the `div` the tab
+    // used to be took it on every engine. A mouse or pen click focuses the tab itself, so the
+    // arrow keys and the Tab order go on from the tab the user clicked. It waits for the click:
+    // a focus on the press matches `:focus-visible` in Chromium, and the bar's reveal then
+    // scrolled the tab away from under the pointer before the release.
+    if (event.detail > 0 && (event as PointerEvent).pointerType !== 'touch' && !target.tab.matches(':focus')) {
+      target.tab.focus({ preventScroll: true });
     }
 
     // The trigger is on every tab, but it only opens a menu for the sheet you are already
