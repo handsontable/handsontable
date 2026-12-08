@@ -283,6 +283,19 @@ $all-sheets-visible-items: 8;
       }
 
       .ht-sheets-bar__tab {
+        // A tab is a native `<button>` (a `div` while it is renamed). The user agent's button
+        // look is reset to the box and text a `div` has, so both elements draw the same tab.
+        appearance: none;
+        box-sizing: content-box;
+        margin: 0;
+        border: 0;
+        font: inherit;
+        letter-spacing: inherit;
+        word-spacing: inherit;
+        text-align: inherit;
+        text-indent: inherit;
+        text-shadow: inherit;
+        text-transform: inherit;
         position: relative;
         isolation: isolate;
         display: flex;

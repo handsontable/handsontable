@@ -1786,16 +1786,20 @@ describe('SheetsBar plugin', () => {
 
     tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
-    const input = tab.querySelector('.ht-sheets-bar__tab-rename');
+    // An input may not sit inside a button, so the rename swaps the tab for a `div`.
+    const renamingTab = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab--renaming');
+    const input = renamingTab.querySelector('.ht-sheets-bar__tab-rename');
 
-    expect(tab.getAttribute('role')).toBe(null);
+    expect(renamingTab.tagName).toBe('DIV');
+    expect(renamingTab.getAttribute('role')).toBe(null);
+    expect(input.closest('button')).toBe(null);
 
     input.value = 'B';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     expect(hot.getPlugin('sheetsBar').getSheets()[0].name).toBe('A');
     expect(announce).toHaveBeenCalledWith('Sheet name not changed: B is already in use', 'polite');
-    expect(hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab--active').getAttribute('role')).toBe('button');
+    expect(hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab--active').tagName).toBe('BUTTON');
   });
 
   /**
@@ -1808,7 +1812,7 @@ describe('SheetsBar plugin', () => {
 
     tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
-    const input = tab.querySelector('.ht-sheets-bar__tab-rename');
+    const input = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab-rename');
 
     input.value = name;
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -1857,7 +1861,7 @@ describe('SheetsBar plugin', () => {
     const tab = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab--active');
 
     tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-    tab.querySelector('.ht-sheets-bar__tab-rename')
+    hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab-rename')
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     expect(afterRename).not.toHaveBeenCalled();
@@ -1873,12 +1877,12 @@ describe('SheetsBar plugin', () => {
 
     tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
-    const input = tab.querySelector('.ht-sheets-bar__tab-rename');
+    const input = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab-rename');
 
     input.value = 'にほ';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }));
 
-    expect(tab.querySelector('.ht-sheets-bar__tab-rename')).toBe(input);
+    expect(hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab-rename')).toBe(input);
 
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
@@ -1894,7 +1898,7 @@ describe('SheetsBar plugin', () => {
 
     tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
-    const input = tab.querySelector('.ht-sheets-bar__tab-rename');
+    const input = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab-rename');
     const family = '👨‍👩‍👧‍👦';
 
     expect(input.hasAttribute('maxlength')).toBe(false);
@@ -4388,8 +4392,10 @@ describe('SheetsBar plugin', () => {
 
     tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
-    expect(tab.classList.contains('ht-sheets-bar__tab--renaming')).toBe(true);
-    expect(tab.querySelector('.ht-sheets-bar__tab-chevron')).not.toBe(null);
+    const renamingTab = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab');
+
+    expect(renamingTab.classList.contains('ht-sheets-bar__tab--renaming')).toBe(true);
+    expect(renamingTab.querySelector('.ht-sheets-bar__tab-chevron')).not.toBe(null);
   });
 
   it('restores the tab menu trigger once the rename ends', () => {
@@ -5392,7 +5398,9 @@ describe('SheetsBar plugin', () => {
 
     // The tab is the control: it takes the focus, carries the popup semantics, and is named by
     // the sheet name it contains. The trigger glyph is decoration hidden from assistive tech.
-    expect(tab.getAttribute('role')).toBe('button');
+    expect(tab.tagName).toBe('BUTTON');
+    expect(tab.type).toBe('button');
+    expect(tab.hasAttribute('role')).toBe(false);
     expect(tab.tabIndex).toBe(0);
     expect(tab.getAttribute('aria-haspopup')).toBe('menu');
     expect(tab.getAttribute('aria-expanded')).toBe('false');

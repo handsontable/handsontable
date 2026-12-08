@@ -101,7 +101,9 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   text-metric `inherit`s. The menu resets sit under `.handsontable.htSheetsBarMenu` in
   `_dropdown-menu.scss`, so the context and dropdown menus that share `span.selected` keep their
   rules. A new span or input needs the same resets and a case in
-  `tests/e2e/sheets-bar-host-element-css.spec.ts`.
+  `tests/e2e/sheets-bar-host-element-css.spec.ts`. The tab buttons are covered (see "A tab is a native
+  `<button>`" below); the Add, All sheets and page arrow buttons are not yet, so a host `button` rule still
+  sizes them, and the bar and its stretched tabs grow with them.
 - **The keyboard lives in a shortcut context** (`plugin:sheetsBar`) behind a focus scope, like
   Pagination. The scope's `runOnlyIf` stands aside while one of the bar's menus is open — the
   click that opens a menu reaches the scope manager after the menu has taken the keyboard, and
@@ -784,7 +786,7 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   called ahead of the model change in add, duplicate, remove and the rename commit): thrown from the write
   itself, it left the tab added or removed with no hook fired and no record in the array. Do not turn it back
   into a throw: from a gesture in the bar the error reached no host code, and a rename left the tab with its
-  input in place of the label and no `button` role, because the tab strip had already ended the edit. An added entry is read back from the array after
+  input in place of the label, a `div` instead of its `button`, because the tab strip had already ended the edit. An added entry is read back from the array after
   the push, so a Vue reactive proxy, not the raw object, is what later renames write into (a write into the
   raw object never reached the app's template). Tab order is NOT written: a move is
   internal, like a row move. Instead `#physicalOrder` keeps the sheet ids in the host array's order (filled by
@@ -917,14 +919,30 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   the user arrows to another tab, and the stop returns to the active tab when the focus leaves the
   strip (`focusin`/`focusout` on the host). `#sheets` is filled before the tabs are built, or a tab
   built early reads a partial map and two tabs take the stop.
-  **A tab being renamed holds no stop** (DEV-4001): it has dropped its `button` role, so a stop on it would
-  be a focus stop with no role beside the name field, which is the one stop there. **Two places carry it, and
+  **A tab being renamed holds no stop** (DEV-4001): it is a `div` with no role then (see the next bullet), so
+  a stop on it would be a focus stop with no role beside the name field, which is the one stop there. **Two places carry it, and
   both are needed.** `#holdsTabStop()` keeps the stop off on every repaint: `#buildTab()`, `#updateTab()` and
   `#moveTabStop()` rewrite every tab's `tabIndex`, and a repaint lands mid-rename (a host `renameSheet()` on
   another sheet). The rename start also writes `tab.tabIndex = -1`, because no repaint has to follow it: after
   the first click of a double-click the tab is already the roving stop, `#onTabFocusIn` skips `#moveTabStop()`,
   and `#holdsTabStop()` would not run until the next repaint. Pinned by
   `tests/e2e/sheets-bar-rename-tab-stop.spec.ts`.
+- **A tab is a native `<button type="button">`, and a rename swaps it for a `div`.** The platform gives the
+  button its role, its name (the label inside it) and its Enter and Space activation, so the tab carries no
+  `role` attribute. The bar's own Enter and Space shortcut still runs the activation, and shortcuts prevent the
+  key's default, so the button's native `click` never runs a second one; a `click` with no key (a screen
+  reader's virtual cursor) switches the sheet once through the strip's click handler. An `<input>` may not sit
+  inside a `<button>`, so `startRename()` measures the button, builds a `div` with every attribute copied from
+  it (the `data-sheet-id`, the `data-testid` a fixture stamped, the class) minus `type`, `aria-haspopup` and
+  `aria-expanded`, moves the children over and replaces the button with it. Nothing holds a tab element across
+  the swap: `#tabs()` and `getTab()` query the host, and `#renamingId` marks the rename, so every reader sees the
+  `div`. `#canReuseTab()` rebuilds a tab whose rename ended, which brings the button back. **Hold no reference
+  to a tab across a rename**: a test that queried the rename input inside a tab element read before the
+  double-click found nothing. `_sheets-bar.scss` resets the button's own look on `.ht-sheets-bar__tab`
+  (`appearance`, `margin`, `border`, `font: inherit` and the other text properties), and the host guard
+  (`_host-guards.scss`) reverts a host `button { height }` on it; the rest of a host `button` rule loses to the
+  component's own declarations. Pinned by `tests/e2e/sheets-bar-native-tab-button.spec.ts` (LTR and RTL, on
+  the Firefox and WebKit legs too) and the `button` cases in `tests/e2e/sheets-bar-host-element-css.spec.ts`.
 - **The grid takes its accessible name from the active tab's label** (`aria-labelledby` on
   `hot.rootElement`, `#syncGridName`), and follows a rename and a switch. A name the host set
   (`aria-label` or its own `aria-labelledby`) wins: the bar then removes only its own id, and
