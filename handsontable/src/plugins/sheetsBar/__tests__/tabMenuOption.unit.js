@@ -473,6 +473,31 @@ describe('SheetsBar: `tabMenu` option', () => {
       expect(namesWithChevron(plugin)).toEqual(['First', 'Third', added.name]);
     });
 
+    it('repaints the chevron of a sheet whose `tabMenu` changed in place before a write of the bar', () => {
+      const plugin = buildWithOwnValue(true);
+      const sheets = hot.getSettings().sheetsBar.sheets;
+      const [first, second, third] = plugin.getSheets();
+      const opened = spyOnTabMenu();
+
+      sheets[1].tabMenu = false;
+      plugin.renameSheet(third.id, 'Renamed');
+      hot.updateSettings({ sheetsBar: { sheets } });
+
+      expect(namesWithChevron(plugin)).toEqual(['First', 'Renamed']);
+
+      sheets[1].tabMenu = true;
+      plugin.setActiveSheet(second.id);
+      hot.updateSettings({ sheetsBar: { sheets } });
+
+      expect(namesWithChevron(plugin)).toEqual(['First', 'Second', 'Renamed']);
+      expect(tabById(second.id).getAttribute('aria-haspopup')).toBe('menu');
+
+      contextMenuOn(tabById(second.id));
+
+      expect(opened).toHaveBeenCalledTimes(1);
+      expect(tabById(first.id).querySelector('.ht-sheets-bar__tab-chevron')).not.toBe(null);
+    });
+
     it('keeps `renameSheet()` working on a locked sheet', () => {
       const plugin = buildWithOwnValue(false);
       const second = plugin.getSheets()[1];

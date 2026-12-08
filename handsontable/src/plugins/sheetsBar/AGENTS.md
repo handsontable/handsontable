@@ -844,7 +844,7 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   the declared height is a core/layout bug, not a plugin one (`tests/e2e/bottom-slot-sizing.spec.ts`,
   DEV-2848).
 - **`tabMenu: false` turns off the menu and every tab gesture that stands for one of its commands**
-  (`#hasTabMenu` in `ui/tabStrip.ts`): no chevron is built, the active tab carries `aria-current` but no
+  (`#offersTabMenu` in `ui/tabStrip.ts`): no chevron is built, the active tab carries `aria-current` but no
   `aria-haspopup`/`aria-expanded`, `#openMenuFor` returns before it switches (so a right-click on another
   tab neither switches nor opens a menu, and the browser's own menu stays suppressed on the tab), a
   double-click starts no rename, and a press starts no drag (so no touch hold either). A click on another
@@ -856,6 +856,12 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   `#readUiSettings` (`#readSheetTabMenus`), or a re-sent array that changes only one flag would keep the old tabs.
   Every write the bar makes into the array records them again (`#recordBuiltSheets`), or an add made the re-sent
   array one entry longer than the recorded list, and every wrapper re-render after it rebuilt the bar.
+  So a flag the host changes in place reaches the tabs only on a repaint, and every repaint syncs the chevron
+  (`#syncChevron`, from `#buildTab` and `#updateTab`): built only by `#buildTab`, a reused tab kept a chevron
+  that opened nothing, or advertised a menu with no chevron to anchor it, so the menu never opened.
+  On a locked active tab, Enter and Space do nothing and announce nothing, on purpose: the tab keeps its
+  `button` role because a click on any other tab still switches, and `aria-current` says it is the sheet shown.
+  Do not make them announce a refusal or drop the role.
   A duplicate's appended entry copies the
   original's own `tabMenu`. Other tabs can still be dragged past a locked one. The tabs sizer still reserves the chevron's width, so the
   bar's minimum width is a few pixels wider than the tabs need.
