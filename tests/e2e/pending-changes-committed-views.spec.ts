@@ -70,7 +70,7 @@ test.describe('pending changes and the views over committed values', { tag: CROS
       const grid = new PendingChangesCommittedViewsPage(page, theme, bundle);
 
       // A `text` total keeps the summary write out of the pending layer, so the commit holds the `name`
-      // edit alone. The default `numeric` total is the fixme in the ColumnSummary block below.
+      // edit alone. The default `numeric` total is covered in the ColumnSummary block below.
       await grid.goto({ totalType: 'text' });
       await grid.clickSortLabel(1, 'ascending');
 
@@ -86,6 +86,27 @@ test.describe('pending changes and the views over committed values', { tag: CROS
       expect(await grid.appValue(1, 'name')).toBe('Zulu');
       expect(await grid.names()).toEqual(['Zulu', 'Charlie', 'Alpha']);
       expect(await grid.viewPasses()).toEqual(passesBefore);
+    });
+
+    test('a commit that sorts again keeps the selection on the record the user selected', async({
+      page, theme, bundle,
+    }) => {
+      const grid = new PendingChangesCommittedViewsPage(page, theme, bundle);
+
+      await grid.goto();
+      await grid.clickSortLabel(1, 'ascending');
+      expect(await grid.names()).toEqual(['Bravo', 'Charlie', 'Alpha']);
+
+      // Bravo (visual row 0) 10 → 40 sorts last on commit; Enter moves the selection to Charlie's `qty`.
+      await grid.typeIntoCell(0, 1, '40');
+      await grid.expectPendingQty(1, 40);
+      expect(await grid.highlight()).toEqual({ row: 1, col: 1 });
+
+      expect(await grid.commit()).toBe(true);
+
+      expect(await grid.names()).toEqual(['Charlie', 'Alpha', 'Bravo']);
+      // Charlie moved to visual row 0, and the selection moved with it.
+      expect(await grid.highlight()).toEqual({ row: 0, col: 1 });
     });
   });
 
@@ -112,8 +133,7 @@ test.describe('pending changes and the views over committed values', { tag: CROS
       expect(await grid.appValue(2, 'qty')).toBe(5);
     });
 
-    // eslint-disable-next-line no-restricted-syntax -- DEV-4370: the re-filter on commit ends in Filters' selectCell(0, col), which moves the selection from (1, 1) to (0, 1)
-    test.fixme('a commit that filters again leaves the selected cell where the user left it', async({
+    test('a commit that filters again leaves the selected cell where the user left it', async({
       page, theme, bundle,
     }) => {
       const grid = new PendingChangesCommittedViewsPage(page, theme, bundle);
@@ -157,8 +177,7 @@ test.describe('pending changes and the views over committed values', { tag: CROS
       expect(await grid.pendingCells()).toEqual([]);
     });
 
-    // eslint-disable-next-line no-restricted-syntax -- DEV-4370: a validated (numeric) summary cell is written after the validator answers, outside _runOnCommittedValues('summary'), so the total becomes a pending change
-    test.fixme('a numeric total shows the committed sum until commit and is never pending', async({
+    test('a numeric total shows the committed sum until commit and is never pending', async({
       page, theme, bundle,
     }) => {
       const grid = new PendingChangesCommittedViewsPage(page, theme, bundle);
@@ -183,8 +202,7 @@ test.describe('pending changes and the views over committed values', { tag: CROS
       expect(await grid.pendingCells()).toEqual([]);
     });
 
-    // eslint-disable-next-line no-restricted-syntax -- DEV-4370: the pending numeric total joins every change set, so a commit of an unrelated column re-sorts the grid
-    test.fixme('a numeric total does not make a commit of an unsorted column sort again', async({
+    test('a numeric total does not make a commit of an unsorted column sort again', async({
       page, theme, bundle,
     }) => {
       const grid = new PendingChangesCommittedViewsPage(page, theme, bundle);
@@ -202,8 +220,7 @@ test.describe('pending changes and the views over committed values', { tag: CROS
       expect(await grid.viewPasses()).toEqual(passesBefore);
     });
 
-    // eslint-disable-next-line no-restricted-syntax -- DEV-4370: discard() drops the pending numeric total, and the total cell goes blank
-    test.fixme('discard() keeps a numeric total on the committed sum', async({ page, theme, bundle }) => {
+    test('discard() keeps a numeric total on the committed sum', async({ page, theme, bundle }) => {
       const grid = new PendingChangesCommittedViewsPage(page, theme, bundle);
 
       await grid.goto();
