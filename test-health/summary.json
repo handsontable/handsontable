@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-08T12:27:25.900Z",
+  "generatedAt": "2026-12-08T13:45:40.873Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -1699,7 +1699,7 @@
       "file": "handsontable/src/plugins/pagination/__tests__/keyboardShortcuts/shiftTab.spec.js",
       "line": null,
       "title": "Pagination keyboard shortcut \"Shift\" + \"Tab\" cooperation with Dialog plugin should move the focus through the grid component (dialog is opened and pagination UI is detached)",
-      "count7": 1,
+      "count7": 0,
       "count30": 1,
       "countAll": 1,
       "runs30": 1,
@@ -1734,7 +1734,7 @@
       "file": "handsontable/src/plugins/pagination/__tests__/keyboardShortcuts/tab.spec.js",
       "line": null,
       "title": "Pagination keyboard shortcut \"Tab\" cooperation with Dialog plugin should move the focus through the grid component (dialog is opened and pagination UI is detached)",
-      "count7": 1,
+      "count7": 0,
       "count30": 1,
       "countAll": 1,
       "runs30": 1,
@@ -1769,7 +1769,7 @@
       "file": "e2e/dialog-tab-containment.spec.ts",
       "line": 231,
       "title": "dialog Tab containment › a native Tab that would leave the dialog past a button the engine skips is put back inside",
-      "count7": 1,
+      "count7": 0,
       "count30": 1,
       "countAll": 1,
       "runs30": 1,
