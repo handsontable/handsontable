@@ -1,7 +1,11 @@
 import { BasePlugin } from '../base';
-import DisplaySwitch from '../comments/displaySwitch';
-import { clampPositionToViewport } from '../comments/viewport';
-import { addCellDescriptionPart, CELL_DESCRIPTION_RANK } from '../../utils/cellDescription/cellDescription';
+import { closest, getDeepActiveElement, isHTMLElement, isShadowRoot } from '../../helpers/dom/element';
+import { HOVER_BRIDGE_ATTRIBUTE } from '../../utils/ui/popup/marker';
+import {
+  computeErrorPopupPosition,
+  computeStackedErrorPopupPosition,
+} from '../../utils/ui/popup/placement/errorPopup';
+import type { ErrorPopupPosition } from '../../utils/ui/popup/placement/errorPopup';
 import type { CellProperties } from '../../settings';
 import type { CellCoords } from '../../3rdparty/walkontable/src';
 import { LICENSE } from './feature.generated';
@@ -10,25 +14,34 @@ export const PLUGIN_KEY = 'validationMessages';
 export const PLUGIN_PRIORITY = 395;
 
 const POPUP_CLASS_NAME = 'htValidationMessage';
-const POPUP_GAP = 2;
+const POPUP_TITLE_CLASS_NAME = 'htValidationMessage__title';
+const COMMENT_BOX_CLASS_NAME = 'htComments';
+const ERROR_MESSAGE_ATTRIBUTE = 'aria-errormessage';
 
 /**
- * The object form of the `validationMessages` option.
+ * A cell, by its visual coordinates.
  */
-export interface ValidationMessagesSettings {
-  /**
-   * The time, in milliseconds, the pointer rests on an invalid cell before its message shows. Default `250`.
-   */
-  displayDelay?: number;
+interface CellPoint {
+  row: number;
+  col: number;
 }
 
 /**
  * A cell and the message shown for it.
  */
-interface CellMessage {
-  row: number;
-  col: number;
+interface CellMessage extends CellPoint {
   message: string;
+}
+
+/**
+ * Checks whether two cells are the same cell.
+ *
+ * @param {CellPoint|null} a The first cell.
+ * @param {CellPoint|null} b The second cell.
+ * @returns {boolean}
+ */
+function isSameCell(a: CellPoint | null, b: CellPoint | null): boolean {
+  return a !== null && b !== null && a.row === b.row && a.col === b.col;
 }
 
 /**
@@ -40,11 +53,17 @@ interface CellMessage {
  * to the cell. The message comes from the cell meta (`invalidReason`): the second argument of the
  * validator's callback, or the [`validationMessage`](@/api/options.md#validationmessage) option.
  *
- * The popup shows for the focused cell of the selection and for the cell under the pointer. A value that
- * an `allowInvalid: false` validator rejected shows its message while the editor stays open.
+ * The popup works like the Formula Builder error popup. It opens at once when the pointer enters an invalid
+ * cell, or when an invalid cell gets the focus (a selected cell), at the inline end of the cell. It closes
+ * when both the pointer and the focus have left the cell and the popup, and Escape closes it until the
+ * pointer and the focus leave the cell. A value that an `allowInvalid: false` validator rejected shows its
+ * message while the editor stays open. When the cell also shows its comment, the popup opens under the
+ * comment box (or above it, when there is no room below).
  *
- * A cell whose value is a formula error gets no popup and no description, because the formula error
- * already has its own message.
+ * The popup is a `tooltip`, and the cell points at it through `aria-errormessage`.
+ *
+ * A cell whose value is a formula error gets no popup, because the formula error already has its own
+ * message.
  *
  * @example
  * ```js
@@ -83,39 +102,49 @@ export class ValidationMessages extends BasePlugin {
   }
 
   /**
-   * Returns the default settings applied when the plugin is enabled without explicit configuration.
-   */
-  static get DEFAULT_SETTINGS() {
-    return {
-      displayDelay: 250,
-    };
-  }
-
-  /**
-   * Returns an object of validator functions used to type-check each settings property at runtime.
-   */
-  static get SETTINGS_VALIDATORS() {
-    return {
-      displayDelay: (value: unknown) => typeof value === 'number' && value >= 0,
-    };
-  }
-
-  /**
    * The popup element, in the grid's portal.
    */
   #popup: HTMLElement | null = null;
   /**
-   * Delays the show and the hide of a message that a hover asks for.
+   * The title element of the popup, which holds the message.
    */
-  #displaySwitch: DisplaySwitch | null = null;
+  #popupTitle: HTMLElement | null = null;
   /**
-   * The cell the pointer rests on, once the display delay has passed.
+   * The cell the popup is anchored to.
    */
-  #hoveredCell: { row: number; col: number } | null = null;
+  #activeCell: CellPoint | null = null;
+  /**
+   * The invalid cell under the pointer.
+   */
+  #pointerCell: CellPoint | null = null;
+  /**
+   * The invalid cell that holds the focus.
+   */
+  #focusCell: CellPoint | null = null;
+  /**
+   * The cell whose popup Escape closed. It opens no popup until the pointer and the focus have left it.
+   */
+  #suppressedCell: CellPoint | null = null;
   /**
    * The cell whose edited value an `allowInvalid: false` validator rejected, while its editor stays open.
    */
   #rejected: CellMessage | null = null;
+  /**
+   * The animation frame of a pending placement after a scroll.
+   */
+  #scrollFrame: number | null = null;
+  /**
+   * Watches the Comments editor's box, so the popup moves when the comment box shows, hides, moves or is resized.
+   */
+  #commentBoxObserver: MutationObserver | null = null;
+  /**
+   * The Comments editor's box the observer watches.
+   */
+  #observedCommentBox: HTMLElement | null = null;
+  /**
+   * Removes the `mouseout` listener of the observed comment box.
+   */
+  #removeCommentBoxListener: (() => void) | null = null;
 
   /**
    * Checks if the plugin is enabled in the Handsontable settings.
@@ -136,26 +165,28 @@ export class ValidationMessages extends BasePlugin {
 
     this.#createPopup();
 
-    this.#displaySwitch = new DisplaySwitch(this.getSetting<number>('displayDelay'));
-    this.#displaySwitch.addLocalHook('show', (row: number, col: number) => {
-      this.#hoveredCell = { row, col };
-      this.refresh();
-    });
-    this.#displaySwitch.addLocalHook('hide', () => {
-      this.#hoveredCell = null;
-      this.refresh();
-    });
+    const { rootElement, rootWindow } = this.hot;
+    const popup = this.#popup!;
 
-    this.addHook('afterRenderer', this.#onAfterRenderer);
-    this.addHook('afterRender', this.#onRefresh);
-    this.addHook('afterSelection', this.#onRefresh);
-    this.addHook('afterDeselect', this.#onRefresh);
-    this.addHook('afterScroll', this.#onScroll);
-    this.addHook('afterOnCellMouseOver', this.#onCellMouseOver);
-    this.addHook('afterOnCellMouseOut', this.#onCellMouseOut);
+    this.addHook('afterRender', this.#onAfterRender);
     this.addHook('postAfterValidate', this.#onPostAfterValidate);
 
-    this.hot.markAllCellsChanged();
+    this.eventManager.addEventListener(rootElement, 'mouseover', this.#onOver);
+    this.eventManager.addEventListener(rootElement, 'mouseout', this.#onOut);
+    this.eventManager.addEventListener(rootElement, 'focusin', this.#onFocusIn);
+    this.eventManager.addEventListener(rootElement, 'focusout', this.#onFocusOut);
+    this.eventManager.addEventListener(popup, 'mouseout', this.#onOut);
+    this.eventManager.addEventListener(popup, 'focusout', this.#onFocusOut);
+    this.eventManager.addEventListener(popup, 'mousedown', this.#onPopupMouseDown);
+    this.eventManager.addEventListener(rootWindow, 'scroll', this.#onScroll, { capture: true });
+
+    const rootNode = rootElement.getRootNode();
+
+    if (isShadowRoot(rootNode)) {
+      this.eventManager.addEventListener(rootNode, 'scroll', this.#onScroll, { capture: true });
+    }
+
+    this.eventManager.addEventListener(rootWindow, 'keydown', this.#onKeyDown, { capture: true });
 
     super.enablePlugin();
   }
@@ -177,23 +208,14 @@ export class ValidationMessages extends BasePlugin {
   disablePlugin(): void {
     super.disablePlugin();
 
-    this.#displaySwitch?.destroy();
-    this.#displaySwitch = null;
-    this.#hoveredCell = null;
-    this.#rejected = null;
-    this.#popup?.remove();
-    this.#popup = null;
-    this.hot.markAllCellsChanged();
+    this.#teardown();
   }
 
   /**
    * Destroys the plugin instance.
    */
   destroy(): void {
-    this.#displaySwitch?.destroy();
-    this.#displaySwitch = null;
-    this.#popup?.remove();
-    this.#popup = null;
+    this.#teardown();
 
     super.destroy();
   }
@@ -211,9 +233,11 @@ export class ValidationMessages extends BasePlugin {
       return this.#rejected.message;
     }
 
-    const cellMeta = this.hot.getCellMeta(row, column);
+    if (row < 0 || column < 0) {
+      return null;
+    }
 
-    return this.#messageOf(row, column, cellMeta);
+    return this.#messageOf(row, column, this.hot.getCellMeta(row, column));
   }
 
   /**
@@ -222,20 +246,18 @@ export class ValidationMessages extends BasePlugin {
    * @returns {CellMessage|null}
    */
   getVisibleMessage(): CellMessage | null {
-    if (!this.#popup || this.#popup.hidden) {
+    const cell = this.#getShownCell();
+
+    if (!cell || !this.#isVisible()) {
       return null;
     }
 
-    return {
-      row: Number(this.#popup.dataset.row),
-      col: Number(this.#popup.dataset.col),
-      message: this.#popup.textContent ?? '',
-    };
+    return { row: cell.row, col: cell.col, message: this.#popupTitle?.textContent ?? '' };
   }
 
   /**
-   * Shows the popup for the cell that needs it now (the rejected edit, then the hovered cell, then the
-   * focused cell of the selection), or hides it when no such cell has a message.
+   * Shows the popup again for the cell that needs it now, places it, or closes it when that cell lost its
+   * message.
    */
   refresh(): void {
     if (!this.enabled || !this.#popup) {
@@ -244,31 +266,83 @@ export class ValidationMessages extends BasePlugin {
 
     this.#dropStaleRejection();
 
-    const target = this.#findTarget();
-
-    if (target === null) {
-      this.#hidePopup();
+    if (this.#rejected) {
+      this.#anchorTo(this.#rejected);
 
       return;
     }
 
-    this.#showPopup(target);
+    if (!this.#activeCell) {
+      return;
+    }
+
+    if (this.getMessage(this.#activeCell.row, this.#activeCell.col) === null) {
+      this.#close();
+      this.#anchorToRemainingCell();
+
+      return;
+    }
+
+    this.#anchorTo(this.#activeCell);
   }
 
   /**
-   * Builds the popup element. It is `aria-hidden`, because a screen reader reads the message from the
-   * cell's description.
+   * Removes the popup, its state, and the cell's link to it.
+   */
+  #teardown(): void {
+    this.#cancelScrollReposition();
+    this.#unobserveCommentBox();
+    this.#close();
+    this.#pointerCell = null;
+    this.#focusCell = null;
+    this.#suppressedCell = null;
+    this.#rejected = null;
+    this.#popup?.remove();
+    this.#popup = null;
+    this.#popupTitle = null;
+  }
+
+  /**
+   * Builds the popup element: a `tooltip` with an id the anchored cell points at through `aria-errormessage`,
+   * holding a title in the error color, the structure of the Formula Builder error popup. It is a hover
+   * bridge (`HOVER_BRIDGE_ATTRIBUTE`): the Comments editor of the same cell stays open while the pointer is
+   * over it.
    */
   #createPopup(): void {
-    const popup = this.hot.rootDocument.createElement('div');
+    const { rootDocument } = this.hot;
+    const popup = rootDocument.createElement('div');
+    const title = rootDocument.createElement('div');
 
     popup.className = POPUP_CLASS_NAME;
-    popup.setAttribute('aria-hidden', 'true');
+    popup.id = `${this.hot.guid}-validation-message`;
+    popup.setAttribute('role', 'tooltip');
+    popup.setAttribute(HOVER_BRIDGE_ATTRIBUTE, '');
     popup.setAttribute('dir', this.hot.isRtl() ? 'rtl' : 'ltr');
     popup.hidden = true;
+    title.className = POPUP_TITLE_CLASS_NAME;
+    popup.appendChild(title);
 
     this.hot.rootPortalElement.appendChild(popup);
     this.#popup = popup;
+    this.#popupTitle = title;
+  }
+
+  /**
+   * Checks whether the popup is shown.
+   *
+   * @returns {boolean}
+   */
+  #isVisible(): boolean {
+    return !!this.#popup && !this.#popup.hidden;
+  }
+
+  /**
+   * Returns the cell the popup is shown for: the rejected edit first, then the anchored cell.
+   *
+   * @returns {CellPoint|null}
+   */
+  #getShownCell(): CellPoint | null {
+    return this.#rejected ?? this.#activeCell;
   }
 
   /**
@@ -284,42 +358,6 @@ export class ValidationMessages extends BasePlugin {
     if (!editor || !editor.isOpened() || editor.row !== this.#rejected.row || editor.col !== this.#rejected.col) {
       this.#rejected = null;
     }
-  }
-
-  /**
-   * Finds the cell whose message the popup shows.
-   *
-   * @returns {CellMessage|null}
-   */
-  #findTarget(): CellMessage | null {
-    if (this.#rejected) {
-      return this.#rejected;
-    }
-
-    const candidates: Array<{ row: number; col: number }> = [];
-
-    if (this.#hoveredCell) {
-      candidates.push(this.#hoveredCell);
-    }
-
-    const focus = this.hot.getSelectedRangeActive()?.highlight;
-    const focusRow = focus?.row ?? -1;
-    const focusCol = focus?.col ?? -1;
-
-    if (focusRow >= 0 && focusCol >= 0) {
-      candidates.push({ row: focusRow, col: focusCol });
-    }
-
-    for (let i = 0; i < candidates.length; i++) {
-      const { row, col } = candidates[i];
-      const message = this.getMessage(row, col);
-
-      if (message !== null) {
-        return { row, col, message };
-      }
-    }
-
-    return null;
   }
 
   /**
@@ -372,101 +410,513 @@ export class ValidationMessages extends BasePlugin {
   }
 
   /**
-   * Places and shows the popup below the cell, kept inside the window.
+   * Finds the invalid cell an event target sits in: a cell of this grid with a message. It is the "marked
+   * cell" of the Formula Builder error popup.
    *
-   * @param {CellMessage} target The cell and its message.
+   * @param {EventTarget|null} target The event target.
+   * @returns {CellPoint|null}
    */
-  #showPopup(target: CellMessage): void {
-    const popup = this.#popup!;
-    const TD = this.hot.getCell(target.row, target.col, true);
+  #cellFrom(target: EventTarget | null): CellPoint | null {
+    if (!isHTMLElement(target) || !this.hot.rootElement.contains(target)) {
+      return null;
+    }
+
+    const TD = closest(target, ['TD'], this.hot.rootElement);
 
     if (!TD) {
-      this.#hidePopup();
+      return null;
+    }
+
+    const coords = this.hot.getCoords(TD);
+    const row = coords?.row ?? -1;
+    const col = coords?.col ?? -1;
+
+    return this.getMessage(row, col) === null ? null : { row, col };
+  }
+
+  /**
+   * Checks whether a node is part of the popup: the popup itself, or the comment box stacked over it.
+   *
+   * @param {EventTarget|null} node The node.
+   * @returns {boolean}
+   */
+  #containsNode(node: EventTarget | null): boolean {
+    if (!isHTMLElement(node)) {
+      return false;
+    }
+
+    if (this.#popup?.contains(node)) {
+      return true;
+    }
+
+    const commentBox = this.#observedCommentBox;
+
+    return !!commentBox && commentBox.style.display === 'block' && commentBox.contains(node);
+  }
+
+  /**
+   * The pointer or the focus entered an element: the popup opens for the invalid cell it sits in.
+   *
+   * @param {EventTarget|null} target The element.
+   * @param {boolean} viaPointer Whether the pointer entered it, or the focus.
+   */
+  #handleEnter(target: EventTarget | null, viaPointer: boolean): void {
+    const cell = this.#cellFrom(target);
+
+    if (!cell) {
+      return;
+    }
+
+    if (viaPointer) {
+      this.#pointerCell = cell;
+    } else {
+      this.#focusCell = cell;
+    }
+
+    if (isSameCell(cell, this.#suppressedCell)) {
+      if (this.#isVisible() && !isSameCell(this.#activeCell, cell)) {
+        this.#close();
+      }
 
       return;
     }
 
-    if (popup.textContent !== target.message) {
-      popup.textContent = target.message;
-    }
-
-    popup.dataset.row = String(target.row);
-    popup.dataset.col = String(target.col);
-    popup.hidden = false;
-
-    const { rootWindow } = this.hot;
-    const cellRect = TD.getBoundingClientRect();
-    const { width, height } = popup.getBoundingClientRect();
-    const x = (this.hot.isRtl() ? cellRect.right - width : cellRect.left) + rootWindow.scrollX;
-    const y = cellRect.bottom + POPUP_GAP + rootWindow.scrollY;
-    const position = clampPositionToViewport(
-      { x, y, width, height },
-      {
-        innerWidth: rootWindow.innerWidth,
-        innerHeight: rootWindow.innerHeight,
-        scrollX: rootWindow.scrollX,
-        scrollY: rootWindow.scrollY,
-      },
-    );
-
-    popup.style.left = `${position.x}px`;
-    popup.style.top = `${position.y}px`;
+    this.#anchorTo(cell);
   }
 
   /**
-   * Hides the popup.
+   * The pointer or the focus left an element. Moving into another invalid cell or into the popup keeps it.
+   * Otherwise the popup moves to the cell the other source still holds, or closes.
+   *
+   * @param {EventTarget|null} relatedTarget The element the pointer or the focus moved to.
+   * @param {boolean} viaPointer Whether the pointer left, or the focus.
    */
-  #hidePopup(): void {
+  #handleLeave(relatedTarget: EventTarget | null, viaPointer: boolean): void {
+    if (this.#cellFrom(relatedTarget) !== null || this.#containsNode(relatedTarget)) {
+      return;
+    }
+
+    if (viaPointer) {
+      this.#pointerCell = null;
+    } else {
+      this.#focusCell = null;
+    }
+
+    if (this.#rejected) {
+      return;
+    }
+
+    if (this.#isVisible() && (this.#pointerCell || this.#focusCell) && this.#anchorToRemainingCell()) {
+      return;
+    }
+
+    if (!this.#isSuppressedCellHeld()) {
+      this.#suppressedCell = null;
+    }
+
+    this.#close();
+  }
+
+  /**
+   * Checks whether the pointer or the focus still holds the cell Escape closed the popup of.
+   *
+   * @returns {boolean}
+   */
+  #isSuppressedCellHeld(): boolean {
+    const suppressed = this.#suppressedCell;
+
+    if (suppressed === null) {
+      return false;
+    }
+
+    if (isSameCell(this.#pointerCell, suppressed) || isSameCell(this.#focusCell, suppressed)) {
+      return true;
+    }
+
+    const TD = this.hot.getCell(suppressed.row, suppressed.col);
+    const active = getDeepActiveElement(this.hot.rootDocument);
+
+    return !!TD && !!active && TD.contains(active);
+  }
+
+  /**
+   * Anchors the popup to the cell the pointer or the focus still holds.
+   *
+   * @returns {boolean} `false` when that cell must not open the popup.
+   */
+  #anchorToRemainingCell(): boolean {
+    const cell = this.#pointerCell ?? this.#focusCell;
+
+    if (!cell || isSameCell(cell, this.#activeCell)) {
+      return true;
+    }
+
+    if (isSameCell(cell, this.#suppressedCell) || this.getMessage(cell.row, cell.col) === null) {
+      return false;
+    }
+
+    this.#anchorTo(cell);
+
+    return true;
+  }
+
+  /**
+   * Shows the popup for a cell, places it, and points the cell at it through `aria-errormessage`. While an
+   * edit is rejected, the popup stays at the edited cell.
+   *
+   * @param {CellPoint} cell The cell.
+   */
+  #anchorTo(cell: CellPoint): void {
+    if (this.#rejected && !isSameCell(cell, this.#rejected)) {
+      return;
+    }
+
+    const message = this.getMessage(cell.row, cell.col);
+
+    if (message === null) {
+      return;
+    }
+
+    if (!isSameCell(cell, this.#activeCell)) {
+      this.#setErrorMessageLink(false);
+      this.#activeCell = { row: cell.row, col: cell.col };
+    }
+
+    if (this.#popupTitle!.textContent !== message) {
+      this.#popupTitle!.textContent = message;
+    }
+
+    this.#popup!.hidden = false;
+
+    if (!this.#reposition()) {
+      this.#close();
+
+      return;
+    }
+
+    this.#setErrorMessageLink(true);
+  }
+
+  /**
+   * Places the shown popup at its cell, or under the comment box of the cell. The arithmetic is the
+   * placement engine's port of the Formula Builder error popup's strategy, inside the grid's box cut to the
+   * viewport.
+   *
+   * @returns {boolean} `false` when the cell has no box to place the popup at (a hidden row or column, or a
+   * cell the grid does not render).
+   */
+  #reposition(): boolean {
+    const cell = this.#getShownCell();
+    const popup = this.#popup!;
+    const TD = cell ? this.#getRenderedCell(cell) : null;
+
+    if (!TD) {
+      return false;
+    }
+
+    popup.style.maxHeight = '';
+    popup.style.maxWidth = '';
+
+    const { rootWindow } = this.hot;
+    const { width, height } = popup.getBoundingClientRect();
+    const viewport = { width: rootWindow.innerWidth, height: rootWindow.innerHeight };
+    const bounds = this.hot.rootElement.getBoundingClientRect();
+    const direction = this.hot.isRtl() ? 'rtl' : 'ltr';
+    const commentBox = this.#getCommentBoxOf(cell!);
+    let position: ErrorPopupPosition;
+
+    if (commentBox) {
+      position = computeStackedErrorPopupPosition({
+        base: commentBox.getBoundingClientRect(),
+        popup: { width, height },
+        gap: 0,
+        viewport,
+        bounds,
+        direction,
+      });
+    } else {
+      const { left, top, width: cellWidth, height: cellHeight } = TD.getBoundingClientRect();
+
+      position = computeErrorPopupPosition({
+        cell: { left, top, width: cellWidth, height: cellHeight },
+        popup: { width, height },
+        viewport,
+        bounds,
+        direction,
+      });
+    }
+
+    popup.style.left = `${position.left}px`;
+    popup.style.top = `${position.top}px`;
+    popup.style.maxHeight = position.maxHeight === undefined ? '' : `${position.maxHeight}px`;
+    popup.style.maxWidth = position.maxWidth === undefined ? '' : `${position.maxWidth}px`;
+
+    return true;
+  }
+
+  /**
+   * Returns the cell element the grid renders now for a cell. The grid reuses cell elements, so a cell is
+   * looked up again on every placement, never kept.
+   *
+   * @param {CellPoint} cell The cell.
+   * @returns {HTMLTableCellElement|null}
+   */
+  #getRenderedCell(cell: CellPoint): HTMLTableCellElement | null {
+    const { rowIndexMapper, columnIndexMapper } = this.hot;
+
+    if (rowIndexMapper.getRenderableFromVisualIndex(cell.row) === null ||
+        columnIndexMapper.getRenderableFromVisualIndex(cell.col) === null) {
+      return null;
+    }
+
+    return this.hot.getCell(cell.row, cell.col, true);
+  }
+
+  /**
+   * Adds or removes the `aria-errormessage` link from the anchored cell to the popup.
+   *
+   * @param {boolean} linked Whether the cell points at the popup.
+   */
+  #setErrorMessageLink(linked: boolean): void {
+    const cell = this.#getShownCell();
+
+    if (cell) {
+      this.#setErrorMessageLinkOn(cell, linked);
+    }
+  }
+
+  /**
+   * Hides the popup and drops the anchored cell and its link to the popup.
+   */
+  #close(): void {
+    this.#setErrorMessageLink(false);
+    this.#activeCell = null;
+
     if (this.#popup && !this.#popup.hidden) {
       this.#popup.hidden = true;
     }
   }
 
   /**
-   * `afterRender`, `afterSelection` and `afterDeselect` hook callback. Shows or hides the popup.
-   */
-  #onRefresh = (): void => {
-    this.refresh();
-  };
-
-  /**
-   * `afterScroll` hook callback. Hides the popup; the next selection change or hover shows it again.
-   */
-  #onScroll = (): void => {
-    this.#hidePopup();
-  };
-
-  /**
-   * `afterOnCellMouseOut` hook callback. Hides the hovered cell's message after the hide delay.
-   */
-  #onCellMouseOut = (): void => {
-    this.#displaySwitch?.hide();
-  };
-
-  /**
-   * `afterOnCellMouseOver` hook callback. Asks for the message of the hovered cell after the display delay.
+   * Returns the Comments editor's box when it is shown for the cell, or `null`. It reads the Comments plugin's
+   * public API: its `range` and its editor's field (`getEditorInputElement()`). The plugin has no public answer
+   * to "is the editor shown", so the box's own `display` tells. The box is watched from here on.
    *
-   * @param {Event} event The mouse event.
-   * @param {CellCoords} coords The visual coordinates of the hovered cell.
+   * @param {CellPoint} cell The cell.
+   * @returns {HTMLElement|null}
    */
-  #onCellMouseOver = (event: Event, coords: CellCoords): void => {
-    const row = coords.row ?? -1;
-    const col = coords.col ?? -1;
+  #getCommentBoxOf(cell: CellPoint): HTMLElement | null {
+    const comments = this.hot.getPlugin('comments');
 
-    if (row < 0 || col < 0) {
-      this.#displaySwitch?.hide();
+    if (!comments?.enabled) {
+      return null;
+    }
 
+    const input = comments.getEditorInputElement();
+    const commentBox = input?.closest<HTMLElement>(`.${COMMENT_BOX_CLASS_NAME}`) ?? null;
+
+    if (!commentBox) {
+      return null;
+    }
+
+    this.#observeCommentBox(commentBox);
+
+    const range: { from?: CellCoords; highlight?: CellCoords } = comments.range;
+    const coords = range.highlight ?? range.from;
+    const isCommentedCell = coords?.row === cell.row && coords?.col === cell.col;
+
+    return commentBox.style.display === 'block' && isCommentedCell ? commentBox : null;
+  }
+
+  /**
+   * Starts watching the comment box: its `style` and its field's `style` change when Comments shows, hides,
+   * places or resizes it. The pointer leaving the box is handled like the pointer leaving the popup.
+   *
+   * @param {HTMLElement} commentBox The Comments editor's box.
+   */
+  #observeCommentBox(commentBox: HTMLElement): void {
+    if (this.#observedCommentBox === commentBox) {
       return;
     }
 
-    this.#displaySwitch?.cancelHiding();
-    this.#displaySwitch?.show({ from: { row, col } });
+    this.#unobserveCommentBox();
+
+    const { MutationObserver: Observer } = this.hot.rootWindow as Window & typeof globalThis;
+
+    if (typeof Observer === 'function') {
+      this.#commentBoxObserver = new Observer(this.#onCommentBoxChange);
+      this.#commentBoxObserver.observe(commentBox, { attributes: true, attributeFilter: ['style'], subtree: true });
+    }
+
+    this.#removeCommentBoxListener = this.eventManager.addEventListener(commentBox, 'mouseout', this.#onOut);
+    this.#observedCommentBox = commentBox;
+  }
+
+  /**
+   * Stops watching the comment box.
+   */
+  #unobserveCommentBox(): void {
+    this.#commentBoxObserver?.disconnect();
+    this.#commentBoxObserver = null;
+    this.#removeCommentBoxListener?.();
+    this.#removeCommentBoxListener = null;
+    this.#observedCommentBox = null;
+  }
+
+  /**
+   * Places the popup again in the next animation frame, once per frame.
+   */
+  #scheduleScrollReposition(): void {
+    if (this.#scrollFrame !== null) {
+      return;
+    }
+
+    this.#scrollFrame = this.hot.rootWindow.requestAnimationFrame(() => {
+      this.#scrollFrame = null;
+
+      if (this.#isVisible() && !this.#reposition()) {
+        this.#close();
+      }
+    });
+  }
+
+  /**
+   * Cancels a pending placement after a scroll.
+   */
+  #cancelScrollReposition(): void {
+    if (this.#scrollFrame === null) {
+      return;
+    }
+
+    this.hot.rootWindow.cancelAnimationFrame(this.#scrollFrame);
+    this.#scrollFrame = null;
+  }
+
+  /**
+   * Checks whether Escape belongs to another surface: an open cell editor, or a focus outside the grid's
+   * cells (the Comments editor, a menu, a dialog, a field of the page). The popup takes Escape only while the
+   * focus is on the grid itself or on nothing.
+   *
+   * @returns {boolean}
+   */
+  #escapeBelongsElsewhere(): boolean {
+    if (this.hot.getActiveEditor()?.isOpened()) {
+      return true;
+    }
+
+    const { rootDocument, rootElement } = this.hot;
+    const active = getDeepActiveElement(rootDocument);
+
+    if (!active || active === rootDocument.body) {
+      return false;
+    }
+
+    return !rootElement.contains(active);
+  }
+
+  /**
+   * `mouseover` event callback of the grid's root element.
+   *
+   * @param {Event} event The `mouseover` event.
+   */
+  #onOver = (event: Event): void => {
+    this.#handleEnter(event.target, true);
+  };
+
+  /**
+   * `mouseout` event callback of the grid's root element, the popup and the stacked comment box.
+   *
+   * @param {Event} event The `mouseout` event.
+   */
+  #onOut = (event: Event): void => {
+    this.#handleLeave((event as MouseEvent).relatedTarget, true);
+  };
+
+  /**
+   * `focusin` event callback of the grid's root element. The grid focuses the selected cell, so a selected
+   * invalid cell opens the popup.
+   *
+   * @param {Event} event The `focusin` event.
+   */
+  #onFocusIn = (event: Event): void => {
+    this.#handleEnter(event.target, false);
+  };
+
+  /**
+   * `focusout` event callback of the grid's root element and the popup.
+   *
+   * @param {Event} event The `focusout` event.
+   */
+  #onFocusOut = (event: Event): void => {
+    this.#handleLeave((event as FocusEvent).relatedTarget, false);
+  };
+
+  /**
+   * `mousedown` event callback of the popup. A press on it keeps the focus where it is and does not reach the
+   * grid, which would read it as a press outside.
+   *
+   * @param {Event} event The `mousedown` event.
+   */
+  #onPopupMouseDown = (event: Event): void => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  /**
+   * `scroll` event callback, in the capture phase: the cell may have moved.
+   */
+  #onScroll = (): void => {
+    if (this.#isVisible()) {
+      this.#scheduleScrollReposition();
+    }
+  };
+
+  /**
+   * `keydown` event callback of the window, in the capture phase. Escape closes the shown popup and keeps it
+   * closed for its cell until the pointer and the focus have left the cell. The key is consumed, as the
+   * Formula Builder error popup consumes it. An open cell editor (the rejected edit included), a surface
+   * outside the grid's cells, and an IME composition keep their Escape.
+   *
+   * @param {Event} event The `keydown` event.
+   */
+  #onKeyDown = (event: Event): void => {
+    const { key, isComposing } = event as KeyboardEvent;
+
+    if (key !== 'Escape' || isComposing || !this.#isVisible() || this.#rejected || this.#escapeBelongsElsewhere()) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    this.#suppressedCell = this.#activeCell;
+    this.#close();
+  };
+
+  /**
+   * The comment box showed, hid, moved or was resized: places the popup again.
+   */
+  #onCommentBoxChange = (): void => {
+    if (this.#isVisible() && !this.#reposition()) {
+      this.#close();
+    }
+  };
+
+  /**
+   * `afterRender` hook callback. A render can change the message of the anchored cell, or move it, and a
+   * repaint clears every ARIA attribute of a cell it paints (`aria-errormessage` included), so the refresh
+   * links the anchored cell again.
+   */
+  #onAfterRender = (): void => {
+    if (this.#isVisible()) {
+      this.refresh();
+    }
   };
 
   /**
    * `postAfterValidate` hook callback. Remembers a value that an `allowInvalid: false` validator rejected
    * while the cell's editor is open: the change is canceled and the cell keeps its valid value, so the
-   * message lives only as long as the editor does.
+   * message lives only as long as the editor does. The editor's field holds the focus, not the cell, so the
+   * popup is anchored to the edited cell here.
    *
    * @param {boolean} valid Whether the value is valid.
    * @param {unknown} value The validated value.
@@ -491,7 +941,7 @@ export class ValidationMessages extends BasePlugin {
       editor._addFinishListener(this.#onEditorFinish);
     }
 
-    this.refresh();
+    this.#refreshRejection();
   };
 
   /**
@@ -499,7 +949,7 @@ export class ValidationMessages extends BasePlugin {
    * rejection and when it closes (Escape cancels the edit without a render of the cell), so the popup follows.
    */
   #onEditorFinish = (): void => {
-    this.refresh();
+    this.#refreshRejection();
 
     if (this.#rejected === null) {
       this.hot.getActiveEditor()?._removeFinishListener(this.#onEditorFinish);
@@ -507,28 +957,44 @@ export class ValidationMessages extends BasePlugin {
   };
 
   /**
-   * `afterRenderer` hook callback. Adds the message of an invalid cell to the cell's description, so a
-   * screen reader reads it with the cell.
-   *
-   * @param {HTMLTableCellElement} TD The rendered cell element.
-   * @param {number} row The visual row index.
-   * @param {number} column The visual column index.
-   * @param {string|number} prop The column property.
-   * @param {unknown} value The cell value.
-   * @param {CellProperties} cellProperties The cell meta.
+   * Shows the popup of a rejected edit, or, once the edit ended, closes it or moves it to the cell the pointer
+   * or the focus holds.
    */
-  #onAfterRenderer = (
-    TD: HTMLTableCellElement, row: number, column: number, prop: string | number, value: unknown,
-    cellProperties: CellProperties,
-  ): void => {
-    if (row < 0 || column < 0) {
+  #refreshRejection(): void {
+    const wasRejected = this.#rejected;
+
+    this.#dropStaleRejection();
+
+    if (this.#rejected) {
+      this.#anchorTo(this.#rejected);
+
       return;
     }
 
-    const message = this.#messageOf(row, column, cellProperties);
-
-    if (message !== null) {
-      addCellDescriptionPart(TD, CELL_DESCRIPTION_RANK.VALIDATION, message);
+    if (wasRejected) {
+      this.#setErrorMessageLinkOn(wasRejected, false);
+      this.#close();
+      this.#anchorToRemainingCell();
     }
-  };
+  }
+
+  /**
+   * Adds or removes the `aria-errormessage` link on a given cell.
+   *
+   * @param {CellPoint} cell The cell.
+   * @param {boolean} linked Whether the cell points at the popup.
+   */
+  #setErrorMessageLinkOn(cell: CellPoint, linked: boolean): void {
+    const TD = this.hot.getCell(cell.row, cell.col);
+
+    if (!TD || !this.#popup) {
+      return;
+    }
+
+    if (linked) {
+      TD.setAttribute(ERROR_MESSAGE_ATTRIBUTE, this.#popup.id);
+    } else if (TD.getAttribute(ERROR_MESSAGE_ATTRIBUTE) === this.#popup.id) {
+      TD.removeAttribute(ERROR_MESSAGE_ATTRIBUTE);
+    }
+  }
 }

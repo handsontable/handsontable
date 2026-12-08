@@ -41,6 +41,7 @@ import removeCommentItem from './contextMenuItem/removeComment';
 import readOnlyCommentItem from './contextMenuItem/readOnlyComment';
 import { createPopupFollower } from '../../utils/ui/popup/follower';
 import type { PopupFollower } from '../../utils/ui/popup/follower';
+import { isInsideHoverBridge } from '../../utils/ui/popup/marker';
 import { registerMenuEntries } from '../../utils/menu/menuEntries';
 import { returnFocusToGrid } from '../../utils/menu/menu/utils';
 import type { default as CellCoords } from '../../3rdparty/walkontable/src/cell/coords';
@@ -1308,6 +1309,16 @@ export class Comments extends BasePlugin {
       // `=== target` short circuit, no hide is armed, and the editor stays open until some other
       // cell is visited. Clearing it keeps the short circuit doing only its own job - dropping a
       // repeated event for one cell - across a trip over the editor.
+      this.#cellBelowCursor = null;
+
+      return;
+    }
+
+    if (isInsideHoverBridge(target)) {
+      if (this.#editor.isVisible()) {
+        this.#displaySwitch?.keepVisible();
+      }
+
       this.#cellBelowCursor = null;
 
       return;

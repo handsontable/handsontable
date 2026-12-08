@@ -218,6 +218,16 @@ the page object's `GRAB_INSET`**, or the gesture reproduces nothing and the spec
 code. The 250 ms boundary is crossed with `page.clock`, because `toBeVisible()` resolves the moment it is
 true and so would never observe a hide that is still pending.
 
+## A hover bridge popup counts as part of the editor
+
+`#onMouseOver` arms the hide for any target in the rendered tree that is not a commented cell, so a popup another
+plugin stacks next to the editor (the ValidationMessages popup of the same cell) hid the comment as soon as the
+pointer reached it. A target inside an element with `HOVER_BRIDGE_ATTRIBUTE` (`utils/ui/popup/marker.ts`,
+`isInsideHoverBridge()`) now keeps a shown editor (`keepVisible()`), clears `#cellBelowCursor`, and arms nothing.
+With the editor hidden it changes nothing, so a show armed for a commented cell still runs. A press on such a popup
+is the popup's own to stop: ValidationMessages stops its `mousedown`, so `#onMouseDown` never sees it. Pinned by the
+comment case of `plugins/validationMessages/__tests__/validationMessages.unit.js`.
+
 ## Resizing the box without dragging its grip
 
 `commentResize.ts` (`CommentResize`, built once beside the editor) adds the two single-pointer and keyboard ways. The grip is the browser's, so a drag stays native and the class never stores a size: it calls `editor.setSize()`, and the editor's resize observer reports it to `#onEditorResize()`, which saves it like a drag (no undo step).

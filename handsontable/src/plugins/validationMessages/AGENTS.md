@@ -1,7 +1,7 @@
 # ValidationMessages – the message of an invalid cell, next to the cell
 
-Proof of concept. Shows why a cell's value is invalid in a small read-only popup, and adds the same text to the cell's
-description for screen readers.
+Proof of concept. Shows why a cell's value is invalid in a small read-only popup. The popup's behavior and look copy
+the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), not the Comments editor.
 
 ## What it owns and what it does not
 
@@ -12,23 +12,68 @@ description for screen readers.
   `afterValidate` that flips to valid, the `allowInvalid: false` cancel, a cell with no validator, a row never
   created). The option is not named `invalidReason` on purpose: a cell-level `validationMessage` option would be
   overwritten and deleted by the answer. `postAfterValidate` (an internal hook) gets the message as its 6th argument.
-- **The plugin owns only the UI**: the popup in `hot.rootPortalElement` (`.htValidationMessage`, `aria-hidden`), and the
-  `CELL_DESCRIPTION_RANK.VALIDATION` part (`utils/cellDescription/`).
-- **When it shows**, in this order: a value an `allowInvalid: false` validator rejected while the editor stays open
-  (kept from `postAfterValidate`, dropped once the editor closes or moves), then the hovered cell (after
-  `displayDelay`, through Comments' `DisplaySwitch`), then the focused cell of the selection. It hides on
-  `afterScroll`, like Comments.
+- **The plugin owns only the UI**: one popup in `hot.rootPortalElement` (`.htValidationMessage` with a
+  `.htValidationMessage__title` child), `role="tooltip"`, id `<guid>-validation-message`, and the `aria-errormessage`
+  link from the anchored cell to it. Core's `aria-invalid` on the cell stays as it is.
 - **One message slot per cell.** A cell whose value in the Formulas engine is an error (an object with `type`, the
-  test `hyperformula-ui`'s `cellErrorMessage()` uses) gets no popup and no description part, because FormulaBuilder's
-  error popup and its `aria-invalid` cover it. The check reads the engine through `hot.getPlugin('formulas')`, so it
-  works with or without FormulaBuilder.
+  test `hyperformula-ui`'s `cellErrorMessage()` uses) gets no popup, because FormulaBuilder's error popup covers it.
+  The check reads the engine through `hot.getPlugin('formulas')`, so it works with or without FormulaBuilder.
+
+## Behavior (the port of `ErrorPopup`)
+
+- **Two sources, tracked apart**: the invalid cell under the pointer (`mouseover`/`mouseout` on `hot.rootElement`) and
+  the one that holds the focus (`focusin`/`focusout`; the grid focuses the selected cell). The popup opens at once,
+  with no delay, for the cell a source entered. A "marked cell" is a `TD` of this grid that `getMessage()` answers for
+  (hyperformula-ui marks its cells with `data-hfe-error`; this grid has no marker attribute).
+- **Leaving**: a `relatedTarget` inside another invalid cell, the popup, or the shown comment box of the cell keeps the
+  popup. Otherwise the source is cleared and the popup moves to the cell the other source still holds, or closes. The
+  popup root and the observed comment box listen for `mouseout` too, and the root for `focusout`.
+- **Escape** (a capture-phase `keydown` on the window) closes a shown popup, calls `preventDefault()` and
+  `stopPropagation()`, and keeps that cell closed until the pointer and the focus have both left it. It is not taken
+  while a cell editor is open (the rejected edit's Escape cancels the edit), while an IME composes, or while the focus
+  is on an element outside `hot.rootElement` (a menu, a dialog, the comment field, a field of the page). That last
+  rule is not in `ErrorPopup`: a window capture listener that stops the key would kill those surfaces' own Escape.
+- **Scroll**: a capture-phase `scroll` on the window and on the shadow root that holds the grid, coalesced to one
+  animation frame, places the popup again. A render (`afterRender`) refreshes the popup too.
+- **Placement**: `utils/ui/popup/placement/errorPopup.ts`, the port of `EndViewportAnchoredStrategy` and
+  `resolveLimit()`: top-aligned with the cell at its inline end, flipped to the other side when it leaves the limit,
+  then kept 12px inside the limit, with `max-width` and `max-height` capped to the room. The limit is the grid root's
+  box cut to the viewport. The popup is `position: fixed`, in viewport coordinates.
+- **Stacking**: when the cell's comment box is shown (Comments' `range` names the cell and the box is
+  `display: block`), the popup goes flush under it on the same inline-start edge, or flush above it when there is no
+  room below, inside the same limit. The comment box is not moved.
+- **Rejected edit** (`allowInvalid: false`): the popup anchors to the edited cell while the editor stays open, ignores
+  the pointer and the focus leaving (the focus is in the editor's field), and closes when the edit ends, through the
+  editor's finish listener.
 
 ## Traps
 
+- **The grid reuses cell elements, and Walkontable clears every `aria-*` attribute of a cell it repaints**
+  (`prepareCellAriaAttributes` in `3rdparty/walkontable/src/render/cells.ts`). So the anchored cell is kept as visual
+  coordinates, never as an element: `hot.getCell(row, col, true)` finds it again on every placement, and the
+  `afterRender` refresh writes `aria-errormessage` again after a repaint.
 - The rejected-edit state cannot come from the cell meta: the `allowInvalid: false` cancel sets `valid = true` before
   `postAfterValidate` runs, so the plugin keeps the message itself.
-- The plugin imports `DisplaySwitch` and `clampPositionToViewport` from `plugins/comments/`. That breaks the
-  no-cross-plugin-import rule and is a PoC shortcut: a real version moves both to `utils/`.
-- The editor's own `EDITOR_VALUE_REJECTED` announcement is left as it is; the message is not appended to it.
+- **Comments hid its box when the pointer moved onto this popup** (its document `mouseover` arms the hide for any
+  target that is not a commented cell). The popup carries `HOVER_BRIDGE_ATTRIBUTE` (`utils/ui/popup/marker.ts`), and
+  Comments' `#onMouseOver` keeps its box for a target inside such an element. The popup's own `mousedown` stops the
+  event, so Comments' `mousedown` hide never sees it.
+- The popup's `mousedown` is prevented, as hyperformula-ui's `BasePopup` does, so the message text cannot be selected.
+- `z-index` is 1060, not `ErrorPopup`'s 1000, so the popup stays above the Comments editor (1059) it stacks on.
 
-Pinned by `__tests__/validationMessages.unit.js`.
+## Shortcuts (proof of concept)
+
+- Comments has no show or hide hook, so the plugin watches the comment box's `style` (and its field's) with a
+  `MutationObserver`, and reads `range` and `getEditorInputElement()` of the Comments plugin.
+- The editor's own `EDITOR_VALUE_REJECTED` announcement is left as it is; the message is not appended to it.
+- No Playwright spec yet: the behavior is pinned in jsdom with stubbed boxes.
+
+## Accessibility notes
+
+- The message is reached through `aria-errormessage`, which screen readers support unevenly; some read nothing.
+- The first version added the message to the cell's description (`aria-describedby`), so a reader read it with the
+  cell without opening anything. That part was removed to follow `ErrorPopup`; a reader that ignores
+  `aria-errormessage` now gets only `aria-invalid`.
+
+Pinned by `__tests__/validationMessages.unit.js`, `__tests__/validationMessagesStyles.unit.js`, and
+`utils/ui/popup/placement/__tests__/errorPopup.unit.ts`.

@@ -1930,14 +1930,13 @@ export default (): Record<string, unknown> => {
      *
      * You can set the `validationMessages` option to one of the following:
      *
-     * | Setting   | Description                                                                 |
-     * | --------- | --------------------------------------------------------------------------- |
-     * | `false`   | Disable the plugin                                                          |
-     * | `true`    | Enable the plugin                                                           |
-     * | An object | Enable the plugin, and set `displayDelay`: the hover delay in milliseconds  |
+     * | Setting   | Description        |
+     * | --------- | ------------------ |
+     * | `false`   | Disable the plugin |
+     * | `true`    | Enable the plugin  |
      *
      * @memberof Options#
-     * @type {boolean|object}
+     * @type {boolean}
      * @default false
      * @since 19.1.0
      * @category ValidationMessages
@@ -1946,10 +1945,6 @@ export default (): Record<string, unknown> => {
      * @example
      * ```js
      * validationMessages: true,
-     *
-     * validationMessages: {
-     *   displayDelay: 100,
-     * },
      * ```
      */
     validationMessages: false,

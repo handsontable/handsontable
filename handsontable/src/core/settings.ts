@@ -340,7 +340,7 @@ export interface GridSettings {
   collapsibleColumns?: boolean | { row: number; col: number; collapsible?: boolean; [key: string]: unknown }[];
   columnSummary?: object[] | (() => object[]);
   comments?: boolean | object | object[];
-  validationMessages?: boolean | { displayDelay?: number };
+  validationMessages?: boolean;
   contextMenu?: boolean | object | string[];
   customBorders?: boolean | object[];
   customBordersProgressive?: boolean | { chunkSize?: number };

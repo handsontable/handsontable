@@ -165,114 +165,616 @@ describe('ValidationMessages', () => {
     });
   });
 
-  describe('the popup and the description', () => {
-    it('shows the message for the cell selected with the keyboard, aria-hidden', async() => {
-      build({ columns: [{ validator: qtyValidator }, {}] });
+  describe('the popup', () => {
+    const POPUP_SIZE = { width: 120, height: 30 };
+    let rects;
+    let commentRect;
+    let rectSpy;
 
-      hot.setDataAtCell(1, 0, 500);
-      await flush();
-      hot.selectCell(0, 0);
-      hot.listen();
-
-      expect(getPopup().hidden).toBe(true);
-
-      document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-
-      expect(hot.getSelectedRangeActive().highlight.row).toBe(1);
-      expect(getPopup().hidden).toBe(false);
-      expect(getPopup().textContent).toBe('Qty must be 1 to 100');
-      expect(getPopup().getAttribute('aria-hidden')).toBe('true');
-      expect(hot.getPlugin('validationMessages').getVisibleMessage())
-        .toEqual({ row: 1, col: 0, message: 'Qty must be 1 to 100' });
+    beforeAll(() => {
+      document.elementFromPoint = () => null;
     });
 
-    it('hides the popup when the selection leaves the invalid cell', async() => {
-      build({ columns: [{ validator: qtyValidator }, {}] });
-
-      hot.setDataAtCell(0, 0, 500);
-      await flush();
-      hot.selectCell(0, 0);
-
-      expect(getPopup().hidden).toBe(false);
-
-      hot.selectCell(0, 1);
-
-      expect(getPopup().hidden).toBe(true);
+    afterAll(() => {
+      delete document.elementFromPoint;
     });
 
-    it('adds the message to the description of the invalid cell', async() => {
-      build({ columns: [{ validator: qtyValidator }, {}] });
+    beforeEach(() => {
+      rects = new Map();
+      commentRect = { top: 0, left: 0, width: 0, height: 0 };
+      rectSpy = jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function() {
+        let box = rects.get(this) ?? { top: 0, left: 0, width: 0, height: 0 };
 
-      hot.setDataAtCell(0, 0, 500);
-      await flush();
+        if (this.classList.contains('htValidationMessage')) {
+          box = { top: 0, left: 0, ...POPUP_SIZE };
+        } else if (this.classList.contains('htComments')) {
+          box = commentRect;
+        } else if (hot && this === hot.rootElement) {
+          box = { top: 0, left: 0, width: 1024, height: 768 };
+        }
 
-      expect(getDescriptionTexts(hot.getCell(0, 0))).toEqual(['Qty must be 1 to 100']);
-      expect(getDescriptionTexts(hot.getCell(1, 0))).toEqual([]);
-    });
-
-    it('shows the message of a rejected edit under allowInvalid: false while the editor stays open, and hides it on cancel', async() => {
-      build({ columns: [{ validator: qtyValidator, allowInvalid: false }, {}] });
-
-      hot.selectCell(0, 0);
-
-      const editor = hot.getActiveEditor();
-
-      editor.beginEditing();
-      editor.setValue('500');
-      editor.finishEditing();
-      await flush();
-
-      expect(editor.isOpened()).toBe(true);
-      expect(hot.getDataAtCell(0, 0)).toBe(10);
-      expect(getPopup().hidden).toBe(false);
-      expect(getPopup().textContent).toBe('Qty must be 1 to 100');
-
-      editor.cancelChanges();
-      await flush();
-
-      expect(editor.isOpened()).toBe(false);
-      expect(getPopup().hidden).toBe(true);
-      expect(hot.getCellMeta(0, 0).invalidReason).toBeUndefined();
-      expect(hot.getPlugin('validationMessages').getMessage(0, 0)).toBeNull();
-    });
-
-    it('removes the popup when the plugin is disabled', async() => {
-      build({ columns: [{ validator: qtyValidator }, {}] });
-
-      hot.setDataAtCell(0, 0, 500);
-      await flush();
-      hot.selectCell(0, 0);
-      hot.updateSettings({ validationMessages: false });
-
-      expect(getPopup()).toBeNull();
-      expect(getDescriptionTexts(hot.getCell(0, 0))).toEqual([]);
-    });
-  });
-
-  describe('a formula error cell', () => {
-    it('shows no popup and adds no description part, even when the validator rejected the value', async() => {
-      build({
-        data: [[1, '=1/0'], [2, '=A2*2']],
-        formulas: { engine: HyperFormula },
-        columns: [{}, { validator: (value, callback) => callback(false, 'Not allowed') }],
+        return {
+          ...box,
+          right: box.left + box.width,
+          bottom: box.top + box.height,
+          x: box.left,
+          y: box.top,
+          toJSON() {},
+        };
       });
+    });
 
+    afterEach(() => {
+      rectSpy.mockRestore();
+    });
+
+    /**
+     * Builds a grid with invalid values in column A: `500` at row 0 and `600` at row 1, both rejected by
+     * `qtyValidator`, and `20` at row 2, which is valid.
+     *
+     * @param {object} [settings] The settings merged over the defaults.
+     * @returns {Promise<Handsontable>}
+     */
+    async function buildInvalid(settings = {}) {
+      build({
+        data: [[500, 'a'], [600, 'b'], [20, 'c']],
+        columns: [{ validator: qtyValidator }, {}],
+        ...settings,
+      });
       hot.validateCells();
       await flush();
 
-      expect(hot.getCellMeta(0, 1).valid).toBe(false);
-      expect(hot.getCellMeta(1, 1).valid).toBe(false);
+      return hot;
+    }
 
-      hot.selectCell(0, 1);
+    /**
+     * Makes the cell report a box.
+     *
+     * @param {number} row The visual row index.
+     * @param {number} col The visual column index.
+     * @param {object} box The box: `top`, `left`, `width`, `height`.
+     */
+    function setCellRect(row, col, box) {
+      rects.set(hot.getCell(row, col), box);
+    }
 
-      expect(getPopup().hidden).toBe(true);
-      expect(getDescriptionTexts(hot.getCell(0, 1))).toEqual([]);
+    /**
+     * Reads where the popup was written.
+     *
+     * @returns {{ left: number, top: number }}
+     */
+    function getPopupPosition() {
+      return { left: parseFloat(getPopup().style.left), top: parseFloat(getPopup().style.top) };
+    }
 
-      hot.selectCell(1, 1);
+    /**
+     * Fires a pointer or a focus event on an element.
+     *
+     * @param {Element} element The element.
+     * @param {string} type The event type.
+     * @param {Element|null} [relatedTarget] The element the pointer or the focus comes from or goes to.
+     */
+    function fire(element, type, relatedTarget = null) {
+      const EventClass = type.startsWith('focus') ? FocusEvent : MouseEvent;
 
-      expect(getPopup().hidden).toBe(false);
-      expect(getPopup().textContent).toBe('Not allowed');
-      expect(getDescriptionTexts(hot.getCell(1, 1))).toEqual(['Not allowed']);
+      element.dispatchEvent(new EventClass(type, { bubbles: true, relatedTarget }));
+    }
+
+    /**
+     * Fires Escape on the window, as a real key press reaches it first in the capture phase.
+     *
+     * @returns {KeyboardEvent}
+     */
+    function pressEscape() {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+
+      document.body.dispatchEvent(event);
+
+      return event;
+    }
+
+    it('is a tooltip with an id, and the cell keeps its own aria-invalid', async() => {
+      await buildInvalid();
+
+      expect(getPopup().getAttribute('role')).toBe('tooltip');
+      expect(getPopup().id).toBe(`${hot.guid}-validation-message`);
+      expect(getPopup().hasAttribute('aria-hidden')).toBe(false);
+      expect(getDescriptionTexts(hot.getCell(0, 0))).toEqual([]);
+    });
+
+    describe('the pointer and the focus', () => {
+      it('opens on mouseover and closes on mouseout', async() => {
+        await buildInvalid();
+        const TD = hot.getCell(0, 0);
+
+        fire(TD, 'mouseover');
+
+        expect(getPopup().hidden).toBe(false);
+        expect(getPopup().textContent).toBe('Qty must be 1 to 100');
+        expect(hot.getPlugin('validationMessages').getVisibleMessage())
+          .toEqual({ row: 0, col: 0, message: 'Qty must be 1 to 100' });
+
+        fire(TD, 'mouseout', document.body);
+
+        expect(getPopup().hidden).toBe(true);
+      });
+
+      it('opens on focusin and closes on focusout', async() => {
+        await buildInvalid();
+        const TD = hot.getCell(0, 0);
+
+        fire(TD, 'focusin');
+
+        expect(getPopup().hidden).toBe(false);
+
+        fire(TD, 'focusout', document.body);
+
+        expect(getPopup().hidden).toBe(true);
+      });
+
+      it('opens nothing for a valid cell or a header', async() => {
+        await buildInvalid({ colHeaders: true });
+
+        fire(hot.getCell(0, 1), 'mouseover');
+        fire(hot.getCell(-1, 0), 'focusin');
+
+        expect(getPopup().hidden).toBe(true);
+      });
+
+      it('moves to the other cell when the focus moves between two invalid cells', async() => {
+        await buildInvalid();
+        hot.setCellMeta(1, 0, 'invalidReason', 'Second message');
+
+        fire(hot.getCell(0, 0), 'focusin');
+        fire(hot.getCell(0, 0), 'focusout', hot.getCell(1, 0));
+        fire(hot.getCell(1, 0), 'focusin', hot.getCell(0, 0));
+
+        expect(getPopup().hidden).toBe(false);
+        expect(hot.getPlugin('validationMessages').getVisibleMessage())
+          .toEqual({ row: 1, col: 0, message: 'Second message' });
+      });
+
+      it('stays open on focusout into the popup', async() => {
+        await buildInvalid();
+        const TD = hot.getCell(0, 0);
+
+        fire(TD, 'focusin');
+        fire(TD, 'focusout', getPopup());
+
+        expect(getPopup().hidden).toBe(false);
+
+        fire(getPopup(), 'focusout', document.body);
+
+        expect(getPopup().hidden).toBe(true);
+      });
+
+      it('stays open when the mouse moves onto the popup, and closes when it leaves the popup', async() => {
+        await buildInvalid();
+        const TD = hot.getCell(0, 0);
+
+        fire(TD, 'mouseover');
+        fire(TD, 'mouseout', getPopup().firstChild);
+
+        expect(getPopup().hidden).toBe(false);
+
+        fire(getPopup(), 'mouseout', TD);
+
+        expect(getPopup().hidden).toBe(false);
+
+        fire(getPopup(), 'mouseout', document.body);
+
+        expect(getPopup().hidden).toBe(true);
+      });
+
+      it('stays open on mouseout while the cell keeps the focus', async() => {
+        await buildInvalid();
+        const TD = hot.getCell(0, 0);
+
+        fire(TD, 'focusin');
+        fire(TD, 'mouseover');
+        fire(TD, 'mouseout', document.body);
+
+        expect(getPopup().hidden).toBe(false);
+      });
+
+      it('stays open on unrelated focus moves while the pointer rests on the cell', async() => {
+        await buildInvalid();
+        const TD = hot.getCell(0, 0);
+
+        fire(TD, 'mouseover');
+        fire(hot.getCell(0, 1), 'focusin');
+        fire(hot.getCell(0, 1), 'focusout', document.body);
+
+        expect(getPopup().hidden).toBe(false);
+      });
+
+      it('re-anchors to the focused cell when the pointer leaves another invalid cell, and back', async() => {
+        await buildInvalid();
+
+        fire(hot.getCell(0, 0), 'focusin');
+        fire(hot.getCell(1, 0), 'mouseover');
+
+        expect(hot.getPlugin('validationMessages').getVisibleMessage().row).toBe(1);
+
+        fire(hot.getCell(1, 0), 'mouseout', document.body);
+
+        expect(hot.getPlugin('validationMessages').getVisibleMessage().row).toBe(0);
+
+        fire(hot.getCell(1, 0), 'mouseover');
+        fire(hot.getCell(0, 0), 'focusout', document.body);
+
+        expect(hot.getPlugin('validationMessages').getVisibleMessage().row).toBe(1);
+      });
+
+      it('keeps the comment box of the same cell open while the pointer is on the popup', async() => {
+        await buildInvalid({
+          comments: true,
+          cell: [{ row: 0, col: 0, comment: { value: 'A note' } }],
+        });
+        const comments = hot.getPlugin('comments');
+
+        comments.showAtCell(0, 0);
+        jest.useFakeTimers();
+
+        try {
+          fire(hot.getCell(0, 0), 'mouseover');
+          fire(hot.getCell(0, 0), 'mouseout', getPopup());
+          fire(getPopup(), 'mouseover', hot.getCell(0, 0));
+          jest.advanceTimersByTime(1000);
+
+          expect(getPopup().hidden).toBe(false);
+          expect(comments.getEditorInputElement().closest('.htComments').style.display).toBe('block');
+        } finally {
+          jest.useRealTimers();
+        }
+      });
+    });
+
+    describe('aria-errormessage', () => {
+      it('points the anchored cell at the popup and clears it on close', async() => {
+        await buildInvalid();
+        const TD = hot.getCell(0, 0);
+
+        fire(TD, 'mouseover');
+
+        expect(TD.getAttribute('aria-errormessage')).toBe(getPopup().id);
+        expect(TD.getAttribute('aria-invalid')).toBe('true');
+
+        fire(TD, 'mouseout', document.body);
+
+        expect(TD.hasAttribute('aria-errormessage')).toBe(false);
+      });
+
+      it('moves the link when the popup moves to another cell', async() => {
+        await buildInvalid();
+
+        fire(hot.getCell(0, 0), 'mouseover');
+        fire(hot.getCell(0, 0), 'mouseout', hot.getCell(1, 0));
+        fire(hot.getCell(1, 0), 'mouseover', hot.getCell(0, 0));
+
+        expect(hot.getCell(0, 0).hasAttribute('aria-errormessage')).toBe(false);
+        expect(hot.getCell(1, 0).getAttribute('aria-errormessage')).toBe(getPopup().id);
+      });
+
+      it('writes the link again on a repaint, only on the anchored cell', async() => {
+        await buildInvalid();
+
+        fire(hot.getCell(0, 0), 'mouseover');
+        hot.getCell(0, 0).removeAttribute('aria-errormessage');
+        hot.getCell(1, 0).setAttribute('aria-errormessage', getPopup().id);
+        hot.markAllCellsChanged();
+        hot.render();
+
+        expect(hot.getCell(0, 0).getAttribute('aria-errormessage')).toBe(getPopup().id);
+        expect(hot.getCell(1, 0).hasAttribute('aria-errormessage')).toBe(false);
+      });
+    });
+
+    describe('Escape', () => {
+      it('closes the popup, consumes the key, and clears the link', async() => {
+        await buildInvalid();
+        const TD = hot.getCell(0, 0);
+
+        fire(TD, 'mouseover');
+
+        const event = pressEscape();
+
+        expect(getPopup().hidden).toBe(true);
+        expect(event.defaultPrevented).toBe(true);
+        expect(TD.hasAttribute('aria-errormessage')).toBe(false);
+      });
+
+      it('is ignored when no popup is shown', async() => {
+        await buildInvalid();
+
+        expect(pressEscape().defaultPrevented).toBe(false);
+      });
+
+      it('is ignored while an IME composes', async() => {
+        await buildInvalid();
+        fire(hot.getCell(0, 0), 'mouseover');
+
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: true });
+
+        document.body.dispatchEvent(event);
+
+        expect(getPopup().hidden).toBe(false);
+      });
+
+      it('keeps the popup closed until the pointer and the focus leave the cell', async() => {
+        await buildInvalid();
+        const TD = hot.getCell(0, 0);
+
+        fire(TD, 'focusin');
+        fire(TD, 'mouseover');
+        pressEscape();
+        fire(TD, 'mouseover');
+
+        expect(getPopup().hidden).toBe(true);
+
+        fire(TD, 'mouseout', document.body);
+        fire(TD, 'mouseover');
+
+        expect(getPopup().hidden).toBe(true);
+
+        fire(TD, 'mouseout', document.body);
+        fire(TD, 'focusout', document.body);
+        fire(TD, 'mouseover');
+
+        expect(getPopup().hidden).toBe(false);
+      });
+
+      it('closes a stale popup when the pointer returns to the dismissed cell', async() => {
+        await buildInvalid();
+
+        fire(hot.getCell(0, 0), 'focusin');
+        pressEscape();
+        fire(hot.getCell(1, 0), 'mouseover');
+
+        expect(getPopup().hidden).toBe(false);
+
+        fire(hot.getCell(1, 0), 'mouseout', hot.getCell(0, 0));
+        fire(hot.getCell(0, 0), 'mouseover', hot.getCell(1, 0));
+
+        expect(getPopup().hidden).toBe(true);
+      });
+
+      it('closes instead of re-anchoring to the dismissed cell', async() => {
+        await buildInvalid();
+
+        fire(hot.getCell(0, 0), 'focusin');
+        pressEscape();
+        fire(hot.getCell(1, 0), 'mouseover');
+
+        expect(hot.getPlugin('validationMessages').getVisibleMessage().row).toBe(1);
+
+        fire(hot.getCell(1, 0), 'mouseout', document.body);
+
+        expect(getPopup().hidden).toBe(true);
+      });
+
+      it('leaves Escape to an open cell editor', async() => {
+        await buildInvalid();
+        hot.selectCell(0, 0);
+        fire(hot.getCell(0, 0), 'mouseover');
+        hot.listen();
+        hot.getActiveEditor().beginEditing();
+        pressEscape();
+
+        expect(hot.getActiveEditor().isOpened()).toBe(false);
+        expect(getPopup().hidden).toBe(false);
+      });
+
+      it('leaves Escape to a focused element outside the grid', async() => {
+        await buildInvalid();
+        const input = document.createElement('input');
+
+        document.body.appendChild(input);
+        fire(hot.getCell(0, 0), 'mouseover');
+        input.focus();
+
+        const event = pressEscape();
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(getPopup().hidden).toBe(false);
+        input.remove();
+      });
+    });
+
+    describe('the placement', () => {
+      it('opens at the inline end of the cell, top-aligned with it, in an LTR grid', async() => {
+        await buildInvalid();
+        setCellRect(0, 0, { top: 100, left: 100, width: 50, height: 23 });
+
+        fire(hot.getCell(0, 0), 'mouseover');
+
+        expect(getPopupPosition()).toEqual({ left: 150, top: 100 });
+      });
+
+      it('flips to the inline start of the cell when it does not fit inside the grid', async() => {
+        await buildInvalid();
+        setCellRect(0, 0, { top: 100, left: 950, width: 50, height: 23 });
+
+        fire(hot.getCell(0, 0), 'mouseover');
+
+        expect(getPopupPosition()).toEqual({ left: 950 - POPUP_SIZE.width, top: 100 });
+      });
+
+      it('opens on the left of the cell in an RTL grid', async() => {
+        await buildInvalid({ layoutDirection: 'rtl' });
+        setCellRect(0, 0, { top: 100, left: 400, width: 50, height: 23 });
+
+        fire(hot.getCell(0, 0), 'mouseover');
+
+        expect(getPopupPosition()).toEqual({ left: 400 - POPUP_SIZE.width, top: 100 });
+      });
+
+      it('stays inside the grid box, 12px from its bottom edge', async() => {
+        await buildInvalid();
+        setCellRect(0, 0, { top: 750, left: 100, width: 50, height: 23 });
+
+        fire(hot.getCell(0, 0), 'mouseover');
+
+        expect(getPopupPosition()).toEqual({ left: 150, top: 768 - POPUP_SIZE.height - 12 });
+      });
+
+      it('places the popup again on a scroll, in one animation frame', async() => {
+        await buildInvalid();
+        const frames = [];
+        const rafSpy = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+          frames.push(callback);
+
+          return frames.length;
+        });
+
+        try {
+          setCellRect(0, 0, { top: 100, left: 100, width: 50, height: 23 });
+          fire(hot.getCell(0, 0), 'mouseover');
+          setCellRect(0, 0, { top: 60, left: 100, width: 50, height: 23 });
+          window.dispatchEvent(new Event('scroll'));
+          document.dispatchEvent(new Event('scroll'));
+
+          expect(frames.length).toBe(1);
+
+          frames[0]();
+
+          expect(getPopupPosition()).toEqual({ left: 150, top: 60 });
+        } finally {
+          rafSpy.mockRestore();
+        }
+      });
+
+      it('goes flush under the comment box of the same cell, and back to the cell when the comment hides', async() => {
+        await buildInvalid({
+          comments: true,
+          cell: [{ row: 0, col: 0, comment: { value: 'A note' } }],
+        });
+        setCellRect(0, 0, { top: 100, left: 100, width: 50, height: 23 });
+        commentRect = { top: 100, left: 150, width: 200, height: 90 };
+
+        fire(hot.getCell(0, 0), 'mouseover');
+
+        expect(getPopupPosition()).toEqual({ left: 150, top: 100 });
+
+        hot.getPlugin('comments').showAtCell(0, 0);
+        await flush();
+
+        expect(getPopupPosition()).toEqual({ left: 150, top: 190 });
+
+        hot.getPlugin('comments').hide();
+        await flush();
+
+        expect(getPopupPosition()).toEqual({ left: 150, top: 100 });
+      });
+
+      it('goes flush above the comment box when there is no room below it', async() => {
+        await buildInvalid({
+          comments: true,
+          cell: [{ row: 0, col: 0, comment: { value: 'A note' } }],
+        });
+        setCellRect(0, 0, { top: 600, left: 100, width: 50, height: 23 });
+        commentRect = { top: 600, left: 150, width: 200, height: 150 };
+
+        hot.getPlugin('comments').showAtCell(0, 0);
+        fire(hot.getCell(0, 0), 'mouseover');
+
+        expect(getPopupPosition()).toEqual({ left: 150, top: 600 - POPUP_SIZE.height });
+      });
+
+      it('does not stack under the comment box of another cell', async() => {
+        await buildInvalid({
+          comments: true,
+          cell: [{ row: 1, col: 0, comment: { value: 'A note' } }],
+        });
+        setCellRect(0, 0, { top: 100, left: 100, width: 50, height: 23 });
+        commentRect = { top: 123, left: 150, width: 200, height: 90 };
+
+        hot.getPlugin('comments').showAtCell(1, 0);
+        fire(hot.getCell(0, 0), 'mouseover');
+
+        expect(getPopupPosition()).toEqual({ left: 150, top: 100 });
+      });
+    });
+
+    describe('a rejected edit under allowInvalid: false', () => {
+      it('anchors to the edited cell while the editor stays open, and closes on cancel', async() => {
+        build({ columns: [{ validator: qtyValidator, allowInvalid: false }, {}] });
+        setCellRect(0, 0, { top: 100, left: 100, width: 50, height: 23 });
+        hot.selectCell(0, 0);
+
+        const editor = hot.getActiveEditor();
+
+        editor.beginEditing();
+        editor.setValue('500');
+        editor.finishEditing();
+        await flush();
+
+        expect(editor.isOpened()).toBe(true);
+        expect(hot.getDataAtCell(0, 0)).toBe(10);
+        expect(getPopup().hidden).toBe(false);
+        expect(getPopup().textContent).toBe('Qty must be 1 to 100');
+        expect(getPopupPosition()).toEqual({ left: 150, top: 100 });
+        expect(hot.getCell(0, 0).getAttribute('aria-errormessage')).toBe(getPopup().id);
+
+        hot.listen();
+        pressEscape();
+        await flush();
+
+        expect(editor.isOpened()).toBe(false);
+        expect(getPopup().hidden).toBe(true);
+        expect(hot.getCell(0, 0).hasAttribute('aria-errormessage')).toBe(false);
+        expect(hot.getPlugin('validationMessages').getMessage(0, 0)).toBeNull();
+      });
+
+      it('does not leave for the pointer while the edit is rejected', async() => {
+        build({ columns: [{ validator: qtyValidator, allowInvalid: false }, {}] });
+        hot.selectCell(0, 0);
+
+        const editor = hot.getActiveEditor();
+
+        editor.beginEditing();
+        editor.setValue('500');
+        editor.finishEditing();
+        await flush();
+
+        fire(hot.getCell(0, 0), 'mouseout', document.body);
+
+        expect(getPopup().hidden).toBe(false);
+      });
+    });
+
+    describe('a formula error cell', () => {
+      it('opens no popup, even when the validator rejected the value', async() => {
+        build({
+          data: [[1, '=1/0'], [2, '=A2*2']],
+          formulas: { engine: HyperFormula },
+          columns: [{}, { validator: (value, callback) => callback(false, 'Not allowed') }],
+        });
+
+        hot.validateCells();
+        await flush();
+
+        expect(hot.getCellMeta(0, 1).valid).toBe(false);
+        expect(hot.getCellMeta(1, 1).valid).toBe(false);
+
+        fire(hot.getCell(0, 1), 'mouseover');
+
+        expect(getPopup().hidden).toBe(true);
+
+        fire(hot.getCell(1, 1), 'mouseover');
+
+        expect(getPopup().hidden).toBe(false);
+        expect(getPopup().textContent).toBe('Not allowed');
+      });
+    });
+
+    it('removes the popup and the link when the plugin is disabled', async() => {
+      await buildInvalid();
+      fire(hot.getCell(0, 0), 'mouseover');
+      hot.updateSettings({ validationMessages: false });
+
+      expect(getPopup()).toBeNull();
+      expect(hot.getCell(0, 0).hasAttribute('aria-errormessage')).toBe(false);
     });
   });
 });

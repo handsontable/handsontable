@@ -30,3 +30,22 @@ export function isInsideFocusOwnerOf(container: HTMLElement, target: HTMLElement
 
   return owner !== null && owner !== container && container.contains(owner);
 }
+
+/**
+ * The attribute of a hover popup that opens next to another hover popup of the same cell (the
+ * ValidationMessages popup stacked under a Comments editor). A pointer over such an element does not
+ * count as leaving the other popup, so moving between the two hides neither.
+ *
+ * @type {string}
+ */
+export const HOVER_BRIDGE_ATTRIBUTE = 'data-ht-hover-bridge';
+
+/**
+ * Tells whether an element sits inside a hover bridge popup (`HOVER_BRIDGE_ATTRIBUTE`).
+ *
+ * @param {Element} target The element to check.
+ * @returns {boolean}
+ */
+export function isInsideHoverBridge(target: Element): boolean {
+  return typeof target.closest === 'function' && target.closest(`[${HOVER_BRIDGE_ATTRIBUTE}]`) !== null;
+}

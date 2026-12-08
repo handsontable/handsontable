@@ -1,31 +1,39 @@
 @use "../../utils/mixins";
 
 // Validation messages
+// The popup looks like the Formula Builder error popup (hyperformula-ui's `.hfe-error`). It reads the
+// Handsontable variables that `_formula-builder.scss` maps the package's `--hfe-*` variables to, so the
+// two stay the same in every theme and color scheme. The error color has no Handsontable variable: the
+// package's own `--hfe-color-error` is read, with the package's default as the fallback for a page that
+// does not load hyperformula-ui. `validationMessagesStyles.unit.js` pins the mapping.
 
 @mixin output {
   .htValidationMessage {
-    @include mixins.font-family;
     @include mixins.menu-box-shadow;
 
-    position: absolute;
-    z-index: 1059;
-    max-width: 240px;
-    padding: var(--ht-comments-textarea-vertical-padding)
-      var(--ht-comments-textarea-horizontal-padding);
-    font-size: var(--ht-font-size);
-    line-height: var(--ht-line-height);
-    font-weight: var(--ht-font-weight);
-    color: var(--ht-notification-foreground-color);
-    background-color: var(--ht-notification-background-color, #ffffff);
-    border: 1px solid var(--ht-notification-border-color, transparent);
-    border-inline-start: 3px solid var(--ht-notification-error-accent, #d32f2f);
+    position: fixed;
+    z-index: 1060;
     box-sizing: border-box;
-    pointer-events: none;
+    max-width: 280px;
+    padding: var(--ht-comments-textarea-vertical-padding) var(--ht-comments-textarea-horizontal-padding);
+    background: var(--ht-cell-editor-background-color);
+    border: 0;
+    border-inline-start: var(--ht-cell-editor-border-width) solid var(--hfe-color-error, #fa4d56);
+    border-radius: 0;
     white-space: normal;
     overflow-wrap: break-word;
 
     &[hidden] {
       display: none;
     }
+  }
+
+  .htValidationMessage__title {
+    @include mixins.font-family;
+
+    font-size: var(--ht-font-size);
+    line-height: normal;
+    font-weight: normal;
+    color: var(--hfe-color-error, #fa4d56);
   }
 }

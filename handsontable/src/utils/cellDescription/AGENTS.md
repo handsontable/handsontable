@@ -27,7 +27,6 @@ and `#describeCell()` after the last `afterRenderer` listener. In between, a plu
 
 | Rank | Part | Fed by |
 |---|---|---|
-| `VALIDATION` (3) | the cell's `invalidReason` (the validator's message, or the `validationMessage` option), as written | `plugins/validationMessages/validationMessages.ts`, `#onAfterRenderer`, for an invalid cell whose value is not a formula error. Free text, but one per rule, not per cell, so the elements stay few |
 | `PENDING` (5) | `Loading:title` ("Loading...") | `plugins/asyncValues/decoration.ts`, `decorateCell()`, for a cell whose async value is pending (the AsyncValues plugin's `afterRenderer`) |
 | `READ_ONLY` (10) | `CellDescription:readOnly` | the painter itself, from `cellProperties.readOnly` |
 | `LINK` (20) | `CellDescription:link` | `describeLink()` (`utils/cellLinks/describeLink.ts`), called by AutoLink when `linkifyCell()` made an anchor and by the Formulas `HYPERLINK` pass right after it wraps the cell |
