@@ -462,11 +462,54 @@ describe('createListSelect', () => {
     expect(button.getAttribute('aria-expanded')).toBe('false');
 
     button.click();
-    label.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+
+    label.dispatchEvent(press);
     label.click();
 
-    // A press on the label is not a press outside.
+    // A press on the label is not a press outside, and it must not move the focus off the button:
+    // in a browser that closes the list through `blur`, which jsdom does not show.
+    expect(press.defaultPrevented).toBe(true);
     expect(button.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('keeps the focus on the button through a press on the popup around the list', async() => {
+    const { button, popup, press } = setup();
+
+    press('ArrowDown');
+
+    const mousedown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+
+    popup().dispatchEvent(mousedown);
+
+    expect(mousedown.defaultPrevented).toBe(true);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('closes on a press in the parent page of a grid in a frame', async() => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const stub = createHotStub({ rootDocument: frame.contentDocument, rootWindow: frame.contentWindow });
+    const select = createListSelect({
+      ...createTestContext(),
+      hot: stub.hot,
+      id: 'framed',
+      label: 'Condition',
+      options: OPTIONS,
+      profile: { position: 'absolute', place: jest.fn() },
+    });
+    const parentButton = document.body.appendChild(document.createElement('button'));
+
+    document.body.appendChild(select.element);
+    select.control.click();
+
+    expect(select.control.getAttribute('aria-expanded')).toBe('true');
+
+    parentButton.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true }));
+
+    expect(select.control.getAttribute('aria-expanded')).toBe('false');
+
+    select.destroy();
   });
 
   it('takes the release of Space away, so the browser makes no click of it', async() => {

@@ -393,6 +393,12 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
         open();
       }
     }),
+    // A press on the label, or on the popup around the list (a surface may give it a padding), must
+    // not take the focus off the button: the list would close through `blur` before the press is
+    // judged, and the label's click would then find it closed. The listbox does the same for its
+    // options.
+    eventManager.addEventListener(field.label, 'mousedown', (event: Event) => event.preventDefault()),
+    eventManager.addEventListener(popup.element, 'mousedown', (event: Event) => event.preventDefault()),
     // A click on the label gives the select the focus, as it does for a native one. Left to the
     // browser, it is forwarded to the button as a click, which would toggle the list.
     eventManager.addEventListener(field.label, 'click', (event: Event) => {

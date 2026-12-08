@@ -64,7 +64,7 @@ Each rule ends with its defect classes (`references/classes.md`: criteria, check
 - **Every pointer action has a keyboard path** (2.1.1), and a drag also has a single-pointer alternative
   that needs no dragging (2.5.7); a keyboard path alone does not meet 2.5.7. Keys register in a shortcut
   context (`hot.getShortcutManager().getContext('grid')`, or the surface's own), never as a raw `keydown`
-  listener; a new shortcut goes into the keyboard shortcuts guide. [C06, C09]
+  listener (but a control's own keys stay on the control: `utils/ui/AGENTS.md`); a new shortcut goes into the keyboard shortcuts guide. [C06, C09]
 - **A control acts on release** (`click`, or `pointerup` on the element pressed), never on `pointerdown`
   or `mousedown` (2.5.2). A press that starts a drag or a selection is the exception. [C09]
 - **Tab can leave every surface Tab can enter**; only a modal dialog holds the focus. A shortcut of one
