@@ -266,6 +266,9 @@ const dictionary = {
     'Bylo dosaženo limitu výběru ([count]). Chcete-li vybrat jinou možnost, zrušte výběr některé z ' +
     'vybraných.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentář k [column], [row]',
+  [C.PIVOT_EMPTY_LAYOUT]: 'Přidejte pole řádků a hodnotu a vytvořte kontingenční tabulku',
+  [C.PIVOT_EMPTY_FILTERS]: 'Aktuálním filtrům neodpovídají žádné řádky',
+  [C.PIVOT_GRAND_TOTAL]: 'Celkový součet',
 };
 
 export default dictionary;

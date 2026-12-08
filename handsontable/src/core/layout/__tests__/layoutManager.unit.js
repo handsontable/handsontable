@@ -388,4 +388,125 @@ describe('LayoutManager', () => {
       expect(wrapper.classList.contains('ht-slot-top-filled')).toBe(true);
     });
   });
+
+  describe('grid replacement', () => {
+    function setupWithGrid() {
+      const parts = setup();
+      const grid = document.createElement('div');
+      const content = document.createElement('div');
+
+      grid.appendChild(content);
+
+      const manager = new LayoutManager({
+        top: parts.top, bottom: parts.bottom, start: parts.start, end: parts.end,
+      }, { gridElement: grid });
+
+      return { manager, grid, content };
+    }
+
+    it('places a registered replacement in the grid area and keeps the grid shown', () => {
+      const { manager, grid, content } = setupWithGrid();
+      const view = make('view');
+
+      manager.registerGridReplacement('pivot', view);
+
+      expect(Array.from(grid.children)).toEqual([content, view]);
+      expect(view.classList.contains('ht-grid-replacement')).toBe(true);
+      expect(view.classList.contains('ht-grid-replacement-active')).toBe(false);
+      expect(grid.classList.contains('ht-grid-replaced')).toBe(false);
+      expect(manager.getActiveGridReplacement()).toBeNull();
+    });
+
+    it('shows and hides a replacement', () => {
+      const { manager, grid } = setupWithGrid();
+      const view = make('view');
+
+      manager.registerGridReplacement('pivot', view);
+      manager.showGridReplacement('pivot');
+
+      expect(view.classList.contains('ht-grid-replacement-active')).toBe(true);
+      expect(grid.classList.contains('ht-grid-replaced')).toBe(true);
+      expect(manager.getActiveGridReplacement()).toBe('pivot');
+
+      manager.hideGridReplacement('pivot');
+
+      expect(view.classList.contains('ht-grid-replacement-active')).toBe(false);
+      expect(grid.classList.contains('ht-grid-replaced')).toBe(false);
+      expect(manager.getActiveGridReplacement()).toBeNull();
+      expect(view.parentElement).toBe(grid);
+    });
+
+    it('shows one replacement at a time', () => {
+      const { manager, grid } = setupWithGrid();
+      const first = make('first');
+      const second = make('second');
+
+      manager.registerGridReplacement('first', first);
+      manager.registerGridReplacement('second', second);
+      manager.showGridReplacement('first');
+      manager.showGridReplacement('second');
+
+      expect(first.classList.contains('ht-grid-replacement-active')).toBe(false);
+      expect(second.classList.contains('ht-grid-replacement-active')).toBe(true);
+      expect(grid.classList.contains('ht-grid-replaced')).toBe(true);
+      expect(manager.getActiveGridReplacement()).toBe('second');
+    });
+
+    it('ignores hiding a replacement that is not the one shown', () => {
+      const { manager, grid } = setupWithGrid();
+
+      manager.registerGridReplacement('first', make('first'));
+      manager.registerGridReplacement('second', make('second'));
+      manager.showGridReplacement('first');
+      manager.hideGridReplacement('second');
+
+      expect(grid.classList.contains('ht-grid-replaced')).toBe(true);
+      expect(manager.getActiveGridReplacement()).toBe('first');
+    });
+
+    it('shows the grid again and detaches the element on unregister', () => {
+      const { manager, grid, content } = setupWithGrid();
+      const view = make('view');
+
+      manager.registerGridReplacement('pivot', view);
+      manager.showGridReplacement('pivot');
+      manager.unregisterGridReplacement('pivot');
+
+      expect(Array.from(grid.children)).toEqual([content]);
+      expect(view.className).toBe('');
+      expect(grid.classList.contains('ht-grid-replaced')).toBe(false);
+      expect(manager.getActiveGridReplacement()).toBeNull();
+      expect(() => manager.unregisterGridReplacement('pivot')).not.toThrow();
+    });
+
+    it('replaces the element registered under the same key', () => {
+      const { manager, grid, content } = setupWithGrid();
+      const first = make('first');
+      const second = make('second');
+
+      manager.registerGridReplacement('pivot', first);
+      manager.registerGridReplacement('pivot', second);
+
+      expect(Array.from(grid.children)).toEqual([content, second]);
+    });
+
+    it('removes every replacement on destroy and leaves the slots untouched by them', () => {
+      const { manager, grid, content } = setupWithGrid();
+
+      manager.registerGridReplacement('pivot', make('view'));
+      manager.showGridReplacement('pivot');
+      manager.destroy();
+
+      expect(Array.from(grid.children)).toEqual([content]);
+      expect(grid.classList.contains('ht-grid-replaced')).toBe(false);
+    });
+
+    it('throws for an unknown key and for a manager built without a grid area', () => {
+      const { manager } = setupWithGrid();
+      const { manager: withoutGrid } = setup();
+
+      expect(() => manager.showGridReplacement('nope')).toThrow('Unknown grid replacement "nope".');
+      expect(() => withoutGrid.registerGridReplacement('pivot', make('view'))).toThrow();
+    });
+  });
 });

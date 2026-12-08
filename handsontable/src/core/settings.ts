@@ -22,6 +22,7 @@ import type { ThemeBuilder } from '../themes/engine/builder';
 import type { RowSelectionSettings, RowSelectionSource } from '../plugins/rowSelection';
 import type { HeaderCheckboxSettings } from '../plugins/checkboxHeader';
 import type { EditableHeadersSettings, HeaderAxis } from '../plugins/editableHeaders';
+import type { PivotConfig, PivotSettings } from '../plugins/pivot';
 import type { SheetsBarSettings, SheetsBarViewState } from '../plugins/sheetsBar';
 import type { ManualColumnFreezeSettings } from '../plugins/manualColumnFreeze';
 import type { FreezeBarSettings, FreezeEdge, FreezeSource } from '../plugins/freezeBar';
@@ -375,6 +376,7 @@ export interface GridSettings {
   search?: boolean | object;
   importFile?: boolean | ImportFileSettings;
   exportFile?: boolean | ExportFileSettings;
+  pivot?: boolean | PivotSettings;
   sheetsBar?: boolean | SheetsBarSettings;
   trimRows?: boolean | number[];
 
@@ -635,6 +637,8 @@ export interface GridSettings {
   afterSheetRenamed?: (oldDisplayName: string, newDisplayName: string) => void;
   afterSheetTabAdd?: (sheetId: number, name: string, duplicateOfId: number | null, source: string) => void;
   afterSheetTabChange?: (oldSheetId: number, newSheetId: number, source: string) => void;
+  afterPivotConfigChange?: (config: PivotConfig) => void;
+  afterPivotToggle?: (isShown: boolean) => void;
   afterSheetTabMove?: (sheetId: number, finalIndex: number, source: string) => void;
   afterSheetTabRemove?: (sheetId: number, source: string) => void;
   afterSheetTabRename?: (sheetId: number, oldName: string, newName: string, source: string) => void;

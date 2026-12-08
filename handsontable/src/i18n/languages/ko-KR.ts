@@ -256,6 +256,9 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_NO_RESULTS]: '결과를 찾을 수 없습니다',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '선택 한도 [count]개에 도달했습니다. 다른 옵션을 선택하려면 옵션 하나를 선택 해제하세요.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column], [row] 댓글',
+  [C.PIVOT_EMPTY_LAYOUT]: '피벗 테이블을 만들려면 행 필드와 값을 추가하세요',
+  [C.PIVOT_EMPTY_FILTERS]: '현재 필터와 일치하는 행이 없습니다',
+  [C.PIVOT_GRAND_TOTAL]: '총합계',
 };
 
 export default dictionary;

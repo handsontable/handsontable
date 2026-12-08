@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "capabilities": [
+    {
+      "id": "feat:pivot",
+      "kind": "plugin",
+      "module": "Pivot",
+      "name": "Pivot table",
+      "description": "Summarizes the rows of the grid in a pivot table with row groups, column groups, and totals.",
+      "status": "stable",
+      "licensing": "token",
+      "gate": "enable",
+      "tiers": [
+        "professional"
+      ],
+      "requires": {
+        "allOf": [
+          "feat:nested_rows",
+          "feat:nested_headers",
+          "feat:collapsible_columns",
+          "feat:column_sorting"
+        ]
+      },
+      "enforceAtInit": true
+    }
+  ]
+}

@@ -223,6 +223,7 @@ interface HandsontableFactory {
     NestedRows: typeof import('./plugins/nestedRows').NestedRows;
     Notification: typeof import('./plugins/notification').Notification;
     Pagination: typeof import('./plugins/pagination').Pagination;
+    Pivot: typeof import('./plugins/pivot').Pivot;
     RowSelection: typeof import('./plugins/rowSelection').RowSelection;
     CheckboxHeader: typeof import('./plugins/checkboxHeader').CheckboxHeader;
     EditableHeaders: typeof import('./plugins/editableHeaders').EditableHeaders;
@@ -500,6 +501,7 @@ declare namespace Handsontable {
     export type NestedRows = import('./plugins/nestedRows').NestedRows;
     export type Notification = import('./plugins/notification').Notification;
     export type Pagination = import('./plugins/pagination').Pagination;
+    export type Pivot = import('./plugins/pivot').Pivot;
     export type RowSelection = import('./plugins/rowSelection').RowSelection;
     export namespace RowSelection {
       export type Settings = import('./plugins/rowSelection').RowSelectionSettings;

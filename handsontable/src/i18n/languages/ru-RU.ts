@@ -268,6 +268,9 @@ const dictionary = {
     'Достигнут лимит выбора: [count]. Снимите отметку с одного из вариантов, чтобы выбрать ' +
     'другой.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Комментарий к [column], [row]',
+  [C.PIVOT_EMPTY_LAYOUT]: 'Добавьте поле строк и значение, чтобы построить сводную таблицу',
+  [C.PIVOT_EMPTY_FILTERS]: 'Нет строк, соответствующих текущим фильтрам',
+  [C.PIVOT_GRAND_TOTAL]: 'Общий итог',
 };
 
 export default dictionary;

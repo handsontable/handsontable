@@ -157,6 +157,27 @@
     height: 100%;
   }
 
+  // A grid replacement (`LayoutManager#registerGridReplacement`) is a view a plugin shows in place of
+  // the table, while the root wrapper and its slots stay where they are. It lives in the grid area and
+  // is hidden until the layout manager marks it active. The `ht-grid-replaced` class is mirrored onto
+  // the grid area by the layout manager, so no `:has()` selector is needed.
+  .ht-grid > .ht-grid-replacement {
+    display: none;
+  }
+
+  .ht-grid.ht-grid-replaced {
+    // Everything else in the grid area steps aside: the table and anything laid over it (the empty
+    // data state overlay sets its own `display` inline, hence `!important`).
+    > :not(.ht-grid-replacement-active) {
+      display: none !important;
+    }
+
+    > .ht-grid-replacement-active {
+      display: block;
+      height: 100%;
+    }
+  }
+
   .ht-slot-top, .ht-slot-bottom {
     flex: 0 0 auto;
     // A slot element may enforce its own minimum width (for example the license

@@ -52,7 +52,7 @@ describe('settingsSchema coverage', () => {
 
     // The count is pinned, so an option that loses its `plugin` annotation fails here instead of dropping out of
     // the list silently. Update it when a plugin option is added or removed.
-    expect(pluginOptions.length).toBe(52);
+    expect(pluginOptions.length).toBe(53);
     expect(rejecting).toEqual([]);
   });
 
@@ -81,7 +81,7 @@ describe('settingsSchema coverage', () => {
       // The docs guide names the same options under "Known limitations"; keep the two in step.
       expect(Object.keys(closed).filter(path => !path.includes('.') && !path.includes('[')).sort()).toEqual([
         'asyncValues', 'autoLink', 'dataProvider', 'dragToScroll', 'dropdownMenu', 'fillHandle', 'filters',
-        'formulaBuilder', 'manualColumnFreeze', 'pagination', 'rowSelection', 'sheetsBar',
+        'formulaBuilder', 'manualColumnFreeze', 'pagination', 'pivot', 'rowSelection', 'sheetsBar',
       ]);
     });
 

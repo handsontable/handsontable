@@ -260,6 +260,9 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'No results found',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: 'Selection limit of [count] reached. Uncheck an option to select another.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Comment for [column], [row]',
+  [C.PIVOT_EMPTY_LAYOUT]: 'Add a row field and a value to build the pivot',
+  [C.PIVOT_EMPTY_FILTERS]: 'No rows match the current filters',
+  [C.PIVOT_GRAND_TOTAL]: 'Grand total',
 };
 
 export default dictionary;

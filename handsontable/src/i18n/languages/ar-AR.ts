@@ -262,6 +262,9 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'لم يتم العثور على نتائج',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: 'تم بلوغ حد التحديد وهو [count]. ألغِ تحديد خيار لتحديد خيار آخر.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'تعليق على [column]، [row]',
+  [C.PIVOT_EMPTY_LAYOUT]: 'أضف حقل صف وقيمة لإنشاء الجدول المحوري',
+  [C.PIVOT_EMPTY_FILTERS]: 'لا توجد صفوف تطابق عوامل التصفية الحالية',
+  [C.PIVOT_GRAND_TOTAL]: 'الإجمالي الكلي',
 };
 
 export default dictionary;

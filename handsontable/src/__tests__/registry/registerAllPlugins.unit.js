@@ -65,6 +65,7 @@ describe('`registerAllPlugins`', () => {
       'RowSelection',
       'CheckboxHeader',
       'EditableHeaders',
+      'Pivot',
       'Pagination',
       'SheetsBar',
       'ViewState',

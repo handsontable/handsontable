@@ -45,6 +45,7 @@ import type { NestedHeaders } from './nestedHeaders';
 import type { NestedRows } from './nestedRows';
 import type { Notification } from './notification';
 import type { Pagination } from './pagination';
+import type { Pivot } from './pivot';
 import type { RowSelection } from './rowSelection';
 import type { CheckboxHeader } from './checkboxHeader';
 import type { EditableHeaders } from './editableHeaders';
@@ -102,6 +103,7 @@ export interface PluginTypeMap {
   nestedRows: NestedRows;
   notification: Notification;
   pagination: Pagination;
+  pivot: Pivot;
   rowSelection: RowSelection;
   checkboxHeader: CheckboxHeader;
   editableHeaders: EditableHeaders;

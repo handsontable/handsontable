@@ -256,6 +256,9 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_NO_RESULTS]: '未找到結果',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '已達到選取上限 [count] 項。取消選取一個選項以選取其他選項。',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]，[row] 的評論',
+  [C.PIVOT_EMPTY_LAYOUT]: '新增列欄位和值以建立樞紐分析表',
+  [C.PIVOT_EMPTY_FILTERS]: '沒有符合目前篩選條件的列',
+  [C.PIVOT_GRAND_TOTAL]: '總計',
 };
 
 export default dictionary;

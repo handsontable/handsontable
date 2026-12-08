@@ -262,6 +262,9 @@ const dictionary = {
     'به حد انتخاب [count] رسیدید. برای انتخاب گزینه‌ای دیگر، تیک یک گزینه را ' +
     'بردارید.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'کامنت [column]، [row]',
+  [C.PIVOT_EMPTY_LAYOUT]: 'برای ساخت جدول محوری، یک فیلد سطر و یک مقدار اضافه کنید',
+  [C.PIVOT_EMPTY_FILTERS]: 'هیچ سطری با فیلترهای فعلی مطابقت ندارد',
+  [C.PIVOT_GRAND_TOTAL]: 'جمع کل',
 };
 
 export default dictionary;

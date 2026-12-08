@@ -189,6 +189,11 @@ export const DATA_PROVIDER_ERRORS_REMOVE = `${DATA_PROVIDER_NAMESPACE}errors.rem
 export const DATA_PROVIDER_ERRORS_REQUEST_FAILED = `${DATA_PROVIDER_NAMESPACE}errors.requestFailed`;
 export const DATA_PROVIDER_BUTTONS_REFETCH = `${DATA_PROVIDER_NAMESPACE}buttons.refetch`;
 
+export const PIVOT_NAMESPACE = 'Pivot:';
+export const PIVOT_EMPTY_LAYOUT = `${PIVOT_NAMESPACE}empty.layout`;
+export const PIVOT_EMPTY_FILTERS = `${PIVOT_NAMESPACE}empty.filters`;
+export const PIVOT_GRAND_TOTAL = `${PIVOT_NAMESPACE}grandTotal`;
+
 export const ROW_SELECTION_NAMESPACE = 'RowSelection:';
 export const ROW_SELECTION_SELECT_ROW = `${ROW_SELECTION_NAMESPACE}selectRow`;
 export const ROW_SELECTION_SELECT_ALL = `${ROW_SELECTION_NAMESPACE}selectAll`;

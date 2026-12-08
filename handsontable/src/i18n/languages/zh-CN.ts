@@ -256,6 +256,9 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_NO_RESULTS]: '未找到结果',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '已达到选择上限 [count] 项。取消选择一个选项以选择其他选项。',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]，[row] 的批注',
+  [C.PIVOT_EMPTY_LAYOUT]: '添加行字段和值以创建数据透视表',
+  [C.PIVOT_EMPTY_FILTERS]: '没有与当前筛选器匹配的行',
+  [C.PIVOT_GRAND_TOTAL]: '总计',
 };
 
 export default dictionary;

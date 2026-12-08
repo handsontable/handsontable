@@ -272,6 +272,9 @@ const dictionary = {
     'Dosegnuto je ograničenje odabira od [count]. Poništite odabir jedne opcije da biste odabrali ' +
     'drugu.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentar za [column], [row]',
+  [C.PIVOT_EMPTY_LAYOUT]: 'Dodajte polje retka i vrijednost da biste izradili zaokretnu tablicu',
+  [C.PIVOT_EMPTY_FILTERS]: 'Nijedan redak ne odgovara trenutnim filtrima',
+  [C.PIVOT_GRAND_TOTAL]: 'Ukupni zbroj',
 };
 
 export default dictionary;

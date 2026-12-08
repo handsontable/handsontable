@@ -7986,6 +7986,63 @@ export default (): Record<string, unknown> => {
     selectionHandles: false,
 
     /**
+     * The `pivot` option configures the [`Pivot`](@/api/pivot.md) plugin, which summarizes the rows of the
+     * grid in a pivot table: row groups, column groups, aggregated values, subtotals, and grand totals.
+     * The pivot table takes the place of the source rows inside the same grid.
+     *
+     * You can set the `pivot` option to one of the following:
+     *
+     * | Setting               | Description                                                                |
+     * | --------------------- | -------------------------------------------------------------------------- |
+     * | `undefined` (default) | Disable the `Pivot` plugin                                                 |
+     * | `false`               | Disable the `Pivot` plugin                                                 |
+     * | `true`                | Enable the [`Pivot`](@/api/pivot.md) plugin with an empty layout           |
+     * | An object             | Enable the [`Pivot`](@/api/pivot.md) plugin with the options listed below |
+     *
+     * ##### pivot: Additional options
+     *
+     * If you set the `pivot` option to an object, you can set the following `Pivot` plugin options:
+     *
+     * | Option         | Possible settings | Description |
+     * | -------------- | ----------------- | ----------- |
+     * | `rows`         | An array of field keys (default: `[]`) | The fields grouped in rows, outermost first |
+     * | `columns`      | An array of field keys (default: `[]`) | The fields grouped in columns, outermost first |
+     * | `values`       | An array of `{ field, aggregation }` objects (default: `[]`) | The summarized values. `aggregation` is one of `'sum'`, `'count'`, `'distinctCount'`, `'avg'`, `'median'`, `'min'`, `'max'`, `'product'`, `'countNumbers'`, `'stdDev'`, `'stdDevP'`, `'var'`, `'varP'` |
+     * | `sort`         | `{ by: 'label', order }`, `{ by: 'value', column, order }`, or `null` (default: `null`) | The sort of the pivot table. `null` sorts the rows by label, A to Z |
+     * | `totals`       | An object | Where grand totals and subtotals show |
+     * | `dateGroups`   | An object of date field keys to arrays of `'year'`, `'quarter'`, `'month'`, `'day'` | The date grouping of each date field, coarse to fine |
+     * | `defaults`     | An object with `rows`, `columns`, `values`, `dateGroups`, or `false` | The layout seeded once on load when the declared layout is empty. `false` seeds nothing. When left out, the plugin guesses a layout from the data |
+     * | `fields`       | An array of `{ key, label, kind }` objects | The source fields. When left out, they come from the [`columns`](#columns) option |
+     * | `enabled`      | Boolean (default: `false`) | Shows the pivot table from the start |
+     * | `fieldsUi`     | `'sidebar'` \| `'toolbar'` (default: `'sidebar'`) | The fields UI: the field pane beside the grid, or the zone bar above it |
+     * | `wizard`       | Boolean (default: `true`) | Whether an empty layout offers the guided wizard |
+     * | `headerMenu`   | Boolean (default: `true`) | Whether the headers of the pivot table open a menu |
+     * | `drillThrough` | Boolean (default: `true`) | Whether a cell of the pivot table opens its source rows for editing |
+     *
+     * To change the layout at runtime, use the controller returned by
+     * [`getController()`](@/api/pivot.md#getcontroller).
+     *
+     * @since 19.0.0
+     * @memberof Options#
+     * @type {boolean|object}
+     * @default undefined
+     * @category Pivot
+     * @configScope grid
+     *
+     * @example
+     * ```js
+     * // enable the `Pivot` plugin and show the pivot table from the start
+     * pivot: {
+     *   rows: ['region'],
+     *   columns: ['year'],
+     *   values: [{ field: 'revenue', aggregation: 'sum' }],
+     *   enabled: true,
+     * },
+     * ```
+     */
+    pivot: undefined,
+
+    /**
      * The `sheetsBar` option configures the [`SheetsBar`](@/api/sheetsBar.md) plugin, which renders a tab bar
      * below the grid — or above it, with the `position` option — and lets the user
      * switch between the sheets of a multi-sheet workbook.

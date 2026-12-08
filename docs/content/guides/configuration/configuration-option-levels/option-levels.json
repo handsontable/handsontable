@@ -6,9 +6,9 @@
     "cells",
     "cell"
   ],
-  "total": 191,
+  "total": 192,
   "counts": {
-    "grid": 116,
+    "grid": 117,
     "grid columns cells cell": 65,
     "grid columns": 9,
     "columns": 1
@@ -1263,6 +1263,15 @@
         "cell"
       ],
       "since": "17.0.0",
+      "note": null
+    },
+    {
+      "name": "pivot",
+      "category": "Pivot",
+      "levels": [
+        "grid"
+      ],
+      "since": "19.0.0",
       "note": null
     },
     {

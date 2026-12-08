@@ -266,6 +266,9 @@ const dictionary = {
     'Sasniegts atlases ierobežojums: [count]. Lai atlasītu citu opciju, noņemiet atzīmi kādai no ' +
     'atlasītajām.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentārs: [column], [row]',
+  [C.PIVOT_EMPTY_LAYOUT]: 'Pievienojiet rindas lauku un vērtību, lai izveidotu rakurstabulu',
+  [C.PIVOT_EMPTY_FILTERS]: 'Neviena rinda neatbilst pašreizējiem filtriem',
+  [C.PIVOT_GRAND_TOTAL]: 'Gala summa',
 };
 
 export default dictionary;

@@ -271,6 +271,9 @@ const dictionary = {
     'Se alcanzó el límite de selección de [count]. Desmarque una opción para seleccionar ' +
     'otra.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Comentario de [column], [row]',
+  [C.PIVOT_EMPTY_LAYOUT]: 'Agrega un campo de fila y un valor para crear la tabla dinámica',
+  [C.PIVOT_EMPTY_FILTERS]: 'Ninguna fila coincide con los filtros actuales',
+  [C.PIVOT_GRAND_TOTAL]: 'Total general',
 };
 
 export default dictionary;

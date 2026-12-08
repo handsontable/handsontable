@@ -269,6 +269,9 @@ const dictionary = {
     'Selectielimiet van [count] bereikt. Schakel een optie uit om een andere te ' +
     'selecteren.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Opmerking bij [column], [row]',
+  [C.PIVOT_EMPTY_LAYOUT]: 'Voeg een rijveld en een waarde toe om de draaitabel te maken',
+  [C.PIVOT_EMPTY_FILTERS]: 'Geen rijen komen overeen met de huidige filters',
+  [C.PIVOT_GRAND_TOTAL]: 'Eindtotaal',
 };
 
 export default dictionary;

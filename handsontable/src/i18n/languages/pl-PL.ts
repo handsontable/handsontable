@@ -266,6 +266,9 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nie znaleziono wyników',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: 'Osiągnięto limit wyboru: [count]. Odznacz opcję, aby wybrać inną.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentarz do [column], [row]',
+  [C.PIVOT_EMPTY_LAYOUT]: 'Dodaj pole wiersza i wartość, aby utworzyć tabelę przestawną',
+  [C.PIVOT_EMPTY_FILTERS]: 'Żaden wiersz nie pasuje do bieżących filtrów',
+  [C.PIVOT_GRAND_TOTAL]: 'Suma końcowa',
 };
 
 export default dictionary;

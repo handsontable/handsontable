@@ -51,6 +51,7 @@ describe('built-in plugins', () => {
       'RowSelection',
       'CheckboxHeader',
       'EditableHeaders',
+      'Pivot',
       'Pagination',
       'SheetsBar',
       'ViewState',

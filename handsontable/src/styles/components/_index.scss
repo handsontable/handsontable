@@ -31,6 +31,7 @@
 @use "./plugins/dialog";
 @use "./plugins/notification";
 @use "./plugins/pagination";
+@use "./plugins/pivot";
 @use "./plugins/sheets-bar";
 @use "./plugins/loading";
 @use "./plugins/async-values";
@@ -113,6 +114,7 @@
   @include dialog.output();
   @include notification.output();
   @include pagination.output();
+  @include pivot.output();
   @include sheets-bar.output();
   @include loading.output();
   @include async-values.output();

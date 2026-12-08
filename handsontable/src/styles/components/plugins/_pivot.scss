@@ -1,0 +1,44 @@
+// Pivot
+
+@mixin output {
+  .ht-pivot-view {
+    position: relative;
+
+    // Room for the empty message under the headers of a view sized by its content.
+    &--empty {
+      min-height: calc(var(--ht-line-height) * 8);
+    }
+
+    &__empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(var(--ht-gap-size) * 2);
+      box-sizing: border-box;
+      text-align: center;
+      font-family: var(--ht-font-family);
+      font-size: var(--ht-font-size);
+      line-height: var(--ht-line-height);
+      color: var(--ht-foreground-secondary-color);
+      // The headers of the empty view stay clickable under the message box.
+      pointer-events: none;
+
+      &[hidden] {
+        display: none;
+      }
+    }
+
+    // No design token holds a semibold or bold weight, so the two weights are literal.
+    .handsontable td.ht-pivot-row--group,
+    .handsontable td.ht-pivot-row--subtotal {
+      font-weight: 600;
+    }
+
+    .handsontable td.ht-pivot-row--grand-total {
+      font-weight: 700;
+      background-color: var(--ht-background-secondary-color);
+    }
+  }
+}

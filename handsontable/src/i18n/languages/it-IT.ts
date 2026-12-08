@@ -269,6 +269,9 @@ const dictionary = {
     'Limite di selezione di [count] raggiunto. Deseleziona un\'opzione per selezionarne ' +
     'un\'altra.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Commento per [column], [row]',
+  [C.PIVOT_EMPTY_LAYOUT]: 'Aggiungi un campo riga e un valore per creare la tabella pivot',
+  [C.PIVOT_EMPTY_FILTERS]: 'Nessuna riga corrisponde ai filtri attuali',
+  [C.PIVOT_GRAND_TOTAL]: 'Totale complessivo',
 };
 
 export default dictionary;

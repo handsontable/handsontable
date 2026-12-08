@@ -12647,6 +12647,7 @@ export default function Core(
       start: instance.rootSlotStartElement,
       end: instance.rootSlotEndElement,
     }, {
+      gridElement: instance.rootGridElement,
       onSlotContentChange: (name) => {
         if (!isBeingDestroyed && (name === LAYOUT_SLOTS.START || name === LAYOUT_SLOTS.END)) {
           mountSideSlot(name);

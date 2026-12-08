@@ -36,6 +36,7 @@ import { MultipleSelectionHandles } from './multipleSelectionHandles';
 import { NestedHeaders } from './nestedHeaders';
 import { NestedRows } from './nestedRows';
 import { Pagination } from './pagination';
+import { Pivot } from './pivot';
 import { CheckboxHeader } from './checkboxHeader';
 import { EditableHeaders } from './editableHeaders';
 import { RowSelection } from './rowSelection';
@@ -99,6 +100,7 @@ declare module './registry' {
     nestedHeaders: typeof NestedHeaders;
     nestedRows: typeof NestedRows;
     pagination: typeof Pagination;
+    pivot: typeof Pivot;
     rowSelection: typeof RowSelection;
     checkboxHeader: typeof CheckboxHeader;
     editableHeaders: typeof EditableHeaders;
@@ -158,6 +160,7 @@ export function registerAllPlugins() {
   registerPlugin(NestedHeaders);
   registerPlugin(NestedRows);
   registerPlugin(Pagination);
+  registerPlugin(Pivot);
   registerPlugin(RowSelection);
   registerPlugin(CheckboxHeader);
   registerPlugin(EditableHeaders);
@@ -213,6 +216,7 @@ export {
   NestedHeaders,
   NestedRows,
   Pagination,
+  Pivot,
   RowSelection,
   CheckboxHeader,
   EditableHeaders,

@@ -108,6 +108,7 @@ const CLOSED_OPTIONS = new Map([
   ['filters', undefined],
   ['formulaBuilder', undefined],
   ['manualColumnFreeze', undefined],
+  ['pivot', undefined],
   ['rowSelection', undefined],
   ['sheetsBar', undefined],
   ['dropdownMenu', { file: 'plugins/dropdownMenu/dropdownMenu.ts', name: 'DropdownMenuSettings' }],
@@ -140,6 +141,8 @@ const RUNTIME_OBJECT_TYPES = new Map([
   ['Set', 'Set'],
   // A class instance. Its `#private` fields would otherwise land in the schema as properties.
   ['ThemeBuilder', 'object'],
+  // A pivot value. Its `showAs` union alone would take half of the `pivot` node's size budget.
+  ['ValueSpec', 'object'],
 ]);
 
 /**

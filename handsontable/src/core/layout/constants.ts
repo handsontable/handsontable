@@ -46,3 +46,20 @@ export const SLOT_ITEM_CLASS = 'ht-slot-element';
 export function getSlotFilledClassName(name: LayoutSlotName): string {
   return `ht-slot-${name}-filled`;
 }
+
+/**
+ * Class added to every element registered as a replacement of the grid area
+ * ({@link LayoutManager#registerGridReplacement}). The element is hidden until it is shown.
+ */
+export const GRID_REPLACEMENT_CLASS = 'ht-grid-replacement';
+
+/**
+ * Class added to the grid replacement that is shown.
+ */
+export const GRID_REPLACEMENT_ACTIVE_CLASS = 'ht-grid-replacement-active';
+
+/**
+ * Class mirrored onto the grid area element (`.ht-grid`) while a replacement is shown. The stylesheet
+ * hides every other child of the grid area under it, so no `:has()` selector is needed.
+ */
+export const GRID_REPLACED_CLASS = 'ht-grid-replaced';

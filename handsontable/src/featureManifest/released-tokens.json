@@ -219,6 +219,9 @@
   "feat:pagination": [
     "token"
   ],
+  "feat:pivot": [
+    "token"
+  ],
   "feat:row_selection": [
     "token"
   ],

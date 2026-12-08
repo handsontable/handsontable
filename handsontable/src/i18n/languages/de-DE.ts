@@ -268,6 +268,9 @@ const dictionary = {
     'Auswahllimit von [count] erreicht. Heben Sie die Auswahl einer Option auf, um eine andere ' +
     'auszuwählen.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Kommentar zu [column], [row]',
+  [C.PIVOT_EMPTY_LAYOUT]: 'Fügen Sie ein Zeilenfeld und einen Wert hinzu, um die Pivot-Tabelle zu erstellen',
+  [C.PIVOT_EMPTY_FILTERS]: 'Keine Zeilen entsprechen den aktuellen Filtern',
+  [C.PIVOT_GRAND_TOTAL]: 'Gesamtergebnis',
 };
 
 export default dictionary;

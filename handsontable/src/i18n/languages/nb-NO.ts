@@ -270,6 +270,9 @@ const dictionary = {
     'Valggrensen på [count] er nådd. Fjern merket for et alternativ for å velge et ' +
     'annet.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Kommentar for [column], [row]',
+  [C.PIVOT_EMPTY_LAYOUT]: 'Legg til et radfelt og en verdi for å lage pivottabellen',
+  [C.PIVOT_EMPTY_FILTERS]: 'Ingen rader samsvarer med gjeldende filtre',
+  [C.PIVOT_GRAND_TOTAL]: 'Totalsum',
 };
 
 export default dictionary;
