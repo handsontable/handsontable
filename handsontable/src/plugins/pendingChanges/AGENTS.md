@@ -147,12 +147,21 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   Its goldens come from the develop seed after the merge, and the pull request raises
   `visual-tests/visual-budget.json` by five, so its description needs `[visual budget: N – reason]`.
   The colors it photographs are the provisional ones above: a color decision updates the goldens.
-- **A narrow column wraps or clips the new value** (found by the visual test, not fixed).
-  `.htPendingNew` keeps `max-width: calc(100% - 3em)` with `overflow-wrap: anywhere`, so when the cell's
-  content box is not much wider than 3em the new value breaks inside a number: in `horizon` (wider
-  padding) an 80px numeric column shows `15` as `1` over `5` and a 110px currency column `$99.00` as
-  `$99.0` over `0`. On an exact-height row the second line is clipped (`$260.` in `horizon`, `$260.0`
-  with a cut `0` in `main-dark`). The demo keeps those columns on purpose; a fix changes its goldens.
+- **The new value has priority and never breaks inside a word or a number** (Marek, 2026-12-08). The old
+  value gives way first: the `<del>` shrinks down to its ellipsis and disappears when there is no room
+  (`min-width: 0`, nothing reserved for it). `.htPendingNew` does not shrink (`flex: 0 0 auto`), takes at
+  most the cell's width (`max-width: 100%`) and has no `overflow-wrap: anywhere`: with `wordWrap` it wraps
+  at the usual break points only (between words), without it it is cut with an ellipsis like a plain cell,
+  and on an exact-height row a short value is always whole. Why: an earlier rule kept `3em` back for the
+  old value and allowed breaks anywhere, and the visual test caught it breaking numbers when the content
+  box was not much wider than 3em (`horizon`, wider padding: `15` as `1` over `5` in an 80px column,
+  `$99.00` as `$99.0` over `0` at 110px, `$260.00` clipped to `$260.` on an exact-height row; `main-dark`
+  the same). Before that, a shrinking new value next to a `<del>` held at its `max-width` broke `$165.00`
+  after `$165.0`: the flex algorithm freezes an item clamped by `max-width` and shrinks the others. Pinned by
+  the 80px cases of `tests/e2e/pending-changes-decoration.spec.ts` on every theme leg. When the new value
+  fills the cell, the old value's margin can push it into the cell's padding by that margin (still
+  visible). The `<del>`'s margin is at least `0.35em`: `classic`'s 2px gap made a struck `4` before `5`
+  read as `45`.
 - **Translations.** The five phrases in the 21 non-English language files are machine translations and
   need a native review.
 
@@ -179,8 +188,8 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
     `afterChange`. It declares no leg tags, so it runs on `e2e-main` only.
   - `tests/e2e/pending-changes-decoration.spec.ts` (page object `PendingChangesDecorationPage`, which
     extends it): the class and marker, the accessible name and description, the polite announcements, the
-    `showPrevious` box in a narrow column (auto and exact rows), the colors from the theme engine in light
-    and dark, and forced colors. It declares `THEMES_TAG`, so it runs on `e2e-main`, `e2e-horizon` and
+    `showPrevious` box in a narrow column and a short number that never breaks in the 80px one (auto and
+    exact rows), the colors from the theme engine in light and dark, and forced colors. It declares `THEMES_TAG`, so it runs on `e2e-main`, `e2e-horizon` and
     `e2e-classic`.
   - Rebuild first (`npm run build --prefix handsontable`), then
     `cd tests && npx playwright test --project=e2e-main --project=e2e-horizon --project=e2e-classic e2e/pending-changes*.spec.ts`.
