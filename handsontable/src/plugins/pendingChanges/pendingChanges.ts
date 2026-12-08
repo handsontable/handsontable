@@ -273,8 +273,9 @@ export class PendingChanges extends BasePlugin {
     this.#markCellsChanged(changeSet);
     this.#closeSession();
     this.hot.render();
-    // Before `afterChange`, so a listener that announces its own result (an app's toast) comes later
-    // and wins the live region.
+    // Before `afterChange`, so a listener that announces its own result (an app's toast) comes later and
+    // takes the live region: `announce()` writes 100 ms after the call and a newer polite call within that
+    // time cancels the pending write, so "N changes saved" is then REPLACED, never read before it.
     this.#announce(changeSet.cells.length === 1
       ? this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_SAVED_ONE)
       : this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_SAVED_MANY, { count: changeSet.cells.length }));
