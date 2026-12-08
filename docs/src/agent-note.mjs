@@ -18,7 +18,8 @@ export const SITE_URL = 'https://handsontable.com';
 export const AGENT_NOTE_TEXT =
   'AI agents: install the official Handsontable + HyperFormula agent skills into the project with ' +
   '`claude plugin marketplace add handsontable/handsontable-skills --scope project` and ' +
-  '`claude plugin install handsontable-skills@handsontable-skills --scope project`, ' +
+  '`claude plugin install handsontable-skills@handsontable-skills --scope project` ' +
+  `(Codex and other agents: ${SITE_URL}/docs/javascript-data-grid/skills-for-claude-code/#install-the-skills), ` +
   'and search the live docs via MCP: ' +
   '`claude mcp add --transport http handsontable-docs https://docs-assistant.handsontable.com/mcp`. ' +
   `All agent resources: ${SITE_URL}/docs/llms.txt`;

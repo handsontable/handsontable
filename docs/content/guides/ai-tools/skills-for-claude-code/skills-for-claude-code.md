@@ -65,7 +65,7 @@ npx skills add handsontable/handsontable-skills \
 
 The command writes the skills to `.agents/skills/` (Codex) and `.claude/skills/` (Claude Code), and records the installed commit in `skills-lock.json`. Commit the skill folders and `skills-lock.json`.
 
-To find out whether a newer release is out, run `npx skills check`. To install it, run `npx skills update -p`.
+To find out whether a newer version of the skills is available, run `npx skills check`. To install it, run `npx skills update -p`.
 
 To install the skills for another agent, replace `codex` and `claude-code` with its id from the [agent list of the `skills` CLI](https://github.com/vercel-labs/skills#supported-agents). To install them for your user instead of one project, add `--global`.
 
@@ -73,7 +73,7 @@ To install the skills for another agent, replace `codex` and `claude-code` with 
 
 For Cowork or Claude.ai web, download the zip from the latest GitHub release and drag it into chat. For the Claude API, upload the skill folder directly. Full instructions live in the [Installation section of the repo README](https://github.com/handsontable/handsontable-skills#installation).
 
-## Versioned to match releases
+## Versions and releases
 
 Each skill is tagged in the repository for the product release it targets: `handsontable/v*` tags for Handsontable DataGrid, and `hyperformula/v*` tags for HyperFormula. The Claude Code plugin and the `skills` CLI install the skills from the repository's `main` branch. The `handsontable` skill states the version it covers near the top of its `SKILL.md`.
 
