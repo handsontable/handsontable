@@ -28,6 +28,7 @@ and `#describeCell()` after the last `afterRenderer` listener. In between, a plu
 | Rank | Part | Fed by |
 |---|---|---|
 | `PENDING` (5) | `Loading:title` ("Loading...") | `plugins/asyncValues/decoration.ts`, `decorateCell()`, for a cell whose async value is pending (the AsyncValues plugin's `afterRenderer`) |
+| `PENDING_CHANGE` (7) | `PendingChanges:cell.unsaved` ("unsaved change") | `plugins/pendingChanges/decoration.ts`, `decoratePendingCell()`, for a cell that holds a pending value (the PendingChanges plugin's `afterRenderer`). With `showPrevious` the old value is NOT a part: it differs per cell, so it is hidden text in the cell (`span.htPendingPreviousMessage`), like the AsyncValues error message |
 | `READ_ONLY` (10) | `CellDescription:readOnly` | the painter itself, from `cellProperties.readOnly` |
 | `LINK` (20) | `CellDescription:link` | `describeLink()` (`utils/cellLinks/describeLink.ts`), called by AutoLink when `linkifyCell()` made an anchor and by the Formulas `HYPERLINK` pass right after it wraps the cell |
 | `MERGED` (30) | `CellDescription:merged` with `[row]`/`[column]` | `mergeCells/renderer.ts`, for the origin of a block: the block's last cell by its `aria-rowindex` and `aria-colindex` (header rows and row header columns counted, hidden lines skipped), so the numbers agree with what the screen reader says for that cell |
