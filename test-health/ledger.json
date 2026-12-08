@@ -1,8 +1,29 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-08T07:17:32.891Z",
+  "updatedAt": "2026-12-08T07:43:01.626Z",
   "retentionDays": 90,
   "entries": [
+    {
+      "tier": "playwright",
+      "leg": "e2e-main",
+      "file": "e2e/editor-rejection-a11y.spec.ts",
+      "line": 626,
+      "title": "Announcements of a rejected value, counted › a rejected confirm taken back before it is announced is not announced",
+      "status": "failed",
+      "attempts": 2,
+      "error": "Error: clock.pauseAt: Error: Cannot fast-forward to the past",
+      "isolation": null,
+      "quarantine": null,
+      "source": "ci",
+      "runId": "48003396413",
+      "runAttempt": 2,
+      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48003396413/attempts/2",
+      "workflow": "Tests",
+      "branch": "feature/DEV-4264_SD-A12-List-select",
+      "headSha": "995264d7640789c250c59209b60b4091ded76a77",
+      "event": "pull_request",
+      "seenAt": "2026-12-08T07:42:00Z"
+    },
     {
       "tier": "playwright",
       "leg": "e2e-webkit",
