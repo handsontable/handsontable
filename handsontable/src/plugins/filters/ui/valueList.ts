@@ -1,4 +1,4 @@
-import { getDeepActiveElement } from '../../../helpers/dom/element';
+import { getComposedEventTargetEl, getDeepActiveElement } from '../../../helpers/dom/element';
 import { createCheckbox } from '../../../utils/ui/controls/checkbox';
 import type { CheckboxHandle } from '../../../utils/ui/controls/types';
 import { createWindowedView } from '../../../utils/ui/list/windowedView';
@@ -326,7 +326,9 @@ export function createValueList(options: ValueListOptions): ValueList {
     // menu reports no element the focus goes to, as a window that loses the focus does, and that
     // one must keep the value.
     eventManager.addEventListener(element.ownerDocument, 'focusin', (event: Event) => {
-      if (!element.contains(event.target as Node | null)) {
+      // The composed target: with the menu in a shadow root, the document hears the host as the
+      // target of a focus that moved inside the list.
+      if (!element.contains(getComposedEventTargetEl(event))) {
         clearActive();
       }
     }),

@@ -279,6 +279,29 @@ describe('createValueList', () => {
       expect(list.element.children[2].hasAttribute('data-ht-active')).toBe(true);
     });
 
+    it('keeps the current value when the list sits in a shadow root and the focus moves inside it', async() => {
+      const { list } = listOf(itemsOf(5));
+      const host = document.body.appendChild(document.createElement('div'));
+
+      // A menu container inside a shadow root: the document then hears a `focusin` whose target is
+      // the host, not the checkbox.
+      host.attachShadow({ mode: 'open' }).appendChild(list.element);
+      list.focusItem(2);
+
+      expect(list.element.children[2].hasAttribute('data-ht-active')).toBe(true);
+    });
+
+    it('drops the current value when the focus lands outside a list that sits in a shadow root', async() => {
+      const { list, outside } = listOf(itemsOf(5));
+      const host = document.body.appendChild(document.createElement('div'));
+
+      host.attachShadow({ mode: 'open' }).appendChild(list.element);
+      list.focusItem(2);
+      outside.focus();
+
+      expect(list.element.querySelector('[data-ht-active]')).toBe(null);
+    });
+
     it('drops the current value on `clearActive()`', async() => {
       const { list } = listOf(itemsOf(3));
 
