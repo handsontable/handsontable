@@ -70,6 +70,14 @@
       }
     }
 
+    // The line above an option that starts a group. A border, so it stays in forced colors, and it
+    // makes the option 1px taller, as the separator row of the nested grid did. A windowed list
+    // counts every row at one height, so it is off by that pixel per line: keep the flag to lists
+    // that draw every option.
+    .ht-listbox__option--separated {
+      border-block-start: 1px solid var(--ht-border-color);
+    }
+
     .ht-listbox__match {
       font-weight: bold;
       color: inherit;

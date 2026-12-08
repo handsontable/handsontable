@@ -20,12 +20,14 @@ import { getRectInViewportOf } from '../utils';
 import EventManager from '../../../eventManager';
 import { createPopupFollower } from '../../ui/popup/follower';
 import type { PopupFollower } from '../../ui/popup/follower';
+import { isInsidePopupAnchoredIn } from '../../ui/popup/marker';
 import { arrayEach, arrayFilter, arrayReduce } from '../../../helpers/array';
 import { isWindowsOS, isMobileOrIpadOS } from '../../../helpers/browser';
 import {
   addClass,
   empty,
   eventTargetEl,
+  getDeepActiveElement,
   isChildOf,
   isHTMLElement,
   getParentWindow,
@@ -675,7 +677,9 @@ export class Menu {
         this.runLocalHooks('afterSelectionChange', this.getSelectedItem());
       },
       beforeOnCellMouseUp: (event: MouseEvent) => {
-        if (this.hasSelectedItem()) {
+        shouldAutoCloseMenu = false;
+
+        if (this.hasSelectedItem() && !this.#isPressOnFocusedControl(event)) {
           shouldAutoCloseMenu = !this.isCommandPassive(this.getSelectedItem()!);
 
           if (shouldAutoCloseMenu) {
@@ -1247,6 +1251,22 @@ export class Menu {
   }
 
   /**
+   * Checks if a mouse event lands on the focused control of a menu item (a button, an input), or
+   * inside it. The rendering engine does not select the cell for a press there, so the highlighted
+   * item is not the one under the pointer, and a release must not run its command.
+   *
+   * @param {Event} event The mouse event.
+   * @returns {boolean}
+   */
+  #isPressOnFocusedControl(event: Event): boolean {
+    const target = eventTargetEl(event);
+    const focused = target ? getDeepActiveElement(target.ownerDocument) : null;
+
+    return !!target && isHTMLElement(focused) && focused.nodeName !== 'TD' && focused.nodeName !== 'TH' &&
+      focused.contains(target);
+  }
+
+  /**
    * Set offset menu position for specified area (`above`, `below`, `left` or `right`).
    *
    * @param {string} area Specified area name (`above`, `below`, `left` or `right`).
@@ -1531,9 +1551,21 @@ export class Menu {
       this.close(true);
 
       // Automatically close menu when clicked element is not belongs to menu or submenu (not necessarily to itself)
-    } else if ((this.isAllSubMenusClosed() || this.isSubMenu()) && !isChildOf(eventTargetEl(event)!, '.htMenu')) {
+    } else if ((this.isAllSubMenusClosed() || this.isSubMenu()) && !this.#isInsideAnyMenu(eventTargetEl(event)!)) {
       this.close(true);
     }
+  }
+
+  /**
+   * Tells whether an element belongs to a menu: it sits in one, or in a popup of the shared UI
+   * layer that was opened from one (the list of a select in a menu row). Such a popup is appended
+   * to the portal, outside every `.htMenu`.
+   *
+   * @param {HTMLElement} element The element to place.
+   * @returns {boolean}
+   */
+  #isInsideAnyMenu(element: HTMLElement) {
+    return isChildOf(element, '.htMenu') || isInsidePopupAnchoredIn(element, '.htMenu');
   }
 
   /**

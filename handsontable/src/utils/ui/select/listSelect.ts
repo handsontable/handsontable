@@ -3,6 +3,7 @@ import { createControlIcon, joinClassNames, setControlDisabled } from '../contro
 import { getComposedEventTargetEl, getParentWindow } from '../../../helpers/dom/element';
 import { createTypeahead } from '../list/typeahead';
 import { createListbox } from '../listbox/listbox';
+import { createPopupFollower } from '../popup/follower';
 import { createPopup } from '../popup/popup';
 import type { ListSelectHandle, ListSelectOptions, SelectOption } from './types';
 
@@ -40,7 +41,8 @@ const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'
  */
 export function createListSelect(options: ListSelectOptions): ListSelectHandle {
   const {
-    rootDocument, eventManager, ariaTags, hot, id, label, hideLabel, className, profile, container, visibleRows,
+    rootDocument, eventManager, ariaTags, hot, id, label, hideLabel, className, popupClassName, profile, container,
+    visibleRows, onClose,
     disabled = false,
   } = options;
   const button = rootDocument.createElement('button');
@@ -93,7 +95,12 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
     id: listId,
     label,
     visibleRows,
-    getOptions: () => items.map(item => ({ key: item.value, label: item.label, disabled: item.disabled })),
+    getOptions: () => items.map(item => ({
+      key: item.value,
+      label: item.label,
+      disabled: item.disabled,
+      separated: item.separated,
+    })),
     isSelected: (option, index) => index === chosen,
     // eslint-disable-next-line no-use-before-define
     onChoose: (option, index) => choose(index),
@@ -106,10 +113,27 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
     iconHost: options.iconHost,
     hot,
     id: `${id}-popup`,
+    className: popupClassName,
     content: listbox.element,
     getAnchor: () => button,
     profile,
     container,
+  });
+
+  // The list stays at the button while something around them scrolls: the panel the select sits
+  // in, a container of the grid, or the page of a frame. A surface that moves the button on such a
+  // scroll (a menu that follows its anchor) added its listener before the list opened, so it has
+  // moved the button by the time this one places the list. The list's own scroll moves nothing.
+  const follower = createPopupFollower({
+    hot,
+    eventManager,
+    frames: 'ancestors',
+    scrollInsideGrid: 'report',
+    onScroll: (event: Event) => {
+      if (event.target !== listbox.element) {
+        popup.updatePosition();
+      }
+    },
   });
 
   const typeahead = createTypeahead({
@@ -155,13 +179,14 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
 
     isOpen = false;
     removeOpenListeners.splice(0).forEach(remove => remove());
+    follower.stop();
     typeahead.reset();
     // The next open starts from the chosen option, also when the options changed meanwhile.
     listbox.model.clear();
     popup.close();
     button.removeAttribute(OPEN_ATTRIBUTE);
     setAria('aria-expanded', 'false');
-    setAria('aria-activedescendant', null);
+    setAria('aria-activedescendant', null); onClose?.();
   };
 
   /**
@@ -200,6 +225,7 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
     listbox.model.setActive(chosen === -1 ? firstEnabled() : chosen);
     popup.updatePosition();
     syncActive();
+    follower.start();
 
     let frame: Window | null = hot.rootWindow;
 
@@ -269,10 +295,13 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
    * @returns {boolean}
    */
   const isCharacterKey = (event: KeyboardEvent) => {
-    const isAltGraph = event.getModifierState('AltGraph') || (event.ctrlKey && event.altKey);
+    // A key event built by hand (a test helper, an old library) may be a plain `Event` with the
+    // key fields copied on, and no `getModifierState()`.
+    const isAltGraph = event.getModifierState?.('AltGraph') === true || (event.ctrlKey && event.altKey);
     const isChord = (event.ctrlKey || event.metaKey) && !isAltGraph;
 
-    return event.key.length === 1 && event.key !== ' ' && !event.isComposing && !isChord;
+    return typeof event.key === 'string' && event.key.length === 1 && event.key !== ' ' &&
+      !event.isComposing && !isChord;
   };
 
   /**

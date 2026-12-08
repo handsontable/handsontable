@@ -73,8 +73,9 @@ the manager create the element in the menu's document. Never build the icon in t
 `importNode()` it: an `icons` renderer that fills its element later (a React root, a custom element) fills
 the original, and the menu shows an empty copy. A custom item `renderer`
 that returns a node built by the host's document has the same problem, and the menu cannot fix it.
-The Filters UI parts (`plugins/filters/ui/`) still build their nodes with the host's `rootDocument`; their
-condition lists are `Menu` grids and go through this renderer. Pinned by
+The Filters UI parts (`plugins/filters/ui/`) still build their nodes with the host's `rootDocument`. The
+condition select is a list select of the shared UI layer, whose popup reads its anchor by node type for
+that reason (`../ui/AGENTS.md`, `popup/`). Pinned by
 `tests/e2e/menu-ui-container-pointer.spec.ts`.
 
 ## `executeCommand()` passes no `selection`: a menu item reads the selection off the instance
@@ -447,6 +448,11 @@ and ran 105px past the bottom. `#clampHorizontally()` and `#clampVertically()` n
 
 ## On a touch device a menu taller than the viewport is capped and scrolls in itself (DEV-996)
 
+**Since 20.0 no menu sets `scrollInViewport`.** The Filters condition list, the option's one user, is a list
+select of the shared UI layer now: it places itself through `new Positioner(false, true)` and caps its own popup
+(`../../plugins/filters/AGENTS.md`). The option and the vertical-only mode stay, and what this section says about
+the Filters list describes that mode, not a `Menu` grid.
+
 The clamp above keeps the menu's top edge visible, but a menu taller than the viewport still ran past its bottom edge, and nothing inside it could scroll: `updateMenuDimensions()` sized the menu grid's holder to the summed row heights, and the holder is `overflow: visible`. Only a window scroll reached the lower items, which a page that does not scroll (an app shell, a frame sized to its content) never offers. On a phone held sideways that is every filter menu.
 
 `#capHeightToViewport()` (called last in `updateMenuDimensions()`) caps the holder at `documentElement.clientHeight` minus the menu box's own border and padding, and gives the holder `overflow-y: auto` and `overflow-x: hidden`. Rules to keep:
@@ -467,6 +473,20 @@ Pinned by `tests/e2e/menu-viewport-cap.spec.ts`, which runs as an iPhone on a `?
 ## An open menu follows its anchor through the popup follower
 
 `Menu` keeps an open menu at its anchor through `createPopupFollower()` (`../ui/popup/follower.ts`), the follower every popup around the grid shares. The menu asks for its own sources: a capture-phase `scroll` listener on the grid's document and on the document of every parent frame (`frames: 'ancestors'`), every scroll reported to `onDocumentScroll`, also one inside the grid (`scrollInsideGrid: 'report'`), and **no resize listener**, so a resized window leaves an open menu where it was. `open()` starts the follower and `#resetToClosed()` stops it, so the listeners fire in menu open order (a menu anchored inside another menu moves after its anchor). `onDocumentScroll` keeps the menu's own rules: a scroll inside `.htMenu` is ignored (its own holder closes its submenus), a scroll inside the grid closes the menu unless it has an anchor rect provider, a scroll of the page itself (a document target) is ignored, because the menu's page coordinates already track it, and a scroll of any other element moves it by the distance its anchor moved. Turning on the resize is a change of behavior for the menus, made by adding `onResize` to the menu's follower options, not by a listener of its own.
+
+## A release on the focused control of a row runs no command
+
+Walkontable drops a `mousedown` whose target is the focused element when that element is no cell
+(#3555), so a press on a focused control inside a menu row never moves the menu's selection. A native
+`button` that focuses itself on `mousedown` (the list select of the Filters condition row does, for
+Safari) is focused before the event reaches the menu grid, so its first press is dropped too. The
+release still reaches `beforeOnCellMouseUp`, which ran the command of the item the keyboard had left
+highlighted: with the column menu opened by keyboard, a click on the condition select ran "Clear
+column" and closed the menu. `Menu##isPressOnFocusedControl()` makes that release a no-op (no command,
+no auto-close), and `beforeOnCellMouseUp` resets `shouldAutoCloseMenu` on every release, so a value
+left by an earlier one cannot close the menu. The highlighted item keeps its highlight. A menu opened
+with the mouse has no highlighted item, which is why only the keyboard path shows it. Pinned by
+`tests/e2e/filters-condition-select.spec.ts` ("a press on the select of a menu opened by keyboard").
 
 ## A tapped menu item runs on `touchend`, and the menu cancels that `touchend`
 

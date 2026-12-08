@@ -109,6 +109,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'Oraz',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Lub',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Drugi warunek',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Zaznacz wszystko',
   [C.FILTERS_BUTTONS_CLEAR]: 'Odznacz wszystko',

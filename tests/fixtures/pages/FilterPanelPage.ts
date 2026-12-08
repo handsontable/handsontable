@@ -1,5 +1,5 @@
 import { type Locator, expect } from '@playwright/test';
-import { type UiScope, escapeLabel, readMenuLabels } from './MenuPage';
+import { type UiScope, escapeLabel } from './MenuPage';
 
 /**
  * Which of the two "Filter by condition" selects: the first, or the second one under the operator.
@@ -15,13 +15,12 @@ export type FilterOperator = 'conjunction' | 'disjunction';
  * Page object for the Filters panel inside the column menu: the two condition selects with their
  * inputs, the AND/OR operator, the value list with its search box, and the OK and Cancel buttons.
  *
- * Today the panel is a set of rows of the column menu's nested grid, the condition list is one more
- * menu grid, and the value list is a nested grid of checkboxes. This class hides that DOM from the
+ * Today the panel is a set of rows of the column menu's nested grid; the condition list is the
+ * listbox of a list select, and the value list is a list of checkboxes. This class hides that DOM from the
  * specs. When the panel is rebuilt as semantic DOM, only this file changes.
  *
- * The panel is the visible column menu. The condition lists are read by their order in the scope, so
- * with several grids in one scope that use Filters, they are the first grid's lists: give each such
- * grid a scope of its own.
+ * The panel is the visible column menu. The open condition list is read from the scope, so give each
+ * grid that uses Filters a scope of its own.
  *
  * Keys stay with `page.keyboard` in the spec: nothing here presses a key.
  */
@@ -74,14 +73,35 @@ export class FilterPanelPage {
   }
 
   /**
-   * The list of one condition select. Each select builds its list once, with the panel, so the lists
-   * sit in the DOM in condition order whether they are open or not.
+   * The button of one condition select. It carries `data-ht-open` while its list is open.
    *
    * @param {ConditionIndex} n Which condition.
-   * @returns {Locator} The list.
+   * @returns {Locator} The button.
    */
-  #conditionList(n: ConditionIndex): Locator {
-    return this.scope.locator('.htFiltersConditionsMenu').nth(n - 1);
+  #conditionButton(n: ConditionIndex): Locator {
+    return this.#conditionRow(n).locator('.htUISelect button');
+  }
+
+  /**
+   * The open condition list. Both lists stay in the DOM while closed, and the one opened last moves
+   * to the end of its container, so their order says nothing: which select the open list belongs to
+   * is read from the select (`#isConditionListOpen()`). One list is open at a time.
+   *
+   * @returns {Locator} The open list.
+   */
+  #openConditionList(): Locator {
+    return this.scope.locator('.htFiltersConditionsMenu[data-ht-open]');
+  }
+
+  /**
+   * Checks if the list of a condition select is open.
+   *
+   * @param {ConditionIndex} n Which condition.
+   * @returns {Promise<boolean>}
+   */
+  async #isConditionListOpen(n: ConditionIndex): Promise<boolean> {
+    // A count, not an attribute read: the second select is not drawn until the first has a condition.
+    return (await this.#conditionRow(n).locator('.htUISelect button[data-ht-open]').count()) > 0;
   }
 
   /**
@@ -91,7 +111,7 @@ export class FilterPanelPage {
    * @returns {Locator} The caption.
    */
   #conditionSelect(n: ConditionIndex): Locator {
-    return this.#conditionRow(n).locator('.htUISelectCaption');
+    return this.#conditionRow(n).locator('.ht-select__value');
   }
 
   /**
@@ -103,11 +123,11 @@ export class FilterPanelPage {
    * @returns {Promise<string[]>} The condition labels, top to bottom.
    */
   async conditionOptions(n: ConditionIndex): Promise<string[]> {
-    if (!(await this.#conditionList(n).isVisible())) {
+    if (!(await this.#isConditionListOpen(n))) {
       await this.#openConditions(n);
     }
 
-    return readMenuLabels(this.#conditionList(n));
+    return (await this.#openConditionList().locator('li').allInnerTexts()).map(label => label.trim());
   }
 
   /**
@@ -118,14 +138,13 @@ export class FilterPanelPage {
    * @param {string} label The condition's visible label, e.g. `Contains`.
    */
   async chooseCondition(n: ConditionIndex, label: string): Promise<void> {
-    const list = this.#conditionList(n);
-
-    if (!(await list.isVisible())) {
+    if (!(await this.#isConditionListOpen(n))) {
       await this.#openConditions(n);
     }
 
-    await list.locator('td').filter({ hasText: new RegExp(`^${escapeLabel(label)}$`) }).click();
-    await expect(list).toBeHidden();
+    await this.#openConditionList().locator('li')
+      .filter({ hasText: new RegExp(`^${escapeLabel(label)}$`) }).click();
+    await this.expectConditionListClosed(n);
     await expect(this.#conditionSelect(n)).toHaveText(label);
   }
 
@@ -135,7 +154,7 @@ export class FilterPanelPage {
    * @param {ConditionIndex} n Which condition.
    */
   async expectConditionListClosed(n: ConditionIndex): Promise<void> {
-    await expect(this.#conditionList(n)).toBeHidden();
+    await expect(this.#conditionButton(n)).not.toHaveAttribute('data-ht-open');
   }
 
   /**
@@ -156,13 +175,14 @@ export class FilterPanelPage {
   async #openConditions(n: ConditionIndex): Promise<void> {
     const other: ConditionIndex = n === 1 ? 2 : 1;
 
-    if (await this.#conditionList(other).isVisible()) {
+    if (await this.#isConditionListOpen(other)) {
       throw new Error(`The list of condition ${other} is open, and it can cover the select of condition ${n}. ` +
         'Close it in the spec first (Escape).');
     }
 
-    await this.#conditionSelect(n).click();
-    await expect(this.#conditionList(n)).toBeVisible();
+    await this.#conditionButton(n).click();
+    await expect(this.#conditionButton(n)).toHaveAttribute('data-ht-open');
+    await expect(this.#openConditionList()).toBeVisible();
   }
 
   /**

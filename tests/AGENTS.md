@@ -857,8 +857,10 @@ value, and "Select all" and "Select none" are `button` elements.
   `afterScroll` hook in one task: its three-option list cannot scroll, and no route through the DOM or
   real input arms the refocus and closes the editor inside its 100 ms window in one task.
 - A menu root and the Filters panel are the visible container, so two grids in one scope work while only
-  one menu is open. The Filters condition lists are read by their order in the scope: give each grid
-  that uses Filters a scope of its own.
+  one menu is open. The open Filters condition list is read from the scope, and which select it belongs
+  to from that select's own open state (both lists stay in the DOM while closed, and the one opened last
+  moves to the end of its container, so their order says nothing): give each grid that uses Filters a scope
+  of its own.
 - `e2e/ui-hosts.spec.ts` calls every method once in the `plain` host. A new method gets a call there.
 - `FilterPanelPage.valueLabels()` and `ComboboxPage.optionLabels()` return the drawn rows only: both
   lists are virtualized.

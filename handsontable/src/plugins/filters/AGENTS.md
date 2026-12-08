@@ -358,26 +358,62 @@ instance destroyed ahead of the grid threw on the next header render. Pinned by
 
 `createMenuFocusController()` (`menu/focusController.ts`) reads `key` from the item the menu's `afterSelectionChange` hook hands it. An array `items` list gives a keyless entry, a separator, its array index as the `key`, so the value is a number there. The hook also receives `null` when nothing is selected. Never cast it to `string` and call a string method on it: a touch tap selects the 1px separator row (a mouse click and the arrow keys never do), and `key.startsWith is not a function` aborted the hook before the focus navigator was cleared. Narrow with `typeof key === 'string'` first. Coverage: `tests/e2e/filters-menu-separator-tap.spec.ts` and `__tests__/menuFocusController.unit.ts`.
 
-## The condition list is moved into the viewport and capped by `scrollInViewport` (DEV-3994)
+## The condition select is a list select, and `ui/select.ts` is its adapter (20.0)
 
-The condition list (`.htFiltersConditionsMenu`, built in `ui/select.ts`) is a standalone `Menu` that opens under its select with `keepInViewport: false`. On a page whose window cannot scroll (an app shell, a frame the size of its content) its lower rows used to end below the edge with nothing to reach them. The menu sets `scrollInViewport: true`, which moves the list up so its bottom ends inside the viewport and caps a list taller than the viewport so it scrolls in itself, on desktop as well. Keep `keepInViewport: false` and do not switch to `true`: the flip-above and the horizontal fit it adds would put the list beside its select, not over it (`../../utils/menu/AGENTS.md`, the cap section). Any new measurement or full draw of this menu's grid must be followed by `updateMenuDimensions()`, which re-applies the cap.
+`SelectUI` keeps the API the components use (`setItems()`, `setValue()`, `getValue()`, `openOptions()`,
+`closeOptions()`, the `select`, `afterClose` and `focus` local hooks) over `createListSelect()` of the shared UI
+layer (`../../utils/ui/AGENTS.md`, `select/`). The value stays the condition's item object; the list select works
+on its `key`. Rules that each had a defect behind them:
+
+- **Names.** The select is named through its own visually hidden `label`: "Filter by condition" for the first
+  (`FILTERS_DIVS_FILTER_BY_CONDITION`), "Second condition" for the second (`FILTERS_LABELS_SECOND_CONDITION`,
+  passed by `filters.ts` as `selectLabel`). The visible section label (`.htFiltersMenuLabel`) is `aria-hidden`
+  while `ariaTags` is on, or a reader hears the phrase twice. Nine `label-content-name-mismatch` baseline entries
+  on the menu row (`td.htFiltersMenuCondition`) remain; they belong to the row, not the select.
+- **The button is no Tab stop** (`tabIndex = -1`) and carries `data-hot-input`: the menu's focus navigator moves
+  the focus between the panel's controls, and the flag keeps the grid listening on a press.
+- **`update()` writes the value only when it changed.** `BaseUI#element` runs `update()` on every read, which a
+  menu render does, and `setValue()` draws the open list again.
+- **A condition the list does not offer stays shown.** After `availableConditions` narrowed, the applied
+  condition is no option; `update()` writes its name into `.ht-select__value` itself.
+- **A separator is no option.** `#toOptions()` turns a `SEPARATOR` item into `separated: true` on the option that
+  follows it (`ht-listbox__option--separated`).
+- **Placement is the 19.x one, computed by the menu library's `Positioner(false, true)`**: under the select, at
+  the old offsets (5px before the inline start in LTR, 31px in RTL, 1px above), moved up to end inside the
+  viewport, never flipped (DEV-3994). A list taller than the viewport is capped on the POPUP (`max-height`), whose
+  stylesheet lets the list shrink inside it: the listbox rewrites its own `max-height` on every render. The capped
+  list takes `overscroll-behavior: contain`.
+- **The popup keeps the classes `htSelectUI htFiltersConditionsMenu`**, not `htMenu`. The column menu stays open
+  on a press in it because the popup records its anchor (`isInsidePopupAnchoredIn()`, `../../utils/ui/AGENTS.md`).
+- **A press on the select must not run the menu's highlighted command.** The button focuses itself on
+  `mousedown`, the engine then drops that press, and the menu's selection stays where the keyboard left it
+  (`../../utils/menu/AGENTS.md`, "A release on the focused control of a row runs no command").
+- **`uiContainer` in another document:** the select is built by the grid's document and sits in the container's.
+  The popup tells its anchor by node type for that reason. Covered by the `ui-container` host of
+  `tests/e2e/ui-hosts.spec.ts`.
+- **The arrow icon follows the theme through the UI context's `iconHost`**, so `SelectUI` overrides no
+  `refreshIcons()`. `tests/e2e/icon-elements.spec.ts` pins a runtime remap.
+
+Pinned by `ui/__tests__/select.unit.ts`, `tests/e2e/filters-condition-select.spec.ts` (names, roles, keys,
+`ariaTags` off), `tests/e2e/filters-condition-list-viewport.spec.ts`, and the `filters-condition-list` placement
+fixtures.
 
 ## Where to look next
 
 - Coordinate translation rules and `IndexMapper` usage: `coordinate-systems` skill and `handsontable/.ai/ARCHITECTURE.md`.
 - Plugin contract, hooks, settings validation, IndexMapper integration: `handsontable-plugin-dev` skill.
 
-## The condition-select arrow and the radio dot refresh their icon on every menu show
+## The radio dot refreshes its icon on every menu show
 
-`ui/select.ts` and `ui/radioInput.ts` build their `<i class="ht-icon">` once (`build()`), and the UI
-objects live as long as the plugin - so a runtime `theme.params({ icons })` or theme switch never
-reached them. `BaseUI#refreshIcons()` (a no-op in the base class) is overridden in
-both to run `syncIcon()` against the existing element, and `#onAfterDropdownMenuShow` calls it on every
-element of every component after `restoreComponents()`. `syncIcon()` re-applies only when the theme's
-icons revision moved, so an ordinary menu open costs one class check per icon. The radio dot must stay
-the input's NEXT SIBLING (`input + .ht-icon` in `_radio.scss`): `build()` inserts it with
-`insertAdjacentElement('afterend', ...)` carrying the slot class, and the refresh finds it by that class
-instead of appending a second one at the end of the wrapper.
+`ui/radioInput.ts` builds its `<i class="ht-icon">` once (`build()`), and the UI objects live as long as the
+plugin, so a runtime `theme.params({ icons })` or theme switch never reached it. `BaseUI#refreshIcons()` (a no-op
+in the base class) is overridden there to run `syncIcon()` against the existing element, and
+`#onAfterDropdownMenuShow` calls it on every element of every component after `restoreComponents()`. `syncIcon()`
+re-applies only when the theme's icons revision moved, so an ordinary menu open costs one class check per icon.
+The radio dot must stay the input's NEXT SIBLING (`input + .ht-icon` in `_radio.scss`): `build()` inserts it with
+`insertAdjacentElement('afterend', ...)` carrying the slot class, and the refresh finds it by that class instead of
+appending a second one at the end of the wrapper. The condition select's arrow needs none of this (see the list
+select section above).
 
 **The "Filter by value" list draws its ticks through the grid's own theme.** It is plain DOM built
 with the grid's `UiContext` (`createUiContext(hot, eventManager)`), whose `iconHost` is the root instance,

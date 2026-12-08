@@ -6,6 +6,7 @@ import type { Listbox, ListboxOption, ListboxOptions } from './types';
 
 const BLOCK = 'ht-listbox';
 const OPTION_CLASS = `${BLOCK}__option`;
+const SEPARATED_CLASS = `${OPTION_CLASS}--separated`;
 const MATCH_CLASS = `${BLOCK}__match`;
 const ACTIVE_ATTRIBUTE = 'data-ht-active';
 const SELECTED_ATTRIBUTE = 'data-ht-selected';
@@ -165,6 +166,7 @@ export function createListbox(options: ListboxOptions): Listbox {
 
       li.classList.add(OPTION_CLASS);
       li.replaceChildren(...nodes.filter(node => node.textContent !== ''));
+      li.classList.toggle(SEPARATED_CLASS, option.separated === true);
       li.toggleAttribute(DISABLED_ATTRIBUTE, option.disabled === true);
 
       if (ariaTags) {

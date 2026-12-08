@@ -107,6 +107,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'و',
   [C.FILTERS_LABELS_DISJUNCTION]: 'یا',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'شرط دوم',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'انتخاب همه',
   [C.FILTERS_BUTTONS_CLEAR]: 'لغو انتخاب همه',

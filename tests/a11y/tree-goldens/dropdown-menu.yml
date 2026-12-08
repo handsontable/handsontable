@@ -50,8 +50,8 @@
   - menuitem "Alignment"
   - separator
   - menuitem "Filter by condition:":
-    - text: "Filter by condition:"
-    - listbox: None
+    - text: Filter by condition
+    - combobox "Filter by condition": None
   - menuitem "Filter by value:":
     - group "Filter by value:":
       - text: "Filter by value:"

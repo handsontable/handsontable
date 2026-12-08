@@ -39,7 +39,7 @@ const TODAY = {
   // The pagination bar's page size select is not here: it is built by the layer now, so it would
   // be compared with itself. `pagination-select-background.spec.ts` and the visual suite pin it.
   // The condition select of the Filters panel: the element that shows the chosen condition.
-  'list-select': '.htFiltersMenuCondition .htUISelectCaption',
+  'list-select': '.htFiltersMenuCondition .ht-select',
 } as const;
 
 export type ComparedControl = keyof typeof TODAY;

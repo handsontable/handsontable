@@ -110,6 +110,20 @@ describeSelectContract({
 });
 
 describe('createListSelect', () => {
+  it('puts the surface\'s class names on the list\'s popup, next to the popup\'s own', () => {
+    const { popup } = setup({ popupClassName: 'htFiltersConditionsMenu htSelectUI' });
+
+    expect(popup().classList.contains('ht-popup')).toBe(true);
+    expect(popup().classList.contains('htFiltersConditionsMenu')).toBe(true);
+    expect(popup().classList.contains('htSelectUI')).toBe(true);
+  });
+
+  it('adds no class name to the popup without `popupClassName`', () => {
+    const { popup } = setup();
+
+    expect(popup().className).toBe('ht-popup handsontable');
+  });
+
   it('builds a button that shows the chosen label, with an arrow icon, in a field', async() => {
     const { select, button } = setup({ value: 'neq', className: 'htUISelectCaption' });
 
@@ -578,7 +592,8 @@ describe('createListSelect', () => {
 
     button.click();
 
-    expect(countOnDocument()).toBe(2);
+    // The two presses, and the scroll the list follows.
+    expect(countOnDocument()).toBe(3);
 
     elsewhere.dispatchEvent(new MouseEvent('touchstart', { bubbles: true }));
 
@@ -595,6 +610,47 @@ describe('createListSelect', () => {
     expect(countOnDocument()).toBe(0);
   });
 
+  it('answers a key event that is a plain event with the key fields copied on', async() => {
+    const { button } = setup();
+    const send = (key: string) => {
+      const event = new Event('keydown', { bubbles: true, cancelable: true });
+
+      Object.assign(event, { key, ctrlKey: false, altKey: false, metaKey: false });
+      button.dispatchEvent(event);
+    };
+
+    expect(() => send('ArrowDown')).not.toThrow();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(() => send('x')).not.toThrow();
+    expect(() => send('Escape')).not.toThrow();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    // Closed: a character key reaches the check that reads the modifier state.
+    expect(() => send('x')).not.toThrow();
+  });
+
+  it('places the list again when something around it scrolls, and not when the list scrolls', async() => {
+    const { button, list, profile } = setup();
+    const scroller = document.body.appendChild(document.createElement('div'));
+
+    button.click();
+
+    const placed = profile.place.mock.calls.length;
+
+    scroller.dispatchEvent(new Event('scroll'));
+
+    expect(profile.place.mock.calls.length).toBe(placed + 1);
+
+    list().dispatchEvent(new Event('scroll'));
+
+    expect(profile.place.mock.calls.length).toBe(placed + 1);
+
+    button.click();
+    scroller.dispatchEvent(new Event('scroll'));
+
+    // Closed: nothing listens.
+    expect(profile.place.mock.calls.length).toBe(placed + 1);
+  });
+
   it('does not open while disabled, and closes when it is disabled while open', async() => {
     const { select, button, press } = setup();
 
@@ -608,6 +664,41 @@ describe('createListSelect', () => {
     press('Enter');
 
     expect(button.hasAttribute('data-ht-open')).toBe(false);
+  });
+
+  it('tells the surface that the list closed, once per close, and before a change is reported', async() => {
+    const calls: string[] = [];
+    const { select, press } = setup({ value: 'eq', onClose: () => calls.push('close') });
+
+    select.onChange(() => calls.push('change'));
+
+    // Closed already: nothing to report.
+    select.close();
+    press('ArrowDown');
+    press('Escape');
+
+    expect(calls).toEqual(['close']);
+
+    press('ArrowDown');
+    press('ArrowDown');
+    press('Enter');
+
+    expect(calls).toEqual(['close', 'close', 'change']);
+  });
+
+  it('draws a line above an option that starts a group, as a mark on the option', async() => {
+    const { select, list, press } = setup();
+
+    select.setOptions([
+      { value: 'none', label: 'None' },
+      { value: 'empty', label: 'Is empty', separated: true },
+      { value: 'eq', label: 'Is equal to' },
+    ]);
+    press('ArrowDown');
+
+    expect(Array.from(list().children).map(item => item.classList.contains('ht-listbox__option--separated')))
+      .toEqual([false, true, false]);
+    expect(list().querySelectorAll('[role="option"]').length).toBe(3);
   });
 
   it('draws the new options and closes when the options are replaced', async() => {

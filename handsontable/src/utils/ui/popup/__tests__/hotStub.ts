@@ -47,6 +47,8 @@ export function createHotStub(overrides: Record<string, unknown> = {}) {
   const hot = {
     guid: 'ht_stub',
     rootDocument: document,
+    // A grid always has a root element; a follower reads it to tell that the grid is alive.
+    rootElement: document.createElement('div'),
     rootWindow: window,
     rootPortalElement: portal,
     rootWrapperElement: wrapper,

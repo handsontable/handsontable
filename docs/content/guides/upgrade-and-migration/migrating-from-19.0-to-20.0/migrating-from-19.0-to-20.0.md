@@ -41,6 +41,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The page size select is wrapped in a field](#the-pagination-page-size-select-is-wrapped-in-a-field) | CSS, code, or tests that select the pagination bar's page size select or its box through a child combinator, or that read its `aria-label` | Use descendant selectors; read the select's accessible name |
 | [A sheet tab is a `<button>`](#a-sheet-tab-is-a-button-element) | CSS, code, or tests that select sheet tabs by `div.ht-sheets-bar__tab` or `[role="button"]` | Select tabs by the `.ht-sheets-bar__tab` class alone |
 | [The **Filter by value** list is a list of checkboxes](#the-filter-by-value-list-is-a-list-of-checkboxes) | CSS, code, or tests that reach into the list of the column menu: `.htUIMultipleSelectHot`, its table cells, or the `<a>` of **Select all** and **Select none** | Target `.ht-filters-value-list`, its `li` items, and the two `button` elements |
+| [The **Filter by condition** select is a button with a list](#the-filter-by-condition-select-is-a-button-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the button, its value, and the list's `li` options by the new markup |
 
 ### 1. The list editors edit in a single-line input
 
@@ -498,6 +499,69 @@ const firstValue = document.querySelector('.ht-filters-value-list li:first-child
   In 20.0, it does not.
 - The values, their order, the checked state, [`searchMode`](@/api/options.md#filters), and the
   [`modifyFiltersMultiSelectValue`](@/api/hooks.md#modifyfiltersmultiselectvalue) hook work as before.
+
+:::
+
+### 13. The Filter by condition select is a button with a list
+
+In 19.0, the **Filter by condition** select of the [column filter](@/guides/columns/column-filter/column-filter.md)
+menu was a `div.htUISelect` with a caption (`.htUISelectCaption`), and its list of conditions was a Handsontable
+instance of its own: a menu, `.htFiltersConditionsMenu.htMenu`, with one table row per condition. In 20.0, the
+`div.htUISelect` holds a `button.ht-select` whose `span.ht-select__value` shows the chosen condition, and the list
+is a `ul.ht-listbox` with one `li.ht-listbox__option` per condition, inside `div.ht-popup.htFiltersConditionsMenu`.
+The list keeps the `htSelectUI` and `htFiltersConditionsMenu` class names, its place under the select, and its look.
+
+With [`ariaTags`](@/api/options.md#ariatags) on, the button is a `combobox` named "Filter by condition", the second
+select is named "Second condition", and the list is a `listbox` of `option` elements. In 19.0, the select was a
+`listbox` and each condition a `menuitem`.
+
+**Affects:** Stylesheets, scripts, and tests that select `.htUISelectCaption`, `.htUISelectCaptionLabel`,
+`.htUISelectDropdown`, `.htFiltersConditionsMenu.htMenu`, or the `table`, `tr`, and `td` elements of the list. Such a
+selector now matches nothing. Code that reads the text of `.htUISelect` gets the select's name before the chosen
+condition, because the element holds a visually hidden `label`.
+
+**Do:** Select the button, its value, and the options by the new markup.
+
+Before:
+
+```css
+.htFiltersConditionsMenu td {
+  font-style: italic;
+}
+```
+
+```js
+const chosen = document.querySelector('.htFiltersMenuCondition .htUISelectCaption').textContent;
+const options = document.querySelectorAll('.htFiltersConditionsMenu tbody td');
+```
+
+After:
+
+```css
+.handsontable.htFiltersConditionsMenu .ht-listbox__option {
+  font-style: italic;
+}
+```
+
+```js
+const chosen = document.querySelector('.htFiltersMenuCondition .ht-select__value').textContent;
+const options = document.querySelectorAll('.htFiltersConditionsMenu .ht-listbox__option');
+```
+
+::: details Details: The Filter by condition select is a button with a list
+- <kbd>**Enter**</kbd> and <kbd>**Space**</kbd> open the list and choose a condition, and <kbd>**Escape**</kbd>
+  closes the list and leaves the menu open, as before. <kbd>**↓**</kbd> and <kbd>**↑**</kbd> on the closed select now
+  open the list. In 19.0, they did nothing there.
+- The list opens with the chosen condition highlighted. In 19.0, it opened with no condition highlighted.
+- A typed character moves to the next condition that starts with it.
+- Both lists stay in the document while closed, hidden, and an open list carries the `data-ht-open` attribute. In
+  19.0, a closed list held no rows. When both lists were opened, the one opened last comes last in the document.
+- A separator between two groups of conditions is a line above the first condition of the group
+  (`.ht-listbox__option--separated`). In 19.0, it was a row of its own.
+- A click on the select no longer selects the menu row around it, and opening the list no longer scrolls the window.
+- A hook added with `Handsontable.hooks.add()` no longer runs for the list, which is no Handsontable instance.
+- The conditions, their order, [`availableConditions`](@/api/options.md#filters), and the Filters API work as
+  before.
 
 :::
 

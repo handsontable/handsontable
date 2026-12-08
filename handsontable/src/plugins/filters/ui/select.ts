@@ -1,16 +1,30 @@
 import type { HotInstance } from '../../../core/types';
-import { Menu } from '../../../utils/menu/menu';
 import { clone, extend } from '../../../helpers/object';
 import { arrayEach } from '../../../helpers/array';
-import { addClass, setAttribute } from '../../../helpers/dom/element';
 import * as C from '../../../i18n/constants';
 import { SEPARATOR } from '../../../utils/menu/predefinedItems';
+import { Positioner } from '../../../utils/menu/menu/positioner';
+import { createUiContext } from '../../../utils/ui/context';
+import { createControlId } from '../../../utils/ui/controls/ids';
+import { createListSelect } from '../../../utils/ui/select/listSelect';
+import type { ListSelectHandle, SelectOption } from '../../../utils/ui/select/types';
+import type { PopupPlacementContext, PopupPlacementProfile } from '../../../utils/ui/popup/types';
 import { BaseUI } from './_base';
 import type { BaseUIOptions } from './_base';
-import { A11Y_HIDDEN, A11Y_LISTBOX } from '../../../helpers/a11y';
-import { syncIcon } from '../../../themes/engine/icons';
 
-const CAPTION_ICON_CLASS_NAME = 'htUISelectCaptionIcon';
+/**
+ * The class names the list's popup keeps from the 19.x markup, where the list was a menu of its own.
+ *
+ * @type {string}
+ */
+const POPUP_LEGACY_CLASS_NAME = 'htSelectUI htFiltersConditionsMenu';
+/**
+ * How far the list starts before the select's inline-start edge, in a left-to-right and in a
+ * right-to-left grid, and above its top edge. The 19.x list opened there.
+ */
+const LIST_OFFSET_LEFT_LTR = 5;
+const LIST_OFFSET_LEFT_RTL = 31;
+const LIST_OFFSET_TOP = 1;
 
 interface SelectMenuItem {
   key?: string;
@@ -20,6 +34,12 @@ interface SelectMenuItem {
 }
 
 /**
+ * The condition select of the Filters menu: a thin adapter that keeps the API the plugin's
+ * components use (`setItems()`, `setValue()`, `openOptions()`, the `select` and `afterClose` hooks)
+ * over the list select of the shared UI layer (`utils/ui/select/listSelect.ts`).
+ *
+ * The value is the condition's item object, as before; the list select works on the item's `key`.
+ *
  * @private
  * @class SelectUI
  */
@@ -31,61 +51,26 @@ export class SelectUI extends BaseUI {
     return clone({
       className: 'htUISelect',
       wrapIt: false,
-      tabIndex: -1,
     }) as BaseUIOptions;
   }
 
   /**
-   * Instance of {@link Menu}.
+   * The list select of the shared UI layer.
    *
-   * @type {Menu}
+   * @type {ListSelectHandle|null}
    */
-  #menu: Menu | null = null;
+  #select: ListSelectHandle | null = null;
   /**
-   * List of available operator menu items displayed in the dropdown.
+   * The conditions the list offers, with translated names. A separator is an item of its own here,
+   * as the plugin's condition lists hold it.
    */
   #items: SelectMenuItem[] = [];
-  /**
-   * UI component that renders the currently selected operator label.
-   */
-  #caption: BaseUI | null = null;
-  /**
-   * Reference to the DOM element that displays the currently selected operator caption.
-   */
-  #captionElement: HTMLElement | null = null;
-  /**
-   * Reference to the DOM element that displays the label text of the currently selected
-   * operator, kept separate from `#captionElement` so updating the text never wipes the
-   * caret icon appended as its sibling.
-   */
-  #captionLabel: HTMLElement | null = null;
-  /**
-   * UI component that wraps the dropdown toggle and menu.
-   */
-  #dropdown: BaseUI | null = null;
 
   /**
-   * Initializes the select UI component and registers event hooks for dropdown interaction.
+   * Initializes the select UI component.
    */
   constructor(hotInstance: HotInstance, options: Record<string, unknown>) {
     super(hotInstance, extend(SelectUI.DEFAULTS as Record<string, unknown>, options) as Record<string, unknown>);
-    this.registerHooks();
-  }
-
-  /**
-   * Gets the instance of the Menu.
-   *
-   * @returns {Menu}
-   */
-  getMenu() {
-    return this.#menu;
-  }
-
-  /**
-   * Register all necessary hooks.
-   */
-  registerHooks() {
-    this.addLocalHook('click', () => this.#onClick());
   }
 
   /**
@@ -95,10 +80,7 @@ export class SelectUI extends BaseUI {
    */
   setItems(items: SelectMenuItem[]) {
     this.#items = this.translateNames(items);
-
-    if (this.#menu) {
-      this.#menu.setMenuItems(this.#items);
-    }
+    this.#select?.setOptions(this.#toOptions());
   }
 
   /**
@@ -123,112 +105,70 @@ export class SelectUI extends BaseUI {
   build() {
     super.build();
 
-    if (!this.hot || !this._element) {
+    if (!this.hot || !this._element || !this.eventManager) {
       return;
     }
 
     const hot = this.hot;
-    const rootElement = this._element;
-
-    this.#menu = new Menu(hot, {
-      className: 'htSelectUI htFiltersConditionsMenu',
-      keepInViewport: false,
-      // The list opens under its select and is placed by it, so it is moved up into the viewport and capped to it
-      // by this option: `keepInViewport: true` would also flip it above or beside the select.
-      scrollInViewport: true,
-      standalone: true,
-      container: this.options.menuContainer,
-    });
-    this.#menu.setMenuItems(this.#items);
-
-    const caption = new BaseUI(hot, {
-      className: 'htUISelectCaption',
-      // No inner wrap element is needed here: the caption never listens to its own DOM events
-      // (clicks are handled by the parent `SelectUI` element), and keeping the DOM flat lets the
-      // label span and the caret icon (appended below) be direct, addressable children. `wrapIt:
-      // false` also moves where `BaseUI#build()` registers the caption's own DOM event listeners
-      // - onto `caption.element` itself instead of an inner wrapped child - which is harmless
-      // here because nothing ever calls `caption.addLocalHook(...)` to consume them.
-      wrapIt: false,
+    const select = createListSelect({
+      ...createUiContext(hot, this.eventManager),
+      hot,
+      id: createControlId(hot, 'filters-condition'),
+      label: String(this.translateIfPossible(this.options.label ?? C.FILTERS_DIVS_FILTER_BY_CONDITION)),
+      hideLabel: true,
+      popupClassName: POPUP_LEGACY_CLASS_NAME,
+      container: this.options.menuContainer as HTMLElement | undefined,
+      profile: this.#createProfile(),
+      options: this.#toOptions(),
+      onClose: () => this.runLocalHooks('afterClose'),
     });
 
-    const dropdown = new BaseUI(hot, {
-      className: 'htUISelectDropdown'
+    // The menu's focus navigator moves the focus between the panel's controls; no control of the
+    // panel is a Tab stop of its own.
+    select.control.tabIndex = -1;
+    // Prevents `hot.unlisten()` when the button is pressed (see `BaseUI#build()`).
+    select.control.dataset.hotInput = 'true';
+    select.onChange(key => this.#onChange(key));
+    // A focus event does not bubble to the wrapper the base class listens on.
+    this.eventManager.addEventListener(select.control, 'focus', (event: Event) => {
+      this.runLocalHooks('focus', event, this);
     });
 
-    this.#caption = caption;
-    this.#captionElement = caption.element;
-    this.#dropdown = dropdown;
-
-    if (this.#captionElement) {
-      // The label text lives in its own child so `update()` can rewrite it with `textContent`
-      // without wiping the caret icon appended as its sibling - assigning `textContent` on
-      // `#captionElement` itself would remove every child, icon included, on the very next
-      // condition change (see `update()`).
-      this.#captionLabel = hot.rootDocument.createElement('span');
-      addClass(this.#captionLabel, 'htUISelectCaptionLabel');
-      this.#captionElement.appendChild(this.#captionLabel);
-      syncIcon(hot, this.#captionElement, CAPTION_ICON_CLASS_NAME, 'selectArrow');
-    }
-
-    if (hot.getSettings().ariaTags) {
-      const dropdownEl = dropdown.element;
-
-      if (dropdownEl) {
-        setAttribute(dropdownEl, [
-          A11Y_HIDDEN()
-        ]);
-      }
-
-      setAttribute(rootElement, [
-        A11Y_LISTBOX()
-      ]);
-    }
-
-    arrayEach([caption, dropdown] as BaseUI[], (element) => {
-      const el = (element as BaseUI).element;
-
-      if (el) {
-        rootElement.appendChild(el);
-      }
-    });
-
-    this.#menu.addLocalHook('select', (command: Record<string, unknown>) => this.#onMenuSelect(command));
-    this.#menu.addLocalHook('afterClose', () => this.#onMenuClosed());
+    this._element.appendChild(select.element);
+    this.#select = select;
     this.update();
-  }
-
-  /**
-   * Re-applies the theme's current icon mapping to the caret. The caption element is built once
-   * and reused for the life of the plugin, so this is what lets a runtime `icons` remap reach it
-   * (called on every menu show). A no-op unless the theme's icons revision moved.
-   */
-  refreshIcons() {
-    if (this.hot && this.#captionElement) {
-      syncIcon(this.hot, this.#captionElement, CAPTION_ICON_CLASS_NAME, 'selectArrow');
-    }
   }
 
   /**
    * Update DOM structure.
    */
   update() {
-    if (!this.isBuilt()) {
+    if (!this.isBuilt() || !this.#select) {
       return;
     }
 
-    let conditionName;
+    const value = this.options.value as SelectMenuItem | '' | undefined;
 
-    if (this.options.value) {
-      conditionName = (this.options.value as SelectMenuItem).name;
+    // With no condition chosen the select shows its first item, "None".
+    const key = String((value ? value.key : this.#items[0]?.key) ?? '');
 
-    } else {
-      conditionName = this.#menu?.hot?.getTranslatedPhrase(C.FILTERS_CONDITIONS_NONE);
+    // The base class runs `update()` on every read of `element`, which a menu render does: an
+    // unchanged value is not written again, as that draws the open list anew.
+    if (this.#select.getValue() !== key) {
+      this.#select.setValue(key);
     }
 
-    if (this.#captionLabel) {
-      this.#captionLabel.textContent = conditionName ?? null;
+    // A condition the list no longer offers (the column's `availableConditions` changed after it
+    // was applied) stays the value, and stays shown, as it was before the list became a list
+    // select: the list select itself shows nothing for a value none of its options holds.
+    if (value && this.#select.getValue() !== key) {
+      const shown = this.#select.control.querySelector('.ht-select__value');
+
+      if (shown) {
+        shown.textContent = String(value.name ?? '');
+      }
     }
+
     super.update();
   }
 
@@ -236,36 +176,10 @@ export class SelectUI extends BaseUI {
    * Open select dropdown menu with available options.
    */
   openOptions() {
-    const el = this.element;
+    const control = this.#select?.control;
 
-    if (!el) {
-      return;
-    }
-
-    const rect = el.getBoundingClientRect();
-
-    if (this.#menu) {
-      this.#menu.open();
-      this.#menu.setPosition(
-        {
-          left: this.hot?.isLtr() ? rect.left - 5 : rect.left - 31,
-          top: rect.top - 1,
-          width: rect.width,
-          height: rect.height,
-        },
-        () => (el.isConnected ? el.getBoundingClientRect() : null),
-      );
-      this.#menu?.getNavigator()?.toFirstItem();
-      this.#menu?.getKeyboardShortcutsCtrl()?.addCustomShortcuts([{
-        keys: [['Tab'], ['Shift', 'Tab']],
-        callback: (event: Event) => {
-          this.closeOptions();
-          this.runLocalHooks('tabKeydown', event);
-        },
-      }, {
-        keys: [['Control/Meta', 'A']],
-        callback: () => false,
-      }]);
+    if (control && !control.hasAttribute('data-ht-open')) {
+      control.click();
     }
   }
 
@@ -273,9 +187,7 @@ export class SelectUI extends BaseUI {
    * Close select dropdown menu.
    */
   closeOptions() {
-    if (this.#menu) {
-      this.#menu.close();
-    }
+    this.#select?.close();
   }
 
   /**
@@ -283,55 +195,103 @@ export class SelectUI extends BaseUI {
    */
   focus() {
     if (this.isBuilt()) {
-      this.element?.focus();
+      this.#select?.focus();
     }
-  }
-
-  /**
-   * On menu selected listener.
-   *
-   * @param {object} command Selected item.
-   */
-  #onMenuSelect(command: Record<string, unknown>) {
-    if (command.name !== SEPARATOR) {
-      this.options.value = command;
-      this.update();
-      this.runLocalHooks('select', this.options.value);
-    }
-  }
-
-  /**
-   * On menu closed listener.
-   */
-  #onMenuClosed() {
-    this.runLocalHooks('afterClose');
-  }
-
-  /**
-   * On element click listener.
-   *
-   * @private
-   */
-  #onClick() {
-    this.openOptions();
   }
 
   /**
    * Destroy instance.
    */
   destroy() {
-    if (this.#menu) {
-      this.#menu.destroy();
-      this.#menu = null;
-    }
-
-    if (this.#caption) {
-      this.#caption.destroy();
-    }
-    if (this.#dropdown) {
-      this.#dropdown.destroy();
-    }
+    this.#select?.destroy();
+    this.#select = null;
 
     super.destroy();
+  }
+
+  /**
+   * Turns the condition items into the options of the list select. A separator is no option: it
+   * becomes the line above the option that follows it.
+   *
+   * @returns {SelectOption[]}
+   */
+  #toOptions(): SelectOption[] {
+    const options: SelectOption[] = [];
+    let separated = false;
+
+    arrayEach(this.#items, (item) => {
+      if (item.name === SEPARATOR) {
+        separated = options.length > 0;
+
+        return;
+      }
+
+      options.push({ value: String(item.key), label: String(item.name ?? ''), separated });
+      separated = false;
+    });
+
+    return options;
+  }
+
+  /**
+   * Builds the placement of the list: below the select, at the offsets the 19.x list had, moved up
+   * to end inside the viewport and capped to it, never flipped above or beside the select. It is
+   * the placement of a menu with `keepInViewport` off and `scrollInViewport` on, so the menu
+   * library's positioner computes it.
+   *
+   * @returns {PopupPlacementProfile}
+   */
+  #createProfile(): PopupPlacementProfile {
+    const positioner = new Positioner(false, true);
+
+    return {
+      position: 'absolute',
+      place: ({ hot, element, anchor }: PopupPlacementContext) => {
+        const rect = anchor instanceof hot.rootWindow.Element ? anchor.getBoundingClientRect() : anchor as DOMRect;
+        const list = element.firstElementChild as HTMLElement | null;
+        const viewportHeight = element.ownerDocument.documentElement.clientHeight;
+
+        // A list taller than the viewport scrolls in itself. The limit goes on the popup, whose
+        // stylesheet lets the list shrink inside it: the list's own height belongs to the listbox,
+        // which writes it again on every render.
+        element.style.maxHeight = '';
+
+        if (list) {
+          list.style.overscrollBehavior = '';
+
+          if (viewportHeight > 0 && element.offsetHeight > viewportHeight) {
+            const style = hot.rootWindow.getComputedStyle(element);
+            const chrome = element.offsetHeight - element.clientHeight
+              + Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+
+            element.style.maxHeight = `${viewportHeight - chrome}px`;
+            // A wheel or a swipe that reaches the end of the list is not handed on to the page.
+            list.style.overscrollBehavior = 'contain';
+          }
+        }
+
+        positioner.setElement(element).updatePosition({
+          left: rect.left - (hot.isLtr() ? LIST_OFFSET_LEFT_LTR : LIST_OFFSET_LEFT_RTL),
+          top: rect.top - LIST_OFFSET_TOP,
+          width: rect.width,
+          height: rect.height,
+        });
+      },
+    };
+  }
+
+  /**
+   * Takes the option the user chose: the condition becomes the value, and the owner hears about it.
+   *
+   * @param {string} key The key of the chosen condition.
+   */
+  #onChange(key: string) {
+    const item = this.#items.find(candidate => String(candidate.key) === key);
+
+    if (item) {
+      this.options.value = item;
+      this.update();
+      this.runLocalHooks('select', this.options.value);
+    }
   }
 }

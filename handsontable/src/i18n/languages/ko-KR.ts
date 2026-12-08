@@ -106,6 +106,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: '그리고',
   [C.FILTERS_LABELS_DISJUNCTION]: '또는',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: '두 번째 조건',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: '전체선택',
   [C.FILTERS_BUTTONS_CLEAR]: '전체선택 해제',

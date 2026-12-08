@@ -19,7 +19,7 @@ export async function openMenuWithKeyboard(page: Page, menu: Locator, row: numbe
 
 /**
  * Chooses a condition in the focused "Filter by condition" select from the keyboard: Enter opens its
- * list, ArrowDown walks to the wanted item, Enter accepts it. Fails loudly when ArrowDown never reaches
+ * list, Home moves to its first item, ArrowDown walks to the wanted one, Enter accepts it. Fails loudly when ArrowDown never reaches
  * the item, so a later assertion cannot blame the focus order for a walk that stopped short. The caller
  * asserts where the focus lands next.
  *
@@ -31,10 +31,12 @@ export async function openMenuWithKeyboard(page: Page, menu: Locator, row: numbe
  * @param {string} label The condition's visible label, e.g. `Contains`.
  */
 export async function chooseConditionWithKeyboard(page: Page, conditionsMenu: Locator, label: string): Promise<void> {
-  const highlighted = conditionsMenu.locator('td.current');
+  const highlighted = conditionsMenu.locator('li[data-ht-active]');
 
   await page.keyboard.press('Enter');
   await expect(conditionsMenu).toBeVisible();
+  // The list opens on the chosen condition, so the walk starts from the top.
+  await page.keyboard.press('Home');
 
   for (let i = 0; i < 20; i++) {
     if ((await highlighted.count()) === 1 && (await highlighted.innerText()).trim() === label) {

@@ -522,7 +522,7 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
       await grid.goto();
 
       const menu = await openFiltersMenu(page);
-      const caption = menu.locator('.htFiltersMenuCondition .htUISelectCaption').first();
+      const caption = menu.locator('.htFiltersMenuCondition .ht-select').first();
 
       // Caret present on first open, before any condition is picked.
       await expect(grid.icon('select-arrow', caption)).toHaveCount(1);
@@ -532,7 +532,7 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
       const conditionsMenu = page.locator('.htFiltersConditionsMenu:visible');
 
       await expect(conditionsMenu).toBeVisible();
-      await conditionsMenu.locator('td', { hasText: /^Is equal to$/ }).click();
+      await conditionsMenu.locator('li', { hasText: /^Is equal to$/ }).click();
       await expect(conditionsMenu).toBeHidden();
 
       // `SelectUI#update()` rewrites the caption's label on every condition change - this is
@@ -548,14 +548,14 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
       await grid.goto();
 
       const menu = await openFiltersMenu(page);
-      const caption = menu.locator('.htFiltersMenuCondition .htUISelectCaption').first();
+      const caption = menu.locator('.htFiltersMenuCondition .ht-select').first();
 
       await caption.click();
 
       const conditionsMenu = page.locator('.htFiltersConditionsMenu:visible');
 
       await expect(conditionsMenu).toBeVisible();
-      await conditionsMenu.locator('td', { hasText: /^Is equal to$/ }).click();
+      await conditionsMenu.locator('li', { hasText: /^Is equal to$/ }).click();
       await expect(conditionsMenu).toBeHidden();
 
       // Setting a condition reveals the AND/OR operators row - two `RadioInputUI` instances.
@@ -608,11 +608,11 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
 
       const menu = await openFiltersMenu(page);
 
-      await menu.locator('.htFiltersMenuCondition .htUISelectCaption').first().click();
+      await menu.locator('.htFiltersMenuCondition .ht-select').first().click();
 
       const conditionsMenu = page.locator('.htFiltersConditionsMenu:visible');
 
-      await conditionsMenu.locator('td', { hasText: /^Is equal to$/ }).click();
+      await conditionsMenu.locator('li', { hasText: /^Is equal to$/ }).click();
       await expect(conditionsMenu).toBeHidden();
 
       const row = menu.locator('.htFiltersMenuOperators .htUIRadio').first();
@@ -2222,7 +2222,7 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
       // Filters condition select: refreshed when the dropdown menu shows.
       await page.locator('.ht_clone_top th .changeType').first().click();
 
-      const captionIcon = page.locator('.htDropdownMenu:visible .htUISelectCaption .ht-icon').first();
+      const captionIcon = page.locator('.htDropdownMenu:visible .ht-select .ht-icon').first();
 
       await expect(captionIcon).toHaveClass(/ti-caret-down-filled/);
       await page.keyboard.press('Escape');
