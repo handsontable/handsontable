@@ -141,8 +141,18 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 - **The axe page** (plan Task 10): a `pending-changes` page in `tests/a11y/pages.mjs`, and the
   `pendingChanges` entry in `tests/a11y/coverage.mjs` turned from `none` to `pages: ['pending-changes']`.
   Blocked on the color decision above.
-- **The visual test** (plan Task 11): blocked until a ClickUp task exists, because the visual spec's
-  docblock lint needs a real ticket id.
+- **The visual test** (plan Task 11): done, owned by DEV-4370. Route `/pending-changes-demo`
+  (`examples/next/visual-tests/js/demo/src/demos/pendingChanges/`), spec
+  `visual-tests/tests/js-only/pending-changes/pending-changes-show-previous.spec.ts`, on every js variant.
+  Its goldens come from the develop seed after the merge, and the pull request raises
+  `visual-tests/visual-budget.json` by five, so its description needs `[visual budget: N – reason]`.
+  The colors it photographs are the provisional ones above: a color decision updates the goldens.
+- **A narrow column wraps or clips the new value** (found by the visual test, not fixed).
+  `.htPendingNew` keeps `max-width: calc(100% - 3em)` with `overflow-wrap: anywhere`, so when the cell's
+  content box is not much wider than 3em the new value breaks inside a number: in `horizon` (wider
+  padding) an 80px numeric column shows `15` as `1` over `5` and a 110px currency column `$99.00` as
+  `$99.0` over `0`. On an exact-height row the second line is clipped (`$260.` in `horizon`, `$260.0`
+  with a cut `0` in `main-dark`). The demo keeps those columns on purpose; a fix changes its goldens.
 - **Translations.** The five phrases in the 21 non-English language files are machine translations and
   need a native review.
 
