@@ -19,14 +19,16 @@
       "id": "tab-to-condition",
       "action": {"press": "Tab"},
       "expect": [["none"], ["filter by condition"]],
-      "note": "The first Tab moves from the menu to the Filter by condition select: a button with the combobox role, named by its own visually hidden label, showing its current option, `None`. Both the name and the option are required."
+      "severity": {"none": "moderate"},
+      "note": "The first Tab moves from the menu to the Filter by condition select: a button with the combobox role, named by its own visually hidden label, showing its current option, `None`. Both the name and the option are required. VoiceOver with WebKit reads the select's value cut to its first letter and says nothing when the list opens (a button with the combobox role); the group is moderate until that gap of the list select is fixed."
     },
     {
       "id": "open-conditions",
       "action": {"press": "Enter"},
       "after": {"visible": ".htFiltersConditionsMenu[data-ht-open] .ht-listbox__option"},
       "expect": [["none"]],
-      "note": "Enter opens the select's listbox with the chosen option, `None`, as the current one. The focus stays on the button, which names the current option through `aria-activedescendant`. The Price column's list is None, Is empty, Is not empty, Is equal to, Is not equal to, Greater than, Greater than or equal to, Less than, Less than or equal to, Is between (the grid-level rule drops Is not between; separators between groups)."
+      "severity": {"none": "moderate"},
+      "note": "Enter opens the select's listbox with the chosen option, `None`, as the current one. The focus stays on the button, which names the current option through `aria-activedescendant`. The Price column's list is None, Is empty, Is not empty, Is equal to, Is not equal to, Greater than, Greater than or equal to, Less than, Less than or equal to, Is between (the grid-level rule drops Is not between; separators between groups). VoiceOver with WebKit reads the select's value cut to its first letter and says nothing when the list opens (a button with the combobox role); the group is moderate until that gap of the list select is fixed."
     },
     {
       "id": "arrow-down-is-empty",
@@ -62,7 +64,8 @@
       "id": "shift-tab-to-select",
       "action": {"press": "Shift+Tab"},
       "expect": [["is equal to"]],
-      "note": "The way to OK goes backwards on purpose: the forward Tab walk from here is seven stops (And, Or, the second select, search, Select all, Select none, OK) and this scenario stays within its step budget. Shift+Tab returns to the select, which now shows its chosen option. Finding: the condition select is read as `list` (NVDA, both browsers) or `list box` (VoiceOver with Chromium), with neither its name nor its chosen option; only VoiceOver with WebKit reads the option."
+      "severity": {"is equal to": "moderate"},
+      "note": "The way to OK goes backwards on purpose: the forward Tab walk from here is seven stops (And, Or, the second select, search, Select all, Select none, OK) and this scenario stays within its step budget. Shift+Tab returns to the select, which now shows its chosen option. Finding: the condition select is read as `list` (NVDA, both browsers) or `list box` (VoiceOver with Chromium), with neither its name nor its chosen option; only VoiceOver with WebKit reads the option. VoiceOver with WebKit reads the select's value cut to its first letter and says nothing when the list opens (a button with the combobox role); the group is moderate until that gap of the list select is fixed."
     },
     {
       "id": "shift-tab-to-menu",

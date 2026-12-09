@@ -6,16 +6,16 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-23T12:09:18.216Z"
+    "at": "2026-12-09T09:15:17.504Z"
   },
   "steps": {
     "open-menu": "",
-    "tab-to-condition": "list box column menu menu",
-    "tab-to-search": "filter by value search edit text filter by value group",
-    "type-search": "",
-    "arrow-into-list": "checked and 1 more item column 1 row checked green tree grid 1 column 2 rows",
-    "arrow-down-next": "checked and 1 more item column 1 row checked red",
-    "space-uncheck": "",
+    "tab-to-condition": "none filter by condition list box pop up collapsed combo box column menu menu",
+    "tab-to-search": "filter by value search edit text search",
+    "type-search": "2 of 3 values shown",
+    "arrow-into-list": "green checked checkbox list 2 items",
+    "arrow-down-next": "red checked checkbox",
+    "space-uncheck": "unchecked red checkbox",
     "tab-to-ok": "ok button column menu menu",
     "apply-filter": "color green column 2 row bob green tree grid 3 columns 9 rows",
     "arrow-down-filtered": "color blue column 2 row charlie blue"
