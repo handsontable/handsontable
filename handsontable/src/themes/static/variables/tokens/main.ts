@@ -232,6 +232,7 @@ const mainTokens: ThemeTokensConfig = {
   pendingCellForegroundColor: 'tokens.foregroundColor',
   pendingCellMarkerColor: 'tokens.accentColor',
   pendingRemovedForegroundColor: 'tokens.foregroundSecondaryColor',
+  pendingImpactForegroundColor: 'tokens.accentColor',
   hiddenIndicatorColor: ['colors.palette.300', 'colors.palette.400'],
   menuBorderWidth: '1px',
   menuBorderRadius: 'sizing.size_1',

@@ -190,6 +190,7 @@ export type TokenKey =
   | 'pendingCellForegroundColor'
   | 'pendingCellMarkerColor'
   | 'pendingRemovedForegroundColor'
+  | 'pendingImpactForegroundColor'
   | 'moveBacklightColor'
   | 'moveBacklightOpacity'
   | 'moveIndicatorColor'

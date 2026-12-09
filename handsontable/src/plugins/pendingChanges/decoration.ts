@@ -64,6 +64,38 @@ export const NEW_VALUE_CLASS_NAME = 'htPendingNew';
 export const PREVIOUS_MESSAGE_CLASS_NAME = 'htPendingPreviousMessage';
 
 /**
+ * The class of a cell whose value follows from a pending change (`showImpact`): a formula cell that depends on a
+ * changed cell, or a cell of a column whose `dependsOn` option names a changed cell's column.
+ */
+export const IMPACT_CELL_CLASS_NAME = 'htPendingImpact';
+
+/**
+ * The modifier of the marker on such a cell: a dotted bar, so it differs from a changed cell's without color.
+ */
+export const IMPACT_MARKER_CLASS_NAME = 'htPendingMarkerImpact';
+
+/**
+ * The class of the difference shown after the value of a numeric dependent.
+ */
+export const IMPACT_DELTA_CLASS_NAME = 'htPendingImpactDelta';
+
+/**
+ * The classes a difference carries by its direction. They carry no style of their own: an application can color
+ * a rise and a fall with them.
+ */
+export const IMPACT_DIRECTION_CLASS_NAMES = { up: 'htPendingImpactUp', down: 'htPendingImpactDown' } as const;
+
+/**
+ * The class of the visually hidden text that tells assistive technology what changed in a dependent.
+ */
+export const IMPACT_MESSAGE_CLASS_NAME = 'htPendingImpactMessage';
+
+/**
+ * The arrow shown before a difference. A glyph, not a word: the hidden message says it in words.
+ */
+const DELTA_ARROWS = { up: '↑', down: '↓' } as const;
+
+/**
  * The renderers that write the value as one text node, into the cell's content root or its line clamp
  * wrapper, and empty it on their next paint. Only their cells show the old value: other renderers build
  * their own DOM (a checkbox, a dropdown arrow, chips), must not show it (`password`), or would need the
@@ -93,7 +125,10 @@ export const DECORATED_HEADER_SELECTOR = `th[${DECORATION_ATTRIBUTE}]`;
  * exact height moves every child of the cell into its clip wrapper after the paint, and the `<del>` sits in
  * the content root or the line clamp wrapper from the start.
  */
-const ELEMENTS_SELECTOR = [MARKER_CLASS_NAME, STRIKE_CLASS_NAME, PREVIOUS_CLASS_NAME, PREVIOUS_MESSAGE_CLASS_NAME]
+const ELEMENTS_SELECTOR = [
+  MARKER_CLASS_NAME, STRIKE_CLASS_NAME, PREVIOUS_CLASS_NAME, PREVIOUS_MESSAGE_CLASS_NAME, IMPACT_DELTA_CLASS_NAME,
+  IMPACT_MESSAGE_CLASS_NAME,
+]
   .map(className => `.${className}`)
   .join(', ');
 
@@ -236,6 +271,98 @@ export function decoratePendingCell(TD: HTMLTableCellElement, decoration: Pendin
     TD.appendChild(createElement(
       rootDocument, 'span', PREVIOUS_MESSAGE_CLASS_NAME, ` ${decoration.previousMessage}`,
     ));
+  }
+
+  if (decoration.ariaTags) {
+    addCellDescriptionPart(TD, CELL_DESCRIPTION_RANK.PENDING_CHANGE, decoration.description);
+  }
+}
+
+/**
+ * What to draw on a cell whose value follows from a pending change.
+ */
+export interface ImpactCellDecoration {
+  /**
+   * The translated "affected by unsaved changes" phrase, for the cell's description.
+   */
+  description: string;
+  /**
+   * The difference of a numeric cell: its direction, and its size as the cell formats it. `null` to show none.
+   */
+  delta: { direction: 'up' | 'down'; text: string } | null;
+  /**
+   * The committed value as the cell's renderer formats it, for a cell that shows no difference, or `null` to
+   * show no old value.
+   */
+  previousText: string | null;
+  /**
+   * The translated phrase for the hidden text: "increased by", "decreased by" or "changed from", or `''`.
+   */
+  message: string;
+  /**
+   * Whether the grid writes ARIA attributes (`ariaTags`).
+   */
+  ariaTags: boolean;
+}
+
+/**
+ * Puts the difference after the renderer's nodes, in one flex box:
+ * `span.htPendingValue > span.htPendingNew > <the renderer's nodes> + span.htPendingImpactDelta`.
+ *
+ * @param {HTMLElement} host The element the renderer wrote the value into.
+ * @param {object} delta The direction and the formatted size of the difference.
+ */
+function showDelta(host: HTMLElement, delta: { direction: 'up' | 'down'; text: string }): void {
+  const rootDocument = host.ownerDocument;
+  const value = createElement(rootDocument, 'span', VALUE_CLASS_NAME, '');
+  const newValue = createElement(rootDocument, 'span', NEW_VALUE_CLASS_NAME, '');
+  const difference = createElement(
+    rootDocument,
+    'span',
+    `${IMPACT_DELTA_CLASS_NAME} ${IMPACT_DIRECTION_CLASS_NAMES[delta.direction]}`,
+    `${DELTA_ARROWS[delta.direction]} ${delta.text}`,
+  );
+
+  // The hidden message says it in words; read from here too, a reader would say "up arrow" first.
+  difference.setAttribute('aria-hidden', 'true');
+
+  while (host.firstChild) {
+    newValue.appendChild(host.firstChild);
+  }
+
+  value.appendChild(newValue);
+  value.appendChild(difference);
+  host.appendChild(value);
+}
+
+/**
+ * Decorates a cell element whose value follows from a pending change: the class, the dotted marker, the
+ * description part, and either the difference after the value or the old value crossed out before it, with its
+ * hidden message. No background: a changed cell and a cell that follows from it stay easy to tell apart.
+ *
+ * @param {HTMLTableCellElement} TD The cell element.
+ * @param {object} decoration What to draw.
+ */
+export function decorateImpactCell(TD: HTMLTableCellElement, decoration: ImpactCellDecoration): void {
+  const rootDocument = TD.ownerDocument;
+  const marker = createMarker(rootDocument, false);
+
+  // Before the marker goes in, for the reason `decoratePendingCell()` gives.
+  if (decoration.delta !== null) {
+    showDelta(findValueHost(TD), decoration.delta);
+
+  } else if (decoration.previousText) {
+    showPrevious(findValueHost(TD), decoration.previousText);
+  }
+
+  addClass(marker, IMPACT_MARKER_CLASS_NAME);
+  addClass(TD, IMPACT_CELL_CLASS_NAME);
+  TD.setAttribute(DECORATION_ATTRIBUTE, '');
+  TD.appendChild(marker);
+
+  if (decoration.message !== '') {
+    // The leading space keeps the message apart from the value, as for the old value of a changed cell.
+    TD.appendChild(createElement(rootDocument, 'span', IMPACT_MESSAGE_CLASS_NAME, ` ${decoration.message}`));
   }
 
   if (decoration.ariaTags) {

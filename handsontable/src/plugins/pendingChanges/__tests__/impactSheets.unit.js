@@ -80,6 +80,15 @@ describe('PendingChanges impact with SheetsBar', () => {
     expect(affected()).toEqual([{ physicalRow: 0, prop: 0, oldValue: committed, newValue: hot.getDataAtCell(0, 0) }]);
   });
 
+  it('draws the impact on a sheet that holds nothing pending itself', () => {
+    hot.setDataAtCell(0, 0, 5);
+    sheetsBar().setActiveSheet('Summary');
+
+    expect(hot.getCell(0, 0).classList.contains('htPendingImpact')).toBe(true);
+    expect(hot.getCell(0, 0).querySelector('.htPendingImpactDelta').textContent).toBe('↑ 4');
+    expect(hot.getCell(0, 1).classList.contains('htPendingImpact')).toBe(false);
+  });
+
   it('keeps the impact of each sheet through a switch away and back', () => {
     hot.setDataAtCell(0, 0, 5);
     sheetsBar().setActiveSheet('Summary');

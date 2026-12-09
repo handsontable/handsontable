@@ -232,6 +232,7 @@ const horizonTokens: ThemeTokensConfig = {
   pendingCellForegroundColor: 'tokens.foregroundColor',
   pendingCellMarkerColor: 'tokens.accentColor',
   pendingRemovedForegroundColor: 'tokens.foregroundSecondaryColor',
+  pendingImpactForegroundColor: 'tokens.accentColor',
   hiddenIndicatorColor: ['colors.palette.400', 'colors.palette.500'],
   menuBorderWidth: '0px',
   menuBorderRadius: 'sizing.size_3',

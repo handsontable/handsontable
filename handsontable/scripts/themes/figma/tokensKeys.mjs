@@ -343,6 +343,7 @@ const tokensKeys = [
   'pending-cell-foreground-color',
   'pending-cell-marker-color',
   'pending-removed-foreground-color',
+  'pending-impact-foreground-color',
 
   // Hidden Indicator Variables
   'hidden-indicator-color',

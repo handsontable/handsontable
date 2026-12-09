@@ -142,6 +142,7 @@ const VALID_TOKEN_KEYS = new Set([
   'pendingCellForegroundColor',
   'pendingCellMarkerColor',
   'pendingRemovedForegroundColor',
+  'pendingImpactForegroundColor',
   'moveBacklightColor',
   'moveBacklightOpacity',
   'moveIndicatorColor',

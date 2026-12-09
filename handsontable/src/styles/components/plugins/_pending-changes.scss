@@ -13,6 +13,12 @@
       color: var(--ht-pending-cell-foreground-color, var(--ht-foreground-color));
     }
 
+    // A cell whose value follows from a pending change (`showImpact`): no background, so it does not read as a
+    // changed cell. It carries the dotted marker and, in a text-like cell, the difference or the old value.
+    tbody tr > td.htPendingImpact {
+      position: relative;
+    }
+
     // A row or column inserted during the session: the background of a changed cell on every cell and on the
     // header. Its text keeps the cell's own color, because the row is new, not changed.
     tbody tr > td.htPendingRow,
@@ -70,6 +76,7 @@
     // inside the padding, over the first letter. The wrapper reaches the cell's inline-start edge here and
     // carries that padding itself: the content stays where it was, the bar goes to the cell edge.
     tr.htExactRow > td.htPendingCell > .htCellClip,
+    tr.htExactRow > td.htPendingImpact > .htCellClip,
     tr.htExactRow > td.htPendingRow > .htCellClip {
       inset-inline-start: 0;
       padding-inline-start: var(--ht-cell-horizontal-padding);
@@ -95,6 +102,12 @@
       height: 0;
       border-inline-start: 0;
       border-block-start: 3px solid var(--ht-pending-cell-marker-color, var(--ht-accent-color));
+    }
+
+    // The marker of a cell that follows from a pending change: dotted, so it differs from a changed cell's
+    // without color. Still a border, so forced-colors mode keeps it.
+    .htPendingMarker.htPendingMarkerImpact {
+      border-inline-start-style: dotted;
     }
 
     // The old value and the new one sit side by side in one flex box, so the line never breaks
@@ -153,6 +166,20 @@
       text-overflow: ellipsis;
     }
 
+    // The difference a pending change makes to a cell that follows from it, after its new value. It gives way
+    // before the value does, as the old value of a changed cell does: it shrinks down to its ellipsis and to
+    // nothing. One color for a rise and a fall (`htPendingImpactUp` / `htPendingImpactDown` let an application
+    // color them apart).
+    .htPendingImpactDelta {
+      flex: 0 1 auto;
+      min-width: 0;
+      margin-inline-start: max(var(--ht-gap-size), 0.35em);
+      overflow: hidden;
+      color: var(--ht-pending-impact-foreground-color, var(--ht-accent-color));
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     // `textEllipsis` with a line count: the clamp wrapper does not count the lines inside a flex box, so the
     // clamp moves to the new value's own box, with the wrapper's line count (the custom property).
     .htLineClamp .htPendingNew {
@@ -161,7 +188,8 @@
       -webkit-line-clamp: var(--ht-text-line-clamp);
     }
 
-    .htPendingPreviousMessage {
+    .htPendingPreviousMessage,
+    .htPendingImpactMessage {
       position: absolute;
       width: 1px;
       height: 1px;

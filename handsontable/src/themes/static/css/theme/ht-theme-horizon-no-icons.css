@@ -277,6 +277,7 @@
   --ht-pending-cell-foreground-color: var(--ht-foreground-color);
   --ht-pending-cell-marker-color: var(--ht-accent-color);
   --ht-pending-removed-foreground-color: var(--ht-foreground-secondary-color);
+  --ht-pending-impact-foreground-color: var(--ht-accent-color);
   --ht-hidden-indicator-color: light-dark(var(--ht-colors-palette-400), var(--ht-colors-palette-500));
   --ht-menu-border-width: 0px;
   --ht-menu-border-radius: var(--ht-sizing-size-3);

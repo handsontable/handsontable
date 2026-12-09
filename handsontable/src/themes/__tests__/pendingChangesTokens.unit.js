@@ -12,6 +12,8 @@ const ALIASES = {
   pendingCellForegroundColor: ['tokens.foregroundColor', '--ht-foreground-color'],
   pendingCellMarkerColor: ['tokens.accentColor', '--ht-accent-color'],
   pendingRemovedForegroundColor: ['tokens.foregroundSecondaryColor', '--ht-foreground-secondary-color'],
+  // The difference shown in a cell that follows from a pending change (`showImpact`). Provisional, in code only.
+  pendingImpactForegroundColor: ['tokens.accentColor', '--ht-accent-color'],
 };
 const BACKGROUND = {
   main: '#fbe95233',

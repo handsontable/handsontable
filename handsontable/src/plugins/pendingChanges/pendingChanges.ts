@@ -12,13 +12,17 @@ import {
   PENDING_CHANGES_ANNOUNCE_DISCARDED,
   PENDING_CHANGES_ANNOUNCE_SAVED_MANY,
   PENDING_CHANGES_ANNOUNCE_SAVED_ONE,
+  PENDING_CHANGES_CELL_AFFECTED,
   PENDING_CHANGES_CELL_CHANGED_FROM,
+  PENDING_CHANGES_CELL_DECREASED_BY,
+  PENDING_CHANGES_CELL_INCREASED_BY,
   PENDING_CHANGES_CELL_NEW_COLUMN,
   PENDING_CHANGES_CELL_NEW_ROW,
   PENDING_CHANGES_CELL_REMOVED,
   PENDING_CHANGES_CELL_UNSAVED,
 } from '../../i18n/constants';
 import {
+  decorateImpactCell,
   decoratePendingCell,
   decorateStructureCell,
   decorateStructureHeader,
@@ -35,6 +39,7 @@ import {
   ImpactBaselines,
   WalkedSources,
   isSameImpactValue,
+  toImpactDelta,
   type ImpactBudget,
 } from './impact';
 import { CarriedFlags } from './carriedFlags';
@@ -3232,15 +3237,87 @@ export class PendingChanges extends BasePlugin {
    * @returns {string|null}
    */
   #formatPrevious(row: number, column: number, cellProperties: CellProperties): string | null {
-    const renderer = this.hot.getCellRenderer(cellProperties) as RendererWithValueFormatter & {
-      RENDERER_TYPE?: string;
-    };
+    const renderer = this.#getTextLikeRenderer(cellProperties);
 
-    if (typeof renderer?.RENDERER_TYPE !== 'string' || !TEXT_LIKE_RENDERER_TYPES.has(renderer.RENDERER_TYPE)) {
+    if (renderer === null) {
       return null;
     }
 
     return stringify(formatCellValue(this.getCommittedDataAtCell(row, column), cellProperties, renderer));
+  }
+
+  /**
+   * Returns the cell's renderer when it is text-like (`TEXT_LIKE_RENDERER_TYPES`): only such a cell shows an old
+   * value or a difference. `null` for any other renderer.
+   *
+   * @param {object} cellProperties The cell meta object.
+   * @returns {Function|null}
+   */
+  #getTextLikeRenderer(cellProperties: CellProperties): RendererWithValueFormatter | null {
+    const renderer = this.hot.getCellRenderer(cellProperties) as RendererWithValueFormatter & {
+      RENDERER_TYPE?: string;
+    };
+
+    return typeof renderer?.RENDERER_TYPE === 'string' && TEXT_LIKE_RENDERER_TYPES.has(renderer.RENDERER_TYPE)
+      ? renderer
+      : null;
+  }
+
+  /**
+   * Tells whether committed values are kept for formula cells of the sheet shown: such a cell can be affected
+   * while the sheet shown holds nothing pending (another sheet's change reached it).
+   *
+   * @returns {boolean}
+   */
+  #holdsImpact(): boolean {
+    return this.#baselines !== null && (this.#isImpactArriving || this.#baselines.size > 0);
+  }
+
+  /**
+   * Decorates a cell whose value follows from the pending changes and differs from the committed one: a number
+   * in a text-like cell shows the difference in the cell's own format, any other value in a text-like cell its
+   * committed value crossed out, and every such cell the class, the dotted marker and the description.
+   *
+   * @param {HTMLTableCellElement} TD The rendered cell element.
+   * @param {number} row Visual row index.
+   * @param {number} column Visual column index.
+   * @param {*} value The value the renderer drew.
+   * @param {object} cellProperties The cell meta object.
+   */
+  #decorateImpact(
+    TD: HTMLTableCellElement, row: number, column: number, value: unknown, cellProperties: CellProperties,
+  ) {
+    const baseline = this.#getImpactBaseline(row, column);
+
+    if (baseline === null || isSameImpactValue(baseline.committed, value)) {
+      return;
+    }
+
+    const renderer = this.#getTextLikeRenderer(cellProperties);
+    const delta = renderer === null ? null : toImpactDelta(baseline.committed, value);
+    const deltaText = delta === null ? '' : stringify(formatCellValue(delta.amount, cellProperties, renderer!));
+    const previousText = renderer === null || delta !== null
+      ? null
+      : stringify(formatCellValue(baseline.committed, cellProperties, renderer));
+    let message = '';
+
+    if (delta !== null) {
+      message = this.hot.getTranslatedPhrase(
+        delta.direction === 'up' ? PENDING_CHANGES_CELL_INCREASED_BY : PENDING_CHANGES_CELL_DECREASED_BY,
+        { value: deltaText },
+      ) ?? '';
+
+    } else if (previousText) {
+      message = this.hot.getTranslatedPhrase(PENDING_CHANGES_CELL_CHANGED_FROM, { value: previousText }) ?? '';
+    }
+
+    decorateImpactCell(TD, {
+      description: this.hot.getTranslatedPhrase(PENDING_CHANGES_CELL_AFFECTED) ?? '',
+      delta: delta === null ? null : { direction: delta.direction, text: deltaText },
+      previousText,
+      message,
+      ariaTags: !!cellProperties.ariaTags,
+    });
   }
 
   /**
@@ -4579,7 +4656,7 @@ export class PendingChanges extends BasePlugin {
 
     const hasStructure = this.#hasStructure();
 
-    if (this.#store.size === 0 && !hasStructure) {
+    if (this.#store.size === 0 && !hasStructure && !this.#holdsImpact()) {
       return;
     }
 
@@ -4596,7 +4673,11 @@ export class PendingChanges extends BasePlugin {
       return;
     }
 
-    if (this.#store.size === 0 || !this.isCellChanged(row, column)) {
+    if (!this.isCellChanged(row, column)) {
+      if (this.#baselines !== null) {
+        this.#decorateImpact(TD, row, column, value, cellProperties);
+      }
+
       return;
     }
 
