@@ -565,7 +565,7 @@ describe('notAutomated', () => {
         '18.1.0': { snapshot: 'migration-from-18.0-to-18.1.json', changes: 7 },
         '19.0.0': { snapshot: 'migration-from-18.1-to-19.0.json', changes: 62 },
         // The draft of 20.0 is held to the same map: the guide page exists, and each section has a rule or an entry.
-        '20.0.0': { snapshot: 'migration-from-19.0-to-20.0.json', changes: 15 },
+        '20.0.0': { snapshot: 'migration-from-19.0-to-20.0.json', changes: 16 },
       };
 
       /**
