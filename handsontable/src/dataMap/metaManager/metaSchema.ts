@@ -6882,6 +6882,16 @@ export default (): Record<string, unknown> => {
      * viewport and the focus stay where they are. With `false`, the rows stay where they are after a commit,
      * as after a plain edit.
      *
+     * With the [`Formulas`](@/api/formulas.md) plugin, formulas are calculated from the pending values: a
+     * total follows an edit right away, `discard()` puts the results back, and `commit()` keeps them. A
+     * calculated value is not a pending change: `getChanges()` lists the cells the user changed, and a commit
+     * writes the values typed into them (a formula as its text), never a calculated result. A formula typed
+     * into a cell is a pending change like any other value. Sorting, filters and column summaries of a column
+     * of formulas use the values calculated from the pending values, while those of other columns use the
+     * saved values until `commit()`. A row or column removed while changes are pending still counts in every
+     * formula until you commit. Other grids, sheets and named expressions that share the formula engine also
+     * see the pending values until you commit or discard them.
+     *
      * When you change the option with `updateSettings()`:
      * - An object merges into the current settings: a key the object leaves out keeps its current value.
      *   Pass `pendingChanges: true` to bring every key back to its default.

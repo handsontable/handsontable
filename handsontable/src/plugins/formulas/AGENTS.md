@@ -2111,6 +2111,43 @@ there, and that cancels an open formula edit, whose render runs this plugin's `a
 the `HYPERLINK` cleanup, that render wrapped the anchors again and refilled `#hyperlinkCells`. The
 listener set lives on the plugin instance across enable cycles and is cleared in `destroy()`.
 
+## A value overlay over the data source (PendingChanges)
+
+While a value overlay holds pending values, the engine holds the pending layer, which is what the grid
+shows: every write hook this plugin listens to still fires per edit (the overlay holds back `afterChange`
+only), and `getSourceDataArray()` reads through the overlay, so a resync feeds pending values too. Nothing
+in this plugin names the overlay's owner. The owner calls two `@private` methods, through
+`hot.getPlugin('formulas')` and a structural type of its own, after checking `.enabled`:
+
+- **`_writeCellsToEngine(changes)`** writes cells into the engine with no data write (`[physicalRow, prop,
+  oldValue, newValue]`, the `afterSetSourceDataAtCell` format, raw values), through the restored-write path
+  of `#writeSourceChangesToEngine(changes, true)`: one `runEngineBatch()` (so one recalculation, one
+  `valuesUpdated`, and it joins a `batchEvaluation` hold), the dependents validated once, the other grids on
+  the engine painted once. It draws a new `dataVersion` (`#markDataChanged()`). The caller changed what the
+  grid shows for those cells without a write hook: a discard, a disable or a sheet switch dropped pending
+  values, or a bypass write rebased a cell that keeps its pending value. Never replace it with
+  `engine.undo()` (the engine's stack holds entries the grid never made) or with a loop of
+  `setSourceDataAtCell()` (one recalculation per cell).
+- **`_getDependentColumns(cells)`** returns the physical columns of this grid's formulas that read the
+  cells (`[physicalRow, prop]`), directly or through other formulas and ranges, from the engine's
+  dependency graph (`#collectDependentKeys()` with its per-cell callback). Formulas on other sheets and in a
+  column the grid does not show are left out. The overlay's commit uses it to decide whether a sort or a
+  filter on a formula column is stale.
+
+Two rules for changes made here:
+
+- **`#syncFormulasToSourceData()` keeps its source, `'Formulas.syncSourceData'`, and runs inside the
+  `after*` hook of the row or column change that caused it.** The overlay tells a structural rewrite (the
+  text goes to the data source at once) from a cell move's (the text stays pending with the moved values)
+  by whether the listeners of `afterCreateRow`, `afterCreateCol`, `afterRemoveRow` or `afterRemoveCol` are
+  running. A write-back moved out of those listeners, or a new one added on another path, is taken for a
+  move and becomes a pending change.
+- **A read of a cell the engine holds a formula for ends in the engine, even past the overlay**
+  (`modifyData`). The overlay therefore answers the committed value of a cell whose pending value is a
+  formula from its own store, and an unchanged formula cell has no committed result while values are
+  pending: sorting, filtering and ColumnSummary over a formula column read values calculated from the
+  pending inputs. That is accepted and documented in `../pendingChanges/AGENTS.md`, "Formulas (stage 7)".
+
 ## Where to look next
 
 - Sort-after-`#REF!` is a known limitation (DEV-917), not a remapping feature: `../columnSorting/AGENTS.md`.

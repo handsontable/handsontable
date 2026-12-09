@@ -143,6 +143,165 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   - `selectCells()` takes no highlight, so the active cell inside a restored multi-cell layer restarts at
     the layer's first corner.
 
+## Formulas (stage 7)
+
+### The invariant: the engine holds what the grid shows
+
+- **The formula engine holds the pending layer, cell for cell** (raw values, a formula as its text). Every
+  rule below exists to keep that true, and every formula test checks it (`expectEngineToMatchGrid()` in
+  `__tests__/formulasGrid.js`, `engineAndGrid()` in the E2E page object): `engine.getSheetSerialized()`
+  equals `hot.getSourceDataArray()`, which reads through the overlay.
+- **An edit needs nothing from this plugin.** The Formulas plugin writes the engine from its own
+  `afterSetDataAtCell`, `beforeChangeRender` and `afterSetSourceDataAtCell` listeners, which are not held
+  back, with its own validation split, `valueGetter` projection, text escaping and `#syncedContent` record.
+  A second push from the overlay would write every cell twice and skip all four. A dependent therefore
+  recalculates the moment the user edits.
+- **This plugin acts only where the pending layer changes without a write hook**, and each such place
+  must tell the engine, or the grid shows results calculated from values that are gone. A new way to drop
+  or change a pending value without a write calls `#writeCellsToFormulaEngine()` too.
+- **One seam, one way.** The plugin reaches Formulas through `hot.getPlugin('formulas')` behind the
+  structural `FormulaEngineView` type (`#getFormulaEngine()`, which reads `.enabled`, never `isEnabled()`:
+  a license key can leave the setting on and the plugin off). Formulas exposes two `@private` methods and
+  never learns this plugin exists: `_writeCellsToEngine(changes)` and `_getDependentColumns(cells)`.
+- **Every engine write goes through `_writeCellsToEngine()`: never `engine.undo()`, never a loop of
+  `setSourceDataAtCell()`.** The engine's undo stack holds entries the grid never made (the validation
+  probe's batches, another grid's writes on a shared engine, a host's own calls) and drops its oldest at
+  `undoLimit`. A loop writes cell by cell and recalculates once per cell (an engine batch does not nest).
+  The one call takes the path an undo's cell writes take (`#writeSourceChangesToEngine(changes, true)`):
+  one engine batch, one recalculation, one `valuesUpdated`, the dependents validated once, every other grid
+  on the engine painted once. It also draws a new Formulas `dataVersion`.
+- **Computed values are never pending changes.** They live in the engine only and are read at render and
+  `getDataAtCell()` time through Formulas' `modifyData`. They are not in the store, not in
+  `getChanges().cells`, `isCellChanged()` is `false` for them, they get no `htPendingCell`, and the commit's
+  `afterChange` lists the edited cells only. The data source gets the typed input, a formula as its text.
+- **Formula text is a pending value like any other.** A formula typed into a plain cell, or an edited
+  formula cell, keeps its text in the store (`cells[].newValue` is `'=B1*100'`), the engine evaluates it,
+  the grid shows the result, and `commit()` writes the text.
+
+### The mechanisms, and why each exists
+
+- **Discard re-feed** (`discard()`, `#toCommittedEngineChanges()`). The store's entries are turned into
+  `[physicalRow, prop, pending, committed]` after the discard removed the inserted rows and columns (so the
+  physical indexes are the current ones) and before `#closeSession()` empties the store. They are written
+  AFTER the close, so the dependents the engine write validates, and any listener of the recalculation,
+  read committed values. Without it the engine kept the discarded values, the grid showed `A1 = 1` next to
+  a result calculated from 5, and a later commit of another cell kept that state for good. A grid without
+  Formulas builds nothing (`#toEngineChanges()` returns at once).
+- **Session ends without a discard.**
+  - `disablePlugin()` with pending changes re-feeds the committed values the same way, after the inserted
+    rows are removed. Its own mapper hooks are gone by then, so it adds two temporary `indexesRemoved`
+    listeners (`#onDisablingRowsRemoved`, `#onDisablingColumnsRemoved`) to keep the store's cells on their
+    records while those rows go.
+  - A data load (`loadData()`, `updateData()` or `updateSettings({ data })` with another array) drops the
+    store from `afterLoadData` / `afterUpdateData` at `Number.MIN_SAFE_INTEGER`: before the Formulas plugin
+    refills its engine from the new data through `getSourceDataArray()`, which would otherwise read the
+    departed pending values over it. Nothing is re-fed; the engine gets the new data whole.
+  - A sheet switch: see "A sheet switch" below.
+- **Bypass feed-back** (`#noteEngineStaleCell()`, `#syncFormulaEngine()`). A `'pendingChanges.bypass'`
+  write to a cell that keeps its pending value rebases the cell in the store, and the Formulas plugin hands
+  the bypassed value to its engine from its own listener, while the grid keeps showing the pending one. The
+  rebase notes the cell; `#syncFormulaEngine()` then writes what the grid shows there, read at that moment
+  through the pending layer, in one batch. It runs from `afterChange` at `Number.MIN_SAFE_INTEGER` for a
+  `setDataAtCell()` bypass (so an application's `afterChange` listener already reads results calculated from
+  the pending value) and from `afterSetSourceDataAtCell` at `Number.MAX_SAFE_INTEGER` for a
+  `setSourceDataAtCell()` bypass (after Formulas' own listener wrote the engine). Without it the source held
+  50, the grid 5, the engine 50, and a SUM read 52. Inside an undo or a redo both listeners stand aside, and
+  `#onAfterStepRestoreEngine` (on `afterUndo` / `afterRedo`, last) syncs once: a restore also brings pending
+  values back with no hook (`#onOverlayRestore()` notes them), and a rebase made by the restore wrote the
+  source under them.
+- **The committed value of a cell whose pending value is a formula** (`getCommittedDataAtCell()`,
+  `#holdsPendingFormula()`, and so `showPrevious`). A read past the overlay still ends in the engine, which
+  holds the pending formula and answers with its result, so `showPrevious` crossed out the NEW result. For
+  such a cell the store's raw committed value is returned: `10` for a plain cell that became `=B1*100`, the
+  text `=B1*C1` for an edited formula cell. A pending PLAIN value needs nothing, also over a committed
+  formula: the engine holds a plain value there, so Formulas hands the read to the data source, which holds
+  the formula text. Either way the old value shown is the raw one; the old computed result is gone from the
+  engine (keeping it is stage 9's capture). An unchanged formula cell has no committed result:
+  `getCommittedDataAtCell()` returns the value calculated from the pending inputs, as its JSDoc says.
+- **Structure write-back** (`#structureWriteBack`, `#isStructureWriteBack()`, the
+  `FORMULA_WRITE_BACK_SOURCE` branch of `#onOverlayWrite()`). Formulas writes back the formula TEXT the
+  engine rewrote for a row or column change (`'Formulas.syncSourceData'`), from its own listener of the
+  change's `after*` hook. Two listeners on each of `afterCreateRow`, `afterCreateCol`, `afterRemoveRow` and
+  `afterRemoveCol`, one at `Number.MIN_SAFE_INTEGER` that sets the flag and one at
+  `Number.MAX_SAFE_INTEGER` that clears it, tell such a write from a cell move's. A physical change (an
+  insert, the removals a commit or a discard makes, a bypass change; also the plugin's own removals while
+  `disablePlugin()` runs, through `#isRemovingStructure`) moved the source rows for real, so the text goes
+  to the data source at once, and the overlay declines it. A cell that holds a pending value takes the
+  text as its pending value instead (that is the text the engine rewrote), and the store keeps its
+  committed text. Without this every formula below an inserted row became a pending cell, and a discard of
+  a bypass insert left the source with text for the old layout. A cell move (`moveCells`: cut and paste, a
+  dragged selection) is not a physical change: the moved values are pending, so the references HyperFormula
+  rewrote to follow them are pending too, or a discard would put the values back and leave the references
+  on the empty destination. `#finishDisabling()` clears the flag, in case a listener threw between the two.
+- **`commit()` removes marked rows and columns inside the same `_runWithoutValueOverlay()` as the flush.**
+  The removal's write-back (references into the removed rows become `#REF!`, references below shift) must
+  reach the data source. With the overlay in force a flushed cell still in the store took the rewritten
+  text as a pending value and lost it when the session closed, so the source kept `=SUM(D1:D3)+1` after
+  the row it counted was removed. A mark itself is a vetoed removal: the engine never hears of it, so a
+  marked row stays in every formula, with its pending values, until commit.
+- **`commit()` writes nothing into the engine**: it already holds every pending value, and the flush
+  writes the same values into the source raw (`DataSource#setAtCell`, no `afterSetSourceDataAtCell`). A
+  commit that calls `setCellContents` is a regression (`formulasPerformance.unit.js`).
+- **Commit re-apply for formula dependents** (`#addFormulaDependentColumns()`). The re-apply re-sorts or
+  re-filters when a committed cell is in a sorted or filtered column. With Formulas a committed cell in
+  column A changes a formula column D, and a grid sorted by D kept a stale order. The relevant columns
+  therefore grow by the physical columns of this sheet's formulas that read a committed cell, directly or
+  through other formulas and ranges (`Formulas#_getDependentColumns()`, a walk of the engine's dependency
+  graph). The engine is asked only while a sort or an applied filter condition is active, and not when an
+  inserted row re-applies every view anyway.
+- **One engine, one state.** A pending value in this grid's sheet is visible to every formula that reads
+  it: another grid on the same engine, another sheet of the workbook, a named expression. They show
+  pending-derived values while the session is open and are repainted with the committed ones by the
+  re-feed, which runs in a plugin engine write scope. A named expression is engine state, not a cell:
+  changing one is not a pending change and `discard()` does not revert it. `afterFormulasValuesUpdate`
+  fires during the session with pending-derived values; an application that persists computed values does
+  it from `afterChange` or `afterCommitChanges`. A copy of the engine per session was ruled out by cost
+  and by the two-way sync it would need.
+
+### The accepted exception: views over a formula column
+
+- **Sorting, filtering and ColumnSummary over a formula column use values calculated from pending
+  inputs**, while over a plain column they read committed values (stage 3). The engine is the only place a
+  computed value exists and it holds one state. Committed computed copies would need a second evaluation
+  of the sheet on committed inputs, or a snapshot of every dependent taken before the first pending write
+  reached it and kept current across sorts, moves and structure changes, which is the capture stage 9
+  builds for `affected`.
+- **Nothing jumps while the user types**: a sort or a filter applied before the edit is not run again
+  during the session, so rows keep their places. Only a sort or a filter the user applies DURING the
+  session on a formula column uses the live results, and the commit re-apply above catches up.
+- **A ColumnSummary of a formula column follows the engine**: it refreshes on `afterFormulasValuesUpdate`
+  during the session, writes the pending-derived result to the source (its sources pass through), and
+  returns to the committed result after `discard()` because the re-feed fires the same event. A total that
+  must follow pending edits everywhere is better written as a `=SUM()` formula.
+
+### A sheet switch
+
+- **A switch in the sheets bar is a load, so it ends the session silently** (the store is dropped, no
+  hook fires), as it did before this stage. Left alone, the departed sheet's pending values would stay in
+  the engine, where the other sheets keep reading them. `#onBeforeSheetTabChange` (at
+  `Number.MAX_SAFE_INTEGER`, so an application's listener can cancel first; a cancel reaches it as a
+  `false` first argument) re-feeds the committed values while Formulas is still bound to the departing
+  sheet. The session itself is left to the load: the bar can still refuse the switch after its listeners
+  ran (a change waits for its validator), so a microtask writes the store's pending values back. After a
+  real switch the store is empty by then and that writes nothing. Whether a switch should drop pending
+  changes at all is an open product question.
+
+### Known limits
+
+- A grid built from an engine sheet without `data` reads the engine as its data source, so a settings
+  update reloads the pending values as data and ends the session. PendingChanges with such a grid is not
+  supported.
+- `destroy()` with pending changes leaves them in an engine the host passed in: call `discard()` first.
+- A formula cell edited and discarded while the rows are sorted or moved gets its source text back, which
+  can read other cells than before (the Formulas sort limitation, DEV-917; its undo does the same).
+- A formula cell with a pending edit keeps its committed text across a bypass row or column change, so a
+  discard after one restores text written for the old layout.
+- A mark leaves `AxisSyncer#setRemovedHfIndexes()` set and `#validateHeldWritesBeforeAlter` flushes for a
+  removal that does not happen (see "Rows and columns", Known limits). Both are harmless: the next real
+  removal overwrites the list.
+- A discard re-feeds every stored cell in one batch, but costs more than the edits did: on 10,000 cells in
+  jsdom the edit took about 0.5 s, the discard about 1 s, and the commit about 0.05 s (see Testing).
+
 ## Validation, validations in flight and the bypass source (stage 4)
 
 `commit()` never writes a set the user did not finish. The rules, by part:
@@ -754,6 +913,24 @@ plugin does with them.
   update and `updateData()` under a mark). The shared code is pinned without the plugin, with a fake
   overlay: `src/__tests__/core/valueOverlayJournal.unit.js`, `dataMap/__tests__/stripOverlayChanges.unit.ts`
   and `undoRedo/__tests__/overlayReplay`, `unrecordedSources`, `stepGroups`.
+- Stage 7 unit suites, each on a real HyperFormula engine built by `__tests__/formulasGrid.js`
+  (`createFormulasGrid()`, `createEngine()`, and `expectEngineToMatchGrid()`, the invariant):
+  `formulas` (an edit recalculates at once and lists the edited cell only, a typed and an edited formula,
+  the discard re-feed and its order against the listeners, the session ends: disable, a load, other data,
+  a settings update, a layout change; the bypass feed-back; the committed value of a formula cell),
+  `formulasStructure` (the write-back of an inserted row or column, a bypass insert, a cell move kept
+  pending; marked rows kept in the formulas until commit, the commit's removal written past the overlay,
+  the next real removal), `formulasViews` (the commit re-apply for dependents with ColumnSorting,
+  MultiColumnSorting and Filters, the engine not asked without a view; a sort, a filter and a
+  ColumnSummary over a formula column during a session), `formulasSharedEngine` (the sheets bar switch,
+  cancelled and refused; a second grid and a named expression on one engine), `formulasUndo` (in a
+  session, after a commit, rows and columns, after a discard) and `formulasPerformance` (counts on 200
+  cells: an edit writes `setCellContents` once per cell; a discard is one `batch`, one `valuesUpdated` and
+  one render; a commit calls no `setCellContents`, `setSheetContent` or `getCellDependents` and fires no
+  `valuesUpdated`; no work without Formulas). The Formulas side: `formulas/__tests__/writeCellsToEngine`.
+  Measured on 10,000 cells (one column of inputs and one of formulas reading them, jsdom, median of three
+  runs, not asserted): one `setDataAtCell()` of every input about 505 ms, `discard()` about 970 ms,
+  `commit()` of the same edit about 46 ms.
 - jsdom renders only the first rows and columns of a grid, so a decoration test reads low indexes.
 - A ColumnSummary result in a `numeric` column is validated asynchronously: wait for it.
 - The core seam: `npm run test:unit --prefix handsontable -- --testPathPattern='core/valueOverlay'`
@@ -814,3 +991,13 @@ plugin does with them.
     another action. It declares `CROSS_BROWSER_TAG`, so it also runs on the engine legs.
   - Performance: `performance-tests/scenarios/commit-undo-pending-changes` (a commit that merges a session
     of single-edit steps, and its undo).
+  - `tests/e2e/pending-changes-formulas.spec.ts` (page object `PendingChangesFormulasPage`, fixture
+    `tests/fixtures/demo/pending-changes-formulas.html`, param `showPrevious`; HyperFormula loaded as an
+    external script on the `umd` legs, as `auto-link.html` does): a SUM that follows a typed edit and
+    returns on Discard, a later edit calculated from the committed values, Save writing the typed input
+    (never a result), Ctrl+Z and Ctrl+Y after Save, a typed formula pending as text and its Save,
+    `showPrevious` crossing out the old raw value (a plain value and a formula's text), a bypass write
+    through `setDataAtCell()` and `setSourceDataAtCell()` under a pending value, and a marked row counted
+    by a SUM until Save, with the formulas rewritten on Save (also a pending formula the removal rewrites).
+    After each step it checks the engine against what the grid shows. It declares `BUNDLES_TAG` and
+    `CROSS_BROWSER_TAG`: `e2e-main`, `e2e-main-min`, and the engine legs.
