@@ -6,10 +6,10 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-08T15:16:56.756Z"
+    "at": "2026-12-09T09:55:35.831Z"
   },
   "steps": {
-    "open-editor": "select options grouping search options edit search blank",
+    "open-editor": "select options for a row 1 grouping search options for a row 1 edit search blank",
     "arrow-down-checked": "list alpha check box checked",
     "arrow-down-blocked": "alfa check box unavailable not checked",
     "space-on-blocked": "",

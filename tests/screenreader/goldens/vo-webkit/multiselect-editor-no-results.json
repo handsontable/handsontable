@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-08T15:37:59.370Z"
+    "at": "2026-12-09T10:01:11.520Z"
   },
   "steps": {
-    "open-editor": "search options search search text field select options group",
+    "open-editor": "search options for a row 1 search search text field select options for a row 1 group",
     "search-narrow": "t 1 choice available alto lt",
     "search-no-match": "z no results found ltz",
     "close-search": "a alpha"
