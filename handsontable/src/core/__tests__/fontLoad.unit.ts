@@ -28,6 +28,29 @@ class FakeFontFaceSet extends EventTarget {
   }
 }
 
+/**
+ * A stand-in for a `document.fonts` that hands out a settled `ready` while `status` still says
+ * `'loading'`. It counts the reads of `ready`, and after `bailOutReads` of them it reports `'loaded'`,
+ * so a watcher that re-waits without yielding ends instead of hanging the test.
+ */
+class StaleReadyFontFaceSet extends EventTarget {
+  status = 'loading';
+
+  readyReads = 0;
+
+  bailOutReads = 1000;
+
+  get ready(): Promise<unknown> {
+    this.readyReads += 1;
+
+    if (this.readyReads >= this.bailOutReads) {
+      this.status = 'loaded';
+    }
+
+    return Promise.resolve();
+  }
+}
+
 const flushPromises = () => new Promise(resolve => setTimeout(resolve, 0));
 
 describe('watchFontLoads', () => {
@@ -173,6 +196,53 @@ describe('watchFontLoads', () => {
     await flushPromises();
 
     expect(onFontsLoaded).toHaveBeenCalledTimes(1);
+  });
+
+  it('should yield to the event loop between waits when `ready` is settled while the fonts still load', async() => {
+    const fonts = new StaleReadyFontFaceSet();
+    const onFontsLoaded = jest.fn();
+
+    watchFontLoads({ fonts }, onFontsLoaded);
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(fonts.readyReads).toBeLessThanOrEqual(2);
+    expect(onFontsLoaded).not.toHaveBeenCalled();
+  });
+
+  it('should call back once when the fonts finish loading after a settled `ready`', async() => {
+    const fonts = new StaleReadyFontFaceSet();
+    const onFontsLoaded = jest.fn();
+
+    watchFontLoads({ fonts }, onFontsLoaded);
+    await flushPromises();
+    await flushPromises();
+
+    expect(onFontsLoaded).not.toHaveBeenCalled();
+
+    fonts.status = 'loaded';
+    await flushPromises();
+    await flushPromises();
+
+    expect(onFontsLoaded).toHaveBeenCalledTimes(1);
+  });
+
+  it('should stop reading `ready` once it stopped watching a load with a settled `ready`', async() => {
+    const fonts = new StaleReadyFontFaceSet();
+    const onFontsLoaded = jest.fn();
+    const stop = watchFontLoads({ fonts }, onFontsLoaded);
+
+    await flushPromises();
+    stop();
+
+    const readsAtStop = fonts.readyReads;
+
+    await flushPromises();
+    await flushPromises();
+    fonts.status = 'loaded';
+    await flushPromises();
+
+    expect(fonts.readyReads).toBe(readsAtStop);
+    expect(onFontsLoaded).not.toHaveBeenCalled();
   });
 
   it('should remove the listener it added when it stops watching', () => {

@@ -36,6 +36,11 @@ interface FontFaceSetLike {
  * progress when the watcher starts is waited for the same way, because its `loading` event fired before
  * the listener was added.
  *
+ * Each wait that follows a settled `ready` starts on a new task. A browser can hand out a `ready` that is
+ * already settled while `status` still says `'loading'` (seen in WebKit on iPadOS), and waiting on it again
+ * within the same task would queue microtasks forever: the page, and the font load itself, would never run
+ * again.
+ *
  * Returns a function that removes the listener and drops a pending call. When the document has no `fonts`
  * set (the CSS Font Loading API is missing), nothing is watched and the returned function does nothing.
  *
@@ -57,6 +62,7 @@ export function watchFontLoads(
   // Dropped on stop: a `ready` that never settles (a font load that hangs) keeps the pending `then`
   // callback, and through this the grid that is gone, for as long as the document lives.
   let callback: (() => void) | null = onFontsLoaded;
+  let rewaitTimeout: ReturnType<typeof setTimeout> | null = null;
 
   const waitForReady = () => {
     fontFaceSet.ready.then(() => {
@@ -65,9 +71,17 @@ export function watchFontLoads(
       }
 
       // A load that started after `ready` settled replaced the promise, and its `loading` event was
-      // ignored while this wait was pending, so wait for it too.
+      // ignored while this wait was pending, so wait for it too. The next wait starts on a new task,
+      // because a `ready` that stays settled while the set reports `'loading'` would otherwise loop here
+      // in microtasks and never let the page run.
       if (fontFaceSet.status === 'loading') {
-        waitForReady();
+        rewaitTimeout = setTimeout(() => {
+          rewaitTimeout = null;
+
+          if (callback !== null) {
+            waitForReady();
+          }
+        }, 0);
 
         return;
       }
@@ -98,6 +112,12 @@ export function watchFontLoads(
 
   return () => {
     callback = null;
+
+    if (rewaitTimeout !== null) {
+      clearTimeout(rewaitTimeout);
+      rewaitTimeout = null;
+    }
+
     fontFaceSet.removeEventListener('loading', onLoading);
   };
 }
