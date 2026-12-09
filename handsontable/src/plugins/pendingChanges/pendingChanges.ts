@@ -55,6 +55,10 @@ export const PLUGIN_PRIORITY = 345;
 // values and the structure flags follow. A flag would then sit on another record, and a commit or a discard
 // would remove that record.
 registerConflict(PLUGIN_KEY, 'nestedRows');
+// A data provider sends every change to the server when it is made and loads rows through `fetchRows`, which
+// ends a session. A layer of edits it never sees cannot work until it saves a whole commit at once. The check is
+// the setting, so a `dataProvider` object that is not complete yet keeps the plugin off too.
+registerConflict(PLUGIN_KEY, 'dataProvider');
 
 /**
  * The change source of the commit's writes and of the `afterChange` call it fires.
@@ -2385,8 +2389,9 @@ export class PendingChanges extends BasePlugin {
    * ran: the sort orders only the rows the filter shows, so a row the re-filter shows would otherwise keep
    * its unsorted place. The filter goes first for the same reason. A commit that inserts a row runs both, on
    * any applied condition and any sort: the row took its place by hand during the session. Nothing runs with
-   * `reapplyViewOnCommit: false`, or while a data provider backs the grid, which filters and sorts on the
-   * server. Planned before the flush and the removals (a column removal renumbers the props this reads), run
+   * `reapplyViewOnCommit: false`, or while a `hasExternalDataSource` listener answers `true`: the application
+   * filters and sorts on its server. (The DataProvider plugin answers it too, but `dataProvider` keeps this plugin
+   * off.) Planned before the flush and the removals (a column removal renumbers the props this reads), run
    * after them.
    *
    * @param {object} changeSet The change set being committed.

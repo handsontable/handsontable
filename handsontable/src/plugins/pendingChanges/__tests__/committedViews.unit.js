@@ -149,7 +149,7 @@ describe('PendingChanges and the views that read committed values', () => {
       expect(beforeColumnSort).not.toHaveBeenCalled();
     });
 
-    it('re-applies nothing while a data provider backs the grid', () => {
+    it('re-applies nothing while a hasExternalDataSource listener answers true', () => {
       createSortedGrid();
       hot.addHook('hasExternalDataSource', () => true);
       hot.setDataAtCell(1, 0, 'z');
