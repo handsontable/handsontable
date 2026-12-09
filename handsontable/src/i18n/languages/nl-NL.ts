@@ -283,6 +283,9 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Wijzigingen niet opgeslagen: [count] cellen zijn ongeldig',
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Rij herstellen', 'Rijen herstellen'],
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Kolom herstellen', 'Kolommen herstellen'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Wijziging terugdraaien', 'Wijzigingen terugdraaien'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 wijziging teruggedraaid',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] wijzigingen teruggedraaid',
 };
 
 export default dictionary;

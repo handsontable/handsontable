@@ -270,6 +270,9 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: '未保存更改：[count] 个单元格无效',
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['恢复该行', '恢复多行'],
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['恢复该列', '恢复多列'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['撤销该更改', '撤销多项更改'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '已撤销 1 项更改',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '已撤销 [count] 项更改',
 };
 
 export default dictionary;

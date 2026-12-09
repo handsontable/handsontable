@@ -280,6 +280,9 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Izmaiņas nav saglabātas. Nederīgās šūnas: [count]',
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Atjaunot rindu', 'Atjaunot rindas'],
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Atjaunot kolonnu', 'Atjaunot kolonnas'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Atsaukt izmaiņu', 'Atsaukt izmaiņas'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 izmaiņa atsaukta',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'Atsauktās izmaiņas: [count]',
 };
 
 export default dictionary;

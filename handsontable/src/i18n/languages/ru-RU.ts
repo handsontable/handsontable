@@ -282,6 +282,9 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Изменения не сохранены. Недопустимых ячеек: [count]',
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Восстановить строку', 'Восстановить строки'],
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Восстановить столбец', 'Восстановить столбцы'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Отменить изменение', 'Отменить изменения'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: 'Отменено 1 изменение',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'Отменено изменений: [count]',
 };
 
 export default dictionary;

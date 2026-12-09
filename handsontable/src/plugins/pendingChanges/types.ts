@@ -38,6 +38,15 @@ export interface PendingChangesSettings {
 }
 
 /**
+ * A cell by its physical row and its column property, the address `getChanges().cells` reports. An entry of
+ * `getChanges().cells` is one too.
+ */
+export interface PendingCellAddress {
+  physicalRow: number;
+  prop: CellProp;
+}
+
+/**
  * One pending cell: its physical row, its column property, what the data source holds, and what the
  * user entered.
  */

@@ -274,6 +274,9 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Changes not saved: [count] cells are invalid',
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Restore row', 'Restore rows'],
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Restore column', 'Restore columns'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Revert change', 'Revert changes'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 change reverted',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] changes reverted',
 };
 
 export default dictionary;

@@ -280,6 +280,9 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Změny nebyly uloženy. Neplatné buňky: [count]',
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Obnovit řádek', 'Obnovit řádky'],
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Obnovit sloupec', 'Obnovit sloupce'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Vrátit změnu', 'Vrátit změny'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 změna vrácena',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'Vrácené změny: [count]',
 };
 
 export default dictionary;

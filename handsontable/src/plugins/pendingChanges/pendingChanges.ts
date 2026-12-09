@@ -10,6 +10,8 @@ import {
   PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY,
   PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE,
   PENDING_CHANGES_ANNOUNCE_DISCARDED,
+  PENDING_CHANGES_ANNOUNCE_REVERTED_MANY,
+  PENDING_CHANGES_ANNOUNCE_REVERTED_ONE,
   PENDING_CHANGES_ANNOUNCE_SAVED_MANY,
   PENDING_CHANGES_ANNOUNCE_SAVED_ONE,
   PENDING_CHANGES_CELL_AFFECTED,
@@ -32,7 +34,7 @@ import {
   TEXT_LIKE_RENDERER_TYPES,
   type StructureKind,
 } from './decoration';
-import { detachValue, recordCellChange } from '../../dataMap/dataJournal';
+import { detachValue, getOverlayCellState, recordCellChange } from '../../dataMap/dataJournal';
 import { PendingStore, toIndexAfterRemoval, type PendingCellEntry } from './pendingStore';
 import {
   DependsOnIndex,
@@ -44,6 +46,7 @@ import {
 } from './impact';
 import { CarriedFlags } from './carriedFlags';
 import { restoreItem } from './contextMenuItem/restoreItem';
+import { revertItem } from './contextMenuItem/revertItem';
 import {
   EMPTY_STRUCTURE,
   INSERTED,
@@ -58,7 +61,12 @@ import { toOverlayProp } from '../../dataMap/dataSource';
 import { countLowerIndexes, getFirstInsertedIndex } from '../../translations/indexShift';
 import type { CellValueOverlay, CellProp } from '../../dataMap/valueOverlay';
 import type { CellChange, CellProperties } from '../../settings';
-import type { PendingAffectedCell, PendingChangeSet, PendingChangesSummary } from './types';
+import type {
+  PendingAffectedCell,
+  PendingCellAddress,
+  PendingChangeSet,
+  PendingChangesSummary,
+} from './types';
 import type { HotInstance } from '../../core/types';
 
 export const PLUGIN_KEY = 'pendingChanges';
@@ -493,6 +501,9 @@ function toVisualRuns(visualIndexes: number[]): number[][] {
  * discard removes it. A removed one stays in your data, marked for removal and read-only, until the commit
  * removes it. {@link PendingChanges#restoreRows} and {@link PendingChanges#restoreColumns}, and the "Restore
  * row" and "Restore column" items of the context menu, take the mark off.
+ *
+ * Reverting cells: {@link PendingChanges#discardCells}, and the "Revert change" item of the context menu, put
+ * changed cells back to their committed values and keep the rest of the session pending.
  *
  * Writes past the session: a write made with the change source `'pendingChanges.bypass'` (a value your server
  * pushes) goes to your data at once. On a cell the user changed, it becomes the value the cell is changed
@@ -932,6 +943,7 @@ export class PendingChanges extends BasePlugin {
     registerMenuEntries(this, () => [
       restoreItem('row', this.#restoreItemSource),
       restoreItem('column', this.#restoreItemSource),
+      revertItem(this.#revertItemSource),
     ], {
       contextMenu: {},
     });
@@ -1463,6 +1475,32 @@ export class PendingChanges extends BasePlugin {
    */
   restoreColumns(columns: number[]): boolean {
     return this.#unmark('column', columns);
+  }
+
+  /**
+   * Reverts changed cells: each one shows its committed value again, and the rest of the session stays
+   * pending. Nothing is written to your data, so `afterChange` does not fire. One call is one undo step: an
+   * undo makes the values pending again.
+   *
+   * The cells are named by their physical row and their column property, the address
+   * {@link PendingChanges#getChanges} reports in `cells`, so a sort, a filter or a moved row never makes the
+   * call revert another record, and `discardCells(getChanges().cells.filter(...))` reverts the cells you pick.
+   *
+   * A cell is skipped when it holds no pending value, when its row or column does not exist, and when it
+   * belongs to a row or column inserted or marked for removal during the session (listed in `insertedCells`,
+   * or in no list): such a cell is part of its row or column, which {@link PendingChanges#discard}, a row or
+   * column removal, or {@link PendingChanges#restoreRows} handles.
+   *
+   * The "Revert change" item of the context menu does the same for the changed cells of the selection.
+   *
+   * @since 19.1.0
+   * @param {object[]} cells The cells, each as `{ physicalRow, prop }`. An entry of `getChanges().cells` works
+   * as is.
+   * @returns {boolean} `true` when at least one cell was reverted. `false` when none was, and while a change waits
+   * for its validator (see {@link PendingChanges#hasPendingValidations}).
+   */
+  discardCells(cells: PendingCellAddress[]): boolean {
+    return this.#revertCells(cells);
   }
 
   /**
@@ -2424,6 +2462,151 @@ export class PendingChanges extends BasePlugin {
       this.#refreshMarkedMeta();
 
       return true;
+    });
+  }
+
+  /**
+   * Checks whether a cell holds a pending value of its own that `discardCells()` can revert: not a cell of an
+   * inserted or marked row or column.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   * @returns {boolean}
+   */
+  #isRevertible(physicalRow: number, prop: CellProp): boolean {
+    return this.#isActive && this.#store.has(physicalRow, prop) && !this.#isStructureCell(physicalRow, prop);
+  }
+
+  /**
+   * Picks the cells `discardCells()` reverts: well-formed, pending, not part of an inserted or marked row or
+   * column, each once.
+   *
+   * @param {object[]} cells The cells asked for.
+   * @returns {object[]}
+   */
+  #toRevertibleCells(cells: PendingCellAddress[]): PendingCellAddress[] {
+    const picked = new Map<number, Set<CellProp>>();
+    const result: PendingCellAddress[] = [];
+
+    cells.forEach((cell) => {
+      if (!isPlainObject(cell) || !Number.isInteger(cell.physicalRow) || cell.physicalRow < 0) {
+        return;
+      }
+
+      const { prop } = cell;
+      const props = picked.get(cell.physicalRow) ?? new Set<CellProp>();
+
+      if (props.has(prop) || !this.#isRevertible(cell.physicalRow, prop)) {
+        return;
+      }
+
+      props.add(prop);
+      picked.set(cell.physicalRow, props);
+      result.push({ physicalRow: cell.physicalRow, prop });
+    });
+
+    return result;
+  }
+
+  /**
+   * Reverts the pending value of cells (`discardCells()`, the "Revert change" menu entry). The store entries
+   * are deleted directly, never by writing the committed value back: `setDataAtCell()` would run the column's
+   * `valueSetter` on a value that already passed it, and the validators and `beforeChange` on a value nobody
+   * typed. What the session does when a pending value disappears without a write is done here: the deletion is
+   * journaled as a write the overlay took (held before, not after), so an undo puts the value back through
+   * `restoreCell()` and a redo takes it out again; the step group follows (`#syncStepGroup()`); the formula
+   * engine gets the committed values in one batch; the cells and their declared dependents are marked for
+   * `renderMode: 'onChange'`; a cell whose pending value was invalid is validated again on its committed value.
+   *
+   * @param {object[]} cells The cells asked for.
+   * @returns {boolean} `true` when at least one cell was reverted.
+   */
+  #revertCells(cells: PendingCellAddress[]): boolean {
+    if (!this.enabled || !this.#isActive || this.#store.size === 0 || !Array.isArray(cells) ||
+        this.hasPendingValidations()) {
+      return false;
+    }
+
+    const targets = this.#toRevertibleCells(cells);
+
+    if (targets.length === 0) {
+      return false;
+    }
+
+    return this.runOperation('discardCells', () => {
+      const scope = this.hot._getOperationScope();
+      const engineChanges: EngineCellChange[] = [];
+      const invalid: PendingCellAddress[] = [];
+      const hasEngine = this.#getFormulaEngine() !== null;
+
+      targets.forEach(({ physicalRow, prop }) => {
+        const pending = this.#store.get(physicalRow, prop);
+        const committed = this.#store.getCommitted(physicalRow, prop);
+
+        if (!this.#isEntryValid({ physicalRow, prop, oldValue: committed, newValue: pending })) {
+          invalid.push({ physicalRow, prop });
+        }
+
+        this.#store.delete(physicalRow, prop);
+        recordCellChange(scope, {
+          physicalRow,
+          prop,
+          oldValue: detachValue(pending),
+          newValue: detachValue(committed),
+          overlay: getOverlayCellState(true, false),
+        });
+
+        if (typeof prop !== 'function' && hasEngine) {
+          engineChanges.push([physicalRow, prop, pending, committed]);
+        }
+      });
+
+      // After the deletion: with nothing pending the group closes, with the revert as its last step.
+      this.#syncStepGroup();
+      // After the store lost the cells, so the dependents the engine validates read the committed values.
+      this.#writeCellsToFormulaEngine(engineChanges);
+
+      targets.forEach(({ physicalRow, prop }) => {
+        const cell = this.#toVisualCell(physicalRow, prop);
+
+        // The decoration is plugin state, which `renderMode: 'onChange'` cannot see.
+        if (cell !== null) {
+          this.hot.markCellChanged(cell.row, cell.column);
+        }
+
+        this.#markDeclaredDependents(physicalRow, prop);
+      });
+
+      this.hot.render();
+      this.#revalidateReverted(invalid);
+      this.#announce(targets.length === 1
+        ? this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_REVERTED_ONE)
+        : this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_REVERTED_MANY, { count: targets.length }));
+
+      return true;
+    });
+  }
+
+  /**
+   * Runs the validator again on the committed value of reverted cells whose pending value was invalid, as
+   * `#revalidateDiscarded()` does for a discard. A cell with no visual position keeps its meta.
+   *
+   * @param {object[]} cells The reverted cells whose pending value was invalid.
+   */
+  #revalidateReverted(cells: PendingCellAddress[]) {
+    cells.forEach(({ physicalRow, prop }) => {
+      const cell = this.#toVisualCell(physicalRow, prop);
+
+      if (cell === null) {
+        return;
+      }
+
+      this.hot.validateCell(
+        this.#getValueToValidate(cell.row, cell.column),
+        this.hot.getCellMeta(cell.row, cell.column),
+        () => {},
+        REVALIDATE_SOURCE,
+      );
     });
   }
 
@@ -3949,6 +4132,22 @@ export class PendingChanges extends BasePlugin {
 
     return { prop: this.hot.colToProp(column) as CellProp, oldValue: baseline.committed, newValue };
   }
+
+  /**
+   * What the "Revert change" context menu entry reads and calls.
+   */
+  #revertItemSource = {
+    countStored: (): number => (this.#isActive ? this.#store.size : 0),
+    forEachChanged: (callback: (physicalRow: number, prop: CellProp) => void) => {
+      this.#store.forEachAddress((physicalRow, prop) => {
+        if (!this.#isStructureCell(physicalRow, prop)) {
+          callback(physicalRow, prop);
+        }
+      });
+    },
+    isChanged: (physicalRow: number, prop: CellProp): boolean => this.#isRevertible(physicalRow, prop),
+    revert: (cells: PendingCellAddress[]): boolean => this.#revertCells(cells),
+  };
 
   /**
    * What the "Restore row" and "Restore column" context menu entries read and call.

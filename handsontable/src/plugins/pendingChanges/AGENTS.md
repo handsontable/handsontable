@@ -2,7 +2,7 @@
 
 Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store), `impact.ts` (what `showImpact` keeps),
 `structure.ts` (the inserted and marked rows and columns), `carriedFlags.ts` (the flags a session hands over), `contextMenuItem/restoreItem.ts`
-(the "Restore row" and "Restore column" menu items), `decoration.ts` (how a pending cell, row and column is drawn), the stylesheet `../../styles/components/plugins/_pending-changes.scss`, and the core seam it
+(the "Restore row" and "Restore column" menu items), `contextMenuItem/revertItem.ts` (the "Revert change" menu item), `decoration.ts` (how a pending cell, row and column is drawn), the stylesheet `../../styles/components/plugins/_pending-changes.scss`, and the core seam it
 registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of them, or the overlay checks in
 `DataMap` and `DataSource`.
 
@@ -67,6 +67,22 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   every re-render. It re-reads the settings in place: the store and the overlay stay, `autoStart` turned on
   opens a session, and `autoStart` turned off closes it only when nothing is pending (otherwise it stays
   open until `commit()` or `discard()`). It still calls `super.updatePlugin()` for the ready-step bookkeeping.
+- **`discardCells()` deletes store entries, it never writes the committed value back.** A write
+  (`setDataAtCell()` or `setSourceDataAtCell()` with the committed value, the way typing it back works) would run
+  the column's `valueSetter` on a value that already passed it (a setter that appends stores the suffix twice,
+  the commit trap above), run `beforeChange` and the validators on a value nobody typed (an app's veto could
+  refuse the revert), and, for `setSourceDataAtCell()`, the `sourceDataValidator`. So `#revertCells()` deletes the
+  entry and does by hand what the session does when a pending value disappears with no write hook: it journals
+  the deletion as a write the overlay took (`recordCellChange()` with `overlay: getOverlayCellState(true, false)`,
+  old value the pending one, new value the committed one), so an undo comes back through `restoreCell()` (`held:
+  true`, the value pending again over the source's current value) and a redo through `restoreCell()` (`held:
+  false`), exactly the path an undone edit takes; `#syncStepGroup()` after the deletion (the group closes when
+  nothing is left, with the revert as its last step, as `restoreRows()` does); `#writeCellsToFormulaEngine()`
+  with `[physicalRow, prop, pending, committed]` after the store lost the cells (the discard re-feed, per cell);
+  `markCellChanged()` and `#markDeclaredDependents()` for `renderMode: 'onChange'`; and a revalidation of the
+  committed value of each cell whose pending value was invalid (`#revalidateReverted()`, the same call
+  `#revalidateDiscarded()` makes). `afterChange` does not fire (nothing committed), `afterUpdateChanges` fires
+  from the operation's settle. A new follow-up of a disappearing pending value goes into `#revertCells()` too.
 - **Only `pendingChanges: false` drops the pending values** (`disablePlugin()`, base branch 1), with one
   warning per grid.
 - **The object settings merge on update.** A key the update leaves out keeps its value, `undefined` means
@@ -727,6 +743,29 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
   by the number of marks in the selection. The item gets the plugin through a small `RestoreItemSource`
   closure (`#restoreItemSource`), not the plugin object.
 
+### Revert a changed cell (`discardCells()`, the "Revert change" menu item)
+
+- **Cells by physical row and column property**, `{ physicalRow, prop }`, the address `getChanges().cells` reports,
+  so `discardCells(getChanges().cells)` reverts every changed cell and an entry of that list works as is. Not the
+  visual `(row, column)` of `isCellChanged()` and `getCommittedDataAtCell()`: the plugin's mutators
+  (`restoreRows()`, `restoreColumns()`) take what `getChanges()` reports, a physical key survives a sort, a filter
+  and a row move, and a trimmed record can still be named. `true` when at least one cell was reverted.
+- **Skipped:** an entry that is not a plain object or has no non-negative integer `physicalRow`, a cell the store
+  does not hold, a cell of an inserted or marked row or column (`#isStructureCell()`: it is part of its row or
+  column, which `discard()`, a removal or "Restore row" handles), and a duplicate. The whole call returns `false`
+  while `hasPendingValidations()` is `true`, as `discard()` does: a value waiting for its validator would land
+  after the revert and be pending again.
+- **One operation** (`runOperation('discardCells', …)`), one undo step; the mechanics and why there is no write
+  are in "The traps". It announces "1 change reverted" / "[count] changes reverted" politely (`ariaTags` only):
+  the a11y skill's rule C12, a change without a focus move (the API from a toolbar button, or the cells of a range
+  other than the one the focus returns to) is announced. Nothing is announced when nothing was reverted.
+- **The menu item** (`contextMenuItem/revertItem.ts`, key `pending_changes_revert_cell`) is registered with the
+  restore items, after them, in the context menu defaults only. It is `hidden()` unless the selection touches a
+  changed cell the user can see (a hidden row or column is left out). `getSelectedPending()` walks the selection
+  or the store, whichever is smaller (the selection's cell count is counted up to the store's size only), so a
+  whole-column selection costs the number of stored cells and a one-cell selection one lookup. The plugin hands it
+  a `RevertItemSource` closure (`#revertItemSource`), never itself. Name: singular or plural by the cells found.
+
 ### Commit, discard, disable
 
 - **Commit order, inside the `commitChanges` operation:** plan the re-apply (before the removals: a column
@@ -817,8 +856,11 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
 - The carried-over warnings and the data-replaced warning are logged once per grid.
 - Formulas (stage 7): `setRemovedHfIndexes()` is left behind after a mark, and
   `#validateHeldWritesBeforeAlter` flushes for a removal that does not happen. Both are harmless.
-- The three structure phrases and the two menu phrases in the 21 non-English language files are machine
+- The three structure phrases and the three menu phrases in the 21 non-English language files are machine
   translations.
+- `discardCells()` revalidates only a reverted cell with a visual row; a trimmed one keeps the `valid` of its
+  pending value until it is validated again. The revalidation is not counted in `hasPendingValidations()`, as the
+  discard's is not.
 
 ## Undo and redo (stage 6)
 
@@ -1242,7 +1284,10 @@ The rules:
   fills the cell, the old value's margin can push it into the cell's padding by that margin (still
   visible). The `<del>`'s margin is at least `0.35em`: `classic`'s 2px gap made a struck `4` before `5`
   read as `45`.
-- **Translations.** Stage 9 added three cell phrases, `PENDING_CHANGES_CELL_AFFECTED` ("affected by unsaved
+- **Translations.** The revert added three phrases, `PENDING_CHANGES_CONTEXTMENU_REVERT_CELL`
+  (`['Revert change', 'Revert changes']`, as many forms as each pack's `CONTEXTMENU_ITEMS_SHOW_ROW`),
+  `PENDING_CHANGES_ANNOUNCE_REVERTED_ONE` ("1 change reverted") and `_MANY` ("[count] changes reverted"),
+  machine-translated in the 21 non-English packs: they need a native review too. Stage 9 added three cell phrases, `PENDING_CHANGES_CELL_AFFECTED` ("affected by unsaved
   changes"), `PENDING_CHANGES_CELL_INCREASED_BY` and `PENDING_CHANGES_CELL_DECREASED_BY` ("increased by [value]",
   "decreased by [value]"), lowercase, machine-translated in the 21 non-English packs. The nine phrases in the 21 non-English language files are machine translations and
   need a native review. Stage 8 added the two context menu items,
@@ -1348,6 +1393,15 @@ The rules:
   `core/__tests__/operationScope.unit.js`. Wrappers: `npm run test --prefix wrappers/react-wrapper --
   pendingChanges`, `npm run test --prefix wrappers/vue3 -- pendingChanges`, and the Angular
   `hot-table-pending-changes.spec.ts` (`npm run test --prefix wrappers/angular-wrapper`).
+- `discardCells` unit suite: the API (physical keys under a sort, string props, every skip rule, the in-flight
+  refusal, no `afterChange`, `valueSetter` or `beforeChange`, one `afterUpdateChanges`, the announcement, a
+  rebased cell), undo and redo, the step group (joined, dropped by a discard, closed when nothing is left,
+  reopened by an undo), the revalidation, the decoration in both render modes and a declared dependent, the
+  formula engine (`expectEngineToMatchGrid()`, a pending formula, undo and redo, the impact), and the menu item
+  (hidden, plural, a multi-range and a whole-column selection, structure cells, a hidden column, a sorted grid,
+  not in the dropdown menu, next to the restore items, the language). E2E: `tests/e2e/pending-changes-revert.spec.ts`
+  (`PendingChangesStructurePage`, `THEMES_TAG`): "Revert change" through Shift+F10, the arrows and Enter, the
+  value, the decoration, the description, the announcement, Ctrl+Z and Ctrl+Y, and "Revert changes" on a range.
 - Stage 9 unit suites: `impact` (`ImpactBaselines`, the shared budget, the owner, the remap, `WalkedSources`,
   `DependsOnIndex`, `toImpactDelta()`), `dependsOnOption` (declared dependents, the warning, a `columns`
   update, the hooks), `impactDeclared` (the `onChange` marks), `impactFormulas` (the capture order, the paths:

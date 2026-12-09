@@ -276,6 +276,9 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'لم يتم حفظ التغييرات. عدد الخلايا غير الصالحة: [count]',
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['استعادة الصف', 'استعادة الصفوف'],
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['استعادة العمود', 'استعادة الأعمدة'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['التراجع عن التغيير', 'التراجع عن التغييرات'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: 'تم التراجع عن تغيير واحد',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'عدد التغييرات التي تم التراجع عنها: [count]',
 };
 
 export default dictionary;

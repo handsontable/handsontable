@@ -284,6 +284,9 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Endringene ble ikke lagret: [count] celler er ugyldige',
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Gjenopprett rad', 'Gjenopprett rader'],
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Gjenopprett kolonne', 'Gjenopprett kolonner'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Tilbakestill endring', 'Tilbakestill endringer'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 endring tilbakestilt',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] endringer tilbakestilt',
 };
 
 export default dictionary;

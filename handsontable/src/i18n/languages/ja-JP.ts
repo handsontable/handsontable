@@ -273,6 +273,9 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: '変更を保存できませんでした: [count] 件のセルが無効です',
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['行を復元', '行を復元'],
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['列を復元', '列を復元'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['変更を元に戻す', '変更を元に戻す'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 件の変更を元に戻しました',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] 件の変更を元に戻しました',
 };
 
 export default dictionary;

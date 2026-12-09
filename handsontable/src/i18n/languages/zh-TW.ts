@@ -270,6 +270,9 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: '未儲存變更：[count] 個儲存格無效',
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['還原該列', '還原多列'],
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['還原該欄', '還原多欄'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['還原該變更', '還原多項變更'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '已還原 1 項變更',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '已還原 [count] 項變更',
 };
 
 export default dictionary;

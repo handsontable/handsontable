@@ -285,6 +285,9 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Cambios no guardados: [count] celdas no son válidas',
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Restaurar fila', 'Restaurar filas'],
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Restaurar columna', 'Restaurar columnas'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Revertir cambio', 'Revertir cambios'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 cambio revertido',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] cambios revertidos',
 };
 
 export default dictionary;

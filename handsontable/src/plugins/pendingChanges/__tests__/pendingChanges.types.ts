@@ -2,6 +2,7 @@ import Handsontable from 'handsontable';
 import type { PendingChanges } from 'handsontable/plugins';
 import type {
   PendingAffectedCell,
+  PendingCellAddress,
   PendingCellChange,
   PendingChangeSet,
   PendingChangesSettings,
@@ -208,6 +209,14 @@ plugin.isCellChanged(0);
 // @ts-expect-error restoreRows() takes an array of physical row indexes
 plugin.restoreRows(1);
 
+// discardCells() takes the cells as `getChanges().cells` names them, and an entry of that list as is.
+const address: PendingCellAddress = { physicalRow: 0, prop: 'name' };
+const revertedOne: boolean = plugin.discardCells([address]);
+const revertedAll: boolean = plugin.discardCells(plugin.getChanges().cells);
+
+// @ts-expect-error discardCells() takes cell addresses, not visual coordinates
+plugin.discardCells([[0, 0]]);
+
 // `affected` is always in the change set.
 const affectedCells: PendingAffectedCell[] = plugin.getChanges().affected;
 const firstAffected: { physicalRow: number, oldValue: unknown, newValue: unknown } | undefined = affectedCells[0];
@@ -219,4 +228,5 @@ const firstAffected: { physicalRow: number, oldValue: unknown, newValue: unknown
   insertedRows, removedRows, insertedColumns, removedColumns, badRemoved, badAutoStart, notAChangeSet,
   badShowPrevious, umdPlugin, constructed, committedLater, validating, notSynchronous, notACount,
   insertedCells, insertedRow, insertedCellValid, removedMode, notInsertedCells, restoredRows, restoredColumns,
+  revertedOne, revertedAll,
 ].forEach(value => value);

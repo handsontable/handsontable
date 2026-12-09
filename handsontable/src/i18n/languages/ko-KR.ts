@@ -270,6 +270,9 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: '변경을 저장하지 못했습니다: 잘못된 셀 [count]개',
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['행 복원', '여러 행 복원'],
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['열 복원', '여러 열 복원'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['변경 되돌리기', '여러 변경 되돌리기'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '변경 1개를 되돌렸습니다',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '변경 [count]개를 되돌렸습니다',
 };
 
 export default dictionary;

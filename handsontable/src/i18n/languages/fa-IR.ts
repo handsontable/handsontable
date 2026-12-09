@@ -276,6 +276,9 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'تغییرات ذخیره نشد. تعداد خانه‌های نامعتبر: [count]',
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['بازیابی ردیف', 'بازیابی ردیف‌ها'],
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['بازیابی ستون', 'بازیابی ستون‌ها'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['بازگرداندن تغییر', 'بازگرداندن تغییرات'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '۱ تغییر بازگردانده شد',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'تعداد تغییرات بازگردانده‌شده: [count]',
 };
 
 export default dictionary;

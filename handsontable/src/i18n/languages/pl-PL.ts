@@ -280,6 +280,9 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Nie zapisano zmian. Nieprawidłowe komórki: [count]',
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Przywróć wiersz', 'Przywróć wiersze'],
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Przywróć kolumnę', 'Przywróć kolumny'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Cofnij zmianę', 'Cofnij zmiany'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: 'Cofnięto 1 zmianę',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'Cofnięte zmiany: [count]',
 };
 
 export default dictionary;

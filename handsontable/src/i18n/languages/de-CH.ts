@@ -283,6 +283,9 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Änderungen nicht gespeichert: [count] Zellen sind ungültig',
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Zeile wiederherstellen', 'Zeilen wiederherstellen'],
   [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Spalte wiederherstellen', 'Spalten wiederherstellen'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Änderung rückgängig machen', 'Änderungen rückgängig machen'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 Änderung rückgängig gemacht',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] Änderungen rückgängig gemacht',
 };
 
 export default dictionary;

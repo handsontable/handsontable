@@ -139,9 +139,24 @@ The plugin fires six hooks:
 
 Each of the four commit and discard hooks gets the change set that [`getChanges()`](@/api/pendingChanges.md#getchanges) returns. The best place to send the changes to your server is `afterCommitChanges`.
 
+### Revert single cells
+
+To take back the change of one cell and keep the rest pending, right-click the cell and choose **Revert change**. With several cells selected, the item reads **Revert changes** and reverts every changed cell of the selection. The item shows only while the selection touches a changed cell. In code, call [`discardCells()`](@/api/pendingChanges.md#discardcells) with the cells as `getChanges().cells` lists them, by physical row and column property:
+
+```js
+const pendingChanges = hot.getPlugin('pendingChanges');
+
+// revert every pending change of the `price` column
+pendingChanges.discardCells(
+  pendingChanges.getChanges().cells.filter(({ prop }) => prop === 'price')
+);
+```
+
+A reverted cell shows its saved value again. Your data is not written, so `afterChange` does not fire, and each call is one undo step: <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Z</kbd> makes the values pending again. A cell of a row or column inserted or removed during the session is part of that row or column, so `discardCells()` skips it: use `discard()`, a removal, or **Restore row**.
+
 ### Show how many changes are unsaved
 
-`afterUpdateChanges` fires once for every action that changed what is pending: an edit, a value typed back to its saved value, an undo or a redo, an inserted, removed, or restored row or column, a server update, a commit, a discard, and a session that ends because the data was replaced or the plugin was turned off. A paste of many cells, or the edits of one [`batch()`](@/api/core.md#batch), fire it once. It never fires while the pending changes stay the same, so use it to keep a **Save** button and an "N unsaved changes" label up to date.
+`afterUpdateChanges` fires once for every action that changed what is pending: an edit, a value typed back to its saved value, a reverted cell, an undo or a redo, an inserted, removed, or restored row or column, a server update, a commit, a discard, and a session that ends because the data was replaced or the plugin was turned off. A paste of many cells, or the edits of one [`batch()`](@/api/core.md#batch), fire it once. It never fires while the pending changes stay the same, so use it to keep a **Save** button and an "N unsaved changes" label up to date.
 
 The hook fires synchronously, at the end of the action, after the action is recorded for undo. A listener that edits a cell or calls `commit()` adds an undo step of its own, after the action's step.
 
@@ -623,7 +638,8 @@ The plugin does not rely on color alone:
 - With `showImpact: true`, an affected cell is described as "affected by unsaved changes", and its accessible name ends with "increased by", "decreased by", or "changed from" and the value. The arrow is not read out.
 - A cell of an inserted row or column is described as "new row" or "new column".
 - A cell of a removed row or column is described as "marked for removal" and is read-only. **Restore row** and **Restore column** are ordinary context menu items, reached with the menu's own keys.
-- A commit announces how many changes were saved, a discard announces "Changes discarded", and a refused commit announces how many cells are invalid. The announcements are polite, and need the [`ariaTags`](@/api/options.md#ariatags) option (on by default).
+- **Revert change** is an ordinary context menu item, reached with the menu's own keys. A reverted cell is no longer described as "unsaved change".
+- A commit announces how many changes were saved, a discard announces "Changes discarded", a revert announces how many changes were reverted, and a refused commit announces how many cells are invalid. The announcements are polite, and need the [`ariaTags`](@/api/options.md#ariatags) option (on by default).
 - In forced colors mode, where the browser drops the background, a pending cell shows a bar at its start, an affected cell a dotted bar, and a removed row its strike line.
 
 The plugin adds no keyboard shortcuts. For more, see [Accessibility](@/guides/accessibility/accessibility/accessibility.md).
