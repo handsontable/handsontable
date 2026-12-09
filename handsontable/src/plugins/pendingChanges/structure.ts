@@ -283,14 +283,15 @@ export class StructureState {
   }
 
   /**
-   * Notes that the mapper is about to insert indexes on an axis: the flagged indexes after them move. Inside a
-   * restore UndoRedo makes, the maps are written back as well, so the counts are taken again.
+   * Notes that the mapper is about to insert indexes on an axis: the flagged indexes after them move.
    *
    * @param {string} axis `'row'` or `'column'`.
+   * @param {boolean} isPlainShift `false` inside a restore UndoRedo makes, or a data load: the maps are
+   *   written back as well then, so the counts are taken again.
    */
-  noteInserted(axis: StructureAxis) {
+  noteInserted(axis: StructureAxis, isPlainShift: boolean) {
     this.reconcile();
-    this.#noteShift(axis);
+    this.#noteShift(axis, isPlainShift);
   }
 
   /**
@@ -299,17 +300,17 @@ export class StructureState {
    *
    * @param {string} axis `'row'` or `'column'`.
    * @param {number[]} physicalIndexes The physical indexes being removed.
-   * @param {boolean} [isOwnRemoval=false] Whether the plugin itself is removing them (a commit, or a discard,
-   *   which runs with recording suppressed).
+   * @param {boolean} isPlainShift `false` inside a restore UndoRedo makes, or a data load: the maps are
+   *   written back as well then, so the counts are taken again.
    */
-  noteRemoved(axis: StructureAxis, physicalIndexes: number[], isOwnRemoval = false) {
+  noteRemoved(axis: StructureAxis, physicalIndexes: number[], isPlainShift: boolean) {
     this.reconcile();
 
     if (this.#counts[axis].flagged > 0) {
       physicalIndexes.forEach(physicalIndex => this.#count(axis, this.flagsOf(axis, physicalIndex), -1));
     }
 
-    this.#noteShift(axis, isOwnRemoval);
+    this.#noteShift(axis, isPlainShift);
   }
 
   /**
@@ -560,16 +561,21 @@ export class StructureState {
   }
 
   /**
-   * Notes a shift the mapper is about to make on an axis. A shift made inside an unrecorded pass (a restore
-   * UndoRedo makes) comes with the maps written back, so the counts are not trusted then: the map's new value
-   * array reads as a foreign write and is counted again. The plugin's own removals are plain shifts also
-   * then: a discard removes the rows it inserted with recording suppressed.
+   * Notes a shift the mapper is about to make on an axis. A plain shift keeps the counts right (the callers
+   * adjusted them), so the map's new value array is no foreign write. A shift made inside a restore UndoRedo
+   * makes, or a data load, comes with the maps written back, so the counts are not trusted then: the new
+   * value array reads as a foreign write and is counted again.
+   *
+   * The caller tells the two apart, by the hooks around a restore and a load. Not by whether recording is
+   * suppressed: a settings update that gives `minSpareRows` rows back, an `updateData()` with the same array
+   * made shorter and the plugin's own discard all shift with recording suppressed, and taken for a restore
+   * they ended the session.
    *
    * @param {string} axis `'row'` or `'column'`.
-   * @param {boolean} [isOwnRemoval=false] Whether the plugin itself is removing the indexes.
+   * @param {boolean} isPlainShift Whether nothing writes the maps back around the shift.
    */
-  #noteShift(axis: StructureAxis, isOwnRemoval = false) {
-    this.#shifted[axis] = isOwnRemoval || !this.#hot._getOperationScope().isSuppressed();
+  #noteShift(axis: StructureAxis, isPlainShift: boolean) {
+    this.#shifted[axis] = isPlainShift;
     this.#version += 1;
   }
 

@@ -1618,10 +1618,13 @@ export class PendingChanges extends BasePlugin {
 
     const hadStructure = !structure.isEmpty;
 
+    // A restore UndoRedo makes and a load write the flag maps back around the shift.
+    const isPlainShift = !this.#isRestoringStep && !this.#isLoadingData;
+
     if (removedIndexes === null) {
-      structure.noteInserted(axis);
+      structure.noteInserted(axis, isPlainShift);
     } else {
-      structure.noteRemoved(axis, removedIndexes, this.#isRemovingStructure);
+      structure.noteRemoved(axis, removedIndexes, isPlainShift);
     }
 
     // The plugin's own commit or discard removes many rows and paints once when it is done.
