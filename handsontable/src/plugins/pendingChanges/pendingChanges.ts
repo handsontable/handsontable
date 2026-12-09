@@ -472,6 +472,11 @@ export class PendingChanges extends BasePlugin {
    */
   #isLoadingData = false;
   /**
+   * Whether the formula engine holds the committed values of the store's cells until the microtask after a
+   * sheet switch the bar may still refuse (`#onBeforeSheetTabChange`).
+   */
+  #engineHoldsCommittedValues = false;
+  /**
    * Whether the plugin's own commit or discard is removing rows or columns right now.
    */
   #isRemovingStructure = false;
@@ -1077,6 +1082,10 @@ export class PendingChanges extends BasePlugin {
    * returned `false`.
    */
   #commitStoredChanges(): boolean {
+    // A refused sheet switch re-fed the committed values in this task: the engine must hold the pending ones the
+    // flush writes, as it does when the commit comes later.
+    this.#restorePendingEngineValues();
+
     // Nothing pending, or nothing this commit can carry out: the only things left are rows or columns marked
     // for removal that a filter or TrimRows trims (an earlier commit carried them over). No hook fires.
     if (!this.hasChanges()) {
@@ -2892,14 +2901,27 @@ export class PendingChanges extends BasePlugin {
     }
 
     this.#writeCellsToFormulaEngine(this.#toCommittedEngineChanges());
-    this.hot._registerMicrotask(() => {
-      // After a switch the load emptied the store, so this writes nothing. Whatever the store holds then is
-      // what the grid shows.
-      if (this.enabled) {
-        this.#writeCellsToFormulaEngine(this.#toPendingEngineChanges());
-      }
-    });
+    this.#engineHoldsCommittedValues = true;
+    this.hot._registerMicrotask(() => this.#restorePendingEngineValues());
   };
+
+  /**
+   * Gives the formula engine the store's pending values back after a sheet switch re-fed the committed ones
+   * (`#onBeforeSheetTabChange`). After a real switch the load emptied the store, so this writes nothing; after a
+   * refused one the store still holds them. Runs once, from the microtask or from whatever reads the session
+   * first (a commit in the same task would otherwise flush values the engine does not hold).
+   */
+  #restorePendingEngineValues() {
+    if (!this.#engineHoldsCommittedValues) {
+      return;
+    }
+
+    this.#engineHoldsCommittedValues = false;
+
+    if (this.enabled) {
+      this.#writeCellsToFormulaEngine(this.#toPendingEngineChanges());
+    }
+  }
 
   /**
    * Notes that UndoRedo starts to undo or redo a step. The microtask ends the note for a step a `beforeUndo` or

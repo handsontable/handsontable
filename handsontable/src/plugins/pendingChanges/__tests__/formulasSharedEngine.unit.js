@@ -110,6 +110,38 @@ describe('PendingChanges with Formulas in a workbook (SheetsBar)', () => {
 
     release?.();
   });
+
+  it('keeps the engine on the committed values when a commit runs before the refused switch is through', async() => {
+    // A write that skips the session and waits for its validator: the bar refuses the switch, and nothing pending
+    // waits, so the commit goes ahead in the same task.
+    let release;
+
+    hot.updateSettings({
+      columns: [{}, {
+        validator(value, callback) {
+          release = () => callback(true);
+        },
+      }],
+    });
+    hot.setDataAtCell(0, 0, 5);
+    hot.addHookOnce('beforeSheetTabChange', () => {
+      hot.setDataAtCell(0, 1, 9, 'pendingChanges.bypass');
+    });
+
+    expect(sheetsBar().setActiveSheet('Summary')).toBe(false);
+    expect(pending().commit()).toBe(true);
+
+    expect(engineValue('Data', 0, 0)).toBe(5);
+    expect(hot.getSourceDataAtCell(0, 0)).toBe(5);
+
+    await Promise.resolve();
+    release?.();
+    await Promise.resolve();
+
+    expect(engineValue('Data', 0, 0)).toBe(5);
+    expect(hot.getDataAtCell(0, 0)).toBe(5);
+    expect(pending().hasChanges()).toBe(false);
+  });
 });
 
 // A second grid and a named expression on the same engine read this grid's sheet. The engine holds one state.
