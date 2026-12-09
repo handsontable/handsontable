@@ -79,6 +79,26 @@
 
     window.hot = hot;
 
+    const htOwnEditor = (row, col) => {
+      const field = hot.getActiveEditor()?.TEXTAREA;
+      const cell = row >= 0 && col >= 0 ? hot.getCell(row, col, true) : null;
+
+      window.htEditorOwner?.removeAttribute('aria-owns');
+      window.htEditorOwner = null;
+      if (field && cell) {
+        field.id = field.id || 'ht-probe-editor';
+        cell.setAttribute('aria-owns', field.id);
+        window.htEditorOwner = cell;
+      }
+    };
+
+    if (htParams.get('probeOwnEditor') === '1') {
+      hot.addHook('afterBeginEditing', htOwnEditor);
+    }
+    if (htParams.get('probeOwnEditorEarly') === '1') {
+      hot.addHook('afterSelectionEnd', htOwnEditor);
+    }
+
     /**
      * `?huskChunkRows=<n>&huskGroupChunks=<n>` gives this instance smaller husk boxes, so a short walk
      * of a screen reader crosses the edge of a chunk and of a group. For tests only: every other grid

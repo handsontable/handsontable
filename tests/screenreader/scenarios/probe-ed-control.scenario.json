@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": "probe-ed-control",
+  "surface": "Probe, not for merge: what VoiceOver says in a grid whose master rows lead, variant probe-ed-control.",
+  "group": "status",
+  "page": "grid",
+  "start": "page",
+  "criteria": [
+    "1.3.1"
+  ],
+  "setup": [
+    {
+      "selectCell": [
+        1,
+        1
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-editor",
+      "action": {
+        "press": "Enter"
+      },
+      "expect": []
+    },
+    {
+      "id": "select-all",
+      "action": {
+        "press": "ControlOrMeta+a"
+      },
+      "expect": []
+    },
+    {
+      "id": "type-value",
+      "action": {
+        "type": "57"
+      },
+      "expect": []
+    },
+    {
+      "id": "commit",
+      "action": {
+        "press": "Enter"
+      },
+      "expect": []
+    }
+  ]
+}

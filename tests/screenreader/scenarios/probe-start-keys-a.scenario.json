@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "id": "probe-start-keys-a",
+  "surface": "Probe, not for merge: what VoiceOver says in a grid whose master rows lead, variant probe-start-keys-a.",
+  "group": "keyboard",
+  "page": "grid",
+  "start": "page",
+  "criteria": [
+    "1.3.1"
+  ],
+  "setup": [
+    {
+      "spreadsheetData": [
+        200,
+        3
+      ]
+    },
+    {
+      "updateSettings": {
+        "height": 120,
+        "colHeaders": [
+          "Alpha",
+          "Bravo",
+          "Charlie"
+        ]
+      }
+    },
+    {
+      "selectCell": [
+        0,
+        0
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "arrow-right",
+      "action": {
+        "press": "ArrowRight"
+      },
+      "expect": []
+    },
+    {
+      "id": "arrow-left",
+      "action": {
+        "press": "ArrowLeft"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-1",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-2",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-3",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-4",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-5",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    }
+  ]
+}

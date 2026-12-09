@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "scenario": "probe-start-noheight",
+  "project": "nvda-firefox",
+  "recorded": {
+    "screenReader": "NVDA 0.2.1-2026.2",
+    "browser": "firefox 153.0",
+    "platform": "win32 10.0.26100",
+    "at": "2026-12-09T13:21:46.175Z"
+  },
+  "steps": {
+    "read-1": "",
+    "read-2": "",
+    "read-3": "",
+    "read-4": "",
+    "read-5": ""
+  }
+}
