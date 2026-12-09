@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Row inserts and removals with pending changes</title>
+  <link rel="stylesheet" href="../../fixtures/handsontable.css">
+  <script src="../../fixtures/handsontable.full.js"></script>
+  <script src="../../fixtures/test-license-key.js"></script>
+</head>
+<body>
+  <div id="hot"></div>
+  <script>
+    // `?plugin=0` builds the same grid without PendingChanges, for a local comparison of the same `alter()`
+    // calls with no session (see the spec). An unknown value throws.
+    const pluginParam = new URLSearchParams(location.search).get('plugin') ?? '1';
+
+    if (pluginParam !== '0' && pluginParam !== '1') {
+      throw new Error('Unknown ?plugin= value: ' + JSON.stringify(pluginParam));
+    }
+
+    const withPlugin = pluginParam === '1';
+    const PENDING_EDITS = 1000;
+
+    const hot = new Handsontable(document.getElementById('hot'), {
+      data: Handsontable.helper.createSpreadsheetData(100000, 100),
+      rowHeaders: true,
+      colHeaders: true,
+      width: 1280,
+      height: 600,
+      autoRowSize: false,
+      autoColumnSize: false,
+      pendingChanges: withPlugin,
+      licenseKey: window.htTestLicenseKey,
+    });
+
+    // A session is open from init (`autoStart`), so these edits are pending: rows 0 to 999 of column 1 hold
+    // a value in the store, half of them above the rows the scenario inserts at and half below, so every
+    // insert moves entries. Without the plugin they are plain writes.
+    window.__applyPendingEdits = function applyPendingEdits() {
+      const changes = [];
+
+      for (let row = 0; row < PENDING_EDITS; row++) {
+        changes.push([row, 1, `pending ${row}`]);
+      }
+
+      hot.setDataAtCell(changes);
+    };
+
+    window.__applyPendingEdits();
+    window.__withPlugin = withPlugin;
+    window.__hot = hot;
+  </script>
+</body>
+</html>
