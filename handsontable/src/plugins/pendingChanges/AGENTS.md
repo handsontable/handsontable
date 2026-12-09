@@ -280,6 +280,10 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   insert rebases the cell back to the old text). Another grid's holder is called inside that grid's
   `suppress()`. A session insert rewrites the text too, and the discard's removal rewrites it back, the way
   the engine treats the formulas it holds. The throwaway engine is built only when a holder lists a cell.
+  **The commit's removal lists nothing** (`#isFlushed`, set after the flush, inside the same
+  `_runWithoutValueOverlay()`): the flushed cells hold their pending value in the data source by then, and the
+  store still lists their old committed text until the session closes, so a rewrite of that text replaced the
+  flushed `=SUM(D1:D2)+1` with the old formula rewritten for the removal (`=SUM(D1:D2)`).
   **A grid out of the physical order is skipped with one warning** (`formulas.heldFormulaTextNotRewritten`):
   its source data and engine do not share a reference frame, the same reason Formulas skips its own
   write-back there (DEV-917).
@@ -1134,6 +1138,8 @@ plugin does with them.
     (never a result), Ctrl+Z and Ctrl+Y after Save, a typed formula pending as text and its Save,
     `showPrevious` crossing out the old raw value (a plain value and a formula's text), a bypass write
     through `setDataAtCell()` and `setSourceDataAtCell()` under a pending value, and a marked row counted
-    by a SUM until Save, with the formulas rewritten on Save (also a pending formula the removal rewrites).
+    by a SUM until Save, with the formulas rewritten on Save (also a pending formula the removal rewrites), and
+    (`?sheets=1`, a sheets bar workbook of `Items` and `Summary` on one engine) an edit kept pending and
+    decorated through a real tab click away and back, with the other sheet's total following it.
     After each step it checks the engine against what the grid shows. It declares `BUNDLES_TAG` and
     `CROSS_BROWSER_TAG`: `e2e-main`, `e2e-main-min`, and the engine legs.
