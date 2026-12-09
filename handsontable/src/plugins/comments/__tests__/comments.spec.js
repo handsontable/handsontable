@@ -88,6 +88,7 @@ describe('Comments', () => {
 
       afterEach(() => {
         $('html').attr('dir', 'ltr');
+        document.body.style.removeProperty('overflow-y');
       });
 
       it('should display comment indicators in the appropriate cells', async() => {
@@ -326,6 +327,10 @@ describe('Comments', () => {
           $('html').attr('dir', 'ltr');
         }
 
+        // The runner's stylesheet (jasmine.css) sets `overflow-y: scroll` on the body, which draws a vertical
+        // scrollbar on a page that does not scroll. This case is about a page without one.
+        document.body.style.overflowY = 'auto';
+
         const defaultRowHeight = getDefaultRowHeight();
         const rowCount = Math.floor(window.innerHeight / defaultRowHeight);
 
@@ -339,6 +344,9 @@ describe('Comments', () => {
 
         expect(Handsontable.dom.hasVerticalScrollbar(window)).toBe(false);
         expect(Handsontable.dom.hasHorizontalScrollbar(window)).toBe(false);
+        // No scrollbar takes space: the viewport is as wide and as tall as the window.
+        expect(document.documentElement.clientWidth).toBe(window.innerWidth);
+        expect(document.documentElement.clientHeight).toBe(window.innerHeight);
 
         const plugin = getPlugin('comments');
         const $editor = $(plugin.getEditorInputElement());

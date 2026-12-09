@@ -147,8 +147,8 @@ function placeWithPositioner(c: Case, parentMenu: HTMLElement) {
 
     declare(target, 'clientWidth', c.anchor.width);
     declare(target, 'clientHeight', c.anchor.height);
-    declare(event, 'pageX', c.left + c.scroll.x);
-    declare(event, 'pageY', c.top + c.scroll.y);
+    declare(event, 'clientX', c.left);
+    declare(event, 'clientY', c.top);
     Object.defineProperty(event, 'target', { value: target });
     positioner.updatePosition(event);
   } else {
@@ -171,9 +171,7 @@ function placeWithPositioner(c: Case, parentMenu: HTMLElement) {
 function toInput(c: Case): MenuPlacementInput {
   return {
     mode: c.mode,
-    cursor: c.asEvent ?
-      { top: c.top + c.scroll.y, left: c.left + c.scroll.x, ...c.anchor, coordinates: 'page' } :
-      { top: c.top, left: c.left, ...c.anchor },
+    cursor: { top: c.top, left: c.left, ...c.anchor },
     offsets: c.offsets,
     popup: { width: c.width, height: c.height, scrollHeight: c.height - 2 },
     viewport: {

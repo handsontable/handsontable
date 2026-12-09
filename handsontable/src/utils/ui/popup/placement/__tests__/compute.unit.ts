@@ -1,4 +1,4 @@
-import { computeMenuSidePosition, type MenuPlacementInput } from '../compute';
+import { computeMenuPosition, computeMenuSidePosition, type MenuPlacementInput } from '../compute';
 
 /**
  * A 200 by 100px menu placed against the point (300.9, 150.9) with a 40 by 20px anchor, in a
@@ -54,5 +54,56 @@ describe('computeMenuSidePosition', () => {
 
     expect(computeMenuSidePosition(input, 'below')).toBe(650 + 3 + 1);
     expect(computeMenuSidePosition(input, 'right')).toBe(1300 + 5);
+  });
+});
+
+describe('a reserved gutter at the viewport\'s left edge', () => {
+  // A 15px gutter on both edges: the box starts at 15 and is 1250px wide, and page x = 0 is 15px from the
+  // viewport's left edge when the window is not scrolled.
+  const gutter = {
+    viewport: {
+      innerWidth: 1280, innerHeight: 720, clientWidth: 1280, clientHeight: 720, boxLeft: 15, boxWidth: 1250,
+    },
+    scroll: { x: 0, y: 0 },
+  };
+
+  it('turns a viewport point into a page coordinate by the box\'s origin, not by the scroll offset', () => {
+    // The point (300, 150) is 285px from the page's left edge.
+    expect(computeMenuSidePosition(inputOf(gutter), 'right')).toBe(285 + 5);
+    expect(computeMenuSidePosition(inputOf(gutter), 'left')).toBe(285 + 11 - 200);
+  });
+
+  it('keeps a menu wider than the box at the box\'s left edge, which is page x 0 here', () => {
+    const input = inputOf({
+      ...gutter,
+      cursor: { top: 100, left: 600, width: 0, height: 0 },
+      popup: { width: 4000, height: 100 },
+    });
+
+    expect(computeMenuPosition(input).left).toBe(0);
+  });
+
+  it('picks the inline side from the room in the box', () => {
+    // An RTL menu 200px wide needs 200px between the box's left edge and the point.
+    const room = (left: number) => computeMenuPosition(inputOf({
+      ...gutter, cursor: { top: 100, left, width: 0, height: 0 }, containerDirection: 'rtl',
+    })).left;
+
+    // Point at 214: 199px of room, so it opens on the right of the point (214 - 15 + 5).
+    expect(room(214)).toBe(204);
+    // Point at 215: 200px of room, so it opens on the left (215 - 15 + 11 - 200).
+    expect(room(215)).toBe(11);
+  });
+
+  it('clamps the right edge to the box\'s width', () => {
+    // The point is 985px into the page; the right offset puts the menu at 1085, so it would end at 1285.
+    const input = inputOf({
+      ...gutter,
+      cursor: { top: 100, left: 1000, width: 0, height: 0 },
+      offsets: { above: 0, below: 0, left: 0, right: 100 },
+    });
+
+    // The box ends at page x 1250: the menu ends there, not at the 1280 the client width says.
+    expect(computeMenuPosition(input).left).toBe(1250 - 200);
   });
 });

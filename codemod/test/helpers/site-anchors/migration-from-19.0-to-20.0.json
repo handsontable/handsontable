@@ -69,12 +69,17 @@
     },
     {
       "level": 3,
-      "markdown": "13. The multi-select editor's search field and options are shared controls",
+      "markdown": "13. Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows",
+      "id": "popups-stay-inside-a-reserved-scrollbar-gutter-and-follow-their-anchor-when-the-page-reflows"
+    },
+    {
+      "level": 3,
+      "markdown": "14. The multi-select editor's search field and options are shared controls",
       "id": "the-multi-select-editors-search-field-and-options-are-shared-controls"
     },
     {
       "level": 3,
-      "markdown": "14. The comment editor's textarea sits in a field named by a hidden label",
+      "markdown": "15. The comment editor's textarea sits in a field named by a hidden label",
       "id": "the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label"
     },
     {

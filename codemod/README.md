@@ -383,8 +383,8 @@ below a `type` set at a higher level (to review), a custom editor that extends `
 shortcuts of the editor), and selectors or queries that stop matching five controls the 20.0 markup changes: the
 pagination page size select, a sheet tab of the sheets bar, the Filter by value list of the column menu, an option or
 the search field of the multi-select editor, and the comment editor's textarea. With `--include-draft` and no `--to`, a run from 19.0 ends at it.
-`--list` also counts the seven sections of the 20.0 guide that have no rule ("Changes with no rule, to read in the
-guide: 7 in 20.0.0.").
+`--list` also counts the eight sections of the 20.0 guide that have no rule ("Changes with no rule, to read in the
+guide: 8 in 20.0.0.").
 
 ```bash
 handsontable-codemod migrate --from 19.0 --to 20 --include-draft --dry-run
