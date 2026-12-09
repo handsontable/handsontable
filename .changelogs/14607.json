@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the multiselect editor closing or reopening on an earlier check's validator answer, and announcing a rejection twice, when a confirm waited for an asynchronous validator under `allowInvalid: false`.",
+  "type": "fixed",
+  "issueOrPR": 14607,
+  "breaking": false,
+  "framework": "none"
+}
