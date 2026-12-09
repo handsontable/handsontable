@@ -120,18 +120,65 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
     container,
   });
 
-  // The list stays at the button while something around them scrolls: the panel the select sits
-  // in, a container of the grid, or the page of a frame. A surface that moves the button on such a
-  // scroll (a menu that follows its anchor) added its listener before the list opened, so it has
-  // moved the button by the time this one places the list. The list's own scroll moves nothing.
+  // Where the list sits from the button, read after each placement: the list's top-left corner less
+  // the button's, in the viewport.
+  let offsetFromButton: { top: number; left: number } | null = null;
+
+  /**
+   * Remembers where the placed list sits from the button.
+   */
+  const rememberOffset = () => {
+    const list = popup.element.getBoundingClientRect();
+    const anchor = button.getBoundingClientRect();
+
+    offsetFromButton = { top: list.top - anchor.top, left: list.left - anchor.left };
+  };
+
+  /**
+   * Moves the open list by the distance the button moved from it. The list keeps the place its
+   * profile gave it at the open (a clamp to the viewport included) and is not placed again, as a
+   * menu that follows its anchor is not: placing again would move a list the profile had lifted.
+   */
+  const followButton = () => {
+    if (!isOpen || !offsetFromButton) {
+      return;
+    }
+
+    const { style } = popup.element;
+    const list = popup.element.getBoundingClientRect();
+    const anchor = button.getBoundingClientRect();
+    const moveTop = anchor.top + offsetFromButton.top - list.top;
+    const moveLeft = anchor.left + offsetFromButton.left - list.left;
+
+    if (moveTop !== 0 && style.top !== '') {
+      style.top = `${Number.parseFloat(style.top) + moveTop}px`;
+    }
+
+    if (moveLeft !== 0 && style.left !== '') {
+      style.left = `${Number.parseFloat(style.left) + moveLeft}px`;
+    } else if (moveLeft !== 0 && style.right !== '') {
+      style.right = `${Number.parseFloat(style.right) - moveLeft}px`;
+    }
+  };
+
+  // The list stays at the button while something around them scrolls (the panel the select sits
+  // in, a container of the grid, the page of a frame), and when a reflow of the page moves the
+  // button with no scroll (content added above the grid, a sidebar that opens). The button itself
+  // is watched, not the grid: a surface that moves the button (a menu that follows its anchor) has
+  // moved it by the time the button's own box reports the move. On a scroll that surface added its
+  // listener before the list opened, so it runs first. The list's own scroll moves nothing.
   const follower = createPopupFollower({
     hot,
     eventManager,
     frames: 'ancestors',
     scrollInsideGrid: 'report',
+    onAnchorMove: {
+      anchor: () => button,
+      onMove: followButton,
+    },
     onScroll: (event: Event) => {
       if (event.target !== listbox.element) {
-        popup.updatePosition();
+        followButton();
       }
     },
   });
@@ -224,6 +271,7 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
     listbox.render();
     listbox.model.setActive(chosen === -1 ? firstEnabled() : chosen);
     popup.updatePosition();
+    rememberOffset();
     syncActive();
     follower.start();
 

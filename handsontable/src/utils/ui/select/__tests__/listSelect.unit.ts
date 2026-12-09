@@ -628,27 +628,58 @@ describe('createListSelect', () => {
     expect(() => send('x')).not.toThrow();
   });
 
-  it('places the list again when something around it scrolls, and not when the list scrolls', async() => {
+  it('moves the list by the distance its button moved when something around it scrolls, and places nothing again', async() => {
     const { button, list, profile } = setup();
     const scroller = document.body.appendChild(document.createElement('div'));
+    const popup = () => document.querySelector<HTMLElement>('.ht-popup[data-ht-open]')!;
+    const moveButtonTo = (top: number, left: number) => {
+      button.getBoundingClientRect = () => ({ top, left, bottom: top, right: left, width: 0, height: 0 }) as DOMRect;
+    };
 
     button.click();
 
     const placed = profile.place.mock.calls.length;
 
+    // jsdom lays nothing out: the list reads as sitting on the button, at the position written here.
+    popup().style.top = '10px';
+    popup().style.left = '5px';
+    moveButtonTo(30, 7);
     scroller.dispatchEvent(new Event('scroll'));
 
-    expect(profile.place.mock.calls.length).toBe(placed + 1);
+    expect(popup().style.top).toBe('40px');
+    expect(popup().style.left).toBe('12px');
+    // The place the profile chose at the open is kept: the profile is not asked again.
+    expect(profile.place.mock.calls.length).toBe(placed);
 
+    moveButtonTo(50, 7);
     list().dispatchEvent(new Event('scroll'));
 
-    expect(profile.place.mock.calls.length).toBe(placed + 1);
+    // The list's own scroll moves nothing.
+    expect(popup().style.top).toBe('40px');
+
+    const closedPopup = popup();
 
     button.click();
     scroller.dispatchEvent(new Event('scroll'));
 
     // Closed: nothing listens.
-    expect(profile.place.mock.calls.length).toBe(placed + 1);
+    expect(closedPopup.style.top).toBe('40px');
+  });
+
+  it('moves a list placed from its inline end by its `right` inset', async() => {
+    const { button } = setup();
+    const scroller = document.body.appendChild(document.createElement('div'));
+
+    button.click();
+
+    const popup = document.querySelector<HTMLElement>('.ht-popup[data-ht-open]')!;
+
+    popup.style.left = '';
+    popup.style.right = '20px';
+    button.getBoundingClientRect = () => ({ top: 0, left: 8, bottom: 0, right: 8, width: 0, height: 0 }) as DOMRect;
+    scroller.dispatchEvent(new Event('scroll'));
+
+    expect(popup.style.right).toBe('12px');
   });
 
   it('does not open while disabled, and closes when it is disabled while open', async() => {

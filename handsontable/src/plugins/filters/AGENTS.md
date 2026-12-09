@@ -383,6 +383,7 @@ on its `key`. Rules that each had a defect behind them:
   viewport, never flipped (DEV-3994). A list taller than the viewport is capped on the POPUP (`max-height`), whose
   stylesheet lets the list shrink inside it: the listbox rewrites its own `max-height` on every render. The capped
   list takes `overscroll-behavior: contain`.
+- **The open list follows its select by keeping its offset** (the list select's `followButton()`), on a scroll and on a reflow of the page. The column menu moves first and the select with it; the list never asks its profile again, so the lift from the open stays (`tests/e2e/popup-follow-reflow.spec.ts`).
 - **The popup keeps the classes `htSelectUI htFiltersConditionsMenu`**, not `htMenu`. The column menu stays open
   on a press in it because the popup records its anchor (`isInsidePopupAnchoredIn()`, `../../utils/ui/AGENTS.md`).
 - **A press on the select must not run the menu's highlighted command.** The button focuses itself on
