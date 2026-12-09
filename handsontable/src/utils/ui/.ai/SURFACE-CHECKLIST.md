@@ -70,7 +70,7 @@ Tests run before the pull request:
 - [ ] The screen reader scenario updated and its goldens recorded on the four pairs, when focus, a name, or an ARIA write changed.
 - [ ] Visual specs: selectors updated; any changed baseline named in the description.
 
-By hand, on a local page with the branch build:
+By hand, on a local page with the branch build (the controls the surface uses can be tried first on `controls-demo.html`):
 
 - [ ] The keyboard only, then the mouse only.
 - [ ] The menu around the surface opened by the keyboard.

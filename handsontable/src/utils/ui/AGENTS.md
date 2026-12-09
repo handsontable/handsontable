@@ -41,7 +41,7 @@ The order of work for a surface that leaves its nested grid or its hand-built ma
 6. **Keys go into the surface's shortcuts context**, never into a `keydown` listener of the surface. The list select's own keys are the one exception, and it is not a pattern to copy.
 7. **Keep the public class names** the surface had: through `className` (legacy, no warning), or as a step of the 20.0 migration guide. A step goes at the end of "Changes in specific features" and takes its number when it merges: each merge of another surface moves the numbers. A class name or markup change also gets a `detect` rule of the codemod (`codemod/versions/20.0.0/rules/detect.json`, see `codemod/AGENTS.md`), with a positive fixture per file type and a negative one.
 8. **Add the elements to the host guard** (`styles/base/_host-guards.scss`) with their case in `tests/e2e/host-span-styles.spec.ts`, and add the surface's look in its own stylesheet, never in `styles/components/ui/`.
-9. **Prove it** (see "Tests and docs for a change here"), then try it by hand on a local page, once with the keyboard only and once with the mouse, and once with the menu around it opened by the keyboard.
+9. **Prove it** (see "Tests and docs for a change here"), then try it by hand on a local page, once with the keyboard only and once with the mouse, and once with the menu around it opened by the keyboard. The demo page of every control ("A demo page of every control") shows what each factory draws and does before you place it.
 
 ## Traps the first surfaces found
 
@@ -287,6 +287,24 @@ A class name a customer may target today is public API. A surface that moves ont
 ## Relation to `utils/menu`
 
 `../menu/` is the menu library the ContextMenu and DropdownMenu plugins share, and it still builds a nested grid. It is not part of this layer. It imports four things from it: the placement engine (its `Positioner`), the follower, `isInsidePopupAnchoredIn()` (a press in a popup anchored in a menu is no press outside), and the `CheckedState` type. `ItemsFactory`, `CommandExecutor`, `registerMenuEntries()`, and the item types stay there whatever renders the items. Read `../menu/AGENTS.md` before touching a menu.
+
+## A demo page of every control
+
+`.ai/controls-demo.html` builds every factory of this folder (the buttons, the fields, the checkboxes, the radio group,
+both selects, a listbox, and a windowed list of 200 values) with one grid per theme and direction, in six panels, with
+a switch for the dark color scheme and one for `ariaTags: false`. The controls come from the ES modules of the build
+(`handsontable/tmp/`) and the grids from the UMD bundle, because the layer is not public API, so build both first and
+serve the repository root:
+
+```bash
+npm --prefix handsontable run build
+cd tests && PORT=8150 node support/static-server.mjs
+# open http://localhost:8150/handsontable/src/utils/ui/.ai/controls-demo.html
+```
+
+Use a port no other checkout holds. The list select's placement profile and the popup's box on that page are the
+demo's own: a surface brings its own profile from `popup/placement/` and draws its own popup box. A change to a
+factory's markup or options updates the page in the same change; nothing tests it.
 
 ## Tests and docs for a change here
 

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shared UI layer: every control</title>
+  <link rel="icon" href="data:,">
+  <!--
+    Every control of the shared UI layer, built by its factory, in the three themes and both directions.
+    For a surface owner and a reviewer: open it next to the surface you build, and try the keys and the
+    mouse here first. How to open it is in `../AGENTS.md`, "A demo page of every control".
+
+    The grids come from the UMD bundle (`dist/`); the controls come from the ES modules of the same build
+    (`tmp/`), because the layer is not public API. Build both first: `npm --prefix handsontable run build`.
+  -->
+  <link rel="stylesheet" href="/handsontable/styles/ht-theme-main.css">
+  <link rel="stylesheet" href="/handsontable/styles/ht-theme-horizon.css">
+  <link rel="stylesheet" href="/handsontable/styles/ht-theme-classic.css">
+  <style>
+    body { margin: 0; padding: 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; color: #222; }
+    body.dark { background: #1b1b1b; color: #eee; }
+    h1 { font-size: 20px; margin: 0 0 8px; }
+    .intro { max-width: 900px; font-size: 14px; line-height: 1.5; margin: 0 0 12px; }
+    .toolbar { display: flex; gap: 16px; align-items: center; margin-bottom: 16px; font-size: 14px; }
+    .panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 16px; }
+    .panel { padding: 12px; border-radius: 8px; background: var(--ht-background-color, #fff); color: var(--ht-foreground-color, #222); }
+    .panel > h2 { font-size: 16px; margin: 0 0 8px; }
+    .panel section { margin: 0 0 12px; }
+    .panel h3 { font-size: 13px; margin: 0 0 6px; color: var(--ht-foreground-secondary-color, #555); }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+    .column { display: flex; flex-direction: column; gap: 8px; }
+    .scroller { block-size: 110px; overflow-y: auto; border: 1px solid var(--ht-border-color, #ccc); }
+    .log { font-family: monospace; font-size: 12px; min-block-size: 1.4em; color: var(--ht-foreground-secondary-color, #555); }
+    .grid { margin-block-end: 8px; }
+    /* The popup's box belongs to the surface (the Filters panel draws its own); this page draws a plain one. */
+    .handsontable.ht-popup.demo-popup { background: var(--ht-background-color, #fff); border: 1px solid var(--ht-border-color, #ccc); border-radius: 4px; box-shadow: 0 4px 12px rgb(0 0 0 / 15%); }
+  </style>
+</head>
+<body>
+  <h1>Shared UI layer: every control</h1>
+  <p class="intro">
+    Each panel holds every factory of <code>handsontable/src/utils/ui/</code> with one grid of its theme and
+    direction, because a popup takes its theme and its direction from its grid. Try every control with the
+    keyboard only, then with the mouse only. The line under each panel shows what the last control reported.
+  </p>
+  <div class="toolbar">
+    <label><input type="checkbox" id="dark"> Dark color scheme</label>
+    <label><input type="checkbox" id="aria-off"> <code>ariaTags: false</code> (rebuilds the panels)</label>
+  </div>
+  <div class="panels" id="panels"></div>
+
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+  <script src="/handsontable/dist/handsontable.full.js"></script>
+  <script type="module">
+    import EventManager from '/handsontable/tmp/eventManager.mjs';
+    import { createUiContext } from '/handsontable/tmp/utils/ui/context.mjs';
+    import { createControlId } from '/handsontable/tmp/utils/ui/controls/ids.mjs';
+    import { createButton } from '/handsontable/tmp/utils/ui/controls/button.mjs';
+    import { createTextInput, createSearchInput, createTextarea } from '/handsontable/tmp/utils/ui/controls/textInput.mjs';
+    import { createCheckbox } from '/handsontable/tmp/utils/ui/controls/checkbox.mjs';
+    import { createRadioGroup } from '/handsontable/tmp/utils/ui/controls/radioGroup.mjs';
+    import { createNativeSelect } from '/handsontable/tmp/utils/ui/select/nativeSelect.mjs';
+    import { createListSelect } from '/handsontable/tmp/utils/ui/select/listSelect.mjs';
+    import { createListbox } from '/handsontable/tmp/utils/ui/listbox/listbox.mjs';
+    import { createWindowedView } from '/handsontable/tmp/utils/ui/list/windowedView.mjs';
+
+    const THEMES = ['main', 'horizon', 'classic'];
+    const DIRECTIONS = ['ltr', 'rtl'];
+    const CONDITIONS = [
+      { value: 'none', label: 'None' },
+      { value: 'empty', label: 'Is empty', separated: true },
+      { value: 'not_empty', label: 'Is not empty' },
+      { value: 'eq', label: 'Is equal to', separated: true },
+      { value: 'neq', label: 'Is not equal to' },
+      { value: 'disabled', label: 'A disabled option', disabled: true },
+      { value: 'begins', label: 'Begins with', separated: true },
+      { value: 'ends', label: 'Ends with' },
+    ];
+    const panelsElement = document.getElementById('panels');
+    let built = [];
+
+    /**
+     * The list select's placement for this page: under its button, aligned to its inline start. A surface
+     * brings its own profile from `popup/placement/`; this one only keeps the demo readable.
+     */
+    function belowProfile(isRtl) {
+      return {
+        position: 'fixed',
+        place({ element, anchor }) {
+          const rect = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : anchor;
+
+          element.style.top = `${rect.bottom + 2}px`;
+          element.style.minWidth = `${rect.width}px`;
+
+          if (isRtl) {
+            element.style.left = '';
+            element.style.right = `${document.documentElement.clientWidth - rect.right}px`;
+          } else {
+            element.style.right = '';
+            element.style.left = `${rect.left}px`;
+          }
+        },
+      };
+    }
+
+    function section(parent, title) {
+      const element = document.createElement('section');
+      const heading = document.createElement('h3');
+
+      heading.textContent = title;
+      element.append(heading);
+      parent.append(element);
+
+      return element;
+    }
+
+    function row(parent, className = 'row') {
+      const element = document.createElement('div');
+
+      element.className = className;
+      parent.append(element);
+
+      return element;
+    }
+
+    function buildPanel(theme, dir, ariaTags, dark) {
+      const themeClass = `ht-theme-${theme}${dark ? '-dark' : ''}`;
+      const panel = document.createElement('div');
+      const title = document.createElement('h2');
+      const gridElement = document.createElement('div');
+      const log = document.createElement('div');
+
+      panel.className = `panel handsontable ${themeClass}`;
+      panel.dir = dir;
+      title.textContent = `${theme}, ${dir.toUpperCase()}`;
+      gridElement.className = 'grid';
+      log.className = 'log';
+      log.setAttribute('aria-live', 'polite');
+      panel.append(title, gridElement);
+      panelsElement.append(panel);
+
+      const report = text => { log.textContent = text; };
+      const hot = new Handsontable(gridElement, {
+        data: Handsontable.helper.createSpreadsheetData(3, 4),
+        colHeaders: true,
+        rowHeaders: true,
+        height: 'auto',
+        layoutDirection: dir,
+        ariaTags,
+        themeName: themeClass,
+        licenseKey: window.htTestLicenseKey,
+      });
+      const eventManager = new EventManager(panel);
+      const context = createUiContext(hot, eventManager);
+      const id = prefix => createControlId(hot, prefix);
+      const handles = [];
+      const keep = handle => { handles.push(handle); return handle; };
+
+      // Buttons: the two variants of a text button, a button with an icon, the ghost icon-only button, and the
+      // two disabled models.
+      const buttons = row(section(panel, 'Buttons (createButton)'));
+
+      [
+        { label: 'Apply', variant: 'primary' },
+        { label: 'Cancel', variant: 'secondary' },
+        { label: 'Add sheet', variant: 'secondary', icon: 'plus' },
+        { label: 'All sheets', variant: 'ghost', icon: 'menuList', iconOnly: true },
+        { label: 'Next page', variant: 'ghost', icon: 'arrowRight', iconOnly: true, flipInRtl: true },
+        { label: 'Disabled', variant: 'secondary', disabled: true },
+        { label: 'Disabled, focusable', variant: 'secondary', disabled: true, keepFocusable: true },
+      ].forEach((options) => {
+        const handle = keep(createButton({ ...context, ...options }));
+
+        handle.onActivate(() => report(`button: ${options.label}`));
+        buttons.append(handle.element);
+      });
+
+      // Fields: a text input with a hint and one marked invalid, the search input, and the textarea.
+      const fields = row(section(panel, 'Fields (createTextInput, createSearchInput, createTextarea)'), 'column');
+      const name = keep(createTextInput({ ...context, id: id('demo-name'), label: 'Name', hint: 'A hint under the field' }));
+      const required = keep(createTextInput({ ...context, id: id('demo-required'), label: 'Required field' }));
+      const search = keep(createSearchInput({ ...context, id: id('demo-search'), label: 'Search', hideLabel: true, placeholder: 'Search' }));
+      const note = keep(createTextarea({ ...context, id: id('demo-note'), label: 'Note', value: 'A textarea' }));
+
+      required.setInvalid('This field is required');
+      [name, required, search, note].forEach(handle => fields.append(handle.element));
+      search.control.addEventListener('input', () => report(`search: ${search.control.value}`));
+
+      // Checkboxes: the three states, and both disabled models.
+      const checkboxes = row(section(panel, 'Checkboxes (createCheckbox)'));
+
+      [
+        { label: 'Checked', checked: true },
+        { label: 'Not checked', checked: false },
+        { label: 'Mixed', checked: 'mixed' },
+        { label: 'Disabled', checked: true, disabled: true },
+        { label: 'Disabled, focusable', checked: false, disabled: true, keepFocusable: true },
+      ].forEach((options) => {
+        const handle = keep(createCheckbox({ ...context, id: id(`demo-check-${options.label}`), ...options }));
+
+        handle.control.addEventListener('change', () => report(`checkbox ${options.label}: ${handle.getChecked()}`));
+        checkboxes.append(handle.element);
+      });
+
+      // A radio group, and the two selects behind one handle.
+      const choices = row(section(panel, 'Radio group and both selects (createRadioGroup, createNativeSelect, createListSelect)'));
+      const operator = keep(createRadioGroup({
+        ...context,
+        name: id('demo-operator'),
+        legend: 'Operator',
+        options: [{ value: 'and', label: 'And' }, { value: 'or', label: 'Or' }],
+        value: 'and',
+      }));
+      const pageSize = keep(createNativeSelect({
+        ...context,
+        id: id('demo-page-size'),
+        label: 'Page size',
+        options: [5, 10, 20, 50].map(size => ({ value: String(size), label: String(size) })),
+        value: '10',
+      }));
+      const condition = keep(createListSelect({
+        ...context,
+        hot,
+        id: id('demo-condition'),
+        label: 'Filter by condition',
+        options: CONDITIONS,
+        profile: belowProfile(dir === 'rtl'),
+        popupClassName: 'demo-popup',
+        visibleRows: 6,
+      }));
+
+      operator.control.addEventListener('change', () => report(`radio: ${operator.getValue()}`));
+      pageSize.onChange(value => report(`native select: ${value}`));
+      condition.onChange(value => report(`list select: ${value}`));
+      choices.append(operator.element, pageSize.element, condition.element);
+
+      // A listbox on its own: it never takes the focus, so the buttons move its current option, as an owner does.
+      const listboxSection = section(panel, 'Listbox (createListbox), driven by its owner');
+      const listbox = keep(createListbox({
+        ...context,
+        id: id('demo-listbox'),
+        label: 'Colors',
+        getOptions: () => ['Red', 'Green', 'Blue', 'Cyan', 'Magenta'].map(label => ({ key: label, label })),
+        onChoose: option => report(`listbox: chose ${option.label}`),
+      }));
+      const listboxControls = row(listboxSection);
+
+      [['Previous', () => listbox.model.toPrevious()],
+        ['Next', () => listbox.model.toNext()],
+        ['Choose', () => listbox.choose(listbox.model.getActive())]].forEach(([label, act]) => {
+        const handle = keep(createButton({ ...context, label, variant: 'secondary' }));
+
+        handle.onActivate(() => { act(); listbox.render(); });
+        listboxControls.append(handle.element);
+      });
+      listboxSection.append(listbox.element);
+      listbox.render();
+      listbox.model.setActive(1);
+      listbox.render();
+
+      // A windowed list of 200 checkboxes, the shape of the Filters value list.
+      const windowSection = section(panel, 'Windowed list (createWindowedView), 200 values');
+      const values = Array.from({ length: 200 }, (_, index) => ({ key: `v${index}`, label: `Value ${index + 1}`, checked: index % 3 === 0 }));
+
+      const view = keep(createWindowedView({
+        ...context,
+        getItems: () => values,
+        // Windows a list longer than this, as the Filters value list does.
+        windowAbove: 5,
+        renderItem: (li, item) => {
+          li.textContent = '';
+
+          const checkbox = createCheckbox({ ...context, id: id(`demo-value-${item.key}`), label: item.label, checked: item.checked });
+
+          checkbox.control.tabIndex = -1;
+          checkbox.control.addEventListener('change', () => {
+            item.checked = checkbox.getChecked();
+            report(`value list: ${item.label} ${item.checked}`);
+          });
+          li.append(checkbox.element);
+        },
+      }));
+
+      // The list is its own scroller; the scroll content holds rows only.
+      view.element.classList.add('scroller');
+      windowSection.append(view.element);
+      view.render();
+
+      panel.append(log);
+
+      return { hot, eventManager, handles, panel };
+    }
+
+    function buildAll() {
+      built.forEach(({ hot, eventManager, handles, panel }) => {
+        handles.forEach(handle => handle.destroy?.());
+        eventManager.destroy();
+        hot.destroy();
+        panel.remove();
+      });
+
+      const ariaTags = !document.getElementById('aria-off').checked;
+      const dark = document.getElementById('dark').checked;
+
+      document.body.classList.toggle('dark', dark);
+      built = THEMES.flatMap(theme => DIRECTIONS.map(dir => buildPanel(theme, dir, ariaTags, dark)));
+      window.demo = built;
+    }
+
+    document.getElementById('dark').addEventListener('change', buildAll);
+    document.getElementById('aria-off').addEventListener('change', buildAll);
+    buildAll();
+  </script>
+</body>
+</html>
