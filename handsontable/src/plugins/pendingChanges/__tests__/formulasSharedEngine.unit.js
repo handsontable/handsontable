@@ -198,3 +198,144 @@ describe('PendingChanges with Formulas on a shared engine', () => {
     jest.restoreAllMocks();
   });
 });
+
+// A row change in one grid makes the engine rewrite the formulas of every other grid that reads its sheet, and the
+// Formulas plugin writes that text into the other grid's data. For the other grid that is a structural rewrite,
+// whatever it holds: not a pending change of its own.
+describe('PendingChanges with Formulas: a row change in another grid on the engine', () => {
+  let grid;
+  let reader;
+  let readerContainer;
+  let readerData;
+
+  /**
+   * Builds the second grid on the engine, reading the first grid's sheet.
+   *
+   * @param {object} engine The engine.
+   * @param {object} settings Extra settings.
+   * @returns {object}
+   */
+  function createReader(engine, settings = {}) {
+    readerContainer = document.createElement('div');
+    document.body.appendChild(readerContainer);
+    // The array itself: `getSourceData()` reads a formula cell through the engine, which holds the new text.
+    readerData = [['=Data!A1*3', '=Data!A2*2', 5]];
+
+    return new Handsontable(readerContainer, {
+      data: readerData,
+      formulas: { engine, sheetName: 'Reader' },
+      undoRedo: true,
+      licenseKey: TEST_LICENSE_KEY,
+      ...settings,
+    });
+  }
+
+  afterEach(() => {
+    reader?.destroy();
+    readerContainer?.remove();
+    grid?.destroy();
+    reader = null;
+    grid = null;
+    jest.restoreAllMocks();
+  });
+
+  it('writes the rewritten formulas to the data of a reader with a session, and keeps its pending changes', () => {
+    const engine = createEngine();
+
+    grid = createFormulasGrid({ undoRedo: true }, engine);
+    reader = createReader(engine, { pendingChanges: true });
+    // A formula and a plain value pending in the reader; A1 is not held.
+    reader.setDataAtCell(0, 1, '=Data!A2*4');
+    reader.setDataAtCell(0, 2, 6);
+
+    grid.hot.alter('insert_row_above', 0);
+
+    const readerPending = reader.getPlugin('pendingChanges');
+
+    expect(readerPending.getChanges().cells).toEqual([
+      { physicalRow: 0, prop: 1, oldValue: '=Data!A3*2', newValue: '=Data!A3*4', valid: true },
+      { physicalRow: 0, prop: 2, oldValue: 5, newValue: 6, valid: true },
+    ]);
+    // The data holds the committed values, rewritten; the grid shows the pending ones.
+    expect(readerData).toEqual([['=Data!A2*3', '=Data!A3*2', 5]]);
+    expect(reader.getSourceDataArray()).toEqual([['=Data!A2*3', '=Data!A3*4', 6]]);
+    expect(reader.getData()).toEqual([[3, 40, 6]]);
+
+    readerPending.discard();
+
+    expect(readerData).toEqual([['=Data!A2*3', '=Data!A3*2', 5]]);
+    expect(reader.getData()).toEqual([[3, 20, 5]]);
+    expect(engine.getSheetSerialized(engine.getSheetId('Reader'))).toEqual([['=Data!A2*3', '=Data!A3*2', 5]]);
+
+    // The grid's own discard takes the row out, and the reader's data follows it back.
+    grid.pending.discard();
+
+    expect(readerData).toEqual([['=Data!A1*3', '=Data!A2*2', 5]]);
+    expect(reader.getData()).toEqual([[3, 20, 5]]);
+  });
+
+  it('leaves the reader with nothing pending when it held nothing', () => {
+    const engine = createEngine();
+
+    grid = createFormulasGrid({ undoRedo: true }, engine);
+    reader = createReader(engine, { pendingChanges: true });
+
+    grid.hot.alter('insert_row_above', 0);
+
+    expect(reader.getPlugin('pendingChanges').hasChanges()).toBe(false);
+    expect(readerData).toEqual([['=Data!A2*3', '=Data!A3*2', 5]]);
+  });
+
+  it('writes the formulas an undo of the insert rewrites back to the data of a reader with a session', () => {
+    const engine = createEngine();
+
+    grid = createFormulasGrid({ undoRedo: true }, engine);
+    reader = createReader(engine, { pendingChanges: true });
+
+    const afterStartChanges = jest.fn();
+
+    reader.addHook('afterStartChanges', afterStartChanges);
+    grid.hot.alter('insert_row_above', 0);
+    grid.hot.getPlugin('undoRedo').undo();
+
+    expect(readerData).toEqual([['=Data!A1*3', '=Data!A2*2', 5]]);
+    expect(reader.getPlugin('pendingChanges').hasChanges()).toBe(false);
+    expect(afterStartChanges).not.toHaveBeenCalled();
+    expect(reader.getData()).toEqual([[3, 20, 5]]);
+  });
+
+  it('brings the data of a reader without a session back when the grid discards an inserted row', () => {
+    const engine = createEngine();
+
+    grid = createFormulasGrid({ undoRedo: true }, engine);
+    reader = createReader(engine);
+    grid.hot.alter('insert_row_above', 0);
+
+    expect(readerData).toEqual([['=Data!A2*3', '=Data!A3*2', 5]]);
+
+    grid.pending.discard();
+
+    expect(readerData).toEqual([['=Data!A1*3', '=Data!A2*2', 5]]);
+    expect(reader.getData()).toEqual([[3, 20, 5]]);
+
+    // A reload from the data shows the same values.
+    reader.updateSettings({});
+
+    expect(reader.getData()).toEqual([[3, 20, 5]]);
+    expect(engine.getSheetSerialized(engine.getSheetId('Reader'))).toEqual([['=Data!A1*3', '=Data!A2*2', 5]]);
+  });
+
+  it('brings the data of a reader back when the plugin is disabled with an inserted row', () => {
+    const engine = createEngine();
+
+    grid = createFormulasGrid({ undoRedo: true }, engine);
+    reader = createReader(engine);
+    grid.hot.alter('insert_row_above', 0);
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    grid.pending.disablePlugin();
+
+    expect(readerData).toEqual([['=Data!A1*3', '=Data!A2*2', 5]]);
+    expect(reader.getData()).toEqual([[3, 20, 5]]);
+  });
+});

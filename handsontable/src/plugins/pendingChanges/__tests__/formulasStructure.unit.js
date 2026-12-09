@@ -67,17 +67,17 @@ describe('PendingChanges with Formulas: rewritten formula text', () => {
     expectEngineToMatchGrid(grid);
   });
 
-  it('shifts a pending formula in place and keeps its committed text', () => {
+  it('shifts a pending formula and its committed text in place', () => {
     grid = createFormulasGrid();
     grid.hot.setDataAtCell(0, 2, '=A1*10');
 
     grid.hot.alter('insert_row_above', 0);
 
     expect(grid.pending.getChanges().cells).toEqual([
-      { physicalRow: 1, prop: 2, oldValue: '=A1+B1', newValue: '=A2*10', valid: true },
+      { physicalRow: 1, prop: 2, oldValue: '=A2+B2', newValue: '=A2*10', valid: true },
     ]);
-    // The data source keeps the committed formula of the cell that holds a pending one.
-    expect(grid.data[1][2]).toBe('=A1+B1');
+    // The data source keeps the committed formula of the cell that holds a pending one, rewritten for the row.
+    expect(grid.data[1][2]).toBe('=A2+B2');
     expect(grid.hot.getDataAtCell(1, 2)).toBe(10);
     expectEngineToMatchGrid(grid);
 

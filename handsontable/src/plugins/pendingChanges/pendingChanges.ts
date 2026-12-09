@@ -212,6 +212,23 @@ interface FormulaEngineView {
   enabled: boolean;
   _writeCellsToEngine(changes: EngineCellChange[]): void;
   _getDependentColumns(cells: Array<[number, string | number]>): number[];
+  _setHeldFormulaTexts(holder: HeldFormulaTexts | null): void;
+  _isWritingPeerRewrites(): boolean;
+  _runSyncingPeers<T>(callback: () => T): T;
+}
+
+/**
+ * A formula cell whose text lives outside the formula engine: `[physicalRow, prop, formulaText]`.
+ */
+type HeldFormulaText = [number, string | number, string];
+
+/**
+ * What the session hands the Formulas plugin: the committed formula text of the cells that show a pending
+ * value, which the engine does not hold, and where the text a row or column change rewrote goes.
+ */
+interface HeldFormulaTexts {
+  list(): HeldFormulaText[];
+  rewrite(cells: HeldFormulaText[]): void;
 }
 
 /**
@@ -512,6 +529,17 @@ export class PendingChanges extends BasePlugin {
   };
 
   /**
+   * The committed formula text of the cells that show a pending value, handed to the Formulas plugin: the engine
+   * holds the pending value of such a cell, so it cannot rewrite the committed text for a row or column change,
+   * and a discard after a change it does not take back (a bypass insert, an inserted row it cannot remove,
+   * another grid's change) would put text written for the old layout into the engine and the data.
+   */
+  #heldFormulaTexts: HeldFormulaTexts = {
+    list: () => this.#listCommittedFormulas(),
+    rewrite: cells => this.#rewriteCommittedFormulas(cells),
+  };
+
+  /**
    * Checks if the plugin is enabled in the handsontable settings.
    *
    * @returns {boolean}
@@ -529,6 +557,8 @@ export class PendingChanges extends BasePlugin {
     }
 
     this.hot._setValueOverlay(this.#overlay);
+    // On the plugin instance, whether it is enabled or not: it reads the text only while it rewrites formulas.
+    this.#getFormulasPlugin()?._setHeldFormulaTexts(this.#heldFormulaTexts);
     // A server push is not a user action, so it is never an undo step.
     this.#getHistory()?._addUnrecordedSource(BYPASS_SOURCE);
     // The mapper hooks, not `afterCreateRow` / `afterRemoveRow`: they fire for every physical insert and
@@ -674,7 +704,7 @@ export class PendingChanges extends BasePlugin {
       // behind as blank records. No discard hook fires. Destroying the grid does not come here (it disables
       // no plugin), so its data is left as it is then.
       if (this.#hasFlagged(INSERTED)) {
-        this.#removeFlagged(INSERTED, DISCARD_SOURCE);
+        this.#runSyncingPeers(() => this.#removeFlagged(INSERTED, DISCARD_SOURCE));
       }
 
       // Before the store is dropped. The formula engine still holds the pending values.
@@ -695,6 +725,7 @@ export class PendingChanges extends BasePlugin {
   #finishDisabling() {
     this.#structureRemovals = [];
     this.hot._setValueOverlay(null);
+    this.#getFormulasPlugin()?._setHeldFormulaTexts(null);
     this.#getHistory()?._removeUnrecordedSource(BYPASS_SOURCE);
     this.#resetSession();
     this.#dropStepGroup();
@@ -1160,7 +1191,7 @@ export class PendingChanges extends BasePlugin {
 
     if (removes) {
       // The ones inserted and then marked too. Their cells leave the store with them.
-      this.#removeFlagged(INSERTED, DISCARD_SOURCE);
+      this.#runSyncingPeers(() => this.#removeFlagged(INSERTED, DISCARD_SOURCE));
     }
 
     // After the removals, so the physical rows are the ones the grid has now, and before the close empties the
@@ -1300,7 +1331,65 @@ export class PendingChanges extends BasePlugin {
    * @returns {boolean}
    */
   #isStructureWriteBack(): boolean {
-    return this.#structureWriteBack || this.#isRemovingStructure;
+    return this.#structureWriteBack || this.#isRemovingStructure ||
+      this.#getFormulaEngine()?._isWritingPeerRewrites() === true;
+  }
+
+  /**
+   * Lists the committed formula text of the cells that show a pending value: the engine holds the pending value
+   * there, so a row or column change cannot rewrite that text in the engine. A cell whose column is an accessor
+   * function is left out, as no engine cell is addressed by one.
+   *
+   * @returns {Array[]} The cells as `[physicalRow, prop, committedFormula]`.
+   */
+  #listCommittedFormulas(): HeldFormulaText[] {
+    const cells: HeldFormulaText[] = [];
+
+    if (!this.#isActive) {
+      return cells;
+    }
+
+    this.#store.entries().forEach(({ physicalRow, prop, oldValue }) => {
+      if (typeof prop !== 'function' && typeof oldValue === 'string' && isFormulaText(oldValue)) {
+        cells.push([physicalRow, prop, oldValue]);
+      }
+    });
+
+    return cells;
+  }
+
+  /**
+   * Takes the committed formula text a row or column change rewrote: into the store, as the cell's committed
+   * value, and into the data source, past the pending layer, the way the Formulas plugin writes the text of the
+   * cells nobody holds. Written raw, so the engine, which shows the pending value, is not told.
+   *
+   * @param {Array[]} cells The cells as `[physicalRow, prop, rewrittenFormula]`.
+   */
+  #rewriteCommittedFormulas(cells: HeldFormulaText[]) {
+    this.hot._runWithoutValueOverlay(() => {
+      cells.forEach(([physicalRow, prop, formula]) => {
+        this.#writeSourceCell(physicalRow, prop, formula);
+        this.#store.rebase(physicalRow, prop, formula);
+      });
+    });
+    // A pending value equal to the rewritten text leaves nothing pending.
+    this.#syncStepGroup();
+  }
+
+  /**
+   * Runs a removal of the session's own rows or columns that no undo step records (a discard, a disable) so
+   * that the other grids on the formula engine still get the formulas it rewrote in their sheets.
+   *
+   * @param {Function} callback The removal.
+   */
+  #runSyncingPeers(callback: () => void) {
+    const formulas = this.#getFormulaEngine();
+
+    if (formulas === null) {
+      callback();
+    } else {
+      formulas._runSyncingPeers(callback);
+    }
   }
 
   /**
@@ -1352,9 +1441,18 @@ export class PendingChanges extends BasePlugin {
    * @returns {object|null}
    */
   #getFormulaEngine(): FormulaEngineView | null {
-    const formulas: FormulaEngineView | undefined = this.hot.getPlugin('formulas');
+    const formulas = this.#getFormulasPlugin();
 
     return formulas?.enabled === true ? formulas : null;
+  }
+
+  /**
+   * Returns the Formulas plugin instance, enabled or not, or `undefined` when it is not registered.
+   *
+   * @returns {object|undefined}
+   */
+  #getFormulasPlugin(): FormulaEngineView | undefined {
+    return this.hot.getPlugin('formulas');
   }
 
   /**

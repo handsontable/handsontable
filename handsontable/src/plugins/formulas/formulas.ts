@@ -93,7 +93,7 @@ import { listEngineElements } from './indexSyncer/engineElements';
 import type AxisSyncer from './indexSyncer/axisSyncer';
 import type { IndexMapper } from '../../translations';
 import type { EngineOrder } from './indexSyncer/axisSyncer';
-import type { HyperFormulaEngine, FormulasCellAddress, FormulasCellRange } from './engine/types';
+import type { HyperFormulaClass, HyperFormulaEngine, FormulasCellAddress, FormulasCellRange } from './engine/types';
 import type { CellChange, CellValue } from '../../settings';
 import type { RangeType } from '../../core/types';
 import type CellRange from '../../3rdparty/walkontable/src/cell/range';
@@ -626,6 +626,81 @@ type PeerRewrite = {
   readonly before: string;
   after: string | undefined;
 };
+
+/**
+ * A formula cell of this grid's sheet whose text lives outside the engine: `[physicalRow, prop, formulaText]`.
+ */
+type HeldFormulaText = [number, string | number, string];
+
+/**
+ * Formula text a value overlay holds for this grid's sheet outside the engine (the committed text under a
+ * pending value). `list()` names the cells at their current physical rows and props; `rewrite()` gets the
+ * ones a row or column change rewrote, with their new text.
+ */
+interface HeldFormulaTexts {
+  list(): HeldFormulaText[];
+  rewrite(cells: HeldFormulaText[]): void;
+}
+
+/**
+ * The held formula texts of one grid a row or column change can rewrite: each cell with its text and the
+ * engine address it had before the change and has after it.
+ */
+interface HeldTextPlacement {
+  plugin: Formulas;
+  sheetName: string;
+  cells: Array<{
+    physicalRow: number;
+    prop: string | number;
+    text: string;
+    before: { row: number; col: number };
+    after: { row: number; col: number };
+  }>;
+}
+
+/**
+ * A row or column change of one engine sheet, in engine indexes from before the change: the `[index, amount]`
+ * inserted, or the ascending `[index, amount]` spans removed.
+ */
+interface EngineStructureChange {
+  sheet: number;
+  axis: 'row' | 'column';
+  inserted: [number, number] | null;
+  removed: [number, number][];
+}
+
+/**
+ * Tells whether a value is an engine class: what an engine instance's constructor is.
+ *
+ * @param {*} value The value to test.
+ * @returns {boolean}
+ */
+function isEngineClass(value: unknown): value is HyperFormulaClass {
+  return typeof value === 'function' && 'buildEmpty' in value && typeof value.buildEmpty === 'function';
+}
+
+/**
+ * Returns the engine index an index has after a change, read backwards: the index it had before. `null` for an
+ * index the change inserted.
+ *
+ * @param {number} index The index after the change.
+ * @param {object} change The change, on the same axis.
+ * @returns {number|null}
+ */
+function toIndexBeforeChange(index: number, change: EngineStructureChange): number | null {
+  if (change.inserted !== null) {
+    const [start, amount] = change.inserted;
+
+    if (index < start) {
+      return index;
+    }
+
+    return index < start + amount ? null : index - amount;
+  }
+
+  // The spans are ascending, so every span at or before the index found so far moves it down.
+  return change.removed.reduce((before, [start, amount]) => (start <= before ? before + amount : before), index);
+}
 
 /**
  * Tells whether a value is a state `Formulas#captureState()` returned.
@@ -1312,6 +1387,27 @@ export class Formulas extends BasePlugin {
    * `addEngineDetachListener()`. Kept across enable cycles: the plugin instance is the grid's.
    */
   readonly #engineDetachListeners = new Set<() => void>();
+
+  /**
+   * The formula text a value overlay holds for this grid's sheet outside the engine (the committed text of a
+   * cell that shows a pending value), or `null`. A row or column change rewrites that text the way the engine
+   * rewrites its own formulas – see `#rewriteHeldFormulaTexts()`. Kept across enable cycles, like the
+   * detach listeners: the overlay registers it once.
+   */
+  #heldFormulaTexts: HeldFormulaTexts | null = null;
+
+  /**
+   * How many writes of the formulas another grid's row or column change rewrote in this grid's sheet are on
+   * the stack (`#syncPeerSources()`). Such a write is structural, like this grid's own write-back.
+   */
+  #peerRewriteWriteDepth = 0;
+
+  /**
+   * How many unrecorded calls that must still bring the other grids' source data in line with their rewritten
+   * formulas are on the stack (`_runSyncingPeers()`). Outside them the peers are followed only while a step
+   * records.
+   */
+  #unrecordedPeerSyncDepth = 0;
 
   /**
    * Maps a HyperFormula `ExportedCellChange` to the same change with `newValue` translated to a
@@ -4547,7 +4643,12 @@ export class Formulas extends BasePlugin {
     const engine = this.engine;
     const candidates: PeerRewrite[] = [];
 
-    if (!engine || this.sheetId === null || this.hot._getOperationScope().getRecordingTransaction() === null) {
+    // The candidates feed the recording step, and the other grids' source data: so they are listed while a step
+    // records, or inside `_runSyncingPeers()`, where nothing records but the peers must still follow.
+    if (
+      !engine || this.sheetId === null ||
+      (this.hot._getOperationScope().getRecordingTransaction() === null && this.#unrecordedPeerSyncDepth === 0)
+    ) {
       return candidates;
     }
 
@@ -4616,6 +4717,7 @@ export class Formulas extends BasePlugin {
   #recordPeerRewrites(candidates: PeerRewrite[]) {
     const engine = this.engine!;
     const rewritten: PeerRewrite[] = [];
+    const isRecording = this.hot._getOperationScope().getRecordingTransaction() !== null;
 
     candidates.forEach((candidate) => {
       const after: string | undefined = this.#readableFormula(candidate.kind === 'cell' ?
@@ -4623,6 +4725,13 @@ export class Formulas extends BasePlugin {
         engine.getNamedExpressionFormula(candidate.name, candidate.scope));
 
       if (after === candidate.before) {
+        return;
+      }
+
+      rewritten.push(candidate);
+
+      // Unrecorded (`_runSyncingPeers()`): a rewrite kept here would land in the next step's capture.
+      if (!isRecording) {
         return;
       }
 
@@ -4635,8 +4744,6 @@ export class Formulas extends BasePlugin {
       } else {
         recorded.after = after;
       }
-
-      rewritten.push(candidate);
     });
 
     this.#syncPeerSources(rewritten);
@@ -4768,7 +4875,13 @@ export class Formulas extends BasePlugin {
 
       // The peer grid writes its source data and renders, which reads the engine.
       this.#flushEvaluation();
-      peerHot._getOperationScope().suppress(() => peer.#syncFormulasToSourceData(true, cells));
+      peer.#peerRewriteWriteDepth += 1;
+
+      try {
+        peerHot._getOperationScope().suppress(() => peer.#syncFormulasToSourceData(true, cells));
+      } finally {
+        peer.#peerRewriteWriteDepth -= 1;
+      }
     });
   }
 
@@ -5001,6 +5114,238 @@ export class Formulas extends BasePlugin {
     });
 
     return Array.from(columns);
+  }
+
+  /**
+   * Registers the formula text a value overlay holds for this grid's sheet outside the engine, or drops it
+   * (`null`). Every row or column change of a sheet on the engine then rewrites that text as the engine
+   * rewrites its own formulas, and hands the cells it changed to `holder.rewrite()`.
+   *
+   * @private
+   * @param {object|null} holder `list()` returns `[physicalRow, prop, formulaText]` for every such cell;
+   * `rewrite(cells)` gets the cells whose text changed, with the new text.
+   */
+  _setHeldFormulaTexts(holder: HeldFormulaTexts | null): void {
+    this.#heldFormulaTexts = holder;
+  }
+
+  /**
+   * Tells whether this grid's source data is being written the formulas a row or column change in ANOTHER
+   * grid's sheet rewrote here. Such a write is structural, as this grid's own write-back after its own row or
+   * column change is.
+   *
+   * @private
+   * @returns {boolean}
+   */
+  _isWritingPeerRewrites(): boolean {
+    return this.#peerRewriteWriteDepth > 0;
+  }
+
+  /**
+   * Runs a callback in which the row and column changes of this grid bring the other grids' source data in
+   * line with the formulas the engine rewrote in their sheets, also when no undo step records (a change that
+   * is never undone, such as a value overlay's discard). Nothing is recorded for undo there.
+   *
+   * @private
+   * @param {Function} callback The callback.
+   * @returns {*} What the callback returns.
+   */
+  _runSyncingPeers<T>(callback: () => T): T {
+    this.#unrecordedPeerSyncDepth += 1;
+
+    try {
+      return callback();
+    } finally {
+      this.#unrecordedPeerSyncDepth -= 1;
+    }
+  }
+
+  /**
+   * Rewrites the formula text value overlays hold outside the engine (`_setHeldFormulaTexts()`) for a row or
+   * column change of a sheet: this grid's own held text, and that of every other grid on the engine whose
+   * formulas can name the changed sheet. The engine itself cannot do it, since it holds the pending value of
+   * such a cell, so the text is put on a throwaway engine with the same configuration and sheet names, at the
+   * engine address it had before the change, and the same change is made there. A grid out of the physical
+   * order is skipped with a warning: its source data and the engine do not share a reference frame (see
+   * `#syncFormulasToSourceData()`).
+   *
+   * @param {object} change The change, in engine indexes from before it.
+   */
+  #rewriteHeldFormulaTexts(change: EngineStructureChange) {
+    const engine = this.engine;
+
+    if (!engine) {
+      return;
+    }
+
+    const placements = this.#placeHeldFormulaTexts(change);
+
+    if (placements.length === 0) {
+      return;
+    }
+
+    const rewrites = this.#replayChangeOnHeldTexts(engine, change, placements);
+
+    rewrites.forEach(({ plugin, cells }) => {
+      if (plugin === this) {
+        plugin.#heldFormulaTexts?.rewrite(cells);
+      } else {
+        // The other grid records no step for it, as for the rest of its rewritten formulas.
+        plugin.hot._getOperationScope().suppress(() => plugin.#heldFormulaTexts?.rewrite(cells));
+      }
+    });
+  }
+
+  /**
+   * Lists the held formula texts a change can rewrite, per grid, with the engine address each one had before
+   * the change and has after it.
+   *
+   * @param {object} change The change.
+   * @returns {Array<object>}
+   */
+  #placeHeldFormulaTexts(change: EngineStructureChange): HeldTextPlacement[] {
+    const placements: HeldTextPlacement[] = [];
+
+    getRegisteredHotInstanceList(this.engine!).forEach((hot) => {
+      const plugin = hot.getPlugin('formulas');
+
+      // A grid of another Handsontable bundle is another class, whose private members this one cannot reach.
+      if (!(plugin instanceof Formulas) || !plugin.enabled || plugin.#heldFormulaTexts === null ||
+          plugin.sheetId === null || plugin.sheetName === null) {
+        return;
+      }
+
+      const isOwnSheet = plugin.sheetId === change.sheet;
+
+      // Another grid bound to the changed sheet has its own data, which this change did not move.
+      if (isOwnSheet && plugin !== this) {
+        return;
+      }
+
+      const held = plugin.#heldFormulaTexts.list();
+
+      if (held.length === 0) {
+        return;
+      }
+
+      if (!plugin.rowAxisSyncer!.isHfOrderPhysical() || !plugin.columnAxisSyncer!.isHfOrderPhysical()) {
+        warnOnce(plugin.hot, 'formulas.heldFormulaTextNotRewritten', toSingleLine`Formulas: a row or column\x20
+          change left the committed formula of a cell with a pending value as it was, because the rows or\x20
+          columns are sorted or moved.`);
+
+        return;
+      }
+
+      const cells: HeldTextPlacement['cells'] = [];
+
+      held.forEach(([physicalRow, prop, text]) => {
+        const visualColumn = plugin.hot.propToCol(prop);
+
+        if (typeof visualColumn !== 'number' || !Number.isInteger(visualColumn)) {
+          return;
+        }
+
+        const after = { row: physicalRow, col: plugin.columnAxisSyncer!.getHfIndexFromVisualIndex(visualColumn) };
+        const changedIndex = change.axis === 'row' ? after.row : after.col;
+        const indexBefore = isOwnSheet ? toIndexBeforeChange(changedIndex, change) : changedIndex;
+
+        if (after.col < 0 || indexBefore === null) {
+          return;
+        }
+
+        const before = change.axis === 'row' ? { ...after, row: indexBefore } : { ...after, col: indexBefore };
+
+        cells.push({ physicalRow, prop, text, before, after });
+      });
+
+      if (cells.length > 0) {
+        placements.push({ plugin, sheetName: plugin.sheetName, cells });
+      }
+    });
+
+    return placements;
+  }
+
+  /**
+   * Puts the held formula texts on a throwaway engine, makes the change there, and returns the ones whose text
+   * changed, per grid.
+   *
+   * @param {object} engine The engine the change was made on.
+   * @param {object} change The change.
+   * @param {Array<object>} placements The held texts, from `#placeHeldFormulaTexts()`.
+   * @returns {Array<object>}
+   */
+  #replayChangeOnHeldTexts(
+    engine: HyperFormulaEngine, change: EngineStructureChange, placements: HeldTextPlacement[],
+  ): Array<{ plugin: Formulas, cells: HeldFormulaText[] }> {
+    const prototype: unknown = Object.getPrototypeOf(engine);
+    const EngineClass: unknown = typeof prototype === 'object' && prototype !== null && 'constructor' in prototype
+      ? prototype.constructor : null;
+    const changedSheetName = engine.getSheetName(change.sheet);
+
+    if (!isEngineClass(EngineClass) || changedSheetName === undefined) {
+      return [];
+    }
+
+    // No undo history: the engine is dropped below.
+    const scratch = EngineClass.buildEmpty({ ...engine.getConfig(), undoLimit: 0 });
+
+    try {
+      engine.getSheetNames().forEach(name => scratch.addSheet(name));
+
+      const textsBefore = new Map<HeldTextPlacement['cells'][number], string | undefined>();
+      const addressOf = (sheetName: string, { row, col }: { row: number, col: number }) => (
+        { sheet: scratch.getSheetId(sheetName), row, col }
+      );
+
+      scratch.batch(() => {
+        placements.forEach(({ sheetName, cells }) => {
+          cells.forEach((cell) => {
+            scratch.setCellContents(addressOf(sheetName, cell.before), this.#readableFormula(cell.text));
+          });
+        });
+      });
+      placements.forEach(({ sheetName, cells }) => {
+        cells.forEach(cell => textsBefore.set(cell, scratch.getCellFormula(addressOf(sheetName, cell.before))));
+      });
+
+      const sheet = scratch.getSheetId(changedSheetName);
+
+      if (change.inserted !== null) {
+        if (change.axis === 'row') {
+          scratch.addRows(sheet, change.inserted);
+        } else {
+          scratch.addColumns(sheet, change.inserted);
+        }
+      } else {
+        // From the last span up, so the indexes of the spans before it still hold.
+        [...change.removed].reverse().forEach((span) => {
+          if (change.axis === 'row') {
+            scratch.removeRows(sheet, span);
+          } else {
+            scratch.removeColumns(sheet, span);
+          }
+        });
+      }
+
+      return placements.map(({ plugin, sheetName, cells }) => {
+        const rewritten: HeldFormulaText[] = [];
+
+        cells.forEach((cell) => {
+          const before = textsBefore.get(cell);
+          const after = scratch.getCellFormula(addressOf(sheetName, cell.after));
+
+          // An unchanged formula keeps the text as it was typed, not the engine's spelling of it.
+          if (after !== undefined && after !== before) {
+            rewritten.push([cell.physicalRow, cell.prop, this.#readableFormula(after)]);
+          }
+        });
+
+        return { plugin, cells: rewritten };
+      }).filter(({ cells }) => cells.length > 0);
+    } finally {
+      scratch.destroy();
+    }
   }
 
   /**
@@ -8728,14 +9073,16 @@ export class Formulas extends BasePlugin {
     this.#markStructureChanged();
 
     const engine = this.engine!;
+    const inserted: [number, number] = [this.rowAxisSyncer!.getHfIndexFromVisualIndex(visualRow), amount];
 
     this.#trackPeerRewrites(() => this.#writeOwnSheet(engine, () => {
       beginHeldEngineWrite(engine);
 
-      return engine.addRows(this.sheetId, [this.rowAxisSyncer!.getHfIndexFromVisualIndex(visualRow), amount]);
+      return engine.addRows(this.sheetId, inserted);
     }, 'resets'));
 
     this.#syncFormulasToSourceData();
+    this.#rewriteHeldFormulaTexts({ sheet: this.sheetId!, axis: 'row', inserted, removed: [] });
   };
 
   /**
@@ -8758,14 +9105,16 @@ export class Formulas extends BasePlugin {
     this.#markStructureChanged();
 
     const engine = this.engine!;
+    const inserted: [number, number] = [this.columnAxisSyncer!.getHfIndexFromVisualIndex(visualColumn), amount];
 
     this.#trackPeerRewrites(() => this.#writeOwnSheet(engine, () => {
       beginHeldEngineWrite(engine);
 
-      return engine.addColumns(this.sheetId, [this.columnAxisSyncer!.getHfIndexFromVisualIndex(visualColumn), amount]);
+      return engine.addColumns(this.sheetId, inserted);
     }, 'resets'));
 
     this.#syncFormulasToSourceData();
+    this.#rewriteHeldFormulaTexts({ sheet: this.sheetId!, axis: 'column', inserted, removed: [] });
   };
 
   /**
@@ -8812,6 +9161,7 @@ export class Formulas extends BasePlugin {
     }, { movesCells: true }), 'resets'));
 
     this.#syncFormulasToSourceData(true);
+    this.#rewriteHeldFormulaTexts({ sheet: this.sheetId!, axis: 'row', inserted: null, removed: removedSpans });
   };
 
   /**
@@ -8842,6 +9192,7 @@ export class Formulas extends BasePlugin {
     }, { movesCells: true }), 'resets'));
 
     this.#syncFormulasToSourceData(true);
+    this.#rewriteHeldFormulaTexts({ sheet: this.sheetId!, axis: 'column', inserted: null, removed: removedSpans });
   };
 
   /**
