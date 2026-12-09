@@ -530,6 +530,25 @@ describe('a js part is walked a fixed number of times, whatever the number of ru
 
     assert.ok(many <= few + 2, `${few} walks for 10 grids, ${many} for 80`);
   });
+
+  it('a suggestion for each annotated object reads the objects of the file once', async() => {
+    const manifests = await loadManifests(VERSIONS_DIR);
+    const plan = buildPlan(manifests, ['18.0.0/numbro-pattern']);
+    const constant = index => `const f${index}: NumericFormatOptions = { pattern: '0,0.00' };\n`;
+    const sourceOf = count => `import Handsontable from 'handsontable';\n${
+      Array.from({ length: count }, (_, index) => constant(index)).join('')}`;
+    const walks = count => countTraversals(async() => {
+      const { entries } = await transformFile({ filePath: 'a.ts', source: sourceOf(count), plan });
+      const suggested = entries.flatMap(entry => entry.suggestions ?? []);
+
+      // Every constant must get its suggestion, or the count would say nothing about the path that finds it.
+      assert.equal(suggested.length, count);
+    });
+    const few = await walks(2);
+    const many = await walks(20);
+
+    assert.ok(many <= few + 2, `${few} walks for 2 annotated objects, ${many} for 20`);
+  });
 });
 
 describe('scanStyles() reads the style elements of a page once', () => {

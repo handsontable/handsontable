@@ -702,6 +702,8 @@ function createEnv(ctx) {
     claimedNodes,
     resolver,
     identifiers: shared('identifiers', () => identifierIndex(ctx.j, ctx.root)),
+    objectPaths: shared('objectPaths', () => new Map(ctx.root.find(ctx.j.ObjectExpression).paths()
+      .map(path => [path.node, path]))),
     cached: (key, compute) => {
       if (!cache.has(key)) {
         cache.set(key, compute());
@@ -3588,16 +3590,15 @@ function writtenLater(env, objectPath) {
 }
 
 /**
- * The NodePath of an object literal node, for a match that keeps the node only (an annotated object).
+ * The NodePath of an object literal node, for a match that keeps the node only (an annotated object). The map of
+ * every object of the part is built once, so many matches cost one walk.
  *
  * @param {Env} env Part state.
  * @param {object} node An `ObjectExpression` node.
  * @returns {object|null} Its NodePath.
  */
 function pathOfObject(env, node) {
-  const found = env.root.find(env.j.ObjectExpression).filter(path => path.node === node);
-
-  return found.length > 0 ? found.paths()[0] : null;
+  return env.objectPaths().get(node) ?? null;
 }
 
 /**
