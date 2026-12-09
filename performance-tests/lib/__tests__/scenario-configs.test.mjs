@@ -24,6 +24,7 @@ const FIVE_ITERATIONS = [
   'checkbox-header-toggle',
   'column-menu-open-20k',
   'column-menu-open-50k',
+  'commit-undo-pending-changes',
   'context-menu-open',
   'filtering',
   'get-data',

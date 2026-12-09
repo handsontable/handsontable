@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Commit of pending changes, its undo and its redo</title>
+  <link rel="stylesheet" href="../../fixtures/handsontable.css">
+  <script src="../../fixtures/handsontable.full.js"></script>
+  <script src="../../fixtures/test-license-key.js"></script>
+</head>
+<body>
+  <div id="hot"></div>
+  <script>
+    // `?plugin=0` builds the same grid without PendingChanges, for a local comparison: the same 1000 values
+    // written as one plain step, undone and redone (see the spec). An unknown value throws.
+    const pluginParam = new URLSearchParams(location.search).get('plugin') ?? '1';
+
+    if (pluginParam !== '0' && pluginParam !== '1') {
+      throw new Error('Unknown ?plugin= value: ' + JSON.stringify(pluginParam));
+    }
+
+    const withPlugin = pluginParam === '1';
+    const PENDING_STEPS = 1000;
+
+    // The application's own array: the spec reads committed values from it, past the pending layer.
+    const data = Handsontable.helper.createSpreadsheetData(100000, 100);
+
+    const hot = new Handsontable(document.getElementById('hot'), {
+      data,
+      rowHeaders: true,
+      colHeaders: true,
+      width: 1280,
+      height: 600,
+      autoRowSize: false,
+      autoColumnSize: false,
+      pendingChanges: withPlugin,
+      licenseKey: window.htTestLicenseKey,
+    });
+
+    // A session is open from init (`autoStart`). One `setDataAtCell()` call per cell, never one call with
+    // 1000 changes and never a `batch()`: each call is an undo step of its own, so the session's step group
+    // holds 1000 steps and the store 1000 cells (rows 0 to 999 of column 1), which is what the commit merges.
+    window.__applyPendingSteps = function applyPendingSteps() {
+      for (let row = 0; row < PENDING_STEPS; row++) {
+        hot.setDataAtCell(row, 1, `pending ${row}`);
+      }
+    };
+
+    window.__data = data;
+    window.__hot = hot;
+  </script>
+</body>
+</html>
