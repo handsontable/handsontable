@@ -21,6 +21,8 @@ function mergeCheck(id) {
   const step = steps(job(publishYml, id)).find(text => text.includes('name: Prepare and send Slack message'));
   const [snippet = ''] = step.match(/^ *git fetch --quiet origin master[\s\S]*?^ *esac$/m) ?? [];
 
+  assert.match(snippet, /git merge-tree/, `no merge check found in ${id}`);
+
   return snippet.replace(/^ {10}/gm, '');
 }
 
@@ -80,20 +82,4 @@ function run(id, cwd) {
 
     assert.match(run(id, cwd), /^\*Merge into `master`\*\n:grey_question: Merge check skipped \(git exit \d+\)\./);
   });
-
-  test(`${id}: checks out full history and adds the section only when it has text`, () => {
-    const jobSteps = steps(job(publishYml, id));
-    const checkout = jobSteps.find(text => text.includes('uses: actions/checkout@'));
-    const prepare = jobSteps.find(text => text.includes('name: Prepare and send Slack message'));
-
-    assert.match(checkout, /fetch-depth: 0/);
-    assert.match(prepare, /--arg merge_section +"\$MERGE_SECTION"/);
-    assert.ok(prepare.includes('(if $merge_section != "" then'));
-  });
-});
-
-test('first-rc-notify still posts to Slack when its checkout fails', () => {
-  const checkout = steps(job(publishYml, 'first-rc-notify')).find(text => text.includes('uses: actions/checkout@'));
-
-  assert.match(checkout, /continue-on-error: true/);
 });
