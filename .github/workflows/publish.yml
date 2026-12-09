@@ -608,14 +608,8 @@ jobs:
           BASE_VERSION_DASHES=$(echo "$RC_VERSION" | sed 's/-rc[0-9]*//' | tr '.' '-')
           DOCS_URL="https://rc-${BASE_VERSION_DASHES}.handsontable-docs-staging.pages.dev/docs/javascript-data-grid/"
           CHANGELOG_URL="${REPO_URL}/blob/${RELEASE_BRANCH}/CHANGELOG.md"
-          git fetch --quiet origin master || true
-          MERGE_STATUS=0
-          git merge-tree --write-tree --quiet origin/master HEAD || MERGE_STATUS=$?
-          case "$MERGE_STATUS" in
-            0) MERGE_SECTION="" ;;
-            1) MERGE_SECTION="*Merge into \`master\`*"$'\n'":warning: \`${RELEASE_BRANCH}\` has conflicts with \`master\`. Resolve them before the stable release." ;;
-            *) MERGE_SECTION="*Merge into \`master\`*"$'\n'":grey_question: Merge check skipped (git exit ${MERGE_STATUS}). See the run log." ;;
-          esac
+          MERGE_SECTION=$(bash .github/scripts/release-merge-check.sh "$RELEASE_BRANCH") \
+            || MERGE_SECTION=$'*Merge into `master`*\n:grey_question: Merge check skipped. See the run log.'
 
           jq -n \
             --arg version       "${RC_VERSION}" \
@@ -1149,14 +1143,8 @@ jobs:
           DOCS_URL="https://rc-${BASE_VERSION_DASHES}.handsontable-docs-staging.pages.dev/docs/javascript-data-grid/"
           RELEASE_BRANCH="${{ github.ref_name }}"
           CHANGELOG_URL="${REPO_URL}/blob/${RELEASE_BRANCH}/CHANGELOG.md"
-          git fetch --quiet origin master || true
-          MERGE_STATUS=0
-          git merge-tree --write-tree --quiet origin/master HEAD || MERGE_STATUS=$?
-          case "$MERGE_STATUS" in
-            0) MERGE_SECTION="" ;;
-            1) MERGE_SECTION="*Merge into \`master\`*"$'\n'":warning: \`${RELEASE_BRANCH}\` has conflicts with \`master\`. Resolve them before the stable release." ;;
-            *) MERGE_SECTION="*Merge into \`master\`*"$'\n'":grey_question: Merge check skipped (git exit ${MERGE_STATUS}). See the run log." ;;
-          esac
+          MERGE_SECTION=$(bash .github/scripts/release-merge-check.sh "$RELEASE_BRANCH") \
+            || MERGE_SECTION=$'*Merge into `master`*\n:grey_question: Merge check skipped. See the run log.'
 
           git fetch --unshallow 2>/dev/null || true
           git fetch --tags --quiet
