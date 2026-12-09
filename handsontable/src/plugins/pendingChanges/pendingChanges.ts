@@ -1,6 +1,6 @@
 import { BasePlugin } from '../base';
 import { registerConflict } from '../base/conflictRegistry';
-import { error as logError, warnOnce } from '../../helpers/console';
+import { error as logError, warn, warnOnce } from '../../helpers/console';
 import { stringify } from '../../helpers/mixed';
 import { formatCellValue, type RendererWithValueFormatter } from '../../renderers/renderCell';
 import { announce } from '../../utils/a11yAnnouncer';
@@ -594,6 +594,7 @@ export class PendingChanges extends BasePlugin {
     this.hot._setValueOverlay(null);
     this.#getHistory()?._removeUnrecordedSource(BYPASS_SOURCE);
     this.#resetSession();
+    this.#dropStepGroup();
     this.#structure?.destroy();
     this.#structure = null;
     // `afterRenderer` is gone, so the next paint would take off the class and the description only, and
@@ -720,11 +721,22 @@ export class PendingChanges extends BasePlugin {
    * fire. The session ends; with `autoStart: true` a new one opens right away. An open editor is closed
    * without saving.
    *
+   * A discard cannot be undone: the undo and redo steps recorded since the session's first pending change are
+   * removed, and the discard records no step of its own. The steps recorded before that stay, unless the
+   * discard could not remove a row or column the session inserted (a filter or TrimRows trims it), which
+   * drops the whole undo history.
+   *
+   * Do not call it inside `batch()` or from a listener that runs inside another action (`beforeChange`,
+   * `afterChange`, `afterCommitChanges`, and so on). There it changes nothing, logs a warning and returns
+   * `false`: that action's undo step would not know about the rows and columns the discard removes. Call it
+   * after the action, for example from a button's click handler.
+   *
    * @since 19.1.0
    * @fires Hooks#beforeDiscardChanges
    * @fires Hooks#afterDiscardChanges
    * @returns {boolean} `false` when nothing is pending, a change waits for its validator
-   * (`hasPendingValidations()`), or `beforeDiscardChanges` returned `false`.
+   * (`hasPendingValidations()`), the call is made inside another action, or `beforeDiscardChanges` returned
+   * `false`.
    */
   discard(): boolean {
     // A change still waiting for its validator would land after the discard and come back as pending.
@@ -733,6 +745,15 @@ export class PendingChanges extends BasePlugin {
     }
 
     if (!this.hasChanges()) {
+      return false;
+    }
+
+    // The removal of the inserted rows and columns is not recorded, so it must not happen inside an action
+    // that is: its step would hold snapshots with the rows and a journal without their removal.
+    if (this.hot._getOperationScope().isActive()) {
+      warn('PendingChanges: discard() was called inside batch() or inside another action, and did nothing. ' +
+        'Call it after the action has finished.');
+
       return false;
     }
 
@@ -753,10 +774,12 @@ export class PendingChanges extends BasePlugin {
     this.hot.suspendRender();
 
     try {
-      // One recorded step: unrecorded, UndoRedo would take the removed rows for a change outside any step, and
-      // an undo of an earlier insert of the session would then remove another record. Stage 6 drops the
-      // session's steps instead, and then runs `#discardSession()` unrecorded.
-      this.runOperation('discardChanges', () => this.#discardSession(), undefined, DISCARD_SOURCE);
+      // Unrecorded, and not under an `auto` source: the session's steps go below, so nothing may record the
+      // removal of the rows they inserted, and an unrecorded row change in the middle of the data made under
+      // a blocked source would drop the whole history.
+      this.hot._getOperationScope().suppress(() => this.#discardSession());
+      // After the rows are gone: UndoRedo compares the grid with the state before the session's first step.
+      this.#dropStepGroup();
 
       // As in a commit: with inserted or marked rows or columns the index map update marks every cell.
       if (!hadStructure) {
@@ -1556,7 +1579,7 @@ export class PendingChanges extends BasePlugin {
     if (removedIndexes === null) {
       structure.noteInserted(axis);
     } else {
-      structure.noteRemoved(axis, removedIndexes);
+      structure.noteRemoved(axis, removedIndexes, this.#isRemovingStructure);
     }
 
     // The plugin's own commit or discard removes many rows and paints once when it is done.
@@ -2265,6 +2288,7 @@ export class PendingChanges extends BasePlugin {
   #endSessionSilently() {
     this.#dropCommitWait();
     this.#resetSession();
+    this.#dropStepGroup();
     this.#isActive = this.getSetting('autoStart') === true;
     this.hot.markAllCellsChanged();
   }

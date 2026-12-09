@@ -299,15 +299,17 @@ export class StructureState {
    *
    * @param {string} axis `'row'` or `'column'`.
    * @param {number[]} physicalIndexes The physical indexes being removed.
+   * @param {boolean} [isOwnRemoval=false] Whether the plugin itself is removing them (a commit, or a discard,
+   *   which runs with recording suppressed).
    */
-  noteRemoved(axis: StructureAxis, physicalIndexes: number[]) {
+  noteRemoved(axis: StructureAxis, physicalIndexes: number[], isOwnRemoval = false) {
     this.reconcile();
 
     if (this.#counts[axis].flagged > 0) {
       physicalIndexes.forEach(physicalIndex => this.#count(axis, this.flagsOf(axis, physicalIndex), -1));
     }
 
-    this.#noteShift(axis);
+    this.#noteShift(axis, isOwnRemoval);
   }
 
   /**
@@ -560,12 +562,14 @@ export class StructureState {
   /**
    * Notes a shift the mapper is about to make on an axis. A shift made inside an unrecorded pass (a restore
    * UndoRedo makes) comes with the maps written back, so the counts are not trusted then: the map's new value
-   * array reads as a foreign write and is counted again.
+   * array reads as a foreign write and is counted again. The plugin's own removals are plain shifts also
+   * then: a discard removes the rows it inserted with recording suppressed.
    *
    * @param {string} axis `'row'` or `'column'`.
+   * @param {boolean} [isOwnRemoval=false] Whether the plugin itself is removing the indexes.
    */
-  #noteShift(axis: StructureAxis) {
-    this.#shifted[axis] = !this.#hot._getOperationScope().isSuppressed();
+  #noteShift(axis: StructureAxis, isOwnRemoval = false) {
+    this.#shifted[axis] = isOwnRemoval || !this.#hot._getOperationScope().isSuppressed();
     this.#version += 1;
   }
 

@@ -222,19 +222,21 @@ describe('PendingChanges discard of inserted and removed rows and columns', () =
     expect(afterRender).toHaveBeenCalledTimes(1);
   });
 
-  // Stage 6 replaces this: a discard will drop the session's steps and record none.
-  it('is one undo step', () => {
+  // Stage 5 recorded the discard as a step. From stage 6 a discard removes the session's steps instead.
+  it('removes the insert step with the inserted row, and records no step', () => {
     const hot = createGrid({ undo: true });
     const plugin = hot.getPlugin('pendingChanges');
+    const undoRedo = hot.getPlugin('undoRedo');
 
     hot.alter('insert_row_above', 0, 1);
     plugin.discard();
 
     expect(hot.countRows()).toBe(3);
+    expect(undoRedo.isUndoAvailable()).toBe(false);
 
-    hot.getPlugin('undoRedo').undo();
+    undoRedo.undo();
 
-    expect(hot.countRows()).toBe(4);
-    expect(plugin.getChanges().insertedRows).toEqual([0]);
+    expect(hot.countRows()).toBe(3);
+    expect(plugin.getChanges().insertedRows).toEqual([]);
   });
 });
