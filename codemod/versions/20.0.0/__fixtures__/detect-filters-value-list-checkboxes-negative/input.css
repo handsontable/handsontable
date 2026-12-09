@@ -1,0 +1,27 @@
+/* The 20.0 markup of the Filter by value list. */
+.handsontable .ht-filters-value-list__item .ht-checkbox__label {
+  font-style: italic;
+}
+
+.handsontable .htUISelectAll button,
+.handsontable .htUIClearAll button {
+  text-decoration: underline;
+}
+
+/* The elements around the list keep their class names. */
+.htUIMultipleSelectSearch input {
+  color: red;
+}
+
+.htUIMultipleSelect .htUIMultipleSelectSearch {
+  margin: 0;
+}
+
+/* A checkbox cell keeps the renderer's classes. */
+.htCheckboxRendererInput {
+  accent-color: #1a42e8;
+}
+
+.htUISelectAll abbr {
+  color: blue;
+}

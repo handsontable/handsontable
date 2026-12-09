@@ -146,6 +146,7 @@
           showNavigation: true,
         },
         layoutDirection: 'ltr',
+        ...(htParams.has('editableHeaders') ? { editableHeaders: true, navigableHeaders: true } : {}),
         ...(htParams.has('menus') ? {
           dropdownMenu: {
             items: {

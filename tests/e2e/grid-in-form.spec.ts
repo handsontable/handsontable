@@ -89,7 +89,8 @@ test.describe('grid inside a form', { tag: CROSS_BROWSER_TAG }, () => {
 
 /**
  * The multi-select editor's group and search field are named in the grid's language, and each
- * grid's search field has its own `id`.
+ * grid's search field has its own `id`. The group role and its name are ARIA the editor writes only
+ * with `ariaTags` on; the search field's name comes from its hidden label either way.
  */
 test.describe('multi-select editor names and ids', () => {
   let grid: GridInFormPage;
@@ -106,7 +107,7 @@ test.describe('multi-select editor names and ids', () => {
     await grid.openMultiSelect(0, 0);
 
     await expect(page.getByRole('group', { name: 'Select options', exact: true })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Search options', exact: true })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Search options', exact: true })).toBeVisible();
     await expect(grid.multiSelectSearch()).toHaveAttribute('placeholder', 'Search...');
   });
 
@@ -115,7 +116,7 @@ test.describe('multi-select editor names and ids', () => {
     await grid.openMultiSelect(0, 0);
 
     await expect(page.getByRole('group', { name: 'Wybierz opcje', exact: true })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Szukaj opcji', exact: true })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Szukaj opcji', exact: true })).toBeVisible();
     await expect(grid.multiSelectSearch()).toHaveAttribute('placeholder', 'Szukaj...');
   });
 
@@ -130,8 +131,23 @@ test.describe('multi-select editor names and ids', () => {
     await grid.openMultiSelect(1, 0);
 
     await expect(page.getByRole('group', { name: 'Wybierz opcje', exact: true })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Szukaj opcji', exact: true })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Szukaj opcji', exact: true })).toBeVisible();
     await expect(grid.multiSelectSearch()).toHaveAttribute('placeholder', 'Szukaj...');
+  });
+
+  test('writes no group role with ariaTags disabled', async({ page }) => {
+    await grid.build({ data: [[[]]], columns, ariaTags: false });
+    await grid.build({ data: [[[]]], columns }, { testId: 'grid-2' });
+
+    // The grid with ariaTags on is the positive control of the empty group query.
+    await grid.openMultiSelect(0, 0, 'grid-2');
+    await expect(grid.grid('grid-2').getByRole('group', { name: 'Select options', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(grid.multiSelect('grid-2')).toBeHidden();
+
+    await grid.openMultiSelect(0, 0);
+    await expect(page.getByRole('searchbox', { name: 'Search options', exact: true })).toBeVisible();
+    await expect(grid.grid().getByRole('group')).toHaveCount(0);
   });
 
   test('gives each grid its own search field id', async({ page }) => {

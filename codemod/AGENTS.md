@@ -893,10 +893,10 @@ Traps of this migration:
 
 `versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`): the next
 release from `develop` is 20.0. Its migration guide page exists
-(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, nine numbered changes under "Changes in
+(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, fifteen numbered changes under "Changes in
 specific features" and two under "TypeScript-only changes"), so the manifest has its `guide`, the rule files in
-`include` (four `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (seven, each
-with the reason the tool has no rule for it). The guide is still edited by other people. The snapshot
+`include` (nine `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with
+the reason the tool has no rule for it). The guide is still edited by other people. The snapshot
 `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with `slugOf()` (every `h2` to `h6`
 outside a code fence; the page is not published, so there is no rendered page to read the ids from): refresh it from the
 rendered page once the guide is published, and cover each new section with a rule or an entry
@@ -938,13 +938,16 @@ The rules:
   needs a round in the codemod QA repository. The two fixtures of the rule are `detect-editor-shortcut-context` and
   `detect-editor-shortcut-context-negative`.
 
-`20.0.0/page-size-select-field` and `20.0.0/sheets-bar-tab-button` report a selector that stops matching after a DOM
-change. Both are `selector` matchers over
-stylesheets, js strings, and templates, with `severity: "manual"`. Both say `requires: "none"` with a `precheck` of the
-class root (`ht-page-size-section`, `ht-sheets-bar__tab`), as `19.0.0/non-commercial-license-key` does, because the
+`20.0.0/page-size-select-field`, `20.0.0/sheets-bar-tab-button`, `20.0.0/filters-value-list-checkboxes`,
+`20.0.0/multi-select-editor-shared-controls`, and `20.0.0/comment-textarea-field` report a selector that stops matching
+after a DOM change. All five are `selector` matchers over stylesheets, js strings, and templates, with
+`severity: "manual"`. All five say `requires: "none"` with a `precheck` of the class root (`ht-page-size-section`,
+`ht-sheets-bar__tab`, `htUI`, `ht-multi-select-editor`, `htComment`), as
+`19.0.0/non-commercial-license-key` does, because the
 guide's "Affects" line names tests, and a spec or a selectors module of a project often never names `handsontable`: the
-`hot-file` gate and the js precheck would skip it. The class names are `ht-` names, so the gate adds no safety, and a
-stylesheet needs no `unmarked` (`CSS_PRECHECK` counts an `ht-` name as a mark of the grid).
+`hot-file` gate and the js precheck would skip it. The class names are Handsontable's own (`ht-` names, and `htComment`),
+so the gate adds no safety, and a stylesheet needs no `unmarked` (`CSS_PRECHECK` counts an `ht-` or `ht[A-Z]` name as a
+mark of the grid).
 
 - `20.0.0/page-size-select-field` (guide section 10) reports a child combinator from `.ht-page-size-section` to
   `.ht-page-size-section__select-wrapper`, and a `select[aria-label]` selector that follows the section or its box in the
@@ -958,13 +961,29 @@ stylesheet needs no `unmarked` (`CSS_PRECHECK` counts an `ht-` name as a mark of
   side, the quoted, unquoted, and single-quoted `role` forms, and the same with a state modifier of the class
   (`--active`, `--dragging`). The class alone, `button.ht-sheets-bar__tab`, a modifier alone, `div.ht-sheets-bar__tab-label`,
   `div.ht-sheets-bar__tabs`, and a `[role="button"]` of another element stay silent.
+- `20.0.0/filters-value-list-checkboxes` (guide section 12) reports `.htUIMultipleSelectHot`, an `a` under
+  `.htUISelectAll` or `.htUIClearAll` (descendant or child), and, in a selector that starts at `.htUIMultipleSelect`,
+  `.htCheckboxRendererLabel`, `.htCheckboxRendererInput`, or a `table`, `tbody`, `tr`, or `td` element. The 20.0
+  classes (`.ht-filters-value-list__item`, `.htUISelectAll button`), `.htUIMultipleSelectSearch`, and the renderer's
+  classes outside the list (a checkbox cell keeps them) stay silent. The selector may wrap over lines between the two parts.
+- `20.0.0/multi-select-editor-shared-controls` (guide section 14) reports a `div` or a `label` in an `li` that follows
+  `.ht-multi-select-editor` in the same selector (`li div input`, `li > div > input`, `li label`, `li label[for]`), and
+  `[aria-label]` in the compound of `.ht-multi-select-editor-search-input` on either side. `li label` still matches in
+  20.0, but it now wraps the whole option, so it is reported too. `li .ht-checkbox__input`, `li .ht-checkbox__label`,
+  `li label.ht-checkbox`, a `div` of the search wrapper, the search input class alone, `[aria-labelledby]`, the same shapes under another
+  list, and two strings of an array (`'.ht-multi-select-editor'`, `'li label'`) stay silent. The `textbox` role of a
+  test's locator has no pattern of its own.
+- `20.0.0/comment-textarea-field` (guide section 15) reports a child combinator from `.htComments` to `textarea` or to
+  `.htCommentTextArea`, and `[aria-label]` in the compound of `.htCommentTextArea` on either side. A descendant selector,
+  `.htCommentsContainer > .htComments`, `.htComments > .ht-field`, `.htCommentCell`, `[aria-labelledby]`, and an unrelated `[aria-label]`
+  stay silent. A read of `parentNode` has no pattern, so the rule covers selectors only.
 
 Match only the forms the guide says break, and add the new form to the fixtures of the rule (a positive and a negative
 case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,
 because a sixth collapses the entries into one (`COLLAPSE_AFTER`).
 
-`--list --from 19.0 --to 20 --include-draft` prints the six rules, the line "Changes with no rule, to read in the guide: 7 in
-20.0.0." and `6 rules: 0 rewrite, 6 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
+`--list --from 19.0 --to 20 --include-draft` prints the nine rules, the line "Changes with no rule, to read in the guide: 8 in
+20.0.0." and `9 rules: 0 rewrite, 9 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
 newest manifest that has rules, so from 19.0 the run goes to 20.0.0, and without `--include-draft` it is "Nothing to
 migrate" that lists `20.0.0 (draft)`. Without the flag, `--to 20` leaves it out and says so ("20 is a draft migration
 (20.0.0) and was skipped. The run stops at 19.0.0."), and `--only 20.0.0/editor-shortcut-context` is the usage error

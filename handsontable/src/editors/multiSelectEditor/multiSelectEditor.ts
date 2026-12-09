@@ -161,9 +161,6 @@ export class MultiSelectEditor extends BaseEditor {
     this.dropdownContainerElement = this.hot.rootDocument.createElement('div');
 
     addClass(this.dropdownContainerElement, `${DROPDOWN_ELEMENT_CSS_CLASSNAME} handsontableEditor`);
-    setAttribute(this.dropdownContainerElement, [
-      A11Y_GROUP(),
-    ]);
 
     this.#editorContainer.appendChild(this.dropdownContainerElement);
     this.hot.rootElement.appendChild(this.#editorContainer);
@@ -508,14 +505,20 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Writes the dropdown's accessible name, the search input's name and placeholder, and the text shown
-   * when a search matches nothing, in the grid's current language. The elements are built once and
-   * reused, so a `language` changed with `updateSettings()` reaches them here, on the next `prepare()`.
+   * Writes the dropdown's group role and accessible name, the search input's name and placeholder, and
+   * the text shown when a search matches nothing, in the grid's current language. The elements are built
+   * once and reused, so a `language` changed with `updateSettings()` reaches them here, on the next
+   * `prepare()`. With `ariaTags: false` (an init-only option) the dropdown carries no role and no
+   * `aria-label`; the search input keeps its name, which its hidden `label` gives.
    */
   #refreshTexts(): void {
-    setAttribute(this.dropdownContainerElement!, [
-      A11Y_LABEL(String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_LIST_LABEL))),
-    ]);
+    if (this.hot.getSettings().ariaTags) {
+      setAttribute(this.dropdownContainerElement!, [
+        A11Y_GROUP(),
+        A11Y_LABEL(String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_LIST_LABEL))),
+      ]);
+    }
+
     this.dropdownController!.setSearchInputTexts({
       label: String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_SEARCH_LABEL)),
       placeholder: String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_SEARCH_PLACEHOLDER)),

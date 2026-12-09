@@ -54,6 +54,26 @@ function isNamedByApplication(element: HTMLElement): boolean {
 }
 
 /**
+ * Returns the name of a form control that edits one cell, without writing it: a translated phrase with `[column]`
+ * replaced by the column's label (`getColumnLabel()`) and `[row]` by the row's label (`getRowLabel()`). A surface
+ * that names its control through a `label` element (the comment editor) writes it there.
+ *
+ * @param {HotInstance} hot The Handsontable instance.
+ * @param {CellInputPhrases} phrases The phrase keys, with `[column]` and `[row]` placeholders.
+ * @param {number} row Visual row index.
+ * @param {number} column Visual column index.
+ * @returns {string}
+ */
+export function getCellInputName(hot: HotInstance, phrases: CellInputPhrases, row: number, column: number): string {
+  const rowLabel = getRowLabel(hot, row);
+
+  return String(hot.getTranslatedPhrase(typeof rowLabel === 'number' ? phrases.numbered : phrases.labelled, {
+    column: getColumnLabel(hot, column),
+    row: rowLabel,
+  }) ?? '');
+}
+
+/**
  * Names a form control that edits one cell, so a screen reader says which cell it edits. The name is a translated
  * phrase with `[column]` replaced by the column's label (`getColumnLabel()`) and `[row]` by the row's label
  * (`getRowLabel()`): the number the default row header shows reads through `phrases.numbered` (`Age, row 3`), the
@@ -82,11 +102,7 @@ export function setCellInputName(
     return;
   }
 
-  const rowLabel = getRowLabel(hot, row);
-  const name = String(hot.getTranslatedPhrase(typeof rowLabel === 'number' ? phrases.numbered : phrases.labelled, {
-    column: getColumnLabel(hot, column),
-    row: rowLabel,
-  }) ?? '');
+  const name = getCellInputName(hot, phrases, row, column);
 
   // A rewrite of an unchanged name still counts as a change for VoiceOver, which reads the focused field again
   // and cuts off an announcement made at the same time (the rejection of a value keeps the editor on its cell).
