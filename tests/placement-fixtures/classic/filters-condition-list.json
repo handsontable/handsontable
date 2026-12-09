@@ -21,7 +21,7 @@
     "Opened through `openOptions()`, which a click on the select calls."
   ],
   "recordedFrom": {
-    "commit": "d1745a5b7c",
+    "commit": "c7a3bd9043",
     "handsontable": "19.0.0"
   },
   "scenarios": [
@@ -40,7 +40,7 @@
           "clientHeight": 720
         },
         "scroll": {
-          "x": 1174,
+          "x": 1510,
           "y": 1000
         },
         "direction": {
@@ -50,20 +50,20 @@
         },
         "anchor": {
           "top": 258,
-          "left": 1069,
+          "left": 733,
           "width": 191,
           "height": 27
         },
         "workspace": {
           "top": 200,
-          "left": 326,
+          "left": -10,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
             "top": 200,
-            "left": 326,
+            "left": -10,
             "width": 1000,
             "height": 480
           },
@@ -86,7 +86,7 @@
           "position": "static",
           "rect": {
             "top": -1000,
-            "left": -1174,
+            "left": -1510,
             "width": 1280,
             "height": 720
           }
@@ -99,7 +99,7 @@
       "result": {
         "rect": {
           "top": 258,
-          "left": 1064,
+          "left": 728,
           "width": 217,
           "height": 256
         },
@@ -133,7 +133,7 @@
           "clientHeight": 720
         },
         "scroll": {
-          "x": 969,
+          "x": 990,
           "y": 1000
         },
         "direction": {
@@ -143,20 +143,20 @@
         },
         "anchor": {
           "top": 258,
-          "left": 1069,
+          "left": 1048,
           "width": 191,
           "height": 27
         },
         "workspace": {
           "top": 200,
-          "left": 531,
+          "left": 510,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
             "top": 200,
-            "left": 531,
+            "left": 510,
             "width": 1000,
             "height": 480
           },
@@ -179,7 +179,7 @@
           "position": "static",
           "rect": {
             "top": -1000,
-            "left": -969,
+            "left": -990,
             "width": 1280,
             "height": 720
           }
@@ -192,7 +192,7 @@
       "result": {
         "rect": {
           "top": 258,
-          "left": 1064,
+          "left": 1043,
           "width": 217,
           "height": 256
         },
@@ -226,7 +226,7 @@
           "clientHeight": 720
         },
         "scroll": {
-          "x": 1174,
+          "x": 2130,
           "y": 1000
         },
         "direction": {
@@ -236,20 +236,20 @@
         },
         "anchor": {
           "top": 258,
-          "left": 1069,
+          "left": 113,
           "width": 191,
           "height": 27
         },
         "workspace": {
           "top": 200,
-          "left": 326,
+          "left": -630,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
             "top": 200,
-            "left": 326,
+            "left": -630,
             "width": 1000,
             "height": 480
           },
@@ -272,7 +272,7 @@
           "position": "static",
           "rect": {
             "top": -1000,
-            "left": -1174,
+            "left": -2130,
             "width": 1280,
             "height": 720
           }
@@ -285,7 +285,7 @@
       "result": {
         "rect": {
           "top": 258,
-          "left": 1064,
+          "left": 108,
           "width": 217,
           "height": 256
         },
@@ -319,7 +319,7 @@
           "clientHeight": 720
         },
         "scroll": {
-          "x": 1174,
+          "x": 1510,
           "y": 527
         },
         "direction": {
@@ -329,20 +329,20 @@
         },
         "anchor": {
           "top": 634,
-          "left": 1069,
+          "left": 733,
           "width": 191,
           "height": 27
         },
         "workspace": {
           "top": 673,
-          "left": 326,
+          "left": -10,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
             "top": 673,
-            "left": 326,
+            "left": -10,
             "width": 1000,
             "height": 480
           },
@@ -365,7 +365,7 @@
           "position": "static",
           "rect": {
             "top": -527,
-            "left": -1174,
+            "left": -1510,
             "width": 1280,
             "height": 720
           }
@@ -378,7 +378,7 @@
       "result": {
         "rect": {
           "top": 464,
-          "left": 1064,
+          "left": 728,
           "width": 217,
           "height": 256
         },
@@ -412,7 +412,7 @@
           "clientHeight": 64
         },
         "scroll": {
-          "x": 2064,
+          "x": 2080,
           "y": 1182
         },
         "direction": {
@@ -422,20 +422,20 @@
         },
         "anchor": {
           "top": 35,
-          "left": 29,
+          "left": 13,
           "width": 191,
           "height": 27
         },
         "workspace": {
           "top": 18,
-          "left": -564,
+          "left": -580,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
             "top": 18,
-            "left": -564,
+            "left": -580,
             "width": 1000,
             "height": 480
           },
@@ -458,7 +458,7 @@
           "position": "static",
           "rect": {
             "top": -1182,
-            "left": -2064,
+            "left": -2080,
             "width": 240,
             "height": 64
           }
@@ -471,7 +471,7 @@
       "result": {
         "rect": {
           "top": 0,
-          "left": 24,
+          "left": 8,
           "width": 217,
           "height": 64
         },
@@ -485,8 +485,8 @@
         "relation": {
           "block": "viewport-fill",
           "blockGap": 0,
-          "inline": "viewport-right",
-          "inlineGap": -1
+          "inline": "viewport-left",
+          "inlineGap": 8
         }
       }
     },
@@ -505,7 +505,7 @@
           "clientHeight": 720
         },
         "scroll": {
-          "x": -1184,
+          "x": -1610,
           "y": 1000
         },
         "direction": {
@@ -515,20 +515,20 @@
         },
         "anchor": {
           "top": 258,
-          "left": 30,
+          "left": 456,
           "width": 191,
           "height": 27
         },
         "workspace": {
           "top": 200,
-          "left": -36,
+          "left": 390,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
             "top": 200,
-            "left": -36,
+            "left": 390,
             "width": 1000,
             "height": 480
           },
@@ -551,7 +551,7 @@
           "position": "static",
           "rect": {
             "top": -1000,
-            "left": 1184,
+            "left": 1610,
             "width": 1280,
             "height": 720
           }
@@ -564,7 +564,7 @@
       "result": {
         "rect": {
           "top": 258,
-          "left": -1,
+          "left": 425,
           "width": 217,
           "height": 256
         },
@@ -598,7 +598,7 @@
           "clientHeight": 720
         },
         "scroll": {
-          "x": -1184,
+          "x": -2130,
           "y": 1000
         },
         "direction": {
@@ -608,20 +608,20 @@
         },
         "anchor": {
           "top": 258,
-          "left": 30,
+          "left": 976,
           "width": 191,
           "height": 27
         },
         "workspace": {
           "top": 200,
-          "left": -36,
+          "left": 910,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
             "top": 200,
-            "left": -36,
+            "left": 910,
             "width": 1000,
             "height": 480
           },
@@ -644,7 +644,7 @@
           "position": "static",
           "rect": {
             "top": -1000,
-            "left": 1184,
+            "left": 2130,
             "width": 1280,
             "height": 720
           }
@@ -657,7 +657,7 @@
       "result": {
         "rect": {
           "top": 258,
-          "left": -1,
+          "left": 945,
           "width": 217,
           "height": 256
         },
@@ -691,7 +691,7 @@
           "clientHeight": 720
         },
         "scroll": {
-          "x": -979,
+          "x": -990,
           "y": 1000
         },
         "direction": {
@@ -701,20 +701,20 @@
         },
         "anchor": {
           "top": 258,
-          "left": 30,
+          "left": 41,
           "width": 191,
           "height": 27
         },
         "workspace": {
           "top": 200,
-          "left": -241,
+          "left": -230,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
             "top": 200,
-            "left": -241,
+            "left": -230,
             "width": 1000,
             "height": 480
           },
@@ -737,7 +737,7 @@
           "position": "static",
           "rect": {
             "top": -1000,
-            "left": 979,
+            "left": 990,
             "width": 1280,
             "height": 720
           }
@@ -750,7 +750,7 @@
       "result": {
         "rect": {
           "top": 258,
-          "left": -1,
+          "left": 10,
           "width": 217,
           "height": 256
         },
@@ -784,7 +784,7 @@
           "clientHeight": 720
         },
         "scroll": {
-          "x": -1184,
+          "x": -1610,
           "y": 527
         },
         "direction": {
@@ -794,20 +794,20 @@
         },
         "anchor": {
           "top": 634,
-          "left": 30,
+          "left": 456,
           "width": 191,
           "height": 27
         },
         "workspace": {
           "top": 673,
-          "left": -36,
+          "left": 390,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
             "top": 673,
-            "left": -36,
+            "left": 390,
             "width": 1000,
             "height": 480
           },
@@ -830,7 +830,7 @@
           "position": "static",
           "rect": {
             "top": -527,
-            "left": 1184,
+            "left": 1610,
             "width": 1280,
             "height": 720
           }
@@ -843,7 +843,7 @@
       "result": {
         "rect": {
           "top": 464,
-          "left": -1,
+          "left": 425,
           "width": 217,
           "height": 256
         },
@@ -877,7 +877,7 @@
           "clientHeight": 64
         },
         "scroll": {
-          "x": -2074,
+          "x": -2080,
           "y": 1182
         },
         "direction": {
@@ -887,20 +887,20 @@
         },
         "anchor": {
           "top": 35,
-          "left": 30,
+          "left": 36,
           "width": 191,
           "height": 27
         },
         "workspace": {
           "top": 18,
-          "left": -186,
+          "left": -180,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
             "top": 18,
-            "left": -186,
+            "left": -180,
             "width": 1000,
             "height": 480
           },
@@ -923,7 +923,7 @@
           "position": "static",
           "rect": {
             "top": -1182,
-            "left": 2074,
+            "left": 2080,
             "width": 240,
             "height": 64
           }
@@ -936,7 +936,7 @@
       "result": {
         "rect": {
           "top": 0,
-          "left": -1,
+          "left": 5,
           "width": 217,
           "height": 64
         },
@@ -951,7 +951,7 @@
           "block": "viewport-fill",
           "blockGap": 0,
           "inline": "viewport-left",
-          "inlineGap": -1
+          "inlineGap": 5
         }
       }
     },
@@ -1156,7 +1156,7 @@
           "clientHeight": 720
         },
         "scroll": {
-          "x": 676,
+          "x": 1730,
           "y": 1000
         },
         "direction": {
@@ -1166,20 +1166,20 @@
         },
         "anchor": {
           "top": 258,
-          "left": 1095,
+          "left": 41,
           "width": 191,
           "height": 27
         },
         "workspace": {
           "top": 200,
-          "left": 824,
+          "left": -230,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
             "top": 200,
-            "left": 824,
+            "left": -230,
             "width": 1000,
             "height": 480
           },
@@ -1202,7 +1202,7 @@
           "position": "static",
           "rect": {
             "top": -1000,
-            "left": -676,
+            "left": -1730,
             "width": 1280,
             "height": 720
           }
@@ -1215,7 +1215,7 @@
       "result": {
         "rect": {
           "top": 258,
-          "left": 1064,
+          "left": 10,
           "width": 217,
           "height": 256
         },
@@ -1342,7 +1342,7 @@
           "clientHeight": 64
         },
         "scroll": {
-          "x": 1661,
+          "x": 1680,
           "y": 1182
         },
         "direction": {
@@ -1352,20 +1352,20 @@
         },
         "anchor": {
           "top": 35,
-          "left": 55,
+          "left": 36,
           "width": 191,
           "height": 27
         },
         "workspace": {
           "top": 18,
-          "left": -161,
+          "left": -180,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
             "top": 18,
-            "left": -161,
+            "left": -180,
             "width": 1000,
             "height": 480
           },
@@ -1388,7 +1388,7 @@
           "position": "static",
           "rect": {
             "top": -1182,
-            "left": -1661,
+            "left": -1680,
             "width": 240,
             "height": 64
           }
@@ -1401,7 +1401,7 @@
       "result": {
         "rect": {
           "top": 0,
-          "left": 24,
+          "left": 5,
           "width": 217,
           "height": 64
         },
@@ -1415,8 +1415,8 @@
         "relation": {
           "block": "viewport-fill",
           "blockGap": 0,
-          "inline": "viewport-right",
-          "inlineGap": -1
+          "inline": "viewport-left",
+          "inlineGap": 5
         }
       }
     },
@@ -1528,7 +1528,7 @@
           "clientHeight": 720
         },
         "scroll": {
-          "x": -686,
+          "x": -1730,
           "y": 1000
         },
         "direction": {
@@ -1538,20 +1538,20 @@
         },
         "anchor": {
           "top": 258,
-          "left": 4,
+          "left": 1048,
           "width": 191,
           "height": 27
         },
         "workspace": {
           "top": 200,
-          "left": -534,
+          "left": 510,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
             "top": 200,
-            "left": -534,
+            "left": 510,
             "width": 1000,
             "height": 480
           },
@@ -1574,7 +1574,7 @@
           "position": "static",
           "rect": {
             "top": -1000,
-            "left": 686,
+            "left": 1730,
             "width": 1280,
             "height": 720
           }
@@ -1587,7 +1587,7 @@
       "result": {
         "rect": {
           "top": 258,
-          "left": -1,
+          "left": 1043,
           "width": 217,
           "height": 256
         },
@@ -1807,7 +1807,7 @@
           "clientHeight": 64
         },
         "scroll": {
-          "x": -1671,
+          "x": -1680,
           "y": 1182
         },
         "direction": {
@@ -1817,20 +1817,20 @@
         },
         "anchor": {
           "top": 35,
-          "left": 4,
+          "left": 13,
           "width": 191,
           "height": 27
         },
         "workspace": {
           "top": 18,
-          "left": -589,
+          "left": -580,
           "width": 1000,
           "height": 480
         },
         "grid": {
           "root": {
             "top": 18,
-            "left": -589,
+            "left": -580,
             "width": 1000,
             "height": 480
           },
@@ -1853,7 +1853,7 @@
           "position": "static",
           "rect": {
             "top": -1182,
-            "left": 1671,
+            "left": 1680,
             "width": 240,
             "height": 64
           }
@@ -1866,7 +1866,7 @@
       "result": {
         "rect": {
           "top": 0,
-          "left": -1,
+          "left": 8,
           "width": 217,
           "height": 64
         },
@@ -1881,7 +1881,7 @@
           "block": "viewport-fill",
           "blockGap": 0,
           "inline": "viewport-left",
-          "inlineGap": -1
+          "inlineGap": 8
         }
       }
     }

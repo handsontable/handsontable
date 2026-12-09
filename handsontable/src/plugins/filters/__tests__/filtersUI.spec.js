@@ -305,7 +305,7 @@ describe('Filters UI', () => {
     });
 
     await dropdownMenu(0);
-    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect')[0]);
+    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect button')[0]);
     await selectDropdownByConditionMenuOption('Contains');
 
     await sleep(208);
@@ -314,7 +314,7 @@ describe('Filters UI', () => {
     document.activeElement.value = '2';
     await keyUp('2');
 
-    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect')[1]);
+    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect button')[1]);
     await selectDropdownByConditionMenuOption('Contains', 'second');
 
     await sleep(208);
@@ -345,8 +345,8 @@ describe('Filters UI', () => {
       expect(inputs[0].value).toBe('');
       expect($(inputs[1]).is(':visible')).toBe(false);
       expect(inputs[1].value).toBe('');
-      expect(conditionSelectRootElements().first.textContent).toBe('None');
-      expect(conditionSelectRootElements().second.textContent).toBe('None');
+      expect(conditionSelectRootElements().first.querySelector('.ht-select__value').textContent).toBe('None');
+      expect(conditionSelectRootElements().second.querySelector('.ht-select__value').textContent).toBe('None');
       expect(byValueMultipleSelect().getItems().length).toBe(1);
       expect(byValueMultipleSelect().getValue().length).toBe(1);
     }
@@ -361,8 +361,8 @@ describe('Filters UI', () => {
       expect(inputs[1].value).toBe('');
       expect($(inputs[2]).is(':visible')).toBe(true);
       expect(inputs[2].value).toBe('5');
-      expect(conditionSelectRootElements().first.textContent).toBe('Contains');
-      expect(conditionSelectRootElements().second.textContent).toBe('Contains');
+      expect(conditionSelectRootElements().first.querySelector('.ht-select__value').textContent).toBe('Contains');
+      expect(conditionSelectRootElements().second.querySelector('.ht-select__value').textContent).toBe('Contains');
       // The column is filtered by its own conditions only. Its "filter by value" list is not narrowed
       // down by them, so all 7 source values are listed and stay checked (issue #12226).
       expect(byValueMultipleSelect().getItems().length).toBe(7);
@@ -377,8 +377,8 @@ describe('Filters UI', () => {
       expect(inputs[0].value).toBe('');
       expect($(inputs[1]).is(':visible')).toBe(false);
       expect(inputs[1].value).toBe('');
-      expect(conditionSelectRootElements().first.textContent).toBe('None');
-      expect(conditionSelectRootElements().second.textContent).toBe('None');
+      expect(conditionSelectRootElements().first.querySelector('.ht-select__value').textContent).toBe('None');
+      expect(conditionSelectRootElements().second.querySelector('.ht-select__value').textContent).toBe('None');
       expect(byValueMultipleSelect().getItems().length).toBe(2);
       expect(byValueMultipleSelect().getValue().length).toBe(1);
     }
@@ -1263,7 +1263,7 @@ describe('Filters UI', () => {
       await sleep(304);
 
       expect(getData().length).toBe(5);
-      expect($(conditionSelectRootElements().second).text()).toEqual('None');
+      expect($(conditionSelectRootElements().second).find('.ht-select__value').text()).toEqual('None');
     });
   });
 
@@ -1456,8 +1456,8 @@ describe('Filters UI', () => {
       await dropdownMenu(1);
       await sleep(208);
 
-      expect($(conditionSelectRootElements().first).text()).toEqual('Begins with');
-      expect($(conditionSelectRootElements().second).text()).toEqual('Ends with');
+      expect($(conditionSelectRootElements().first).find('.ht-select__value').text()).toEqual('Begins with');
+      expect($(conditionSelectRootElements().second).find('.ht-select__value').text()).toEqual('Ends with');
       expect($(conditionRadioInput(0).element).parent().find(':checked').parent().text()).toEqual('And');
     });
 
@@ -1487,8 +1487,8 @@ describe('Filters UI', () => {
       await sleep(208);
 
       expect(getData().length).toEqual(dataLength);
-      expect($(conditionSelectRootElements().first).text()).toEqual('Begins with');
-      expect($(conditionSelectRootElements().second).text()).toEqual('Ends with');
+      expect($(conditionSelectRootElements().first).find('.ht-select__value').text()).toEqual('Begins with');
+      expect($(conditionSelectRootElements().second).find('.ht-select__value').text()).toEqual('Ends with');
       expect($(conditionRadioInput(0).element).parent().find(':checked').parent().text()).toEqual('Or');
     });
 
@@ -1520,8 +1520,8 @@ describe('Filters UI', () => {
       await dropdownMenu(1);
       await sleep(208);
 
-      expect($(conditionSelectRootElements().first).text()).toEqual('Begins with');
-      expect($(conditionSelectRootElements().second).text()).toEqual('None');
+      expect($(conditionSelectRootElements().first).find('.ht-select__value').text()).toEqual('Begins with');
+      expect($(conditionSelectRootElements().second).find('.ht-select__value').text()).toEqual('None');
 
       // original state (now performing `conjunction` operation)
       expect($(conditionRadioInput(0).element).parent().find(':checked').parent().text()).toEqual('Or');
@@ -1557,8 +1557,8 @@ describe('Filters UI', () => {
       await dropdownMenu(1);
       await sleep(208);
 
-      expect($(conditionSelectRootElements().first).text()).toEqual('Begins with');
-      expect($(conditionSelectRootElements().second).text()).toEqual('Ends with');
+      expect($(conditionSelectRootElements().first).find('.ht-select__value').text()).toEqual('Begins with');
+      expect($(conditionSelectRootElements().second).find('.ht-select__value').text()).toEqual('Ends with');
 
       // original state (now performing `disjunctionWithExtraCondition` operation)
       expect($(conditionRadioInput(0).element).parent().find(':checked').parent().text()).toEqual('Or');
@@ -1820,7 +1820,7 @@ describe('Filters UI', () => {
     const htFiltersMenuLabel = document.querySelector('.htFiltersMenuLabel');
     const compStyleHtFiltersMenuLabel = getComputedStyle(htFiltersMenuLabel);
 
-    const htUISelectCaption = document.querySelector('.htUISelectCaption');
+    const htUISelectCaption = document.querySelector('.htUISelect .ht-select');
     const compStyleHtUISelectCaption = getComputedStyle(htUISelectCaption);
 
     expect(compStyleHtItemWrapper.fontFamily).not.toBe('Helvetica');
@@ -2041,14 +2041,14 @@ describe('Filters UI', () => {
 
     const initialDropdownHeight = dropdownMenuRootElement().offsetHeight;
 
-    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect')[0]);
+    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect button')[0]);
     await selectDropdownByConditionMenuOption('Greater than');
 
     await sleep(112);
 
     expect(dropdownMenuRootElement().offsetHeight).toBeGreaterThan(initialDropdownHeight);
 
-    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect')[0]);
+    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect button')[0]);
     await selectDropdownByConditionMenuOption('None');
 
     await sleep(112);

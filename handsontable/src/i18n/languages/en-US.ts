@@ -106,6 +106,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'And',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Or',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Second condition',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Select all',
   [C.FILTERS_BUTTONS_CLEAR]: 'Select none',

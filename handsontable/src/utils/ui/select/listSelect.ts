@@ -3,11 +3,15 @@ import { createControlIcon, joinClassNames, setControlDisabled } from '../contro
 import { getComposedEventTargetEl, getParentWindow } from '../../../helpers/dom/element';
 import { createTypeahead } from '../list/typeahead';
 import { createListbox } from '../listbox/listbox';
+import { createPopupFollower } from '../popup/follower';
 import { createPopup } from '../popup/popup';
 import type { ListSelectHandle, ListSelectOptions, SelectOption } from './types';
 
 const BLOCK = 'ht-select';
 const OPEN_ATTRIBUTE = 'data-ht-open';
+// How long after the list opened the button names the current option, in milliseconds: long enough
+// for the expanded state to reach the accessibility tree first, short enough to go unnoticed.
+const ACTIVE_OPTION_DELAY = 50;
 // The keys that only change what another key means. They travel on: the grid tracks them.
 const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'];
 
@@ -40,7 +44,8 @@ const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'
  */
 export function createListSelect(options: ListSelectOptions): ListSelectHandle {
   const {
-    rootDocument, eventManager, ariaTags, hot, id, label, hideLabel, className, profile, container, visibleRows,
+    rootDocument, eventManager, ariaTags, hot, id, label, hideLabel, className, popupClassName, profile, container,
+    visibleRows, onClose,
     disabled = false,
   } = options;
   const button = rootDocument.createElement('button');
@@ -93,7 +98,12 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
     id: listId,
     label,
     visibleRows,
-    getOptions: () => items.map(item => ({ key: item.value, label: item.label, disabled: item.disabled })),
+    getOptions: () => items.map(item => ({
+      key: item.value,
+      label: item.label,
+      disabled: item.disabled,
+      separated: item.separated,
+    })),
     isSelected: (option, index) => index === chosen,
     // eslint-disable-next-line no-use-before-define
     onChoose: (option, index) => choose(index),
@@ -106,10 +116,74 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
     iconHost: options.iconHost,
     hot,
     id: `${id}-popup`,
+    className: popupClassName,
     content: listbox.element,
     getAnchor: () => button,
     profile,
     container,
+  });
+
+  // Where the list sits from the button, read after each placement: the list's top-left corner less
+  // the button's, in the viewport.
+  let offsetFromButton: { top: number; left: number } | null = null;
+
+  /**
+   * Remembers where the placed list sits from the button.
+   */
+  const rememberOffset = () => {
+    const list = popup.element.getBoundingClientRect();
+    const anchor = button.getBoundingClientRect();
+
+    offsetFromButton = { top: list.top - anchor.top, left: list.left - anchor.left };
+  };
+
+  /**
+   * Moves the open list by the distance the button moved from it. The list keeps the place its
+   * profile gave it at the open (a clamp to the viewport included) and is not placed again, as a
+   * menu that follows its anchor is not: placing again would move a list the profile had lifted.
+   */
+  const followButton = () => {
+    if (!isOpen || !offsetFromButton) {
+      return;
+    }
+
+    const { style } = popup.element;
+    const list = popup.element.getBoundingClientRect();
+    const anchor = button.getBoundingClientRect();
+    const moveTop = anchor.top + offsetFromButton.top - list.top;
+    const moveLeft = anchor.left + offsetFromButton.left - list.left;
+
+    if (moveTop !== 0 && style.top !== '') {
+      style.top = `${Number.parseFloat(style.top) + moveTop}px`;
+    }
+
+    if (moveLeft !== 0 && style.left !== '') {
+      style.left = `${Number.parseFloat(style.left) + moveLeft}px`;
+    } else if (moveLeft !== 0 && style.right !== '') {
+      style.right = `${Number.parseFloat(style.right) - moveLeft}px`;
+    }
+  };
+
+  // The list stays at the button while something around them scrolls (the panel the select sits
+  // in, a container of the grid, the page of a frame), and when a reflow of the page moves the
+  // button with no scroll (content added above the grid, a sidebar that opens). The button itself
+  // is watched, not the grid: a surface that moves the button (a menu that follows its anchor) has
+  // moved it by the time the button's own box reports the move. On a scroll that surface added its
+  // listener before the list opened, so it runs first. The list's own scroll moves nothing.
+  const follower = createPopupFollower({
+    hot,
+    eventManager,
+    frames: 'ancestors',
+    scrollInsideGrid: 'report',
+    onAnchorMove: {
+      anchor: () => button,
+      onMove: followButton,
+    },
+    onScroll: (event: Event) => {
+      if (event.target !== listbox.element) {
+        followButton();
+      }
+    },
   });
 
   const typeahead = createTypeahead({
@@ -136,6 +210,31 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
   };
 
   /**
+   * Shows the current option at once and names it on the button a moment after the list opened.
+   * VoiceOver reads a change of `aria-activedescendant` on an expanded combobox, and reads nothing
+   * when the reference arrives together with `aria-expanded`: the list then opened in silence, and
+   * the first option was heard only after an arrow key. A key pressed before the delay ends names
+   * its own option at once; the delayed write then repeats that value.
+   */
+  const announceActiveAfterOpen = () => {
+    const active = listbox.model.getActive();
+
+    if (active !== -1) {
+      listbox.reveal(active);
+    }
+
+    // The reference only, with no second `reveal()`: the user may have scrolled the list with the
+    // wheel meanwhile, and the listbox keeps the current option drawn wherever the list stands.
+    hot._registerTimeout(() => {
+      const current = listbox.model.getActive();
+
+      if (isOpen && current !== -1) {
+        setAria('aria-activedescendant', listbox.getOptionId(current));
+      }
+    }, ACTIVE_OPTION_DELAY);
+  };
+
+  /**
    * Moves the current option and follows it.
    *
    * @param {function(): unknown} move The move on the listbox's model.
@@ -155,13 +254,14 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
 
     isOpen = false;
     removeOpenListeners.splice(0).forEach(remove => remove());
+    follower.stop();
     typeahead.reset();
     // The next open starts from the chosen option, also when the options changed meanwhile.
     listbox.model.clear();
     popup.close();
     button.removeAttribute(OPEN_ATTRIBUTE);
     setAria('aria-expanded', 'false');
-    setAria('aria-activedescendant', null);
+    setAria('aria-activedescendant', null); onClose?.();
   };
 
   /**
@@ -199,7 +299,9 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
     listbox.render();
     listbox.model.setActive(chosen === -1 ? firstEnabled() : chosen);
     popup.updatePosition();
-    syncActive();
+    rememberOffset();
+    announceActiveAfterOpen();
+    follower.start();
 
     let frame: Window | null = hot.rootWindow;
 
@@ -214,8 +316,8 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
   };
 
   /**
-   * Takes the option the user chose in the list: the list closes, and the listeners hear about a
-   * value that changed.
+   * Takes the option the user chose in the list: the list closes, `onChoose` hears about every
+   * choice, and the listeners about a value that changed.
    *
    * @param {number} index The index of the option.
    */
@@ -227,6 +329,7 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
 
     setChosen(index);
     close();
+    options.onChoose?.(item.value);
 
     if (hasChanged) {
       listeners.forEach(listener => listener(item.value));
@@ -269,10 +372,13 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
    * @returns {boolean}
    */
   const isCharacterKey = (event: KeyboardEvent) => {
-    const isAltGraph = event.getModifierState('AltGraph') || (event.ctrlKey && event.altKey);
+    // A key event built by hand (a test helper, an old library) may be a plain `Event` with the
+    // key fields copied on, and no `getModifierState()`.
+    const isAltGraph = event.getModifierState?.('AltGraph') === true || (event.ctrlKey && event.altKey);
     const isChord = (event.ctrlKey || event.metaKey) && !isAltGraph;
 
-    return event.key.length === 1 && event.key !== ' ' && !event.isComposing && !isChord;
+    return typeof event.key === 'string' && event.key.length === 1 && event.key !== ' ' &&
+      !event.isComposing && !isChord;
   };
 
   /**
@@ -425,6 +531,11 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
       setControlDisabled(button, state, disabledModel);
     },
     focus: () => button.focus(),
+    setLabel: (next) => {
+      field.label.textContent = next;
+      // The list carries the name as its own `aria-label`: it sits in a popup, away from the label.
+      listbox.element.setAttribute('aria-label', next);
+    },
     getValue: () => (chosen === -1 ? '' : items[chosen].value),
     setValue: (next) => {
       setChosen(items.findIndex(item => item.value === next));

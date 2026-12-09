@@ -6,16 +6,16 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-25T11:27:00.456Z"
+    "at": "2026-12-09T09:08:39.860Z"
   },
   "steps": {
     "open-menu": "",
-    "tab-to-condition": "none list item menu column menu 9 items",
+    "tab-to-condition": "n filter by condition list box pop up collapsed combo box menu column menu 9 items",
     "tab-to-search": "filter by value search filter by value edit text",
-    "type-search": "e re",
-    "arrow-into-list": "green checked and 1 more item table 1 column",
-    "arrow-down-next": "red checked and 1 more item",
-    "space-uncheck": "red unchecked and 1 more item",
+    "type-search": "e 2 of 3 values shown re",
+    "arrow-into-list": "green checked checkbox filter by value group",
+    "arrow-down-next": "red checked checkbox",
+    "space-uncheck": "unchecked red checkbox",
     "tab-to-ok": "ok button menu column menu 9 items",
     "apply-filter": "color green table 3 columns",
     "arrow-down-filtered": "color blue"

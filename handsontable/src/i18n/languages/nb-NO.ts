@@ -109,6 +109,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'Og',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Eller',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Andre betingelse',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Velg alle',
   [C.FILTERS_BUTTONS_CLEAR]: 'Velg bort alle',

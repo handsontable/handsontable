@@ -115,6 +115,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'I',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Ili',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Drugi uvjet',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Odaberi sve',
   [C.FILTERS_BUTTONS_CLEAR]: 'Poništi odabir',

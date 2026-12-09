@@ -151,7 +151,7 @@
     },
     {
       "id": "unnamed-controls",
-      "title": "Controls without an accessible name or role: the filter condition select and the filter listbox, the autocomplete and dropdown lists (rows of a sample taken before the lists were named and kept out of the focus order; they leave when the sample is next refreshed), the focus catchers a menu leaves armed, the editor inputs on the website until it ships the release that names them, and the comment editor's reader announcement",
+      "title": "Controls without an accessible name or role: the autocomplete and dropdown lists (rows of a sample taken before the lists were named and kept out of the focus order; they leave when the sample is next refreshed), the focus catchers a menu leaves armed, the editor inputs on the website until it ships the release that names them, and the comment editor's reader announcement",
       "defectClass": "C03",
       "tracker": ["DEV-3492", "DEV-2970", "DEV-3491", "DEV-4001", "DEV-2953"],
       "match": [

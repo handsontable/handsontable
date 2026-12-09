@@ -1,4 +1,18 @@
 /**
+ * Finds the popup that holds the list of a condition select. The select is a list select of the shared
+ * UI layer: its button's id names the list, and the list sits in the popup.
+ *
+ * @param {object} component The condition component.
+ * @returns {HTMLElement|null}
+ */
+function conditionListOf(component) {
+  const button = component.getSelectElement().element.querySelector('button');
+  const list = button ? button.ownerDocument.getElementById(`${button.id}-list`) : null;
+
+  return list ? list.closest('.htFiltersConditionsMenu') : null;
+}
+
+/**
  * @returns {object}
  */
 export function conditionMenuRootElements() {
@@ -10,15 +24,50 @@ export function conditionMenuRootElements() {
 
   if (plugin) {
     if (plugin.components.has('filter_by_condition')) {
-      root.first = plugin.components.get('filter_by_condition').getSelectElement().getMenu().container;
+      root.first = conditionListOf(plugin.components.get('filter_by_condition'));
     }
 
     if (plugin.components.has('filter_by_condition2')) {
-      root.second = plugin.components.get('filter_by_condition2').getSelectElement().getMenu().container;
+      root.second = conditionListOf(plugin.components.get('filter_by_condition2'));
     }
   }
 
   return root;
+}
+
+/**
+ * Reads the items of a condition list in display order. A line between two groups of conditions reads
+ * as an empty string before the option it is drawn above, as the separator row of the list did while
+ * the list was a menu.
+ *
+ * @param {'first' | 'second'} [menuName] The condition select the list belongs to.
+ * @returns {string[]}
+ */
+export function conditionMenuItems(menuName = 'first') {
+  const root = conditionMenuRootElements()[menuName];
+  const items = [];
+
+  Array.from(root ? root.querySelectorAll('.ht-listbox > li') : []).forEach((option) => {
+    if (option.classList.contains('ht-listbox__option--separated')) {
+      items.push('');
+    }
+
+    items.push(option.textContent);
+  });
+
+  return items;
+}
+
+/**
+ * Tells whether a condition list is open.
+ *
+ * @param {'first' | 'second'} [menuName] The condition select the list belongs to.
+ * @returns {boolean}
+ */
+export function isConditionMenuOpened(menuName = 'first') {
+  const root = conditionMenuRootElements()[menuName];
+
+  return root !== null && root.hasAttribute('data-ht-open');
 }
 
 /**

@@ -19,6 +19,11 @@ export interface SelectOption {
    * An option that cannot be chosen.
    */
   disabled?: boolean;
+  /**
+   * Draws a line above the option, which starts a group of options. The list variant draws it; the
+   * native variant ignores it.
+   */
+  separated?: boolean;
 }
 
 /**
@@ -52,9 +57,27 @@ export interface ListSelectOptions extends SelectOptions {
    */
   container?: HTMLElement;
   /**
+   * Class names for the list's popup element, next to the popup's own. For a surface whose list
+   * has a public class name (a legacy alias), or whose own styles select the list.
+   */
+  popupClassName?: string;
+  /**
    * The number of options shown before the list scrolls.
    */
   visibleRows?: number;
+  /**
+   * Called after the list closed, with or without a choice, and before `onChange` runs for a
+   * choice. For a surface that has something to restore then: a menu whose grid stopped listening
+   * on the press that chose an option.
+   */
+  onClose?(): void;
+  /**
+   * Called for every option the user chooses in the list, the chosen one included, after `onClose`
+   * and before `onChange`. `onChange` runs only for a value that changed, as a native `select` fires
+   * `change`; a surface that acts on any choice (the Filters condition select moves the focus to the
+   * value input of the condition chosen again) listens here.
+   */
+  onChoose?(value: string): void;
 }
 
 /**
@@ -114,4 +137,11 @@ export interface ListSelectHandle extends SelectHandle<HTMLButtonElement> {
    * while the list is open closes the list in its own `onClose`.
    */
   close(): void;
+  /**
+   * Renames the select: the text of its `label`, and the name of its list. For a surface whose
+   * language can change while it keeps its controls.
+   *
+   * @param {string} label The new name, translated.
+   */
+  setLabel(label: string): void;
 }

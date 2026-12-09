@@ -38,8 +38,11 @@ const TODAY = {
   'radio-second': '.htUIRadio:not(:first-child)',
   // The pagination bar's page size select is not here: it is built by the layer now, so it would
   // be compared with itself. `pagination-select-background.spec.ts` and the visual suite pin it.
-  // The condition select of the Filters panel: the element that shows the chosen condition.
-  'list-select': '.htFiltersMenuCondition .htUISelectCaption',
+  // The condition select of the Filters panel: the element that shows the chosen condition. It is
+  // built by the layer since 20.0, so this pair no longer compares a legacy control with the layer.
+  // It pins that the panel's own styles leave the layer's select as the layer draws it, and that
+  // the markup written by hand in the fixture matches what the factory builds.
+  'list-select': '.htFiltersMenuCondition .ht-select',
 } as const;
 
 export type ComparedControl = keyof typeof TODAY;
