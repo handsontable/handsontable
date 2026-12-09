@@ -86,10 +86,10 @@ export class MultiSelectControlsPage {
   }
 
   /**
-   * The search field, by its role and accessible name.
+   * The search field of cell (0, 0), by its role and accessible name, which names the cell.
    */
   search(): Locator {
-    return this.page.getByRole('searchbox', { name: 'Search options', exact: true });
+    return this.page.getByRole('searchbox', { name: 'Search options for A, row 1', exact: true });
   }
 
   /**

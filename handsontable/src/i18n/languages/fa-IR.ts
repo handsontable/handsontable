@@ -254,8 +254,10 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] گزینه موجود است. اولی: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'مقدار نامعتبر است. آن را اصلاح کنید، یا برای لغو، کلید Escape را فشار دهید.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'تاریخ ناقص نادیده گرفته شد. چیزی تغییر نکرد.',
-  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'انتخاب گزینه‌ها',
-  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'جستجوی گزینه‌ها',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'انتخاب گزینه‌ها برای [column]، ردیف [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'انتخاب گزینه‌ها برای [column]، [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'جستجوی گزینه‌ها برای [column]، ردیف [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'جستجوی گزینه‌ها برای [column]، [row]',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'جستجو...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'هیچ نتیجه‌ای یافت نشد',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]:

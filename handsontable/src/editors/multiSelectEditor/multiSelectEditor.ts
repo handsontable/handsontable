@@ -13,7 +13,7 @@ import {
 } from '../../helpers/dom/element';
 import { isPrintableChar } from '../../helpers/unicode';
 import { localeLowerCase } from '../../helpers/string';
-import { A11Y_LABEL, A11Y_GROUP } from '../../helpers/a11y';
+import { A11Y_GROUP } from '../../helpers/a11y';
 import { EDITOR_EDIT_GROUP } from '../../shortcuts/contexts/constants';
 import { announce, cancelAnnouncement, type AnnouncementHandle } from '../../utils/a11yAnnouncer';
 import { isControlDisabled } from '../../utils/ui/controls/state';
@@ -21,11 +21,16 @@ import {
   EDITOR_CHOICE_AVAILABLE,
   EDITOR_CHOICES_AVAILABLE,
   EDITOR_MULTISELECT_LIMIT_REACHED,
-  EDITOR_MULTISELECT_LIST_LABEL,
   EDITOR_MULTISELECT_NO_RESULTS,
-  EDITOR_MULTISELECT_SEARCH_LABEL,
   EDITOR_MULTISELECT_SEARCH_PLACEHOLDER,
 } from '../../i18n/constants';
+import {
+  getCellInputName,
+  getCellLabels,
+  MULTISELECT_LIST_PHRASES,
+  MULTISELECT_SEARCH_PHRASES,
+  setCellInputName,
+} from '../../utils/cellInputName';
 import {
   getValuesIntersection,
   parseStringifiedValue,
@@ -227,7 +232,7 @@ export class MultiSelectEditor extends BaseEditor {
     // The dropdown is built once and reused, so the search icon picks up a runtime `icons` remap or
     // theme switch here. A no-op unless the theme's icons revision moved.
     this.dropdownController!.refreshIcons();
-    this.#refreshTexts();
+    this.#refreshTexts(row, col);
 
     if (cellProperties.maxSelections !== undefined) {
       this.#selectedItems.setMaxSelectionCount(this.#getEditorSetting<number>('maxSelections'));
@@ -506,21 +511,27 @@ export class MultiSelectEditor extends BaseEditor {
 
   /**
    * Writes the dropdown's group role and accessible name, the search input's name and placeholder, and
-   * the text shown when a search matches nothing, in the grid's current language. The elements are built
-   * once and reused, so a `language` changed with `updateSettings()` reaches them here, on the next
-   * `prepare()`. With `ariaTags: false` (an init-only option) the dropdown carries no role and no
-   * `aria-label`; the search input keeps its name, which its hidden `label` gives.
+   * the text shown when a search matches nothing, in the grid's current language. The group and the
+   * search input are named after the edited cell (`Select options for B, row 1`), as every other editor
+   * is. The elements are built once and reused, so a `language` changed with `updateSettings()` and the
+   * cell the editor opens on reach them here, on every `prepare()`. With `ariaTags: false` (an init-only
+   * option) the dropdown carries no role and no `aria-label`; the search input keeps its name, which its
+   * hidden `label` gives.
+   *
+   * @param {number} row The visual row index of the edited cell.
+   * @param {number} column The visual column index of the edited cell.
    */
-  #refreshTexts(): void {
+  #refreshTexts(row: number, column: number): void {
     if (this.hot.getSettings().ariaTags) {
-      setAttribute(this.dropdownContainerElement!, [
-        A11Y_GROUP(),
-        A11Y_LABEL(String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_LIST_LABEL))),
-      ]);
+      setAttribute(this.dropdownContainerElement!, [A11Y_GROUP()]);
     }
 
+    const labels = getCellLabels(this.hot, row, column);
+
+    setCellInputName(this.hot, this.dropdownContainerElement!, MULTISELECT_LIST_PHRASES, row, column, labels);
+
     this.dropdownController!.setSearchInputTexts({
-      label: String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_SEARCH_LABEL)),
+      label: getCellInputName(this.hot, MULTISELECT_SEARCH_PHRASES, row, column, labels),
       placeholder: String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_SEARCH_PLACEHOLDER)),
     });
     this.dropdownController!.setNoResultsText(String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_NO_RESULTS)));
