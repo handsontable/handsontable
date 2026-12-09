@@ -6804,7 +6804,7 @@ export default (): Record<string, unknown> => {
      * | Setting                | Possible values                     | Description                                                                 |
      * | ---------------------- | ----------------------------------- | --------------------------------------------------------------------------- |
      * | `autoStart`            | `true` (default) or `false`         | `true`: every edit is pending until a commit. `false`: only edits made after `start()` |
-     * | `removed`              | `'strike'` (default) or `'hide'`    | How a row or column removed while changes are pending looks                 |
+     * | `removed`              | `'strike'` (default) or `'hide'`    | How a row or column removed while changes are pending looks: struck through, or hidden (see below) |
      * | `blockCommitOnInvalid` | `true` (default) or `false`         | Refuses a commit while a pending cell is invalid (see below)                |
      * | `showPrevious`         | `false` (default) or `true`         | Shows a changed cell's committed value, crossed out, before its new value, in text-like cells only (see below) |
      * | `reapplyViewOnCommit`  | `true` (default) or `false`         | Filters and sorts the rows again on commit, by the committed values (see below) |
@@ -6820,6 +6820,26 @@ export default (): Record<string, unknown> => {
      * `numeric` cell) reaches the pending changes a moment after the edit, when its validator answers. Until
      * then `commit()` and `discard()` return `false` whatever this option says, and `commitAsync()` waits for
      * the validator, then commits. Both `commit()` and `commitAsync()` save an open editor first.
+     *
+     * Rows and columns inserted or removed while changes are pending are pending too:
+     * - An inserted row or column is added to your data right away, and marked as new. A discard removes it.
+     *   `afterCreateRow` and `afterCreateCol` fire when it is inserted, not on commit, so save new rows from
+     *   `afterCommitChanges`, not from `afterCreateRow`.
+     * - A removed row or column stays in your data, read-only, until you commit: it is struck through
+     *   (`removed: 'strike'`) or hidden (`removed: 'hide'`). A commit removes it, and only then do
+     *   `afterRemoveRow` and `afterRemoveCol` fire, with the source `'pendingChanges.commit'`. A discard brings
+     *   it back. `beforeRemoveRow` and `beforeRemoveCol` fire when the user removes it and again on commit.
+     * - `getChanges()` and the commit and discard hooks list them as `insertedRows`, `removedRows`,
+     *   `insertedColumns` and `removedColumns`, by the physical index each has before the commit. The values
+     *   entered into an inserted row or column are in `insertedCells`, not in `cells`, and an invalid one
+     *   blocks a commit like any other pending cell. The cells of a removed row or column are not committed
+     *   and not checked.
+     * - A sort or a filter applied during a session leaves an inserted row where it is. A commit then filters
+     *   and sorts the rows again (with `reapplyViewOnCommit: true`).
+     * - A removed row that a filter hides when you commit stays in your data, still marked for removal, and a
+     *   warning is logged: clear the filter and commit again.
+     * - An insert or a removal made with the change source `'pendingChanges.bypass'` changes your data right
+     *   away.
      *
      * A write made with the change source `'pendingChanges.bypass'` (for example, a value your server pushes)
      * goes to your data even while changes are pending. When the user changed that cell, the grid keeps

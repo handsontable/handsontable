@@ -143,6 +143,13 @@ const insertedRows: number[] = changeSet.insertedRows;
 const removedRows: number[] = changeSet.removedRows;
 const insertedColumns: number[] = changeSet.insertedColumns;
 const removedColumns: number[] = changeSet.removedColumns;
+const insertedCells: PendingCellChange[] = changeSet.insertedCells;
+const insertedRow: number | undefined = changeSet.insertedRows[0];
+const insertedCellValid: boolean | undefined = changeSet.insertedCells[0]?.valid;
+const removedMode: Handsontable.GridSettings['pendingChanges'] = { removed: 'hide' };
+
+// @ts-expect-error insertedRows lists physical indexes, not the rows' cells
+const notInsertedCells: PendingCellChange[] = changeSet.insertedRows;
 
 cell.prop === 'name';
 cell.prop === 0;
@@ -163,4 +170,5 @@ plugin.isCellChanged(0);
   active, committed, discarded, hasChanges, changed, committedValue, physicalRow, valid, oldValue, newValue,
   insertedRows, removedRows, insertedColumns, removedColumns, badRemoved, badAutoStart, notAChangeSet,
   badShowPrevious, umdPlugin, constructed, committedLater, validating, notSynchronous, notACount,
+  insertedCells, insertedRow, insertedCellValid, removedMode, notInsertedCells,
 ].forEach(value => value);
