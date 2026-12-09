@@ -59,7 +59,8 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 - **`afterChange` is held, the other change hooks are not.** `beforeChange` and the validators run per
   edit, so an app can still reject a single edit. `afterSetDataAtCell` and `afterSetSourceDataAtCell` still
   fire per write; only `afterChange` is the "data changed" signal apps save on.
-- **A load ends the session silently.** `afterLoadData` drops the store: the data it described is gone.
+- **A load ends the session silently.** `afterLoadData` drops the store: the data it described is gone. The
+  one exception is the load of a SheetsBar switch, which keeps each sheet's session (see "A sheet switch").
 - **`updatePlugin()` must not reset the session.** The React and Vue wrappers send `pendingChanges` again
   on every render, so the usual `disablePlugin()` + `enablePlugin()` update would drop the user's edits on
   every re-render. It re-reads the settings in place: the store and the overlay stay, `autoStart` turned on
@@ -147,7 +148,8 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 
 ### The invariant: the engine holds what the grid shows
 
-- **The formula engine holds the pending layer, cell for cell** (raw values, a formula as its text). Every
+- **The formula engine holds the pending layer, cell for cell** (raw values, a formula as its text), for the
+  sheet shown and, under the SheetsBar plugin, for every sheet that keeps a session (see "A sheet switch"). Every
   rule below exists to keep that true, and every formula test checks it (`expectEngineToMatchGrid()` in
   `__tests__/formulasGrid.js`, `engineAndGrid()` in the E2E page object): `engine.getSheetSerialized()`
   equals `hot.getSourceDataArray()`, which reads through the overlay.
@@ -163,7 +165,8 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   structural `FormulaEngineView` type (`#getFormulaEngine()`, which reads `.enabled`, never `isEnabled()`:
   a license key can leave the setting on and the plugin off). Formulas exposes `@private` methods and never
   learns this plugin exists: `_writeCellsToEngine(changes)`, `_getDependentColumns(cells)`,
-  `_setHeldFormulaTexts(holder)`, `_isWritingPeerRewrites()` and `_runSyncingPeers(fn)`, plus the
+  `_setHeldFormulaTexts(holder)`, `_isWritingPeerRewrites()`, `_runSyncingPeers(fn)`, `_toEngineCells(cells)`
+  and `_writeEngineCells(cells)` (a hidden sheet's engine cells, see "A sheet switch"), plus the
   engine-detach listener (`addEngineDetachListener()`) FormulaBuilder uses too. `_setHeldFormulaTexts()` and
   the detach listener are set on the plugin instance whether it is enabled or not (`#getFormulasPlugin()`),
   so a Formulas plugin enabled later still has them.
@@ -209,7 +212,7 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
     store from `afterLoadData` / `afterUpdateData` at `Number.MIN_SAFE_INTEGER`: before the Formulas plugin
     refills its engine from the new data through `getSourceDataArray()`, which would otherwise read the
     departed pending values over it. Nothing is re-fed; the engine gets the new data whole.
-  - A sheet switch: see "A sheet switch" below.
+  - A sheet switch does not end it: see "A sheet switch" below.
 - **Bypass feed-back** (`#noteEngineStaleCell()`, `#syncFormulaEngine()`). A pass-through write under a
   pending value (`PASS_THROUGH_SOURCES`: the bypass and the two ColumnSummary sources) reaches the data source
   and, through the Formulas plugin, the engine. A `'pendingChanges.bypass'`
@@ -332,25 +335,76 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   returns to the committed result after `discard()` because the re-feed fires the same event. A total that
   must follow pending edits everywhere is better written as a `=SUM()` formula.
 
-### A sheet switch
+### A sheet switch: one session per sheet
 
-- **A switch in the sheets bar is a load, so it ends the session silently** (the store is dropped, no
-  hook fires), as it did before this stage. Left alone, the departed sheet's pending values would stay in
-  the engine, where the other sheets keep reading them. `#onBeforeSheetTabChange` (at
-  `Number.MAX_SAFE_INTEGER`, so an application's listener can cancel first; a cancel reaches it as a
-  `false` first argument) re-feeds the committed values while Formulas is still bound to the departing
-  sheet. The session itself is left to the load: the bar can still refuse the switch after its listeners
-  ran (a change waits for its validator), so a microtask writes the store's pending values back
-  (`#restorePendingEngineValues()`, once). A `commit()` in the same task runs it first: the flush writes the
-  pending values, and the engine kept the committed ones for good. After a real switch the store is empty by
-  then and that writes nothing. Whether a switch should drop pending
-  changes at all is an open product question.
+- **Each sheet of the SheetsBar plugin keeps its own session** (Marek's decision, 2026-12-09). A switch never
+  drops pending changes and is never refused for them. The departing sheet's session is kept in
+  `#sheetSessions` (by sheet id) and the arriving sheet's comes back, exactly. `commit()`, `discard()`,
+  `getChanges()`, `hasChanges()`, `isCellChanged()` and the hooks act on the sheet shown, as every other grid
+  API does under the bar; `hasChangesOnAnySheet()` (public) answers for every sheet, so an app can warn before
+  the page closes.
+- **What a sheet keeps** (`SheetSession`, `#captureSession()`): the store's entries (pending values and
+  committed baselines, by physical row and prop), the `INSERTED` / `REMOVED` flags per axis as
+  `[physicalIndex, flags]`, the carried flags (`CarriedFlags#export()`), `#unvalidatedWrites`, `#isActive` and
+  `#hasStarted`, the data array and the physical row and column counts it was left with, and the committed
+  values of its stored cells as engine cells (`Formulas#_toEngineCells()`, read while Formulas is still bound to
+  that sheet). Not kept, on purpose: the `'hide'` hiding map (`addFlag(…, hide)` derives it again from the
+  flags in the `removed` mode in force on return), the forced `readOnly` (the cell meta goes with the load; the
+  `afterGetCellMeta` listener forces it again from the marks, and core's `beforeCellMetaSnapshot` gives it
+  back before the bar captures the user's cell meta, so it is never kept as the user's own), the commit wait
+  (the bar refuses a switch while a change waits for its validator, so none can run), and the step group
+  (below).
+- **How a switch is told from a data replacement.** `#onBeforeSheetTabChange` (last, so a refusal before it
+  arrives as a `false` first argument) notes the switch (`#sheetSwitch`: departing and arriving id); nothing
+  changes yet, because the bar can still refuse after its listeners ran, and a microtask forgets a note no load
+  used. `#onAfterSheetTabStateCapture` (last, after the application's capture listeners, before the bar's
+  `#switchTo()` rebinds Formulas in phase A of `_applySettingsAndData()`) captures the departing session. The
+  ONE load of the switch reaches `#onAfterLoadData` while the note is set: `#swapSheetSessions()` keeps the
+  departing session, ends the shown one silently, and restores the arriving one (`#restoreSession()`); any
+  other load (a host `loadData()`) ends the shown sheet's session only. That runs at `Number.MIN_SAFE_INTEGER`,
+  before the Formulas plugin's `afterLoadData` (-1) feeds the engine from `getSourceDataArray()`, which reads
+  through the pending layer, so the arriving engine sheet gets the pending values. `afterSheetTabChange` clears
+  the note. The "another data array ends the session" rule (`#onAfterUpdateData`) is not reached: the switch
+  loads with `loadData()`.
+- **A return on other records ends the kept session** (`#restoreSession()`): the data array is not the one
+  the sheet was left with, or the physical row or column count changed (a `sheetsBar: true` top-level `data`
+  that replaced the hidden owner sheet, a server response). The kept physical keys would name other records.
+  One warning (`pendingChanges.sheetDataReplaced`).
+- **The engine holds what each sheet would show.** A sheet that is not shown keeps its pending values in its
+  engine sheet; a formula on another sheet, another grid or a named expression reads them, before and after a
+  switch, until that sheet commits (nothing changes in the engine) or discards (its committed values go back).
+  So nothing is written into the engine on a switch, and the Formulas engine-detach listener stands aside
+  during one (a sheet without formulas turns Formulas off, and the departing sheet must keep its values).
+- **Undo.** The switch's `loadData()` clears the UndoRedo stacks, so the session's step group is dropped
+  (`#dropStepGroup()` in `#swapSheetSessions()`) and the pending values stay pending: on return `undo` has
+  nothing to take back, the next edit opens a new group, and a commit after the return is one step over
+  the edits made since. UndoRedo's `clear()` keeps its group open, so the drop is what ends it (a mutation that
+  skips it still passes the unit suite, because the next switch drops it anyway).
+- **Sheets the user manages.** A removed sheet drops its kept session with a warning (its rows and its engine
+  sheet are gone); the active sheet is first switched away from by the bar, so its session is kept and then
+  dropped. A renamed or moved sheet keeps its id, so its session follows it. **A duplicate starts with a copy
+  of the session** (`#onAfterSheetTabAdd`, `duplicateOfId`): its data is a copy of the original's, inserted and
+  marked rows included, so without the session the copy would show the inserted rows as committed data and its
+  pending values as gone, while an engine copy of a sorted original holds them. Its copy carries no data array
+  (any array of the same size is taken) and no engine cells (see Known limits).
+- **`pendingChanges: false` ends every session** (`#endHiddenSheetSessions()`): the shown sheet's as before;
+  each kept one gets its committed values written into its engine sheet (`Formulas#_writeEngineCells()`), with
+  one warning.
 
 ### Known limits
 
 - A grid built from an engine sheet without `data` reads the engine as its data source, so a settings
   update reloads the pending values as data and ends the session. PendingChanges with such a grid is not
   supported.
+- With the SheetsBar plugin: `pendingChanges: false` leaves the inserted rows and columns of a sheet that is
+  not shown in its data (and its engine sheet), as committed blank records; only the shown sheet's go. A
+  duplicate's engine sheet holds the duplicated (committed) values until the copy is first shown, and the
+  plugin turned off before then writes nothing there. A sheet that declares its own `pendingChanges` value in
+  its `settings` turns the plugin off and on during the switch, which ends every session. A workbook the
+  host rebuilds (a new `sheets` value) keeps nothing: the sheets of the old workbook have other ids, their
+  kept sessions are never shown again, and their engine sheets keep the pending values. Formulas turned off
+  for the shown sheet (`formulas: false` there) leaves the hidden sheets' engine cells unwritten when the plugin
+  is turned off.
 - `destroy()` with pending changes leaves them in an engine the host passed in: call `discard()` first.
   Core drops the overlay, the data and the index mappers before it destroys the plugins, so the detach
   listener cannot write the committed values then.
@@ -997,10 +1051,14 @@ plugin does with them.
   ColumnSummary over a formula column during a session; a commit that only removes a row a filtered running
   total or a sorted range reads), `formulasCommittedText` (the committed formula text of a held cell through a
   bypass insert, removal and column insert, a session insert and its discard and undo, a carried-over insert,
-  a disable, a `#REF!` and a `#DIV/0!` through discard), `formulasSharedEngine` (the sheets bar switch,
-  cancelled and refused, a commit before the refused switch's microtask; a second grid and a named
+  a disable, a `#REF!` and a `#DIV/0!` through discard), `formulasSharedEngine` (a switch writes no
+  engine cell, cancelled and refused, a commit before a refused switch's microtask; a second grid and a named
   expression on one engine, Formulas turned off with or before this plugin; another grid's row change
   written to a reader's data with and without a session, its undo, and the discard and disable removals),
+  `sheetSessions` (one session per sheet of the SheetsBar plugin: a switch away and back, the engine of a sheet
+  not shown, commit and discard per sheet, a formula on another sheet, inserted and marked rows with `'strike'`
+  and `'hide'`, a sheet without formulas between, removal, rename and move, duplicate, undo, `pendingChanges:
+  false`, `loadData()`, data replaced while hidden, `hasChangesOnAnySheet()`),
   `formulas` also pins a ColumnSummary write and a vetoed undo under a pending value, `formulasUndo` (in a
   session, after a commit, rows and columns, after a discard) and `formulasPerformance` (counts on 200
   cells: an edit writes `setCellContents` once per cell; a discard is one `batch`, one `valuesUpdated` and

@@ -1502,6 +1502,7 @@ such state and is missing from this list loses it on every switch.
 | DataProvider | last response, failures | `#serverViews` |
 | Formulas | engine order, formula text | `#engineOrders`, the formula text capture |
 | ImportFile | the imported stylesheet's rules (the classes live in the cell meta) | `#importedStyles`, restored from `#onAfterSheetLoad` |
+| PendingChanges | the session: pending values, inserted and marked rows and columns, carried flags | kept by PendingChanges itself, by sheet id (`#sheetSessions`), from `afterSheetTabStateCapture` and the switch's `afterLoadData`; the bar knows nothing of it (`../pendingChanges/AGENTS.md`, "A sheet switch") |
 
 `collapsedColumns`, `columnMembership`, and `checkedRows` are restored after the restore batch: the header tree
 a collapse is laid on is derived through the column index cache, which the batch holds at the order from before

@@ -2154,6 +2154,12 @@ in this plugin names the overlay's owner. The owner calls two `@private` methods
   formulas and write the peers' source data even when no step records (`#unrecordedPeerSyncDepth`), and
   records nothing then. The overlay wraps its discard and disable removals, which run unrecorded. Without it
   the engine took a peer's `=Data!A2*3` back while the peer's data kept it.
+- **`_toEngineCells(cells)`** turns `[physicalRow, prop, value]` cells of this grid's sheet into
+  `{ address, value }` engine cells (the address by physical row, the value through the `valueGetter` and the
+  engine-bound escaping, as an edit's), and **`_writeEngineCells(cells)`** writes such cells later, in one engine
+  batch inside a plugin write scope, on whatever sheet they name (a sheet removed since, or a cell the engine
+  refuses, is skipped). The overlay reads them for a sheet while this grid still shows it, and writes them when
+  it ends the session of a sheet the sheets bar no longer shows.
 - **An engine-detach listener can still write** (`#isNotifyingEngineDetach`, which `_writeCellsToEngine()`
   accepts): the overlay gives the engine the committed values back when this plugin is turned off first.
   `disablePlugin()` drops a resync the settings update owes BEFORE it calls the listeners, because their
