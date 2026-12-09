@@ -25,10 +25,9 @@
   - rowgroup:
     - row:
       - gridcell
-  - group "Select options":
-    - textbox "Search options":
-      - /placeholder: Search...
-      - text: zzz
+  - group "Select options for A, row 1":
+    - text: Search options for A, row 1
+    - searchbox "Search options for A, row 1": zzz
     - list
     - text: No results found
 # portal
