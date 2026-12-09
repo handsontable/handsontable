@@ -279,6 +279,12 @@ export class UndoRedo extends BasePlugin {
   #owesColumnsCheck = false;
 
   /**
+   * The change sources another plugin asked never to record: writes that are not the user's actions. Kept
+   * while the plugin is disabled, because the plugin that added one adds it once, when it is enabled itself.
+   */
+  #unrecordedSources = new Set<string>();
+
+  /**
    * The flag that determines if new actions should be ignored.
    *
    * @private
@@ -565,7 +571,7 @@ export class UndoRedo extends BasePlugin {
    * @param {string} [source] Source of the action. It is defined just for more general actions (not related to plugins).
    */
   done(wrappedAction: Function, source?: string) {
-    if (this.#ignoreNewActions || BLOCKED_SOURCES.has(source)) {
+    if (this.#ignoreNewActions || this.#isBlockedSource(source)) {
       return;
     }
 
@@ -748,6 +754,40 @@ export class UndoRedo extends BasePlugin {
     this.doneActions.length = 0;
     this.undoneActions.length = 0;
     this.#columnProps = null;
+  }
+
+  /**
+   * Makes a change source one that never records an undo step, the way the grid's own `auto` rows do not.
+   * It is judged by the source of the outermost operation: such a write made inside another action is part
+   * of that action's step. As for `auto`, a row or column such a write adds or removes anywhere but at the
+   * end of its axis drops the history.
+   *
+   * @private
+   * @param {string} source The change source.
+   */
+  _addUnrecordedSource(source: string): void {
+    this.#unrecordedSources.add(source);
+  }
+
+  /**
+   * Takes back {@link UndoRedo#_addUnrecordedSource}.
+   *
+   * @private
+   * @param {string} source The change source.
+   */
+  _removeUnrecordedSource(source: string): void {
+    this.#unrecordedSources.delete(source);
+  }
+
+  /**
+   * Tells whether a change source never records a step: one of `BLOCKED_SOURCES`, or one another plugin
+   * added.
+   *
+   * @param {string} [source] The change source.
+   * @returns {boolean}
+   */
+  #isBlockedSource(source: string | undefined): boolean {
+    return BLOCKED_SOURCES.has(source) || (source !== undefined && this.#unrecordedSources.has(source));
   }
 
   /**
@@ -1024,7 +1064,7 @@ export class UndoRedo extends BasePlugin {
    * @returns {boolean}
    */
   #isUnrecorded(transaction: OperationTransaction): boolean {
-    return this.#ignoredTransactions.has(transaction) || BLOCKED_SOURCES.has(transaction.source);
+    return this.#ignoredTransactions.has(transaction) || this.#isBlockedSource(transaction.source);
   }
 
   /**
