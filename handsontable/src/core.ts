@@ -4270,14 +4270,31 @@ export default function Core(
       return;
     }
 
-    // The journal keeps the raw values around the write – see `CellDelta` for why neither the change
-    // tuple nor a hooked read would do – on the layer the write went to.
+    // With no value overlay every write goes to the data source, and the journal keeps what the source
+    // held before and after it, read raw – see `CellDelta` for why neither the change tuple nor a hooked
+    // read would do. Kept apart from the overlay path below: this one allocates nothing but the entry, and
+    // a bulk write journals one per cell.
+    if (instance._getValueOverlay() === null) {
+      const oldValue = detachValue(dataSource.getRawAtCellByProp(physicalRow, prop));
+
+      writeValue(visualRow, prop, value, recordRow, source);
+      // `writeChangesToData()` writes its changes from the last one to the first. A write of the value
+      // the cell already held is journaled too: an edit is a step even when it changed nothing, as it
+      // always was (`UndoRedo.spec.js`).
+      recordCellChange(operationScope, {
+        physicalRow,
+        prop,
+        oldValue,
+        newValue: detachValue(dataSource.getRawAtCellByProp(physicalRow, prop)),
+      }, run);
+
+      return;
+    }
+
+    // With an overlay the entry is made on the layer the write went to.
     const before = readCellBeforeWrite(physicalRow, prop);
     const takenByOverlay = writeValue(visualRow, prop, value, recordRow, source);
 
-    // `writeChangesToData()` writes its changes from the last one to the first. A write of the value
-    // the cell already held is journaled too: an edit is a step even when it changed nothing, as it
-    // always was (`UndoRedo.spec.js`).
     recordCellChange(operationScope, buildCellDelta(physicalRow, prop, takenByOverlay, before).delta, run);
   }
 
@@ -9892,13 +9909,29 @@ export default function Core(
       return;
     }
 
+    // Nothing is journaled for a write that left its layer as it was – the value the cell held, or
+    // a row past the end, which `setAtCell()` never reaches. These writes were never recorded before
+    // the journal, so a no-op must not become a step that empties the redo stack.
+    // With no value overlay the layer is the data source (see `writeChange()` for the two paths).
+    if (instance._getValueOverlay() === null) {
+      const rawOldValue = dataSource.getRawAtCellByProp(physicalRow, prop);
+      const oldValue = detachValue(rawOldValue);
+
+      dataSource.setAtCell(row, prop, value, byProp, source);
+
+      const rawNewValue = dataSource.getRawAtCellByProp(physicalRow, prop);
+
+      if (rawNewValue !== rawOldValue) {
+        recordCellChange(operationScope, { physicalRow, prop, oldValue, newValue: detachValue(rawNewValue) });
+      }
+
+      return;
+    }
+
     const before = readCellBeforeWrite(physicalRow, prop);
     const takenByOverlay = dataSource.setAtCell(row, prop, value, byProp, source);
     const { delta, changed } = buildCellDelta(physicalRow, prop, takenByOverlay, before);
 
-    // Nothing is journaled for a write that left its layer as it was – the value the cell held, or
-    // a row past the end, which `setAtCell()` never reaches. These writes were never recorded before
-    // the journal, so a no-op must not become a step that empties the redo stack.
     if (changed) {
       recordCellChange(operationScope, delta);
     }
