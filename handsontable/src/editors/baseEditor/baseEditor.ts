@@ -45,6 +45,13 @@ interface ValidationWait {
    */
   sources: Set<string | undefined>;
   /**
+   * The ids of the validator calls (`Core#_getValidationCallId()`) the save made for the edited cell. The wait
+   * ends only on the answer to one of them, so a late answer to an earlier save of the same cell (a multiselect
+   * check, saved before the confirm) cannot end it. Empty when no call was recorded: the wait then matches by cell
+   * and source alone.
+   */
+  callIds: Set<number>;
+  /**
    * `true` when the save validated no cell at all (a `saveValue()` override that writes later, after a
    * timer or a request): the wait then ends on the first answer, whatever cell, as it did before it
    * matched the edited cell.
@@ -53,19 +60,21 @@ interface ValidationWait {
   /**
    * The cells a single-cell save validated when it never validated the edited cell (a `saveValue()` override
    * or a `beforeChange` listener moved the write to another cell), each as its stored cell meta with the source
-   * it was validated with. The wait then ends on the first answer among them. `null` otherwise.
+   * it was validated with and the id of that validator call. The wait then ends on the first answer to one of those
+   * calls. `null` otherwise.
    */
-  validatedCells: Array<{ meta: CellProperties, source: string | undefined }> | null;
+  validatedCells: Array<{ meta: CellProperties, source: string | undefined, callId: number | null }> | null;
 }
 
 /**
  * A cell a save asked to validate, as `beforeValidate` names it: by its visual row and by its property (or
- * its visual column for a data accessor function), with the validation source.
+ * its visual column for a data accessor function), with the validation source and the id of the validator call.
  */
 interface ValidatedCell {
   row: number;
   col: number | string;
   source: string | undefined;
+  callId: number | null;
 }
 
 /**
@@ -725,9 +734,10 @@ export class BaseEditor {
             finishWait(true);
 
           } else {
-            this.#validationWait.validatedCells = ownCells.map(({ row, col, source }) => ({
+            this.#validationWait.validatedCells = ownCells.map(({ row, col, source, callId }) => ({
               meta: this.#getMetaOfValidatedCell(row, col),
               source,
+              callId,
             }));
           }
         }
@@ -775,11 +785,12 @@ export class BaseEditor {
     };
     const validatedCells: ValidatedCell[] = [];
     const onBeforeValidate = (cellValue: unknown, row: number, col: number | string, source?: string) => {
-      validatedCells.push({ row, col, source });
+      validatedCells.push({ row, col, source, callId: this.hot._getValidationCallId() });
 
       if (this.#isEditedCell(row, col)) {
         validatesEditedCell = true;
         this.#validationWait?.sources.add(source);
+        this.#recordWaitedValidationCall();
       }
     };
 
@@ -876,7 +887,33 @@ export class BaseEditor {
       this.hot.view.render();
     });
 
-    this.hot.validateCell(this.originalValue, this.cellProperties, () => {}, EDIT_SOURCE);
+    const onBeforeValidate = (cellValue: unknown, row: number, col: number | string) => {
+      if (this.#isEditedCell(row, col)) {
+        this.#recordWaitedValidationCall();
+      }
+    };
+
+    this.hot.addHook('beforeValidate', onBeforeValidate);
+
+    try {
+      this.hot.validateCell(this.originalValue, this.cellProperties, () => {}, EDIT_SOURCE);
+    } finally {
+      if (!this.hot.isDestroyed) {
+        this.hot.removeHook('beforeValidate', onBeforeValidate);
+      }
+    }
+  }
+
+  /**
+   * Records the validator call whose `beforeValidate` runs now as one the current wait ends on
+   * (`ValidationWait#callIds`).
+   */
+  #recordWaitedValidationCall(): void {
+    const callId = this.hot._getValidationCallId();
+
+    if (callId !== null) {
+      this.#validationWait?.callIds.add(callId);
+    }
   }
 
   /**
@@ -901,7 +938,12 @@ export class BaseEditor {
    *   has been ended or replaced.
    */
   #waitForValidation(onAnswer: (result: boolean) => void): (result: boolean) => void {
-    const wait: ValidationWait = { sources: new Set(), acceptsAnyAnswer: false, validatedCells: null };
+    const wait: ValidationWait = {
+      sources: new Set(),
+      callIds: new Set(),
+      acceptsAnyAnswer: false,
+      validatedCells: null,
+    };
     const finish = (result: boolean) => {
       this.hot.removeHook('postAfterValidate', onPostAfterValidate);
 
@@ -955,7 +997,11 @@ export class BaseEditor {
   /**
    * Tells whether an answer belongs to the wait: the edited cell's, validated with the editor's source or a
    * source the save validated the cell with, or, when a single-cell save never validated the edited cell, an
-   * answer for one of the cells it validated, with the source it validated that cell with.
+   * answer for one of the cells it validated, with the source it validated that cell with. Either way the answer
+   * must also come from a validator call the save made (`ValidationWait#callIds`): a multiselect editor saves on
+   * every check, so an answer to an earlier save of the same cell, with the same source and possibly an equal
+   * value, can arrive while the confirm waits, and taken as its answer it closed the editor on a value the
+   * validator rejects, or reopened it on one it accepts.
    *
    * @param {ValidationWait} wait The wait.
    * @param {number} row The visual row the answer is for.
@@ -964,11 +1010,16 @@ export class BaseEditor {
    * @returns {boolean}
    */
   #isAnswerOfWait(wait: ValidationWait, row: number, col: number | string, source?: string): boolean {
+    const callId = this.hot._getValidationCallId();
+
     if (wait.validatedCells !== null) {
-      return wait.validatedCells.some(cell => cell.source === source && isCellOfMeta(cell.meta, row, col));
+      return wait.validatedCells.some(cell => cell.source === source && cell.callId === callId &&
+        isCellOfMeta(cell.meta, row, col));
     }
 
-    return this.#isEditedCell(row, col) && (source === EDIT_SOURCE || wait.sources.has(source));
+    const isOwnCall = wait.callIds.size === 0 || (callId !== null && wait.callIds.has(callId));
+
+    return isOwnCall && this.#isEditedCell(row, col) && (source === EDIT_SOURCE || wait.sources.has(source));
   }
 
   /**
