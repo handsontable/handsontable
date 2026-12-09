@@ -140,6 +140,36 @@ describe('Formulas#_getDependentCells', () => {
 
     hot.destroy();
   });
+
+  it('leaves out the cells the caller knows, and keeps a batchEvaluation hold when nothing else is reached', () => {
+    const hot = createGrid([[1, '=A1*2'], [2, '=SUM(A1:A2)']], {
+      formulas: { engine, sheetName: 'Data', batchEvaluation: true },
+    });
+    const plugin = hot.getPlugin('formulas');
+    const seen = [];
+
+    hot.batch(() => {
+      hot.setDataAtCell(0, 0, 5);
+
+      expect(engine.isEvaluationSuspended()).toBe(true);
+
+      const known = plugin._getDependentCells([[0, 0]], Infinity, (address, physicalRow, physicalColumn) => {
+        seen.push([physicalRow, physicalColumn]);
+
+        return true;
+      });
+
+      expect(known).toEqual({ cells: [], isComplete: true });
+      expect(byPlace(seen.map(([row, col]) => ({ address: { sheet: 0, row, col } })))
+        .map(({ address }) => [address.row, address.col])).toEqual([[0, 1], [1, 1]]);
+      expect(engine.isEvaluationSuspended()).toBe(true);
+
+      const rest = plugin._getDependentCells([[0, 0]], Infinity, (address, row) => row === 1);
+
+      expect(rest.cells.map(({ physicalRow, physicalColumn, value }) => [physicalRow, physicalColumn, value]))
+        .toEqual([[0, 1, 10]]);
+    });
+  });
 });
 
 describe('Formulas#_toEngineAddresses and Formulas#_fromEngineCells', () => {
@@ -191,4 +221,6 @@ describe('Formulas#_toEngineAddresses and Formulas#_fromEngineCells', () => {
     expect(formulas._fromEngineCells([{ address, value: raw, raw: true }]))
       .toEqual([{ physicalRow: 0, physicalColumn: 2, value: shown }]);
   });
+
 });
+

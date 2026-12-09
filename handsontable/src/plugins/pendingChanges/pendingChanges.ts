@@ -270,6 +270,7 @@ interface FormulaEngineView {
   _getDependentCells(
     cells: Array<[number, string | number]>,
     limit: number,
+    isKnown?: (address: EngineCell['address'], physicalRow: number | null, physicalColumn: number | null) => boolean,
   ): { cells: DependentCell[]; isComplete: boolean };
   _toEngineAddresses(cells: Array<[number, number]>): Array<EngineCell['address'] | null>;
   _fromEngineCells(
@@ -3500,8 +3501,25 @@ export class PendingChanges extends BasePlugin {
     }
 
     const budget = this.#impactBudget;
+    // A cell kept already, or one the session holds (it shows the user's value), needs no value: leaving them
+    // out spares a recalculation `batchEvaluation` holds when the walk reaches nothing new.
+    const isKnown = (
+      address: { sheet: number; row: number; col: number },
+      row: number | null,
+      column: number | null,
+    ) => {
+      if (row === null || column === null) {
+        return this.#hiddenBaselines.get(address.sheet)?.has(address.row, address.col) === true;
+      }
+
+      const visualColumn = this.hot.toVisualColumn(column);
+      const dependentProp = visualColumn === null ? null : this.hot.colToProp(visualColumn);
+
+      return baselines!.has(row, column) ||
+        (dependentProp !== null && this.#store.has(row, dependentProp as CellProp));
+    };
     const { cells, isComplete } = formulas._getDependentCells([[physicalRow, prop as string | number]],
-      budget.limit - budget.used);
+      budget.limit - budget.used, isKnown);
     const owner = this.#getSessionOwner();
     let isCaptured = isComplete;
 
@@ -3515,11 +3533,6 @@ export class PendingChanges extends BasePlugin {
 
       const visualRow = this.hot.toVisualRow(row);
       const visualColumn = this.hot.toVisualColumn(column);
-      const dependentProp = visualColumn === null ? null : this.hot.colToProp(visualColumn);
-
-      if (dependentProp !== null && this.#store.has(row, dependentProp as CellProp)) {
-        return;
-      }
 
       isCaptured = baselines!.capture(row, column, value, owner) && isCaptured;
 
@@ -3661,23 +3674,22 @@ export class PendingChanges extends BasePlugin {
       return;
     }
 
-    formulas._getDependentCells([[physicalRow, prop as string | number]], Infinity).cells
-      .forEach(({ address, physicalRow: row, physicalColumn: column }) => {
-        if (row === null || column === null) {
-          this.#hiddenBaselines.get(address.sheet)?.delete(address.row, address.col);
+    // Every reached cell is dropped as the walk reaches it and reported as known, so no value is read and a
+    // `batchEvaluation` hold stays.
+    formulas._getDependentCells([[physicalRow, prop as string | number]], Infinity, (address, row, column) => {
+      if (row === null || column === null) {
+        this.#hiddenBaselines.get(address.sheet)?.delete(address.row, address.col);
+      } else if (baselines!.delete(row, column)) {
+        const visualRow = this.hot.toVisualRow(row);
+        const visualColumn = this.hot.toVisualColumn(column);
 
-          return;
+        if (visualRow !== null && visualColumn !== null) {
+          this.hot.markCellChanged(visualRow, visualColumn);
         }
+      }
 
-        if (baselines!.delete(row, column)) {
-          const visualRow = this.hot.toVisualRow(row);
-          const visualColumn = this.hot.toVisualColumn(column);
-
-          if (visualRow !== null && visualColumn !== null) {
-            this.hot.markCellChanged(visualRow, visualColumn);
-          }
-        }
-      });
+      return true;
+    });
   }
 
   /**

@@ -5164,14 +5164,22 @@ export class Formulas extends BasePlugin {
    * grid shows; a cell of another sheet with its engine address and the engine's raw value. A named
    * expression is left out.
    *
+   * The walk reads the dependency graph only, which the engine answers also while a `batchEvaluation` hold
+   * suspends it; the values are read after it, and reading one ends the hold (a held recalculation would answer
+   * with values from before the writes it holds). So a caller that already keeps some cells names them through
+   * `isKnown`: they are left out, and a walk that reaches only such cells, or none, leaves the hold alone.
+   *
    * @private
    * @param {Array[]} cells The cells as `[physicalRow, prop]`.
    * @param {number} limit The most cells the walk reaches.
+   * @param {Function} [isKnown] Tells whether a reached cell is left out: called with its engine address, and its
+   *   physical row and column (`null` for a cell of another sheet).
    * @returns {object} `cells`, and `isComplete`: `false` when the walk stopped at the limit.
    */
   _getDependentCells(
     cells: Array<[number, string | number]>,
     limit: number,
+    isKnown?: (address: FormulasCellAddress, physicalRow: number | null, physicalColumn: number | null) => boolean,
   ): { cells: DependentCell[]; isComplete: boolean } {
     if (!this.enabled || this.engine === null || !this.#hasOwnSheet() || cells.length === 0) {
       return { cells: [], isComplete: true };
@@ -5198,33 +5206,37 @@ export class Formulas extends BasePlugin {
       return { cells: [], isComplete: true };
     }
 
-    // A held recalculation would answer with values from before the writes it holds.
-    this.#flushEvaluation();
-
-    const dependents: DependentCell[] = [];
+    const reached: Array<{ address: FormulasCellAddress; physicalRow: number | null; physicalColumn: number | null }> =
+      [];
     const { isComplete } = this.#walkDependents(addresses, (address) => {
       if (address.sheet < 0) {
         return;
       }
 
-      if (address.sheet !== sheet) {
-        dependents.push({ address, physicalRow: null, physicalColumn: null, value: engine.getCellValue(address) });
+      const physicalRow = address.sheet === sheet ? this.rowAxisSyncer!.getPhysicalIndexFromHfIndex(address.row) : null;
+      const physicalColumn = address.sheet === sheet
+        ? this.columnAxisSyncer!.getPhysicalIndexFromHfIndex(address.col)
+        : null;
 
+      if (address.sheet === sheet && (physicalRow! < 0 || physicalColumn! < 0)) {
         return;
       }
 
-      const physicalRow = this.rowAxisSyncer!.getPhysicalIndexFromHfIndex(address.row);
-      const physicalColumn = this.columnAxisSyncer!.getPhysicalIndexFromHfIndex(address.col);
-
-      if (physicalRow >= 0 && physicalColumn >= 0) {
-        dependents.push({
-          address,
-          physicalRow,
-          physicalColumn,
-          value: this.#readGridValue(address, physicalRow, physicalColumn),
-        });
+      if (isKnown?.(address, physicalRow, physicalColumn) !== true) {
+        reached.push({ address, physicalRow, physicalColumn });
       }
     }, limit);
+
+    if (reached.length > 0) {
+      // A held recalculation would answer with values from before the writes it holds.
+      this.#flushEvaluation();
+    }
+
+    const dependents = reached.map(({ address, physicalRow, physicalColumn }): DependentCell => (
+      physicalRow === null || physicalColumn === null
+        ? { address, physicalRow: null, physicalColumn: null, value: engine.getCellValue(address) }
+        : { address, physicalRow, physicalColumn, value: this.#readGridValue(address, physicalRow, physicalColumn) }
+    ));
 
     return { cells: dependents, isComplete };
   }

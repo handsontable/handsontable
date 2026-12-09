@@ -1,5 +1,5 @@
 import { registerPlugin, UndoRedo } from 'handsontable/plugins';
-import { createFormulasGrid } from './formulasGrid';
+import { createEngine, createFormulasGrid, SHEET_NAME } from './formulasGrid';
 
 registerPlugin(UndoRedo);
 
@@ -269,6 +269,32 @@ describe('PendingChanges impact on formula cells', () => {
       expect(plugin.getChanges().affected).toEqual([]);
       expect(plugin.getChanges().cells).toHaveLength(1);
     });
+  });
+
+  it('keeps a batchEvaluation hold for a change whose dependents are kept already, and reports them right', () => {
+    const engine = createEngine();
+
+    grid = createFormulasGrid({
+      data: [[1, '=SUM(A1:A3)'], [2, null], [3, null]],
+      formulas: { engine, sheetName: SHEET_NAME, batchEvaluation: true },
+      pendingChanges: { showImpact: true },
+    }, engine);
+
+    const resume = jest.spyOn(engine, 'resumeEvaluation');
+
+    grid.hot.batch(() => {
+      grid.hot.setDataAtCell(0, 0, 10);
+      resume.mockClear();
+      grid.hot.setDataAtCell(1, 0, 20);
+
+      // The sum was kept at the first change; the second reads no value, so the held write is not recalculated.
+      expect(resume).not.toHaveBeenCalled();
+      expect(engine.isEvaluationSuspended()).toBe(true);
+    });
+
+    resume.mockRestore();
+
+    expect(grid.pending.getChanges().affected).toEqual([{ physicalRow: 0, prop: 1, oldValue: 6, newValue: 33 }]);
   });
 });
 
