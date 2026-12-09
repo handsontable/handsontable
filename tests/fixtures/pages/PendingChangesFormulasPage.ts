@@ -9,6 +9,10 @@ import { PendingChangesPage } from './PendingChangesPage';
  */
 export interface PendingChangesFormulasOptions {
   showPrevious?: boolean;
+  /**
+   * Shows the grid in a sheets bar workbook: `Items` and `Summary` (`D1` is `=Items!D4`).
+   */
+  sheets?: boolean;
 }
 
 /**
@@ -35,12 +39,24 @@ export class PendingChangesFormulasPage extends PendingChangesPage {
       theme: this.theme,
       bundle: this.bundle,
       showPrevious: options.showPrevious ? '1' : '0',
+      sheets: options.sheets ? '1' : '0',
     });
 
     await this.page.goto(`/tests/fixtures/demo/pending-changes-formulas.html?${params}`);
     await awaitBundle(this.page);
     await awaitFixtureBuilt(this.page);
     await expect(this.cell(0, 0)).toBeVisible();
+  }
+
+  /**
+   * Switches the sheet with a real click on its tab in the sheets bar, and waits until the tab is the active
+   * one.
+   */
+  async clickSheetTab(name: string): Promise<void> {
+    const tab = this.page.locator('.ht-sheets-bar').getByRole('button', { name, exact: true });
+
+    await tab.locator('.ht-sheets-bar__tab-label').click();
+    await expect(tab).toHaveAttribute('aria-current', 'true');
   }
 
   /**

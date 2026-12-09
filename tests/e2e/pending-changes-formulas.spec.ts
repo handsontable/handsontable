@@ -284,4 +284,34 @@ test.describe('pending changes and formulas', { tag: [BUNDLES_TAG, CROSS_BROWSER
     expect(await grid.pendingCells()).toEqual([]);
     await expectEngineOnGrid();
   });
+
+  test('keeps a pending edit, and its total in another sheet, through a sheet switch and back', async() => {
+    await grid.gotoFormulas({ sheets: true });
+
+    await grid.typeIntoCell(0, 1, '5');
+
+    await expect(grid.cell(0, 1)).toHaveClass(PENDING);
+    await expect(grid.cell(3, 3)).toHaveText('230');
+
+    await grid.clickSheetTab('Summary');
+
+    // The other sheet reads the pending value through the engine.
+    await expect(grid.cell(0, 3)).toHaveText('230');
+    await expect(grid.cell(0, 3)).not.toHaveClass(PENDING);
+
+    await grid.clickSheetTab('Items');
+
+    await expect(grid.cell(0, 1)).toHaveText('5');
+    await expect(grid.cell(0, 1)).toHaveClass(PENDING);
+    await expect(grid.cell(3, 3)).toHaveText('230');
+    expect(await grid.pendingCells()).toEqual([{ physicalRow: 0, prop: 1, oldValue: 2, newValue: 5 }]);
+    expect(await grid.appRows()).toEqual(COMMITTED_ROWS);
+    await expectEngineOnGrid();
+
+    expect(await grid.discard()).toBe(true);
+
+    await expect(grid.cell(0, 1)).toHaveText('2');
+    await grid.clickSheetTab('Summary');
+    await expect(grid.cell(0, 3)).toHaveText('200');
+  });
 });

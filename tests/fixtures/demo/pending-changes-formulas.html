@@ -32,6 +32,9 @@
     // `?showPrevious=1` turns the plugin's `showPrevious` option on: a pending cell shows its committed
     // value crossed out before the new one.
     window.htShowPrevious = htPick({ 0: false, 1: true }, htParams.get('showPrevious'), '0', 'showPrevious');
+    // `?sheets=1` puts the grid in a sheets bar workbook: the items sheet and a `Summary` sheet whose D1 reads the
+    // items' total (`=Items!D4`), both on one engine.
+    window.htSheets = htPick({ 0: false, 1: true }, htParams.get('sheets'), '0', 'sheets');
 
     // Written into <head> so the themed stylesheet is present before first render.
     document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
@@ -46,7 +49,8 @@
     `Total` row whose `Value` is `=SUM(D1:D3)` (200). HyperFormula is loaded as an external script on the
     base-bundle leg only (the full bundle carries it), the way `auto-link.html` does it. The context menu
     and UndoRedo are on, and a session is open from init (`autoStart` defaults to true). `?showPrevious=1`
-    sets `pendingChanges: { showPrevious: true }`. `window.afterChangeCalls` records the source and the
+    sets `pendingChanges: { showPrevious: true }`. `?sheets=1` shows the grid in a sheets bar workbook of two
+    sheets on one engine: `Items` (the rows above) and `Summary` (`['Total', null, null, '=Items!D4']`). `window.afterChangeCalls` records the source and the
     `[row, prop]` of each change of every `afterChange` call made after the grid was built. Cells carry
     data-testid="cell-<row>-<col>" by visual position.
   -->
@@ -74,8 +78,21 @@
     container.className = `ht-theme-${window.htTheme}`;
 
     try {
+      const engine = window.htSheets ? HyperFormula.buildEmpty({ licenseKey: 'internal-use-in-handsontable' }) : null;
+      const workbook = window.htSheets ? {
+        sheetsBar: {
+          sheets: [
+            { name: 'Items', data: window.appData, settings: { formulas: { engine, sheetName: 'Items' } } },
+            {
+              name: 'Summary',
+              data: [['Total', null, null, '=Items!D4']],
+              settings: { formulas: { engine, sheetName: 'Summary' } },
+            },
+          ],
+        },
+      } : { data: window.appData, formulas: { engine: HyperFormula } };
       const hot = new Handsontable(container, {
-        data: window.appData,
+        ...workbook,
         colHeaders: ['Item', 'Qty', 'Price', 'Value'],
         columns: [{}, { type: 'numeric' }, { type: 'numeric' }, { type: 'numeric' }],
         colWidths: [120, 80, 140, 100],
@@ -83,7 +100,6 @@
         width: 520,
         height: 220,
         contextMenu: true,
-        formulas: { engine: HyperFormula },
         pendingChanges: { showPrevious: window.htShowPrevious },
         afterRenderer(td, row, col) {
           td.setAttribute('data-testid', `cell-${row}-${col}`);
