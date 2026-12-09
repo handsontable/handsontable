@@ -40,11 +40,19 @@ class StaleReadyFontFaceSet extends EventTarget {
 
   bailOutReads = 1000;
 
+  rejectsNextRead = false;
+
   get ready(): Promise<unknown> {
     this.readyReads += 1;
 
     if (this.readyReads >= this.bailOutReads) {
       this.status = 'loaded';
+    }
+
+    if (this.rejectsNextRead) {
+      this.rejectsNextRead = false;
+
+      return Promise.reject(new Error('font failed'));
     }
 
     return Promise.resolve();
@@ -241,28 +249,16 @@ describe('watchFontLoads with a `ready` that is settled while the fonts still lo
   };
 
   /**
-   * Moves the fake clock forward by `ms`, one timer at a time, running the promise callbacks each timer
-   * queues before the next timer runs.
+   * Moves the fake clock forward by `ms`, one millisecond at a time, running the promise callbacks the
+   * timers of each millisecond queue before the clock moves on.
    */
   const runFor = async(ms: number) => {
-    const end = Date.now() + ms;
-
     await settle();
 
-    while (jest.getTimerCount() > 0) {
-      const now = Date.now();
-
-      jest.advanceTimersToNextTimer();
-
-      if (Date.now() > end) {
-        jest.setSystemTime(now);
-        break;
-      }
-
+    for (let elapsed = 0; elapsed < ms; elapsed++) {
+      jest.advanceTimersByTime(1);
       await settle(); // eslint-disable-line no-await-in-loop
     }
-
-    jest.setSystemTime(end);
   };
 
   beforeEach(() => {
@@ -343,6 +339,29 @@ describe('watchFontLoads with a `ready` that is settled while the fonts still lo
     expect(fonts.readyReads).toBe(readsBeforeLoad + 2);
   });
 
+  it('should start again from no delay for a load that starts after a rejected `ready`', async() => {
+    const fonts = new StaleReadyFontFaceSet();
+    const onFontsLoaded = jest.fn();
+
+    watchFontLoads({ fonts }, onFontsLoaded);
+    // Let the delay grow to its cap, then reject the next `ready` the watcher reads.
+    await runFor(3000);
+    fonts.rejectsNextRead = true;
+    await runFor(2000);
+
+    expect(jest.getTimerCount()).toBe(0);
+
+    const readsBeforeLoad = fonts.readyReads;
+
+    fonts.dispatchEvent(new Event('loading'));
+    await settle();
+    jest.advanceTimersByTime(0);
+    await settle();
+
+    expect(fonts.readyReads).toBe(readsBeforeLoad + 2);
+    expect(onFontsLoaded).not.toHaveBeenCalled();
+  });
+
   it('should not start a second wait for a `loading` event that arrives between two waits', async() => {
     const fonts = new StaleReadyFontFaceSet();
     const onFontsLoaded = jest.fn();
@@ -359,6 +378,19 @@ describe('watchFontLoads with a `ready` that is settled while the fonts still lo
     await runFor(2000);
 
     expect(onFontsLoaded).toHaveBeenCalledTimes(1);
+  });
+
+  it('should not schedule a wait when it stopped watching before the pending `ready` settled', async() => {
+    const fonts = new StaleReadyFontFaceSet();
+    const onFontsLoaded = jest.fn();
+    const stop = watchFontLoads({ fonts }, onFontsLoaded);
+
+    stop();
+    await settle();
+
+    expect(jest.getTimerCount()).toBe(0);
+    expect(fonts.readyReads).toBe(1);
+    expect(onFontsLoaded).not.toHaveBeenCalled();
   });
 
   it('should drop the pending wait and stop reading `ready` once it stopped watching', async() => {
