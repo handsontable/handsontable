@@ -1,5 +1,5 @@
 import { A11Y_LABEL } from '../../../helpers/a11y';
-import { createControlIcon, joinClassNames, setControlDisabled } from './state';
+import { createControlIcon, isControlDisabled, joinClassNames, setControlDisabled } from './state';
 import type { CheckboxHandle, CheckboxOptions, CheckedState } from './types';
 
 const [LABEL] = A11Y_LABEL('');
@@ -13,17 +13,24 @@ const BLOCK = 'ht-checkbox';
  * state and toggles on Space and on a click of its label. Callers listen for `change`. A checkbox
  * with no visible label is named by `aria-label`, whatever `ariaTags` says.
  *
+ * A `keepFocusable` checkbox has no native `disabled` while it is disabled, so the browser would
+ * still toggle it on a click, a click of its label, and Space. The factory cancels that click, which
+ * reverts the toggle before any `change` is fired, as a disabled `keepFocusable` button runs no
+ * activation callback.
+ *
  * @param {CheckboxOptions} options The checkbox options.
  * @returns {CheckboxHandle}
  */
 export function createCheckbox(options: CheckboxOptions): CheckboxHandle {
   const {
-    rootDocument, ariaTags, label, ariaLabel, className, checked = false, disabled = false, keepFocusable = false,
+    rootDocument, eventManager, ariaTags, label, ariaLabel, className, checked = false, disabled = false,
+    keepFocusable = false,
   } = options;
   const element = rootDocument.createElement('label');
   const input = rootDocument.createElement('input');
   const text = rootDocument.createElement('span');
   const disabledModel = { ariaTags, keepFocusable };
+  const removeListeners: Array<() => void> = [];
 
   const setChecked = (state: CheckedState) => {
     input.indeterminate = state === 'mixed';
@@ -47,6 +54,14 @@ export function createCheckbox(options: CheckboxOptions): CheckboxHandle {
   setChecked(checked);
   setControlDisabled(input, disabled, disabledModel);
 
+  if (keepFocusable) {
+    removeListeners.push(eventManager.addEventListener(input, 'click', (event: Event) => {
+      if (isControlDisabled(input)) {
+        event.preventDefault();
+      }
+    }));
+  }
+
   return {
     element,
     control: input,
@@ -54,7 +69,10 @@ export function createCheckbox(options: CheckboxOptions): CheckboxHandle {
     focus: () => input.focus(),
     getChecked: () => (input.indeterminate ? 'mixed' : input.checked),
     setChecked,
-    destroy: () => element.remove(),
+    destroy: () => {
+      removeListeners.splice(0).forEach(remove => remove());
+      element.remove();
+    },
     setLabel: (value) => {
       text.textContent = value;
       input.removeAttribute(LABEL);

@@ -87,15 +87,15 @@ const SEARCH_ICON_CLASSES = `ht-field__icon ${LEGACY_SEARCH_ICON_CLASS}`;
  * the editor is prepared.
  */
 export function createSearchField({ hotInstance, instanceId, eventManager }: {
-  hotInstance: Pick<HotInstance, 'rootDocument' | 'themeManager'>;
+  hotInstance: Pick<HotInstance, 'rootDocument' | 'themeManager' | 'getSettings'>;
   instanceId: string;
   eventManager: EventManager;
 }): TextInputHandle {
   const handle = createSearchInput({
     rootDocument: hotInstance.rootDocument,
     eventManager,
-    // The search field writes no ARIA state of its own: it is never disabled or marked invalid.
-    ariaTags: true,
+    // Truthy, as core reads the setting, so a later state write (disabled, invalid) follows the grid.
+    ariaTags: Boolean(hotInstance.getSettings().ariaTags),
     iconHost: hotInstance,
     id: `${instanceId}-${SEARCH_INPUT_CLASS}`,
     label: '',
@@ -289,6 +289,9 @@ export interface CreateListItemElementOptions {
  * (`label.ht-checkbox > input + icon + span`), named by the option's text. The list stays a plain list
  * of native checkboxes: a `listbox` cannot hold a checkbox. The checkbox keeps its focus when the
  * `maxSelections` limit blocks it, so the arrow keys still reach it.
+ *
+ * Returns the row and `releaseCheckbox`, which removes the listeners the checkbox registered. Call it
+ * when the row leaves the list.
  */
 export function createListItemElement({
   rootDocument,
@@ -301,7 +304,7 @@ export function createListItemElement({
   ariaTags = true,
   eventManager,
   hotInstance,
-}: CreateListItemElementOptions): HTMLLIElement {
+}: CreateListItemElementOptions): { itemElement: HTMLLIElement; releaseCheckbox: () => void } {
   const itemElement = rootDocument.createElement('li');
   const checkbox = createCheckbox({
     rootDocument,
@@ -327,5 +330,5 @@ export function createListItemElement({
   // After the row is built, so the row gets its disabled class too.
   setItemCheckboxDisabled(checkboxElement, disabled && !checked, ariaTags);
 
-  return itemElement;
+  return { itemElement, releaseCheckbox: checkbox.destroy };
 }

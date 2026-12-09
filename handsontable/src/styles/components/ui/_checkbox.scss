@@ -71,16 +71,18 @@
         color: var(--ht-checkbox-icon-color);
       }
 
+      // The disabled states come after the focus states of the same weight, so a disabled
+      // checkbox that keeps its focus (`keepFocusable`) still looks disabled.
       &:checked {
         @include state(checked);
+
+        &:focus {
+          @include state(checked-focus);
+        }
 
         &:disabled,
         &[data-ht-disabled] {
           @include state(checked-disabled);
-        }
-
-        &:focus {
-          @include state(checked-focus);
         }
       }
 
@@ -100,8 +102,8 @@
       }
 
       // A checkbox disabled with `keepFocusable` stays in the Tab and arrow path, so it has no
-      // `:disabled`: the state is in `data-ht-disabled`. It looks disabled, and a press reaches the
-      // input, whose owner cancels it.
+      // `:disabled`: the state is in `data-ht-disabled`. It looks disabled, and the checkbox factory
+      // cancels a press on it.
       &[data-ht-disabled] {
         @include state(disabled);
 
@@ -111,12 +113,13 @@
       &:indeterminate {
         @include state(indeterminate);
 
-        &:disabled {
-          @include state(indeterminate-disabled);
-        }
-
         &:focus {
           @include state(indeterminate-focus);
+        }
+
+        &:disabled,
+        &[data-ht-disabled] {
+          @include state(indeterminate-disabled);
         }
       }
     }

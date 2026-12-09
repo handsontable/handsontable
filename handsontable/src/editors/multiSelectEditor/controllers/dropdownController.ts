@@ -41,7 +41,7 @@ interface DropdownControllerCache {
   checkboxChangeListeners: Map<HTMLInputElement, {
     change: () => void;
     click: (event: Event) => void;
-    checkboxClick: (event: Event) => void;
+    releaseCheckbox: () => void;
   }>;
   areCheckboxesDisabled: boolean;
   ariaTags: boolean;
@@ -64,7 +64,7 @@ export class DropdownController {
   /**
    * The Handsontable instance, used to render icon elements (search, checkbox tick).
    */
-  #hotInstance: Pick<HotInstance, 'rootDocument' | 'themeManager'>;
+  #hotInstance: Pick<HotInstance, 'rootDocument' | 'themeManager' | 'getSettings'>;
   /**
    * The host div element that contains the search wrapper, separator, and list.
    */
@@ -151,7 +151,7 @@ export class DropdownController {
   constructor(
     containerElement: HTMLDivElement,
     instanceId: string,
-    hotInstance: Pick<HotInstance, 'rootDocument' | 'themeManager'>
+    hotInstance: Pick<HotInstance, 'rootDocument' | 'themeManager' | 'getSettings'>
   ) {
     this.#containerElement = containerElement;
     this.#rootDocument = this.#containerElement.ownerDocument;
@@ -730,7 +730,7 @@ export class DropdownController {
     if (!this.#dropdownListElement || this.#instanceId === null) {
       return;
     }
-    const itemElement = createListItemElement({
+    const { itemElement, releaseCheckbox } = createListItemElement({
       rootDocument,
       instanceId: this.#instanceId,
       itemKey,
@@ -747,14 +747,14 @@ export class DropdownController {
       selectItem(itemElement);
     }
 
-    this.#registerEvents(itemElement);
+    this.#registerEvents(itemElement, releaseCheckbox);
     this.#dropdownListElement.appendChild(itemElement);
   }
 
   /**
    * Attaches change and click event listeners to the checkbox inside the given list item and stores them for later removal.
    */
-  #registerEvents(itemElement: HTMLLIElement): void {
+  #registerEvents(itemElement: HTMLLIElement, releaseCheckbox: () => void): void {
     const checkbox = getCheckboxElement(itemElement);
 
     if (!checkbox || !this.#dropdownListElement) {
@@ -792,21 +792,14 @@ export class DropdownController {
       checkbox.dispatchEvent(new Event('change'));
     };
 
-    // A blocked checkbox stays focusable, so the browser still toggles it on a click, a click on its label, and
-    // Space. Cancelling that click reverts the toggle before any `change` is fired.
-    const checkboxClickListener = (event: Event): void => {
-      if (isControlDisabled(checkbox)) {
-        event.preventDefault();
-      }
-    };
-
+    // A blocked checkbox stays focusable; the shared checkbox cancels the browser's own toggle of it
+    // (a click, a click on its label, and Space), so no `change` reaches the listener above.
     this.#cache.checkboxChangeListeners.set(checkbox, {
       change: checkboxChangeListener,
       click: itemClickListener,
-      checkboxClick: checkboxClickListener,
+      releaseCheckbox,
     });
     this.#eventManager.addEventListener(checkbox, 'change', checkboxChangeListener);
-    this.#eventManager.addEventListener(checkbox, 'click', checkboxClickListener);
     this.#eventManager.addEventListener(itemElement, 'click', itemClickListener);
   }
 
@@ -823,8 +816,8 @@ export class DropdownController {
 
     if (checkboxListeners) {
       this.#eventManager.removeEventListener(checkbox, 'change', checkboxListeners.change);
-      this.#eventManager.removeEventListener(checkbox, 'click', checkboxListeners.checkboxClick);
       this.#eventManager.removeEventListener(itemElement, 'click', checkboxListeners.click);
+      checkboxListeners.releaseCheckbox();
       this.#cache.checkboxChangeListeners.delete(checkbox);
     }
   }

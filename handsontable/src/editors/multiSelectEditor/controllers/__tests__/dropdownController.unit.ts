@@ -14,7 +14,8 @@ function createController(): { controller: DropdownController; container: HTMLDi
   const controller = new DropdownController(container, 'ht_test', {
     rootDocument: document,
     themeManager: undefined,
-  });
+    getSettings: () => ({ ariaTags: true }),
+  } as unknown as ConstructorParameters<typeof DropdownController>[2]);
 
   return { controller, container };
 }
