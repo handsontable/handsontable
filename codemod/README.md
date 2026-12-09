@@ -273,8 +273,9 @@ rules suggest code in the 18.0 migration:
   it to in the same run, or `en-US` when neither is set. A `locale` that the code had before says nothing about 17.x,
   where Numbro ignored it, so only an `en-US` one counts, and a second run, which finds the moved `locale` in the code,
   suggests no currency. A culture Numbro did not ship, one whose Numbro currency is not the currency of its region
-  (`es-CO`, `fr-CA`, `ko-KR`, `es-SV`), a culture next to a different `locale`, and a culture the tool cannot read get
-  none. When the culture is still inside `numericFormat`, the suggestion also sets `locale`. Abbreviations (`a`),
+  (`es-CO`, `fr-CA`, `ko-KR`, `es-SV`), a culture next to a different `locale` (or next to an equal one, which the move
+  drops, so the run sees only a `locale` the code had), a culture that is no locale tag (`de_DE`), and a culture the
+  tool cannot read get none. When the culture is still inside `numericFormat`, the suggestion also sets `locale`. Abbreviations (`a`),
   ordinals (`o`), bytes (`b`), signs, parentheses, and times get none. The digits and the rounding are those of 17.x;
   the spaces around `%` and the currency sign, the side of the sign, the minus sign, and the grouping of a four-digit
   number follow the locale, as everywhere in `Intl.NumberFormat`.
@@ -292,17 +293,17 @@ rules suggest code in the 18.0 migration:
   when no color is set). Only a selector that ends in one theme class gets one (`.ht-theme-main`, also below an
   ancestor: `.app .ht-theme-main`), with `.ht-root-wrapper` joined to the class. Every 17.x theme set the width to
   `0px` on its class, which sat on the root wrapper, so a value set on `:root`, `html`, or another ancestor never drew
-  a border, and gets none; so does `.handsontable` and a theme class with another class. A width that is no length
-  (`thin`, a light and dark pair), a width of zero, a nested rule, a rule inside an at-rule, a rule with no color of its
-  own in a stylesheet where another rule sets the color, a scoped stylesheet (a Vue `<style scoped>` or `module`, an
+  a border, and gets none; so does `.handsontable` and a theme class with another class. A width that is not one length
+  (`thin`, `var(--a) var(--b)`, a light and dark pair), a width of zero, a nested rule, a rule inside an at-rule, a rule
+  with no color of its own in a file where another rule (or another `<style>` block) sets the color, a scoped stylesheet (a Vue `<style scoped>` or `module`, an
   Angular component stylesheet), a `tokens` object with a spread, and a theme whose name is not a string the tool can
   read get none. The entry of the color rule gets none: the width entry of the same rule carries it.
 
 The code fits the place of the spot: the keys of an object literal (with a trailing comma, so it pastes between other
 keys), the attributes of a JSX element (`locale="de-DE"` and `numericFormat={{ ... }}`), or, for a `NumericFormatOptions`
 object that is not the value of `numericFormat`, the object itself with a comment that says where to set `locale`. Each
-date or time suggestion starts with a comment on the data format that the 18.0 cell types read. Two spots on one line
-share an entry, so they share a suggestion only when their code is the same.
+date or time suggestion starts with a comment on the data format that the 18.0 cell types read. The report names a
+suggestion by its line, so the spots of one line get one only when their code is the same.
 
 A package whose `handsontable` range is below `--from` is not raised, because the steps from its own version were not
 selected. The tool warns once for that `package.json` (also on standard error, with exit code 0) and names the `--from`

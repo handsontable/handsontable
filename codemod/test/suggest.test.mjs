@@ -158,6 +158,11 @@ describe('suggestNumbroPattern()', () => {
     assert.equal(suggestNumbroPattern(input('0,0.00', { culture: null })), null);
   });
 
+  it('suggests nothing for a culture that is no locale tag, which Intl would reject as the locale', () => {
+    assert.equal(suggestNumbroPattern(input('0,0', { culture: 'de_DE' })), null);
+    assert.equal(suggestNumbroPattern(input('0,0', { culture: '' })), null);
+  });
+
   it('suggests nothing without a pattern string', () => {
     assert.equal(suggestNumbroPattern(input(null)), null);
     assert.equal(suggestNumbroPattern(input(null, { pattern: null })), null);
@@ -270,9 +275,9 @@ describe('suggestWrapperBorderCss()', () => {
 
   it('keeps a value it cannot evaluate as it is', () => {
     assert.equal(css('.ht-theme-main', {
-      '--ht-wrapper-border-width': 'var(--border)',
+      '--ht-wrapper-border-width': 'calc(var(--border) * 2)',
       '--ht-wrapper-border-color': '$gray',
-    }), lines('.ht-theme-main.ht-root-wrapper {', '  box-shadow: 0 0 0 var(--border) $gray;', '}'));
+    }), lines('.ht-theme-main.ht-root-wrapper {', '  box-shadow: 0 0 0 calc(var(--border) * 2) $gray;', '}'));
   });
 
   for (const [why, selector, declarations, extra] of [
@@ -280,6 +285,7 @@ describe('suggestWrapperBorderCss()', () => {
     ['a zero width', '.ht-theme-main', { '--ht-wrapper-border-width': '0' }],
     ['a width of none', '.ht-theme-main', { '--ht-wrapper-border-width': 'none' }],
     ['a width keyword', '.ht-theme-main', { '--ht-wrapper-border-width': 'thin' }],
+    ['two widths', '.ht-theme-main', { '--ht-wrapper-border-width': 'var(--a) var(--b)' }],
     // Every 17.x theme set the width to 0px on its class, which sits on the root wrapper.
     [':root, which the theme class overrode', ':root', both],
     ['html', 'html', both],

@@ -3291,11 +3291,10 @@ function readableText(env, code) {
  * Drop the matches that share a line, keeping the first of each, and order them by line.
  *
  * @param {Match[]} matches The matches.
- * @param {(kept: Match, dropped: Match) => void} [onDrop] Called for each match that a kept one stands for.
  * @returns {Match[]} Unique matches by line, unknown lines last.
  */
-function uniqueByLine(matches, onDrop = () => {}) {
-  const seen = new Map();
+function uniqueByLine(matches) {
+  const seen = new Set();
   const elements = new Map();
   const unique = matches.filter((match) => {
     if (match.line === undefined) {
@@ -3309,15 +3308,11 @@ function uniqueByLine(matches, onDrop = () => {}) {
 
     const key = match.element ? `${match.line}:${elements.get(match.element)}` : match.line;
 
-    if (seen.has(key)) {
-      onDrop(seen.get(key), match);
+    const fresh = !seen.has(key);
 
-      return false;
-    }
+    seen.add(key);
 
-    seen.set(key, match);
-
-    return true;
+    return fresh;
   });
 
   return unique.sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity));
@@ -3508,6 +3503,11 @@ function suggestionInputOf(env, match) {
 /**
  * The suggestion of each match of a rule that names a suggester (`suggest`), for the matches that get one.
  *
+ * A match on a whole object that is the value of a `numericFormat` key whose `pattern` another match reads (an inline
+ * `{ pattern } as NumericFormatOptions` in a column) gets none: the key match speaks for the spot, and reads the column. A line whose matches do not all
+ * have the same code gets none at all, because the report names a suggestion by its line only (one entry stands for
+ * every match of a line, and a collapsed entry labels each suggestion with the line).
+ *
  * @param {Env} env Part state.
  * @param {import('../types.mjs').Rule} rule The rule.
  * @param {Match[]} matches The matches.
@@ -3520,12 +3520,30 @@ function suggestionsOf(env, rule, matches) {
     return suggestions;
   }
 
+  const readObjects = new Set(matches.filter((match) => {
+    const above = match.site?.parent ? holderOf(match.site.parent) : null;
+    const key = above?.node.type === 'JSXAttribute' ? attributeName(above.node) : propertyName(above?.node ?? {});
+
+    return key === 'numericFormat';
+  }).map(match => match.site.parent.node));
+  const codesByLine = new Map();
+
   matches.forEach((match) => {
-    const input = suggestionInputOf(env, match);
+    const input = match.object && readObjects.has(match.object) ? null : suggestionInputOf(env, match);
     const code = input ? suggestFor(rule, input) : null;
 
     if (code !== null) {
       suggestions.set(match, { line: match.line ?? null, code });
+    }
+
+    if (match.line !== undefined) {
+      codesByLine.set(match.line, (codesByLine.get(match.line) ?? new Set()).add(code));
+    }
+  });
+
+  matches.forEach((match) => {
+    if (codesByLine.get(match.line)?.size > 1) {
+      suggestions.delete(match);
     }
   });
 
@@ -3559,19 +3577,11 @@ function applyRule(env, rule) {
 
   const found = evaluate(env, compiled.tree);
   const suggestions = suggestionsOf(env, rule, found);
-  const conflicts = new Set();
-  const matches = uniqueByLine(found, (kept, dropped) => {
-    if (suggestions.get(kept)?.code !== suggestions.get(dropped)?.code) {
-      conflicts.add(kept);
-    }
-  });
+  const matches = uniqueByLine(found);
 
   if (matches.length === 0) {
     return;
   }
-
-  // One entry stands for every match of its line, so a suggestion that is not the code of each of them is dropped.
-  conflicts.forEach(match => suggestions.delete(match));
 
   // A stylesheet (or a page with `<style>` elements) with no Handsontable marker of its own: the rule reports what a
   // reader has to check. A page in a project that declares no Handsontable is no business of the rule at all.

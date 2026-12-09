@@ -218,6 +218,67 @@ describe('where a suggestion comes from', () => {
     assert.deepEqual(await suggestionsIn('a.js', source, numbro), [null]);
   });
 
+  it('drops the code of every match of a line in a collapsed entry when their code differs', async() => {
+    const row = '<HotColumn type="date" dateFormat="DD/MM/YYYY" /><HotColumn type="date" dateFormat="MM/DD/YYYY" />';
+    const source = [
+      'import { HotTable, HotColumn } from \'@handsontable/react-wrapper\';',
+      '',
+      'export const T = () => (',
+      '  <HotTable>',
+      `    ${row}`,
+      `    ${row}`,
+      `    ${row}`,
+      '    <HotColumn type="date" dateFormat="DD/MM/YYYY" />',
+      '  </HotTable>',
+      ');',
+      '',
+    ].join('\n');
+    const [suggestions] = await suggestionsIn('a.jsx', source, ['18.0.0/moment-date-format']);
+
+    assert.deepEqual(suggestions.map(item => item.line), [8]);
+  });
+
+  it('gives a NumericFormatOptions object that a column holds none of its own: the pattern speaks for it', async() => {
+    const source = [
+      'import Handsontable from \'handsontable\';',
+      'import type { NumericFormatOptions } from \'handsontable/cellTypes\';',
+      '',
+      'new Handsontable(document.body, {',
+      '  columns: [{',
+      '    type: \'numeric\',',
+      '    numericFormat: {',
+      '      pattern: \'0,0.00 $\',',
+      '      culture: \'de-DE\',',
+      '    } as NumericFormatOptions,',
+      '  }],',
+      '});',
+      '',
+    ].join('\n');
+    const codes = (await suggestionsIn('a.ts', source, ['18.0.0/numeric-format-culture', '18.0.0/numbro-pattern']))
+      .flatMap(list => list ?? []).map(item => item.code);
+
+    assert.equal(codes.length, 1);
+    assert.match(codes[0], /currency: 'EUR'/);
+  });
+
+  it('keeps the suggestion of a NumericFormatOptions constant and of an entry of a map of them', async() => {
+    const source = [
+      'import type { NumericFormatOptions } from \'handsontable/cellTypes\';',
+      '',
+      'export const eur: NumericFormatOptions = { pattern: \'0,0.00 $\', culture: \'de-DE\' };',
+      'export const formats: Record<string, NumericFormatOptions> = {',
+      '  pln: { pattern: \'0,0.00\', culture: \'pl-PL\' },',
+      '};',
+      '',
+    ].join('\n');
+    const suggestions = (await suggestionsIn('a.ts', source, numbro)).flatMap(list => list ?? []);
+
+    assert.deepEqual(suggestions.map(item => [item.line, item.code.split('\n')[0]]), [
+      [3, '// Set locale: \'de-DE\' on the column or the grid.'],
+      [5, '// Set locale: \'pl-PL\' on the column or the grid.'],
+    ]);
+  });
+
   it('drops the code when the report merges two entries of one spot that disagree', () => {
     const report = new Report();
     const base = { ruleId: '18.0.0/x', severity: 'manual', file: 'a.js', line: 3, message: 'Replace it.' };
@@ -252,6 +313,9 @@ describe('where a suggestion comes from', () => {
     const vue = `<template>\n  <hot-table />\n</template>\n\n<style module>\n${css}</style>\n`;
 
     assert.deepEqual(await suggestionsIn('grid.component.css', css, only), [null]);
+    // Another block of the same file sets the color, so the color that reached the border is not known.
+    assert.deepEqual(await suggestionsIn('Grid.vue', `${vue.replace('<style module>', '<style>')}\n<style>\n`
+      + '.ht-theme-main {\n  --ht-wrapper-border-color: red;\n}\n</style>\n', only), [null]);
     assert.deepEqual(await suggestionsIn('Grid.vue', vue, only), [null]);
     assert.notEqual((await suggestionsIn('grid.css', css, only))[0], null);
   });

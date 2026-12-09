@@ -1051,9 +1051,11 @@ an unknown name, a suggester that does not serve the rule's kind, and a rule tha
   one per match that has one. `ctx.todo()` takes it as `{ suggestions }` in its fifth argument. `store()` in
   `runner.mjs` adds the part's `lineOffset` to each `line`, as for `line` and `lines`. The console and Markdown reports
   print it under its location, through `plainText()`; `--json` puts it on the entry. It never reaches the TODO comment
-  or the file, and the `Report` dedupe key leaves it out. One entry stands for every match of its line, so two matches
-  of one line keep their suggestion only when the code is the same (`uniqueByLine()` in `detect.mjs` reports the matches
-  it drops, and `Report.add()` drops the suggestion of a merged entry whose code differs). An entry that
+  or the file, and the `Report` dedupe key leaves it out. The report names a suggestion by its line (one entry stands
+  for every match of a line, and a collapsed entry labels each suggestion with the line), so the matches of one line
+  keep their suggestion only when they all have the same code (`suggestionsOf()` in `detect.mjs`, which also gives no
+  suggestion to an `annotatedObject` match whose object another match reads, and `Report.add()`, which drops the
+  suggestion of a merged entry whose code differs). An entry that
   a twin takes over (`ctx.todo()` returns early for the twin) drops its suggestion with it.
 - **One spot, one suggestion.** Where two rules report one block (`css-wrapper-border-width` and `-color`), only one
   carries the suggester, or the reader sees the same code twice.

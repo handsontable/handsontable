@@ -21,13 +21,31 @@ const ZERO_WIDTH = /^(?:0(?:\.0+)?[a-z%]*|none)$/i;
 const LENGTH = /^(?:\d*\.?\d+(?:[a-z]+|%)?|(?:var|calc)\(.+\)|#\{.+\})$/i;
 
 /**
- * Whether a value is a width the suggestion can use (`LENGTH`) and not zero.
+ * Whether a value is one width the suggestion can use (`LENGTH`, and no white space outside parentheses) and not zero.
  *
  * @param {unknown} value The value.
  * @returns {boolean} `true` for a usable width.
  */
 function isWidth(value) {
-  return typeof value === 'string' && LENGTH.test(value.trim()) && !ZERO_WIDTH.test(value.trim());
+  if (typeof value !== 'string') {
+    return false;
+  }
+
+  const text = value.trim();
+  let depth = 0;
+
+  for (const char of text) {
+    if (char === '(' || char === '{') {
+      depth += 1;
+    } else if (char === ')' || char === '}') {
+      depth -= 1;
+    } else if (depth === 0 && /\s/.test(char)) {
+      // Two values (`var(--a) var(--b)`) would give `box-shadow` a fifth one.
+      return false;
+    }
+  }
+
+  return LENGTH.test(text) && !ZERO_WIDTH.test(text);
 }
 
 /**

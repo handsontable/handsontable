@@ -112,13 +112,28 @@ function cultureOf({ siblings, outer, added }) {
 }
 
 /**
+ * Whether a culture is a tag `Intl` takes as a locale (`de-DE`, not `de_DE`), so the suggestion can name it.
+ *
+ * @param {string} tag The culture.
+ * @returns {boolean} `true` for a valid tag.
+ */
+function isLocaleTag(tag) {
+  try {
+    return Intl.getCanonicalLocales(tag).length === 1;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Suggest `Intl.NumberFormat` options for a Numbro `numericFormat.pattern`.
  *
  * A pattern with decimals gives both fraction digit counts, because `Intl.NumberFormat` has other defaults for each
  * style and the numeric renderer uses `numericFormat` as given. A pattern with no decimals did not round in Numbro
  * (`'0,0'` showed 1234.5 as `1,234.5`), so it gives `maximumFractionDigits: 20`, which shows every digit too. The
  * suggestion names `locale` only while the culture still sits in `numericFormat`, so it never asks for a second one.
- * A culture the tool cannot read gives no suggestion, because the code would drop it. A currency pattern also needs
+ * A culture the tool cannot read, or one that is no locale tag (`de_DE`), gives no suggestion, because the code would
+ * drop it or name a `locale` that `Intl` rejects. A currency pattern also needs
  * the culture of 17.x (`cultureOf()`): without it the currency would be a guess.
  *
  * The code is the `numericFormat` key with its `locale` sibling when the pattern sits in a `numericFormat` (or the
@@ -149,7 +164,7 @@ export function suggestNumbroPattern(input) {
 
   const inner = siblings.has('culture') ? siblings.get('culture') : undefined;
 
-  if (inner === null) {
+  if (inner === null || (inner !== undefined && !isLocaleTag(inner))) {
     return null;
   }
 

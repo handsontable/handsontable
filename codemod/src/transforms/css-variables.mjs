@@ -93,8 +93,8 @@ const ANGULAR_COMPONENT_STYLE = /\.component\.(?:css|scss|sass|less)$/i;
 /**
  * The suggestion of a rule that names a suggester, for the declaration that defines the removed variable in a rule
  * at the top of a stylesheet. The suggester reads the selector, every custom property that rule sets, and the names
- * of the custom properties that other rules of the stylesheet set. A use of the variable (`var(--x)`), a declaration
- * in a nested rule or an at-rule, and one in a scoped stylesheet get none.
+ * of the custom properties that other rules of the stylesheet, or other blocks of its file, set. A use of the variable
+ * (`var(--x)`), a declaration in a nested rule or an at-rule, and one in a scoped stylesheet get none.
  *
  * @param {import('../types.mjs').Ctx} ctx Context of a `css` part.
  * @param {object} node The declaration or at-rule.
@@ -123,6 +123,20 @@ function suggestionFor(ctx, node, rule) {
       elsewhere.add(declaration.prop);
     }
   });
+
+  // A `<style>` block of a Vue file is one part: a name that the other blocks (or the rest of the file) set more often
+  // than this block does is set elsewhere too.
+  if (typeof ctx.fileSource === 'string' && ctx.fileSource !== ctx.source) {
+    const counts = text => (text.match(/--[\w-]+(?=\s*:)/g) ?? []).reduce((map, name) => map.set(name,
+      (map.get(name) ?? 0) + 1), new Map());
+    const own = counts(ctx.source);
+
+    counts(ctx.fileSource).forEach((count, name) => {
+      if (count > (own.get(name) ?? 0)) {
+        elsewhere.add(name);
+      }
+    });
+  }
 
   return suggestFor(rule, {
     selector: parent.selector,
