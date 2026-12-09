@@ -73,6 +73,62 @@ Hooks.getSingleton().register('beforeRedo');
 Hooks.getSingleton().register('afterRedo');
 
 /**
+ * What a transaction that ends a step group takes in when its step is recorded.
+ */
+interface GroupMerge {
+  /**
+   * The group.
+   */
+  group: object;
+  /**
+   * The journal entries the transaction had recorded when it asked for the merge. The cell changes a value
+   * overlay took in them belong to the layer the group was recorded over, like the ones in the group's own
+   * steps, so they are left out of the merged step. What the transaction records later is kept.
+   */
+  earlierEntries: ReadonlySet<JournalOp>;
+  /**
+   * The last of those entries, which can still grow: a later cell write may join it.
+   */
+  lastEarlierEntry: JournalOp | undefined;
+  /**
+   * How many cell changes that last entry held when the transaction asked.
+   */
+  lastEarlierChanges: number;
+}
+
+/**
+ * Returns a transaction's journal without the cell changes a value overlay took before the transaction asked
+ * to end a step group. Entries are shared unless changes were taken out of them.
+ *
+ * @param {JournalOp[]} journal The journal of the transaction (and of the ones that joined it).
+ * @param {GroupMerge} merge What the transaction recorded when it asked.
+ * @returns {JournalOp[]}
+ */
+function stripEarlierOverlayChanges(journal: JournalOp[], merge: GroupMerge): JournalOp[] {
+  const stripped: JournalOp[] = [];
+
+  journal.forEach((op) => {
+    if (op.type !== 'cells' || !merge.earlierEntries.has(op)) {
+      stripped.push(op);
+
+      return;
+    }
+
+    const earlierChanges = op === merge.lastEarlierEntry ? merge.lastEarlierChanges : op.changes.length;
+    const changes = op.changes.filter((delta, index) => index >= earlierChanges || delta.overlay === undefined);
+
+    if (changes.length === op.changes.length) {
+      stripped.push(op);
+
+    } else if (changes.length > 0) {
+      stripped.push({ ...op, changes });
+    }
+  });
+
+  return stripped;
+}
+
+/**
  * Tells whether a value is a non-null object.
  *
  * @param {*} value The value to test.
@@ -297,9 +353,10 @@ export class UndoRedo extends BasePlugin {
   #stepGroups = new WeakMap<object, object>();
 
   /**
-   * The group each transaction's step takes in when it is recorded (`_mergeStepGroup()`).
+   * The group each transaction's step takes in when it is recorded (`_mergeStepGroup()`), with the part of
+   * the transaction's own journal that was written before it asked.
    */
-  #mergingGroups = new WeakMap<OperationTransaction, object>();
+  #mergingGroups = new WeakMap<OperationTransaction, GroupMerge>();
 
   /**
    * The flag that determines if new actions should be ignored.
@@ -839,7 +896,9 @@ export class UndoRedo extends BasePlugin {
    * changes a value overlay took in the group's steps (they never reached the data source). Its undo is the
    * undo of every step it took in, from the last to the first.
    *
-   * Call it inside an operation, before the operation changes anything. The merge waits for the operation's
+   * Call it inside an operation, before the operation changes anything it wants in the step as its own:
+   * the cell changes a value overlay took in the operation before the call are left out too, as the group's
+   * are (an edit made earlier in the `batch()` that ends the group). The merge waits for the operation's
    * step: an operation that settles later (a write of it waits for a validator) merges then, and one that
    * records no step drops the group's steps the way {@link UndoRedo#_dropStepGroup} does. So does a call made
    * outside any operation. Does nothing with no group open.
@@ -866,7 +925,14 @@ export class UndoRedo extends BasePlugin {
       return;
     }
 
-    this.#mergingGroups.set(transaction, group);
+    const lastEntry = transaction.journal[transaction.journal.length - 1];
+
+    this.#mergingGroups.set(transaction, {
+      group,
+      earlierEntries: new Set(transaction.journal),
+      lastEarlierEntry: lastEntry,
+      lastEarlierChanges: lastEntry?.type === 'cells' ? lastEntry.changes.length : 0,
+    });
   }
 
   /**
@@ -923,6 +989,17 @@ export class UndoRedo extends BasePlugin {
   }
 
   /**
+   * Tells whether a stack holds a step of a group.
+   *
+   * @param {Array} stack The stack.
+   * @param {object} group The group.
+   * @returns {boolean}
+   */
+  #holdsGroupStep(stack: unknown[], group: object): boolean {
+    return stack.some(step => isRecord(step) && this.#stepGroups.get(step) === group);
+  }
+
+  /**
    * Removes a group's steps from both stacks and makes the current grid state the one the next step starts
    * from, or drops the history when the grid no longer has the shape the older steps were recorded on.
    *
@@ -945,6 +1022,15 @@ export class UndoRedo extends BasePlugin {
     this.#dropFromStack(this.undoneActions, redoCount, 'beforeRedoStackChange', 'afterRedoStackChange');
 
     if (!this.hot) {
+      return;
+    }
+
+    // A legacy `done()` action ends a run, so a step of the group can sit under one. It cannot be taken out
+    // without leaving a hole, and left there it would be undone or redone against a grid the caller put
+    // back itself: the undo of a row insert whose row is gone already removes another record.
+    if (this.#holdsGroupStep(this.doneActions, group) || this.#holdsGroupStep(this.undoneActions, group)) {
+      this.#resetHistory();
+
       return;
     }
 
@@ -1820,7 +1906,8 @@ export class UndoRedo extends BasePlugin {
     const tracker = this.#tracker;
     const joined = this.#joined.get(transaction) ?? [];
     const isUnrecorded = this.#isUnrecorded(transaction);
-    const mergedGroup = this.#mergingGroups.get(transaction);
+    const merge = this.#mergingGroups.get(transaction);
+    const mergedGroup = merge?.group;
 
     this.#pending.delete(transaction);
     this.#joined.delete(transaction);
@@ -1844,8 +1931,8 @@ export class UndoRedo extends BasePlugin {
       // The host's step is the one this transaction's changes end up in, so it ends the group. A host
       // that ends a group already keeps it: a group opened after that one closed recorded nothing on the
       // stack, because every step made while the host waits joins the host.
-      if (mergedGroup !== undefined && !this.#mergingGroups.has(host)) {
-        this.#mergingGroups.set(host, mergedGroup);
+      if (merge !== undefined && !this.#mergingGroups.has(host)) {
+        this.#mergingGroups.set(host, merge);
       }
 
       // The ones that joined an unrecorded transaction go on to the host.
@@ -1888,10 +1975,12 @@ export class UndoRedo extends BasePlugin {
     // order are one valid journal.
     const run = this.#readGroupRun(mergedGroup);
     const before = run.length === 0 ? ownBefore : run[0].before;
+    const ownJournal = merge === undefined ? group.journal : stripEarlierOverlayChanges(group.journal, merge);
     const journal = run.length === 0 ?
-      group.journal : run.flatMap(record => stripOverlayChanges(record.journal)).concat(group.journal);
+      ownJournal : run.flatMap(record => stripOverlayChanges(record.journal)).concat(ownJournal);
     const { step, selection } = createStep(
-      this.hot, run.length === 0 ? group : { ...group, journal }, before, this.#selectionsBefore.get(transaction));
+      this.hot, journal === group.journal ? group : { ...group, journal }, before,
+      this.#selectionsBefore.get(transaction));
 
     this.#records.set(step, {
       epoch: this.#epoch,

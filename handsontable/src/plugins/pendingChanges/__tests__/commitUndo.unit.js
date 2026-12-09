@@ -345,6 +345,57 @@ describe('PendingChanges commit as one undo step', () => {
     expect(hot.getCellMeta(1, 1).className).toBeUndefined();
   });
 
+  // The edit made in the batch is journaled in the batch's own transaction, before the commit asks for the
+  // merge. It belongs to the session the commit ends, so the commit step must not bring it back as pending.
+  it('leaves nothing pending when a commit made in a batch() after an edit of the same batch is undone', () => {
+    const plugin = createGrid();
+
+    hot.setDataAtCell(0, 0, 'p1');
+    hot.batch(() => {
+      hot.setDataAtCell(0, 0, 'p2');
+      plugin.commit();
+    });
+
+    expect(data[0][0]).toBe('p2');
+    expect(actionTypes()).toEqual(['batch']);
+
+    undoRedo.undo();
+
+    expect(data[0][0]).toBe('a');
+    expect(hot.getDataAtCell(0, 0)).toBe('a');
+    expect(plugin.hasChanges()).toBe(false);
+
+    undoRedo.redo();
+
+    expect(data[0][0]).toBe('p2');
+    expect(hot.getDataAtCell(0, 0)).toBe('p2');
+    expect(plugin.hasChanges()).toBe(false);
+  });
+
+  it('keeps a pending edit made in the batch() after the commit in the batch step', () => {
+    const plugin = createGrid();
+
+    hot.setDataAtCell(0, 0, 'p1');
+    hot.batch(() => {
+      hot.setDataAtCell(0, 1, 'q');
+      plugin.commit();
+      hot.setDataAtCell(1, 0, 'next');
+    });
+
+    expect(data).toEqual([['p1', 'q'], ['c', 'd']]);
+    expect(plugin.getChanges().cells.map(({ newValue }) => newValue)).toEqual(['next']);
+
+    undoRedo.undo();
+
+    expect(data).toEqual([['a', 'b'], ['c', 'd']]);
+    expect(plugin.hasChanges()).toBe(false);
+
+    undoRedo.redo();
+
+    expect(data).toEqual([['p1', 'q'], ['c', 'd']]);
+    expect(plugin.getChanges().cells.map(({ newValue }) => newValue)).toEqual(['next']);
+  });
+
   it('commits with the undo option off', () => {
     const plugin = createGrid({ undo: false });
 

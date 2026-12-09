@@ -238,7 +238,39 @@ describe('UndoRedo step groups', () => {
       expect(undoRedo.doneActions).toHaveLength(1);
     });
 
-    it('does not tag a legacy done() action, which ends the run', () => {
+    it('keeps a legacy done() action recorded before the group', () => {
+      createGrid();
+
+      const action = { actionType: 'custom', undo: (instance, done) => done(), redo: (instance, done) => done() };
+
+      undoRedo.done(() => action, 'custom');
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 1, 'y');
+      undoRedo._dropStepGroup();
+
+      expect(actionTypes()).toEqual(['custom']);
+    });
+
+    // The steps of the group under a legacy action cannot be removed without leaving a hole, and left where
+    // they are they would be undone against a grid the caller already put back.
+    it('drops the whole history when a legacy done() action keeps a group step on the undo stack', () => {
+      createGrid();
+
+      const action = { actionType: 'custom', undo: (instance, done) => done(), redo: (instance, done) => done() };
+
+      hot.setDataAtCell(1, 0, 'k');
+      undoRedo._beginStepGroup();
+      hot.alter('insert_row_above', 0, 1);
+      undoRedo.done(() => action, 'custom');
+      // What a discard does: the inserted row goes, unrecorded.
+      hot._getOperationScope().suppress(() => hot.alter('remove_row', 0, 1));
+      undoRedo._dropStepGroup();
+
+      expect(undoRedo.isUndoAvailable()).toBe(false);
+      expect(data).toEqual([['a', 'b'], ['k', 'd']]);
+    });
+
+    it('drops the whole history when a legacy done() action keeps a group step on the redo stack', () => {
       createGrid();
 
       const action = { actionType: 'custom', undo: (instance, done) => done(), redo: (instance, done) => done() };
@@ -246,10 +278,15 @@ describe('UndoRedo step groups', () => {
       undoRedo._beginStepGroup();
       hot.setDataAtCell(0, 0, 'x');
       undoRedo.done(() => action, 'custom');
-      hot.setDataAtCell(0, 1, 'y');
+      undoRedo.undo();
+      undoRedo.undo();
+
+      // The legacy action was undone first, so it sits under the group's step on the redo stack.
+      expect(undoRedo.undoneActions.map(({ actionType }) => actionType)).toEqual(['custom', 'change']);
+
       undoRedo._dropStepGroup();
 
-      expect(actionTypes()).toEqual(['change', 'custom']);
+      expect(undoRedo.isRedoAvailable()).toBe(false);
     });
 
     it('opens no group while the plugin is disabled, and forgets an open one when it is disabled', () => {
@@ -546,6 +583,52 @@ describe('UndoRedo step groups', () => {
       expect(restoreCell).toHaveBeenCalledTimes(1);
       expect(restoreCell).toHaveBeenCalledWith(1, 1, false, 'd');
       expect(data).toEqual([['a', 'b'], ['c', 'd']]);
+    });
+
+    it('leaves out what an overlay took in the closing operation before it asked for the merge', () => {
+      createGrid();
+
+      const { restoreCell } = registerOverlay();
+
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      hot._getOperationScope().run('closeGroup', 'test.close', () => {
+        // Still the group's layer: the operation has not ended the group yet.
+        hot.setDataAtCell(0, 1, 'before');
+        hot.setDataAtCell(1, 0, 's', 'past');
+        undoRedo._mergeStepGroup();
+        hot.setDataAtCell(1, 1, 'after');
+      });
+      undoRedo.undo();
+
+      expect(restoreCell).toHaveBeenCalledTimes(1);
+      expect(restoreCell).toHaveBeenCalledWith(1, 1, false, 'd');
+      expect(data).toEqual([['a', 'b'], ['c', 'd']]);
+
+      undoRedo.redo();
+
+      expect(restoreCell).toHaveBeenCalledTimes(2);
+      expect(restoreCell).toHaveBeenLastCalledWith(1, 1, true, 'after');
+      expect(data).toEqual([['a', 'b'], ['s', 'd']]);
+    });
+
+    it('splits one journal entry at the merge request: the writes before it go, the ones after it stay', () => {
+      createGrid();
+
+      const { restoreCell } = registerOverlay();
+
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      hot._getOperationScope().run('closeGroup', 'test.close', () => {
+        // Source writes without a run of their own merge forward into one `cells` entry.
+        hot.setSourceDataAtCell(0, 1, 'before');
+        undoRedo._mergeStepGroup();
+        hot.setSourceDataAtCell(1, 1, 'after');
+      });
+      undoRedo.undo();
+
+      expect(restoreCell).toHaveBeenCalledTimes(1);
+      expect(restoreCell).toHaveBeenCalledWith(1, 1, false, 'd');
     });
 
     it('does not change the journals of the group steps it reads', () => {

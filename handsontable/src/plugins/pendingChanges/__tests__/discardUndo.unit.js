@@ -166,6 +166,25 @@ describe('PendingChanges discard and the undo history', () => {
     expect(undoRedo.isUndoAvailable()).toBe(false);
   });
 
+  // The insert's step sits under the legacy action, so the discard cannot take it out. Left there, its undo
+  // would remove another row: the inserted one is gone.
+  it('drops the whole history when a legacy done() action sits on the step of an inserted row', () => {
+    const plugin = createGrid({ data: [['a'], ['b']] });
+    const action = { actionType: 'custom', undo: (instance, done) => done(), redo: (instance, done) => done() };
+
+    hot.alter('insert_row_above', 0, 1);
+    undoRedo.done(() => action, 'custom');
+    plugin.discard();
+
+    expect(data).toEqual([['a'], ['b']]);
+    expect(undoRedo.isUndoAvailable()).toBe(false);
+
+    undoRedo.undo();
+    undoRedo.undo();
+
+    expect(data).toEqual([['a'], ['b']]);
+  });
+
   it('keeps the vetoed discard out of the history: the session steps stay', () => {
     const plugin = createGrid({ beforeDiscardChanges: () => false });
 
