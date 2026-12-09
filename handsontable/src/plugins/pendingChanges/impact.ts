@@ -327,6 +327,29 @@ export class ImpactBaselines {
   }
 
   /**
+   * Drops one cell.
+   *
+   * @param {number} row The row.
+   * @param {number} column The column.
+   * @returns {boolean} `true` when the cell was held.
+   */
+  delete(row: number, column: number): boolean {
+    const cells = this.#rows.get(row);
+
+    if (cells?.delete(column) !== true) {
+      return false;
+    }
+
+    this.#count(-1);
+
+    if (cells.size === 0) {
+      this.#rows.delete(row);
+    }
+
+    return true;
+  }
+
+  /**
    * @returns {object[]} Every cell held.
    */
   entries(): ImpactBaselineEntry[] {

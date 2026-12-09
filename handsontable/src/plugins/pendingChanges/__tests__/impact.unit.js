@@ -82,6 +82,20 @@ describe('ImpactBaselines', () => {
     expect(budget.used).toBe(1);
   });
 
+  it('drops one cell', () => {
+    const budget = { limit: 10, used: 0 };
+    const baselines = new ImpactBaselines(budget);
+
+    baselines.capture(0, 0, 1, 1);
+    baselines.capture(0, 1, 2, 1);
+
+    expect(baselines.delete(0, 0)).toBe(true);
+    expect(baselines.delete(0, 0)).toBe(false);
+    expect(baselines.delete(5, 5)).toBe(false);
+    expect(baselines.entries()).toEqual([{ row: 0, column: 1, committed: 2, owner: 1, raw: false }]);
+    expect(budget.used).toBe(1);
+  });
+
   it('drops the cells of one owner', () => {
     const budget = { limit: 10, used: 0 };
     const baselines = new ImpactBaselines(budget);

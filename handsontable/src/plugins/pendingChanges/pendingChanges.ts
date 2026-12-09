@@ -2635,6 +2635,9 @@ export class PendingChanges extends BasePlugin {
   #syncStepGroup(step?: unknown) {
     if (this.#isSessionClean()) {
       this.#getHistory()?._closeStepGroup();
+      // Nothing is pending, so nothing is affected: a committed value kept now would outlive what it measured,
+      // and a later server write under it would read as an impact no commit or discard could take off.
+      this.#dropSessionImpact();
     } else {
       this.#getHistory()?._beginStepGroup(step);
     }
@@ -3611,6 +3614,41 @@ export class PendingChanges extends BasePlugin {
     }
 
     this.#walkedSources.clear();
+  }
+
+  /**
+   * Drops the committed values kept for the formula cells that depend on a cell whose committed value changed
+   * (a server write), on this sheet and on the others. They are not captured again in the session: the engine
+   * holds the pending values, so their new committed result is unknown.
+   *
+   * @param {number} physicalRow The physical row of the written cell.
+   * @param {string|number|Function} prop Its column property.
+   */
+  #dropDependentBaselines(physicalRow: number, prop: CellProp) {
+    const baselines = this.#getShownBaselines();
+    const formulas = baselines === null || typeof prop === 'function' ? null : this.#getFormulaEngine();
+
+    if (formulas === null || (baselines!.size === 0 && this.#hiddenBaselines.size === 0)) {
+      return;
+    }
+
+    formulas._getDependentCells([[physicalRow, prop as string | number]], Infinity).cells
+      .forEach(({ address, physicalRow: row, physicalColumn: column }) => {
+        if (row === null || column === null) {
+          this.#hiddenBaselines.get(address.sheet)?.delete(address.row, address.col);
+
+          return;
+        }
+
+        if (baselines!.delete(row, column)) {
+          const visualRow = this.hot.toVisualRow(row);
+          const visualColumn = this.hot.toVisualColumn(column);
+
+          if (visualRow !== null && visualColumn !== null) {
+            this.hot.markCellChanged(visualRow, visualColumn);
+          }
+        }
+      });
   }
 
   /**
@@ -4769,6 +4807,12 @@ export class PendingChanges extends BasePlugin {
     const isReplay = source !== undefined && REPLAY_SOURCES.has(source);
 
     if (isReplay || (source !== undefined && PASS_THROUGH_SOURCES.has(source))) {
+      // The committed value of this cell changes, so the committed results kept for its formula dependents no
+      // longer hold, and the engine, which holds the pending values, cannot give the new ones.
+      if (isReplay || source === BYPASS_SOURCE) {
+        this.#dropDependentBaselines(physicalRow, prop);
+      }
+
       // The data source gets a new value under a cell the session holds: the user's value stays pending
       // over it. A replay does that when it undoes a write made before the session.
       if ((isReplay || source === BYPASS_SOURCE) && this.#store.has(physicalRow, prop)) {

@@ -230,5 +230,45 @@ describe('PendingChanges impact on formula cells', () => {
       { physicalRow: 1, prop: 2, oldValue: 51, newValue: 101 },
     ]);
   });
+
+  describe('a committed value that no longer describes the committed data', () => {
+    const data = () => [[1, 2, '=A1+B1'], [0, 0, 0]];
+
+    it.each([
+      ['an undo', () => grid.hot.getPlugin('undoRedo').undo()],
+      ['the committed value typed back', () => grid.hot.setDataAtCell(0, 0, 1)],
+    ])('is dropped once nothing is pending (%s), so a server write shows no impact', (name, takeBack) => {
+      const plugin = createGrid({ showImpact: true }, data());
+
+      grid.hot.setDataAtCell(0, 0, 5);
+      takeBack();
+
+      expect(plugin.hasChanges()).toBe(false);
+
+      grid.hot.setDataAtCell(0, 1, 10, 'pendingChanges.bypass');
+
+      expect(grid.hot.getDataAtCell(0, 2)).toBe(11);
+      expect(plugin.getChanges().affected).toEqual([]);
+
+      // A new change is measured from the committed data as it is now.
+      grid.hot.setDataAtCell(0, 0, 2);
+
+      expect(plugin.getChanges().affected).toEqual([{ physicalRow: 0, prop: 2, oldValue: 11, newValue: 12 }]);
+    });
+
+    it('is dropped for the dependents of a cell a server write changes', () => {
+      const plugin = createGrid({ showImpact: true }, data());
+
+      grid.hot.setDataAtCell(0, 0, 5);
+
+      expect(plugin.getChanges().affected).toEqual([{ physicalRow: 0, prop: 2, oldValue: 3, newValue: 7 }]);
+
+      grid.hot.setSourceDataAtCell(0, 1, 10, 'pendingChanges.bypass');
+
+      // 1 + 10 is the committed result now, which the engine cannot give while it holds the pending 5.
+      expect(plugin.getChanges().affected).toEqual([]);
+      expect(plugin.getChanges().cells).toHaveLength(1);
+    });
+  });
 });
 
