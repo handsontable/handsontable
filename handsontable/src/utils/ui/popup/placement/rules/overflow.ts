@@ -36,17 +36,20 @@ export function clampTopToViewport(top: number, height: number, scrollY: number,
  * left edge in an LTR document, the right edge in an RTL one. The document's direction decides, not
  * the popup's, because the document is what scrolls.
  *
+ * The box's left edge is `scrollX` in page coordinates whatever sits at the viewport's edges: a gutter moves
+ * the page's origin with the box. Only its width differs from the viewport's.
+ *
  * @param {number} left The popup's left, in page coordinates.
  * @param {number} width The popup's width.
  * @param {number} scrollX The window's horizontal scroll offset.
- * @param {number} clientWidth The viewport's width without a vertical scrollbar.
+ * @param {number} boxWidth The width of the box a `fixed` element is laid out in (`getViewportBox()`).
  * @param {boolean} isDocumentRtl Whether the document is right-to-left.
  * @returns {number} The clamped left.
  */
 export function clampLeftToViewport(
-  left: number, width: number, scrollX: number, clientWidth: number, isDocumentRtl: boolean
+  left: number, width: number, scrollX: number, boxWidth: number, isDocumentRtl: boolean
 ): number {
-  return clampIntoRange(left, scrollX, scrollX + clientWidth - width, !isDocumentRtl);
+  return clampIntoRange(left, scrollX, scrollX + boxWidth - width, !isDocumentRtl);
 }
 
 /**

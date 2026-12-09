@@ -4,7 +4,6 @@ import {
   eventTargetEl,
   getScrollbarWidth,
   hasClass,
-  hasVerticalScrollbar,
   hasHorizontalScrollbar,
   isShadowRoot,
   outerHeight,
@@ -32,6 +31,7 @@ import {
   type CommentMeta,
 } from './constants';
 import { shrinkSizeToViewport, clampPositionToViewport } from '../../utils/ui/popup/placement/rules/overflow';
+import { getViewportBox, getVisibleRangeX } from '../../utils/ui/popup/placement/geometry';
 import {
   computeCommentEditorPosition,
   computeSelectionBorderReach,
@@ -437,6 +437,12 @@ export class Comments extends BasePlugin {
       },
       onScroll: this.#onScrollOutsideGrid,
       onResize: this.#onWindowResize,
+      // A reflow moves the cell without a scroll or a resize event: it moves the grid's root, which is the box
+      // to watch (a cell has no stable element: the grid redraws them).
+      onAnchorMove: {
+        anchor: () => (this.#editor?.isVisible() ? this.hot.rootElement : null),
+        onMove: () => this.#followCell(),
+      },
     });
     // The grid refreshes its size a frame after a window resize, which moves a cell of a stretched grid again.
     this.addHook('afterRefreshDimensions', this.#onAfterRefreshDimensions);
@@ -1008,9 +1014,15 @@ export class Comments extends BasePlugin {
       height: editorHeight,
     } = this.#editor.getSize();
 
-    const { innerWidth, innerHeight } = this.hot.rootWindow;
+    const { innerHeight } = this.hot.rootWindow;
+    // The box a fixed element is laid out in leaves out a vertical scrollbar and a reserved gutter, on either
+    // side, so the editor reads its horizontal edges from it and never guesses whether a scrollbar is drawn.
+    const box = getViewportBox(this.hot.rootDocument, this.hot.rootWindow);
+    // A transformed root element is the box and moves with the page, so the edges the editor stays inside
+    // are the part of the viewport the window shows.
+    const visible = getVisibleRangeX(this.hot.rootDocument, this.hot.rootWindow, box);
+    const boxWidth = visible.right - visible.left;
     const scrollbarWidth = getScrollbarWidth(this.hot.rootDocument);
-    const verticalScrollbarWidth = hasVerticalScrollbar(this.hot.rootWindow) ? scrollbarWidth : 0;
     const horizontalScrollbarWidth = hasHorizontalScrollbar(this.hot.rootWindow) ? scrollbarWidth : 0;
     const position = computeCommentEditorPosition({
       cell: { top, left, width: cellWidth, height: cellHeight },
@@ -1019,8 +1031,14 @@ export class Comments extends BasePlugin {
       spansColumns: metaColspan > 1,
       blockHeight,
       editor: { width: editorWidth, height: editorHeight },
-      viewport: { innerWidth, innerHeight },
-      scrollbars: { vertical: verticalScrollbarWidth, horizontal: horizontalScrollbarWidth },
+      viewport: {
+        innerWidth: boxWidth,
+        innerHeight,
+        boxLeft: visible.left,
+        boxRight: visible.right,
+        originX: box.originX,
+      },
+      scrollbars: { vertical: 0, horizontal: horizontalScrollbarWidth },
       scroll: { x: rootWindow.scrollX, y: rootWindow.scrollY },
       direction: this.hot.isRtl() ? 'rtl' : 'ltr',
     });
@@ -1031,7 +1049,7 @@ export class Comments extends BasePlugin {
     // be persisted to the cell meta and overwrite the user's intent.
     const shrunk = shrinkSizeToViewport(
       { width: editorWidth, height: editorHeight },
-      { innerWidth, innerHeight, verticalScrollbarWidth, horizontalScrollbarWidth }
+      { innerWidth: boxWidth, innerHeight, verticalScrollbarWidth: 0, horizontalScrollbarWidth }
     );
 
     if (shrunk.width !== editorWidth || shrunk.height !== editorHeight) {
@@ -1041,11 +1059,12 @@ export class Comments extends BasePlugin {
     const clamped = clampPositionToViewport(
       { x: position.x, y: position.y, width: shrunk.width, height: shrunk.height },
       {
-        innerWidth,
+        innerWidth: boxWidth,
         innerHeight,
-        scrollX: rootWindow.scrollX,
+        // The visible left edge in page coordinates: the window's scroll offset on a page nothing moves.
+        scrollX: visible.left - box.originX,
         scrollY: rootWindow.scrollY,
-        verticalScrollbarWidth,
+        verticalScrollbarWidth: 0,
         horizontalScrollbarWidth,
       }
     );

@@ -41,6 +41,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The page size select is wrapped in a field](#the-pagination-page-size-select-is-wrapped-in-a-field) | CSS, code, or tests that select the pagination bar's page size select or its box through a child combinator, or that read its `aria-label` | Use descendant selectors; read the select's accessible name |
 | [A sheet tab is a `<button>`](#a-sheet-tab-is-a-button-element) | CSS, code, or tests that select sheet tabs by `div.ht-sheets-bar__tab` or `[role="button"]` | Select tabs by the `.ht-sheets-bar__tab` class alone |
 | [The **Filter by value** list is a list of checkboxes](#the-filter-by-value-list-is-a-list-of-checkboxes) | CSS, code, or tests that reach into the list of the column menu: `.htUIMultipleSelectHot`, its table cells, or the `<a>` of **Select all** and **Select none** | Target `.ht-filters-value-list`, its `li` items, and the two `button` elements |
+| [Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows](#popups-stay-inside-a-reserved-scrollbar-gutter-and-follow-their-anchor-when-the-page-reflows) | Pages with `scrollbar-gutter: stable both-edges` or a forced vertical scrollbar; code that moves the comment editor, a menu, or an editor list by hand after the page reflows; tests that assert where the `autocomplete`, `dropdown`, and `handsontable` lists flip; custom editors that override `getDropdownHeight()` | Remove the offsets and reposition code you added to work around it; override `getWantedDropdownHeight()` instead |
 | [The **Filter by condition** select is a button with a list](#the-filter-by-condition-select-is-a-button-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the button, its value, and the list's `li` options by the new markup |
 
 ### 1. The list editors edit in a single-line input
@@ -502,7 +503,45 @@ const firstValue = document.querySelector('.ht-filters-value-list li:first-child
 
 :::
 
-### 13. The Filter by condition select is a button with a list
+### 13. Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows
+
+Three changes make the popups around the grid place themselves against the page more exactly.
+
+First, a popup now measures the room it has against the box a `position: fixed` element is laid out in. A page
+with `scrollbar-gutter: stable both-edges` reserves a gutter on both edges of the window, even where the browser
+draws no scrollbar, and a page with a forced vertical scrollbar reserves one on the inline-end edge. In 19.0 the
+popups read the window's width instead. The comment editor opened 15px away from its cell on a page with a gutter,
+the context menu could open in the gutter, an `autocomplete`, `dropdown`, or `handsontable` list in an RTL page
+that the window scrolls could overhang it, and the comment editor could run under the scrollbar of a page too
+short to scroll. In 20.0 each of them stays inside the box. A page with no reserved gutter and no scrollbar that takes room
+sees no change from this part, but it gets the next two.
+
+Second, a popup follows its anchor when the page reflows. Content inserted above the grid, an image that loads, or a
+sibling that grows moves the grid without a `scroll` or `resize` event. In 19.0 the open comment editor, editor
+lists, and menus stayed where they were, away from their cell. In 20.0 the comment editor, the `autocomplete`,
+`dropdown`, `handsontable`, and `multiselect` lists, the context menu, and the column menu move with the grid.
+The context menu and the column menu also follow two moves that 19.0 ignored: a window resize that moves the grid
+on the page, and a scroll of the window under a grid in a `position: fixed` box. In 19.0 an open menu stayed where
+it opened in both cases. A context menu or column menu closes when the grid leaves the document or something hides
+it, such as a closed tab or accordion panel. A context menu that you open through the API at a point of your own, with
+no cell or header as its anchor, stays where you put it. A browser without `IntersectionObserver` keeps the 19.0
+behavior. A menu that you render in the parent document of a grid in an iframe (a `uiContainer` in the parent) does
+not follow a reflow of the parent page that moves the iframe.
+
+Third, the `autocomplete`, `dropdown`, and `handsontable` lists decide whether to open above their cell from the
+height the list wants, not from the height the room around the cell trimmed it to. In 19.0 a trimmed list flipped up
+to one row of scrolling later than a list that fit. In 20.0 a list opens above its cell when the room below cannot
+hold the whole list and the room above is larger than the room below plus the cell's height. A custom editor that
+overrides `getDropdownHeight()` no longer changes that decision: override `getWantedDropdownHeight()` instead.
+
+**Affects:** Pages with `scrollbar-gutter: stable both-edges` or a forced vertical scrollbar, code or CSS that
+moves a popup by hand to make up for the gutter or for a reflow, tests that assert the scroll position at which
+an `autocomplete`, `dropdown`, or `handsontable` list flips, and custom editors that override `getDropdownHeight()`.
+
+**Do:** Remove the offsets and the repositioning code you added to work around it. Update any test that pins the
+scroll position of the flip. In a custom editor, move a `getDropdownHeight()` override that sizes the list for the
+flip to `getWantedDropdownHeight()`.
+### 14. The Filter by condition select is a button with a list
 
 In 19.0, the **Filter by condition** select of the [column filter](@/guides/columns/column-filter/column-filter.md)
 menu was a `div.htUISelect` with a caption (`.htUISelectCaption`), and its list of conditions was a Handsontable
