@@ -120,20 +120,33 @@ export function getRowBand(layout: OverlayOwnershipLayout, row: number): RowBand
 }
 
 /**
- * Returns the column segment whose tables hold the first cells of every row: the tables of that segment
- * carry the grid's rows, and their rows take the cells of the other segments (`aria-owns`). The start
- * segment leads when the grid has row headers or frozen start columns, otherwise the columns between, and
- * the end segment only when every column is a frozen end column.
+ * Returns the column segment whose tables carry the grid's rows: their rows take the cells of the other
+ * segments (`aria-owns`). The columns between the frozen ones lead whenever the grid has any, so the main
+ * table's row stands for the grid row and most cells stay its natural children. The frozen start segment
+ * leads only when every column not frozen at the end is frozen at the start (or there are none, and the
+ * grid has row headers), and the end segment only when every column is a frozen end column.
+ *
+ * Firefox reads a cell's position and the table's size from the HTML table that holds the row standing
+ * for the grid row, whatever `aria-owns` and `aria-colindex` say (measured with VoiceOver in Firefox 159,
+ * and the same model reaches NVDA). With the row-header clone leading, that table has one column, so every
+ * cell read as "column 1" ("cell, B 1" in NVDA). With the main table leading, the cells it draws read
+ * their column.
  *
  * @param {AriaTreeLayout} layout The layout.
  * @returns {ColumnSegment}
  */
 export function getLeadingSegment(layout: AriaTreeLayout): ColumnSegment {
-  if (layout.rowHeadersCount > 0 || layout.fixedColumnsStart > 0) {
+  const fixedStart = Math.min(layout.fixedColumnsStart, layout.totalColumns);
+  const fixedEnd = Math.min(layout.fixedColumnsEnd, layout.totalColumns - fixedStart);
+
+  if (layout.totalColumns - fixedStart - fixedEnd > 0) {
+    return 'main';
+  }
+  if (layout.rowHeadersCount > 0 || fixedStart > 0) {
     return 'start';
   }
 
-  return layout.totalColumns - layout.fixedColumnsEnd > 0 ? 'main' : 'end';
+  return 'end';
 }
 
 /**

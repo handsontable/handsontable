@@ -119,12 +119,21 @@ describe('the rules of the grid\'s single accessibility tree', () => {
   });
 
   it.each([
-    ['row headers', { rowHeadersCount: 1 }, 'start'],
-    ['frozen start columns and no row headers', { rowHeadersCount: 0, fixedColumnsStart: 1 }, 'start'],
+    ['row headers', { rowHeadersCount: 1 }, 'main'],
+    ['row headers and frozen start and end columns', { fixedColumnsStart: 2, fixedColumnsEnd: 1 }, 'main'],
+    ['frozen start columns and no row headers', { rowHeadersCount: 0, fixedColumnsStart: 1 }, 'main'],
     ['neither', { rowHeadersCount: 0 }, 'main'],
     ['frozen end columns beside other columns', { rowHeadersCount: 0, fixedColumnsEnd: 2 }, 'main'],
+    ['every column frozen at the start, with row headers', { fixedColumnsStart: 5 }, 'start'],
+    [
+      'every column frozen at the start or the end',
+      { rowHeadersCount: 0, fixedColumnsStart: 3, fixedColumnsEnd: 2 },
+      'start',
+    ],
+    ['no columns, with row headers', { totalColumns: 0 }, 'start'],
     ['every column frozen at the end', { rowHeadersCount: 0, fixedColumnsEnd: 5 }, 'end'],
-  ])('leads each row with the %s', (_, overrides, segment) => {
+    ['frozen counts larger than the grid', { fixedColumnsStart: 9, fixedColumnsEnd: 9 }, 'start'],
+  ])('leads each row with the segment for %s', (_, overrides, segment) => {
     expect(getLeadingSegment(layout(overrides))).toBe(segment);
   });
 
@@ -136,14 +145,16 @@ describe('the rules of the grid\'s single accessibility tree', () => {
     ];
     const rowTables = (row: number) => tables.filter(name => isGridRowOfTable(name, grid, row));
 
-    expect(rowTables(-1)).toEqual(['top_inline_start_corner']);
-    expect(rowTables(0)).toEqual(['top_inline_start_corner']);
-    expect(rowTables(3)).toEqual(['inline_start']);
-    expect(rowTables(5)).toEqual(['bottom_inline_start_corner']);
+    // The tables of the columns between the frozen ones carry the rows: the main table and its top and bottom
+    // clones. The corners and the side clones take part of each row through `aria-owns`.
+    expect(rowTables(-1)).toEqual(['top']);
+    expect(rowTables(0)).toEqual(['top']);
+    expect(rowTables(3)).toEqual(['master']);
+    expect(rowTables(5)).toEqual(['bottom']);
   });
 
-  it('makes the master the table of the rows of a grid with no row header and no frozen start column', () => {
-    const grid = layout({ rowHeadersCount: 0, fixedRowsTop: 1 });
+  it('makes the master the table of the body rows, with or without row headers', () => {
+    const grid = layout({ fixedRowsTop: 1 });
 
     expect(isGridRowOfTable('master', grid, 3)).toBe(true);
     // The master draws a copy of the frozen top row under the top clone: that row is the top clone's.
