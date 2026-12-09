@@ -1,0 +1,42 @@
+@use "../../utils/mixins";
+
+// Pivot menus: the menus the pivot fields UI opens from its buttons and pills.
+
+@mixin output {
+  .handsontable {
+    // Every row goes through a custom renderer, because field labels and field values are data of
+    // the grid and must reach the DOM as text. That renderer marks the cell `htCustomMenuRenderer`,
+    // which the shared menu styles exclude from the item states. These rows are plain text, so they
+    // take the states back.
+    &.htPivotMenu table tbody tr td.htCustomMenuRenderer:not(.htDisabled) {
+      &:hover {
+        background: color-mix(
+          in srgb,
+          var(--ht-menu-item-hover-color) var(--ht-menu-item-hover-color-opacity, 100%),
+          transparent
+        ) !important;
+        cursor: pointer;
+      }
+
+      &.current {
+        box-shadow: inset 0 0 0 1px var(--ht-menu-item-active-color, var(--ht-accent-color));
+      }
+
+      &:hover,
+      &.current {
+        @include mixins.forced-colors-item-mark;
+      }
+    }
+
+    // A field label or a field value has no upper length, so the rows cap their width and cut the
+    // tail. The trailing padding keeps the text clear of the check mark and the submenu arrow, which
+    // the shared menu styles paint over the row's end.
+    &.htPivotMenu table tbody tr td .htItemWrapper {
+      max-width: 40ch;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding-inline-end: calc(var(--ht-icon-size) + var(--ht-gap-size));
+    }
+  }
+}

@@ -24,6 +24,7 @@ export function createButton(options: ButtonOptions): ButtonHandle {
   const {
     rootDocument, eventManager, ariaTags, variant, className, icon,
     iconPosition = 'start', iconOnly = false, flipInRtl = false, disabled = false, keepFocusable = false,
+    ghost = false,
   } = options;
   const showsIconOnly = iconOnly && icon !== undefined;
   const button = rootDocument.createElement('button');
@@ -34,7 +35,13 @@ export function createButton(options: ButtonOptions): ButtonHandle {
 
   button.type = 'button';
   button.className = joinClassNames(
-    `${BLOCK} ${BLOCK}--${resolveButtonType(variant)}${showsIconOnly ? ` ${BLOCK}--icon-only` : ''}`, className
+    [
+      BLOCK,
+      `${BLOCK}--${resolveButtonType(variant)}`,
+      ...(showsIconOnly ? [`${BLOCK}--icon-only`] : []),
+      ...(ghost ? [`${BLOCK}--ghost`] : []),
+    ].join(' '),
+    className
   );
 
   const createLabel = (text: string) => {

@@ -115,7 +115,8 @@
     &.htDropdownMenu,
     &.htContextMenu,
     &.htFiltersConditionsMenu,
-    &.htSheetsBarMenu {
+    &.htSheetsBarMenu,
+    &.htPivotMenu {
       & > .ht_master {
         @include mixins.menu-box-shadow;
 
@@ -325,7 +326,8 @@
     &.htDropdownMenu,
     &.htContextMenu,
     &.htFiltersConditionsMenu,
-    &.htSheetsBarMenu {
+    &.htSheetsBarMenu,
+    &.htPivotMenu {
       table tbody tr td {
         &.htSubmenu .htItemWrapper .htSubmenuIcon,
         .htItemWrapper span.selected .ht-icon,

@@ -1,8 +1,8 @@
 # Pivot plugin
 
 Read this before touching `src/plugins/pivot/`. The plugin summarizes the rows of the grid in a pivot
-table that takes the place of the source rows inside the same grid. It has four parts with hard borders
-between them: a pure engine, a controller, a view builder, and a view host.
+table that takes the place of the source rows inside the same grid. It has five parts with hard borders
+between them: a pure engine, a controller, a view builder, a view host, and the fields UI.
 
 ```
 pivot.ts          the plugin: lifecycle, hooks of the source grid, settings, the two core hooks
@@ -11,6 +11,15 @@ engine/           pure computation: no Handsontable, no DOM, no globals
 controller/       PivotController (config, recompute, filters, drill-through), the filters bridge
 grid/             viewModel.ts (engine result → { data, settings }), host.ts (the host interface),
                   nestedGridHost.ts (the host of this step), pivotView.ts (controller ↔ host adapter)
+ui/               the fields UI; talks to the controller only
+  context.ts      PivotUiContext: what every UI part gets from the plugin
+  fieldsUi.ts     mountFieldsUi(): mounts the sidebar or the toolbar by the `fieldsUi` option
+  common/         labels, config actions, menu builders, the menu glue over core Menu, controls, the pill,
+                  the switch, the start prompt, the value filter popup, describeChange() for announcements
+  drag/           the pointer gesture over core's DragController, the drop slot, FLIP, the drag feedback
+  fieldList/      the field list editor (fields, zones, pills, its drag) and the field pane around it
+  sidebar/        the field pane in the `end` layout slot
+  toolbar/        the zone bar in the `top` layout slot, its chip drag
 ```
 
 ## What this plugin owns
@@ -22,19 +31,28 @@ grid/             viewModel.ts (engine result → { data, settings }), host.ts (
 - The pivot view: a nested, read-only Handsontable instance with `nestedRows`, `nestedHeaders`,
   `collapsibleColumns`, and `columnSorting` (indicator only), plus the empty message.
 - The grid replacement it registers with the layout manager under the key `pivot`.
+- The fields UI (`ui/`): the field pane (`fieldsUi: 'sidebar'`, the default) or the zone bar
+  (`fieldsUi: 'toolbar'`), with their menus, the value filter popup, and the drag of fields and pills.
+  `#mountFieldsUi()` in `pivot.ts` reads `fieldsUi` and `wizard` in `onGridReady()`. `wizard` (default `true`)
+  makes an empty layout show the start prompt in place of the empty zones.
+- The styles `styles/components/plugins/_pivot*.scss`: `_pivot.scss` (the view), `_pivot-controls.scss`,
+  `_pivot-drag.scss`, `_pivot-field-list.scss`, `_pivot-field-pane.scss`, `_pivot-toolbar.scss`.
 
 ## What this plugin does not own
 
-- **No pivot UI.** No fields pane, zone bar, wizard, header menu, or drill-through dialog. The option
-  keys `fieldsUi`, `wizard`, `headerMenu`, and `drillThrough` are typed, validated, and defaulted, and
-  nothing reads them yet. A UI talks to `PivotController` only and never reaches into `engine/` or
-  the nested grid's internals.
+- **No wizard dialog, header menu, or drill-through dialog yet.** `_startWizard()` is a no-op stub, and
+  `GUIDE_AVAILABLE` (`ui/common/startPrompt.ts`) keeps the "Guide me" button hidden until the wizard
+  exists; "Start from scratch" is the only way out of the start prompt. The option keys `headerMenu`
+  and `drillThrough` are typed, validated, and defaulted, and nothing reads them.
+- **No header drag.** Dragging a source column header onto a zone is dropped, not postponed. Do not add
+  hooks for it.
 - **No filtering of its own.** Filters are the Filters plugin of the source grid; `controller/filtersBridge.ts`
   reads and writes them through `getPlugin('filters')` and answers empty while that plugin is not
   `enabled`. Never enable `filters` on the nested grid: `nestedRows` splices `__children`.
 - **No sorting in the nested grid.** The engine sorts. `beforeColumnSort` always returns `false` and
   forwards the request; the indicator is put back with `setSortConfig()` after every reload.
-- **No layout slot.** The view is a grid replacement (`../../core/layout/layoutManager.ts`), not a slot.
+- **No layout slot for the view.** The view is a grid replacement
+  (`../../core/layout/layoutManager.ts`), not a slot. Only the fields UI sits in a slot.
 
 ## The host design
 
@@ -57,6 +75,96 @@ grid/             viewModel.ts (engine result → { data, settings }), host.ts (
   read on every `show()` and after an `updateSettings()` that carries `width` or `height`.
 - The plugin is off in a non-root instance (`isEnabled()` checks `isRootInstance()`), because only a root
   has a grid area and a layout manager.
+
+## The fields UI
+
+- **One `PivotUiContext` per enable** (`ui/context.ts`): the source grid, the controller, the plugin's
+  event manager, the `utils/ui` context, the labels, `announce()`, `createId()`, `startWizard()`. Every
+  UI part takes it, so `ui/` has no module-level mutable state; ids come from `ctx.createId()`.
+- **Mounted in `onGridReady()` through `ui/fieldsUi.ts`**, and destroyed when the plugin releases its
+  controller (`#release()`). The
+  sidebar registers its root once in the `end` slot, the toolbar in the `top` slot, both under the key
+  `pivot`, and unregisters with the same side. The root never moves on a source ↔ pivot switch: the
+  slots stay while the view replaces the table area. Skip `unregister()` when the grid is destroyed.
+- **`FieldsUiState` survives `updateSettings({ pivot })`.** That call builds a new controller, a new
+  context, and a new UI; the plugin keeps one state object (the collapsed pane) for its whole life.
+- **The UI talks to the controller only**: `getConfig()`, `getFields()`, its events (`configChange`,
+  `toggle`, `filterChange`), and `applyChange()` (`ui/common/applyChange.ts`), which turns the pivot on
+  with the first change. Import engine things from the `engine` barrel or `types` only, never from the
+  nested grid or another plugin's folder.
+- **Labels are data.** Code reads `ctx.labels` (`ui/common/labels.ts`, getters over
+  `hot.getTranslatedPhrase()`), so a language change shows on the next render. Every string is a
+  `PIVOT_*` constant with a phrase in every file of `src/i18n/languages/`.
+- **Menus go through `ui/common/menu.ts`** over core `Menu` in standalone mode (a press inside a submenu is inside: `Menu#containsElement()`): one menu per grid, in
+  the grid's portal, the focus back to the opener or to `resolveFocusTarget()`. The builders
+  (`menus.ts`, `totalsMenus.ts`) return items with a `callback`; at open time each key is rewritten to
+  its `parent:child` path (two submenus may hold the same key) and each name is written as text
+  (field labels are user data).
+- **The value filter is a `utils/ui` popup** (`ui/common/valueFilter.ts`) around the shared value list.
+  One is open per grid. Other filters open the Filters plugin's menu through the controller.
+- **The drag gesture runs on core's `DragController`** (`ui/drag/gesture.ts`: threshold, pointer
+  capture, cancel triggers, the click after a drag). The drop slot (`dropSlot.ts`), FLIP (`flip.ts`),
+  and every visual (`dragFeedback.ts`: the ghost in the portal, the insertion line, zone states, the
+  flash) are plugin code, shared by the field list and the toolbar. A new drag builds on them and adds
+  no visuals of its own.
+- **State is in attributes**, not classes: `data-ht-*` (`data-ht-collapsed`, `data-ht-start`,
+  `data-ht-pivot-*` for the drag), `aria-*`, `hidden`. `data-zone`, `data-chip`, `data-field`,
+  `data-drag`, and `data-focus-id` are what the drag code and the tests select by.
+- **The UI root carries the `handsontable` class** and sets its own surface, text color, and font. The
+  `ht-button`, `ht-switch`, and `ht-checkbox` rules are scoped to that class, and a plain slot element
+  is unstyled (white in dark mode).
+
+## Accessibility plan of the fields UI
+
+- Surface: the field pane (`aside`) in the `end` layout slot, or the zone bar in the `top` slot, of the
+  source grid's root wrapper; menus and the value filter popup in `rootPortalElement`; the drag ghost
+  in `rootPortalElement`.
+- Pattern: native controls in a named container: the pane is an `aside` (complementary), the bar a
+  `role="group"`, both named "Pivot fields". In the pane, field rows are a `ul` of native checkboxes
+  with one tab stop (a grouped date is a heading checkbox, checked, unchecked, or mixed, over a nested
+  `ul` of its fields). In both, zones are named groups (`role="group"`) whose pills are a `role="list"`
+  of `listitem`s, each with native `button`s (label, remove). The bar has no field list: each zone
+  header has an add [+] button that opens a menu of fields. A drag grip is an icon, hidden from
+  assistive technology.
+  The source/pivot switch is a `button role="switch"`. Menus are the menu library's (`menu`,
+  `menuitem`, `menuitemcheckbox`). The value filter is a popup with a focus layer around the shared
+  value list of checkboxes. The start prompt is `role="group"` named by its heading.
+- Names: every phrase is a `PIVOT_*` constant. Pane and bar: "Pivot fields"; switch: "Pivot"; search
+  (pane): "Search fields"; Reset; "More options"; collapse and expand (pane); zone names (Filters,
+  Columns, Rows, Values); pill label = the field or value label; remove = "Remove <label>"; add (bar)
+  = "Add field to <zone>"; swap = "Swap rows and columns"; a menu = the name of its opener.
+- Keyboard: Tab order follows the DOM (pane: header, search, fields, zones; bar: switch, the zones
+  with their swap and add buttons and pills, Reset, More). In the field pane the list of fields is one
+  tab stop: the arrows, Home, and End move between the checkboxes, and ArrowDown in the search box
+  enters the list. Space checks a field; Enter on a field opens its "Add to" menu. In both UIs Enter
+  or Space on a pill label opens its menu (Values: aggregation and show values as; Rows and Columns:
+  subtotals and group by; a filter pill opens its filter), and each menu of a Rows, Columns, or Values
+  pill ends with "Move" (`moveSubmenu()` in `ui/common/menus.ts`: up, down, to beginning, to end, to
+  another zone). A pill is removed with its remove button in both UIs. Delete on a pill label removes
+  the pill in the bar only; the field pane has no Delete key and no add buttons. Menus use the menu
+  library's keys in their own shortcuts context. The drag has a no-drag path for every drop (WCAG
+  2.5.7): in the pane the checkbox and the "Add to" menu, in the bar the add [+] menus, in both the
+  "Move" items of a pill menu. A filter is opened from "Add to" (pane), the Filters add menu (bar), or
+  its pill.
+- Focus: the pane and the bar are plain content of the root wrapper (no focus scope of their own; the
+  grid's shortcuts do not run while the focus is in them). A menu or the value filter returns the
+  focus to its opener; after a re-render the focus goes back to the element with the same
+  `data-focus-id`. A pill's id is `chip:<zone>:<field>` on an axis and `chip:values:<index>` in Values,
+  so a "Move" pick or a drop changes it, and the focus follows the pill's label to its new place
+  (`movedFocusId()` in `ui/toolbar/moveFocus.ts` for the bar). After a removal in the bar the focus
+  goes to the add button of the zone. The UI never takes the focus on `updateSettings()` or on a
+  source/pivot switch unless it held it.
+- Announcements (polite, one per action): field added to a zone, removed, moved (with its position),
+  rows and columns swapped, layout reset, filter cleared. Both hosts announce after they applied the
+  change. A menu pick and every edit of the field list are described from the difference of the two
+  configs by the one `describeChange()` (`ui/common/announceChange.ts`); the field list editor itself
+  is silent. The bar names a drop, a removal, a swap, and a reset directly. A change made outside the
+  UI is not announced, and neither is one that moves no field (an aggregation, subtotals, a total).
+- Theme: `--ht-*` tokens only; the pill reuses the `--ht-chip-*` tokens; icon buttons keep the 24px
+  target (`--ht-icon-button-hit-area-size`).
+- Proof: `tests/e2e/pivot-fields-ui.spec.ts` (keyboard path with accessible names). The `pivot` entry
+  of `tests/a11y/coverage.mjs` is still a `gap`: no page of `tests/a11y/pages.mjs` turns the plugin on,
+  so the axe scan does not cover the fields UI yet.
 
 ## Traps
 
@@ -113,14 +221,69 @@ grid/             viewModel.ts (engine result → { data, settings }), host.ts (
   Handsontable does not re-run the filters after `alter()` or `setSourceDataAtCell()`.
 - **Wide column sets are slow and accepted.** `nestedHeaders` scales badly with the column count. There
   is no column cap.
-- **The top and bottom slots keep their last width while the view is shown.** Core syncs them on the
-  source grid's `afterRender`, which does not run for a hidden table.
+- **The top and bottom slots carry no inline width while the view is shown.** Core sizes them from the
+  table on the source grid's `afterRender`, and a hidden table measures zero, so `syncEdgeSlotsWidth`
+  (`core.ts`) clears the width under a shown grid replacement and the slots follow the wrapper's
+  layout. The layout manager calls it on show and hide (`onGridReplacementChange`).
+- **The nested grid follows the source root's inline size on the source grid's `afterRender`**
+  (`NestedGridHost#followSize`). Core writes a new size there when a slot fills, empties, or resizes
+  (a toolbar in `top`, a panel beside a grid with a `width`), then renders the hidden source grid; no
+  `updateSettings()` reports it. Without it the wrapper grows by the height of a bar that mounts.
+- **`NestedGridHost#useTheme()` puts the theme class AND the theme engine's scope class on the nested
+  root** (`applyUiContainerTheme`), before `grid.useTheme()`. `useTheme()` adds the theme class to the
+  nested root; alone, it matches the theme's base rules and drops the `colorScheme` and `density` of
+  the source grid, which the engine writes under `.ht-theme-x.ht-scope-y`.
 - **Font weights 600 and 700 in `_pivot.scss` are literal.** No design token holds a semibold or bold
   weight.
 - **The license tiers in `feature.json` (`professional`) are a placeholder** copied from SheetsBar. A
   token, once merged, is never removed or renamed, so settle it before the first release.
 - **Engine labels and the controller's filter summaries are English.** Only the two empty messages and
   "Grand total" of `getCellSource()` go through `src/i18n`.
+
+### Traps of the fields UI
+
+- **The UMD bundle injects its own copy of the core CSS.** An SCSS change shows in the Playwright
+  fixture only after `npm run build:umd` (from `handsontable/`); the theme files need
+  `build:themes-css`.
+- **Jest needs `BABEL_ENV=commonjs`**: `BABEL_ENV=commonjs npx env-cmd -f ../hot.config.js jest
+  src/plugins/pivot/ui` (add `NODE_OPTIONS=--expose-gc` as `test:unit` does).
+- **`getTranslatedPhrase()` empties an unknown `[placeholder]`.** Pass variables through its second
+  argument (`translate(key, { field })`); never replace them in the returned string.
+- **A lost pointer capture cancels a drag.** Never move or re-insert the pressed element during a
+  drag: the browser drops the capture with it. A preview marks elements with attributes and moves
+  nothing. For the same reason a re-render cancels the drag first (`Toolbar#render`).
+- **A drag source must be `.ht-pivot-pill`, `[data-chip]`, or `[data-drag]`**, with `touch-action: none`
+  and `user-select: none` in SCSS. Without them a touch scrolls and a mouse selects text.
+- **`cancel` of the gesture may run while the grid has no data** (a data load and the grid's destroy
+  are cancel triggers). Read nothing from the controller there that needs rows.
+- **A touch pointer is captured by its start element**, so the event target does not follow the
+  finger. Hit-test with `elementFromPoint` (jsdom has none; tests use the event target).
+- **The ghost and the insertion line are placed with physical offsets** (`left`, `transform`) in LTR
+  and RTL: the numbers come from client rects. Only the drop slot knows the direction
+  (`SlotZone.rtl`, set from `hot.isRtl()`).
+- **The ghost lives in `hot.rootPortalElement`**, outside the UI root's font rules. Its font comes from
+  the `font-family` mixin (`styles/utils/_mixins.scss`); `var(--ht-font-family)` alone has no fallback
+  stack and renders in serif where the theme font is not loaded.
+- **FLIP and the snap back force a reflow between two style writes**, or the browser merges them and
+  nothing animates. `flashPill()` does the same to restart its animation on the same pill.
+- **Enter on a field checkbox must stop propagation.** The menu listens for keys on the document, so
+  the same Enter that opens "Add to" would run its first item.
+- **A remove button acts on `event.detail <= 1` only.** The pills reflow after a removal, so the second
+  click of a double-click lands on the next pill's remove button. A key press sends `detail` 0.
+- **Every render of the toolbar destroys the control handles of the previous render** (`#disposeRender`)
+  and builds new elements. Keep no element across a config change: look a control up by its
+  `data-focus-id`. A menu resolves its focus target when it closes, for the same reason.
+- **A filter that applied re-rendered the host and detached the anchor** the filters bridge hands the
+  focus to. Both hosts listen to `afterDropdownMenuHide` after the bridge and focus the control with
+  the anchor's focus id.
+- **The value filter differs from the POC on purpose:** Enter on a value checks it, and a press outside
+  the popup gets no focus restore (that press decides where the focus goes).
+- **Values may repeat a field and an aggregation.** Find a moved value by its slot (`droppedAt()`,
+  `movedFocusId()`), never by field and aggregation.
+- **`describeChange()` takes the fields of both configs** (`[...fieldsAfter, ...fieldsBefore]`): a date
+  grouping adds and removes fields, and a label missing from the list falls back to the key.
+- **The switch shows what the host set last**, not what the click asked for: the controller decides
+  whether the pivot turns on.
 
 ## Where to look next
 
@@ -133,11 +296,22 @@ grid/             viewModel.ts (engine result → { data, settings }), host.ts (
 ## Testing
 
 - `npm run test:unit --prefix handsontable -- --testPathPattern='plugins/pivot'` runs the engine tests
-  (`engine/__tests__/`) and the plugin tests (`__tests__/`).
+  (`engine/__tests__/`), the plugin tests (`__tests__/`), and the fields UI tests
+  (`ui/common/__tests__/`, `ui/drag/__tests__/`, `ui/fieldList/__tests__/`, `ui/sidebar/__tests__/`,
+  `ui/toolbar/__tests__/`). Tests never sit beside the source.
+- UI test helpers: `ui/common/__tests__/testContext.ts` (`createTestPivotContext()`, a context without
+  a mounted plugin), `ui/common/__tests__/helpers/labels.ts` (`englishLabels()`),
+  `ui/drag/__tests__/helpers/dragEnv.ts` (rects and reduced motion for jsdom),
+  `ui/toolbar/__tests__/helpers/toolbar.ts` (mount, menus, picks). Assert labels through
+  `englishLabels()`, and announcements by mocking `utils/a11yAnnouncer`.
 - Plugin tests mount through `__tests__/helpers/mount.ts` (the deterministic sales data of
   `engine/__tests__/fixtures`). Tests with identical settings share one grid per `describe`.
 - Assert through the Handsontable API (`getData()`, `countRows()`, the controller), not DOM row counts:
   jsdom has no layout, so the nested grid renders only the first rows. A test that reads rendered cells
   sets `viewportRowRenderingOffset` on the nested grid.
-- jsdom cannot prove the layout of the replaced grid area, the focus, or the keyboard path. Those need
-  Playwright specs in `tests/e2e/`, which this step does not have yet.
+- jsdom cannot prove the layout of the replaced grid area, the focus, or the keyboard path. The layout
+  (the view against the grid area and the slots, container and panel resizes, RTL, color scheme and
+  density) is in `tests/e2e/pivot-layout.spec.ts`, over `tests/fixtures/demo/pivot.html` and
+  `tests/fixtures/pages/PivotPage.ts`. The fields UI in a browser (both UIs, the keyboard path with
+  accessible names) is in `tests/e2e/pivot-fields-ui.spec.ts`, over the same fixture (`fieldsUi=sidebar|toolbar`, `wizard`,
+  `layout`, `rtl`, `theme`, `colorScheme`).

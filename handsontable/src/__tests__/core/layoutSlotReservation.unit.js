@@ -378,3 +378,95 @@ describe('Side slot width pass', () => {
     expect(hot.rootSlotBottomElement.style.width).toBe('1368px');
   });
 });
+
+describe('Edge slot width under a grid replacement', () => {
+  const originalOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+  let widths;
+  let container;
+  let hot;
+  let replacement;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    widths = { 'ht-slot-start': 0, 'ht-slot-end': 0, 'ht-root-wrapper': 0 };
+
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get() {
+        const key = Object.keys(widths).find(className => this.classList.contains(className));
+
+        return key ? widths[key] : 0;
+      },
+    });
+
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    hot = new Handsontable(container, {
+      data: [['a']],
+      licenseKey: TEST_LICENSE_KEY,
+      width: 600,
+    });
+    widths['ht-root-wrapper'] = 1368;
+    hot.render();
+    replacement = document.createElement('div');
+    hot.getLayoutManager().registerGridReplacement('view', replacement);
+  });
+
+  afterEach(() => {
+    hot?.destroy();
+    hot = null;
+    jest.useRealTimers();
+    container.remove();
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalOffsetWidth);
+  });
+
+  it('should keep the measured width while a replacement is only registered (control)', () => {
+    expect(hot.rootSlotTopElement.style.width).toBe('1368px');
+    expect(hot.rootSlotBottomElement.style.width).toBe('1368px');
+  });
+
+  it('should drop the inline width of the top and bottom slots when a replacement is shown', () => {
+    hot.getLayoutManager().showGridReplacement('view');
+
+    expect(hot.rootSlotTopElement.style.width).toBe('');
+    expect(hot.rootSlotBottomElement.style.width).toBe('');
+  });
+
+  it('should not size the slots from the hidden table when the grid renders under a replacement', () => {
+    hot.getLayoutManager().showGridReplacement('view');
+    // With a side panel the zero workspace of a hidden table would be written as `0px`.
+    widths['ht-slot-end'] = 280;
+    hot.getLayoutManager().register('details', document.createElement('div'), { side: 'end' });
+    jest.runOnlyPendingTimers();
+    hot.render();
+
+    expect(hot.rootSlotTopElement.style.width).toBe('');
+    expect(hot.rootSlotBottomElement.style.width).toBe('');
+  });
+
+  it('should size the slots from the table again when the replacement is hidden', () => {
+    hot.getLayoutManager().showGridReplacement('view');
+    widths['ht-root-wrapper'] = 900;
+    hot.getLayoutManager().hideGridReplacement('view');
+
+    expect(hot.rootSlotTopElement.style.width).toBe('900px');
+    expect(hot.rootSlotBottomElement.style.width).toBe('900px');
+  });
+
+  it('should size the slots from the table again when the shown replacement is unregistered', () => {
+    hot.getLayoutManager().showGridReplacement('view');
+    hot.getLayoutManager().unregisterGridReplacement('view');
+
+    expect(hot.rootSlotTopElement.style.width).toBe('1368px');
+    expect(hot.rootSlotBottomElement.style.width).toBe('1368px');
+  });
+
+  it('should not throw when the grid is destroyed while a replacement is shown', () => {
+    hot.getLayoutManager().showGridReplacement('view');
+
+    expect(() => {
+      hot.destroy();
+      hot = null;
+    }).not.toThrow();
+  });
+});

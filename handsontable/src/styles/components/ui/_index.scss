@@ -7,6 +7,7 @@
 @use "./checkbox";
 @use "./radio";
 @use "./button";
+@use "./switch";
 @use "./list";
 @use "./value-list";
 @use "./popup";
@@ -18,6 +19,7 @@
   @include checkbox.output;
   @include radio.output;
   @include button.output;
+  @include switch.output;
   @include list.output;
   @include value-list.output;
   @include popup.output;

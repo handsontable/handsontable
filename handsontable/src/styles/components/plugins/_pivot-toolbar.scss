@@ -1,0 +1,162 @@
+// Pivot fields UI: the zone bar
+
+// The layout of `plugins/pivot/ui/toolbar/`. The controls (switch, pills, buttons) are styled by
+// `_pivot-controls.scss` and the shared UI layer, the drag feedback by `_pivot-drag.scss`. The bar
+// follows the other bars of the grid (pagination): the bar tokens for the surface, and the border from
+// `.ht-slot-element`.
+
+// One row, nothing wraps: the switch, the four zones (each a fixed-width column of stacked pills), and
+// the actions (Reset, More), all at the top. When the zones do not fit, only the zone area scrolls
+// along the inline axis; the switch and the actions stay in view.
+
+@mixin output {
+  .handsontable.ht-pivot-toolbar {
+    // A zone column: 180px in every theme (the sizing scale is the same in all of them).
+    --ht-pivot-toolbar-zone-width: calc(var(--ht-sizing-size-9) * 5);
+    // The height of a pill (`_pivot-controls.scss`).
+    --ht-pivot-toolbar-pill-height:
+      max(
+        calc(var(--ht-line-height) + var(--ht-chip-vertical-padding) * 2 + 2px),
+        var(--ht-icon-button-hit-area-size)
+      );
+    --ht-pivot-toolbar-pill-gap: var(--ht-sizing-size-1);
+    // Room for the drop-zone outline (2px at a 2px offset) and the focus rings inside a scroller.
+    --ht-pivot-toolbar-ring-room: var(--ht-sizing-size-1);
+
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: calc(var(--ht-gap-size) * 4);
+    box-sizing: border-box;
+    width: 100%;
+    padding-block: var(--ht-pagination-bar-vertical-padding);
+    padding-inline: var(--ht-pagination-bar-horizontal-padding);
+    background: var(--ht-pagination-bar-background-color);
+    color: var(--ht-pagination-bar-foreground-color);
+    font-size: var(--ht-font-size);
+    line-height: var(--ht-line-height);
+
+    .ht-pivot-toolbar__switch,
+    .ht-pivot-toolbar__actions {
+      flex: none;
+    }
+
+    // In line with the zone headers.
+    .ht-pivot-toolbar__switch {
+      min-block-size: var(--ht-pivot-toolbar-pill-height);
+    }
+
+    // The zone columns: the only part that scrolls when the bar is narrow.
+    .ht-pivot-toolbar__zones {
+      display: flex;
+      flex: 1 1 auto;
+      flex-wrap: nowrap;
+      // Every zone as tall as the tallest: an empty zone is a drop target down to the last pill row.
+      align-items: stretch;
+      gap: calc(var(--ht-gap-size) * 4);
+      min-inline-size: 0;
+      // The outline of a lit zone and the focus rings sit inside the scroller, not clipped by it.
+      padding: var(--ht-pivot-toolbar-ring-room);
+      margin: calc(var(--ht-pivot-toolbar-ring-room) * -1);
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+
+    .ht-pivot-toolbar__zone {
+      display: flex;
+      // A zone gives up a third of its width before the zone area scrolls.
+      flex: 0 1 var(--ht-pivot-toolbar-zone-width);
+      flex-direction: column;
+      gap: var(--ht-pivot-toolbar-pill-gap);
+      min-inline-size: calc(var(--ht-pivot-toolbar-zone-width) * 2 / 3);
+      box-sizing: border-box;
+      // The shared drop-zone outline follows it.
+      border-radius: var(--ht-chip-border-radius);
+    }
+
+    // The zone's icon and name, then (Rows) swap and the add button at the end; as tall as a pill, so
+    // the headers line up.
+    .ht-pivot-toolbar__zone-header {
+      display: flex;
+      align-items: center;
+      gap: var(--ht-sizing-size-1);
+      min-block-size: var(--ht-pivot-toolbar-pill-height);
+    }
+
+    .ht-pivot-toolbar__label {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      overflow: hidden;
+      color: var(--ht-foreground-color);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    // Pills stacked, as wide as the column; four fit, then the list scrolls.
+    .ht-pivot-toolbar__chips {
+      display: flex;
+      flex-direction: column;
+      gap: var(--ht-pivot-toolbar-pill-gap);
+      // Four pills and their three gaps, plus the room for the focus ring on both ends.
+      max-block-size:
+        calc(
+          var(--ht-pivot-toolbar-pill-height) * 4 + var(--ht-pivot-toolbar-pill-gap) * 3 +
+          var(--ht-pivot-toolbar-ring-room) * 2
+        );
+      padding: var(--ht-pivot-toolbar-ring-room);
+      margin: calc(var(--ht-pivot-toolbar-ring-room) * -1);
+      overflow-x: hidden;
+      overflow-y: auto;
+
+      &:empty {
+        display: none;
+      }
+
+      // More than four pills: the list fades out at its bottom edge until it is scrolled to its end.
+      &[data-ht-more] {
+        // A mask reads the alpha only, so the color is not a theme color. From the bottom edge, so
+        // the minifier keeps the gradient valid (it drops the space between `var()` and `calc()`).
+        mask-image: linear-gradient(to top, transparent, #000 var(--ht-pivot-toolbar-pill-height));
+      }
+
+      > .ht-pivot-pill {
+        display: flex;
+        flex: none;
+        inline-size: 100%;
+        block-size: var(--ht-pivot-toolbar-pill-height);
+      }
+    }
+
+    .ht-pivot-toolbar__actions {
+      display: flex;
+      align-items: center;
+      gap: var(--ht-gap-size);
+      min-block-size: var(--ht-pivot-toolbar-pill-height);
+      margin-inline-start: auto;
+    }
+
+    // Chip drag (`chipDrag.ts`): only the press and cursor states; the feedback is `_pivot-drag.scss`.
+    [data-chip] {
+      // Pills stack, so a drag goes along the block axis: `pan-y` would let the browser take it.
+      touch-action: none;
+      user-select: none;
+    }
+
+    [data-drag-handle] {
+      cursor: grab;
+    }
+
+    &[data-ht-pivot-pressing],
+    &[data-ht-pivot-pressing] [data-chip],
+    &[data-ht-pivot-pressing] [data-chip] *,
+    &[data-ht-pivot-dragging],
+    &[data-ht-pivot-dragging] * {
+      cursor: grabbing;
+    }
+
+    // Nothing under a still pointer lights up while a pill is dragged.
+    &[data-ht-pivot-dragging] .ht-pivot-toolbar__zone > * {
+      pointer-events: none;
+    }
+  }
+}

@@ -1580,6 +1580,23 @@ export class Menu {
   }
 
   /**
+   * Checks if the element belongs to this menu or to a sub-menu opened from it, however deep. A
+   * standalone menu closes on a press outside itself, and a press on an item of its own sub-menu is
+   * not outside: without this check the press closed the whole menu before the item's command ran.
+   *
+   * @private
+   * @param {HTMLElement} element The element to check.
+   * @returns {boolean}
+   */
+  containsElement(element: HTMLElement): boolean {
+    if (this.hotMenu && isChildOf(element, this.hotMenu.rootElement)) {
+      return true;
+    }
+
+    return Object.values(this.hotSubMenus).some(subMenu => subMenu.containsElement(element));
+  }
+
+  /**
    * Document mouse down listener.
    *
    * @private
@@ -1590,8 +1607,8 @@ export class Menu {
       return;
     }
 
-    // Close menu when clicked element is not belongs to menu itself
-    if (this.options.standalone && this.hotMenu && !isChildOf(eventTargetEl(event)!, this.hotMenu.rootElement)) {
+    // Close menu when clicked element is not belongs to menu itself or to a sub-menu opened from it
+    if (this.options.standalone && this.hotMenu && !this.containsElement(eventTargetEl(event)!)) {
       this.close(true);
 
       // Automatically close menu when clicked element is not belongs to menu or submenu (not necessarily to itself)

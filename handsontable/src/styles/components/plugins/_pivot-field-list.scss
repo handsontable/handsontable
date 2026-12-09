@@ -1,0 +1,221 @@
+// Pivot fields UI: the field list
+
+// The layout of `plugins/pivot/ui/fieldList/` (view and editor): the search box, the list of fields,
+// and the four stacked zones. The search input, the checkboxes, and the buttons are the shared UI
+// layer's (`styles/components/ui/`), the pills and the zone labels are in `_pivot-controls.scss`, the
+// drag feedback is in `_pivot-drag.scss`. Tokens and logical properties only.
+
+@use "../../utils/mixins";
+
+@mixin output {
+  // The drag ghost sits in the portal, outside the pane's font. `_pivot-drag.scss` gives it the theme's
+  // font variable alone, which has no fallback stack; two classes, to follow that rule.
+  .ht-pivot-pill.ht-pivot-field-list__ghost {
+    @include mixins.font-family;
+  }
+
+  .ht-pivot-field-list {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--ht-gap-size) * 2);
+    min-block-size: 0;
+    color: var(--ht-foreground-color);
+    font-family: inherit;
+    font-size: var(--ht-font-size);
+    line-height: var(--ht-line-height);
+
+    // The pointer holds a pill for the whole drag.
+    &[data-ht-pivot-dragging],
+    &[data-ht-pivot-dragging] * {
+      cursor: grabbing;
+    }
+
+    // The search box keeps its height when the pane is short.
+    > .ht-field {
+      flex: none;
+    }
+  }
+
+  // The list of fields scrolls; the zones below do not. It starts at about four rows and takes the
+  // height the pane leaves over; the zones keep their natural height.
+  .ht-pivot-field-list__fields {
+    flex: 1 1 calc(var(--ht-sizing-size-10) * 4);
+    min-block-size: calc(var(--ht-sizing-size-10) * 2.5);
+    padding: var(--ht-gap-size);
+    overflow-y: auto;
+    box-sizing: border-box;
+    border: 1px solid var(--ht-border-color);
+    border-radius: var(--ht-border-radius);
+  }
+
+  .ht-pivot-field-list__list,
+  .ht-pivot-field-list__date-fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ht-gap-size);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  // A field row and a grouped date's heading: the pill's surface, laid out as a full-width row. A
+  // little more compact than a zone pill, so the list shows a few rows at its minimum height.
+  .ht-pivot-field-list .ht-pivot-field-list__field,
+  .ht-pivot-field-list .ht-pivot-field-list__date-heading {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--ht-sizing-size-1);
+    max-inline-size: none;
+    padding-block: var(--ht-sizing-size-0-5);
+    padding-inline: var(--ht-chip-horizontal-padding);
+    user-select: none;
+  }
+
+  // A touch on the row scrolls the list; a touch on the grip drags.
+  .ht-pivot-field-list .ht-pivot-field-list__field {
+    cursor: grab;
+    touch-action: pan-y;
+  }
+
+  // The grip is the touch drag handle: the browser never pans from it, so a mostly vertical touch
+  // drag from the grip reaches the zones below and does not scroll the list.
+  .ht-pivot-field-list__grip {
+    flex: none;
+    touch-action: none;
+  }
+
+  // The heading of a grouped date keeps a hidden grip, so its checkbox lines up with the others.
+  .ht-pivot-field-list__grip-space {
+    flex: none;
+    visibility: hidden;
+  }
+
+  // The checkbox with the field's name fills the row, so a press anywhere on the name checks it.
+  .ht-pivot-field-list .ht-pivot-field-list__check {
+    display: flex;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    cursor: inherit;
+  }
+
+  .ht-pivot-field-list__name {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // A grouped date: the heading over its fields, indented one step with a thin guide line.
+  .ht-pivot-field-list__date {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    gap: var(--ht-gap-size);
+  }
+
+  .ht-pivot-field-list .ht-pivot-field-list__date-heading {
+    cursor: default;
+  }
+
+  .ht-pivot-field-list__date-fields {
+    margin-inline-start: calc(var(--ht-chip-horizontal-padding) + var(--ht-sizing-size-1));
+    padding-inline-start: var(--ht-sizing-size-2);
+    border-inline-start: 1px solid var(--ht-border-color);
+  }
+
+  // "No fields match": a search that leaves no rows. Muted, like the zone hints.
+  .ht-pivot-field-list__empty {
+    margin: 0;
+    padding-block: var(--ht-sizing-size-0-5);
+    padding-inline: var(--ht-chip-horizontal-padding);
+    color: var(--ht-foreground-color);
+    font-size: var(--ht-font-size-small);
+  }
+
+  // The funnel of a filtered field, between its name and its type badge.
+  .ht-pivot-field-list__filtered {
+    flex: none;
+    color: var(--ht-foreground-secondary-color);
+  }
+
+  .ht-pivot-field-list__badge {
+    flex: none;
+    color: var(--ht-foreground-color);
+    font-size: var(--ht-font-size-small);
+  }
+
+  // The zones: stacked, one per row, full width.
+  .ht-pivot-field-list__zones {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    gap: calc(var(--ht-gap-size) * 2);
+  }
+
+  .ht-pivot-field-list__zone {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ht-gap-size);
+    // Twice the theme gap, so labels and pills do not sit on the border.
+    padding: calc(var(--ht-gap-size) * 2);
+    border: 1px solid var(--ht-border-color);
+    border-radius: var(--ht-border-radius);
+    // The drop-zone outline covers the zone's own border.
+    --ht-pivot-drop-zone-offset: -1px;
+  }
+
+  .ht-pivot-field-list__zone-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ht-gap-size);
+    // As tall as the swap button, so the four headers line up.
+    min-block-size: var(--ht-icon-button-hit-area-size);
+  }
+
+  .ht-pivot-field-list__zone-label {
+    color: var(--ht-foreground-color);
+  }
+
+  // "Clear all filters": a compact text button in the Filters header.
+  .ht-pivot-field-list .ht-pivot-field-list__clear-filters {
+    padding-block: 0;
+    padding-inline: var(--ht-sizing-size-1);
+    font-size: var(--ht-font-size-small);
+    line-height: var(--ht-line-height-small);
+  }
+
+  .ht-pivot-field-list__chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: var(--ht-gap-size);
+    min-inline-size: 0;
+  }
+
+  // The hint of an empty zone is as tall as a pill, so a zone keeps its height when it fills.
+  .ht-pivot-field-list__hint {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--ht-icon-button-hit-area-size);
+  }
+
+  // A pill of Rows, Columns, or Values can be dragged: the browser neither pans nor selects from it.
+  .ht-pivot-field-list__chips > [data-drag] {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+
+    > .ht-pivot-pill__label {
+      cursor: inherit;
+    }
+  }
+
+  .ht-pivot-field-list [data-zone="values"] .ht-pivot-pill__label {
+    cursor: pointer;
+  }
+}

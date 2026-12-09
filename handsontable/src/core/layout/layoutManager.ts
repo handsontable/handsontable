@@ -85,21 +85,32 @@ export class LayoutManager {
   #activeGridReplacement: string | null = null;
 
   /**
+   * Called after a grid replacement is shown or hidden.
+   *
+   * @type {Function}
+   */
+  #onGridReplacementChange: () => void;
+
+  /**
    * @param {Record<LayoutSlotName, HTMLElement>} elements The slot container elements, keyed by slot name.
    * @param {object} [options] Manager options.
    * @param {Function} [options.onSlotContentChange] Called with the slot name after an element is
    * registered into or unregistered from that slot, or after the slot is cleared (on destroy).
    * @param {HTMLElement} [options.gridElement] The grid area element (`.ht-grid`). Needed only for the
    * grid replacement methods.
+   * @param {Function} [options.onGridReplacementChange] Called after a grid replacement is shown or
+   * hidden, so the owner can lay out what followed the table (the top and bottom slots).
    */
   constructor(
     elements: Record<LayoutSlotName, HTMLElement>,
-    { onSlotContentChange = () => {}, gridElement = null }: {
+    { onSlotContentChange = () => {}, gridElement = null, onGridReplacementChange = () => {} }: {
       onSlotContentChange?: (name: LayoutSlotName) => void;
       gridElement?: HTMLElement | null;
+      onGridReplacementChange?: () => void;
     } = {},
   ) {
     this.#gridElement = gridElement;
+    this.#onGridReplacementChange = onGridReplacementChange;
     this.#slots = new Map(
       (Object.keys(elements) as LayoutSlotName[]).map(name => [
         name,
@@ -234,6 +245,7 @@ export class LayoutManager {
     (element as HTMLElement).classList.add(GRID_REPLACEMENT_ACTIVE_CLASS);
     this.#getGridElement().classList.add(GRID_REPLACED_CLASS);
     this.#activeGridReplacement = key;
+    this.#onGridReplacementChange();
   }
 
   /**
@@ -251,6 +263,7 @@ export class LayoutManager {
     this.#gridReplacements.get(key)?.classList.remove(GRID_REPLACEMENT_ACTIVE_CLASS);
     this.#gridElement?.classList.remove(GRID_REPLACED_CLASS);
     this.#activeGridReplacement = null;
+    this.#onGridReplacementChange();
   }
 
   /**

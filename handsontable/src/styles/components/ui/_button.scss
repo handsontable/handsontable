@@ -1,8 +1,8 @@
 @use "../../utils/mixins";
 
 // What the button of the shared UI layer (`utils/ui/controls/button.ts`) adds to the `ht-button`
-// classes (`form-elements/_button.scss`): an icon beside the text, an icon alone, and the disabled
-// state of a button that stays focusable.
+// classes (`form-elements/_button.scss`): an icon beside the text, an icon alone, the disabled
+// state of a button that stays focusable, and the ghost button.
 
 @mixin output {
   .handsontable {
@@ -54,6 +54,36 @@
 
     .ht-button--secondary[data-ht-disabled] {
       @include mixins.control-state-colors(secondary-button, disabled, border-color background-color color);
+    }
+
+    // A ghost button has no border and no fill until the pointer is over it: an icon button in a bar,
+    // a pane header, or a chip. It is drawn with the icon-button tokens. Its rules have the weight of
+    // the variant's rules (`form-elements/_button.scss`) and come after them, state by state. The
+    // focus mark stays the ring every button has.
+    .ht-button--ghost {
+      border-color: transparent;
+      background-color: transparent;
+      color: var(--ht-icon-button-icon-color);
+
+      &:focus {
+        border-color: transparent;
+        background-color: transparent;
+        color: var(--ht-icon-button-icon-color);
+        box-shadow: 0 0 0 1px var(--ht-accent-color);
+      }
+
+      &:hover {
+        border-color: transparent;
+        background-color: var(--ht-icon-button-hover-background-color);
+        color: var(--ht-icon-button-hover-icon-color);
+      }
+
+      &:disabled,
+      &[data-ht-disabled] {
+        border-color: transparent;
+        background-color: transparent;
+        color: var(--ht-disabled-color);
+      }
     }
 
     // Forced colors replace the token colors above with the system's button colors, and only a

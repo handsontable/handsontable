@@ -1,0 +1,138 @@
+// Pivot fields UI: the field pane
+
+// The layout of `plugins/pivot/ui/fieldList/fieldPane.ts` and of the sidebar that mounts it in the
+// `end` layout slot (`plugins/pivot/ui/sidebar/`): the pane, its header, the collapsed strip, and the
+// start state. The switch and the header buttons are the shared UI layer's. The states are data
+// attributes the pane sets (`data-ht-collapsed`, `data-ht-start`). Tokens and logical properties only.
+
+@use "../../utils/mixins";
+
+@mixin output {
+  // The pane sits in a side slot of the root wrapper, outside the grid's own font and color rules,
+  // so it sets its surface, its text, and its font.
+  .ht-pivot-field-pane {
+    @include mixins.font-family;
+
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    inline-size: calc(var(--ht-sizing-size-10) * 8);
+    block-size: 100%;
+    min-block-size: 0;
+    // Toward the grid.
+    border-inline-start: 1px solid var(--ht-border-color);
+    background-color: var(--ht-background-color);
+    color: var(--ht-foreground-color);
+    font-size: var(--ht-font-size);
+    font-weight: var(--ht-font-weight);
+    line-height: var(--ht-line-height);
+  }
+
+  .ht-pivot-field-pane__header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: calc(var(--ht-gap-size) * 2);
+    padding-block: var(--ht-pagination-bar-vertical-padding);
+    padding-inline: var(--ht-pagination-bar-horizontal-padding);
+    border-block-end: 1px solid var(--ht-border-color);
+    background-color: var(--ht-pagination-bar-background-color);
+    color: var(--ht-pagination-bar-foreground-color);
+  }
+
+  // The title stands in for the switch when there is none; a long one truncates before the buttons.
+  .ht-pivot-field-pane__title {
+    min-inline-size: 0;
+    overflow: hidden;
+    font-weight: var(--ht-header-font-weight);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ht-pivot-field-pane__body {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    padding: calc(var(--ht-gap-size) * 2);
+    // The field list shrinks to its minimum first; below that (a short grid) the body scrolls.
+    overflow-y: auto;
+  }
+
+  // The first header button after the switch or the title sits at the end; the next ones follow it.
+  .ht-pivot-field-pane .ht-pivot-field-pane__reset,
+  .ht-pivot-field-pane .ht-pivot-field-pane__more,
+  .ht-pivot-field-pane .ht-pivot-field-pane__collapse {
+    flex: none;
+    margin-inline-start: auto;
+  }
+
+  .ht-pivot-field-pane .ht-pivot-field-pane__reset ~ .ht-pivot-field-pane__more,
+  .ht-pivot-field-pane .ht-pivot-field-pane__reset ~ .ht-pivot-field-pane__collapse,
+  .ht-pivot-field-pane .ht-pivot-field-pane__more ~ .ht-pivot-field-pane__collapse {
+    margin-inline-start: 0;
+  }
+
+  // Collapsed: a narrow strip with the expand button on top and the switch below it. The switch
+  // keeps its accessible name; its text, Reset, More, and the body are hidden. The layer's buttons
+  // set their own `display`, which beats the `hidden` attribute, so they are hidden here.
+  .ht-pivot-field-pane[data-ht-collapsed] {
+    inline-size: auto;
+
+    .ht-pivot-field-pane__header {
+      flex: 1 1 auto;
+      flex-direction: column-reverse;
+      justify-content: flex-end;
+      padding-inline: var(--ht-pagination-bar-vertical-padding);
+      border-block-end: 0;
+    }
+
+    .ht-pivot-field-pane__switch .ht-switch__label,
+    .ht-pivot-field-pane__title,
+    .ht-pivot-field-pane__reset,
+    .ht-pivot-field-pane__more,
+    .ht-pivot-field-pane__body {
+      display: none;
+    }
+
+    .ht-pivot-field-pane__collapse {
+      margin-inline-start: 0;
+    }
+  }
+
+  // The start state: the owner's start prompt (in `.ht-pivot-field-pane__start`) alone in the body.
+  // The body is the field list's root, so its other children are hidden, not the body. The header
+  // keeps the start title and collapse; the switch, Reset, and More come back with the field list.
+  .ht-pivot-field-pane__start-title {
+    display: none;
+    font-weight: var(--ht-header-font-weight);
+  }
+
+  .ht-pivot-field-pane__start[hidden] {
+    display: none;
+  }
+
+  .ht-pivot-field-pane[data-ht-start] {
+    .ht-pivot-field-pane__switch,
+    .ht-pivot-field-pane__reset,
+    .ht-pivot-field-pane__more,
+    .ht-pivot-field-pane__body > :not(.ht-pivot-field-pane__start) {
+      display: none;
+    }
+
+    .ht-pivot-field-pane__collapse {
+      margin-inline-start: auto;
+    }
+
+    // The start prompt: centered in the body.
+    .ht-pivot-field-pane__body {
+      justify-content: center;
+    }
+
+    &:not([data-ht-collapsed]) .ht-pivot-field-pane__start-title {
+      display: inline;
+    }
+
+    &[data-ht-collapsed] .ht-pivot-field-pane__collapse {
+      margin-inline-start: 0;
+    }
+  }
+}

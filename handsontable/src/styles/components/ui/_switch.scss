@@ -1,0 +1,136 @@
+// The switch of the shared UI layer (`utils/ui/controls/switch.ts`): a track and a thumb drawn with
+// the checkbox tokens, then the label. The state is `data-ht-checked`, never `aria-checked`, so the
+// look holds with `ariaTags` off.
+
+@mixin output {
+  .handsontable {
+    .ht-switch {
+      display: inline-flex;
+      align-items: center;
+      // The density gap is 2px in the classic theme, where the label would touch the track.
+      gap: max(var(--ht-gap-size), var(--ht-sizing-size-1));
+      margin: 0;
+      padding-block: var(--ht-button-vertical-padding);
+      padding-inline: 0;
+      border: 0;
+      border-radius: var(--ht-button-border-radius);
+      background: none;
+      color: inherit;
+      font-family: inherit;
+      font-size: var(--ht-font-size);
+      line-height: var(--ht-line-height);
+      font-weight: var(--ht-font-weight);
+      white-space: nowrap;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .ht-switch__track {
+      position: relative;
+      flex: none;
+      inline-size: calc(var(--ht-checkbox-size) * 2);
+      block-size: var(--ht-checkbox-size);
+      box-sizing: border-box;
+      border: 1px solid var(--ht-checkbox-border-color);
+      border-radius: var(--ht-checkbox-size);
+      background-color: var(--ht-checkbox-background-color);
+      transition: var(--ht-table-transition) all ease-in-out;
+    }
+
+    // The thumb is as far from the track's border on every side: 1px. It moves by the track's
+    // width less its own width and the two gaps.
+    .ht-switch__thumb {
+      position: absolute;
+      inset-block-start: 1px;
+      inset-inline-start: 1px;
+      inline-size: calc(var(--ht-checkbox-size) - 4px);
+      block-size: calc(var(--ht-checkbox-size) - 4px);
+      border-radius: 50%;
+      background-color: var(--ht-checkbox-border-color);
+      transition: var(--ht-table-transition) all ease-in-out;
+    }
+
+    .ht-switch[data-ht-checked] {
+      .ht-switch__track {
+        border-color: var(--ht-checkbox-checked-border-color);
+        background-color: var(--ht-checkbox-checked-background-color);
+      }
+
+      .ht-switch__thumb {
+        inset-inline-start: calc(var(--ht-checkbox-size) + 1px);
+        background-color: var(--ht-checkbox-checked-icon-color);
+      }
+    }
+
+    .ht-switch:disabled {
+      cursor: default;
+
+      .ht-switch__track {
+        border-color: var(--ht-checkbox-disabled-border-color);
+        background-color: var(--ht-checkbox-disabled-background-color);
+      }
+
+      .ht-switch__thumb {
+        background-color: var(--ht-checkbox-disabled-border-color);
+      }
+
+      &[data-ht-checked] .ht-switch__track {
+        border-color: var(--ht-checkbox-checked-disabled-border-color);
+        background-color: var(--ht-checkbox-checked-disabled-background-color);
+      }
+
+      &[data-ht-checked] .ht-switch__thumb {
+        background-color: var(--ht-checkbox-checked-disabled-icon-color);
+      }
+    }
+
+    // The focus mark is on the track, as a checkbox has it on its box.
+    .ht-switch:focus-visible .ht-switch__track {
+      outline: 1px solid var(--ht-checkbox-focus-ring-color);
+      outline-offset: 1px;
+    }
+
+    // Forced colors repaint the fills with system colors, and an off and an on track would differ
+    // only by where the thumb is. The on track takes the highlight color, and the focus mark the
+    // outline every focused control of the layer gets.
+    @media (forced-colors: active) {
+      .ht-switch__track {
+        border-color: ButtonText;
+      }
+
+      .ht-switch__thumb {
+        background-color: ButtonText;
+        forced-color-adjust: none;
+      }
+
+      .ht-switch[data-ht-checked] .ht-switch__track {
+        background-color: Highlight;
+        forced-color-adjust: none;
+      }
+
+      .ht-switch[data-ht-checked] .ht-switch__thumb {
+        background-color: HighlightText;
+      }
+
+      .ht-switch:disabled .ht-switch__track {
+        border-color: GrayText;
+      }
+
+      .ht-switch:disabled .ht-switch__thumb {
+        background-color: GrayText;
+      }
+
+      .ht-switch:focus-visible .ht-switch__track {
+        outline: 2px solid Highlight;
+        outline-offset: 1px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ht-switch__track,
+      .ht-switch__thumb {
+        transition: none;
+      }
+    }
+  }
+}

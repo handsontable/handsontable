@@ -200,3 +200,135 @@ describe('NestedGridHost', () => {
     expect(visible()).toHaveLength(widerResult.columnKeys.length);
   });
 });
+
+describe('NestedGridHost and the box of the source grid', () => {
+  let inlineStyle: string | null;
+
+  beforeEach(() => {
+    inlineStyle = raw.rootElement.getAttribute('style');
+  });
+
+  afterEach(() => {
+    // The host goes first, so the render below finds no listener of a destroyed host.
+    host?.destroy();
+    host = null;
+
+    if (inlineStyle === null) {
+      raw.rootElement.removeAttribute('style');
+    } else {
+      raw.rootElement.setAttribute('style', inlineStyle);
+    }
+  });
+
+  /**
+   * Returns the size settings of a nested grid.
+   *
+   * @param {HotInstance} grid The nested grid.
+   * @returns {{ width: unknown, height: unknown }}
+   */
+  function sizeOf(grid: HotInstance): { width: unknown; height: unknown } {
+    const { width, height } = grid.getSettings() as unknown as Record<string, unknown>;
+
+    return { width, height };
+  }
+
+  it('follows the inline size core writes on the source root when the source grid renders', () => {
+    const target = mount();
+    const grid = target.getGrid();
+
+    raw.rootElement.style.width = '600px';
+    raw.rootElement.style.height = '400px';
+    target.show();
+
+    expect(sizeOf(grid)).toEqual({ width: '600px', height: '400px' });
+
+    // What core does when a layout slot resizes: a new inline size, then a render of the source grid.
+    raw.rootElement.style.width = '320px';
+    raw.rootElement.style.height = '360px';
+    raw.render();
+
+    expect(sizeOf(grid)).toEqual({ width: '320px', height: '360px' });
+  });
+
+  it('does not touch the nested grid when the source grid renders with the same size', () => {
+    const target = mount();
+    const grid = target.getGrid();
+
+    raw.rootElement.style.height = '400px';
+    target.show();
+
+    const updateSettings = jest.spyOn(grid, 'updateSettings');
+
+    raw.render();
+
+    expect(updateSettings).not.toHaveBeenCalled();
+    updateSettings.mockRestore();
+  });
+
+  it('leaves the size alone while the view is hidden, and reads it on the next show', () => {
+    const target = mount();
+    const grid = target.getGrid();
+
+    raw.rootElement.style.height = '400px';
+    target.show();
+    target.hide();
+    raw.rootElement.style.height = '250px';
+    raw.render();
+
+    expect(sizeOf(grid).height).toBe('400px');
+
+    target.show();
+
+    expect(sizeOf(grid).height).toBe('250px');
+  });
+
+  it('stops listening to the source grid on destroy', () => {
+    const target = mount();
+    const grid = target.getGrid();
+
+    target.show();
+
+    const updateSettings = jest.spyOn(grid, 'updateSettings');
+
+    target.destroy();
+    host = null;
+    raw.rootElement.style.height = '123px';
+
+    expect(() => raw.render()).not.toThrow();
+    expect(updateSettings).not.toHaveBeenCalled();
+  });
+});
+
+describe('NestedGridHost and the theme of the source grid', () => {
+  it('puts the theme class and the scope class of the theme engine on the nested root', () => {
+    const target = mount();
+    const grid = target.getGrid();
+    const themeName = raw.getCurrentThemeName() as string;
+    const scopeClassName = raw.themeManager?.scopeClassName as string;
+
+    expect(themeName).toMatch(/^ht-theme-/);
+    expect(scopeClassName).toMatch(/^ht-scope-/);
+
+    target.useTheme(themeName);
+
+    expect(grid.rootElement.classList.contains(themeName)).toBe(true);
+    expect(grid.rootElement.classList.contains(scopeClassName)).toBe(true);
+    expect(grid.getCurrentThemeName()).toBe(themeName);
+  });
+
+  it('clears the row sizes the nested grid measured under the previous color scheme and density', () => {
+    const target = mount();
+    const grid = target.getGrid();
+    const useTheme = jest.spyOn(grid, 'useTheme');
+
+    target.useTheme(raw.getCurrentThemeName());
+
+    // The same name: only `useTheme()` drops the cached row height of the nested grid.
+    expect(useTheme).toHaveBeenCalledWith(raw.getCurrentThemeName());
+    useTheme.mockRestore();
+  });
+
+  it('does nothing before the nested grid exists', () => {
+    expect(() => mount().useTheme('ht-theme-main')).not.toThrow();
+  });
+});

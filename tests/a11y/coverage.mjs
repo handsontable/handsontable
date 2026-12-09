@@ -72,7 +72,7 @@ export const PLUGIN_COVERAGE = {
   nestedRows: { pages: ['nested-rows'] },
   notification: { pages: ['notification'] },
   pagination: { pages: ['pagination'] },
-  pivot: { gap: 'shows a nested grid and an empty message in place of the table; no page turns it on yet' },
+  pivot: { pages: ['pivot-sidebar', 'pivot-toolbar'] },
   rowSelection: { pages: ['row-selection'] },
   search: { none: 'adds a class to matching cells and draws no element of its own' },
   selectionHandles: { pages: ['selection-handles'] },
@@ -106,4 +106,4 @@ export const EDITOR_COVERAGE = {
  * The number of `gap` entries. It only goes down: closing a gap lowers it in the same change, and a
  * new gap fails the coverage test until another gap is closed.
  */
-export const A11Y_GAP_LIMIT = 1;
+export const A11Y_GAP_LIMIT = 0;

@@ -1,0 +1,255 @@
+// Pivot fields UI: shared controls
+
+// The looks of `plugins/pivot/ui/common/`: the zone label, the swap button, the pill, the Pivot switch,
+// the start prompt, and the value filter popup. The buttons, the checkboxes, the search input, the
+// switch, and the value list are the shared UI layer's (`styles/components/ui/`); the rules here add
+// only what a pivot block needs around them. Tokens and logical properties only. The drag states of a
+// pill are in `_pivot-drag.scss`.
+
+// The blocks are not scoped to `.handsontable`: a pill is also the drag ghost in the grid's portal.
+// The layer's own controls inside them are, so the fields UI root carries the `handsontable` class.
+
+@mixin output {
+  // A zone's label: its icon before its name.
+  .ht-pivot-zone-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ht-sizing-size-1);
+  }
+
+  // The swap button turns its icon over the diagonal a transpose flips a table over.
+  .ht-pivot-swap[data-ht-pivot-turning] .ht-icon {
+    animation: ht-pivot-swap-turn 280ms cubic-bezier(0.3, 0, 0.2, 1);
+  }
+
+  @keyframes ht-pivot-swap-turn {
+    from {
+      transform: rotate3d(1, 1, 0, 0deg);
+    }
+
+    to {
+      transform: rotate3d(1, 1, 0, 180deg);
+    }
+  }
+
+  // The pill: grip, label, remove button. A chip (the chip tokens of the multi-select cell) with a
+  // border, so it stands out on a bar of the same fill.
+  .ht-pivot-pill {
+    position: relative;
+    display: inline-flex;
+    align-items: stretch;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: var(--ht-icon-button-hit-area-size);
+    box-sizing: border-box;
+    border: 1px solid var(--ht-border-color);
+    border-radius: var(--ht-chip-border-radius);
+    background: var(--ht-chip-background);
+    color: var(--ht-foreground-color);
+    font-family: inherit;
+    font-size: var(--ht-font-size);
+    line-height: var(--ht-line-height);
+    white-space: nowrap;
+    transition: var(--ht-table-transition) border-color ease-in-out;
+
+    &:hover {
+      border-color: var(--ht-foreground-secondary-color);
+    }
+  }
+
+  .ht-pivot-pill__label {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--ht-chip-gap);
+    min-inline-size: 0;
+    margin: 0;
+    padding-block: var(--ht-chip-vertical-padding);
+    padding-inline: var(--ht-chip-horizontal-padding);
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    // The label is the pill's Tab stop: its focus ring goes around the whole pill, the remove button
+    // included, drawn by a layer over the pill's border box.
+    &:focus-visible {
+      outline: none;
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset: -1px;
+        border-radius: inherit;
+        outline: 2px solid var(--ht-accent-color);
+        outline-offset: -1px;
+        pointer-events: none;
+      }
+    }
+  }
+
+  .ht-pivot-pill--removable > .ht-pivot-pill__label {
+    padding-inline-end: var(--ht-chip-gap);
+  }
+
+  .ht-pivot-pill__grip {
+    color: var(--ht-foreground-secondary-color);
+  }
+
+  .ht-pivot-pill__text {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // The remove button is the layer's ghost icon button, which keeps its pointer target. The pill
+  // gives it only its place.
+  .ht-pivot-pill .ht-pivot-pill__remove {
+    flex: none;
+    align-self: center;
+    margin-inline-end: var(--ht-chip-gap);
+  }
+
+  // "Will be removed": a dragged pill outside every zone. Its content fades (the surface stays
+  // opaque, so it stays readable over other content) and the grip gives way to the remove icon. Both
+  // icons are in the label, so the swap holds for an icon a custom theme draws.
+  .ht-pivot-pill__removing-icon,
+  .ht-pivot-pill[data-ht-pivot-removing] .ht-pivot-pill__grip {
+    display: none;
+  }
+
+  .ht-pivot-pill[data-ht-pivot-removing] {
+    > * {
+      opacity: 0.5;
+    }
+
+    .ht-pivot-pill__removing-icon {
+      display: inline-block;
+    }
+  }
+
+  // The Pivot switch is the layer's switch (`ui/_switch.scss`); in a bar it does not shrink.
+  .ht-pivot-switch {
+    flex: none;
+  }
+
+  // The start prompt: the field pane's centered empty state (`--block`) or the zone bar's one row
+  // (`--row`).
+  .ht-pivot-start {
+    box-sizing: border-box;
+    color: var(--ht-foreground-color);
+    font-family: inherit;
+    font-size: var(--ht-font-size);
+    line-height: var(--ht-line-height);
+  }
+
+  .ht-pivot-start__heading {
+    margin: 0;
+    font-weight: var(--ht-header-font-weight);
+  }
+
+  .ht-pivot-start__help {
+    margin: 0;
+    color: var(--ht-foreground-color);
+  }
+
+  // A button of the layer sets its own `display`, which would show a hidden "Guide me".
+  .ht-pivot-start .ht-pivot-start__guide[hidden] {
+    display: none;
+  }
+
+  .ht-pivot-start--block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--ht-sizing-size-2);
+    padding: var(--ht-sizing-size-4);
+    text-align: center;
+
+    .ht-pivot-start__icon {
+      inline-size: calc(var(--ht-icon-size) * 2);
+      block-size: calc(var(--ht-icon-size) * 2);
+      color: var(--ht-foreground-secondary-color);
+    }
+  }
+
+  .ht-pivot-start__actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--ht-sizing-size-2);
+    margin-block-start: var(--ht-sizing-size-2);
+  }
+
+  .ht-pivot-start--row {
+    display: flex;
+    align-items: center;
+    gap: var(--ht-sizing-size-2);
+    white-space: nowrap;
+
+    .ht-pivot-start__heading {
+      margin-inline-end: var(--ht-sizing-size-1);
+    }
+  }
+
+  // The value filter: a popup of the layer (`ht-popup`, which places and stacks it) with a menu's
+  // surface, from the tokens of the dropdown menu.
+  .ht-pivot-value-filter {
+    box-sizing: border-box;
+    min-inline-size: calc(var(--ht-sizing-size-10) * 5);
+    max-inline-size: calc(var(--ht-sizing-size-10) * 8);
+    padding-block: var(--ht-menu-vertical-padding);
+    padding-inline: var(--ht-menu-horizontal-padding);
+    border: var(--ht-menu-border-width) solid var(--ht-menu-border-color);
+    border-radius: var(--ht-menu-border-radius);
+    background-color: var(--ht-background-color);
+    box-shadow:
+      var(--ht-menu-shadow-x) var(--ht-menu-shadow-y) var(--ht-menu-shadow-blur)
+      color-mix(in srgb, var(--ht-menu-shadow-color) var(--ht-menu-shadow-opacity), transparent);
+    color: var(--ht-foreground-color);
+    // The portal sits on the body, outside the grid's font rules.
+    font-family: var(--ht-font-family);
+    font-size: var(--ht-font-size);
+    line-height: var(--ht-line-height);
+  }
+
+  .ht-pivot-value-filter__content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ht-gap-size);
+  }
+
+  .ht-pivot-value-filter .ht-pivot-value-filter__all {
+    display: flex;
+    padding-block: var(--ht-sizing-size-1);
+  }
+
+  // The stylesheet and `LIST_HEIGHT` in `ui/common/valueFilter.ts` hold the same height. The room
+  // above the first value is a border, not padding: the list counts its rows from the top of its
+  // scroll content.
+  .ht-pivot-value-filter .ht-pivot-value-filter__list {
+    max-block-size: 200px;
+    border-block-start: var(--ht-menu-border-width) solid var(--ht-menu-border-color);
+  }
+
+  .ht-pivot-value-filter__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--ht-sizing-size-2);
+    padding-block-start: var(--ht-sizing-size-1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ht-pivot-pill {
+      transition: none;
+    }
+
+    .ht-pivot-swap[data-ht-pivot-turning] .ht-icon {
+      animation: none;
+    }
+  }
+}

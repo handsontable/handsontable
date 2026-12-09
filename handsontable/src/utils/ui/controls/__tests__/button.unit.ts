@@ -30,6 +30,17 @@ describe('createButton', () => {
         .element.classList.contains('legacy')).toBe(true);
     });
 
+    it('adds the ghost modifier after the variant and the icon-only class, only when asked', async() => {
+      const context = createTestContext();
+
+      expect(createButton({ ...context, label: 'More', ghost: true }).element.className)
+        .toBe('ht-button ht-button--secondary ht-button--ghost');
+      expect(createButton({ ...context, label: 'More', icon: 'more', iconOnly: true, ghost: true }).element.className)
+        .toBe('ht-button ht-button--secondary ht-button--icon-only ht-button--ghost');
+      expect(createButton({ ...context, label: 'More', ghost: false }).element.classList.contains('ht-button--ghost'))
+        .toBe(false);
+    });
+
     it('replaces the text through setLabel()', async() => {
       const button = createButton({ ...createTestContext(), label: 'Cancel' });
 

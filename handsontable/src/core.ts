@@ -938,6 +938,11 @@ export default function Core(
    * includes the side panels.
    */
   let sideSlotsResizeObserver: ResizeObserver | null = null;
+  /**
+   * Sizes the top and bottom layout slots; set once the root instance is initialized. The layout
+   * manager calls it when a grid replacement is shown or hidden.
+   */
+  let edgeSlotsWidthSync: (() => void) | null = null;
 
   const mergedUserSettings: GridSettings = {
     ...userSettings.initialState,
@@ -3301,6 +3306,22 @@ export default function Core(
           return;
         }
 
+        // A grid replacement hides the table, so the table measures nothing (a render of the hidden
+        // table reads a zero workspace) and never renders when the container or a side panel
+        // resizes. The slots drop their inline width and follow the wrapper's own layout, as the
+        // replacement in the grid area does, until the table is shown and measured again.
+        if (instance.getLayoutManager().getActiveGridReplacement() !== null) {
+          [instance.rootSlotTopElement, instance.rootSlotBottomElement].forEach((slot) => {
+            if (slot) {
+              slot.style.width = '';
+            }
+          });
+          lastEdgeWidths.top = -1;
+          lastEdgeWidths.bottom = -1;
+
+          return;
+        }
+
         const isWindowAxis = view.isHorizontallyScrollableByWindow();
         let width = isWindowAxis ? view.getTotalTableWidth() : view.getWorkspaceWidth();
 
@@ -3343,6 +3364,7 @@ export default function Core(
       };
 
       instance.addHook('afterRender', syncEdgeSlotsWidth);
+      edgeSlotsWidthSync = syncEdgeSlotsWidth;
 
       const gridArea = { start: '', size: '' };
 
@@ -12648,6 +12670,11 @@ export default function Core(
       end: instance.rootSlotEndElement,
     }, {
       gridElement: instance.rootGridElement,
+      onGridReplacementChange: () => {
+        if (!isBeingDestroyed) {
+          edgeSlotsWidthSync?.();
+        }
+      },
       onSlotContentChange: (name) => {
         if (!isBeingDestroyed && (name === LAYOUT_SLOTS.START || name === LAYOUT_SLOTS.END)) {
           mountSideSlot(name);

@@ -1,0 +1,152 @@
+// Pivot fields UI: drag feedback
+
+// The visuals of `plugins/pivot/ui/drag/dragFeedback.ts`, the same in the field pane and the zone bar:
+// the ghost, the insertion line at the target slot, the zone states, the states of a pill during and
+// after a drag, the empty-zone hint, and the "no drop here" cursor. The states are data attributes the
+// drag code sets, so the pill and the hosts need no rule for them.
+
+@use "../../utils/mixins";
+
+@mixin output {
+  // The ghost: a pill in the grid's portal (themed there), moved by `transform`. The offsets are
+  // physical in both directions, because the transform comes from client coordinates.
+  .ht-pivot-pill.ht-pivot-drag-ghost {
+    position: fixed;
+    z-index: 1000;
+    top: 0;
+    left: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ht-sizing-size-1);
+    box-sizing: border-box;
+    padding: var(--ht-button-vertical-padding) var(--ht-button-horizontal-padding);
+    border-color: var(--ht-accent-color);
+    background-color: var(--ht-secondary-button-hover-background-color);
+    color: var(--ht-secondary-button-hover-foreground-color);
+    // The portal sits on the body, outside the grid's font rules. The mixin adds the fallback stack:
+    // the theme's font variable alone renders in serif where the theme font is not loaded.
+    @include mixins.font-family;
+
+    font-size: var(--ht-font-size);
+    line-height: var(--ht-line-height);
+    white-space: nowrap;
+    box-shadow:
+      var(--ht-shadow-x) var(--ht-shadow-y) var(--ht-shadow-blur)
+      color-mix(in srgb, var(--ht-shadow-color) var(--ht-shadow-opacity), transparent);
+    pointer-events: none;
+    will-change: transform;
+
+    // "Will be removed" (a zone pill outside every zone) and "no drop here" (a new field outside every
+    // accepting zone): the content fades, the surface stays opaque so the ghost stays readable.
+    &[data-ht-pivot-drag-state] > * {
+      opacity: 0.5;
+    }
+
+    // Snap back to the source on cancel or a drop that changes nothing.
+    &[data-ht-pivot-drag-returning] {
+      transition: transform 150ms ease-out;
+    }
+  }
+
+  // "Leaving": the dragged pill or field row in its place, and a pill the drop would take out of
+  // another zone. Content at half opacity, a dashed border, the surface kept.
+  .ht-pivot-pill[data-ht-pivot-leaving],
+  [data-chip][data-ht-pivot-leaving],
+  [data-drag][data-ht-pivot-leaving] {
+    border-style: dashed;
+
+    > * {
+      opacity: 0.5;
+    }
+  }
+
+  // Just dropped: an accent outline that fades out (`flashPill`, 600 ms).
+  [data-ht-pivot-dropped] {
+    outline: var(--ht-sizing-size-0-5) solid transparent;
+    outline-offset: var(--ht-sizing-size-0-25);
+    animation: ht-pivot-pill-dropped 600ms ease-out;
+
+    // A static outline for the same 600 ms, no fade.
+    @media (prefers-reduced-motion: reduce) {
+      outline-color: var(--ht-accent-color);
+      animation: none;
+    }
+  }
+
+  @keyframes ht-pivot-pill-dropped {
+    from {
+      outline-color: var(--ht-accent-color);
+    }
+
+    to {
+      outline-color: transparent;
+    }
+  }
+
+  // Where the drop lands: a 2px accent line. Absolute in the zone (left, top, and height are written by
+  // `dragFeedback.ts` from client rects, in LTR and RTL), centered on its x, so it never moves a pill.
+  .ht-pivot-drop-line {
+    position: absolute;
+    width: var(--ht-sizing-size-0-5);
+    border-radius: var(--ht-sizing-size-0-25);
+    background-color: var(--ht-accent-color);
+    transform: translateX(-50%);
+    pointer-events: none;
+
+    // In a stacked zone (`data-zone-direction="column"`): horizontal, across the pill (left, top, and
+    // width are written by `dragFeedback.ts`).
+    &--horizontal {
+      width: auto;
+      height: var(--ht-sizing-size-0-5);
+      transform: translateY(-50%);
+    }
+  }
+
+  // Zone states. The outline sits outside a borderless zone (the zone bar); a host whose zones have a
+  // border sets `--ht-pivot-drop-zone-offset` so the outline covers it (the field pane).
+  [data-ht-pivot-drop-state] {
+    // Holds the insertion line.
+    position: relative;
+    outline-offset: var(--ht-pivot-drop-zone-offset, var(--ht-sizing-size-0-5));
+  }
+
+  // Takes the drag: a quiet neutral dashed outline from drag start, no accent and no fill; the accent
+  // waits for the hover. Muted text color at half strength: the border color alone vanishes on zone
+  // borders of that color.
+  [data-ht-pivot-drop-state="available"] {
+    outline:
+      var(--ht-sizing-size-0-25) dashed
+      color-mix(in srgb, var(--ht-foreground-secondary-color) 50%, transparent);
+  }
+
+  // Under the pointer and takes it: solid and thicker.
+  [data-ht-pivot-drop-state="target"] {
+    outline: var(--ht-sizing-size-0-5) solid var(--ht-accent-color);
+  }
+
+  // Under the pointer and rejects it.
+  [data-ht-pivot-drop-state="blocked"] {
+    outline: var(--ht-sizing-size-0-25) dashed var(--ht-border-color);
+    opacity: 0.5;
+  }
+
+  // "Drag fields here" in an empty zone: muted, as tall as a pill so nothing jumps when one lands.
+  .ht-pivot-drop-hint {
+    display: flex;
+    align-items: center;
+    min-height:
+      max(
+        calc(var(--ht-line-height) + var(--ht-button-vertical-padding) * 2 + var(--ht-sizing-size-0-25) * 2),
+        calc(var(--ht-icon-size) + var(--ht-sizing-size-0-5) * 2 + var(--ht-sizing-size-0-25) * 2)
+      );
+    color: var(--ht-foreground-color);
+    font-size: var(--ht-font-size-small);
+    white-space: nowrap;
+  }
+
+  // A new field outside every accepting zone.
+  [data-ht-pivot-drag-no-drop],
+  [data-ht-pivot-drag-no-drop] * {
+    cursor: not-allowed !important;
+  }
+}

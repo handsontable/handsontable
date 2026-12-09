@@ -1,5 +1,6 @@
 import type { HotInstance } from '../../../core/types';
 import { hasOwnProperty } from '../../../helpers/object';
+import { applyUiContainerTheme } from '../../../utils/uiContainerTheme';
 import type { ColumnKey, PivotRow, SortOrder } from '../engine';
 import type { PivotViewHost } from './host';
 import { showsRowValues } from './rowTotals';
@@ -248,12 +249,24 @@ export class NestedGridHost implements PivotViewHost {
   }
 
   /**
-   * Applies a theme the source grid switched to.
+   * Applies a theme the source grid switched to, or its new color scheme and density (the theme
+   * engine reports those with the same theme name).
+   *
+   * `useTheme()` puts the theme class on the root element of the nested grid. The theme engine writes
+   * the color scheme and the density of the source grid under that class doubled with the scope class
+   * of the grid, so the nested root takes both classes, before the nested grid measures its rows.
    *
    * @param {string|null|undefined} themeName The theme class name.
    */
   useTheme(themeName: string | null | undefined): void {
-    this.#grid?.useTheme(themeName ?? null);
+    const grid = this.#grid;
+
+    if (!grid) {
+      return;
+    }
+
+    applyUiContainerTheme(grid.rootElement, themeName ?? undefined, this.#hot.themeManager?.scopeClassName);
+    grid.useTheme(themeName ?? null);
   }
 
   /**
@@ -294,6 +307,7 @@ export class NestedGridHost implements PivotViewHost {
   destroy(): void {
     this.#destroyed = true;
     this.#shown = false;
+    this.#hot.removeHook('afterRender', this.#followSize);
     this.#grid?.destroy();
     this.#grid = null;
 
@@ -361,6 +375,7 @@ export class NestedGridHost implements PivotViewHost {
     });
 
     grid.init();
+    this.#hot.addHook('afterRender', this.#followSize);
 
     return grid;
   }
@@ -379,7 +394,19 @@ export class NestedGridHost implements PivotViewHost {
   }
 
   /**
-   * Gives the nested grid the box of the source table before the view is shown.
+   * Follows the box of the source table while the view is shown. Core writes a new inline size on the
+   * root element of the source grid when a layout slot fills, empties, or resizes (a toolbar in the
+   * `top` slot, a side panel next to a grid with a `width`), and renders the source grid after it.
+   * No `updateSettings()` call reports that.
+   */
+  #followSize = (): void => {
+    if (this.#shown && !this.#destroyed && this.#grid) {
+      this.#syncSize();
+    }
+  };
+
+  /**
+   * Gives the nested grid the box of the source table.
    */
   #syncSize(): void {
     const grid = this.getGrid();

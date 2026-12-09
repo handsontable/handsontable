@@ -14,6 +14,9 @@ import { NestedGridHost } from './grid/nestedGridHost';
 import { PivotGridView } from './grid/pivotView';
 import type { PivotEmptyReason } from './grid/viewModel';
 import type { PivotSettings } from './types';
+import { createPivotUiContext } from './ui/context';
+import { createFieldsUiState, mountFieldsUi } from './ui/fieldsUi';
+import type { FieldsUi, FieldsUiState } from './ui/fieldsUi';
 
 export const PLUGIN_KEY = 'pivot';
 export const PLUGIN_PRIORITY = 420;
@@ -185,6 +188,18 @@ export class Pivot extends BasePlugin {
    * @type {FiltersPort | null}
    */
   #filters: FiltersPort | null = null;
+  /**
+   * The mounted fields UI: the field pane or the zone bar.
+   *
+   * @type {FieldsUi | null}
+   */
+  #fieldsUi: FieldsUi | null = null;
+  /**
+   * The state of the fields UI that outlives an update of the plugin.
+   *
+   * @type {FieldsUiState}
+   */
+  #fieldsUiState: FieldsUiState = createFieldsUiState();
 
   /**
    * Checks if the plugin is enabled in the handsontable settings. This method is executed in {@link Hooks#beforeInit}
@@ -269,6 +284,8 @@ export class Pivot extends BasePlugin {
     if (this.getSetting('enabled') === true) {
       controller.enablePivot();
     }
+
+    this.#mountFieldsUi(controller);
   }
 
   /**
@@ -353,9 +370,45 @@ export class Pivot extends BasePlugin {
   }
 
   /**
-   * Destroys the controller, the view host, and the filters port.
+   * Starts the guided wizard an empty layout offers (the `wizard` option). The wizard is not part of
+   * the plugin yet, so the method does nothing; the fields UI keeps its "Guide me" button hidden until
+   * it does.
+   *
+   * @private
+   */
+  _startWizard(): void {
+    // Intentionally empty: the wizard dialog arrives in a later step.
+  }
+
+  /**
+   * Mounts the fields UI the `fieldsUi` option names, once per enable.
+   *
+   * @param {PivotController} controller The controller the UI talks to.
+   */
+  #mountFieldsUi(controller: PivotController): void {
+    if (this.#fieldsUi) {
+      return;
+    }
+
+    const context = createPivotUiContext({
+      hot: this.hot,
+      controller,
+      eventManager: this.eventManager,
+      wizard: this.getSetting('wizard') !== false,
+      startWizard: () => this._startWizard(),
+    });
+
+    this.#fieldsUi = mountFieldsUi(
+      context, this.getSetting('fieldsUi') === 'toolbar' ? 'toolbar' : 'sidebar', this.#fieldsUiState
+    );
+  }
+
+  /**
+   * Destroys the fields UI, the controller, the view host, and the filters port.
    */
   #release(): void {
+    this.#fieldsUi?.destroy();
+    this.#fieldsUi = null;
     this.#controller?.destroy();
     this.#host?.destroy();
     this.#controller = null;

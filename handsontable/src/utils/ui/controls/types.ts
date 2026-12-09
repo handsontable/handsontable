@@ -82,6 +82,50 @@ export interface ButtonOptions extends ControlOptions {
    * mirrors it while `ariaTags` is on.
    */
   keepFocusable?: boolean;
+  /**
+   * Draw the button without a border and without a fill until the pointer is over it: an icon
+   * button that sits in a bar, a pane header, or a chip. Adds `ht-button--ghost`.
+   */
+  ghost?: boolean;
+}
+
+/**
+ * The options of a switch: a button that turns one setting on or off.
+ */
+export interface SwitchOptions extends ControlOptions {
+  /**
+   * The visible text, already translated. It is the switch's name.
+   */
+  label: string;
+  /**
+   * The initial state. Defaults to `false`.
+   */
+  checked?: boolean;
+}
+
+/**
+ * The handle of a switch.
+ */
+export interface SwitchHandle extends ControlHandle<HTMLButtonElement> {
+  /**
+   * Whether the switch is on. Read from `data-ht-checked`, so the answer is the same with
+   * `ariaTags` off.
+   */
+  getChecked(): boolean;
+  /**
+   * Turns the switch on or off without running the `onToggle()` callbacks.
+   */
+  setChecked(checked: boolean): void;
+  /**
+   * Replaces the visible text.
+   */
+  setLabel(label: string): void;
+  /**
+   * Runs the callback after the user turned the switch on or off: a click, a tap, Enter, or Space.
+   * The state is already written when the callback runs. A disabled switch never runs it. Each
+   * call adds one more listener; `destroy()` removes them all.
+   */
+  onToggle(callback: (checked: boolean, event: Event) => void): void;
 }
 
 /**

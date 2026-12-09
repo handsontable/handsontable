@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Pivot e2e fixture</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme and bundle come from the ?theme=/?bundle= query params set by the
+    // Playwright projects, mapped through fixed allowlists to LITERALS so a
+    // crafted param can never be reflected into the document — no XSS. An
+    // ABSENT param keeps the default (main / plain UMD) so the fixture stays
+    // browsable by hand; an unknown value THROWS instead of falling back — a
+    // typo in the project config must be one red leg, never a silently
+    // mislabeled green one (nothing else asserts which file actually loaded).
+    const htParams = new URLSearchParams(location.search);
+
+    /**
+     * Maps a query param through a fixed allowlist to a literal and throws on an unknown value.
+     *
+     * @param {string} name The param name.
+     * @param {object} allowed The allowlist: param value → literal.
+     * @param {string} fallback The value an absent param stands for.
+     * @returns {*}
+     */
+    const htParam = (name, allowed, fallback) => {
+      const raw = htParams.get(name) ?? fallback;
+
+      if (!Object.prototype.hasOwnProperty.call(allowed, raw)) {
+        throw new Error('Unknown ?' + name + '= value: ' + JSON.stringify(htParams.get(name)));
+      }
+
+      return allowed[raw];
+    };
+    const ON_OFF = { 0: false, 1: true };
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    // `?engine=1` drops the `ht-theme-*` class from the container, so core runs the theme engine with
+    // its default `main` theme: the only way the `colorScheme` and `density` OPTIONS take effect, at
+    // construction and at runtime. Only `.ht-theme-main` selectors can match then, so the main sheet
+    // is the one loaded whatever `?theme=` says (as `color-scheme-density.html` does).
+    window.htEngine = htParam('engine', ON_OFF, '0');
+    // Written into <head> so the themed stylesheet is present before first render.
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' +
+      (window.htEngine ? 'main' : window.htTheme) + '.min.css">');
+    // 1:1 with the Puppeteer legs (umd = handsontable.js, full-min =
+    // handsontable.full.min.js, the exact file `test:production` loads).
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+
+    // The axe discovery run finds a fixture's right-to-left query by the literal `get('rtl')` in its
+    // source (`rightToLeftQuery()` in `tests/lib/axe-discovery.mjs`); `htParam()` validates the same
+    // param below.
+    window.htRtlParam = htParams.get('rtl');
+
+    // The pivot options and the host grid's surroundings, from the same fail-loud allowlists.
+    window.htPivotParams = {
+      fieldsUi: htParam('fieldsUi', { none: undefined, sidebar: 'sidebar', toolbar: 'toolbar' }, 'none'),
+      enabled: htParam('enabled', ON_OFF, '0'),
+      wizard: htParam('wizard', { unset: undefined, 0: false, 1: true }, 'unset'),
+      layout: htParam('layout', { default: 'default', empty: 'empty' }, 'default'),
+      rtl: htParam('rtl', ON_OFF, '0'),
+      // Without `?engine=1` the scheme is the theme's dark class (`ht-theme-<theme>-dark`), which the
+      // theme stylesheet carries; with it, it is the `colorScheme` option.
+      colorScheme: htParam('colorScheme', { light: 'light', dark: 'dark' }, 'light'),
+      // The `density` option; it needs `?engine=1`.
+      density: htParam('density', { unset: undefined, default: 'default', compact: 'compact', comfortable: 'comfortable' },
+        'unset'),
+      pagination: htParam('pagination', ON_OFF, '0'),
+      filters: htParam('filters', ON_OFF, '0'),
+      dropdownMenu: htParam('dropdownMenu', ON_OFF, '0'),
+      // `option`: a CSS-wide container and a `height` option. `css`: a container sized in CSS both
+      // ways and `width: '100%'`, `height: '100%'`.
+      sizing: htParam('sizing', { option: 'option', css: 'css' }, 'option'),
+    };
+  </script>
+  <style>
+    body { font-family: sans-serif; margin: 0; padding: 16px; }
+    #shell { width: 1000px; }
+    #shell[data-sizing="css"] { height: 480px; }
+    #shell[data-sizing="css"] > #grid { width: 100%; height: 100%; }
+    .test-slot { box-sizing: border-box; font: 12px/1.4 sans-serif; padding: 4px 8px; overflow: hidden; }
+  </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    A grid with the Pivot plugin over a deterministic sales data set (600 rows; string, number, and
+    date columns; `columns` with titles and types, so the plugin infers the fields).
+
+    Query params (all optional, every unknown value throws):
+      theme=main|horizon|classic   bundle=umd|full-min
+      fieldsUi=sidebar|toolbar     the `pivot.fieldsUi` option (absent: the plugin's default)
+      enabled=1                    `pivot.enabled`: the pivot view is shown at start
+      wizard=0|1                   the `pivot.wizard` option (absent: the plugin's default)
+      layout=default|empty         empty = `defaults: false` and no rows, columns, or values
+      rtl=1                        `layoutDirection: 'rtl'` and `dir="rtl"` on the document
+      colorScheme=light|dark       the theme's dark class, or the `colorScheme` option with engine=1
+      engine=1                     no theme class on the container: the theme engine (main) runs
+      density=default|compact|comfortable   the `density` option (needs engine=1)
+      pagination=1                 a bottom-slot bar
+      filters=1  dropdownMenu=1    the Filters plugin and its menu on the source grid
+      sizing=option|css            a `height` option (default) or a CSS-sized container
+
+    The grid has a fixed height (480px) and follows the width of `#shell` (1000px), which a spec
+    resizes through `window.resizeShell()`.
+  -->
+  <div id="shell" data-testid="shell">
+    <div id="grid" data-testid="grid"></div>
+  </div>
+
+  <script>
+    // The bundle under test, selected above from the sanitized allowlist. The
+    // closing tag is split so the HTML parser does not end THIS script block.
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    /* eslint-disable no-bitwise */
+    /**
+     * Creates a seeded mulberry32 generator returning floats in [0, 1). A copy of
+     * `handsontable/src/plugins/pivot/engine/__tests__/fixtures/prng.ts`.
+     *
+     * @param {number} seed The seed.
+     * @returns {Function}
+     */
+    const createRandom = (seed) => {
+      let a = seed >>> 0;
+
+      return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    };
+    /* eslint-enable no-bitwise */
+
+    const GEO = {
+      Europe: ['Germany', 'France', 'Poland', 'Spain'],
+      Asia: ['Japan', 'India', 'Singapore'],
+      Americas: ['USA', 'Canada', 'Brazil'],
+    };
+    const CATALOG = {
+      Bikes: { products: ['Road Bike', 'Mountain Bike', 'City Bike v1.2'], price: 900 },
+      Parts: { products: ['Chain', 'Brake Pads', 'Tire'], price: 40 },
+      Accessories: { products: ['Helmet', 'Lights', 'Bottle'], price: 25 },
+    };
+    // Products a region does not sell, in every year (`years` omitted) or only in the listed years.
+    const NOT_SOLD = {
+      Europe: [],
+      Asia: [{ product: 'Mountain Bike' }, { product: 'Bottle' }],
+      Americas: [{ product: 'Lights' }, { product: 'City Bike v1.2', years: [2022] }],
+    };
+    const COLUMNS = [
+      { data: 'region', title: 'Region', type: 'text' },
+      { data: 'country', title: 'Country', type: 'text' },
+      { data: 'category', title: 'Category', type: 'text' },
+      { data: 'product', title: 'Product', type: 'text' },
+      {
+        data: 'orderDate',
+        title: 'Order date',
+        type: 'intl-date',
+        dateFormat: { year: 'numeric', month: '2-digit', day: '2-digit' },
+      },
+      {
+        data: 'units',
+        title: 'Units',
+        type: 'numeric',
+        numericFormat: { useGrouping: true, maximumFractionDigits: 0 },
+      },
+      {
+        data: 'revenue',
+        title: 'Revenue',
+        type: 'numeric',
+        numericFormat: { useGrouping: true, minimumFractionDigits: 2, maximumFractionDigits: 2 },
+      },
+    ];
+
+    /**
+     * Generates the deterministic sales rows. A copy of `generateSales()` from
+     * `handsontable/src/plugins/pivot/engine/__tests__/fixtures/sales.ts`: the same seed and row
+     * count give the same rows as the plugin's unit tests use.
+     *
+     * @param {number} rows The row count.
+     * @param {number} seed The seed.
+     * @returns {object[]}
+     */
+    const generateSales = (rows, seed) => {
+      const random = createRandom(seed);
+      const pick = list => list[Math.floor(random() * list.length)];
+      const regions = Object.keys(GEO);
+      const categories = Object.keys(CATALOG);
+      const data = [];
+
+      for (let i = 0; i < rows; i += 1) {
+        const region = pick(regions);
+        const country = pick(GEO[region]);
+        const category = pick(categories);
+        const { products, price } = CATALOG[category];
+        const year = 2022 + Math.floor(random() * 3);
+        const month = 1 + Math.floor(random() * 12);
+        const day = 1 + Math.floor(random() * 28);
+        const units = 1 + Math.floor(random() * 20);
+        const revenue = Math.round(units * price * (0.8 + (random() * 0.4)) * 100) / 100;
+        const skipped = NOT_SOLD[region]
+          .filter(entry => entry.years === undefined || entry.years.includes(year))
+          .map(entry => entry.product);
+
+        data.push({
+          region,
+          country,
+          category,
+          product: random() < 0.03 ? null : pick(products.filter(product => !skipped.includes(product))),
+          orderDate: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+          units: random() < 0.02 ? null : units,
+          revenue,
+        });
+      }
+
+      return data;
+    };
+
+    window.htSalesRows = 600;
+    window.htSalesSeed = 1;
+
+    /**
+     * Builds the `pivot` option from the query params.
+     *
+     * @returns {object}
+     */
+    const buildPivotSettings = () => {
+      const { fieldsUi, enabled, wizard, layout } = window.htPivotParams;
+      const pivot = { enabled };
+
+      if (fieldsUi !== undefined) {
+        pivot.fieldsUi = fieldsUi;
+      }
+
+      if (wizard !== undefined) {
+        pivot.wizard = wizard;
+      }
+
+      if (layout === 'empty') {
+        pivot.defaults = false;
+      }
+
+      return pivot;
+    };
+
+    /**
+     * Builds (or rebuilds) the grid. `overrides` are grid options applied last.
+     *
+     * @param {object} [overrides] Grid options applied last.
+     * @returns {boolean}
+     */
+    window.initPivotGrid = function(overrides = {}) {
+      if (window.hot) {
+        window.hot.destroy();
+      }
+
+      const params = window.htPivotParams;
+      const shell = document.getElementById('shell');
+      const oldGrid = document.getElementById('grid');
+      const grid = document.createElement('div');
+
+      document.documentElement.dir = params.rtl ? 'rtl' : 'ltr';
+      shell.removeAttribute('style');
+      shell.setAttribute('data-sizing', params.sizing);
+      grid.id = 'grid';
+      grid.setAttribute('data-testid', 'grid');
+
+      if (!window.htEngine) {
+        grid.className = `ht-theme-${window.htTheme}${params.colorScheme === 'dark' ? '-dark' : ''}`;
+      }
+
+      oldGrid.replaceWith(grid);
+
+      const engineSettings = {};
+
+      if (window.htEngine) {
+        engineSettings.colorScheme = params.colorScheme;
+
+        if (params.density !== undefined) {
+          engineSettings.density = params.density;
+        }
+      }
+
+      window.hot = new Handsontable(grid, {
+        data: generateSales(window.htSalesRows, window.htSalesSeed),
+        columns: COLUMNS,
+        rowHeaders: true,
+        colHeaders: true,
+        ...(params.sizing === 'css' ? { width: '100%', height: '100%' } : { height: 480 }),
+        layoutDirection: params.rtl ? 'rtl' : 'ltr',
+        ...(params.pagination ? { pagination: { pageSize: 50 } } : {}),
+        ...(params.filters ? { filters: true } : {}),
+        ...(params.dropdownMenu ? { dropdownMenu: true } : {}),
+        ...engineSettings,
+        pivot: buildPivotSettings(),
+        licenseKey: window.htTestLicenseKey,
+        ...overrides,
+      });
+
+      return true;
+    };
+
+    /**
+     * Registers a plain test element into a layout slot: a bar of `size` px height in the `top` or
+     * `bottom` slot, a panel of `size` px width in the `start` or `end` slot. Its test id is
+     * `slot-<key>`.
+     *
+     * @param {string} side The slot name.
+     * @param {string} key The registration key.
+     * @param {number} size The height (top, bottom) or the width (start, end) in pixels.
+     * @returns {boolean}
+     */
+    window.addTestSlot = function(side, key, size) {
+      const element = document.createElement('div');
+
+      element.className = 'test-slot';
+      element.setAttribute('data-testid', `slot-${key}`);
+      element.textContent = key;
+      element.style[side === 'top' || side === 'bottom' ? 'height' : 'width'] = `${size}px`;
+      window.hot.getLayoutManager().register(key, element, { side });
+
+      return true;
+    };
+
+    /**
+     * Unregisters a test element from its layout slot.
+     *
+     * @param {string} side The slot name.
+     * @param {string} key The registration key.
+     * @returns {boolean}
+     */
+    window.removeTestSlot = function(side, key) {
+      window.hot.getLayoutManager().unregister(key, side);
+
+      return true;
+    };
+
+    /**
+     * Sizes the container of the grid. The width is always CSS; the height is CSS with
+     * `?sizing=css` and ignored otherwise (a spec changes the `height` option then).
+     *
+     * @param {number} width The width in pixels.
+     * @param {number} [height] The height in pixels.
+     * @returns {boolean}
+     */
+    window.resizeShell = function(width, height) {
+      const shell = document.getElementById('shell');
+
+      shell.style.width = `${width}px`;
+
+      if (height !== undefined && window.htPivotParams.sizing === 'css') {
+        shell.style.height = `${height}px`;
+      }
+
+      return true;
+    };
+
+    try {
+      window.initPivotGrid();
+    } catch (error) {
+      window.htBuildError = String((error && error.stack) || error);
+      throw error;
+    }
+  </script>
+</body>
+</html>

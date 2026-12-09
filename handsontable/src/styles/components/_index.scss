@@ -32,6 +32,12 @@
 @use "./plugins/notification";
 @use "./plugins/pagination";
 @use "./plugins/pivot";
+@use "./plugins/pivot-controls";
+@use "./plugins/pivot-menu";
+@use "./plugins/pivot-drag";
+@use "./plugins/pivot-field-list";
+@use "./plugins/pivot-field-pane";
+@use "./plugins/pivot-toolbar";
 @use "./plugins/sheets-bar";
 @use "./plugins/loading";
 @use "./plugins/async-values";
@@ -115,6 +121,12 @@
   @include notification.output();
   @include pagination.output();
   @include pivot.output();
+  @include pivot-controls.output();
+  @include pivot-menu.output();
+  @include pivot-drag.output();
+  @include pivot-field-list.output();
+  @include pivot-field-pane.output();
+  @include pivot-toolbar.output();
   @include sheets-bar.output();
   @include loading.output();
   @include async-values.output();
