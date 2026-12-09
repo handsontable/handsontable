@@ -854,6 +854,27 @@ function toSyncedRows(rows: unknown[][]): unknown[][] {
 }
 
 /**
+ * Turns a value the engine computed into the value a cell of a type shows: a date or time cell's serial number
+ * into its date or time, and an error into its text.
+ *
+ * @param {*} cellValue The engine's value.
+ * @param {string} [type] The cell type.
+ * @returns {*}
+ */
+function toGridValueOfType(cellValue: unknown, type: unknown): unknown {
+  let value = cellValue; // Date as an integer (Excel like date).
+
+  if (type === 'date' && isNumeric(value)) {
+    value = getDateFromExcelDate(value);
+  } else if (type === 'time' && isNumeric(value)) {
+    value = getTimeFromHfTimeFraction(value as number);
+  }
+
+  // If `value` is an object it is expected to be an error
+  return hasValueProperty(value) ? value.value : value;
+}
+
+/**
  * This plugin allows you to perform Excel-like calculations in your business applications. It does it by an
  * integration with our other product, [HyperFormula](https://github.com/handsontable/hyperformula/), which is a
  * powerful calculation engine with an extensive number of features.
@@ -7301,7 +7322,9 @@ export class Formulas extends BasePlugin {
 
   /**
    * Turns a value the engine computed for a cell, addressed by its physical row and column, into the value the
-   * grid shows. A cell with no visual place reads its meta by its physical indexes.
+   * grid shows. A cell with no visual place (a row a filter trims) reads its meta by its physical indexes and
+   * stamps no coordinates on it: it has no visual index to stamp, and a stored meta keeps the ones it was drawn
+   * with.
    *
    * @param {*} cellValue The engine's value.
    * @param {number} physicalRow The physical row index.
@@ -7309,8 +7332,17 @@ export class Formulas extends BasePlugin {
    * @returns {*}
    */
   #toPhysicalCellGridValue(cellValue: unknown, physicalRow: number, physicalColumn: number): unknown {
-    return this.#toGridValue(cellValue, physicalRow, physicalColumn,
-      this.hot.toVisualRow(physicalRow) ?? physicalRow, this.hot.toVisualColumn(physicalColumn) ?? physicalColumn);
+    const visualRow = this.hot.toVisualRow(physicalRow);
+    const visualColumn = this.hot.toVisualColumn(physicalColumn);
+
+    if (visualRow !== null && visualColumn !== null) {
+      return this.#toGridValue(cellValue, physicalRow, physicalColumn, visualRow, visualColumn);
+    }
+
+    const metaManager = this.hot._getMetaManager();
+
+    return toGridValueOfType(cellValue, (metaManager.getCellMetaIfExists(physicalRow, physicalColumn) ??
+      metaManager.createTransientColumnMeta(physicalColumn)).type);
   }
 
   /**
@@ -7332,16 +7364,8 @@ export class Formulas extends BasePlugin {
     const cellMeta = this.hot._getMetaManager().getCellMetaUncached(
       physicalRow, physicalColumn, { visualRow, visualColumn },
     );
-    let value = cellValue; // Date as an integer (Excel like date).
 
-    if (cellMeta.type === 'date' && isNumeric(value)) {
-      value = getDateFromExcelDate(value);
-    } else if (cellMeta.type === 'time' && isNumeric(value)) {
-      value = getTimeFromHfTimeFraction(value as number);
-    }
-
-    // If `value` is an object it is expected to be an error
-    return hasValueProperty(value) ? value.value : value;
+    return toGridValueOfType(cellValue, cellMeta.type);
   }
 
   /**

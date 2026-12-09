@@ -1,12 +1,20 @@
 import { HyperFormula } from 'hyperformula';
 import Handsontable from 'handsontable/base';
-import { ColumnSorting, Formulas, registerPlugin } from 'handsontable/plugins';
-import { registerCellType, DateCellType } from 'handsontable/cellTypes';
+import { ColumnSorting, Filters, Formulas, registerPlugin } from 'handsontable/plugins';
+import { registerCellType, CheckboxCellType, DateCellType } from 'handsontable/cellTypes';
+import { AutoColumnSize } from 'handsontable/plugins/autoColumnSize';
+import { DropdownMenu } from 'handsontable/plugins/dropdownMenu';
+import { HiddenRows } from 'handsontable/plugins/hiddenRows';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
 registerPlugin(Formulas);
 registerPlugin(ColumnSorting);
 registerCellType(DateCellType);
+registerCellType(CheckboxCellType);
+registerPlugin(Filters);
+registerPlugin(AutoColumnSize);
+registerPlugin(DropdownMenu);
+registerPlugin(HiddenRows);
 
 // The private seams PendingChanges uses to show what a pending change does to formula cells
 // (`pendingChanges.showImpact`): the dependents of a cell with their values, and their engine addresses.
@@ -169,6 +177,35 @@ describe('Formulas#_getDependentCells', () => {
       expect(rest.cells.map(({ physicalRow, physicalColumn, value }) => [physicalRow, physicalColumn, value]))
         .toEqual([[0, 1, 10]]);
     });
+  });
+
+  it('reads a date dependent of a row a filter hides by its physical meta, and leaves the stored meta alone', () => {
+    const hot = createGrid([[1, '=DATE(2024,1,A1)'], [2, null], [3, '=DATE(2024,1,A1+2)']], {
+      columns: [{}, { type: 'date', dateFormat: 'YYYY-MM-DD' }],
+      filters: true,
+    });
+    const filters = hot.getPlugin('filters');
+    const shown = hot.getDataAtCell(2, 1);
+
+    // Physical row 2 is drawn at visual row 1, so its stored meta says so.
+    filters.addCondition(0, 'neq', [1]);
+    filters.filter();
+
+    const meta = hot._getMetaManager().getCellMetaIfExists(2, 1);
+
+    expect(meta.visualRow).toBe(1);
+
+    filters.clearConditions();
+    filters.addCondition(0, 'neq', [3]);
+    filters.filter();
+
+    expect(hot.toVisualRow(2)).toBeNull();
+
+    const { cells } = hot.getPlugin('formulas')._getDependentCells([[0, 0]], Infinity);
+    const hidden = cells.find(({ physicalRow }) => physicalRow === 2);
+
+    expect(hidden.value).toBe(shown);
+    expect(meta.visualRow).toBe(1);
   });
 });
 

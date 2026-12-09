@@ -3773,11 +3773,13 @@ export class PendingChanges extends BasePlugin {
     }
 
     const columns = Array.from({ length: this.hot.columnIndexMapper.getNumberOfIndexes() }, (_, physicalColumn) => {
+      // The option by the physical column, never by a visual index that may not exist. A column always has one
+      // in the grid today (nothing trims columns), so the property is read through it.
       const visualColumn = this.hot.toVisualColumn(physicalColumn) ?? physicalColumn;
 
       return {
         prop: this.hot.colToProp(visualColumn) as CellProp,
-        dependsOn: this.hot.getColumnMeta(visualColumn).dependsOn,
+        dependsOn: this.hot._getMetaManager().getColumnMeta(physicalColumn).dependsOn,
       };
     });
 
