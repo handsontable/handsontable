@@ -189,6 +189,38 @@ export class NotificationStatesPage {
   }
 
   /**
+   * The class lists of the icons inside the newest toast's close button. One entry is one icon.
+   */
+  async closeIconClasses(): Promise<string[][]> {
+    return this.toast.last().locator('.ht-notification__close .ht-icon')
+      .evaluateAll(icons => icons.map(icon => [...icon.classList].sort()));
+  }
+
+  /**
+   * Switches the grid to a theme other than the one it runs on, through `hot.useTheme()`, after the target
+   * theme's stylesheet has loaded. The toasts rebuild their close icons on that change.
+   */
+  async switchToAnotherTheme(): Promise<void> {
+    await this.page.evaluate(async() => {
+      const { hot } = window as unknown as {
+        hot: { getCurrentThemeName(): string | undefined; useTheme(name: string): void };
+      };
+      const current = hot.getCurrentThemeName();
+      const target = ['ht-theme-main', 'ht-theme-horizon', 'ht-theme-classic'].find(name => name !== current)!;
+      const link = document.createElement('link');
+
+      link.rel = 'stylesheet';
+      link.href = `/handsontable/styles/${target}.min.css`;
+      await new Promise<void>((resolve, reject) => {
+        link.onload = () => resolve();
+        link.onerror = () => reject(new Error(`The stylesheet of ${target} did not load`));
+        document.head.appendChild(link);
+      });
+      hot.useTheme(target);
+    });
+  }
+
+  /**
    * Whether the cell editor is open, the text it holds while open, and the value of cell (0, 0), read in one
    * evaluation.
    *

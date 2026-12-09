@@ -1,5 +1,6 @@
 import { createTestContext } from '../../__tests__/testContext';
-import { createButton } from '../button';
+import { isButtonType, resolveButtonType } from '../../../../helpers/uiButton';
+import { BUTTON_ICON_CLASS, createButton } from '../button';
 
 describe('createButton', () => {
   describe('text mode', () => {
@@ -151,6 +152,44 @@ describe('createButton', () => {
 
       expect(element.textContent).toBe('Next page');
       expect(element.hasAttribute('aria-label')).toBe(false);
+    });
+  });
+
+  describe('ghost variant', () => {
+    it('adds the ghost modifier, alone and with the icon-only shape', async() => {
+      const context = createTestContext();
+
+      expect(createButton({ ...context, label: 'A', variant: 'ghost' }).element.className)
+        .toBe('ht-button ht-button--ghost');
+      expect(createButton({ ...context, label: 'Close', variant: 'ghost', icon: 'chipClose', iconOnly: true })
+        .element.className).toBe('ht-button ht-button--ghost ht-button--icon-only');
+    });
+
+    it('stays out of the button types a setting accepts', async() => {
+      // The dialog, empty data state, and notification `type` settings test and resolve through these two,
+      // so a ghost button cannot be configured where a bordered one is expected.
+      expect(isButtonType('ghost')).toBe(false);
+      expect(resolveButtonType('ghost')).toBe('secondary');
+    });
+  });
+
+  describe('icon class name', () => {
+    it('adds the extra class to the icon, and keeps it on an icon set later', async() => {
+      const button = createButton({
+        ...createTestContext(), label: 'Close', icon: 'chipClose', iconOnly: true, iconClassName: 'surface-icon',
+      });
+      const icon = button.element.querySelector('i');
+
+      expect(icon?.classList.contains(BUTTON_ICON_CLASS)).toBe(true);
+      expect(icon?.classList.contains('surface-icon')).toBe(true);
+
+      button.setIcon('search');
+
+      const replaced = button.element.querySelector('i');
+
+      expect(replaced).not.toBe(icon);
+      expect(replaced?.classList.contains(BUTTON_ICON_CLASS)).toBe(true);
+      expect(replaced?.classList.contains('surface-icon')).toBe(true);
     });
   });
 

@@ -156,4 +156,38 @@ test.describe('overlay surface buttons', { tag: THEMES_TAG }, () => {
       await expect.poll(() => grid.editorState()).toEqual({ opened: true, text: 'x', cell: 'Company 0' });
     });
   }
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    test(`a toast's close button is named, keeps one icon across a theme change, and closes on Space (${dir})`, async({
+      page, theme, bundle,
+    }) => {
+      const grid = new NotificationStatesPage(page, theme, bundle);
+
+      await showUndoToast(grid, dir);
+
+      const undo = grid.toast.getByRole('button', { name: 'Undo', exact: true });
+      // The RTL fixture runs in the ar-AR language pack, which translates the close label.
+      const close = grid.toast.getByRole('button', { name: dir === 'rtl' ? 'إغلاق' : 'Close', exact: true });
+      const iconClasses = ['ht-button__icon', 'ht-icon', 'ht-icon-chip-close', 'ht-notification__close-icon'];
+
+      await expect(close).toBeVisible();
+      await expect(close).toHaveClass(/ht-button--ghost/);
+      expect(await grid.closeIconClasses()).toEqual([iconClasses]);
+
+      // A theme change re-syncs the icon and leaves one. A class-name theme keeps the element as it is, so the
+      // classes of a rebuilt icon are pinned by the unit tests of `refreshIcons()`.
+      await grid.switchToAnotherTheme();
+      await expect.poll(() => grid.closeIconClasses()).toEqual([iconClasses]);
+
+      // The close follows the action in the Tab order, and Space on it closes the toast.
+      await page.keyboard.press('F6');
+      await expect(undo).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(close).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect(grid.toast).toHaveCount(0);
+      expect(await presses(page)).toEqual({ undo: 0 });
+      expect(await grid.editorState()).toEqual({ opened: false, text: null, cell: 'Company 0' });
+    });
+  }
 });

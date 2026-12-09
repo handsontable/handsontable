@@ -44,6 +44,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows](#popups-stay-inside-a-reserved-scrollbar-gutter-and-follow-their-anchor-when-the-page-reflows) | Pages with `scrollbar-gutter: stable both-edges` or a forced vertical scrollbar; code that moves the comment editor, a menu, or an editor list by hand after the page reflows; tests that assert where the `autocomplete`, `dropdown`, and `handsontable` lists flip; custom editors that override `getDropdownHeight()` | Remove the offsets and reposition code you added to work around it; override `getWantedDropdownHeight()` instead |
 | [The multi-select search field and options are shared controls](#the-multi-select-editors-search-field-and-options-are-shared-controls) | CSS, code, or tests that reach a `multiselect` option through its `div` or its `label[for]`, that read the search field's `aria-label`, that find the field by the `textbox` role, or that reach it as a child of its wrapper | Select options by `.ht-checkbox__input` and `.ht-checkbox__label`; read the field's accessible name; find it by the `searchbox` role, with a descendant selector |
 | [The comment textarea sits in a field](#the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label) | CSS, code, or tests that reach the comment textarea through a child combinator from `.htComments`, that use the textarea's `parentNode`, or that read its `aria-label` | Use descendant selectors and `closest('.htComments')`; read the textarea's accessible name |
+| [The toast and license popover close buttons are shared buttons](#the-toast-and-license-popover-close-buttons-are-shared-buttons) | CSS that styles `.ht-notification__close` or `.ht-license-popover__close`, its `::before` or `::after`; visual tests of the trial license popover | Style the toast close through `.handsontable .ht-button.ht-notification__close`; style the license close's `.ht-icon` instead of its pseudo-elements; update the baseline screenshots |
 
 ### 1. The list editors edit in a single-line input
 
@@ -646,6 +647,55 @@ After:
 
 ```js
 const commentBox = document.querySelector('.htCommentTextArea').closest('.htComments');
+```
+
+### 16. The toast and license popover close buttons are shared buttons
+
+In 19.0, a notification toast (`button.ht-notification__close`) and the trial license popover
+(`button.ht-license-popover__close`) each styled their close button with rules of their own. In 20.0, both close
+buttons are the borderless icon button the rest of the grid's UI uses, so they take their colors and sizes from the
+same theme variables (`--ht-icon-button-*`):
+
+- Each close button also carries `ht-button`, `ht-button--ghost`, and `ht-button--icon-only`. Its icon also carries
+  `ht-button__icon`, and `ht-notification__close-icon` or `ht-license-popover__close-icon`.
+- The toast's close button looks and sizes as before. The rules of `.handsontable .ht-button--ghost` now set its
+  color, hover fill, corner radius, and focus outline. They are more specific than a rule on `.ht-notification__close`
+  alone.
+- The license popover's close button is now 24 by 24 px. In 19.0 it was 20 px, with a larger invisible pointer target
+  around it. Its glyph is an `<i class="ht-icon ht-icon-chip-close">` element, not a "✕" character in its `::before`:
+  the theme's close icon, or a close icon of the popover's own when you load a stylesheet without icons
+  (`-no-icons`). A light fill shows under the pointer. Its center doesn't move.
+
+**Affects:** Stylesheets that style `.ht-notification__close` with a selector of one class, stylesheets that style
+`.ht-license-popover__close::before` or `::after`, and visual tests of the trial license popover.
+
+**Do:** Style the toast's close button through `.handsontable .ht-button.ht-notification__close`. Style the license
+close button's icon through its `.ht-icon` element, with a selector more specific than the Handsontable stylesheet's.
+Update the baseline screenshots of the license popover.
+
+Before:
+
+```css
+.ht-notification__close {
+  color: #1a42e8;
+}
+
+.ht-license-popover__close::before {
+  font-size: 16px;
+}
+```
+
+After:
+
+```css
+.handsontable .ht-button.ht-notification__close {
+  color: #1a42e8;
+}
+
+.ht-license-badge-wrapper .ht-license-popover .ht-license-popover__close .ht-icon:not(.ht-icon--external) {
+  inline-size: 20px;
+  block-size: 20px;
+}
 ```
 
 ## TypeScript-only changes
