@@ -7,7 +7,7 @@ or anything in `contextMenuItem/`.
 ## Proof of concept: the editor follows the Formula Builder error popup rules
 
 On this branch the comment box follows the rules of hyperformula-ui's `ErrorPopup`, the same rules as the
-ValidationMessages popup (`../validationMessages/AGENTS.md`). Where a section below describes the older behavior,
+ValidationMessages popup (`../../validators/validationMessages/AGENTS.md`). Where a section below describes the older behavior,
 this section wins.
 
 - **Placement**: `computeErrorPopupPosition()` (`../../utils/ui/popup/placement/errorPopup.ts`): top-aligned with
@@ -27,7 +27,7 @@ this section wins.
 - **Hover timing**: one rule for both popups. The show waits `displayDelay` (default `POPUP_HOVER_SHOW_DELAY`, 250ms)
   and the hide `POPUP_HOVER_HIDE_DELAY` (250ms) after the pointer left the cell and the popups; a return to either
   (or to a `HOVER_BRIDGE_ATTRIBUTE` popup) cancels it. `DisplaySwitch` keeps its own timers (its edge cases are pinned
-  below) and reads both delays from `hoverPopup.ts`, which the ValidationMessages plugin reads too.
+  below) and reads both delays from `hoverPopup.ts`, which the ValidationMessages popup reads too.
 - **Focus**: a commented cell that gets the focus shows its comment at once, read only, with the field not focused,
   as the ValidationMessages popup opens (`focusin` and `focusout` on `rootElement`; the grid focuses the highlighted
   cell of a selection, so a range selection opens the highlighted cell's comment only). A focus on a cell without a
@@ -55,7 +55,7 @@ this section wins.
   plugin import or a DOM query. A comment alone keeps the cell position, and goes back to it when the popup closes.
   A comment being edited (the field focused) is not moved by a change of the popup; the next placement (a scroll, a
   resize) uses the rule again. The size of the box (a saved size, a merged block's height) is kept; the stack may
-  cap it to the room. The ValidationMessages plugin still watches the box with a `MutationObserver`, for the
+  cap it to the room. The ValidationMessages popup still watches the box with a `MutationObserver`, for the
   pointer crossing between the two.
 - **Shortcut (changes shipped behavior):** no opt-in option and no breaking-change handling. A real version needs an
   opt-in or a major release. The changes users can see: the box no longer reaches the selection border, no longer
@@ -291,7 +291,7 @@ pointer reached it. A target inside an element with `HOVER_BRIDGE_ATTRIBUTE` (`u
 `isInsideHoverBridge()`) now keeps a shown editor (`keepVisible()`), clears `#cellBelowCursor`, and arms nothing.
 With the editor hidden it changes nothing, so a show armed for a commented cell still runs. A press on such a popup
 is the popup's own to stop: ValidationMessages stops its `mousedown`, so `#onMouseDown` never sees it. Pinned by the
-comment case of `plugins/validationMessages/__tests__/validationMessages.unit.js`.
+comment case of `validators/validationMessages/__tests__/validationMessages.unit.js`.
 
 ## Resizing the box without dragging its grip
 

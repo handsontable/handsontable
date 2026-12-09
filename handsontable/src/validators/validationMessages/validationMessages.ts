@@ -1,4 +1,6 @@
-import { BasePlugin } from '../base';
+import EventManager from '../../eventManager';
+import type { HotInstance } from '../../core/types';
+import type { HookCallback } from '../../core/hooks/bucket';
 import { closest, getDeepActiveElement, isHTMLElement } from '../../helpers/dom/element';
 import { HOVER_BRIDGE_ATTRIBUTE } from '../../utils/ui/popup/marker';
 import {
@@ -16,20 +18,17 @@ import type { ErrorPopupPosition } from '../../utils/ui/popup/placement/errorPop
 import { VALIDATION_MESSAGES_TITLE } from '../../i18n/constants';
 import type { CellProperties } from '../../settings';
 import type { CellCoords } from '../../3rdparty/walkontable/src';
-import { LICENSE } from './feature.generated';
 
-export const PLUGIN_KEY = 'validationMessages';
-export const PLUGIN_PRIORITY = 395;
+/**
+ * The grid option that turns the popup on.
+ */
+export const SETTING_KEY = 'validationMessages';
 
 const POPUP_CLASS_NAME = 'htValidationMessage';
 const POPUP_TITLE_CLASS_NAME = 'htValidationMessage__title';
 const POPUP_MESSAGE_CLASS_NAME = 'htValidationMessage__message';
 const COMMENT_BOX_CLASS_NAME = 'htComments';
 const ERROR_MESSAGE_ATTRIBUTE = 'aria-errormessage';
-/**
- * The theme variable the gap between the popup and a comment box it stacks on is read from. It is the one
- * `_formula-builder.scss` maps `--hfe-gap` to.
- */
 
 /**
  * A cell, by its visual coordinates.
@@ -47,60 +46,50 @@ interface CellMessage extends CellPoint {
 }
 
 /**
- * @plugin ValidationMessages
- * @class ValidationMessages
+ * Shows why a cell's value is invalid, in a small read-only popup next to the cell, while the
+ * [`validationMessages`](@/api/options.md#validationmessages) option is on. Core creates one per root
+ * instance (`installValidationMessages()`), and turns it on and off with the option. The message comes from the
+ * cell meta (`invalidReason`): the second argument of the validator's callback, or the
+ * [`validationMessage`](@/api/options.md#validationmessage) option.
  *
- * @description
- * The `ValidationMessages` plugin shows why a cell's value is invalid, in a small read-only popup next
- * to the cell. The message comes from the cell meta (`invalidReason`): the second argument of the
- * validator's callback, or the [`validationMessage`](@/api/options.md#validationmessage) option.
- *
- * The popup works like the Formula Builder error popup. It opens at once when the pointer enters an invalid
- * cell, or when an invalid cell gets the focus (a selected cell), at the inline end of the cell. It closes
- * when both the pointer and the focus have left the cell and the popup, and Escape closes it until the
- * pointer and the focus leave the cell. A value that an `allowInvalid: false` validator rejected shows its
- * message while the editor stays open. When the cell also shows its comment, the popup opens under the
- * comment box (or above it, when there is no room below).
+ * The popup works like the Formula Builder error popup. It opens when the pointer enters an invalid cell (after
+ * the Comments display delay), or at once when an invalid cell gets the focus (a selected cell), at the inline
+ * end of the cell. It closes when both the pointer and the focus have left the cell and the popup, and Escape
+ * closes it until the pointer and the focus leave the cell. A value that an `allowInvalid: false` validator
+ * rejected shows its message while the editor stays open. When the cell also shows its comment, the popup keeps
+ * the cell position and the comment box stacks under it.
  *
  * The popup is a `tooltip`, and the cell points at it through `aria-errormessage`.
  *
  * A cell whose value is a formula error gets no popup, because the formula error already has its own
  * message.
  *
- * @example
- * ```js
- * const hot = new Handsontable(container, {
- *   data: getData(),
- *   validationMessages: true,
- *   columns: [{
- *     validator(value, callback) {
- *       callback(value >= 1 && value <= 100, 'Enter a number from 1 to 100');
- *     },
- *   }],
- * });
- * ```
+ * @private
  */
-export class ValidationMessages extends BasePlugin {
+export class ValidationMessages {
   /**
-   * Returns the plugin key used to identify this plugin in Handsontable settings.
+   * The Handsontable instance.
    */
-  static get PLUGIN_KEY() {
-    return PLUGIN_KEY;
-  }
+  hot: HotInstance;
+  /**
+   * The listeners of the popup, the grid and the window, removed when the popup is turned off.
+   */
+  eventManager: EventManager;
+  /**
+   * Whether the popup is on.
+   */
+  #enabled = false;
+  /**
+   * The hooks added while the popup is on, removed when it is turned off.
+   */
+  #hooks: Array<[string, HookCallback]> = [];
 
   /**
-   * Returns the priority order used to determine the order in which plugins are initialized.
+   * @param {HotInstance} hot The Handsontable instance.
    */
-  static get PLUGIN_PRIORITY() {
-    return PLUGIN_PRIORITY;
-  }
-
-  /**
-   * Returns the license token of the plugin, its display name, where it is checked, and the tiers that
-   * include it.
-   */
-  static get LICENSE() {
-    return LICENSE;
+  constructor(hot: HotInstance) {
+    this.hot = hot;
+    this.eventManager = new EventManager(this);
   }
 
   /**
@@ -153,19 +142,30 @@ export class ValidationMessages extends BasePlugin {
   #removeCommentBoxListener: (() => void) | null = null;
 
   /**
-   * Checks if the plugin is enabled in the Handsontable settings.
+   * Checks whether the popup is on.
    *
    * @returns {boolean}
    */
   isEnabled(): boolean {
-    return !!this.hot.getSettings()[PLUGIN_KEY];
+    return this.#enabled;
   }
 
   /**
-   * Enables the plugin functionality for this Handsontable instance.
+   * Turns the popup on or off to follow the `validationMessages` option.
    */
-  enablePlugin(): void {
-    if (this.enabled) {
+  syncWithSettings(): void {
+    if (this.hot.getSettings()[SETTING_KEY]) {
+      this.enable();
+    } else {
+      this.disable();
+    }
+  }
+
+  /**
+   * Turns the popup on: builds it and adds its hooks and listeners.
+   */
+  enable(): void {
+    if (this.#enabled) {
       return;
     }
 
@@ -174,8 +174,8 @@ export class ValidationMessages extends BasePlugin {
     const { rootElement, rootWindow } = this.hot;
     const popup = this.#popup!;
 
-    this.addHook('afterRender', this.#onAfterRender);
-    this.addHook('postAfterValidate', this.#onPostAfterValidate);
+    this.#addHook('afterRender', this.#onAfterRender);
+    this.#addHook('postAfterValidate', this.#onPostAfterValidate);
 
     this.eventManager.addEventListener(rootElement, 'mouseover', this.#onOver);
     this.eventManager.addEventListener(rootElement, 'mouseout', this.#onOut);
@@ -192,37 +192,41 @@ export class ValidationMessages extends BasePlugin {
     });
 
     this.eventManager.addEventListener(rootWindow, 'keydown', this.#onKeyDown, { capture: true });
-
-    super.enablePlugin();
+    this.#enabled = true;
   }
 
   /**
-   * Updates the plugin's state. This method is executed when `updateSettings()` is invoked with any
-   * of the plugin's settings.
+   * Turns the popup off: removes it, its hooks, and its listeners.
    */
-  updatePlugin(): void {
-    this.disablePlugin();
-    this.enablePlugin();
+  disable(): void {
+    if (!this.#enabled) {
+      return;
+    }
 
-    super.updatePlugin();
-  }
-
-  /**
-   * Disables the plugin functionality for this Handsontable instance.
-   */
-  disablePlugin(): void {
-    super.disablePlugin();
-
+    this.#enabled = false;
+    this.#hooks.forEach(([name, callback]) => this.hot.removeHook(name, callback));
+    this.#hooks = [];
+    this.eventManager.clear();
     this.#teardown();
   }
 
   /**
-   * Destroys the plugin instance.
+   * Turns the popup off for good, when the grid is destroyed.
    */
   destroy(): void {
-    this.#teardown();
+    this.disable();
+    this.eventManager.destroy();
+  }
 
-    super.destroy();
+  /**
+   * Adds a hook that is removed when the popup is turned off.
+   *
+   * @param {string} name The hook name.
+   * @param {Function} callback The callback.
+   */
+  #addHook(name: string, callback: HookCallback): void {
+    this.hot.addHook(name, callback);
+    this.#hooks.push([name, callback]);
   }
 
   /**
@@ -265,7 +269,7 @@ export class ValidationMessages extends BasePlugin {
    * message.
    */
   refresh(): void {
-    if (!this.enabled || !this.#popup) {
+    if (!this.#enabled || !this.#popup) {
       return;
     }
 
@@ -390,7 +394,7 @@ export class ValidationMessages extends BasePlugin {
 
   /**
    * Checks whether the cell's value in the Formulas engine is an error (`#DIV/0!`, `#VALUE!`). Such a cell
-   * has one message already, the formula error's, so this plugin shows none. The check reads the engine,
+   * has one message already, the formula error's, so the popup shows none. The check reads the engine,
    * the way the FormulaBuilder plugin marks its error cells, so it works with or without that plugin.
    *
    * @param {number} row The visual row index.
@@ -1041,4 +1045,45 @@ export class ValidationMessages extends BasePlugin {
       TD.removeAttribute(ERROR_MESSAGE_ATTRIBUTE);
     }
   }
+}
+
+/**
+ * The popup of each grid, for core and the tests.
+ */
+const INSTANCES = new WeakMap<HotInstance, ValidationMessages>();
+
+/**
+ * Creates the validation popup of a grid and turns it on when the `validationMessages` option is on. Core calls
+ * it once per root instance, after the view exists.
+ *
+ * @param {HotInstance} hot The Handsontable instance.
+ * @returns {ValidationMessages}
+ */
+export function installValidationMessages(hot: HotInstance): ValidationMessages {
+  const validationMessages = new ValidationMessages(hot);
+
+  INSTANCES.set(hot, validationMessages);
+  validationMessages.syncWithSettings();
+
+  return validationMessages;
+}
+
+/**
+ * Returns the validation popup of a grid, or `undefined` before core created it and after the grid is destroyed.
+ *
+ * @param {HotInstance} hot The Handsontable instance.
+ * @returns {ValidationMessages|undefined}
+ */
+export function getValidationMessages(hot: HotInstance): ValidationMessages | undefined {
+  return INSTANCES.get(hot);
+}
+
+/**
+ * Turns the validation popup of a grid off for good and forgets it, when the grid is destroyed.
+ *
+ * @param {HotInstance} hot The Handsontable instance.
+ */
+export function uninstallValidationMessages(hot: HotInstance): void {
+  INSTANCES.get(hot)?.destroy();
+  INSTANCES.delete(hot);
 }

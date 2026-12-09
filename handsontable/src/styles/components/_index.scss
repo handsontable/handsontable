@@ -6,6 +6,7 @@
 @use "./core/license-branding";
 @use "./core/links";
 @use "./core/icon";
+@use "./core/validation-messages";
 
 // Plugins
 @use "./plugins/collapsible-columns";
@@ -17,7 +18,6 @@
 @use "./plugins/filters";
 @use "./plugins/formula-builder";
 @use "./plugins/comments";
-@use "./plugins/validation-messages";
 @use "./plugins/custom-borders";
 @use "./plugins/column-sorting";
 @use "./plugins/multi-column-sorting";

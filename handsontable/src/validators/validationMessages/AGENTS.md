@@ -3,6 +3,24 @@
 Proof of concept. Shows why a cell's value is invalid in a small read-only popup. The popup's behavior and look copy
 the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), not the Comments editor.
 
+## Not a plugin: core creates and owns it
+
+- It is a core module, not a plugin: no `BasePlugin`, no plugin registry entry, no `feature.json`, nothing in
+  `plugins/index.ts` or `Handsontable.plugins`. It sits under `src/validators/` next to the validators it serves,
+  and the feature manifest skips the folder (`REGISTRIES` in `scripts/utils/feature-manifest.js`), because it is not
+  a registered validator.
+- `core.ts` wires it the way it wires the selection announcer: `installValidationMessages(instance)` once per root
+  instance after the view exists, `getValidationMessages(instance)?.syncWithSettings()` in
+  `notifySettingsUpdated()` before `afterUpdateSettings`, and `uninstallValidationMessages(instance)` in `destroy()`
+  before the plugins are destroyed. The instance is kept in a module `WeakMap`; the tests read it through
+  `getValidationMessages(hot)`.
+- The grid option `validationMessages` (`metaSchema`, default `false`, category Core) turns it on and off.
+  `enable()` builds the popup and adds the hooks (kept in a list and removed with `hot.removeHook()`) and the
+  listeners (its own `EventManager`, whose context is the instance, so `clear()` removes only its listeners);
+  `disable()` removes all of them and the popup. Both return when there is nothing to do, so a repeated
+  `validationMessages: true` keeps one popup.
+- Its styles are a core component (`styles/components/core/_validation-messages.scss`).
+
 ## What it owns and what it does not
 
 - **Core owns the message.** A validator may answer `callback(false, 'Enter a number from 1 to 100')`. The answer in
@@ -12,7 +30,7 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
   `afterValidate` that flips to valid, the `allowInvalid: false` cancel, a cell with no validator, a row never
   created). The option is not named `invalidReason` on purpose: a cell-level `validationMessage` option would be
   overwritten and deleted by the answer. `postAfterValidate` (an internal hook) gets the message as its 6th argument.
-- **The plugin owns only the UI**: one popup in `hot.rootPortalElement` (`.htValidationMessage` with a
+- **The popup owns only the UI**: one popup in `hot.rootPortalElement` (`.htValidationMessage` with a
   `.htValidationMessage__title` child that reads "Error", `ValidationMessages:title`, and a
   `.htValidationMessage__message` child under it), `role="tooltip"`, id `<guid>-validation-message`, and the `aria-errormessage`
   link from the anchored cell to it. Core's `aria-invalid` on the cell stays as it is.
@@ -52,7 +70,7 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
   none), or above it when there is no room below. The two never overlap while the viewport has room: with no room
   under or over the popup inside the grid's box (a grid of a few rows), the same is tried inside the viewport, then
   beside it (inline end, then inline start, top-aligned), and only then is the comment box clamped to the viewport
-  (`computeStackedErrorPopupPosition()`, `../comments/AGENTS.md`). `ErrorPopup` never stacks, so that order is ours.
+  (`computeStackedErrorPopupPosition()`, `../../plugins/comments/AGENTS.md`). `ErrorPopup` never stacks, so that order is ours.
   When the popup closes the comment box goes back to the cell position; when the comment box closes the popup stays.
 - **A popup larger than the grid's box** takes the viewport as its limit, so it is not clamped over the column
   headers of a small grid while the page has room. `ErrorPopup` keeps to the grid's box there.
@@ -79,7 +97,7 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
   coordinates, never as an element: `hot.getCell(row, col, true)` finds it again on every placement, and the
   `afterRender` refresh writes `aria-errormessage` again after a repaint.
 - The rejected-edit state cannot come from the cell meta: the `allowInvalid: false` cancel sets `valid = true` before
-  `postAfterValidate` runs, so the plugin keeps the message itself.
+  `postAfterValidate` runs, so the popup keeps the message itself.
 - **Comments hid its box when the pointer moved onto this popup** (its document `mouseover` arms the hide for any
   target that is not a commented cell). The popup carries `HOVER_BRIDGE_ATTRIBUTE` (`utils/ui/popup/marker.ts`), and
   Comments' `#onMouseOver` keeps its box for a target inside such an element. The popup's own `mousedown` stops the
@@ -90,7 +108,7 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
 
 ## Shortcuts (proof of concept)
 
-- Comments has no show or hide hook, so the plugin watches the comment box's `style` (and its field's) with a
+- Comments has no show or hide hook, so the popup watches the comment box's `style` (and its field's) with a
   `MutationObserver`, and reads `range` and `getEditorInputElement()` of the Comments plugin. The box is watched for
   the pointer crossing between it and the popup; the popup's place no longer depends on it.
 - The editor's own `EDITOR_VALUE_REJECTED` announcement is left as it is; the message is not appended to it.
@@ -112,5 +130,5 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
   `aria-errormessage` now gets only `aria-invalid`.
 
 Pinned by `__tests__/validationMessages.unit.js`, `__tests__/stackOrder.unit.js` (the demo page's boxes),
-`__tests__/validationMessagesStyles.unit.js`, `utils/ui/popup/__tests__/leadCellPopup.unit.ts`, and
-`utils/ui/popup/placement/__tests__/errorPopup.unit.ts`.
+`__tests__/validationMessagesStyles.unit.js`, `../../utils/ui/popup/__tests__/leadCellPopup.unit.ts`, and
+`../../utils/ui/popup/placement/__tests__/errorPopup.unit.ts`.

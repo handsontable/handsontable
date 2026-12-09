@@ -64,6 +64,11 @@ import {
 } from './core/index';
 import { installSelectionAnnouncer } from './core/selectionAnnouncer';
 import {
+  getValidationMessages,
+  installValidationMessages,
+  uninstallValidationMessages,
+} from './validators/validationMessages/validationMessages';
+import {
   countSurplusTrailingItems,
   countTrailingItems,
   isSizeLowered,
@@ -3274,6 +3279,7 @@ export default function Core(
 
       installAccessibilityAnnouncer(instance.rootPortalElement);
       installSelectionAnnouncer(instance);
+      installValidationMessages(instance);
       initLicenseNotification(instance);
       initLicenseBranding(instance);
 
@@ -8497,6 +8503,7 @@ export default function Core(
 
     selection.updateHighlightClassNames();
     instance.renderChangeTracker.markAllChanged();
+    getValidationMessages(instance)?.syncWithSettings();
     instance.runHooks('afterUpdateSettings', settings);
 
     // After the hook, so a plugin a listener turned on or off is picked up too. A scroll draw that a suspended
@@ -11868,6 +11875,7 @@ export default function Core(
     instance.batchExecution(() => {
       instance.rowIndexMapper.destroy();
       instance.columnIndexMapper.destroy();
+      uninstallValidationMessages(instance);
 
       pluginsRegistry
         .getItems()

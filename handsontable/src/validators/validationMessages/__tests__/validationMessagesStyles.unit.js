@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 const STYLES = path.resolve(__dirname, '../../../styles');
-const ownStyles = fs.readFileSync(path.join(STYLES, 'components/plugins/_validation-messages.scss'), 'utf8');
+const ownStyles = fs.readFileSync(path.join(STYLES, 'components/core/_validation-messages.scss'), 'utf8');
 const formulaBuilderStyles = fs.readFileSync(path.join(STYLES, 'components/plugins/_formula-builder.scss'), 'utf8');
 const mixins = fs.readFileSync(path.join(STYLES, 'utils/_mixins.scss'), 'utf8');
 const packageSource = fs.readFileSync(require.resolve('hyperformula-ui/dist/index.js'), 'utf8');

@@ -148,6 +148,7 @@ const REGISTRIES = [
     skip: {
       maxLengthValidator: 'composed by `getCellValidator()` from the `maxLength` option, never registered',
       regExpValidator: 'the wrapper for a `RegExp` given as `validator`, never registered',
+      validationMessages: 'the popup core shows for an invalid cell (`validationMessages` option), not a validator',
     },
   },
 ];

@@ -1925,21 +1925,22 @@ export default (): Record<string, unknown> => {
 
     /**
      * @description
-     * The `validationMessages` option configures the [`ValidationMessages`](@/api/validationMessages.md)
-     * plugin, which shows the message of an invalid cell next to the cell.
+     * The `validationMessages` option shows the message of an invalid cell in a popup next to the cell.
+     * The message comes from the validator's callback or from the
+     * [`validationMessage`](#validationmessage) option.
      *
      * You can set the `validationMessages` option to one of the following:
      *
-     * | Setting   | Description        |
-     * | --------- | ------------------ |
-     * | `false`   | Disable the plugin |
-     * | `true`    | Enable the plugin  |
+     * | Setting   | Description           |
+     * | --------- | --------------------- |
+     * | `false`   | Do not show the popup |
+     * | `true`    | Show the popup        |
      *
      * @memberof Options#
      * @type {boolean}
      * @default false
      * @since 19.1.0
-     * @category ValidationMessages
+     * @category Core
      * @configScope grid
      *
      * @example
@@ -9409,7 +9410,7 @@ export default (): Record<string, unknown> => {
      * A validator can pass its own message as the second argument of its callback
      * (`callback(false, 'Enter a number from 1 to 100')`). That message wins over this option.
      * The message is kept on the cell meta as `invalidReason` while the cell is invalid, and removed
-     * when the cell becomes valid. The [`ValidationMessages`](@/api/validationMessages.md) plugin shows it.
+     * when the cell becomes valid. The [`validationMessages`](#validationmessages) option shows it in a popup.
      *
      * You can set the `validationMessage` option to a string, or to a function that gets the value
      * and the cell meta and returns a string.

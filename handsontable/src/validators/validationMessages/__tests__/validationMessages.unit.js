@@ -1,6 +1,7 @@
 import HyperFormula from 'hyperformula';
 import Handsontable from '../../../index';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
+import { getValidationMessages } from '../validationMessages';
 
 /**
  * Lets the validator microtasks, and what their answers queue, run.
@@ -330,7 +331,7 @@ describe('ValidationMessages', () => {
 
         expect(getPopup().hidden).toBe(false);
         expect(getMessageElement().textContent).toBe('Qty must be 1 to 100');
-        expect(hot.getPlugin('validationMessages').getVisibleMessage())
+        expect(getValidationMessages(hot).getVisibleMessage())
           .toEqual({ row: 0, col: 0, message: 'Qty must be 1 to 100' });
 
         fire(TD, 'mouseout', document.body);
@@ -369,7 +370,7 @@ describe('ValidationMessages', () => {
         fire(hot.getCell(1, 0), 'focusin', hot.getCell(0, 0));
 
         expect(getPopup().hidden).toBe(false);
-        expect(hot.getPlugin('validationMessages').getVisibleMessage())
+        expect(getValidationMessages(hot).getVisibleMessage())
           .toEqual({ row: 1, col: 0, message: 'Second message' });
       });
 
@@ -433,16 +434,16 @@ describe('ValidationMessages', () => {
         fire(hot.getCell(0, 0), 'focusin');
         fire(hot.getCell(1, 0), 'mouseover');
 
-        expect(hot.getPlugin('validationMessages').getVisibleMessage().row).toBe(1);
+        expect(getValidationMessages(hot).getVisibleMessage().row).toBe(1);
 
         fire(hot.getCell(1, 0), 'mouseout', document.body);
 
-        expect(hot.getPlugin('validationMessages').getVisibleMessage().row).toBe(0);
+        expect(getValidationMessages(hot).getVisibleMessage().row).toBe(0);
 
         fire(hot.getCell(1, 0), 'mouseover');
         fire(hot.getCell(0, 0), 'focusout', document.body);
 
-        expect(hot.getPlugin('validationMessages').getVisibleMessage().row).toBe(1);
+        expect(getValidationMessages(hot).getVisibleMessage().row).toBe(1);
       });
 
       it('keeps the comment box of the same cell open while the pointer is on the popup', async() => {
@@ -684,7 +685,7 @@ describe('ValidationMessages', () => {
         pressEscape();
         fire(hot.getCell(1, 0), 'mouseover');
 
-        expect(hot.getPlugin('validationMessages').getVisibleMessage().row).toBe(1);
+        expect(getValidationMessages(hot).getVisibleMessage().row).toBe(1);
 
         fire(hot.getCell(1, 0), 'mouseout', document.body);
 
@@ -844,7 +845,7 @@ describe('ValidationMessages', () => {
         expect(editor.isOpened()).toBe(false);
         expect(getPopup().hidden).toBe(true);
         expect(hot.getCell(0, 0).hasAttribute('aria-errormessage')).toBe(false);
-        expect(hot.getPlugin('validationMessages').getMessage(0, 0)).toBeNull();
+        expect(getValidationMessages(hot).getMessage(0, 0)).toBeNull();
       });
 
       it('does not leave for the pointer while the edit is rejected', async() => {
@@ -898,6 +899,55 @@ describe('ValidationMessages', () => {
 
       expect(getPopup()).toBeNull();
       expect(hot.getCell(0, 0).hasAttribute('aria-errormessage')).toBe(false);
+    });
+
+    describe('the core lifecycle', () => {
+      it('is created by core and stays off while the option is left at its default', async() => {
+        await buildInvalid({ validationMessages: undefined });
+        fire(hot.getCell(0, 0), 'mouseover');
+
+        expect(getValidationMessages(hot).isEnabled()).toBe(false);
+        expect(getPopup()).toBeNull();
+        expect(hot.getCell(0, 0).hasAttribute('aria-errormessage')).toBe(false);
+      });
+
+      it('turns on through updateSettings, and off again with no listener left', async() => {
+        await buildInvalid({ validationMessages: false });
+        hot.updateSettings({ validationMessages: true });
+        fire(hot.getCell(0, 0), 'mouseover');
+
+        expect(getPopup().hidden).toBe(false);
+
+        hot.updateSettings({ validationMessages: false });
+
+        expect(getValidationMessages(hot).isEnabled()).toBe(false);
+        expect(getValidationMessages(hot).eventManager.context.eventListeners).toEqual([]);
+        expect(getPopup()).toBeNull();
+
+        fire(hot.getCell(1, 0), 'mouseover');
+
+        expect(getPopup()).toBeNull();
+      });
+
+      it('keeps one popup when the option is set on again', async() => {
+        await buildInvalid();
+        hot.updateSettings({ validationMessages: true });
+        fire(hot.getCell(0, 0), 'mouseover');
+
+        expect(document.querySelectorAll('.htValidationMessage').length).toBe(1);
+      });
+
+      it('removes the popup and forgets the grid on destroy', async() => {
+        await buildInvalid();
+        fire(hot.getCell(0, 0), 'mouseover');
+        const grid = hot;
+
+        hot.destroy();
+        hot = null;
+
+        expect(getPopup()).toBeNull();
+        expect(getValidationMessages(grid)).toBeUndefined();
+      });
     });
   });
 });
