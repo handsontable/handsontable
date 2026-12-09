@@ -662,6 +662,13 @@ export class PendingChanges extends BasePlugin {
    * Enter saves it. A cell with a validator then waits for its answer, so `commit()` returns `false` and the
    * value is pending; {@link PendingChanges#commitAsync} waits for it.
    *
+   * With undo and redo on, a commit is one undo step, which takes the place of the steps recorded since the
+   * session's first pending change. Undoing it puts the data back as it was before that change, with nothing
+   * pending; redoing it writes the data again. Neither fires `beforeCommitChanges` or `afterCommitChanges`:
+   * `afterChange` fires with the source `UndoRedo.undo` or `UndoRedo.redo`, and `afterUndo` and `afterRedo`
+   * receive the step, whose `changeSet` is the committed change set. A row or column marked for removal that
+   * the commit could not remove stays marked through both.
+   *
    * @since 19.1.0
    * @fires Hooks#beforeCommitChanges
    * @fires Hooks#afterChange
