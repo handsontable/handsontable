@@ -345,7 +345,7 @@ A bypass write is never an undo step. Inserting or removing rows with the `'pend
 
 ## Sort and filter with pending changes
 
-While changes are pending, sorting, filters, the **Filter by value** list, and [column summaries](@/guides/columns/column-summary/column-summary.md) read the saved values. An edited row keeps its place and stays visible until you commit. A row inserted during the session stays where the user put it, as it has no saved values to sort or filter by.
+While changes are pending, sorting, filters, the **Filter by value** list, and [column summaries](@/guides/columns/column-summary/column-summary.md) read the saved values. An edited row keeps its place and stays visible until you commit. A column of formulas is the exception: see [Use formulas](#use-formulas). A row inserted during the session stays where the user put it, as it has no saved values to sort or filter by.
 
 ::: tip
 
@@ -442,11 +442,14 @@ Call `discard()` after an action has finished, for example from a button's click
 
 ## Use formulas
 
-With the [`Formulas`](@/api/formulas.md) plugin, formulas recalculate from the pending values right away, so the user sees the effect of an edit before saving it. A discard puts the formula results back as they were.
+With the [`Formulas`](@/api/formulas.md) plugin, formulas recalculate from the pending values right away, so the user sees the effect of an edit before saving it. A discard puts the results back as they were, and a commit keeps them.
 
-Computed values are never pending changes: a formula cell whose result changed is not listed in `getChanges()` unless the user edited the cell itself.
+- Computed values are never pending changes. A formula cell whose result changed is not listed in `getChanges()`, and a commit writes the values the user typed, never a calculated result.
+- A formula typed into a cell is a pending change like any other value: `getChanges()` reports its text, and a commit writes the text.
+- A row or column removed during a session still counts in every formula until you commit.
+- Other grids, sheets, and named expressions that share the formula engine see the pending values too, until you commit or discard them.
 
-Sorting and filtering read the saved values during a session, with one exception: in a formula column, they use the results calculated from the pending values. See [Formula calculation](@/guides/formulas/formula-calculation/formula-calculation.md).
+Sorting, filters, and column summaries read the saved values during a session, with one exception: in a column of formulas, they use the results calculated from the pending values. A sort or a filter applied before the edit does not run again while the user types, so rows keep their places. A commit sorts and filters again when a committed cell changes a formula in a sorted or filtered column. See [Formula calculation](@/guides/formulas/formula-calculation/formula-calculation.md).
 
 ## Style pending cells
 
@@ -510,6 +513,9 @@ The plugin adds no keyboard shortcuts. For more, see [Accessibility](@/guides/ac
 - Committing or discarding many scattered inserted or removed rows takes longer than removing them without the plugin. Contiguous rows are fast.
 - [`removeSelectedRows()`](@/api/rowSelection.md#removeselectedrows) returns `true` when the rows were only marked for removal.
 - A `'pendingChanges.bypass'` write cannot be undone, and an undo of the user's edit of that cell shows the server's value.
+- With formulas, a grid that reads its data from a formula engine sheet, with no `data` option, is not supported: a settings update ends the session.
+- With formulas, call `discard()` before `destroy()` when the formula engine is shared: otherwise the pending values stay in it.
+- With formulas, a formula cell edited and then discarded while the rows are sorted or moved gets its original text back, which can then read other cells.
 
 ## Migrate from AG Grid batch editing
 
