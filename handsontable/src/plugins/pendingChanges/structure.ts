@@ -124,6 +124,16 @@ export class StructureState {
    */
   #shifted: Record<StructureAxis, boolean> = { row: false, column: false };
   /**
+   * The flags an axis held when its map was written by someone else, kept while any was set, so a restart of
+   * the index mapper that keeps the data (`restoreReplacedFlags()`) can put them back.
+   */
+  #replaced: Record<StructureAxis, number[] | null> = { row: null, column: null };
+  /**
+   * Whether the class is writing the maps itself right now, which `reconcile()` must not take for a foreign
+   * write (a map tells its observers during the write).
+   */
+  #isWriting = false;
+  /**
    * Whether `reconcile()` found a foreign write that `takeForeignWrite()` has not reported yet.
    */
   #foundForeignWrite = false;
@@ -182,6 +192,10 @@ export class StructureState {
    * if so. Every read of the counts calls it.
    */
   reconcile() {
+    if (this.#isWriting) {
+      return;
+    }
+
     AXES.forEach((axis) => {
       if (this.#states[axis].getValues() === this.#countedValues[axis]) {
         return;
@@ -193,10 +207,63 @@ export class StructureState {
         this.#shifted[axis] = false;
 
       } else {
+        if (this.#counts[axis].flagged > 0 && this.#replaced[axis] === null) {
+          this.#replaced[axis] = this.#toFlags(this.#countedValues[axis] ?? []);
+        }
+
         this.#recount(axis);
         this.#foundForeignWrite = true;
       }
     });
+  }
+
+  /**
+   * Forgets the flags a foreign write replaced: they are those of another moment (a restore UndoRedo made), or
+   * of other data (a load).
+   */
+  dropReplacedFlags() {
+    this.#replaced = { row: null, column: null };
+  }
+
+  /**
+   * Puts back the flags a foreign write replaced, for a restart of the index mapper that kept the data: a
+   * settings update that changes `columns` or `dataSchema` resets every index map, while the rows and columns
+   * the flags sit on are the same. An axis whose length changed cannot be put back: its flags are physical
+   * indexes of an axis that is laid out another way now. The hiding maps are left to `syncHiding()`.
+   *
+   * @returns {boolean} `false` when the flags of an axis could not be put back.
+   */
+  restoreReplacedFlags(): boolean {
+    const replaced = this.#replaced;
+    let isComplete = true;
+
+    this.dropReplacedFlags();
+    this.#isWriting = true;
+
+    try {
+      this.#hot.batchExecution(() => {
+        AXES.forEach((axis) => {
+          const flags = replaced[axis];
+
+          if (flags === null) {
+            return;
+          }
+
+          if (flags.length !== this.#states[axis].getLength()) {
+            isComplete = false;
+
+            return;
+          }
+
+          this.#states[axis].setValues(flags);
+          this.#recount(axis);
+        });
+      }, true);
+    } finally {
+      this.#isWriting = false;
+    }
+
+    return isComplete;
   }
 
   /**
@@ -308,19 +375,30 @@ export class StructureState {
    * @param {Function} [keep] Maps the flags of an index to the flags it keeps. With none, every flag goes.
    */
   reset(hide: boolean, keep: (flags: number) => number = () => 0) {
-    if (this.isEmpty) {
+    const isEmpty = this.isEmpty;
+
+    // The session ends: what a foreign write replaced belongs to it.
+    this.dropReplacedFlags();
+
+    if (isEmpty) {
       return;
     }
 
-    this.#hot.batchExecution(() => {
-      AXES.forEach((axis) => {
-        const flags = this.#flags(axis).map(keep);
+    this.#isWriting = true;
 
-        this.#states[axis].setValues(flags);
-        this.#hiding[axis].setValues(flags.map(value => hide && hasFlag(value, REMOVED)));
-        this.#recount(axis);
-      });
-    }, true);
+    try {
+      this.#hot.batchExecution(() => {
+        AXES.forEach((axis) => {
+          const flags = this.#flags(axis).map(keep);
+
+          this.#states[axis].setValues(flags);
+          this.#hiding[axis].setValues(flags.map(value => hide && hasFlag(value, REMOVED)));
+          this.#recount(axis);
+        });
+      }, true);
+    } finally {
+      this.#isWriting = false;
+    }
   }
 
   /**
@@ -498,7 +576,17 @@ export class StructureState {
    * @returns {number[]}
    */
   #flags(axis: StructureAxis): number[] {
-    return this.#states[axis].getValues().map(value => (typeof value === 'number' ? value : 0));
+    return this.#toFlags(this.#states[axis].getValues());
+  }
+
+  /**
+   * Reads the values of a flag map as numbers.
+   *
+   * @param {Array} values The values of a flag map.
+   * @returns {number[]}
+   */
+  #toFlags(values: unknown[]): number[] {
+    return values.map(value => (typeof value === 'number' ? value : 0));
   }
 
   /**

@@ -365,6 +365,15 @@ export class PendingChanges extends BasePlugin {
    */
   #listensToCellMeta = false;
   /**
+   * Whether UndoRedo is undoing or redoing a step: the index maps it writes back hold the flags of that step.
+   * Not read from the operation scope, which is suppressed during a settings update too.
+   */
+  #isRestoringStep = false;
+  /**
+   * Whether a `loadData()` is running: the index maps it resets are not put back.
+   */
+  #isLoadingData = false;
+  /**
    * Whether the plugin's own commit or discard is removing rows or columns right now.
    */
   #isRemovingStructure = false;
@@ -456,6 +465,11 @@ export class PendingChanges extends BasePlugin {
     this.addHook('afterRemoveRow', this.#onAfterRemoveRow);
     this.addHook('afterRemoveCol', this.#onAfterRemoveCol);
     this.#sessionData = this.hot.getSettings().data ?? null;
+    this.addHook('beforeUndo', this.#onBeforeStepRestore);
+    this.addHook('beforeRedo', this.#onBeforeStepRestore);
+    this.addHook('afterUndo', this.#onAfterStepRestore);
+    this.addHook('afterRedo', this.#onAfterStepRestore);
+    this.addHook('beforeLoadData', this.#onBeforeLoadData);
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('afterUpdateData', this.#onAfterUpdateData);
     this.addHook('afterSetSourceDataAtCell', this.#onAfterSetSourceDataAtCell);
@@ -532,6 +546,11 @@ export class PendingChanges extends BasePlugin {
         'The PendingChanges plugin was disabled with pending changes. They were discarded.');
     }
 
+    // The mapper hooks are gone, so the removals below reach the flag maps unannounced: the observer must not
+    // take them for a restart of the index mapper.
+    this.#unobserveStructure?.();
+    this.#unobserveStructure = null;
+
     try {
       // What a discard does to the data: the rows and columns the session inserted go, or they would stay
       // behind as blank records. No discard hook fires. Destroying the grid does not come here (it disables
@@ -551,8 +570,6 @@ export class PendingChanges extends BasePlugin {
     this.#structureRemovals = [];
     this.hot._setValueOverlay(null);
     this.#resetSession();
-    this.#unobserveStructure?.();
-    this.#unobserveStructure = null;
     this.#structure?.destroy();
     this.#structure = null;
     // `afterRenderer` is gone, so the next paint would take off the class and the description only, and
@@ -2193,11 +2210,37 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
+   * Notes that UndoRedo starts to undo or redo a step. The microtask ends the note for a step a `beforeUndo` or
+   * `beforeRedo` listener refused, which fires no `after` hook.
+   */
+  #onBeforeStepRestore = () => {
+    this.#isRestoringStep = true;
+    this.hot._registerMicrotask(() => {
+      this.#isRestoringStep = false;
+    });
+  };
+
+  /**
+   * Notes that UndoRedo finished undoing or redoing a step.
+   */
+  #onAfterStepRestore = () => {
+    this.#isRestoringStep = false;
+  };
+
+  /**
+   * Notes that a load began: it restarts the index mappers, and the flags that resets are not put back.
+   */
+  #onBeforeLoadData = () => {
+    this.#isLoadingData = true;
+  };
+
+  /**
    * A load replaces the data the pending values described, so the session ends silently.
    *
    * @param {Array} data The loaded data array.
    */
   #onAfterLoadData = (data: unknown) => {
+    this.#isLoadingData = false;
     this.#sessionData = data;
     this.#endSessionSilently();
   };
@@ -2291,13 +2334,32 @@ export class PendingChanges extends BasePlugin {
    * Repaints after a flag map was written by someone else than the plugin.
    */
   #onStructureMapChange = () => {
-    // The plugin's own writes and the shifts the mapper makes are known to the structure state. Anything else
-    // is a restore UndoRedo made: it put the marks of another moment back, and the hiding maps of that moment
-    // with them, which may be the ones of the other `removed` mode.
-    if (this.#structure?.takeForeignWrite() !== true) {
+    const structure = this.#structure;
+
+    // The plugin's own writes and the shifts the mapper makes are known to the structure state.
+    if (structure === null || !structure.takeForeignWrite()) {
       return;
     }
 
+    if (this.#isRestoringStep || this.#isLoadingData) {
+      // A restore UndoRedo made put the flags of another moment back, and a load brings other data: the new
+      // flags stand. (A load ends the session in `afterLoadData`.)
+      structure.dropReplacedFlags();
+
+    } else if (!structure.restoreReplacedFlags()) {
+      // The index mapper restarted with the data kept (a settings update that changes `columns` or
+      // `dataSchema`), and an axis that held flags has another length now. Its flags cannot be put back, so the
+      // session ends, as it does when the data is replaced: left half-valid, a commit or a discard would act
+      // on what is left of it.
+      warnOnce(this.hot, 'pendingChanges.layoutChanged',
+        'PendingChanges: a settings update changed the columns of the grid while rows or columns were ' +
+        'inserted or marked for removal. The pending changes were dropped. Commit or discard before it.');
+      this.#endSessionSilently();
+
+      return;
+    }
+
+    // A restore may bring the hiding maps of the other `removed` mode back with the marks.
     this.#syncRemovedView();
     // A restore runs with rendering suspended, so the render asked for here is made once, at its end.
     this.#refreshMarkedMeta(this.hot.isRenderSuspended());
