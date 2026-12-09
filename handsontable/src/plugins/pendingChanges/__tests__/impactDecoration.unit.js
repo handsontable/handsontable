@@ -36,7 +36,7 @@ describe('decorateImpactCell()', () => {
     expect(TD.textContent).toBe('100');
   });
 
-  it('shows a rise after the value, hidden from assistive technology, with its message', () => {
+  it('shows a rise after the value in the DOM, hidden from assistive technology, with its message', () => {
     const TD = createCell('1,240,122');
 
     decorateImpactCell(TD, {
@@ -174,6 +174,17 @@ describe('PendingChanges impact in the render path', () => {
     expect(cell.querySelector('.htPendingNew').textContent).toBe('$50.00');
     expect(cell.querySelector('.htPendingImpactMessage').textContent).toBe(' increased by $30.00');
     expect(descriptionOf(0, 0)).toEqual(['affected by unsaved changes, read only']);
+  });
+
+  it('keeps the value first in the DOM, the order a screen reader meets', async() => {
+    createGrid();
+    hot.setDataAtCell(0, QTY, 5);
+    await nextTask();
+
+    const box = hot.getCell(0, 0).querySelector('.htPendingValue');
+
+    expect(Array.from(box.children, child => child.className))
+      .toEqual(['htPendingNew', 'htPendingImpactDelta htPendingImpactUp']);
   });
 
   it('draws a fall with the down arrow', async() => {

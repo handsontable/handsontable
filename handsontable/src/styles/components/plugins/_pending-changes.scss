@@ -110,17 +110,42 @@
       border-inline-start-style: dotted;
     }
 
+    // The markers are drawn only in forced-colors mode. Outside it the cell background, the crossed-out
+    // old value and the difference carry the state, and the bars were visual noise (product decision,
+    // DEV-4370). In forced-colors mode the browser drops the background, so the bar is the only visible
+    // cue left there. The marker elements stay in the DOM in both modes.
+    @media not (forced-colors: active) {
+      .htPendingMarker {
+        display: none;
+      }
+    }
+
     // The old value and the new one sit side by side in one flex box, so the line never breaks
     // between them: an inline block followed by text could break there whenever the host (the cell, the
     // `.htCellClip` or the `.htLineClamp` wrapper) is `pre-wrap`, which `wordWrap` makes it, and the new
     // value then dropped to a second line that an exact-height row clips. As wide as the cell, so the
     // percentages below resolve against the cell and not against a box sized by its own content (which
     // left a one-digit new value 0px wide). The cell's alignment class therefore places the items, not
-    // `text-align`: `start` mirrors with `direction`, and `htLeft`/`htRight` are physical in either.
+    // `text-align`: `start` mirrors with `direction`, and `htLeft`/`htRight` are physical in either. The new value stays on the cell's alignment edge, in line with the unchanged values of its column, and
+    // the old value or the difference sits on its inner side (Marek, 2026-12-09): after it in a cell aligned to
+    // its start (the default, `htLeft` in LTR, `htCenter`), before it in a cell aligned to its end (`htRight`
+    // in LTR, `htLeft` in RTL). The DOM keeps the new value first, so `order` moves the extra item; both extra
+    // items are `aria-hidden`, so the order a screen reader meets does not change. `:dir()` is read on the box
+    // itself, because a renderer can set `dir` on its cell (numeric) and the flex row follows that direction.
+    // The space between the two is a `gap`, so it sits between them in either order. At least about a word
+    // space: `classic` has a 2px gap, and a struck `4` next to `5` read as `45`.
     .htPendingValue {
       display: flex;
       width: 100%;
       justify-content: flex-start;
+      column-gap: max(var(--ht-gap-size), 0.35em);
+    }
+
+    .htRight .htPendingValue:dir(ltr) > .htPendingPrevious,
+    .htRight .htPendingValue:dir(ltr) > .htPendingImpactDelta,
+    .htLeft .htPendingValue:dir(rtl) > .htPendingPrevious,
+    .htLeft .htPendingValue:dir(rtl) > .htPendingImpactDelta {
+      order: -1;
     }
 
     .htCenter .htPendingValue {
@@ -142,8 +167,6 @@
       flex: 0 1 auto;
       min-width: 0;
       max-width: 50%;
-      // At least about a word space: `classic` has a 2px gap, and a struck `4` before `5` read as `45`.
-      margin-inline-end: max(var(--ht-gap-size), 0.35em);
       overflow: hidden;
       color: var(--ht-foreground-secondary-color);
       text-decoration: line-through;
@@ -157,8 +180,8 @@
     // room kept back for the old value (`calc(100% - 3em)`, with `overflow-wrap: anywhere`) broke `15` into
     // `1` over `5` in an 80px `horizon` column and clipped `$260.00` on an exact-height row. Wider than the
     // cell, it inherits the cell's `white-space`: with `wordWrap` it wraps at the usual break points (between
-    // words), and without it is cut with an ellipsis, like a plain cell. When it fills the cell, the old
-    // value's margin may push it into the cell's padding by that margin, which stays visible.
+    // words), and without it is cut with an ellipsis, like a plain cell. When it fills the cell, the
+    // gap may push it into the cell's padding by that much, which stays visible.
     .htPendingNew {
       flex: 0 0 auto;
       max-width: 100%;
@@ -166,14 +189,13 @@
       text-overflow: ellipsis;
     }
 
-    // The difference a pending change makes to a cell that follows from it, after its new value. It gives way
+    // The difference a pending change makes to a cell that follows from it, on its new value's inner side. It gives way
     // before the value does, as the old value of a changed cell does: it shrinks down to its ellipsis and to
     // nothing. One color for a rise and a fall (`htPendingImpactUp` / `htPendingImpactDown` let an application
     // color them apart).
     .htPendingImpactDelta {
       flex: 0 1 auto;
       min-width: 0;
-      margin-inline-start: max(var(--ht-gap-size), 0.35em);
       overflow: hidden;
       color: var(--ht-pending-impact-foreground-color, var(--ht-accent-color));
       text-overflow: ellipsis;

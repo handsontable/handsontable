@@ -158,7 +158,7 @@ describe('PendingChanges decoration in the render path', () => {
     expect(del.textContent).toBe('$165.00');
     expect(del.getAttribute('aria-hidden')).toBe('true');
     expect(td.querySelector('.htPendingPreviousMessage').textContent).toBe(' changed from $165.00');
-    expect(td.textContent).toBe('$165.00$170.00 changed from $165.00');
+    expect(td.textContent).toBe('$170.00$165.00 changed from $165.00');
     // The phrase stays a description of its own; the old value is not part of it.
     expect(descriptionOf(0, 1)).toEqual(['unsaved change']);
   });
@@ -182,7 +182,7 @@ describe('PendingChanges decoration in the render path', () => {
     expect(td.querySelectorAll('.htPendingMarker').length).toBe(1);
     expect(td.querySelectorAll('.htPendingPreviousMessage').length).toBe(1);
     expect(value[0].querySelector('.htPendingNew').textContent).toBe('Anna');
-    expect(td.textContent).toBe('AnnAnna changed from Ann');
+    expect(td.textContent).toBe('AnnaAnn changed from Ann');
 
     if (settings.textEllipsis) {
       expect(value[0].parentElement.classList.contains('htLineClamp')).toBe(true);

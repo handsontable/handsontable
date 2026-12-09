@@ -291,9 +291,9 @@ In the following example, two cells are already changed. Edit a few more, then c
 
 With `showImpact: true`, a cell whose value follows from a pending change shows what the change does to it, before the user saves:
 
-- A number shows the difference next to its new value, with an arrow: `↑ $200.00` or `↓ $60.00`, in the cell's own number format. A difference that the format rounds to zero shows the saved value, crossed out, instead.
+- A number shows the difference before its new value, with an arrow, so the new value stays in line with the unchanged values of the column: `↑ $200.00` or `↓ $60.00`, in the cell's own number format. A difference that the format rounds to zero shows the saved value, crossed out, instead.
 - Any other value shows its saved value, crossed out, before the new one.
-- Every such cell gets the class `htPendingImpact` and a dotted bar at its start, with no background, so it reads differently from a cell the user changed.
+- Every such cell gets the class `htPendingImpact`, with no background, so it reads differently from a cell the user changed.
 
 Two kinds of cell follow from a pending change:
 
@@ -589,10 +589,10 @@ The plugin adds these classes:
 | `htPendingCell` | A cell that holds a pending value. |
 | `htPendingRow` | A cell of a row or column inserted during the session. |
 | `htPendingRemoved` | A cell of a row or column marked for removal. |
-| `htPendingMarker` | The bar at the start of a pending cell, or on the header of an inserted row. |
+| `htPendingMarker` | The bar at the start of a pending cell, or on the header of an inserted row. It is drawn only in forced colors mode, where the browser drops the background. |
 | `htPendingPrevious` | The crossed-out saved value, with `showPrevious: true` and in an affected cell that holds no number. |
-| `htPendingImpact` | A cell whose value follows from a pending change, with `showImpact: true`. Its bar is `htPendingMarker htPendingMarkerImpact` (dotted). |
-| `htPendingImpactDelta` | The difference shown after the new value of an affected number, with `htPendingImpactUp` or `htPendingImpactDown` to color a rise and a fall apart. |
+| `htPendingImpact` | A cell whose value follows from a pending change, with `showImpact: true`. In forced colors mode its bar is `htPendingMarker htPendingMarkerImpact` (dotted). |
+| `htPendingImpactDelta` | The difference shown before the new value of an affected number, with `htPendingImpactUp` or `htPendingImpactDown` to color a rise and a fall apart. |
 
 The colors come from five theme tokens. The default colors may change before the feature's final release.
 
@@ -600,7 +600,7 @@ The colors come from five theme tokens. The default colors may change before the
 | --- | --- | --- |
 | `pendingCellBackgroundColor` | `--ht-pending-cell-background-color` | The background of a pending cell and of an inserted row or column. |
 | `pendingCellForegroundColor` | `--ht-pending-cell-foreground-color` | The text of a pending cell. |
-| `pendingCellMarkerColor` | `--ht-pending-cell-marker-color` | The bar at the start of a pending cell. |
+| `pendingCellMarkerColor` | `--ht-pending-cell-marker-color` | The bar at the start of a pending cell, in forced colors mode. |
 | `pendingRemovedForegroundColor` | `--ht-pending-removed-foreground-color` | The text of a row or column marked for removal. |
 | `pendingImpactForegroundColor` | `--ht-pending-impact-foreground-color` | The difference shown in an affected cell. One color for a rise and a fall. |
 
@@ -609,7 +609,6 @@ To change a color, set the variable on the element with your theme class:
 ```css
 .ht-theme-main {
   --ht-pending-cell-background-color: #e8f1ff;
-  --ht-pending-cell-marker-color: #1a56db;
 }
 ```
 
@@ -625,7 +624,7 @@ The plugin does not rely on color alone:
 - A cell of an inserted row or column is described as "new row" or "new column".
 - A cell of a removed row or column is described as "marked for removal" and is read-only. **Restore row** and **Restore column** are ordinary context menu items, reached with the menu's own keys.
 - A commit announces how many changes were saved, a discard announces "Changes discarded", and a refused commit announces how many cells are invalid. The announcements are polite, and need the [`ariaTags`](@/api/options.md#ariatags) option (on by default).
-- The marker bar, the dotted bar of an affected cell, and the strike line stay visible in forced colors mode.
+- In forced colors mode, where the browser drops the background, a pending cell shows a bar at its start, an affected cell a dotted bar, and a removed row its strike line.
 
 The plugin adds no keyboard shortcuts. For more, see [Accessibility](@/guides/accessibility/accessibility/accessibility.md).
 

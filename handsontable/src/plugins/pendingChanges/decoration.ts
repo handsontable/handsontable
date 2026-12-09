@@ -213,7 +213,7 @@ function findValueHost(TD: HTMLTableCellElement): HTMLElement {
 
 /**
  * Puts the old value, crossed out, before the renderer's nodes, in one flex box:
- * `span.htPendingValue > del.htPendingPrevious + span.htPendingNew > <the renderer's nodes>`.
+ * `span.htPendingValue > span.htPendingNew > <the renderer's nodes> + del.htPendingPrevious`.
  *
  * @param {HTMLElement} host The element the renderer wrote the value into.
  * @param {string} previousText The formatted old value.
@@ -235,8 +235,10 @@ function showPrevious(host: HTMLElement, previousText: string): void {
     newValue.appendChild(host.firstChild);
   }
 
-  value.appendChild(previous);
+  // The new value goes first: it is what the cell holds, and the `<del>` is hidden from assistive
+  // technology anyway. The stylesheet draws the `<del>` on the value's inner side.
   value.appendChild(newValue);
+  value.appendChild(previous);
   host.appendChild(value);
 }
 
@@ -244,7 +246,7 @@ function showPrevious(host: HTMLElement, previousText: string): void {
  * Decorates a cell element that holds a pending value: the class, the marker, the description part,
  * and, when `previousText` is a non-empty string, the old value crossed out and its hidden message.
  *
- * With an old value the host's content becomes `span.htPendingValue > del.htPendingPrevious +
+ * With an old value the host's content becomes `span.htPendingValue > span.htPendingNew + del.htPendingPrevious +
  * span.htPendingNew > <the renderer's nodes>`. The `<del>` holds only the old text, so the stylesheet cuts
  * it with an ellipsis and lets it shrink into the room the new value leaves; the line never breaks between
  * the two, also with `wordWrap`.
@@ -307,7 +309,8 @@ export interface ImpactCellDecoration {
 
 /**
  * Puts the difference after the renderer's nodes, in one flex box:
- * `span.htPendingValue > span.htPendingNew > <the renderer's nodes> + span.htPendingImpactDelta`.
+ * `span.htPendingValue > span.htPendingNew > <the renderer's nodes> + span.htPendingImpactDelta`. The
+ * stylesheet draws it on the value's inner side, so the value keeps the cell's alignment edge.
  *
  * @param {HTMLElement} host The element the renderer wrote the value into.
  * @param {object} delta The direction and the formatted size of the difference.
@@ -337,7 +340,7 @@ function showDelta(host: HTMLElement, delta: { direction: 'up' | 'down'; text: s
 
 /**
  * Decorates a cell element whose value follows from a pending change: the class, the dotted marker, the
- * description part, and either the difference after the value or the old value crossed out before it, with its
+ * description part, and either the difference or the old value crossed out before it, with its
  * hidden message. No background: a changed cell and a cell that follows from it stay easy to tell apart.
  *
  * @param {HTMLTableCellElement} TD The cell element.

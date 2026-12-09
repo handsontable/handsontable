@@ -98,6 +98,25 @@ test.describe('pending changes decoration', { tag: THEMES_TAG }, () => {
     await expect(cell).toHaveAccessibleDescription(/\bunsaved change$/);
   });
 
+  test('the new value keeps the edge of the unchanged values, and the old value sits on its inner side', async() => {
+    await grid.gotoWith({ showPrevious: true });
+    // A text cell (aligned to its start) and a numeric one (aligned to its end), each next to an unchanged
+    // cell of its column.
+    await grid.typeIntoCell(0, 0, 'Zulu');
+    await grid.typeIntoCell(0, 1, '7');
+    await expect(grid.previousValue(0, 1)).toBeVisible();
+
+    const text = await grid.valueEdgesBeside(0, 0, 1);
+    const number = await grid.valueEdgesBeside(0, 1, 1);
+    const textPrevious = await grid.previousValue(0, 0).boundingBox();
+    const numberPrevious = await grid.previousValue(0, 1).boundingBox();
+
+    expect(Math.abs(text.pending.left - text.reference.left)).toBeLessThanOrEqual(1);
+    expect(textPrevious!.x).toBeGreaterThan(text.pending.right);
+    expect(Math.abs(number.pending.right - number.reference.right)).toBeLessThanOrEqual(1);
+    expect(numberPrevious!.x + numberPrevious!.width).toBeLessThan(number.pending.left);
+  });
+
   for (const rows of ['auto', 'exact'] as const) {
     test(`showPrevious keeps a short new value whole in a narrow numeric column (rows: ${rows})`, async() => {
       await grid.gotoWith({ showPrevious: true, rows });

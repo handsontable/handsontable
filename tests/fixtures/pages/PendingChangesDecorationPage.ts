@@ -109,6 +109,34 @@ export class PendingChangesDecorationPage extends PendingChangesPage {
   }
 
   /**
+   * Where the value text of a pending cell starts and ends, next to where the text of an unchanged cell of the
+   * same column does, read in one evaluation (Walkontable recycles cells between two reads). The pending
+   * cell's text is its new value only (`.htPendingNew`), the old value and the difference left out.
+   */
+  async valueEdgesBeside(row: number, col: number, referenceRow: number): Promise<{
+    pending: { left: number; right: number };
+    reference: { left: number; right: number };
+  }> {
+    return this.page.evaluate(([r, c, refRow]) => {
+      const hot = (window as unknown as { hot: { getCell(row: number, col: number): HTMLElement } }).hot;
+      const edgesOf = (node: Node) => {
+        const range = document.createRange();
+
+        range.selectNodeContents(node);
+
+        const rect = range.getBoundingClientRect();
+
+        return { left: rect.left, right: rect.right };
+      };
+
+      return {
+        pending: edgesOf(hot.getCell(r, c).querySelector('.htPendingNew')!),
+        reference: edgesOf(hot.getCell(refRow, c)),
+      };
+    }, [row, col, referenceRow]);
+  }
+
+  /**
    * The number of lines an element's text is laid out on, counted from the distinct tops of its text's
    * line boxes, so a value that wrapped inside its own box reads as two.
    */

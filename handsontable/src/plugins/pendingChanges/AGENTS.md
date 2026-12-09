@@ -776,6 +776,11 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
   new row, then as a new column (both `htPendingRow`), and never also as changed. The description phrase
   ("marked for removal", "new row", "new column") goes through `cellDescription` at rank
   `PENDING_CHANGE`; a marked cell reads "marked for removal, read only".
+- **The markers are drawn in forced-colors mode only** (`@media not (forced-colors: active)` hides
+  `.htPendingMarker`; Marek, 2026-12-09: the bars were visual noise next to the background, the crossed-out old
+  value and the difference). The elements stay in the DOM in both modes. In forced colors the browser drops the
+  background, so the bar is the one visible cue there; do not remove the elements or the media query.
+  `pending-changes-structure.spec.ts` asserts both: hidden normally, on the header's edge in forced colors.
 - The marker of an inserted row is on its row header, of an inserted column on its column header
   (`htPendingMarkerColumn`), or on the first rendered cell when there is no header. A header keeps its own
   background. A column header that spans several columns is left plain.
@@ -1143,8 +1148,10 @@ The rules:
 - **`affected` order**: by physical row, then by visual column (`#collectAffected()`), whatever order the
   values were kept in.
 - **Drawing** (`decorateImpactCell()`): `htPendingImpact`, the marker with `htPendingMarkerImpact` (a dotted
-  border, kept in forced colors), no background. A text-like renderer gets the difference after the value
-  (`span.htPendingImpactDelta`, `htPendingImpactUp` / `htPendingImpactDown`, `aria-hidden`, formatted by the
+  border, drawn in forced colors only), no background. A text-like renderer gets the difference BEFORE the value
+  (`span.htPendingImpactDelta`, first in the box, so the value keeps the cell's alignment edge and lines up with
+  the unchanged cells of its column; Marek, 2026-12-09; the DOM order, not CSS `order`, so a reader meets them
+  in the order they are seen; `htPendingImpactUp` / `htPendingImpactDown`, `aria-hidden`, formatted by the
   cell's own formatter through `formatCellValue()`) or, for anything that is not two finite numbers, the
   committed value crossed out (the `showPrevious` box), which a difference that the cell's format rounds to
   zero ("↑ $0.00") falls back to as well. The per-cell text is on the name channel

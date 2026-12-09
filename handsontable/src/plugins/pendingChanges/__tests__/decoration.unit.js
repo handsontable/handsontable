@@ -64,7 +64,8 @@ describe('decoratePendingCell', () => {
     // One flex box holds both values, so the line can never break between them (`wordWrap`
     // makes the cell `pre-wrap`): the old value shrinks into the room the new one leaves.
     const value = td.firstChild;
-    const [del, newValue, ...rest] = value.childNodes;
+    // The new value comes first, the order a reader meets; the stylesheet places the `<del>`.
+    const [newValue, del, ...rest] = value.childNodes;
 
     expect(value.tagName).toBe('SPAN');
     expect(value.className).toBe(VALUE_CLASS_NAME);
@@ -83,7 +84,7 @@ describe('decoratePendingCell', () => {
     expect(newValue.childNodes.length).toBe(1);
     expect(newValue.firstChild.nodeType).toBe(Node.TEXT_NODE);
     expect(newValue.textContent).toBe('170.00');
-    expect(td.textContent).toBe('165.00170.00 changed from 165.00');
+    expect(td.textContent).toBe('170.00165.00 changed from 165.00');
     // A leading space keeps the message apart from the value for a reader that reads the cell as one run.
     expect(td.querySelector(`.${PREVIOUS_MESSAGE_CLASS_NAME}`).textContent).toBe(' changed from 165.00');
     expect(td.querySelector(`.${PREVIOUS_MESSAGE_CLASS_NAME}`).hasAttribute('aria-hidden')).toBe(false);
@@ -114,8 +115,8 @@ describe('decoratePendingCell', () => {
 
     expect(clip.childNodes.length).toBe(1);
     expect(clip.firstChild.className).toBe(VALUE_CLASS_NAME);
-    expect(clip.firstChild.firstChild.tagName).toBe('DEL');
-    expect(clip.firstChild.lastChild.textContent).toBe('170.00');
+    expect(clip.firstChild.lastChild.tagName).toBe('DEL');
+    expect(clip.firstChild.firstChild.textContent).toBe('170.00');
   });
 
   it('puts the old value inside the line clamp wrapper', () => {
@@ -131,10 +132,10 @@ describe('decoratePendingCell', () => {
 
     expect(wrapper.childNodes.length).toBe(1);
     expect(wrapper.firstChild.className).toBe(VALUE_CLASS_NAME);
-    expect(wrapper.firstChild.firstChild.tagName).toBe('DEL');
-    expect(wrapper.firstChild.firstChild.textContent).toBe('old');
-    expect(wrapper.firstChild.lastChild.className).toBe(NEW_VALUE_CLASS_NAME);
-    expect(wrapper.firstChild.lastChild.textContent).toBe('long text');
+    expect(wrapper.firstChild.lastChild.tagName).toBe('DEL');
+    expect(wrapper.firstChild.lastChild.textContent).toBe('old');
+    expect(wrapper.firstChild.firstChild.className).toBe(NEW_VALUE_CLASS_NAME);
+    expect(wrapper.firstChild.firstChild.textContent).toBe('long text');
   });
 
   it('builds no markup from the old value', () => {
