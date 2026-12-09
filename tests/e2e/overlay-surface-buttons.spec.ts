@@ -211,6 +211,9 @@ test.describe('overlay surface buttons', { tag: THEMES_TAG }, () => {
       await expect(undo).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(close).toBeFocused();
+      // The base button takes every outline off with `!important`; the ghost variant puts the focus ring back.
+      await expect(close).toHaveCSS('outline-style', 'solid');
+      await expect(close).toHaveCSS('outline-width', '2px');
       await page.keyboard.press('Space');
       await expect(grid.toast).toHaveCount(0);
       expect(await presses(page)).toEqual({ undo: 0 });
