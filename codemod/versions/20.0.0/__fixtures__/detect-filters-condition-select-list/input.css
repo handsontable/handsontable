@@ -1,0 +1,19 @@
+.htUISelectCaption {
+  color: red;
+}
+
+.htFiltersMenuCondition .htUISelectCaptionLabel {
+  color: red;
+}
+
+.htUISelect .htUISelectDropdown {
+  color: red;
+}
+
+.htFiltersConditionsMenu td {
+  color: red;
+}
+
+.htFiltersConditionsMenu .ht_master .htCore tbody tr td {
+  color: red;
+}

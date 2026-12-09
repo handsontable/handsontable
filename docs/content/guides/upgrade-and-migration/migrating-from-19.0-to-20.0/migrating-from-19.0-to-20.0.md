@@ -45,6 +45,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The multi-select search field and options are shared controls](#the-multi-select-editors-search-field-and-options-are-shared-controls) | CSS, code, or tests that reach a `multiselect` option through its `div` or its `label[for]`, that read the search field's `aria-label`, that find the field by the `textbox` role or by the name "Search options", or that reach it as a child of its wrapper | Select options by `.ht-checkbox__input` and `.ht-checkbox__label`; read the field's accessible name, which now names the cell; find it by the `searchbox` role, with a descendant selector |
 | [The comment textarea sits in a field](#the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label) | CSS, code, or tests that reach the comment textarea through a child combinator from `.htComments`, that use the textarea's `parentNode`, or that read its `aria-label` | Use descendant selectors and `closest('.htComments')`; read the textarea's accessible name |
 | [The toast and license popover close buttons are shared buttons](#the-toast-and-license-popover-close-buttons-are-shared-buttons) | CSS that styles `.ht-notification__close` or `.ht-license-popover__close`, its `::before` or `::after`; visual tests of the trial license popover | Style the toast close through `.handsontable .ht-button.ht-notification__close`; style the license close's `.ht-icon` instead of its pseudo-elements; update the baseline screenshots |
+| [The **Filter by condition** select is a button with a list](#the-filter-by-condition-select-is-a-button-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the button, its value, and the list's `li` options by the new markup |
 
 ### 1. The list editors edit in a single-line input
 
@@ -543,7 +544,6 @@ an `autocomplete`, `dropdown`, or `handsontable` list flips, and custom editors 
 **Do:** Remove the offsets and the repositioning code you added to work around it. Update any test that pins the
 scroll position of the flip. In a custom editor, move a `getDropdownHeight()` override that sizes the list for the
 flip to `getWantedDropdownHeight()`.
-
 ### 14. The multi-select editor's search field and options are shared controls
 
 In 19.0, the `multiselect` editor drew its search field and its options with its own markup. In 20.0, both are the
@@ -706,6 +706,72 @@ After:
   block-size: 20px;
 }
 ```
+
+### 17. The Filter by condition select is a button with a list
+
+In 19.0, the **Filter by condition** select of the [column filter](@/guides/columns/column-filter/column-filter.md)
+menu was a `div.htUISelect` with a caption (`.htUISelectCaption`), and its list of conditions was a Handsontable
+instance of its own: a menu, `.htFiltersConditionsMenu.htMenu`, with one table row per condition. In 20.0, the
+`div.htUISelect` holds a `button.ht-select` whose `span.ht-select__value` shows the chosen condition, and the list
+is a `ul.ht-listbox` with one `li.ht-listbox__option` per condition, inside `div.ht-popup.htFiltersConditionsMenu`.
+The list keeps the `htSelectUI` and `htFiltersConditionsMenu` class names, its place under the select, and its look.
+
+With [`ariaTags`](@/api/options.md#ariatags) on, the button is a `combobox` named "Filter by condition", the second
+select is named "Second condition", and the list is a `listbox` of `option` elements. In 19.0, the select was a
+`listbox` and each condition a `menuitem`.
+
+**Affects:** Stylesheets, scripts, and tests that select `.htUISelectCaption`, `.htUISelectCaptionLabel`,
+`.htUISelectDropdown`, `.htFiltersConditionsMenu.htMenu`, or the `table`, `tr`, and `td` elements of the list. Such a
+selector now matches nothing. Code that reads the text of `.htUISelect` gets the select's name before the chosen
+condition, because the element holds a visually hidden `label`.
+
+**Do:** Select the button, its value, and the options by the new markup.
+
+Before:
+
+```css
+.htFiltersConditionsMenu td {
+  font-style: italic;
+}
+```
+
+```js
+const chosen = document.querySelector('.htFiltersMenuCondition .htUISelectCaption').textContent;
+const options = document.querySelectorAll('.htFiltersConditionsMenu tbody td');
+```
+
+After:
+
+```css
+.handsontable.htFiltersConditionsMenu .ht-listbox__option {
+  font-style: italic;
+}
+```
+
+```js
+const chosen = document.querySelector('.htFiltersMenuCondition .ht-select__value').textContent;
+const options = document.querySelectorAll('.htFiltersConditionsMenu .ht-listbox__option');
+```
+
+::: details Details: The Filter by condition select is a button with a list
+- <kbd>**Enter**</kbd> and <kbd>**Space**</kbd> open the list and choose a condition, and <kbd>**Escape**</kbd>
+  closes the list and leaves the menu open, as before. <kbd>**↓**</kbd> and <kbd>**↑**</kbd> on the closed select now
+  open the list. In 19.0, they did nothing there.
+- The list opens with the chosen condition highlighted. In 19.0, it opened with the first condition highlighted.
+- The `div.htUISelect` wrapper is no control any more: a click on it outside the button does not open the list, and it
+  carries no `tabindex` and, with [`ariaTags`](@/api/options.md#ariatags) on, no `role="listbox"`. The button
+  inside it takes the click, `tabindex="-1"`, and the `combobox` role.
+- A typed character moves to the next condition that starts with it.
+- Both lists stay in the document while closed, hidden, and an open list carries the `data-ht-open` attribute. In
+  19.0, a closed list held no rows. When both lists were opened, the one opened last comes last in the document.
+- A separator between two groups of conditions is a line above the first condition of the group
+  (`.ht-listbox__option--separated`). In 19.0, it was a row of its own.
+- A click on the select no longer selects the menu row around it, and opening the list no longer scrolls the window.
+- A hook added with `Handsontable.hooks.add()` no longer runs for the list, which is no Handsontable instance.
+- The conditions, their order, [`availableConditions`](@/api/options.md#filters), and the Filters API work as
+  before.
+
+:::
 
 ## TypeScript-only changes
 

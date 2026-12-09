@@ -1,6 +1,5 @@
 import type { Menu } from '../../../utils/menu/menu/menu';
 import { createFocusNavigator } from './focusNavigator';
-import { SelectUI } from '../ui/select';
 import { BaseUI } from '../ui/_base';
 import { LinkUI } from '../ui/link';
 
@@ -106,11 +105,6 @@ export function createMenuFocusController(mainMenu: Menu, menuItems: unknown[]) 
       preventDefault: false,
       callback: (event: Event) => {
         const element = menuItems[focusNavigator.getCurrentPage()];
-
-        if (element instanceof SelectUI) {
-          element.openOptions();
-          event.preventDefault();
-        }
 
         if (element instanceof LinkUI) {
           element.activate();

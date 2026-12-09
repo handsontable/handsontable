@@ -171,7 +171,7 @@ export class FiltersAvailableConditionsPage {
    * @param {number} index 0 for the first "Filter by condition" select, 1 for the second.
    */
   conditionCaption(index = 0): Locator {
-    return this.conditionSelects.nth(index).locator('.htUISelectCaption');
+    return this.conditionSelects.nth(index).locator('.ht-select__value');
   }
 
   /**
@@ -190,10 +190,13 @@ export class FiltersAvailableConditionsPage {
    * Read in one call, so the list cannot re-render between finding the cells and reading them.
    */
   async conditionOptions(): Promise<string[]> {
-    return this.conditionsMenu.locator('.ht_master .htCore tbody td').evaluateAll(
-      (cells, separator) => cells.map(cell => (
-        cell.classList.contains('htSeparator') ? separator : (cell.textContent ?? '').trim()
-      )),
+    // A separator is the line above the option that starts a group, not an item of its own.
+    return this.conditionsMenu.locator('li').evaluateAll(
+      (options, separator) => options.flatMap((option) => {
+        const label = (option.textContent ?? '').trim();
+
+        return option.classList.contains('ht-listbox__option--separated') ? [separator, label] : [label];
+      }),
       SEPARATOR_LABEL,
     );
   }
@@ -202,7 +205,7 @@ export class FiltersAvailableConditionsPage {
    * Pick a condition by its label in the open condition list.
    */
   async pickCondition(label: string): Promise<void> {
-    await this.conditionsMenu.locator('td').filter({ hasText: new RegExp(`^${label}$`) }).click();
+    await this.conditionsMenu.locator('li').filter({ hasText: new RegExp(`^${label}$`) }).click();
     await expect(this.conditionsMenu).toBeHidden();
   }
 
@@ -237,7 +240,7 @@ export class FiltersAvailableConditionsPage {
    */
   async focusConditionSelectWithKeyboard(): Promise<void> {
     await this.page.keyboard.press('Tab');
-    await expect(this.conditionSelects.first()).toBeFocused();
+    await expect(this.conditionSelects.first().locator('.ht-select')).toBeFocused();
   }
 
   /**

@@ -906,9 +906,9 @@ Traps of this migration:
 
 `versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`): the next
 release from `develop` is 20.0. Its migration guide page exists
-(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, fifteen numbered changes under "Changes in
+(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, seventeen numbered changes under "Changes in
 specific features" and two under "TypeScript-only changes"), so the manifest has its `guide`, the rule files in
-`include` (nine `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with
+`include` (eleven `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with
 the reason the tool has no rule for it). The guide is still edited by other people. The snapshot
 `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with `slugOf()` (every `h2` to `h6`
 outside a code fence; the page is not published, so there is no rendered page to read the ids from): refresh it from the
@@ -969,6 +969,18 @@ mark of the grid).
   because they still match (the aria-label branch reads no quote, comma, brace, or semicolon between the section and
   the `select`, so it never joins two strings of an inline script). A read of `getAttribute('aria-label')` has no
   pattern of its own, so the rule covers selectors only.
+- `20.0.0/overlay-close-shared-button` (guide section 16) reads stylesheets only. It reports `.ht-notification__close`
+  in a compound without `.ht-button` (the ghost button's rules outweigh it: a selector of the class alone, under
+  `.ht-notification`, or under `.handsontable`), and `::before` or `::after` (or the one-colon form) of
+  `.ht-license-popover__close`, which draws its glyph as an `.ht-icon` element now. `.ht-button.ht-notification__close`
+  in either order, `.ht-notification__close-icon`, the license close's `.ht-icon`, and the license class alone stay
+  silent. A js selector for either button still finds it, so the rule leaves js alone.
+- `20.0.0/filters-condition-select-list` (the guide section on the Filter by condition select) reports the
+  `.htUISelectCaption`, `.htUISelectCaptionLabel`, and `.htUISelectDropdown` classes, `.htMenu` in the compound of
+  `.htFiltersConditionsMenu`, and a `table`, `tbody`, `tr`, `td`, `.htCore`, `.ht_master`, `.wtHolder`, or `.htItemWrapper`
+  below `.htFiltersConditionsMenu` in the same selector. `requires: "none"` with a `precheck` of the three class roots.
+  `.htUISelect` and `.htFiltersConditionsMenu` alone stay silent (both survive), and so does a selector list whose `td`
+  belongs to another item (the branch reads no comma, brace, or quote between the class and the element).
 - `20.0.0/sheets-bar-tab-button` (guide section 11) reports `div.ht-sheets-bar__tab` (a `div` compound with the class,
   also with attributes or other classes between), `[role="button"]` in the compound of `.ht-sheets-bar__tab` on either
   side, the quoted, unquoted, and single-quoted `role` forms, and the same with a state modifier of the class
@@ -995,8 +1007,8 @@ Match only the forms the guide says break, and add the new form to the fixtures 
 case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,
 because a sixth collapses the entries into one (`COLLAPSE_AFTER`).
 
-`--list --from 19.0 --to 20 --include-draft` prints the nine rules, the line "Changes with no rule, to read in the guide: 8 in
-20.0.0." and `9 rules: 0 rewrite, 9 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
+`--list --from 19.0 --to 20 --include-draft` prints the eleven rules, the line "Changes with no rule, to read in the guide: 8 in
+20.0.0." and `11 rules: 0 rewrite, 11 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
 newest manifest that has rules, so from 19.0 the run goes to 20.0.0, and without `--include-draft` it is "Nothing to
 migrate" that lists `20.0.0 (draft)`. Without the flag, `--to 20` leaves it out and says so ("20 is a draft migration
 (20.0.0) and was skipped. The run stops at 19.0.0."), and `--only 20.0.0/editor-shortcut-context` is the usage error

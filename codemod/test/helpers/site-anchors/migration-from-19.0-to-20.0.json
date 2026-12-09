@@ -83,6 +83,16 @@
       "id": "the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label"
     },
     {
+      "level": 3,
+      "markdown": "16. The toast and license popover close buttons are shared buttons",
+      "id": "the-toast-and-license-popover-close-buttons-are-shared-buttons"
+    },
+    {
+      "level": 3,
+      "markdown": "17. The Filter by condition select is a button with a list",
+      "id": "the-filter-by-condition-select-is-a-button-with-a-list"
+    },
+    {
       "level": 2,
       "markdown": "TypeScript-only changes",
       "id": "typescript-only-changes"

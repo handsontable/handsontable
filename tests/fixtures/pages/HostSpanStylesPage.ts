@@ -230,7 +230,7 @@ export class HostSpanStylesPage {
     this.checkMarkIcon = this.checkMark.locator('.ht-icon');
     this.mixedMark = this.dropdownMenu.locator('.htItemWrapper > span.htMixed');
     this.mixedMarkIcon = this.mixedMark.locator('.ht-icon');
-    this.conditionCaptionLabel = this.dropdownMenu.locator('.htFiltersMenuCondition .htUISelectCaptionLabel').first();
+    this.conditionCaptionLabel = this.dropdownMenu.locator('.htFiltersMenuCondition .ht-select__value').first();
     this.conditionInput = this.dropdownMenu.locator('.htFiltersMenuCondition .htUIInput input').first();
     this.operatorRadio = this.dropdownMenu.locator('.htFiltersMenuOperators input[type="radio"]').first();
     this.valueSearchInput = this.dropdownMenu.locator('.htUIMultipleSelectSearch input');
@@ -397,9 +397,9 @@ export class HostSpanStylesPage {
   async chooseCondition(name: string): Promise<void> {
     await this.conditionCaptionLabel.click();
 
-    const conditionsMenu = this.page.locator('.htFiltersConditionsMenu[role="menu"]');
+    const conditionsMenu = this.page.locator('.htFiltersConditionsMenu:visible');
 
-    await conditionsMenu.getByRole('menuitem', { name, exact: true }).click();
+    await conditionsMenu.getByRole('option', { name, exact: true }).click();
     await expect(conditionsMenu).toBeHidden();
     await expect(this.conditionCaptionLabel).toHaveText(name);
     await expect(this.conditionInput).toBeVisible();

@@ -109,6 +109,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'Und',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Oder',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Zweite Bedingung',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Alles auswählen',
   [C.FILTERS_BUTTONS_CLEAR]: 'Auswahl aufheben',

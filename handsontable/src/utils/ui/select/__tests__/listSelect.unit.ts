@@ -71,6 +71,7 @@ function setup(extra: Partial<ListSelectOptions> = {}) {
 }
 
 afterEach(() => {
+  jest.useRealTimers();
   document.body.replaceChildren();
 });
 
@@ -110,6 +111,20 @@ describeSelectContract({
 });
 
 describe('createListSelect', () => {
+  it('puts the surface\'s class names on the list\'s popup, next to the popup\'s own', () => {
+    const { popup } = setup({ popupClassName: 'htFiltersConditionsMenu htSelectUI' });
+
+    expect(popup().classList.contains('ht-popup')).toBe(true);
+    expect(popup().classList.contains('htFiltersConditionsMenu')).toBe(true);
+    expect(popup().classList.contains('htSelectUI')).toBe(true);
+  });
+
+  it('adds no class name to the popup without `popupClassName`', () => {
+    const { popup } = setup();
+
+    expect(popup().className).toBe('ht-popup handsontable');
+  });
+
   it('builds a button that shows the chosen label, with an arrow icon, in a field', async() => {
     const { select, button } = setup({ value: 'neq', className: 'htUISelectCaption' });
 
@@ -161,12 +176,20 @@ describe('createListSelect', () => {
   });
 
   it.each(['Enter', ' ', 'ArrowDown', 'ArrowUp', 'Home', 'End'])('opens on %p with the chosen option current', async(key) => {
+    jest.useFakeTimers();
+
     const { button, press, optionAt } = setup({ value: 'neq' });
     const result = press(key);
 
     expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(button.getAttribute('aria-activedescendant')).toBe('cond-list-option-2');
     expect(optionAt(2).hasAttribute('data-ht-active')).toBe(true);
+    // The button names the current option a moment after it reported the list as open: a screen
+    // reader that gets both at once (VoiceOver) reads neither.
+    expect(button.hasAttribute('aria-activedescendant')).toBe(false);
+
+    jest.advanceTimersByTime(50);
+
+    expect(button.getAttribute('aria-activedescendant')).toBe('cond-list-option-2');
     // The key is the select's: no click from Enter, no page scroll, no grid shortcut.
     expect(result).toEqual({ defaultPrevented: true, reachedDocument: false });
   });
@@ -174,10 +197,43 @@ describe('createListSelect', () => {
   it('opens with the first enabled option current when the select has no value', async() => {
     const { select, button, press } = setup();
 
+    jest.useFakeTimers();
     select.setValue('missing');
     press('ArrowDown');
+    jest.advanceTimersByTime(50);
 
     expect(button.getAttribute('aria-activedescendant')).toBe('cond-list-option-0');
+  });
+
+  it('names the option of a key pressed before the delay ends at once, and no option after a close', async() => {
+    jest.useFakeTimers();
+
+    const { button, press } = setup({ value: 'eq' });
+
+    press('ArrowDown');
+    press('ArrowDown');
+
+    // The arrow does not wait for the open's delay.
+    expect(button.getAttribute('aria-activedescendant')).toBe('cond-list-option-2');
+
+    press('Escape');
+    jest.advanceTimersByTime(50);
+
+    // The delayed write finds the list closed and names nothing.
+    expect(button.hasAttribute('aria-activedescendant')).toBe(false);
+  });
+
+  it('does not scroll the list back to the current option when the delayed name arrives', async() => {
+    jest.useFakeTimers();
+
+    const { list, press } = setup({ value: 'eq' });
+
+    press('ArrowDown');
+    // The user scrolls the list with the wheel before the delay ends.
+    list().scrollTop = 40;
+    jest.advanceTimersByTime(50);
+
+    expect(list().scrollTop).toBe(40);
   });
 
   it('moves the current option with the arrows, Home, and End, and does not wrap', async() => {
@@ -233,6 +289,28 @@ describe('createListSelect', () => {
     expect(button.hasAttribute('aria-activedescendant')).toBe(false);
     expect(onChange.mock.calls).toEqual([['neq']]);
     expect(result).toEqual({ defaultPrevented: true, reachedDocument: false });
+  });
+
+  it('calls `onChoose` for every choice, the chosen option included, and `onChange` for a change only', () => {
+    const calls: string[] = [];
+    const { press, onChange } = setup({
+      value: 'eq',
+      onClose: () => calls.push('close'),
+      onChoose: value => calls.push(`choose:${value}`),
+    });
+
+    press('ArrowDown');
+    press('Enter');
+
+    expect(calls).toEqual(['close', 'choose:eq']);
+    expect(onChange).not.toHaveBeenCalled();
+
+    press('ArrowDown');
+    press('ArrowDown');
+    press('Enter');
+
+    expect(calls).toEqual(['close', 'choose:eq', 'close', 'choose:neq']);
+    expect(onChange.mock.calls).toEqual([['neq']]);
   });
 
   it('keeps the list open and the value on Enter over a disabled option', async() => {
@@ -578,7 +656,8 @@ describe('createListSelect', () => {
 
     button.click();
 
-    expect(countOnDocument()).toBe(2);
+    // The two presses, and the scroll the list follows.
+    expect(countOnDocument()).toBe(3);
 
     elsewhere.dispatchEvent(new MouseEvent('touchstart', { bubbles: true }));
 
@@ -593,6 +672,78 @@ describe('createListSelect', () => {
 
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(countOnDocument()).toBe(0);
+  });
+
+  it('answers a key event that is a plain event with the key fields copied on', async() => {
+    const { button } = setup();
+    const send = (key: string) => {
+      const event = new Event('keydown', { bubbles: true, cancelable: true });
+
+      Object.assign(event, { key, ctrlKey: false, altKey: false, metaKey: false });
+      button.dispatchEvent(event);
+    };
+
+    expect(() => send('ArrowDown')).not.toThrow();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(() => send('x')).not.toThrow();
+    expect(() => send('Escape')).not.toThrow();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    // Closed: a character key reaches the check that reads the modifier state.
+    expect(() => send('x')).not.toThrow();
+  });
+
+  it('moves the list by the distance its button moved when something around it scrolls, and places nothing again', async() => {
+    const { button, list, profile } = setup();
+    const scroller = document.body.appendChild(document.createElement('div'));
+    const popup = () => document.querySelector<HTMLElement>('.ht-popup[data-ht-open]')!;
+    const moveButtonTo = (top: number, left: number) => {
+      button.getBoundingClientRect = () => ({ top, left, bottom: top, right: left, width: 0, height: 0 }) as DOMRect;
+    };
+
+    button.click();
+
+    const placed = profile.place.mock.calls.length;
+
+    // jsdom lays nothing out: the list reads as sitting on the button, at the position written here.
+    popup().style.top = '10px';
+    popup().style.left = '5px';
+    moveButtonTo(30, 7);
+    scroller.dispatchEvent(new Event('scroll'));
+
+    expect(popup().style.top).toBe('40px');
+    expect(popup().style.left).toBe('12px');
+    // The place the profile chose at the open is kept: the profile is not asked again.
+    expect(profile.place.mock.calls.length).toBe(placed);
+
+    moveButtonTo(50, 7);
+    list().dispatchEvent(new Event('scroll'));
+
+    // The list's own scroll moves nothing.
+    expect(popup().style.top).toBe('40px');
+
+    const closedPopup = popup();
+
+    button.click();
+    scroller.dispatchEvent(new Event('scroll'));
+
+    // Closed: nothing listens.
+    expect(closedPopup.style.top).toBe('40px');
+  });
+
+  it('moves a list placed from its inline end by its `right` inset', async() => {
+    const { button } = setup();
+    const scroller = document.body.appendChild(document.createElement('div'));
+
+    button.click();
+
+    const popup = document.querySelector<HTMLElement>('.ht-popup[data-ht-open]')!;
+
+    popup.style.left = '';
+    popup.style.right = '20px';
+    button.getBoundingClientRect = () => ({ top: 0, left: 8, bottom: 0, right: 8, width: 0, height: 0 }) as DOMRect;
+    scroller.dispatchEvent(new Event('scroll'));
+
+    expect(popup.style.right).toBe('12px');
   });
 
   it('does not open while disabled, and closes when it is disabled while open', async() => {
@@ -610,6 +761,41 @@ describe('createListSelect', () => {
     expect(button.hasAttribute('data-ht-open')).toBe(false);
   });
 
+  it('tells the surface that the list closed, once per close, and before a change is reported', async() => {
+    const calls: string[] = [];
+    const { select, press } = setup({ value: 'eq', onClose: () => calls.push('close') });
+
+    select.onChange(() => calls.push('change'));
+
+    // Closed already: nothing to report.
+    select.close();
+    press('ArrowDown');
+    press('Escape');
+
+    expect(calls).toEqual(['close']);
+
+    press('ArrowDown');
+    press('ArrowDown');
+    press('Enter');
+
+    expect(calls).toEqual(['close', 'close', 'change']);
+  });
+
+  it('draws a line above an option that starts a group, as a mark on the option', async() => {
+    const { select, list, press } = setup();
+
+    select.setOptions([
+      { value: 'none', label: 'None' },
+      { value: 'empty', label: 'Is empty', separated: true },
+      { value: 'eq', label: 'Is equal to' },
+    ]);
+    press('ArrowDown');
+
+    expect(Array.from(list().children).map(item => item.classList.contains('ht-listbox__option--separated')))
+      .toEqual([false, true, false]);
+    expect(list().querySelectorAll('[role="option"]').length).toBe(3);
+  });
+
   it('draws the new options and closes when the options are replaced', async() => {
     const { select, button, list, press } = setup({ value: 'eq' });
 
@@ -619,7 +805,9 @@ describe('createListSelect', () => {
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(button.querySelector('.ht-select__value')!.textContent).toBe('Equal');
 
+    jest.useFakeTimers();
     press('ArrowDown');
+    jest.advanceTimersByTime(50);
 
     expect(Array.from(list().children).map(item => item.textContent)).toEqual(['Alpha', 'Equal']);
     expect(button.getAttribute('aria-activedescendant')).toBe('cond-list-option-1');
