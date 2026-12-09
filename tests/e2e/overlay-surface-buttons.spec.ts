@@ -157,7 +157,7 @@ test.describe('overlay surface buttons', { tag: THEMES_TAG }, () => {
   }
 
   for (const dir of ['ltr', 'rtl'] as const) {
-    test(`a host rule on a bare button sizes neither the toast's close nor its body (${dir})`, async({
+    test(`a host rule on a button sizes neither the toast's close nor its body (${dir})`, async({
       page, theme, bundle,
     }) => {
       const grid = new NotificationStatesPage(page, theme, bundle);
@@ -171,9 +171,16 @@ test.describe('overlay surface buttons', { tag: THEMES_TAG }, () => {
       const body = grid.toast.locator('.ht-notification__body');
       const bodyWidth = await body.evaluate(el => el.getBoundingClientRect().width);
 
-      // A host rule on a bare `button` reaches every button that sets no size of its own. The close must
-      // keep its 24px square, or it stretches across the toast and squeezes the body to nothing.
-      await page.addStyleTag({ content: 'button { width: 100%; height: 60px; }' });
+      // A host rule on the button reaches every button that sets no size of its own. The close must keep
+      // its 24px square, or it stretches across the toast and squeezes the body to nothing. The rules
+      // weigh up to (0,2,1), so a size set with one class alone would lose to them.
+      await page.addStyleTag({
+        content: [
+          'button { width: 100%; height: 60px; }',
+          '.handsontable button { width: 100%; height: 60px; }',
+          '.handsontable button[type="button"] { width: 100%; height: 60px; }',
+        ].join('\n'),
+      });
 
       await expect.poll(() => close.evaluate((el) => {
         const { width, height } = el.getBoundingClientRect();
