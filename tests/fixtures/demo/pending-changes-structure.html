@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture - pending changes structure</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme and bundle come from the ?theme=/?bundle= query params set by the Playwright
+    // projects, mapped through fixed allowlists to LITERALS so a crafted param can never be
+    // reflected into the document. An ABSENT param keeps the default (main / plain UMD) so the
+    // fixture stays browsable by hand; an unknown value THROWS rather than falling back: a typo
+    // in the project config must be one red leg, never a silently mislabeled green one.
+    const htParams = new URLSearchParams(location.search);
+
+    // `Object.hasOwn`, not a bare lookup: a plain object inherits `constructor`, `toString` and
+    // `__proto__`, so `?theme=constructor` would resolve to a truthy inherited value, sail past the
+    // guard below and be written into the document. Only the map's own keys are allowed.
+    const htPick = (map, value, fallback, label) => {
+      const key = value ?? fallback;
+
+      if (!Object.hasOwn(map, key)) {
+        throw new Error('Unknown ?' + label + '= value: ' + JSON.stringify(value));
+      }
+
+      return map[key];
+    };
+
+    window.htTheme = htPick(
+      { main: 'main', horizon: 'horizon', classic: 'classic' }, htParams.get('theme'), 'main', 'theme');
+    window.htBundle = htPick(
+      { umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' }, htParams.get('bundle'), 'umd', 'bundle');
+    // `?engine=1` builds the theme through the theme engine (`dist/themes/<theme>.js`, the `theme` and
+    // `colorScheme` options) instead of the theme's stylesheet and class; `?scheme=` picks light or dark.
+    window.htEngine = htPick({ 0: false, 1: true }, htParams.get('engine'), '0', 'engine');
+    window.htScheme = htPick({ light: 'light', dark: 'dark' }, htParams.get('scheme'), 'light', 'scheme');
+    // `?removed=` is the `removed` option: a row or column marked for removal is struck through, or hidden.
+    window.htRemoved = htPick({ strike: 'strike', hide: 'hide' }, htParams.get('removed'), 'strike', 'removed');
+    // `?rows=exact` gives every row an exact height (`rowHeights: 40`), which moves the cell's nodes, the
+    // strike line among them, into the `.htCellClip` wrapper.
+    window.htRowHeights = htPick({ auto: undefined, exact: 40 }, htParams.get('rows'), 'auto', 'rows');
+    // `?headers=0` builds the grid with no row and no column headers, so the marker of an inserted row or
+    // column goes on its first rendered cell.
+    window.htHeaders = htPick({ 0: false, 1: true }, htParams.get('headers'), '1', 'headers');
+    // `?nested=1` draws two levels of column headers (NestedHeaders) in place of `A`, `B`.
+    window.htNested = htPick({ 0: false, 1: true }, htParams.get('nested'), '0', 'nested');
+
+    if (!window.htEngine) {
+      // Written into <head> so the themed stylesheet is present before first render.
+      document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    }
+  </script>
+  <style> body { font-family: sans-serif; margin: 1rem; } </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    Fixture for the rows and columns of a PendingChanges session. One grid over `window.appData`, the
+    application's own array of array rows `[name, qty]` with no `columns` option, so columns can be inserted
+    and removed too. The context menu, the column menu, ColumnSorting, Filters, UndoRedo and the row and
+    column resize handles are on, and `pendingChanges: { removed }` opens a session at init. The query
+    params `removed`, `rows`, `headers`, `nested`, `engine` and `scheme` are described in the head script.
+    `window.removeRowCalls` and `window.removeColCalls` record the source of each `afterRemoveRow` and
+    `afterRemoveCol` call, and `window.viewPasses` each sort and filter pass. Cells carry
+    data-testid="cell-<row>-<col>", the lowest column headers "col-header-<col>" and the row headers
+    "row-header-<row>", all by visual position.
+  -->
+  <div id="grid" data-testid="grid"></div>
+
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+
+    if (window.htEngine) {
+      // The theme engine's config of a base theme comes from its own self-registering script.
+      document.write('<scr' + 'ipt src="/handsontable/dist/themes/' + window.htTheme + '.js"></scr' + 'ipt>');
+    }
+  </script>
+  <script>
+    window.appData = [
+      ['Alpha', 3],
+      ['Bravo', 1],
+      ['Charlie', 2],
+    ];
+
+    const container = document.getElementById('grid');
+
+    try {
+      // The theme engine builds its theme only for a container with no `ht-theme-*` class.
+      const themeOptions = window.htEngine
+        ? { theme: Handsontable.themes.getTheme(window.htTheme), colorScheme: window.htScheme }
+        : {};
+
+      if (!window.htEngine) {
+        container.className = `ht-theme-${window.htTheme}${window.htScheme === 'dark' ? '-dark' : ''}`;
+      }
+
+      // The level of the lowest column header row, the one a click sorts by.
+      const lowestHeaderLevel = window.htNested ? 1 : 0;
+      const headerOptions = window.htNested
+        ? { nestedHeaders: [[{ label: 'Record', colspan: 2 }], ['Name', 'Qty']] }
+        : { colHeaders: window.htHeaders };
+
+      const hot = new Handsontable(container, {
+        ...themeOptions,
+        ...headerOptions,
+        data: window.appData,
+        colWidths: 120,
+        rowHeaders: window.htHeaders,
+        rowHeights: window.htRowHeights,
+        contextMenu: true,
+        dropdownMenu: true,
+        columnSorting: true,
+        filters: true,
+        manualRowResize: true,
+        manualColumnResize: true,
+        undo: true,
+        ariaTags: true,
+        width: 560,
+        height: 320,
+        pendingChanges: { removed: window.htRemoved },
+        afterRenderer(td, row, col) {
+          td.setAttribute('data-testid', `cell-${row}-${col}`);
+        },
+        afterGetColHeader(col, th, level) {
+          if (col >= 0 && level === lowestHeaderLevel) {
+            th.setAttribute('data-testid', `col-header-${col}`);
+          }
+        },
+        afterGetRowHeader(row, th) {
+          th.setAttribute('data-testid', `row-header-${row}`);
+        },
+        licenseKey: window.htTestLicenseKey,
+      });
+
+      window.removeRowCalls = [];
+      hot.addHook('afterRemoveRow', (index, amount, rows, source) => {
+        window.removeRowCalls.push(source);
+      });
+      window.removeColCalls = [];
+      hot.addHook('afterRemoveCol', (index, amount, columns, source) => {
+        window.removeColCalls.push(source);
+      });
+      // Each sort and filter pass, so a test can tell "the commit applied the view again" from "the rows
+      // happened to be in that order".
+      window.viewPasses = [];
+      hot.addHook('afterColumnSort', () => {
+        window.viewPasses.push('sort');
+      });
+      hot.addHook('afterFilter', () => {
+        window.viewPasses.push('filter');
+      });
+
+      window.hot = hot;
+    } catch (error) {
+      window.htBuildError = String(error && error.stack || error);
+    }
+  </script>
+</body>
+</html>
