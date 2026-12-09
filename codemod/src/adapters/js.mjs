@@ -272,10 +272,24 @@ function templateContent(literal) {
 }
 
 /**
+ * The class a `@Component(...)` decorator call decorates, whose members the template reads.
+ *
+ * @param {object} callPath NodePath of the `Component(...)` call.
+ * @returns {object|null} The class node, or `null` when the call is not a decorator of a class.
+ */
+function decoratedClass(callPath) {
+  const decorator = callPath.parent;
+  const owner = decorator?.node.type === 'Decorator' ? decorator.parent?.node : null;
+
+  return owner?.type === 'ClassDeclaration' || owner?.type === 'ClassExpression' ? owner : null;
+}
+
+/**
  * The `template` parts of the inline templates of an Angular component: the string or template literal that the
  * `template` property of the object passed to `@Component({...})` (or `Component({...})`) holds. A template part is
  * read only, as the one of a Vue file or an `.html` page is, so the rules that report on a template report on it.
- * Its `lineOffset` is the line of the opening quote, which is part line 1, and nothing prints it.
+ * Its `lineOffset` is the line of the opening quote, which is part line 1, and nothing prints it. Its `owner` is the
+ * class the decorator decorates (`null` for a call that decorates none), whose members the template binds.
  *
  * @param {import('../types.mjs').Part} part The `js` part of the file.
  * @returns {import('../types.mjs').Part[]} The template parts, in source order.
@@ -314,6 +328,7 @@ function inlineTemplateParts(part) {
           j: null,
           lineOffset: part.lineOffset + value.loc.start.line - 1,
           changed: false,
+          owner: decoratedClass(path),
         });
       }
     }

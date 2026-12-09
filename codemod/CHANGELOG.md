@@ -231,6 +231,15 @@ How versions are chosen:
 
 ### Fixed
 
+- The option rules read the `settings`, `columns`, `cell`, or `cells` value that a Vue or Angular component keeps in
+  its script and binds in its template (`:columns="columns"`, `[settings]="settings"`): a `const`, `ref()`, or function
+  of `<script setup>`, a key of `data()` or `setup()`, or a member of the Angular class. Before, such columns were found
+  only by the key heuristic or not at all, so `19.0.0/col-widths-null`, `20.0.0/type-under-higher-type`, and every other
+  column rule could miss them, and the rules that rewrite left them to the user. The rules now find those objects, and
+  the rules that rewrite edit them when the script gives the name that one value for its whole life and the template
+  neither writes the name nor declares one of its own. `20.0.0/type-under-higher-type` also reads the attributes of the
+  binding `<hot-table>` as the level above. A Vue script block of a file with a Handsontable component is read even when
+  the block never names Handsontable.
 - Two entries of one rule on the same line no longer merge into one when the rule has a twin in another migration, such
   as two `loadManualColumnWidths()` calls in one statement. A spot that the earlier twin rewrote no longer shifts which
   entry of the later twin a reported spot of the same line pairs with.
