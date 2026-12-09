@@ -6,14 +6,14 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T07:14:28.727Z"
+    "at": "2026-12-09T14:07:47.293Z"
   },
   "steps": {
     "tab-add-sheet": "add sheet button",
     "tab-all-sheets": "all sheets menu pop up button",
     "tab-active-sheet": "alpha menu pop up current item button sheets group",
     "arrow-right-sheet": "beta button",
-    "enter-switch-sheet": "beta menu pop up collapsed current item button sheet beta activated",
+    "enter-switch-sheet": "sheet beta activated",
     "enter-sheet-menu": "rename menu item group 1 of 5 menu sheet actions beta 5 items",
     "enter-rename": "beta",
     "type-name": "t budget",
@@ -21,7 +21,7 @@
     "enter-sheet-menu-again": "rename menu item group 1 of 5 menu sheet actions budget 5 items",
     "enter-rename-again": "budget insertion on word budget between characters and sheet name current item edit text sheets group",
     "type-taken-name": "a alpha",
-    "enter-refused-rename": "sheet name not changed alpha is already in use",
+    "enter-refused-rename": "budget menu pop up current item button sheet name not changed alpha is already in use",
     "shift-tab-all-sheets": "all sheets menu pop up button",
     "shift-tab-add-sheet": "add sheet button",
     "shift-tab-grid": "b b4 budget table 3 columns 3 rows"

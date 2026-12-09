@@ -6,16 +6,16 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-07T13:26:56.043Z"
+    "at": "2026-12-09T13:22:45.886Z"
   },
   "steps": {
     "open-menu": "insert column left 1 of 9",
     "tab-to-condition": "list",
-    "tab-to-search": "filter by value grouping filter by value edit search blank",
-    "type-search": "",
-    "arrow-into-list": "green check box checked",
+    "tab-to-search": "filter by value grouping search landmark filter by value edit search blank",
+    "type-search": "2 of 3 values shown",
+    "arrow-into-list": "list green check box checked",
     "arrow-down-next": "red check box checked",
-    "space-uncheck": "red check box not checked",
+    "space-uncheck": "not checked",
     "tab-to-ok": "ok button",
     "apply-filter": "table green color 1 row 2 color column 3",
     "arrow-down-filtered": "blue color 2 row 3 color column 3"

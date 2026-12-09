@@ -6,16 +6,16 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-07T13:24:04.512Z"
+    "at": "2026-12-09T13:19:13.124Z"
   },
   "steps": {
-    "arrow-to-formula-cell": "3 formula equals a 1 plus b 1 selected c row 2 column 4",
+    "arrow-to-formula-cell": "3 formula equals a 1 plus b 1 selected c row 2 c column 4",
     "open-editor": "formula editor combo box collapsed has auto complete multi line editable equals a 1 plus b 1",
-    "cancel-edit": "3 formula equals a 1 plus b 1 selected c row 2 column 4",
-    "home-to-first-column": "1 selected a row 2 column 2",
+    "cancel-edit": "3 formula equals a 1 plus b 1 selected c row 2 c column 4",
+    "home-to-first-column": "1 a row 2 a column 2",
     "shift-tab-to-bar": "formula editor combo box collapsed has auto complete multi line editable 1",
     "shift-tab-to-address": "cell address edit has auto complete a 1",
     "tab-to-bar": "formula editor combo box collapsed has auto complete multi line editable 1",
-    "tab-to-grid": "table 1 selected a row 2 column 2"
+    "tab-to-grid": "table 1 a row 2 a column 2"
   }
 }

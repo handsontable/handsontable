@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-07T14:56:55.867Z"
+    "at": "2026-12-09T14:35:00.691Z"
   },
   "steps": {
     "open-menu": "clear column menu item group column menu menu",
@@ -15,8 +15,8 @@
     "arrow-down-is-empty": "is empty menu item group",
     "arrow-down-is-not-empty": "is not empty menu item group",
     "arrow-down-is-equal-to": "is equal to menu item group",
-    "choose-condition": "value edit text blank",
-    "type-value": "90 1890",
+    "choose-condition": "list box column menu menu value edit text blank",
+    "type-value": "",
     "shift-tab-to-select": "list box",
     "shift-tab-to-menu": "clear column menu item group",
     "shift-tab-to-cancel": "cancel button",

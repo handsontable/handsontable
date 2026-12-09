@@ -6,11 +6,11 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T09:02:50.888Z"
+    "at": "2026-12-09T14:31:38.451Z"
   },
   "steps": {
-    "open-menu": "",
-    "down-insert-below": "insert row below menu item group context menu menu",
+    "open-menu": "insert row above menu item group context menu menu",
+    "down-insert-below": "insert row below menu item group",
     "down-custom-item": "highlight row menu item group",
     "read-previous": "insert row below menu item group",
     "read-next-custom-item": "highlight row menu item group",

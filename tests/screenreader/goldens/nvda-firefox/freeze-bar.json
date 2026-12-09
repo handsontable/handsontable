@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-07T13:25:22.748Z"
+    "at": "2026-12-09T13:21:14.773Z"
   },
   "steps": {
     "f6-to-first-bar": "frozen columns at the start separator 2",
@@ -15,6 +15,6 @@
     "f6-to-next-bar": "frozen rows at the top separator 2",
     "arrow-down-grow": "3",
     "home-unfreeze": "0",
-    "escape-to-grid": "table c 3 selected c row 4 column 4"
+    "escape-to-grid": "table c 3 c row 4 c column 4"
   }
 }

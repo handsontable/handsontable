@@ -6,15 +6,15 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:10:48.824Z"
+    "at": "2026-12-09T13:35:19.902Z"
   },
   "steps": {
-    "open-menu": "insert row above menu item group 1 of 4 menu context menu 4 items",
+    "open-menu": "insert row above menu item group 1 of 4",
     "down-insert-below": "insert row below menu item group 2 of 4",
     "down-custom-item": "highlight row menu item group 3 of 4",
     "read-previous": "insert row below menu item group 2 of 4",
     "read-next-custom-item": "highlight row menu item group 3 of 4",
     "down-alignment": "alignment collapsed menu item group 4 of 4",
-    "close-menu": "name alice table 4 columns"
+    "close-menu": "name alice table 4 columns 5 rows"
   }
 }

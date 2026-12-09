@@ -6,11 +6,11 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T06:45:14.091Z"
+    "at": "2026-12-09T13:47:43.164Z"
   },
   "steps": {
     "arrow-up-unchecked": "select all rows 1 of 5 selected done unchecked",
-    "space-select-row": "select all rows 2 of 5 selected done checked row 1 selected",
+    "space-select-row": "row 1 selected",
     "arrow-up-to-header": "select all rows 2 of 5 selected done",
     "space-select-all": "select all rows 5 of 5 selected done 5 of 5 rows selected",
     "space-clear-all": "select all rows 0 of 5 selected done 0 of 5 rows selected",

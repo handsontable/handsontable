@@ -6,10 +6,10 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-07T13:27:09.145Z"
+    "at": "2026-12-09T13:20:10.605Z"
   },
   "steps": {
-    "open-editor": "a row 1 combo box collapsed has auto complete editable al expanded",
+    "open-editor": "a row 1 combo box expanded has auto complete editable al",
     "arrow-down-second": "a row 1 list alpha 1 of 3",
     "arrow-down-third": "alfa 2 of 3",
     "commit-choice": "al a 2 row 3 a column 2",

@@ -6,13 +6,13 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-07T13:25:16.156Z"
+    "at": "2026-12-09T13:20:15.740Z"
   },
   "steps": {
     "tab-out-forward": "after the grid button",
-    "shift-tab-back-in": "table 28 selected age row 3 column 3",
-    "arrow-left": "bruno selected name row 3 column 2",
+    "shift-tab-back-in": "table 28 age row 3 age column 3",
+    "arrow-left": "bruno name row 3 name column 2",
     "tab-out-backward": "before the grid button",
-    "tab-back-in": "table bruno selected name row 3 column 2"
+    "tab-back-in": "table bruno selected name row 3 name column 2"
   }
 }

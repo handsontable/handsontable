@@ -6,12 +6,12 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-07T13:27:57.927Z"
+    "at": "2026-12-09T13:22:23.624Z"
   },
   "steps": {
     "tab-out-forward": "after the grid button",
     "shift-tab-back-in": "age 28 table 4 columns 6 rows",
-    "arrow-left": "name bruno table 4 columns 6 rows",
+    "arrow-left": "name bruno",
     "tab-out-backward": "before the grid button",
     "tab-back-in": "name bruno table 4 columns 6 rows"
   }

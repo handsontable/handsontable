@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-07T14:48:24.173Z"
+    "at": "2026-12-09T14:25:38.235Z"
   },
   "steps": {
     "arrow-up-plain-url": "b https example com optout column 3 row 1 https example com one https example com optout go https example com marked user anchor https example com memo hf label formula hyperlink https example com hf hf label https example com whole google com",

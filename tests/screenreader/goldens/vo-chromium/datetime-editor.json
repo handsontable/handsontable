@@ -6,14 +6,14 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-07T15:06:49.914Z"
+    "at": "2026-12-09T14:40:38.415Z"
   },
   "steps": {
     "open-editor": "06 month datetime row 1 stepper",
     "type-date": "2024 year datetime row 1 stepper",
-    "commit-datetime": "datetime 01 05 2024 10 15 00 column 7 row 2 kickoff 1 5 24 1 5 24 1 5 24 10 15 am 01 05 2024 10 15 00",
-    "back-to-committed": "datetime 01 01 2024 09 30 00 column 7 row 1 conference 6 10 24 6 10 24 6 10 24 09 30 am 01 01 2024 09 30 00",
+    "commit-datetime": "datetime 01 05 2024 10 15 00 column 7 row 2 kickoff 1 5 24 1 5 24 1 5 24 10 15 am 01 05 2024 10 15 00 01 05 2024",
+    "back-to-committed": "datetime 01 01 2024 09 30 00 column 7 row 1 conference 6 10 24 6 10 24 6 10 24 09 30 am 01 01 2024 09 30 00 06 10 2024",
     "reopen-editor": "01 month datetime row 1 stepper",
-    "cancel-edit": "datetime 01 01 2024 09 30 00 column 7 row 1 conference 6 10 24 6 10 24 6 10 24 09 30 am 01 01 2024 09 30 00"
+    "cancel-edit": "datetime 01 01 2024 09 30 00 column 7 row 1 conference 6 10 24 6 10 24 6 10 24 09 30 am 01 01 2024 09 30 00 06 10 2024"
   }
 }

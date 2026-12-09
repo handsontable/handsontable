@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-07T15:22:08.361Z"
+    "at": "2026-12-09T15:01:38.799Z"
   },
   "steps": {
     "tab-loading-overlay": "loading data please wait website group busy group",
@@ -14,10 +14,10 @@
     "tab-all-sheets": "all sheets menu pop up collapsed button",
     "tab-active-sheet": "orders menu pop up collapsed current item button sheets group",
     "end-last-sheet": "customers button group",
-    "enter-switch-sheet": "sheet customers activated loading data",
+    "enter-switch-sheet": "loading data",
     "server-fails": "could not load data cus failed refetch close",
     "f6-refetch": "could not load data and 3 more items alert refetch button",
-    "enter-refetch": "customers menu pop up collapsed current item button sheets group",
-    "server-answers": "page 1 of 5"
+    "enter-refetch": "customers menu pop up collapsed current item button sheets group loading data",
+    "server-answers": "data loaded"
   }
 }

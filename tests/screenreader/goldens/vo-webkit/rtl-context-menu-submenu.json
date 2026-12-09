@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:17:24.467Z"
+    "at": "2026-12-09T13:40:30.818Z"
   },
   "steps": {
     "open-menu": "insert row above menu item group 1 of 4 menu context menu 4 items",
@@ -14,6 +14,6 @@
     "open-submenu": "alignment expanded menu item group 4 of 4",
     "down-to-center": "center menu item group 2 of 7",
     "close-submenu": "alignment collapsed menu item group 4 of 4",
-    "close-menu": "name alice table 4 columns"
+    "close-menu": "name alice table 4 columns 5 rows"
   }
 }

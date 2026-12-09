@@ -3,10 +3,10 @@
   "scenario": "virtualization-reading",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-07T14:58:17.284Z"
+    "at": "2026-12-09T14:32:32.915Z"
   },
   "steps": {
     "read-1": "bravo bravo b1 column 3 of 4",

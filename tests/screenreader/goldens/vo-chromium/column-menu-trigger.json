@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:56:05.179Z"
+    "at": "2026-12-09T14:27:17.788Z"
   },
   "steps": {
-    "up-to-header": "",
+    "up-to-header": "age menu pop up column 3 row name age city",
     "open-menu": "insert column left menu item group column menu menu",
     "close-menu": "age menu pop up column 3 row name age city tree grid 4 columns 5 rows",
     "read-previous-header": "name name column 2 of 4 menu pop up",

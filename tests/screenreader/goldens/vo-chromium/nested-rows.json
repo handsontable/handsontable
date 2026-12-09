@@ -6,11 +6,11 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-07T14:41:37.746Z"
+    "at": "2026-12-09T14:19:35.303Z"
   },
   "steps": {
-    "collapse-parent": "collapsed row 1",
-    "expand-parent": "expanded row 1 expanded rows shown 5",
+    "collapse-parent": "1 collapsed column 1 row 1 root a root a collapsed row 1",
+    "expand-parent": "1 expanded column 1 row 1 root a root a expanded row 1 expanded rows shown 5",
     "into-parent-cell": "name level 1 1 of 2 expanded root a column 2 row 1 root a root a",
     "down-to-child": "name level 2 1 of 3 a 1 column 2 row 2 a 1 a 1"
   }

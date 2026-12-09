@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:57:35.214Z"
+    "at": "2026-12-09T15:02:11.308Z"
   },
   "steps": {
     "arrow-down-data-row": "a 4 column 2 row 4 4 40 d",
@@ -16,7 +16,7 @@
     "arrow-up-source-cell": "b 40 column 3 row 4 4 40 d",
     "open-editor": "b row 4 text entry area 40 insertion at end of text",
     "select-all": "",
-    "type-new-value": "",
+    "type-new-value": "0 50",
     "commit-to-summary": "b 110 column 3 row 5 10 110 e"
   }
 }

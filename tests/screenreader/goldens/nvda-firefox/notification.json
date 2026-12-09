@@ -6,15 +6,15 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-07T13:27:18.696Z"
+    "at": "2026-12-09T13:21:18.347Z"
   },
   "steps": {
     "toast-appears": "alert bottom end notification visual test action button action button close button",
     "f6-into-toast": "alert bottom end notification visual test action button",
     "tab-second-action": "action button",
     "tab-close": "close button",
-    "escape-to-grid": "table company 0 selected company name row 2 column 2",
-    "arrow-down-after-escape": "company 1 selected company name row 3 column 2",
+    "escape-to-grid": "table company 0 company name row 2 company name column 2",
+    "arrow-down-after-escape": "company 1 company name row 3 company name column 2",
     "f6-again": "alert bottom end notification visual test action button",
     "tab-second-action-again": "action button",
     "tab-close-again": "close button",

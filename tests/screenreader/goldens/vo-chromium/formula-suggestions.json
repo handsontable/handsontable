@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-07T15:32:40.812Z"
+    "at": "2026-12-09T15:17:11.019Z"
   },
   "steps": {
     "open-editor": "formula editor list box pop up collapsed text entry area a1 b1 insertion at end of text",

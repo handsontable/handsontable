@@ -6,14 +6,14 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-07T13:41:37.103Z"
+    "at": "2026-12-09T13:51:18.627Z"
   },
   "steps": {
     "arrow-up-unchecked": "done unchecked",
     "space-check": "done checked",
     "space-uncheck": "done unchecked",
     "arrow-down-checked": "done checked",
-    "arrow-down-read-only": "done unchecked",
+    "arrow-down-read-only": "done read only unchecked",
     "space-on-read-only": "",
     "arrow-up-checked": "done checked"
   }

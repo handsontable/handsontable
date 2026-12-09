@@ -6,14 +6,14 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-07T14:04:08.226Z"
+    "at": "2026-12-09T14:00:13.461Z"
   },
   "steps": {
-    "arrow-down-into-merge": "1 1",
+    "arrow-down-into-merge": "merged through row 3 column 3 1 1",
     "arrow-down-out-below": "3 1",
-    "arrow-up-back-in": "1 1",
+    "arrow-up-back-in": "merged through row 3 column 3 1 1",
     "arrow-right-out-right": "1 3",
-    "arrow-left-back-in": "1 1",
+    "arrow-left-back-in": "merged through row 3 column 3 1 1",
     "arrow-left-out-left": "1 0"
   }
 }

@@ -6,16 +6,16 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-07T13:24:19.537Z"
+    "at": "2026-12-09T13:19:01.689Z"
   },
   "steps": {
     "tab-into-grid": "alpha a1 table 4 columns 6 rows",
-    "arrow-right": "bravo b1 table 4 columns 6 rows",
-    "arrow-down": "bravo b2 table 4 columns 6 rows",
-    "to-row-end": "charlie c2 table 4 columns 6 rows",
+    "arrow-right": "bravo b1",
+    "arrow-down": "bravo b2",
+    "to-row-end": "charlie c2",
     "tab-out-forward": "after the grid button",
     "shift-tab-back-in": "charlie c2 table 4 columns 6 rows",
-    "to-row-start": "alpha a2 table 4 columns 6 rows",
+    "to-row-start": "alpha a2",
     "tab-out-backward": "before the grid button",
     "tab-back-in": "alpha a2 table 4 columns 6 rows"
   }

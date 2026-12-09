@@ -6,14 +6,14 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-07T14:06:36.813Z"
+    "at": "2026-12-09T14:02:44.210Z"
   },
   "steps": {
-    "arrow-right-read-only": "b read only b1 table 4 columns 4 rows",
-    "enter-on-read-only": "b read only b2 table 4 columns 4 rows",
+    "arrow-right-read-only": "b read only b1",
+    "enter-on-read-only": "b read only b2",
     "type-on-read-only": "",
     "delete-on-read-only": "",
-    "arrow-down-read-only": "read only b3 table 4 columns 4 rows",
-    "arrow-up-unchanged": "read only b2 table 4 columns 4 rows"
+    "arrow-down-read-only": "b read only b3",
+    "arrow-up-unchanged": "b read only b2"
   }
 }

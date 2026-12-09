@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-07T13:27:59.135Z"
+    "at": "2026-12-09T13:23:36.651Z"
   },
   "steps": {
     "tab-page-size": "page size combo box 10 collapsed",
