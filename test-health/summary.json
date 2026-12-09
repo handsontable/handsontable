@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-09T11:30:22.028Z",
+  "generatedAt": "2026-12-09T11:55:22.660Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 503,
     "needsTicket": 8,
     "quarantined": 1,
-    "entries": 2478
+    "entries": 2479
   },
   "rows": [
     {
@@ -87,14 +87,14 @@
       "file": "e2e/date-editor-incomplete-input.spec.ts",
       "line": 505,
       "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 7,
-      "count30": 7,
-      "countAll": 7,
-      "runs30": 5,
-      "flakyRuns30": 5,
-      "branches30": 4,
+      "count7": 8,
+      "count30": 8,
+      "countAll": 8,
+      "runs30": 6,
+      "flakyRuns30": 6,
+      "branches30": 5,
       "nightlyRuns30": 0,
-      "openBranches30": 4,
+      "openBranches30": 5,
       "legs": [
         "e2e-classic",
         "e2e-main"
@@ -105,10 +105,10 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-09T04:17:13Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48222963215",
-        "branch": "develop",
-        "leg": "e2e-classic",
+        "seenAt": "2026-12-09T11:54:23Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48286919958",
+        "branch": "feature/DEV-4322_Borderless-icon-button-variant",
+        "leg": "e2e-main",
         "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
