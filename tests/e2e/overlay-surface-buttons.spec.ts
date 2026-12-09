@@ -35,6 +35,33 @@ async function showUndoToast(grid: NotificationStatesPage, dir: 'ltr' | 'rtl'): 
   expect(await grid.focusCell(0, 0)).toBe(true);
 }
 
+/**
+ * Switches the grid to a theme other than the one it runs on, through `hot.useTheme()`, after the target
+ * theme's stylesheet has loaded. It lives in this spec, which declares the theme axis, so the shared
+ * notification page object names no theme class.
+ *
+ * @param {Page} page The page.
+ */
+async function switchToAnotherTheme(page: Page): Promise<void> {
+  await page.evaluate(async() => {
+    const { hot } = window as unknown as {
+      hot: { getCurrentThemeName(): string | undefined; useTheme(name: string): void };
+    };
+    const current = hot.getCurrentThemeName();
+    const target = ['ht-theme-main', 'ht-theme-horizon', 'ht-theme-classic'].find(name => name !== current)!;
+    const link = document.createElement('link');
+
+    link.rel = 'stylesheet';
+    link.href = `/handsontable/styles/${target}.min.css`;
+    await new Promise<void>((resolve, reject) => {
+      link.onload = () => resolve();
+      link.onerror = () => reject(new Error(`The stylesheet of ${target} did not load`));
+      document.head.appendChild(link);
+    });
+    hot.useTheme(target);
+  });
+}
+
 test.describe('overlay surface buttons', { tag: THEMES_TAG }, () => {
   for (const dir of ['ltr', 'rtl'] as const) {
     test(`a confirm dialog's buttons are named by their text and run once per Enter or Space (${dir})`, async({
@@ -176,7 +203,7 @@ test.describe('overlay surface buttons', { tag: THEMES_TAG }, () => {
 
       // A theme change re-syncs the icon and leaves one. A class-name theme keeps the element as it is, so the
       // classes of a rebuilt icon are pinned by the unit tests of `refreshIcons()`.
-      await grid.switchToAnotherTheme();
+      await switchToAnotherTheme(page);
       await expect.poll(() => grid.closeIconClasses()).toEqual([iconClasses]);
 
       // The close follows the action in the Tab order, and Space on it closes the toast.
