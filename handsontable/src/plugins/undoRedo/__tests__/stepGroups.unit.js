@@ -344,6 +344,141 @@ describe('UndoRedo step groups', () => {
         });
       });
   });
+  // A group can be closed with its steps left on the stacks, tagged: the caller has nothing left to end
+  // (a session with nothing pending anymore), so what is recorded next is no part of it. It is opened again
+  // from one of its steps when a restore brings that state back.
+  describe('_closeStepGroup()', () => {
+    it('leaves the steps recorded after it out of the group, and keeps the group steps where they are', () => {
+      createGrid();
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      undoRedo._closeStepGroup();
+      hot.setDataAtCell(0, 1, 'y');
+      // No group is open, so nothing is dropped.
+      undoRedo._dropStepGroup();
+
+      expect(actionTypes()).toEqual(['change', 'change']);
+
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(1, 1, 'z');
+      undoRedo._dropStepGroup();
+
+      // A group begun afterwards is another one: the first group's step stays.
+      expect(undoRedo.doneActions).toHaveLength(2);
+    });
+
+    it('opens the group of a step again when it is begun with that step', () => {
+      createGrid();
+      hot.setDataAtCell(1, 0, 'k');
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+
+      const [, groupStep] = undoRedo.doneActions;
+
+      undoRedo.undo();
+      undoRedo._closeStepGroup();
+      undoRedo.redo();
+      undoRedo._beginStepGroup(groupStep);
+      hot._getOperationScope().run('closeGroup', 'test.close', () => {
+        undoRedo._mergeStepGroup();
+        hot.setDataAtCell(0, 1, 'y');
+      });
+
+      expect(actionTypes()).toEqual(['change', 'closeGroup']);
+
+      undoRedo.undo();
+
+      expect(data).toEqual([['a', 'b'], ['k', 'd']]);
+    });
+
+    it('begins a new group with a step that is in none', () => {
+      createGrid();
+      hot.setDataAtCell(1, 0, 'k');
+
+      const [plainStep] = undoRedo.doneActions;
+
+      undoRedo._beginStepGroup(plainStep);
+      hot.setDataAtCell(0, 0, 'x');
+      undoRedo._dropStepGroup();
+
+      expect(undoRedo.doneActions).toEqual([plainStep]);
+    });
+
+    it('keeps the step of the operation that closed the group in it', () => {
+      createGrid();
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      hot.batch(() => {
+        hot.setDataAtCell(0, 1, 'y');
+        undoRedo._closeStepGroup();
+      });
+      hot.setDataAtCell(1, 1, 'z');
+
+      const [, closingStep] = undoRedo.doneActions;
+
+      undoRedo.undo();
+      undoRedo._beginStepGroup(closingStep);
+      undoRedo._dropStepGroup();
+
+      // The first step and the closing one were the group's; the undone third one was not.
+      expect(undoRedo.doneActions).toHaveLength(0);
+      expect(undoRedo.undoneActions).toHaveLength(1);
+    });
+
+    it('goes on with the same group when it is begun again inside the operation that closed it', () => {
+      createGrid();
+      hot.setDataAtCell(1, 0, 'k');
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      hot.batch(() => {
+        undoRedo._closeStepGroup();
+        undoRedo._beginStepGroup();
+        hot.setDataAtCell(0, 1, 'y');
+      });
+      undoRedo._dropStepGroup();
+
+      expect(undoRedo.doneActions).toHaveLength(1);
+    });
+
+    it('tags the step of an operation that closed the group and settles after another group began', async() => {
+      let answer;
+
+      createGrid({
+        columns: [{
+          validator(value, callback) {
+            answer = callback;
+          },
+        }, {}],
+      });
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 1, 'y');
+      hot.batch(() => {
+        // Held with an empty journal: the write waits for its validator.
+        hot.setDataAtCell(0, 0, 'x');
+        undoRedo._closeStepGroup();
+      });
+      undoRedo._beginStepGroup();
+      await waitUntil(() => answer !== undefined);
+      answer(true);
+      await waitUntil(() => undoRedo.doneActions.length === 2);
+      undoRedo._dropStepGroup();
+
+      // The held step belongs to the group it closed, not to the one that is open when it settles.
+      expect(undoRedo.doneActions).toHaveLength(2);
+    });
+
+    it('does nothing with no group open', () => {
+      createGrid();
+      hot.setDataAtCell(0, 0, 'x');
+      undoRedo._closeStepGroup();
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 1, 'y');
+      undoRedo._dropStepGroup();
+
+      expect(undoRedo.doneActions).toHaveLength(1);
+    });
+  });
+
   describe('_mergeStepGroup()', () => {
     /**
      * Stands for the operation that ends a group (a commit): it asks for the merge, then writes.

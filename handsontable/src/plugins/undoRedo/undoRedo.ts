@@ -353,6 +353,11 @@ export class UndoRedo extends BasePlugin {
   #stepGroups = new WeakMap<object, object>();
 
   /**
+   * The group each transaction closed while it ran (`_closeStepGroup()`): its own step still belongs to it.
+   */
+  #closedGroups = new WeakMap<OperationTransaction, object>();
+
+  /**
    * The group each transaction's step takes in when it is recorded (`_mergeStepGroup()`), with the part of
    * the transaction's own journal that was written before it asked.
    */
@@ -854,15 +859,45 @@ export class UndoRedo extends BasePlugin {
   }
 
   /**
-   * Opens a step group: every step recorded from now on belongs to it, until it is merged or dropped. Does nothing
-   * while a group is open, or while the plugin is disabled. A history reset does not close it: what is
-   * recorded after the reset still belongs to it.
+   * Opens a step group: every step recorded from now on belongs to it, until it is closed, merged or dropped.
+   * Does nothing while a group is open, or while the plugin is disabled. A history reset does not close it:
+   * what is recorded after the reset still belongs to it.
+   *
+   * A group that was closed with its steps left on the stacks is opened again, not replaced by a new one,
+   * in two cases: when `step` is one of its steps (the caller reopens the group because an undo or a redo of
+   * that step brought its state back), and when the operation that runs now is the one that closed it.
+   *
+   * @private
+   * @param {object} [step] A step whose group is to be opened again, when it has one.
+   */
+  _beginStepGroup(step?: unknown): void {
+    if (!this.enabled || this.#stepGroup !== null) {
+      return;
+    }
+
+    const transaction = this.hot._getOperationScope().current();
+    const ofStep = isRecord(step) ? this.#stepGroups.get(step) : undefined;
+    const closedHere = transaction === null ? undefined : this.#closedGroups.get(transaction);
+
+    this.#stepGroup = ofStep ?? closedHere ?? {};
+  }
+
+  /**
+   * Closes the open step group and leaves its steps where they are, still its own: what is recorded from now
+   * on belongs to no group. The step of the operation that runs now is the group's last one. Used when the
+   * caller has nothing left for the group to end (a session with nothing pending anymore), so that later
+   * steps are not removed or merged with it. Does nothing with no group open.
    *
    * @private
    */
-  _beginStepGroup(): void {
-    if (this.enabled && this.#stepGroup === null) {
-      this.#stepGroup = {};
+  _closeStepGroup(): void {
+    const group = this.#stepGroup;
+    const transaction = this.hot._getOperationScope().current();
+
+    this.#stepGroup = null;
+
+    if (group !== null && transaction !== null) {
+      this.#closedGroups.set(transaction, group);
     }
   }
 
@@ -1990,7 +2025,11 @@ export class UndoRedo extends BasePlugin {
       selection,
     });
 
-    if (!this.#pushStep(step, transaction.source, run.length, mergedGroup === undefined ? this.#stepGroup : null)) {
+    // A step that merged a group is in none. Any other one is in the group its transaction closed, or in
+    // the open one.
+    const stepGroup = mergedGroup === undefined ? this.#closedGroups.get(transaction) ?? this.#stepGroup : null;
+
+    if (!this.#pushStep(step, transaction.source, run.length, stepGroup)) {
       // The steps of a group that is closed must not stay behind as steps of their own.
       if (this.hot) {
         this.#dropMergedGroup(mergedGroup);

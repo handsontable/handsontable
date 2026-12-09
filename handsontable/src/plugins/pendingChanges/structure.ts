@@ -177,6 +177,17 @@ export class StructureState {
   }
 
   /**
+   * How many rows and columns carry a flag. Costs two reference checks.
+   *
+   * @returns {number}
+   */
+  get flaggedCount(): number {
+    this.reconcile();
+
+    return this.#counts.row.flagged + this.#counts.column.flagged;
+  }
+
+  /**
    * Unregisters the maps.
    */
   destroy() {

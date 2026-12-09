@@ -78,21 +78,41 @@ describe('PendingChanges discard and the undo history', () => {
     hot.setDataAtCell(1, 1, 'm');
     plugin.start();
     hot.setDataAtCell(0, 0, 'x');
+    hot.setDataAtCell(0, 1, 'y');
     undoRedo.undo();
-    undoRedo.undo();
-    hot._getOperationScope().suppress(() => hot.setDataAtCell(0, 1, 'p'));
     plugin.discard();
 
+    // Both edits of the session are gone, the undone one too.
+    expect(undoRedo.doneActions).toHaveLength(2);
+    expect(undoRedo.isRedoAvailable()).toBe(false);
+
+    undoRedo.undo();
+
+    expect(data).toEqual([['a', 'b'], ['k', 'd']]);
     expect(undoRedo.undoneActions).toHaveLength(1);
 
     undoRedo.redo();
 
     expect(data[1]).toEqual(['k', 'm']);
+  });
 
-    undoRedo.undo();
-    undoRedo.undo();
+  // An edit that was undone left nothing pending, so its step is in no open session anymore. A pending value
+  // made afterwards with no step, and discarded, is another matter: the undone edit can still be redone.
+  it('keeps an undone edit redoable when a later pending value that no step records is discarded', () => {
+    const plugin = createGrid();
 
-    expect(data).toEqual([['a', 'b'], ['c', 'd']]);
+    hot.setDataAtCell(0, 0, 'x');
+    undoRedo.undo();
+    hot._getOperationScope().suppress(() => hot.setDataAtCell(0, 1, 'p'));
+    plugin.discard();
+
+    expect(undoRedo.isRedoAvailable()).toBe(true);
+
+    undoRedo.redo();
+
+    expect(plugin.getChanges().cells.map(({ newValue }) => newValue)).toEqual(['x']);
+    expect(plugin.discard()).toBe(true);
+    expect(undoRedo.isUndoAvailable()).toBe(false);
   });
 
   it('keeps a commit step under the discarded session', () => {
@@ -236,6 +256,75 @@ describe('PendingChanges discard and the undo history', () => {
     expect(results).toEqual([false]);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(plugin.getChanges().cells.map(({ newValue }) => newValue)).toEqual(['x', 'y']);
+
+    warn.mockRestore();
+  });
+
+  // A restore runs with recording suppressed, and its listeners run inside it.
+  it('refuses a discard made from an afterChange listener of an undo', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const results = [];
+    const plugin = createGrid({
+      afterChange(changes, source) {
+        if (source === 'UndoRedo.undo') {
+          results.push(this.getPlugin('pendingChanges').discard());
+        }
+      },
+    });
+
+    // A step that writes the data source, then a pending value no step records.
+    hot.setDataAtCell(1, 1, 9, 'ColumnSummary.set');
+    hot._getOperationScope().suppress(() => hot.setDataAtCell(0, 0, 'p'));
+    undoRedo.undo();
+
+    expect(data[1][1]).toBe('d');
+    expect(results).toEqual([false]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toMatch(/discard\(\)/);
+    expect(plugin.getChanges().cells.map(({ newValue }) => newValue)).toEqual(['p']);
+
+    warn.mockRestore();
+  });
+
+  it('refuses a discard made from afterCommitChanges while a mark is carried over', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const results = [];
+    const plugin = createGrid({
+      data: [['a'], ['b'], ['c']],
+      beforeRemoveRow: (index, amount, physicalRows, source) => (
+        source === 'pendingChanges.commit' ? false : undefined),
+      afterCommitChanges() {
+        results.push(this.getPlugin('pendingChanges').discard());
+      },
+    });
+
+    hot.alter('remove_row', 1, 1);
+    hot.setDataAtCell(0, 0, 'A');
+    plugin.commit();
+
+    expect(results).toEqual([false]);
+    expect(warn.mock.calls.map(([message]) => message)).toEqual(expect.arrayContaining([
+      expect.stringMatching(/discard\(\) was called inside/),
+    ]));
+    // The carried mark is still there, and the commit is one step.
+    expect(plugin.getChanges().removedRows).toEqual([1]);
+    expect(actionTypes()).toEqual(['commitChanges']);
+
+    warn.mockRestore();
+  });
+
+  it('still removes the inserted rows when the plugin is disabled inside a settings update', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    createGrid();
+    hot.alter('insert_row_above', 0, 1);
+    hot.updateSettings({ pendingChanges: false });
+
+    // Disabling runs with recording suppressed too, and is not a `discard()` call.
+    expect(hot.countRows()).toBe(2);
+    expect(warn.mock.calls.map(([message]) => message)).not.toEqual(expect.arrayContaining([
+      expect.stringMatching(/discard\(\) was called inside/),
+    ]));
 
     warn.mockRestore();
   });

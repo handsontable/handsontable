@@ -422,17 +422,23 @@ describe('PendingChanges commit as one undo step', () => {
     expect(data[0]).toEqual(['a', 'b']);
   });
 
-  it('drops the session steps when turning autoStart off closes a session with nothing pending', () => {
+  it('keeps an edit made with no session open out of the next commit step', () => {
     const plugin = createGrid();
 
     hot.setDataAtCell(0, 0, 'x');
     undoRedo.undo();
+    // Nothing is pending, so turning `autoStart` off closes the session.
     hot.updateSettings({ pendingChanges: { autoStart: false } });
 
     expect(plugin.isActive()).toBe(false);
-    // The undone edit belonged to the session that is closed now.
-    expect(undoRedo.isRedoAvailable()).toBe(false);
 
+    // The undone edit stays on the redo stack. Its session is closed, so redoing it changes nothing.
+    undoRedo.redo();
+
+    expect(plugin.hasChanges()).toBe(false);
+    expect(hot.getDataAtCell(0, 0)).toBe('a');
+
+    undoRedo.undo();
     hot.setDataAtCell(0, 1, 'direct');
     plugin.start();
     hot.setDataAtCell(1, 0, 'p');

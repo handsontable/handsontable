@@ -185,7 +185,8 @@ interface FilteringView {
 interface StepHistory {
   _addUnrecordedSource(source: string): void;
   _removeUnrecordedSource(source: string): void;
-  _beginStepGroup(): void;
+  _beginStepGroup(step?: unknown): void;
+  _closeStepGroup(): void;
   _mergeStepGroup(): void;
   _dropStepGroup(): void;
 }
@@ -547,9 +548,6 @@ export class PendingChanges extends BasePlugin {
 
     } else if (this.#autoStart && !this.hasChanges()) {
       this.#isActive = false;
-      // Nothing is pending, but the session may have recorded steps (an edit that was undone): they
-      // belong to a session that is closed now.
-      this.#dropStepGroup();
     }
 
     this.#autoStart = autoStart;
@@ -755,9 +753,9 @@ export class PendingChanges extends BasePlugin {
    * drops the whole undo history.
    *
    * Do not call it inside `batch()` or from a listener that runs inside another action (`beforeChange`,
-   * `afterChange`, `afterCommitChanges`, and so on). There it changes nothing, logs a warning and returns
-   * `false`: that action's undo step would not know about the rows and columns the discard removes. Call it
-   * after the action, for example from a button's click handler.
+   * `afterChange`, `afterCommitChanges`, and so on), an undo, a redo or a settings update. There it changes
+   * nothing, logs a warning and returns `false`: that action's undo step would not know about the rows and
+   * columns the discard removes. Call it after the action, for example from a button's click handler.
    *
    * @since 19.1.0
    * @fires Hooks#beforeDiscardChanges
@@ -777,8 +775,12 @@ export class PendingChanges extends BasePlugin {
     }
 
     // The removal of the inserted rows and columns is not recorded, so it must not happen inside an action
-    // that is: its step would hold snapshots with the rows and a journal without their removal.
-    if (this.hot._getOperationScope().isActive()) {
+    // that is: its step would hold snapshots with the rows and a journal without their removal. Nor inside
+    // an unrecorded pass (an undo or a redo and its listeners, a settings update): a restore that is
+    // half-way would go on over a session that is gone.
+    const scope = this.hot._getOperationScope();
+
+    if (scope.isActive() || scope.isSuppressed()) {
       warn('PendingChanges: discard() was called inside batch() or inside another action, and did nothing. ' +
         'Call it after the action has finished.');
 
@@ -1761,15 +1763,46 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Opens the session's step group, called at every pending change (a pending value, an inserted row or
-   * column, a mark): UndoRedo opens a group at the first one and ignores the rest, so every step recorded
-   * from then on is in it until `commit()` merges the group into one step, or the session ends another way
-   * and the group is dropped. Not when the session starts: with `autoStart` a session is always open, and
-   * what is done before the first pending change must stay a step of its own. The plugin keeps no flag of
-   * its own: UndoRedo forgets the group when it is turned off.
+   * Opens the session's step group for an inserted row or column or a mark: every step recorded from now on
+   * is in it, until `commit()` merges the group into one step, the session ends another way and the group is
+   * dropped, or nothing is pending anymore and it is closed (`#syncStepGroup()`). Not when the session starts:
+   * with `autoStart` a session is always open, and what is done before the first pending change must stay a
+   * step of its own. The plugin keeps no flag of its own: UndoRedo ignores a call made while a group is
+   * open, and forgets the group when it is turned off.
    */
   #beginStepGroup() {
     this.#getHistory()?._beginStepGroup();
+  }
+
+  /**
+   * Tells whether nothing is pending that a step group would have to end: no pending value, and no inserted
+   * or marked row or column but the carried ones, which belong to no group.
+   *
+   * @returns {boolean}
+   */
+  #isSessionClean(): boolean {
+    const structure = this.#structure;
+
+    return this.#store.size === 0 &&
+      (structure === null || structure.isEmpty || this.#carried?.covers(structure) === true);
+  }
+
+  /**
+   * Keeps the step group in step with the session after a change that can end or begin "something is
+   * pending": a group lives only while something is. With nothing pending the group is closed, so the steps
+   * recorded next (a sort, a resize, a comment) are ordinary steps, which no later discard removes and no
+   * later commit takes in; the steps the group already holds keep it. With something pending a group is
+   * open: a new one, or the one `step` was recorded in, when an undo or a redo of that step made something
+   * pending again.
+   *
+   * @param {object} [step] The step UndoRedo is undoing or redoing.
+   */
+  #syncStepGroup(step?: unknown) {
+    if (this.#isSessionClean()) {
+      this.#getHistory()?._closeStepGroup();
+    } else {
+      this.#getHistory()?._beginStepGroup(step);
+    }
   }
 
   /**
@@ -2164,6 +2197,8 @@ export class PendingChanges extends BasePlugin {
    */
   #rebaseCell(physicalRow: number, prop: CellProp, value: unknown) {
     this.#store.rebase(physicalRow, prop, value);
+    // An equal value drops the entry, which can leave nothing pending.
+    this.#syncStepGroup();
 
     const cell = this.#toVisualCell(physicalRow, prop);
 
@@ -2386,7 +2421,25 @@ export class PendingChanges extends BasePlugin {
   #onAfterStepRestore = (step: unknown) => {
     this.#isRestoringStep = false;
     this.#reapplyCarriedFlags(isCommitStep(step));
+    // Here and not per restored cell (`#onOverlayRestore()`): the snapshot the restore wrote can also bring
+    // inserted or marked rows and columns back, or take the last ones away, with no code of the plugin
+    // running, and the step is known here.
+    this.#followRestoredSession(step);
   };
+
+  /**
+   * Does for a pending change an undo or a redo made what an edit does for its own: the first one of a
+   * session fires `afterStartChanges`, and the step group follows whether something is pending.
+   *
+   * @param {object} step The step UndoRedo is undoing or redoing.
+   */
+  #followRestoredSession(step: unknown) {
+    if (!this.#isSessionClean()) {
+      this.#notifyStarted();
+    }
+
+    this.#syncStepGroup(step);
+  }
 
   /**
    * Puts the flags of the carried rows and columns back after a restore UndoRedo made. The restore wrote the
@@ -2847,8 +2900,9 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
-    this.#beginStepGroup();
     this.#store.set(physicalRow, prop, committed, value);
+    // After the write: typing the committed value back leaves nothing pending.
+    this.#syncStepGroup();
     this.#unvalidatedWrites.push({ physicalRow, prop });
 
     return true;
@@ -2859,7 +2913,8 @@ export class PendingChanges extends BasePlugin {
    * committed value is read now, not taken from the record: a bypass write may have changed it since, and a
    * cell that is not held shows it. Nothing happens with no session open: the layer the write was made in
    * is gone. Fires no hook, as a restore must not. UndoRedo validates every visible cell a restore changed,
-   * so the cell is not noted in `#unvalidatedWrites`.
+   * so the cell is not noted in `#unvalidatedWrites`. What an edit does for the session besides (the step
+   * group, `afterStartChanges`) is done once per restore, in `#onAfterStepRestore`.
    *
    * @param {number} physicalRow The physical row index.
    * @param {string|number|Function} prop The column property.

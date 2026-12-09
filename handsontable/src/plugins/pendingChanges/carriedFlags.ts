@@ -79,6 +79,29 @@ export class CarriedFlags {
   }
 
   /**
+   * Tells whether the structure holds the carried flags and no other: nothing was inserted or marked since
+   * the session that handed them over ended.
+   *
+   * @param {StructureState} structure The structure state.
+   * @returns {boolean}
+   */
+  covers(structure: StructureState): boolean {
+    let carriedCount = 0;
+
+    const isFlagged = AXES.every(axis => Array.from(this.#flags[axis]).every(([record, flags]) => {
+      if (record.physicalRow === null) {
+        return true;
+      }
+
+      carriedCount += 1;
+
+      return structure.flagsOf(axis, record.physicalRow) === flags;
+    }));
+
+    return isFlagged && carriedCount === structure.flaggedCount;
+  }
+
+  /**
    * Returns the physical indexes that carry a flag now, the removed ones left out.
    *
    * @param {string} axis `'row'` or `'column'`.
