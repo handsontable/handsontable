@@ -1,4 +1,5 @@
 import { BasePlugin } from '../base';
+import { registerConflict } from '../base/conflictRegistry';
 import { error as logError, warnOnce } from '../../helpers/console';
 import { stringify } from '../../helpers/mixed';
 import { formatCellValue, type RendererWithValueFormatter } from '../../renderers/renderCell';
@@ -46,6 +47,12 @@ import type { HotInstance } from '../../core/types';
 
 export const PLUGIN_KEY = 'pendingChanges';
 export const PLUGIN_PRIORITY = 345;
+
+// NestedRows inserts, removes and moves rows by rewriting its tree: it fires the row hooks by hand, ignores a
+// `beforeRemoveRow` veto when it detaches a child, and does not go through the index mapper hooks the pending
+// values and the structure flags follow. A flag would then sit on another record, and a commit or a discard
+// would remove that record.
+registerConflict(PLUGIN_KEY, 'nestedRows');
 
 /**
  * The change source of the commit's writes and of the `afterChange` call it fires.
@@ -403,7 +410,7 @@ export class PendingChanges extends BasePlugin {
     this.#unobserveStructure = this.#structure.observe(this.#onStructureMapChange);
     this.addHook('afterCreateRow', this.#onAfterCreateRow);
     this.addHook('afterCreateCol', this.#onAfterCreateCol);
-    // After every listener that changes the list or can veto (NestedRows has widened it by then), and one
+    // After every listener that changes the list or can veto, and one
     // order before the listeners that prepare for a removal that does happen (`REMOVAL_VETO_ORDER`).
     this.addHook('beforeRemoveRow', this.#onBeforeRemoveRow, REMOVAL_VETO_ORDER);
     this.addHook('beforeRemoveCol', this.#onBeforeRemoveCol, REMOVAL_VETO_ORDER);
@@ -2083,7 +2090,7 @@ export class PendingChanges extends BasePlugin {
 
   /**
    * Turns a row removal during the session into a mark: the rows stay in the data until `commit()`. Runs
-   * last, so the list is final (NestedRows widened a parent to its subtree) and an earlier veto shows as a
+   * after every other listener that can veto, so the list is final and an earlier veto shows as a
    * `false` first argument. Returning `false` makes core remove and journal nothing.
    *
    * @param {number|boolean} index The visual index, or `false` after an earlier veto.

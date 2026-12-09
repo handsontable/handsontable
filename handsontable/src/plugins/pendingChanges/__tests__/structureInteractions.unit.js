@@ -1,11 +1,11 @@
 import Handsontable from 'handsontable/base';
 import {
-  registerPlugin, PendingChanges, MergeCells, NestedRows, HiddenRows, HiddenColumns, ManualRowMove, ColumnSummary,
+  registerPlugin, PendingChanges, MergeCells, HiddenRows, HiddenColumns, ManualRowMove, ColumnSummary,
   TrimRows,
 } from 'handsontable/plugins';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
-[PendingChanges, MergeCells, NestedRows, HiddenRows, HiddenColumns, ManualRowMove, ColumnSummary, TrimRows]
+[PendingChanges, MergeCells, HiddenRows, HiddenColumns, ManualRowMove, ColumnSummary, TrimRows]
   .forEach(plugin => registerPlugin(plugin));
 
 describe('PendingChanges inserted and marked rows and columns with other features', () => {
@@ -62,42 +62,6 @@ describe('PendingChanges inserted and marked rows and columns with other feature
       hot.getPlugin('pendingChanges').discard();
 
       expect(hot.getCellMeta(0, 0).rowspan).toBe(2);
-    });
-  });
-
-  describe('NestedRows', () => {
-    function nested(settings = {}) {
-      return createGrid({
-        data: [{ name: 'p', __children: [{ name: 'c1' }, { name: 'c2' }] }, { name: 'q' }],
-        columns: [{ data: 'name' }],
-        nestedRows: true,
-        rowHeaders: true,
-        ...settings,
-      });
-    }
-
-    it('removing a parent marks its children too, and the commit removes them all', () => {
-      const hot = nested();
-      const plugin = hot.getPlugin('pendingChanges');
-
-      hot.alter('remove_row', 0, 1);
-
-      expect(plugin.getChanges().removedRows).toEqual([0, 1, 2]);
-      expect(hot.getDataAtCol(0)).toEqual(['p', 'c1', 'c2', 'q']);
-
-      plugin.commit();
-
-      expect(hot.getDataAtCol(0)).toEqual(['q']);
-      expect(plugin.hasChanges()).toBe(false);
-    });
-
-    it('a pending value stays on its record when NestedRows adds a child above it', () => {
-      const hot = nested();
-
-      hot.setDataAtCell(3, 0, 'Q');
-      hot.getPlugin('nestedRows').dataManager.addChild(hot.getSourceDataAtRow(0));
-
-      expect(hot.getDataAtCol(0)).toEqual(['p', 'c1', 'c2', null, 'Q']);
     });
   });
 

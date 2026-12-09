@@ -1,10 +1,9 @@
 import Handsontable from 'handsontable/base';
-import { registerPlugin, PendingChanges, UndoRedo, NestedRows } from 'handsontable/plugins';
+import { registerPlugin, PendingChanges, UndoRedo } from 'handsontable/plugins';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
 registerPlugin(PendingChanges);
 registerPlugin(UndoRedo);
-registerPlugin(NestedRows);
 
 describe('PendingChanges removal marks', () => {
   let container;
@@ -94,21 +93,6 @@ describe('PendingChanges removal marks', () => {
 
     expect(hot.getPlugin('pendingChanges').getChanges().removedRows).toEqual([0, 3, 4]);
     expect(hot.countRows()).toBe(5);
-  });
-
-  it('marks the whole subtree NestedRows widens a parent to', () => {
-    const hot = createGrid({
-      data: [
-        { name: 'parent', __children: [{ name: 'child 1' }, { name: 'child 2' }] },
-        { name: 'other' },
-      ],
-      nestedRows: true,
-    });
-
-    hot.alter('remove_row', 0, 1);
-
-    expect(hot.getPlugin('pendingChanges').getChanges().removedRows).toEqual([0, 1, 2]);
-    expect(hot.countRows()).toBe(4);
   });
 
   it('a marked frozen row leaves fixedRowsTop and fixedRowsBottom alone, and the selection where it is', () => {
