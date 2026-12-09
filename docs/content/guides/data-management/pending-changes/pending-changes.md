@@ -39,7 +39,7 @@ While changes are pending:
 - [`beforeChange`](@/api/hooks.md#beforechange) and validators run on every edit, as usual, so you can still reject a single edit.
 - Rows and columns that the user inserts or removes are part of the pending changes too.
 
-The plugin does not support the [`dataProvider`](@/api/options.md#dataprovider) option. To save to a server, call your own API in the [`afterCommitChanges`](@/api/hooks.md#aftercommitchanges) hook instead (see [Server-side data](@/guides/getting-started/server-side-data/server-side-data.md)).
+The plugin stays off, with a warning, while the [`dataProvider`](@/api/options.md#dataprovider) option is set. To save to a server, call your own API in the [`afterCommitChanges`](@/api/hooks.md#aftercommitchanges) hook instead (see [Server-side data](@/guides/getting-started/server-side-data/server-side-data.md)).
 
 <!--
 TODO (DEV-4370, stage 9): document `showImpact` and `dependsOn` here once they are built. They are not
@@ -128,11 +128,12 @@ A commit saves an open editor first, as <kbd>Enter</kbd> does. A discard closes 
 
 Both methods return `false`, and change nothing, while an edit still waits for its validator. For a **Save** button, call [`commitAsync()`](@/api/pendingChanges.md#commitasync) instead, which waits for the validators and then commits. See [Validate before saving](#validate-before-saving).
 
-The plugin fires five hooks:
+The plugin fires six hooks:
 
 | Hook | When it fires | Cancel by returning `false` |
 | --- | --- | --- |
 | [`afterStartChanges`](@/api/hooks.md#afterstartchanges) | The first change of a session becomes pending. | No |
+| [`afterUpdateChanges`](@/api/hooks.md#afterupdatechanges) | Once per action that changed what is pending. | No |
 | [`beforeCommitChanges`](@/api/hooks.md#beforecommitchanges) | Before a commit writes your data. | Yes |
 | [`afterCommitChanges`](@/api/hooks.md#aftercommitchanges) | After a commit wrote your data and fired `afterChange`. | No |
 | [`beforeDiscardChanges`](@/api/hooks.md#beforediscardchanges) | Before a discard throws the changes away. | Yes |
@@ -140,7 +141,21 @@ The plugin fires five hooks:
 
 Each of the four commit and discard hooks gets the change set that [`getChanges()`](@/api/pendingChanges.md#getchanges) returns. The best place to send the changes to your server is `afterCommitChanges`.
 
-In the following example, edit a few cells, then click **Save** or **Discard**. The buttons are enabled only while something is pending: an [`afterRender`](@/api/hooks.md#afterrender) listener reads `hasChanges()` after every change.
+### Show how many changes are unsaved
+
+`afterUpdateChanges` fires once for every action that changed what is pending: an edit, a value typed back to its saved value, an undo or a redo, an inserted, removed, or restored row or column, a server update, a commit, a discard, and a session that ends because the data was replaced or the plugin was turned off. A paste of many cells, or the edits of one [`batch()`](@/api/core.md#batch), fire it once. It never fires while the pending changes stay the same, so use it to keep a **Save** button and an "N unsaved changes" label up to date.
+
+The hook gets counts, not the changes, because building the change set on every edit is slow on a large session:
+
+| Key | What it holds |
+| --- | --- |
+| `hasChanges` | What [`hasChanges()`](@/api/pendingChanges.md#haschanges) returns. |
+| `total` | The changes a commit would save: the changed cells plus the inserted and removed rows and columns. |
+| `cells`, `insertedCells`, `insertedRows`, `removedRows`, `insertedColumns`, `removedColumns` | The length of each list of `getChanges()`. |
+
+To read the changes themselves, call `getChanges()`. A cell whose value only becomes valid or invalid does not fire the hook.
+
+In the following example, edit a few cells, then click **Save** or **Discard**. An `afterUpdateChanges` listener enables the buttons only while something is pending, and counts the unsaved changes.
 
 ::: only-for javascript
 
@@ -202,6 +217,7 @@ To read what is pending, use these methods:
 | [`isCellChanged(row, column)`](@/api/pendingChanges.md#iscellchanged) | `true` when the cell holds a pending value. Takes visual indexes. |
 | [`getCommittedDataAtCell(row, column)`](@/api/pendingChanges.md#getcommitteddataatcell) | The saved value of a cell, whatever is pending. Takes visual indexes. |
 | [`getChanges()`](@/api/pendingChanges.md#getchanges) | Every pending change, as an object described below. |
+| [`hasChangesOnAnySheet()`](@/api/pendingChanges.md#haschangesonanysheet) | `true` when anything is pending on any sheet of the [sheets bar](#use-the-sheets-bar). |
 
 `getChanges()` returns a copy of the pending changes:
 
@@ -370,7 +386,16 @@ Inserting and removing rows and columns, from the context menu or with [`alter()
 - A row or column removed during a session stays in your data until the commit. It is marked: struck through with `removed: 'strike'`, or hidden with `removed: 'hide'`. Its cells are read-only.
 - A commit removes the marked rows and columns. A discard removes the inserted ones and unmarks the rest.
 
-To take back a single removal before you commit, undo it (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Z</kbd>).
+To take back a removal before you commit, right-click a cell of the marked row or column and choose **Restore row** or **Restore column**. The items show only while the selection touches a marked row or column. In code, call [`restoreRows()`](@/api/pendingChanges.md#restorerows) or [`restoreColumns()`](@/api/pendingChanges.md#restorecolumns) with physical indexes, as `getChanges()` lists them:
+
+```js
+const pendingChanges = hot.getPlugin('pendingChanges');
+
+// bring back every row marked for removal
+pendingChanges.restoreRows(pendingChanges.getChanges().removedRows);
+```
+
+A restored row or column keeps the edits it held before it was removed, and each restore is one undo step. With `removed: 'hide'`, a marked row or column is hidden, so it can't be selected: restore it with `restoreRows()` or `restoreColumns()`. Undo (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Z</kbd>) takes back the last removal too.
 
 The row and column hooks fire at different times:
 
@@ -379,9 +404,9 @@ The row and column hooks fire at different times:
 | [`afterCreateRow`](@/api/hooks.md#aftercreaterow), [`afterCreateCol`](@/api/hooks.md#aftercreatecol) | At once, when the row or column is inserted. |
 | [`afterRemoveRow`](@/api/hooks.md#afterremoverow), [`afterRemoveCol`](@/api/hooks.md#afterremovecol) | On commit, when the marked rows and columns are removed. |
 
-A removed row that a filter hides when you commit, or whose removal a [`beforeRemoveRow`](@/api/hooks.md#beforeremoverow) listener refuses then, stays in your data, still marked, and a warning is logged. Clear the filter and commit again.
+A removed row that a filter hides when you commit, or whose removal a [`beforeRemoveRow`](@/api/hooks.md#beforeremoverow) listener refuses then, stays in your data, still marked, and a warning is logged. Clear the filter and commit again, or restore the row.
 
-In the following example, right-click a cell to insert or remove rows and columns. Switch **Removed rows and columns** to see both looks, then click **Save** or **Discard**.
+In the following example, right-click a cell to insert or remove rows and columns, and right-click a removed one to restore it. Switch **Removed rows and columns** to see both looks, then click **Save** or **Discard**.
 
 ::: only-for javascript
 
@@ -451,6 +476,25 @@ With the [`Formulas`](@/api/formulas.md) plugin, formulas recalculate from the p
 
 Sorting, filters, and column summaries read the saved values during a session, with one exception: in a column of formulas, they use the results calculated from the pending values. A sort or a filter applied before the edit does not run again while the user types, so rows keep their places. A commit sorts and filters again when a committed cell changes a formula in a sorted or filtered column. See [Formula calculation](@/guides/formulas/formula-calculation/formula-calculation.md).
 
+## Use the sheets bar
+
+With the [`SheetsBar`](@/api/sheetsBar.md) plugin, each sheet keeps its own pending changes. When the user switches to another sheet, the pending changes of the sheet they leave are kept, and come back when they return. Switching sheets never drops or saves them.
+
+- [`commit()`](@/api/pendingChanges.md#commit), [`discard()`](@/api/pendingChanges.md#discard), [`getChanges()`](@/api/pendingChanges.md#getchanges), [`hasChanges()`](@/api/pendingChanges.md#haschanges), and the hooks act on the sheet shown.
+- [`hasChangesOnAnySheet()`](@/api/pendingChanges.md#haschangesonanysheet) tells you whether any sheet holds pending changes, for example to warn the user before the page closes.
+- A switch to a sheet with other pending changes fires `afterUpdateChanges`, with the counts of the sheet shown.
+- With formulas, a sheet that isn't shown keeps its pending values in the formula engine, so formulas on other sheets read them until that sheet commits or discards.
+- Switching sheets clears the undo history, as it always does. The pending changes stay.
+- Removing a sheet drops its pending changes, with a warning. A duplicated sheet starts with a copy of the original's pending changes. `pendingChanges: false` drops the pending changes of every sheet.
+
+```js
+window.addEventListener('beforeunload', (event) => {
+  if (hot.getPlugin('pendingChanges').hasChangesOnAnySheet()) {
+    event.preventDefault();
+  }
+});
+```
+
 ## Style pending cells
 
 The plugin adds these classes:
@@ -490,7 +534,7 @@ The plugin does not rely on color alone:
 - A changed cell is described as "unsaved change".
 - With `showPrevious: true`, the cell's accessible name ends with "changed from" and the saved value.
 - A cell of an inserted row or column is described as "new row" or "new column".
-- A cell of a removed row or column is described as "marked for removal" and is read-only.
+- A cell of a removed row or column is described as "marked for removal" and is read-only. **Restore row** and **Restore column** are ordinary context menu items, reached with the menu's own keys.
 - A commit announces how many changes were saved, a discard announces "Changes discarded", and a refused commit announces how many cells are invalid. The announcements are polite, and need the [`ariaTags`](@/api/options.md#ariatags) option (on by default).
 - The marker bar and the strike line stay visible in forced colors mode.
 
@@ -499,12 +543,12 @@ The plugin adds no keyboard shortcuts. For more, see [Accessibility](@/guides/ac
 ## Conflicts
 
 - The plugin does not work with [`nestedRows`](@/api/options.md#nestedrows). It stays disabled, with a warning, while that option is on.
-- The plugin does not support [`dataProvider`](@/api/options.md#dataprovider).
+- The plugin does not work with [`dataProvider`](@/api/options.md#dataprovider). It stays disabled, with a warning, while that option is set, and setting `dataProvider` later turns it off and drops the pending changes.
 - Replacing the `data` array ends the session: [`updateData()`](@/api/core.md#updatedata) or `updateSettings({ data })` with a different array drops the pending changes, with a warning, and [`loadData()`](@/api/core.md#loaddata) drops them too. The same array passed again keeps them. If your app keeps its state immutable (for example, with Redux), keep one `data` array for the grid while changes are pending, and write the committed changes to your store in `afterCommitChanges`.
 
 ## Known limitations
 
-- There is no built-in bar that counts the unsaved changes. Build one from the hooks and `hasChanges()`, as in the first example.
+- There is no built-in bar that counts the unsaved changes. Build one with `afterUpdateChanges`, as in the first example.
 - A filter or a sort applied during a session uses the saved values, except in a formula column. See [Sort and filter with pending changes](#sort-and-filter-with-pending-changes).
 - A removed row that a filter hides when you commit stays in your data, marked for removal.
 - When two columns read the same `data` property, a commit may not filter or sort again.
@@ -516,6 +560,8 @@ The plugin adds no keyboard shortcuts. For more, see [Accessibility](@/guides/ac
 - With formulas, a grid that reads its data from a formula engine sheet, with no `data` option, is not supported: a settings update ends the session.
 - With formulas, call `discard()` before `destroy()` when the formula engine is shared: otherwise the pending values stay in it.
 - With formulas, a formula cell edited and then discarded while the rows are sorted or moved gets its original text back, which can then read other cells.
+- With formulas, when the user changed a cell that holds a formula, its saved formula follows inserted and removed rows and columns, except while the rows or columns are sorted or moved: then a warning is logged, and a discard puts back the formula as it was before the change.
+- With the sheets bar, `pendingChanges: false` leaves the inserted rows and columns of a sheet that isn't shown in its data.
 
 ## Migrate from AG Grid batch editing
 
@@ -561,6 +607,7 @@ If you use batch editing in AG Grid, here is how its API maps to Handsontable's.
 - [afterCommitChanges](@/api/hooks.md#aftercommitchanges)
 - [afterDiscardChanges](@/api/hooks.md#afterdiscardchanges)
 - [afterStartChanges](@/api/hooks.md#afterstartchanges)
+- [afterUpdateChanges](@/api/hooks.md#afterupdatechanges)
 - [beforeCommitChanges](@/api/hooks.md#beforecommitchanges)
 - [beforeDiscardChanges](@/api/hooks.md#beforediscardchanges)
 

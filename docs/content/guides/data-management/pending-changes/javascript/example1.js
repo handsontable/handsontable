@@ -7,6 +7,7 @@ const container = document.querySelector('#example1');
 const saveButton = document.querySelector('#example1-save');
 const discardButton = document.querySelector('#example1-discard');
 const output = document.querySelector('#example1-output');
+const count = document.querySelector('#example1-count');
 
 const hot = new Handsontable(container, {
   // licenseKey: 'your-license-key', // get a key at https://handsontable.com/pricing/
@@ -29,6 +30,12 @@ const hot = new Handsontable(container, {
   height: 'auto',
   autoWrapRow: true,
   autoWrapCol: true,
+  // Fires once per edit, undo, save, or discard that changes what is pending.
+  afterUpdateChanges({ hasChanges, total }) {
+    saveButton.disabled = !hasChanges;
+    discardButton.disabled = !hasChanges;
+    count.textContent = total === 1 ? '1 unsaved change' : `${total} unsaved changes`;
+  },
   afterCommitChanges(changes) {
     output.textContent = `Saved ${changes.cells.length} changed cell(s).`;
   },
@@ -38,17 +45,6 @@ const hot = new Handsontable(container, {
 });
 
 const pendingChanges = hot.getPlugin('pendingChanges');
-
-// Enable the buttons only while something is pending.
-const updateButtons = () => {
-  const hasChanges = pendingChanges.hasChanges();
-
-  saveButton.disabled = !hasChanges;
-  discardButton.disabled = !hasChanges;
-};
-
-hot.addHook('afterRender', updateButtons);
-updateButtons();
 
 saveButton.addEventListener('click', () => {
   pendingChanges.commitAsync();

@@ -23,6 +23,7 @@ const columns = [
 const ExampleComponent = () => {
   const hotRef = useRef(null);
   const [hasChanges, setHasChanges] = useState(false);
+  const [total, setTotal] = useState(0);
   const [output, setOutput] = useState('Edit a cell, then save or discard your changes.');
   const getPlugin = () => hotRef.current?.hotInstance?.getPlugin('pendingChanges');
 
@@ -44,6 +45,7 @@ const ExampleComponent = () => {
           >
             Discard
           </button>
+          <span>{total === 1 ? '1 unsaved change' : `${total} unsaved changes`}</span>
         </div>
         <output className="console">{output}</output>
       </div>
@@ -57,7 +59,11 @@ const ExampleComponent = () => {
         height="auto"
         autoWrapRow={true}
         autoWrapCol={true}
-        afterRender={() => setHasChanges(getPlugin()?.hasChanges() ?? false)}
+        // Fires once per edit, undo, save, or discard that changes what is pending.
+        afterUpdateChanges={(summary) => {
+          setHasChanges(summary.hasChanges);
+          setTotal(summary.total);
+        }}
         afterCommitChanges={(changes) => setOutput(`Saved ${changes.cells.length} changed cell(s).`)}
         afterDiscardChanges={() => setOutput('Changes discarded.')}
       />

@@ -8,6 +8,7 @@ registerAllModules();
 
 const hotRef = useTemplateRef<InstanceType<typeof HotTable>>('hotRef');
 const hasChanges = ref(false);
+const total = ref(0);
 const output = ref('Edit a cell, then save or discard your changes.');
 const getPlugin = () => hotRef.value?.hotInstance?.getPlugin('pendingChanges');
 
@@ -33,8 +34,10 @@ const hotSettings: GridSettings = {
   autoWrapRow: true,
   autoWrapCol: true,
   // licenseKey: 'your-license-key', // get a key at https://handsontable.com/pricing/
-  afterRender: () => {
-    hasChanges.value = getPlugin()?.hasChanges() ?? false;
+  // Fires once per edit, undo, save, or discard that changes what is pending.
+  afterUpdateChanges: (summary) => {
+    hasChanges.value = summary.hasChanges;
+    total.value = summary.total;
   },
   afterCommitChanges: (changes) => {
     output.value = `Saved ${changes.cells.length} changed cell(s).`;
@@ -54,6 +57,7 @@ const hotSettings: GridSettings = {
       <button class="button button--primary button--blue" :disabled="!hasChanges" @click="getPlugin()?.discard()">
         Discard
       </button>
+      <span>{{ total === 1 ? '1 unsaved change' : `${total} unsaved changes` }}</span>
     </div>
     <output class="console">{{ output }}</output>
   </div>

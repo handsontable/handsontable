@@ -1,7 +1,7 @@
 /* file: app.component.ts */
 import { ChangeDetectorRef, Component, ViewChild, inject } from '@angular/core';
 import { GridSettings, HotTableComponent, HotTableModule } from '@handsontable/angular-wrapper';
-import type { PendingChangeSet } from 'handsontable/plugins/pendingChanges';
+import type { PendingChangeSet, PendingChangesSummary } from 'handsontable/plugins/pendingChanges';
 
 @Component({
   standalone: true,
@@ -12,6 +12,7 @@ import type { PendingChangeSet } from 'handsontable/plugins/pendingChanges';
       <div class="controls">
         <button class="button button--primary button--blue" [disabled]="!hasChanges" (click)="save()">Save</button>
         <button class="button button--primary button--blue" [disabled]="!hasChanges" (click)="discard()">Discard</button>
+        <span>{{ total === 1 ? '1 unsaved change' : total + ' unsaved changes' }}</span>
       </div>
       <output class="console">{{ output }}</output>
     </div>
@@ -24,6 +25,7 @@ export class AppComponent {
   private readonly cdr = inject(ChangeDetectorRef);
 
   hasChanges = false;
+  total = 0;
   output = 'Edit a cell, then save or discard your changes.';
 
   readonly data = [
@@ -48,8 +50,10 @@ export class AppComponent {
     autoWrapRow: true,
     autoWrapCol: true,
     // Grid hooks run outside an Angular event, so mark the component dirty after each write.
-    afterRender: () => {
-      this.hasChanges = this.getPlugin()?.hasChanges() ?? false;
+    // Fires once per edit, undo, save, or discard that changes what is pending.
+    afterUpdateChanges: (summary: PendingChangesSummary) => {
+      this.hasChanges = summary.hasChanges;
+      this.total = summary.total;
       this.cdr.markForCheck();
     },
     afterCommitChanges: (changes: PendingChangeSet) => {
