@@ -29,7 +29,7 @@ import {
   type StructureKind,
 } from './decoration';
 import { detachValue, recordCellChange } from '../../dataMap/dataJournal';
-import { PendingStore, type PendingCellEntry } from './pendingStore';
+import { PendingStore, toIndexAfterRemoval, type PendingCellEntry } from './pendingStore';
 import {
   DependsOnIndex,
   ImpactBaselines,
@@ -3390,6 +3390,28 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
+   * Moves the committed values of the sheet shown with their records after a physical insert or removal. The
+   * walked sources are forgotten: a source walked twice costs one walk, a source kept on a wrong row would skip
+   * one.
+   *
+   * @param {string} axis `'row'` or `'column'`.
+   * @param {Function} toIndex Returns the new physical index, or `null` for a removed one.
+   */
+  #remapImpact(axis: StructureAxis, toIndex: (index: number) => number | null) {
+    if (this.#baselines === null) {
+      return;
+    }
+
+    if (axis === 'row') {
+      this.#baselines.remapRows(toIndex);
+    } else {
+      this.#baselines.remapColumns(toIndex);
+    }
+
+    this.#walkedSources.clear();
+  }
+
+  /**
    * Returns the committed values kept for a sheet the grid does not show, created on first use.
    *
    * @param {number} sheetId The engine sheet id.
@@ -4113,8 +4135,10 @@ export class PendingChanges extends BasePlugin {
     }
 
     const countBefore = this.hot.rowIndexMapper.getNumberOfIndexes() - insertedIndexes.length;
+    const firstRow = getFirstInsertedIndex(insertedIndexes, mode, countBefore);
 
-    this.#store.insertRows(getFirstInsertedIndex(insertedIndexes, mode, countBefore), insertedIndexes.length);
+    this.#store.insertRows(firstRow, insertedIndexes.length);
+    this.#remapImpact('row', row => (row >= firstRow ? row + insertedIndexes.length : row));
   };
 
   /**
@@ -4125,6 +4149,7 @@ export class PendingChanges extends BasePlugin {
   #onRowIndexesRemoved = (removedIndexes: number[]) => {
     this.#noteShift('row', removedIndexes);
     this.#store.removeRows(removedIndexes);
+    this.#remapImpact('row', toIndexAfterRemoval(removedIndexes));
   };
 
   /**
@@ -4137,13 +4162,19 @@ export class PendingChanges extends BasePlugin {
   #onColumnIndexesInserted = (insertedIndexes: number[], mode: 'start' | 'end' = 'start') => {
     this.#noteShift('column', null);
 
-    if (insertedIndexes.length === 0 || !this.hot.isColumnModificationAllowed()) {
+    if (insertedIndexes.length === 0) {
       return;
     }
 
     const countBefore = this.hot.columnIndexMapper.getNumberOfIndexes() - insertedIndexes.length;
+    const firstColumn = getFirstInsertedIndex(insertedIndexes, mode, countBefore);
 
-    this.#store.insertColumns(getFirstInsertedIndex(insertedIndexes, mode, countBefore), insertedIndexes.length);
+    // The committed values are kept by physical column, which every insert moves.
+    this.#remapImpact('column', column => (column >= firstColumn ? column + insertedIndexes.length : column));
+
+    if (this.hot.isColumnModificationAllowed()) {
+      this.#store.insertColumns(firstColumn, insertedIndexes.length);
+    }
   };
 
   /**
@@ -4153,6 +4184,7 @@ export class PendingChanges extends BasePlugin {
    */
   #onColumnIndexesRemoved = (removedIndexes: number[]) => {
     this.#noteShift('column', removedIndexes);
+    this.#remapImpact('column', toIndexAfterRemoval(removedIndexes));
 
     if (this.hot.isColumnModificationAllowed()) {
       this.#store.removeColumns(removedIndexes);

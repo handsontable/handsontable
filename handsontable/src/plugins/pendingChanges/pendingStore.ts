@@ -24,7 +24,7 @@ interface CellRecord {
  * @param {number[]} removedIndexes The removed physical indexes, in any order.
  * @returns {Function}
  */
-function toIndexAfterRemoval(removedIndexes: number[]): (index: number) => number | null {
+export function toIndexAfterRemoval(removedIndexes: number[]): (index: number) => number | null {
   const sorted = Array.from(new Set(removedIndexes)).sort((a, b) => a - b);
 
   return (index) => {
