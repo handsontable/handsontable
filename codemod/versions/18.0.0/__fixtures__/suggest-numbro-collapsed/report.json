@@ -1,0 +1,27 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "18.0.0/numbro-pattern",
+      "severity": "manual",
+      "suggestions": [
+        {
+          "line": 5,
+          "code": "numericFormat: {\n  minimumFractionDigits: 0,\n  maximumFractionDigits: 20,\n},"
+        },
+        {
+          "line": 7,
+          "code": "numericFormat: {\n  minimumFractionDigits: 2,\n  maximumFractionDigits: 2,\n  useGrouping: false,\n},"
+        },
+        {
+          "line": 9,
+          "code": "numericFormat: {\n  style: 'currency',\n  currency: 'USD',\n  minimumFractionDigits: 2,\n  maximumFractionDigits: 2,\n},"
+        },
+        {
+          "line": 10,
+          "code": "numericFormat: {\n  style: 'percent',\n  minimumFractionDigits: 0,\n  maximumFractionDigits: 20,\n  useGrouping: false,\n},"
+        }
+      ]
+    }
+  ]
+}

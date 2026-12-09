@@ -196,6 +196,17 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
   `test/helpers/literals.mjs`, a plain parser walk that does not use `src/lib/literals.mjs`.
 - `test/indirect-sites.test.mjs` pins the code that holds options without showing it: the one-hop resolver, the custom renderer and file-read guards of `numericFormat.culture`, references and spreads as the value, the unrecognized-holder reports, wrapped selectors, indirect column-move hooks, dates from variables, and the marker of an entry inside a template literal.
 - A rule for a change that the migration guide does not describe sets `"inGuide": false`. Its entries and TODO comments then carry no guide link (`18.0.0/core-undo-methods`, `18.0.0/export-column-headers`). A rule with neither `guide` nor `inGuide: false` links the guide page without an anchor. A rule that sets both is a manifest error (`validateRule()`).
+- `test/suggest.test.mjs` pins each suggester of `src/lib/suggest/` by table (the exact code per input, and `null` for
+  every input outside the table), the registry, and `suggestionProblems()`. Its last block parses every suggestion in
+  the place it is meant for (between two keys of an object, between two JSX attributes with the tsx parser, as an object
+  alone, CSS with postcss), checks that `Intl` resolves each option as written, and prints only the numeric dates, whose
+  order and separators every ICU version writes the same way; any other formatted output differs between Node versions
+  and platforms, so no test reads it. `test/report-suggestion.test.mjs` pins the `suggestions` of an entry in the console and
+  Markdown reports, in `--json`, through the command line and the real executable, that a suggestion never reaches the
+  file, the `suggest` field of a rule (unknown name, a suggester of another kind, a rule that rewrites, the schema enum
+  against `SUGGESTERS`), and the list of shipped rules that carry one. The `suggest-*` fixtures of 18.0.0 match
+  `suggestions` in `report.json` (`fieldMatches()` in `test/helpers/fixtures.mjs` compares a list by content, and
+  `"suggestions": []` says that a spot gets none).
 - `test/rule-example.test.mjs` pins the `example` field of a rule: `exampleProblems()` (valid, wrong type, empty, missing
   `after`, unknown key, and the parity with the schema), the runner passing it to every entry of the rule, the console and
   Markdown reports (once per group, also when the group is cut at the limit, a fence that no line of the example can close,
@@ -279,6 +290,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/discover.mjs`, `git.mjs`, `diff.mjs` | Support modules. `git.mjs` resolves git once per `PATH` through `gitExecutable()`, lists the dirty paths with `--untracked-files=all`, and answers `isIgnored()`. |
 | `src/lib/find-executable.mjs` | `findExecutable(name, { env, platform, isFile })`: the first match in the absolute entries of `PATH` (an empty or relative entry and the current directory are never searched; on Windows only `.exe` and `.com`, `Path` in any case). |
 | `src/lib/safe-write.mjs` | `writeFileSafely(path, expected, output)`: temporary file, a last read of the target against `expected`, `rename`, the mode kept. `StaleFileError`. `writeReportFile(path, output)` writes the `--report` file the same way (a new file through a temporary file and a `rename`, an existing one through `writeFileSafely()`). |
+| `src/lib/suggest/*.mjs` | The suggesters behind the `suggest` field of a rule: pure functions from plain values (no AST) to a code string or `null`. `index.mjs` holds the registry (`SUGGESTERS`, each with the rule kinds it serves), `suggestionProblems()` (the check of `validateRule()`), and `suggestFor()`; `numbro.mjs`, `moment.mjs`, and `wrapper-border.mjs` hold the tables, `format.mjs` prints the code for its place (`printSuggestion()`: object keys, JSX attributes, or a bare object). |
 | `src/lib/markdown.mjs` | `codeSpan()` (a fence that fits the text), `codeBlock()` (a fenced block for the `example` of a rule: at least three backticks and one more than the longest run in the text, so no line can close it), `collapseBlankLines()` (the one blank line of the Markdown report, cut as CommonMark reads fences: nothing inside a fenced block changes), `markdownText(text, quoted)` (the message of an entry as Markdown that renders as text), and `plainText()` / `plainName()` (every Cc, Cf, Zl, and Zp character, and a lone CR, as `\x1b`, `\u202e`, or `\u{e0041}`: one rule for every output; `plainName()` also spells the line feed and the tab). A user-typed value that a message quotes (a path argument, an option, a command, a `--report` path, an unknown rule id, a version) goes through `plainName()` first, so a line break in it never reaches a message raw. |
 | `src/lib/line-endings.mjs` | `restoreLineEndings(source, printed, working)`, `dominantBreak()`, `splitLines()`: the line endings of a printed js part (see Traps). |
 | `src/lib/leading-trivia.mjs` | `splitBom()`, `maskShebang()` and `unmaskShebang()`, and `assertLeadingTrivia()`: what stands before the first statement of a printed js part (see Traps). |
@@ -503,7 +515,7 @@ Rules for transforms:
 ## Rule kinds and manifest fields
 
 `RULE_KINDS` in `src/manifest.mjs` is the validator's table: required and optional fields per kind, on top of
-the common fields (`id`, `kind`, optional `guide`, `safe`, `minConfidence`, `message`, `advice`, `twins`, `twinText`, `severity`, `example`). `safe` is
+the common fields (`id`, `kind`, optional `guide`, `safe`, `minConfidence`, `message`, `advice`, `twins`, `twinText`, `severity`, `example`, `suggest`). `safe` is
 required for every kind except `detect` and `exportRemoved` (see "The `safe` contract"). The field sets
 are provisional. The author of a kind's transform owns its row: add the fields the transform reads and mirror the
 change in `src/manifest.schema.json`. Extra properties on a rule are allowed. `test/manifest.test.mjs` pins the
@@ -1005,6 +1017,46 @@ holds a short snippet, do not repeat a long one in the example.
   three backticks. Keep the example short anyway: it is advice a reader copies.
 - **Only on a rule that reports.** An example shows a target shape the tool did not write. A rule with `safe: true` has
   nothing to show.
+
+### Add a suggestion to a report rule
+
+Where the replacement depends on the value at the spot (a Numbro pattern, a Moment format, the width and color of a
+removed variable), a rule that only reports can compute it per spot. Name a suggester in the rule's `suggest` field
+(`SUGGESTERS` in `src/lib/suggest/index.mjs`, mirrored in the `enum` of `manifest.schema.json`). `validateRule()` rejects
+an unknown name, a suggester that does not serve the rule's kind, and a rule that rewrites.
+
+- **A suggester is a table, not a parser.** It takes plain values and returns the code, or `null` for anything outside
+  a finite table it can prove: `numbro.mjs` accepts one restricted grammar, `moment.mjs` only exact formats whose order
+  and separators a known locale writes (checked with the ICU of Node 22), and the currency of a culture comes from the
+  language files of Numbro 2.5, keyed by its full tag, minus the four cultures whose Numbro currency is not the one of
+  their region. Return `null` rather than a guess, because a reader copies the code. Pin every row in
+  `test/suggest.test.mjs` with its exact output, and the out-of-table inputs with `null`. A new row is checked against
+  the old library itself (numbro 2.5.0 and moment 2.30.1, both in an `examples/` lockfile): the digits and the rounding
+  must be equal, and only what the locale decides (spaces, the side of a sign) may differ.
+- **What it reads.** `detect` (`suggestionInputOf()` in `transforms/detect.mjs`): `value` (the string at the matched key,
+  a literal or a `const` one hop away), `siblings` (the string keys of the object or JSX element that holds it), and
+  `outer` (the keys one level up, the column of a `numericFormat`), `added` (the keys of `outer` this run wrote: a node
+  with no `loc`, as `optionMove` builds), `place` (`property` or `jsx`), and `holder` (the key that holds the object of
+  the match, and its place), so the code is printed for the spot by `printSuggestion()` in `format.mjs`. An
+  `annotatedObject` match passes its object's literal keys and the place `object`. A template part and a dynamic site (an assignment, `setCellMeta()`) have no path, so they get no suggestion.
+  `cssVariable` (`suggestionFor()` in `css-variables.mjs`): the selector and the custom properties of a rule at the top of
+  the stylesheet, the names of the custom properties other rules set (`elsewhere`), and `scoped` for a Vue
+  `<style scoped>` or `module` and an Angular component stylesheet. `themeToken` (`handle()` in `theme-tokens.mjs`): the
+  theme name of `registerTheme()` and the values of the `tokens` object (`null`, so no suggestion, for one with a spread).
+- **Order matters.** `optionMove` runs before `detect` (`KIND_ORDER`), so in a default run `18.0.0/numeric-format-culture`
+  has already moved `culture` to the column's `locale` when `18.0.0/numbro-pattern` reads it. The suggester reads both,
+  and trusts the outer `locale` for the currency of `$` only when this run wrote it (`added`) or it is `en-US`: Numbro
+  ignored the `locale` of 17.x, so a `locale` the code already had says nothing about what `$` showed.
+- **Where it goes.** The entry gets `suggestions: [{ line, code }]` (only when non-empty), and a collapsed entry gets
+  one per match that has one. `ctx.todo()` takes it as `{ suggestions }` in its fifth argument. `store()` in
+  `runner.mjs` adds the part's `lineOffset` to each `line`, as for `line` and `lines`. The console and Markdown reports
+  print it under its location, through `plainText()`; `--json` puts it on the entry. It never reaches the TODO comment
+  or the file, and the `Report` dedupe key leaves it out. One entry stands for every match of its line, so two matches
+  of one line keep their suggestion only when the code is the same (`uniqueByLine()` in `detect.mjs` reports the matches
+  it drops, and `Report.add()` drops the suggestion of a merged entry whose code differs). An entry that
+  a twin takes over (`ctx.todo()` returns early for the twin) drops its suggestion with it.
+- **One spot, one suggestion.** Where two rules report one block (`css-wrapper-border-width` and `-color`), only one
+  carries the suggester, or the reader sees the same code twice.
 
 ## How to add a rule kind or a transform
 

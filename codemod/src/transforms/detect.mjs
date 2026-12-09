@@ -27,6 +27,7 @@ import { GENERIC_OPTIONS, KNOWN_OPTIONS, analyzeOptionObjects, isClaimed } from 
 import { dynamicOptionSites, optionOfAttribute, templateOptionSites } from '../lib/option-sites.mjs';
 import { printTree } from '../lib/print.mjs';
 import { createHop, isReference } from '../lib/resolve.mjs';
+import { suggestFor } from '../lib/suggest/index.mjs';
 import { findReferences, lookup, referenceSpace } from '../lib/scope.mjs';
 import { blankCodeComments, blankHtmlComments, blankToolComments } from '../lib/tool-comments.mjs';
 import { CSS_PRECHECK } from '../adapters/css.mjs';
@@ -721,6 +722,9 @@ function createEnv(ctx) {
  * several elements share the line.
  * @property {object} [element] The JSX element of the attribute. Two matches on one line count as one when they sit in
  * one element, and as two when they sit in different ones.
+ * @property {object} [site] NodePath of the matched property or JSX attribute (`property` matcher), which a
+ * suggester reads (`suggestionInputOf()`).
+ * @property {object} [object] The matched object literal node (`annotatedObject` matcher), likewise.
  */
 
 /**
@@ -1799,7 +1803,7 @@ function matchProperty(env, node) {
         variable = verdict === 'variable';
       }
 
-      matches.push(matchAt(path, variable ? { variable: true } : {}));
+      matches.push(matchAt(path, { ...(variable ? { variable: true } : {}), site: path }));
     }
   };
 
@@ -2121,7 +2125,7 @@ function matchAnnotatedObject(env, node) {
   const matches = [];
   const report = (object) => {
     if (!records) {
-      matches.push({ line: lineOfNode(object) });
+      matches.push({ line: lineOfNode(object), object });
 
       return;
     }
@@ -2132,7 +2136,7 @@ function matchAnnotatedObject(env, node) {
         ? value.properties.find(property => propertyName(property) === node.spec.withKey) : null;
 
       if (key) {
-        matches.push({ line: lineOfNode(key) });
+        matches.push({ line: lineOfNode(key), object: value });
       }
     }
   };
@@ -3287,10 +3291,11 @@ function readableText(env, code) {
  * Drop the matches that share a line, keeping the first of each, and order them by line.
  *
  * @param {Match[]} matches The matches.
+ * @param {(kept: Match, dropped: Match) => void} [onDrop] Called for each match that a kept one stands for.
  * @returns {Match[]} Unique matches by line, unknown lines last.
  */
-function uniqueByLine(matches) {
-  const seen = new Set();
+function uniqueByLine(matches, onDrop = () => {}) {
+  const seen = new Map();
   const elements = new Map();
   const unique = matches.filter((match) => {
     if (match.line === undefined) {
@@ -3303,11 +3308,16 @@ function uniqueByLine(matches) {
     }
 
     const key = match.element ? `${match.line}:${elements.get(match.element)}` : match.line;
-    const fresh = !seen.has(key);
 
-    seen.add(key);
+    if (seen.has(key)) {
+      onDrop(seen.get(key), match);
 
-    return fresh;
+      return false;
+    }
+
+    seen.set(key, match);
+
+    return true;
   });
 
   return unique.sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity));
@@ -3345,6 +3355,184 @@ function isMarked(env) {
 }
 
 /**
+ * The string a value holds: a string literal or a template without expressions, or one that a `const` of the same
+ * file one hop away holds.
+ *
+ * @param {Env} env Part state.
+ * @param {object|null} valuePath NodePath of the value.
+ * @returns {string|null} The string, or `null` when the tool cannot read one.
+ */
+function stringAt(env, valuePath) {
+  const node = valuePath?.node ? unwrapNode(valuePath.node) : null;
+
+  if (!node) {
+    return null;
+  }
+
+  const text = stringValue(node);
+
+  if (text !== null || !isReference(node)) {
+    return text;
+  }
+
+  const resolved = env.resolver().hop(valuePath);
+
+  return resolved ? stringValue(resolved.node) : null;
+}
+
+/**
+ * The keys an object literal or a JSX element sets, each with the string it holds (`null` for a value that is no
+ * string the tool can read). A spread is not read.
+ *
+ * @param {Env} env Part state.
+ * @param {object|null} holder NodePath of an `ObjectExpression` or a `JSXOpeningElement`.
+ * @returns {Map<string, string|null>} The keys.
+ */
+function stringKeysOf(env, holder) {
+  const keys = new Map();
+  const node = holder?.node;
+  const items = node?.type === 'ObjectExpression' ? 'properties' : 'attributes';
+
+  if (!node || (node.type !== 'ObjectExpression' && node.type !== 'JSXOpeningElement')) {
+    return keys;
+  }
+
+  node[items].forEach((item, index) => {
+    const name = item.type === 'JSXAttribute' ? attributeName(item) : propertyName(item);
+
+    if (typeof name === 'string' && ['ObjectProperty', 'Property', 'JSXAttribute'].includes(item.type)) {
+      keys.set(name, stringAt(env, valuePathOf(holder.get(items, index))));
+    }
+  });
+
+  return keys;
+}
+
+/**
+ * The keys of a plain object literal node, for a match that has no path (an annotated object): each string literal
+ * as it is written, `null` for any other value.
+ *
+ * @param {object} object An `ObjectExpression` node.
+ * @returns {Map<string, string|null>} The keys.
+ */
+function literalKeysOf(object) {
+  const keys = new Map();
+
+  object.properties.forEach((item) => {
+    const name = propertyName(item);
+
+    if (typeof name === 'string' && (item.type === 'ObjectProperty' || item.type === 'Property')) {
+      keys.set(name, stringValue(unwrapNode(item.value)));
+    }
+  });
+
+  return keys;
+}
+
+/**
+ * The keys of an object literal or a JSX element that this run wrote (an option an earlier rule moved there): a node
+ * the transforms built has no `loc`.
+ *
+ * @param {object|null} holder NodePath of an `ObjectExpression` or a `JSXOpeningElement`.
+ * @returns {Set<string>} The names.
+ */
+function addedKeysOf(holder) {
+  const node = holder?.node;
+  const items = node?.type === 'ObjectExpression' ? node.properties : node?.attributes ?? [];
+
+  return new Set(items.filter(item => !item.loc)
+    .map(item => (item.type === 'JSXAttribute' ? attributeName(item) : propertyName(item)))
+    .filter(name => typeof name === 'string'));
+}
+
+/**
+ * What a suggester reads about one match (`DetectInput` in `lib/suggest/index.mjs`): the string at the matched key,
+ * the keys of the object or element that holds it, the keys one level up (the column of a `numericFormat`), and
+ * where the matched key and the key that holds its object stand (an object literal or a JSX attribute), so the code
+ * is written in the syntax of the place. A match with no place in the tree (a template part, an assignment or a
+ * `setCellMeta()` call) gets `null`.
+ *
+ * @param {Env} env Part state.
+ * @param {Match} match The match.
+ * @returns {import('../lib/suggest/index.mjs').DetectInput|null} The input.
+ */
+function suggestionInputOf(env, match) {
+  if (match.object) {
+    return {
+      value: null,
+      siblings: literalKeysOf(match.object),
+      outer: new Map(),
+      added: new Set(),
+      place: 'object',
+      holder: { key: null, place: 'object' },
+    };
+  }
+
+  const path = match.site;
+
+  if (!path) {
+    return null;
+  }
+
+  const holder = path.parent;
+  const above = holder?.node.type === 'ObjectExpression' ? holderOf(holder) : null;
+  let outer = null;
+
+  if (above?.node.type === 'JSXAttribute') {
+    outer = above.parent;
+  } else if (above?.parent?.node.type === 'ObjectExpression') {
+    outer = above.parent;
+  }
+
+  let holderKey = null;
+
+  if (above?.node.type === 'JSXAttribute') {
+    holderKey = attributeName(above.node);
+  } else if (above && ['ObjectProperty', 'Property'].includes(above.node.type)) {
+    holderKey = propertyName(above.node);
+  }
+
+  return {
+    value: stringAt(env, valuePathOf(path)),
+    siblings: stringKeysOf(env, holder),
+    outer: stringKeysOf(env, outer),
+    added: addedKeysOf(outer),
+    place: path.node.type === 'JSXAttribute' ? 'jsx' : 'property',
+    holder: {
+      key: typeof holderKey === 'string' ? holderKey : null,
+      place: above?.node.type === 'JSXAttribute' ? 'jsx' : 'property',
+    },
+  };
+}
+
+/**
+ * The suggestion of each match of a rule that names a suggester (`suggest`), for the matches that get one.
+ *
+ * @param {Env} env Part state.
+ * @param {import('../types.mjs').Rule} rule The rule.
+ * @param {Match[]} matches The matches.
+ * @returns {Map<Match, import('../types.mjs').Suggestion>} The suggestions, by match.
+ */
+function suggestionsOf(env, rule, matches) {
+  const suggestions = new Map();
+
+  if (typeof rule.suggest !== 'string' || env.ctx.fileKind !== 'js') {
+    return suggestions;
+  }
+
+  matches.forEach((match) => {
+    const input = suggestionInputOf(env, match);
+    const code = input ? suggestFor(rule, input) : null;
+
+    if (code !== null) {
+      suggestions.set(match, { line: match.line ?? null, code });
+    }
+  });
+
+  return suggestions;
+}
+
+/**
  * Apply one rule to a part: evaluate it, report the matches, and record the rule's fact.
  *
  * @param {Env} env Part state.
@@ -3369,11 +3557,21 @@ function applyRule(env, rule) {
 
   env.requires = compiled.requires;
 
-  const matches = uniqueByLine(evaluate(env, compiled.tree));
+  const found = evaluate(env, compiled.tree);
+  const suggestions = suggestionsOf(env, rule, found);
+  const conflicts = new Set();
+  const matches = uniqueByLine(found, (kept, dropped) => {
+    if (suggestions.get(kept)?.code !== suggestions.get(dropped)?.code) {
+      conflicts.add(kept);
+    }
+  });
 
   if (matches.length === 0) {
     return;
   }
+
+  // One entry stands for every match of its line, so a suggestion that is not the code of each of them is dropped.
+  conflicts.forEach(match => suggestions.delete(match));
 
   // A stylesheet (or a page with `<style>` elements) with no Handsontable marker of its own: the rule reports what a
   // reader has to check. A page in a project that declares no Handsontable is no business of the rule at all.
@@ -3397,6 +3595,7 @@ function applyRule(env, rule) {
       severity,
       line: match.line,
       ...(match.column !== undefined ? { markColumn: match.column } : {}),
+      ...(suggestions.has(match) ? { suggestions: [suggestions.get(match)] } : {}),
       message: messageOf(shown, match),
       ...(rule.mergeKey && match.line !== undefined
         ? { mergeKey: `${rule.mergeKey}:${match.line}`, merge: 'earliest' } : {}),
@@ -3411,6 +3610,8 @@ function applyRule(env, rule) {
     line: matches[0].line,
     lines: matches.map(match => match.line),
     ...(matches.some(match => match.column !== undefined) ? { markColumns: matches.map(match => match.column) } : {}),
+    ...(suggestions.size > 0 ? { suggestions: matches.filter(match => suggestions.has(match))
+      .map(match => suggestions.get(match)) } : {}),
     message: `${shown.variableMessage && matches.every(match => match.variable)
       ? shown.variableMessage : shown.message} `
       + `This part has ${matches.length} matches.`,

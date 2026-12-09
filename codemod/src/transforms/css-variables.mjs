@@ -3,6 +3,7 @@ import { reportInstead, rewrites } from '../lib/safety.mjs';
 import { removalAdvice } from '../lib/rename-key.mjs';
 import { templateRaw } from '../lib/literals.mjs';
 import { replaceStringLiteral } from '../lib/string-literal.mjs';
+import { suggestFor } from '../lib/suggest/index.mjs';
 import { assertRenameOrRemoval, problemsOf } from '../lib/validate.mjs';
 
 /**
@@ -72,8 +73,11 @@ function buildEntries(rules, source) {
  * @returns {void}
  */
 function leaveTodo(ctx, node, rule) {
+  const code = suggestionFor(ctx, node, rule);
+
   // A comment that an earlier run left is found by `addCssTodo()`, which looks through the run of comments before the node.
-  ctx.todo(node, rule.id, cssRemovalAdvice(ctx, node, rule));
+  ctx.todo(node, rule.id, cssRemovalAdvice(ctx, node, rule), undefined,
+    code === null ? {} : { suggestions: [{ code }] });
 }
 
 /**
@@ -85,6 +89,48 @@ const ZERO_VALUE = /^(?:0(?:px)?|none)$/i;
  * The stylesheet of an Angular component: its rules are scoped to the component by default.
  */
 const ANGULAR_COMPONENT_STYLE = /\.component\.(?:css|scss|sass|less)$/i;
+
+/**
+ * The suggestion of a rule that names a suggester, for the declaration that defines the removed variable in a rule
+ * at the top of a stylesheet. The suggester reads the selector, every custom property that rule sets, and the names
+ * of the custom properties that other rules of the stylesheet set. A use of the variable (`var(--x)`), a declaration
+ * in a nested rule or an at-rule, and one in a scoped stylesheet get none.
+ *
+ * @param {import('../types.mjs').Ctx} ctx Context of a `css` part.
+ * @param {object} node The declaration or at-rule.
+ * @param {import('../types.mjs').Rule} rule A removal rule.
+ * @returns {string|null} The suggested code.
+ */
+function suggestionFor(ctx, node, rule) {
+  const parent = node.parent;
+
+  if (typeof rule.suggest !== 'string' || node.type !== 'decl' || node.prop !== rule.from || parent?.type !== 'rule'
+    || parent.parent?.type !== 'root') {
+    return null;
+  }
+
+  const declarations = new Map();
+  const elsewhere = new Set();
+
+  ctx.root.walkDecls((declaration) => {
+    if (!declaration.prop.startsWith('--')) {
+      return;
+    }
+
+    if (declaration.parent === parent) {
+      declarations.set(declaration.prop, declaration.value);
+    } else {
+      elsewhere.add(declaration.prop);
+    }
+  });
+
+  return suggestFor(rule, {
+    selector: parent.selector,
+    declarations,
+    elsewhere,
+    scoped: ctx.cssScope !== null || ANGULAR_COMPONENT_STYLE.test(ctx.filePath),
+  });
+}
 
 /**
  * The advice for a removed variable found in a stylesheet. A declaration that sets the variable to zero or `none`

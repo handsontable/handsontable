@@ -1,9 +1,10 @@
 import { anchorForProperty } from '../lib/anchor.mjs';
-import { calleeName, propertyName, unwrapNode, unwrapPath } from '../lib/ast.mjs';
+import { calleeName, propertyName, stringValue, unwrapNode, unwrapPath } from '../lib/ast.mjs';
 import { collectHotBindings } from '../lib/hot-bindings.mjs';
 import { removalAdvice, renameKey } from '../lib/rename-key.mjs';
 import { reportInstead, rewrites } from '../lib/safety.mjs';
 import { invalidateScope, lookup } from '../lib/scope.mjs';
+import { suggestFor } from '../lib/suggest/index.mjs';
 import { assertRenameOrRemoval, problemsOf } from '../lib/validate.mjs';
 
 /**
@@ -229,6 +230,65 @@ function inNonTokenSection(property) {
 }
 
 /**
+ * The name a `registerTheme()` call gives its theme: its first argument when that is a string, else the `name` of the
+ * config object it takes. Any other call, or a name the tool cannot read, gives `null`.
+ *
+ * @param {object} call NodePath of the call.
+ * @returns {string|null} The name.
+ */
+function themeNameOf(call) {
+  if (calleeName(call.node.callee) !== 'registerTheme') {
+    return null;
+  }
+
+  const [first] = call.node.arguments.map(argument => unwrapNode(argument));
+  const name = stringValue(first);
+
+  if (name !== null || first?.type !== 'ObjectExpression') {
+    return name;
+  }
+
+  const key = first.properties.find(property => propertyName(property) === 'name');
+
+  return key ? stringValue(unwrapNode(key.value)) : null;
+}
+
+/**
+ * The tokens an object literal sets, each as a string, a list of strings (`[light, dark]`), or `null` for a value
+ * the tool cannot read. An object with a spread gives `null`: the spread may set any token, before or after.
+ *
+ * @param {object} tokens An `ObjectExpression` node.
+ * @returns {Map<string, string|string[]|null>|null} The tokens.
+ */
+function tokenValuesOf(tokens) {
+  const values = new Map();
+  const properties = tokens.properties ?? [];
+
+  if (properties.some(property => !['ObjectProperty', 'Property'].includes(property.type))) {
+    return null;
+  }
+
+  properties.forEach((property) => {
+    const name = propertyName(property);
+
+    if (typeof name !== 'string' || !['ObjectProperty', 'Property'].includes(property.type)) {
+      return;
+    }
+
+    const value = unwrapNode(property.value);
+    const items = value?.type === 'ArrayExpression' ? value.elements.map(item => stringValue(unwrapNode(item))) : null;
+
+    if (items) {
+      values.set(name, items.length > 0 && items.every(item => item !== null) ? items : null);
+    } else {
+      values.set(name, stringValue(value));
+    }
+  });
+
+  return values;
+}
+
+/**
  * Renames and removes theme tokens (`wrapperBorderRadius` to `borderRadius`, removal of `wrapperBorderWidth`).
  *
  * It rewrites a property key only in the `tokens` object of an object that is an argument of a call to
@@ -285,11 +345,15 @@ const themeTokens = {
     const handled = new Set();
     const propertiesIn = path => [...j(path).find(j.ObjectProperty).paths(), ...j(path).find(j.Property).paths()];
 
-    const handle = (rule, property) => {
+    const handle = (rule, property, call) => {
       handled.add(property.node);
 
       if (rule.removed === true) {
-        ctx.todo(anchorForProperty(property), rule.id, removalAdvice(rule, rule.from));
+        const tokens = tokenValuesOf(property.parent.node);
+        const code = tokens === null ? null : suggestFor(rule, { themeName: themeNameOf(call), tokens });
+
+        ctx.todo(anchorForProperty(property), rule.id, removalAdvice(rule, rule.from), undefined,
+          code === null ? {} : { suggestions: [{ code }] });
 
         return;
       }
@@ -346,7 +410,7 @@ const themeTokens = {
           for (const argument of call.get('arguments').map(path => path)) {
             tokenProperties(argument)
               .filter(property => propertyName(property.node) === rule.from && !handled.has(property.node))
-              .forEach(property => handle(rule, property));
+              .forEach(property => handle(rule, property, call));
           }
         }
       }

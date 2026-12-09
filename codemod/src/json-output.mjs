@@ -148,7 +148,8 @@ function exampleOf(example) {
  * lists its `files`.
  *
  * @param {import('./types.mjs').ReportEntry} entry The stored entry.
- * @returns {object} The entry. It has an `example` (`before`, `after`) only when the rule that made it has one.
+ * @returns {object} The entry. It has an `example` (`before`, `after`) only when the rule that made it has one, and
+ * `suggestions` (`line`, `code`) only when the tool computed code for its spot.
  */
 function entryOf(entry) {
   const run = entry.scope === 'run';
@@ -163,6 +164,8 @@ function entryOf(entry) {
     guideUrl: entry.guideUrl ?? null,
     marker: entry.marked === true,
     ...(entry.example ? { example: exampleOf(entry.example) } : {}),
+    ...(entry.suggestions?.length > 0
+      ? { suggestions: entry.suggestions.map(item => ({ line: item.line ?? null, code: item.code })) } : {}),
     ...(run ? { scope: 'run', files: [...(entry.files ?? [])].sort().map(spelled) } : {}),
   };
 }

@@ -29,7 +29,8 @@ a `--ht-` CSS variable, which counts as Handsontable usage for the CSS variable 
   reports the `<hot-table>` and `<hot-column>` attributes that set an option a rule targets, and the inline
   `<script>` elements of an HTML page that use Handsontable, because it reads no JavaScript inside a page.
 - It does not convert Numbro.js patterns or Moment.js date formats. It reports each `numericFormat.pattern`,
-  `dateFormat`, and `timeFormat` that no longer works, because the replacement depends on what the pattern meant.
+  `dateFormat`, and `timeFormat` that no longer works, because the replacement depends on what the pattern meant. For
+  a common pattern or format, the report suggests the replacement (see "Suggested code" under "Output").
 - It does not format code. A rewritten one-line object or JSX element can print on more lines than before (see
   "Limitations"). Run your formatter afterwards.
 
@@ -258,6 +259,51 @@ a fence longer than any run of backticks in the code. The example shows the shap
 your code. It holds no sanitizer call, no license key, and no change to a Browserslist target. The `--list` output
 does not print it.
 
+**Suggested code.** For a few rules, the report also computes the replacement from the value at each spot it found: a
+suggestion. It is printed under the location, labeled `Suggested:` (`Suggested for line N:` in an entry that stands for
+several lines), and the Markdown report writes it as a fenced block inside the list item. A suggestion is never written
+into your file, and the TODO comment does not carry it: copy it, check it, and delete the old code yourself. A spot
+gets one only when the tool reads its value with certainty, so a spot without one still needs the manual step. These
+rules suggest code in the 18.0 migration:
+
+- `18.0.0/numbro-pattern`: the `numericFormat` options for `Intl.NumberFormat`, from a pattern built of `0`, `0,0`,
+  fixed (`.00`) or optional (`.[00]`) decimals, `%`, and `$` before or after the number. A pattern with no decimals
+  gives `maximumFractionDigits: 20`, because Numbro did not round it. The currency of `$` is the one Numbro 2.5 showed
+  for the culture: `culture` next to the pattern, the `locale` of the column that `18.0.0/numeric-format-culture` moved
+  it to in the same run, or `en-US` when neither is set. A `locale` that the code had before says nothing about 17.x,
+  where Numbro ignored it, so only an `en-US` one counts, and a second run, which finds the moved `locale` in the code,
+  suggests no currency. A culture Numbro did not ship, one whose Numbro currency is not the currency of its region
+  (`es-CO`, `fr-CA`, `ko-KR`, `es-SV`), a culture next to a different `locale`, and a culture the tool cannot read get
+  none. When the culture is still inside `numericFormat`, the suggestion also sets `locale`. Abbreviations (`a`),
+  ordinals (`o`), bytes (`b`), signs, parentheses, and times get none. The digits and the rounding are those of 17.x;
+  the spaces around `%` and the currency sign, the side of the sign, the minus sign, and the grouping of a four-digit
+  number follow the locale, as everywhere in `Intl.NumberFormat`.
+- `18.0.0/moment-date-format`: the `dateFormat` options for `Intl.DateTimeFormat`, for a format whose order and separators
+  a known locale writes (`DD/MM/YYYY` is `en-GB`, `MM/DD/YYYY` is `en-US`, `DD.MM.YYYY` is `de-DE`, `YYYY-MM-DD` is
+  `sv-SE`, plus their short-year and unpadded forms, `MMM D, YYYY`, `MMMM D, YYYY`, `D MMMM YYYY`, and the same with
+  the weekday in front). The suggestion sets `locale` when the column has none, and says which locale writes the format
+  when the column has another. Any other format gets none, because `Intl.DateTimeFormat` takes the order and the
+  separators from the locale and not from the options. `L` and `LL` get none: they follow the global locale of Moment.
+- `18.0.0/moment-time-format`: the `timeFormat` options for `HH:mm`, `HH:mm:ss`, and the 12-hour forms `h:mm`,
+  `h:mm:ss`, `hh:mm`, and `hh:mm:ss` with `A` or `a`. The suggestion names no locale, and the locale spells the day
+  period (`AM` in `en-US`, also for `a`). Fractions of a second get none, because their separator follows the locale.
+- `18.0.0/css-wrapper-border-width` and `18.0.0/theme-token-wrapper-border-width`: the `box-shadow` rule that draws the
+  border, built from the width and the color the rule or the theme sets (`var(--ht-border-color)`, the 17.x default,
+  when no color is set). Only a selector that ends in one theme class gets one (`.ht-theme-main`, also below an
+  ancestor: `.app .ht-theme-main`), with `.ht-root-wrapper` joined to the class. Every 17.x theme set the width to
+  `0px` on its class, which sat on the root wrapper, so a value set on `:root`, `html`, or another ancestor never drew
+  a border, and gets none; so does `.handsontable` and a theme class with another class. A width that is no length
+  (`thin`, a light and dark pair), a width of zero, a nested rule, a rule inside an at-rule, a rule with no color of its
+  own in a stylesheet where another rule sets the color, a scoped stylesheet (a Vue `<style scoped>` or `module`, an
+  Angular component stylesheet), a `tokens` object with a spread, and a theme whose name is not a string the tool can
+  read get none. The entry of the color rule gets none: the width entry of the same rule carries it.
+
+The code fits the place of the spot: the keys of an object literal (with a trailing comma, so it pastes between other
+keys), the attributes of a JSX element (`locale="de-DE"` and `numericFormat={{ ... }}`), or, for a `NumericFormatOptions`
+object that is not the value of `numericFormat`, the object itself with a comment that says where to set `locale`. Each
+date or time suggestion starts with a comment on the data format that the 18.0 cell types read. Two spots on one line
+share an entry, so they share a suggestion only when their code is the same.
+
 A package whose `handsontable` range is below `--from` is not raised, because the steps from its own version were not
 selected. The tool warns once for that `package.json` (also on standard error, with exit code 0) and names the `--from`
 to use on the package. Source files under it still get the selected rules.
@@ -323,7 +369,7 @@ is not a new version.
 | `interrupted` | `true` when Ctrl-C stopped the run. The entries then describe a part of the project. |
 | `counts` | `changed`, `manual`, `review`, and `warning`: the number of entries of each severity, as the summary line counts them (a skipped file is a warning). `notes`: the notes for the whole run (`scope: "run"`), each counted once and in none of the other numbers. `marked` and `markedReview`: how many manual entries and how many entries to review have a marker in the code (in a dry run, a marker that the diff shows). `filesChanged`: the number of files the run changed, or would change. |
 | `changedFiles` | The files the run changed, or would change, relative to the project, with forward slashes, sorted. |
-| `entries` | Every report entry, ordered by rule, file, and line. Fields: `ruleId`; `severity` (`changed`, `manual`, `review`, or `warning`); `file` (`null` for a note for the whole run); `line` (`null` when the entry has none); `lines` (every line of an entry that stands for several matches, else `[]`); `message`; `guideUrl` (`null` when the rule has no guide link); `marker` (`true` when the code has, or after this run would have, a `TODO(handsontable-codemod ...)` comment for the entry). `example` (`{ before, after }`, two strings that may hold line breaks, present only when the rule of the entry has an example; `before` is left out when the example shows only the target shape). Every entry of the rule carries the same `example`. A note for the whole run has `scope: "run"` and `files`, the files it applies to. Its `severity` is the one its rule gives (`review` for a type rename), and `counts` counts it in `notes` whatever the severity, never in `review`. |
+| `entries` | Every report entry, ordered by rule, file, and line. Fields: `ruleId`; `severity` (`changed`, `manual`, `review`, or `warning`); `file` (`null` for a note for the whole run); `line` (`null` when the entry has none); `lines` (every line of an entry that stands for several matches, else `[]`); `message`; `guideUrl` (`null` when the rule has no guide link); `marker` (`true` when the code has, or after this run would have, a `TODO(handsontable-codemod ...)` comment for the entry). `example` (`{ before, after }`, two strings that may hold line breaks, present only when the rule of the entry has an example; `before` is left out when the example shows only the target shape). Every entry of the rule carries the same `example`. `suggestions` (a list of `{ line, code }`, present only when the tool computed code for the spot: `line` is the line of the file the code is for, `code` the suggested code, which may hold line breaks; see "Suggested code"). A note for the whole run has `scope: "run"` and `files`, the files it applies to. Its `severity` is the one its rule gives (`review` for a type rename), and `counts` counts it in `notes` whatever the severity, never in `review`. |
 | `notAutomated` | The changes of the guides in the range that no rule covers: `version`, `guide` (the anchor, or `null`), `title` (for a change with no section, else `null`), `guideUrl`, `reason`. |
 | `skipped` | The files the run did not analyze: `file` and `reason`. They are warnings in `entries` too. |
 | `notes` | The notes about the run, the same lines the tool prints on standard error. |
@@ -712,6 +758,10 @@ the tool reads the version from `package.json`, which the run raised, and answer
 ## Limitations
 
 - The tool reads one file at a time. It does not follow a settings object across files.
+- A suggestion (see "Suggested code") needs a value the tool reads in the file: a string literal, or a `const` one hop
+  away. A value in a Vue or Angular template attribute, a value set by an assignment (`column.numericFormat = ...`) or
+  by `setCellMeta()`, and a value from any other variable get none, and neither does a culture or a theme name that
+  comes from one.
 - The check that another consumer holds an object stops at a function: a `cells` function that a shared settings object
   holds, or the object a function returns, is not followed to the other users of the function. The nested object that
   another consumer receives through a member read (`legacy.use(cfg.columns)`) is not followed either.

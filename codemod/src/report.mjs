@@ -110,9 +110,14 @@ export class Report {
     const key = [normalized.ruleId, normalized.severity, normalized.file, normalized.line, normalized.message,
       (normalized.lines ?? []).join(',')].join('\u0000');
 
-    if (!this.keys.has(key)) {
+    const existing = this.keys.get(key);
+
+    if (!existing) {
       this.keys.set(key, normalized);
       this.entries.push(normalized);
+    } else if (JSON.stringify(existing.suggestions ?? []) !== JSON.stringify(normalized.suggestions ?? [])) {
+      // Two spots that share a line and a message but not the code: neither suggestion holds for both.
+      delete existing.suggestions;
     }
   }
 
@@ -441,6 +446,56 @@ function markdownExample(example) {
 }
 
 /**
+ * The label of one suggestion of an entry: `Suggested:`, or `Suggested for line N:` when the entry stands for several
+ * lines.
+ *
+ * @param {import('./types.mjs').ReportEntry} entry The entry.
+ * @param {import('./types.mjs').Suggestion} suggestion One of its suggestions.
+ * @returns {string} The label.
+ */
+function suggestionLabel(entry, suggestion) {
+  return entry.lines?.length > 1 && suggestion.line !== null ? `Suggested for line ${suggestion.line}:` : 'Suggested:';
+}
+
+/**
+ * The lines of the suggestions of an entry for a terminal: a label, then the code indented below it.
+ *
+ * @param {import('./types.mjs').ReportEntry} entry The entry.
+ * @param {string} indent The indentation of the entry's own line.
+ * @returns {string[]} The lines, none when the entry has no suggestion.
+ */
+function consoleSuggestions(entry, indent) {
+  const lines = [];
+
+  (entry.suggestions ?? []).forEach((suggestion) => {
+    lines.push(`${indent}  ${suggestionLabel(entry, suggestion)}`);
+    plainText(suggestion.code).replace(/\r\n?/g, '\n').split('\n')
+      .forEach(line => lines.push(line === '' ? '' : `${indent}    ${line}`));
+  });
+
+  return lines;
+}
+
+/**
+ * The lines of the suggestions of an entry for the Markdown report: a label and a fenced block, indented so that
+ * they belong to the list item of the entry.
+ *
+ * @param {import('./types.mjs').ReportEntry} entry The entry.
+ * @returns {string[]} The lines, none when the entry has no suggestion.
+ */
+function markdownSuggestions(entry) {
+  const lines = [];
+
+  (entry.suggestions ?? []).forEach((suggestion) => {
+    lines.push('', `  ${suggestionLabel(entry, suggestion)}`, '');
+    codeBlock(suggestion.code).split('\n').forEach(line => lines.push(line === '' ? '' : `  ${line}`));
+    lines.push('');
+  });
+
+  return lines;
+}
+
+/**
  * Render the report for a terminal, grouped by rule (ordered by version, then rule). A rule lists at most
  * `limit` locations and then the number of the others, because the full list is in the `--report` file. After the
  * rules come the notes that apply to the whole run ("Read once") and the files that were not analyzed. The last
@@ -479,14 +534,16 @@ export function renderConsole(report, {
         if (cluster.message === null) {
           const [entry] = cluster.entries;
 
-          lines.push(`  [${entry.severity}] ${location(entry)}  ${messageOf(entry)}`);
+          lines.push(`  [${entry.severity}] ${location(entry)}  ${messageOf(entry)}`,
+            ...consoleSuggestions(entry, '  '));
 
           return;
         }
 
         lines.push(`  ${cluster.message}`);
         cluster.entries.forEach((entry) => {
-          lines.push(`    [${entry.severity}] ${location(entry)}${linesOf(entry) ? `  ${linesOf(entry)}` : ''}`);
+          lines.push(`    [${entry.severity}] ${location(entry)}${linesOf(entry) ? `  ${linesOf(entry)}` : ''}`,
+            ...consoleSuggestions(entry, '    '));
         });
       });
 
@@ -608,7 +665,8 @@ export function renderMarkdown(report, {
           const tag = entry.severity === 'warning' ? '(warning) ' : '';
           const text = cluster.message === null ? markdownText(messageOf(entry), entry.quoted) : linesOf(entry);
 
-          lines.push(`- [${mark}] ${codeSpan(location(entry))}${text || tag ? ` ${tag}${text}` : ''}`.trimEnd());
+          lines.push(`- [${mark}] ${codeSpan(location(entry))}${text || tag ? ` ${tag}${text}` : ''}`.trimEnd(),
+            ...markdownSuggestions(entry));
         });
 
         if (cluster.message !== null) {
