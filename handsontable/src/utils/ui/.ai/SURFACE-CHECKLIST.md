@@ -41,7 +41,8 @@ Placement and follow:
 Keys and focus:
 
 - [ ] Keys are in the surface's shortcuts context; no `keydown` listener of the surface's own.
-- [ ] A control inside a menu row: a press on it with the menu opened by the keyboard runs no menu command.
+- [ ] A control inside a menu row carries `data-hot-input`: a press on it with the menu opened by the keyboard runs no menu command.
+- [ ] A choice of the option already chosen does what the 19.x surface did on it (`onChoose`, not `onChange`, when it acted).
 - [ ] An attribute written after the open is polled in tests, not read once.
 
 Public names and docs:
