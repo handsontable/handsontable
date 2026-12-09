@@ -74,6 +74,32 @@ function isNamedByApplication(element: HTMLElement): boolean {
 }
 
 /**
+ * The labels a cell input's name is built from: the column's label (`getColumnLabel()`) and the row's label
+ * (`getRowLabel()`), a number for the default row header, text for a custom one.
+ */
+export interface CellLabels {
+  column: string;
+  row: string | number;
+}
+
+/**
+ * Reads the labels a cell input's name is built from. A surface that names two controls after the same cell
+ * reads them once and passes them to both calls, because `getRowLabel()` runs `modifyRowHeader` and the
+ * `textExtractor` on every read.
+ *
+ * @param {HotInstance} hot The Handsontable instance.
+ * @param {number} row Visual row index.
+ * @param {number} column Visual column index.
+ * @returns {CellLabels}
+ */
+export function getCellLabels(hot: HotInstance, row: number, column: number): CellLabels {
+  return {
+    column: getColumnLabel(hot, column),
+    row: getRowLabel(hot, row),
+  };
+}
+
+/**
  * Returns the name of a form control that edits one cell, without writing it: a translated phrase with `[column]`
  * replaced by the column's label (`getColumnLabel()`) and `[row]` by the row's label (`getRowLabel()`). A surface
  * that names its control through a `label` element (the comment editor, the multi-select editor's search field)
@@ -83,14 +109,15 @@ function isNamedByApplication(element: HTMLElement): boolean {
  * @param {CellInputPhrases} phrases The phrase keys, with `[column]` and `[row]` placeholders.
  * @param {number} row Visual row index.
  * @param {number} column Visual column index.
+ * @param {CellLabels} [labels] The cell's labels, when the caller read them already (`getCellLabels()`).
  * @returns {string}
  */
-export function getCellInputName(hot: HotInstance, phrases: CellInputPhrases, row: number, column: number): string {
-  const rowLabel = getRowLabel(hot, row);
-
-  return String(hot.getTranslatedPhrase(typeof rowLabel === 'number' ? phrases.numbered : phrases.labelled, {
-    column: getColumnLabel(hot, column),
-    row: rowLabel,
+export function getCellInputName(
+  hot: HotInstance, phrases: CellInputPhrases, row: number, column: number,
+  labels: CellLabels = getCellLabels(hot, row, column)): string {
+  return String(hot.getTranslatedPhrase(typeof labels.row === 'number' ? phrases.numbered : phrases.labelled, {
+    column: labels.column,
+    row: labels.row,
   }) ?? '');
 }
 
@@ -108,9 +135,11 @@ export function getCellInputName(hot: HotInstance, phrases: CellInputPhrases, ro
  * @param {CellInputPhrases} phrases The phrase keys, with `[column]` and `[row]` placeholders.
  * @param {number} row Visual row index.
  * @param {number} column Visual column index.
+ * @param {CellLabels} [labels] The cell's labels, when the caller read them already (`getCellLabels()`).
  */
 export function setCellInputName(
-  hot: HotInstance, element: HTMLElement, phrases: CellInputPhrases, row: number, column: number): void {
+  hot: HotInstance, element: HTMLElement, phrases: CellInputPhrases, row: number, column: number,
+  labels?: CellLabels): void {
   if (isNamedByApplication(element)) {
     return;
   }
@@ -124,7 +153,7 @@ export function setCellInputName(
     return;
   }
 
-  const name = getCellInputName(hot, phrases, row, column);
+  const name = getCellInputName(hot, phrases, row, column, labels);
 
   // A rewrite of an unchanged name still counts as a change for VoiceOver, which reads the focused field again
   // and cuts off an announcement made at the same time (the rejection of a value keeps the editor on its cell).

@@ -26,6 +26,7 @@ import {
 } from '../../i18n/constants';
 import {
   getCellInputName,
+  getCellLabels,
   MULTISELECT_LIST_PHRASES,
   MULTISELECT_SEARCH_PHRASES,
   setCellInputName,
@@ -525,10 +526,12 @@ export class MultiSelectEditor extends BaseEditor {
       setAttribute(this.dropdownContainerElement!, [A11Y_GROUP()]);
     }
 
-    setCellInputName(this.hot, this.dropdownContainerElement!, MULTISELECT_LIST_PHRASES, row, column);
+    const labels = getCellLabels(this.hot, row, column);
+
+    setCellInputName(this.hot, this.dropdownContainerElement!, MULTISELECT_LIST_PHRASES, row, column, labels);
 
     this.dropdownController!.setSearchInputTexts({
-      label: getCellInputName(this.hot, MULTISELECT_SEARCH_PHRASES, row, column),
+      label: getCellInputName(this.hot, MULTISELECT_SEARCH_PHRASES, row, column, labels),
       placeholder: String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_SEARCH_PLACEHOLDER)),
     });
     this.dropdownController!.setNoResultsText(String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_NO_RESULTS)));

@@ -579,17 +579,14 @@ editor's ARIA was already off with that setting.
 `.ht-multi-select-editor li label`, that follow the label's `for` attribute, that read the search field's
 `aria-label`, that find the search field by the `textbox` role, by `[type="text"]`, or as a child of
 `.ht-multi-select-editor-search-input-wrapper` (`wrapper > input`, `wrapper > .ht-multi-select-editor-search-icon`),
-or that find the search field or the list by the names "Search options" or "Select options". Also custom language
-dictionaries that translate `EDITOR_MULTISELECT_LIST_LABEL` or `EDITOR_MULTISELECT_SEARCH_LABEL`.
+or that find the search field or the list by the names "Search options" or "Select options".
 
 **Do:** Select an option's checkbox by `.ht-checkbox__input` and its text by `.ht-checkbox__label`. Read the search
 field's accessible name, not its attribute, and find it by the `searchbox` role. Reach the search field and its icon
 from the wrapper with a descendant selector, not a child combinator. Find the search field and the list by the names
-that include the cell. In a custom dictionary, add the `[column]` and `[row]` placeholders to the two phrases, and
-translate the new `EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER` and `EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER` phrases
-for a row with a custom row header. A dictionary that keeps the old phrases still works: its names leave out the cell,
-and a row with a custom row header reads the English phrases until you add the new ones. Code that reads either
-phrase with `getTranslatedPhrase()` passes the `column` and `row` values, or the placeholders read as empty text.
+that include the cell. The four phrases of these names are new in 20.0 (`EDITOR_MULTISELECT_LIST_LABEL`,
+`EDITOR_MULTISELECT_SEARCH_LABEL`, and their `_ROW_HEADER` forms for a row with a custom row header). A custom
+language dictionary reads them in English until it translates them, with the `[column]` and `[row]` placeholders.
 
 Before:
 
