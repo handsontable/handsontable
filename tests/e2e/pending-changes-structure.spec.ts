@@ -299,6 +299,50 @@ test.describe('pending changes: rows and columns', { tag: THEMES_TAG }, () => {
       expect(await grid.changes()).toMatchObject({ insertedRows: [], removedRows: [] });
     });
 
+    test('"Restore row", reached with the keyboard, takes the mark off and keeps the row on commit', async({ page }) => {
+      await grid.gotoStructure({ removed: 'strike' });
+      await grid.contextMenuOnCell(1, 0, 'Remove row');
+      await expect(grid.cell(1, 0)).toHaveClass(/\bhtPendingRemoved\b/);
+
+      const menu = new MenuPage(page, 'context');
+
+      // A row that is not marked offers no "Restore row".
+      await grid.cell(0, 0).click();
+      await page.keyboard.press('Shift+F10');
+      await menu.expectOpen();
+      expect(await menu.itemLabels()).not.toContain('Restore row');
+      await page.keyboard.press('Escape');
+      await menu.expectClosed();
+
+      // On the marked row it is a menu item the menu's own keys reach.
+      await grid.cell(1, 1).click();
+      await page.keyboard.press('Shift+F10');
+      await menu.expectOpen();
+      await expect(page.getByRole('menuitem', { name: 'Restore row', exact: true })).toHaveCount(1);
+      await expect(page.getByRole('menuitem', { name: 'Restore column', exact: true })).toHaveCount(0);
+
+      // Arrow down to the item, the way a keyboard user gets there, then run it.
+      for (let step = 0; step < 30 && await menu.highlightedItem() !== 'Restore row'; step += 1) {
+        await page.keyboard.press('ArrowDown');
+      }
+
+      expect(await menu.highlightedItem()).toBe('Restore row');
+      await page.keyboard.press('Enter');
+      await menu.expectClosed();
+
+      for (const col of [0, 1]) {
+        await expect(grid.cell(1, col)).not.toHaveClass(/\bhtPendingRemoved\b/);
+        await expect(grid.strike(1, col)).toHaveCount(0);
+        await expect(grid.cell(1, col)).not.toHaveAttribute('aria-readonly', 'true');
+        await expect(grid.cell(1, col)).not.toHaveAccessibleDescription(/marked for removal/);
+        expect(await grid.isReadOnly(1, col)).toBe(false);
+      }
+
+      expect(await grid.changes()).toMatchObject({ removedRows: [] });
+      expect(await grid.commit()).toBe(false);
+      expect(await grid.appRows()).toEqual([['Alpha', 3], ['Bravo', 1], ['Charlie', 2]]);
+    });
+
     test('an edit made before the mark is never written', async() => {
       await grid.gotoStructure({ removed: 'strike' });
       await grid.typeIntoCell(1, 0, 'Edited');
