@@ -282,6 +282,10 @@ interface SheetSwitch {
   to: number;
   session: SheetSession | null;
   loaded: boolean;
+  /**
+   * The committed values of the departing sheet's formula cells that pending changes reached, by engine address.
+   */
+  impact: Array<{ address: EngineCell['address']; committed: unknown; owner: number }>;
 }
 
 /**
@@ -595,6 +599,11 @@ export class PendingChanges extends BasePlugin {
    * engine) that pending changes reached, by engine sheet id, then by the engine's row and column.
    */
   #hiddenBaselines = new Map<number, ImpactBaselines>();
+  /**
+   * Whether a sheet switch brought another sheet: its committed values, kept by engine address, are taken over on
+   * the next read (`#getShownBaselines()`).
+   */
+  #isImpactArriving = false;
   /**
    * The source cells of the sheet shown whose formula dependents were collected in the session.
    */
@@ -3329,6 +3338,7 @@ export class PendingChanges extends BasePlugin {
     this.#showImpact = showImpact;
     this.#dependsOnIndex = null;
     this.#walkedSources.clear();
+    this.#isImpactArriving = false;
     this.#baselines?.clear();
     this.#hiddenBaselines.forEach(baselines => baselines.clear());
     this.#hiddenBaselines.clear();
@@ -3346,7 +3356,7 @@ export class PendingChanges extends BasePlugin {
    * @param {string|number|Function} prop Its column property.
    */
   #captureFormulaBaselines(physicalRow: number, prop: CellProp) {
-    const baselines = this.#baselines;
+    const baselines = this.#getShownBaselines();
     const formulas = baselines === null || typeof prop === 'function' ? null : this.#getFormulaEngine();
 
     if (formulas === null || baselines!.isFull || !this.#walkedSources.markWalked(physicalRow, prop)) {
@@ -3387,6 +3397,94 @@ export class PendingChanges extends BasePlugin {
         `PendingChanges: showImpact tracks at most ${IMPACT_DEPENDENTS_LIMIT} formula cells. The cells past ` +
         'that limit are not shown as affected.');
     }
+  }
+
+  /**
+   * Reads the committed values kept for the sheet shown as engine addresses, while the Formulas plugin is still
+   * bound to that sheet: the sheets bar is about to show another one.
+   *
+   * @returns {object[]}
+   */
+  #exportShownImpact(): SheetSwitch['impact'] {
+    const entries = this.#getShownBaselines()?.entries() ?? [];
+    const formulas = entries.length === 0 ? null : this.#getFormulaEngine();
+
+    if (formulas === null) {
+      return [];
+    }
+
+    const addresses = formulas._toEngineAddresses(entries.map(({ row, column }) => [row, column]));
+    const impact: SheetSwitch['impact'] = [];
+
+    entries.forEach(({ committed, owner }, index) => {
+      const address = addresses[index];
+
+      if (address !== null) {
+        impact.push({ address, committed, owner });
+      }
+    });
+
+    return impact;
+  }
+
+  /**
+   * Keeps the committed values of the departing sheet by engine address for the time another sheet is shown, and
+   * notes that the arriving sheet's are to be taken back once the grid shows it (`#getShownBaselines()`).
+   *
+   * @param {object[]} impact The departing sheet's values, from `#exportShownImpact()`.
+   */
+  #stashShownImpact(impact: SheetSwitch['impact']) {
+    if (this.#baselines === null) {
+      return;
+    }
+
+    this.#baselines.clear();
+    this.#walkedSources.clear();
+    this.#dependsOnIndex = null;
+    impact.forEach(({ address, committed, owner }) => {
+      this.#getHiddenBaselines(address.sheet).capture(address.row, address.col, committed, owner);
+    });
+    this.#isImpactArriving = true;
+  }
+
+  /**
+   * Returns the committed values kept for the sheet shown, or `null` without `showImpact`. After a sheet switch
+   * it first takes over the values kept for the arriving sheet by engine address, once the Formulas plugin is
+   * bound to that sheet and the grid holds its rows.
+   *
+   * @returns {ImpactBaselines|null}
+   */
+  #getShownBaselines(): ImpactBaselines | null {
+    const baselines = this.#baselines;
+
+    if (baselines === null || !this.#isImpactArriving) {
+      return baselines;
+    }
+
+    this.#isImpactArriving = false;
+
+    const formulas = this.#getFormulaEngine();
+    const sheetId = formulas?.sheetId ?? null;
+    const kept = sheetId === null ? undefined : this.#hiddenBaselines.get(sheetId);
+
+    if (kept === undefined) {
+      return baselines;
+    }
+
+    const entries = kept.entries();
+    const cells = formulas!._fromEngineCells(entries.map(({ row, column, committed, raw }) => ({
+      address: { sheet: sheetId!, row, col: column }, value: committed, raw,
+    })));
+
+    kept.clear();
+    this.#hiddenBaselines.delete(sheetId!);
+    cells.forEach((cell, index) => {
+      if (cell !== null) {
+        baselines.capture(cell.physicalRow, cell.physicalColumn, cell.value, entries[index].owner);
+      }
+    });
+
+    return baselines;
   }
 
   /**
@@ -3463,7 +3561,7 @@ export class PendingChanges extends BasePlugin {
    * takes its decoration off.
    */
   #markBaselineCellsChanged() {
-    this.#baselines?.entries().forEach(({ row: physicalRow, column: physicalColumn }) => {
+    this.#getShownBaselines()?.entries().forEach(({ row: physicalRow, column: physicalColumn }) => {
       const row = this.hot.toVisualRow(physicalRow);
       const column = this.hot.toVisualColumn(physicalColumn);
 
@@ -3515,7 +3613,7 @@ export class PendingChanges extends BasePlugin {
    * @returns {object|null}
    */
   #getImpactBaseline(row: number, column: number): { committed: unknown } | null {
-    const baselines = this.#baselines;
+    const baselines = this.#getShownBaselines();
     const address = baselines === null ? null : this.#toAddress(row, column);
     const physicalColumn = address === null ? null : this.hot.toPhysicalColumn(column);
 
@@ -3552,7 +3650,7 @@ export class PendingChanges extends BasePlugin {
    * @returns {object[]}
    */
   #collectAffected(): PendingAffectedCell[] {
-    const baselines = this.#baselines;
+    const baselines = this.#getShownBaselines();
 
     if (baselines === null || (this.#store.size === 0 && baselines.size === 0)) {
       return [];
@@ -3731,6 +3829,7 @@ export class PendingChanges extends BasePlugin {
       to: newSheetId,
       session: null,
       loaded: false,
+      impact: [],
     };
 
     this.#sheetSwitch = sheetSwitch;
@@ -3750,6 +3849,7 @@ export class PendingChanges extends BasePlugin {
   #onAfterSheetTabStateCapture = (sheetId: unknown) => {
     if (this.#sheetSwitch !== null && this.#sheetSwitch.from === sheetId) {
       this.#sheetSwitch.session = this.#captureSession(this.#sessionData);
+      this.#sheetSwitch.impact = this.#exportShownImpact();
     }
   };
 
@@ -3769,6 +3869,12 @@ export class PendingChanges extends BasePlugin {
    */
   #onAfterSheetTabRemove = (sheetId: unknown) => {
     const session = typeof sheetId === 'number' ? this.#sheetSessions.get(sheetId) : undefined;
+
+    // The committed values its session kept on the other sheets: the changes they followed are gone.
+    if (typeof sheetId === 'number') {
+      this.#getShownBaselines()?.dropOwner(sheetId);
+      this.#hiddenBaselines.forEach(baselines => baselines.dropOwner(sheetId));
+    }
 
     if (session === undefined) {
       return;
@@ -3879,6 +3985,7 @@ export class PendingChanges extends BasePlugin {
 
     this.#sheetSessions.delete(sheetSwitch.to);
     this.#dropCommitWait();
+    this.#stashShownImpact(sheetSwitch.impact);
     this.#resetSession();
     this.#dropStepGroup();
     this.#isActive = this.getSetting('autoStart') === true;
