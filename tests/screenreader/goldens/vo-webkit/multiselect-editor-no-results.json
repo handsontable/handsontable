@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "multiselect-editor-no-results",
+  "project": "vo-webkit",
+  "recorded": {
+    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "browser": "webkit 26.5",
+    "platform": "darwin 25.6.0",
+    "at": "2026-12-09T07:42:50.842Z"
+  },
+  "steps": {
+    "open-editor": "search options search search options edit text",
+    "type-no-match": "no results found zzz",
+    "backspace-one": "z",
+    "backspace-two": "z",
+    "backspace-empty": "3 choices available first alpha",
+    "arrow-down-first": "alpha checked checkbox select options group",
+    "close-with-escape": "a alpha"
+  }
+}

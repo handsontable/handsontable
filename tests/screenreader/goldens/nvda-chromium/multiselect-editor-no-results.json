@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "multiselect-editor-no-results",
+  "project": "nvda-chromium",
+  "recorded": {
+    "screenReader": "NVDA 0.2.1-2026.2",
+    "browser": "chromium 151.0.7922.34",
+    "platform": "win32 10.0.26100",
+    "at": "2026-12-09T07:34:27.871Z"
+  },
+  "steps": {
+    "open-editor": "select options grouping search options edit search blank",
+    "type-no-match": "no results found",
+    "backspace-one": "",
+    "backspace-two": "",
+    "backspace-empty": "3 choices available first alpha",
+    "arrow-down-first": "list alpha check box checked",
+    "close-with-escape": "alpha a row 2 column 2"
+  }
+}
