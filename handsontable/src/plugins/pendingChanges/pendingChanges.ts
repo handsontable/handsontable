@@ -338,6 +338,12 @@ export class PendingChanges extends BasePlugin {
    */
   #unobserveStructure: (() => void) | null = null;
   /**
+   * The data array the session describes: the one the last load or data update brought. A data update with
+   * another array ends the session; the same array sent again (a framework wrapper does that on every render)
+   * keeps it.
+   */
+  #sessionData: unknown = null;
+  /**
    * The physical indexes each removal of the running commit or discard took, in call order, so the selection
    * and the `afterChange` rows can be renumbered through them. Empty outside a commit or a discard.
    */
@@ -417,7 +423,9 @@ export class PendingChanges extends BasePlugin {
     this.addHook('afterGetCellMeta', this.#onAfterGetCellMeta);
     this.addHook('afterRemoveRow', this.#onAfterRemoveRow);
     this.addHook('afterRemoveCol', this.#onAfterRemoveCol);
+    this.#sessionData = this.hot.getSettings().data ?? null;
     this.addHook('afterLoadData', this.#onAfterLoadData);
+    this.addHook('afterUpdateData', this.#onAfterUpdateData);
     this.addHook('afterSetSourceDataAtCell', this.#onAfterSetSourceDataAtCell);
     // Last (ColumnSorting does the same), so the commit is queued after any callback an editor's own listener
     // queues, such as its reopen on the Pagination page a rejected record moved to. Not load-bearing today: an
@@ -1952,6 +1960,17 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
+   * Ends the session with no hook fired and no row removed, and opens a new one when `autoStart` is on: the
+   * data the session described is gone.
+   */
+  #endSessionSilently() {
+    this.#dropCommitWait();
+    this.#resetSession();
+    this.#isActive = this.getSetting('autoStart') === true;
+    this.hot.markAllCellsChanged();
+  }
+
+  /**
    * Drops the session state without firing anything.
    *
    * @param {boolean} [keepRemoved] `true` keeps the marks of the rows and columns still in the data.
@@ -1976,12 +1995,36 @@ export class PendingChanges extends BasePlugin {
 
   /**
    * A load replaces the data the pending values described, so the session ends silently.
+   *
+   * @param {Array} data The loaded data array.
    */
-  #onAfterLoadData = () => {
-    this.#dropCommitWait();
-    this.#resetSession();
-    this.#isActive = this.getSetting('autoStart') === true;
-    this.hot.markAllCellsChanged();
+  #onAfterLoadData = (data: unknown) => {
+    this.#sessionData = data;
+    this.#endSessionSilently();
+  };
+
+  /**
+   * A data update with another array replaces the records the pending values and the flags described, so the
+   * session ends as on a load: nothing is removed and no hook fires. Kept, a flag would sit on another record,
+   * and a commit or a discard would remove that record. The same array sent again keeps the session: a
+   * framework wrapper sends its `data` prop on every render, and the array holds the session's inserted rows.
+   *
+   * @param {Array} data The data array the update brought.
+   */
+  #onAfterUpdateData = (data: unknown) => {
+    if (data === this.#sessionData) {
+      return;
+    }
+
+    this.#sessionData = data;
+
+    if (this.hasChanges()) {
+      warnOnce(this.hot, 'pendingChanges.dataReplaced',
+        'PendingChanges: updateData() or updateSettings() replaced the data while changes were pending. ' +
+        'They were dropped. Commit or discard before replacing the data, or pass the same array.');
+    }
+
+    this.#endSessionSilently();
   };
 
   /**
