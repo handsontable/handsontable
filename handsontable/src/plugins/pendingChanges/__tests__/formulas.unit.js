@@ -268,4 +268,168 @@ describe('PendingChanges with Formulas', () => {
       expect(grid.engineValue(0, 0)).toBe(a1);
     });
   });
+
+  describe('a bypass write to a cell that holds a pending value', () => {
+    it('keeps the engine on the pending value (setDataAtCell)', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 0, 5);
+
+      grid.hot.setDataAtCell(0, 0, 50, 'pendingChanges.bypass');
+
+      expect(grid.data[0][0]).toBe(50);
+      expect(grid.hot.getDataAtCell(0, 0)).toBe(5);
+      expect(grid.hot.getDataAtCell(0, 2)).toBe(7);
+      expectEngineToMatchGrid(grid);
+    });
+
+    it('shows an afterChange listener of the bypass write the results of the pending value', () => {
+      const seen = [];
+
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 0, 5);
+      grid.hot.addHook('afterChange', (changes, source) => {
+        seen.push([source, grid.hot.getDataAtCell(0, 2)]);
+      });
+      grid.hot.setDataAtCell(0, 0, 50, 'pendingChanges.bypass');
+
+      expect(seen).toEqual([['pendingChanges.bypass', 7]]);
+    });
+
+    it('shows a listener added before the plugin was enabled the results of the pending value', () => {
+      const seen = [];
+
+      grid = createFormulasGrid({ pendingChanges: false });
+      grid.hot.addHook('afterChange', (changes, source) => {
+        if (source === 'pendingChanges.bypass') {
+          seen.push(grid.hot.getDataAtCell(0, 2));
+        }
+      });
+      grid.hot.updateSettings({ pendingChanges: true });
+
+      const pending = grid.hot.getPlugin('pendingChanges');
+
+      grid.hot.setDataAtCell(0, 0, 5);
+      grid.hot.setDataAtCell(0, 0, 50, 'pendingChanges.bypass');
+
+      expect(pending.hasChanges()).toBe(true);
+      expect(seen).toEqual([7]);
+    });
+
+    it('writes the pending value back once for a cell the bypass call writes twice', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 0, 5);
+
+      const setCellContents = jest.spyOn(grid.engine, 'setCellContents');
+
+      grid.hot.setDataAtCell([[0, 0, 50], [0, 0, 60]], 'pendingChanges.bypass');
+
+      // The two writes of the call, then the pending value once.
+      expect(setCellContents).toHaveBeenCalledTimes(3);
+      expect(grid.hot.getDataAtCell(0, 2)).toBe(7);
+      expectEngineToMatchGrid(grid);
+    });
+
+    it('keeps the engine on the pending value (setSourceDataAtCell)', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 0, 5);
+
+      grid.hot.setSourceDataAtCell(0, 0, 50, 'pendingChanges.bypass');
+
+      expect(grid.data[0][0]).toBe(50);
+      expect(grid.hot.getDataAtCell(0, 2)).toBe(7);
+      expectEngineToMatchGrid(grid);
+    });
+
+    it('keeps the engine on the pending value of the record when the rows are sorted', () => {
+      grid = createFormulasGrid({ data: [[1, '=A1*10'], [2, '=A2*10'], [3, '=A3*10']] });
+      grid.hot.rowIndexMapper.setIndexesSequence([2, 1, 0]);
+      // Visual row 0 is physical row 2.
+      grid.hot.setDataAtCell(0, 0, 5);
+
+      grid.hot.setDataAtCell(0, 0, 50, 'pendingChanges.bypass');
+
+      expect(grid.data[2][0]).toBe(50);
+      expect(grid.hot.getDataAtCell(0, 0)).toBe(5);
+      expect(grid.hot.getDataAtCell(0, 1)).toBe(50);
+    });
+
+    it('keeps the engine on the pending value after a bypass write that waited for a validator', async() => {
+      grid = createFormulasGrid({
+        columns: [{ validator: (value, callback) => setTimeout(() => callback(true), 5) }, {}, {}],
+      });
+      grid.hot.setDataAtCell(0, 0, 5);
+      await waitUntil(() => grid.pending.getChanges().cells.length === 1);
+
+      grid.hot.setDataAtCell(0, 0, 50, 'pendingChanges.bypass');
+      await waitUntil(() => grid.data[0][0] === 50);
+      await waitUntil(() => !grid.pending.hasPendingValidations());
+
+      expect(grid.hot.getDataAtCell(0, 0)).toBe(5);
+      expect(grid.hot.getDataAtCell(0, 2)).toBe(7);
+      expectEngineToMatchGrid(grid);
+    });
+
+    it('returns to the bypassed value on discard', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 0, 5);
+      grid.hot.setDataAtCell(0, 0, 50, 'pendingChanges.bypass');
+
+      grid.pending.discard();
+
+      expect(grid.hot.getDataAtCell(0, 2)).toBe(52);
+      expectEngineToMatchGrid(grid);
+    });
+
+    it('leaves the engine on the written value when it equals the pending one', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 0, 5);
+
+      const setCellContents = jest.spyOn(grid.engine, 'setCellContents');
+
+      grid.hot.setDataAtCell(0, 0, 5, 'pendingChanges.bypass');
+
+      expect(grid.pending.hasChanges()).toBe(false);
+      // The write itself, and nothing after it.
+      expect(setCellContents).toHaveBeenCalledTimes(1);
+      expect(grid.hot.getDataAtCell(0, 2)).toBe(7);
+      expectEngineToMatchGrid(grid);
+    });
+
+    it('lets a bypass write to a cell with no pending value reach the engine, written once', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(1, 1, 21);
+
+      const setCellContents = jest.spyOn(grid.engine, 'setCellContents');
+
+      grid.hot.setDataAtCell(0, 0, 50, 'pendingChanges.bypass');
+
+      expect(setCellContents).toHaveBeenCalledTimes(1);
+      expect(grid.hot.getDataAtCell(0, 2)).toBe(52);
+      expectEngineToMatchGrid(grid);
+    });
+
+    it('keeps the engine on the pending value for object rows', () => {
+      grid = createFormulasGrid({
+        data: [{ a: 1, b: 2, c: '=A1+B1' }],
+        columns: [{ data: 'a' }, { data: 'b' }, { data: 'c' }],
+      });
+      grid.hot.setDataAtCell(0, 0, 5);
+
+      grid.hot.setDataAtCell(0, 0, 50, 'pendingChanges.bypass');
+
+      expect(grid.data[0].a).toBe(50);
+      expect(grid.hot.getDataAtCell(0, 2)).toBe(7);
+    });
+
+    it('keeps a pending formula in the engine over a bypassed plain value', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 1, '=A1*20');
+
+      grid.hot.setSourceDataAtCell(0, 1, 9, 'pendingChanges.bypass');
+
+      expect(grid.hot.getDataAtCell(0, 1)).toBe(20);
+      expect(grid.hot.getDataAtCell(0, 2)).toBe(21);
+      expectEngineToMatchGrid(grid);
+    });
+  });
 });

@@ -376,6 +376,15 @@ export class PendingChanges extends BasePlugin {
    * `setSourceDataAtCell()` makes runs no validator, so `afterSetSourceDataAtCell` validates these again.
    */
   #unvalidatedWrites: Array<{ physicalRow: number, prop: CellProp }> = [];
+
+  /**
+   * The cells the formula engine may hold another value for than the grid shows: the data source was written
+   * under a pending value, and the Formulas plugin hands every source write to the engine. Filled by
+   * `#noteEngineStaleCell()`, emptied by `#syncFormulaEngine()` once the write that caused it is through.
+   *
+   * @type {Array<{ physicalRow: number, prop: (string|number) }>}
+   */
+  #engineStaleCells: Array<{ physicalRow: number, prop: string | number }> = [];
   /**
    * The `commitAsync()` call waiting for validations in flight, or `null`. One at a time: a second call
    * gets the same promise.
@@ -533,6 +542,11 @@ export class PendingChanges extends BasePlugin {
     // Last: an application's listener may cancel the switch first.
     this.addHook('beforeSheetTabChange', this.#onBeforeSheetTabChange, Number.MAX_SAFE_INTEGER);
     this.addHook('afterSetSourceDataAtCell', this.#onAfterSetSourceDataAtCell);
+    // A bypass write reaches the formula engine through the Formulas plugin's own listeners, which run before
+    // these: `afterChange` first, so an application's listener already reads results calculated from the
+    // pending values, and `afterSetSourceDataAtCell` last, after the listener that writes the engine.
+    this.addHook('afterChange', this.#onAfterBypassChange, Number.MIN_SAFE_INTEGER);
+    this.addHook('afterSetSourceDataAtCell', this.#onAfterBypassSourceWrite, Number.MAX_SAFE_INTEGER);
     // Last (ColumnSorting does the same), so the commit is queued after any callback an editor's own listener
     // queues, such as its reopen on the Pagination page a rejected record moved to. Not load-bearing today: an
     // editor that waits for such a reopen still reads `isOpened()`, so the wait resolves to `false` either way
@@ -1209,6 +1223,48 @@ export class PendingChanges extends BasePlugin {
     if (changes.length > 0) {
       this.#getFormulaEngine()?._writeCellsToEngine(changes);
     }
+  }
+
+  /**
+   * Notes a cell whose value in the formula engine is about to differ from what the grid shows.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   */
+  #noteEngineStaleCell(physicalRow: number, prop: CellProp) {
+    if (typeof prop !== 'function' && this.#getFormulaEngine() !== null) {
+      this.#engineStaleCells.push({ physicalRow, prop });
+    }
+  }
+
+  /**
+   * Writes what the grid shows now into the formula engine, for every noted cell, in one engine batch. The
+   * value is read here, not when the cell was noted, and written to the same address: whatever happened to the
+   * cell in between, the engine ends up holding what the grid shows there.
+   */
+  #syncFormulaEngine() {
+    if (this.#engineStaleCells.length === 0) {
+      return;
+    }
+
+    const cells = this.#engineStaleCells;
+    const dataSource = this.hot._getDataSource();
+    const rowCount = this.hot.countSourceRows();
+    const seen = new Set<string>();
+    const changes: EngineCellChange[] = [];
+
+    this.#engineStaleCells = [];
+    cells.forEach(({ physicalRow, prop }) => {
+      const key = `${physicalRow}:${typeof prop}:${prop}`;
+
+      if (physicalRow < rowCount && !seen.has(key)) {
+        seen.add(key);
+        // Through the pending layer: the pending value of a cell the session holds, the committed one otherwise.
+        changes.push([physicalRow, prop, null, dataSource.getRawAtCellByProp(physicalRow, prop)]);
+      }
+    });
+
+    this.#writeCellsToFormulaEngine(changes);
   }
 
   /**
@@ -2309,6 +2365,12 @@ export class PendingChanges extends BasePlugin {
     // An equal value drops the entry, which can leave nothing pending.
     this.#syncStepGroup();
 
+    // The Formulas plugin writes the value the data source got into its engine, while the grid still shows
+    // the pending one. With an equal value nothing is held any more, and the engine is right.
+    if (this.#store.has(physicalRow, prop)) {
+      this.#noteEngineStaleCell(physicalRow, prop);
+    }
+
     const cell = this.#toVisualCell(physicalRow, prop);
 
     // The cell shows the same pending value, so `renderMode: 'onChange'` would not repaint it, while the
@@ -2503,6 +2565,7 @@ export class PendingChanges extends BasePlugin {
 
     this.#syncCellMetaListener();
     this.#unvalidatedWrites = [];
+    this.#engineStaleCells = [];
     // A load or a disable drops the cells those calls were for; a commit or a discard never gets here with
     // one running, because both refuse while it is above zero. Their answers are then ignored.
     this.#revalidations = 0;
@@ -2938,6 +3001,31 @@ export class PendingChanges extends BasePlugin {
    */
   #onPostAfterValidate = () => {
     this.#checkCommitWait();
+  };
+
+  /**
+   * A bypass `setDataAtCell()` write is through: the Formulas plugin wrote its values into the engine, also
+   * for the cells that keep their pending value.
+   *
+   * @param {Array[]|null} changes The applied changes.
+   * @param {string} [source] The change source.
+   */
+  #onAfterBypassChange = (changes: CellChange[] | null, source?: string) => {
+    if (source === BYPASS_SOURCE) {
+      this.#syncFormulaEngine();
+    }
+  };
+
+  /**
+   * A bypass `setSourceDataAtCell()` write is through, as above.
+   *
+   * @param {Array[]} changes The written changes.
+   * @param {string} [source] The change source.
+   */
+  #onAfterBypassSourceWrite = (changes: CellChange[], source?: string) => {
+    if (source === BYPASS_SOURCE) {
+      this.#syncFormulaEngine();
+    }
   };
 
   /**
