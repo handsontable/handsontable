@@ -56,11 +56,8 @@ function createRepo() {
   return cwd;
 }
 
-test('says the branch merges cleanly', () => {
-  assert.equal(
-    buildMergeCheckSection({ status: 'clean', branch: 'release/19.1.0' }),
-    `${HEADING}:white_check_mark: \`release/19.1.0\` merges into \`master\` with no conflicts.`,
-  );
+test('adds no text when the branch merges cleanly', () => {
+  assert.equal(buildMergeCheckSection({ status: 'clean', branch: 'release/19.1.0' }), '');
 });
 
 test('says there are conflicts without listing them', () => {
@@ -143,7 +140,7 @@ const expression = name => `$${'{{'} ${name} }}`;
   ['first-rc-notify', expression('needs.first-rc-build.outputs.release-branch')],
   ['rc-notify', expression('github.ref_name')],
 ].forEach(([notifyJob, branchExpression]) => {
-  test(`${notifyJob} runs the merge check without failing the run and posts its section`, () => {
+  test(`${notifyJob} runs the merge check without failing the run and posts a section only with text`, () => {
     const jobSteps = steps(job(publishYml, notifyJob));
     const checkout = jobSteps.findIndex(step => step.includes('uses: actions/checkout@'));
     const check = jobSteps.findIndex(step => step.includes('node .github/scripts/slack-release-merge-check.mjs'));
@@ -159,6 +156,11 @@ const expression = name => `$${'{{'} ${name} }}`;
     assert.match(jobSteps[prepare], /MERGE_SECTION: \$\{\{ steps\.merge-check\.outputs\.section \}\}/);
     assert.match(jobSteps[prepare], /--arg merge_section/);
     assert.match(jobSteps[prepare], /text: \$merge_section/);
+    assert.match(jobSteps[prepare], /MERGE_CHECK_OUTCOME: \$\{\{ steps\.merge-check\.outcome \}\}/);
+    assert.ok(
+      jobSteps[prepare].includes('if ($merge_section | gsub("\\\\s"; "")) != "" then'),
+      'adds the section only when it has text',
+    );
   });
 });
 

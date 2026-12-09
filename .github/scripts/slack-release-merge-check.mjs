@@ -6,7 +6,8 @@ import { escapeMrkdwn } from './slack-rc-commits.mjs';
 const HEADING = '*Merge into `master`*\n';
 
 /**
- * Builds the "Merge into master" section text of the RC Slack message.
+ * Builds the "Merge into master" section text of the RC Slack message. A clean merge
+ * returns an empty string, so the message gets no section.
  *
  * @param {object} options The section input.
  * @param {'clean'|'conflicts'|'skipped'} options.status The result of `checkMerge()`.
@@ -16,7 +17,7 @@ const HEADING = '*Merge into `master`*\n';
  */
 export function buildMergeCheckSection({ status, branch, reason = '' }) {
   if (status === 'clean') {
-    return `${HEADING}:white_check_mark: \`${branch}\` merges into \`master\` with no conflicts.`;
+    return '';
   }
 
   if (status === 'conflicts') {
