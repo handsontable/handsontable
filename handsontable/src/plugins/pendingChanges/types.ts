@@ -61,3 +61,44 @@ export interface PendingChangeSet {
   insertedColumns: number[];
   removedColumns: number[];
 }
+
+/**
+ * The counts `afterUpdateChanges` reports: how much is pending, not what. Call `getChanges()` for the changes
+ * themselves.
+ */
+export interface PendingChangesSummary {
+  /**
+   * What `hasChanges()` answers.
+   */
+  hasChanges: boolean;
+  /**
+   * The changes a commit would save, counted the way its "N changes saved" announcement counts them: `cells`
+   * plus the inserted and removed rows and columns. The values typed into inserted rows and columns are part of
+   * those rows and columns, so `insertedCells` is not added.
+   */
+  total: number;
+  /**
+   * The length of `getChanges().cells`.
+   */
+  cells: number;
+  /**
+   * The length of `getChanges().insertedCells`.
+   */
+  insertedCells: number;
+  /**
+   * The length of `getChanges().insertedRows`.
+   */
+  insertedRows: number;
+  /**
+   * The length of `getChanges().removedRows`.
+   */
+  removedRows: number;
+  /**
+   * The length of `getChanges().insertedColumns`.
+   */
+  insertedColumns: number;
+  /**
+   * The length of `getChanges().removedColumns`.
+   */
+  removedColumns: number;
+}

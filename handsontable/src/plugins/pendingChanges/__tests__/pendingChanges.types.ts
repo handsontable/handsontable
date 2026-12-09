@@ -4,6 +4,7 @@ import type {
   PendingCellChange,
   PendingChangeSet,
   PendingChangesSettings,
+  PendingChangesSummary,
 } from 'handsontable/plugins/pendingChanges';
 
 // The option takes a boolean or the object form.
@@ -114,6 +115,26 @@ hot.addHook('afterDiscardChanges', (changes) => {
   const typed: PendingChangeSet = changes;
 
   typed.cells.length === 0;
+});
+hot.addHook('afterUpdateChanges', (summary) => {
+  const typed: PendingChangesSummary = summary;
+
+  typed.total + typed.cells + typed.insertedCells + typed.insertedRows + typed.removedRows +
+    typed.insertedColumns + typed.removedColumns === 0 && typed.hasChanges;
+
+  // @ts-expect-error the summary carries counts, not the change set
+  const notAChangeSet: PendingChangeSet = summary;
+
+  notAChangeSet.cells.length === 0;
+});
+new Handsontable(document.createElement('div'), {
+  pendingChanges: true,
+  afterUpdateChanges({ hasChanges, total }) {
+    const enabled: boolean = hasChanges;
+    const count: number = total;
+
+    [enabled, count].forEach(value => value);
+  },
 });
 
 // The methods.

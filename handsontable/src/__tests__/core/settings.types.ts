@@ -4,7 +4,7 @@ import type {
   CellProperties, CellCoords, RangeType, RemoveIndexSignature, OmitHooks, Events, HotInstance, CellChange, ChangeSource,
   AppliedCellChange,
 } from 'handsontable';
-import type { PendingChangeSet } from 'handsontable/plugins/pendingChanges';
+import type { PendingChangeSet, PendingChangesSummary } from 'handsontable/plugins/pendingChanges';
 
 // Helpers to verify multiple different settings and prevent TS control-flow from eliminating unreachable values
 declare function oneOf<T extends Array<string | number | boolean | undefined | null | object>>(...args: T): T[number];
@@ -716,6 +716,11 @@ const allSettings: Required<Handsontable.GridSettings> = {
   },
   afterDiscardChanges: (changes) => {
     const _changes: PendingChangeSet = changes;
+  },
+  afterUpdateChanges: (summary) => {
+    const _summary: PendingChangesSummary = summary;
+    const _total: number = summary.total;
+    const _hasChanges: boolean = summary.hasChanges;
   },
   afterSuspendExecution: () => {},
   afterTrimRow: (rows) => {},

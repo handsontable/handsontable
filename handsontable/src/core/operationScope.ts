@@ -173,6 +173,16 @@ export class OperationScope {
   }
 
   /**
+   * Tells whether a transaction is open, also while the scope is suppressed: a suppressed pass (a data load, a
+   * settings update) can run inside an operation, which settles after it. `isActive()` answers `false` there.
+   *
+   * @returns {boolean}
+   */
+  isOpen(): boolean {
+    return this.#stack.length > 0;
+  }
+
+  /**
    * Tells whether the scope is suppressed.
    *
    * @returns {boolean}

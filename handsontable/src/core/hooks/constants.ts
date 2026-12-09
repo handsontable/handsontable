@@ -1789,6 +1789,44 @@ export const REGISTERED_HOOKS = [
   'afterDiscardChanges',
 
   /**
+   * Fired by the {@link PendingChanges} plugin once per operation that changed what is pending: an edit, a
+   * value typed back to its committed value, an undo or a redo, an inserted row or column, a row or column
+   * marked for removal or restored, a `'pendingChanges.bypass'` write to a pending cell, a commit, a discard,
+   * and a session that ends on a data load, a data replacement or when the plugin is turned off. With the
+   * SheetsBar plugin a sheet switch that shows another session fires it too. A paste of many cells, or the
+   * edits of one `batch()`, fire it once, after the values that wait for a validator have landed. It never
+   * fires while the pending changes stay as they were.
+   *
+   * It carries counts, not the changes: building the change set costs about as much as an edit on a large
+   * session. Call {@link PendingChanges#getChanges} for the changes themselves. A change of the validity of a
+   * pending value alone does not fire it.
+   *
+   * @event Hooks#afterUpdateChanges
+   * @since 19.1.0
+   * @param {object} summary The counts of what is pending now.
+   * @param {boolean} summary.hasChanges What {@link PendingChanges#hasChanges} answers.
+   * @param {number} summary.total The changes a commit would save: `cells` plus the inserted and removed rows
+   * and columns.
+   * @param {number} summary.cells The length of `getChanges().cells`.
+   * @param {number} summary.insertedCells The length of `getChanges().insertedCells`.
+   * @param {number} summary.insertedRows The length of `getChanges().insertedRows`.
+   * @param {number} summary.removedRows The length of `getChanges().removedRows`.
+   * @param {number} summary.insertedColumns The length of `getChanges().insertedColumns`.
+   * @param {number} summary.removedColumns The length of `getChanges().removedColumns`.
+   * @example
+   * ```js
+   * new Handsontable(element, {
+   *   pendingChanges: true,
+   *   afterUpdateChanges({ hasChanges, total }) {
+   *     saveButton.disabled = !hasChanges;
+   *     status.textContent = `${total} unsaved changes`;
+   *   },
+   * });
+   * ```
+   */
+  'afterUpdateChanges',
+
+  /**
    * Fired before aligning the cell contents.
    *
    * @event Hooks#beforeCellAlignment

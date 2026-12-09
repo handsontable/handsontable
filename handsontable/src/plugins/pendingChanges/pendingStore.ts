@@ -47,6 +47,20 @@ export class PendingStore {
    * The number of cells held.
    */
   #size = 0;
+  /**
+   * What each cell written since the last `takeChanged()` held before its first write (`null`: nothing). Only
+   * the cells written are listed, so the check costs the number of writes, not the number of cells held.
+   */
+  #baseline: Map<number, Map<CellProp, CellRecord | null>> | null = null;
+  /**
+   * Whether a remap moved a cell to another key since the last `takeChanged()`: the baseline's keys then name
+   * other cells, and the change set changed anyway (its physical indexes did).
+   */
+  #moved = false;
+  /**
+   * Called on the first write after a `takeChanged()`.
+   */
+  #onFirstChange: (() => void) | null = null;
 
   /**
    * The number of cells held.
@@ -55,6 +69,63 @@ export class PendingStore {
    */
   get size(): number {
     return this.#size;
+  }
+
+  /**
+   * Sets the function called on the first write after a `takeChanged()`.
+   *
+   * @param {Function|null} listener The function, or `null` for none.
+   */
+  setFirstChangeListener(listener: (() => void) | null): void {
+    this.#onFirstChange = listener;
+  }
+
+  /**
+   * Tells whether the cells written since the last call hold anything else now than they did before: a cell
+   * added or dropped, another pending or committed value, or a cell moved to another physical index. A value
+   * written and written back reads as unchanged. Starts the next round.
+   *
+   * @returns {boolean}
+   */
+  takeChanged(): boolean {
+    const baseline = this.#baseline;
+    const moved = this.#moved;
+
+    this.#baseline = null;
+    this.#moved = false;
+
+    if (moved) {
+      return true;
+    }
+
+    if (baseline === null) {
+      return false;
+    }
+
+    for (const [physicalRow, cells] of baseline) {
+      for (const [prop, before] of cells) {
+        const now = this.#rows.get(physicalRow)?.get(prop) ?? null;
+
+        if (before === null || now === null
+          ? before !== now
+          : !Object.is(before.committed, now.committed) || !Object.is(before.pending, now.pending)) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Calls a function with the address of every cell held.
+   *
+   * @param {Function} callback Called with the physical row and the prop.
+   */
+  forEachAddress(callback: (physicalRow: number, prop: CellProp) => void): void {
+    this.#rows.forEach((cells, physicalRow) => {
+      cells.forEach((record, prop) => callback(physicalRow, prop));
+    });
   }
 
   /**
@@ -67,6 +138,8 @@ export class PendingStore {
    * @param {*} pending The value the user entered.
    */
   set(physicalRow: number, prop: CellProp, committed: unknown, pending: unknown): void {
+    this.#note(physicalRow, prop);
+
     const row = this.#rows.get(physicalRow);
     const record = row?.get(prop);
     const committedValue = record === undefined ? committed : record.committed;
@@ -134,6 +207,8 @@ export class PendingStore {
       return;
     }
 
+    this.#note(physicalRow, prop);
+
     if (Object.is(committed, record.pending)) {
       this.delete(physicalRow, prop);
 
@@ -150,9 +225,12 @@ export class PendingStore {
   delete(physicalRow: number, prop: CellProp): void {
     const row = this.#rows.get(physicalRow);
 
-    if (row?.delete(prop) !== true) {
+    if (row?.has(prop) !== true) {
       return;
     }
+
+    this.#note(physicalRow, prop);
+    row.delete(prop);
 
     this.#size -= 1;
 
@@ -165,6 +243,7 @@ export class PendingStore {
    * Drops every cell.
    */
   clear(): void {
+    this.forEachAddress((physicalRow, prop) => this.#note(physicalRow, prop));
     this.#rows.clear();
     this.#size = 0;
   }
@@ -234,6 +313,49 @@ export class PendingStore {
   }
 
   /**
+   * Notes what a cell holds before a write changes it, on its first write since the last `takeChanged()`.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   */
+  #note(physicalRow: number, prop: CellProp) {
+    if (this.#moved) {
+      return;
+    }
+
+    const isFirst = this.#baseline === null;
+    const baseline = this.#baseline ?? new Map<number, Map<CellProp, CellRecord | null>>();
+    const cells = baseline.get(physicalRow) ?? new Map<CellProp, CellRecord | null>();
+
+    if (!cells.has(prop)) {
+      const record = this.#rows.get(physicalRow)?.get(prop);
+
+      cells.set(prop, record === undefined ? null : { committed: record.committed, pending: record.pending });
+      baseline.set(physicalRow, cells);
+    }
+
+    this.#baseline = baseline;
+
+    if (isFirst) {
+      this.#onFirstChange?.();
+    }
+  }
+
+  /**
+   * Notes that a remap moved a cell to another key.
+   */
+  #noteMoved() {
+    const isFirst = this.#baseline === null && !this.#moved;
+
+    this.#moved = true;
+    this.#baseline = null;
+
+    if (isFirst) {
+      this.#onFirstChange?.();
+    }
+  }
+
+  /**
    * Rebuilds the row map with every row moved by `toRow`, dropping the rows it maps to `null`.
    *
    * @param {Function} toRow Maps an old physical row to the new one, or `null`.
@@ -242,8 +364,12 @@ export class PendingStore {
     const rows = new Map<number, Map<CellProp, CellRecord>>();
     let size = 0;
 
+    let moved = false;
+
     this.#rows.forEach((cells, row) => {
       const target = toRow(row);
+
+      moved = moved || target !== row;
 
       if (target !== null) {
         rows.set(target, cells);
@@ -253,6 +379,10 @@ export class PendingStore {
 
     this.#rows = rows;
     this.#size = size;
+
+    if (moved) {
+      this.#noteMoved();
+    }
   }
 
   /**
@@ -265,11 +395,15 @@ export class PendingStore {
     const rows = new Map<number, Map<CellProp, CellRecord>>();
     let size = 0;
 
+    let changed = false;
+
     this.#rows.forEach((cells, row) => {
       const moved = new Map<CellProp, CellRecord>();
 
       cells.forEach((record, prop) => {
         const target = typeof prop === 'number' ? toColumn(prop) : prop;
+
+        changed = changed || target !== prop;
 
         if (target !== null) {
           moved.set(target, record);
@@ -284,5 +418,9 @@ export class PendingStore {
 
     this.#rows = rows;
     this.#size = size;
+
+    if (changed) {
+      this.#noteMoved();
+    }
   }
 }

@@ -46,7 +46,7 @@ import { toOverlayProp } from '../../dataMap/dataSource';
 import { countLowerIndexes, getFirstInsertedIndex } from '../../translations/indexShift';
 import type { CellValueOverlay, CellProp } from '../../dataMap/valueOverlay';
 import type { CellChange, CellProperties } from '../../settings';
-import type { PendingChangeSet } from './types';
+import type { PendingChangeSet, PendingChangesSummary } from './types';
 import type { HotInstance } from '../../core/types';
 
 export const PLUGIN_KEY = 'pendingChanges';
@@ -87,6 +87,11 @@ type HotInstanceInternal = HotInstance & {
  * The change source an application writes with to keep a write out of the session (a server push).
  */
 const BYPASS_SOURCE = 'pendingChanges.bypass';
+
+/**
+ * The hook fired once per operation that changed what is pending.
+ */
+const CHANGES_UPDATE_HOOK = 'afterUpdateChanges';
 
 /**
  * The change sources whose writes reach the data source during a session, with their `afterChange` fired at
@@ -307,6 +312,26 @@ interface StepHistory {
 }
 
 /**
+ * Tells whether two structures of a session list the same rows and columns.
+ *
+ * @param {object} a A structure.
+ * @param {object} b Another one.
+ * @returns {boolean}
+ */
+function isSameStructure(a: Readonly<StructureSnapshot>, b: Readonly<StructureSnapshot>): boolean {
+  if (a === b) {
+    return true;
+  }
+
+  const isSameList = (left: number[], right: number[]) => (
+    left.length === right.length && left.every((value, index) => value === right[index])
+  );
+
+  return isSameList(a.insertedRows, b.insertedRows) && isSameList(a.removedRows, b.removedRows) &&
+    isSameList(a.insertedColumns, b.insertedColumns) && isSameList(a.removedColumns, b.removedColumns);
+}
+
+/**
  * Tells whether an undo step holds a commit: its own `commitChanges` step, or the step of an operation the
  * commit ran inside (a `batch()`).
  *
@@ -455,6 +480,21 @@ export class PendingChanges extends BasePlugin {
    * The pending cell values.
    */
   #store = new PendingStore();
+  /**
+   * The structure of the session as `afterUpdateChanges` last reported it (the cached snapshot object, so an
+   * unchanged structure is told by identity).
+   */
+  #reportedStructure: Readonly<StructureSnapshot> = EMPTY_STRUCTURE;
+  /**
+   * The number of flagged rows and columns as `afterUpdateChanges` last reported it. It tells a row or column
+   * inserted and then marked, which no list of the change set names, from none.
+   */
+  #reportedFlagged = 0;
+  /**
+   * Whether a check for `afterUpdateChanges` is queued for the end of the task: a change was made outside any
+   * operation, so no settled operation will check it.
+   */
+  #isChangeCheckQueued = false;
   /**
    * Whether a session is open.
    */
@@ -649,6 +689,13 @@ export class PendingChanges extends BasePlugin {
     }
 
     this.hot._setValueOverlay(this.#overlay);
+    // `afterUpdateChanges` fires once per operation: when the outermost one settles, after an asynchronous
+    // validator it waited for. A change made outside any operation is checked where it ends (a discard, a
+    // restore, a load) or, failing that, at the end of the task.
+    this.hot._getOperationScope().addSettleListener(this.#onOperationSettle);
+    this.#store.setFirstChangeListener(this.#onFirstStoreChange);
+    this.#reportedStructure = EMPTY_STRUCTURE;
+    this.#reportedFlagged = 0;
     // On the plugin instance, whether it is enabled or not: it reads the text only while it rewrites formulas.
     this.#getFormulasPlugin()?._setHeldFormulaTexts(this.#heldFormulaTexts);
     // The Formulas plugin can let go of its engine before this plugin ends the session: it is updated first
@@ -830,6 +877,7 @@ export class PendingChanges extends BasePlugin {
     this.#writeCellsToFormulaEngine(engineChanges);
     this.#endHiddenSheetSessions();
     this.#sheetSwitch = null;
+    this.#reportChanges();
   }
 
   /**
@@ -837,6 +885,7 @@ export class PendingChanges extends BasePlugin {
    */
   #finishDisabling() {
     this.#structureRemovals = [];
+    this.hot._getOperationScope().removeSettleListener(this.#onOperationSettle);
     this.hot._setValueOverlay(null);
     this.#getFormulasPlugin()?._setHeldFormulaTexts(null);
     this.#removeEngineDetachListener?.();
@@ -862,6 +911,8 @@ export class PendingChanges extends BasePlugin {
    */
   destroy() {
     this.#dropCommitWait();
+    this.#store.setFirstChangeListener(null);
+    this.hot._getOperationScope().removeSettleListener(this.#onOperationSettle);
     this.#sheetSessions.clear();
     this.#sheetSwitch = null;
     super.destroy();
@@ -1061,6 +1112,7 @@ export class PendingChanges extends BasePlugin {
     this.#warnCarriedOver(INSERTED);
     this.#announce(this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_DISCARDED));
     this.hot.runHooks('afterDiscardChanges', changeSet);
+    this.#reportChanges();
 
     return true;
   }
@@ -1984,6 +2036,90 @@ export class PendingChanges extends BasePlugin {
       }
 
       return kind === 'inserted' && !this.#isMarkedCell(physicalRow, prop);
+    });
+  }
+
+  /**
+   * Fires `afterUpdateChanges` when what is pending differs from what it last reported: a cell added, dropped or
+   * changed (its pending or committed value, or its physical index), the lists of inserted and marked rows and
+   * columns, or the number of flagged ones. A change taken back before this runs (inside the same operation) reports nothing. Inside
+   * an operation it waits: the operation's settle checks once for all of it.
+   */
+  #reportChanges() {
+    // Also a suppressed pass (a load, a settings update) that runs inside an operation: its settle reports.
+    if (this.hot._getOperationScope().isOpen()) {
+      return;
+    }
+
+    const cellsChanged = this.#store.takeChanged();
+    const structure = this.#readStructure();
+    const flagged = this.#structure?.flaggedCount ?? 0;
+    const structureChanged = flagged !== this.#reportedFlagged || !isSameStructure(structure, this.#reportedStructure);
+
+    this.#reportedStructure = structure;
+    this.#reportedFlagged = flagged;
+
+    if ((cellsChanged || structureChanged) && this.hot.hasHook(CHANGES_UPDATE_HOOK)) {
+      this.hot.runHooks(CHANGES_UPDATE_HOOK, this.#summarizeChanges(structure, this.hasChanges()));
+    }
+  }
+
+  /**
+   * Counts the pending changes without building the change set: `getChanges()` copies every cell and reads its
+   * validity, which costs about as much as an edit on a large session. With no inserted or marked row or column
+   * the counts cost nothing; otherwise one pass over the stored cells' addresses.
+   *
+   * @param {object} structure The structure of the session.
+   * @param {boolean} hasChanges What `hasChanges()` answers.
+   * @returns {object}
+   */
+  #summarizeChanges(structure: Readonly<StructureSnapshot>, hasChanges: boolean): PendingChangesSummary {
+    let cells = this.#store.size;
+    let insertedCells = 0;
+
+    if (!structure.isEmpty) {
+      cells = 0;
+      this.#store.forEachAddress((physicalRow, prop) => {
+        if (!this.#isStructureCell(physicalRow, prop)) {
+          cells += 1;
+
+        } else if (!this.#isMarkedCell(physicalRow, prop)) {
+          insertedCells += 1;
+        }
+      });
+    }
+
+    const insertedRows = structure.insertedRows.length;
+    const removedRows = structure.removedRows.length;
+    const insertedColumns = structure.insertedColumns.length;
+    const removedColumns = structure.removedColumns.length;
+
+    return {
+      hasChanges,
+      total: cells + insertedRows + removedRows + insertedColumns + removedColumns,
+      cells,
+      insertedCells,
+      insertedRows,
+      removedRows,
+      insertedColumns,
+      removedColumns,
+    };
+  }
+
+  /**
+   * Checks for `afterUpdateChanges` at the end of the task, once: a change made outside any operation that no
+   * caller checks itself (a restore of the flag maps after a settings update, a formula text another grid's
+   * change rewrote).
+   */
+  #queueChangeCheck() {
+    if (this.#isChangeCheckQueued) {
+      return;
+    }
+
+    this.#isChangeCheckQueued = true;
+    this.hot._registerMicrotask(() => {
+      this.#isChangeCheckQueued = false;
+      this.#reportChanges();
     });
   }
 
@@ -3080,6 +3216,8 @@ export class PendingChanges extends BasePlugin {
    */
   #onAfterStepRestoreEngine = () => {
     this.#syncFormulaEngine();
+    // Last on `afterUndo` / `afterRedo`: a restore runs unrecorded, so no operation settles after it.
+    this.#reportChanges();
   };
 
   /**
@@ -3127,6 +3265,8 @@ export class PendingChanges extends BasePlugin {
    */
   #onAfterSheetTabChange = () => {
     this.#sheetSwitch = null;
+    // Once per switch, with the arriving sheet's session in place.
+    this.#reportChanges();
   };
 
   /**
@@ -3458,6 +3598,7 @@ export class PendingChanges extends BasePlugin {
     }
 
     this.#endSessionSilently();
+    this.#reportChanges();
   };
 
   /**
@@ -3482,6 +3623,7 @@ export class PendingChanges extends BasePlugin {
     }
 
     this.#endSessionSilently();
+    this.#reportChanges();
   };
 
   /**
@@ -3546,6 +3688,23 @@ export class PendingChanges extends BasePlugin {
   };
 
   /**
+   * An operation settled: one check for `afterUpdateChanges` covers every change it made.
+   */
+  #onOperationSettle = () => {
+    this.#reportChanges();
+  };
+
+  /**
+   * The store changed for the first time since the last check. Inside an operation the settle checks it;
+   * outside one, the end of the task does, unless the caller checks first.
+   */
+  #onFirstStoreChange = () => {
+    if (!this.hot._getOperationScope().isOpen()) {
+      this.#queueChangeCheck();
+    }
+  };
+
+  /**
    * Repaints after a flag map was written by someone else than the plugin.
    */
   #onStructureMapChange = () => {
@@ -3570,6 +3729,7 @@ export class PendingChanges extends BasePlugin {
         'PendingChanges: a settings update changed the columns of the grid while rows or columns were ' +
         'inserted or marked for removal. The pending changes were dropped. Commit or discard before it.');
       this.#endSessionSilently();
+      this.#queueChangeCheck();
 
       return;
     }

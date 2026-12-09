@@ -29,7 +29,7 @@ import type { ImportFileSettings, ImportResult } from '../plugins/importFile';
 import type { ExportFileSettings } from '../plugins/exportFile';
 import type { UndoRedoSettings } from '../plugins/undoRedo';
 import type { AsyncValueCancelReason, AsyncValuesSettings } from '../plugins/asyncValues';
-import type { PendingChangesSettings, PendingChangeSet } from '../plugins/pendingChanges';
+import type { PendingChangesSettings, PendingChangeSet, PendingChangesSummary } from '../plugins/pendingChanges';
 import type { PasteClipboardData } from '../plugins/copyPaste';
 import type { ColumnSortingConfig } from '../plugins/columnSorting';
 import type { NestedHeader } from '../plugins/nestedHeaders';
@@ -659,6 +659,7 @@ export interface GridSettings {
   afterUnmergeCells?: (cellRange: WalkontableCellRange, auto: boolean) => void;
   afterUntrimRow?: (currentTrimConfig: number[], destinationTrimConfig: number[],
     actionPossible: boolean, stateChanged: boolean) => void;
+  afterUpdateChanges?: (summary: PendingChangesSummary) => void;
   afterUpdateData?: (sourceData: unknown[], initialLoad: boolean, source: ChangeSource | undefined) => void;
   afterUpdateSettings?: (newSettings: Partial<GridSettings>) => void;
   afterValidate?: (isValid: boolean, value: CellValue, row: number | null, prop: string | number,

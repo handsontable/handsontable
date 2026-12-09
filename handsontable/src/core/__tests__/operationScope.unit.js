@@ -13,6 +13,22 @@ describe('OperationScope', () => {
     scope.addSettleListener(transaction => settled.push(transaction));
   });
 
+  it('should tell an open transaction also while the scope is suppressed', () => {
+    expect(scope.isOpen()).toBe(false);
+
+    scope.run('batch', undefined, () => {
+      scope.suppress(() => {
+        expect(scope.isActive()).toBe(false);
+        expect(scope.isOpen()).toBe(true);
+      });
+    });
+
+    scope.suppress(() => {
+      expect(scope.isOpen()).toBe(false);
+    });
+    expect(scope.isOpen()).toBe(false);
+  });
+
   it('should open a transaction for the outermost operation and settle it when the operation returns', () => {
     const result = scope.run('change', 'edit', () => {
       expect(scope.isActive()).toBe(true);
