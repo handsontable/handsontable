@@ -34,21 +34,8 @@ describe('PendingChanges with Formulas in a workbook (SheetsBar)', () => {
   const sheetsBar = () => hot.getPlugin('sheetsBar');
   const engineValue = (sheetName, row, col) => engine.getCellValue({ sheet: engine.getSheetId(sheetName), row, col });
 
-  it('leaves no pending value in the sheet the grid switched away from', () => {
-    // On sheet "Data": a pending edit of A1 (committed 1).
-    hot.setDataAtCell(0, 0, 5);
-
-    expect(engineValue('Data', 0, 0)).toBe(5);
-    expect(sheetsBar().setActiveSheet('Summary')).toBe(true);
-
-    expect(engineValue('Data', 0, 0)).toBe(1);
-    expect(engineValue('Data', 0, 1)).toBe(2);
-    // `=Data!A1` on the sheet now shown.
-    expect(hot.getDataAtCell(0, 0)).toBe(1);
-    expect(pending().hasChanges()).toBe(false);
-  });
-
-  it('writes the engine once for a switch, and not again in the task after it', async() => {
+  // Each sheet keeps its session (`sheetSessions.unit.js`): its engine sheet keeps the pending values.
+  it('writes no cell into the engine for the pending values of the sheet it switches away from', async() => {
     hot.setDataAtCell(0, 0, 5);
 
     const setCellContents = jest.spyOn(engine, 'setCellContents');
@@ -56,17 +43,9 @@ describe('PendingChanges with Formulas in a workbook (SheetsBar)', () => {
     sheetsBar().setActiveSheet('Summary');
     await Promise.resolve();
 
-    expect(setCellContents).toHaveBeenCalledTimes(1);
-    expect(engineValue('Data', 0, 0)).toBe(1);
-  });
-
-  it('shows the committed values again after a switch away and back', () => {
-    hot.setDataAtCell(0, 0, 5);
-    sheetsBar().setActiveSheet('Summary');
-    sheetsBar().setActiveSheet('Data');
-
-    expect(hot.getData()).toEqual([[1, 2]]);
-    expect(engine.getSheetSerialized(engine.getSheetId('Data'))).toEqual([[1, '=A1*2']]);
+    expect(setCellContents).not.toHaveBeenCalled();
+    expect(engineValue('Data', 0, 0)).toBe(5);
+    expect(hot.getDataAtCell(0, 0)).toBe(5);
   });
 
   it('keeps the pending values, in the grid and in the engine, when a listener cancels the switch', async() => {

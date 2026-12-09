@@ -659,6 +659,14 @@ interface HeldTextPlacement {
 }
 
 /**
+ * A cell as the engine holds it, with the value to write there: what `Formulas#_toEngineCells()` returns.
+ */
+interface EngineCell {
+  address: FormulasCellAddress;
+  value: unknown;
+}
+
+/**
  * A row or column change of one engine sheet, in engine indexes from before the change: the `[index, amount]`
  * inserted, or the ascending `[index, amount]` spans removed.
  */
@@ -5178,6 +5186,78 @@ export class Formulas extends BasePlugin {
     } finally {
       this.#unrecordedPeerSyncDepth -= 1;
     }
+  }
+
+  /**
+   * Turns cells of this grid's sheet into engine cells: the address the engine holds each one at and the value
+   * it would write there, escaped as an edit's value is. For a caller that has to write those cells later, when
+   * this grid no longer shows the sheet (a value overlay keeps the pending values of a sheet the sheets bar
+   * hides, and gives the committed ones back when it is turned off). A cell the engine does not hold is left
+   * out.
+   *
+   * @private
+   * @param {Array[]} cells The cells as `[physicalRow, prop, value]`, raw values.
+   * @returns {Array<object>} The cells as `{ address, value }`.
+   */
+  _toEngineCells(cells: Array<[number, string | number, unknown]>): EngineCell[] {
+    if (!this.enabled || this.engine === null || !this.#hasOwnSheet()) {
+      return [];
+    }
+
+    const metaManager = this.hot._getMetaManager();
+    const engineCells: EngineCell[] = [];
+
+    cells.forEach(([physicalRow, prop, value]) => {
+      const visualColumn = this.hot.propToCol(prop);
+
+      if (typeof visualColumn !== 'number' || !Number.isInteger(visualColumn)) {
+        return;
+      }
+
+      const physicalColumn = this.hot.toPhysicalColumn(visualColumn) ?? visualColumn;
+      let engineValue = this.#getValueGetterValue(physicalRow, physicalColumn, value);
+
+      if (typeof engineValue === 'string') {
+        engineValue = this.#escapeEngineBoundValue(engineValue, metaManager.getCellMetaTransient(
+          physicalRow, physicalColumn, { visualRow: this.hot.toVisualRow(physicalRow) ?? physicalRow, visualColumn },
+        ));
+      }
+
+      engineCells.push({
+        address: {
+          sheet: this.sheetId!,
+          row: this.rowAxisSyncer!.getHfIndexFromPhysicalIndex(physicalRow),
+          col: this.columnAxisSyncer!.getHfIndexFromVisualIndex(visualColumn),
+        },
+        value: engineValue,
+      });
+    });
+
+    return engineCells;
+  }
+
+  /**
+   * Writes engine cells `_toEngineCells()` built, in one engine batch, on whatever sheet they name: every grid
+   * on the engine whose cells the write recalculates paints once. A cell of a sheet the engine no longer holds,
+   * or one it cannot take, is skipped.
+   *
+   * @private
+   * @param {Array<object>} cells The cells as `{ address, value }`.
+   */
+  _writeEngineCells(cells: EngineCell[]): void {
+    const engine = this.engine;
+
+    if (engine === null || cells.length === 0) {
+      return;
+    }
+
+    withPluginEngineWrite(engine, () => runEngineBatch(engine, () => {
+      cells.forEach(({ address, value }) => {
+        if (engine.getSheetName(address.sheet) !== undefined && engine.isItPossibleToSetCellContents(address)) {
+          engine.setCellContents(address, value);
+        }
+      });
+    }));
   }
 
   /**

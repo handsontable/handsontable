@@ -130,6 +130,7 @@ const discarded: boolean = plugin.discard();
 const committedLater: Promise<boolean> = plugin.commitAsync();
 const validating: boolean = plugin.hasPendingValidations();
 const hasChanges: boolean = plugin.hasChanges();
+const hasChangesOnAnySheet: boolean = plugin.hasChangesOnAnySheet();
 const changed: boolean = plugin.isCellChanged(0, 0);
 const committedValue: unknown = plugin.getCommittedDataAtCell(0, 0);
 const changeSet: PendingChangeSet = plugin.getChanges();
@@ -167,7 +168,8 @@ const notACount: number = plugin.hasPendingValidations();
 plugin.isCellChanged(0);
 
 [
-  active, committed, discarded, hasChanges, changed, committedValue, physicalRow, valid, oldValue, newValue,
+  active, committed, discarded, hasChanges, hasChangesOnAnySheet, changed, committedValue, physicalRow, valid,
+  oldValue, newValue,
   insertedRows, removedRows, insertedColumns, removedColumns, badRemoved, badAutoStart, notAChangeSet,
   badShowPrevious, umdPlugin, constructed, committedLater, validating, notSynchronous, notACount,
   insertedCells, insertedRow, insertedCellValid, removedMode, notInsertedCells,

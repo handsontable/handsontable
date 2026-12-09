@@ -215,7 +215,63 @@ interface FormulaEngineView {
   _setHeldFormulaTexts(holder: HeldFormulaTexts | null): void;
   _isWritingPeerRewrites(): boolean;
   _runSyncingPeers<T>(callback: () => T): T;
+  _toEngineCells(cells: Array<[number, string | number, unknown]>): EngineCell[];
+  _writeEngineCells(cells: EngineCell[]): void;
   addEngineDetachListener(listener: () => void): () => void;
+}
+
+/**
+ * A cell as the formula engine holds it, with the value to write there (`Formulas#_toEngineCells()`).
+ */
+interface EngineCell {
+  address: { sheet: number, row: number, col: number };
+  value: unknown;
+}
+
+/**
+ * A sheet switch of the sheets bar while it runs: the departing and the arriving sheet, the departing sheet's
+ * session once it is captured, and whether the switch's load ran.
+ */
+interface SheetSwitch {
+  from: number | null;
+  to: number;
+  session: SheetSession | null;
+  loaded: boolean;
+}
+
+/**
+ * The part of the SheetsBar plugin this plugin reads. Structural, so this file imports nothing from it.
+ */
+interface SheetsView {
+  getSheets(): Array<{ id: number, isActive: boolean }>;
+}
+
+/**
+ * The session of a sheet the sheets bar does not show: what the plugin holds for it, by physical index, until
+ * the sheet is shown again.
+ */
+interface SheetSession {
+  /**
+   * The sheet's data array when it was left, or `null` for a duplicate's copy. A return on another array (the
+   * host replaced the data) ends the session.
+   */
+  data: unknown;
+  /**
+   * The physical row and column counts when the sheet was left.
+   */
+  rowCount: number;
+  columnCount: number;
+  entries: PendingCellEntry[];
+  flags: Record<StructureAxis, Array<[number, number]>>;
+  carried: Record<StructureAxis, Array<[number, number]>>;
+  unvalidatedWrites: Array<{ physicalRow: number, prop: CellProp }>;
+  isActive: boolean;
+  hasStarted: boolean;
+  /**
+   * The committed values of the stored cells as the formula engine holds them, written there if the plugin is
+   * turned off while the sheet is not shown.
+   */
+  committedEngineCells: EngineCell[];
 }
 
 /**
@@ -286,6 +342,16 @@ const FORCED_REFS_PRUNE_SIZE = 1024;
 interface ReapplyPlan {
   filters: FilteringView | null;
   sorting: SortingView | null;
+}
+
+/**
+ * Tells whether a kept sheet session holds anything pending: a value, or a flagged row or column.
+ *
+ * @param {object} session The session.
+ * @returns {boolean}
+ */
+function isSessionPending(session: SheetSession): boolean {
+  return session.entries.length > 0 || session.flags.row.length > 0 || session.flags.column.length > 0;
 }
 
 /**
@@ -473,10 +539,15 @@ export class PendingChanges extends BasePlugin {
    */
   #isLoadingData = false;
   /**
-   * Whether the formula engine holds the committed values of the store's cells until the microtask after a
-   * sheet switch the bar may still refuse (`#onBeforeSheetTabChange`).
+   * The sessions of the sheets the sheets bar does not show, by sheet id: each sheet keeps its own session
+   * while another one is shown.
    */
-  #engineHoldsCommittedValues = false;
+  #sheetSessions = new Map<number, SheetSession>();
+  /**
+   * The sheet switch running now (`beforeSheetTabChange` to `afterSheetTabChange`), with the departing sheet's
+   * session once it is captured, or `null`. Its load moves the sessions instead of ending one.
+   */
+  #sheetSwitch: SheetSwitch | null = null;
   /**
    * Removes the listener the Formulas plugin calls before it lets go of its engine, or `null`.
    */
@@ -622,8 +693,13 @@ export class PendingChanges extends BasePlugin {
     // Formulas plugin fills its engine from these hooks, ahead of the default order) would read them over it.
     this.addHook('afterLoadData', this.#onAfterLoadData, Number.MIN_SAFE_INTEGER);
     this.addHook('afterUpdateData', this.#onAfterUpdateData, Number.MIN_SAFE_INTEGER);
-    // Last: an application's listener may cancel the switch first.
+    // Each sheet of the sheets bar keeps its own session. Last: an application's listener may cancel the switch
+    // or change the departing sheet first.
     this.addHook('beforeSheetTabChange', this.#onBeforeSheetTabChange, Number.MAX_SAFE_INTEGER);
+    this.addHook('afterSheetTabStateCapture', this.#onAfterSheetTabStateCapture, Number.MAX_SAFE_INTEGER);
+    this.addHook('afterSheetTabChange', this.#onAfterSheetTabChange, Number.MIN_SAFE_INTEGER);
+    this.addHook('afterSheetTabRemove', this.#onAfterSheetTabRemove);
+    this.addHook('afterSheetTabAdd', this.#onAfterSheetTabAdd);
     this.addHook('afterSetSourceDataAtCell', this.#onAfterSetSourceDataAtCell);
     // A bypass write reaches the formula engine through the Formulas plugin's own listeners, which run before
     // these: `afterChange` first, so an application's listener already reads results calculated from the
@@ -733,6 +809,8 @@ export class PendingChanges extends BasePlugin {
 
     // After the pending layer is gone, as in a discard: the engine holds what the grid shows now.
     this.#writeCellsToFormulaEngine(engineChanges);
+    this.#endHiddenSheetSessions();
+    this.#sheetSwitch = null;
   }
 
   /**
@@ -765,6 +843,8 @@ export class PendingChanges extends BasePlugin {
    */
   destroy() {
     this.#dropCommitWait();
+    this.#sheetSessions.clear();
+    this.#sheetSwitch = null;
     super.destroy();
   }
 
@@ -1002,6 +1082,19 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
+   * Checks whether anything is pending on any sheet. With the SheetsBar plugin each sheet keeps its own
+   * pending changes while another sheet is shown, and {@link PendingChanges#hasChanges} answers for the sheet
+   * shown. Use this one to warn the user before the page closes. Without the SheetsBar plugin it answers what
+   * {@link PendingChanges#hasChanges} answers.
+   *
+   * @since 19.1.0
+   * @returns {boolean} `true` when anything is pending on any sheet.
+   */
+  hasChangesOnAnySheet(): boolean {
+    return this.hasChanges() || [...this.#sheetSessions.values()].some(session => isSessionPending(session));
+  }
+
+  /**
    * Checks whether a change waits for its validator. Such a change reaches the pending changes when the
    * validator answers, a moment after the edit (every `numeric` cell has a validator), so
    * {@link PendingChanges#commit} and {@link PendingChanges#discard} return `false` meanwhile, and
@@ -1095,10 +1188,6 @@ export class PendingChanges extends BasePlugin {
    * returned `false`.
    */
   #commitStoredChanges(): boolean {
-    // A refused sheet switch re-fed the committed values in this task: the engine must hold the pending ones the
-    // flush writes, as it does when the commit comes later.
-    this.#restorePendingEngineValues();
-
     // Nothing pending, or nothing this commit can carry out: the only things left are rows or columns marked
     // for removal that a filter or TrimRows trims (an earlier commit carried them over). No hook fires.
     if (!this.hasChanges()) {
@@ -1281,15 +1370,6 @@ export class PendingChanges extends BasePlugin {
    */
   #toCommittedEngineChanges(): EngineCellChange[] {
     return this.#toEngineChanges(({ oldValue, newValue }) => [newValue, oldValue]);
-  }
-
-  /**
-   * The store's cells as the formula engine must read them while the session is open: the pending values.
-   *
-   * @returns {Array[]} The cells as `[physicalRow, prop, committedValue, pendingValue]`.
-   */
-  #toPendingEngineChanges(): EngineCellChange[] {
-    return this.#toEngineChanges(({ oldValue, newValue }) => [oldValue, newValue]);
   }
 
   /**
@@ -2868,7 +2948,12 @@ export class PendingChanges extends BasePlugin {
     const formulas = this.#getFormulasPlugin();
 
     // The plugin is being turned off, so `#getFormulaEngine()` no longer answers for it; it still writes here.
-    if (formulas !== undefined && this.#store.size > 0 && this.hot._getValueOverlay() === this.#overlay) {
+    // A sheet switch turns Formulas off for a sheet without formulas: the departing sheet keeps its pending
+    // values in its engine sheet, as a sheet that is not shown does.
+    if (
+      formulas !== undefined && this.#store.size > 0 && this.hot._getValueOverlay() === this.#overlay &&
+      this.#sheetSwitch === null
+    ) {
       formulas._writeCellsToEngine(this.#toEngineChanges(({ oldValue, newValue }) => [newValue, oldValue], formulas));
     }
   };
@@ -2897,6 +2982,253 @@ export class PendingChanges extends BasePlugin {
   };
 
   /**
+   * Notes that the sheets bar is about to switch sheets. Nothing changes yet: a listener can still refuse the
+   * switch, and then no load follows and the microtask forgets the note.
+   *
+   * @param {number|null|boolean} oldSheetId The sheet being left, or `false` when a listener before this one
+   * refused the switch.
+   * @param {number} newSheetId The sheet being shown.
+   */
+  #onBeforeSheetTabChange = (oldSheetId: unknown, newSheetId: unknown) => {
+    if (oldSheetId === false || typeof newSheetId !== 'number') {
+      return;
+    }
+
+    const sheetSwitch: SheetSwitch = {
+      from: typeof oldSheetId === 'number' ? oldSheetId : null,
+      to: newSheetId,
+      session: null,
+      loaded: false,
+    };
+
+    this.#sheetSwitch = sheetSwitch;
+    this.hot._registerMicrotask(() => {
+      if (this.#sheetSwitch === sheetSwitch) {
+        this.#sheetSwitch = null;
+      }
+    });
+  };
+
+  /**
+   * Captures the departing sheet's session, after the application's listeners of the capture and while the
+   * grid still shows that sheet (the Formulas plugin is still bound to it, so the engine cells can be read).
+   *
+   * @param {number} sheetId The sheet being left.
+   */
+  #onAfterSheetTabStateCapture = (sheetId: unknown) => {
+    if (this.#sheetSwitch !== null && this.#sheetSwitch.from === sheetId) {
+      this.#sheetSwitch.session = this.#captureSession(this.#sessionData);
+    }
+  };
+
+  /**
+   * The switch is through.
+   */
+  #onAfterSheetTabChange = () => {
+    this.#sheetSwitch = null;
+  };
+
+  /**
+   * A removed sheet takes its kept session with it (its rows and its engine sheet are gone).
+   *
+   * @param {number} sheetId The removed sheet.
+   */
+  #onAfterSheetTabRemove = (sheetId: unknown) => {
+    const session = typeof sheetId === 'number' ? this.#sheetSessions.get(sheetId) : undefined;
+
+    if (session === undefined) {
+      return;
+    }
+
+    this.#sheetSessions.delete(sheetId as number);
+
+    if (isSessionPending(session)) {
+      warn('PendingChanges: a sheet with pending changes was removed. Its pending changes were dropped.');
+    }
+  };
+
+  /**
+   * A duplicate of a sheet starts with a copy of that sheet's session: its data is a copy of the sheet's data
+   * (inserted and marked rows included), so the copy shows what the sheet shows.
+   *
+   * @param {number} sheetId The new sheet.
+   * @param {string} name Its name.
+   * @param {number|null} duplicateOfId The sheet it copies, or `null` for a new sheet.
+   */
+  #onAfterSheetTabAdd = (sheetId: unknown, name: unknown, duplicateOfId: unknown) => {
+    if (typeof sheetId !== 'number' || typeof duplicateOfId !== 'number') {
+      return;
+    }
+
+    const sheets: SheetsView | undefined = this.hot.getPlugin('sheetsBar');
+    const isShown = sheets?.getSheets().find(({ id }) => id === duplicateOfId)?.isActive === true;
+    const source = isShown ? this.#captureSession(null) : this.#sheetSessions.get(duplicateOfId);
+
+    if (source === undefined || source === null) {
+      return;
+    }
+
+    // The copy's engine sheet is another one; its first visit feeds it from its data through the pending layer.
+    this.#sheetSessions.set(sheetId, {
+      ...source,
+      data: null,
+      entries: source.entries.map(entry => ({ ...entry })),
+      flags: { row: source.flags.row.slice(), column: source.flags.column.slice() },
+      carried: { row: source.carried.row.slice(), column: source.carried.column.slice() },
+      unvalidatedWrites: source.unvalidatedWrites.slice(),
+      committedEngineCells: [],
+    });
+  };
+
+  /**
+   * Reads the session of the sheet shown, for keeping while another sheet is shown. `null` when it holds
+   * nothing at all: such a sheet starts a fresh session on its return.
+   *
+   * @param {*} data The sheet's data array.
+   * @returns {object|null}
+   */
+  #captureSession(data: unknown): SheetSession | null {
+    const structure = this.#structure;
+    const entries = this.#store.entries();
+    const carried = this.#carried?.export() ?? { row: [], column: [] };
+    const flags: SheetSession['flags'] = { row: [], column: [] };
+
+    (['row', 'column'] as const).forEach((axis) => {
+      const indexes = new Set([
+        ...(structure?.indexesWith(axis, INSERTED) ?? []), ...(structure?.indexesWith(axis, REMOVED) ?? []),
+      ]);
+
+      indexes.forEach(index => flags[axis].push([index, structure!.flagsOf(axis, index)]));
+    });
+
+    if (entries.length === 0 && flags.row.length === 0 && flags.column.length === 0 && !this.#isActive) {
+      return null;
+    }
+
+    return {
+      data,
+      rowCount: this.hot.rowIndexMapper.getNumberOfIndexes(),
+      columnCount: this.hot.columnIndexMapper.getNumberOfIndexes(),
+      entries,
+      flags,
+      carried,
+      unvalidatedWrites: this.#unvalidatedWrites.slice(),
+      isActive: this.#isActive,
+      hasStarted: this.#hasStarted,
+      committedEngineCells: this.#getFormulaEngine()?._toEngineCells(entries
+        .filter(({ prop }) => typeof prop !== 'function')
+        .map(({ physicalRow, prop, oldValue }): [number, string | number, unknown] => (
+          [physicalRow, prop as string | number, oldValue]
+        ))) ?? [],
+    };
+  }
+
+  /**
+   * The load of a sheet switch is through: the departing sheet keeps its session, and the arriving sheet's
+   * comes back. Before the Formulas plugin's own listener feeds the engine from the loaded data, which it reads
+   * through the pending layer, so the engine gets the arriving sheet's pending values. The undo history starts
+   * over with the load, so the session's step group goes; its pending values stay.
+   *
+   * @param {object} sheetSwitch The switch.
+   * @param {*} data The loaded data array.
+   */
+  #swapSheetSessions(sheetSwitch: SheetSwitch, data: unknown) {
+    if (sheetSwitch.from !== null) {
+      if (sheetSwitch.session === null) {
+        this.#sheetSessions.delete(sheetSwitch.from);
+      } else {
+        this.#sheetSessions.set(sheetSwitch.from, sheetSwitch.session);
+      }
+    }
+
+    const arriving = this.#sheetSessions.get(sheetSwitch.to) ?? null;
+
+    this.#sheetSessions.delete(sheetSwitch.to);
+    this.#dropCommitWait();
+    this.#resetSession();
+    this.#dropStepGroup();
+    this.#isActive = this.getSetting('autoStart') === true;
+
+    if (arriving !== null) {
+      this.#restoreSession(arriving, data);
+    }
+
+    this.hot.markAllCellsChanged();
+  }
+
+  /**
+   * Puts a kept session back on the sheet the grid shows again. A sheet whose data was replaced or resized while
+   * it was not shown has other records under the kept physical indexes: its session ends, with a warning.
+   *
+   * @param {object} session The kept session.
+   * @param {*} data The loaded data array.
+   */
+  #restoreSession(session: SheetSession, data: unknown) {
+    const keepsRecords = (session.data === null || session.data === data) &&
+      session.rowCount === this.hot.rowIndexMapper.getNumberOfIndexes() &&
+      session.columnCount === this.hot.columnIndexMapper.getNumberOfIndexes();
+
+    if (!keepsRecords) {
+      if (isSessionPending(session)) {
+        warnOnce(this.hot, 'pendingChanges.sheetDataReplaced',
+          'PendingChanges: the data of a sheet with pending changes was replaced while the sheet was not shown. ' +
+          'Its pending changes were dropped.');
+      }
+
+      return;
+    }
+
+    const hide = this.#removedMode === 'hide';
+
+    session.entries.forEach(({ physicalRow, prop, oldValue, newValue }) => {
+      this.#store.set(physicalRow, prop, oldValue, newValue);
+    });
+    (['row', 'column'] as const).forEach((axis) => {
+      [INSERTED, REMOVED].forEach((flag) => {
+        const indexes = session.flags[axis].filter(([, flags]) => hasFlag(flags, flag)).map(([index]) => index);
+
+        if (indexes.length > 0) {
+          this.#structure?.addFlag(axis, indexes, flag, hide);
+        }
+      });
+    });
+    this.#carried?.import(session.carried);
+    this.#unvalidatedWrites = session.unvalidatedWrites.slice();
+    this.#isActive = session.isActive || this.#hasStructure();
+    this.#hasStarted = session.hasStarted;
+    this.#syncCellMetaListener();
+
+    if (this.#hasStructure()) {
+      this.#refreshMarkedMeta(false);
+    }
+  }
+
+  /**
+   * Ends the sessions of the sheets the sheets bar does not show, as the plugin is turned off: the formula
+   * engine gets their committed values back. Their inserted rows and columns stay in their data (see Known
+   * limits).
+   */
+  #endHiddenSheetSessions() {
+    const sessions = [...this.#sheetSessions.values()];
+
+    this.#sheetSessions.clear();
+
+    if (!sessions.some(session => isSessionPending(session))) {
+      return;
+    }
+
+    warnOnce(this.hot, 'pendingChanges.disabledWithHiddenChanges',
+      'The PendingChanges plugin was disabled with pending changes on sheets that are not shown. ' +
+      'They were discarded.');
+
+    const cells = sessions.flatMap(session => session.committedEngineCells);
+
+    if (cells.length > 0) {
+      this.#getFormulasPlugin()?._writeEngineCells(cells);
+    }
+  }
+
+  /**
    * Keeps the stored cells on their records while `disablePlugin()` removes the inserted rows.
    *
    * @param {number[]} removedIndexes The physical indexes the row index mapper removed.
@@ -2915,46 +3247,6 @@ export class PendingChanges extends BasePlugin {
       this.#store.removeColumns(removedIndexes);
     }
   };
-
-  /**
-   * A sheet switch of the sheets bar loads another sheet's data, which ends the session silently
-   * (`afterLoadData`). The formula engine keeps every sheet of the workbook, so the pending values of the sheet
-   * being left would stay in it, and the other sheets would keep reading them. The engine gets the committed
-   * values back here, while the Formulas plugin is still bound to that sheet. The session itself is left to
-   * the load: the bar can still refuse the switch after its listeners ran (a change waits for its validator),
-   * and then the store still holds its cells in the next microtask, and the engine gets their pending values
-   * back.
-   *
-   * @param {number|null|boolean} oldSheetId The sheet being left, or `false` when a listener before this one
-   * cancelled the switch.
-   */
-  #onBeforeSheetTabChange = (oldSheetId: unknown) => {
-    if (oldSheetId === false || this.#store.size === 0 || this.#getFormulaEngine() === null) {
-      return;
-    }
-
-    this.#writeCellsToFormulaEngine(this.#toCommittedEngineChanges());
-    this.#engineHoldsCommittedValues = true;
-    this.hot._registerMicrotask(() => this.#restorePendingEngineValues());
-  };
-
-  /**
-   * Gives the formula engine the store's pending values back after a sheet switch re-fed the committed ones
-   * (`#onBeforeSheetTabChange`). After a real switch the load emptied the store, so this writes nothing; after a
-   * refused one the store still holds them. Runs once, from the microtask or from whatever reads the session
-   * first (a commit in the same task would otherwise flush values the engine does not hold).
-   */
-  #restorePendingEngineValues() {
-    if (!this.#engineHoldsCommittedValues) {
-      return;
-    }
-
-    this.#engineHoldsCommittedValues = false;
-
-    if (this.enabled) {
-      this.#writeCellsToFormulaEngine(this.#toPendingEngineChanges());
-    }
-  }
 
   /**
    * Notes that UndoRedo starts to undo or redo a step. A listener that vetoed it ran before this one and handed
@@ -3054,6 +3346,16 @@ export class PendingChanges extends BasePlugin {
   #onAfterLoadData = (data: unknown) => {
     this.#isLoadingData = false;
     this.#sessionData = data;
+
+    // A sheet switch loads the arriving sheet: the departing session is kept for its sheet, the arriving one
+    // comes back. Any other load ends the session of the sheet shown, and only that one.
+    if (this.#sheetSwitch !== null && !this.#sheetSwitch.loaded) {
+      this.#sheetSwitch.loaded = true;
+      this.#swapSheetSessions(this.#sheetSwitch, data);
+
+      return;
+    }
+
     this.#endSessionSilently();
   };
 

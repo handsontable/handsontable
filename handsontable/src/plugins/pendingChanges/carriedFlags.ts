@@ -69,6 +69,41 @@ export class CarriedFlags {
   }
 
   /**
+   * Lists the carried rows and columns as `[physicalIndex, flags]` per axis, the removed ones left out: what a
+   * sheet the sheets bar hides keeps until it is shown again.
+   *
+   * @returns {object}
+   */
+  export(): Record<StructureAxis, Array<[number, number]>> {
+    const entries: Record<StructureAxis, Array<[number, number]>> = { row: [], column: [] };
+
+    AXES.forEach((axis) => {
+      this.#flags[axis].forEach((flags, record) => {
+        if (record.physicalRow !== null) {
+          entries[axis].push([record.physicalRow, flags]);
+        }
+      });
+    });
+
+    return entries;
+  }
+
+  /**
+   * Replaces the list with rows and columns `export()` listed, on data of the same layout.
+   *
+   * @param {object} entries The carried rows and columns as `[physicalIndex, flags]` per axis.
+   */
+  import(entries: Record<StructureAxis, Array<[number, number]>>) {
+    this.clear();
+
+    AXES.forEach((axis) => {
+      entries[axis].forEach(([physicalIndex, flags]) => {
+        this.#flags[axis].set(this.#trackers[axis].track(physicalIndex), flags);
+      });
+    });
+  }
+
+  /**
    * Forgets every carried row and column.
    */
   clear() {
