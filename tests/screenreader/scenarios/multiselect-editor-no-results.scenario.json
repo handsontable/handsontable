@@ -18,13 +18,13 @@
       "id": "type-no-match",
       "action": {"type": "zzz"},
       "expect": [["no results found"]],
-      "note": "No option holds `z`, so the first key empties the list: the editor shows `No results found` in place of the options and the polite live region says it once (4.1.3). The next two keys leave the list as it is and announce nothing. A reader's echo of the typed keys may come before the message."
+      "note": "No option holds `z`, so the first key empties the list: the editor shows `No results found` in place of the options and the polite live region says it once (4.1.3). The next two keys leave the list as it is and announce nothing. Every reader reads the message; VoiceOver with WebKit adds its echo of `zzz` after it."
     },
     {
       "id": "backspace-one",
       "action": {"press": "Backspace"},
       "expect": [],
-      "note": "The search still matches nothing, so the editor announces nothing. The step asserts nothing; the golden pins what each reader echoes."
+      "note": "The search still matches nothing, so the editor announces nothing. The step asserts nothing; the golden pins what each reader says: VoiceOver with WebKit echoes the deleted `z`, the others say nothing."
     },
     {
       "id": "backspace-two",
@@ -36,7 +36,7 @@
       "id": "backspace-empty",
       "action": {"press": "Backspace"},
       "expect": [["3 choices available"]],
-      "note": "The search is empty again, so the three options come back and the polite live region says how many and the first one, `3 choices available. First: Alpha`."
+      "note": "The search is empty again, so the three options come back and the polite live region says how many and the first one, `3 choices available. First: Alpha`. Every reader reads it."
     },
     {
       "id": "arrow-down-first",
