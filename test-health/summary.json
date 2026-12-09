@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-08T15:58:44.274Z",
+  "generatedAt": "2026-12-09T04:18:09.328Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 497,
+    "tests": 498,
     "needsTicket": 8,
     "quarantined": 1,
-    "entries": 2468
+    "entries": 2470
   },
   "rows": [
     {
@@ -120,15 +120,16 @@
       "file": "e2e/date-editor-incomplete-input.spec.ts",
       "line": 505,
       "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 6,
-      "count30": 6,
-      "countAll": 6,
-      "runs30": 4,
-      "flakyRuns30": 4,
-      "branches30": 3,
+      "count7": 7,
+      "count30": 7,
+      "countAll": 7,
+      "runs30": 5,
+      "flakyRuns30": 5,
+      "branches30": 4,
       "nightlyRuns30": 0,
-      "openBranches30": 3,
+      "openBranches30": 4,
       "legs": [
+        "e2e-classic",
         "e2e-main"
       ],
       "statuses": [
@@ -137,10 +138,10 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-07T15:21:01Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/47843438398",
-        "branch": "feature/DEV-4260_SD-A07-Filters-value-list",
-        "leg": "e2e-main",
+        "seenAt": "2026-12-09T04:17:13Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48222963215",
+        "branch": "develop",
+        "leg": "e2e-classic",
         "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
@@ -1349,6 +1350,39 @@
         "leg": "UMD (theme: horizon)",
         "status": "failed",
         "error": "Expected 'rgb(231, 231, 233) 0px 0px 0px 1px inset' not to be 'rgb(231, 231, 233) 0px 0px 0px 1px inset'.",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/popup-placement.spec.ts|popup placement matches the recorded fixtures › context-menu-keyboard opens where the fixture recorded it",
+      "tier": "playwright",
+      "file": "e2e/popup-placement.spec.ts",
+      "line": 341,
+      "title": "popup placement matches the recorded fixtures › context-menu-keyboard opens where the fixture recorded it",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 1,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-main"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-09T04:17:13Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48222963215",
+        "branch": "develop",
+        "leg": "e2e-main",
+        "status": "flaky",
+        "error": "Error: doc-rtl_grid-inherit_cramped: the side",
         "source": "ci"
       },
       "needsTicket": false
