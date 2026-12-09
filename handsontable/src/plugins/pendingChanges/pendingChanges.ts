@@ -242,7 +242,27 @@ interface FormulaEngineView {
   _runSyncingPeers<T>(callback: () => T): T;
   _toEngineCells(cells: Array<[number, string | number, unknown]>): EngineCell[];
   _writeEngineCells(cells: EngineCell[]): void;
+  _getDependentCells(
+    cells: Array<[number, string | number]>,
+    limit: number,
+  ): { cells: DependentCell[]; isComplete: boolean };
+  _toEngineAddresses(cells: Array<[number, number]>): Array<EngineCell['address'] | null>;
+  _fromEngineCells(
+    cells: Array<{ address: EngineCell['address']; value: unknown; raw: boolean }>,
+  ): Array<{ physicalRow: number; physicalColumn: number; value: unknown } | null>;
   addEngineDetachListener(listener: () => void): () => void;
+  sheetId: number | null;
+}
+
+/**
+ * A formula cell that depends on a cell of the grid (`Formulas#_getDependentCells()`): its engine address, its
+ * physical row and column on the sheet shown (`null` on another sheet), and its value now.
+ */
+interface DependentCell {
+  address: EngineCell['address'];
+  physicalRow: number | null;
+  physicalColumn: number | null;
+  value: unknown;
 }
 
 /**
@@ -571,6 +591,11 @@ export class PendingChanges extends BasePlugin {
    */
   #baselines: ImpactBaselines | null = null;
   /**
+   * The committed values of the formula cells of sheets the grid does not show (a sheets bar workbook on one
+   * engine) that pending changes reached, by engine sheet id, then by the engine's row and column.
+   */
+  #hiddenBaselines = new Map<number, ImpactBaselines>();
+  /**
    * The source cells of the sheet shown whose formula dependents were collected in the session.
    */
   #walkedSources = new WalkedSources();
@@ -843,6 +868,9 @@ export class PendingChanges extends BasePlugin {
     this.addHook('afterGetColHeader', this.#onAfterGetColHeader);
     // The `dependsOn` index reads the column meta: a new `columns`, `data` or `dataSchema` can change it.
     this.addHook('afterUpdateSettings', this.#onAfterUpdateSettings);
+    // Before any write: the committed result of a formula cell can be read only until the formula engine gets
+    // the pending value, which the Formulas plugin writes after the data layer took it.
+    this.addHook('beforeChange', this.#onBeforeChange);
     // The context menu only: a new entry in the dropdown menu's defaults would be a visible change for every
     // `dropdownMenu: true` grid (`utils/menu/AGENTS.md`). Hidden unless the selection touches a mark.
     registerMenuEntries(this, () => [
@@ -3252,6 +3280,8 @@ export class PendingChanges extends BasePlugin {
   #endSessionSilently() {
     this.#dropCommitWait();
     this.#dropSessionImpact();
+    // The data the physical keys named is gone, whichever sheet's session reached the cells.
+    this.#baselines?.clear();
     this.#resetSession();
     this.#dropStepGroup();
     this.#isActive = this.getSetting('autoStart') === true;
@@ -3300,7 +3330,80 @@ export class PendingChanges extends BasePlugin {
     this.#dependsOnIndex = null;
     this.#walkedSources.clear();
     this.#baselines?.clear();
+    this.#hiddenBaselines.forEach(baselines => baselines.clear());
+    this.#hiddenBaselines.clear();
     this.#baselines = showImpact ? new ImpactBaselines(this.#impactBudget) : null;
+  }
+
+  /**
+   * Keeps the committed value of every formula cell that depends, directly or not, on a cell about to change,
+   * the first time the cell changes in a session: the formula engine then holds the pending value, and the
+   * committed result cannot be read any more. A cell of another sheet on the engine is kept by its engine
+   * address, for the time that sheet is shown. A formula cell that holds a pending value itself (a formula the
+   * user overwrote) is left out: it shows the user's value.
+   *
+   * @param {number} physicalRow The physical row of the cell about to change.
+   * @param {string|number|Function} prop Its column property.
+   */
+  #captureFormulaBaselines(physicalRow: number, prop: CellProp) {
+    const baselines = this.#baselines;
+    const formulas = baselines === null || typeof prop === 'function' ? null : this.#getFormulaEngine();
+
+    if (formulas === null || baselines!.isFull || !this.#walkedSources.markWalked(physicalRow, prop)) {
+      return;
+    }
+
+    const budget = this.#impactBudget;
+    const { cells, isComplete } = formulas._getDependentCells([[physicalRow, prop as string | number]],
+      budget.limit - budget.used);
+    const owner = this.#getSessionOwner();
+    let isCaptured = isComplete;
+
+    cells.forEach(({ address, physicalRow: row, physicalColumn: column, value }) => {
+      if (row === null || column === null) {
+        isCaptured = this.#getHiddenBaselines(address.sheet).capture(address.row, address.col, value, owner, true) &&
+          isCaptured;
+
+        return;
+      }
+
+      const visualRow = this.hot.toVisualRow(row);
+      const visualColumn = this.hot.toVisualColumn(column);
+      const dependentProp = visualColumn === null ? null : this.hot.colToProp(visualColumn);
+
+      if (dependentProp !== null && this.#store.has(row, dependentProp as CellProp)) {
+        return;
+      }
+
+      isCaptured = baselines!.capture(row, column, value, owner) && isCaptured;
+
+      if (visualRow !== null && visualColumn !== null) {
+        this.hot.markCellChanged(visualRow, visualColumn);
+      }
+    });
+
+    if (!isCaptured) {
+      warnOnce(this.hot, 'pendingChanges.impactLimit',
+        `PendingChanges: showImpact tracks at most ${IMPACT_DEPENDENTS_LIMIT} formula cells. The cells past ` +
+        'that limit are not shown as affected.');
+    }
+  }
+
+  /**
+   * Returns the committed values kept for a sheet the grid does not show, created on first use.
+   *
+   * @param {number} sheetId The engine sheet id.
+   * @returns {ImpactBaselines}
+   */
+  #getHiddenBaselines(sheetId: number): ImpactBaselines {
+    let baselines = this.#hiddenBaselines.get(sheetId);
+
+    if (baselines === undefined) {
+      baselines = new ImpactBaselines(this.#impactBudget);
+      this.#hiddenBaselines.set(sheetId, baselines);
+    }
+
+    return baselines;
   }
 
   /**
@@ -3325,8 +3428,11 @@ export class PendingChanges extends BasePlugin {
       return;
     }
 
+    const owner = this.#getSessionOwner();
+
     this.#markBaselineCellsChanged();
-    this.#baselines.dropOwner(this.#getSessionOwner());
+    this.#baselines.dropOwner(owner);
+    this.#hiddenBaselines.forEach(baselines => baselines.dropOwner(owner));
     this.#walkedSources.clear();
   }
 
@@ -3501,6 +3607,31 @@ export class PendingChanges extends BasePlugin {
       this.#structure?.hasAny(REMOVED) === true ? this.#structure.indexesWith(axis, REMOVED) : []
     ),
     restore: (axis: StructureAxis, physicalIndexes: number[]): boolean => this.#unmark(axis, physicalIndexes),
+  };
+
+  /**
+   * Keeps the committed values of the formula cells a change set can reach, before anything is written.
+   *
+   * @param {Array} changes The changes, as `[visualRow, prop, oldValue, newValue]`.
+   * @param {string} [source] The change source.
+   */
+  #onBeforeChange = (changes: (CellChange | null)[], source?: string) => {
+    if (this.#baselines === null || !this.#isActive || (source !== undefined && PASS_THROUGH_SOURCES.has(source))) {
+      return;
+    }
+
+    const dataSource = this.hot._getDataSource();
+
+    changes.forEach((change) => {
+      const physicalRow = change === null ? null : this.hot.toPhysicalRow(change[0]);
+
+      // A row past the last one has no record yet: nothing reads it.
+      if (physicalRow !== null && physicalRow < this.hot.rowIndexMapper.getNumberOfIndexes()) {
+        this.#captureFormulaBaselines(
+          physicalRow, toOverlayProp(change![1] as CellProp, dataSource.modifyRowData(physicalRow)),
+        );
+      }
+    });
   };
 
   /**
@@ -4404,6 +4535,9 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
+    // The net for the writes no `beforeChange` precedes (`setSourceDataAtCell()`): a cell walked before returns
+    // at once.
+    this.#captureFormulaBaselines(physicalRow, prop);
     this.#store.set(physicalRow, prop, committed, value);
     // After the write: typing the committed value back leaves nothing pending.
     this.#syncStepGroup();
@@ -4431,6 +4565,8 @@ export class PendingChanges extends BasePlugin {
       return;
     }
 
+    // A redo writes the pending value into the formula engine afterwards, with no `beforeChange`.
+    this.#captureFormulaBaselines(physicalRow, prop);
     // First, so the read below reaches the data source: the store no longer holds the cell.
     this.#store.delete(physicalRow, prop);
 

@@ -667,6 +667,19 @@ interface EngineCell {
 }
 
 /**
+ * A formula cell that depends on given cells (`Formulas#_getDependentCells()`): its engine address, its physical
+ * row and column when it is a cell of this grid's sheet (`null` otherwise), and its value now. A cell of this
+ * grid's sheet has the value the grid shows (an error as its text, a date cell's date); a cell of another sheet
+ * has the engine's raw value, which `_fromEngineCells()` turns into the grid's once that sheet is bound.
+ */
+interface DependentCell {
+  address: FormulasCellAddress;
+  physicalRow: number | null;
+  physicalColumn: number | null;
+  value: unknown;
+}
+
+/**
  * A row or column change of one engine sheet, in engine indexes from before the change: the `[index, amount]`
  * inserted, or the ascending `[index, amount]` spans removed.
  */
@@ -5145,6 +5158,133 @@ export class Formulas extends BasePlugin {
   }
 
   /**
+   * Returns the formula cells that depend, directly or through other formulas and ranges, on cells of this grid's
+   * sheet, with their values now: for a value overlay that keeps what those cells showed before its pending
+   * values reach the engine. A cell of this grid's sheet comes with its physical row and column and the value the
+   * grid shows; a cell of another sheet with its engine address and the engine's raw value. A named
+   * expression is left out.
+   *
+   * @private
+   * @param {Array[]} cells The cells as `[physicalRow, prop]`.
+   * @param {number} limit The most cells the walk reaches.
+   * @returns {object} `cells`, and `isComplete`: `false` when the walk stopped at the limit.
+   */
+  _getDependentCells(
+    cells: Array<[number, string | number]>,
+    limit: number,
+  ): { cells: DependentCell[]; isComplete: boolean } {
+    if (!this.enabled || this.engine === null || !this.#hasOwnSheet() || cells.length === 0) {
+      return { cells: [], isComplete: true };
+    }
+
+    const engine = this.engine;
+    const sheet = this.sheetId!;
+    const addresses: FormulasCellAddress[] = [];
+
+    cells.forEach(([physicalRow, prop]) => {
+      const visualColumn = this.hot.propToCol(prop);
+      const physicalColumn = typeof visualColumn === 'number' && Number.isInteger(visualColumn) && visualColumn >= 0
+        ? this.hot.toPhysicalColumn(visualColumn)
+        : null;
+      const row = this.rowAxisSyncer!.getHfIndexFromPhysicalIndex(physicalRow);
+      const col = physicalColumn === null ? -1 : this.columnAxisSyncer!.getHfIndexFromPhysicalIndex(physicalColumn);
+
+      if (row >= 0 && col >= 0) {
+        addresses.push({ sheet, row, col });
+      }
+    });
+
+    if (addresses.length === 0) {
+      return { cells: [], isComplete: true };
+    }
+
+    // A held recalculation would answer with values from before the writes it holds.
+    this.#flushEvaluation();
+
+    const dependents: DependentCell[] = [];
+    const { isComplete } = this.#walkDependents(addresses, (address) => {
+      if (address.sheet < 0) {
+        return;
+      }
+
+      if (address.sheet !== sheet) {
+        dependents.push({ address, physicalRow: null, physicalColumn: null, value: engine.getCellValue(address) });
+
+        return;
+      }
+
+      const physicalRow = this.rowAxisSyncer!.getPhysicalIndexFromHfIndex(address.row);
+      const physicalColumn = this.columnAxisSyncer!.getPhysicalIndexFromHfIndex(address.col);
+
+      if (physicalRow >= 0 && physicalColumn >= 0) {
+        dependents.push({
+          address,
+          physicalRow,
+          physicalColumn,
+          value: this.#readGridValue(address, physicalRow, physicalColumn),
+        });
+      }
+    }, limit);
+
+    return { cells: dependents, isComplete };
+  }
+
+  /**
+   * Turns physical cells of this grid's sheet into the engine addresses the engine holds them at, for a caller
+   * that keeps them while the grid shows another sheet. A cell the engine does not hold is `null`.
+   *
+   * @private
+   * @param {Array[]} cells The cells as `[physicalRow, physicalColumn]`.
+   * @returns {Array<object|null>}
+   */
+  _toEngineAddresses(cells: Array<[number, number]>): Array<FormulasCellAddress | null> {
+    if (!this.enabled || this.engine === null || !this.#hasOwnSheet()) {
+      return cells.map(() => null);
+    }
+
+    return cells.map(([physicalRow, physicalColumn]) => {
+      const row = this.rowAxisSyncer!.getHfIndexFromPhysicalIndex(physicalRow);
+      const col = this.columnAxisSyncer!.getHfIndexFromPhysicalIndex(physicalColumn);
+
+      return row >= 0 && col >= 0 ? { sheet: this.sheetId!, row, col } : null;
+    });
+  }
+
+  /**
+   * Turns engine cells of this grid's sheet back into physical cells, the inverse of `_toEngineAddresses()`, with
+   * a value: one read from the engine as it is (`raw`) becomes the value the grid shows (`_getDependentCells()`).
+   * A cell of another sheet, or one with no physical place, is `null`.
+   *
+   * @private
+   * @param {object[]} cells The cells as `{ address, value, raw }`.
+   * @returns {Array<object|null>} The cells as `{ physicalRow, physicalColumn, value }`.
+   */
+  _fromEngineCells(
+    cells: Array<{ address: FormulasCellAddress; value: unknown; raw: boolean }>,
+  ): Array<{ physicalRow: number; physicalColumn: number; value: unknown } | null> {
+    if (!this.enabled || this.engine === null || !this.#hasOwnSheet()) {
+      return cells.map(() => null);
+    }
+
+    return cells.map(({ address, value, raw }) => {
+      const physicalRow = address.sheet === this.sheetId
+        ? this.rowAxisSyncer!.getPhysicalIndexFromHfIndex(address.row)
+        : -1;
+      const physicalColumn = physicalRow >= 0 ? this.columnAxisSyncer!.getPhysicalIndexFromHfIndex(address.col) : -1;
+
+      if (physicalRow < 0 || physicalColumn < 0) {
+        return null;
+      }
+
+      return {
+        physicalRow,
+        physicalColumn,
+        value: raw ? this.#toPhysicalCellGridValue(value, physicalRow, physicalColumn) : value,
+      };
+    });
+  }
+
+  /**
    * Registers the formula text a value overlay holds for this grid's sheet outside the engine, or drops it
    * (`null`). Every row or column change of a sheet on the engine then rewrites that text as the engine
    * rewrites its own formulas, and hands the cells it changed to `holder.rewrite()`.
@@ -7129,23 +7269,68 @@ export class Formulas extends BasePlugin {
     // Past the type check, so a plain cell never ends a held recalculation.
     this.#flushEvaluation();
 
-    let cellValue = this.engine!.getCellValue(address); // Date as an integer (Excel like date).
+    valueHolder.value = this.#toGridValue(
+      this.engine!.getCellValue(address), physicalRow, physicalColumn, visualRow, visualColumn,
+    );
+  };
 
-    // The uncached read matters here: this hook fires inside bulk data reads (for example, the
+  /**
+   * Reads the value the grid shows for an engine cell of this grid's sheet, addressed by its physical row and
+   * column.
+   *
+   * @param {object} address The engine address.
+   * @param {number} physicalRow The physical row index.
+   * @param {number} physicalColumn The physical column index.
+   * @returns {*}
+   */
+  #readGridValue(address: FormulasCellAddress, physicalRow: number, physicalColumn: number): unknown {
+    return this.#toPhysicalCellGridValue(this.engine!.getCellValue(address), physicalRow, physicalColumn);
+  }
+
+  /**
+   * Turns a value the engine computed for a cell, addressed by its physical row and column, into the value the
+   * grid shows. A cell with no visual place reads its meta by its physical indexes.
+   *
+   * @param {*} cellValue The engine's value.
+   * @param {number} physicalRow The physical row index.
+   * @param {number} physicalColumn The physical column index.
+   * @returns {*}
+   */
+  #toPhysicalCellGridValue(cellValue: unknown, physicalRow: number, physicalColumn: number): unknown {
+    return this.#toGridValue(cellValue, physicalRow, physicalColumn,
+      this.hot.toVisualRow(physicalRow) ?? physicalRow, this.hot.toVisualColumn(physicalColumn) ?? physicalColumn);
+  }
+
+  /**
+   * Turns a value the engine computed into the value the grid shows: a date or time cell's serial number into
+   * its date or time, and an error into its text.
+   *
+   * @param {*} cellValue The engine's value.
+   * @param {number} physicalRow The physical row index.
+   * @param {number} physicalColumn The physical column index.
+   * @param {number} visualRow The visual row index (the physical one for a cell with no visual row).
+   * @param {number} visualColumn The visual column index (the physical one for a cell with no visual column).
+   * @returns {*}
+   */
+  #toGridValue(
+    cellValue: unknown, physicalRow: number, physicalColumn: number, visualRow: number, visualColumn: number,
+  ): unknown {
+    // The uncached read matters here: `modifyData` fires inside bulk data reads (for example, the
     // filters column scan), so an eager read would materialize one meta per scanned cell.
     const cellMeta = this.hot._getMetaManager().getCellMetaUncached(
       physicalRow, physicalColumn, { visualRow, visualColumn },
     );
+    let value = cellValue; // Date as an integer (Excel like date).
 
-    if (cellMeta.type === 'date' && isNumeric(cellValue)) {
-      cellValue = getDateFromExcelDate(cellValue);
-    } else if (cellMeta.type === 'time' && isNumeric(cellValue)) {
-      cellValue = getTimeFromHfTimeFraction(cellValue as number);
+    if (cellMeta.type === 'date' && isNumeric(value)) {
+      value = getDateFromExcelDate(value);
+    } else if (cellMeta.type === 'time' && isNumeric(value)) {
+      value = getTimeFromHfTimeFraction(value as number);
     }
 
-    // If `cellValue` is an object it is expected to be an error
-    valueHolder.value = hasValueProperty(cellValue) ? cellValue.value : cellValue;
-  };
+    // If `value` is an object it is expected to be an error
+    return hasValueProperty(value) ? value.value : value;
+  }
 
   /**
    * `afterRenderer` hook callback. Wraps the already rendered content of a `HYPERLINK` cell in an
@@ -7753,30 +7938,53 @@ export class Formulas extends BasePlugin {
    * @returns {Set<string>}
    */
   #collectDependentKeys(addresses: FormulasCellAddress[], onCell?: (address: FormulasCellAddress) => void) {
+    return this.#walkDependents(addresses, onCell).reached;
+  }
+
+  /**
+   * Walks the engine's dependency graph from the given cells, through formulas and ranges, and stops once it
+   * reached `limit` cells.
+   *
+   * @param {object[]} addresses The engine addresses to start from.
+   * @param {Function} [onCell] Called once with the address of every cell the walk reaches.
+   * @param {number} [limit] The most cells to reach.
+   * @returns {object} The keys (`toCellKey()`) of the cells reached, and whether the walk reached them all.
+   */
+  #walkDependents(
+    addresses: FormulasCellAddress[],
+    onCell?: (address: FormulasCellAddress) => void,
+    limit = Infinity,
+  ): { reached: Set<string>; isComplete: boolean } {
     const engine = this.engine!;
     const reached = new Set<string>();
     const visitedRanges = new Set<string>();
     const queue: (FormulasCellAddress | FormulasCellRange)[] = [...addresses];
 
-    while (queue.length > 0) {
-      engine.getCellDependents(queue.pop()!).forEach((dependent) => {
-        const key = 'start' in dependent
-          ? `${toCellKey(dependent.start)}:${toCellKey(dependent.end)}`
-          : toCellKey(dependent);
-        const visited = 'start' in dependent ? visitedRanges : reached;
+    let isTruncated = false;
+
+    while (queue.length > 0 && !isTruncated) {
+      for (const dependent of engine.getCellDependents(queue.pop()!)) {
+        const isRange = 'start' in dependent;
+        const key = isRange ? `${toCellKey(dependent.start)}:${toCellKey(dependent.end)}` : toCellKey(dependent);
+        const visited = isRange ? visitedRanges : reached;
 
         if (!visited.has(key)) {
+          if (!isRange && reached.size >= limit) {
+            isTruncated = true;
+            break;
+          }
+
           visited.add(key);
           queue.push(dependent);
 
-          if (onCell !== undefined && !('start' in dependent)) {
+          if (onCell !== undefined && !isRange) {
             onCell(dependent);
           }
         }
-      });
+      }
     }
 
-    return reached;
+    return { reached, isComplete: !isTruncated };
   }
 
   /**
