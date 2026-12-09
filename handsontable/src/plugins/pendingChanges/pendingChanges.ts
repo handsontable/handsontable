@@ -3915,7 +3915,7 @@ export class PendingChanges extends BasePlugin {
    */
   #restoreItemSource = {
     // Every marked index, a row inserted and then marked included (it is in no list of the change set).
-    getMarked: (axis: StructureAxis): number[] => (
+    getMarked: (axis: StructureAxis): readonly number[] => (
       this.#structure?.hasAny(REMOVED) === true ? this.#structure.indexesWith(axis, REMOVED) : []
     ),
     restore: (axis: StructureAxis, physicalIndexes: number[]): boolean => this.#unmark(axis, physicalIndexes),

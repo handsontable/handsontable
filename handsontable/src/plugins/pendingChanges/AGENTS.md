@@ -719,7 +719,10 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
   Each is `hidden()` unless the selection touches a marked index the user can see. The walk goes over the
   marks (`StructureState#indexesWith(axis, REMOVED)`, every mark, a row inserted and then marked included,
   which is in no list of the change set), not over the selection, so a whole-column selection costs the
-  number of marks. A hidden index is left out (`mapper.isHidden()`), so in `removed: 'hide'` the items never
+  number of marks. Listing the marks walks the axis once (the flag map holds a value per index), and
+  `indexesWith()` keeps the list until the structure version changes (a flag set or taken off, an index
+  inserted or removed, a foreign write), so a menu opened again, or asked again by `name()`, `hidden()` and
+  `callback()`, costs only the marks. A hidden index is left out (`mapper.isHidden()`), so in `removed: 'hide'` the items never
   show, also for a selection around the hidden row: the API is the way there. The name is singular or plural
   by the number of marks in the selection. The item gets the plugin through a small `RestoreItemSource`
   closure (`#restoreItemSource`), not the plugin object.

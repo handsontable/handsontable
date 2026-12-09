@@ -145,6 +145,11 @@ export class StructureState {
    * What `read()` answered last, and the version it was built for.
    */
   #snapshot: { version: number, value: StructureSnapshot } | null = null;
+  /**
+   * What `indexesWith()` answered, by axis and flag, and the version it was built for: the context menu asks on
+   * every open and every selection change.
+   */
+  #indexesWith = new Map<string, { version: number, value: readonly number[] }>();
 
   /**
    * Registers the four maps. Registering a map drops the undo history, so the plugin builds this in
@@ -515,26 +520,36 @@ export class StructureState {
   }
 
   /**
-   * Returns the physical indexes that carry a flag, ascending, whatever other flag they carry.
+   * Returns the physical indexes that carry a flag, ascending, whatever other flag they carry. Nothing when no
+   * index carries it; otherwise one pass over the axis, cached until the flags or the indexes they sit on
+   * change, so a repeated read costs nothing. The array is shared: do not change it.
    *
    * @param {string} axis `'row'` or `'column'`.
    * @param {number} flag `INSERTED` or `REMOVED`.
    * @returns {number[]}
    */
-  indexesWith(axis: StructureAxis, flag: number): number[] {
-    const result: number[] = [];
-
+  indexesWith(axis: StructureAxis, flag: number): readonly number[] {
     this.reconcile();
 
     if (this.#counts[axis][flag === INSERTED ? 'inserted' : 'removed'] === 0) {
-      return result;
+      return [];
     }
+
+    const key = `${axis}.${flag}`;
+    const cached = this.#indexesWith.get(key);
+
+    if (cached !== undefined && cached.version === this.#version) {
+      return cached.value;
+    }
+
+    const result: number[] = [];
 
     this.#states[axis].getValues().forEach((flags, physicalIndex) => {
       if (typeof flags === 'number' && hasFlag(flags, flag)) {
         result.push(physicalIndex);
       }
     });
+    this.#indexesWith.set(key, { version: this.#version, value: result });
 
     return result;
   }

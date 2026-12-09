@@ -9,7 +9,7 @@ export interface RestoreItemSource {
   /**
    * Returns the physical indexes of the axis marked for removal, ascending.
    */
-  getMarked(axis: StructureAxis): number[];
+  getMarked(axis: StructureAxis): readonly number[];
   /**
    * Takes the removal mark off physical indexes of the axis, in one operation.
    */
@@ -26,7 +26,8 @@ const ITEMS: Readonly<Record<StructureAxis, { key: string, phrase: string }>> = 
 
 /**
  * Lists the marked physical indexes of an axis that the selection touches and the user can see. It walks the
- * marks, not the selection, so a whole-column selection costs the number of marks, not the number of rows. A
+ * marks, not the selection, so a whole-column selection costs the number of marks, not the number of rows (the
+ * plugin lists the marks in one pass over the axis, kept until the flags change). A
  * mark `removed: 'hide'` hid (or another plugin hides) is left out: the user cannot see it, so the menu does not
  * offer it, and the API restores it.
  *
@@ -35,7 +36,7 @@ const ITEMS: Readonly<Record<StructureAxis, { key: string, phrase: string }>> = 
  * @param {number[]} marked The physical indexes marked for removal.
  * @returns {number[]}
  */
-export function getSelectedMarked(hot: HotInstance, axis: StructureAxis, marked: number[]): number[] {
+export function getSelectedMarked(hot: HotInstance, axis: StructureAxis, marked: readonly number[]): number[] {
   const ranges = marked.length === 0 ? undefined : hot.getSelectedRange();
 
   if (ranges === undefined || ranges.length === 0) {
