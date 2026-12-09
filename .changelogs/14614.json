@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the pagination and sheets bar icon buttons to the shared button control. They look and behave as before, and also carry the ht-button classes.",
+  "type": "changed",
+  "issueOrPR": 14614,
+  "breaking": false,
+  "framework": "none"
+}
