@@ -48,6 +48,12 @@ export function init() {
     return;
   }
 
+  if (getFromURL('impact', '0') === '1') {
+    initImpact();
+
+    return;
+  }
+
   const root = document.getElementById('root');
   const example = document.createElement('div');
 
@@ -130,6 +136,70 @@ function initStructure() {
   hot.alter('insert_col_end', 1, 1);
   hot.alter('remove_row', 4, 1);
   hot.setDataAtCell(6, 1, 'Dual monitor arm');
+
+  window.hot = hot;
+}
+
+/**
+ * Visual regression demo of the impact of pending changes (`?impact=1`, `showImpact: true`). Array rows of
+ * orders: `Order value` (a currency format) and `Status` are computed by a `valueGetter` and declare the columns
+ * they follow (`dependsOn`); `Status` turns `Bulk` above 100 pieces. The formula path draws the same
+ * decoration, and the visual demo app carries no formula engine. Every change is made from code at load, so the
+ * page always opens in the same state:
+ * - row 0: the quantity rises (50 to 150), so its order value shows `↑ $200.00` and its status shows
+ *   `Standard` crossed out before `Bulk`;
+ * - row 1: the price falls ($1.50 to $1.00), so its order value shows `↓ $60.00`;
+ * - row 2 is left alone.
+ */
+function initImpact() {
+  const root = document.getElementById('root');
+  const example = document.createElement('div');
+  const currency = { style: 'currency', currency: 'USD', minimumFractionDigits: 2 };
+
+  root.appendChild(example);
+
+  const hot = new Handsontable(example, {
+    data: [
+      ['Bolts', 50, 2, null, null],
+      ['Nuts', 120, 1.5, null, null],
+      ['Washers', 80, 0.25, null, null],
+    ],
+    colHeaders: ['Item', 'Qty', 'Unit price', 'Order value', 'Status'],
+    columns: [
+      {},
+      { type: 'numeric' },
+      { type: 'numeric', numericFormat: currency },
+      {
+        type: 'numeric',
+        numericFormat: currency,
+        readOnly: true,
+        dependsOn: [1, 2],
+        valueGetter(value, row) {
+          return this.getDataAtCell(row, 1) * this.getDataAtCell(row, 2);
+        },
+      },
+      {
+        readOnly: true,
+        dependsOn: [1],
+        valueGetter(value, row) {
+          return this.getDataAtCell(row, 1) > 100 ? 'Bulk' : 'Standard';
+        },
+      },
+    ],
+    colWidths: [100, 80, 100, 180, 160],
+    rowHeaders: true,
+    height: 'auto',
+    themeName: getThemeNameFromURL(),
+    pendingChanges: { showImpact: true },
+    licenseKey: TEST_LICENSE_KEY,
+  });
+
+  // `autoStart` (on by default) opened a session at init, so these edits stay pending. The `numeric` cells
+  // validate asynchronously: the spec waits for the cells' class, not for this call.
+  hot.setDataAtCell([
+    [0, 1, 150],
+    [1, 2, 1],
+  ]);
 
   window.hot = hot;
 }

@@ -16,11 +16,11 @@
     "same change that deletes the records."
   ],
   "prefixes": {
-    "js/chromium/": 27,
-    "js/chromium-theme-main/": 56,
-    "js/chromium-theme-main-dark/": 41,
-    "js/chromium-theme-horizon/": 27,
-    "js/chromium-theme-horizon-dark/": 27,
+    "js/chromium/": 28,
+    "js/chromium-theme-main/": 57,
+    "js/chromium-theme-main-dark/": 42,
+    "js/chromium-theme-horizon/": 28,
+    "js/chromium-theme-horizon-dark/": 28,
     "angular-wrapper/chromium/": 1,
     "react-wrapper/chromium/": 1,
     "vue3/chromium/": 1,

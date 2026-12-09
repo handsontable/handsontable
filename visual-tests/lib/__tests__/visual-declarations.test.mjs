@@ -52,10 +52,10 @@ const LIVE_GOLDENS = JSON.parse(
 // them parked. The close-out deleted the parked one, which had rendered nothing since 2025-01-14, so
 // every one of the 54 files left is live. The row selection spec (PRO-87) adds one, so 55 live, and
 // the "Powered by Handsontable DataGrid" bar spec (DEV-3413) one more, so 56, and the PendingChanges
-// decoration spec (DEV-4370) one more, so 57.
+// decoration spec (DEV-4370) one more, so 57, its rows and columns spec 58, and its impact spec 59.
 // Adding or deleting a spec moves this number, and moves a number in LIVE_GOLDENS too – the pair is
 // the review a description cannot give, so update both in the pull request that adds the spec.
-const LIVE_SPEC_COUNT = 58;
+const LIVE_SPEC_COUNT = 59;
 
 /**
  * Every `.spec.ts` under `tests/`, as paths relative to `tests/`, sorted.
