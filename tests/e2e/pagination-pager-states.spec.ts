@@ -42,6 +42,31 @@ function expectPageToBeFull(fit: PageFit, nextRowHeight: number) {
 }
 
 test.describe('pagination pager states', { tag: THEMES_TAG }, () => {
+  test('the page size select is the shared layer\'s select, named and reached with the keyboard', async({
+    page, theme, bundle,
+  }) => {
+    const pagerPage = new PaginationPagerPage(page, theme, bundle);
+
+    await pagerPage.goto();
+
+    // Named by its hidden label, not by an `aria-label`, and still inside the box with the legacy class.
+    await expect(pagerPage.pageSizeSelect).toHaveAccessibleName('Page size');
+    await expect(pagerPage.pageSizeSelect).not.toHaveAttribute('aria-label', /./);
+    await expect(pagerPage.pageSizeSelect).toHaveClass(/\bht-select\b/);
+    await expect(pagerPage.pager.locator(
+      '.ht-field__control--select.ht-page-size-section__select-wrapper select[name="pageSize"]',
+    )).toHaveCount(1);
+
+    // On the first page the first and previous buttons are disabled, so Shift+Tab from next lands on the select.
+    await pagerPage.expectDisabled(['first', 'prev']);
+    await pagerPage.button('next').focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(pagerPage.pageSizeSelect).toBeFocused();
+
+    await pagerPage.choosePageSize('20');
+    await expect.poll(async() => (await pagerPage.paginationData()).pageSize).toBe(20);
+  });
+
   test('the buttons move the page, disable at each end and hand the focus to the enabled neighbor', async({
     page, theme, bundle,
   }) => {

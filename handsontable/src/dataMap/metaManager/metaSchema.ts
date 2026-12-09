@@ -528,7 +528,7 @@ export default (): Record<string, unknown> => {
      * | Setting          | Description                                                                                                                                                                        |
      * | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
      * | `true` (default) | - Accept `invalid` values<br>- Allow the user to close the [cell editor](@/guides/cell-functions/cell-editor/cell-editor.md) with `invalid` values<br>- Save `invalid` values into the data source                   |
-     * | `false`          | - Don't accept `invalid` values<br>- Don't allow the user to close the [cell editor](@/guides/cell-functions/cell-editor/cell-editor.md) with `invalid` values<br>- Don't save `invalid` values into the data source |
+     * | `false`          | - Don't accept `invalid` values<br>- Don't allow the user to close the [cell editor](@/guides/cell-functions/cell-editor/cell-editor.md) with `invalid` values<br>- Don't save `invalid` values into the data source<br>- Announce each rejected value to screen readers and mark the editor's field with `aria-invalid="true"` (with [`ariaTags`](#ariatags) on) |
      *
      * Setting the `allowInvalid` option to `false` can be useful when used with the [Autocomplete strict mode](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md#autocomplete-strict-mode).
      *
@@ -718,7 +718,8 @@ export default (): Record<string, unknown> => {
      * It defaults to `true`. Set it to `false` only when you add your own ARIA markup. The option also
      * removes the `tabindex` the grid puts on cells, headers, and menu items, so browser focus no longer
      * moves onto them. The menu styles read `aria-expanded` too, so a menu item keeps its focus outline
-     * while its submenu is open.
+     * while its submenu is open. With the option off, a value the validator rejects under
+     * [`allowInvalid: false`](#allowinvalid) is neither announced nor marked with `aria-invalid` either.
      *
      * You can set the `ariaTags` option only at Handsontable's [initialization](@/guides/getting-started/installation/installation.md#initialize-handsontable). Any change of it after the initialization (e.g. using the [`updateSettings()`](@/api/core.md#updatesettings) method) throws an error, even when you didn't set the option at initialization.
      *
@@ -3002,7 +3003,7 @@ export default (): Record<string, unknown> => {
      * | `closable`               | Boolean (default: `false`)                                                                                                      | Whether to make the dialog closable     |
      * | `a11y`                   | Object with accessibility options (default: `{ role: 'dialog', ariaLabel: 'Dialog', ariaLabelledby: '', ariaDescribedby: '' }`) | Accessibility options for the dialog    |
      * | `a11y.role`              | The role of the dialog (`'dialog'` \| `'alertdialog'`)                                                                          | The role of the dialog                  |
-     * | `a11y.ariaLabel`         | The label of the dialog                                                                                                         | The label of the dialog                 |
+     * | `a11y.ariaLabel`         | The label of the dialog. The default `'Dialog'` is translated to the grid's [`language`](#language)                             | The label of the dialog                 |
      * | `a11y.ariaLabelledby`    | The ID of the element that labels the dialog                                                                                    | The ID of the element that labels the dialog |
      * | `a11y.ariaDescribedby`   | The ID of the element that describes the dialog                                                                                 | The ID of the element that describes the dialog |
      *
@@ -5920,6 +5921,9 @@ export default (): Record<string, unknown> => {
     /**
      * The `maxSelections` option sets a maximum number of selections for the [`multiSelect`](@/guides/cell-types/multiselect-cell-type/multiselect-cell-type.md)-typed cells.
      *
+     * Once the editor holds that many items, the other items stay in the list, but they look dimmed and can't
+     * be selected, and a screen reader reads them as unavailable.
+     *
      * @since 17.0.0
      * @memberof Options#
      * @type {number}
@@ -8003,13 +8007,14 @@ export default (): Record<string, unknown> => {
      *
      * | Option        | Possible settings                                  | Description                                                                                 |
      * | ------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-     * | `sheets`      | An array of `{ name, data, settings }` objects, or `null` | Defines the workbook. When omitted, the grid's own data becomes a single `Sheet1`. When omitted and the [`formulas`](#formulas) option's `engine` is a HyperFormula instance that holds sheets, the bar shows one tab per engine sheet instead, plus one tab for the grid's `data` when it is set. Like the [`data`](#data) option, the plugin writes into the array: renames, added and duplicated sheets, and removals. Tab order and [`updateSheetSettings()`](@/api/sheetsBar.md#updatesheetsettings) changes aren't written. Keep the array, its entries, and their `data` mutable and stable: the same array passed again keeps the workbook, while an array that describes other sheets rebuilds it. On a frozen array or entry, those changes are refused with a console warning |
+     * | `sheets`      | An array of `{ name, data, settings, tabMenu }` objects, or `null` | Defines the workbook. When omitted, the grid's own data becomes a single `Sheet1`. When omitted and the [`formulas`](#formulas) option's `engine` is a HyperFormula instance that holds sheets, the bar shows one tab per engine sheet instead, plus one tab for the grid's `data` when it is set. Like the [`data`](#data) option, the plugin writes into the array: renames, added and duplicated sheets, and removals. Tab order and [`updateSheetSettings()`](@/api/sheetsBar.md#updatesheetsettings) changes aren't written. Keep the array, its entries, and their `data` mutable and stable: the same array passed again keeps the workbook, while an array that describes other sheets rebuilds it. On a frozen array or entry, those changes are refused with a console warning |
      * | `activeSheet` | A number (default: `0`)                              | The position, within `sheets` (not in the tab order), of the sheet to activate on initialization. To switch sheets later, call [`setActiveSheet()`](@/api/sheetsBar.md#setactivesheet). With `sheetsBar: true`, which declares no `sheets`, it counts in the tab order |
-     * | `controls`    | Boolean (default: `true`)                            | Controls visibility of the add-sheet and all-sheets menu controls                             |
+     * | `controls`    | Boolean, or an object of booleans (default: `true`) | Shows or hides the bar's buttons. `false` hides both the **+** (add sheet) button and the all-sheets menu button. An object hides single buttons: `addSheet` (the **+** button) and `allSheets` (the all-sheets menu button). A key you leave out or set to `undefined` stays shown. A hidden button is also left out of the <kbd>**Tab**</kbd> order. The API methods, such as [`addSheet()`](@/api/sheetsBar.md#addsheet), still work. An invalid value is ignored with a console warning, and the previous value stays in force |
+     * | `tabMenu`     | Boolean (default: `true`)                            | Controls the sheet menu on each tab (Rename, Duplicate, Delete, Move left, Move right) and the gestures that do the same: rename on double-click and reorder by drag. `false` removes the menu chevron and turns off the menu, the double-click rename, and the drag, so the tabs only switch sheets. To set it for one sheet, add `tabMenu` to that sheet's entry in `sheets`: the entry's value wins over this one. A copy of a sheet keeps its `tabMenu`. The [`readOnly`](#readonly) option doesn't change it. The API methods, such as [`renameSheet()`](@/api/sheetsBar.md#renamesheet), still work |
      * | `paging`      | Boolean (default: `true`)                            | Controls visibility of the tab-scrolling controls, shown when tabs overflow the bar's width    |
      * | `position`    | `'top'` \| `'bottom'` (default: `'bottom'`)          | The edge of the grid the bar renders on                                                        |
      * | `uiContainer` | An HTML element (default: `null`)                    | An element of your page to render the bar in, instead of the grid's edge. `position` and the [`layout`](#layout) option then don't apply to the bar. If not provided, the bar renders on the edge of the grid that `position` names |
-     * | `animation`   | Boolean, or an object of booleans (default: `true`) | Turns the tab animations on or off. `false` makes every tab change instant. An object turns single animations off: `switch` (the active tab marker's slide), `add` (a new or duplicated tab's entrance), `remove` (a removed tab's exit and the tabs closing the gap), and `move` (the tabs sliding to new places after a move, and the tabs a drag pushes aside). A key you leave out stays on. Reduced motion and a theme with `--ht-table-transition: 0s` make every tab change instant whatever this option says. The hover color fade is CSS only and is not affected. An invalid value is ignored with a console warning, and the previous value stays in force |
+     * | `animation`   | Boolean, or an object of booleans (default: `true`) | Turns the tab animations on or off. `false` makes every tab change instant. An object turns single animations off: `switch` (the active tab marker's slide), `add` (a new or duplicated tab's entrance), `remove` (a removed tab's exit and the tabs closing the gap), and `move` (the tabs sliding to new places after a move, and the tabs a drag pushes aside). A key you leave out or set to `undefined` stays on. Reduced motion and a theme with `--ht-table-transition: 0s` make every tab change instant whatever this option says. The hover color fade is CSS only and is not affected. An invalid value is ignored with a console warning, and the previous value stays in force |
      *
      * Read more:
      * - [Plugins: `SheetsBar`](@/api/sheetsBar.md)
@@ -8038,6 +8043,11 @@ export default (): Record<string, unknown> => {
      *   activeSheet: 0,
      * },
      *
+     * // hide the add-sheet button, keep the all-sheets menu button
+     * sheetsBar: {
+     *   controls: { addSheet: false },
+     * },
+     *
      * // animate every tab change (the default)
      * sheetsBar: {
      *   animation: true,
@@ -8046,6 +8056,20 @@ export default (): Record<string, unknown> => {
      * // make every tab change instant
      * sheetsBar: {
      *   animation: false,
+     * },
+     *
+     * // a read-only workbook: tabs switch sheets, with no menu, rename, or reorder
+     * sheetsBar: {
+     *   controls: false,
+     *   tabMenu: false,
+     * },
+     *
+     * // lock one sheet's tab only
+     * sheetsBar: {
+     *   sheets: [
+     *     { name: 'Summary', data: summaryData, tabMenu: false },
+     *     { name: 'Draft', data: draftData },
+     *   ],
      * },
      *
      * // keep the tab animations, except the slide after a move
@@ -9136,6 +9160,15 @@ export default (): Record<string, unknown> => {
      * A grid-level `type` changed with `updateSettings()` applies the new type's editor, renderer,
      * and validator. A grid-level `editor`, `renderer`, or `validator` set earlier, or in the same call,
      * keeps winning over the type.
+     *
+     * A `type` set on a column or a cell replaces the type set at a higher level. The options the higher-level
+     * type supplies and the new type doesn't declare (for example, the `valueFormatter` and `validator` of a
+     * `date` column) don't reach the column or the cell. For example, a `text` cell in a `date` column renders
+     * its value as text. An option set next to the higher-level `type` (for example, a column's own
+     * `valueFormatter`) still applies. A custom cell type that declares no `editor` or `renderer` keeps the ones
+     * it inherits. An option set next to the higher-level `type` to the same value that type declares (the same
+     * function, for example) counts as supplied by the type, so it doesn't reach the column or the cell either.
+     * To keep such an option, set it next to the lower-level `type`.
      *
      * Read more:
      * - [Cell type](@/guides/cell-types/cell-type/cell-type.md)

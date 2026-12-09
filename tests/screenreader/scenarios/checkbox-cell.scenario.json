@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "checkbox-cell",
   "surface": "A checkbox column: the checked and unchecked state of its cells, Space toggling one, and a read-only cell.",
-  "group": "editors",
+  "group": "structure",
   "page": "checkbox",
   "criteria": ["1.3.1", "2.1.1", "4.1.2"],
   "setup": [{"updateSettings": {"columns": [{"data": "name"}, {"data": "done", "type": "checkbox"}]}}, {"selectCell": [1, 1]}],

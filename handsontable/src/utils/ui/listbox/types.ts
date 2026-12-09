@@ -16,7 +16,8 @@ export interface ListboxOption extends Omit<ListItem, 'kind'> {
    */
   matches?: [number, number][];
   /**
-   * An option that cannot be chosen.
+   * An option that cannot be chosen. It can still become the current option, and says it is
+   * disabled.
    */
   disabled?: boolean;
 }
@@ -40,9 +41,19 @@ export interface ListboxOptions extends UiContext {
   getOptions(): ListboxOption[];
   /**
    * The number of options shown before the list scrolls. A longer list is windowed, and every
-   * drawn option carries `aria-setsize` and `aria-posinset` while `ariaTags` is on.
+   * drawn option carries `aria-setsize` and `aria-posinset` while `ariaTags` is on. The row height
+   * is measured from the first drawn option, so a list rendered while hidden draws its first rows
+   * only, until `render()` runs again with the list shown.
    */
   visibleRows?: number;
+  /**
+   * Tells whether an option is the chosen one. Give it for a list whose owner holds a value apart
+   * from the current option: a select, where the arrows move the current option and the chosen
+   * value stays until Enter. `aria-selected` then marks the chosen option, and `data-ht-selected`
+   * with it, and neither follows the current option. Without it, `aria-selected` marks the current
+   * option, which fits a list under an input the user types in.
+   */
+  isSelected?(option: ListboxOption, index: number): boolean;
   /**
    * Called when the user chooses an option.
    */
@@ -71,9 +82,17 @@ export interface Listbox {
   render(): void;
   /**
    * Draws the option when the list is windowed and scrolls it into view. Call it before pointing
-   * the owner's `aria-activedescendant` at the option.
+   * the owner's `aria-activedescendant` at the option. A list rendered while hidden has no row
+   * height yet; `reveal()` measures it when the list is shown by then, so it has to be called
+   * after the popup opens. The current option of `model` stays drawn while the user scrolls the
+   * list away from it, so the reference stays valid.
    */
   reveal(index: number): void;
+  /**
+   * Chooses the option: runs `onChoose` the way a click does. The owner's Enter shortcut calls it
+   * with the current option. A disabled option is never chosen.
+   */
+  choose(index: number): void;
   /**
    * Returns the id of the option's element, for `aria-activedescendant`.
    */

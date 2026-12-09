@@ -89,6 +89,29 @@ $font-family-stack: var(--ht-font-family), -apple-system, BlinkMacSystemFont, "S
   }
 }
 
+// The focus mark of a text control in forced colors. The themes mark focus with a border color
+// and a background, which forced colors repaints, so the focused control looked like any other.
+@mixin forced-colors-focus-outline {
+  @media (forced-colors: active) {
+    outline: 2px solid Highlight;
+    outline-offset: -1px;
+  }
+}
+
+// Hides an element from the eye and keeps it in the accessibility tree: the name of a control
+// whose label is not shown. Out of flow, so it takes no room in its parent's layout.
+@mixin visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 $text-metrics-properties: font-size, line-height, font-weight, letter-spacing, font-family;
 
 @mixin inherit-text-metrics($except: ()) {

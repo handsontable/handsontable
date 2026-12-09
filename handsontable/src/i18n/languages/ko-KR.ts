@@ -115,6 +115,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: '찾기',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: '값',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: '두번째 값',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '[total]개 값 중 [shown]개 표시됨',
 
   [C.PAGINATION_SECTION]: '페이지 매김',
   [C.PAGINATION_PAGE_SIZE_SECTION]: '행 수',
@@ -148,6 +149,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: '선택됨',
   [C.CHECKBOX_UNCHECKED]: '선택 안 됨',
 
+  [C.DIALOG_LABEL]: '대화 상자',
+  [C.DIALOG_ALERT_TITLE]: '알림',
+  [C.DIALOG_CONFIRM_TITLE]: '확인 요청',
   [C.LOADING_TITLE]: '로딩 중...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: '닫기',
 
@@ -244,9 +248,13 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: '선택 항목 [count]개 사용 가능: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '선택 항목 [count]개 사용 가능. 첫 번째: [first]',
+  [C.EDITOR_VALUE_REJECTED]: '잘못된 값입니다. 수정하거나, 취소하려면 Esc 키를 누르세요.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: '불완전한 날짜는 무시되었습니다. 변경된 내용이 없습니다.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: '옵션 선택',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '옵션 찾기',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '찾기...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: '결과를 찾을 수 없습니다',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '선택 한도 [count]개에 도달했습니다. 다른 옵션을 선택하려면 옵션 하나를 선택 해제하세요.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column], [row] 댓글',
 };
 

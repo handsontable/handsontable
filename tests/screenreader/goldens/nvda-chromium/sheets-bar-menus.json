@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "scenario": "sheets-bar-menus",
+  "project": "nvda-chromium",
+  "recorded": {
+    "screenReader": "NVDA 0.2.1-2026.2",
+    "browser": "chromium 151.0.7922.34",
+    "platform": "win32 10.0.26100",
+    "at": "2026-12-04T07:59:07.862Z"
+  },
+  "steps": {
+    "tab-add-sheet": "add sheet button",
+    "tab-all-sheets": "all sheets menu button collapsed sub menu",
+    "open-all-sheets": "alpha radio menu item checked 1 of 3 all sheets menu",
+    "down-beta": "beta radio menu item not checked 2 of 3",
+    "down-gamma": "gamma radio menu item not checked 3 of 3",
+    "close-all-sheets": "all sheets menu button collapsed sub menu",
+    "tab-active-sheet": "sheets grouping alpha menu button collapsed sub menu current",
+    "open-sheet-menu": "rename 1 of 5",
+    "down-duplicate": "duplicate 2 of 5",
+    "down-delete": "delete 3 of 5",
+    "down-move-right": "move right 5 of 5",
+    "close-sheet-menu": "sheets grouping alpha menu button collapsed sub menu current"
+  }
+}

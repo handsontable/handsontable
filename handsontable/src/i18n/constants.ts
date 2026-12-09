@@ -119,6 +119,8 @@ export const FILTERS_BUTTONS_PLACEHOLDER_SEARCH = `${FILTERS_NAMESPACE}buttons.p
 export const FILTERS_BUTTONS_PLACEHOLDER_VALUE = `${FILTERS_NAMESPACE}buttons.placeholder.value`;
 export const FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE = `${FILTERS_NAMESPACE}buttons.placeholder.secondValue`;
 
+export const FILTERS_ANNOUNCEMENT_VALUES_SHOWN = `${FILTERS_NAMESPACE}announcement.valuesShown`;
+
 export const PAGINATION_NAMESPACE = 'Pagination:';
 export const PAGINATION_SECTION = `${PAGINATION_NAMESPACE}section.pagination`;
 export const PAGINATION_PAGE_SIZE_AUTO = `${PAGINATION_NAMESPACE}.pageSize.auto`;
@@ -154,6 +156,11 @@ export const CHECKBOX_RENDERER_NAMESPACE = 'CheckboxRenderer:';
 export const CHECKBOX_CHECKED = `${CHECKBOX_RENDERER_NAMESPACE}checked`;
 export const CHECKBOX_UNCHECKED = `${CHECKBOX_RENDERER_NAMESPACE}unchecked`;
 export const CHECKBOX_HEADER_CHECK_ALL = `${CHECKBOX_RENDERER_NAMESPACE}headerCheckAll`;
+
+export const DIALOG_NAMESPACE = 'Dialog:';
+export const DIALOG_LABEL = `${DIALOG_NAMESPACE}labels.dialog`;
+export const DIALOG_ALERT_TITLE = `${DIALOG_NAMESPACE}titles.alert`;
+export const DIALOG_CONFIRM_TITLE = `${DIALOG_NAMESPACE}titles.confirm`;
 
 export const LOADING_NAMESPACE = 'Loading:';
 export const LOADING_TITLE = `${LOADING_NAMESPACE}title`;
@@ -279,9 +286,13 @@ export const EDITOR_INPUT_LABEL = `${EDITOR_NAMESPACE}labels.cellInput`;
 export const EDITOR_INPUT_LABEL_ROW_HEADER = `${EDITOR_NAMESPACE}labels.cellInputWithRowHeader`;
 export const EDITOR_CHOICE_AVAILABLE = `${EDITOR_NAMESPACE}announcement.choiceAvailable`;
 export const EDITOR_CHOICES_AVAILABLE = `${EDITOR_NAMESPACE}announcement.choicesAvailable`;
+export const EDITOR_VALUE_REJECTED = `${EDITOR_NAMESPACE}announcement.valueRejected`;
+export const EDITOR_INCOMPLETE_DATE_DISCARDED = `${EDITOR_NAMESPACE}announcement.incompleteDateDiscarded`;
 export const EDITOR_MULTISELECT_LIST_LABEL = `${EDITOR_NAMESPACE}labels.multiSelectList`;
 export const EDITOR_MULTISELECT_SEARCH_LABEL = `${EDITOR_NAMESPACE}labels.multiSelectSearch`;
 export const EDITOR_MULTISELECT_SEARCH_PLACEHOLDER = `${EDITOR_NAMESPACE}placeholders.multiSelectSearch`;
+export const EDITOR_MULTISELECT_NO_RESULTS = `${EDITOR_NAMESPACE}labels.multiSelectNoResults`;
+export const EDITOR_MULTISELECT_LIMIT_REACHED = `${EDITOR_NAMESPACE}announcement.multiSelectLimitReached`;
 
 export const COMMENTS_NAMESPACE = 'Comments:';
 export const COMMENTS_EDITOR_LABEL = `${COMMENTS_NAMESPACE}labels.editor`;

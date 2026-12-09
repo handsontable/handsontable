@@ -18,6 +18,10 @@
     "enter-rename": "sheets grouping sheet name edit selected beta",
     "type-name": "selection removed",
     "enter-commit-rename": "budget menu button collapsed sub menu current",
+    "enter-sheet-menu-again": "rename 1 of 5",
+    "enter-rename-again": "sheets grouping sheet name edit selected budget",
+    "type-taken-name": "selection removed",
+    "enter-refused-rename": "budget menu button collapsed sub menu current sheet name not changed alpha is already in use",
     "shift-tab-all-sheets": "all sheets menu button collapsed sub menu",
     "shift-tab-add-sheet": "add sheet button",
     "shift-tab-grid": "budget table b 4 b 2 row 3 b column 3"

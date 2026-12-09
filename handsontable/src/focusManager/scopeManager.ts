@@ -4,6 +4,8 @@ import { throwWithCause } from '../helpers/errors';
 import { createFocusScope } from './scope';
 import { useEventListener } from './eventListener';
 import { FOCUS_SOURCES, DEFAULT_SHORTCUTS_CONTEXT } from './constants';
+import { FOCUS_OWNER_SELECTOR } from '../utils/ui/popup/marker';
+import { EDITOR_SCOPE, GRID_SCOPE } from '../shortcuts/contexts/constants';
 import {
   getComposedEventTargetEl,
   getDeepActiveElement,
@@ -67,6 +69,26 @@ export function refreshFocusCatchers(hot: HotInstance): void {
   if (refresh) {
     refresh();
   }
+}
+
+/**
+ * The enabled check of each instance's scope manager, kept off the public type the same way.
+ */
+const scopeEnabledCheckers: WeakMap<object, (scopeId: string) => boolean> = new WeakMap();
+
+/**
+ * Checks whether a focus scope of an instance is registered and enabled (its `runOnlyIf` answers `true`).
+ * `activateScope()` does not ask it, and a scope activated while disabled is deactivated by the next
+ * `focusin` inside it, which also unlistens the grid.
+ *
+ * @param {Handsontable} hot The Handsontable instance.
+ * @param {string} scopeId The ID of the scope.
+ * @returns {boolean} `false` for an instance with no scope manager.
+ */
+export function isFocusScopeEnabled(hot: HotInstance, scopeId: string): boolean {
+  const isEnabled = scopeEnabledCheckers.get(hot);
+
+  return isEnabled !== undefined && isEnabled(scopeId);
 }
 
 /**
@@ -356,7 +378,22 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
     // A re-entry leaves the shortcuts context alone. The scope set it when it was first activated, and
     // whatever holds it now took it over while the focus was away (an editor left open): that holder keeps
     // its Enter and Escape, and rolling back to its context later would pin that state.
-    if (!wasActive) {
+    //
+    // An open cell editor whose cell is inside the scope keeps its context too. Its field taking the focus
+    // can be what activates the scope for the first time (with `ariaTags: false` an API selection leaves
+    // the focus on `body`), and switching to the scope's context then would leave the editor open on the
+    // grid's keys. The scope keeps what it recorded before, or records the default when it has nothing,
+    // never the editor's context, which is gone once the editor closes.
+    //
+    // A scope that does take the context from an open editor (the focus moved to an application's own field
+    // outside the grid) records `editor`, so the focus returning to the editor's field gives the editor its
+    // keys back. A record of `editor` is read as the default once the editor has closed.
+    if (!wasActive && isOpenEditorContextIn(scope, currentContextName)) {
+      if (scope.getDisplacedShortcutsContextName() === null) {
+        scope.setDisplacedShortcutsContextName(DEFAULT_SHORTCUTS_CONTEXT);
+      }
+
+    } else if (!wasActive) {
       if (currentContextName !== scope.getShortcutsContextName()) {
         scope.setDisplacedShortcutsContextName(currentContextName);
       } else if (scope.getDisplacedShortcutsContextName() === null) {
@@ -367,6 +404,50 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
     }
 
     activeScope.activate(focusSource);
+  }
+
+  /**
+   * Checks whether the shortcuts context belongs to an open cell editor whose cell is inside the scope, and
+   * the focus is not on the scope's own part outside the grid.
+   *
+   * The edited cell decides, not the editor's field: an editor without a text field (the select editor)
+   * focuses an element of its own, and a cell is what every editor has. A scope an application wraps around
+   * the grid still takes the context when the focus moves to its own field outside the grid with the editor
+   * left open, so the application's shortcuts run there.
+   *
+   * @param {object} scope The scope being activated.
+   * @param {string} contextName The name of the active shortcuts context.
+   * @returns {boolean}
+   */
+  function isOpenEditorContextIn(scope: ReturnType<typeof createFocusScope>, contextName: string): boolean {
+    if (contextName !== EDITOR_SCOPE) {
+      return false;
+    }
+
+    // The editor manager does not exist yet while the grid is built.
+    const editor = hotInstance.getActiveEditor();
+
+    if (editor === undefined || !editor.isOpened() || !scopeContains(scope, editor.TD)) {
+      return false;
+    }
+
+    const focused = getDeepActiveElement(hotInstance.rootDocument);
+
+    // An activation the focus did not cause (the notification region hands the keyboard back to the grid
+    // through the API while the focus is still in the region) leaves the editor its keys.
+    if (!isHTMLElement(focused) || !scopeContains(scope, focused)) {
+      return true;
+    }
+
+    // A sandboxed host (Lightning Web Security) reports the focus on a shadow host that wraps the grid,
+    // which the grid scope does not contain. The focus is in the grid then as far as the page can tell.
+    if (getShadowHostChain(hotInstance.rootElement).includes(focused)) {
+      return true;
+    }
+
+    const gridScope = SCOPES.getItem(GRID_SCOPE) as ReturnType<typeof createFocusScope> | undefined;
+
+    return gridScope !== undefined && scopeContains(gridScope, focused);
   }
 
   /**
@@ -433,7 +514,30 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
       return;
     }
 
-    shortcutManager.setActiveContextName(displacedContextName);
+    shortcutManager.setActiveContextName(resolveDisplacedContextName(displacedContextName));
+  }
+
+  /**
+   * Reads a displaced shortcuts context as the default one when it belongs to a cell editor that is no
+   * longer open.
+   *
+   * A scope that takes the context from an open editor (an application's field outside the grid) records
+   * `editor`, so that the focus coming back to the editor's field rolls back to it. Once the editor has
+   * closed, that record would put the editor's context back with no editor open, and the grid keys would
+   * stop working.
+   *
+   * @param {string} contextName The displaced context name.
+   * @returns {string}
+   */
+  function resolveDisplacedContextName(contextName: string): string {
+    if (contextName !== EDITOR_SCOPE) {
+      return contextName;
+    }
+
+    // The editor manager does not exist yet while the grid is built.
+    const editor = hotInstance.getActiveEditor();
+
+    return editor !== undefined && editor.isOpened() ? contextName : DEFAULT_SHORTCUTS_CONTEXT;
   }
 
   /**
@@ -443,12 +547,15 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
   function updateScopesFocusVisibilityState(): void {
     const scopes = SCOPES.getValues() as ReturnType<typeof createFocusScope>[];
     const focusedElement = getDeepActiveElement(hotInstance.rootDocument);
-    // The menu of THIS instance only: its menus render into its own portal, and another grid's menu says
-    // nothing about where a Tab from this grid goes.
+    // The menu of THIS instance only: its menus render into its own portal, and a popup with a focus layer
+    // into the portal or into the grid's own element (an editor list). Another grid's menu says nothing about
+    // where a Tab from this grid goes, and neither does a focus owner around the whole grid, nor one of a grid
+    // nested in a cell: the nearest grid wrapper around the owner must be this grid's.
     // A closed menu hides its container and keeps it in the document, and the browser takes the focus off a
     // hidden element only at the next rendering update, so a hidden menu does not hold the focus.
-    const focusedMenu = isHTMLElement(focusedElement) && hotInstance.rootPortalElement?.contains(focusedElement) ?
-      focusedElement.closest<HTMLElement>('.htMenu') : null;
+    const focusOwner = isHTMLElement(focusedElement) ? focusedElement.closest<HTMLElement>(FOCUS_OWNER_SELECTOR) : null;
+    const focusedMenu = focusOwner !== null && (hotInstance.rootPortalElement?.contains(focusOwner) ||
+      focusOwner.closest('.ht-root-wrapper') === hotInstance.rootWrapperElement) ? focusOwner : null;
     const isFocusInMenu = focusedMenu !== null && isVisible(focusedMenu);
     const modalScopes = scopes.filter(
       (scope: ReturnType<typeof createFocusScope>) => scope.runOnlyIf() && scope.getType() === 'modal');
@@ -652,6 +759,9 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
 
   eventListener.mount();
   catcherRefreshers.set(hotInstance, updateScopesFocusVisibilityState);
+  scopeEnabledCheckers.set(hotInstance, scopeId => (
+    SCOPES.hasItem(scopeId) && (SCOPES.getItem(scopeId) as ReturnType<typeof createFocusScope>).runOnlyIf()
+  ));
 
   return {
     getActiveScopeId,
@@ -662,6 +772,7 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
     deactivateScope: scopeId => deactivateScopeById(scopeId),
     destroy: () => {
       catcherRefreshers.delete(hotInstance);
+      scopeEnabledCheckers.delete(hotInstance);
       clickStartState = null;
       eventListener.unmount();
     },

@@ -14,6 +14,13 @@ export interface IconOptions {
    * Extra site-specific classes, e.g. a slot marker for `syncIcon`.
    */
   className?: string;
+  /**
+   * The document that creates the element: the one the icon is shown in. Defaults to the
+   * instance's `rootDocument`. A menu rendered in a `uiContainer` of another document passes its
+   * own, so an icons renderer that fills the element later (a framework root, a custom element)
+   * fills the element the menu shows, not a copy of it.
+   */
+  document?: Document;
 }
 
 /**
@@ -32,6 +39,9 @@ const iconSources = new WeakMap<object, Pick<HotInstance, 'themeManager'>>();
 
 /**
  * Makes a nested Handsontable instance draw its icons with another instance's theme mapping.
+ * Legacy: nothing in core calls it since the Filters by-value list stopped being a nested
+ * instance (20.0). It stays, and works, for code that imports it: the module ships a declaration
+ * file.
  * The source's `themeManager` is read on every call, so a later theme switch on the source is
  * followed. The nested instance's own `themeManager` still wins when it has one.
  *
@@ -85,7 +95,7 @@ export function createIcon(
     return themeManager.createIcon(name, options);
   }
 
-  const element = hot.rootDocument.createElement('i');
+  const element = (options.document ?? hot.rootDocument).createElement('i');
   const classes = [ICON_CLASS, getIconClassName(name)];
 
   if (options.flipInRtl) {

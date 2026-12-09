@@ -1,4 +1,5 @@
 import { expect, type BrowserContext, type Locator, type Page, type Request, type Response } from '@playwright/test';
+import { CALENDAR, supportCallCalendar } from './calendar.mjs';
 import { WEBSITE_VIEWPORTS, websiteUrl } from './pages.mjs';
 
 /**
@@ -19,6 +20,13 @@ import { WEBSITE_VIEWPORTS, websiteUrl } from './pages.mjs';
  * only), so a read the site redirects to another origin reaches it; a write never gets that far, since it is
  * answered or aborted at its first hop. The configs block service workers, whose requests no route sees.
  *
+ * **One read never reaches the site: the support call's calendar.** The booking widget reads its open times from the
+ * site's Worker, which passes on the host's own HubSpot calendar: a diary, with no open time while the host is away.
+ * A state that picks a time would pass or fail with it, and the page at rest would be a time picker one week and one
+ * sentence the next. So the guard answers every read of the calendar (`CALENDAR`) with the same three days of open
+ * times (`supportCallCalendar()` in `calendar.mjs`, the calendar the website's own browser tests answer with), records
+ * it (`calendar`), and `pickTime()` fails with the reason when the widget read its times anywhere else.
+ *
  * What makes two runs agree is the website's own recipe (`tests/browser/support/test.ts` there): every `client:visible`
  * island is woken on load (`wakeVisibleIslands()`), and a page is measured once every island hydrated, no request has
  * been in flight for half a second, the fonts are ready, the finite animations ended, and the DOM held still
@@ -38,12 +46,21 @@ export const BOOKING = /^\/api\/meetings\/[^/]+\/book\/?$/;
  * `MIN_FILL_MS`), and a test fills in milliseconds, so a test that submits moves the page's clock past it.
  */
 export const MIN_FILL_MS = 3000;
+/**
+ * How long `pickTime()` waits for the answered calendar and for its times to show. The page has settled by then
+ * (`openWebsitePage()`), so either is there at once or never.
+ */
+const PICK_TIME_MS = 15_000;
 
 export interface Guard {
   /**
    * The other origins a page asked for, all aborted.
    */
   blocked: Set<string>;
+  /**
+   * The reads of the support call's calendar, answered on the page and never sent.
+   */
+  calendar: string[];
   /**
    * The writes answered on the page: a HubSpot submit or a booking, never sent.
    */
@@ -57,8 +74,9 @@ export interface Guard {
 export const VISITOR = Object.freeze({ first: 'Ada', last: 'Lovelace', email: 'ada@example.com', company: 'Analytical Engines Ltd' });
 
 /**
- * Cuts a browser context off from everything but the site, lets the site's reads through, and answers or refuses
- * every write (see the module comment). Registered on the context, so a popup or an iframe of the site is guarded too.
+ * Cuts a browser context off from everything but the site, lets the site's reads through but the support call's
+ * calendar, which it answers, and answers or refuses every write (see the module comment). Registered on the context,
+ * so a popup or an iframe of the site is guarded too.
  *
  * @param context The browser context.
  * @param origin The site's origin.
@@ -68,7 +86,7 @@ export const VISITOR = Object.freeze({ first: 'Ada', last: 'Lovelace', email: 'a
  * @returns What the guard saw.
  */
 export async function guardSite(context: BrowserContext, origin: string, { submissions = false, booking = false } = {}): Promise<Guard> {
-  const guard: Guard = { blocked: new Set(), answered: [], refused: [] };
+  const guard: Guard = { blocked: new Set(), calendar: [], answered: [], refused: [] };
 
   await context.route('**/*', async(route) => {
     const request = route.request();
@@ -102,6 +120,13 @@ export async function guardSite(context: BrowserContext, origin: string, { submi
     if (!read) {
       guard.refused.push(`${request.method()} ${url.pathname}`);
       await route.abort('blockedbyclient');
+
+      return;
+    }
+    // The calendar is the host's diary, not the site: the page gets one that always has open times.
+    if (request.method() === 'GET' && CALENDAR.test(url.pathname)) {
+      guard.calendar.push(`${request.method()} ${url.pathname}${url.search}`);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(supportCallCalendar()) });
 
       return;
     }
@@ -303,7 +328,7 @@ export async function settleWebsite(page: Page, requests: ReturnType<typeof watc
 }
 
 // The pages already prepared, with how: `openWebsitePage()` prepares a page once, however often a check opens it.
-const PREPARED = new WeakMap<Page, { setup: string; guard: Guard; requests: ReturnType<typeof watchRequests> }>();
+const PREPARED = new WeakMap<Page, { setup: string; guard: Guard; requests: ReturnType<typeof watchRequests>; calendarBefore: number }>();
 
 /**
  * The request watch of a page `openWebsitePage()` opened, listening since before its first request: a wait after a
@@ -320,6 +345,24 @@ export function requestsOf(page: Page): ReturnType<typeof watchRequests> {
   }
 
   return prepared.requests;
+}
+
+/**
+ * The reads of the support call's calendar the guard answered since the page's latest `openWebsitePage()`. The guard
+ * lives as long as its context and its list only grows, so a page opened again would otherwise be credited with the
+ * read an earlier load made.
+ *
+ * @param page The page.
+ * @returns The reads of the current load.
+ */
+function calendarReadsOfLoad(page: Page): string[] {
+  const prepared = PREPARED.get(page);
+
+  if (!prepared) {
+    throw new Error('pickTime(): the page was not opened by openWebsitePage(), so nothing answered its calendar');
+  }
+
+  return prepared.guard.calendar.slice(prepared.calendarBefore);
 }
 
 /**
@@ -361,13 +404,17 @@ export async function openWebsitePage(page: Page, entry: { route: string; state:
     if (clock) {
       await page.clock.install();
     }
-    prepared = { setup, guard: await guardSite(page.context(), new URL(baseUrl).origin, answers), requests: watchRequests(page) };
+    prepared = { setup, guard: await guardSite(page.context(), new URL(baseUrl).origin, answers), requests: watchRequests(page),
+      calendarBefore: 0 };
     PREPARED.set(page, prepared);
     page.on('pageerror', error => pageErrors.push(String(error.stack ?? error)));
   }
   expect(prepared.setup, 'a page is opened again with the guard and clock it was first opened with').toBe(setup);
 
   const { guard, requests } = prepared;
+
+  // Where this load's reads of the calendar start in the guard's list (`calendarReadsOfLoad()`).
+  prepared.calendarBefore = guard.calendar.length;
 
   const response: Response | null = await page.goto(url, { waitUntil: 'load' });
 
@@ -407,6 +454,84 @@ export async function hydrated(page: Page, selector: string): Promise<void> {
 
     return Boolean(element) && (!island || !island.hasAttribute('ssr'));
   }, selector, { polling: 100 });
+}
+
+/**
+ * How many reads in a row must find what a state opened unchanged, and how far apart they are: 300 ms from the first
+ * read to the last. One read that finds a popup still proves nothing, because a fade the site has yet to start leaves
+ * it just as still. The site makes a popup's fades together, in the script task after the one that opens it: tens of
+ * milliseconds later even on an overloaded machine. An item that fades in after the others has its animation from
+ * then too, held back by a delay. So the reads outlast that gap several times over.
+ */
+const STILL_READS = 4;
+const STILL_INTERVAL_MS = 100;
+
+/**
+ * Waits until what a state opened has stopped moving: an element of it has a box, no finite animation or transition
+ * runs on an element, on an ancestor of it or inside it, and every element kept its opacity (its own times its
+ * ancestors') over `STILL_READS` reads in a row. A state that opens something ends here, on elements its finished
+ * form shows (policy: `tests/AGENTS.md`, "A11y: the website scan").
+ *
+ * `settleWebsite()` cannot stand in. It asks once which animations run and waits for those, and the site makes its
+ * fades by script, which can start one after the popup opens: asked in between it finds none. "Nothing runs" and
+ * "nothing changed" are both true before the first animation starts, which is why one still read never passes.
+ *
+ * Still, not opaque. An element the site keeps below full opacity (a muted link, the items of a collapsed submenu)
+ * holds still like any other, and whether its text can be read is a finding for axe to make, never a wait that runs
+ * out. An endless animation is left running, as in `settleWebsite()`; one that fades a named element would keep it
+ * from ever holding still, so a state names elements outside it.
+ *
+ * @param shown The elements the finished state shows.
+ * @param what What they are, for the message of a wait that runs out.
+ */
+export async function settled(shown: Locator, what: string): Promise<void> {
+  let before: string[] | null = null;
+  let still = 0;
+
+  await expect.poll(async() => {
+    const { look, moving, boxes } = await shown.evaluateAll((elements) => {
+      const running = document.getAnimations()
+        .filter(animation => animation.effect?.getTiming().iterations !== Infinity && animation.playState === 'running')
+        .map(animation => (animation.effect as KeyframeEffect | null)?.target ?? null);
+      const read = { look: [] as string[], moving: [] as string[], boxes: 0 };
+
+      for (const element of elements) {
+        const name = `${element.tagName.toLowerCase()} "${(element.getAttribute('aria-label') ?? element.textContent ?? '')
+          .replace(/\s+/g, ' ').trim().slice(0, 30)}"`;
+        const box = element.getClientRects().length > 0;
+        let opacity = 1;
+
+        for (let node: Element | null = element; node; node = node.parentElement) {
+          opacity *= Number(getComputedStyle(node).opacity);
+        }
+        read.boxes += Number(box);
+        read.look.push(`${name} ${box ? 'at' : 'with no box, at'} opacity ${opacity.toFixed(3)}`);
+        if (running.some(target => target && (target.contains(element) || element.contains(target)))) {
+          read.moving.push(`${name} is still animated`);
+        }
+      }
+
+      return read;
+    });
+    const last = before;
+    const same = last !== null && look.length === last.length && look.every((item, index) => item === last[index]);
+
+    before = look;
+    if (boxes === 0 || moving.length > 0) {
+      still = 0;
+
+      return boxes === 0 ? ['nothing to show yet'] : moving.slice(0, 5);
+    }
+    // A read that differs from the one before it starts the count again, as one after something ran does.
+    still = same ? still + 1 : 1;
+    if (still >= STILL_READS) {
+      return [];
+    }
+
+    return [last !== null && !same
+      ? `changed since the last read: ${look.find((item, index) => item !== last[index]) ?? `${look.length} elements, from ${last.length}`}`
+      : `still for ${still} of ${STILL_READS} reads`];
+  }, { message: `${what}: stopped moving`, intervals: [STILL_INTERVAL_MS] }).toEqual([]);
 }
 
 /**
@@ -483,13 +608,22 @@ export async function fillForm(page: Page, form: Locator) {
 }
 
 /**
- * Picks the support call's first open time, which shows the details form. Nothing is booked.
+ * Picks the support call's first open time, which shows the details form. Nothing is booked. The times are the
+ * guard's (`supportCallCalendar()`), never the host's: the page's latest load must have read them from the guard, and
+ * both waits are bounded and say what broke, because a wait for a time the page never draws would otherwise end as a
+ * bare test timeout.
  *
  * @param page The page.
  */
 export async function pickTime(page: Page): Promise<void> {
+  const times = page.getByRole('group', { name: 'Time' });
+
+  await expect.poll(() => calendarReadsOfLoad(page), { timeout: PICK_TIME_MS, message: 'the support call reads its calendar where the guard answers it '
+    + '(CALENDAR in a11y/website/calendar.mjs): read anywhere else, the page shows the host\'s own open times, and some weeks have none' })
+    .not.toEqual([]);
+  await expect(times, 'the support call draws the answered calendar\'s times in a group named "Time"').toBeVisible({ timeout: PICK_TIME_MS });
   await hydrated(page, '[role="group"][aria-label="Time"]');
-  await page.getByRole('group', { name: 'Time' }).getByRole('button').first().click();
+  await times.getByRole('button').first().click();
 }
 
 /**
@@ -508,7 +642,9 @@ export type WebsiteState = 'none' | 'form-errors' | 'form-sent' | 'booker-detail
 
 /**
  * What a test does before it measures, from the keyboard where a key reaches the state. A state that submits answers the
- * write on the page (`guardSite()`): nothing leaves the runner.
+ * write on the page (`guardSite()`): nothing leaves the runner. A state that opens something returns once what it opened
+ * has stopped moving (`settled()`), and waits for what the popup shows, never for where the focus lands: the keyboard
+ * check measures that.
  */
 export const WEBSITE_STATES: Record<WebsiteState, (page: Page) => Promise<void>> = {
   none: async() => {},
@@ -538,7 +674,12 @@ export const WEBSITE_STATES: Record<WebsiteState, (page: Page) => Promise<void>>
     await hydrated(page, 'button[aria-label="Open menu"]');
     await page.getByRole('button', { name: 'Open menu' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Main menu' })).toBeVisible();
+
+    const menu = page.getByRole('dialog', { name: 'Main menu' });
+
+    await expect(menu).toBeVisible();
+    // The items fade in one after another, and the script that fades them starts a frame or two after the dialog shows.
+    await settled(menu.getByRole('link').or(menu.getByRole('button')), 'the main menu\'s links and buttons');
   },
   'mega-menu': async(page) => {
     const trigger = page.locator('header button[data-trigger]').first();
@@ -546,10 +687,19 @@ export const WEBSITE_STATES: Record<WebsiteState, (page: Page) => Promise<void>>
     await trigger.focus();
     await page.keyboard.press('Enter');
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    // Without the menu's id the wait below would look for no menu, and run out without saying so.
+    await expect(trigger, 'the trigger names the menu it opened (aria-controls)').toHaveAttribute('aria-controls', /.+/);
+    // The menu fades in as a whole, and its links with it.
+    await settled(page.locator(`[id="${await trigger.getAttribute('aria-controls')}"]`).getByRole('link'), 'the links of the menu the trigger opened');
   },
   'ask-ai': async(page) => {
     await page.getByRole('button', { name: 'Ask AI' }).first().focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Ask AI' })).toBeVisible();
+
+    const panel = page.getByRole('dialog', { name: 'Ask AI' });
+
+    await expect(panel).toBeVisible();
+    // The panel holds one line of text at first; the question field arrives with the rest of its content.
+    await settled(panel.getByRole('textbox'), 'the Ask AI panel\'s question field');
   },
 };

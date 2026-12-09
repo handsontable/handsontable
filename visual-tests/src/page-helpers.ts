@@ -607,7 +607,7 @@ export async function setAdditionalColumnSorting(
 export async function filterByValue(value: string) {
   await getPageInstance()
     .locator(helpers.selectors.dropdownMenu)
-    .locator('.htUIClearAll a')
+    .locator('.htUIClearAll button')
     .click(); // deselect all checkboxes
   await getPageInstance()
     .getByPlaceholder('Search')

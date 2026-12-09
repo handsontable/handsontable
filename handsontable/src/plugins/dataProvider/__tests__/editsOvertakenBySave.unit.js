@@ -398,6 +398,35 @@ describe('DataProvider -> an edit the refetch that follows a save drops while it
     expect(hot.getDataAtCell(1, 1)).toBe('Bob');
   });
 
+  it('should not open the editor again while a focus scope of the application holds the keyboard', async() => {
+    const server = createServer();
+
+    await createGrid(server, { allowInvalid: false });
+    await saveFirstEdit();
+
+    server.gate('Bob 2');
+    confirmInEditor(1, 1, 'Bob 2');
+    await settle();
+    await server.releaseFetches();
+
+    const toolbar = document.createElement('div');
+    const scopeManager = hot.getFocusScopeManager();
+
+    document.body.appendChild(toolbar);
+    scopeManager.registerScope('app-toolbar', toolbar);
+    scopeManager.activateScope('app-toolbar');
+
+    expect(scopeManager.getActiveScopeId()).toBe('app-toolbar');
+    expect(hot.isListening()).toBe(true);
+
+    await server.answer('Bob 2', false);
+
+    expect(hot.getActiveEditor()?.isOpened() ?? false).toBe(false);
+    expect(hot.getDataAtCell(1, 1)).toBe('Bob');
+
+    toolbar.remove();
+  });
+
   it('should not open the editor again while the loading overlay covers the grid', async() => {
     const server = createServer();
 

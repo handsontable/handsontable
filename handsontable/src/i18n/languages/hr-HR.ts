@@ -124,6 +124,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Pretraži',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Vrijednost',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Druga vrijednost',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'Prikazano [shown] od [total] vrijednosti',
 
   [C.PAGINATION_SECTION]: 'Paginacija',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Broj redaka',
@@ -157,6 +158,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Označeno',
   [C.CHECKBOX_UNCHECKED]: 'Nije označeno',
 
+  [C.DIALOG_LABEL]: 'Dijaloški okvir',
+  [C.DIALOG_ALERT_TITLE]: 'Obavijest',
+  [C.DIALOG_CONFIRM_TITLE]: 'Potvrda',
   [C.LOADING_TITLE]: 'Učitavanje...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Zatvori',
 
@@ -258,9 +262,15 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: 'Dostupan izbor: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: 'Broj dostupnih izbora: [count]. Prvi: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Nevažeća vrijednost. Ispravite je ili pritisnite Escape za otkazivanje.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Nepotpuni datum je odbačen. Ništa nije promijenjeno.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Odaberi opcije',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Pretraži opcije',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Pretraži...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nema pronađenih rezultata',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Dosegnuto je ograničenje odabira od [count]. Poništite odabir jedne opcije da biste odabrali ' +
+    'drugu.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentar za [column], [row]',
 };
 

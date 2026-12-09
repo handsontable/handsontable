@@ -64,6 +64,12 @@ value containing a space.
 `emptyDataState` and `notification` share this helper; `notification` has no button-type validator and
 normalizes action types in `#normalizeOptions` instead.
 
+The confirm template leaves its `__buttons` container empty: `DialogUI#updateDialog()` fills it with
+`createButton()` (`utils/ui/controls/button.ts`) and wires each callback with `onActivate()`, so the listener
+lives on the plugin's `EventManager`. That manager keeps every listener in its owner's `eventListeners` list,
+which holds the button until the listener is removed, so `DialogUI` keeps the handles and destroys them before
+every re-render and in `destroyDialog()`. Dropping `#destroyButtonHandles()` leaks one entry per button per show.
+
 ## Each show describes one complete dialog
 
 The plugin keeps two option sets apart, and the base plugin's settings are only ever the composition of the two
@@ -142,17 +148,62 @@ an accepted trade for a phrase the library or a language pack authors, and it is
 user's header or cell value — those go through `textExtractor`. `emptyDataState` uses the same helper for
 the same reason; keep the two together, and treat a change as a behavior change.
 
+## The plugin's own phrases are translated at the render site, and the defaults stay English
+
+Three phrases are the plugin's own: the default `a11y.ariaLabel` (`DEFAULT_ARIA_LABEL` in `constants.ts`, the
+name of a content dialog) and the default titles of `showAlert()` and `showConfirm()`. They come from the
+`Dialog:` phrases in `i18n/constants.ts`.
+
+- `DEFAULT_SETTINGS.a11y.ariaLabel` stays `'Dialog'`, and `getSetting('a11y')` returns it: a default value never
+  changes. `#applyOptions()` passes the translated label to `DialogUI#updateDialog` as a separate `ariaLabel`
+  argument only while the option equals that default, so a custom label (even an empty one) is shown as given.
+  Never write the translated label into the `a11y` settings object: the next comparison with the default would
+  fail, and a later language change would keep the old language.
+- A language change (`afterLanguageChange`) replaces only the attribute (`DialogUI#refreshAriaLabel`), on a hidden
+  dialog too, because the next `show()` of an unchanged description does not render. Do not re-render there: a
+  render rebuilds the controls, and a `DocumentFragment` content (the export progress dialog) is empty after its
+  first render.
+- A phrase can be missing: `registerLanguageDictionary()` with an `en-US` dictionary replaces the built-in one without
+  filling its gaps, and `getTranslatedPhrase()` then returns `null`. The titles fall back to `FALLBACK_ALERT_TITLE` /
+  `FALLBACK_CONFIRM_TITLE` (a `null` title fails the template validator), and the label falls back to the setting's value.
+- The titles are resolved when `showAlert()` / `showConfirm()` run. An alert or confirm already on screen keeps
+  its title and button labels after a language change, as the OK and Cancel labels always did.
+
+Pinned by `__tests__/translatedPhrases.unit.js` and `tests/e2e/dialog-translated-phrases.spec.ts`.
+
 ## Show forces a reflow before the transition class
 
 `display: block` is set first, then a style/layout read forces a synchronous reflow, and only then is
 `ht-dialog--show` added. The read is what commits the `display` change, so the transition runs instead of
 being skipped. Removing it is invisible in tests and breaks the animation.
 
+## A hide asks the browser whether a fade-out runs, never a transition event
+
+`hideDialog(true)` removes `ht-dialog--show` and leaves `display: block` only while the container runs a CSS
+transition (`#isTransitionRunning()`: an entry of `getAnimations()` that has a `transitionProperty`; the call
+flushes the pending style first, so the fade-out the removed class starts is in the list). Any property counts,
+so a custom class that replaces the fade with a `transform` transition still plays it, as before the fix: a
+transition always ends or is canceled, and both events hide the dialog. Do not narrow it to `opacity`. Count no
+keyframe animation: one a `customClassName` or a theme runs on the container, an endless one above all, never
+ends the way a transition does, and counting it kept a hidden dialog on screen for good. Test for
+`transitionProperty`, never `instanceof CSSTransition`, which fails for a grid inside an iframe. The `transitionend` and `transitioncancel`
+handler (`#onTransitionFinish`) then sets `display: none` once no transition of the container runs, for events
+whose target is the container only. An engine without `getAnimations()` (jsdom) hides at once.
+
+The older code kept a flag that every `transitionstart` set, and a hide trusted it. Transition events arrive a
+frame after the style change, and they bubble from the content, so a late event from a canceled transition set
+the flag after `showDialog()` reset it. A `hide()` in that frame then waited for a `transitionend` that never
+came (`--show` went on and off between two style recalcs, so no fade started), and the box stayed
+`display: block` at opacity 0 with `isVisible()` false, taking every click (the Loading screen over two
+overlapping loads). The fade-out can also be canceled without a `transitionend` (the grid hidden mid-fade, in a
+closed tab), which is why the cancel event is handled too. Do not go back to tracking the transition with
+events. Pinned by `__tests__/ui.unit.js` and `tests/e2e/dialog-hide-transition.spec.ts`.
+
 ## Transition listeners outlive `destroyDialog()`
 
-`install()` binds `transitionstart`/`transitionend` on the container, and `destroyDialog()` removes the
+`install()` binds `transitionend`/`transitioncancel` on the container, and `destroyDialog()` removes the
 element and clears `#refs` without unbinding them. A transition still running at that moment can deliver
-`transitionend` afterwards — Chrome 154 does, Chrome 152 did not — so `#onTransitionEnd` returns early when
+`transitionend` afterwards — Chrome 154 does, Chrome 152 did not — so `#onTransitionFinish` returns early when
 `#refs` is gone. Without the guard the listener throws an uncaught `TypeError`, and in the legacy Puppeteer
 suite one uncaught page error aborts the whole run. Any new listener on the container needs the same guard.
 Pinned by `__tests__/ui.unit.js`.

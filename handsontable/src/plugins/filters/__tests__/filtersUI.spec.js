@@ -21,27 +21,6 @@ describe('Filters UI', () => {
     }
   });
 
-  it('should not draw the frame ring on the "Filter by value" list holder (its separator comes from the menu item)', async() => {
-    handsontable({
-      data: getDataForFilters(),
-      columns: getColumnsForFilters(),
-      filters: true,
-      dropdownMenu: true,
-      width: 500,
-      height: 300,
-    });
-
-    await dropdownMenu(1);
-
-    const embeddedHolder = document.querySelector('.htDropdownMenu .htUIMultipleSelect .ht_master .wtHolder');
-
-    // Without the override, the embedded value-list grid gets the base inset frame ring
-    // (box-shadow) because it has its own scrollbar; its bottom line then doubles with the
-    // `.htFiltersMenuValue` menu item's separator border right below it.
-    expect(embeddedHolder).not.toBe(null);
-    expect(getComputedStyle(embeddedHolder).boxShadow).toBe('none');
-  });
-
   it('should deselect all values in "Filter by value" after clicking "Select none" link', async() => {
     handsontable({
       data: getDataForFilters(),
@@ -56,7 +35,7 @@ describe('Filters UI', () => {
 
     await sleep(112);
 
-    $(dropdownMenuRootElement().querySelector('.htUIClearAll a')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIClearAll button')).simulate('click');
 
     expect(byValueMultipleSelect().getItems().map(o => o.checked).indexOf(true)).toBe(-1);
   });
@@ -74,11 +53,11 @@ describe('Filters UI', () => {
     await dropdownMenu(1);
     await sleep(112);
 
-    $(dropdownMenuRootElement().querySelector('.htUIClearAll a')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIClearAll button')).simulate('click');
 
     expect(byValueMultipleSelect().getItems().map(o => o.checked).indexOf(true)).toBe(-1);
 
-    $(dropdownMenuRootElement().querySelector('.htUISelectAll a')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUISelectAll button')).simulate('click');
 
     expect(byValueMultipleSelect().getItems().map(o => o.checked).indexOf(false)).toBe(-1);
   });
@@ -103,7 +82,7 @@ describe('Filters UI', () => {
 
     await sleep(112);
 
-    $(dropdownMenuRootElement().querySelector('.htUIClearAll a')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIClearAll button')).simulate('click');
 
     await sleep(208);
 
@@ -117,7 +96,7 @@ describe('Filters UI', () => {
 
     await sleep(208);
 
-    multipleSelectElement.querySelector('.handsontable .wtHolder').scrollBy(0, 10);
+    multipleSelectElement.querySelector('.ht-filters-value-list').scrollBy(0, 10);
 
     await sleep(208);
 
@@ -351,7 +330,7 @@ describe('Filters UI', () => {
     await dropdownMenu(2);
 
     // uncheck the second record
-    await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(2) [type=checkbox]'));
+    await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(2) [type=checkbox]'));
     await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
 
     hot().alter('insert_col_start', 0);
@@ -636,11 +615,11 @@ describe('Filters UI', () => {
       await sleep(208);
 
       // disable first 5 records
-      $(byValueBoxRootElement()).find('tr:nth-child(1) :checkbox').simulate('click');
-      $(byValueBoxRootElement()).find('tr:nth-child(2) :checkbox').simulate('click');
-      $(byValueBoxRootElement()).find('tr:nth-child(3) :checkbox').simulate('click');
-      $(byValueBoxRootElement()).find('tr:nth-child(4) :checkbox').simulate('click');
-      $(byValueBoxRootElement()).find('tr:nth-child(5) :checkbox').simulate('click');
+      $(byValueBoxRootElement()).find('li:nth-child(1) :checkbox').simulate('click');
+      $(byValueBoxRootElement()).find('li:nth-child(2) :checkbox').simulate('click');
+      $(byValueBoxRootElement()).find('li:nth-child(3) :checkbox').simulate('click');
+      $(byValueBoxRootElement()).find('li:nth-child(4) :checkbox').simulate('click');
+      $(byValueBoxRootElement()).find('li:nth-child(5) :checkbox').simulate('click');
       $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
 
       expect(getData().length).toBe(10);
@@ -855,7 +834,7 @@ describe('Filters UI', () => {
 
       await dropdownMenu(4);
       // uncheck first record
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(1) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
 
       await sleep(208);
       await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
@@ -963,17 +942,17 @@ describe('Filters UI', () => {
       await sleep(208);
 
       // uncheck
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(1) [type=checkbox]'));
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(3) [type=checkbox]'));
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(4) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(3) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(4) [type=checkbox]'));
       await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
 
       await dropdownMenu(1);
       await sleep(208);
 
       // uncheck
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(1) [type=checkbox]'));
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(2) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(2) [type=checkbox]'));
       await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
 
       expect(byValueMultipleSelect().getItems().length).toBe(11);
@@ -983,8 +962,8 @@ describe('Filters UI', () => {
       await sleep(208);
 
       // uncheck
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(1) [type=checkbox]'));
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(2) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(2) [type=checkbox]'));
       await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
 
       expect(byValueMultipleSelect().getItems().length).toBe(3);
@@ -994,9 +973,9 @@ describe('Filters UI', () => {
       await sleep(208);
 
       // check again (disable filter)
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(1) [type=checkbox]'));
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(3) [type=checkbox]'));
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(4) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(3) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(4) [type=checkbox]'));
       await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
 
       await dropdownMenu(1);
@@ -1025,7 +1004,7 @@ describe('Filters UI', () => {
 
       await dropdownMenu(1);
       await openDropdownByConditionMenu();
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(1) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
       await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
 
       await sleep(208);
@@ -1035,8 +1014,8 @@ describe('Filters UI', () => {
         ['B2', 'C2'],
         ['B3', 'C3'],
       ]);
-      expect(spec().$container.find('.ht_master th:eq(0)').hasClass('htFiltersActive')).toEqual(true);
-      expect(spec().$container.find('.ht_master th:eq(1)').hasClass('htFiltersActive')).toEqual(false);
+      expect(spec().$container.find('th:eq(0)').hasClass('htFiltersActive')).toEqual(true);
+      expect(spec().$container.find('th:eq(1)').hasClass('htFiltersActive')).toEqual(false);
     });
 
     it('should update conditions properly - execution queue for conditions should not be lost after using ' +
@@ -1069,7 +1048,7 @@ describe('Filters UI', () => {
 
       await dropdownMenu(1);
 
-      await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(4) [type=checkbox]'));
+      await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(4) [type=checkbox]'));
       await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
 
       await sleep(304);
@@ -1401,7 +1380,7 @@ describe('Filters UI', () => {
       await keyUp('e');
 
       const $multipleSelectElements = $(byValueMultipleSelect().element
-        .querySelectorAll('.htUIMultipleSelectHot td input'));
+        .querySelectorAll('.ht-filters-value-list li input'));
 
       // Alice Blake
       $multipleSelectElements.eq(0).simulate('click');
@@ -1439,10 +1418,16 @@ describe('Filters UI', () => {
 
       await keyUp('e');
 
-      byValueMultipleSelect().getItemsBox().selectCell(23, 0);
+      // Mathis Boone, 23th element. The list draws the rows around its viewport, so scroll to it first.
+      const valueList = byValueBoxRootElement();
 
-      // Mathis Boone, 23th element
-      await simulateClick(byValueBoxRootElement().querySelector('input[data-row="23"]'));
+      valueList.scrollTop = 23 * valueList.querySelector('li').offsetHeight;
+
+      const findValue = () => Array.from(valueList.querySelectorAll('li'))
+        .find(li => li.textContent.trim() === 'Mathis Boone');
+
+      await waitUntil(() => findValue() !== undefined);
+      await simulateClick(findValue().querySelector('input'));
 
       $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
 
@@ -1564,7 +1549,7 @@ describe('Filters UI', () => {
       await sleep(208);
 
       const $multipleSelectElements = $(byValueMultipleSelect().element
-        .querySelectorAll('.htUIMultipleSelectHot td input'));
+        .querySelectorAll('.ht-filters-value-list li input'));
 
       $multipleSelectElements.eq(0).simulate('click');
       $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
@@ -1628,7 +1613,7 @@ describe('Filters UI', () => {
 
       await dropdownMenu(2);
 
-      $(dropdownMenuRootElement().querySelector('.htUIClearAll a')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIClearAll button')).simulate('click');
 
       byValueMultipleSelect().element.querySelector('input').focus();
 
@@ -1642,7 +1627,7 @@ describe('Filters UI', () => {
       document.activeElement.value = 'ca';
       document.activeElement.dispatchEvent(event);
 
-      const $multipleSelectElements = $('.htUIMultipleSelectHot td input');
+      const $multipleSelectElements = $('.ht-filters-value-list li input');
 
       $multipleSelectElements.eq(1).simulate('click');
 
@@ -1689,43 +1674,6 @@ describe('Filters UI', () => {
       expect(getData().length).toBe(5);
     });
 
-    it('should call `hideRows` once with all non-matching indices when searchMode is `apply` (#12104)', async() => {
-      handsontable({
-        data: getDataForFilters(),
-        columns: getColumnsForFilters(),
-        filters: {
-          searchMode: 'apply'
-        },
-        dropdownMenu: true,
-        width: 500,
-        height: 300
-      });
-
-      await dropdownMenu(2);
-
-      const multipleSelect = byValueMultipleSelect();
-      const itemsBox = multipleSelect.getItemsBox();
-      const hiddenRows = itemsBox.getPlugin('hiddenRows');
-
-      spyOn(hiddenRows, 'hideRows').and.callThrough();
-      spyOn(hiddenRows, 'hideRow').and.callThrough();
-
-      multipleSelect.element.querySelector('input').focus();
-
-      await sleep(200);
-
-      const event = new Event('input', {
-        bubbles: true,
-        cancelable: true,
-      });
-
-      document.activeElement.value = 'c';
-      document.activeElement.dispatchEvent(event);
-
-      expect(hiddenRows.hideRows).toHaveBeenCalledTimes(1);
-      expect(hiddenRows.hideRow).not.toHaveBeenCalled();
-    });
-
     it('should correctly check matching items and hide non-matching items when searchMode is `apply`', async() => {
       handsontable({
         data: getDataForFilters(),
@@ -1766,11 +1714,7 @@ describe('Filters UI', () => {
         expect(`${item.value}`.toLowerCase()).not.toContain('c');
       });
 
-      const itemsBox = multipleSelect.getItemsBox();
-      const hiddenRowsPlugin = itemsBox.getPlugin('hiddenRows');
-      const hiddenRowCount = hiddenRowsPlugin.getHiddenRows().length;
-
-      expect(hiddenRowCount).toBe(uncheckedItems.length);
+      expect(multipleSelect.getListedItems().length).toBe(multipleSelect.getItems().length - uncheckedItems.length);
     });
 
     it('should correctly update visible items after consecutive searches when searchMode is `apply`', async() => {
@@ -1810,10 +1754,7 @@ describe('Filters UI', () => {
       expect(afterClearChecked).toBe(multipleSelect.getItems().length);
       expect(afterClearChecked).toBeGreaterThan(firstSearchChecked);
 
-      const itemsBox = multipleSelect.getItemsBox();
-      const hiddenRowsPlugin = itemsBox.getPlugin('hiddenRows');
-
-      expect(hiddenRowsPlugin.getHiddenRows().length).toBe(0);
+      expect(multipleSelect.getListedItems().length).toBe(multipleSelect.getItems().length);
     });
   });
 
@@ -1833,7 +1774,7 @@ describe('Filters UI', () => {
 
     await dropdownMenu(0);
     // Select only "Completed"
-    await simulateClick(byValueBoxRootElement().querySelector('input[data-row="1"]'));
+    await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(2) input'));
     await simulateClick(getFilterDropdownMenuOKButton());
 
     expect(getData()).toEqual([
@@ -1845,8 +1786,8 @@ describe('Filters UI', () => {
     await dropdownMenu(0);
 
     // Select only "Open"
-    await simulateClick(byValueBoxRootElement().querySelector('input[data-row="0"]'));
-    await simulateClick(byValueBoxRootElement().querySelector('input[data-row="1"]'));
+    await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) input'));
+    await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(2) input'));
     await simulateClick(getFilterDropdownMenuOKButton());
 
     expect(getData()).toEqual([
@@ -1997,55 +1938,6 @@ describe('Filters UI', () => {
     expect(text).toEqual(['B2']);
   });
 
-  it('should handle selection in value box properly', async() => {
-    handsontable({
-      data: createSpreadsheetData(5, 5),
-      colHeaders: true,
-      filters: true,
-      dropdownMenu: true
-    });
-
-    await dropdownMenu(0);
-    await sleep(208);
-
-    const inputElement = dropdownMenuRootElement().querySelector('.htUIMultipleSelectSearch input');
-
-    $(inputElement).simulate('mousedown').simulate('mouseup').simulate('click');
-    $(inputElement).focus();
-
-    await sleep(208);
-    await keyDownUp('arrowdown');
-
-    expect(byValueMultipleSelect().getItemsBox().getSelected()).toEqual([[0, 0, 0, 0]]);
-
-    await keyDownUp('arrowdown');
-
-    expect(byValueMultipleSelect().getItemsBox().getSelected()).toEqual([[1, 0, 1, 0]]);
-
-    await keyDownUp('arrowup');
-
-    expect(byValueMultipleSelect().getItemsBox().getSelected()).toEqual([[0, 0, 0, 0]]);
-
-    $(inputElement).simulate('mousedown').simulate('mouseup').simulate('click');
-    $(inputElement).focus();
-
-    expect(byValueMultipleSelect().getItemsBox().getSelected()).toBeUndefined();
-
-    $(inputElement).simulate('mousedown').simulate('mouseup').simulate('click');
-    $(inputElement).focus();
-
-    await keyDownUp('tab');
-
-    expect(byValueMultipleSelect().getItemsBox().getSelected()).toBeUndefined();
-
-    $(inputElement).simulate('mousedown').simulate('mouseup').simulate('click');
-    $(inputElement).focus();
-
-    await keyDownUp(['shift', 'tab']);
-
-    expect(byValueMultipleSelect().getItemsBox().getSelected()).toBeUndefined();
-  });
-
   it('should inherit the actual layout direction option from the root Handsontable instance to the multiple ' +
     'select component', async() => {
     handsontable({
@@ -2058,7 +1950,7 @@ describe('Filters UI', () => {
 
     await dropdownMenu(0);
 
-    expect(byValueMultipleSelect().getItemsBox().getSettings().layoutDirection).toBe('ltr');
+    expect(getComputedStyle(byValueBoxRootElement()).direction).toBe('ltr');
   });
 
   it('should not throw an error after filtering the dataset when the UI is limited (#dev-1629)', async() => {
@@ -2191,10 +2083,10 @@ describe('Filters UI', () => {
     expect(countRows()).toBe(1);
   });
 
-  it('should be possible to scroll the viewport of the "by value" component in both directions', async() => {
+  it('should scroll the "by value" component up and down only (a long value is cut, not scrolled to)', async() => {
     const data = getDataForFilters();
 
-    data[1].name = 'A very long name that should be visible in the component';
+    data[1].name = 'A very long name that does not fit in the component';
 
     handsontable({
       data,
@@ -2207,12 +2099,12 @@ describe('Filters UI', () => {
 
     await dropdownMenu(1);
 
-    const byValueScrollableElement = byValueBoxRootElement().querySelector('.ht_master > .wtHolder');
+    const byValueScrollableElement = byValueBoxRootElement();
 
     byValueScrollableElement.scrollBy(100, 100);
 
     expect(byValueScrollableElement.scrollTop).toBe(100);
-    expect(byValueScrollableElement.scrollLeft).toBe(100);
+    expect(byValueScrollableElement.scrollLeft).toBe(0);
   });
 
   it('should return the focus to the grid after clicking "OK" button', async() => {
@@ -2442,5 +2334,29 @@ describe('Filters UI', () => {
         expect(byValueMultipleSelect().getValue())
           .toEqual(jasmine.arrayWithExactContents(expectedSelection));
       });
+  });
+
+  it('should read `null` from the Filters readers for a condition list that is not open', async() => {
+    handsontable({
+      data: getDataForFilters(),
+      columns: getColumnsForFilters(),
+      filters: true,
+      dropdownMenu: true,
+      width: 500,
+      height: 300,
+    });
+
+    expect(getFilterValueLabels()).toBeNull();
+    expect(getFilterConditionLabels(1)).toBeNull();
+
+    await dropdownMenu(1);
+
+    expect(getFilterConditionLabels(1)).toBeNull();
+    expect(getFilterConditionLabels(2)).toBeNull();
+
+    await openDropdownByConditionMenu();
+
+    expect(getFilterConditionLabels(1)).toContain('Is empty');
+    expect(getFilterConditionLabels(2)).toBeNull();
   });
 });

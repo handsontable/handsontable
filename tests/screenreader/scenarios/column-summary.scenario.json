@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "column-summary",
   "surface": "A column summary row: telling its cells from a data row's, a read-only summary beside an editable one, and a summary recalculated after an edit to its column.",
-  "group": "menus",
+  "group": "structure",
   "page": "column-summary",
   "criteria": ["1.3.1", "4.1.2"],
   "setup": [{"selectCell": [2, 0]}],

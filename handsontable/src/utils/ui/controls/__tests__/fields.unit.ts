@@ -29,6 +29,20 @@ describe('createField', () => {
     expect(control.hasAttribute('aria-describedby')).toBe(false);
   });
 
+  it('puts the control in its own box, between the label and the hint and error', async() => {
+    const control = rootDocument.createElement('input');
+    const field = createField(control, { rootDocument, ariaTags: true, id: 'f9', label: 'Value', hint: 'A hint' });
+
+    field.setInvalid('Wrong');
+
+    // An icon over the control is placed against this box, so nothing else may be inside it.
+    expect(field.controlBox.className).toBe('ht-field__control');
+    expect(Array.from(field.controlBox.children)).toEqual([control]);
+    expect(Array.from(field.element.children).map(child => child.className)).toEqual([
+      'ht-field__label', 'ht-field__control', 'ht-field__hint', 'ht-field__error',
+    ]);
+  });
+
   it('keeps a hidden label in the DOM as a label element', async() => {
     const control = rootDocument.createElement('input');
     const { label } = createField(control, {
@@ -173,6 +187,10 @@ describe('createSearchInput', () => {
     expect(control.classList.contains('ht-input--search')).toBe(true);
     expect(icon.tagName).toBe('I');
     expect(icon.getAttribute('aria-hidden')).toBe('true');
+    expect(icon.classList.contains('ht-field__icon')).toBe(true);
+    // The icon shares the control's box, so it is centered on the input and not on the field.
+    expect(icon.parentElement!.className).toBe('ht-field__control');
+    expect(icon.parentElement).toBe(control.parentElement);
     expect(element.querySelector('label')!.textContent).toBe('Search');
   });
 });

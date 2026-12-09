@@ -19,7 +19,8 @@ export { DEFAULT_WEBSITE_BASE_URL, WEBSITE_THEMES, WEBSITE_VIEWPORTS };
  *   solution, a demo of each kind).
  * - The lead flow in the states a visitor reaches: the pricing tabs, the contact form on each tab, its errors and its
  *   thank-you, the trial form's errors and its next steps, and the support call's time, details and confirmation. A form
- *   is never really submitted and a call is never booked: the spec answers both in the browser (`website-site.ts`).
+ *   is never really submitted and a call is never booked: the spec answers both in the browser (`website-site.ts`), and
+ *   the support call's open times too, so its states do not depend on the host's calendar (`calendar.mjs`).
  * - The site chrome open: the mobile menu at the phone width, the mega menu at the desktop width, the Ask AI panel.
  *
  * `id` is the page's name in the baseline; `route` is what the scan opens; `state` is what the spec does before it
@@ -71,6 +72,9 @@ export const WEBSITE_PAGES = Object.freeze([
   page('/solutions/finance/'),
   page('/solutions/design-systems/'),
   page('/solutions/salesforce/'),
+  page('/compare/'),
+  page('/compare/ag-grid/'),
+  page('/compare/mui-x/'),
   page('/datagrid/demos/column-filter/', { id: 'datagrid-demo-feature' }),
   page('/datagrid/demos/bulk-data-entry/', { id: 'datagrid-demo-use-case' }),
   page('/datagrid/demos/2048/', { id: 'datagrid-demo-fun' }),
@@ -181,7 +185,8 @@ export const STATE_STEPS = Object.freeze({
   none: 'open the route; every island hydrates on load',
   'form-errors': 'press the submit button of the empty lead form',
   'form-sent': 'fill the lead form and submit it (the scan answers HubSpot in the browser, so nothing is sent)',
-  'booker-details': 'pick the first open time; the details form shows',
+  'booker-details': 'pick the first open time; the details form shows (the scan answers the calendar in the browser, so a time is always open; '
+    + 'by hand the state needs an open time in the host\'s calendar)',
   'booker-booked': 'pick a time, fill the details and press "Book the call" (the scan answers the booking in the browser, so nothing is booked)',
   'mobile-menu': 'press "Open menu" at the phone width',
   'mega-menu': 'focus the first header menu button and press Enter',

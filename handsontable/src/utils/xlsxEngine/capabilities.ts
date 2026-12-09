@@ -275,6 +275,12 @@ export class DroppedFeatures {
   #unsupportedNames = 0;
 
   /**
+   * The distinct file-driven names recorded through `recordUnsupported`, so `merge()` can charge
+   * them against the budget the way they were charged here.
+   */
+  #fileDrivenNames = new Set<string>();
+
+  /**
    * Records one dropped occurrence of a feature.
    */
   record(feature: DroppedFeatureName): void {
@@ -306,6 +312,7 @@ export class DroppedFeatures {
 
     if (isNew) {
       this.#unsupportedNames += 1;
+      this.#fileDrivenNames.add(bounded);
     }
 
     this.#counts.set(bounded, (this.#counts.get(bounded) ?? 0) + 1);
@@ -320,6 +327,50 @@ export class DroppedFeatures {
     const name = `${LICENSE_PREFIX}${token}`;
 
     this.#counts.set(name, (this.#counts.get(name) ?? 0) + 1);
+  }
+
+  /**
+   * Returns a new collector that starts with this one's names, counts and budget, so one read can
+   * be mapped into several sheets, each with a report of its own.
+   *
+   * @returns {DroppedFeatures}
+   */
+  copy(): DroppedFeatures {
+    const copied = new DroppedFeatures();
+
+    copied.#counts = new Map(this.#counts);
+    copied.#unsupportedNames = this.#unsupportedNames;
+    copied.#fileDrivenNames = new Set(this.#fileDrivenNames);
+
+    return copied;
+  }
+
+  /**
+   * Adds the names and counts of another collector to this one, so a call that maps several sheets
+   * warns once for all of them. A file-driven name this collector does not hold yet takes a place in
+   * its budget like a name recorded here, and counts into `<group>:other` once the budget is spent.
+   *
+   * @param {DroppedFeatures} other The collector to add.
+   */
+  merge(other: DroppedFeatures): void {
+    other.#counts.forEach((count, name) => {
+      const isNewFileDriven = other.#fileDrivenNames.has(name) && !this.#counts.has(name);
+
+      if (isNewFileDriven && this.#unsupportedNames >= MAX_UNSUPPORTED_NAMES) {
+        const bucket = `${name.slice(0, name.indexOf(':'))}:${OTHER_UNSUPPORTED_VALUE}`;
+
+        this.#counts.set(bucket, (this.#counts.get(bucket) ?? 0) + count);
+
+        return;
+      }
+
+      if (isNewFileDriven) {
+        this.#unsupportedNames += 1;
+        this.#fileDrivenNames.add(name);
+      }
+
+      this.#counts.set(name, (this.#counts.get(name) ?? 0) + count);
+    });
   }
 
   /**

@@ -175,10 +175,6 @@ export class FreezeBar extends BasePlugin {
    */
   #drag: { edge: FreezeEdge, count: number, startCount: number, started: boolean } | null = null;
   /**
-   * Ends the drag in progress without storing anything.
-   */
-  #abortDrag: (() => void) | null = null;
-  /**
    * The "click, then click" gesture in progress: a click on a bar armed it, and the next click on the grid picks where
    * the freeze line goes.
    */
@@ -196,6 +192,11 @@ export class FreezeBar extends BasePlugin {
    * Whether the press that is being released became a drag, which makes its click arm nothing.
    */
   #pressBecameDrag = false;
+  /**
+   * Whether the press that is being released was cancelled (Escape, a lost window focus, the context menu, a data
+   * load), which makes its click arm nothing: the rest of a cancelled press does nothing.
+   */
+  #pressCancelled = false;
   /**
    * The measurements of the render being synchronized.
    */
@@ -511,12 +512,11 @@ export class FreezeBar extends BasePlugin {
   };
 
   /**
-   * Cancels a drag held while the grid's data is replaced (`loadData()`, a sheet switch). The drag
-   * measured the tracks of the data it started on, and with the sheets bar the count it would write belongs to the
-   * sheet that was left.
+   * Ends a pick armed while the grid's data is replaced (`loadData()`, a sheet switch). A drag held then is
+   * cancelled by the drag controller before this runs: it measured the tracks of the data it started on, and with
+   * the sheets bar the count it would write belongs to the sheet that was left.
    */
   #onBeforeDataReplace = () => {
-    this.#abortDrag?.();
     this.#pick?.cancel();
   };
 
@@ -1048,6 +1048,7 @@ export class FreezeBar extends BasePlugin {
     // on another bar it arms that one.
     this.#pressedWhileArmed = this.#pick !== null && this.#pickEdge === edge;
     this.#pressBecameDrag = false;
+    this.#pressCancelled = false;
     this.#pick?.cancel();
 
     event.preventDefault();
@@ -1058,12 +1059,67 @@ export class FreezeBar extends BasePlugin {
     // `Escape` would cancel what was typed.
     this.hot.getActiveEditor()?.finishEditing(false);
 
-    const doc = this.hot.rootDocument;
-    const { pointerId, clientX: startX, clientY: startY } = event;
-    // what the drag works from, measured when the pointer first moves (see `begin`)
+    // what the drag works from, measured when the pointer first moves (see `onStart`)
     let session: FreezeSession | null = null;
 
     const startCount = this.#getDrawnCount(edge);
+    const finish = (commit: boolean) => {
+      const drag = this.#drag;
+
+      this.#hideGuide();
+      this.#setActive(edge, false);
+      this.#drag = null;
+      this.#pressBecameDrag = session !== null;
+
+      // a release that never passed the threshold is a click, and writes nothing (the count may have changed since
+      // the press, by an undo for example). A gesture that ends where it began changes nothing either, so it must not
+      // replace a configured count the grid draws fewer tracks of.
+      if (commit && drag && session && drag.count !== drag.startCount) {
+        this.#applyCount(edge, drag.count, 'drag');
+      }
+    };
+
+    const pressed = this.hot._getDragController().press(event, {
+      owner: this,
+      threshold: DRAG_THRESHOLD,
+      capture: false,
+      escapeCancelsPress: true,
+      stopEscapePropagation: true,
+      // The rows or columns that get frozen are the first (or last) ones, so they must be in view for the guide to
+      // show what the drag will freeze. The grid scrolls to that edge when the pointer starts to move, not when it
+      // is pressed: a click that only focuses the bar, or a drag cancelled at once, leaves the grid where it was.
+      onStart: () => {
+        // the drag shows its own indicators, and the bar goes back to its plain color until it is released
+        this.#setHover(edge, false);
+        this.#drag!.started = true;
+        session = this.#measureSession(edge);
+      },
+      onMove: (moveEvent) => {
+        const { scale, rootRect, visibleRect, maxCount, trackSizes, headerSize, fromLeft } = session!;
+        const pointer = this.#getPointerOffset(moveEvent as PointerEvent, visibleRect, edge, fromLeft);
+        const distance = normalizeVisualDelta(pointer, scale) - headerSize;
+
+        this.#drag!.count = resolveFreezeCount({ distance, trackSizes, maxCount });
+        this.#showGuide(edge, {
+          trackSizes,
+          count: this.#drag!.count,
+          pointer: normalizeVisualDelta(pointer, scale),
+          headerSize,
+          rootRect,
+          visibleRect,
+        });
+      },
+      onRelease: () => finish(true),
+      onClick: () => finish(false),
+      onCancel: () => {
+        finish(false);
+        this.#pressCancelled = true;
+      },
+    });
+
+    if (!pressed) {
+      return;
+    }
 
     this.#drag = { edge, count: startCount, startCount, started: false };
     this.#setActive(edge, true);
@@ -1081,90 +1137,10 @@ export class FreezeBar extends BasePlugin {
     try {
       // keeps the touch and pen stream on the bar when the finger leaves it; it throws for a pointer that is not
       // active, such as the synthetic one of a test tool, and the drag then goes on without it
-      (event.currentTarget as HTMLElement | null)?.setPointerCapture?.(pointerId);
+      (event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId);
     } catch {
-      // no capture, the document listeners below still receive the pointer
+      // no capture, the document listeners of the drag controller still receive the pointer
     }
-
-    // The rows or columns that get frozen are the first (or last) ones, so they must be in view for the guide to
-    // show what the drag will freeze. The grid scrolls to that edge when the pointer starts to move, not when it
-    // is pressed: a click that only focuses the bar, or a drag cancelled at once, leaves the grid where it was.
-    const begin = () => {
-      // the drag shows its own indicators, and the bar goes back to its plain color until it is released
-      this.#setHover(edge, false);
-      this.#drag!.started = true;
-      session = this.#measureSession(edge);
-    };
-    const onMove = (moveEvent: PointerEvent) => {
-      if (moveEvent.pointerId !== pointerId) {
-        return;
-      }
-
-      if (!session) {
-        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < DRAG_THRESHOLD) {
-          return;
-        }
-
-        begin();
-      }
-
-      const { scale, rootRect, visibleRect, maxCount, trackSizes, headerSize, fromLeft } = session!;
-      const pointer = this.#getPointerOffset(moveEvent, visibleRect, edge, fromLeft);
-      const distance = normalizeVisualDelta(pointer, scale) - headerSize;
-
-      this.#drag!.count = resolveFreezeCount({ distance, trackSizes, maxCount });
-      this.#showGuide(edge, {
-        trackSizes,
-        count: this.#drag!.count,
-        pointer: normalizeVisualDelta(pointer, scale),
-        headerSize,
-        rootRect,
-        visibleRect,
-      });
-    };
-    const finish = (commit: boolean) => {
-      const drag = this.#drag;
-
-      doc.removeEventListener('pointermove', onMove);
-      doc.removeEventListener('pointerup', onUp);
-      doc.removeEventListener('pointercancel', onCancel);
-      doc.removeEventListener('keydown', onKey, true);
-      this.#hideGuide();
-      this.#setActive(edge, false);
-      this.#drag = null;
-      this.#abortDrag = null;
-      this.#pressBecameDrag = session !== null;
-
-      // a release that never passed the threshold is a click, and writes nothing (the count may have changed since
-      // the press, by an undo for example). A gesture that ends where it began changes nothing either, so it must not
-      // replace a configured count the grid draws fewer tracks of.
-      if (commit && drag && session && drag.count !== drag.startCount) {
-        this.#applyCount(edge, drag.count, 'drag');
-      }
-    };
-    const onUp = (upEvent: PointerEvent) => {
-      if (upEvent.pointerId === pointerId) {
-        finish(true);
-      }
-    };
-    const onCancel = (cancelEvent: PointerEvent) => {
-      // the browser took the gesture over, so nothing is stored
-      if (cancelEvent.pointerId === pointerId) {
-        finish(false);
-      }
-    };
-    const onKey = (keyEvent: KeyboardEvent) => {
-      if (keyEvent.key === 'Escape') {
-        keyEvent.stopPropagation();
-        finish(false);
-      }
-    };
-
-    doc.addEventListener('pointermove', onMove);
-    doc.addEventListener('pointerup', onUp);
-    doc.addEventListener('pointercancel', onCancel);
-    doc.addEventListener('keydown', onKey, true);
-    this.#abortDrag = () => finish(false);
   }
 
   /**
@@ -1197,20 +1173,22 @@ export class FreezeBar extends BasePlugin {
 
   /**
    * Arms the "click, then click" gesture, the single-pointer way to do what a drag of the bar does. A click on the bar
-   * that did not drag it arms the gesture, and a second click on the bar, a press on a bar, `Escape` or the next click
-   * on the grid ends it. That click names the last track of the band (`#getPickedCount()`), where the release of a drag
-   * names the boundary after it.
+   * that was neither dragged nor cancelled arms the gesture, and a second click on the bar, a press on a bar, `Escape`
+   * or the next click on the grid ends it. That click names the last track of the band (`#getPickedCount()`), where
+   * the release of a drag names the boundary after it.
    *
    * @param {string} edge The edge.
    */
   #onBarClick(edge: FreezeEdge) {
     const wasArmed = this.#pressedWhileArmed;
     const wasDragged = this.#pressBecameDrag;
+    const wasCancelled = this.#pressCancelled;
 
     this.#pressedWhileArmed = false;
     this.#pressBecameDrag = false;
+    this.#pressCancelled = false;
 
-    if (wasArmed || wasDragged || this.#pick || !this.#isEdgeAvailable(edge)) {
+    if (wasArmed || wasDragged || wasCancelled || this.#pick || !this.#isEdgeAvailable(edge)) {
       return;
     }
 
@@ -1856,7 +1834,7 @@ export class FreezeBar extends BasePlugin {
    * Removes everything the plugin added to the DOM.
    */
   #teardown() {
-    this.#abortDrag?.();
+    this.hot._getDragController().cancelOwner(this);
     this.#pick?.cancel();
     this.#hideGuide();
     this.#drag = null;

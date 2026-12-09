@@ -103,19 +103,18 @@ test.describe('forced colors', { tag: THEMES_TAG }, () => {
     await grid.goto();
     await grid.openDropdownEditor(0);
 
-    const items = grid.dropdownListItems;
-    const target = items.nth(1);
+    const [, label] = await grid.list.optionLabels();
 
-    await expect(target).not.toHaveClass(/\bcurrent\b/);
+    expect(await grid.list.highlightedOption()).not.toBe(label);
 
-    const atRest = await target.screenshot();
+    const atRest = await grid.list.optionScreenshot(label);
 
     await grid.page.keyboard.press('ArrowDown');
-    await expect(target).toHaveClass(/\bcurrent\b/);
+    await expect.poll(() => grid.list.highlightedOption()).toBe(label);
 
-    expect(await grid.looksDifferent(await target.screenshot(), atRest),
+    expect(await grid.looksDifferent(await grid.list.optionScreenshot(label), atRest),
       'the highlighted row looks different from the row at rest').toBe(true);
-    expect(await grid.outlineColor(target)).toBe(await grid.systemColor('Highlight'));
+    expect(await grid.highlightedOptionOutlineColor()).toBe(await grid.systemColor('Highlight'));
   });
 
   test('mark the highlighted row of the all-sheets menu', async() => {

@@ -115,6 +115,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Meklēt',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Vērtība',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Otra vērtība',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'Rādītas [shown] no [total] vērtībām',
 
   [C.PAGINATION_SECTION]: 'Paginācija',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Rindu skaits',
@@ -148,6 +149,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Atzīmēts',
   [C.CHECKBOX_UNCHECKED]: 'Nav atzīmēts',
 
+  [C.DIALOG_LABEL]: 'Dialoglodziņš',
+  [C.DIALOG_ALERT_TITLE]: 'Paziņojums',
+  [C.DIALOG_CONFIRM_TITLE]: 'Apstiprinājums',
   [C.LOADING_TITLE]: 'Ielādē...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Aizvērt',
 
@@ -252,9 +256,15 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: 'Pieejama izvēle: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: 'Pieejamo izvēļu skaits: [count]. Pirmā: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Nederīga vērtība. Izlabojiet to vai nospiediet Escape, lai atceltu.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Nepilnīgs datums atmests. Nekas netika mainīts.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Atlasīt opcijas',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Meklēt opcijas',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Meklēt...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Rezultāti nav atrasti',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Sasniegts atlases ierobežojums: [count]. Lai atlasītu citu opciju, noņemiet atzīmi kādai no ' +
+    'atlasītajām.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentārs: [column], [row]',
 };
 

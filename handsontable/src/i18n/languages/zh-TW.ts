@@ -115,6 +115,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: '搜尋',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: '值',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: '第二值',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '顯示 [shown]/[total] 個值',
 
   [C.PAGINATION_SECTION]: '分頁',
   [C.PAGINATION_PAGE_SIZE_SECTION]: '每頁行數',
@@ -148,6 +149,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: '已勾選',
   [C.CHECKBOX_UNCHECKED]: '未勾選',
 
+  [C.DIALOG_LABEL]: '對話方塊',
+  [C.DIALOG_ALERT_TITLE]: '提示',
+  [C.DIALOG_CONFIRM_TITLE]: '請確認',
   [C.LOADING_TITLE]: '載入中...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: '關閉',
 
@@ -244,9 +248,13 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column]，[row]',
   [C.EDITOR_CHOICE_AVAILABLE]: '有 [count] 個選項可用：[first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '有 [count] 個選項可用。第一個：[first]',
+  [C.EDITOR_VALUE_REJECTED]: '值無效。請更正，或按 Esc 鍵取消。',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: '已捨棄不完整的日期。未進行任何變更。',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: '選擇選項',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '搜尋選項',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '搜尋...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: '未找到結果',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '已達到選取上限 [count] 項。取消選取一個選項以選取其他選項。',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]，[row] 的評論',
 };
 

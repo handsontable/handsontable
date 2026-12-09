@@ -1,5 +1,6 @@
 import type { HotInstance } from '../core/types';
 import { isRootInstance } from '../utils/rootInstance';
+import { GRID_SCOPE } from './contexts/constants';
 
 /**
  * Whether the grid currently draws any cell.
@@ -38,6 +39,32 @@ export function isGridBodyCovered(hot: HotInstance): boolean {
   }
 
   return hot.getFocusScopeManager().isGridBodyCovered();
+}
+
+/**
+ * Whether a focus scope other than the grid's holds the keyboard, for example the notification region
+ * after F6, or a scope an application registered.
+ *
+ * A key typed there belongs to the focused control, so it must not reach the cells. Three callers ask
+ * this: the document listener that opens the cell editor on a printable key (no shortcut guard reaches
+ * it), the DataProvider plugin before it opens the editor again for an edit a refetch overtook, and the
+ * CopyPaste plugin's Safari `mouseleave` workaround, which would select a cell and take the focus from
+ * the scope's control (it also checks that an element outside the grid holds the focus).
+ * With no active scope at all (none was activated yet) the grid keeps the key, as it always did.
+ *
+ * Only the root instance has a `FocusScopeManager`, so a nested grid always answers `false`.
+ *
+ * @param {Core} hot The Handsontable instance.
+ * @returns {boolean}
+ */
+export function isKeyboardInOtherScope(hot: HotInstance): boolean {
+  if (!isRootInstance(hot)) {
+    return false;
+  }
+
+  const activeScopeId = hot.getFocusScopeManager().getActiveScopeId();
+
+  return activeScopeId !== null && activeScopeId !== GRID_SCOPE;
 }
 
 /**

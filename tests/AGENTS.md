@@ -505,6 +505,13 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   review, because every assertion read columns and the top clone's rows, and
   nothing asked the master where its band was. Reference:
   `e2e/iframe-cross-realm-scroll.spec.ts` (`masterRowBand()`).
+- **The other cross-realm shape loads the bundle INSIDE the iframe**
+  (`demo/grid-in-iframe.html`, which frames `grid.html`). There the grid's realm is the iframe's and
+  every parent window is another realm, so an `instanceof` against the grid's own constructors rejects
+  the parent's `frameElement`. `getFrameElement()` once did exactly that, and every parent-window
+  listener (menus closing, `unlisten()` on an outside press) went dead with no spec noticing.
+  `e2e/grid-in-iframe-parent-window.spec.ts` presses the parent page and asserts both;
+  `GridInIframePage` reads the grid through the iframe's own frame.
 - **The xlsx license fixture reaches into the core package's Jest helpers.**
   `fixtures/xlsxLicenseKeys.ts` imports
   `handsontable/src/utils/entitlementLicenseKey/__tests__/xlsxLicenseKeys.js`
@@ -715,6 +722,191 @@ text instead, `span.colHeader` matched with `getByText(label, { exact: true })`,
   containment with `<=` in one coordinate system, never a strict `<`, from
   editor, cell and holder read in one evaluation.
 
+## Menus, the filter panel and editor lists: read them through MenuPage, FilterPanelPage, ComboboxPage
+
+The context, column and sheets bar menus, the Filters panel and the `autocomplete`, `dropdown` and
+`handsontable` editor lists are nested grids today and will be rebuilt as semantic DOM. A new spec reads
+them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPage.ts`, never through
+`.ht_master td` selectors of its own, so the rebuild changes those three files and no spec.
+The Filters value list was the first to move (20.0): it is `ul.ht-filters-value-list` with one `li` per
+value, and "Select all" and "Select none" are `button` elements.
+
+- Each takes a scope: where the surface renders (a `Page`, a `FrameLocator`, or the `uiContainer`
+  element as a `Locator`). `MenuPage(scope, kind)` covers `itemLabels()`, `item()`, `clickItem()`,
+  `hoverItem()`/`submenu()`, `itemState()`, `highlightedItem()` and `separatorCount()`;
+  `FilterPanelPage(scope)` the condition selects, the operator, the value list and OK/Cancel;
+  `ComboboxPage(scope)` the open editor list and its `input`.
+- `MenuPage` also reads what the menu exposes (`menuRole()`, `hasFocus()`, `itemAttributes()`,
+  `separatorStates()`) and where it draws (`listWidth()`, `itemsInWindow()`, `checkMarkBoxes()`). A
+  page object that must read the menu and the grid in one evaluation takes the menu's container from
+  `menuRootSelector(kind)`, never from a class name of its own.
+- The column menu specs (`e2e/dropdown-menu*.spec.ts`) build their grid through
+  `DropdownMenuGridPage`, and the autocomplete and dropdown a11y, key/value and nested-dialog specs
+  through `ListEditorGridPage`,
+  both the plain host of `UiHostPage`; `UiHostPage.buildGridWith()` takes settings that hold
+  functions. A real click on a header's menu button can leave the pointer over the menu (when the
+  menu opens over the button), which moves the keyboard position to the item under it without
+  highlighting it, so the next ArrowDown starts from there. A test of the keys from an open menu
+  with nothing highlighted opens it with `openColumnMenuWithoutPointer()`
+  (`DropdownMenuKeyboardPage.ts`); `openColumnMenuWithKeyboard()` highlights the first item.
+- They read the DOM only, and they press no key: keys stay with `page.keyboard` in the spec.
+- They expose no element of today's DOM except the text inputs (`ComboboxPage.input`,
+  `FilterPanelPage.conditionInput()`) and a menu `item()`. A spec asserts a state through the page
+  object (`expectValueChecked()`, `expectCondition()`, `expectConditionListClosed()`), never with
+  `toBeChecked()` or `toHaveText()` on a node it got from one.
+- An option's label is one thing in `ComboboxPage`: its cells joined with a tab, for `optionLabels()`,
+  `highlightedOption()` and `pickOption()`. `pickOption()` fails when no drawn option, or more than one,
+  has the label.
+- `ComboboxPage` reads what the list exposes too: `references()` follows the input's `aria-controls`
+  and `aria-activedescendant` to the elements they name, `listAria()` reads the list root's role and
+  live region attributes, and `optionAria()` each drawn option's `id`, role, `aria-selected`,
+  `aria-setsize` and `aria-posinset`. A spec asserts what a reference resolves to, never the id it holds: today's ids
+  encode the nested grid's coordinates. The input's attributes while the editor is closed come from
+  `ListEditorGridPage.fieldAria()`, which reads the active editor's input through the API.
+  `ListEditorGridPage.data()` reads every cell value, so a spec of an accepted or refused edit compares the
+  whole data and sees a write to a neighboring cell.
+- `ComboboxPage` also reads `matchHighlights()` (the fragments each drawn option marks as the typed phrase),
+  `optionElementTags()` (the tag names of the elements drawn in each option, so an `allowHtml` option reads
+  as its markup, and a stripped one as none, where `optionLabels()` reads the same text for both) and
+  `hoveredOption()` (the option the pointer is over; a hover paints it and moves no highlight).
+  A list with no option to show is hidden while its editor stays open, and its drawn rows are then stale:
+  assert `expectClosed()` for it, never an empty `optionLabels()`. Specs of the editor's behavior (what it
+  commits, its keys, what its `source` is asked) build on `AutocompleteEditorGridPage`, which adds the
+  grid's public-API reads and a recorder (`installRecorder()`, `recorded()`) for what a spec's own
+  `source`, validator and hooks receive; its `queriedText()` is the text the list was last queried with,
+  and a spec polls it to equal what it typed before it asserts what the list shows or does not show.
+  A quick-edit case starts with the character it needs, typed with a real key (`e` keeps nine of the twelve
+  colors).
+- `ComboboxPage.geometry()` reads where the open list stands (its box, the width of its first option,
+  whether its content is wider than its box) and `visibleOptions`, the labels of the options that lie whole
+  inside the list's own scroll box. Only that box is measured: an ancestor that clips the list (the grid's
+  root, a modal) is not, so the read cannot show that such an ancestor cuts an option.
+  A list the viewport cuts is still correct when what it shows is a prefix and `isScrollable()` is true,
+  and it shows as many whole options as the room on its side of the cell holds:
+  `AutocompleteEditorPlacementPage.listRoom(box)` reads that room and the side from the list's box, and a
+  spec compares `Math.floor(room / optionPitch)` (`geometry()` reads the pitch) with the count of
+  `visibleOptions`.
+  Read inner-grid state (`htEditor.getSettings()`, `countRows()`) never.
+  `AutocompleteEditorListPage` (extends `AutocompleteEditorGridPage`) builds a grid over an array or a
+  function `source` with a recorder (`buildChoiceGrid()`), counts the editor's list refreshes
+  (`trackChoiceListUpdates()`) and its `beginEditing()` calls (`trackBeginEditing()`, which sees a duplicate
+  call that `afterBeginEditing` hides). A grid that hides its first row or column, or freezes rows, waits for
+  another cell through `UiHostPage.buildGrid(settings, { row, col })`. Specs that compare boxes
+  (`AutocompleteEditorPlacementPage`: the editor against its cell, the list against the cell and the
+  viewport) declare `THEMES_TAG`. That page asks the grid for the cell the selection highlights
+  (`getCell()` with `topmost`), never the editor, so a wrong choice of cell in the editor cannot agree with
+  itself. The editor's box starts on its cell edge or 1px before it, per row and column, and every theme
+  gives the same offsets. A list that has to be cut by the viewport sets the viewport from
+  `measureRowHeight()` (`page.setViewportSize()`), so no theme leaves room for it.
+- `ComboboxPage.listFit()` reads how the list's visible box fits its options (how many show whole, the
+  room left below the last of them, and whether it overflows either way), which stands for the nested
+  grid's declared size: a box too tall for its options shows as `slack`, not as a whole-option count.
+  `listContentWidth()` reads the width of the box's content area (a spec compares it with the cell, less
+  the scrollbar), and `listScrollbarWidth()` the width of the scrollbar the box draws, which is 0 in a
+  default headless launch, so a spec of the list's scrollbar drops `--hide-scrollbars` and asserts it is above 0
+  first (`e2e/dropdown-editor-scrollbar-width.spec.ts`).
+  `scrollListBy()` waits for the drawn options, wheels over the list and waits for
+  them to change. The specs that place an editor on its cell
+  use `EditorPlacementPage` (a `ListEditorGridPage` that adds `editorOffsetFromCell()`,
+  `cellWidth()` and `buildGridFittingRows()`, kept apart because they read computed styles and boxes, which the leg sweep
+  ties to the theme axis of every spec that imports the file). `UiHostPage.buildGrid(settings, { row, col })`
+  waits for a cell other than the master table's (0, 0), which a frozen band and a hidden first row or
+  column never draw there. `ListEditorGridPage.injectedHandlerRan()` settles on an image error of its
+  own before it reads the flag an option's `onerror` handler sets, and `watchEditorFocusLoss()` counts
+  the input's `focusout` events, which a debounced refocus would hide from a focus check.
+- `ComboboxPage` also reads what a spec needs beyond the labels. An option's label is its cells' trimmed
+  texts joined with a tab (`#readOptions()` owns the rule; every other reader of a label follows it). The
+  holder-independent readers see a list whose editor already closed or scroll-hid (its holder is marked
+  `ht_editor_hidden`, which `expectOpen()` and `expectClosed()` treat as no list), so a test of a closed
+  editor's list is never vacuous: `isDisplayed()`, `displayedListCount()` (assert `1` where one list must be
+  on screen, `0` where none may be: a closed editor that still shows its list fails there and nowhere
+  else), `renderedOptionLabels()`, `renderedHighlightedOption()`, `hasFocus()`, and `watchRedraws()` with
+  `redrawCount()` (DOM changes inside the list other than its own box's `style`, to prove a step leaves
+  the list alone, or that a step did redraw it: judge each step by whether the list's height moved, and
+  pair it with a step that does redraw the list; a list exists once its editor first opened, so watch
+  after opening every editor the steps use, and `redrawCount()` throws on a list that came later). The rest read the open list: `highlightedOption()` and
+  `highlightedOptions()` (every highlighted option, for "exactly one is current"), `markedOptions()` (each
+  option's label and the phrases marked as matching), `ariaAttributeNames()`, `exposedNonOptionCount()`
+  (nodes the accessibility tree could expose besides the options), `focusableElements()`,
+  `expectOptionVisible()`, `expectOptionHidden()`, `hoverOption()` and `tapOption()` (each throws unless
+  exactly one drawn option has the label), `optionScreenshot()` (a capture of one option, to compare how it
+  looks before and after a state change), `hoverList()`, `listBox()` (the table that holds the options,
+  which can be taller than the box that shows it), `firstOptionBox()`, `listHeight()`, `isScrollable()` and
+  `optionVisibleHeight()` (what the browser counts as on screen, through an IntersectionObserver). The page
+  object exposes no element of the list: a spec that needs a state of an option gets a reader. A computed
+  style of an option (the forced-colors outline) is read by the page object of that spec
+  (`ForcedColorsPage.highlightedOptionOutlineColor()`), not by `ComboboxPage`, because a computed style in
+  `ComboboxPage` would force `THEMES_TAG` on every spec that imports it. `readActiveEditorReferences()` (a
+  function beside the class) follows the ACTIVE editor's `aria-controls` and `aria-activedescendant`
+  through the editor's own field, so it still reads while the list is hidden, and tells whether the
+  descendant is the highlighted option itself; `references()` is scoped to a shown holder and times out
+  on a hidden list.
+  The exported `COMBOBOX_LIST`, `COMBOBOX_LIST_OPTIONS`, `COMBOBOX_LIST_SCROLLER`, `COMBOBOX_OPTION_ROWS`,
+  `COMBOBOX_OPTION_CELLS`, `COMBOBOX_MATCH_MARK` and `COMBOBOX_HIGHLIGHTED_CELL` are for a page object or a
+  harness that must read the list in the same evaluation as other grid state (the a11y harness and
+  walker, and the page objects that measure or restyle the list; `grep COMBOBOX_ tests` lists them);
+  a spec never writes them (`a11y/harness.ts` exports `EDITOR_LIST_SURFACE` for the reflow check).
+  Where the grid's own editor state matters (is the editor open, what it holds), read it through the public
+  API (`getActiveEditor().isOpened()`, `getDataAtCell()`), never through `getActiveEditor().htEditor`.
+  The nested grid is read only where it is the thing under test: `type: 'handsontable'` specs
+  (`handsontable-editor-grid-popup.spec.ts`, `EditorListA11yPage`'s handsontable-only methods), plus two
+  named exceptions that need a state no real input reaches. The `deferred active descendant` block of
+  that spec selects an undrawn row of an `autocomplete` list with the grid's own `selectCell()`, because
+  typing and the keyboard scroll to the row they highlight. The fixture
+  `demo/autocomplete-async-source.html` keeps `htArmRefocusThenClose()`, which runs the list's
+  `afterScroll` hook in one task: its three-option list cannot scroll, and no route through the DOM or
+  real input arms the refocus and closes the editor inside its 100 ms window in one task.
+- A menu root and the Filters panel are the visible container, so two grids in one scope work while only
+  one menu is open. The Filters condition lists are read by their order in the scope: give each grid
+  that uses Filters a scope of its own.
+- `e2e/ui-hosts.spec.ts` calls every method once in the `plain` host. A new method gets a call there.
+- `FilterPanelPage.valueLabels()` and `ComboboxPage.optionLabels()` return the drawn rows only: both
+  lists are virtualized.
+- An editor list renders inside the grid's root, so `ComboboxPage` takes the grid's scope even when the
+  menus render elsewhere.
+- The older helpers (`menuItems.ts`, `filtersMenuKeyboard.ts`) and the per-fixture page objects still
+  work; moving their specs is separate work.
+- The Jasmine suite has the same readers as globals: `handsontable/test/helpers/uiSurfaces.js`.
+
+## Running a spec across hosts: UiHostPage and UI_HOSTS
+
+`fixtures/pages/UiHostPage.ts` builds one grid in each host the grid supports, from
+`fixtures/demo/ui-host.html` (`?host=`) and `ui-host-trusted-types.html`, which share `ui-host.js`.
+Loop over `UI_HOSTS` with one `test.describe` per host (`e2e/ui-hosts.spec.ts`). `goto()` builds no grid;
+`buildGrid(settings)` does, with plain JSON settings, the test key and `data-testid` cells and headers.
+
+| Host | The grid | Menus render in (`popupScope`) |
+|---|---|---|
+| `plain` | the page | the page |
+| `shadow` | an open shadow root on `[data-testid=shadow-host]` | the page's body (the portal); the page loads the core CSS too |
+| `iframe` | a same-origin iframe, built with the parent's Handsontable, styles injected | the iframe |
+| `ui-container` | the same iframe, `contextMenu.uiContainer` and `dropdownMenu.uiContainer` set | `[data-testid=ui-container]` in the page |
+| `trusted-types` | the page, under `require-trusted-types-for 'script'` with no Handsontable policy | the page |
+
+- Read cells through `gridScope` (`cell()`, `header()`, `columnCells()`, `cellText()`) and popups through
+  `menu()`, `filterPanel()` and `combobox()`, which are bound to the right scope.
+- `selectCell()` hands the grid the keyboard, as a user's click does; `selectCellWithoutListening()` selects
+  through the API with `changeListener` off, as an application does while another element has the focus.
+  `cellMeta(row, col, key)` reads one cell meta value through `getCellMeta()`. `buildGrid(settings, showing)`
+  waits for the cell `showing` names when the grid never draws cell (0, 0) in its master table.
+- In the `trusted-types` host `goto()` first writes a string through `innerHTML` and fails unless the
+  page throws, then clears the violation it raised. A typo in the fixture's `<meta>` would otherwise turn
+  the host into a second `plain` one while `expectNoViolations()` stays green.
+- A spec that loops over the hosts declares `BUNDLES_TAG`: a shadow root, an iframe and Trusted Types
+  are load surfaces the minified bundle changes ("Declaring the legs").
+- In the `ui-container` host the menus render in the parent page while the grid lives in the iframe, so a
+  node the menu builds through the iframe's document keeps the iframe's realm and the menu grid cannot
+  find the cell a press lands on. `MenuPage.elementsFromAnotherRealm()` counts such nodes, and
+  `e2e/menu-ui-container-pointer.spec.ts` pins it with real presses, in both directions.
+- `fixtures/demo/menu-ui-container-placement.html` (`?layout=`, page object
+  `MenuUiContainerPlacementPage`) puts the uiContainer away from the grid's frame: two frames up, past a
+  bordered frame, in a moved `position: relative` box, and in a translated box that scrolls.
+  `e2e/menu-ui-container-placement.spec.ts` asserts that the context menu opens at the pointer and the
+  column menu against its header button, in both directions, with both boxes read in top-page coordinates
+  in one evaluation.
+- `FilterPanelPage` throws when one condition's list is open and a step opens the other select: the open
+  list can cover that select (it does in the `iframe` host). Close it in the spec first (Escape).
+
 ## Popup placement fixtures
 
 `e2e/popup-placement.spec.ts` records where every popup opens today, and checks it against the record:
@@ -760,8 +952,10 @@ prove it places every popup where today's code did, in both directions.
   both edges within 1.5px is `viewport-fill`, otherwise the nearer edge within 10px names it. Every
   recorded relation clears those thresholds by 5px or more on all three themes, except where the code or
   the theme sets the distance exactly: the Filters condition list fills the cramped viewport to 1.5px, the
-  comment editor's 8px clamp sits 2px inside the 10px and leaves its bottom edge 4px from the viewport's, and on the classic theme the column menu's anchor,
-  the 12px icon in its header button, leaves its relations 3.5 to 4px from `TOUCH`. Check the margins again after a change that moves an offset.
+  comment editor's 8px clamp sits 2px inside the 10px and leaves its bottom edge 4px from the viewport's. A
+  column menu that opens above its button ends 4px above the button's top edge (`reads.trigger`), so its
+  relation to the icon it is anchored at is `above` and clears `TOUCH` by 16px or more. Check the margins
+  again after a change that moves an offset.
 - **What the fixtures do not cover:** the test browsers draw no classic scrollbars, so `innerWidth` equals
   `clientWidth` in every scenario, and the notes that set the two against each other describe the code;
   no scenario proves them.
@@ -878,6 +1072,20 @@ is in
 - A negative assertion ("nothing fired") uses a bounded settle ONLY beside a
   positive control in the same test.
 
+**A `page.mouse.wheel()` does not scroll the same distance on every engine.**
+Firefox scrolls a short scroll container by one page of it per wheel event at
+most, whatever `deltaY` says: `wheel(0, 2000)` over the 110px Filters value list
+moved it 92px there and the whole distance on Chromium and WebKit. A test that
+needs the list scrolled past a row turns the wheel inside `expect(…).toPass()`
+until the state it waits for is there
+(`filters-value-list-semantics.spec.ts`), never once with a large delta.
+
+**A computed-style read in a shared page object declares the theme axis for
+every spec that imports it.** The leg sweep reads a page object as a whole, so
+one `getComputedStyle()` in `FiltersValueListPage` asked 17 specs for
+`THEMES_TAG`. Keep such a read in the spec that needs it (`toHaveCSS()` on a
+locator the page object returns).
+
 **A scroll write is answered one frame later, and a read in between sees the
 grid half-moved.** A programmatic scroll – a `scrollLeft` write, or a key press
 the grid answers by scrolling – moves the master holder at once. The browser
@@ -992,11 +1200,19 @@ read an empty row text that way on the `-min` legs (`Expected '' to equal
 'cyan'`). `editor.query` holds the text the list was last queried with, so read
 it in the SAME evaluation as the rows and poll until it equals what was typed
 (`AutocompleteChoicesListPage.listState()`); that read is also the positive
-control for a negative assertion such as "the phrase is not highlighted". The
-inner grid draws `visibleRows` rows, a sliver of the next one and one buffer
-row, so a 12-entry list draws all 12 only through that sliver: compare the
-drawn rows the user sees and read the whole list from `htEditor.getData()`
-instead of pinning the last drawn row (`e2e/autocomplete-choices-list.spec.ts`).
+control for a negative assertion such as "the phrase is not highlighted".
+`Ctrl`+`A` is a printable key to the editor and queues a query like a letter, so a
+spec that empties the input and then presses arrow keys selects its text with
+`ComboboxPage.input.selectText()` (`e2e/dropdown-key-value.spec.ts`): an earlier query
+can satisfy the poll while the one `Ctrl`+`A` queued still waits to reset the highlight. The
+list is virtualized and draws `visibleRows` rows, a sliver of the next one and one
+buffer row, so a 12-entry list draws all 12 only through that sliver. A spec never
+reads the editor's inner grid: it draws the list whole with `visibleRows` set to the
+list's length plus one and reads it with `ComboboxPage.optionLabels()` (polled), or
+gives the length of a list too long to draw through `aria-setsize` on its options
+(`ComboboxPage.optionAria()`; the editor writes `aria-setsize` only for an array `source`), never by
+pinning the last drawn row
+(`e2e/autocomplete-choices-list.spec.ts`).
 
 **`keyboard.press()` cannot make several presses share one animation frame
 reliably.** Each press is its own round trip, so presses land a few milliseconds
@@ -1305,7 +1521,7 @@ sorts a run into six sets, each with a one-line remedy:
 
 | Set | Means | Remedy | Block mode |
 |---|---|---|---|
-| new | the key is not in the baseline | fix it, or add an entry under an issue (the report names the issue when the same rule and target are known elsewhere) | fails |
+| new | the key is not in the baseline | fix it, or add an entry under an issue (the report names the issue when the same rule and target are known elsewhere: the one the finding's own theme files them under when it has such an entry, otherwise the one most entries in any theme name) | fails |
 | grown | more nodes than recorded | fix the new ones, or raise `nodes` | fails |
 | matched | exactly the recorded count | nothing | passes |
 | improved | fewer nodes than recorded | lower `nodes` | fails |
@@ -1800,8 +2016,8 @@ judges (`lib/keyboard-walker.mjs`, tested in `lib/__tests__/keyboard-walker.test
   move), the text of the focused text field (`focusedText`, counted as a text change only while the focus
   stays on the same element: a key that also moves the focus reads as a focus move), and a key that only
   switches a mode (`then` presses the key that shows the mode). The column menu's Filter by value list
-  is a grid of its own: the snapshot reads its highlighted item and its checked values while the menu is
-  open, because its keys change only those. The editor's text, caret and list read
+  is a list of checkboxes with a highlight of its own: the snapshot reads its highlighted value and its
+  checked values while the menu is open, because its keys change only those. The editor's text, caret and list read
   `null` while it is closed, so they count as changed only while the editor stays open: a key that
   closes the editor closed it, and a probe that expects an edit reads that as another effect.
 - **A probe's step is its id.** A probe finding has a step and no selector (`probeStep()`): the
@@ -2347,8 +2563,8 @@ comparator, the reports and the baseline holds; this section says what differs. 
 - **It reads production, and writes nothing to it.** `WEBSITE_A11Y_BASE_URL` names another deploy (a plain https
   origin, or `http://localhost` for a local preview; `websiteBaseUrl()` refuses the rest). `guardSite()` in
   `a11y/website/website-site.ts` routes every request the context starts and closes every WebSocket it opens: every
-  other origin is aborted (consent, analytics, error reporting, the chat), the site's own reads go through, and every
-  write is aborted except the one a state makes,
+  other origin is aborted (consent, analytics, error reporting, the chat), the site's own reads go through (all but
+  the support call's calendar, below), and every write is aborted except the one a state makes,
   which the runner answers on the page: the lead form's HubSpot submit (`form-sent`) and the support call's booking
   (`booker-booked`). No form is sent and no call is booked. The scan asserts that exactly that write was answered
   (the guard's positive control) and records every aborted write (`refusedWrites`) and blocked host. A state that
@@ -2356,6 +2572,27 @@ comparator, the reports and the baseline holds; this section says what differs. 
   reading its fields (`fillForm()`: production's fields come from the live HubSpot schema and change). A route sees
   only a request's first hop, so a read the site redirects to another origin reaches it; a write never gets that
   far, and the configs block service workers, whose requests no route sees.
+- **The support call's open times are the runner's, never the host's.** The booking widget reads its open times
+  from the site's Worker (`GET /api/meetings/<key>`, a month per request), which passes on the host's HubSpot
+  calendar. That calendar is a person's diary, not the site: it holds no open time while the host is away, and the
+  widget then draws one sentence where the picker was. A state that picks a time would pass or fail with the diary,
+  and the page at rest would be measured as a picker one week and as that sentence the next. So `guardSite()`
+  answers every read of the calendar on the page with three days of open times from the day after the run
+  (`supportCallCalendar()` in `a11y/website/calendar.mjs`, the calendar the website's own browser tests answer
+  with), for every page and every check, the page at rest included. The answer is recorded apart from the writes
+  (`calendar` on the guard, `answeredReads` in a scan), since a state's write is proven by counting `answered`. The
+  scan assumes three things of the widget: it reads its times from that address, it draws them in a group named
+  "Time", and the first one opens the details form. `pickTime()` checks the first two within seconds and fails with
+  the reason; a wait for a time the page never draws would otherwise end as a bare test timeout, twice per test. It
+  counts the reads of the page's latest load only (`openWebsitePage()` marks where they start): the guard lives as
+  long as its context and its list only grows, so an earlier load's read would otherwise vouch for this one. A
+  change to any of the three on the website is a change to `calendar.mjs` and `pickTime()` here. The sentence of an
+  empty calendar and the widget's load error are states no page of the list holds, so the scan says nothing about
+  them. `a11y/website/website-guard.spec.ts`, in the scan's config and job, proves the answer, the booking kept
+  apart from it, and that check, on pages with no site behind them: a page route serves each document, and it runs
+  before the context's guard, so nothing there reaches a network. The root `test:tooling` job installs no package and
+  cannot load the guard, which imports Playwright, so a behavior test of the guard is a spec, never a `node --test`
+  file.
 - **A page is measured hydrated and still.** The site's islands hydrate when visible, so an observer that reports
   every island as visible is installed before the first script (`wakeVisibleIslands()`). `settleWebsite()` waits
   until no island is server markup, no request has been in flight for half a second (one request watch per page,
@@ -2364,9 +2601,30 @@ comparator, the reports and the baseline holds; this section says what differs. 
   running finite animations ended (a paused one never ends, and holds still), and the DOM held still. A page
   that answers with a bot challenge, the wrong status, or a tab its query or hash should select that is not
   selected fails its test.
+- **A state returns only once what it opened has stopped moving.** A state of `WEBSITE_STATES` that opens something
+  (the mobile menu, the mega menu, the Ask AI panel) ends on `settled()`: an element its finished form shows has a
+  box, no finite animation or transition runs on such an element, on an ancestor of it or inside it, and every one
+  kept its opacity over `STILL_READS` reads in a row. `settleWebsite()` cannot stand in. It asks once which
+  animations run and waits for those, and the site makes its fades by script, in the task after the one that opens
+  the popup (the mobile menu's items). Asked in between, it finds none, and its wait for a still DOM passes at once,
+  because opening a popup the page already holds adds no element. axe then reads the items half faded, as a contrast
+  failure the next run does not find, and the findings ledger gets a row that resolves itself. "No animation runs"
+  and "nothing changed" are both true before the first animation starts, so one still read proves nothing: the reads
+  span several times the gap they must outlast. An item that fades in after the others has its animation from the
+  start, held back by a delay, so a stagger adds nothing to that gap. Still, not opaque: an element the site keeps
+  below full opacity (a muted link, the items of a submenu folded with `opacity: 0`) holds still like any other. A
+  wait for full opacity would fail every run after such a style change on the site, and would report as a tooling
+  failure the low contrast axe is there to find. A popup whose content arrives after it (the Ask AI panel holds one
+  line of text at first) names an element of that content. A state waits for what the popup shows, never for where
+  the focus lands: the keyboard check measures that, and a state that required it would turn a finding into a tooling
+  failure. A new state that opens something names its own elements and ends the same way.
+  `a11y/website/website-settled.spec.ts`, in the scan's config and job, proves the wait on pages of its own. Each
+  page counts the wait's reads and changes right after the read a test names, so no case waits on a clock or depends
+  on production's markup.
 - **The width is the theme.** A finding's `theme` is `phone` (390 by 844) or `desktop` (1440 by 900); the site has
-  one color scheme. Reduced motion is on for the scan, so a color is never read half faded, and axe's "needs
-  review" on `scrollable-region-focusable` counts as a violation, as the website's own scan counts it.
+  one color scheme. Reduced motion is on for the scan, as in the website's own. It does not remove every fade, which
+  is why a state waits for what it opened (above). axe's "needs review" on `scrollable-region-focusable` counts as a
+  violation, as the website's own scan counts it.
 - **A pull request is red only for what it caused.** A pull request's run reads production, which changes apart
   from this repository, so the docs scan's drift rule applies with the website's audit (`lib/a11y-docs-drift.mjs`,
   `siteAudit(ledger, 'website')`): a new finding the latest website audit saw, or a grown one it counted at least as
@@ -2782,7 +3040,7 @@ the nightly rule, the caps) are in `.ai/CI.md`; this section is the policy.
   different times and in no fixed order, and a cluster's trend on the page has one series per nightly for the same reason.
 - **The catalog sorts every row into one root-cause cluster, and every merge re-sorts.** `a11y/issues.json`
   extends the axe baseline's issue catalog: a cluster has a stable kebab-case `id`, a `title` that says what
-  the problem is, an optional `tracker` (a task id, or a list when several tasks own parts of the fix; code,
+  the problem is, a `defectClass` (next bullet), an optional `tracker` (a task id, or a list when several tasks own parts of the fix; code,
   never printed on the page, which says only that a cluster is tracked), or instead an optional `notDefect`
   (the class that says why its findings are not a defect), optional `formerIds` (the ids it had before a
   rename, so its history follows it: "A11y: fix progress over time" below), and `match` rules. A rule names its
@@ -2809,11 +3067,26 @@ the nightly rule, the caps) are in `.ai/CI.md`; this section is the policy.
       {
         "id": "dialogs-leak-tab",
         "title": "Tab walks out of an open modal dialog to the content behind it",
+        "defectClass": "C06",
         "match": [{ "source": "checks", "checks": ["keyboard-walker"], "kinds": ["focus-leaves-modal"] }]
       }
     ]
   }
   ```
+
+- **Every cluster names its defect class, the rule its findings break.** `defectClass` is a class id of the
+  accessibility skill (`.claude/skills/handsontable-a11y/rules.json`, read as a table in its
+  `references/classes.md`): the mechanism that produces the defect, the build rule against it, and the check
+  that enforces that rule and where it runs. A fix reads the class to find the rule and the proof, and the
+  learning routine counts new findings by class. A cluster with `notDefect` takes a `record-only` class, so
+  every cluster has exactly one and the routine counts what no rule can prevent too. A class is not a cluster:
+  the classes are few and stable, the clusters many and renamed, so the skill binds its rules to classes,
+  never to cluster ids. The field is never called `class`, which is what `notDefect` holds. `lib/a11y-issues.mjs`
+  checks only its shape (`C` and two digits) and keeps it optional, because the ledger's test fixtures carry
+  none and this folder never reads the skill (the verdict jobs check out `tests/lib` alone); the root
+  `test:tooling` test `scripts/__tests__/a11y-skill-rules.test.mjs` fails on a committed cluster without one,
+  on one the skill does not list, and on a `notDefect` cluster whose class is not record-only, or the other
+  way round. A new cluster therefore picks its class in the change that adds it.
 
 - **One cluster per finding, and the triage count is exact.** A finding no rule matches lands in
   `needs-triage`, which the page lists by shape (check, kind, rule and where, widest first). A finding that
@@ -3464,8 +3737,8 @@ screen readers (`docs/AGENTS.md` 2.20).
   scenario names its `group` (`SCENARIO_GROUPS` in `lib/screenreader-scenario.mjs`: `keyboard` for what
   a keyboard user does in the grid itself, `reading` for the reading-mode traversals, `menus` for the
   menus and the filters inside them, the comment editor, the column summary row and the links autoLink
-  draws, `editors` for the cell editors and the checkbox cell, `selection` for row selection and the
-  check all header, `structure` for nested and collapsible headers, merged cells and the freeze bars,
+  draws, `editors` for the cell editors, `selection` for row selection, the checkbox cell and the
+  check all header (the `editors` group filled the NVDA run step's 40 minutes), `structure` for nested and collapsible headers, merged cells and the freeze bars,
   `status` for the status messages and the bars around the grid: pagination, the sheets bar, a dialog, a
   notification, the loading and empty data overlays, and a value that resolves later, `formulas` for the
   formula bar, its suggestions and function help, and a cell that shows a formula's result), each group is a

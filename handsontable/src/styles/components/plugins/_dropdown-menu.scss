@@ -310,33 +310,10 @@
     }
 
     // Filter
-    .htUIClearAll a,
-    .htUISelectAll a {
+    .htUIClearAll button,
+    .htUISelectAll button {
       padding: var(--ht-gap-size);
       display: inline-block;
-      text-decoration: none;
-    }
-
-    .htUIMultipleSelect .ht_master .wtHolder {
-      overflow-y: scroll !important;
-      background: transparent;
-      border-radius: 0 !important;
-
-      // The "Filter by value" list is deliberately chrome-less - the `.htFiltersMenuValue`
-      // menu item draws the separator line below it. Without this override, the embedded
-      // grid's holder also gets the base inset frame ring (it has its own scrollbar), and
-      // the ring's bottom line doubles with that separator. `!important` because the base
-      // frame-ring selector carries more classes than this menu-scoped one.
-      box-shadow: none !important;
-
-      .htCore {
-        box-shadow: none;
-      }
-    }
-
-    // The same frame, redrawn over the list's scrollbar gutter (`overlay/scrollbarProxies.ts`).
-    .htUIMultipleSelect .ht_master .htScrollbarFrame {
-      box-shadow: none !important;
     }
   }
 

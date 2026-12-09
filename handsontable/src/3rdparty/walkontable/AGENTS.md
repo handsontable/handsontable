@@ -2489,9 +2489,8 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     starts, through the `hasColumnHeaderStarts` and `columnHeaderStart` settings. Handsontable answers them
     from `TableView#setColumnHeaderStartResolver()`, which NestedHeaders registers in `onGridReady()`
     (`findLeftMostColumnIndex`) and removes in `disablePlugin()`. The cells that share a start are one header.
-    Do not answer through a public hook: the first version ran `beforeHighlightingColumnHeader` for every
-    header cell on every render, and every listener of that hook ran with it
-    (`__tests__/hooks/beforeHighlightingColumnHeader.spec.js` counts the calls). Five rules:
+    Do not answer through a public hook: every listener of the hook would run with it, for every header cell
+    on every render (`__tests__/hooks/beforeHighlightingColumnHeader.spec.js` counts the calls). Five rules:
     - **The widest part stands for the header, not the one whose table owns its first column.** Chromium
       places a row's cells one after another, each over its own `colspan` (`tableCellColumnIndex` in
       `chrome://accessibility`), and ignores `aria-colspan` on a native `th`. NestedHeaders clamps the frozen
@@ -2503,9 +2502,9 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
       column (`modifyFocusedElement`), which can be the hidden corner part, so `FocusGridManager` hands a `th`
       to `getExposedCopy()` before it focuses it, and `#announceChangeInPlace()` compares through it too.
       `getExposedCopy()` returns the element itself for every body cell, whose exposed copy is the topmost one.
-    - **Each header cell is asked once in a pass.** Measured 2026-12-02 on a 3000 by 40 grid: 0.001 ms per draw
-      without nested headers, 0.01 ms with two header levels. A host that answers nothing (a Walkontable used on
-      its own) gets the plain ownership rule.
+    - **Each header cell is asked once in a pass**, and only when the host has a resolver
+      (`hasColumnHeaderStarts`). A host that answers nothing (a Walkontable used on its own) gets the plain
+      ownership rule.
     - **A scrolled-out part is not covered.** When the header's first columns are scrolled out under the
       frozen start columns, no single part spans every rendered column of it, so the row can still be off by
       the columns the other parts draw. Native `colspan` is the only lever, and changing it changes the layout.
@@ -2513,19 +2512,12 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
       `tests/e2e/grid-tree-rows.spec.ts`, `FrozenEdgesPage#misplacedCells()` (each cell's place counted the way
       Chromium counts it, against its `aria-colindex`) and the focus case. A check of names alone passes on
       the clamped part.
-  - **What `aria-owns` costs, and for whom** (measured 2026-12-02, Chromium, 3000 by 40 cells, all four edges
-    frozen, main-thread task time per scroll step). With the browser's accessibility engine off, which is every
-    session without assistive technology, the pass costs 2 to 4%. With it on (`--force-renderer-accessibility`,
-    a screen reader), a pixel scroll costs 31% more than before the pass (4.5 to 6.0 ms) and a wheel scroll 18%
-    (6.6 to 7.8 ms). The cost is not the write: a vertical scroll rewrites no list. It is the row rotation
-    (`RowsRenderer#recycleRows`): a moved `tr` that owns cells, and a moved `tr` whose cells are owned, make
-    Chromium resolve every owned id again. It grows with the ids a row lists (2 ids: 8%, 8 ids: 11%, 18 ids:
-    31%), and it is gone with the rotation off (a scroll through the API followed by a full render: 2%).
-    Turning the rotation off for a joined grid was measured and rejected: with `renderMode: 'onChange'` and the
-    accessibility engine off it costs every such grid 11% more per step, and a page cannot tell whether a
-    screen reader runs. The performance suite runs with the engine off, so it does not see any of this:
-    measure with the flag before changing how many ids a row lists or how rows move. Firefox and WebKit were
-    not measured.
+  - **The performance suite runs with the browser's accessibility engine off, so it does not see what
+    `aria-owns` costs a screen reader user.** The cost is in the row rotation (`RowsRenderer#recycleRows`):
+    a moved `tr` that owns cells, or whose cells are owned, makes the browser resolve every owned id again,
+    and it grows with the ids a row lists. Measure with `--force-renderer-accessibility` before changing how
+    many ids a row lists or how rows move. Do not turn the rotation off for a joined grid: a page cannot tell
+    whether a screen reader runs, so every grid would pay for it.
   - **Hidden by the stylesheet, not by the pass**: the master's head, the side clones' heads and the master's
     own row headers (`visibility: hidden`) are left alone.
   - **No instance id, no single tree**: `readAriaTreeLayout` answers `null` without `ariaTags` or without the
@@ -2566,6 +2558,33 @@ values, `Ctrl+ArrowDown` to a row the grid renders only then). The rebuild is
   editors build are grids of their own, a reader reaches their options through the editor that keeps the focus,
   and a rebuilt option lost the speech of the list (autocomplete and dropdown arrow keys, the intl date editor).
   Those grids still record the cell, so a checkbox toggled in a menu list is read again.
+  - **Safari gets no rebuild on this path (`isSafari()`, DEV-4345).** WebKit drops the accessibility object of
+    an element whose `role` is removed at once and attaches the new one in a later task
+    (`AXObjectCache::handleRoleChanged`), so a `focus()` in the same task lands on an object VoiceOver does not
+    know yet: Safari 27 said nothing on Tab into the grid and on every arrow key. Measured on a page with no
+    Handsontable: the rewrite and the focus in one task are silent, also with a forced layout or a microtask
+    in between; the focus in a later task, or a rewrite done well before it, reads. Without the rebuild Safari
+    27 reads a cell move on its own, also onto a recycled element and after `Cmd+ArrowDown`. The other
+    engines keep the rebuild: without it NVDA with Firefox read `virtualization-reading` one row low in two
+    of three runs and said "not selected … selected" on `Ctrl+ArrowUp` onto a recycled row. **Do not move the
+    rebuild behind the focus instead:** a rewrite one task after the focus left one of five moves silent in
+    Safari 27. No lane shows the silence: `vo-webkit` runs Playwright's WebKit 26.5, where the rewrite before
+    the focus reads. That lane counts as Safari too, so it gets no rebuild and says nothing on Shift+Tab back
+    onto a cell (`license-missing-features`, `shift-tab-to-grid`), as before DEV-4151, and its `status` report
+    counts that step as a regression. The real Safari 27.2 reads the same move without the rebuild ("City Oslo
+    column 3, row 1"), as 19.0.0 does, and says nothing with it.
+  - **The gate has no version, on purpose.** Every Safari gets no rebuild: older versions, iOS, and the other
+    browsers on iOS, which are WebKit too. Only Safari 27.2 on macOS is measured, and the version the silence
+    starts at is not known, so a version gate would leave a Safari between the lane's 26.5 and 27.2 on the
+    path that goes silent. Without the rebuild Safari takes the path 19.0.0 shipped with. What an older
+    Safari loses is what the rebuild added after 19.0.0, such as the lane's Shift+Tab step.
+  - **`Cmd+ArrowDown` goes through this path too, not through the change in place:** the jump moves the focus
+    to another element, so in Safari it writes no `role` (pinned by the Safari case of the spec), and Safari
+    27.2 reads the cell it lands on.
+  - **Two other paths can still rewrite the `role` of a cell in the task that focuses it, in Safari too**:
+    the header count rebuild below (`updateSettings({ rowHeaders: true })`, then `selectCell()`), and a
+    renderer that sets a `role` of its own on a cell whose value changed (`setDataAtCell()`, then
+    `selectCell()`). An arrow key and `selectCell()` alone write none. Not measured in Safari 27.
 - **The focused cell or header changes in place, or the grid draws the selected cell into it**
   (`FocusGridManager#announceChangeInPlace`, `focusManager/grid.ts`, on `afterRender`): when the element that holds
   the focus is the cell the selection points at (`getCell()` of the highlight, not the `current` class, which a grid

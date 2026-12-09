@@ -1,5 +1,7 @@
 import { PaginationUI } from '../ui';
+import * as C from '../../../i18n/constants';
 import { syncIcon } from '../../../themes/engine/icons';
+import { createTestContext } from '../../../utils/ui/__tests__/testContext';
 
 // No `themeManager` on the stub `hot` - `syncIcon()` falls back to plain glyph classes, exactly
 // like a grid built without a `theme` config object (the common case).
@@ -25,6 +27,8 @@ describe('PaginationUI', () => {
       phraseTranslator: key => String(key),
       a11yAnnouncer: () => {},
       syncIcon: stubSyncIcon,
+      uiContext: createTestContext(),
+      pageSizeSelectId: 'page-size-1',
     });
   });
 
@@ -91,6 +95,123 @@ describe('PaginationUI', () => {
     ]);
   });
 
+  it('should build the page-size select through the shared UI layer, named by a hidden label', () => {
+    const section = uiContainer.querySelector('.ht-page-size-section');
+    const field = section.querySelector(':scope > .ht-field');
+    const box = field.querySelector(':scope > .ht-field__control');
+    const select = box.querySelector(':scope > select');
+    const label = field.querySelector(':scope > label');
+
+    // The visible text stays the section's own span, ahead of the field.
+    expect(section.firstElementChild.className).toBe('ht-page-size-section__label');
+    expect(Array.from(box.classList)).toEqual([
+      'ht-field__control', 'ht-field__control--select', 'ht-page-size-section__select-wrapper',
+    ]);
+    expect(select.className).toBe('ht-select');
+    expect(select.id).toBe('page-size-1');
+    expect(select.hasAttribute('aria-label')).toBe(false);
+    expect(label.htmlFor).toBe('page-size-1');
+    expect(label.classList.contains('ht-field__label--hidden')).toBe(true);
+  });
+
+  it('should keep the visible page-size text out of the accessibility tree, so the name is heard once', () => {
+    expect(uiContainer.querySelector('.ht-page-size-section__label').getAttribute('aria-hidden')).toBe('true');
+
+    const plain = new PaginationUI({
+      rootElement,
+      uiContainer: document.createElement('div'),
+      isRtl: false,
+      themeName: 'ht-theme-main',
+      phraseTranslator: key => String(key),
+      a11yAnnouncer: () => {},
+      syncIcon: stubSyncIcon,
+      uiContext: createTestContext({ ariaTags: false }),
+      pageSizeSelectId: 'page-size-2',
+    });
+
+    expect(plain.getContainer().querySelector('.ht-page-size-section__label').hasAttribute('aria-hidden'))
+      .toBe(false);
+
+    plain.destroy();
+  });
+
+  it('should write the select options and pick the page size', () => {
+    const select = uiContainer.querySelector('.ht-pagination select');
+    const state = {
+      currentPage: 1,
+      totalPages: 3,
+      firstVisibleRowIndex: 0,
+      lastVisibleRowIndex: 9,
+      totalRenderedRows: 30,
+      pageSizeList: ['auto', 10, 20],
+      pageSize: 20,
+      autoPageSize: false,
+    };
+
+    ui.updateState(state);
+
+    expect(Array.from(select.options).map(option => [option.value, option.textContent])).toEqual([
+      ['auto', String(C.PAGINATION_PAGE_SIZE_AUTO)],
+      ['10', '10'],
+      ['20', '20'],
+    ]);
+    expect(select.value).toBe('20');
+
+    ui.updateState({ ...state, autoPageSize: true });
+
+    expect(select.value).toBe('auto');
+
+    // A page size the list does not hold shows the first item, as a list rebuilt from scratch does.
+    ui.updateState({ ...state, pageSize: 50 });
+
+    expect(select.value).toBe('auto');
+  });
+
+  it('should name the select with the translated phrase on every update', () => {
+    const label = uiContainer.querySelector('.ht-page-size-section label');
+
+    expect(label.textContent).toBe(String(C.PAGINATION_PAGE_SIZE_SECTION));
+
+    ui.updateState({
+      currentPage: 1,
+      totalPages: 1,
+      firstVisibleRowIndex: 0,
+      lastVisibleRowIndex: 0,
+      totalRenderedRows: 1,
+      pageSizeList: [10],
+      pageSize: 10,
+      autoPageSize: false,
+    });
+
+    expect(label.textContent).toBe(String(C.PAGINATION_PAGE_SIZE_SECTION));
+    expect(uiContainer.querySelector('.ht-page-size-section__label').textContent)
+      .toBe(`${C.PAGINATION_PAGE_SIZE_SECTION}:`);
+  });
+
+  it('should report a page size the user chooses', () => {
+    const select = uiContainer.querySelector('.ht-pagination select');
+    const listener = jest.fn();
+
+    ui.addLocalHook('pageSizeChange', listener);
+    ui.updateState({
+      currentPage: 1,
+      totalPages: 1,
+      firstVisibleRowIndex: 0,
+      lastVisibleRowIndex: 0,
+      totalRenderedRows: 1,
+      pageSizeList: ['auto', 10],
+      pageSize: 10,
+      autoPageSize: false,
+    });
+
+    select.value = 'auto';
+    select.dispatchEvent(new Event('change'));
+    select.value = '10';
+    select.dispatchEvent(new Event('change'));
+
+    expect(listener.mock.calls).toEqual([['auto'], [10]]);
+  });
+
   it('should install the page-size select caret as a single, non-mirrored icon', () => {
     const wrapper = uiContainer.querySelector('.ht-page-size-section__select-wrapper');
     const icons = wrapper.querySelectorAll('.ht-icon');
@@ -110,8 +231,13 @@ describe('PaginationUI', () => {
     expect(buttons.map(button => button.querySelectorAll('.ht-icon').length)).toEqual([1, 1, 1, 1]);
 
     const wrapper = uiContainer.querySelector('.ht-page-size-section__select-wrapper');
+    const icons = wrapper.querySelectorAll('.ht-icon');
 
-    expect(wrapper.querySelectorAll('.ht-icon').length).toBe(1);
+    // The refresh reuses the layer's arrow and keeps the classes that place it.
+    expect(icons.length).toBe(1);
+    expect(icons[0].classList.contains('ht-field__icon')).toBe(true);
+    expect(icons[0].classList.contains('ht-field__icon--end')).toBe(true);
+    expect(icons[0].classList.contains('ht-page-icon')).toBe(true);
   });
 
   // Hiding the section and disabling its select must stay coupled: the stylesheet drops the
@@ -131,6 +257,29 @@ describe('PaginationUI', () => {
 
     expect(section.style.display).toBe('');
     expect(select.disabled).toBe(false);
+  });
+
+  it('should mirror the disabled state on the select box', () => {
+    const box = uiContainer.querySelector('.ht-page-size-section__select-wrapper');
+
+    ui.setPageSizeSectionVisibility(false);
+
+    expect(box.hasAttribute('data-ht-disabled')).toBe(true);
+
+    ui.setPageSizeSectionVisibility(true);
+
+    expect(box.hasAttribute('data-ht-disabled')).toBe(false);
+  });
+
+  it('should remove the select listener on destroy', () => {
+    const select = uiContainer.querySelector('.ht-pagination select');
+    const listener = jest.fn();
+
+    ui.addLocalHook('pageSizeChange', listener);
+    ui.destroy();
+    select.dispatchEvent(new Event('change'));
+
+    expect(listener).not.toHaveBeenCalled();
   });
 });
 
@@ -154,6 +303,8 @@ describe('PaginationUI without a custom container', () => {
       phraseTranslator: key => String(key),
       a11yAnnouncer: () => {},
       syncIcon: stubSyncIcon,
+      uiContext: createTestContext(),
+      pageSizeSelectId: 'page-size-1',
     });
   });
 
@@ -175,5 +326,64 @@ describe('PaginationUI without a custom container', () => {
     ui.destroy();
 
     expect(wrapperElement.classList.contains('htPagination')).toBe(false);
+  });
+});
+
+describe('PaginationUI#updateState() announcements', () => {
+  let rootElement;
+  let uiContainer;
+  let announcer;
+  let ui;
+
+  const state = {
+    currentPage: 2,
+    totalPages: 5,
+    firstVisibleRowIndex: 10,
+    lastVisibleRowIndex: 19,
+    totalRenderedRows: 50,
+    pageSizeList: [10, 20],
+    pageSize: 10,
+    autoPageSize: false,
+  };
+
+  beforeEach(() => {
+    rootElement = document.createElement('div');
+    uiContainer = document.createElement('div');
+    document.body.appendChild(rootElement);
+    document.body.appendChild(uiContainer);
+    announcer = jest.fn();
+
+    ui = new PaginationUI({
+      rootElement,
+      uiContainer,
+      isRtl: false,
+      themeName: 'ht-theme-main',
+      phraseTranslator: (key, args) => (args ? `${key} ${args.currentPage}/${args.totalPages}` : String(key)),
+      a11yAnnouncer: announcer,
+      syncIcon: stubSyncIcon,
+      uiContext: createTestContext(),
+      pageSizeSelectId: 'page-size-1',
+    });
+  });
+
+  afterEach(() => {
+    ui.destroy();
+    rootElement.remove();
+    uiContainer.remove();
+  });
+
+  it('should announce the page label when the plugin asks for it', () => {
+    ui.updateState({ ...state, announcePage: true });
+
+    expect(announcer).toHaveBeenCalledTimes(1);
+    expect(announcer.mock.calls[0][0]).toMatch(/ 2\/5$/);
+  });
+
+  it('should update the label and announce nothing when the plugin does not ask for it', () => {
+    ui.updateState({ ...state });
+    ui.updateState({ ...state, announcePage: false });
+
+    expect(announcer).not.toHaveBeenCalled();
+    expect(uiContainer.querySelector('.ht-page-navigation-section__label').textContent).toMatch(/ 2\/5$/);
   });
 });

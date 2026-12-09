@@ -118,6 +118,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Поиск',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Значение',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Второе значение',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'Показано [shown] из [total] значений',
 
   [C.PAGINATION_SECTION]: 'Пагинация',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Количество строк',
@@ -151,6 +152,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Отмечено',
   [C.CHECKBOX_UNCHECKED]: 'Не отмечено',
 
+  [C.DIALOG_LABEL]: 'Диалоговое окно',
+  [C.DIALOG_ALERT_TITLE]: 'Уведомление',
+  [C.DIALOG_CONFIRM_TITLE]: 'Подтверждение',
   [C.LOADING_TITLE]: 'Загрузка...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Закрыть',
 
@@ -254,9 +258,15 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: 'Доступен вариант: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: 'Число доступных вариантов: [count]. Первый: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Недопустимое значение. Исправьте его или нажмите Escape, чтобы отменить.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Неполная дата не сохранена. Ничего не изменено.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Выбрать варианты',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Поиск вариантов',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Поиск...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Результаты не найдены',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Достигнут лимит выбора: [count]. Снимите отметку с одного из вариантов, чтобы выбрать ' +
+    'другой.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Комментарий к [column], [row]',
 };
 

@@ -1,38 +1,26 @@
 import type { HotInstance } from '../../../core/types';
-import {
-  addClass,
-  eventTargetEl,
-  getDeepActiveElement,
-  getScrollbarWidth,
-  setAttribute,
-} from '../../../helpers/dom/element';
-import { A11Y_PRESENTATION } from '../../../helpers/a11y';
+import { eventTargetEl } from '../../../helpers/dom/element';
 import { clone, extend } from '../../../helpers/object';
 import { isKey } from '../../../helpers/unicode';
-import { dataRowToChangesArray } from '../../../helpers/data';
 import * as C from '../../../i18n/constants';
 import { stopImmediatePropagation } from '../../../helpers/dom/event';
 import { localeLowerCase } from '../../../helpers/string';
-import { linkIconSource } from '../../../themes/engine/icons';
-import GhostTable from '../../../utils/ghostTable';
-import SamplesGenerator from '../../../utils/samplesGenerator';
-import { DEFAULT_COLUMN_WIDTH } from '../../../3rdparty/walkontable/src';
-import { getCheckboxLabelPropertySeed } from '../../../renderers/checkboxRenderer/checkboxRenderer';
-import { GRID_GROUP } from '../../../shortcuts/contexts/constants';
+import { announce } from '../../../utils/a11yAnnouncer';
+import { createUiContext } from '../../../utils/ui/context';
 import type { BaseUIOptions } from './_base';
 import { BaseUI } from './_base';
 import { InputUI } from './input';
 import { LinkUI } from './link';
+import { createValueList } from './valueList';
+import type { ValueList, ValueListItem } from './valueList';
 import { createArrayAssertion } from '../utils';
 
-const SHORTCUTS_GROUP = 'multipleSelect.itemBox';
+/**
+ * The height of the list's visible part, in pixels. The stylesheet sets the same height on the list.
+ */
+const LIST_HEIGHT = 110;
 
-interface SelectItem {
-  checked: boolean;
-  value: unknown;
-  visualValue?: string;
-  [key: string]: unknown;
-}
+type SelectItem = ValueListItem;
 
 /**
  * @private
@@ -56,9 +44,13 @@ export class MultipleSelectUI extends BaseUI {
    */
   #items: SelectItem[] = [];
   /**
-   * Nested Handsontable instance used to render the list of selectable filter values.
+   * The list of checkboxes that shows the values.
    */
-  #itemsBox: HotInstance | null = null;
+  #list: ValueList | null = null;
+  /**
+   * The values the list shows: all of them, or the ones the search term matches.
+   */
+  #listedItems: SelectItem[] = [];
   /**
    * Lowercased form of every item's value, aligned by index with `#items`. Built lazily on the
    * first search keystroke and reused for subsequent ones — the lowercase form of an item never
@@ -93,26 +85,6 @@ export class MultipleSelectUI extends BaseUI {
    */
   #cleared = false;
   /**
-   * The rows the list grid holds, as the array it was last loaded with. The column width is derived
-   * from it, so the list's own cells are never read one by one through the grid's API.
-   */
-  #listedItems: unknown[] = [];
-  /**
-   * The width the widest sampled label needs, measured off-DOM, or `null` before the first usable
-   * measurement.
-   */
-  #contentWidth: number | null = null;
-  /**
-   * Whether the listed rows (or the rows the search hides) changed since the width was measured. The
-   * next render of the list measures it again.
-   */
-  #contentWidthStale = true;
-  /**
-   * Whether the browser focus was on a value of the list when the current draw started.
-   */
-  #focusInListBeforeRender = false;
-
-  /**
    * Initializes the multiple select UI component, creates child input and link components, and registers event hooks.
    */
   constructor(hotInstance: HotInstance, options: Record<string, unknown>) {
@@ -138,12 +110,21 @@ export class MultipleSelectUI extends BaseUI {
   }
 
   /**
-   * Gets the instance of the internal Handsontable that acts here as a listbox component.
+   * Gets the values the list shows now: all of them, or the ones the search term matches.
    *
-   * @returns {Handsontable}
+   * @returns {Array}
    */
-  getItemsBox() {
-    return this.#itemsBox;
+  getListedItems() {
+    return [...this.#listedItems];
+  }
+
+  /**
+   * Gets the list element, or `null` before the component is built.
+   *
+   * @returns {HTMLUListElement|null}
+   */
+  getListElement() {
+    return this.#list?.element ?? null;
   }
 
   /**
@@ -166,7 +147,7 @@ export class MultipleSelectUI extends BaseUI {
     this.#lowerCaseItemValues = null;
     this.#unlistedValue = null;
     this.#cleared = false;
-    this.#itemsBox?.loadData(this.#items);
+    this.#showItems(this.#items);
   }
 
   /**
@@ -338,14 +319,12 @@ export class MultipleSelectUI extends BaseUI {
   build() {
     super.build();
 
-    if (!this.hot || !this._element) {
+    if (!this.hot || !this._element || !this.eventManager) {
       return;
     }
 
     const hot = this.hot;
     const rootElement = this._element;
-    const { rootDocument } = hot;
-    const itemsBoxWrapper = rootDocument.createElement('div');
     const selectionControl = new BaseUI(hot, {
       className: 'htUISelectionControls',
       children: [this.#selectAllUI, this.#clearAllUI].filter((x): x is LinkUI => x !== null),
@@ -355,164 +334,57 @@ export class MultipleSelectUI extends BaseUI {
     const selectionEl = selectionControl.element;
 
     if (searchEl) {
+      // The field narrows the list below it. The role is on the wrapper: the input keeps its own.
+      if (hot.getSettings().ariaTags) {
+        searchEl.setAttribute('role', 'search');
+      }
+
       rootElement.appendChild(searchEl);
     }
     if (selectionEl) {
       rootElement.appendChild(selectionEl);
     }
-    rootElement.appendChild(itemsBoxWrapper);
 
-    this.#itemsBox?.destroy();
-    // A rebuilt list sizes itself from its own rows, never from the previous list's.
-    this.#listedItems = [];
-    this.#contentWidth = null;
-    this.#contentWidthStale = true;
-    addClass(itemsBoxWrapper, 'htUIMultipleSelectHot');
-
-    // Constructs and initializes a new Handsontable instance
-    this.#itemsBox = new (
-      hot.constructor as new (element: HTMLElement, settings: object) => HotInstance
-    )(itemsBoxWrapper, {
-      data: [[]],
-      columns: [{
-        data: 'checked',
-        type: 'checkbox',
-        label: {
-          property: 'visualValue',
-          position: 'after'
-        },
-      }],
-      beforeRenderer: (
-        TD: HTMLTableCellElement, row: number, col: number, prop: string | number,
-        value: unknown, cellProperties: Record<string, unknown>
-      ) => {
-        const cp = cellProperties as { instance: HotInstance; label: { property: string } };
-
-        TD.title = cp.instance.getDataAtRowProp(row, cp.label.property) as string;
-      },
-      afterListen: () => {
-        this.runLocalHooks('focus', this);
-      },
-      // The focus goes to the item's checkbox, not to its cell: the list is a group of checkboxes, and
-      // the cell has no role a screen reader could announce.
-      modifyFocusedElement: (row: number, column: number, cell: HTMLElement) => (
-        cell?.querySelector<HTMLInputElement>('input[type="checkbox"]') ?? cell
-      ),
-      beforeOnCellMouseUp: () => {
-        this.#itemsBox?.listen();
-      },
-      modifyColWidth: () => {
-        const minWidth = (this.#itemsBox?.container.scrollWidth ?? 0) - getScrollbarWidth(rootDocument);
-
-        return Math.max(this.#contentWidth ?? 0, DEFAULT_COLUMN_WIDTH, minWidth);
-      },
-      afterLoadData: this.#onListDataLoad,
-      afterUpdateData: this.#onListDataUpdate,
-      afterHideRows: this.#onListRowsVisibilityChange,
-      afterUnhideRows: this.#onListRowsVisibilityChange,
-      afterFontsLoad: this.#markContentWidthStale,
-      beforeRender: this.#onListBeforeRender,
-      afterRender: this.#onListAfterRender,
-      afterScroll: this.#onListAfterScroll,
-      // AutoColumnSize would visit every listed value to pick the labels it measures, on every data
-      // change. The list picks the same labels from its own items instead (`#measureContentWidth()`).
-      autoColumnSize: false,
-      autoRowSize: false,
-      hiddenRows: true,
-      maxCols: 1,
-      // The list is a group of native checkboxes inside the menu's "Filter by value" group, not a grid:
-      // the grid roles would make a screen reader enter a table it cannot leave for the other menu
-      // controls, and the checkbox renderer would name every box by its state instead of its value.
-      ariaTags: false,
-      // ArrowUp on the first value goes back to the search input (see the shortcut below), and
-      // ArrowDown stops on the last one.
-      autoWrapCol: false,
-      height: 110,
-      copyPaste: false,
-      disableVisualSelection: 'area',
-      fillHandle: false,
-      fragmentSelection: 'cell',
-      tabMoves: { row: 1, col: 0 },
-      themeName: hot.getCurrentThemeName(),
-      layoutDirection: hot.isRtl() ? 'rtl' : 'ltr',
-    });
-    // The list is a nested instance, so it never gets a ThemeManager of its own (`core.ts` builds
-    // one for a root instance only). Linked before `init()` renders the first checkbox, so its
-    // ticks follow the grid's class-list or renderer mapping instead of the plain-glyph fallback.
-    linkIconSource(this.#itemsBox, hot);
-    this.#itemsBox.init();
-
-    // With `ariaTags: false` the list writes no roles, and a bare `<table>` reads as a data table, so its
-    // values would be announced as rows and cells. The tables only lay the checkboxes out.
-    if (hot.getSettings().ariaTags) {
-      this.#itemsBox.rootElement.querySelectorAll('table').forEach((table) => {
-        setAttribute(table, [A11Y_PRESENTATION()]);
-      });
-    }
-
-    const shortcutManager = this.#itemsBox.getShortcutManager();
-    const gridContext = shortcutManager.getContext('grid');
-
-    if (!gridContext) {
-      return;
-    }
-
-    gridContext.removeShortcutsByKeys(['Tab']);
-    gridContext.removeShortcutsByKeys(['Shift', 'Tab']);
-    gridContext.addShortcut({
-      keys: [['Escape']],
-      callback: (event: KeyboardEvent) => {
-        this.runLocalHooks('keydown', event, this);
-      },
-      group: SHORTCUTS_GROUP
-    });
-    gridContext.addShortcut({
-      keys: [['ArrowUp']],
+    this.#list?.destroy();
+    this.#list = createValueList({
+      ...createUiContext(hot, this.eventManager),
+      getItems: () => this.#listedItems,
+      viewportHeight: LIST_HEIGHT,
+      onFocus: () => this.runLocalHooks('focus', this),
       // The list is entered with ArrowDown from the search input, so ArrowUp on the first value is the
-      // way back. It runs before the grid's own move, which would keep the selection on the first row.
-      runOnlyIf: () => {
-        const highlightRow = this.#itemsBox?.getSelectedRangeActive()?.highlight.row;
-
-        return typeof highlightRow === 'number' && highlightRow === this.#getFirstVisibleRow();
-      },
-      callback: () => {
-        this.#itemsBox?.deselectCell();
+      // way back.
+      onLeaveUp: () => {
+        this.#list?.clearActive();
         this.#searchInput?.focus();
-
-        return false;
       },
-      group: SHORTCUTS_GROUP,
-      relativeToGroup: GRID_GROUP,
-      position: 'before',
-    });
-    gridContext.addShortcut({
-      keys: [['Tab'], ['Shift', 'Tab']],
-      callback: (event: KeyboardEvent) => {
-        this.#itemsBox?.deselectCell();
+      onEscape: event => this.runLocalHooks('keydown', event, this),
+      onTab: (event) => {
+        this.#list?.clearActive();
 
         this.runLocalHooks('keydown', event, this);
         this.runLocalHooks('listTabKeydown', event, this);
       },
-      group: SHORTCUTS_GROUP
     });
+    rootElement.appendChild(this.#list.element);
+    this.#list.render();
   }
 
   /**
    * Focus element.
    */
   focus() {
-    if (this.isBuilt()) {
-      this.#itemsBox?.listen();
+    if (this.isBuilt() && this.#list) {
+      this.#list.focusItem(Math.max(this.#list.getActive(), 0));
     }
   }
 
   /**
-   * Clears the list's cell selection, so a reopened menu shows no focus ring on the item the user
-   * left focused earlier. The checked values are untouched - only the highlight goes. Tabbing out of
-   * the list already does this; the menu closing is the other way the list stops being focused.
+   * Drops the list's current value, so a reopened menu shows no focus ring on the value the user left
+   * focused earlier. The checked values are untouched. Tabbing out of the list already does this; the
+   * menu closing is the other way the list stops being focused.
    */
   deselect() {
-    this.#itemsBox?.deselectCell();
+    this.#list?.clearActive();
   }
 
   /**
@@ -528,13 +400,11 @@ export class MultipleSelectUI extends BaseUI {
    * Update DOM structure.
    */
   update() {
-    if (!this.isBuilt() || !this.#itemsBox || this.#itemsBox.rootElement.offsetHeight === 0) {
+    if (!this.isBuilt() || !this.#list || this.#list.element.offsetHeight === 0) {
       return;
     }
 
-    this.#itemsBox.updateSettings({
-      data: valueToItems(this.#items, (this.options as Record<string, unknown>).value as unknown[]),
-    });
+    this.#showItems(valueToItems(this.#items, (this.options as Record<string, unknown>).value as unknown[]));
 
     super.update();
   }
@@ -543,7 +413,7 @@ export class MultipleSelectUI extends BaseUI {
    * Destroy instance.
    */
   destroy() {
-    this.#itemsBox?.destroy();
+    this.#list?.destroy();
     this.#searchInput?.destroy();
     this.#clearAllUI?.destroy();
     this.#selectAllUI?.destroy();
@@ -551,237 +421,35 @@ export class MultipleSelectUI extends BaseUI {
     this.#searchInput = null;
     this.#clearAllUI = null;
     this.#selectAllUI = null;
-    this.#itemsBox = null;
+    this.#list = null;
     this.#items.length = 0;
     this.#listedItems = [];
-    this.#contentWidth = null;
-    this.#contentWidthStale = true;
     this.#lowerCaseItemValues = null;
     super.destroy();
   }
 
   /**
-   * Measures the width the list's widest label needs, the way AutoColumnSize measured it, without
-   * reading the list's cells through the grid's API. The labels are picked by the rule the sampler
-   * applies to a labeled checkbox column (the checkbox renderer's `modifyAutoColumnSizeSeed` listener):
-   * rows are grouped by the length of their label, and the first `SamplesGenerator.SAMPLE_COUNT` rows
-   * of each length are rendered in a ghost table. The rows the search hides are skipped, as they are by
-   * AutoColumnSize. A list that cannot be measured (hidden) keeps its width and stays stale.
+   * Shows a set of values in the list, from its top.
+   *
+   * @param {Array} items The values to list.
    */
-  #measureContentWidth() {
-    const itemsBox = this.#itemsBox;
+  #showItems(items: SelectItem[]) {
+    const isOtherList = items.length !== this.#listedItems.length ||
+      items.some((item, index) => item !== this.#listedItems[index]);
 
-    if (!itemsBox) {
+    this.#listedItems = items;
+
+    if (!this.#list) {
       return;
     }
 
-    const listedItems = this.#listedItems;
-    const samplesGenerator = new SamplesGenerator((row: number) => {
-      const physicalRow = itemsBox.toPhysicalRow(row);
-
-      if (physicalRow === null || itemsBox.rowIndexMapper.isHidden(physicalRow)) {
-        return false;
-      }
-
-      const item = (listedItems[physicalRow] ?? {}) as Partial<SelectItem>;
-
-      return {
-        value: item.checked,
-        bundleSeed: getCheckboxLabelPropertySeed(item.visualValue, item.checked),
-      };
-    });
-    const samples = samplesGenerator.generateSample('col', { from: 0, to: itemsBox.countRows() - 1 }, 0);
-
-    // Nothing listed (or the search hides every row): the column goes back to the box.
-    if (samples.size === 0) {
-      this.#contentWidthStale = false;
-      this.#setContentWidth(null);
-
-      return;
+    if (isOtherList) {
+      // Other values: the value the keyboard was on is gone, and the list starts from its top.
+      this.#list.clearActive();
+      this.#list.element.scrollTop = 0;
     }
 
-    const ghostTable = new GhostTable(itemsBox);
-    let measuredWidth = 0;
-
-    ghostTable.setSetting('useHeaders', false);
-
-    try {
-      ghostTable.addColumn(0, samples);
-      ghostTable.getWidths((column: number, width: number) => {
-        measuredWidth = width;
-      });
-    } finally {
-      ghostTable.clean();
-    }
-
-    if (measuredWidth <= 0) {
-      return;
-    }
-
-    this.#contentWidthStale = false;
-    this.#setContentWidth(measuredWidth);
-  }
-
-  /**
-   * Stores the width the list's labels need and drops the engine's column width cache when it changed:
-   * the cache only checks the column count, so a new width is invisible to it.
-   *
-   * @param {number|null} width The width in pixels, or `null` for "as wide as the box".
-   */
-  #setContentWidth(width: number | null) {
-    if (width !== this.#contentWidth) {
-      this.#contentWidth = width;
-      this.#itemsBox?.view.invalidateColumnWidthCache();
-    }
-  }
-
-  /**
-   * Keeps the array the list was loaded with and marks the width for a new measurement. A data load
-   * also resets the rows the search hid, without a hide hook that reports a change.
-   *
-   * @param {Array} sourceData The array the list grid reads its rows from.
-   */
-  #onListDataLoad = (sourceData: unknown[]) => {
-    this.#listedItems = sourceData;
-    this.#contentWidthStale = true;
-  };
-
-  /**
-   * Keeps the array the list was updated with, and marks the width for a new measurement when it lists
-   * other rows. `update()` hands the same items over on every menu render, so only a change of length
-   * or of an item counts: comparing the references costs far less than measuring.
-   *
-   * @param {Array} sourceData The array the list grid reads its rows from.
-   */
-  #onListDataUpdate = (sourceData: unknown[]) => {
-    const previousItems = this.#listedItems;
-
-    this.#listedItems = sourceData;
-
-    if (sourceData.length !== previousItems.length ||
-        sourceData.some((item, index) => item !== previousItems[index])) {
-      this.#contentWidthStale = true;
-    }
-  };
-
-  /**
-   * Marks the width for a new measurement when the search really hid or showed rows. A call that hid
-   * or showed nothing (every keystroke of a search that matches every row) leaves it alone.
-   *
-   * @param {number[]} currentHideConfig The rows hidden before the call.
-   * @param {number[]} destinationHideConfig The rows hidden after the call.
-   * @param {boolean} actionPossible Whether the call was valid.
-   * @param {boolean} stateChanged Whether the set of hidden rows changed.
-   */
-  #onListRowsVisibilityChange = (
-    currentHideConfig: number[], destinationHideConfig: number[], actionPossible: boolean, stateChanged: boolean
-  ) => {
-    if (stateChanged) {
-      this.#contentWidthStale = true;
-    }
-  };
-
-  /**
-   * Marks the width for a new measurement after a web font loaded.
-   */
-  #markContentWidthStale = () => {
-    this.#contentWidthStale = true;
-  };
-
-  /**
-   * Measures the width before the list draws, when its rows changed since the last measurement.
-   */
-  #onListBeforeRender = () => {
-    if (this.#contentWidthStale) {
-      this.#measureContentWidth();
-    }
-
-    this.#focusInListBeforeRender = this.#isFocusInList();
-  };
-
-  /**
-   * Puts the focus back on the highlighted value when the draw took it away. The checkbox renderer builds a
-   * new checkbox on every draw, so the one that held the focus (Space or Enter toggled it) leaves the
-   * document, and the focus falls to the body.
-   */
-  #onListAfterRender = () => {
-    if (this.#focusInListBeforeRender && !this.#isFocusInList()) {
-      this.#restoreFocus();
-    }
-
-    this.#focusInListBeforeRender = false;
-  };
-
-  /**
-   * The same for a scroll of the list, whose draw fires no render hook: once it leaves the rendered rows it
-   * draws every row again and replaces the focused checkbox. A list that still holds the keyboard and finds
-   * the focus on the body lost it that way.
-   */
-  #onListAfterScroll = () => {
-    const itemsBox = this.#itemsBox;
-
-    if (!itemsBox?.isListening()) {
-      return;
-    }
-
-    const activeElement = getDeepActiveElement(itemsBox.rootDocument);
-
-    if (activeElement === null || activeElement === itemsBox.rootDocument.body) {
-      this.#restoreFocus();
-    }
-  };
-
-  /**
-   * Focuses the highlighted value's checkbox. When the scroll took that value out of the drawn rows, the
-   * focus waits on the list's scroll container, and the grid moves it to the checkbox once the value is
-   * drawn again.
-   */
-  #restoreFocus() {
-    const itemsBox = this.#itemsBox;
-    const highlight = itemsBox?.getSelectedRangeActive()?.highlight;
-
-    if (!itemsBox || !highlight || highlight.row === null || highlight.col === null) {
-      return;
-    }
-
-    if (!itemsBox.getCell(highlight.row, highlight.col)) {
-      itemsBox.rootElement.querySelector<HTMLElement>('.ht_master > .wtHolder')?.focus({ preventScroll: true });
-    }
-
-    itemsBox.getFocusManager().focusOnHighlightedCell();
-  }
-
-  /**
-   * Gets the first value of the list the user can see. The search in the `'apply'` mode hides rows instead
-   * of reloading the list, so it is not always the row at visual index 0.
-   *
-   * @returns {number|null} The visual row index, or `null` when the list shows no value.
-   */
-  #getFirstVisibleRow(): number | null {
-    const itemsBox = this.#itemsBox;
-
-    if (!itemsBox || itemsBox.countRows() === 0) {
-      return null;
-    }
-
-    return itemsBox.rowIndexMapper.getNearestNotHiddenIndex(0, 1);
-  }
-
-  /**
-   * Checks whether the browser focus is on an element of the list.
-   *
-   * @returns {boolean}
-   */
-  #isFocusInList(): boolean {
-    const itemsBox = this.#itemsBox;
-
-    if (!itemsBox) {
-      return false;
-    }
-
-    const activeElement = getDeepActiveElement(itemsBox.rootDocument);
-
-    return activeElement !== null && itemsBox.rootElement.contains(activeElement);
+    this.#list.render();
   }
 
   /**
@@ -792,17 +460,10 @@ export class MultipleSelectUI extends BaseUI {
   #onInput(event: Event) {
     const trimmed = eventTargetEl<HTMLInputElement>(event)!.value.trim();
     const value = localeLowerCase(trimmed, this.getLocale());
-
     const lowerCaseValues = this.#getLowerCaseItemValues();
+    const matches = (item: SelectItem, index: number) => lowerCaseValues[index].includes(value);
 
     if ((this.options as Record<string, unknown>).searchMode === 'apply') {
-      const hiddenRows = this.#itemsBox?.getPlugin('hiddenRows');
-      const rowsToHide: number[] = [];
-
-      if (hiddenRows) {
-        hiddenRows.showRows(hiddenRows.getHiddenRows());
-      }
-
       // The search term now owns the selection outright, so the values the list cannot show are no
       // longer part of it. Leaving them in would confirm a wider set than the box displays.
       (this.options as Record<string, unknown>).value = [];
@@ -810,29 +471,19 @@ export class MultipleSelectUI extends BaseUI {
       this.#cleared = false;
 
       this.#items.forEach((item, index) => {
-        item.checked = lowerCaseValues[index].indexOf(value) >= 0;
-
-        if (!item.checked) {
-          rowsToHide.push(index);
-        }
+        item.checked = matches(item, index);
       });
+      this.#showItems(this.#items.filter(item => item.checked));
 
-      if (hiddenRows) {
-        hiddenRows.hideRows(rowsToHide);
-      }
-      this.#itemsBox?.render();
     } else {
-      let filteredItems;
-
-      if (value === '') {
-        filteredItems = [...this.#items];
-      } else {
-        filteredItems = this.#items
-          .filter((item, index) => lowerCaseValues[index].indexOf(value) >= 0);
-      }
-
-      this.#itemsBox?.loadData(filteredItems);
+      this.#showItems(value === '' ? this.#items : this.#items.filter((item, index) => matches(item, index)));
     }
+
+    // The list changes without a focus move, so say how many values the search left.
+    announce(String(this.hot?.getTranslatedPhrase(C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN, {
+      shown: this.#listedItems.length,
+      total: this.#items.length,
+    }) ?? ''), 'polite');
   }
 
   /**
@@ -846,9 +497,19 @@ export class MultipleSelectUI extends BaseUI {
     if (isKey(event.keyCode, 'ARROW_DOWN')) {
       event.preventDefault();
       stopImmediatePropagation(event);
-      this.#itemsBox?.listen();
-      this.#itemsBox?.selectCell(this.#getFirstVisibleRow() ?? 0, 0);
+      this.#list?.focusItem(0);
     }
+  }
+
+  /**
+   * Returns the values "Select all" and "Select none" act on. With `searchMode: 'apply'` they act on
+   * every value, also on the ones the search hides, as they did while the search hid rows of one list;
+   * otherwise on the values the list shows.
+   *
+   * @returns {Array}
+   */
+  #getItemsOfSelectionLinks(): SelectItem[] {
+    return (this.options as Record<string, unknown>).searchMode === 'apply' ? this.#items : this.#listedItems;
   }
 
   /**
@@ -857,11 +518,9 @@ export class MultipleSelectUI extends BaseUI {
    * @param {DOMEvent} event The mouse event object.
    */
   #onSelectAllClick(event: Event) {
-    const changes: unknown[][] = [];
-
     event.preventDefault();
 
-    if (!this.#itemsBox) {
+    if (!this.#list) {
       return;
     }
 
@@ -872,13 +531,10 @@ export class MultipleSelectUI extends BaseUI {
     this.#unlistedValue = null;
     this.#cleared = false;
 
-    (this.#itemsBox.getSourceData() as SelectItem[]).forEach((row, rowIndex) => {
-      row.checked = true;
-
-      changes.push(dataRowToChangesArray(row, rowIndex)[0]);
+    this.#getItemsOfSelectionLinks().forEach((item) => {
+      item.checked = true;
     });
-
-    this.#itemsBox.setSourceDataAtCell(changes);
+    this.#list.render();
   }
 
   /**
@@ -887,31 +543,26 @@ export class MultipleSelectUI extends BaseUI {
    * @param {DOMEvent} event The mouse event object.
    */
   #onClearAllClick(event: Event) {
-    const changes: unknown[][] = [];
-
     event.preventDefault();
 
-    if (!this.#itemsBox) {
+    if (!this.#list) {
       return;
     }
 
     // Drop the selected values the list cannot show as well. Without this they would survive into
     // `getValue()` and the filter would keep matching rows the emptied box no longer accounts for.
-    // Note this still unchecks only the rows the box currently holds, so with an active search term
-    // the values it filtered out keep their state - long-standing behavior, unchanged here.
+    // Note this still unchecks only the values the list holds, so with an active search term the
+    // values it filtered out keep their state - long-standing behavior, unchanged here.
     (this.options as Record<string, unknown>).value = [];
     this.#unlistedValue = null;
     // An empty list plus an empty selection is ambiguous - it reads the same whether the column
     // filters nothing or excludes everything. Record that the user asked for the second one.
     this.#cleared = true;
 
-    (this.#itemsBox.getSourceData() as SelectItem[]).forEach((row, rowIndex) => {
-      row.checked = false;
-
-      changes.push(dataRowToChangesArray(row, rowIndex)[0]);
+    this.#getItemsOfSelectionLinks().forEach((item) => {
+      item.checked = false;
     });
-
-    this.#itemsBox.setSourceDataAtCell(changes);
+    this.#list.render();
   }
 }
 

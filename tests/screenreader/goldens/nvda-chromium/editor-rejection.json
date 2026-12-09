@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "scenario": "editor-rejection",
+  "project": "nvda-chromium",
+  "recorded": {
+    "screenReader": "NVDA 0.2.1-2026.2",
+    "browser": "chromium 151.0.7922.34",
+    "platform": "win32 10.0.26100",
+    "at": "2026-12-04T07:56:13.566Z"
+  },
+  "steps": {
+    "open-editor": "code row 1 edit multi line ab",
+    "type-too-long": "",
+    "confirm-rejected": "invalid value correct it or press escape to cancel",
+    "confirm-rejected-again": "invalid value correct it or press escape to cancel",
+    "cancel": "ab code 1 row 2 code column 2",
+    "move-next-row": "cd code 2 row 3 code column 2",
+    "open-next-editor": "code row 2 edit multi line cd",
+    "type-next-too-long": "",
+    "confirm-rejected-next-cell": "invalid value correct it or press escape to cancel",
+    "cancel-next": "cd code 2 row 3 code column 2"
+  }
+}

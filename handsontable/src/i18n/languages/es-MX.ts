@@ -118,6 +118,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Buscar',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Valor',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Valor secundario',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'Se muestran [shown] de [total] valores',
 
   [C.PAGINATION_SECTION]: 'Paginación',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Filas por página',
@@ -151,6 +152,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Marcado',
   [C.CHECKBOX_UNCHECKED]: 'Desmarcado',
 
+  [C.DIALOG_LABEL]: 'Cuadro de diálogo',
+  [C.DIALOG_ALERT_TITLE]: 'Alerta',
+  [C.DIALOG_CONFIRM_TITLE]: 'Confirmación',
   [C.LOADING_TITLE]: 'Cargando...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Cerrar',
 
@@ -257,9 +261,15 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: '[count] opción disponible: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] opciones disponibles. Primera: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Valor no válido. Corríjalo o presione Escape para cancelar.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Fecha incompleta descartada. No se cambió nada.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Seleccionar opciones',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Buscar opciones',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Buscar...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'No se encontraron resultados',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Se alcanzó el límite de selección de [count]. Desmarque una opción para seleccionar ' +
+    'otra.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Comentario de [column], [row]',
 };
 

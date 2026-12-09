@@ -1690,7 +1690,7 @@ export class NestedHeaders extends BasePlugin {
   ) => {
     this.#columnsToSelectOnMouseOver = null;
 
-    if (!this.hot.view.isMouseDown() || controller.column) {
+    if (!this.hot.view.isMouseDown() || controller.column || this.hot._getDragController().isPressCancelled()) {
       return;
     }
 

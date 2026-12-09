@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "scenario": "column-menu-trigger",
+  "project": "nvda-firefox",
+  "recorded": {
+    "screenReader": "NVDA 0.2.1-2026.2",
+    "browser": "firefox 153.0",
+    "platform": "win32 10.0.26100",
+    "at": "2026-12-04T07:54:11.717Z"
+  },
+  "steps": {
+    "up-to-header": "age column header selected sub menu row 1 column 3",
+    "open-menu": "insert column left 1 of 6 column menu menu",
+    "close-menu": "table age column header selected sub menu row 1 column 3",
+    "read-previous-header": "column header sub menu name",
+    "read-next-header": "column header selected sub menu age column header sub menu city",
+    "read-next-past-button": "",
+    "read-previous-back": "column header selected sub menu age column header sub menu city",
+    "activate-header": "column age selected"
+  }
+}

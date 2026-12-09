@@ -118,6 +118,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Localizar',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Valor',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Segundo valor',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '[shown] de [total] valores exibidos',
 
   [C.PAGINATION_SECTION]: 'Paginação',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Linhas por página',
@@ -151,6 +152,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Marcado',
   [C.CHECKBOX_UNCHECKED]: 'Desmarcado',
 
+  [C.DIALOG_LABEL]: 'Caixa de diálogo',
+  [C.DIALOG_ALERT_TITLE]: 'Alerta',
+  [C.DIALOG_CONFIRM_TITLE]: 'Confirmação',
   [C.LOADING_TITLE]: 'Carregando...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Fechar',
 
@@ -257,9 +261,15 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: '[count] opção disponível: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] opções disponíveis. Primeira: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Valor inválido. Corrija-o ou pressione Escape para cancelar.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Data incompleta descartada. Nada foi alterado.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Selecionar opções',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Localizar opções',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Localizar...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nenhum resultado encontrado',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Limite de seleção de [count] atingido. Desmarque uma opção para selecionar ' +
+    'outra.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Comentário de [column], [row]',
 };
 

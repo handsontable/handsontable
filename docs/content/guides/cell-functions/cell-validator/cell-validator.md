@@ -41,7 +41,7 @@ Aliases give you a convenient way to specify which validator runs when table val
 
 When a validator returns `false`, Handsontable independently controls two separate outcomes:
 
-- **Commit behavior** — controlled by [`allowInvalid`](@/api/options.md#allowinvalid). When `true` (the default), the invalid value is written to the data source and the editor closes. When `false`, the editor stays open and the value is rejected until the user enters something that passes validation.
+- **Commit behavior** — controlled by [`allowInvalid`](@/api/options.md#allowinvalid). When `true` (the default), the invalid value is written to the data source and the editor closes. When `false`, the editor stays open and the value is rejected until the user enters something that passes validation. A screen reader announces each rejection, and the editor's field gets `aria-invalid="true"` while the rejection stands (see [Accessibility](@/guides/accessibility/accessibility/accessibility.md#values-the-validator-rejects)).
 - **Visual marking** — controlled by [`invalidCellClassName`](@/api/options.md#invalidcellclassname). Regardless of [`allowInvalid`], Handsontable applies a CSS class to every cell whose validator returned `false`. The default class is htInvalid; you can replace it per-column or table-wide using [`invalidCellClassName`].
 
 The following snippet shows both options used together on a single column:

@@ -315,6 +315,25 @@ test('compareViolations sorts a run into new, grown, matched, improved, stale an
     'a baseline entry whose page or theme was not scanned this run is neither matched nor stale');
 });
 
+test('a new finding is suggested the issue its own theme files the rule and target under, before any other theme\'s', () => {
+  const contrast = { rule: 'color-contrast', target: 'button.ht-button.ht-button--primary[type="button"]', impact: 'serious' };
+  const baseline = [
+    entry({ ...contrast, page: 'notification', theme: 'horizon', issue: 'horizon-contrast' }),
+    entry({ ...contrast, page: 'notification', theme: 'classic', issue: 'classic-contrast' }),
+    entry({ ...contrast, page: 'dark-dialog', theme: 'horizon', issue: 'horizon-contrast' }),
+  ];
+  const suggestionFor = theme => compare(baseline, [
+    ...baseline.map(item => violation({ ...contrast, page: item.page, theme: item.theme })),
+    violation({ ...contrast, page: 'dialog', theme }),
+  ]).newViolations.map(item => item.suggestedIssue);
+
+  assert.deepEqual(suggestionFor('horizon'), ['horizon-contrast']);
+  assert.deepEqual(suggestionFor('classic'), ['classic-contrast'],
+    'the vote across themes favors horizon-contrast, and the classic finding must still get its own theme\'s issue');
+  assert.deepEqual(suggestionFor('main'), ['horizon-contrast'],
+    'a theme with no entry of its own falls back to the majority across every theme, not to the alphabetical first');
+});
+
 test('a finding that spreads to more nodes than recorded is grown, never matched (the node count is part of the ratchet)', () => {
   const result = compare([entry({ nodes: 1 })], nodes(26), 'block');
 

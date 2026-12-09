@@ -251,6 +251,14 @@ $license-badge-dot: "data:image/svg+xml;charset=utf-8,%3Csvg width='11.1415' hei
       content: "\2715"; // placeholder close glyph until the design icon ships
       font-size: 14px;
     }
+
+    // The visible box is 20 px. This invisible ring makes the pointer target 24 by 24 px (WCAG 2.5.8);
+    // a press on it is a press on the button.
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -2px;
+    }
   }
 
   // The hard-stop lock screen is Core-owned DOM (see licenseBranding/lockScreen.ts) that WEARS the

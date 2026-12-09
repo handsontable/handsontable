@@ -8,6 +8,7 @@ import { isRootInstance } from '../../utils/rootInstance';
 import { GRID_SCOPE } from '../../shortcuts/contexts/constants';
 import { command as selectAllCellsCommand } from '../../shortcuts/contexts/commands/selectAllCells';
 import { hasRenderedCells } from '../../shortcuts/guards';
+import { createUiContext } from '../../utils/ui/context';
 import * as C from '../../i18n/constants';
 import type { SelectionState } from '../../selection/types';
 import { LICENSE } from './feature.generated';
@@ -375,11 +376,14 @@ export class EmptyDataState extends BasePlugin {
     }
 
     if (!this.#ui) {
+      const { rootDocument, eventManager, ariaTags } = createUiContext(this.hot, this.eventManager);
+
       this.#ui = new EmptyDataStateUI({
         gridContainer: this.hot.rootGridElement,
-        rootDocument: this.hot.rootDocument,
+        rootDocument,
         idPrefix: this.hot.guid,
-        ariaTags: this.hot.getSettings().ariaTags !== false,
+        ariaTags,
+        eventManager,
       });
 
       this.#registerFocusScope();

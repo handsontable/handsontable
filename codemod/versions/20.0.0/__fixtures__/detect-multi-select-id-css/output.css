@@ -1,0 +1,13 @@
+/* TODO(handsontable-codemod 20.0.0/multi-select-search-field-id): Select the multi-select editor's search field by its ht-multi-select-editor-search-input class... See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-multi-select-editors-search-field-has-an-id-per-grid */
+#ht-multi-select-editor-search-input {
+  color: #1a42e8;
+}
+
+/* TODO(handsontable-codemod 20.0.0/multi-select-search-field-id): Select the multi-select editor's search field by its ht-multi-select-editor-search-input class... See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-multi-select-editors-search-field-has-an-id-per-grid */
+.handsontableEditor [id="ht-multi-select-editor-search-input"]:focus {
+  border-color: #1a42e8;
+}
+
+.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input {
+  color: #0f172a;
+}

@@ -95,6 +95,8 @@ These keyboard shortcuts help you select cells. They come from Handsontable's [`
 <sup>\*\*\*</sup> This action depends on your layout direction.<br> 
 <sup>\*\*\*\*</sup> This action works only when your selection holds at least one other cell you can edit, across any selection layer. The active highlight must be on a cell, not on a row header, column header, or corner.<br>
 
+To cancel a pointer drag in progress, press <kbd>**Escape**</kbd>. This works for range selection, the fill handle, column and row resize, column and row move, moving cells, the selection handles, the freeze bar, and reordering sheet tabs. A cancel stops the drag and keeps the current state. A window blur, the browser's context menu, and a data load also cancel a drag. After <kbd>**Escape**</kbd>, a window blur, or a data load during a drag, the grid ignores the click that the button release produces. For moving cells and the freeze bar, <kbd>**Escape**</kbd> also cancels a press before the pointer moves.
+
 ## Edition keyboard shortcuts
 
 These keyboard shortcuts work when you're editing a cell's contents. They come from Handsontable's [`Core`](@/api/core.md), so they work out of the box, with no need for additional plugins.
@@ -305,6 +307,8 @@ These keyboard shortcuts work with the [column filter](@/guides/columns/column-f
 | <kbd>**Tab**</kbd> | <kbd>**Tab**</kbd> | Move focus to the next filtering component in the open filter menu. | &cross; | &cross; |
 | <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> | <kbd>⇧</kbd>+<kbd>**Tab**</kbd> | Move focus to the previous filtering component in the open filter menu. | &cross; | &cross; |
 | <kbd>**↑**</kbd> / <kbd>**↓**</kbd> | <kbd>**↑**</kbd> / <kbd>**↓**</kbd> | Move through the **Filter by value** list. <kbd>**↓**</kbd> in the filter search input moves the focus to the first value, and <kbd>**↑**</kbd> on the first value moves it back to the search input. | &cross; | &cross; |
+| <kbd>**Home**</kbd> / <kbd>**End**</kbd> | <kbd>**Home**</kbd> / <kbd>**End**</kbd> | In the **Filter by value** list, move to the first or the last value. | &cross; | &cross; |
+| <kbd>**Page Up**</kbd> / <kbd>**Page Down**</kbd> | <kbd>**Page Up**</kbd> / <kbd>**Page Down**</kbd> | In the **Filter by value** list, move up or down by the number of values the list shows. | &cross; | &cross; |
 | <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | When **Select all** or **Select none** is focused, run the action. | &cross; | &cross; |
 
 ### Comments keyboard shortcuts

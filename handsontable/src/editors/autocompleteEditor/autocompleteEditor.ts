@@ -41,6 +41,7 @@ import { debounce } from '../../helpers/function';
 import { isPlainObject } from '../../helpers/object';
 import { announce } from '../../utils/a11yAnnouncer';
 import { EDITOR_CHOICE_AVAILABLE, EDITOR_CHOICES_AVAILABLE } from '../../i18n/constants';
+import { capEditorListHeightToRows } from '../../utils/ui/popup/placement/editorList';
 
 export const EDITOR_TYPE = 'autocomplete';
 
@@ -700,6 +701,10 @@ export class AutocompleteEditor extends HandsontableEditor {
   showAfterScroll(): void {
     if (this.htEditor && this.strippedChoices.length > 0) {
       super.showAfterScroll();
+    } else {
+      // The list stays hidden, but the edit is open again: `hideForScroll()` released the reflow watch, so
+      // arm it here, or the list the next keystroke shows would not follow a reflow.
+      this.watchListAnchor();
     }
   }
 
@@ -963,8 +968,8 @@ export class AutocompleteEditor extends HandsontableEditor {
       // own budget, is what bounds the visible row, so the extra pixel only pushes the holder
       // further past the clip (main 31->32px holder, 28px of option visible either way; classic
       // 28->29 and 25; horizon 37->38 and 37).
-      const rowsThatFit = Math.max(Math.ceil(spaceAvailable / rowHeight) - 1, 1);
-      const height = rowsThatFit * rowHeight;
+      // The arithmetic is the placement engine's (`capEditorListHeightToRows()`).
+      const height = capEditorListHeightToRows(dropdownHeight, spaceAvailable, rowHeight) as number;
 
       this.setDropdownHeight(height);
 
@@ -973,10 +978,8 @@ export class AutocompleteEditor extends HandsontableEditor {
       // re-deciding it: re-deciding here would use the height just written, which could disagree
       // with the space figure the caller passed in.
       //
-      // Note the caller decides the flip from `getDropdownHeight()` - the height the list HAS,
-      // which after a trim is the trimmed one, not the height it wants. So a trimmed list decides
-      // its flip up to one row of scroll later than an untrimmed one would. Harmless (the flip
-      // still happens, just a row late) but it is not the same measurement this method uses.
+      // The caller decides the flip from `getWantedDropdownHeight()`, the same height this method trims,
+      // so a trimmed list flips at the scroll an untrimmed one would.
       this.replaceDropdownVertically();
     } else if (this.getDropdownHeight() < dropdownHeight) {
       // The list fits now and is still carrying a trim from when it did not. Restore it through the
@@ -1048,6 +1051,18 @@ export class AutocompleteEditor extends HandsontableEditor {
       // The list's `afterDeselect` removes the field's reference to the option it highlighted.
       this.htEditor.deselectCell();
     }
+  }
+
+  /**
+   * The height the untrimmed list renders at, from the choices it holds now, which the filter changes. The side
+   * the list opens on is decided with it. It is {@link AutocompleteEditor#getTargetEditorHeight} (the size the
+   * list is written at) plus the vertical borders of the list's box, which the written size leaves out, so a list
+   * does not overhang the viewport by them before it flips. `limitDropdownIfNeeded()` trims from the written size.
+   *
+   * @returns {number}
+   */
+  protected getWantedDropdownHeight(): number {
+    return this.getTargetEditorHeight() + this.getDropdownFrameHeight();
   }
 
   /**

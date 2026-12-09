@@ -22,6 +22,11 @@ import {
   type SheetsBarAnimationSettings,
   type SheetsBarMotion,
 } from './ui/animationSettings';
+import {
+  isValidControlsSetting,
+  resolveControlsSetting,
+  type SheetsBarControlsSettings,
+} from './ui/controlsSettings';
 import { SheetsBarMenus } from './ui/menus';
 import { OverflowController } from './ui/overflow';
 import {
@@ -154,6 +159,11 @@ export interface SheetsBarSheetConfig {
   name?: string;
   data?: unknown[];
   settings?: Record<string, unknown>;
+  /**
+   * Whether this sheet's tab offers the sheet menu, the rename on double-click, and the reorder by drag.
+   * When omitted, the tab follows the `tabMenu` option of `sheetsBar`.
+   */
+  tabMenu?: boolean;
 }
 
 /**
@@ -162,7 +172,8 @@ export interface SheetsBarSheetConfig {
 export interface SheetsBarSettings {
   sheets?: SheetsBarSheetConfig[] | null;
   activeSheet?: number;
-  controls?: boolean;
+  controls?: boolean | SheetsBarControlsSettings;
+  tabMenu?: boolean;
   paging?: boolean;
   position?: 'top' | 'bottom';
   uiContainer?: HTMLElement | null;
@@ -170,6 +181,7 @@ export interface SheetsBarSettings {
 }
 
 export type { SheetsBarAnimationSettings } from './ui/animationSettings';
+export type { SheetsBarControlsSettings } from './ui/controlsSettings';
 
 /**
  * The tab positions a change that moves tabs recorded before the repaint, the transition the
@@ -531,11 +543,12 @@ function isValidSheetEntry(entry: unknown): boolean {
     return false;
   }
 
-  const { name, data, settings } = entry as Record<string, unknown>;
+  const { name, data, settings, tabMenu } = entry as Record<string, unknown>;
 
   return (name === undefined || name === null || typeof name === 'string')
     && (data === undefined || data === null || Array.isArray(data))
-    && (settings === undefined || settings === null || isPlainObject(settings));
+    && (settings === undefined || settings === null || isPlainObject(settings))
+    && (tabMenu === undefined || tabMenu === null || typeof tabMenu === 'boolean');
 }
 
 /**
@@ -751,6 +764,7 @@ export class SheetsBar extends BasePlugin {
       sheets: null as unknown,
       activeSheet: 0,
       controls: true,
+      tabMenu: true,
       paging: true,
       position: 'bottom',
       uiContainer: null as unknown,
@@ -766,7 +780,8 @@ export class SheetsBar extends BasePlugin {
       sheets: (value: unknown) => value === null || value === undefined
         || (Array.isArray(value) && value.every(isValidSheetEntry)),
       activeSheet: (value: unknown) => typeof value === 'number',
-      controls: (value: unknown) => typeof value === 'boolean',
+      controls: isValidControlsSetting,
+      tabMenu: (value: unknown) => typeof value === 'boolean',
       paging: (value: unknown) => typeof value === 'boolean',
       position: (value: unknown) => value === 'top' || value === 'bottom',
       uiContainer: (value: unknown) => value === null || value === undefined || isHTMLElement(value),
@@ -1360,7 +1375,7 @@ export class SheetsBar extends BasePlugin {
         ariaTags: this.hot.getSettings().ariaTags,
         syncIcon: syncIconForHot,
       });
-      this.#ui.setControlsVisible(this.getSetting<boolean>('controls') !== false);
+      this.#ui.setControlsVisible(resolveControlsSetting(this.getSetting('controls')));
       this.#ui
         // Adding from the bar switches to what was just created, the way a spreadsheet does —
         // the user asked for a new sheet in order to work in it. The API `addSheet()` stays
@@ -1384,6 +1399,7 @@ export class SheetsBar extends BasePlugin {
         host: this.#ui.getTabStripElement(),
         dragRoot: this.#ui.getContainer(),
         eventManager: this.eventManager,
+        dragController: this.hot._getDragController(),
         translate: (key: string, args?: unknown) => this.#ui!.translate(key, args),
         ariaTags: this.hot.getSettings().ariaTags !== false,
         isRtl: this.hot.isRtl(),
@@ -1391,6 +1407,7 @@ export class SheetsBar extends BasePlugin {
         rootWindow: this.hot.rootWindow,
         labelIdPrefix: `${this.hot.guid}-sheet-tab-label`,
         committedLabel: (id: number, draft: string) => this.#committedTabLabel(id, draft),
+        tabMenuFor: (id: number) => this.#offersTabMenu(id),
       });
       this.#tabStrip.setDragSlide(this.#animation().move);
       this.#tabStrip
@@ -1407,9 +1424,12 @@ export class SheetsBar extends BasePlugin {
           const result = this.#commitRename(id, name);
 
           if (result === 'taken') {
-            this.#ui?.announce(this.#ui.translate(C.SHEETS_BAR_RENAME_REJECTED, { name: clampSheetName(name) }));
+            this.#ui?.announce(
+              this.#ui.translate(C.SHEETS_BAR_RENAME_REJECTED, { name: clampSheetName(name) }),
+              'polite',
+            );
           } else if (result === 'refused') {
-            this.#ui?.announce(this.#ui.translate(C.SHEETS_BAR_RENAME_NOT_CHANGED));
+            this.#ui?.announce(this.#ui.translate(C.SHEETS_BAR_RENAME_NOT_CHANGED), 'polite');
           }
 
           if (restoreFocus) {
@@ -1610,11 +1630,17 @@ export class SheetsBar extends BasePlugin {
   /**
    * Records the `sheets` value the workbook was built from, as a snapshot (`snapshotSheetsList`), with the
    * host's own entries beside it for `#pruneDeclaredSheet`. It runs again after every write the bar makes
-   * into the host's array, so the snapshot always describes the array as the bar left it.
+   * into the host's array, so the snapshot always describes the array as the bar left it. It also records the
+   * entries' `tabMenu` values as built: the bar's own write already repainted the tabs, so the same array sent
+   * again must not read as a UI change and rebuild the bar.
    */
   #recordBuiltSheets() {
     this.#lastBuiltSheets = snapshotSheetsList(this.getSetting<unknown>('sheets'));
     this.#recordBuiltEntries();
+
+    if (this.#builtUiSettings) {
+      this.#builtUiSettings.sheetTabMenus = this.#readSheetTabMenus();
+    }
   }
 
   /**
@@ -1742,7 +1768,7 @@ export class SheetsBar extends BasePlugin {
    *
    * @param {object} sheet The created sheet.
    */
-  #appendDeclaredSheet(sheet: Sheet) {
+  #appendDeclaredSheet(sheet: Sheet, tabMenu?: boolean | null) {
     this.#physicalOrder.push(sheet.id);
 
     const arrays = this.#configuredSheetArrays();
@@ -1755,6 +1781,10 @@ export class SheetsBar extends BasePlugin {
 
     if (sheet.settings) {
       entry.settings = sheet.settings;
+    }
+
+    if (typeof tabMenu === 'boolean') {
+      entry.tabMenu = tabMenu;
     }
 
     arrays.forEach(sheets => sheets.push(entry));
@@ -1777,11 +1807,37 @@ export class SheetsBar extends BasePlugin {
       position: this.getSetting('position'),
       uiContainer: this.getSetting('uiContainer'),
       controls: this.getSetting('controls'),
+      tabMenu: this.getSetting('tabMenu'),
+      sheetTabMenus: this.#readSheetTabMenus(),
       paging: this.getSetting('paging'),
       animation: this.getSetting('animation'),
       ariaTags: this.hot.getSettings().ariaTags,
       isRtl: this.hot.isRtl(),
     };
+  }
+
+  /**
+   * Reads the `tabMenu` value of each `sheets` entry, so a change of one rebuilds the bar's elements.
+   *
+   * @returns {Array}
+   */
+  #readSheetTabMenus(): unknown[] {
+    const sheets = this.getSetting<unknown>('sheets');
+
+    return Array.isArray(sheets) ? sheets.map(entry => (isPlainObject(entry) ? entry.tabMenu : undefined)) : [];
+  }
+
+  /**
+   * Tells whether a sheet's tab offers the sheet menu, the rename on double-click, and the reorder by drag: the
+   * sheet's own `tabMenu`, else the `tabMenu` option of `sheetsBar`, which defaults to `true`.
+   *
+   * @param {number} id The sheet id.
+   * @returns {boolean}
+   */
+  #offersTabMenu(id: number): boolean {
+    const own = this.#declaredEntries.get(id)?.tabMenu;
+
+    return typeof own === 'boolean' ? own : this.getSetting<boolean>('tabMenu') !== false;
   }
 
   /**
@@ -2683,7 +2739,10 @@ export class SheetsBar extends BasePlugin {
     // page's doing, and one made from the keyboard already moved the focus onto the tab, whose
     // name the reader speaks.
     if (source === SOURCE_UI) {
-      this.#ui?.announce(this.#ui.translate(C.SHEETS_BAR_SHEET_CHANGED, { name: model.getActiveSheet()!.name }));
+      this.#ui?.announce(
+        this.#ui.translate(C.SHEETS_BAR_SHEET_CHANGED, { name: model.getActiveSheet()!.name }),
+        'polite',
+      );
     }
 
     return true;
@@ -5493,7 +5552,7 @@ export class SheetsBar extends BasePlugin {
           this.#copyEngineContentOrder(original, sheet);
         }
 
-        this.#appendDeclaredSheet(sheet);
+        this.#appendDeclaredSheet(sheet, this.#declaredEntries.get(original.id)?.tabMenu);
         this.#markTabEntering(sheet.id);
         this.#refreshUI();
 
@@ -6661,13 +6720,15 @@ export class SheetsBar extends BasePlugin {
 
   /**
    * Keeps the keys typed inside the bar away from the grid. A press on the bar keeps the grid's
-   * selection, and the editor manager opens the cell editor on any printable key while the grid
+   * selection, and the editor manager opens the cell editor on a printable key while the grid
    * listens and has a selection, whatever shortcut context is active - so without this a letter
-   * typed into the rename input, or pressed on a focused tab, would start editing the selected
-   * cell. Registered ahead of the editor manager's own listener, which skips an event marked this
-   * way. Only the mark is set: `stopImmediatePropagation()` from `helpers/dom/event` also sets
-   * `cancelBubble`, and the grid's key listener sits on the `documentElement`, so the host page's
-   * own `document` and `window` listeners would stop seeing every key pressed in the bar.
+   * typed into the rename input could start editing the selected cell. The editor manager also
+   * skips a key while a focus scope other than the grid's holds the keyboard, but this mark does
+   * not depend on which scope is active. Registered ahead of the editor manager's own listener,
+   * which skips an event marked this way. Only the mark is set: `stopImmediatePropagation()` from
+   * `helpers/dom/event` also sets `cancelBubble`, and the grid's key listener sits on the
+   * `documentElement`, so the host page's own `document` and `window` listeners would stop seeing
+   * every key pressed in the bar.
    *
    * @param {Event} event The keyboard or composition event.
    */

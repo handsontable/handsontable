@@ -16,10 +16,16 @@ import {
   hasHorizontalScrollbar,
   outerWidth,
   outerHeight,
+  setAttribute,
+  removeAttribute,
+  getDeepActiveElement,
 } from '../../helpers/dom/element';
+import { announce } from '../../utils/a11yAnnouncer';
+import { EDITOR_VALUE_REJECTED } from '../../i18n/constants';
 import { getValueGetterValue } from '../../utils/valueAccessors';
 import { collectSelectionFillChanges, selectionFillsOtherCells } from '../../selection/fillSelection';
 import { markEditorSaveChangeSets } from './editorSaveChangeSets';
+import { clearRejection, markInvalid, recordRejectionAnnouncement } from './invalidMark';
 
 export const EDITOR_TYPE = 'base';
 
@@ -380,6 +386,24 @@ export class BaseEditor {
   }
 
   /**
+   * Returns the element that holds the value the user edits: the one that gets `aria-invalid="true"`
+   * while the validator rejects the value under `allowInvalid: false` and the editor stays open.
+   *
+   * Returns `null` by default, so a custom editor marks nothing until it overrides this method. The
+   * rejection is announced to screen readers either way. The element needs a role that supports
+   * `aria-invalid` (a text field, a `<select>`, a combobox). An `aria-invalid` of `"false"` or `""` the
+   * application set is replaced for the time of the rejection and put back after it. Any other value the
+   * application set (`"true"`, `"grammar"`, `"spelling"`) is left alone, and nothing is written when the
+   * `ariaTags` option is `false`.
+   *
+   * @since 20.0.0
+   * @returns {HTMLElement|null}
+   */
+  getInvalidStateElement(): HTMLElement | null {
+    return null;
+  }
+
+  /**
    * Prepares editor's meta data.
    *
    * @param {number} row The visual row index.
@@ -398,6 +422,13 @@ export class BaseEditor {
     this.prop = prop;
     this.originalValue = value;
     this.cellProperties = cellProperties;
+
+    // An editor some other path closed (a `close()` after its cell scrolled out of the viewport, say) still
+    // carries the mark; the field is reused for the next cell, which must not open marked.
+    if (!this.isOpened()) {
+      clearRejection(this);
+    }
+
     this.state = this.isOpened() ? this.state : EDITOR_STATE.VIRGIN;
   }
 
@@ -492,6 +523,10 @@ export class BaseEditor {
    * In full edit mode, a string `newInitialValue` is passed to `setValue()` unchanged. Any other
    * value, including `undefined`, passes the cell value after the value getter.
    *
+   * Activates the `editor` shortcut context before it calls `open()`, so the editor's keyboard shortcuts
+   * (Enter saves, Escape cancels) run while the editor is open. An `open()` that activates another context
+   * keeps that context. The `grid` context comes back when editing finishes.
+   *
    * @param {*} newInitialValue The initial editor value.
    * @param {Event} event The keyboard event object.
    */
@@ -536,6 +571,10 @@ export class BaseEditor {
       this.setValue(openedFromCell ? originalValue : newInitialValue);
     }
 
+    // Enter, Escape and the caret keys go to the editor while it is open, also for a custom editor whose
+    // `open()` does not switch the context. Switched before `open()`, so an `open()` that activates a context
+    // of its own keeps it.
+    hotInstance.getShortcutManager().setActiveContextName('editor');
     this.open(event);
     this._opened = true;
     this.focus();
@@ -1185,11 +1224,20 @@ export class BaseEditor {
       }
 
       this.hot.selectCell(row, col);
-      this.focus();
+      this.#markRejected();
+
+      // The field the user typed in usually keeps the focus. Focusing it again moves the caret, and VoiceOver
+      // answers that by reading the field's value, which cuts off the announcement above.
+      const field = this.getInvalidStateElement();
+
+      if (field === null || getDeepActiveElement(this.hot.rootDocument) !== field) {
+        this.focus();
+      }
       this.state = EDITOR_STATE.EDITING;
       this._fireCallbacks(false);
 
     } else {
+      clearRejection(this);
       this.close();
 
       this._opened = false;
@@ -1208,6 +1256,68 @@ export class BaseEditor {
 
       shortcutManager.setActiveContextName('grid');
     }
+  }
+
+  /**
+   * Tells the user that the validator rejected the value and the editor stays open (WCAG 3.3.1): marks the
+   * element `getInvalidStateElement()` returns with `aria-invalid="true"` and announces the rejection
+   * through the assertive live region. Each rejected confirm announces again. Writes and announces nothing
+   * when the `ariaTags` option is `false`.
+   *
+   * A rejected confirm runs it. An editor that saves while it stays open, without a confirm (the multiselect
+   * editor saves each check), calls `_markRejected()` for a rejected save, and `_clearRejection()` for an
+   * accepted one. The announcement is kept until `clearRejection()` takes the rejection back, which cancels it
+   * while it is still pending.
+   */
+  #markRejected(): void {
+    clearRejection(this);
+
+    if (!this.hot.getSettings().ariaTags) {
+      return;
+    }
+
+    markInvalid(this, this.getInvalidStateElement());
+
+    const message = String(this.hot.getTranslatedPhrase(EDITOR_VALUE_REJECTED) ?? '');
+
+    recordRejectionAnnouncement(this, message === '' ? null : announce(message, 'assertive'));
+  }
+
+  /**
+   * Marks the field and announces the rejection, as a rejected confirm does (`#markRejected()`), for an editor
+   * that saves without a confirm. The confirm path calls the private method, so a subclass that defines a method
+   * of this name does not take over the confirm's mark and announcement.
+   *
+   * @private
+   */
+  protected _markRejected(): void {
+    this.#markRejected();
+  }
+
+  /**
+   * Takes back the standing rejection, from a confirm or from `_markRejected()`: clears the `aria-invalid` mark
+   * and cancels the announcement if it is not made yet (`clearRejection()`). For an editor that saves without a
+   * confirm: an accepted save, or the editor closing without a confirm.
+   *
+   * @private
+   */
+  protected _clearRejection(): void {
+    clearRejection(this);
+  }
+
+  /**
+   * Tells whether a validation hook (`beforeValidate` or `postAfterValidate`) is for a value this editor saved
+   * into the cell it edits: the edited cell (`#isEditedCell()`), validated with the editor's source, and not an
+   * answer to a validator call made before the last `loadData()`.
+   *
+   * @private
+   * @param {number} row The visual row the hook names.
+   * @param {number|string} col The column property the hook names, or the visual column for an accessor.
+   * @param {string} [source] The validation source.
+   * @returns {boolean}
+   */
+  protected _isEditedCellValidation(row: number, col: number | string, source?: string): boolean {
+    return source === EDIT_SOURCE && this.#isEditedCell(row, col) && !this.hot._isAnsweringStaleValidation();
   }
 
   /**

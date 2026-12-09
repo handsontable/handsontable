@@ -1,13 +1,15 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { awaitBundle, assertKnownBundle, type Bundle } from '../bundle';
+import { ComboboxPage, readActiveEditorReferences } from './ComboboxPage';
 
 export type ListEditorCellType = 'autocomplete' | 'dropdown';
 
 /**
  * The cell types whose commit moves the browser focus the same way: the two list editors, and the
- * `handsontable` and `text` editors they are compared with.
+ * `handsontable` and `text` editors they are compared with, and the `multiselect` editor, whose search
+ * field narrows its list the way typing narrows the autocomplete list.
  */
-export type EditorCellType = ListEditorCellType | 'handsontable' | 'text' | 'select';
+export type EditorCellType = ListEditorCellType | 'handsontable' | 'text' | 'select' | 'multiselect';
 
 /**
  * The element holding the browser focus: a data cell by its coordinates, the active editor's field, or
@@ -70,8 +72,16 @@ interface FixtureWindow {
 
 /**
  * Page Object for the structure, name, and references of the autocomplete and dropdown editors' list
- * (`tests/fixtures/demo/cell-dropdown-arrow.html`). The list is a nested Handsontable grid, so its
- * `table`, `tbody` and `tr` sit between the `listbox` and its `option`s.
+ * (`tests/fixtures/demo/cell-dropdown-arrow.html`).
+ *
+ * The open list is read through `list` (`ComboboxPage`), so a spec about the `autocomplete` or `dropdown`
+ * list never touches the list's own markup. The methods that read or drive the nested grid through its
+ * API (`listCellCount()`, `listRoles()`, `listSelection()`, `selectListRow()`, `scrollListToRow()`,
+ * `renderList()`, `focusableListCellCount()`) are for `handsontable-editor-grid-popup.spec.ts`: the
+ * `handsontable` editor keeps its nested grid. One block of that spec, `deferred active descendant`, uses
+ * `selectListRow()`, `scrollListToRow()` and `listSelection()` on an `autocomplete` as a named exception
+ * (the block's comment says why). The fixture `demo/autocomplete-async-source.html` keeps one more, its
+ * `htArmRefocusThenClose()`.
  *
  * Openness is read through `hot.getActiveEditor()`: a closed editor's input stays in the DOM.
  */
@@ -80,6 +90,10 @@ export class EditorListA11yPage {
   readonly theme: string;
   readonly bundle: Bundle;
   readonly cellType: EditorCellType;
+  /**
+   * The open editor's list, read through its page object.
+   */
+  readonly list: ComboboxPage;
 
   constructor(page: Page, theme = 'main', bundle: Bundle = 'umd', cellType: EditorCellType = 'autocomplete') {
     assertKnownBundle(bundle, '(page, theme, bundle, cellType)');
@@ -87,6 +101,7 @@ export class EditorListA11yPage {
     this.theme = theme;
     this.bundle = bundle;
     this.cellType = cellType;
+    this.list = new ComboboxPage(page);
   }
 
   /**
@@ -196,6 +211,27 @@ export class EditorListA11yPage {
    */
   get editorInput(): Locator {
     return this.page.locator('.handsontableInputHolder:not(.ht_editor_hidden) .handsontableInput');
+  }
+
+  /**
+   * The multi-select editor's search field, by its accessible name.
+   */
+  multiSelectSearch(): Locator {
+    return this.page.getByRole('textbox', { name: 'Search options', exact: true });
+  }
+
+  /**
+   * The options the open multi-select editor lists, one `li` each.
+   */
+  multiSelectOptions(): Locator {
+    return this.page.locator('.ht-multi-select-editor ul > li');
+  }
+
+  /**
+   * The text the multi-select editor shows when its search matches no option.
+   */
+  multiSelectNoResults(): Locator {
+    return this.page.locator('.ht-multi-select-editor .ht-multi-select-editor-no-results');
   }
 
   /**
@@ -397,35 +433,21 @@ export class EditorListA11yPage {
   }
 
   /**
-   * Follows the active editor's `aria-controls` and `aria-activedescendant` to the elements they name,
-   * in one evaluation.
+   * Follows the open editor's `aria-controls` and `aria-activedescendant` to the elements they name, in
+   * one evaluation, through `readActiveEditorReferences()`, so it reads while the list is hidden.
    */
   async referencedElements(): Promise<ReferencedElements> {
-    return this.page.evaluate(() => {
-      const editor = (window as unknown as FixtureWindow).hot.getActiveEditor()!;
-      const input = editor.TEXTAREA;
-      const listRoot = editor.htEditor.rootElement;
-      const resolve = (attribute: string) => {
-        const id = input.getAttribute(attribute);
+    const { controls, activeDescendant } = await readActiveEditorReferences(this.page);
 
-        return id === null ? null : input.ownerDocument.getElementById(id);
-      };
-      const controlled = resolve('aria-controls');
-      const active = resolve('aria-activedescendant');
-
-      return {
-        controls: controlled === null ? null : {
-          role: controlled.getAttribute('role'),
-          isListRoot: controlled === listRoot,
-        },
-        activeDescendant: active === null ? null : {
-          role: active.getAttribute('role'),
-          selected: active.getAttribute('aria-selected'),
-          text: active.textContent ?? '',
-          inList: listRoot.contains(active),
-        },
-      };
-    });
+    return {
+      controls: controls === null ? null : { role: controls.role, isListRoot: controls.isList },
+      activeDescendant: activeDescendant === null ? null : {
+        role: activeDescendant.role,
+        selected: activeDescendant.selected,
+        text: activeDescendant.label,
+        inList: activeDescendant.inList,
+      },
+    };
   }
 
   /**
@@ -467,25 +489,7 @@ export class EditorListA11yPage {
   }
 
   /**
-   * The names of every `aria-*` attribute on the editor's field, on the list root, and on the list cells (each
-   * name once), read with `ariaTags: false`.
-   */
-  async ariaAttributeNames(): Promise<{ input: string[], listRoot: string[], cells: string[] }> {
-    return this.page.evaluate(() => {
-      const editor = (window as unknown as FixtureWindow).hot.getActiveEditor()!;
-      const listRoot = editor.htEditor.rootElement;
-      const ariaNames = (element: Element) => element.getAttributeNames().filter(name => name.startsWith('aria-'));
-
-      return {
-        input: ariaNames(editor.TEXTAREA),
-        listRoot: ariaNames(listRoot),
-        cells: [...new Set(Array.from(listRoot.querySelectorAll('td')).flatMap(ariaNames))],
-      };
-    });
-  }
-
-  /**
-   * The number of cells the list's master table draws.
+   * The number of cells the `handsontable` editor's list draws in its master table.
    */
   async listCellCount(): Promise<number> {
     return this.page.evaluate(() => {
@@ -496,7 +500,7 @@ export class EditorListA11yPage {
   }
 
   /**
-   * The active cell of the list's selection, or `null` when the list highlights nothing.
+   * The active cell of the `handsontable` editor's list selection, or `null` when it highlights nothing.
    */
   async listSelection(): Promise<[number, number] | null> {
     return this.page.evaluate(() => {
@@ -542,15 +546,10 @@ export class EditorListA11yPage {
   }
 
   /**
-   * Whether the browser focus is on an element inside the active editor's list.
+   * Whether the browser focus is on an element inside the open list.
    */
   async isFocusInList(): Promise<boolean> {
-    return this.page.evaluate(() => {
-      const active = document.activeElement;
-
-      return active !== null
-        && (window as unknown as FixtureWindow).hot.getActiveEditor()!.htEditor.rootElement.contains(active);
-    });
+    return this.list.hasFocus();
   }
 
   /**
@@ -559,16 +558,6 @@ export class EditorListA11yPage {
   async focusableListCellCount(): Promise<number> {
     return this.page.evaluate(() => (window as unknown as FixtureWindow).hot.getActiveEditor()!.htEditor.rootElement
       .querySelectorAll('td[tabindex]').length);
-  }
-
-  /**
-   * The elements of the active editor's list that carry a `tabindex` (its cells and the scroll holders of
-   * its master table and overlay clones), and so could take the focus, read as a tag and its first class.
-   */
-  async focusableListElements(): Promise<string[]> {
-    return this.page.evaluate(() => Array.from((window as unknown as FixtureWindow).hot.getActiveEditor()!.htEditor
-      .rootElement.querySelectorAll('[tabindex]'))
-      .map(element => `${element.tagName.toLowerCase()}${element.classList[0] ? `.${element.classList[0]}` : ''}`));
   }
 
   /**
@@ -600,13 +589,12 @@ export class EditorListA11yPage {
   }
 
   /**
-   * How many editor lists (`.handsontableEditor`) the browser renders: `checkVisibility()` is false for an
-   * element under `display: none`, and such an element is never focusable. Zero means no list's scroll
-   * holder can take the focus, whatever its `tabindex`.
+   * The number of editor lists the browser renders: `checkVisibility()` is false for an element under
+   * `display: none`, and such an element is never focusable. `0` means no list's scroll holder can take
+   * the focus, whatever its `tabindex`.
    */
   async displayedListCount(): Promise<number> {
-    return this.page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.handsontableEditor'))
-      .filter(list => list.checkVisibility()).length);
+    return this.list.displayedListCount();
   }
 
   /**
@@ -703,6 +691,20 @@ export class EditorListA11yPage {
   }
 
   /**
+   * Narrows the browser window by 40 pixels, the way a user resizing it does. The grid re-renders its
+   * lists on the resize, a closed editor's list included.
+   */
+  async narrowViewport(): Promise<void> {
+    const size = this.page.viewportSize();
+
+    if (size === null) {
+      throw new Error('The page has no fixed viewport to narrow');
+    }
+
+    await this.page.setViewportSize({ width: size.width - 40, height: size.height });
+  }
+
+  /**
    * Adds a text input to the page, after the grid, and returns it: an element outside the grid a user can
    * move the focus to.
    */
@@ -768,10 +770,10 @@ export class EditorListA11yPage {
   }
 
   /**
-   * Turns the mouse wheel over the active editor's list, as a user scrolling it does.
+   * Turns the mouse wheel over the open list, as a user scrolling it does.
    */
   async wheelOverList(deltaY: number): Promise<void> {
-    await this.page.locator('.handsontableInputHolder:not(.ht_editor_hidden) .handsontableEditor').hover();
+    await this.list.hoverList();
     await this.page.mouse.wheel(0, deltaY);
   }
 }

@@ -21,7 +21,7 @@ test.describe('Grid-level type changed through updateSettings()', { tag: THEMES_
     await grid.selectCell(0, 0);
     await grid.page.keyboard.press('Enter');
 
-    await expect(grid.dropdownList()).toBeVisible();
+    await grid.list.expectOpen();
   });
 
   test('renders the new type and drops the dropdown renderer', async() => {
@@ -42,7 +42,7 @@ test.describe('Grid-level type changed through updateSettings()', { tag: THEMES_
 
     await expect.poll(() => grid.dataAt(0, 0)).toBe('No');
     await expect(grid.checkbox(0, 0)).not.toBeChecked();
-    await expect(grid.dropdownList()).toBeHidden();
+    await grid.list.expectClosed();
   });
 
   test('drops what the numeric renderer stored on cells that were already drawn', async() => {

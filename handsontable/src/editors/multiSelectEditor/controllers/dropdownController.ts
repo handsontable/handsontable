@@ -5,6 +5,12 @@ import localHooks from '../../../mixins/localHooks';
 import { getCheckboxElement, includesValue } from '../utils/utils';
 import EventManager from '../../../eventManager';
 import { InputController } from './inputController';
+import { isControlDisabled } from '../../../utils/ui/controls/state';
+import { opensAboveCell } from '../../../utils/ui/popup/placement/editorList';
+import {
+  computeFlippedListBottom,
+  countMultiSelectListRows,
+} from '../../../utils/ui/popup/placement/multiSelectList';
 import {
   selectItem,
   deselectItem,
@@ -15,6 +21,7 @@ import {
   applySearchInputTexts,
   createSeparatorElement,
   createListElement,
+  createNoResultsElement,
   getDropdownWidth,
   deselectAllItems,
   defocusItem,
@@ -31,8 +38,13 @@ interface DropdownControllerCache {
   entriesCount: number;
   flippedVertically: boolean;
   currentlySelectedItemIndex: number;
-  checkboxChangeListeners: Map<HTMLInputElement, { change: () => void; click: (event: Event) => void }>;
+  checkboxChangeListeners: Map<HTMLInputElement, {
+    change: () => void;
+    click: (event: Event) => void;
+    checkboxClick: (event: Event) => void;
+  }>;
   areCheckboxesDisabled: boolean;
+  ariaTags: boolean;
   sourceSortFunction: ((entries: DropdownEntry[]) => DropdownEntry[]) | null;
   actualRenderedItemsCount?: number;
 }
@@ -61,6 +73,15 @@ export class DropdownController {
    * The `<ul>` element that holds the individual checkbox list items.
    */
   #dropdownListElement: HTMLUListElement | null = null;
+  /**
+   * The text shown under the search input when a search matches no entry. Hidden otherwise.
+   */
+  #noResultsElement: HTMLDivElement | null = null;
+  /**
+   * The text of each item the list shows, in the order shown: after the sort function, as each item's
+   * label reads.
+   */
+  #itemTexts: string[] = [];
   /**
    * The `<input>` element used for filtering dropdown entries.
    */
@@ -95,6 +116,7 @@ export class DropdownController {
     currentlySelectedItemIndex: 0,
     checkboxChangeListeners: new Map(),
     areCheckboxesDisabled: false,
+    ariaTags: true,
     sourceSortFunction: null,
   };
 
@@ -154,12 +176,14 @@ export class DropdownController {
 
     this.#searchInputWrapper = createSearchInputWrapper({ root: this.#rootDocument });
     this.#separatorElement = createSeparatorElement({ root: this.#rootDocument });
+    this.#noResultsElement = createNoResultsElement({ root: this.#rootDocument });
 
     this.#searchInputWrapper!.appendChild(createSearchIcon({ hotInstance: this.#hotInstance }));
     this.#searchInputWrapper!.appendChild(this.#searchInputElement);
     this.#containerElement.appendChild(this.#searchInputWrapper);
     this.#containerElement.appendChild(this.#separatorElement);
     this.#containerElement.appendChild(this.#dropdownListElement);
+    this.#containerElement.appendChild(this.#noResultsElement);
 
     this.#inputController = new InputController({
       input: this.#searchInputElement,
@@ -180,6 +204,49 @@ export class DropdownController {
     if (this.#searchInputElement) {
       applySearchInputTexts(this.#searchInputElement, texts);
     }
+  }
+
+  /**
+   * Writes the text shown when a search matches no entry. Like the search input's texts, the editor
+   * writes it from `prepare()`, in the grid's current language.
+   *
+   * @param {string} text The translated text.
+   */
+  setNoResultsText(text: string): void {
+    if (this.#noResultsElement) {
+      this.#noResultsElement.textContent = text;
+    }
+  }
+
+  /**
+   * Shows or hides the text that says a search matched no entry. `fillDropdown()` hides it, so it
+   * shows only after the editor asked for it for the list it just filled.
+   *
+   * @param {boolean} visible Whether to show the text.
+   */
+  setNoResultsVisibility(visible: boolean): void {
+    if (this.#noResultsElement) {
+      this.#noResultsElement.hidden = !visible;
+    }
+  }
+
+  /**
+   * Tells whether the text that says a search matched no entry is shown.
+   *
+   * @returns {boolean}
+   */
+  isNoResultsVisible(): boolean {
+    return this.#noResultsElement?.hidden === false;
+  }
+
+  /**
+   * Returns a copy of the text of each item the list shows, in the order shown. A copy, so a caller can
+   * keep it across the next fill and compare.
+   *
+   * @returns {string[]}
+   */
+  getItemTexts(): string[] {
+    return this.#itemTexts.slice();
   }
 
   /**
@@ -228,6 +295,7 @@ export class DropdownController {
    */
   fillDropdown(entries: DropdownEntry[], checkedValues: unknown[] = []): void {
     this.removeAllDropdownItems();
+    this.setNoResultsVisibility(false);
     this.#cache.currentlySelectedItemIndex = 0;
 
     if (!Array.isArray(checkedValues)) {
@@ -244,19 +312,23 @@ export class DropdownController {
       return;
     }
 
-    sortedEntries.forEach((elem, indexWithinList) => {
+    this.#itemTexts = sortedEntries.map((elem, indexWithinList) => {
       const itemValue = typeof elem === 'object' && elem !== null && 'value' in elem
         ? (elem as { value?: string }).value
         : elem;
+      const itemText = String(itemValue ?? elem);
 
       this.#addDropdownItem({
         rootDocument: this.#rootDocument!,
         itemKey: typeof elem === 'object' && elem !== null && 'key' in elem ? elem.key : undefined,
-        itemValue: String(itemValue ?? elem),
+        itemValue: itemText,
         indexWithinList,
         checked: includesValue(checkedValues as unknown[], elem),
         disabled: this.#cache.areCheckboxesDisabled,
+        ariaTags: this.#cache.ariaTags,
       });
+
+      return itemText;
     });
 
     this.#cache.entriesCount = sortedEntries.length;
@@ -287,24 +359,15 @@ export class DropdownController {
       this.#cache.flippedVertically = requiresFlippingVertically;
     }
 
-    if (this.#cache.entriesCount > 0 && availableHeight < this.getHeight(true) + chromeHeight) {
-      // The `- 1` leaves a row of slack that absorbs the chrome up to one row, which covers the built-in
-      // themes. A theme with more chrome than that takes the excess off the room.
-      const chromeBeyondSlack = Math.max(chromeHeight - entryHeight, 0);
-      const maxRenderableItems = Math.max(
-        Math.floor((availableHeight - chromeBeyondSlack - this.#getSearchInputWrapperHeight()) / entryHeight) - 1,
-        1
-      );
-
-      this.#cache.actualRenderedItemsCount = this.#cache.visibleRowsNumberSetting
-        ? Math.min(maxRenderableItems, this.#cache.visibleRowsNumberSetting)
-        : maxRenderableItems;
-    } else {
-      this.#cache.actualRenderedItemsCount = Math.min(
-        this.#cache.entriesCount,
-        this.#cache.visibleRowsNumberSetting ?? this.#cache.entriesCount
-      );
-    }
+    this.#cache.actualRenderedItemsCount = countMultiSelectListRows({
+      availableHeight,
+      entryHeight,
+      chromeHeight,
+      searchHeight: this.#getSearchInputWrapperHeight(),
+      entriesCount: this.#cache.entriesCount,
+      visibleRows: this.#cache.visibleRowsNumberSetting,
+      naturalHeight: this.getHeight(true),
+    });
 
     if (!this.#containerElement) {
       return;
@@ -405,6 +468,7 @@ export class DropdownController {
    */
   reset(): void {
     this.removeAllDropdownItems();
+    this.setNoResultsVisibility(false);
     this.#resetCache();
 
     if (this.#searchInputElement) {
@@ -437,7 +501,10 @@ export class DropdownController {
   }
 
   /**
-   * Calculates the total pixel height of the dropdown including the item list and search input wrapper.
+   * Calculates the total pixel height of the dropdown: the item list, the search input wrapper, and the
+   * "no results" text while it is shown, so a search that matches nothing still flips the dropdown above
+   * a cell with too little room below it. The text measures 0 while hidden, and while the whole container
+   * is hidden, so the decision that counts is the one made after the container is shown.
    */
   getHeight(maxRowsCalculation = false, outerWidth = false): number {
     if (!this.#rootDocument || !this.#containerElement) {
@@ -448,6 +515,7 @@ export class DropdownController {
     return (
       this.#getListHeight(maxRowsCalculation) +
       this.#getSearchInputWrapperHeight() +
+      (this.#noResultsElement?.offsetHeight ?? 0) +
       (outerWidth === true ? 2 * parseInt(computedStyle.getPropertyValue('--ht-menu-vertical-padding'), 10) : 0)
     );
   }
@@ -470,10 +538,21 @@ export class DropdownController {
       this.#unregisterEvents(itemElement as HTMLLIElement)
     );
     this.#cache.checkboxChangeListeners.clear();
+    this.#itemTexts = [];
     // `replaceChildren()`, not `empty()`: this list holds one `li` per distinct value, so a
     // multi-select over a few hundred of them sits well past the ~30-child crossover where
     // removing children one at a time starts losing. It is not a Trusted Types sink either.
     this.#dropdownListElement.replaceChildren();
+  }
+
+  /**
+   * Sets whether the blocked checkboxes may carry `aria-disabled` (the grid's `ariaTags` setting). The
+   * blocked state itself is kept in `data-ht-disabled` either way.
+   *
+   * @param {boolean} ariaTags Whether ARIA states may be written.
+   */
+  setAriaTags(ariaTags: boolean): void {
+    this.#cache.ariaTags = ariaTags;
   }
 
   /**
@@ -483,7 +562,7 @@ export class DropdownController {
     this.#cache.areCheckboxesDisabled = true;
 
     if (this.#dropdownListElement) {
-      disableUncheckedCheckboxes({ dropdownListElement: this.#dropdownListElement });
+      disableUncheckedCheckboxes({ dropdownListElement: this.#dropdownListElement, ariaTags: this.#cache.ariaTags });
     }
   }
 
@@ -494,7 +573,7 @@ export class DropdownController {
     this.#cache.areCheckboxesDisabled = false;
 
     if (this.#dropdownListElement) {
-      enableAllCheckboxes({ dropdownListElement: this.#dropdownListElement });
+      enableAllCheckboxes({ dropdownListElement: this.#dropdownListElement, ariaTags: this.#cache.ariaTags });
     }
   }
 
@@ -518,8 +597,7 @@ export class DropdownController {
   ): boolean {
     const { spaceAbove, spaceBelow, cellHeight } = availableSpace;
 
-    return this.getHeight(true) + chromeHeight > spaceBelow &&
-      spaceAbove > spaceBelow + cellHeight;
+    return opensAboveCell(this.getHeight(true) + chromeHeight, spaceAbove, spaceBelow, cellHeight);
   }
 
   /**
@@ -540,7 +618,7 @@ export class DropdownController {
     if (flipNeeded) {
       this.#containerElement.style.position = 'absolute';
       this.#containerElement.style.top = 'auto';
-      this.#containerElement.style.bottom = `${cellHeight + 1}px`;
+      this.#containerElement.style.bottom = `${computeFlippedListBottom(cellHeight)}px`;
     } else {
       this.#containerElement.style.position = '';
       this.#containerElement.style.top = '';
@@ -639,6 +717,7 @@ export class DropdownController {
     indexWithinList,
     checked = false,
     disabled = false,
+    ariaTags = true,
   }: {
     rootDocument: Document;
     itemKey?: string;
@@ -646,6 +725,7 @@ export class DropdownController {
     indexWithinList: number;
     checked?: boolean;
     disabled?: boolean;
+    ariaTags?: boolean;
   }): void {
     if (!this.#dropdownListElement || this.#instanceId === null) {
       return;
@@ -658,6 +738,7 @@ export class DropdownController {
       indexWithinList,
       checked,
       disabled,
+      ariaTags,
       hotInstance: this.#hotInstance,
     });
 
@@ -680,7 +761,7 @@ export class DropdownController {
     }
 
     const checkboxChangeListener = () => {
-      if (checkbox.dataset.disabled === 'true' && checkbox.checked) {
+      if (isControlDisabled(checkbox) && checkbox.checked) {
         checkbox.checked = false;
 
         return;
@@ -699,7 +780,7 @@ export class DropdownController {
 
       if (
         target === checkbox ||
-        checkbox.dataset.disabled === 'true' ||
+        isControlDisabled(checkbox) ||
         target.tagName === 'LABEL'
       ) {
         return;
@@ -708,11 +789,21 @@ export class DropdownController {
       checkbox.dispatchEvent(new Event('change'));
     };
 
+    // A blocked checkbox stays focusable, so the browser still toggles it on a click, a click on its label, and
+    // Space. Cancelling that click reverts the toggle before any `change` is fired.
+    const checkboxClickListener = (event: Event): void => {
+      if (isControlDisabled(checkbox)) {
+        event.preventDefault();
+      }
+    };
+
     this.#cache.checkboxChangeListeners.set(checkbox, {
       change: checkboxChangeListener,
       click: itemClickListener,
+      checkboxClick: checkboxClickListener,
     });
     this.#eventManager.addEventListener(checkbox, 'change', checkboxChangeListener);
+    this.#eventManager.addEventListener(checkbox, 'click', checkboxClickListener);
     this.#eventManager.addEventListener(itemElement, 'click', itemClickListener);
   }
 
@@ -729,6 +820,7 @@ export class DropdownController {
 
     if (checkboxListeners) {
       this.#eventManager.removeEventListener(checkbox, 'change', checkboxListeners.change);
+      this.#eventManager.removeEventListener(checkbox, 'click', checkboxListeners.checkboxClick);
       this.#eventManager.removeEventListener(itemElement, 'click', checkboxListeners.click);
       this.#cache.checkboxChangeListeners.delete(checkbox);
     }

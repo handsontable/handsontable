@@ -118,6 +118,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Szukaj',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Wartość',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Druga wartość',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'Pokazano [shown] z [total] wartości',
 
   [C.PAGINATION_SECTION]: 'Paginacja',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Liczba wierszy',
@@ -151,6 +152,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Zaznaczony',
   [C.CHECKBOX_UNCHECKED]: 'Odznaczony',
 
+  [C.DIALOG_LABEL]: 'Okno dialogowe',
+  [C.DIALOG_ALERT_TITLE]: 'Komunikat',
+  [C.DIALOG_CONFIRM_TITLE]: 'Potwierdzenie',
   [C.LOADING_TITLE]: 'Ładowanie...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Zamknij',
 
@@ -254,9 +258,13 @@ const dictionary = {
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
   [C.EDITOR_CHOICE_AVAILABLE]: 'Dostępna opcja: [first]',
   [C.EDITOR_CHOICES_AVAILABLE]: 'Liczba dostępnych opcji: [count]. Pierwsza: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Nieprawidłowa wartość. Popraw ją lub naciśnij Escape, aby anulować.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Odrzucono niepełną datę. Nic nie zostało zmienione.',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Wybierz opcje',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Szukaj opcji',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Szukaj...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nie znaleziono wyników',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]: 'Osiągnięto limit wyboru: [count]. Odznacz opcję, aby wybrać inną.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentarz do [column], [row]',
 };
 

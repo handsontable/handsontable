@@ -11,6 +11,7 @@ import {
   runWithSelectedContendEditableElement,
   makeElementContentEditableAndSelectItsContent,
   getDeepActiveElement,
+  getShadowHostChain,
   isHTMLElement,
   isInternalElement,
   isShadowRoot,
@@ -23,6 +24,7 @@ import { isSafari, isMacOS } from '../../helpers/browser';
 import { A11Y_HIDDEN } from '../../helpers/a11y';
 import { GRID_SCOPE, GRID_CLIPBOARD_KEYS } from '../../shortcuts/contexts/constants';
 import { normalizeKeys, getEventKeyCombinations } from '../../shortcuts/utils';
+import { isKeyboardInOtherScope } from '../../shortcuts/guards';
 import copyItem from './contextMenuItem/copy';
 import copyColumnHeadersOnlyItem from './contextMenuItem/copyColumnHeadersOnly';
 import copyWithColumnGroupHeadersItem from './contextMenuItem/copyWithColumnGroupHeaders';
@@ -30,6 +32,7 @@ import copyWithColumnHeadersItem from './contextMenuItem/copyWithColumnHeaders';
 import cutItem from './contextMenuItem/cut';
 import { registerMenuEntries } from '../../utils/menu/menuEntries';
 import PasteEvent from './pasteEvent';
+import { hasOpenFocusLayer } from '../../utils/ui/popup/focusLayer';
 import { PasteClipboardSnapshot, SOURCE_DATA_HTML_MIME_TYPE, type PasteClipboardSource } from './pasteClipboardData';
 import {
   CopyableRangesFactory,
@@ -961,10 +964,37 @@ export class CopyPaste extends BasePlugin {
   }
 
   /**
+   * Checks whether another focus scope holds the keyboard and the focus sits on an element of its own, outside
+   * the grid, such as a control in the notification region after F6. The grid still listens there, and selecting
+   * the highlighted cell's content would take that element's focus. A scope that stays active after its control
+   * dropped the focus to the body (a pagination button that got disabled) is not one: there is no focus to take,
+   * and the Safari workaround still has to run. Neither is a focus inside the grid's root, a control in a shadow
+   * root a cell hosts included (`contains()` stops at the shadow boundary, so the host chain is asked too).
+   *
+   * @returns {boolean}
+   */
+  #isFocusHeldByOtherScope() {
+    if (!isKeyboardInOtherScope(this.hot)) {
+      return false;
+    }
+
+    const activeElement = getDeepActiveElement(this.hot.rootDocument);
+
+    if (activeElement === null || activeElement === this.hot.rootDocument.body) {
+      return false;
+    }
+
+    const { rootElement } = this.hot;
+
+    return !rootElement.contains(activeElement) &&
+      !getShadowHostChain(activeElement).some(host => rootElement.contains(host));
+  }
+
+  /**
    * Add the `contenteditable` attribute to the highlighted cell and select its content.
    */
   #addContentEditableToHighlightedCell() {
-    if (this.hot.isListening() && !this.#isTypingIntoFormControl()) {
+    if (this.hot.isListening() && !this.#isFocusHeldByOtherScope() && !this.#isTypingIntoFormControl()) {
       const activeSelectedRange = this.hot.getSelectedRangeActive();
 
       if (activeSelectedRange) {
@@ -1153,7 +1183,7 @@ export class CopyPaste extends BasePlugin {
     const eventTarget = this.#resolveClipboardEventTarget(event);
 
     if (
-      !this.hot.isListening() && !this.#isTriggeredByCopy ||
+      !this.#isTriggeredByCopy && (!this.hot.isListening() || hasOpenFocusLayer(this.hot)) ||
       this.isEditorOpened() ||
       !this.#isGridClipboardTarget(eventTarget)
     ) {
@@ -1209,7 +1239,7 @@ export class CopyPaste extends BasePlugin {
     const eventTarget = this.#resolveClipboardEventTarget(event);
 
     if (
-      !this.hot.isListening() && !this.#isTriggeredByCut ||
+      !this.#isTriggeredByCut && (!this.hot.isListening() || hasOpenFocusLayer(this.hot)) ||
       this.isEditorOpened() ||
       !this.#isGridClipboardTarget(eventTarget)
     ) {
@@ -1264,6 +1294,8 @@ export class CopyPaste extends BasePlugin {
 
     if (
       !this.hot.isListening() ||
+      // A native paste under an open popup; `paste()` called through the API still writes.
+      !(event instanceof PasteEvent) && hasOpenFocusLayer(this.hot) ||
       this.isEditorOpened() ||
       !this.hot.getSelected() ||
       !this.#isGridClipboardTarget(eventTarget)

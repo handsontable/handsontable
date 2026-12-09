@@ -73,6 +73,17 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
 
 ## Traps
 
+- **`controls` hides the "+" and "≡" buttons one by one** (`ui/controlsSettings.ts`, the same shape as
+  `animation`: a boolean, or `{ addSheet, allSheets }` with an omitted key on; `isValidControlsSetting()` is the
+  `SETTINGS_VALIDATORS` entry, so an invalid value warns and the previous one stays). `SheetsBarUI#setControlsVisible`
+  takes the resolved flags and sets `hidden` on each button, and on the section only when both are hidden, so the
+  section's padding and scrolled-strip divider go with the last button. The button's own `display: flex` wins over the
+  browser's `[hidden]` default, so `_sheets-bar.scss` carries `.ht-sheets-bar__button[hidden] { display: none }`;
+  drop it and a hidden button stays on screen and in the Tab order. `getFocusableElements()` skips a hidden button
+  through `closest('[hidden]')`, which matches the button itself. A change of one key rebuilds the bar through
+  `#readUiSettings` (compared structurally, so an equal object a wrapper sends again keeps the bar). The API
+  `addSheet()` is not gated. Pinned by `__tests__/controlsSettings.unit.js` and
+  `tests/e2e/sheets-bar-controls-option.spec.ts`.
 - **The Add, All sheets and page arrow buttons have a 24 px floor, and the strip's reserved padding must
   follow it.** `.ht-sheets-bar__button` sets `min-width` and `min-height` to
   `--ht-icon-button-hit-area-size` (WCAG 2.2 2.5.8), because the classic theme's 12 px icon alone gives
@@ -101,7 +112,9 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   text-metric `inherit`s. The menu resets sit under `.handsontable.htSheetsBarMenu` in
   `_dropdown-menu.scss`, so the context and dropdown menus that share `span.selected` keep their
   rules. A new span or input needs the same resets and a case in
-  `tests/e2e/sheets-bar-host-element-css.spec.ts`.
+  `tests/e2e/sheets-bar-host-element-css.spec.ts`. The tab buttons are covered (see "A tab is a native
+  `<button>`" below); the Add, All sheets and page arrow buttons are not yet, so a host `button` rule still
+  sizes them, and the bar and its stretched tabs grow with them.
 - **The keyboard lives in a shortcut context** (`plugin:sheetsBar`) behind a focus scope, like
   Pagination. The scope's `runOnlyIf` stands aside while one of the bar's menus is open — the
   click that opens a menu reaches the scope manager after the menu has taken the keyboard, and
@@ -115,10 +128,11 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   neighbors, never the dragged tab** (`#moveAround`). Re-inserting the captured tab drops its
   pointer capture, and taking it back from the `lostpointercapture` handler crashes the desktop
   WebKit content process, so do not reintroduce `insertBefore(tab, …)` mid-drag and do not
-  re-capture from that handler. A capture loss on the tab therefore means the pointer is gone, and
-  the gesture is canceled. The handler ignores a loss bubbled up from a child: a touch press
-  captures the pointer on the label under the finger, and the drag's own `setPointerCapture`
-  takes it from there. Pinned by `tests/e2e/sheets-bar-tab-drag.spec.ts` (tagged
+  re-capture from that handler. The drag controller captures the pointer on the PRESSED element
+  (`capture: true`, the label or the chevron under the pointer, often not the tab itself) on the
+  first move of the press, and a loss of that capture cancels the gesture (`lostcapture`): the pointer
+  is gone. A touch press already holds an implicit capture on that same element, so nothing moves the
+  capture during a drag. Pinned by `tests/e2e/sheets-bar-tab-drag.spec.ts` (tagged
   `@cross-browser`, so the WebKit leg runs it) and the reorder cases in `__tests__/tabDrag.unit.js`.
   Moving a neighbor blurs a focused element inside it, so a press that starts a drag first ends an
   open rename by focusing the pressed tab (the `pointerdown` handler in `tabStrip.ts`). A mouse
@@ -141,35 +155,53 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   13px wider than its committed tab, and a press near the next tab's end edge then released on the tab
   after it. Pinned by the "during a rename that widens/narrows the tab", "during a rename to a taken
   name" and "a press near the end of the next tab" cases in `tests/e2e/sheets-bar-ui-a11y.spec.ts`.
-- **A drag's Escape listener sits on the window in the capture phase** (`TabDrag#start`). While a
-  drag started with a fresh press runs, the bar's focus scope is inactive: the focus manager skips
-  `focusin` while the mouse is down and activates scopes on the `click` that follows. That click
-  comes only at the release (the dragged tab holds the pointer capture, so a committed drag ends
-  with a `click` on it, measured in Chromium, Firefox and WebKit), after any Escape. The bar's
-  Escape shortcut therefore does not run mid-drag, and `TabDrag`'s own listener is the only thing
-  that cancels it. It used to sit on the document in the bubble phase, added at `pointerdown`, so a
-  host `keydown` listener on the document that stopped Escape ran first and the release moved the
-  tab. Do not move it back to the document. It wins against listeners on the document and below
-  only: a host `window` capture listener added before the press still runs first. It ends the drag
-  before the bar's shortcut sees the key, so it also prevents the key's default, as that shortcut
-  does, or the same press closed a modal `<dialog>` the grid sits in. Pinned by
-  `tests/e2e/sheets-bar-tab-drag-escape.spec.ts`.
+- **The tab drag runs on the core drag controller** (`hot._getDragController()`, passed to `TabStrip` and
+  `TabDrag` as `dragController`; contract in `../../dragController/AGENTS.md`). `TabDrag#start` presses with
+  `owner: this`, `threshold: #isPastDragThreshold` and `capture: true`; the controller owns the move and release listeners, the
+  Escape, `pointercancel`, lost capture and window `blur` cancels, the `beforeLoadData` cancel, and the click
+  swallow after a cancel. `TabDrag` keeps the parts that are the strip's own: the X-only `DRAG_THRESHOLD`, the
+  long press (`LongPressDetector`) and the touch listeners that block the pan of a lifted tab, the reorder, the
+  auto-scroll, `onCommit` and `onHoldRelease`. Four rules ride along.
+  - **`TabDrag#isDragging()` equals the controller's dragging state.** The press passes a threshold function
+    (`#isPastDragThreshold`): the press becomes a drag at `DRAG_THRESHOLD` px on the x axis from the drag
+    origin, and `onStart` sets the strip's flag. The function also reads the moves of a touch press timing its
+    hold (the long press drift and `#holdX`) and answers `false` until the tab is lifted, and it aborts a press
+    whose tab left the strip. `TabStrip#isDragging()`, the repaint abort in `render()` and the bar's Escape
+    shortcut (`runOnlyIf`) read the strip's flag, so a vertical wobble is still a click, and the controller's
+    Escape and click swallow see the same state.
+  - **Escape is the controller's**, read in the capture phase of the grid's document, and only once the press
+    is a drag. It prevents the key and does not stop it, so a modal `<dialog>` around the grid does not close on
+    it and a page listener still sees it with `defaultPrevented`. A press that never moved keeps the key, and the release is then a click. The bar's
+    own focus scope is inactive while a drag started with a fresh press runs (the focus manager activates
+    scopes on the `click` of the release), so its Escape shortcut does not run mid-drag. The controller reads
+    Escape on the window in the capture phase, as the old tab drag listener did, so it runs before every
+    document listener and a host document capture listener that calls `stopImmediatePropagation()` cannot keep
+    the drag running. Do not move it to the document. Pinned by `tests/e2e/sheets-bar-tab-drag-escape.spec.ts`
+    and the drag controller's unit tests.
+  - **`abort()` is `cancelOwner(this)`**, and `onCancel` puts the strip back. A repaint, a moved held tab, a
+    swipe the long press reads as a scroll, and a detached dragged tab all end the press that way.
+  - **A cancel after the first move swallows the next `click`** (the controller's rule for `escape`, `blur`,
+    `api` and `dataReplace`): the tab keeps the capture and the button is still down, so the release would
+    otherwise switch to that sheet. This is broader than the strip's old rule, which ignored the click only
+    for a release outside the strip: a canceled drag released over the strip no longer switches the sheet.
+  - **A data load during a held press leaves no tab activated or moved by the release**, before the threshold
+    too. After the first move the controller's swallow covers it and `onCancel` puts the strip back. Before it
+    the controller swallows nothing, so `#onCancel` sets the strip's own `#suppressClick` for the `dataReplace`
+    reason, and `onTabClick` ignores the release `click`; a lifted touch tab runs no `onHoldRelease`. Other
+    reasons of a press that never moved (`abort()`, a repaint) keep the click. Pinned by `__tests__/tabDrag.unit.js`.
 - **A drag released outside the strip does not switch the sheet (pointer cancellation).** A drag holds the
   pointer capture, so the browser sends the `click` of its release to the dragged tab wherever the pointer
   was let go, and `TabStrip#onTabClick` would switch to that sheet from a release far away from the bar.
   `TabDrag#onPointerUp` therefore sets a one-shot `#suppressClick` when a real drag (past the threshold) is
   released outside the strip's rect (`#isOutsideHost`); `TabStrip#onTabClick` asks
   `TabDrag#consumeSuppressedClick()` first and returns when it answers `true`, and `start()` clears the flag so
-  a click that never came cannot swallow a later one. Every way the gesture can end while the pointer is
-  still down does the same, because the tab keeps the capture and its `click` still comes: Escape, `abort()`
-  (a repaint of the strip mid-drag) and the window losing focus. `#cancel(true)` arms a one-shot `pointerup`
-  listener (`#onReleaseAfterCancel`) for a real drag, reading the pointer id BEFORE `#finish()` clears it and
-  ignoring any other pointer; `destroy()` removes it. A `pointercancel` and a lost capture do not arm it: the
-  pointer is gone and no click comes. Only the sheet switch is cancelled: a drag that was not cancelled and is
-  released outside the strip still commits its reorder, as before. A release back over the strip keeps
-  reordering and activating, and a press under the threshold, a touch tap and keyboard activation
-  (`activateFocusedTab()`
-  calls the hook directly) are unchanged. Pinned by `__tests__/tabDrag.unit.js` and
+  a click that never came cannot swallow a later one. A gesture that ends while the pointer is still down
+  (Escape, `abort()`, the window losing focus, a data load) is covered by the controller's click swallow
+  instead (above). A `pointercancel` and a lost capture swallow nothing: the pointer is gone and no click
+  comes. Only the sheet switch is cancelled: a drag that was not cancelled and is released outside the strip
+  still commits its reorder, as before. A release back over the strip keeps reordering and activating, and a
+  press under the threshold, a touch tap and keyboard activation (`activateFocusedTab()` calls the hook
+  directly) are unchanged. Pinned by `__tests__/tabDrag.unit.js` and
   `tests/e2e/sheets-bar-tab-pointer-cancellation.spec.ts`.
 - **Every tab is its own stacking context (`isolation: isolate`).** The chevron glyph carries
   `z-index: 1` to stay above its `::before` hover surface. Without the isolation that z-index
@@ -227,7 +259,7 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   `#builtUiSettings` is a copy for the same reason, or an `animation` object edited in place compared with
   itself and the `move` toggle never reached the strip. A changed `activeSheet` on a preserved cycle is an
   explicit switch request. **A preserved cycle that changes nothing the bar is built from does
-  not tear the bar down** (`#readUiSettings`: `position`, `uiContainer`, `controls`, `paging`,
+  not tear the bar down** (`#readUiSettings`: `position`, `uiContainer`, `controls`, `tabMenu`, `paging`,
   `animation`, the grid's `ariaTags` and direction; the theme is kept in step by
   `#onAfterSetTheme`, so it is not one of them). Every wrapper re-render is such a cycle, and the
   teardown cancelled an open rename and a drag, and the rest of the typed name landed in the
@@ -329,7 +361,10 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   (`#importedKeys`), and a `sheetsBar: false` teardown leaves the active sheet's on the grid
   (`#restoreBaselineToGrid`'s `keptImportedKeys`): the grid keeps that sheet's rows, so it keeps the layout the file
   gave them, as a grid without the bar does. A rebuild restores them like any other key, because it loads other
-  rows.
+  rows. ImportFile's `importWorkbook()` builds on this: it adds the tabs through the public
+  `addSheet()`/`removeSheet()`/`renameSheet()`/`setActiveSheet()` (source `'ImportFile.importWorkbook'`) and
+  imports each sheet while its tab is shown, so a change to these rules changes that import too. Its waits and
+  traps are in `../importFile/AGENTS.md`.
 - **The imported stylesheet is kept per sheet** (`#importedStyles`, a `WeakMap<Sheet, …>`). ImportFile installs one
   `<style>` per grid, while the classes it names live in each sheet's cell meta, so a later import into another
   sheet replaced the rules the first sheet's cells needed, and a sheet that declares `importFile: false` removed
@@ -765,7 +800,7 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   called ahead of the model change in add, duplicate, remove and the rename commit): thrown from the write
   itself, it left the tab added or removed with no hook fired and no record in the array. Do not turn it back
   into a throw: from a gesture in the bar the error reached no host code, and a rename left the tab with its
-  input in place of the label and no `button` role, because the tab strip had already ended the edit. An added entry is read back from the array after
+  input in place of the label, a `div` instead of its `button`, because the tab strip had already ended the edit. An added entry is read back from the array after
   the push, so a Vue reactive proxy, not the raw object, is what later renames write into (a write into the
   raw object never reached the app's template). Tab order is NOT written: a move is
   internal, like a row move. Instead `#physicalOrder` keeps the sheet ids in the host array's order (filled by
@@ -824,6 +859,28 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   so the bar sits after the last row. A layout where the bar covers a row, is clipped, or overshoots
   the declared height is a core/layout bug, not a plugin one (`tests/e2e/bottom-slot-sizing.spec.ts`,
   DEV-2848).
+- **`tabMenu: false` turns off the menu and every tab gesture that stands for one of its commands**
+  (`#offersTabMenu` in `ui/tabStrip.ts`): no chevron is built, the active tab carries `aria-current` but no
+  `aria-haspopup`/`aria-expanded`, `#openMenuFor` returns before it switches (so a right-click on another
+  tab neither switches nor opens a menu, and the browser's own menu stays suppressed on the tab), a
+  double-click starts no rename, and a press starts no drag (so no touch hold either). A click on another
+  tab still switches. The API (`renameSheet()`, `moveSheetToIndex()`, `removeSheet()`) is not gated: the option
+  shapes the UI, and the `beforeSheetTab*` hooks stay the way to refuse a change. A new tab gesture that
+  edits the workbook belongs behind the same flag. A `sheets` entry can carry its own `tabMenu`, which wins over the
+  grid value (`#offersTabMenu(id)`: the entry from `#declaredEntries`, else `getSetting('tabMenu')`; the strip asks
+  through its `tabMenuFor` option, so a tab is never judged by the grid flag alone). The entries' values are part of
+  `#readUiSettings` (`#readSheetTabMenus`), or a re-sent array that changes only one flag would keep the old tabs.
+  Every write the bar makes into the array records them again (`#recordBuiltSheets`), or an add made the re-sent
+  array one entry longer than the recorded list, and every wrapper re-render after it rebuilt the bar.
+  So a flag the host changes in place reaches the tabs only on a repaint, and every repaint syncs the chevron
+  (`#syncChevron`, from `#buildTab` and `#updateTab`): built only by `#buildTab`, a reused tab kept a chevron
+  that opened nothing, or advertised a menu with no chevron to anchor it, so the menu never opened.
+  On a locked active tab, Enter and Space do nothing and announce nothing, on purpose: the tab keeps its
+  `button` role because a click on any other tab still switches, and `aria-current` says it is the sheet shown.
+  Do not make them announce a refusal or drop the role.
+  A duplicate's appended entry copies the
+  original's own `tabMenu`. Other tabs can still be dragged past a locked one. The tabs sizer still reserves the chevron's width, so the
+  bar's minimum width is a few pixels wider than the tabs need.
 - **A `dblclick` on the chevron is two menu clicks, never a rename (DEV-3086).** The tab's
   `dblclick` handler skips the chevron on every tab, not only the active one: on another tab
   the first click switches sheets and repaints, so the pair's `dblclick` lands on a chevron that
@@ -898,21 +955,44 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   the user arrows to another tab, and the stop returns to the active tab when the focus leaves the
   strip (`focusin`/`focusout` on the host). `#sheets` is filled before the tabs are built, or a tab
   built early reads a partial map and two tabs take the stop.
-  **A tab being renamed holds no stop** (DEV-4001): it has dropped its `button` role, so a stop on it would
-  be a focus stop with no role beside the name field, which is the one stop there. **Two places carry it, and
+  **A tab being renamed holds no stop** (DEV-4001): it is a `div` with no role then (see the next bullet), so
+  a stop on it would be a focus stop with no role beside the name field, which is the one stop there. **Two places carry it, and
   both are needed.** `#holdsTabStop()` keeps the stop off on every repaint: `#buildTab()`, `#updateTab()` and
   `#moveTabStop()` rewrite every tab's `tabIndex`, and a repaint lands mid-rename (a host `renameSheet()` on
   another sheet). The rename start also writes `tab.tabIndex = -1`, because no repaint has to follow it: after
   the first click of a double-click the tab is already the roving stop, `#onTabFocusIn` skips `#moveTabStop()`,
   and `#holdsTabStop()` would not run until the next repaint. Pinned by
   `tests/e2e/sheets-bar-rename-tab-stop.spec.ts`.
+- **A tab is a native `<button type="button">`, and a rename swaps it for a `div`.** The platform gives the
+  button its role, its name (the label inside it) and its Enter and Space activation, so the tab carries no
+  `role` attribute. The bar's own Enter and Space shortcut still runs the activation, and shortcuts prevent the
+  key's default, so the button's native `click` never runs a second one; a `click` with no key (a screen
+  reader's virtual cursor) switches the sheet once through the strip's click handler. An `<input>` may not sit
+  inside a `<button>`, so `startRename()` measures the button, builds a `div` with every attribute copied from
+  it (the `data-sheet-id`, the `data-testid` a fixture stamped, the class) minus `type`, `aria-haspopup` and
+  `aria-expanded`, moves the children over and replaces the button with it. Nothing holds a tab element across
+  the swap: `#tabs()` and `getTab()` query the host, and `#renamingId` marks the rename, so every reader sees the
+  `div`. `#canReuseTab()` rebuilds a tab whose rename ended, which brings the button back. **Hold no reference
+  to a tab across a rename**: a test that queried the rename input inside a tab element read before the
+  double-click found nothing. `_sheets-bar.scss` resets the button's own look on `.ht-sheets-bar__tab`
+  (`appearance`, `margin`, `border`, `font: inherit` and the other text properties), and the host guard
+  (`_host-guards.scss`) reverts a host `button { height }` on it. A host `button` rule beats the component rule
+  for every property the component rule leaves out, so the tab rule also declares the radius, shadow, size
+  limits, opacity, text decoration and vertical align at the values a `div` has: a property a host rule may set
+  that the tab rule leaves out shows on the tab. Pinned by `tests/e2e/sheets-bar-native-tab-button.spec.ts` (LTR and RTL, on
+  the Firefox and WebKit legs too) and the `button` cases in `tests/e2e/sheets-bar-host-element-css.spec.ts`.
 - **The grid takes its accessible name from the active tab's label** (`aria-labelledby` on
   `hot.rootElement`, `#syncGridName`), and follows a rename and a switch. A name the host set
   (`aria-label` or its own `aria-labelledby`) wins: the bar then removes only its own id, and
   restores nothing it did not write on teardown. A host can only name the grid after it is built, so the bar watches the root's two attributes (`#gridNameObserver`, a `MutationObserver`); without it the bar's `aria-labelledby`, which wins over an `aria-label`, named the grid after the sheet until the next repaint. The watch stays connected while the host's name is on the root, and when that name goes away the bar names the grid after the sheet again (`#releaseGridName()` drops only the bar's own name, `#clearGridName()` also disconnects and runs on teardown, `ariaTags: false`, or no active tab). Disconnecting it with the name left the grid with no name at all once the host cleared its own: the grid's `ariaLabel` and `ariaLabelledby` options document an empty value as removing their attribute, and only the next sheet action named the grid again. While a rename is open the label is out of the DOM, so a hidden span holding the saved name takes the label's `id`, and the grid keeps its saved name instead of pointing at a missing node. It stays until the tab is rebuilt, so an Escape leaves no moment without the node; the mirror that measures the input carries no `id`, or the grid's name would follow the unsaved text. **That hand-back is a trap in Firefox.** When the rebuilt tab's label takes the `id` back from the hidden span, the attribute does not change, and Firefox keeps the name it read from the span: after renaming Beta to Budget, NVDA with Firefox named the grid "Beta" (Chromium read "Budget"). So `#syncGridName` remembers which element held the `id` (`#gridNameTarget`, from `TabStrip#getActiveLabelElement()`) and, when another element holds it, removes the attribute and sets it back in one task. Writing the same value alone does nothing, because the browser skips a write that changes nothing. A rename updated in place (the API, `#updateTab`) changes only the label's text, which Firefox follows, so it writes nothing. Playwright computes accessible names from the DOM, so `toHaveAccessibleName` cannot see this; `tests/e2e/sheets-bar-grid-name-rename.spec.ts` pins the re-write instead. The strip's `focusout` tells a move within the strip with `isHTMLElement()`, never `instanceof Node`, which is `false` for a grid built in another realm (an iframe) and gave the Tab stop back to the active tab on every arrow.
-- **A move and a duplicate made in the bar are announced politely** (`SHEETS_BAR_SHEET_MOVED`,
-  `SHEETS_BAR_SHEET_DUPLICATED`, `SOURCE_UI` only); the switch announcement keeps its assertive
-  politeness.
+- **Every message the bar announces is a status message, so every call passes `'polite'`**: a move and a
+  duplicate made in the bar (`SHEETS_BAR_SHEET_MOVED`, `SHEETS_BAR_SHEET_DUPLICATED`), a switch made in the
+  bar (`SHEETS_BAR_SHEET_CHANGED`), all `SOURCE_UI` only, and a refused rename (`SHEETS_BAR_RENAME_REJECTED`,
+  `SHEETS_BAR_RENAME_NOT_CHANGED`). `SheetsBarUI#announce` still defaults to `'assertive'`, so a new call
+  states its politeness. A refused rename returns the focus to the tab, and a polite message follows the tab's
+  name instead of cutting it off. The switch shares the polite region with Pagination's page message, so when
+  both land within the announcer's 100 ms, the later one is read. Pinned by `tests/e2e/sheets-bar-ui-a11y.spec.ts`
+  and the announcement cases in `__tests__/sheetsBar.unit.js`.
 - **The active-tab marker is a `::after` border, not a `box-shadow`**, and the rename edge is an
   `outline`: forced-colors mode drops box shadows and backgrounds, so neither cue showed there. The sliding marker (`.ht-sheets-bar__tab-indicator`) draws its line with a border for the same reason, or no marker showed while it slid.
   Hide the `::after` while the indicator slides and while a tab is renamed, or two markers show.

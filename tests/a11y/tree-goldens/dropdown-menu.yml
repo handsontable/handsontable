@@ -45,16 +45,21 @@
       - text: "None"
   - menuitem "Filter by value:"
     - group "Filter by value:"
-      - textbox "Filter by value:"
-        - /placeholder: "Search"
+      - search
+        - textbox "Filter by value:"
+          - /placeholder: "Search"
       - button "Select all"
       - button "Select none"
-      - LabelText
-        - checkbox "Blue" [checked]
-      - LabelText
-        - checkbox "Green" [checked]
-      - LabelText
-        - checkbox "Red" [checked]
+      - list
+        - listitem [level=1]
+          - LabelText
+            - checkbox "Blue" [checked]
+        - listitem [level=1]
+          - LabelText
+            - checkbox "Green" [checked]
+        - listitem [level=1]
+          - LabelText
+            - checkbox "Red" [checked]
   - menuitem "Action bar"
     - button "OK"
     - button "Cancel"

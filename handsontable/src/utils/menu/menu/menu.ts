@@ -16,7 +16,10 @@ import {
   isItemSeparator,
   returnFocusToGrid,
 } from './utils';
+import { getRectInViewportOf } from '../utils';
 import EventManager from '../../../eventManager';
+import { createPopupFollower } from '../../ui/popup/follower';
+import type { PopupFollower } from '../../ui/popup/follower';
 import { arrayEach, arrayFilter, arrayReduce } from '../../../helpers/array';
 import { isWindowsOS, isMobileOrIpadOS } from '../../../helpers/browser';
 import {
@@ -25,6 +28,7 @@ import {
   eventTargetEl,
   isChildOf,
   isHTMLElement,
+  isVisible,
   getParentWindow,
   hasClass,
   setAttribute,
@@ -82,7 +86,16 @@ interface LastMenuPosition {
   coords: Event | DOMRect | Record<string, unknown>;
   anchorRectProvider: MenuAnchorRectProvider | null;
   anchorRect: DOMRect | null;
+  scroll: { x: number; y: number };
 }
+
+/**
+ * The open menus whose anchor sits inside another menu (the Filters condition list, under its select in the
+ * column menu), per grid. They watch no reflow of their own: the menu they sit in hands its moves down to
+ * them, after it moved (`Menu#onAnchorMoved()`).
+ */
+// eslint-disable-next-line no-use-before-define
+const OPEN_MENUS_ANCHORED_IN_MENUS = new WeakMap<object, Set<Menu>>();
 
 interface MenuOptions {
   // eslint-disable-next-line no-use-before-define
@@ -93,6 +106,7 @@ interface MenuOptions {
   keepInViewport: boolean;
   scrollInViewport: boolean;
   standalone: boolean;
+  anchoredInMenu: boolean;
   minWidth: number;
   container: HTMLElement;
 }
@@ -111,6 +125,9 @@ interface MenuOptions {
  * viewport, and caps a menu taller than the viewport to it so it scrolls inside itself, on a desktop browser as
  * well. The menus that rely on the window scroll leave it off.
  * @property {boolean} [standalone] Enabling closing menu when clicked element is not belongs to menu itself.
+ * @property {boolean} [anchoredInMenu=false] For a menu with no `parent` whose anchor is an element inside another
+ * open menu (the Filters condition list): it watches no reflow itself, and the top-level menu it sits in moves
+ * it after moving itself.
  * @property {number} [minWidth=MIN_WIDTH] The minimum width.
  * @property {HTMLElement} [container] The container.
  */
@@ -292,17 +309,17 @@ export class Menu {
    */
   #delayedOpenSubMenu: (((...args: unknown[]) => unknown) & { cancel: () => void }) | null = null;
   /**
-   * Detach functions for the document `scroll` listeners active while the menu is open.
-   * Scroll listeners are registered in `open()` (not in the constructor) so that they
+   * The follower that keeps the menu at its anchor while a document scrolls. Its listeners
+   * are added in `open()` (not in the constructor) so that they
    * fire in menu OPEN order: a menu whose anchor lives inside another menu's container
    * (a sub-menu, or the filters condition select menu inside the dropdown menu) always
    * opens after that menu, so its `#followAnchor` runs after the anchor has been moved.
    * Construction order gives no such guarantee — e.g. `updateSettings` recreates the
    * dropdown menu while the condition select menu is long-lived (#13168).
    *
-   * @type {Function[]}
+   * @type {PopupFollower}
    */
-  #detachScrollListeners: Array<() => void> = [];
+  #follower: PopupFollower;
 
   /**
    * Getter for the table border width.
@@ -333,6 +350,7 @@ export class Menu {
       keepInViewport: true,
       scrollInViewport: false,
       standalone: false,
+      anchoredInMenu: false,
       minWidth: MIN_WIDTH,
       container: this.hot.rootPortalElement,
       ...options,
@@ -342,6 +360,23 @@ export class Menu {
     this.parentMenu = this.options.parent || null;
 
     this.eventManager = new EventManager(this);
+    // No resize listener: a resize that leaves the grid where it was on the page leaves the menu where it opened. A
+    // resize, or a window scroll, that moves the grid on the page reaches the menu through the anchor observer below.
+    this.#follower = createPopupFollower({
+      hot: this.hot,
+      eventManager: this.eventManager,
+      onScroll: event => this.onDocumentScroll(event),
+      // A reflow that moves the grid moves every anchor in it (a cell, a header button), so the grid's root is
+      // the box to watch. A submenu does not watch it: its anchor is a row of its parent menu, which has to move
+      // first, so the parent hands the move down (`onAnchorMoved()`). Two observers on the same root deliver in
+      // no order a menu can rely on, and a submenu that ran first found its anchor where it had been.
+      onAnchorMove: {
+        anchor: () => (this.isSubMenu() || this.options.anchoredInMenu ? null : this.hot.rootElement),
+        onMove: () => this.onAnchorMoved(),
+      },
+      scrollInsideGrid: 'report',
+      frames: 'ancestors',
+    });
 
     this.registerEvents();
 
@@ -402,34 +437,6 @@ export class Menu {
 
       this.#clearHoverSubMenuTimers();
     });
-  }
-
-  /**
-   * Registers the document `scroll` listeners (capture phase, all parent frames) that
-   * keep the menu attached to its anchor. Called from `open()` — see
-   * `#detachScrollListeners` for why the registration is open-scoped.
-   */
-  #registerScrollListeners() {
-    this.#clearScrollListeners();
-
-    let frame: Window | null = this.hot.rootWindow;
-
-    while (frame) {
-      this.#detachScrollListeners.push(
-        this.eventManager.addEventListener(frame.document, 'scroll',
-          event => this.onDocumentScroll(event), { capture: true, passive: true }),
-      );
-
-      frame = getParentWindow(frame);
-    }
-  }
-
-  /**
-   * Removes the document `scroll` listeners registered by `#registerScrollListeners()`.
-   */
-  #clearScrollListeners() {
-    this.#detachScrollListeners.forEach(detach => detach());
-    this.#detachScrollListeners.length = 0;
   }
 
   /**
@@ -749,7 +756,15 @@ export class Menu {
       // Registered per-open (and after the empty-items early return, which would leak
       // them) so that scroll listeners fire in menu open order — a menu anchored inside
       // another menu then always repositions AFTER its anchor was moved.
-      this.#registerScrollListeners();
+      this.#follower.start();
+
+      if (this.options.anchoredInMenu) {
+        if (!OPEN_MENUS_ANCHORED_IN_MENUS.has(this.hot)) {
+          OPEN_MENUS_ANCHORED_IN_MENUS.set(this.hot, new Set());
+        }
+
+        OPEN_MENUS_ANCHORED_IN_MENUS.get(this.hot)!.add(this);
+      }
 
       this.hotMenu = new (
         this.hot.constructor as new (element: HTMLElement, settings: object) => HotInstance
@@ -884,7 +899,8 @@ export class Menu {
     this.#lastPosition = null;
     this.#cappedHolderHeight = null;
     this.#scrollFollowBaseline = null;
-    this.#clearScrollListeners();
+    this.#follower.stop();
+    OPEN_MENUS_ANCHORED_IN_MENUS.get(this.hot)?.delete(this);
 
     if (this.#suppressHoverSubMenuToggleFrameId !== null) {
       this.hot.rootWindow.cancelAnimationFrame(this.#suppressHoverSubMenuToggleFrameId);
@@ -1290,10 +1306,13 @@ export class Menu {
       .updatePosition(coords);
 
     this.#anchorRectProvider = anchorRectProvider ?? null;
+    const view = this.container.ownerDocument.defaultView;
+
     this.#lastPosition = {
       coords,
       anchorRectProvider: this.#anchorRectProvider,
       anchorRect: this.#anchorRectProvider?.() ?? null,
+      scroll: { x: view?.scrollX ?? 0, y: view?.scrollY ?? 0 },
     };
     this.#captureScrollFollowBaseline();
   }
@@ -1302,12 +1321,14 @@ export class Menu {
    * Captures the offset between the menu's measured document position and its anchor's
    * (or the grid root element's, when no anchor provider is set). Both sides are
    * MEASURED rects — never `style.left/top`, which are not document coordinates when
-   * the menu lives in a custom `uiContainer` with its own containing block. The offset
+   * the menu lives in a custom `uiContainer` with its own containing block. Both are read in the
+   * viewport of the menu's document: an anchor provider returns its rect there (`getRectInViewportOf()`),
+   * because a frame between the grid and the menu can move with a scroll. The offset
    * stays constant while outside elements scroll; repositioning restores it.
    */
   #captureScrollFollowBaseline() {
     const menuRect = this.container.getBoundingClientRect();
-    const anchorRect = this.#anchorRectProvider?.() ?? this.hot.rootElement.getBoundingClientRect();
+    const anchorRect = this.#anchorRectProvider?.() ?? getRectInViewportOf(this.hot.rootElement, this.container);
 
     this.#scrollFollowBaseline = {
       offsetLeft: menuRect.left - anchorRect.left,
@@ -1365,29 +1386,49 @@ export class Menu {
   }
 
   /**
-   * Places the menu again from the arguments of its last `setPosition()` call. A literal position is
-   * relative to the viewport and `Cursor` adds the window's scroll offset when it reads it, so a window
-   * that scrolled since the first placement would shift the menu by that scroll. The literal is moved by
-   * the distance the anchor travelled meanwhile, which keeps the menu next to its anchor.
+   * Places the menu again from the arguments of its last `setPosition()` call. The point it was placed at is
+   * in viewport coordinates (a literal, or an event read at its `clientX` and `clientY`), and the positioner adds
+   * the window's scroll offset when it reads one, so replaying it unchanged after the window scrolled would shift
+   * the menu by that scroll. The point is moved by the distance the anchor travelled in the viewport meanwhile,
+   * which keeps the menu next to its anchor; with no anchor to measure, by the distance the window scrolled, which
+   * keeps the menu where it was on the page.
    *
-   * @param {object} lastPosition The arguments of the last `setPosition()` call and the anchor's rectangle then.
+   * @param {object} lastPosition The arguments of the last `setPosition()` call, the anchor's rectangle and the
+   * window's scroll offset then.
    */
-  #placeAgain({ coords, anchorRectProvider, anchorRect }: LastMenuPosition) {
+  #placeAgain({ coords, anchorRectProvider, anchorRect, scroll }: LastMenuPosition) {
     const currentRect = anchorRectProvider?.() ?? null;
+    let point: { top: unknown; left: unknown; width: unknown; height: unknown };
 
-    if (currentRect === null || anchorRect === null || coords instanceof Event) {
-      this.setPosition(coords, anchorRectProvider ?? undefined);
+    if (coords instanceof Event) {
+      const { clientX, clientY } = coords as MouseEvent;
+      const target = eventTargetEl(coords);
 
-      return;
+      point = { top: clientY, left: clientX, width: target?.clientWidth ?? 0, height: target?.clientHeight ?? 0 };
+    } else {
+      const literal = coords as Record<string, unknown>;
+
+      point = { top: literal.top, left: literal.left, width: literal.width, height: literal.height };
     }
 
-    const literal = coords as Record<string, unknown>;
+    let shiftX;
+    let shiftY;
+
+    if (currentRect !== null && anchorRect !== null) {
+      shiftX = currentRect.left - anchorRect.left;
+      shiftY = currentRect.top - anchorRect.top;
+    } else {
+      const view = this.container.ownerDocument.defaultView;
+
+      shiftX = scroll.x - (view?.scrollX ?? 0);
+      shiftY = scroll.y - (view?.scrollY ?? 0);
+    }
 
     this.setPosition({
-      top: Number.parseFloat(String(literal.top)) + currentRect.top - anchorRect.top,
-      left: Number.parseFloat(String(literal.left)) + currentRect.left - anchorRect.left,
-      height: literal.height,
-      width: literal.width,
+      top: Number.parseFloat(String(point.top)) + shiftY,
+      left: Number.parseFloat(String(point.left)) + shiftX,
+      height: point.height,
+      width: point.width,
     }, anchorRectProvider ?? undefined);
   }
 
@@ -1586,6 +1627,46 @@ export class Menu {
   }
 
   /**
+   * Runs when the grid moved on the page without a scroll to report it (the follower calls it for a reflow, not
+   * for a scroll of the window, which the menu rides along with in its document coordinates). Keeps the menu at
+   * its anchor the way a scroll of an outside element does, and with no scrolled element. A submenu, and a menu
+   * anchored in another menu, have no anchor of their own and follow the grid's root, which moved as much as the
+   * row they opened from. A top-level menu opened at a point with no anchor (an `open()` through the API with a
+   * literal, or with an event from outside the grid) stays where it was put.
+   *
+   * @private
+   */
+  onAnchorMoved() {
+    if (!this.isOpened() || this.#scrollFollowBaseline === null) {
+      return;
+    }
+
+    if (!this.#anchorRectProvider && !this.isSubMenu() && !this.options.anchoredInMenu) {
+      return;
+    }
+
+    // The grid left the document, or something hid it (a closed tab or accordion panel): its cells measure as
+    // empty boxes at the page's corner, which is no place to follow, and nothing would bring the menu back.
+    if (!isVisible(this.hot.rootElement)) {
+      this.close(true);
+
+      return;
+    }
+
+    this.#followAnchor();
+
+    // The anchor of a submenu is a row of this menu, which was moved just now, and the submenu does not watch
+    // the grid on its own. Neither does a menu anchored in this one (the Filters condition list).
+    if (this.isOpened()) {
+      Object.values(this.hotSubMenus).forEach(subMenu => subMenu.onAnchorMoved());
+
+      if (!this.isSubMenu() && !this.options.anchoredInMenu) {
+        Array.from(OPEN_MENUS_ANCHORED_IN_MENUS.get(this.hot) ?? []).forEach(menu => menu.onAnchorMoved());
+      }
+    }
+  }
+
+  /**
    * Repositions the menu to restore its captured offset to the anchor. The correction
    * is computed from MEASURED rects (desired document position minus actual document
    * position) and applied as an increment to the current inline `left`/`top` styles,
@@ -1595,19 +1676,23 @@ export class Menu {
    * or — when no provider is available — when the scroll happened inside the grid root
    * element (an anchor-less menu cannot track content movement within the grid).
    *
-   * @param {HTMLElement} scrolledElement The element whose scroll triggered the update.
+   * @param {HTMLElement} [scrolledElement] The element whose scroll triggered the update. Missing for a move
+   * no scroll reported.
    */
-  #followAnchor(scrolledElement: HTMLElement) {
+  #followAnchor(scrolledElement?: HTMLElement) {
     let anchorRect: DOMRect | null;
 
     if (this.#anchorRectProvider) {
       anchorRect = this.#anchorRectProvider();
-    } else if (scrolledElement === this.hot.rootElement || isChildOf(scrolledElement, this.hot.rootElement)) {
+    } else if (
+      scrolledElement &&
+      (scrolledElement === this.hot.rootElement || isChildOf(scrolledElement, this.hot.rootElement))
+    ) {
       this.close(true);
 
       return;
     } else {
-      anchorRect = this.hot.rootElement.getBoundingClientRect();
+      anchorRect = getRectInViewportOf(this.hot.rootElement, this.container);
     }
 
     if (anchorRect === null) {

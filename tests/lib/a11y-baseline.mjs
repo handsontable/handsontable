@@ -552,7 +552,7 @@ export function compareViolations({ baseline, issues = [], violations, scanned, 
 
   const scannedKeys = new Set(scanned.map(({ page, theme }) => `${page}|${theme}`));
   const byKey = new Map(baseline.map(item => [entryKey(item), item]));
-  const issueOfSignature = signatureIndex(baseline);
+  const suggestIssue = signatureIndex(baseline);
   const entriesPerIssue = countBy(baseline, item => item.issue);
   const found = foldFindings(violations);
   const sets = { newViolations: [], grown: [], matched: [], improved: [], stale: [], unverified: [] };
@@ -561,7 +561,7 @@ export function compareViolations({ baseline, issues = [], violations, scanned, 
     const entry = byKey.get(key);
 
     if (!entry) {
-      const suggestedIssue = issueOfSignature.get(`${finding.rule}|${finding.target}`) ?? null;
+      const suggestedIssue = suggestIssue(finding);
 
       sets.newViolations.push({ ...finding, suggestedIssue, remedy: newRemedy(finding, suggestedIssue, baselineFile) });
     } else if (finding.nodes > entry.nodes) {
@@ -627,24 +627,43 @@ function foldFindings(violations) {
 }
 
 /**
- * The issue a rule and target belong to wherever they appear in the baseline: the issue most of
- * those entries name.
+ * The issue a finding's rule and target belong to elsewhere in the baseline: the issue most of
+ * the entries in the finding's own theme name, or, when that theme has none, the issue most of
+ * the entries in any theme name. The theme comes first because some issues hold one theme only
+ * (`horizon-contrast`, `classic-contrast`): a vote across themes could name the other theme's issue.
  *
  * @param {object[]} baseline The entries.
- * @returns {Map<string, string>} The issue id by `rule|target`.
+ * @returns {(finding: {rule: string, target: string, theme: string}) => string|null} The issue id
+ * for a finding, or `null` when the rule and target are known nowhere.
  */
 function signatureIndex(baseline) {
+  const inTheme = issueVotes(baseline, item => `${item.rule}|${item.target}|${item.theme}`);
+  const anyTheme = issueVotes(baseline, item => `${item.rule}|${item.target}`);
+
+  return finding => inTheme.get(`${finding.rule}|${finding.target}|${finding.theme}`)
+    ?? anyTheme.get(`${finding.rule}|${finding.target}`)
+    ?? null;
+}
+
+/**
+ * The issue most entries name per key, ties broken by the issue id.
+ *
+ * @param {object[]} baseline The entries.
+ * @param {(item: object) => string} keyOf The key an entry votes under.
+ * @returns {Map<string, string>} The issue id by key.
+ */
+function issueVotes(baseline, keyOf) {
   const votes = new Map();
 
   for (const item of baseline) {
-    const signature = `${item.rule}|${item.target}`;
-    const counts = votes.get(signature) ?? new Map();
+    const key = keyOf(item);
+    const counts = votes.get(key) ?? new Map();
 
     counts.set(item.issue, (counts.get(item.issue) ?? 0) + 1);
-    votes.set(signature, counts);
+    votes.set(key, counts);
   }
 
-  return new Map([...votes].map(([signature, counts]) => [signature,
+  return new Map([...votes].map(([key, counts]) => [key,
     [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0]]));
 }
 

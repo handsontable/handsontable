@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "context-menu-custom-renderer",
+  "project": "nvda-chromium",
+  "recorded": {
+    "screenReader": "NVDA 0.2.1-2026.2",
+    "browser": "chromium 151.0.7922.34",
+    "platform": "win32 10.0.26100",
+    "at": "2026-12-04T07:56:08.242Z"
+  },
+  "steps": {
+    "open-menu": "insert row above 1 of 4",
+    "down-insert-below": "insert row below 2 of 4",
+    "down-custom-item": "highlight row 3 of 4",
+    "read-previous": "separator",
+    "read-next-custom-item": "menu item highlight row",
+    "down-alignment": "alignment collapsed 4 of 4",
+    "close-menu": "table alice name 1 row 2 name column 2"
+  }
+}

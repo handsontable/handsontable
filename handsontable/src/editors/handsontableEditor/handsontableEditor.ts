@@ -3,10 +3,20 @@ import type { CellProperties } from '../../settings';
 import { TextEditor } from '../textEditor';
 import { EDITOR_STATE } from '../baseEditor';
 import {
-  setCaretPosition, getFixedContainingBlockRect, isHTMLElement, setAttribute, removeAttribute,
+  setCaretPosition, getFixedContainingBlockRect, setAttribute, removeAttribute,
 } from '../../helpers/dom/element';
-import { getWindowScrollInlineMetrics } from '../utils/windowScrollInlineMetrics';
-import { getVerticalRoom, getVisibleVerticalRange } from '../utils/visibleVerticalRange';
+import { createPopupFollower } from '../../utils/ui/popup/follower';
+import type { PopupFollower } from '../../utils/ui/popup/follower';
+import { getWindowScrollInlineMetrics } from '../../utils/ui/popup/placement/geometry';
+import {
+  capEditorListHeight,
+  computeEditorListInline,
+  computeEditorListTop,
+  decideEditorListBlockSide,
+  decideEditorListInlineSide,
+  type EditorListBlockRead,
+  type EditorListInlineRead,
+} from '../../utils/ui/popup/placement/editorList';
 import {
   stopImmediatePropagation,
   isLeftClick,
@@ -167,9 +177,10 @@ export class HandsontableEditor extends TextEditor {
   #selectionBeforePress: PendingOptionPress['before'] = { selected: null, origin: null };
 
   /**
-   * Whether the document scroll listener that keeps the list on its cell is bound.
+   * The follower that keeps the list on its cell while the page or an ancestor of the grid scrolls,
+   * and on a resize. Created on the first open.
    */
-  #scrollFollowBound = false;
+  #follower: PopupFollower | null = null;
 
   /**
    * The height the list wants, measured once per `open()` before anything caps it.
@@ -637,6 +648,8 @@ export class HandsontableEditor extends TextEditor {
     this.#disposePendingPress();
     this.removeHooksByKey('beforeKeyDown');
     super.close();
+    // The anchor is gone with the open state: release the observer that watches the grid for a reflow.
+    this.#follower?.watchAnchor();
     this.collapseListPopup();
   }
 
@@ -658,6 +671,8 @@ export class HandsontableEditor extends TextEditor {
       this.htEditor.rootElement.style.display = 'none';
     }
 
+    // The list is not shown, so there is no anchor to watch: release the observer until it comes back.
+    this.#follower?.watchAnchor();
     this.collapseListPopup();
 
     return true;
@@ -673,9 +688,20 @@ export class HandsontableEditor extends TextEditor {
   showAfterScroll(): void {
     if (this.htEditor) {
       this.htEditor.rootElement.style.display = '';
+      // `_opened` is back (`TextEditor#refreshDimensions()` restores it first): watch the grid for a reflow again.
+      this.#follower?.watchAnchor();
       this.reflowDropdown();
       this.expandListPopup();
     }
+  }
+
+  /**
+   * Arms the reflow watch again for the open editor (the grid root while the editor is open, nothing
+   * otherwise). {@link AutocompleteEditor} calls it when the cell scrolls back with no choice to show, so the
+   * list it shows on the next keystroke still follows a reflow.
+   */
+  protected watchListAnchor(): void {
+    this.#follower?.watchAnchor();
   }
 
   /**
@@ -975,13 +1001,13 @@ export class HandsontableEditor extends TextEditor {
     //
     // Only the part of that box the viewport shows counts: a transformed ancestor scrolls with the
     // page, so its bottom can lie below the viewport's.
-    const { spaceAbove, spaceBelow } = getVerticalRoom(
-      cellRect,
-      this.#containingBlockRect(),
-      this.hot.rootDocument.documentElement.clientHeight
+    //
+    // The side is decided by the height the list WANTS, not the height it has now: a list trimmed to fit the
+    // room below its cell is shorter than it needs to be, so the room it has left would put off the flip by one
+    // row of scrolling. The write of `top` keeps the height the list has, which is what it is laid out at.
+    const { flips: flipNeeded, spaceAbove, spaceBelow } = decideEditorListBlockSide(
+      this.#readBlockPlacement(cellRect, this.getWantedDropdownHeight())
     );
-    const dropdownTargetHeight = this.getDropdownHeight();
-    const flipNeeded = dropdownTargetHeight > spaceBelow && spaceAbove > spaceBelow + cellRect.height;
 
     if (flipNeeded) {
       this.flipDropdownVertically();
@@ -1018,7 +1044,7 @@ export class HandsontableEditor extends TextEditor {
     // Never collapse to a sliver that hides every choice - the flexbox-squeezed grids of #8872.
     // One row is the same floor `AutocompleteEditor` and the MultiSelect controller keep.
     const rowHeight = this.htEditor.stylesHandler.getDefaultRowHeight() ?? 0;
-    const height = Math.max(Math.min(this.#wantedDropdownHeight, spaceAvailable), rowHeight || 1);
+    const height = capEditorListHeight(this.#wantedDropdownHeight, spaceAvailable, rowHeight);
 
     if (height === this.appliedDropdownHeight) {
       return;
@@ -1055,7 +1081,7 @@ export class HandsontableEditor extends TextEditor {
   flipDropdownVertically(): void {
     // The old `absolute` rule was `top: -dropdownHeight` against the holder - see
     // `#holderRect()` for why the holder, not the cell, is the origin.
-    this.#writeDropdownTop(this.#holderRect().top - this.getDropdownHeight());
+    this.#writeDropdownTop(true);
 
     this.isFlippedVertically = true;
   }
@@ -1069,7 +1095,7 @@ export class HandsontableEditor extends TextEditor {
   unflipDropdownVertically(): void {
     // The old `absolute` rule cleared `top`, leaving the list at its static position inside the
     // holder - directly under the textarea, which is the holder's own bottom edge.
-    this.#writeDropdownTop(this.#holderRect().bottom);
+    this.#writeDropdownTop(false);
 
     this.isFlippedVertically = false;
   }
@@ -1093,19 +1119,15 @@ export class HandsontableEditor extends TextEditor {
     // a vertical defect: the list was cut off below the cell. Sideways the old rule already put the
     // list where it fits, and a list kept inside the grid's width is inside the viewport too, so
     // widening this to the viewport would only let the list hang off the grid's side for no gain.
-    let spaceInlineStart = cellRect.start + cellRect.width;
-    let workspaceWidth = view.getWorkspaceWidth();
-
-    if (view.isHorizontallyScrollableByWindow()) {
-      const windowScroll = getWindowScrollInlineMetrics(this.hot);
-
-      spaceInlineStart = Math.max(spaceInlineStart + windowScroll.inlineStartOffset, 0);
-      workspaceWidth = windowScroll.viewportWidth;
-    }
-
-    const dropdownTargetWidth = this.getDropdownWidth();
-    const spaceInlineEnd = workspaceWidth - spaceInlineStart + cellRect.width;
-    const flipNeeded = dropdownTargetWidth > spaceInlineEnd && spaceInlineStart > spaceInlineEnd;
+    const { flips: flipNeeded, spaceInlineStart, spaceInlineEnd } = decideEditorListInlineSide({
+      listWidth: this.getDropdownWidth(),
+      inline: {
+        cellStart: cellRect.start,
+        cellWidth: cellRect.width,
+        workspaceWidth: view.getWorkspaceWidth(),
+        windowScroll: view.isHorizontallyScrollableByWindow() ? getWindowScrollInlineMetrics(this.hot) : null,
+      },
+    });
 
     if (flipNeeded) {
       this.flipDropdownHorizontally();
@@ -1127,11 +1149,9 @@ export class HandsontableEditor extends TextEditor {
    * @private
    */
   flipDropdownHorizontally(): void {
-    const { width } = this.getEditedCellRect() ?? { width: 0 };
-
     // The same offset the old `absolute` rule used: `-(dropdownWidth - cellWidth)` on the
     // inline-start property, which moves the list back by everything it overhangs the cell by.
-    this.#writeDropdownInlineStart(-(this.getDropdownWidth() - width));
+    this.#writeDropdownInlineStart(true);
 
     this.isFlippedHorizontally = true;
   }
@@ -1145,69 +1165,98 @@ export class HandsontableEditor extends TextEditor {
   unflipDropdownHorizontally(): void {
     // The old `absolute` rule cleared the offset, leaving the list on the holder's own
     // inline-start edge.
-    this.#writeDropdownInlineStart(0);
+    this.#writeDropdownInlineStart(false);
 
     this.isFlippedHorizontally = false;
   }
 
   /**
-   * Places the list's inline-start edge `offset` pixels from the holder's inline-start edge -
-   * the same quantity the old `absolute` rules wrote, resolved against the viewport.
+   * Places the list's inline-start edge on the holder's inline-start edge, or moved back by what
+   * the list overhangs the cell by when it opens toward the inline start - the same quantity the
+   * old `absolute` rules wrote, resolved against the box the `fixed` list is laid out in. The
+   * arithmetic is the placement engine's (`computeEditorListInline()`).
    *
    * Writes the same physical property the old rules did: `left` under LTR, `right` under RTL.
    * Mirroring RTL into a `left` value instead would have to assume the holder is exactly as wide
    * as the cell, which is what put the flipped list 2px off its edge. Only one of the two is ever
    * set; the other is cleared, or a stale value from the previous direction fights the new one.
    *
-   * @param {number} offset Pixels from the holder's inline-start edge; negative moves the list
-   *                        back towards the inline end, which is how a flip is expressed.
+   * `right` is measured from the containing block's own right edge, never
+   * `documentElement.clientWidth`: on an RTL page with classic scrollbars the gutter sits on the
+   * left, inside the rect origin, so mixing the two moved the list by the scrollbar's width.
+   *
+   * @param {boolean} flips Whether the list opens toward the inline start.
    */
-  #writeDropdownInlineStart(offset: number): void {
+  #writeDropdownInlineStart(flips: boolean): void {
     const dropdownStyle = this.htEditor.rootElement.style;
-    const holderRect = this.#holderRect();
-    const block = this.#containingBlockRect();
+    const { property, value } = computeEditorListInline(this.#readInlinePlacement(flips), flips);
 
     dropdownStyle.position = 'fixed';
-
-    if (this.hot.isRtl()) {
-      // `right: offset` against the holder put the list's right edge `offset` px LEFT of the
-      // holder's, so the distance grows with the offset - the opposite sign to `left`. Measured
-      // from the containing block's own right edge, never `documentElement.clientWidth`: on an
-      // RTL page with classic scrollbars the gutter sits on the left, inside the rect origin, so
-      // mixing the two moved the list by the scrollbar's width.
-      dropdownStyle.left = '';
-      dropdownStyle.right = `${(block.left + block.width) - holderRect.right + offset}px`;
-
-      return;
-    }
-
-    dropdownStyle.right = '';
-    dropdownStyle.left = `${holderRect.left + offset - block.left}px`;
+    dropdownStyle[property === 'right' ? 'left' : 'right'] = '';
+    dropdownStyle[property] = `${value}px`;
   }
 
   /**
-   * Places the list's top edge at `viewportTop`, clamped so it cannot leave the box it is laid
-   * out in.
+   * Places the list's top edge below the holder, or above it when the list opens above its cell,
+   * clamped so it cannot leave the box it is laid out in. The arithmetic is the placement
+   * engine's (`computeEditorListTop()`).
    *
    * The clamp is what stops #8688 reappearing against the window's edge instead of the grid's: a
    * page scroll re-anchors the list without re-measuring, so a flipped list would otherwise be
    * pushed above the top edge, where a `fixed` box adds no scrollable overflow and the first
-   * options become unreachable with no scrollbar anywhere to reveal them.
+   * options become unreachable with no scrollbar anywhere to reveal them. A list taller than the
+   * visible part of the box pins to its top: showing the first options beats showing the middle
+   * of the list.
    *
-   * @param {number} viewportTop The desired top edge, in viewport coordinates.
+   * @param {boolean} flips Whether the list opens above its cell.
    */
-  #writeDropdownTop(viewportTop: number): void {
+  #writeDropdownTop(flips: boolean): void {
     const dropdownStyle = this.htEditor.rootElement.style;
-    const block = this.#containingBlockRect();
-    const visible = getVisibleVerticalRange(block, this.hot.rootDocument.documentElement.clientHeight);
-    const height = this.getDropdownHeight();
-    // A list taller than the visible part of the box pins to its top: showing the first options
-    // beats showing the middle of the list.
-    const maxTop = Math.max(visible.bottom - height, visible.top);
-    const clamped = Math.min(Math.max(viewportTop, visible.top), maxTop);
 
     dropdownStyle.position = 'fixed';
-    dropdownStyle.top = `${clamped - block.top}px`;
+    dropdownStyle.top = `${computeEditorListTop(this.#readBlockPlacement(), flips)}px`;
+  }
+
+  /**
+   * Reads what the vertical axis of the list's placement measures, for the placement engine.
+   *
+   * @param {{ top: number, height: number }} [cellRect] The edited cell's box in viewport
+   * coordinates. Only the decision of the side reads it; a write does not.
+   * @param {number} [listHeight] The height the list is laid out at (the default), or the height the decision
+   * of the side compares with the room around the cell.
+   * @returns {EditorListBlockRead}
+   */
+  #readBlockPlacement(
+    cellRect: { top: number, height: number } = { top: 0, height: 0 },
+    listHeight: number = this.getDropdownHeight()
+  ): EditorListBlockRead {
+    return {
+      cell: cellRect,
+      holder: this.#holderRect(),
+      block: this.#containingBlockRect(),
+      viewportHeight: this.hot.rootDocument.documentElement.clientHeight,
+      listHeight,
+    };
+  }
+
+  /**
+   * Reads what a write of the list's inline position measures, for the placement engine. The
+   * widths of the list and of the cell matter only to a list that opens toward the inline start
+   * (it is moved back by what it overhangs the cell by), so the common write reads neither.
+   *
+   * @param {boolean} flips Whether the list opens toward the inline start.
+   * @returns {EditorListInlineRead}
+   */
+  #readInlinePlacement(flips: boolean): EditorListInlineRead {
+    const cellWidth = flips ? this.getEditedCellRect()?.width ?? 0 : 0;
+
+    return {
+      holder: this.#holderRect(),
+      block: this.#containingBlockRect(),
+      direction: this.hot.isRtl() ? 'rtl' : 'ltr',
+      listWidth: flips ? this.getDropdownWidth() : 0,
+      inline: { cellStart: 0, cellWidth, workspaceWidth: 0 },
+    };
   }
 
   /**
@@ -1221,51 +1270,37 @@ export class HandsontableEditor extends TextEditor {
   }
 
   /**
-   * Keeps the `fixed` list attached to its cell while something outside the grid scrolls: the
-   * page, or an ancestor of the grid. The grid's own scroll already reaches `refreshDimensions()`
-   * through the `afterScroll*` hooks. Capture phase, because `scroll` does not bubble. Bound once
-   * for the editor's life; `#repositionDropdown()` is a no-op while the list is hidden, and the
-   * event manager releases the listener with the editor.
+   * Keeps the `fixed` list attached to its cell while something outside the grid scrolls (the
+   * page, or an ancestor of the grid) and on a resize, through the popup follower. The grid's own
+   * scroll already reaches `refreshDimensions()` through `TextEditor`'s `afterScroll*` hooks, so the
+   * follower skips it. Started on the first open, for the editor's life; `#repositionDropdown()` is a
+   * no-op while the list is hidden, and the event manager releases the listeners with the editor.
    */
   #bindScrollFollow(): void {
-    if (this.#scrollFollowBound) {
+    if (this.#follower) {
+      // Armed again for this open, at the root's box now.
+      this.#follower.watchAnchor();
+
       return;
     }
 
-    this.eventManager.addEventListener(this.hot.rootDocument, 'scroll', (event: Event) => {
-      // The grid's OWN scroll already reaches `refreshDimensions()` through the `afterScroll*`
-      // hooks. A capture listener on the document is on the propagation path for it too, and it
-      // runs BEFORE the target-phase handler that re-places the holder, so acting on it would
-      // reposition from a stale holder rect and then immediately do it again.
-      // `isHTMLElement()`, not `instanceof Node`: the check has to hold for a node from another
-      // realm - a grid built inside an iframe from the parent's constructor - and a bare
-      // `instanceof` is bound to the realm this file was compiled in, so it answers `false`
-      // there and the skip silently stops working.
-      //
-      // The liveness check comes FIRST, the order `handsontable/AGENTS.md` requires of any
-      // callback that can outlive a task boundary: `Core#destroy()` nulls `rootElement` on its
-      // way past, so reading it before asking whether the grid is gone would throw rather than
-      // return.
-      if (this.hot.isDestroyed || !this.hot.rootElement) {
-        return;
-      }
-
-      if (isHTMLElement(event.target) && this.hot.rootElement.contains(event.target)) {
-        return;
-      }
-
-      this.#repositionDropdown();
-    }, { capture: true, passive: true });
-    this.#scrollFollowBound = true;
-
-    // A layout change that moves the cell without scrolling anything strands a `fixed` list,
-    // which an `absolute` one never did because it rode along with the holder. A window resize
-    // and a device rotation are the cases worth a listener. A page reflow that moves the grid
-    // without either - a lazy image landing above it, a sibling expanding - is a known gap: it
-    // needs the list to observe its own anchor, which is the portal work in DEV-1656.
-    this.eventManager.addEventListener(this.hot.rootWindow, 'resize', () => this.#repositionDropdown(), {
-      passive: true,
+    // A window resize or a device rotation moves the cell without scrolling anything, which strands a
+    // `fixed` list; an `absolute` one rode along with the holder. A page reflow that moves the grid
+    // without either (a lazy image landing above it, a sibling expanding) is found by observing the
+    // grid's root (`onAnchorMove`): a cell has no stable element, the grid redraws them.
+    this.#follower = createPopupFollower({
+      hot: this.hot,
+      eventManager: this.eventManager,
+      onScroll: () => this.#repositionDropdown(),
+      onResize: () => this.#repositionDropdown(),
+      onAnchorMove: {
+        anchor: () => (this.isOpened() ? this.hot.rootElement : null),
+        onMove: () => this.#repositionDropdown(),
+      },
+      scrollInsideGrid: 'skip',
+      frames: 'own',
     });
+    this.#follower.start();
   }
 
   /**
@@ -1294,6 +1329,31 @@ export class HandsontableEditor extends TextEditor {
    */
   getDropdownHeight(): number {
     return this.htEditor.getTableHeight();
+  }
+
+  /**
+   * The height the untrimmed list renders at, before anything trims it to the room around its cell: the height
+   * the side the list opens on is decided with. It is the size the list is written at plus the frame of its box
+   * (`getDropdownFrameHeight()`). {@link AutocompleteEditor} overrides it with the height of the choices it
+   * holds, which it re-measures as the filter changes them.
+   *
+   * @returns {number}
+   */
+  protected getWantedDropdownHeight(): number {
+    return this.#wantedDropdownHeight + this.getDropdownFrameHeight();
+  }
+
+  /**
+   * The height the list's box adds to the size the list is written at: its top and bottom borders. A list
+   * written at 350px renders 352px tall where the theme draws a 1px border, and a decision made with the
+   * written size lets the list overhang the viewport by the difference before it flips.
+   *
+   * @returns {number}
+   */
+  protected getDropdownFrameHeight(): number {
+    const { borderTopWidth, borderBottomWidth } = this.hot.rootWindow.getComputedStyle(this.htContainer);
+
+    return (parseFloat(borderTopWidth) || 0) + (parseFloat(borderBottomWidth) || 0);
   }
 
   /**
@@ -1333,6 +1393,7 @@ export class HandsontableEditor extends TextEditor {
   assignHooks(): void {
     this.hot.addHook('afterDestroy', () => {
       this.#disposePendingPress();
+      this.#follower?.stop();
 
       if (this.htEditor) {
         this.htEditor.rootPortalElement = null as unknown as HTMLElement;

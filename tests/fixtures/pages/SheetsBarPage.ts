@@ -51,8 +51,8 @@ export class SheetsBarPage {
   }
 
   tabByName(name: string): Locator {
-    // The tab itself carries the button role now, and its accessible name is the sheet name —
-    // the trigger glyph inside it is hidden from the accessibility tree.
+    // The tab is a native button, and its accessible name is the sheet name: the trigger glyph
+    // inside it is hidden from the accessibility tree.
     return this.bar.getByRole('button', { name, exact: true });
   }
 
@@ -124,7 +124,8 @@ export class SheetsBarPage {
   }
 
   /**
-   * The open all-sheets menu.
+   * The open all-sheets menu. A tab's own menu is built with the same class, so this also finds that
+   * menu while it is open.
    */
   get allSheetsMenu(): Locator {
     return this.page.locator('.htSheetsBarMenu:visible');
@@ -552,6 +553,17 @@ export class SheetsBarPage {
   }
 
   /**
+   * Sets the bar's `controls` option through `updateSettings()`, keeping the workbook.
+   */
+  async setControls(controls: boolean | Record<string, boolean>): Promise<void> {
+    await this.page.evaluate((value) => {
+      const hot = (window as never as { hot: any }).hot;
+
+      hot.updateSettings({ sheetsBar: { sheets: hot.getSettings().sheetsBar.sheets, controls: value } });
+    }, controls);
+  }
+
+  /**
    * Sets the bar's `animation` option through `updateSettings()`, re-sending the same `sheets`
    * array, so the round trip keeps the workbook.
    */
@@ -875,6 +887,14 @@ export class SheetsBarPage {
     return this.page.evaluate(() => Array.from(
       document.querySelectorAll('.ht-sheets-bar__tab .ht-sheets-bar__tab-label'),
     ).map(label => label.textContent ?? ''));
+  }
+
+  /**
+   * The sheet names in the workbook's order, read from the plugin rather than the strip.
+   */
+  async sheetOrder(): Promise<string[]> {
+    return this.page.evaluate(() => (window as never as { hot: any }).hot.getPlugin('sheetsBar').getSheets()
+      .map((sheet: { name: string }) => sheet.name));
   }
 
   /**

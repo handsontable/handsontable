@@ -59,6 +59,24 @@ Both menus now rebuild their item list on every `open()` (`prepareMenuItems()`),
 
 One thing a rebuild does **not** cover: `CommandExecutor` never evicts a command it registered, and `execute()` gates on `disabled`, not `hidden`. So an item contributed by a plugin that is now off is still reachable through `plugin.executeCommand(key)`. An item whose availability depends on its plugin being enabled needs that check on **both** `hidden()` and `disabled()`.
 
+## The renderer builds every node in the menu cell's document, not the host grid's
+
+With `uiContainer` in another document (a grid in an iframe, its menus in the parent page), the menu
+grid lives in the container's document while the host grid lives in its own. A node built with the
+host's `rootDocument` keeps that document's realm after it is appended, and `isHTMLElement()` (which tests
+against the node's current `ownerDocument`) rejects it, so Walkontable's `parentCell()` found no cell
+under a press: a pointer press on an item highlighted and ran nothing, while the keyboard worked.
+`menuItemRenderer.ts` therefore builds its nodes with `TD.ownerDocument`, and asks
+`createIcon(mainTableHot, name, { document: TD.ownerDocument })` for its icons. The icons still come from
+the main grid, because the theme's icon mapping lives on its theme manager, but the `document` option makes
+the manager create the element in the menu's document. Never build the icon in the host's document and
+`importNode()` it: an `icons` renderer that fills its element later (a React root, a custom element) fills
+the original, and the menu shows an empty copy. A custom item `renderer`
+that returns a node built by the host's document has the same problem, and the menu cannot fix it.
+The Filters UI parts (`plugins/filters/ui/`) still build their nodes with the host's `rootDocument`; their
+condition lists are `Menu` grids and go through this renderer. Pinned by
+`tests/e2e/menu-ui-container-pointer.spec.ts`.
+
 ## `executeCommand()` passes no `selection`: a menu item reads the selection off the instance
 
 A menu click hands every item callback `(key, selection, event)`. `DropdownMenu#executeCommand(name, ...params)` (and `ContextMenu`'s) forwards only what the caller passes, so `selection` is `undefined` unless the caller supplies it. An item callback that reads `selection[0]` throws `Cannot read properties of undefined` on every programmatic call: `clear_column` did. A predefined item reads `this.getSelectedRange()` itself and treats the `selection` argument as an optional override (`utils/menu/predefinedItems/clearColumn.ts`). `executeCommand()` also runs the item's `disabled()` first, so a command that needs a column selection does nothing for a cell selection, and a key the menu did not register throws `Menu command '<key>' not exists.` The default dropdown items are `col_left`, `col_right`, `remove_col`, `clear_column`, `make_read_only` and `alignment`; `undo`, `redo` and the row items work only when the `dropdownMenu` setting lists them. The shared rule, for `ContextMenu` too: an item callback treats `selection` as an optional override. `clear_column` does not import `normalizeSelection()` because `menu/utils.ts` imports `predefinedItems`, which would close an import cycle. Pinned by `tests/e2e/menu-execute-command.spec.ts`.
@@ -344,6 +362,19 @@ once it has. Pinned by `__tests__/utils.unit.js`.
 
 ## The positioner clamps to the viewport AFTER it picks a side (DEV-3623)
 
+**The arithmetic below lives in the placement engine now.** `Positioner` is an adapter: it reads the
+DOM, calls the engine (`../ui/popup/placement/compute.ts`), and writes `style.top` and `style.left`, in
+the order it always did: the top first, then the clamp, then the inline side and its clamp, reading the
+viewport again before each (a menu that is not placed yet can give the document scrollbars, which narrow
+the viewport; `../ui/AGENTS.md` has the measurement). Its public methods and the `Cursor` class keep their
+names (both are reachable through the legacy paths under `plugins/contextMenu/menu/`), but `Positioner`
+no longer uses `Cursor`: the engine reads the point itself. One thing differs for a caller that places
+with a stale style: when a computed position is not a number (a parent menu with no computed border),
+nothing is written, where the old clamp could still move the value a previous placement left. What this section says about the order (pick a side, then clamp) and
+about the frames still holds, for the engine's functions of the same names in spirit: `pickInlineSide()`,
+`clampTopToViewport()`, `clampLeftToViewport()`. Change a rule there, and prove it with the fixture
+replay and `utils/ui/popup/placement/__tests__/menuPositioner.unit.ts`.
+
 `Positioner` chooses a side from the room around the cursor: below or above it (`Cursor#fitsBelow()`,
 `fitsAbove()`), then to the right or left (`fitsOnRight()`, `fitsOnLeft()`, mirrored in RTL). When the
 first side does not fit, it falls back to the other. It never asked whether the fallback fits, so a menu
@@ -366,9 +397,32 @@ and ran 105px past the bottom. `#clampHorizontally()` and `#clampVertically()` n
   it would end under the bar on a classic-scrollbar platform (headless Chromium hides scrollbars, so no
   spec shows it). A clamp against `0` passes at rest and
   breaks on a scrolled window. In an RTL document `scrollX` is `0` at rest and goes negative as the
-  window scrolls toward the inline end. A custom `uiContainer` with its own containing block is the
-  exception (`Menu#captureScrollFollowBaseline` explains why a measured rect is used there): the position
-  is then not a page coordinate. The positioner was already off in that case, and the clamps inherit it.
+  window scrolls toward the inline end. The positioner computes and clamps in page coordinates, and writes
+  `style.left` and `style.top` relative to the container's containing block: `updatePosition()` reads the
+  container's box, adds the window's scroll, subtracts the container's own margins and the pixel position
+  it holds, and keeps that point as the origin every write subtracts (`#readOrigin()`, `#writeLeft()`,
+  `#writeTop()`). Only a container with no pixel position yet is moved to `0px, 0px` first. Do not probe a
+  placed menu that way: the scroll is read before the origin, and a menu that makes the page scrollable
+  can clamp the window's scroll when it jumps to `0, 0`, which shifts the origin by the clamp. The
+  horizontal origin is counted from the viewport box less that same scroll, never from `ViewportBox#originX`:
+  the cursor becomes a page coordinate with that scroll, and the two must match, or a transformed root
+  element moves the menu by its offset (`tests/e2e/popup-viewport-gutter.spec.ts`). With the default portal on the body the origin is `0, 0`. A custom `uiContainer` inside a
+  positioned, transformed or scrolled ancestor gets that ancestor's padding box as the origin, so the menu
+  still lands at the page coordinate. A scaled transform is not handled. `getDocumentOffsetByElement()`
+  does the same job across frames: it sums every frame's box and border between the grid's window and the
+  menu's, so a grid two frames deep or in a bordered frame opens its menu against its anchor
+  (`tests/e2e/menu-ui-container-placement.spec.ts`). The walk goes through `getFrameElement()`, which
+  tests the frame element by its node name, never with `instanceof`: an iframe one document created and
+  another holds keeps the first document's prototype (the legacy `contextMenu/__tests__/positioning.spec.js`
+  builds its inner frame that way), and a realm check stopped the walk at it. **An anchor rect a caller
+  hands `setPosition()` through its provider is in the menu document's viewport too**, never the grid's:
+  scroll follow (`#captureScrollFollowBaseline()`, `#followAnchor()`) and the re-placement (`#placeAgain()`)
+  compare it with `this.container.getBoundingClientRect()`. The callers measure through
+  `getRectInViewportOf(anchor, menu.container)`, which adds the frame offset read on that call: a box that
+  holds both the grid's frame and the `uiContainer` scrolls the frame in the menu's viewport while the cell
+  stays put in its own, and a provider returning the raw cell rect cancelled that scroll (the menu stayed
+  40px off its anchor after a 40px scroll). A submenu's anchor and the Filters select are already in the
+  menu's document, so their providers stay as they are.
 - **A menu larger than the viewport keeps the edge the window cannot scroll to.** That is the top edge,
   and the left edge in an LTR document or the right edge in an RTL one, so the menu overflows the way the
   page can still scroll. The edge comes from the DOCUMENT's computed `direction`, not from the menu's
@@ -402,7 +456,7 @@ The clamp above keeps the menu's top edge visible, but a menu taller than the vi
 
 - **Only a touch device is capped (`isMobileOrIpadOS()`), plus a menu that opts in with `scrollInViewport` (below).** A desktop browser keeps the old behavior for every other menu: the window scrolls to the rest of a tall menu, and the keyboard shortcuts of both menus depend on it. Fourteen legacy specs pin it (`contextMenu` and `dropdownMenu` `keyboardShortcuts`: PageUp, PageDown, Home and ArrowDown on 200-item menus, and Ctrl+Enter placement), and the cap broke each of them when it was applied everywhere. Widening the cap to desktop is a visible change of how a very tall menu behaves, not a bug fix.
 - **The hider keeps the full content height.** Only the holder is capped, so its `scrollHeight` covers every item. The grid has `renderAllRows: true`, which is what makes summing the rendered cells correct; do not turn that off without changing the sum.
-- **`updateMenuDimensions()` runs more than once per open.** The first call is at `afterInit`, before `setPosition()`. The Filters plugin calls it again after the dropdown shows (`#onAfterDropdownMenuShow`) and on every condition change, so the content can grow or shrink after the menu was placed. Each call starts by dropping the previous cap (the height, and the overflow styles of a menu that WAS capped), so a menu that fits again carries no cap style. When the cap changed and the menu is already placed, the menu is placed again from its last `setPosition()` (`#lastPosition`, through `#placeAgain()`), because the vertical clamp keeps the top edge and a menu that grew would otherwise run past the bottom. A menu whose cap did not change is not moved. Both fields reset in `#resetToClosed()`. **The replay moves a literal position by the distance its anchor travelled** (the anchor's rectangle is recorded with the arguments): a literal is viewport-relative and `Cursor` adds the window's scroll offset when it reads one, so replaying it unchanged after the window scrolled put the menu that many pixels below its anchor. An event position is document-relative and replays as is.
+- **`updateMenuDimensions()` runs more than once per open.** The first call is at `afterInit`, before `setPosition()`. The Filters plugin calls it again after the dropdown shows (`#onAfterDropdownMenuShow`) and on every condition change, so the content can grow or shrink after the menu was placed. Each call starts by dropping the previous cap (the height, and the overflow styles of a menu that WAS capped), so a menu that fits again carries no cap style. When the cap changed and the menu is already placed, the menu is placed again from its last `setPosition()` (`#lastPosition`, through `#placeAgain()`), because the vertical clamp keeps the top edge and a menu that grew would otherwise run past the bottom. A menu whose cap did not change is not moved. Both fields reset in `#resetToClosed()`. **The replay moves a literal position by the distance its anchor travelled** (the anchor's rectangle is recorded with the arguments): a literal is viewport-relative and `Cursor` adds the window's scroll offset when it reads one, so replaying it unchanged after the window scrolled put the menu that many pixels below its anchor. An event is read at its `clientX` and `clientY`, viewport-relative too, so the replay turns it into a literal (the point, and its target's size) and moves it the same way; with no anchor to measure (an event or a literal passed without a provider, or an anchor that is gone), it moves the point by the distance the window scrolled since, which keeps the menu where it was on the page (`LastMenuPosition.scroll`). Replaying an event as is put the menu one window scroll off.
 - **A menu that fits gets no cap style, and an uncapped menu's overflow is never cleared.** Walkontable writes `overflow: visible` on the holder of the menu grid, and clearing it hands the holder to the stylesheet's `overflow: auto`, which draws 17px scrollbars on a desktop menu at a browser zoom with classic scrollbars. So the reset runs only for a menu that was capped, and restores `visible`. A viewport that reports `clientHeight` 0 (a hidden frame) skips the cap.
 - **A `keepInViewport` menu is capped on a touch device; a menu with `scrollInViewport` is capped on every device.** The Filters condition list (`keepInViewport: false`) opens under its select, and a viewport-sized cap alone would still leave its end outside, because nothing moves its top. Its menu therefore sets the internal option `scrollInViewport: true` (DEV-3994): the cap applies on desktop too, and `Positioner` gets a vertical-only mode (`keepVerticallyInViewport`) that keeps the below-and-right placement and then runs `#clampVertically()`. A list that fits the viewport shifts up to end inside it and carries no cap style; a taller one is capped and scrolls in itself. **Do not give that menu `keepInViewport: true` instead:** that also turns on flip-above and the horizontal fit test, whose `Cursor#fitsOnRight` adds the select's width to the menu's, so a list under a select in the last column would open to the left of the select, and the RTL offset in `select.ts` runs through the same path. The context, dropdown and sheets bar menus never set the option, so the legacy keyboard specs above stay out of reach. The move happens once, when the list opens: scroll-follow keeps the offset it measured after the clamp and does not run the clamp or the cap again, and the placement is replayed only when the cap changes. On a touch device the list is moved and capped as well (it was neither before). Pinned by `tests/e2e/filters-condition-list-viewport.spec.ts` (desktop, `?page=locked`, wheel and keyboard reach the last item).
 - **The chrome is measured, never hard-coded** (`container.offsetHeight` minus the holder's computed `height`), because border and padding are theme tokens. It subtracts the holder's own used height, not the content's, and not its `offsetHeight` (the sheets bar menu gives the content-box holder block padding, which sits outside `style.height` and is chrome): the sheets bar menu's stylesheet caps its holder at `max-height: 232px`, and the content height read as negative chrome there, so the cap never applied.
@@ -412,6 +466,12 @@ The clamp above keeps the menu's top edge visible, but a menu taller than the vi
 - **The cap is measured against the layout viewport** (`documentElement.clientHeight`, the same measure as the positioner), so the iOS soft keyboard does not shrink it, and a menu left open across an orientation change or a window resize keeps the height it opened with.
 
 Pinned by `tests/e2e/menu-viewport-cap.spec.ts`, which runs as an iPhone on a `?page=locked` fixture: a fixed, clipping `body` that nothing scrolls, not even `scrollIntoView()`, which still moves an `overflow: hidden` window. On a scrollable page a tall menu is reached by scrolling the window, so the cap tests would pass without the cap. The tests size the viewport from the measured menu, because a menu's height is a theme token. The page object's `refreshMenuDimensions()` stands in for the Filters plugin's second measurement, and `selectFilterCondition()` runs the real chain from the condition select's `select` hook (the list has its own spec and page object, `filters-condition-list-viewport.spec.ts`). The sheets bar's `max-height` case has no spec.
+
+## An open menu follows its anchor through the popup follower
+
+`Menu` keeps an open menu at its anchor through `createPopupFollower()` (`../ui/popup/follower.ts`), the follower every popup around the grid shares. The menu asks for its own sources: a capture-phase `scroll` listener on the grid's document and on the document of every parent frame (`frames: 'ancestors'`), every scroll reported to `onDocumentScroll`, also one inside the grid (`scrollInsideGrid: 'report'`), and **no resize listener**. `open()` starts the follower and `#resetToClosed()` stops it, so the listeners fire in menu open order (a menu anchored inside another menu moves after its anchor). `onDocumentScroll` keeps the menu's own rules: a scroll inside `.htMenu` is ignored (its own holder closes its submenus), a scroll inside the grid closes the menu unless it has an anchor rect provider, a scroll of the page itself (a document target) is ignored, because the menu's page coordinates already track it, and a scroll of any other element moves it by the distance its anchor moved. **A top-level menu still follows a resize or a page scroll that moves the grid on the page**: the anchor observer on the grid's root (`onAnchorMove`, `../ui/AGENTS.md`) sees the root move and calls `onAnchorMoved()`. So a window resize that moves the grid (an RTL page, a centered box) moves an open menu with it, and a scroll of the window under a grid in a `position: fixed` box keeps the menu at the grid, where 19.0 left it in both cases. A resize or a page scroll that leaves the grid where it was on the page moves nothing. Pinned by the resize and fixed-box cases of `tests/e2e/popup-follow-reflow.spec.ts`. Two cases do not follow. **A top-level menu opened at a point with no anchor rect provider stays where it was put** (`onAnchorMoved()` returns): an `open()` through the API with a literal, or with an event from outside the grid, names a point of the page, not a cell, and 19.0 left it there. Its submenus and a menu anchored in it stay with it. **A menu whose grid has no layout box closes** (`isVisible()`, so a grid detached from the document or under `display: none`, such as a closed tab or accordion panel): its cells then measure as empty boxes at the page's corner, and the follower cannot re-arm on a box with no area, so a menu moved there would never come back. Pinned by `menu/__tests__/anchorFollow.unit.js`.
+
+**A menu anchored inside another menu watches no reflow of its own** (the internal `anchoredInMenu` option, which the Filters condition list sets). Its anchor is the select in the column menu, and both menus watching the same grid root had their observers deliver in no set order: when the list's ran first it read the select before the column menu moved, and stayed behind. So its follower has no anchor (like a submenu's), the menu registers itself on open in a per-grid set (`OPEN_MENUS_ANCHORED_IN_MENUS`) and leaves it in `#resetToClosed()`, and the top-level menu's `onAnchorMoved()` calls `onAnchorMoved()` of every menu in that set after it moved itself and its submenus. Pinned by `menu/__tests__/anchorFollow.unit.js` and the condition list case of `tests/e2e/popup-follow-reflow.spec.ts`.
 
 ## A tapped menu item runs on `touchend`, and the menu cancels that `touchend`
 

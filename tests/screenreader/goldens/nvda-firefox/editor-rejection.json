@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "scenario": "editor-rejection",
+  "project": "nvda-firefox",
+  "recorded": {
+    "screenReader": "NVDA 0.2.1-2026.2",
+    "browser": "firefox 153.0",
+    "platform": "win32 10.0.26100",
+    "at": "2026-12-04T07:56:07.208Z"
+  },
+  "steps": {
+    "open-editor": "code row 1 edit multi line ab",
+    "type-too-long": "",
+    "confirm-rejected": "invalid value correct it or press escape to cancel invalid entry",
+    "confirm-rejected-again": "invalid value correct it or press escape to cancel",
+    "cancel": "ab selected code row 2 column 2",
+    "move-next-row": "cd selected code row 3 column 2",
+    "open-next-editor": "code row 2 edit multi line cd",
+    "type-next-too-long": "",
+    "confirm-rejected-next-cell": "invalid entry invalid value correct it or press escape to cancel",
+    "cancel-next": "cd selected code row 3 column 2"
+  }
+}

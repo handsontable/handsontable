@@ -1,5 +1,6 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 import { awaitBundle, awaitFixtureBuilt } from '../bundle';
+import { ComboboxPage } from './ComboboxPage';
 
 export type NestedGridSurface = 'editor' | 'contextMenu' | 'dropdownMenu' | 'contextMenuInFrame';
 export type InjectCoreCssMode = 'off' | 'default';
@@ -13,11 +14,16 @@ export class NestedGridInjectCoreCssPage {
   readonly page: Page;
   readonly theme: string;
   readonly bundle: string;
+  /**
+   * The open list editor's list.
+   */
+  readonly list: ComboboxPage;
 
   constructor(page: Page, theme = 'main', bundle = 'umd') {
     this.page = page;
     this.theme = theme;
     this.bundle = bundle;
+    this.list = new ComboboxPage(page);
   }
 
   /**
@@ -98,7 +104,8 @@ export class NestedGridInjectCoreCssPage {
    */
   async openListEditor(row: number, col: number): Promise<void> {
     await this.cell(row, col).dblclick();
-    await expect(this.page.locator('.handsontableEditor:visible .ht_master .htCore')).toBeVisible();
+    await this.list.expectOpen();
+    await expect.poll(() => this.list.optionLabels()).not.toEqual([]);
   }
 
   /**
@@ -106,7 +113,9 @@ export class NestedGridInjectCoreCssPage {
    */
   async closeEditor(): Promise<void> {
     await this.page.keyboard.press('Escape');
-    await expect(this.page.locator('.handsontableEditor:visible')).toBeHidden();
+    await this.list.expectClosed();
+    // A holder marked hidden counts as closed above, so also require that no list element is displayed.
+    await expect.poll(() => this.list.displayedListCount()).toBe(0);
   }
 
   /**
@@ -123,7 +132,7 @@ export class NestedGridInjectCoreCssPage {
   }
 
   /**
-   * Open a column's dropdown menu and wait for the Filters value list, a nested grid inside it.
+   * Open a column's dropdown menu and wait for the Filters value list inside it.
    */
   async openDropdownMenuWithValueList(col: number): Promise<void> {
     await this.page.locator('.ht_clone_top thead th').nth(col).locator('.changeType').click();
@@ -131,6 +140,6 @@ export class NestedGridInjectCoreCssPage {
     const menu = this.page.locator('.htDropdownMenu:visible');
 
     await expect(menu).toBeVisible();
-    await expect(menu.locator('.htUIMultipleSelectHot .ht_master .htCore')).toBeVisible();
+    await expect(menu.locator('.ht-filters-value-list > li').first()).toBeVisible();
   }
 }

@@ -7,18 +7,29 @@ import {
   removeClass,
   setAttribute,
 } from '../../helpers/dom/element';
-import { A11Y_DISABLED, A11Y_LABEL } from '../../helpers/a11y';
+import { A11Y_DISABLED, A11Y_HIDDEN, A11Y_LABEL } from '../../helpers/a11y';
 import { applyUiContainerTheme } from '../../utils/uiContainerTheme';
 import type { IconKey } from '../../themes/types';
 import type { IconSlotSync } from '../../themes/engine/icons';
+import { createNativeSelect, SELECT_ARROW_ICON_CLASS_NAME } from '../../utils/ui/select/nativeSelect';
+import type { NativeSelectHandle, SelectOption } from '../../utils/ui/select/types';
+import type { UiContext } from '../../utils/ui/types';
 
 /**
  * The `syncIcon()` slot class of the one icon inside each navigation button and inside the
- * page-size select's wrapper.
+ * page-size select's box.
  *
  * @type {string}
  */
 const ICON_SLOT_CLASS = 'ht-page-icon';
+
+/**
+ * The class the page-size select's box keeps from the 19.x markup, where it was the pager's own
+ * wrapper around the select.
+ *
+ * @type {string}
+ */
+const SELECT_BOX_LEGACY_CLASS_NAME = 'ht-page-size-section__select-wrapper';
 
 /**
  * The class of the block that holds the body open while there are no rows to draw.
@@ -49,15 +60,6 @@ const TEMPLATE: TemplateSpec = {
         className: 'ht-page-size-section',
         children: [
           { tag: 'span', ref: 'pageSizeLabel', className: 'ht-page-size-section__label' },
-          {
-            tag: 'div',
-            className: 'ht-page-size-section__select-wrapper',
-            children: [{
-              tag: 'select',
-              ref: 'pageSizeSelect',
-              attrs: { name: 'pageSize', 'data-hot-input': '' },
-            }],
-          },
         ],
       },
       { tag: 'div', ref: 'pageCounterSection', className: 'ht-page-counter-section' },
@@ -103,7 +105,6 @@ interface PaginationRefs {
   prev: HTMLButtonElement;
   next: HTMLButtonElement;
   last: HTMLButtonElement;
-  pageSizeSelect: HTMLSelectElement;
   pageSizeSection: HTMLDivElement;
   pageCounterSection: HTMLDivElement;
   pageNavSection: HTMLElement;
@@ -195,6 +196,24 @@ export class PaginationUI {
    * @type {Function}
    */
   readonly #syncIcon: IconSlotSync;
+  /**
+   * The context the shared UI layer builds the page-size select with.
+   *
+   * @type {UiContext}
+   */
+  readonly #uiContext: UiContext;
+  /**
+   * The id of the page-size select, unique in the document.
+   *
+   * @type {string}
+   */
+  readonly #pageSizeSelectId: string;
+  /**
+   * The page-size select (`createNativeSelect()`).
+   *
+   * @type {NativeSelectHandle | null}
+   */
+  #pageSizeSelect: NativeSelectHandle | null = null;
 
   /**
    * Initializes the pagination UI by creating DOM elements, applying layout settings, and registering event listeners.
@@ -208,6 +227,8 @@ export class PaginationUI {
     phraseTranslator,
     a11yAnnouncer,
     syncIcon,
+    uiContext,
+    pageSizeSelectId,
   }: Record<string, unknown>) {
     this.#rootElement = rootElement as HTMLElement;
     this.#uiContainer = uiContainer as HTMLElement | null;
@@ -217,6 +238,8 @@ export class PaginationUI {
     this.#phraseTranslator = phraseTranslator as (...args: unknown[]) => string;
     this.#a11yAnnouncer = a11yAnnouncer as (message: unknown) => void;
     this.#syncIcon = syncIcon as IconSlotSync;
+    this.#uiContext = uiContext as UiContext;
+    this.#pageSizeSelectId = pageSizeSelectId as string;
 
     this.install();
   }
@@ -236,7 +259,8 @@ export class PaginationUI {
       prev,
       next,
       last,
-      pageSizeSelect,
+      pageSizeSection,
+      pageSizeLabel,
     } = elements.refs as unknown as PaginationRefs;
 
     this.#refs = elements.refs as unknown as PaginationRefs;
@@ -258,8 +282,17 @@ export class PaginationUI {
     addClickListener('click', next, () => this.runLocalHooks('nextPageClick'));
     addClickListener('click', last, () => this.runLocalHooks('lastPageClick'));
 
-    pageSizeSelect.addEventListener('change', () => {
-      const value = pageSizeSelect.value === 'auto' ? 'auto' : Number.parseInt(pageSizeSelect.value, 10);
+    const pageSizeSelect = this.#createPageSizeSelect();
+
+    // The select's own hidden label names it. The visible text says the same, so a screen reader
+    // reading the page would hear the phrase twice; it is kept for the eye only.
+    if (this.#uiContext.ariaTags) {
+      setAttribute(pageSizeLabel, [A11Y_HIDDEN()]);
+    }
+
+    pageSizeSection.appendChild(pageSizeSelect.element);
+    pageSizeSelect.onChange((selected) => {
+      const value = selected === 'auto' ? 'auto' : Number.parseInt(selected, 10);
 
       this.runLocalHooks('pageSizeChange', value);
     });
@@ -279,6 +312,33 @@ export class PaginationUI {
 
     // Without a custom `uiContainer`, the LayoutManager owns placement: it appends the container
     // into the bottom slot when the plugin registers it. The element stays detached until then.
+  }
+
+  /**
+   * Builds the page-size select through the shared UI layer. The section's visible label stays, so
+   * the select's own `label` is hidden from the eye and names it for a screen reader. The box keeps
+   * the class of the wrapper it replaced, and the arrow the pager's icon slot class, so the theme
+   * refresh finds the layer's arrow instead of adding a second one.
+   *
+   * @returns {NativeSelectHandle}
+   */
+  #createPageSizeSelect(): NativeSelectHandle {
+    const pageSizeSelect = createNativeSelect({
+      ...this.#uiContext,
+      id: this.#pageSizeSelectId,
+      label: this.#phraseTranslator(C.PAGINATION_PAGE_SIZE_SECTION),
+      hideLabel: true,
+      options: [],
+    });
+
+    pageSizeSelect.control.name = 'pageSize';
+    pageSizeSelect.control.setAttribute('data-hot-input', '');
+    addClass(pageSizeSelect.controlBox, SELECT_BOX_LEGACY_CLASS_NAME);
+    pageSizeSelect.controlBox.querySelector('.ht-field__icon')!.classList.add(ICON_SLOT_CLASS);
+
+    this.#pageSizeSelect = pageSizeSelect;
+
+    return pageSizeSelect;
   }
 
   /**
@@ -319,7 +379,9 @@ export class PaginationUI {
       this.#syncIcon(button, ICON_SLOT_CLASS, name, { flipInRtl: true });
     });
 
-    this.#syncIcon(refs.pageSizeSelect.parentElement!, ICON_SLOT_CLASS, 'arrowDown');
+    this.#syncIcon(this.#pageSizeSelect!.controlBox, ICON_SLOT_CLASS, 'arrowDown', {
+      className: SELECT_ARROW_ICON_CLASS_NAME,
+    });
   }
 
   /**
@@ -333,11 +395,10 @@ export class PaginationUI {
       prev,
       next,
       last,
-      pageSizeSelect,
     } = this.#refs!;
 
     return [
-      pageSizeSelect,
+      this.#pageSizeSelect!.control,
       first,
       prev,
       next,
@@ -388,6 +449,8 @@ export class PaginationUI {
    * @param {boolean} state.autoPageSize Indicates if the page size is set to 'auto'.
    * @param {number} [state.counterStartRow] Optional 1-based start row for the counter (e.g. dataProvider mode).
    * @param {number} [state.counterEndRow] Optional 1-based end row for the counter (e.g. dataProvider mode).
+   * @param {boolean} [state.announcePage] Whether to announce the page to screen readers. The plugin sets it
+   * only when the page or the page count changed, so a recompute that changes neither stays silent.
    * @returns {PaginationUI} The instance of the PaginationUI for method chaining.
    */
   updateState({
@@ -401,6 +464,7 @@ export class PaginationUI {
     autoPageSize,
     counterStartRow,
     counterEndRow,
+    announcePage,
   }: Record<string, unknown>): PaginationUI {
     const {
       first,
@@ -410,9 +474,9 @@ export class PaginationUI {
       pageCounterSection,
       pageNavSection,
       pageNavLabel,
-      pageSizeSelect,
       pageSizeLabel,
     } = this.#refs!;
+    const pageSizeSelect = this.#pageSizeSelect!;
 
     const counterStart = counterStartRow ?? (firstVisibleRowIndex as number) + 1;
     const counterEnd = counterEndRow ?? (lastVisibleRowIndex as number) + 1;
@@ -430,32 +494,33 @@ export class PaginationUI {
 
     pageCounterSection.textContent = counterSectionText;
     pageNavLabel.textContent = navLabelText;
-    pageSizeSelect.textContent = '';
     pageSizeLabel.textContent = `${pageSizeLabelText}:`;
+    pageSizeSelect.label.textContent = pageSizeLabelText;
 
     setAttribute(pageNavSection, [
       ...([A11Y_LABEL(this.#phraseTranslator(C.PAGINATION_SECTION))]),
     ]);
-    setAttribute(pageSizeSelect, [
-      ...([A11Y_LABEL(this.#phraseTranslator(C.PAGINATION_PAGE_SIZE_SECTION))]),
-    ]);
 
-    this.#a11yAnnouncer(navLabelText);
+    if (announcePage === true) {
+      this.#a11yAnnouncer(navLabelText);
+    }
 
-    (pageSizeList as unknown[]).forEach((pageSizeItem: unknown) => {
-      const label = pageSizeItem === 'auto' ?
-        this.#phraseTranslator(C.PAGINATION_PAGE_SIZE_AUTO) : pageSizeItem;
-      const option = new Option(String(label ?? ''), String(pageSizeItem ?? ''));
+    const autoLabel = this.#phraseTranslator(C.PAGINATION_PAGE_SIZE_AUTO);
+    const options: SelectOption[] = (pageSizeList as unknown[]).map(pageSizeItem => ({
+      value: String(pageSizeItem ?? ''),
+      label: String((pageSizeItem === 'auto' ? autoLabel : pageSizeItem) ?? ''),
+    }));
+    const selectedItem = (pageSizeList as unknown[]).find(pageSizeItem => (
+      (autoPageSize && pageSizeItem === 'auto') ||
+      (!autoPageSize && pageSizeItem === pageSize)
+    ));
 
-      if (
-        (autoPageSize && pageSizeItem === 'auto') ||
-        (!autoPageSize && pageSizeItem === pageSize)
-      ) {
-        option.selected = true;
-      }
+    pageSizeSelect.setOptions(options);
 
-      pageSizeSelect.add(option);
-    });
+    // With no item matching the page size, the select shows the first one, as a rebuilt list does.
+    if (options.length > 0) {
+      pageSizeSelect.setValue(selectedItem === undefined ? options[0].value : String(selectedItem));
+    }
 
     const isFirstPage = currentPage === 1;
     const isLastPage = currentPage === totalPages;
@@ -526,11 +591,10 @@ export class PaginationUI {
   setPageSizeSectionVisibility(isVisible: boolean): PaginationUI {
     const {
       pageSizeSection,
-      pageSizeSelect,
     } = this.#refs!;
 
     pageSizeSection.style.display = isVisible ? '' : 'none';
-    pageSizeSelect.disabled = !isVisible;
+    this.#pageSizeSelect!.setDisabled(!isVisible);
 
     this.#updateContainerVisibility();
 
@@ -623,6 +687,8 @@ export class PaginationUI {
     this.#emptyBodyReserve?.remove();
     this.#emptyBodyReserve = null;
     this.#emptyBodyReserveRequest = { holder: null, needed: false };
+    this.#pageSizeSelect?.destroy();
+    this.#pageSizeSelect = null;
     this.#refs?.container.remove();
     this.#refs = null;
   }

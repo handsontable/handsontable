@@ -137,6 +137,8 @@ export class SelectUI extends BaseUI {
       // by this option: `keepInViewport: true` would also flip it above or beside the select.
       scrollInViewport: true,
       standalone: true,
+      // Its anchor is the select inside the column menu, which moves it after moving itself on a reflow.
+      anchoredInMenu: true,
       container: this.options.menuContainer,
     });
     this.#menu.setMenuItems(this.#items);

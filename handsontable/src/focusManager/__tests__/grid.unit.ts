@@ -3,6 +3,7 @@ import type { HotInstance } from '../../core/types';
 import { Hooks } from '../../core/hooks';
 import { registerAsRootInstance } from '../../utils/rootInstance';
 import { hasCellChangedSinceAnnounced } from '../../helpers/a11y';
+import { setBrowserMeta } from '../../helpers/browser';
 
 /**
  * The header copies a test marks as hidden, each mapped to the copy the accessibility tree exposes instead.
@@ -596,6 +597,37 @@ describe('FocusGridManager focus on a cell that a reader reads', () => {
     grid.manager.focusOnHighlightedCell();
 
     expect(log).toEqual(['remove role', 'set role=gridcell', 'focus']);
+  });
+
+  // A `role` rewritten in the task that moves the focus makes VoiceOver in Safari 27 say nothing (DEV-4345).
+  it('focuses the cell without writing its role in Safari, and records it so a change in place is read', () => {
+    setBrowserMeta({
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) ' +
+        'Version/27.2 Safari/605.1.15',
+      vendor: 'Apple Computer, Inc.',
+    });
+
+    try {
+      const grid = makeDeferredFocusGrid();
+
+      grid.td.setAttribute('role', 'gridcell');
+      grid.td.tabIndex = -1;
+      grid.td.textContent = 'before';
+      grid.state.rendered = true;
+
+      const log = logRoleAndFocus(grid.td);
+
+      grid.manager.focusOnHighlightedCell();
+
+      expect(log).toEqual(['focus']);
+
+      grid.td.textContent = 'after';
+      grid.run('afterRender');
+
+      expect(log).toEqual(['focus', 'remove role', 'set role=gridcell']);
+    } finally {
+      setBrowserMeta();
+    }
   });
 
   it('leaves a cell that holds the focus already alone', () => {

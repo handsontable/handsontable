@@ -88,16 +88,16 @@ pnpm add handsontable @handsontable/angular-wrapper
 
 ## Install Skills for Claude Code
 
-Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. We recommend installing them alongside Handsontable.
+Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. Install them in your project alongside Handsontable.
 
-In Claude Code, run:
+From your project's root, run these commands in a terminal, then commit `.claude/settings.json`:
 
 ```bash
-/plugin marketplace add handsontable/handsontable-skills
-/plugin install handsontable-skills@handsontable-skills
+claude plugin marketplace add handsontable/handsontable-skills --scope project
+claude plugin install handsontable-skills@handsontable-skills --scope project
 ```
 
-For more details, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md).
+To install them for your user instead, or for Codex and other agents, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
 
 ## Configure `app.config.ts`
 
@@ -136,6 +136,16 @@ Handsontable needs a license key. The `license` line is commented out, and a gri
 :::
 
 To reduce the size of your JavaScript bundle, [import only the modules that you need](@/guides/tools-and-building/modules/modules.md) instead of calling `registerAllModules()`.
+
+## Styles
+
+Handsontable injects its core styles and the default `main` theme, so a grid renders styled without a stylesheet import. To use another theme, or to load a theme as a CSS file, see [Themes](@/guides/styling/themes/themes.md).
+
+::: tip
+
+Handsontable 17.0 and newer ships no stylesheets in `dist/`. Don't import `handsontable/dist/handsontable.full.min.css`: the file doesn't exist, and your build fails. For the removed legacy file, see [Legacy style](@/guides/styling/legacy-style/legacy-style.md).
+
+:::
 
 ## Use the `HotTable` component
 
@@ -249,16 +259,16 @@ To install Handsontable locally using a package manager, run one of these comman
 
 ### Install Skills for Claude Code
 
-Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. We recommend installing them alongside Handsontable.
+Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. Install them in your project alongside Handsontable.
 
-In Claude Code, run:
+From your project's root, run these commands in a terminal, then commit `.claude/settings.json`:
 
 ```bash
-/plugin marketplace add handsontable/handsontable-skills
-/plugin install handsontable-skills@handsontable-skills
+claude plugin marketplace add handsontable/handsontable-skills --scope project
+claude plugin install handsontable-skills@handsontable-skills --scope project
 ```
 
-For more details, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md).
+To install them for your user instead, or for Codex and other agents, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
 
 ### Using a CDN
 
@@ -293,6 +303,16 @@ Use the `script` tag. For example, if you're loading Handsontable's JavaScript f
 ```html
 <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/handsontable/dist/handsontable.full.min.js"></script>
 ```
+
+## Styles
+
+Handsontable injects its core styles and the default `main` theme, so a grid renders styled without a stylesheet import. To use another theme, or to load a theme as a CSS file, see [Themes](@/guides/styling/themes/themes.md).
+
+::: tip
+
+Handsontable 17.0 and newer ships no stylesheets in `dist/`. Don't import `handsontable/dist/handsontable.full.min.css`: the file doesn't exist, and your build fails. For the removed legacy file, see [Legacy style](@/guides/styling/legacy-style/legacy-style.md).
+
+:::
 
 ## Create a container
 
@@ -375,16 +395,16 @@ To install Handsontable locally using a package manager, run one of these comman
 
 ## Install Skills for Claude Code
 
-Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. We recommend installing them alongside Handsontable.
+Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. Install them in your project alongside Handsontable.
 
-In Claude Code, run:
+From your project's root, run these commands in a terminal, then commit `.claude/settings.json`:
 
 ```bash
-/plugin marketplace add handsontable/handsontable-skills
-/plugin install handsontable-skills@handsontable-skills
+claude plugin marketplace add handsontable/handsontable-skills --scope project
+claude plugin install handsontable-skills@handsontable-skills --scope project
 ```
 
-For more details, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md).
+To install them for your user instead, or for Codex and other agents, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
 
 ## Register Handsontable's modules
 
@@ -398,6 +418,16 @@ registerAllModules();
 ```
 
 Or, to reduce the size of your JavaScript bundle, [import only the modules that you need](@/guides/tools-and-building/modules/modules.md).
+
+## Styles
+
+Handsontable injects its core styles and the default `main` theme, so a grid renders styled without a stylesheet import. To use another theme, or to load a theme as a CSS file, see [Themes](@/guides/styling/themes/themes.md).
+
+::: tip
+
+Handsontable 17.0 and newer ships no stylesheets in `dist/`. Don't import `handsontable/dist/handsontable.full.min.css`: the file doesn't exist, and your build fails. For the removed legacy file, see [Legacy style](@/guides/styling/legacy-style/legacy-style.md).
+
+:::
 
 ## Use the `HotTable` component
 
@@ -482,16 +512,16 @@ To install Handsontable locally using a package manager, run one of these comman
 
 ## Install Skills for Claude Code
 
-Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. We recommend installing them alongside Handsontable.
+Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. Install them in your project alongside Handsontable.
 
-In Claude Code, run:
+From your project's root, run these commands in a terminal, then commit `.claude/settings.json`:
 
 ```bash
-/plugin marketplace add handsontable/handsontable-skills
-/plugin install handsontable-skills@handsontable-skills
+claude plugin marketplace add handsontable/handsontable-skills --scope project
+claude plugin install handsontable-skills@handsontable-skills --scope project
 ```
 
-For more details, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md).
+To install them for your user instead, or for Codex and other agents, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
 
 ## Register Handsontable's modules
 
@@ -504,6 +534,16 @@ registerAllModules();
 ```
 
 Or, to reduce the size of your JavaScript bundle, [import only the modules that you need](@/guides/tools-and-building/modules/modules.md).
+
+## Styles
+
+Handsontable injects its core styles and the default `main` theme, so a grid renders styled without a stylesheet import. To use another theme, or to load a theme as a CSS file, see [Themes](@/guides/styling/themes/themes.md).
+
+::: tip
+
+Handsontable 17.0 and newer ships no stylesheets in `dist/`. Don't import `handsontable/dist/handsontable.full.min.css`: the file doesn't exist, and your build fails. For the removed legacy file, see [Legacy style](@/guides/styling/legacy-style/legacy-style.md).
+
+:::
 
 ## Use the `HotTable` component
 

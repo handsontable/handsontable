@@ -19,6 +19,8 @@ import { fitSelectionToGrid } from './selectionFit';
 import { isSameDialogDescription } from './description';
 import { focusStopFrom, getTabStops, hasActionControl, resolveWrapTarget } from './focusCycle';
 import { LICENSE } from './feature.generated';
+import { DEFAULT_ARIA_LABEL, FALLBACK_ALERT_TITLE, FALLBACK_CONFIRM_TITLE } from './constants';
+import { createUiContext } from '../../utils/ui/context';
 
 export const PLUGIN_KEY = 'dialog';
 export const PLUGIN_PRIORITY = 360;
@@ -53,7 +55,7 @@ const SHORTCUTS_CONTEXT_NAME = `plugin:${PLUGIN_KEY}`;
  * - `closable`: Whether the dialog can be closed (default: false)
  * - `a11y`: Object with accessibility options (default object below)
  *   - `role`: The role of the dialog ('dialog' | 'alertdialog') (default: 'dialog')
- *   - `ariaLabel`: The label of the dialog (default: 'Dialog')
+ *   - `ariaLabel`: The label of the dialog (default: 'Dialog', translated to the grid's {@link Options#language})
  *   - `ariaLabelledby`: The ID of the element that labels the dialog (default: '')
  *   - `ariaDescribedby`: The ID of the element that describes the dialog (default: ''),
  *
@@ -216,7 +218,7 @@ export class Dialog extends BasePlugin {
       closable: false,
       a11y: {
         role: 'dialog',
-        ariaLabel: 'Dialog',
+        ariaLabel: DEFAULT_ARIA_LABEL,
         ariaLabelledby: '',
         ariaDescribedby: '',
       },
@@ -350,6 +352,7 @@ export class Dialog extends BasePlugin {
         sanitizer: getSanitizer(this.hot),
         warnScope: this.hot.rootElement,
         isRtl: this.hot.isRtl(),
+        uiContext: createUiContext(this.hot, this.eventManager),
       });
     }
 
@@ -361,6 +364,7 @@ export class Dialog extends BasePlugin {
     // so there is nothing to register with the layout manager.
 
     this.addHook('afterViewRender', () => this.#onAfterViewRender());
+    this.addHook('afterLanguageChange', this.#onAfterLanguageChange);
 
     super.enablePlugin();
   }
@@ -452,7 +456,8 @@ export class Dialog extends BasePlugin {
    * @param {boolean} options.closable Whether the dialog can be closed by user interaction. Default: false.
    * @param {object} options.a11y Object with accessibility options.
    * @param {string} options.a11y.role The role of the dialog. Default: 'dialog'.
-   * @param {string} options.a11y.ariaLabel The label of the dialog. Default: 'Dialog'.
+   * @param {string} options.a11y.ariaLabel The label of the dialog. Default: 'Dialog', translated to the grid's
+   * {@link Options#language}.
    * @param {string} options.a11y.ariaLabelledby The ID of the element that labels the dialog. Default: ''.
    * @param {string} options.a11y.ariaDescribedby The ID of the element that describes the dialog. Default: ''.
    */
@@ -618,7 +623,8 @@ export class Dialog extends BasePlugin {
    * @param {boolean} options.closable Whether the dialog can be closed by user interaction. Default: false.
    * @param {object} options.a11y Object with accessibility options.
    * @param {string} options.a11y.role The role of the dialog. Default: 'dialog'.
-   * @param {string} options.a11y.ariaLabel The label of the dialog. Default: 'Dialog'.
+   * @param {string} options.a11y.ariaLabel The label of the dialog. Default: 'Dialog', translated to the grid's
+   * {@link Options#language}.
    * @param {string} options.a11y.ariaLabelledby The ID of the element that labels the dialog. Default: ''.
    * @param {string} options.a11y.ariaDescribedby The ID of the element that describes the dialog. Default: ''.
    */
@@ -657,13 +663,14 @@ export class Dialog extends BasePlugin {
    * Displays the alert dialog with the specified content.
    *
    * @param {string | { title: string, description: string }} message The message to display in the dialog.
-   * Can be a string or an object with `title` and `description` properties.
+   * Can be a string or an object with `title` and `description` properties. Without a title, the dialog is titled
+   * "Alert" in the grid's {@link Options#language}.
    * @param {function(MouseEvent): void} [callback] The callback to trigger when the button is clicked. The dialog stays
    * open until you call {@link Dialog#hide}, usually from this callback.
    */
   showAlert(message?: string | Record<string, unknown>, callback?: (...args: unknown[]) => void): void {
     const {
-      title = 'Alert',
+      title = this.hot.getTranslatedPhrase(C.DIALOG_ALERT_TITLE) ?? FALLBACK_ALERT_TITLE,
       description,
     } = (isObject(message) ? message : { title: message }) as Record<string, unknown>;
 
@@ -692,7 +699,8 @@ export class Dialog extends BasePlugin {
    * Displays the confirm dialog with the specified content and options.
    *
    * @param {string | { title: string, description: string }} message The message to display in the dialog.
-   * Can be a string or an object with `title` and `description` properties.
+   * Can be a string or an object with `title` and `description` properties. Without a title, the dialog is titled
+   * "Confirm" in the grid's {@link Options#language}.
    * @param {function(MouseEvent): void} [onOk] The callback to trigger when the OK button is clicked.
    * @param {function(MouseEvent): void} [onCancel] The callback to trigger when the Cancel button is clicked.
    * The dialog stays open until you call {@link Dialog#hide}, usually from these callbacks.
@@ -702,7 +710,7 @@ export class Dialog extends BasePlugin {
     onOk?: (...args: unknown[]) => void, onCancel?: (...args: unknown[]) => void
   ): void {
     const {
-      title = 'Confirm',
+      title = this.hot.getTranslatedPhrase(C.DIALOG_CONFIRM_TITLE) ?? FALLBACK_CONFIRM_TITLE,
       description,
     } = (isObject(message) ? message : { title: message }) as Record<string, unknown>;
 
@@ -1050,6 +1058,7 @@ export class Dialog extends BasePlugin {
       contentBackground: this.getSetting('contentBackground'),
       animation: this.getSetting('animation'),
       a11y: this.getSetting('a11y'),
+      ariaLabel: this.#getTranslatedDefaultLabel(),
     });
     this.#renderedDescription = described;
 
@@ -1184,6 +1193,35 @@ export class Dialog extends BasePlugin {
 
     return { ...configuredOptions, ...dialogOptions };
   }
+
+  /**
+   * Returns the label of the dialog in the grid's language when the `a11y.ariaLabel` option holds its default
+   * value, and `undefined` otherwise, so any other label is shown as given.
+   *
+   * @returns {string|undefined}
+   */
+  #getTranslatedDefaultLabel(): string | undefined {
+    const a11y = this.getSetting('a11y');
+
+    if (isPlainObject(a11y) && a11y.ariaLabel === DEFAULT_ARIA_LABEL) {
+      return this.hot.getTranslatedPhrase(C.DIALOG_LABEL) ?? undefined;
+    }
+
+    return undefined;
+  }
+
+  /**
+   * Called after the grid's language changed. A rendered dialog that shows the default label gets it in the
+   * new language. Only the attribute changes: rendering the dialog again would rebuild its controls, and a
+   * `DocumentFragment` content is empty after its first render.
+   */
+  #onAfterLanguageChange = () => {
+    const label = this.#getTranslatedDefaultLabel();
+
+    if (label !== undefined) {
+      this.#ui?.refreshAriaLabel(label);
+    }
+  };
 
   /**
    * Called after the rendering of the table is completed. It updates the width of the dialog
