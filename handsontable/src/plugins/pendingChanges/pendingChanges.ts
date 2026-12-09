@@ -617,18 +617,33 @@ export class PendingChanges extends BasePlugin {
     // After the veto: a `false` from discard() changes nothing, the editor included.
     this.#cancelOpenEditor();
 
-    // One render for the unmarked rows and columns and the values.
+    // Read before the discard ends the session.
+    const hadStructure = !this.#readStructure().isEmpty;
+
+    this.#structureRemovals = [];
+    // One render for the removed rows and columns, the unmarked ones and the values.
     this.hot.suspendRender();
 
     try {
-      this.#markCellsChanged(changeSet);
-      this.#closeSession();
+      // One recorded step: unrecorded, UndoRedo would take the removed rows for a change outside any step, and
+      // an undo of an earlier insert of the session would then remove another record. Stage 6 drops the
+      // session's steps instead, and then runs `#discardSession()` unrecorded.
+      this.runOperation('discardChanges', () => this.#discardSession(), undefined, DISCARD_SOURCE);
+
+      if (hadStructure) {
+        this.#refreshMarkedMeta();
+      } else {
+        this.#markCellsChanged(changeSet);
+        this.hot.render();
+      }
+
       // After the close: the store is empty, so the validator reads the committed value.
       this.#revalidateDiscarded(changeSet);
-      this.hot.render();
     } finally {
       this.hot.resumeRender();
+      this.#structureRemovals = [];
     }
+
     this.#announce(this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_DISCARDED));
     this.hot.runHooks('afterDiscardChanges', changeSet);
 
@@ -794,6 +809,27 @@ export class PendingChanges extends BasePlugin {
     this.hot.runHooks('afterCommitChanges', changeSet);
 
     return true;
+  }
+
+  /**
+   * The work of a discard: the rows and columns the session inserted are removed, the session ends (the marks
+   * and the pending values go), and the selection is put back on its records. Everything that changes the grid
+   * is here, so the caller decides whether it is recorded.
+   */
+  #discardSession() {
+    const removes = this.#hasFlagged(INSERTED);
+    const selection = removes ? this.#captureSelection() : null;
+
+    if (removes) {
+      // The ones inserted and then marked too. Their cells leave the store with them.
+      this.#removeFlagged(INSERTED, DISCARD_SOURCE);
+    }
+
+    this.#closeSession();
+
+    if (selection !== null) {
+      this.#restoreSelection(selection);
+    }
   }
 
   /**
@@ -1640,8 +1676,13 @@ export class PendingChanges extends BasePlugin {
    * @param {object} changeSet The discarded change set.
    */
   #revalidateDiscarded(changeSet: PendingChangeSet) {
+    const columnsMove = this.hot.isColumnModificationAllowed();
+
     changeSet.cells.forEach(({ physicalRow, prop, valid }) => {
-      const cell = valid ? null : this.#toVisualCell(physicalRow, prop);
+      // The change set names the cells as they were before the discard removed the inserted rows and columns.
+      const row = this.#renumber('row', physicalRow);
+      const column = typeof prop === 'number' && columnsMove ? this.#renumber('column', prop) : prop;
+      const cell = valid || row === null || column === null ? null : this.#toVisualCell(row, column);
 
       if (cell === null) {
         return;
