@@ -4939,6 +4939,25 @@ export class Formulas extends BasePlugin {
   };
 
   /**
+   * Writes cell contents into the engine without touching the data source: one engine batch, so one
+   * recalculation, with the dependents validated and every grid on the engine painted once, this one
+   * included. For a caller that changed what the grid shows for these cells without a data write (a value
+   * overlay that dropped its values). It takes the path the cell writes of an undo take.
+   *
+   * @private
+   * @param {Array[]} changes The cells, in the `afterSetSourceDataAtCell` format:
+   * `[physicalRow, prop, oldValue, newValue]`. `newValue` is the raw value, as the data source would hold it.
+   */
+  _writeCellsToEngine(changes: CellChange[]): void {
+    if (!this.enabled || this.engine === null || !this.#hasOwnSheet() || changes.length === 0) {
+      return;
+    }
+
+    this.#markDataChanged();
+    this.#writeSourceChangesToEngine(changes, true);
+  }
+
+  /**
    * Sync a change from the change-related hooks with the engine.
    *
    * @private
