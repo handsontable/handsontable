@@ -4958,6 +4958,52 @@ export class Formulas extends BasePlugin {
   }
 
   /**
+   * Returns the physical columns of this grid that hold a formula depending, directly or through other
+   * formulas and ranges, on any of the given cells. Formulas on other sheets, and in a column the grid does not
+   * show (a trimmed one), are left out.
+   *
+   * @private
+   * @param {Array[]} cells The cells as `[physicalRow, prop]`.
+   * @returns {number[]}
+   */
+  _getDependentColumns(cells: Array<[number, string | number]>): number[] {
+    if (!this.enabled || this.engine === null || !this.#hasOwnSheet() || cells.length === 0) {
+      return [];
+    }
+
+    const sheet = this.sheetId!;
+    const addresses: FormulasCellAddress[] = [];
+
+    cells.forEach(([physicalRow, prop]) => {
+      const visualColumn = this.hot.propToCol(prop);
+
+      // A prop that names no column comes back as it was given.
+      if (typeof visualColumn === 'number' && Number.isInteger(visualColumn)) {
+        addresses.push({
+          sheet,
+          row: this.rowAxisSyncer!.getHfIndexFromPhysicalIndex(physicalRow),
+          col: this.columnAxisSyncer!.getHfIndexFromVisualIndex(visualColumn),
+        });
+      }
+    });
+
+    const columns = new Set<number>();
+
+    this.#collectDependentKeys(addresses, (dependent) => {
+      const visualColumn = dependent.sheet === sheet
+        ? this.columnAxisSyncer!.getVisualIndexFromHfIndex(dependent.col)
+        : -1;
+      const physicalColumn = visualColumn >= 0 ? this.hot.toPhysicalColumn(visualColumn) : null;
+
+      if (physicalColumn !== null) {
+        columns.add(physicalColumn);
+      }
+    });
+
+    return Array.from(columns);
+  }
+
+  /**
    * Sync a change from the change-related hooks with the engine.
    *
    * @private
@@ -7258,9 +7304,10 @@ export class Formulas extends BasePlugin {
    * other formulas and ranges, from the engine's dependency graph.
    *
    * @param {object[]} addresses The engine addresses to start from.
+   * @param {Function} [onCell] Called once with the address of every cell the walk reaches.
    * @returns {Set<string>}
    */
-  #collectDependentKeys(addresses: FormulasCellAddress[]) {
+  #collectDependentKeys(addresses: FormulasCellAddress[], onCell?: (address: FormulasCellAddress) => void) {
     const engine = this.engine!;
     const reached = new Set<string>();
     const visitedRanges = new Set<string>();
@@ -7276,6 +7323,10 @@ export class Formulas extends BasePlugin {
         if (!visited.has(key)) {
           visited.add(key);
           queue.push(dependent);
+
+          if (onCell !== undefined && !('start' in dependent)) {
+            onCell(dependent);
+          }
         }
       });
     }

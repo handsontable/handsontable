@@ -108,3 +108,99 @@ describe('Formulas#_writeCellsToEngine', () => {
     expect(sheet()).toEqual([[1, 2, '=A1+B1'], [10, 20, '=SUM(A1:A2)']]);
   });
 });
+
+// The second private seam: which columns of the grid hold a formula that reads the given cells.
+describe('Formulas#_getDependentColumns', () => {
+  let container;
+  let hot;
+  let engine;
+
+  const build = (settings) => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    engine = HyperFormula.buildEmpty({ licenseKey: 'internal-use-in-handsontable' });
+    hot = new Handsontable(container, {
+      formulas: { engine, sheetName: 'Data' },
+      licenseKey: TEST_LICENSE_KEY,
+      ...settings,
+    });
+
+    return hot.getPlugin('formulas');
+  };
+
+  afterEach(() => {
+    hot.destroy();
+    container.remove();
+  });
+
+  it('returns the physical columns of the formulas that read the cells, directly or not', () => {
+    const formulas = build({ data: [[1, 2, '=A1+B1', '=C1*2', 5], [1, 2, 3, 4, '=SUM(A1:A2)']] });
+
+    expect(formulas._getDependentColumns([[0, 0]]).sort()).toEqual([2, 3, 4]);
+    expect(formulas._getDependentColumns([[0, 1]]).sort()).toEqual([2, 3]);
+    expect(formulas._getDependentColumns([[0, 4]])).toEqual([]);
+    expect(formulas._getDependentColumns([])).toEqual([]);
+  });
+
+  it('names each column once for many cells', () => {
+    const formulas = build({ data: [[1, '=A1*2'], [2, '=A2*2'], [3, '=A3*2']] });
+
+    expect(formulas._getDependentColumns([[0, 0], [1, 0], [2, 0]])).toEqual([1]);
+  });
+
+  it('addresses the cells by their physical row when the rows are reordered', () => {
+    const formulas = build({ data: [[1, 2, '=A1*2', null], [3, 4, null, '=B2*2']] });
+
+    hot.rowIndexMapper.setIndexesSequence([1, 0]);
+
+    expect(formulas._getDependentColumns([[0, 0]])).toEqual([2]);
+    expect(formulas._getDependentColumns([[0, 1]])).toEqual([]);
+    expect(formulas._getDependentColumns([[1, 1]])).toEqual([3]);
+  });
+
+  it('reports the column of the grid, not the place in the data, when `columns` reorders the data', () => {
+    // The sheet holds the columns in the grid's order: A is data index 2, B is data index 0.
+    const formulas = build({ data: [['=A1*2', 'unused', 5]], columns: [{ data: 2 }, { data: 0 }] });
+
+    expect(hot.getDataAtCell(0, 1)).toBe(10);
+    expect(formulas._getDependentColumns([[0, 2]])).toEqual([1]);
+    expect(formulas._getDependentColumns([[0, 0]])).toEqual([]);
+  });
+
+  it('resolves a cell by its property with object rows', () => {
+    const formulas = build({
+      data: [{ a: 1, b: 2, total: '=A1+B1' }],
+      columns: [{ data: 'a' }, { data: 'b' }, { data: 'total' }],
+    });
+
+    expect(formulas._getDependentColumns([[0, 'b']])).toEqual([2]);
+    expect(formulas._getDependentColumns([[0, 'unknown']])).toEqual([]);
+  });
+
+  it('leaves out the formulas of another sheet', () => {
+    const formulas = build({ data: [[1, 2]] });
+    const otherContainer = document.createElement('div');
+
+    document.body.appendChild(otherContainer);
+
+    const other = new Handsontable(otherContainer, {
+      // In column B, which this grid has too.
+      data: [[null, '=Data!A1*2']],
+      formulas: { engine, sheetName: 'Other' },
+      licenseKey: TEST_LICENSE_KEY,
+    });
+
+    expect(formulas._getDependentColumns([[0, 0]])).toEqual([]);
+
+    other.destroy();
+    otherContainer.remove();
+  });
+
+  it('returns nothing while the plugin is disabled', () => {
+    const formulas = build({ data: [[1, '=A1*2']] });
+
+    hot.updateSettings({ formulas: false });
+
+    expect(formulas._getDependentColumns([[0, 0]])).toEqual([]);
+  });
+});

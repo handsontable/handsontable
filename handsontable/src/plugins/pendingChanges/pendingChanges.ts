@@ -211,6 +211,7 @@ type EngineCellChange = [number, string | number, unknown, unknown];
 interface FormulaEngineView {
   enabled: boolean;
   _writeCellsToEngine(changes: EngineCellChange[]): void;
+  _getDependentColumns(cells: Array<[number, string | number]>): number[];
 }
 
 /**
@@ -2181,11 +2182,17 @@ export class PendingChanges extends BasePlugin {
     const filters: FilteringView | undefined = this.hot.getPlugin('filters');
     // The applied conditions, not the live ones: a condition added and not applied yet stays unapplied.
     const appliedColumns = filters?.enabled === true ? filters._getAppliedConditionColumns() : [];
-    const refilters = filters !== undefined &&
-      (insertsRows ? appliedColumns.length > 0 : appliedColumns.some(column => committedColumns.has(column)));
     const sorting = SORTING_PLUGIN_KEYS
       .map((key): SortingView | undefined => this.hot.getPlugin(key))
       .find(plugin => plugin?.isSorted() === true);
+
+    // Only when a view could use them, and not when an inserted row re-applies every view anyway.
+    if (!insertsRows && (sorting !== undefined || appliedColumns.length > 0)) {
+      this.#addFormulaDependentColumns(writtenCells, committedColumns);
+    }
+
+    const refilters = filters !== undefined &&
+      (insertsRows ? appliedColumns.length > 0 : appliedColumns.some(column => committedColumns.has(column)));
     const resorts = sorting !== undefined &&
       (refilters || insertsRows || this.#isSortedByAny(sorting, committedColumns));
 
@@ -2194,6 +2201,32 @@ export class PendingChanges extends BasePlugin {
     }
 
     return { filters: refilters ? filters : null, sorting: resorts ? sorting : null };
+  }
+
+  /**
+   * Adds the columns of the formulas that read a committed cell, directly or through other formulas: their
+   * values change with it, so a sort or a filter on one of them is as stale as on the cell's own column.
+   * Without the Formulas plugin it adds nothing.
+   *
+   * @param {object[]} cells The cells the commit writes.
+   * @param {Set<number>} columns The physical columns to add to.
+   */
+  #addFormulaDependentColumns(cells: PendingCellEntry[], columns: Set<number>) {
+    const formulas = this.#getFormulaEngine();
+
+    if (formulas === null) {
+      return;
+    }
+
+    const addresses: Array<[number, string | number]> = [];
+
+    cells.forEach(({ physicalRow, prop }) => {
+      if (typeof prop !== 'function') {
+        addresses.push([physicalRow, prop]);
+      }
+    });
+
+    formulas._getDependentColumns(addresses).forEach(column => columns.add(column));
   }
 
   /**
