@@ -268,6 +268,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: '変更を破棄しました',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: '変更を保存できませんでした: 1 件のセルが無効です',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: '変更を保存できませんでした: [count] 件のセルが無効です',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['行を復元', '行を復元'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['列を復元', '列を復元'],
 };
 
 export default dictionary;

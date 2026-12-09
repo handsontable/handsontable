@@ -271,6 +271,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'تغییرات لغو شد',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'تغییرات ذخیره نشد: ۱ خانه نامعتبر است',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'تغییرات ذخیره نشد. تعداد خانه‌های نامعتبر: [count]',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['بازیابی ردیف', 'بازیابی ردیف‌ها'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['بازیابی ستون', 'بازیابی ستون‌ها'],
 };
 
 export default dictionary;

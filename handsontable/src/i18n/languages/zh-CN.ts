@@ -265,6 +265,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: '已放弃更改',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: '未保存更改：1 个单元格无效',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: '未保存更改：[count] 个单元格无效',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['恢复该行', '恢复多行'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['恢复该列', '恢复多列'],
 };
 
 export default dictionary;

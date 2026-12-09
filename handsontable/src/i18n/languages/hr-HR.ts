@@ -281,6 +281,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Promjene odbačene',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Promjene nisu spremljene: 1 ćelija nije valjana',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Promjene nisu spremljene. Nevaljane ćelije: [count]',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Vrati redak', 'Vrati retke'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Vrati stupac', 'Vrati stupce'],
 };
 
 export default dictionary;

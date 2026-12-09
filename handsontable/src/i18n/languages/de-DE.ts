@@ -277,6 +277,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Änderungen verworfen',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Änderungen nicht gespeichert: 1 Zelle ist ungültig',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Änderungen nicht gespeichert: [count] Zellen sind ungültig',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Zeile wiederherstellen', 'Zeilen wiederherstellen'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Spalte wiederherstellen', 'Spalten wiederherstellen'],
 };
 
 export default dictionary;

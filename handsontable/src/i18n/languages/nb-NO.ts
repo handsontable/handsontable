@@ -279,6 +279,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Endringer forkastet',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Endringene ble ikke lagret: 1 celle er ugyldig',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Endringene ble ikke lagret: [count] celler er ugyldige',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Gjenopprett rad', 'Gjenopprett rader'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Gjenopprett kolonne', 'Gjenopprett kolonner'],
 };
 
 export default dictionary;

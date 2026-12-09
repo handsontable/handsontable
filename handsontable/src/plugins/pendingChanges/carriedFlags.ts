@@ -1,6 +1,6 @@
 import type { HotInstance } from '../../core/types';
 import { createRecordTracker, type RecordTracker, type TrackedRecord } from '../../core/recordTracker';
-import { INSERTED, REMOVED, type StructureAxis, type StructureState } from './structure';
+import { INSERTED, REMOVED, hasFlag, type StructureAxis, type StructureState } from './structure';
 
 /**
  * Both axes.
@@ -110,6 +110,31 @@ export class CarriedFlags {
     AXES.forEach((axis) => {
       this.#flags[axis].forEach((flags, record) => this.#trackers[axis].release(record));
       this.#flags[axis].clear();
+    });
+  }
+
+  /**
+   * Takes a flag off carried rows or columns, and forgets the ones left with no flag: a restore took their mark
+   * off, so no later restore UndoRedo makes may put it back.
+   *
+   * @param {string} axis `'row'` or `'column'`.
+   * @param {number[]} physicalIndexes The physical indexes.
+   * @param {number} flag `INSERTED` or `REMOVED`.
+   */
+  removeFlag(axis: StructureAxis, physicalIndexes: number[], flag: number) {
+    const indexes = new Set(physicalIndexes);
+
+    this.#flags[axis].forEach((flags, record) => {
+      if (record.physicalRow === null || !indexes.has(record.physicalRow) || !hasFlag(flags, flag)) {
+        return;
+      }
+
+      if (flags === flag) {
+        this.#flags[axis].delete(record);
+        this.#trackers[axis].release(record);
+      } else {
+        this.#flags[axis].set(record, flags - flag);
+      }
     });
   }
 

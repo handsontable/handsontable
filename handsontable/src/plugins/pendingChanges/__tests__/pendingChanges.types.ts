@@ -134,6 +134,8 @@ const hasChangesOnAnySheet: boolean = plugin.hasChangesOnAnySheet();
 const changed: boolean = plugin.isCellChanged(0, 0);
 const committedValue: unknown = plugin.getCommittedDataAtCell(0, 0);
 const changeSet: PendingChangeSet = plugin.getChanges();
+const restoredRows: boolean = plugin.restoreRows([1, 2]);
+const restoredColumns: boolean = plugin.restoreColumns(plugin.getChanges().removedColumns);
 const cell: PendingCellChange = changeSet.cells[0];
 
 const physicalRow: number = cell.physicalRow;
@@ -167,10 +169,13 @@ const notACount: number = plugin.hasPendingValidations();
 // @ts-expect-error isCellChanged() takes a row and a column
 plugin.isCellChanged(0);
 
+// @ts-expect-error restoreRows() takes an array of physical row indexes
+plugin.restoreRows(1);
+
 [
   active, committed, discarded, hasChanges, hasChangesOnAnySheet, changed, committedValue, physicalRow, valid,
   oldValue, newValue,
   insertedRows, removedRows, insertedColumns, removedColumns, badRemoved, badAutoStart, notAChangeSet,
   badShowPrevious, umdPlugin, constructed, committedLater, validating, notSynchronous, notACount,
-  insertedCells, insertedRow, insertedCellValid, removedMode, notInsertedCells,
+  insertedCells, insertedRow, insertedCellValid, removedMode, notInsertedCells, restoredRows, restoredColumns,
 ].forEach(value => value);

@@ -269,6 +269,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Changes discarded',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Changes not saved: 1 cell is invalid',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Changes not saved: [count] cells are invalid',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Restore row', 'Restore rows'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Restore column', 'Restore columns'],
 };
 
 export default dictionary;

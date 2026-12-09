@@ -278,6 +278,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Wijzigingen verworpen',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Wijzigingen niet opgeslagen: 1 cel is ongeldig',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Wijzigingen niet opgeslagen: [count] cellen zijn ongeldig',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Rij herstellen', 'Rijen herstellen'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Kolom herstellen', 'Kolommen herstellen'],
 };
 
 export default dictionary;

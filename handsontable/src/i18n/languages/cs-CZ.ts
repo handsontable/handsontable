@@ -275,6 +275,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Změny zahozeny',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Změny nebyly uloženy: 1 buňka je neplatná',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Změny nebyly uloženy. Neplatné buňky: [count]',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Obnovit řádek', 'Obnovit řádky'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Obnovit sloupec', 'Obnovit sloupce'],
 };
 
 export default dictionary;

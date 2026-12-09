@@ -265,6 +265,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: '변경 사항을 취소했습니다',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: '변경을 저장하지 못했습니다: 잘못된 셀 1개',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: '변경을 저장하지 못했습니다: 잘못된 셀 [count]개',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['행 복원', '여러 행 복원'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['열 복원', '여러 열 복원'],
 };
 
 export default dictionary;

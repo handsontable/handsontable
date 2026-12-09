@@ -277,6 +277,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Изменения отменены',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Изменения не сохранены: 1 ячейка недопустима',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Изменения не сохранены. Недопустимых ячеек: [count]',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Восстановить строку', 'Восстановить строки'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Восстановить столбец', 'Восстановить столбцы'],
 };
 
 export default dictionary;

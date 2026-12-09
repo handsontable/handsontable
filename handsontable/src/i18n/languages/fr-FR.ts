@@ -279,6 +279,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Modifications annulées',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Modifications non enregistrées : 1 cellule non valide',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Modifications non enregistrées : [count] cellules non valides',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Restaurer la ligne', 'Restaurer les lignes'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Restaurer la colonne', 'Restaurer les colonnes'],
 };
 
 export default dictionary;

@@ -280,6 +280,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Cambios descartados',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Cambios no guardados: 1 celda no es válida',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Cambios no guardados: [count] celdas no son válidas',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Restaurar fila', 'Restaurar filas'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Restaurar columna', 'Restaurar columnas'],
 };
 
 export default dictionary;

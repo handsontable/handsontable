@@ -275,6 +275,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Izmaiņas atmestas',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Izmaiņas nav saglabātas: 1 šūna nav derīga',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Izmaiņas nav saglabātas. Nederīgās šūnas: [count]',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Atjaunot rindu', 'Atjaunot rindas'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Atjaunot kolonnu', 'Atjaunot kolonnas'],
 };
 
 export default dictionary;

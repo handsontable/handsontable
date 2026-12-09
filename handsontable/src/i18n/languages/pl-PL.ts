@@ -275,6 +275,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Odrzucono zmiany',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Nie zapisano zmian: 1 komórka jest nieprawidłowa',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Nie zapisano zmian. Nieprawidłowe komórki: [count]',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Przywróć wiersz', 'Przywróć wiersze'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Przywróć kolumnę', 'Przywróć kolumny'],
 };
 
 export default dictionary;

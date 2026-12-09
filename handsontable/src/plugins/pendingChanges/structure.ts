@@ -382,6 +382,58 @@ export class StructureState {
   }
 
   /**
+   * Takes a flag off physical indexes, and in `'hide'` shows the ones whose mark goes. An index that does not
+   * carry the flag, or that the map does not cover, is left alone.
+   *
+   * @param {string} axis `'row'` or `'column'`.
+   * @param {number[]} physicalIndexes The physical indexes.
+   * @param {number} flag `INSERTED` or `REMOVED`.
+   * @returns {number[]} The indexes that carried the flag.
+   */
+  removeFlag(axis: StructureAxis, physicalIndexes: number[], flag: number): number[] {
+    this.reconcile();
+
+    const flagged = [...new Set(physicalIndexes)]
+      .filter(physicalIndex => hasFlag(this.flagsOf(axis, physicalIndex), flag));
+
+    if (flagged.length === 0) {
+      return flagged;
+    }
+
+    const mapper = axis === 'row' ? this.#hot.rowIndexMapper : this.#hot.columnIndexMapper;
+    // The mapper's batch is a switch (see `addFlag()`).
+    const opensBatch = !mapper.isBatched;
+
+    if (opensBatch) {
+      mapper.suspendOperations();
+    }
+
+    try {
+      flagged.forEach((physicalIndex) => {
+        const flags = this.flagsOf(axis, physicalIndex);
+
+        // In place, so the map keeps its value array and the write is told from a foreign one.
+        if (this.#states[axis].setValueAtIndex(physicalIndex, flags - flag)) {
+          this.#count(axis, flags, -1);
+          this.#count(axis, flags - flag, 1);
+        }
+
+        if (flag === REMOVED) {
+          this.#hiding[axis].setValueAtIndex(physicalIndex, false);
+        }
+      });
+    } finally {
+      this.#version += 1;
+
+      if (opensBatch) {
+        mapper.resumeOperations();
+      }
+    }
+
+    return flagged;
+  }
+
+  /**
    * Clears the flags of every row and column, or of every one but those in `keep`, and shows every hidden
    * index whose mark is gone. Writes nothing when no flag is set.
    *

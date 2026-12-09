@@ -5,6 +5,7 @@ import { stringify } from '../../helpers/mixed';
 import { isPlainObject } from '../../helpers/object';
 import { formatCellValue, type RendererWithValueFormatter } from '../../renderers/renderCell';
 import { announce } from '../../utils/a11yAnnouncer';
+import { registerMenuEntries } from '../../utils/menu/menuEntries';
 import {
   PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY,
   PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE,
@@ -30,6 +31,7 @@ import {
 import { detachValue, recordCellChange } from '../../dataMap/dataJournal';
 import { PendingStore, type PendingCellEntry } from './pendingStore';
 import { CarriedFlags } from './carriedFlags';
+import { restoreItem } from './contextMenuItem/restoreItem';
 import {
   EMPTY_STRUCTURE,
   INSERTED,
@@ -728,6 +730,14 @@ export class PendingChanges extends BasePlugin {
     this.addHook('afterRenderer', this.#onAfterRenderer, AFTER_RENDERER_ORDER);
     this.addHook('afterGetRowHeader', this.#onAfterGetRowHeader);
     this.addHook('afterGetColHeader', this.#onAfterGetColHeader);
+    // The context menu only: a new entry in the dropdown menu's defaults would be a visible change for every
+    // `dropdownMenu: true` grid (`utils/menu/AGENTS.md`). Hidden unless the selection touches a mark.
+    registerMenuEntries(this, () => [
+      restoreItem('row', this.#restoreItemSource),
+      restoreItem('column', this.#restoreItemSource),
+    ], {
+      contextMenu: {},
+    });
     // The decoration and its description part are plugin state, which `renderMode: 'onChange'` cannot
     // see (`utils/cellDescription/AGENTS.md`).
     this.hot.markAllCellsChanged();
@@ -1171,6 +1181,37 @@ export class PendingChanges extends BasePlugin {
     }
 
     return this.hot._runWithoutValueOverlay(() => this.hot.getDataAtCell(row, column));
+  }
+
+  /**
+   * Takes the removal mark off rows, so a commit keeps them. The edits a row held before it was marked are
+   * pending again, and in `removed: 'hide'` the rows show again. A row that was inserted during the session and
+   * then marked is an inserted row again. One call is one undo step.
+   *
+   * The "Restore row" item of the context menu does the same for the marked rows of the selection.
+   *
+   * @since 19.1.0
+   * @param {number[]} rows Physical row indexes, as `getChanges().removedRows` lists them, so
+   * `restoreRows(getChanges().removedRows)` restores every marked row.
+   * @returns {boolean} `true` when at least one of the rows was marked.
+   */
+  restoreRows(rows: number[]): boolean {
+    return this.#unmark('row', rows);
+  }
+
+  /**
+   * Takes the removal mark off columns, so a commit keeps them. The edits a column held before it was marked are
+   * pending again, and in `removed: 'hide'` the columns show again. A column that was inserted during the session
+   * and then marked is an inserted column again. One call is one undo step.
+   *
+   * The "Restore column" item of the context menu does the same for the marked columns of the selection.
+   *
+   * @since 19.1.0
+   * @param {number[]} columns Physical column indexes, as `getChanges().removedColumns` lists them.
+   * @returns {boolean} `true` when at least one of the columns was marked.
+   */
+  restoreColumns(columns: number[]): boolean {
+    return this.#unmark('column', columns);
   }
 
   /**
@@ -2016,6 +2057,38 @@ export class PendingChanges extends BasePlugin {
     this.#closeEditorOnMarked();
     this.#notifyStarted();
     this.#refreshMarkedMeta(false);
+  }
+
+  /**
+   * Takes the removal mark off rows or columns in one operation, so one undo marks them again. The step joins
+   * the session's step group while something stays pending; with nothing left the group closes after it, as
+   * after the last pending edit undone. A carried mark the call takes off is forgotten by the carried list too,
+   * so a later restore UndoRedo makes does not put it back.
+   *
+   * @param {string} axis `'row'` or `'column'`.
+   * @param {number[]} physicalIndexes The physical indexes.
+   * @returns {boolean} `true` when a mark was taken off.
+   */
+  #unmark(axis: StructureAxis, physicalIndexes: number[]): boolean {
+    const structure = this.#structure;
+
+    if (!this.enabled || structure === null || !Array.isArray(physicalIndexes) || !structure.hasAny(REMOVED)) {
+      return false;
+    }
+
+    return this.runOperation('restoreStructure', () => {
+      const restored = structure.removeFlag(axis, physicalIndexes, REMOVED);
+
+      if (restored.length === 0) {
+        return false;
+      }
+
+      this.#carried?.removeFlag(axis, restored, REMOVED);
+      this.#syncStepGroup();
+      this.#refreshMarkedMeta();
+
+      return true;
+    });
   }
 
   /**
@@ -2953,6 +3026,17 @@ export class PendingChanges extends BasePlugin {
     this.#hasStarted = false;
     this.#isActive = false;
   }
+
+  /**
+   * What the "Restore row" and "Restore column" context menu entries read and call.
+   */
+  #restoreItemSource = {
+    // Every marked index, a row inserted and then marked included (it is in no list of the change set).
+    getMarked: (axis: StructureAxis): number[] => (
+      this.#structure?.hasAny(REMOVED) === true ? this.#structure.indexesWith(axis, REMOVED) : []
+    ),
+    restore: (axis: StructureAxis, physicalIndexes: number[]): boolean => this.#unmark(axis, physicalIndexes),
+  };
 
   /**
    * The Formulas plugin is about to let go of its engine, with the session still open: the engine gets the

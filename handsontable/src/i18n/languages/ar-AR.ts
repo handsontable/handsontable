@@ -271,6 +271,8 @@ const dictionary = {
   [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'تم تجاهل التغييرات',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'لم يتم حفظ التغييرات: خلية واحدة غير صالحة',
   [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'لم يتم حفظ التغييرات. عدد الخلايا غير الصالحة: [count]',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['استعادة الصف', 'استعادة الصفوف'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['استعادة العمود', 'استعادة الأعمدة'],
 };
 
 export default dictionary;
