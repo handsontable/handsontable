@@ -173,6 +173,88 @@ test.describe('editor input accessible names', { tag: CROSS_BROWSER_TAG }, () =>
     await expect(page.getByRole('combobox', { name: 'Color, row 1', exact: true })).toBeFocused();
   });
 
+  test('names the multi-select editor group and search field after its cell, and the names follow the cell', async({ page }) => {
+    await grid.build({
+      data: [['Ann', ['Red']], ['Bob', ['Blue']]],
+      colHeaders: ['Name', 'Colors'],
+      columns: [{}, { type: 'multiselect', source: ['Red', 'Green', 'Blue'] }],
+    });
+    await grid.selectCell(0, 0);
+
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+
+    await expect.poll(() => grid.isEditorOpened()).toBe(true);
+    await expect(page.getByRole('group', { name: 'Select options for Colors, row 1', exact: true })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Search options for Colors, row 1', exact: true })).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => grid.selectedCell()).toEqual([1, 1]);
+    await page.keyboard.press('Enter');
+
+    await expect.poll(() => grid.isEditorOpened()).toBe(true);
+    await expect(page.getByRole('group', { name: 'Select options for Colors, row 2', exact: true })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Search options for Colors, row 2', exact: true })).toBeFocused();
+  });
+
+  test('names the multi-select editor after a custom row header', async({ page }) => {
+    await grid.build({
+      data: [[['Red']], [['Blue']]],
+      colHeaders: ['Colors'],
+      rowHeaders: ['Q1', 'Q2'],
+      columns: [{ type: 'multiselect', source: ['Red', 'Green', 'Blue'] }],
+    });
+    await grid.selectCell(0, 0);
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+
+    await expect.poll(() => grid.isEditorOpened()).toBe(true);
+    await expect(page.getByRole('group', { name: 'Select options for Colors, Q2', exact: true })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Search options for Colors, Q2', exact: true })).toBeFocused();
+  });
+
+  test('translates the multi-select editor names with the grid language', async({ page }) => {
+    await grid.build({
+      data: [[['Red']], [['Blue']]],
+      colHeaders: ['Colors'],
+      columns: [{ type: 'multiselect', source: ['Red', 'Green', 'Blue'] }],
+      language: 'pl-PL',
+    });
+    await grid.selectCell(0, 0);
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+
+    await expect.poll(() => grid.isEditorOpened()).toBe(true);
+    await expect(page.getByRole('group', { name: 'Wybierz opcje dla Colors, wiersz 2', exact: true })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Szukaj opcji dla Colors, wiersz 2', exact: true }))
+      .toBeFocused();
+  });
+
+  test('builds the multi-select editor without a group role with ariaTags disabled, and names its search field', async({ page }) => {
+    await grid.build({
+      data: [[['Red']], [['Blue']]],
+      colHeaders: ['Colors'],
+      columns: [{ type: 'multiselect', source: ['Red', 'Green', 'Blue'] }],
+      ariaTags: false,
+    });
+    await grid.selectCell(0, 0);
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+
+    await expect.poll(() => grid.isEditorOpened()).toBe(true);
+    // The search field is named by a hidden `label`, which is not an ARIA attribute, so it keeps the cell.
+    await expect(page.getByRole('searchbox', { name: 'Search options for Colors, row 2', exact: true })).toBeFocused();
+    await expect(grid.multiSelectDropdown).toBeVisible();
+    await expect(grid.multiSelectDropdown).not.toHaveAttribute('role');
+    await expect(grid.multiSelectDropdown).not.toHaveAttribute('aria-label');
+    await expect(page.getByRole('group')).toHaveCount(0);
+  });
+
   test('names the comment editor opened with Ctrl+Alt+M after its cell', async({ page }) => {
     await grid.build({
       data: [['Ann', ''], ['Bob', '']],

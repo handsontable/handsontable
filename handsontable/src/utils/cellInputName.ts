@@ -5,6 +5,10 @@ import {
   COMMENTS_EDITOR_LABEL_ROW_HEADER,
   EDITOR_INPUT_LABEL,
   EDITOR_INPUT_LABEL_ROW_HEADER,
+  EDITOR_MULTISELECT_LIST_LABEL,
+  EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER,
+  EDITOR_MULTISELECT_SEARCH_LABEL,
+  EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER,
 } from '../i18n/constants';
 import { getColumnLabel, getRowLabel } from './headerLabel';
 import type { HotInstance } from '../core/types';
@@ -32,6 +36,22 @@ export const CELL_EDITOR_PHRASES: CellInputPhrases = {
 export const COMMENT_EDITOR_PHRASES: CellInputPhrases = {
   numbered: COMMENTS_EDITOR_LABEL,
   labelled: COMMENTS_EDITOR_LABEL_ROW_HEADER,
+};
+
+/**
+ * The phrases of the multi-select editor's group of options.
+ */
+export const MULTISELECT_LIST_PHRASES: CellInputPhrases = {
+  numbered: EDITOR_MULTISELECT_LIST_LABEL,
+  labelled: EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER,
+};
+
+/**
+ * The phrases of the multi-select editor's search field.
+ */
+export const MULTISELECT_SEARCH_PHRASES: CellInputPhrases = {
+  numbered: EDITOR_MULTISELECT_SEARCH_LABEL,
+  labelled: EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER,
 };
 
 /**

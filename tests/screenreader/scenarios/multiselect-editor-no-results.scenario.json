@@ -12,7 +12,7 @@
       "id": "open-editor",
       "action": {"press": "Enter"},
       "expect": [["search options"]],
-      "note": "Enter opens the editor on the cell holding the chip `Alpha`, with the focus in the search field, named `Search options` by its hidden label."
+      "note": "Enter opens the editor on the cell holding the chip `Alpha`, with the focus in the search field, named `Search options for A, row 1` by its hidden label."
     },
     {
       "id": "search-narrow",

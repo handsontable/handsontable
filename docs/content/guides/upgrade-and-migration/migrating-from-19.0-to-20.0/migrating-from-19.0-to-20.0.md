@@ -42,7 +42,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [A sheet tab is a `<button>`](#a-sheet-tab-is-a-button-element) | CSS, code, or tests that select sheet tabs by `div.ht-sheets-bar__tab` or `[role="button"]` | Select tabs by the `.ht-sheets-bar__tab` class alone |
 | [The **Filter by value** list is a list of checkboxes](#the-filter-by-value-list-is-a-list-of-checkboxes) | CSS, code, or tests that reach into the list of the column menu: `.htUIMultipleSelectHot`, its table cells, or the `<a>` of **Select all** and **Select none** | Target `.ht-filters-value-list`, its `li` items, and the two `button` elements |
 | [Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows](#popups-stay-inside-a-reserved-scrollbar-gutter-and-follow-their-anchor-when-the-page-reflows) | Pages with `scrollbar-gutter: stable both-edges` or a forced vertical scrollbar; code that moves the comment editor, a menu, or an editor list by hand after the page reflows; tests that assert where the `autocomplete`, `dropdown`, and `handsontable` lists flip; custom editors that override `getDropdownHeight()` | Remove the offsets and reposition code you added to work around it; override `getWantedDropdownHeight()` instead |
-| [The multi-select search field and options are shared controls](#the-multi-select-editors-search-field-and-options-are-shared-controls) | CSS, code, or tests that reach a `multiselect` option through its `div` or its `label[for]`, that read the search field's `aria-label`, that find the field by the `textbox` role, or that reach it as a child of its wrapper | Select options by `.ht-checkbox__input` and `.ht-checkbox__label`; read the field's accessible name; find it by the `searchbox` role, with a descendant selector |
+| [The multi-select search field and options are shared controls](#the-multi-select-editors-search-field-and-options-are-shared-controls) | CSS, code, or tests that reach a `multiselect` option through its `div` or its `label[for]`, that read the search field's `aria-label`, that find the field by the `textbox` role or by the name "Search options", or that reach it as a child of its wrapper | Select options by `.ht-checkbox__input` and `.ht-checkbox__label`; read the field's accessible name, which now names the cell; find it by the `searchbox` role, with a descendant selector |
 | [The comment textarea sits in a field](#the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label) | CSS, code, or tests that reach the comment textarea through a child combinator from `.htComments`, that use the textarea's `parentNode`, or that read its `aria-label` | Use descendant selectors and `closest('.htComments')`; read the textarea's accessible name |
 
 ### 1. The list editors edit in a single-line input
@@ -554,8 +554,11 @@ The search field:
   `ht-multi-select-editor-search-input` class and its `id`, and also carries `ht-input` and `ht-input--search`.
 - The input sits in a new `div.ht-field`, inside a `div.ht-field__control` box. The field is inside the
   `.ht-multi-select-editor-search-input-wrapper` element, which stays.
-- A visually hidden `<label>` names the input, instead of an `aria-label` attribute. A screen reader reads the same
-  name, and the name now holds with `ariaTags: false` too.
+- A visually hidden `<label>` names the input, instead of an `aria-label` attribute. The name now holds with
+  `ariaTags: false` too.
+- The search field and the list are named after the edited cell, as every other editor is: "Search options for
+  Colors, row 2" and "Select options for Colors, row 2", instead of "Search options" and "Select options". A cell in a
+  row with a custom row header reads that header, for example "Select options for Colors, Q2".
 - The search icon keeps its `ht-multi-select-editor-search-icon` class and also carries `ht-field__icon`.
 - <kbd>**Escape**</kbd> closes the editor, as before. The browser does not clear the field first.
 
@@ -574,12 +577,18 @@ editor's ARIA was already off with that setting.
 
 **Affects:** Stylesheets, scripts, and tests that reach an option through `li > div > input` or
 `.ht-multi-select-editor li label`, that follow the label's `for` attribute, that read the search field's
-`aria-label`, or that find the search field by the `textbox` role, by `[type="text"]`, or as a child of
-`.ht-multi-select-editor-search-input-wrapper` (`wrapper > input`, `wrapper > .ht-multi-select-editor-search-icon`).
+`aria-label`, that find the search field by the `textbox` role, by `[type="text"]`, or as a child of
+`.ht-multi-select-editor-search-input-wrapper` (`wrapper > input`, `wrapper > .ht-multi-select-editor-search-icon`),
+or that find the search field or the list by the names "Search options" or "Select options". Also custom language
+dictionaries that translate `EDITOR_MULTISELECT_LIST_LABEL` or `EDITOR_MULTISELECT_SEARCH_LABEL`.
 
 **Do:** Select an option's checkbox by `.ht-checkbox__input` and its text by `.ht-checkbox__label`. Read the search
 field's accessible name, not its attribute, and find it by the `searchbox` role. Reach the search field and its icon
-from the wrapper with a descendant selector, not a child combinator.
+from the wrapper with a descendant selector, not a child combinator. Find the search field and the list by the names
+that include the cell. In a custom dictionary, add the `[column]` and `[row]` placeholders to the two phrases, and
+translate the new `EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER` and `EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER` phrases
+for a row with a custom row header. A dictionary that keeps the old phrases still works: its names leave out the cell,
+and a row with a custom row header reads the English phrases until you add the new ones.
 
 Before:
 

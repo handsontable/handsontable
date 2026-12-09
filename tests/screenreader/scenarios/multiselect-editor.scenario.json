@@ -11,8 +11,8 @@
     {
       "id": "open-editor",
       "action": {"press": "Enter"},
-      "expect": [["search options"], ["edit", "text field"]],
-      "note": "Enter opens the editor on the cell holding the chip `Alpha` and focuses its search field, a search input named `Search options` by its hidden label, inside a group named `Select options`. Required: the field's name and role (NVDA `edit` or `search edit`, VoiceOver `search text field`)."
+      "expect": [["search options"], ["row 1"], ["edit", "text field"]],
+      "note": "Enter opens the editor on the cell holding the chip `Alpha` and focuses its search field, a search input named `Search options for A, row 1` by its hidden label, inside a group named `Select options for A, row 1`. Required: the field's name, the cell it edits, and its role (NVDA `edit` or `search edit`, VoiceOver `search text field`)."
     },
     {
       "id": "arrow-down-first",

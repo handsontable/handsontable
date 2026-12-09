@@ -12,7 +12,7 @@
       "id": "open-editor",
       "action": {"press": "Enter"},
       "expect": [["search options"], ["edit", "text field"]],
-      "note": "Enter opens the editor on the cell holding the chip `Alpha`, with `maxSelections: 1`, so the editor opens full and announces nothing. The focus lands on the search field, named `Search options`."
+      "note": "Enter opens the editor on the cell holding the chip `Alpha`, with `maxSelections: 1`, so the editor opens full and announces nothing. The focus lands on the search field, named `Search options for A, row 1`."
     },
     {
       "id": "arrow-down-checked",
