@@ -1813,6 +1813,9 @@ export const REGISTERED_HOOKS = [
    * edits of one `batch()`, fire it once, after the values that wait for a validator have landed. It never
    * fires while the pending changes stay as they were.
    *
+   * It fires synchronously, after the operation was recorded for undo, so an edit or a `commit()` made in the
+   * listener is an undo step of its own, after the operation's.
+   *
    * It carries counts, not the changes: building the change set costs about as much as an edit on a large
    * session. Call {@link PendingChanges#getChanges} for the changes themselves. A change of the validity of a
    * pending value alone does not fire it.
