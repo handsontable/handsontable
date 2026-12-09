@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-09T06:49:36.621Z",
+  "generatedAt": "2026-12-09T08:49:15.170Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -2416,13 +2416,13 @@
       "line": 35,
       "title": "moving a row by its header while columns are hidden › still moves the row through its header when every column is hidden",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 1,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
+      "branches30": 0,
       "nightlyRuns30": 0,
-      "openBranches30": 1,
+      "openBranches30": 0,
       "legs": [
         "e2e-classic"
       ],
