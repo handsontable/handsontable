@@ -369,10 +369,6 @@ export class PendingChanges extends BasePlugin {
    */
   #isRemovingStructure = false;
   /**
-   * Whether the grid is being destroyed: a disable made then leaves the data as it is.
-   */
-  #isDestroying = false;
-  /**
    * How many rows and columns the running commit removed that the change set lists as removed (a row inserted
    * and then marked is in no list). Counted in the plugin's own `beforeRemoveRow` / `beforeRemoveCol` listener,
    * which runs after every listener that can veto.
@@ -457,7 +453,6 @@ export class PendingChanges extends BasePlugin {
     this.addHook('beforeRemoveRow', this.#onBeforeRemoveRow, REMOVAL_VETO_ORDER);
     this.addHook('beforeRemoveCol', this.#onBeforeRemoveCol, REMOVAL_VETO_ORDER);
     this.hot._getMetaManager().addLocalHook('beforeCellMetaSnapshot', this.#onBeforeCellMetaSnapshot);
-    this.addHook('afterCellMetaReset', this.#onAfterCellMetaReset);
     this.addHook('afterRemoveRow', this.#onAfterRemoveRow);
     this.addHook('afterRemoveCol', this.#onAfterRemoveCol);
     this.#sessionData = this.hot.getSettings().data ?? null;
@@ -539,9 +534,9 @@ export class PendingChanges extends BasePlugin {
 
     try {
       // What a discard does to the data: the rows and columns the session inserted go, or they would stay
-      // behind as blank records. No discard hook fires. Not while the grid is being destroyed: its data is
-      // left as it is then.
-      if (!this.#isDestroying && this.#hasFlagged(INSERTED)) {
+      // behind as blank records. No discard hook fires. Destroying the grid does not come here (it disables
+      // no plugin), so its data is left as it is then.
+      if (this.#hasFlagged(INSERTED)) {
         this.#removeFlagged(INSERTED, DISCARD_SOURCE);
       }
     } finally {
@@ -574,7 +569,6 @@ export class PendingChanges extends BasePlugin {
    * Destroys the plugin instance. A waiting `commitAsync()` resolves to `false`: nothing would settle it later.
    */
   destroy() {
-    this.#isDestroying = true;
     this.#dropCommitWait();
     super.destroy();
   }
@@ -2393,16 +2387,6 @@ export class PendingChanges extends BasePlugin {
   #onBeforeCellMetaSnapshot = () => {
     if (this.#forcedRefs.size > 0) {
       this.#restoreForcedReadOnly();
-      this.hot._getMetaManager().invalidateMetaExtensions();
-    }
-  };
-
-  /**
-   * Makes the cell metas a settings update rebuilt run their extension again, so the marked ones are read-only
-   * from the next read on, not from the next full render.
-   */
-  #onAfterCellMetaReset = () => {
-    if (this.#hasStructure()) {
       this.hot._getMetaManager().invalidateMetaExtensions();
     }
   };

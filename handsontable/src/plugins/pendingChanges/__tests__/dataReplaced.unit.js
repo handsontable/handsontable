@@ -113,6 +113,18 @@ describe('PendingChanges when the data is replaced', () => {
     expect(plugin.getChanges().cells.map(({ newValue }) => newValue)).toEqual(['Y']);
   });
 
+  it('keeps the session when the array a load brought is sent again', () => {
+    const hot = createGrid({ data: [['a']] });
+    const loaded = [['x'], ['y']];
+
+    hot.loadData(loaded);
+    hot.setDataAtCell(0, 0, 'X');
+    hot.updateData(loaded);
+
+    expect(hot.getPlugin('pendingChanges').getChanges().cells.length).toBe(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('a commitAsync() waiting when another array arrives resolves to false', async() => {
     const hot = createGrid({ data: [['a']] });
     const plugin = hot.getPlugin('pendingChanges');

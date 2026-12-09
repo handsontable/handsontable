@@ -226,6 +226,20 @@ describe('PendingChanges read-only cells of marked rows and columns', () => {
 
     expect(plugin._countForcedCellMetas()).toBe(0);
 
+    // One of two marks undone: the cells of the unmarked row leave the list when they are painted again.
+    hot.alter('remove_row', 0, 1);
+
+    const oneRow = plugin._countForcedCellMetas();
+
+    hot.alter('remove_row', 1, 1);
+
+    expect(plugin._countForcedCellMetas()).toBe(oneRow * 2);
+
+    hot.getPlugin('undoRedo').undo();
+
+    expect(plugin._countForcedCellMetas()).toBe(oneRow);
+
+    hot.getPlugin('undoRedo').undo();
     hot.alter('remove_row', 0, 1);
     plugin.discard();
 
