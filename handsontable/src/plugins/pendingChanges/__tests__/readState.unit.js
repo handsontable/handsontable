@@ -75,6 +75,7 @@ describe('PendingChanges read state', () => {
         { physicalRow: 0, prop: 'id', oldValue: 1, newValue: 10, valid: true },
         { physicalRow: 1, prop: 'name', oldValue: 'Bob', newValue: 'Bobby', valid: true },
       ],
+      insertedCells: [],
       insertedRows: [],
       removedRows: [],
       insertedColumns: [],

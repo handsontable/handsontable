@@ -43,11 +43,19 @@ export interface PendingCellChange {
 }
 
 /**
- * Everything pending: the changed cells, and the inserted and removed rows and columns (physical
- * indexes).
+ * Everything pending, as the data is before the commit: every row and column is named by the physical index it
+ * has then.
  */
 export interface PendingChangeSet {
+  /**
+   * The changed cells of the rows and columns that existed before the session.
+   */
   cells: PendingCellChange[];
+  /**
+   * The values entered into the rows and columns the session inserted (`insertedRows`, `insertedColumns`). Their
+   * `oldValue` is what the insert put there: `null`, or the `dataSchema` default.
+   */
+  insertedCells: PendingCellChange[];
   insertedRows: number[];
   removedRows: number[];
   insertedColumns: number[];

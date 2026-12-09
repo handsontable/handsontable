@@ -31,7 +31,7 @@ import {
 } from './structure';
 import { LICENSE } from './feature.generated';
 import { toOverlayProp } from '../../dataMap/dataSource';
-import { getFirstInsertedIndex } from '../../translations/indexShift';
+import { countLowerIndexes, getFirstInsertedIndex } from '../../translations/indexShift';
 import type { CellValueOverlay, CellProp } from '../../dataMap/valueOverlay';
 import type { CellChange, CellProperties } from '../../settings';
 import type { PendingChangeSet } from './types';
@@ -155,6 +155,37 @@ interface FilteringView {
   enabled: boolean;
   _getAppliedConditionColumns(): number[];
   _reapplyAppliedConditions(): void;
+}
+
+/**
+ * What `commit()` re-applies after its flush: the Filters plugin when the rows are filtered again, and the
+ * sorting plugin when they are sorted again.
+ */
+interface ReapplyPlan {
+  filters: FilteringView | null;
+  sorting: SortingView | null;
+}
+
+/**
+ * Groups ascending visual indexes into runs of consecutive ones, `[start, length]` each: the form `alter()` takes.
+ *
+ * @param {number[]} visualIndexes The visual indexes, ascending.
+ * @returns {Array<number[]>}
+ */
+function toVisualRuns(visualIndexes: number[]): number[][] {
+  const runs: number[][] = [];
+
+  visualIndexes.forEach((visualIndex) => {
+    const last = runs[runs.length - 1];
+
+    if (last !== undefined && last[0] + last[1] === visualIndex) {
+      last[1] += 1;
+    } else {
+      runs.push([visualIndex, 1]);
+    }
+  });
+
+  return runs;
 }
 
 /**
@@ -284,6 +315,11 @@ export class PendingChanges extends BasePlugin {
    */
   #unobserveStructure: (() => void) | null = null;
   /**
+   * The physical indexes each removal of the running commit or discard took, in call order, so the selection
+   * and the `afterChange` rows can be renumbered through them. Empty outside a commit or a discard.
+   */
+  #structureRemovals: Array<{ axis: StructureAxis, physicalIndexes: number[] }> = [];
+  /**
    * The structure the plugin has already accounted for (`#structureSignature()`): what its own last write
    * left, or what its last repaint showed. The observer of the flag maps repaints only when the maps hold
    * something else, which is a restore UndoRedo made or a shift of the flagged indexes. Compared by content,
@@ -353,6 +389,8 @@ export class PendingChanges extends BasePlugin {
     this.addHook('beforeRemoveRow', this.#onBeforeRemoveRow, REMOVAL_VETO_ORDER);
     this.addHook('beforeRemoveCol', this.#onBeforeRemoveCol, REMOVAL_VETO_ORDER);
     this.addHook('afterGetCellMeta', this.#onAfterGetCellMeta);
+    this.addHook('afterRemoveRow', this.#onAfterRemoveRow);
+    this.addHook('afterRemoveCol', this.#onAfterRemoveCol);
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('afterSetSourceDataAtCell', this.#onAfterSetSourceDataAtCell);
     // Last (ColumnSorting does the same), so the commit is queued after any callback an editor's own listener
@@ -599,21 +637,22 @@ export class PendingChanges extends BasePlugin {
 
   /**
    * Returns the pending changes: the cells, by physical row and column property, and the rows and columns
-   * inserted and removed during the session, by physical index, ascending. The cells of an inserted or removed
-   * row or column are part of it and are not listed in `cells`. A row or column inserted and then removed in
-   * the same session is in neither list. The result is a detached copy.
+   * inserted and removed during the session, by physical index, ascending. `cells` holds the changes of cells
+   * that existed before the session. The values entered into an inserted row or column are part of it and are
+   * listed in `insertedCells`. The cells of a removed row or column are in neither list: they are not
+   * committed. A row or column inserted and then removed in the same session is in no list. Every index is
+   * the one the row or column has now, before the commit. The result is a detached copy.
    *
    * @since 19.1.0
-   * @returns {object} The pending change set: `cells`, `insertedRows`, `removedRows`, `insertedColumns`,
-   * `removedColumns`.
+   * @returns {object} The pending change set: `cells`, `insertedCells`, `insertedRows`, `removedRows`,
+   * `insertedColumns`, `removedColumns`.
    */
   getChanges(): PendingChangeSet {
     const structure = this.#readStructure();
 
     return {
-      cells: this.#store.entries()
-        .filter(entry => !this.#isStructureCell(entry.physicalRow, entry.prop))
-        .map(entry => ({ ...entry, valid: this.#isEntryValid(entry) })),
+      cells: this.#entriesOfKind('changed').map(entry => ({ ...entry, valid: this.#isEntryValid(entry) })),
+      insertedCells: this.#entriesOfKind('inserted').map(entry => ({ ...entry, valid: this.#isEntryValid(entry) })),
       insertedRows: structure.insertedRows.slice(),
       removedRows: structure.removedRows.slice(),
       insertedColumns: structure.insertedColumns.slice(),
@@ -681,15 +720,19 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Ends the session: drops the store, and opens a new session when `autoStart` is on.
+   * Ends the session: drops the store and the flags, and opens a new session when `autoStart` is on.
+   *
+   * @param {boolean} [keepRemoved] `true` keeps the marks of the rows and columns that are still in the data: a
+   * commit could not remove them (a filter trims them, or an application vetoed the removal).
    */
-  #closeSession() {
-    this.#resetSession();
-    this.#isActive = this.getSetting('autoStart') === true;
+  #closeSession(keepRemoved = false) {
+    this.#resetSession(keepRemoved);
+    // A mark the commit could not carry out keeps the session open, also with `autoStart` off.
+    this.#isActive = this.getSetting('autoStart') === true || !this.#readStructure().isEmpty;
   }
 
   /**
-   * Commits what the store holds: the gate, `beforeCommitChanges`, the flush, the re-apply, the events.
+   * Commits the session: the gate, `beforeCommitChanges`, the flush, the removals, the re-apply, the events.
    *
    * @returns {boolean} `false` when nothing is pending, a pending cell is invalid, or `beforeCommitChanges`
    * returned `false`.
@@ -709,42 +752,40 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
-    // Every stored cell, the ones of an inserted row or column included: `changeSet.cells` leaves those out,
-    // and they are written and reported with the rest.
-    const storedCells = this.#store.entries();
-    const changes = this.#toAfterChangeTuples(storedCells);
+    // Read before the commit ends the session.
+    const hadStructure = !this.#readStructure().isEmpty;
+    let written: PendingCellEntry[] = [];
 
-    // One render for the flush, the re-filter and the re-sort. Not `batch()`: listeners of the filter and
-    // sort hooks run inside, and `batch()` does not resume rendering when one of them throws.
+    this.#structureRemovals = [];
+    // One render for the flush, the removals, the re-filter and the re-sort. Not `batch()`: listeners of the
+    // removal, filter and sort hooks run inside, and `batch()` does not resume rendering when one of them throws.
     this.hot.suspendRender();
 
     try {
       this.runOperation('commitChanges', () => {
-        // With the overlay in force the writes would go straight back into the store.
-        this.hot._runWithoutValueOverlay(() => {
-          storedCells.forEach(({ physicalRow, prop, newValue }) => {
-            this.#writeSourceCell(physicalRow, prop, newValue);
-          });
-        });
-        // Before the re-apply, so a write a listener of the re-filter or the re-sort makes lands in the
-        // next session (as a write from an `afterChange` listener does), not in the store this clears.
-        this.#closeSession();
-        // Inside the operation, so with UndoRedo the re-filter and the re-sort join the commit step.
-        this.#reapplyCommittedViews(changeSet);
+        written = this.#commitSession(changeSet);
       }, undefined, COMMIT_SOURCE);
 
-      // The values on screen stay as they were, so `renderMode: 'onChange'` would skip these cells.
-      this.#markCellsChanged(changeSet);
-      this.hot.render();
+      if (hadStructure) {
+        // Every row below a removal moved, and the cells of the rows and columns that were new or marked change
+        // their look and their meta.
+        this.#refreshMarkedMeta();
+      } else {
+        // The values on screen stay as they were, so `renderMode: 'onChange'` would skip these cells.
+        this.#markCellsChanged(changeSet);
+        this.hot.render();
+      }
     } finally {
       this.hot.resumeRender();
     }
-    // Before `afterChange`, so a listener that announces its own result (an app's toast) comes later and
-    // takes the live region: `announce()` writes 100 ms after the call and a newer polite call within that
-    // time cancels the pending write, so "N changes saved" is then REPLACED, never read before it.
-    this.#announce(changeSet.cells.length === 1
-      ? this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_SAVED_ONE)
-      : this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_SAVED_MANY, { count: changeSet.cells.length }));
+
+    this.#warnCarriedOverMarks();
+
+    // After the removals and the re-apply: `afterChange` carries the visual rows of the grid as it is now.
+    const changes = this.#toAfterChangeTuples(written);
+
+    this.#structureRemovals = [];
+    this.#announceSaved(changeSet);
 
     if (changes.length > 0) {
       this.hot.runHooks('afterChange', changes, COMMIT_SOURCE);
@@ -753,6 +794,139 @@ export class PendingChanges extends BasePlugin {
     this.hot.runHooks('afterCommitChanges', changeSet);
 
     return true;
+  }
+
+  /**
+   * The work of a commit, inside its operation: the flush, the removal of the marked rows and columns, the end
+   * of the session, the re-apply, and the selection put back on its records.
+   *
+   * @param {object} changeSet The change set being committed.
+   * @returns {object[]} The cells written to the data source.
+   */
+  #commitSession(changeSet: PendingChangeSet): PendingCellEntry[] {
+    const toWrite = this.#store.entries().filter(({ physicalRow, prop }) => !this.#isMarkedCell(physicalRow, prop));
+    // Before the flush and the removals: a column removal renumbers the props the plan reads.
+    const plan = this.#planReapply(changeSet, toWrite);
+    const removes = this.#hasFlagged(REMOVED);
+    const selection = plan !== null || removes ? this.#captureSelection() : null;
+
+    // With the overlay in force the writes would go straight back into the store. Before any removal, so the
+    // store's physical keys are still valid.
+    this.hot._runWithoutValueOverlay(() => {
+      toWrite.forEach(({ physicalRow, prop, newValue }) => this.#writeSourceCell(physicalRow, prop, newValue));
+    });
+
+    if (removes) {
+      this.#removeFlagged(REMOVED, COMMIT_SOURCE);
+    }
+
+    // Before the re-apply, so a write a listener of the re-filter or the re-sort makes lands in the next
+    // session (as a write from an `afterChange` listener does), not in the store this clears. A mark no
+    // removal reached stays.
+    this.#closeSession(true);
+    // Inside the operation, so with UndoRedo the re-filter and the re-sort join the commit step.
+    this.#runReapply(plan);
+
+    if (selection !== null) {
+      this.#restoreSelection(selection);
+    }
+
+    return toWrite;
+  }
+
+  /**
+   * Announces how many changes a commit saved: the changed cells and the inserted and removed rows and columns.
+   * The values of an inserted row or column are part of it, not changes of their own.
+   *
+   * Before `afterChange`, so a listener that announces its own result (an app's toast) comes later and takes
+   * the live region: `announce()` writes 100 ms after the call and a newer polite call within that time cancels
+   * the pending write, so "N changes saved" is then REPLACED, never read before it.
+   *
+   * @param {object} changeSet The committed change set.
+   */
+  #announceSaved(changeSet: PendingChangeSet) {
+    const count = changeSet.cells.length + changeSet.insertedRows.length + changeSet.removedRows.length +
+      changeSet.insertedColumns.length + changeSet.removedColumns.length;
+
+    this.#announce(count === 1
+      ? this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_SAVED_ONE)
+      : this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_SAVED_MANY, { count }));
+  }
+
+  /**
+   * Warns once per grid when a commit left marked rows or columns in the data: a filter or TrimRows trims them,
+   * so `alter()` could not reach them, or an application vetoed their removal. They stay marked.
+   */
+  #warnCarriedOverMarks() {
+    const { removedRows, removedColumns } = this.#readStructure();
+    const count = removedRows.length + removedColumns.length;
+
+    if (count > 0) {
+      warnOnce(this.hot, 'pendingChanges.carriedOverMarks',
+        `PendingChanges: ${count} rows or columns marked for removal were not removed (filtered out, trimmed, ` +
+        'or kept by a beforeRemoveRow or beforeRemoveCol listener). They stay marked: show them and commit again.');
+    }
+  }
+
+  /**
+   * Checks whether any row or column carries a flag.
+   *
+   * @param {number} flag `INSERTED` or `REMOVED`.
+   * @returns {boolean}
+   */
+  #hasFlagged(flag: number): boolean {
+    const structure = this.#structure;
+
+    return structure !== null && !structure.read().isEmpty &&
+      (structure.indexesWith('row', flag).length > 0 || structure.indexesWith('column', flag).length > 0);
+  }
+
+  /**
+   * Removes the rows, then the columns, that carry `flag`, through `alter()` by their visual runs. A record
+   * with no visual index (trimmed) cannot be removed that way and is left; the caller decides what that means.
+   * Rows first: a row removal moves no column.
+   *
+   * @param {number} flag `REMOVED` for a commit, `INSERTED` for a discard.
+   * @param {string} source `COMMIT_SOURCE` or `DISCARD_SOURCE`.
+   */
+  #removeFlagged(flag: number, source: string) {
+    const axes: StructureAxis[] = ['row', 'column'];
+
+    axes.forEach((axis) => {
+      const visualIndexes = (this.#structure?.indexesWith(axis, flag) ?? [])
+        .map(physicalIndex => (axis === 'row'
+          ? this.hot.toVisualRow(physicalIndex)
+          : this.hot.toVisualColumn(physicalIndex)))
+        .filter((visualIndex): visualIndex is number => visualIndex !== null)
+        .sort((a, b) => a - b);
+
+      if (visualIndexes.length > 0) {
+        this.hot.alter(axis === 'row' ? 'remove_row' : 'remove_col', toVisualRuns(visualIndexes), 1, source);
+      }
+    });
+  }
+
+  /**
+   * Follows a physical index through the removals of the running commit or discard, in order.
+   *
+   * @param {string} axis `'row'` or `'column'`.
+   * @param {number} physicalIndex The index before the removals.
+   * @returns {number|null} The index after them, or `null` when one of them took it.
+   */
+  #renumber(axis: StructureAxis, physicalIndex: number): number | null {
+    let index: number | null = physicalIndex;
+
+    this.#structureRemovals.forEach(({ axis: removalAxis, physicalIndexes }) => {
+      if (index === null || removalAxis !== axis) {
+        return;
+      }
+
+      const lower = countLowerIndexes(physicalIndexes, index);
+
+      index = physicalIndexes[lower] === index ? null : index - lower;
+    });
+
+    return index;
   }
 
   /**
@@ -809,19 +983,24 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Turns stored cells into `afterChange` tuples `[visualRow, prop, oldValue, newValue]`, one per cell,
-   * with the prop a plain `setDataAtCell()` reports. A cell whose record has no visual row (trimmed) is
-   * left out.
+   * Turns the cells a commit wrote into `afterChange` tuples `[visualRow, prop, oldValue, newValue]`, one per
+   * cell, with the prop a plain `setDataAtCell()` reports. Called after the commit's removals and re-apply:
+   * each cell's physical row and numeric prop is followed through the removals first, so the tuple names the
+   * row and column the cell has now. A cell whose record has no visual row (trimmed) is left out.
    *
    * @param {object[]} cells The stored cells.
    * @returns {Array}
    */
   #toAfterChangeTuples(cells: PendingCellEntry[]): CellChange[] {
-    return cells.reduce<CellChange[]>((changes, cell) => {
-      const visualRow = this.hot.toVisualRow(cell.physicalRow);
+    const columnsMove = this.hot.isColumnModificationAllowed();
 
-      if (visualRow !== null) {
-        changes.push([visualRow, cell.prop, cell.oldValue, cell.newValue] as CellChange);
+    return cells.reduce<CellChange[]>((changes, cell) => {
+      const physicalRow = this.#renumber('row', cell.physicalRow);
+      const prop = typeof cell.prop === 'number' && columnsMove ? this.#renumber('column', cell.prop) : cell.prop;
+      const visualRow = physicalRow === null ? null : this.hot.toVisualRow(physicalRow);
+
+      if (visualRow !== null && prop !== null) {
+        changes.push([visualRow, prop, cell.oldValue, cell.newValue] as CellChange);
       }
 
       return changes;
@@ -878,6 +1057,43 @@ export class PendingChanges extends BasePlugin {
 
     return structure.flagsOf('row', physicalRow) !== 0 ||
       (typeof prop === 'number' && this.hot.isColumnModificationAllowed() && structure.flagsOf('column', prop) !== 0);
+  }
+
+  /**
+   * Checks whether a cell is in a row or a column marked for removal: its value is not committed.
+   *
+   * @param {number} physicalRow The physical row.
+   * @param {string|number|Function} prop The column property.
+   * @returns {boolean}
+   */
+  #isMarkedCell(physicalRow: number, prop: CellProp): boolean {
+    const structure = this.#structure;
+
+    if (structure === null || structure.read().isEmpty) {
+      return false;
+    }
+
+    return hasFlag(structure.flagsOf('row', physicalRow), REMOVED) ||
+      (typeof prop === 'number' && this.hot.isColumnModificationAllowed() &&
+        hasFlag(structure.flagsOf('column', prop), REMOVED));
+  }
+
+  /**
+   * Returns the stored cells of one kind: `'changed'` for a cell that existed before the session, `'inserted'`
+   * for a value entered into a row or column the session inserted. A cell of a marked row or column is of
+   * neither kind.
+   *
+   * @param {string} kind `'changed'` or `'inserted'`.
+   * @returns {object[]}
+   */
+  #entriesOfKind(kind: 'changed' | 'inserted'): PendingCellEntry[] {
+    return this.#store.entries().filter(({ physicalRow, prop }) => {
+      if (!this.#isStructureCell(physicalRow, prop)) {
+        return kind === 'changed';
+      }
+
+      return kind === 'inserted' && !this.#isMarkedCell(physicalRow, prop);
+    });
   }
 
   /**
@@ -1160,7 +1376,10 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
-    const invalidCount = changeSet.cells.filter(({ valid }) => !valid).length;
+    // The values of inserted rows and columns are committed too. The cells of marked ones are not, so they
+    // are in neither list and never block.
+    const invalidCount = changeSet.cells.filter(({ valid }) => !valid).length +
+      changeSet.insertedCells.filter(({ valid }) => !valid).length;
 
     if (invalidCount === 0) {
       return false;
@@ -1176,48 +1395,55 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Filters and sorts the rows again by the values the commit wrote. During the session the filters and
+   * Plans filtering and sorting the rows again by the values the commit writes. During the session the filters and
    * the sort read the committed values (`readsCommitted()`), so the rows kept the visibility and the order
    * those gave them, and the commit changed them. The filter runs when a committed cell is in a column with
    * an applied condition. The sort runs when a committed cell is in a sorted column, or when the filter
    * ran: the sort orders only the rows the filter shows, so a row the re-filter shows would otherwise keep
-   * its unsorted place. The filter goes first for the same reason. The selection follows its records
-   * (`#captureSelection()`). Nothing runs with `reapplyViewOnCommit: false`, or while a data provider backs
-   * the grid, which filters and sorts on the server.
+   * its unsorted place. The filter goes first for the same reason. A commit that inserts a row runs both, on
+   * any applied condition and any sort: the row took its place by hand during the session. Nothing runs with
+   * `reapplyViewOnCommit: false`, or while a data provider backs the grid, which filters and sorts on the
+   * server. Planned before the flush and the removals (a column removal renumbers the props this reads), run
+   * after them.
    *
-   * @param {object} changeSet The committed change set.
+   * @param {object} changeSet The change set being committed.
+   * @param {object[]} writtenCells The cells the commit writes.
+   * @returns {object|null} The plugins to re-apply through, or `null` with nothing to re-apply.
    */
-  #reapplyCommittedViews(changeSet: PendingChangeSet) {
+  #planReapply(changeSet: PendingChangeSet, writtenCells: PendingCellEntry[]): ReapplyPlan | null {
     if (this.getSetting('reapplyViewOnCommit') === false || this.hot.runHooks('hasExternalDataSource') === true) {
-      return;
+      return null;
     }
 
-    const committedColumns = this.#getPhysicalColumns(changeSet);
+    const committedColumns = this.#getPhysicalColumns(writtenCells);
+    const insertsRows = changeSet.insertedRows.length > 0;
     const filters: FilteringView | undefined = this.hot.getPlugin('filters');
     // The applied conditions, not the live ones: a condition added and not applied yet stays unapplied.
-    const refilters = filters?.enabled === true &&
-      filters._getAppliedConditionColumns().some(column => committedColumns.has(column));
+    const appliedColumns = filters?.enabled === true ? filters._getAppliedConditionColumns() : [];
+    const refilters = filters !== undefined &&
+      (insertsRows ? appliedColumns.length > 0 : appliedColumns.some(column => committedColumns.has(column)));
     const sorting = SORTING_PLUGIN_KEYS
       .map((key): SortingView | undefined => this.hot.getPlugin(key))
       .find(plugin => plugin?.isSorted() === true);
-    const resorts = sorting !== undefined && (refilters || this.#isSortedByAny(sorting, committedColumns));
+    const resorts = sorting !== undefined &&
+      (refilters || insertsRows || this.#isSortedByAny(sorting, committedColumns));
 
     if (!refilters && !resorts) {
-      return;
+      return null;
     }
 
-    const selection = this.#captureSelection();
+    return { filters: refilters ? filters : null, sorting: resorts ? sorting : null };
+  }
 
-    if (refilters) {
-      filters._reapplyAppliedConditions();
-    }
-
-    if (resorts) {
-      // The current config again: the plugin sorts from the order it took before the first sort.
-      sorting.sort(sorting.getSortConfig());
-    }
-
-    this.#restoreSelection(selection);
+  /**
+   * Runs what `#planReapply()` planned: the filter, then the sort.
+   *
+   * @param {object|null} plan The plan, or `null` with nothing to re-apply.
+   */
+  #runReapply(plan: ReapplyPlan | null) {
+    plan?.filters?._reapplyAppliedConditions();
+    // The current config again: the plugin sorts from the order it took before the first sort.
+    plan?.sorting?.sort(plan.sorting.getSortConfig());
   }
 
   /**
@@ -1330,10 +1556,11 @@ export class PendingChanges extends BasePlugin {
    * @returns {object|null}
    */
   #toVisualCoords(coords: RecordCoords): { row: number, col: number } | null {
-    const row = coords.isHeaderRow ? coords.row : this.hot.toVisualRow(coords.row);
+    const physicalRow = coords.isHeaderRow ? null : this.#renumber('row', coords.row);
+    const row = coords.isHeaderRow ? coords.row : physicalRow !== null && this.hot.toVisualRow(physicalRow);
     const col = this.#toVisualColumn(coords);
 
-    return row === null || col === null ? null : { row, col };
+    return typeof row !== 'number' || col === null ? null : { row, col };
   }
 
   /**
@@ -1343,7 +1570,13 @@ export class PendingChanges extends BasePlugin {
    * @returns {number|null}
    */
   #toVisualColumn(coords: RecordCoords): number | null {
-    return coords.isHeaderColumn ? coords.col : this.hot.toVisualColumn(coords.col);
+    if (coords.isHeaderColumn) {
+      return coords.col;
+    }
+
+    const physicalColumn = this.#renumber('column', coords.col);
+
+    return physicalColumn === null ? null : this.hot.toVisualColumn(physicalColumn);
   }
 
   /**
@@ -1362,16 +1595,16 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Returns the physical columns of a change set's cells. A cell is keyed by its column property, which
+   * Returns the physical columns of stored cells. A cell is keyed by its column property, which
    * `propToCol()` turns into a visual column; a property that names no visible column is left out.
    *
-   * @param {object} changeSet The change set.
+   * @param {object[]} cells The stored cells.
    * @returns {Set<number>} Physical column indexes.
    */
-  #getPhysicalColumns(changeSet: PendingChangeSet): Set<number> {
+  #getPhysicalColumns(cells: PendingCellEntry[]): Set<number> {
     const columns = new Set<number>();
 
-    changeSet.cells.forEach(({ prop }) => {
+    cells.forEach(({ prop }) => {
       const visualColumn = this.hot.propToCol(prop as string | number);
 
       if (Number.isInteger(visualColumn)) {
@@ -1599,13 +1832,18 @@ export class PendingChanges extends BasePlugin {
 
   /**
    * Drops the session state without firing anything.
+   *
+   * @param {boolean} [keepRemoved] `true` keeps the marks of the rows and columns still in the data.
    */
-  #resetSession() {
+  #resetSession(keepRemoved = false) {
     this.#store.clear();
-    this.#writeStructure(structure => structure.reset(false, false));
+    this.#writeStructure(structure => structure.reset(keepRemoved, this.#removedMode === 'hide'));
+
     // Nothing is marked any more. Not left to the next meta extension: a load or a disable may never run one
     // for these objects, and the listener returns early only while this is empty.
-    this.#restoreForcedReadOnly();
+    if (this.#readStructure().isEmpty) {
+      this.#restoreForcedReadOnly();
+    }
     this.#unvalidatedWrites = [];
     // A load or a disable drops the cells those calls were for; a commit or a discard never gets here with
     // one running, because both refuse while it is above zero. Their answers are then ignored.
@@ -1803,6 +2041,38 @@ export class PendingChanges extends BasePlugin {
     } else if (original !== undefined) {
       this.#restoreReadOnly(cellProperties, original);
       this.#forcedReadOnly.delete(cellProperties);
+    }
+  };
+
+  /**
+   * Records what a row removal of the plugin's own commit or discard really took (an application can still
+   * veto one), ascending.
+   *
+   * @param {number} index The visual index.
+   * @param {number} amount The number of rows.
+   * @param {number[]} physicalRows The removed physical rows.
+   * @param {string} [source] The change source.
+   */
+  #onAfterRemoveRow = (index: number, amount: number, physicalRows: number[], source?: string) => {
+    if (source === COMMIT_SOURCE || source === DISCARD_SOURCE) {
+      this.#structureRemovals.push({ axis: 'row', physicalIndexes: physicalRows.slice().sort((a, b) => a - b) });
+    }
+  };
+
+  /**
+   * Records what a column removal of the plugin's own commit or discard really took.
+   *
+   * @param {number} index The visual index.
+   * @param {number} amount The number of columns.
+   * @param {number[]} physicalColumns The removed physical columns.
+   * @param {string} [source] The change source.
+   */
+  #onAfterRemoveCol = (index: number, amount: number, physicalColumns: number[], source?: string) => {
+    if (source === COMMIT_SOURCE || source === DISCARD_SOURCE) {
+      this.#structureRemovals.push({
+        axis: 'column',
+        physicalIndexes: physicalColumns.slice().sort((a, b) => a - b),
+      });
     }
   };
 

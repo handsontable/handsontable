@@ -202,6 +202,7 @@ describe('PendingChanges commit and discard', () => {
     expect(order).toEqual(['afterChange', 'afterCommitChanges']);
     expect(afterCommitChanges.mock.calls[0][0]).toEqual({
       cells: [{ physicalRow: 0, prop: 0, oldValue: 'a', newValue: 'x', valid: true }],
+      insertedCells: [],
       insertedRows: [],
       removedRows: [],
       insertedColumns: [],
@@ -356,6 +357,7 @@ describe('PendingChanges commit and discard', () => {
         { physicalRow: 0, prop: 0, oldValue: 'a', newValue: 'x', valid: true },
         { physicalRow: 1, prop: 1, oldValue: 'd', newValue: 'y', valid: true },
       ],
+      insertedCells: [],
       insertedRows: [],
       removedRows: [],
       insertedColumns: [],

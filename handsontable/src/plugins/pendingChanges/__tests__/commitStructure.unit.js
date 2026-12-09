@@ -1,0 +1,379 @@
+import Handsontable from 'handsontable/base';
+import {
+  registerPlugin, PendingChanges, Filters, ColumnSorting, UndoRedo,
+} from 'handsontable/plugins';
+import { registerCellType, NumericCellType, CheckboxCellType } from 'handsontable/cellTypes';
+import { AutoColumnSize } from 'handsontable/plugins/autoColumnSize';
+import { DropdownMenu } from 'handsontable/plugins/dropdownMenu';
+import { ManualColumnMove } from 'handsontable/plugins/manualColumnMove';
+import { HiddenRows } from 'handsontable/plugins/hiddenRows';
+import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
+import { waitUntil } from '../../../../test/helpers/common';
+import { announce } from '../../../utils/a11yAnnouncer';
+
+jest.mock('../../../utils/a11yAnnouncer', () => ({
+  ...jest.requireActual('../../../utils/a11yAnnouncer'),
+  announce: jest.fn(),
+}));
+
+registerCellType(CheckboxCellType);
+registerPlugin(AutoColumnSize);
+registerPlugin(DropdownMenu);
+registerPlugin(ManualColumnMove);
+registerPlugin(HiddenRows);
+registerPlugin(PendingChanges);
+registerPlugin(Filters);
+registerPlugin(ColumnSorting);
+registerPlugin(UndoRedo);
+registerCellType(NumericCellType);
+
+describe('PendingChanges commit of inserted and removed rows and columns', () => {
+  let container;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    announce.mockClear();
+  });
+
+  afterEach(() => {
+    container.remove();
+  });
+
+  function createGrid(settings = {}) {
+    return new Handsontable(container, {
+      data: [['a', 'b'], ['c', 'd'], ['e', 'f']],
+      pendingChanges: true,
+      licenseKey: TEST_LICENSE_KEY,
+      ...settings,
+    });
+  }
+
+  it('removes marked rows, keeps inserted ones, writes their cells, and fires the hooks in order', () => {
+    const data = [['a'], ['b'], ['c']];
+    const calls = [];
+    const hot = createGrid({
+      data,
+      afterRemoveRow: (index, amount, physicalRows, source) => calls.push(['afterRemoveRow', physicalRows, source]),
+      afterChange: (changes, source) => calls.push(['afterChange', changes, source]),
+      afterCommitChanges: changes => calls.push(['afterCommitChanges', changes]),
+    });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.alter('insert_row_below', 2, 1);
+    hot.setDataAtCell(3, 0, 'new');
+    hot.alter('remove_row', 0, 1);
+    hot.setDataAtCell(1, 0, 'B');
+    calls.length = 0;
+
+    expect(plugin.commit()).toBe(true);
+
+    expect(data).toEqual([['B'], ['c'], ['new']]);
+    expect(calls).toEqual([
+      ['afterRemoveRow', [0], 'pendingChanges.commit'],
+      ['afterChange', [[0, 0, 'b', 'B'], [2, 0, null, 'new']], 'pendingChanges.commit'],
+      ['afterCommitChanges', {
+        cells: [{ physicalRow: 1, prop: 0, oldValue: 'b', newValue: 'B', valid: true }],
+        insertedCells: [{ physicalRow: 3, prop: 0, oldValue: null, newValue: 'new', valid: true }],
+        insertedRows: [3],
+        removedRows: [0],
+        insertedColumns: [],
+        removedColumns: [],
+      }],
+    ]);
+    expect(plugin.hasChanges()).toBe(false);
+    expect(plugin.getChanges().insertedRows).toEqual([]);
+  });
+
+  it('does not write the edits made to a row before it was marked', () => {
+    const data = [['a'], ['b']];
+    const afterChange = jest.fn();
+    const hot = createGrid({ data, afterChange });
+
+    hot.setDataAtCell(0, 0, 'A');
+    hot.alter('remove_row', 0, 1);
+    afterChange.mockClear();
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(data).toEqual([['b']]);
+    expect(afterChange).not.toHaveBeenCalled();
+  });
+
+  it('removes a row inserted and marked in the session, reporting it in neither list', () => {
+    const data = [['a']];
+    const afterCommitChanges = jest.fn();
+    const hot = createGrid({ data, afterCommitChanges });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.alter('insert_row_above', 0, 1);
+    hot.setDataAtCell(0, 0, 'gone');
+    hot.alter('remove_row', 0, 1);
+
+    expect(plugin.commit()).toBe(true);
+    expect(data).toEqual([['a']]);
+    expect(afterCommitChanges.mock.calls[0][0]).toEqual({
+      cells: [], insertedCells: [], insertedRows: [], removedRows: [], insertedColumns: [], removedColumns: [],
+    });
+    expect(plugin.hasChanges()).toBe(false);
+  });
+
+  it('removes marked rows the user sorted apart, by record', () => {
+    const data = [['a'], ['b'], ['c'], ['d']];
+    const hot = createGrid({ data });
+
+    hot.rowIndexMapper.setIndexesSequence([3, 0, 2, 1]);
+    hot.alter('remove_row', 0, 1);
+    hot.alter('remove_row', 3, 1);
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(data).toEqual([['a'], ['c']]);
+    expect(hot.getData()).toEqual([['a'], ['c']]);
+  });
+
+  it('removes two non-adjacent marked columns, and renumbers a cell written beside them', () => {
+    const data = [['a', 'b', 'c', 'd']];
+    const afterChange = jest.fn();
+    const hot = createGrid({ data, afterChange });
+
+    hot.alter('remove_col', 0, 1);
+    hot.alter('remove_col', 2, 1);
+    hot.setDataAtCell(0, 3, 'D');
+    afterChange.mockClear();
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(data).toEqual([['b', 'D']]);
+    expect(afterChange).toHaveBeenCalledWith([[0, 1, 'd', 'D']], 'pendingChanges.commit');
+  });
+
+  it('writes the cells of an inserted column', () => {
+    const data = [['a', 'b'], ['c', 'd']];
+    const afterCommitChanges = jest.fn();
+    const hot = createGrid({ data, afterCommitChanges });
+
+    hot.alter('insert_col_start', 1, 1);
+    hot.setDataAtCell(1, 1, 'x');
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(data).toEqual([['a', null, 'b'], ['c', 'x', 'd']]);
+    expect(afterCommitChanges.mock.calls[0][0].insertedColumns).toEqual([1]);
+    expect(afterCommitChanges.mock.calls[0][0].insertedCells)
+      .toEqual([{ physicalRow: 1, prop: 1, oldValue: null, newValue: 'x', valid: true }]);
+    expect(afterCommitChanges.mock.calls[0][0].cells).toEqual([]);
+  });
+
+  it('removes a marked row hidden by removed: hide', () => {
+    const data = [['a'], ['b'], ['c']];
+    const hot = createGrid({ data, pendingChanges: { removed: 'hide' } });
+
+    hot.alter('remove_row', 1, 1);
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(data).toEqual([['a'], ['c']]);
+    expect(hot.rowIndexMapper.getNotHiddenIndexes()).toEqual([0, 1]);
+  });
+
+  it('keeps the selection on its record across a removal above it', () => {
+    const hot = createGrid({ data: [['a'], ['b'], ['c']] });
+
+    hot.alter('remove_row', 0, 1);
+    hot.selectCell(2, 0);
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(hot.getSelectedLast()).toEqual([1, 0, 1, 0]);
+    expect(hot.getDataAtCell(1, 0)).toBe('c');
+  });
+
+  it('deselects when the active record was removed', () => {
+    const hot = createGrid();
+
+    hot.alter('remove_row', 1, 1);
+    hot.selectCell(1, 0);
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(hot.getSelected()).toBeUndefined();
+  });
+
+  it('leaves the selection alone on a commit that only inserted a row', () => {
+    const afterSelection = jest.fn();
+    const hot = createGrid({ afterSelection });
+
+    hot.alter('insert_row_above', 0, 1);
+    hot.selectCell(2, 1);
+    afterSelection.mockClear();
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(hot.getSelectedLast()).toEqual([2, 1, 2, 1]);
+    expect(afterSelection).not.toHaveBeenCalled();
+  });
+
+  it('a marked row a filter trims stays marked in the next session, with a warning', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const data = [['a'], ['b'], ['c']];
+    const hot = createGrid({ data, filters: true, pendingChanges: { autoStart: false } });
+    const plugin = hot.getPlugin('pendingChanges');
+    const filters = hot.getPlugin('filters');
+
+    plugin.start();
+    hot.alter('remove_row', 1, 1);
+    filters.addCondition(0, 'neq', ['b']);
+    filters.filter();
+    hot.setDataAtCell(0, 0, 'A');
+
+    expect(plugin.commit()).toBe(true);
+    expect(data).toEqual([['A'], ['b'], ['c']]);
+    expect(plugin.getChanges().removedRows).toEqual([1]);
+    expect(plugin.getChanges().cells).toEqual([]);
+    // The session stays open while a mark is left, also with `autoStart: false`.
+    expect(plugin.isActive()).toBe(true);
+    expect(plugin.hasChanges()).toBe(true);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0].join(' ')).toContain('marked for removal');
+
+    filters.clearConditions();
+    filters.filter();
+
+    // Still read-only, and removed by the next commit.
+    expect(hot.getCellMeta(1, 0).readOnly).toBe(true);
+    expect(plugin.commit()).toBe(true);
+    expect(data).toEqual([['A'], ['c']]);
+    expect(plugin.isActive()).toBe(false);
+    warn.mockRestore();
+  });
+
+  it('an application veto at commit keeps the row, still marked', () => {
+    const data = [['a'], ['b']];
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const hot = createGrid({ data });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.alter('remove_row', 0, 1);
+    hot.addHook('beforeRemoveRow', (index, amount, rows, source) => {
+      return source === 'pendingChanges.commit' ? false : undefined;
+    });
+
+    expect(plugin.commit()).toBe(true);
+    expect(data).toEqual([['a'], ['b']]);
+    expect(plugin.getChanges().removedRows).toEqual([0]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it('re-sorts after a commit that inserted a row', () => {
+    const hot = createGrid({ data: [[3], [1], [2]], columnSorting: true });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.getPlugin('columnSorting').sort({ column: 0, sortOrder: 'asc' });
+    hot.alter('insert_row_above', 0, 1);
+    hot.setDataAtCell(0, 0, 9);
+    plugin.commit();
+
+    expect(hot.getDataAtCol(0)).toEqual([1, 2, 3, 9]);
+  });
+
+  it('filters again after a commit that inserted a row', () => {
+    const hot = createGrid({ data: [['a'], ['b']], filters: true });
+    const filters = hot.getPlugin('filters');
+
+    filters.addCondition(0, 'neq', ['x']);
+    filters.filter();
+    hot.alter('insert_row_below', 1, 1);
+    hot.setDataAtCell(2, 0, 'x');
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(hot.getDataAtCol(0)).toEqual(['a', 'b']);
+  });
+
+  it('refuses an invalid value in an inserted row, and commits it with blockCommitOnInvalid off', async() => {
+    const data = [[1], [2]];
+    const hot = createGrid({ data, columns: [{ type: 'numeric' }], ariaTags: true });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.alter('insert_row_below', 1, 1);
+    hot.setDataAtCell(2, 0, 'not a number');
+    await waitUntil(() => plugin.getChanges().insertedCells.length === 1);
+
+    expect(plugin.getChanges().insertedCells)
+      .toEqual([{ physicalRow: 2, prop: 0, oldValue: null, newValue: 'not a number', valid: false }]);
+
+    announce.mockClear();
+
+    expect(plugin.commit()).toBe(false);
+    expect(announce).toHaveBeenCalledWith('Changes not saved: 1 cell is invalid', 'polite');
+    expect(data).toEqual([[1], [2], [null]]);
+
+    hot.updateSettings({ pendingChanges: { blockCommitOnInvalid: false } });
+
+    expect(plugin.commit()).toBe(true);
+    expect(data).toEqual([[1], [2], ['not a number']]);
+  });
+
+  it('does not check an invalid value in a row marked for removal', async() => {
+    const data = [[1], [2]];
+    const hot = createGrid({ data, columns: [{ type: 'numeric' }] });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(1, 0, 'not a number');
+    await waitUntil(() => plugin.getChanges().cells.length === 1);
+
+    expect(plugin.getChanges().cells[0].valid).toBe(false);
+
+    hot.alter('remove_row', 1, 1);
+
+    expect(plugin.commit()).toBe(true);
+    expect(data).toEqual([[1]]);
+  });
+
+  it('announces cells, rows and columns in the saved count, not the cells of an inserted row', () => {
+    const hot = createGrid({ ariaTags: true });
+
+    hot.setDataAtCell(0, 0, 'A');
+    hot.alter('insert_row_below', 2, 1);
+    hot.setDataAtCell(3, 0, 'new');
+    hot.alter('remove_row', 1, 1);
+    announce.mockClear();
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(announce).toHaveBeenCalledWith('3 changes saved', 'polite');
+  });
+
+  it('announces one saved change for one inserted row', () => {
+    const hot = createGrid({ ariaTags: true });
+
+    hot.alter('insert_row_below', 2, 1);
+    announce.mockClear();
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(announce).toHaveBeenCalledWith('1 change saved', 'polite');
+  });
+
+  it('renders once', () => {
+    const afterRender = jest.fn();
+    const hot = createGrid({ afterRender });
+
+    hot.alter('remove_row', 0, 1);
+    hot.alter('insert_row_below', 2, 1);
+    hot.setDataAtCell(1, 0, 'x');
+    afterRender.mockClear();
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(afterRender).toHaveBeenCalledTimes(1);
+  });
+
+  it('is one undo step', () => {
+    const data = [['a'], ['b'], ['c']];
+    const hot = createGrid({ data, undo: true });
+    const undoRedo = hot.getPlugin('undoRedo');
+
+    hot.alter('remove_row', 0, 1);
+    hot.setDataAtCell(1, 0, 'B');
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(data).toEqual([['B'], ['c']]);
+
+    undoRedo.undo();
+
+    // One step takes the removal and the write back. The grid shows it; the restored values are pending again
+    // (what an undo of a commit means for the session is stage 6).
+    expect(hot.getData()).toEqual([['a'], ['b'], ['c']]);
+  });
+});
