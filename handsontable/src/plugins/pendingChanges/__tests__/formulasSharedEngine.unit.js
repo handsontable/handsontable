@@ -220,6 +220,29 @@ describe('PendingChanges with Formulas on a shared engine', () => {
     expect(reader.getData()).toEqual([[3, 11]]);
   });
 
+  it('gives the engine the committed values back when Formulas is turned off in the same update', () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    grid.hot.setDataAtCell(0, 0, 5);
+
+    grid.hot.updateSettings({ formulas: false, pendingChanges: false });
+
+    expect(grid.engine.getCellValue({ sheet: grid.engine.getSheetId('Data'), row: 0, col: 0 })).toBe(1);
+    expect(reader.getData()).toEqual([[3, 111]]);
+    expect(grid.data[0][0]).toBe(1);
+    jest.restoreAllMocks();
+  });
+
+  it('gives the engine the committed values back when Formulas alone is turned off', () => {
+    grid.hot.setDataAtCell(0, 0, 5);
+
+    grid.hot.updateSettings({ formulas: false });
+
+    expect(reader.getData()).toEqual([[3, 111]]);
+    // The session goes on without the engine.
+    expect(grid.pending.getChanges().cells.map(({ newValue }) => newValue)).toEqual([5]);
+    expect(grid.hot.getDataAtCell(0, 0)).toBe(5);
+  });
+
   it('gives the other grid the committed values back when the plugin is disabled', () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     grid.hot.setDataAtCell(0, 0, 5);

@@ -1389,6 +1389,12 @@ export class Formulas extends BasePlugin {
   readonly #engineDetachListeners = new Set<() => void>();
 
   /**
+   * Whether the engine-detach listeners run: the plugin is being turned off, and `_writeCellsToEngine()` still
+   * writes, so a listener can leave the engine as it found it.
+   */
+  #isNotifyingEngineDetach = false;
+
+  /**
    * The formula text a value overlay holds for this grid's sheet outside the engine (the committed text of a
    * cell that shows a pending value), or `null`. A row or column change rewrites that text the way the engine
    * rewrites its own formulas – see `#rewriteHeldFormulaTexts()`. Kept across enable cycles, like the
@@ -2128,6 +2134,9 @@ export class Formulas extends BasePlugin {
       this.#releaseEvaluationHold();
     }
 
+    // A resync the settings update owes is dropped below anyway. Dropped first, so a read or a render a listener
+    // below makes does not write the grid's data into an engine it is letting go of, over what the listener wrote.
+    this.#sheetResyncPending = false;
     // First, while the plugin is still whole: a listener may close an open edit (the FormulaBuilder
     // plugin does), and that edit's render runs this plugin's `afterRenderer`, which would wrap the
     // `HYPERLINK` anchors again after the cleanup below. The engine is still set here too.
@@ -4419,7 +4428,13 @@ export class Formulas extends BasePlugin {
       return;
     }
 
-    [...this.#engineDetachListeners].forEach(listener => listener());
+    this.#isNotifyingEngineDetach = true;
+
+    try {
+      [...this.#engineDetachListeners].forEach(listener => listener());
+    } finally {
+      this.#isNotifyingEngineDetach = false;
+    }
   }
 
   /**
@@ -5055,14 +5070,19 @@ export class Formulas extends BasePlugin {
    * Writes cell contents into the engine without touching the data source: one engine batch, so one
    * recalculation, with the dependents validated and every grid on the engine painted once, this one
    * included. For a caller that changed what the grid shows for these cells without a data write (a value
-   * overlay that dropped its values). It takes the path the cell writes of an undo take.
+   * overlay that dropped its values). It takes the path the cell writes of an undo take. It also writes from an
+   * engine-detach listener (`addEngineDetachListener()`), while the plugin is being turned off, so the listener
+   * can leave the engine as other grids should read it.
    *
    * @private
    * @param {Array[]} changes The cells, in the `afterSetSourceDataAtCell` format:
    * `[physicalRow, prop, oldValue, newValue]`. `newValue` is the raw value, as the data source would hold it.
    */
   _writeCellsToEngine(changes: CellChange[]): void {
-    if (!this.enabled || this.engine === null || !this.#hasOwnSheet() || changes.length === 0) {
+    if (
+      (!this.enabled && !this.#isNotifyingEngineDetach) || this.engine === null || !this.#hasOwnSheet() ||
+      changes.length === 0
+    ) {
       return;
     }
 

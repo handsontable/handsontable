@@ -215,6 +215,7 @@ interface FormulaEngineView {
   _setHeldFormulaTexts(holder: HeldFormulaTexts | null): void;
   _isWritingPeerRewrites(): boolean;
   _runSyncingPeers<T>(callback: () => T): T;
+  addEngineDetachListener(listener: () => void): () => void;
 }
 
 /**
@@ -477,6 +478,10 @@ export class PendingChanges extends BasePlugin {
    */
   #engineHoldsCommittedValues = false;
   /**
+   * Removes the listener the Formulas plugin calls before it lets go of its engine, or `null`.
+   */
+  #removeEngineDetachListener: (() => void) | null = null;
+  /**
    * Whether the plugin's own commit or discard is removing rows or columns right now.
    */
   #isRemovingStructure = false;
@@ -564,6 +569,11 @@ export class PendingChanges extends BasePlugin {
     this.hot._setValueOverlay(this.#overlay);
     // On the plugin instance, whether it is enabled or not: it reads the text only while it rewrites formulas.
     this.#getFormulasPlugin()?._setHeldFormulaTexts(this.#heldFormulaTexts);
+    // The Formulas plugin can let go of its engine before this plugin ends the session: it is updated first
+    // (`updateSettings({ formulas: false, pendingChanges: false })`), or alone, or the grid is destroyed. The
+    // engine, which other grids may read, must not keep the pending values then.
+    this.#removeEngineDetachListener = this.#getFormulasPlugin()
+      ?.addEngineDetachListener(this.#onFormulaEngineDetach) ?? null;
     // A server push is not a user action, so it is never an undo step.
     this.#getHistory()?._addUnrecordedSource(BYPASS_SOURCE);
     // The mapper hooks, not `afterCreateRow` / `afterRemoveRow`: they fire for every physical insert and
@@ -731,6 +741,8 @@ export class PendingChanges extends BasePlugin {
     this.#structureRemovals = [];
     this.hot._setValueOverlay(null);
     this.#getFormulasPlugin()?._setHeldFormulaTexts(null);
+    this.#removeEngineDetachListener?.();
+    this.#removeEngineDetachListener = null;
     this.#getHistory()?._removeUnrecordedSource(BYPASS_SOURCE);
     this.#resetSession();
     this.#dropStepGroup();
@@ -1284,13 +1296,17 @@ export class PendingChanges extends BasePlugin {
    * no engine cell is addressed by one.
    *
    * @param {Function} toValues Returns `[valueBefore, valueNow]` for a stored cell.
+   * @param {object|null} [formulas] The Formulas plugin to build for, the enabled one by default.
    * @returns {Array[]} The cells as `[physicalRow, prop, valueBefore, valueNow]`.
    */
-  #toEngineChanges(toValues: (entry: PendingCellEntry) => [unknown, unknown]): EngineCellChange[] {
+  #toEngineChanges(
+    toValues: (entry: PendingCellEntry) => [unknown, unknown],
+    formulas: FormulaEngineView | null = this.#getFormulaEngine(),
+  ): EngineCellChange[] {
     const changes: EngineCellChange[] = [];
 
     // Nothing to build without an engine: a discard of thousands of cells then costs nothing here.
-    if (this.#getFormulaEngine() === null) {
+    if (formulas === null) {
       return changes;
     }
 
@@ -2839,6 +2855,22 @@ export class PendingChanges extends BasePlugin {
     this.#hasStarted = false;
     this.#isActive = false;
   }
+
+  /**
+   * The Formulas plugin is about to let go of its engine, with the session still open: the engine gets the
+   * committed values back, as a discard gives them, while the plugin can still write them. The session goes on
+   * without the engine. A new engine the plugin binds later is filled from the data through the pending layer.
+   */
+  #onFormulaEngineDetach = () => {
+    // A grid being destroyed has dropped its overlay already, and its index mappers and data with it: nothing
+    // can be read or written any more (see "Known limits").
+    const formulas = this.#getFormulasPlugin();
+
+    // The plugin is being turned off, so `#getFormulaEngine()` no longer answers for it; it still writes here.
+    if (formulas !== undefined && this.#store.size > 0 && this.hot._getValueOverlay() === this.#overlay) {
+      formulas._writeCellsToEngine(this.#toEngineChanges(({ oldValue, newValue }) => [newValue, oldValue], formulas));
+    }
+  };
 
   /**
    * The listeners of a hook that follows a physical row or column change start to run.
