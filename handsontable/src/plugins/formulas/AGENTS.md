@@ -2134,7 +2134,7 @@ in this plugin names the overlay's owner. The owner calls two `@private` methods
   `setSourceDataAtCell()` (one recalculation per cell).
 - **`_getDependentColumns(cells)`** returns the physical columns of this grid's formulas that read the
   cells (`[physicalRow, prop]`), directly or through other formulas and ranges, from the engine's
-  dependency graph (`#collectDependentKeys()` with its per-cell callback). Formulas on other sheets and in a
+  dependency graph (`#collectDependentKeys()` with its per-cell callback, a wrapper of `#walkDependents()`). Formulas on other sheets and in a
   column the grid does not show are left out. The overlay's commit uses it to decide whether a sort or a
   filter on a formula column is stale.
 - **`_setHeldFormulaTexts(holder)`** registers the formula text the overlay holds outside the engine (the
@@ -2160,6 +2160,19 @@ in this plugin names the overlay's owner. The owner calls two `@private` methods
   batch inside a plugin write scope, on whatever sheet they name (a sheet removed since, or a cell the engine
   refuses, is skipped). The overlay reads them for a sheet while this grid still shows it, and writes them when
   it ends the session of a sheet the sheets bar no longer shows.
+- **`_getDependentCells(cells, limit)`** returns the formula cells that depend, directly or through other
+  formulas and ranges, on `[physicalRow, prop]` cells of this grid's sheet, with their values, for the overlay's
+  `showImpact` (it keeps a dependent's committed result before its pending value reaches the engine). It flushes
+  a held recalculation first, walks with `#walkDependents()` (which `#collectDependentKeys()` now wraps, so the
+  deferred-write split and `_getDependentColumns()` walk the same way), and stops at `limit` reached cells
+  (`isComplete: false`). A cell of this grid's sheet comes back with its physical row and column (translated
+  through the axis syncers' `getPhysicalIndexFromHfIndex()`, so a trimmed row is included) and the value the
+  grid shows (`#toGridValue()`, the tail of `#onModifyData`: a date or time cell's serial as its date or time,
+  an error as its text). A cell of another sheet comes back by its engine address with the engine's raw value; a
+  named expression is left out. **`_toEngineAddresses(cells)`** and **`_fromEngineCells(cells)`** move kept
+  `[physicalRow, physicalColumn]` cells to engine addresses of the bound sheet and back (turning a `raw` value
+  into the grid's value then), for a sheets bar switch. Without the overlay nothing calls them, and a grid
+  without PendingChanges behaves as before (the walk's refactor keeps its order and its results).
 - **An engine-detach listener can still write** (`#isNotifyingEngineDetach`, which `_writeCellsToEngine()`
   accepts): the overlay gives the engine the committed values back when this plugin is turned off first.
   `disablePlugin()` drops a resync the settings update owes BEFORE it calls the listeners, because their

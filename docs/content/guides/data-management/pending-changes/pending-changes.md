@@ -38,13 +38,10 @@ While changes are pending:
 - The [`afterChange`](@/api/hooks.md#afterchange) hook waits. It fires once on commit, with every change and the source `'pendingChanges.commit'`, and never on discard.
 - [`beforeChange`](@/api/hooks.md#beforechange) and validators run on every edit, as usual, so you can still reject a single edit.
 - Rows and columns that the user inserts or removes are part of the pending changes too.
+- With `showImpact: true`, the cells that follow from a change (formulas and computed columns) show what the change does to them.
 
 The plugin stays off, with a warning, while the [`dataProvider`](@/api/options.md#dataprovider) option is set. To save to a server, call your own API in the [`afterCommitChanges`](@/api/hooks.md#aftercommitchanges) hook instead (see [Server-side data](@/guides/getting-started/server-side-data/server-side-data.md)).
 
-<!--
-TODO (DEV-4370, stage 9): document `showImpact` and `dependsOn` here once they are built. They are not
-part of the plugin yet, so the page says nothing about them.
--->
 
 ## Enable pending changes
 
@@ -100,6 +97,7 @@ To configure the plugin, pass an object instead. A key you leave out keeps its d
 | --- | --- | --- |
 | `autoStart` | `true` | `true`: every edit is pending from the start. `false`: edits are pending only after you call [`start()`](@/api/pendingChanges.md#start). |
 | `showPrevious` | `false` | `true`: a changed cell shows its saved value, crossed out, before the new one. See [Show the previous value](#show-the-previous-value). |
+| `showImpact` | `false` | `true`: a cell whose value follows from a pending change shows what the change does to it. See [Show the impact of a change](#show-the-impact-of-a-change). |
 | `reapplyViewOnCommit` | `true` | `true`: a commit filters and sorts the rows again, where it is needed. `false`: the rows stay where they are. See [Sort and filter with pending changes](#sort-and-filter-with-pending-changes). |
 | `removed` | `'strike'` | How a row or column removed during a session looks until the commit: `'strike'` (struck through) or `'hide'` (hidden). |
 | `blockCommitOnInvalid` | `true` | `true`: a commit is refused while a pending cell is invalid. See [Validate before saving](#validate-before-saving). |
@@ -229,6 +227,7 @@ To read what is pending, use these methods:
 | `removedRows` | `number[]` | The rows removed during the session. |
 | `insertedColumns` | `number[]` | The columns inserted during the session. |
 | `removedColumns` | `number[]` | The columns removed during the session. |
+| `affected` | `object[]` | With `showImpact: true`, the cells whose value follows from the pending changes and differs from the saved one: `physicalRow`, `prop`, `oldValue`, and `newValue`. Always present, and empty with `showImpact: false`. See [Show the impact of a change](#show-the-impact-of-a-change). |
 
 `cells` means "update an existing record", and `insertedRows` with `insertedCells` means "create a record". A cell that the user types back to its saved value drops out of `cells`.
 
@@ -285,6 +284,88 @@ In the following example, two cells are already changed. Edit a few more, then c
 :::
 
 :::
+
+## Show the impact of a change
+
+With `showImpact: true`, a cell whose value follows from a pending change shows what the change does to it, before the user saves:
+
+- A number shows the difference next to its new value, with an arrow: `↑ $200.00` or `↓ $60.00`, in the cell's own number format.
+- Any other value shows its saved value, crossed out, before the new one.
+- Every such cell gets the class `htPendingImpact` and a dotted bar at its start, with no background, so it reads differently from a cell the user changed.
+
+Two kinds of cell follow from a pending change:
+
+- A formula cell that depends, directly or through other formulas, on a changed cell. This needs the [`Formulas`](@/api/formulas.md) plugin.
+- A cell of a column that declares the columns its values are computed from with the [`dependsOn`](@/api/options.md#dependson) option, in a row where one of those cells is changed. Use it for a column whose values come from a [`valueGetter`](@/api/options.md#valuegetter) or a renderer.
+
+```js
+columns: [
+  { data: 'quantity', type: 'numeric' },
+  { data: 'price', type: 'numeric' },
+  {
+    data: 'total',
+    type: 'numeric',
+    readOnly: true,
+    // the total follows the quantity and the price of its row
+    dependsOn: ['quantity', 'price'],
+    valueGetter: (value, row, column, cellMeta) => (
+      cellMeta.instance.getDataAtRowProp(row, 'quantity') * cellMeta.instance.getDataAtRowProp(row, 'price')
+    ),
+  },
+],
+```
+
+Each `dependsOn` entry is a column's `data` property, or a physical column index, of the same row. An entry that names no column, or the column itself, is ignored with a warning.
+
+[`getChanges()`](@/api/pendingChanges.md#getchanges)`.affected` lists those cells, with the value each had before the changes and the value it shows now. They are reported, never written: a commit writes the values the user changed, and the affected cells recalculate by themselves. The commit and discard hooks get `affected` with the rest of the change set.
+
+In the following example, the quantity of the first order is already changed. Its order value, the total, and its status show the impact. Change a quantity or a unit price, then save or discard.
+
+::: only-for javascript
+
+::: example #example5 --html 1 --js 2 --ts 3
+
+@[code](@/content/guides/data-management/pending-changes/javascript/example5.html)
+@[code](@/content/guides/data-management/pending-changes/javascript/example5.js)
+@[code](@/content/guides/data-management/pending-changes/javascript/example5.ts)
+
+:::
+
+:::
+
+::: only-for react
+
+::: example #example5 :react --tsx 1 --jsx 2
+
+@[code](@/content/guides/data-management/pending-changes/react/example5.tsx)
+@[code](@/content/guides/data-management/pending-changes/react/example5.jsx)
+
+:::
+
+:::
+
+::: only-for angular
+
+::: example #example5 :angular --ts 1 --html 2
+
+@[code](@/content/guides/data-management/pending-changes/angular/example5.ts)
+@[code](@/content/guides/data-management/pending-changes/angular/example5.html)
+
+:::
+
+:::
+
+::: only-for vue
+
+::: example #example5 :vue3
+
+@[code](@/content/guides/data-management/pending-changes/vue/example5.vue)
+
+:::
+
+:::
+
+A cell that the user changed is never also shown as affected. With the [sheets bar](#use-the-sheets-bar), a formula on another sheet that reads a changed cell shows the impact when its sheet is shown, and `affected` lists the cells of the sheet shown. [`hasChanges()`](@/api/pendingChanges.md#haschanges) and `afterUpdateChanges` count the pending changes only, never the affected cells.
 
 ## Validate before saving
 
@@ -505,9 +586,11 @@ The plugin adds these classes:
 | `htPendingRow` | A cell of a row or column inserted during the session. |
 | `htPendingRemoved` | A cell of a row or column marked for removal. |
 | `htPendingMarker` | The bar at the start of a pending cell, or on the header of an inserted row. |
-| `htPendingPrevious` | The crossed-out saved value, with `showPrevious: true`. |
+| `htPendingPrevious` | The crossed-out saved value, with `showPrevious: true` and in an affected cell that holds no number. |
+| `htPendingImpact` | A cell whose value follows from a pending change, with `showImpact: true`. Its bar is `htPendingMarker htPendingMarkerImpact` (dotted). |
+| `htPendingImpactDelta` | The difference shown after the new value of an affected number, with `htPendingImpactUp` or `htPendingImpactDown` to color a rise and a fall apart. |
 
-The colors come from four theme tokens. The default colors may change before the feature's final release.
+The colors come from five theme tokens. The default colors may change before the feature's final release.
 
 | Token | CSS variable | What it colors |
 | --- | --- | --- |
@@ -515,6 +598,7 @@ The colors come from four theme tokens. The default colors may change before the
 | `pendingCellForegroundColor` | `--ht-pending-cell-foreground-color` | The text of a pending cell. |
 | `pendingCellMarkerColor` | `--ht-pending-cell-marker-color` | The bar at the start of a pending cell. |
 | `pendingRemovedForegroundColor` | `--ht-pending-removed-foreground-color` | The text of a row or column marked for removal. |
+| `pendingImpactForegroundColor` | `--ht-pending-impact-foreground-color` | The difference shown in an affected cell. One color for a rise and a fall. |
 
 To change a color, set the variable on the element with your theme class:
 
@@ -533,10 +617,11 @@ The plugin does not rely on color alone:
 
 - A changed cell is described as "unsaved change".
 - With `showPrevious: true`, the cell's accessible name ends with "changed from" and the saved value.
+- With `showImpact: true`, an affected cell is described as "affected by unsaved changes", and its accessible name ends with "increased by", "decreased by", or "changed from" and the value. The arrow is not read out.
 - A cell of an inserted row or column is described as "new row" or "new column".
 - A cell of a removed row or column is described as "marked for removal" and is read-only. **Restore row** and **Restore column** are ordinary context menu items, reached with the menu's own keys.
 - A commit announces how many changes were saved, a discard announces "Changes discarded", and a refused commit announces how many cells are invalid. The announcements are polite, and need the [`ariaTags`](@/api/options.md#ariatags) option (on by default).
-- The marker bar and the strike line stay visible in forced colors mode.
+- The marker bar, the dotted bar of an affected cell, and the strike line stay visible in forced colors mode.
 
 The plugin adds no keyboard shortcuts. For more, see [Accessibility](@/guides/accessibility/accessibility/accessibility.md).
 
@@ -562,6 +647,14 @@ The plugin adds no keyboard shortcuts. For more, see [Accessibility](@/guides/ac
 - With formulas, a formula cell edited and then discarded while the rows are sorted or moved gets its original text back, which can then read other cells.
 - With formulas, when the user changed a cell that holds a formula, its saved formula follows inserted and removed rows and columns, except while the rows or columns are sorted or moved: then a warning is logged, and a discard puts back the formula as it was before the change.
 - With the sheets bar, `pendingChanges: false` leaves the inserted rows and columns of a sheet that isn't shown in its data.
+- With `showImpact: true`, a formula cell is tracked from the first change that reaches it after the option is on. Turning the option on during a session shows nothing for the changes made before.
+- With `showImpact: true`, an affected cell in a row a filter hides is not listed in `affected`, and shows the impact again when the row is shown.
+- With `showImpact: true`, a column summary shows no impact: it is calculated from the saved values. For a total that follows pending changes, use a formula such as `=SUM(D1:D10)`.
+- With `showImpact: true`, a commit does not sort or filter again because an affected cell is in a sorted or filtered column.
+- With `showImpact: true`, a row marked for removal changes no formula until the commit, so it shows no impact.
+- With `showImpact: true`, at most 50,000 formula cells are tracked; past that, a warning is logged and the rest show no impact. A `'pendingChanges.bypass'` write keeps the impact measured from the value the cell had before the first change.
+- With `showImpact: true`, a cell with a renderer other than `text`, `numeric`, `date`, `time`, `intl-date`, `intl-time`, or `intl-datetime` gets the class, the bar, and the description, without the difference. With [`autoColumnSize`](@/api/options.md#autocolumnsize), the difference does not widen its column.
+- With `showImpact: true` and the sheets bar, a duplicated sheet shows no impact for the pending changes it copied.
 
 ## Migrate from AG Grid batch editing
 
@@ -588,6 +681,7 @@ If you use batch editing in AG Grid, here is how its API maps to Handsontable's.
 <div class="boxes-list">
 
 - [pendingChanges](@/api/options.md#pendingchanges)
+- [dependsOn](@/api/options.md#dependson)
 
 </div>
 

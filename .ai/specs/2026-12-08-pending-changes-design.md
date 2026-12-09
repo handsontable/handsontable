@@ -23,6 +23,7 @@ pendingChanges: {
   removed: 'strike',          // 'strike' | 'hide': how pending-removed rows and columns look
   blockCommitOnInvalid: true, // commit() refuses while any pending cell has valid === false
   showPrevious: false,        // stage 2: show the committed value of a text-like cell, crossed out
+  showImpact: false,          // stage 9: show what the pending changes do to formula cells and `dependsOn` columns
   reapplyViewOnCommit: true,  // stage 3: commit() filters and sorts again, once, when a committed cell is in a filtered or sorted column
 }
 ```
@@ -61,6 +62,7 @@ interface PendingChangeSet {
   removedRows: number[];      // physical indexes
   insertedColumns: number[];  // physical indexes
   removedColumns: number[];   // physical indexes
+  affected: Array<{ physicalRow: number; prop: string | number; oldValue: unknown; newValue: unknown }>; // stage 9
 }
 ```
 
@@ -276,9 +278,10 @@ Reference: the 1771 Technologies LyteNyte Grid "Order Manager" demo. An edited c
 - Option `pendingChanges.showImpact: boolean` (default `false`). A cell is a *dependent* when:
   - it is a formula cell that HyperFormula reports as depending, directly or not, on a pending cell; or
   - its column declares `dependsOn: Array<string | number>` (props or physical column indexes of the same row) and one of those cells in its row is pending. This covers computed columns built with `valueGetter` or a renderer.
-- The committed value of a dependent is captured the first time it becomes a dependent in a session (formulas: the engine's value before the first pending write reached it; declared columns: the cell's value read with the overlay suspended).
-- Display: class `htPendingImpact` and, for numbers, a signed difference with an arrow (`↑` / `↓`) next to the new value; for non-numbers, the old value crossed out, like `showPrevious`. Difference formatting uses the cell's own number format.
-- `getChanges()` gets `affected: Array<{ physicalRow, prop, oldValue, newValue }>`, reported but never written on commit (the dependents recalculate by themselves).
+- A formula dependent's committed value is captured before the first pending write reaches the engine (in `beforeChange`, and in the overlay's `write()` and `restoreCell()` for the paths without it), once per source cell per session; the first value wins. A declared dependent's committed value is read on demand with the overlay suspended, never captured (Marek's decision: the committed layer does not move during a session except through a bypass write, after which the server's value is the committed value).
+- At most 50,000 formula values are kept per grid, all sheets together; past it one warning is logged. With the SheetsBar plugin each sheet keeps its values in its stash, and a formula on another sheet that reads a pending cell shows the impact when its sheet is shown. A commit or a discard drops the values its session reached.
+- Display: class `htPendingImpact`, a dotted marker bar and the description "affected by unsaved changes", no background; in a text-like cell, for numbers, the difference with an arrow (`↑` / `↓`) next to the new value (`span.htPendingImpactDelta`, `htPendingImpactUp` / `htPendingImpactDown`), for non-numbers, the old value crossed out, like `showPrevious`, with the per-cell text on the name channel. Difference formatting uses the cell's own number format. One color for a rise and a fall: `pendingImpactForegroundColor`, an alias of `accentColor`, provisional. A cell that is pending itself is never a dependent.
+- `getChanges()` gets `affected: Array<{ physicalRow, prop, oldValue, newValue }>`, always present (`[]` with `showImpact: false`), reported but never written on commit (the dependents recalculate by themselves), handed to the commit and discard hooks with the rest of the change set. Only cells with a visual row and column, and not cells of inserted or marked rows or columns. `afterUpdateChanges` carries no count of it and does not fire for an impact change alone. ColumnSummary cells show no impact; a commit does not re-sort or re-filter for a dependent.
 - Not in scope: dependents in other rows for declared columns (only formulas reach across rows), and computed columns without `dependsOn`.
 
 ## Errors and edge cases

@@ -1,7 +1,7 @@
 # PendingChanges plugin – a pending layer over the data source
 
-Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store), `structure.ts` (the inserted and
-marked rows and columns), `carriedFlags.ts` (the flags a session hands over), `contextMenuItem/restoreItem.ts`
+Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store), `impact.ts` (what `showImpact` keeps),
+`structure.ts` (the inserted and marked rows and columns), `carriedFlags.ts` (the flags a session hands over), `contextMenuItem/restoreItem.ts`
 (the "Restore row" and "Restore column" menu items), `decoration.ts` (how a pending cell, row and column is drawn), the stylesheet `../../styles/components/plugins/_pending-changes.scss`, and the core seam it
 registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of them, or the overlay checks in
 `DataMap` and `DataSource`.
@@ -1033,6 +1033,109 @@ decision). Name: verb + `Changes`, like `afterStartChanges`, `afterCommitChanges
   - `justify-content: left` / `right` (the `htLeft` / `htRight` placement) has been verified in Chromium
     only.
 
+## Impact on dependent cells: `showImpact`, `dependsOn`, `affected` (stage 9)
+
+With `showImpact: true` a cell whose value follows from a pending change shows what the change does to it, and
+`getChanges().affected` lists it. Two kinds of dependent, with their committed value from two places:
+
+- **A formula cell** that depends, directly or not, on a pending cell. Its committed result is CAPTURED
+  (`ImpactBaselines`), because the engine holds the pending values (stage 7) and cannot answer later. The capture
+  runs in a `beforeChange` listener (every edit, paste and autofill passes it before anything is written), in
+  `#onOverlayWrite()` (the net for `setSourceDataAtCell()`, which runs no `beforeChange`) and in
+  `#onOverlayRestore()` (a redo brings a pending value back with no hook). All three run before the Formulas
+  plugin writes the engine from its own `afterSetDataAtCell` / `afterSetSourceDataAtCell` listeners
+  (`impactFormulas.unit.js`, the first case, pins the order). A pass-through source captures nothing.
+- **A cell of a `dependsOn` column**, in a row with a pending cell in a column it follows. Its committed value is
+  READ ON DEMAND (`getCommittedDataAtCell()`, the overlay suspended, so the `valueGetter` runs on committed
+  values), never captured: the committed layer does not move during a session except through a bypass write,
+  and after one the server's value IS the committed value. Marek's decision; the spec said "captured".
+
+The rules:
+
+- **`Formulas#_getDependentCells(cells, limit)` is the only thing this plugin asks the engine about
+  dependents.** Do not call `getCellDependents()` from here: it speaks HF indexes. Formulas walks its graph
+  (`#walkDependents()`, which `#collectDependentKeys()` now wraps), translates a cell of the grid's sheet to its
+  physical row and column and the value the grid shows (`#toGridValue()`, the tail of `modifyData`: an error as
+  its text, a date cell's date), and hands a cell of another sheet back by engine address with the engine's raw
+  value. `_toEngineAddresses()` and `_fromEngineCells()` move kept values between the two forms on a sheet switch.
+- **A source is walked once per session** (`WalkedSources`, by physical row and prop). A dependent a source
+  gains later can only come through a formula edited later, and that edit is a source of its own, walked then.
+  A remap, a sheet switch and a session end forget the walked set: a source walked twice costs one walk, a
+  source kept on a wrong row would skip one.
+- **The first value wins** (`capture()`): a later walk reads values the pending changes already moved.
+- **A formula cell that holds a pending value is not captured** (its engine value is the user's): once the user
+  types the original formula back, it is not affected, because its committed result is unknown. The derived
+  check also skips any cell the store holds, so a cell is changed or affected, never both, and a cell of an
+  inserted or marked row or column is never affected.
+- **The affected set is derived, never stored.** A painted cell (`#decorateImpact()`) and `#collectAffected()`
+  compare the value now with the committed one (`isSameImpactValue()`: two finite numbers through
+  `toImpactDelta()`, so float noise is no change; anything else `Object.is`). A pending cell typed back drops
+  out of the store and its dependents read their baseline again with no code. Do not add a cache keyed by
+  anything the engine changes.
+- **Kept by physical row and column, owned by a sheet.** `#remapImpact()` follows the four mapper listeners (a
+  column insert or removal moves the physical columns whether or not the store's props move). Each kept value
+  records the sheets bar id of the session that reached it first (`-1` without the bar): a commit or a discard
+  drops that owner's values on every sheet (`#dropSessionImpact()`), a load drops the shown sheet's whole set,
+  disabling or turning `showImpact` off drops everything, a removed sheet drops its owner's values.
+- **Per sheet (stage 7's stash).** The departing sheet's values go by engine address
+  (`#exportShownImpact()`, read in `#onAfterSheetTabStateCapture` while Formulas is still bound) into
+  `#hiddenBaselines` (by engine sheet id); a dependent another sheet's change reaches is kept there too, `raw`.
+  The arriving sheet's are taken over lazily on the first read (`#getShownBaselines()`, `#isImpactArriving`),
+  once the load and Formulas' own `afterLoadData` ran, and a raw value is turned into the grid's value then. So a
+  formula on another sheet shows the impact when its sheet is shown, also while that sheet holds nothing pending
+  (`#holdsImpact()` keeps the paint path going then).
+- **The limit is one budget for all sheets** (`IMPACT_DEPENDENTS_LIMIT`, 50,000 kept values,
+  `ImpactBudget`). Past it the walk stops and one `warnOnce` says so (`pendingChanges.impactLimit`).
+- **`dependsOn`** is a column option (`columns[n].dependsOn`, `@configScope columns`), read with
+  `getColumnMeta()` and only with `showImpact` on. `DependsOnIndex.build()` resolves each entry (a prop, or a
+  physical column index), closes it transitively (a cycle ends the walk) and reports what it ignores, one
+  `warn()` per bad column per build. The index is dropped on `afterUpdateSettings` with `columns`, `data` or
+  `dataSchema`, a load and a sheet switch. Same row only; a formula is the way to reach another row.
+- **`renderMode: 'onChange'`.** A declared dependent's value changes with no write of its own:
+  `#markDeclaredDependents()` marks it from `#onOverlayWrite()`, `#rebaseCell()`, `#onOverlayRestore()` and
+  `#markCellsChanged()` (commit, discard). A formula dependent is repainted by Formulas, which marks every cell
+  of a `valuesUpdated` batch; the capture marks the cells it walked, and the session end marks every kept cell
+  (`#markBaselineCellsChanged()`) before it drops them. The `afterFormulasValuesUpdate` fallback of the plan was
+  not needed (`impactDecoration.unit.js`, the `onChange` formula case with a second edit of a walked source).
+- **`afterUpdateChanges` does not count `affected`, and an impact change alone does not fire it.** Counting it
+  would read every kept value and every declared dependent on each operation (about 70 ms for 50,000), and an
+  impact changes only as a consequence of a pending change, which fires the hook already. A listener calls
+  `getChanges()` for `affected` (example 5 of the guide does).
+- **Drawing** (`decorateImpactCell()`): `htPendingImpact`, the marker with `htPendingMarkerImpact` (a dotted
+  border, kept in forced colors), no background. A text-like renderer gets the difference after the value
+  (`span.htPendingImpactDelta`, `htPendingImpactUp` / `htPendingImpactDown`, `aria-hidden`, formatted by the
+  cell's own formatter through `formatCellValue()`) or, for anything that is not two finite numbers, the
+  committed value crossed out (the `showPrevious` box). The per-cell text is on the name channel
+  (`span.htPendingImpactMessage`: "increased by", "decreased by", "changed from"); the description is the fixed
+  "affected by unsaved changes" at rank `PENDING_CHANGE` (a cell is changed or affected, never both). The
+  difference gives way before the value, as the old value of a changed cell does. One color for a rise and a fall
+  (`pendingImpactForegroundColor`, an alias of `accentColor`, in code only like the stage 2 tokens).
+- **Views.** A sort, a filter or a row move never moves an impact (physical keys). A ColumnSummary cell shows
+  none (its result is calculated from committed values; a live total is a `=SUM()` formula). A commit does not
+  re-sort or re-filter for a dependent. `impactViews.unit.js` pins all three.
+- **Performance** (Chromium, the built `handsontable.js`, median of three; `pendingChanges` with and without
+  `showImpact`):
+  - one edit of a cell 50,000 formulas read (`=A{r}*$D$1`): 298 ms off, 348 ms on (the walk and the capture of
+    50,000 values), and `getChanges()` 0 ms off, 72 ms on (50,000 `affected`). Under the 250 ms the plan allows
+    over the edit, so the limit stays at 50,000;
+  - 10,000 pending cells, each read by a formula, plus a `SUM` of them: the paste 330 / 346 ms, `getChanges()`
+    3 / 16 ms, a later edit 24 / 23 ms, `discard()` 782 / 789 ms.
+  - With `showImpact` off the per-cell cost is one `null` check in the paint path, the `beforeChange` listener
+    returns at its first check, and nothing is allocated.
+- **Known limits.**
+  - Formula impact is tracked from the first change after `showImpact` is on.
+  - A bypass write to a precedent of a tracked formula cell keeps the baseline captured first.
+  - A dependent with no visual row is not painted and not in `affected` (it is captured, by physical index).
+  - Two sheets' sessions that reach one formula: the first owner's commit or discard drops the value, so the
+    other's impact on that cell is no longer shown.
+  - A duplicated sheet shows no impact for the session it copied. A formula of another grid on a shared engine
+    is captured by engine address and never shown.
+  - A row marked for removal changes no value until the commit, so it shows no impact.
+  - A renderer that computes its own text gets the class, the bar and the description; `affected` may list the
+    same value twice for it. AutoColumnSize does not count the difference.
+  - `dependsOn` is column-level and same-row only.
+  - Colors are provisional; the difference joins the open contrast table below.
+
 ## Before release
 
 - **Figma.** The four tokens (`pendingCellBackgroundColor`, `pendingCellForegroundColor`,
@@ -1057,6 +1160,10 @@ decision). Name: verb + `Changes`, like `afterStartChanges`, `afterCommitChanges
   | classic light | **2.94** | **4.27** |
   | classic dark | 5.02 | **4.00** |
 
+  The difference of an affected cell (`pendingImpactForegroundColor`, `accentColor`) on the plain cell background
+  (no pending tint), needs 4.5:1: main light 7.03, main dark **4.47**, horizon light **2.45**, horizon dark
+  11.33, classic light **3.08**, classic dark 8.44 (stage 9, computed from the token values).
+
 - **The axe page** (plan Task 10): a `pending-changes` page in `tests/a11y/pages.mjs`, and the
   `pendingChanges` entry in `tests/a11y/coverage.mjs` turned from `none` to `pages: ['pending-changes']`.
   Blocked on the color decision above.
@@ -1066,7 +1173,7 @@ decision). Name: verb + `Changes`, like `afterStartChanges`, `afterCommitChanges
   A second spec, `pending-changes-structure.spec.ts`, photographs an inserted row and column and a marked
   row (`?structure=1`). The goldens come from the develop seed after the merge, and the pull request
   raises `visual-tests/visual-budget.json`, so its description needs
-  `[visual budget: 259 – pending rows and columns]`.
+  `[visual budget: 264 – pending rows and columns, and the impact of pending changes]`.
   The colors it photographs are the provisional ones above: a color decision updates the goldens.
 - **The new value has priority and never breaks inside a word or a number** (Marek, 2026-12-08). The old
   value gives way first: the `<del>` shrinks down to its ellipsis and disappears when there is no room
@@ -1083,7 +1190,9 @@ decision). Name: verb + `Changes`, like `afterStartChanges`, `afterCommitChanges
   fills the cell, the old value's margin can push it into the cell's padding by that margin (still
   visible). The `<del>`'s margin is at least `0.35em`: `classic`'s 2px gap made a struck `4` before `5`
   read as `45`.
-- **Translations.** The nine phrases in the 21 non-English language files are machine translations and
+- **Translations.** Stage 9 added three cell phrases, `PENDING_CHANGES_CELL_AFFECTED` ("affected by unsaved
+  changes"), `PENDING_CHANGES_CELL_INCREASED_BY` and `PENDING_CHANGES_CELL_DECREASED_BY` ("increased by [value]",
+  "decreased by [value]"), lowercase, machine-translated in the 21 non-English packs. The nine phrases in the 21 non-English language files are machine translations and
   need a native review. Stage 8 added the two context menu items,
   `PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW` (`['Restore row', 'Restore rows']`) and
   `PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN` (`['Restore column', 'Restore columns']`), with as many forms as
@@ -1187,6 +1296,19 @@ decision). Name: verb + `Changes`, like `afterStartChanges`, `afterCommitChanges
   `core/__tests__/operationScope.unit.js`. Wrappers: `npm run test --prefix wrappers/react-wrapper --
   pendingChanges`, `npm run test --prefix wrappers/vue3 -- pendingChanges`, and the Angular
   `hot-table-pending-changes.spec.ts` (`npm run test --prefix wrappers/angular-wrapper`).
+- Stage 9 unit suites: `impact` (`ImpactBaselines`, the shared budget, the owner, the remap, `WalkedSources`,
+  `DependsOnIndex`, `toImpactDelta()`), `dependsOnOption` (declared dependents, the warning, a `columns`
+  update, the hooks), `impactDeclared` (the `onChange` marks), `impactFormulas` (the capture order, the paths:
+  edit, undo and redo, `setSourceDataAtCell()`, bypass; a formula the user overwrote, a trimmed row),
+  `impactStructure` (rows and columns, a mark, an inserted row), `impactSheets` (the sheets bar: another
+  sheet's formula, the stash, commit, discard, removal, a date cell), `impactDecoration` (the DOM, the
+  phrases, the `onChange` repaint, a formula cell) and `impactViews` (sort, filter, ColumnSummary, no re-sort).
+  The Formulas side: `formulas/__tests__/dependentCells.unit.js`. E2E: `tests/e2e/pending-changes-impact.spec.ts`
+  (page object `PendingChangesImpactPage`, fixture `tests/fixtures/demo/pending-changes-impact.html`, params
+  `renderMode`, `narrow`, `rows`; `THEMES_TAG` and `BUNDLES_TAG`: real keys, the arrows, the names and
+  descriptions, Save and Discard, the 80px column on auto and exact rows, forced colors). Visual:
+  `visual-tests/tests/js-only/pending-changes/pending-changes-impact.spec.ts` (`/pending-changes-demo?impact=1`,
+  declared dependents only: the visual demo app has no formula engine), which raises the budget to 264.
 - Types (`__tests__/pendingChanges.types.ts`, `showPrevious` included, plus the option and hooks in
   `src/__tests__/core/settings.types.ts`): `npm run test:types --prefix handsontable`, which builds the
   declarations first.

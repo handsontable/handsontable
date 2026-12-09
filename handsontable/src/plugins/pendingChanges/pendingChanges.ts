@@ -484,6 +484,10 @@ function toVisualRuns(visualIndexes: number[]): number[][] {
  * With the SheetsBar plugin, each sheet keeps its own pending changes while another sheet is shown. The
  * methods act on the sheet shown; {@link PendingChanges#hasChangesOnAnySheet} answers for every sheet.
  *
+ * Impact: with `showImpact: true`, a cell whose value follows from a pending change (a formula cell that depends
+ * on a changed cell, or a cell of a column whose `dependsOn` option names a changed cell's column) shows what the
+ * change does to it, and {@link PendingChanges#getChanges} lists it in `affected`. Such a cell is never written.
+ *
  * @example
  * ```js
  * const hot = new Handsontable(container, { data, pendingChanges: true });
