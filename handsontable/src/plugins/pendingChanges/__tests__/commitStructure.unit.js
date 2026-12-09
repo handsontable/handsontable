@@ -511,4 +511,67 @@ describe('PendingChanges commit of inserted and removed rows and columns', () =>
     expect(data).toEqual([['a'], ['b'], ['c']]);
     expect(hot.getPlugin('pendingChanges').hasChanges()).toBe(false);
   });
+
+  describe('a mark a vetoed commit carried, restored and brought back by an undo', () => {
+    const setUp = () => {
+      const data = [['a'], ['b'], ['c']];
+      let vetoes = true;
+      const hot = createGrid({
+        data,
+        undoRedo: true,
+        beforeRemoveRow: (index, amount, rows, source) => (
+          vetoes && source === 'pendingChanges.commit' ? false : undefined
+        ),
+      });
+      const plugin = hot.getPlugin('pendingChanges');
+
+      hot.alter('remove_row', 1, 1);
+      plugin.commit();
+
+      expect(plugin.getChanges().removedRows).toEqual([1]);
+
+      plugin.restoreRows([1]);
+
+      expect(plugin.getChanges().removedRows).toEqual([]);
+      expect(plugin.hasChanges()).toBe(false);
+
+      hot.getPlugin('undoRedo').undo();
+
+      expect(plugin.getChanges().removedRows).toEqual([1]);
+      expect(plugin.hasChanges()).toBe(true);
+
+      return { hot, plugin, data, allowRemoval: () => { vetoes = false; } };
+    };
+
+    it('is dropped by a discard', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const { hot, plugin, data } = setUp();
+
+      expect(plugin.discard()).toBe(true);
+      expect(plugin.hasChanges()).toBe(false);
+      expect(plugin.getChanges().removedRows).toEqual([]);
+      expect(hot.getDataAtCol(0)).toEqual(['a', 'b', 'c']);
+      expect(data).toEqual([['a'], ['b'], ['c']]);
+
+      // Nothing comes back: no carried flag survives the discard.
+      hot.setDataAtCell(0, 0, 'A');
+
+      expect(plugin.getChanges().removedRows).toEqual([]);
+      warn.mockRestore();
+    });
+
+    it('is removed by a commit the application lets through', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const { hot, plugin, data, allowRemoval } = setUp();
+
+      allowRemoval();
+
+      expect(plugin.commit()).toBe(true);
+      expect(plugin.hasChanges()).toBe(false);
+      expect(data).toEqual([['a'], ['c']]);
+      expect(hot.getDataAtCol(0)).toEqual(['a', 'c']);
+      warn.mockRestore();
+    });
+  });
 });
+
