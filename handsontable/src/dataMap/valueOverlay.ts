@@ -72,11 +72,18 @@ export interface CellValueOverlay {
   write(physicalRow: number, prop: CellProp, value: unknown, committed: unknown, source?: string): boolean;
   /**
    * Puts a cell of the layer back as a recorded write left it, when an undo or a redo replays a write the
-   * overlay took (`CellDelta#overlay`). `held: false` takes the cell out of the layer, so it shows what the
-   * data source holds now; `held: true` holds `value` over it. Fires no hook. Once the overlay is not
-   * registered anymore those replays are lost: the layer they describe is gone. An overlay that leaves the
-   * method out gets them as writes under the `UndoRedo.undo` / `UndoRedo.redo` sources instead, and decides
-   * in `write()`.
+   * overlay took (`CellDelta#overlay` in `dataJournal.ts`). `held: false` takes the cell out of the layer,
+   * so it shows what the data source holds now; `held: true` holds `value` over it. The overlay reads the
+   * committed value itself: the recorded one may be stale. Fires no hook, and `afterChange` does not report
+   * the cell (the data source did not change); the cell is validated again when it is visible.
+   *
+   * Three cases, decided per recorded change when it is replayed:
+   * - The overlay implements the method: it is called, and the data source is not written. Such an overlay
+   *   must decline the `UndoRedo.undo` / `UndoRedo.redo` sources in `write()`.
+   * - No overlay is registered anymore: the change is skipped, reported nowhere and not validated. The
+   *   layer it describes is gone.
+   * - The overlay leaves the method out: the change is replayed as a source write, offered to `write()`
+   *   under the `UndoRedo.undo` / `UndoRedo.redo` source, and the overlay decides there.
    *
    * @param {number} physicalRow The physical row index.
    * @param {string|number|Function} prop The column property.

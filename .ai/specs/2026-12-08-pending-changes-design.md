@@ -147,7 +147,7 @@ The overlay cannot live in `DataMap` alone: the undo journal reads old and new v
   - `DataMap#readCell` (through its raw read): overlay first, then the data source.
   - `DataMap#setAtPhysicalRow`: the write is offered to the overlay after `modifyData`, `valueSetter` and dot notation ran as today; when it takes the write, the data source is not written.
   - `DataMap#getAtColumnForRows`: its fast loop reads the rows directly, so it is off while an overlay is registered and every cell goes through the per-cell read.
-  - `DataSource#getAtPhysicalCell` and `DataSource#getRawAtCellByProp`: overlay first. The undo journal reads through the second, so during a session it journals pending values, and an undo inside a session updates the overlay.
+  - `DataSource#getAtPhysicalCell` and `DataSource#getRawAtCellByProp`: overlay first. The undo journal reads through the second for a write the overlay took, and marks the entry with `CellDelta#overlay`; an undo inside a session puts the cell back through `restoreCell()` ("Core change 2").
   - `DataSource#setAtCell`: the write is offered to the overlay.
   - `DataSource#getData`: its fast path clones the rows, so it is off while an overlay is registered and the read goes through `getByRange()`, cell by cell.
 - Props are normalised by `toOverlayProp()` (`dataSource.ts`) at every one of those sites: a numeric string in an array row becomes its index, so `'1'` and `1` are one cell. An accessor function is its own address, compared by identity.
@@ -158,7 +158,7 @@ The overlay cannot live in `DataMap` alone: the undo journal reads old and new v
 - `'pendingChanges.bypass'` as the change source writes straight to the data source even during a session (AG Grid `setDataValue(..., 'data')`): for server pushes during a long edit.
 - A bypass write to a cell that holds a pending value rebases the cell (Marek's decision, 2026-12-08): `PendingStore#rebase()` makes the written value that cell's committed value. The grid keeps showing the pending value, `discard()` returns to the written value, `commit()` writes the pending one, and `getChanges()` reports the written value as `oldValue`. A written value equal to the pending one drops the entry. Only `'pendingChanges.bypass'` rebases; the ColumnSummary sources leave the record alone. The cell is marked changed (`renderMode: 'onChange'` sees neither a new displayed value nor a meta write, and with `showPrevious` the crossed-out value changed).
 - The pending value of a rebased cell is validated again when the cell has a validator, in a microtask, with the source `'pendingChanges.revalidate'`, and counts in `hasPendingValidations()` until it answers: a validated bypass `setDataAtCell()` stored the server value's answer on the meta of a cell that commits the pending value.
-- No new hook reports the conflict. A bypass through `setDataAtCell()` fires `afterChange` at once; a bypass through `setSourceDataAtCell()` fires `afterSetSourceDataAtCell` only (`setSourceDataAtCell()` never fires `afterChange`). In both, the tuple's old value is the displayed (pending) value, because the old value is read through the overlay. The undo journal records nothing for a bypass write to a cell that stays pending (old and new read the same pending value); stage 6 owns undo after a rebase.
+- No new hook reports the conflict. A bypass through `setDataAtCell()` fires `afterChange` at once; a bypass through `setSourceDataAtCell()` fires `afterSetSourceDataAtCell` only (`setSourceDataAtCell()` never fires `afterChange`). In both, the tuple's old value is the displayed (pending) value, because the old value is read through the overlay. A bypass write is never an undo step; an undo of the user's edit under it takes the cell out of the session, so it shows the server value.
 - Features that read committed values call `Core#_runOnCommittedValues(purpose, fn)` (`'sort' | 'filter' | 'summary'`); the overlay answers `readsCommitted(purpose)` (the plugin: always `true`). No overlay: one `null` check. When the answer is `true`, `fn` runs inside `_runWithoutValueOverlay()`, so the fast paths of `getAtColumnForRows` and `getData` are on again. Inside any suspension the overlay is `null`, so a nested call of any purpose reads committed values without asking: the outermost call decides. The features never name the plugin.
 
 ### Who reads which layer
@@ -183,7 +183,7 @@ The overlay cannot live in `DataMap` alone: the undo journal reads old and new v
 
 0. Save an open editor, as Enter saves it (only while a session is open; with none the save would write the data source). Then, while a change waits for its validator (`hasPendingValidations()`) → return `false`, nothing changes. A validated editor's save starts such a wait, so `commit()` then returns `false` with the value pending; `commitAsync()` is the call for that case.
    - `hasPendingValidations()` reads core's `Core#_getWaitingChangeSets()` (the list ColumnSorting's header sort waits on; a set leaves it in the step that writes it) plus the plugin's own revalidations. API writes count, and a set without a source counts. A pass-through set counts only when it writes a cell that holds a pending value.
-   - `commitAsync()` returns `Promise.resolve(false)` while the plugin is disabled. With nothing in flight it runs steps 1 to 7 at once, inside a `new Promise` executor, so a listener that throws rejects the promise. Otherwise it stores one wait (a second call gets the same promise), re-checks on every `postAfterValidate` and at the end of every revalidation, and runs steps 1 to 7 through `Core#_runAfterValidatorAnswer()`, so the commit is an undo step of its own and not part of the edit's. An editor open by then (a refused value reopened it) resolves it `false`. A listener that throws there rejects the promise and is logged, never thrown into core's answer loop. A load, a disable and a destroy resolve a waiting promise `false`.
+   - `commitAsync()` returns `Promise.resolve(false)` while the plugin is disabled. With nothing in flight it runs steps 1 to 7 at once, inside a `new Promise` executor, so a listener that throws rejects the promise. Otherwise it stores one wait (a second call gets the same promise), re-checks on every `postAfterValidate` and at the end of every revalidation, and runs steps 1 to 7 through `Core#_runAfterValidatorAnswer()`, so the commit has an operation of its own, whose undo step takes the edit's step in. An editor open by then (a refused value reopened it) resolves it `false`. A listener that throws there rejects the promise and is logged, never thrown into core's answer loop. A load, a disable and a destroy resolve a waiting promise `false`.
 1. The validation gate. With `blockCommitOnInvalid` (read at commit time), any pending cell with `valid === false` → return `false`, nothing changes, session stays open. `beforeCommitChanges` does not fire: a refused commit is not about to happen. The refusal is announced politely ("Changes not saved: 1 cell is invalid" / "Changes not saved: [count] cells are invalid", only with `ariaTags` on). `valid` is the cell meta's answer; a row with no visual position is read from the meta stored for its physical row and column; a cell never validated counts as valid. A value that reached the store through `setSourceDataAtCell()`, which runs no validator, is validated from `afterSetSourceDataAtCell`, so the gate reads an answer for the value it commits.
 2. `beforeCommitChanges(changes)`: `false` → return `false`.
 3. Rendering is suspended for steps 4 to 6 (`suspendRender()`, with `resumeRender()` in a `finally`), so the flush, the re-filter and the re-sort render once. Not `hot.batch()`: host hooks of the re-filter and the re-sort run inside, and `batch()` does not resume rendering when one of them throws.
@@ -194,7 +194,7 @@ The overlay cannot live in `DataMap` alone: the undo journal reads old and new v
    - Columns are compared as physical indexes. Nothing else is re-applied: an edit in another column moves no rows. A vetoed re-filter or re-sort does not fail the commit.
    - The selection is kept by record: read as physical rows and columns before, laid again with `selectCells(…, false, false)` after, with no scroll, no `listen()` and no focus change. When the active cell's record is hidden now, the selection is deselected (core drops a selection a trim strands the same way, and AG Grid clears the focus; a neighbour would make the next key act on a record the user never picked). A layer that spans every row keeps spanning; any other layer whose first corner is hidden is dropped, and one whose second corner is hidden shrinks to its first. Nothing re-applied: the selection is untouched.
 6. Mark the committed cells changed (`renderMode: 'onChange'`), render, and resume rendering.
-7. Announce the save, then fire `afterChange` once, built from the store (one tuple per pending cell, source `'pendingChanges.commit'`), then the structure hooks for stage 5 (`afterCreateRow` / `afterRemoveRow` / `afterCreateCol` / `afterRemoveCol`), then `afterCommitChanges(changes)`. Core's own `afterChange` calls during the session are dropped, not queued. ColumnSummary recalculates on this `afterChange`; it runs after the operation, so the refresh is one more undo step until stage 6.
+7. Announce the save, then fire `afterChange` once, built from the store (one tuple per pending cell, source `'pendingChanges.commit'`), then the structure hooks for stage 5 (`afterCreateRow` / `afterRemoveRow` / `afterCreateCol` / `afterRemoveCol`), then `afterCommitChanges(changes)`. Core's own `afterChange` calls during the session are dropped, not queued. ColumnSummary recalculates on this `afterChange`; the events fire inside the commit's operation, so the refresh is part of the commit's undo step.
 
 Stage 5 additions to these steps:
 
@@ -212,15 +212,36 @@ Discard re-applies nothing: the committed data never changed.
 0. While a change waits for its validator (`hasPendingValidations()`) → return `false`, nothing changes: the late value would land after the discard and come back as pending. No `discardAsync()`.
 1. `beforeDiscardChanges(changes)`: `false` → return `false`.
 2. Close an open editor without saving it. After step 1, so a vetoed discard, or one with nothing pending, keeps what the user is typing.
-3. Remove the inserted rows and columns (source `'pendingChanges.discard'`), clear the overlay, unmark the removed ones, restore HyperFormula (stage 7), clear decorations. The selection stays on its records. An inserted row or column the discard cannot remove (a filter or TrimRows trims it, or an application vetoed it) stays, still new, in the next session, with one warning per grid. With UndoRedo the discard is one recorded step until stage 6.
+3. Remove the inserted rows and columns (source `'pendingChanges.discard'`), clear the overlay, unmark the removed ones, restore HyperFormula (stage 7), clear decorations. The selection stays on its records. An inserted row or column the discard cannot remove (a filter or TrimRows trims it, or an application vetoed it) stays, still new, in the next session, with one warning per grid. The removal runs with undo recording suppressed, and the session's undo and redo steps are removed ("Core change 2").
 4. Validate again the restored value of each cell whose pending value was invalid (source `'pendingChanges.revalidate'`): the validator wrote `valid` for the pending value. No render per answer: core's answer repaints the cell. This revalidation is not counted in `hasPendingValidations()`.
 5. Render, announce "Changes discarded", then `afterDiscardChanges(changes)`. No change events.
 
 ### Core change 2: undo/redo
 
-- During a session each action is its own undo step, as today; undo of a pending edit updates the overlay.
-- On commit, the session's steps are replaced by one combined step. On discard, they are removed from history.
-- Needs a small `undoRedo` method to merge or drop a range of steps (the data journal already records cell and structure operations by physical index).
+Three mechanisms in shared code, none of which names the plugin (details: `handsontable/src/plugins/undoRedo/AGENTS.md` and the plugin's `AGENTS.md`, "Undo and redo").
+
+- **The journal records the layer a cell write went to.** A write the overlay took is journaled with `CellDelta#overlay: { heldBefore, heldAfter }` and the values the cell showed; any other write with source values, also one the overlay declined to a cell it holds. A replay acts on that layer: an overlay change goes to `CellValueOverlay#restoreCell()`, a source change to the data source under `UndoRedo.undo` / `UndoRedo.redo`, which the plugin declines and uses to rebase a held cell. With no overlay registered an overlay change is skipped. `afterChange` after a restore lists source cells only.
+- **Change sources UndoRedo never records** (`_addUnrecordedSource()`): the plugin adds `'pendingChanges.bypass'`.
+- **Step groups in UndoRedo** (`_beginStepGroup()`, `_closeStepGroup()`, `_mergeStepGroup()`, `_dropStepGroup()`): a run of steps that one step can take the place of, or that can be removed.
+
+What the user gets:
+
+- **Inside a session each action is its own undo step.** Undoing a pending edit takes the value out of the session (the cell shows what the data source holds now); redoing it holds the value again. No `afterChange`: nothing was committed.
+- **A commit is one step, and undoing it un-commits.** The data source goes back to what it held before the session's first pending change, with nothing pending: flushed cells get their old values, removed rows and columns come back, inserted ones go, the re-filter, the re-sort and the ColumnSummary refresh are taken back with it. Redo commits again. `beforeCommitChanges` and `afterCommitChanges` do not fire; `afterChange` fires at once with the `UndoRedo.*` source, and `afterUndo` / `afterRedo` get the step with its `changeSet`.
+- **A discard records nothing and removes the session's steps from both stacks.** It cannot be undone. When it could not remove a row or column the session inserted, the whole history is dropped.
+- **A bypass write is never an undo step.** An edit undone after a server push shows the server's value.
+- **The group covers the steps recorded while something is pending.** It opens at the first pending change and closes when nothing is pending anymore (the last edit undone, the old value typed back), so a sort made after that is an ordinary step. A redo that makes something pending again goes on with the group of its step.
+- **Carried flags are in no step.** A mark a commit could not carry out (or an inserted row a discard could not remove) stays on its record through an undo and a redo of that commit and of older steps. After a commit step is undone or redone, the flags are exactly the carried ones.
+- **`batch()`.** A `commit()` inside `batch()` is part of the batch's step (no `changeSet` on it); a pending edit made earlier in the batch is not brought back by its undo. `discard()` inside `batch()`, inside a listener of another action, or inside an undo, a redo or a settings update is refused with a warning and returns `false`.
+
+Known limits:
+
+- Every action made while something is pending (a sort, a resize, a comment) is part of the commit step, and loses its step on discard while its effect stays.
+- A legacy `done()` action ends the group's run: on commit the steps under it are not merged; on discard the history is dropped.
+- A group cut by `maxHistory` merges what is left; a row inserted by a cut step stays.
+- An undone pending edit stays on the redo stack when its session is closed with nothing pending; redoing it then changes nothing.
+- After a redo of a commit, a mark a commit listener made during the original commit is not restored.
+- The step of a mark or an insert made inside another operation carries no `pending` details.
 
 ### Interactions
 
@@ -268,7 +289,6 @@ Reference: the 1771 Technologies LyteNyte Grid "Order Manager" demo. An edited c
   - `RowSelection#removeSelectedRows()` returns `true` when the rows were only marked.
   - `setCellMeta(…, 'readOnly', …)` on a cell of a removed row is overwritten when the mark goes.
   - `afterCommitChanges` gets the change set from before the commit, including rows whose removal was vetoed; `getChanges()` afterwards lists what is still marked.
-  - Undo of a commit or a discard belongs to stage 6.
 - Known limits of stage 4:
   - A second `commitAsync()` made between the moment the wait schedules its commit and the commit running commits at once; the first promise then resolves `false` although its changes were committed.
   - Core's write ledger can let an edit overtake a bypass `setDataAtCell()` that still waits for an asynchronous validator, so the server value may never be written.
@@ -278,7 +298,6 @@ Reference: the 1771 Technologies LyteNyte Grid "Order Manager" demo. An edited c
   - Two writes to one cell in one `setSourceDataAtCell()` call validate the cell twice.
   - A waiting pass-through set is matched to pending cells by visual row, translated when asked.
   - A committed value that was already invalid before a valid edit reads valid after a discard, until it is validated again.
-  - Undo after a rebase belongs to stage 6.
 
 ## Testing
 
@@ -286,7 +305,8 @@ Reference: the 1771 Technologies LyteNyte Grid "Order Manager" demo. An edited c
 - E2E (Playwright, `tests/e2e/`): edit → highlight → commit → `afterChange` once; discard restores values and fires nothing; sort and filter keep committed order until commit; formulas recalculate from pending values and restore on discard; copy/paste and autofill land as pending; `blockCommitOnInvalid`; undo inside a session and one step after commit; rows and columns with both `removed` modes; `autoStart: false` flow; `'pendingChanges.bypass'`.
 - Type tests for options, methods and hooks.
 - Visual test for the three CSS classes in the main themes.
-- Performance: one scenario editing 10k cells then committing, to compare against the base branch.
+- Undo and redo: unit suites with a fake overlay and no plugin for the shared code (`valueOverlayJournal`, `stripOverlayChanges`, `undoRedo/__tests__/overlayReplay`, `unrecordedSources`, `stepGroups`), the plugin's suites (`undoInSession`, `commitUndo`, `discardUndo`, `structureCommitUndo`, `undoAcrossSessions`, `stepGroupLifetime`, `carriedFlags`, `suppressedShifts`), and `tests/e2e/pending-changes-undo.spec.ts` with real key presses on the engine legs too.
+- Performance: one scenario editing 10k cells then committing, to compare against the base branch; `commit-undo-pending-changes` for the step-group merge and its undo.
 
 ## Implementation stages (one PR)
 

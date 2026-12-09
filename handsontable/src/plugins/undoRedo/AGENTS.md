@@ -104,6 +104,78 @@ Read this before touching anything in this directory, `core/operationScope.ts`,
    a validator is not undone together with it, unless it joined this one (step 3). A transaction with an empty journal and an unchanged
    snapshot is not recorded. `BLOCKED_SOURCES` (`UndoRedo.undo`, `UndoRedo.redo`, `auto`) are judged
    by the ROOT source only - a nested `auto` write inside a user action is part of that action's step.
+   **`BLOCKED_SOURCES` is not the whole list.** Another plugin adds a source with
+   `_addUnrecordedSource()` (PendingChanges: `'pendingChanges.bypass'`, a server push), judged the same
+   way; read both through `#isBlockedSource()`, which `done()` uses too. Such a source that adds or removes
+   a row or column anywhere but at the end of its axis drops the history, as `auto` does. The set outlives
+   a disable of this plugin: the plugin that added a source adds it once, when it is enabled itself.
+9. **A cell write journals the layer it went to** (`CellDelta#overlay` in `dataMap/dataJournal.ts`).
+   While a cell value overlay is registered (`Core#_setValueOverlay()`, PendingChanges), a write the
+   overlay took never reaches the data source: its entry holds what the cell SHOWED before and after, and
+   `overlay: { heldBefore, heldAfter }` (four shared frozen objects). Any other entry holds source values,
+   also for a write the overlay declined to a cell it holds - read past the overlay, or it would journal the
+   overlay's value on both sides. `writeSourceChange()` judges "nothing changed" on the layer the write went
+   to. With no overlay registered both write paths run as they did before the overlay existed, and allocate
+   nothing but the entry (`writeChange()`, `writeSourceChange()` in `core.ts`): a bulk paste journals one
+   per cell, and the overlay path's two short-lived objects per write showed as 2 MB of heap on the
+   `paste-extend-rows` scenario.
+
+## Step groups
+
+A step group is a run of steps another plugin asks this one to treat as one unit. PendingChanges uses one
+for a session: a commit turns the session's steps into one step, a discard removes them. Nothing here names
+that plugin. The five methods are `@private`.
+
+- **`_beginStepGroup(step?)`** opens a group: every RECORDED step pushed from then on is tagged with it
+  (`#stepGroups`, a `WeakMap`; the tag moves with the step between the stacks). A legacy `done()` action is
+  never tagged. A no-op while a group is open or the plugin is disabled. `#stopRecording()` forgets the open
+  group; `#resetHistory()` does not, because what is recorded after a reset still belongs to it.
+- **`_closeStepGroup()`** closes the group and leaves its steps on the stacks, tagged. What is recorded next
+  belongs to no group. The step of the operation that runs now is the group's last one (`#closedGroups`),
+  also when it settles after another group began. The group is opened again, not replaced, by
+  `_beginStepGroup(step)` with one of its steps (the caller reopens it because an undo or a redo of that
+  step brought its state back) and by a `_beginStepGroup()` inside the operation that closed it.
+- **`_dropStepGroup()`** removes the group's steps: the tagged run at the top of the undo stack and at the
+  bottom of the redo stack (the group's undone steps were undone first, so they sit under the older ones).
+  The stack hooks announce it and cannot veto it. Then (`#dropGroupSteps()`, `#followDroppedGroup()`):
+  - The grid is compared with the `before` of the group's first step (`#detectStructureChange(current,
+    baseline)`): another row or column count, or other index map names, reset the history, because the
+    older steps no longer describe the grid.
+  - A step of the group still on a stack resets the history too. A legacy action ends a run, so a group
+    step can sit under one; it cannot be taken out without a hole, and left there it would be undone
+    against a grid the caller put back itself (the undo of a row insert whose row is gone removes another
+    record).
+  - Otherwise the current state becomes `#lastState`: what is left of the group in the grid is a change
+    made outside any step. Not while a transaction is pending: `#lastState` is where that transaction's
+    step starts.
+  - `#columnProps` is not reset there on purpose: every settings update nulls it while both stacks are
+    empty (`#dropSteps(0, 0)` from `updatePlugin()`), before anything compares it.
+- **`_mergeStepGroup()`** closes the group and makes the operation that runs now end it. The merge is made
+  at record time, in `#recordSettled()`, not by a call after the operation: a listener's validated write can
+  hold the transaction past the caller's return. When the step is recorded it takes the place of the
+  group's run at the top of the undo stack (`#pushStep(step, source, replaces)`):
+  - `before` is the first run step's `before`, `after` its own. The journal is the run's journals in stack
+    order, then its own. That equals undoing the run from the top down: the stack is in settle order and
+    each journal is replayed against the grid the one before it left, as the entries of a `batch()` are.
+  - The cell changes an overlay took are left out of the run's journals (`stripOverlayChanges()`), and out
+    of the part of the closing transaction's own journal recorded before it asked
+    (`stripEarlierOverlayChanges()`, `GroupMerge`): an edit made earlier in the `batch()` that ends the group
+    belongs to the layer the group was recorded over. What the transaction records after asking is kept. One
+    `cells` entry can hold both, so the split is by the count of changes it held then.
+  - The merged step is in no group, also when one was opened while it ran.
+  - The public step is built from the merged journal, so a `change` step lists every cell.
+- **The no-step exits of a merge drop the group** (`#dropMergedGroup()`): the closing transaction was
+  unrecorded, recorded nothing (its own journal empty and its own snapshot unchanged - judged on its own
+  work, not on the run's), settled in another epoch, or its push was vetoed by `beforeUndoStackChange`.
+  So does `_mergeStepGroup()` called outside any operation.
+- **A held transaction that ends a group is a host, even with an empty journal** (`#hasOpenStep()`, read by
+  `#findHost()` and `#hasHeldChange()`). The run sits at the top of the undo stack until the transaction's
+  step takes it in; a step recorded meanwhile would land on top of it and leave the run behind as ordinary
+  steps, and an undo would take a step out from under the merge. So whatever settles meanwhile joins the
+  host, and undo and redo wait.
+- **A host keeps the first group handed to it.** A closing transaction that joins a host hands its merge to
+  the host. A second one finds the host taken and is ignored: its group opened after the first closed and
+  recorded nothing on the stack, because every step made while the host waits joins the host.
 
 ## How a step is restored (`restoreStep`)
 
@@ -123,6 +195,18 @@ Everything runs inside `operationScope.suppress()` (nothing the restore does is 
 3. **The journal**, backwards for undo, forwards for redo. Cell writes go through
    `setSourceDataAtCell` with the `UndoRedo.*` source: no `beforeChange`, no validator gate, no
    `valueSetter` translation (the values are stored values), and `sourceDataValidator` is skipped.
+   **A cell change with `overlay` is replayed on the overlay's layer** (`replayCells()`,
+   `replaysInOverlay()`), with three outcomes:
+   - An overlay with `restoreCell()` is registered: the cell goes to
+     `CellValueOverlay#restoreCell(row, prop, held, value)` through `DataSource#restoreOverlayCell()`, with
+     `heldBefore` for an undo and `heldAfter` for a redo. The data source is not written.
+   - No overlay is registered: the change is skipped. The layer it describes is gone, and written to the
+     data source it would store a value that was never committed.
+   - An overlay without `restoreCell()` is registered: the change is replayed as a source write, which the
+     overlay is offered under the `UndoRedo.*` source, as before the layer was recorded.
+   The two layers need no common order inside one entry: the overlay holds a value over whatever the
+   source holds. An overlay that implements `restoreCell()` must decline the `UndoRedo.*` sources in
+   `write()`, or the replay of a source write lands in its layer.
 4. **The snapshot**: index maps, then plugin states, then settings. Only what the step changed is
    written back, so a change made outside any step since survives. Two refinements:
    - **Settings are merged per field**: a setting the step changed takes the target value, every other
@@ -154,8 +238,10 @@ Everything runs inside `operationScope.suppress()` (nothing the restore does is 
    brought back on the next render (`autoColumnSize.spec.js`, "when removing single column"). An undo
    of an edit with no validator skips it; rendering twice there cost about 4 ms on a 100k-row grid.
 
-After the restore: `afterChange` fires once, with every cell the restore wrote (`restoredCells.ts`),
-the visible ones are re-validated, and the selection is put back for the step types that always did
+After the restore: `afterChange` fires once, with every cell the restore wrote to the data source
+(`restoredCells.ts`; a cell restored in the overlay is left out, `RestoredCell#inOverlay`, because
+`afterChange` reports the data source), the visible ones are re-validated, the overlay's included (a
+skipped change is in neither list), and the selection is put back for the step types that always did
 (`change`, `row_move`, `col_move`, `move_cells`) - see `describeStepSelection` in `entry.ts`. All
 three run suppressed: what an `afterChange`, an `afterValidate` or a selection listener writes in reply
 is part of the undo, and a recorded step there would empty the redo stack the undo is filling.
@@ -176,8 +262,9 @@ is part of the undo, and a recorded step there would empty the redo stack the un
   and left `row['a.b']` at the new value. `setSourceDataAtCell()` outside a replay keeps walking dots.
 - **Every call into user code in the undo and redo paths is followed by `if (!this.hot)`.** The paths are
   `undo()`, `redo()`, `#restore()`, `#takeStep()`, `#putBackStep()`, `#pushStep()`, `#dropSteps()`,
-  `#dropFromStack()`, `#revalidateChangedCells()`, `#restoreSelection()` and the custom-action paths of
-  `done()`. A listener of `beforeUndo`, `afterChange`, `afterRender` (the restore ends in `hot.render()`, and a
+  `#dropFromStack()`, `#dropGroupSteps()`, `#recordSettled()` after its push (the last stack hook of a push
+  can destroy the grid before the column fields are read), `#revalidateChangedCells()`,
+  `#restoreSelection()` and the custom-action paths of `done()`. A listener of `beforeUndo`, `afterChange`, `afterRender` (the restore ends in `hot.render()`, and a
   structural step renders again to re-validate), `beforeValidate`, `afterDeselect` or a stack-change hook can
   destroy the grid, which clears `this.hot` and both stacks. `#restore()` then returns `false`, which is NOT a
   veto: `undo()`/`redo()` test `this.hot` first and return, because a veto would put the step back on its
@@ -489,6 +576,12 @@ stack hook pair, and with no `afterUndo`/`afterRedo`.
 
 - `npm run test:unit --prefix handsontable -- --testPathPattern=undoRedo` (and `operationScope`,
   `dataJournal`, `indexMapperSnapshot`).
+- The overlay layer and the step groups are pinned with a fake overlay and no PendingChanges:
+  `__tests__/overlayReplay.unit.js`, `__tests__/unrecordedSources.unit.js`, `__tests__/stepGroups.unit.js`
+  (its four stack-hook cases pin the `if (!this.hot)` checks of a drop),
+  `../../__tests__/core/valueOverlayJournal.unit.js` and `../../dataMap/__tests__/stripOverlayChanges.unit.ts`.
+  The plugin's side is in `../pendingChanges/__tests__/`, and in a browser in
+  `tests/e2e/pending-changes-undo.spec.ts`.
 - `npm run test:e2e --prefix handsontable -- --testPathPattern=plugins/undoRedo`
 - Playwright: `tests/e2e/undo-index-transformations.spec.ts` (the headline index-transformation
   cases), `tests/e2e/undo-plugin-state.spec.ts` (one step per plugin action: hiding, trimming,

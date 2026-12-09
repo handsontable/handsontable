@@ -1,7 +1,7 @@
 # PendingChanges plugin – a pending layer over the data source
 
 Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store), `structure.ts` (the inserted and
-marked rows and columns), `decoration.ts` (how a pending cell, row and column is drawn), the stylesheet `../../styles/components/plugins/_pending-changes.scss`, and the core seam it
+marked rows and columns), `carriedFlags.ts` (the flags a session hands over), `decoration.ts` (how a pending cell, row and column is drawn), the stylesheet `../../styles/components/plugins/_pending-changes.scss`, and the core seam it
 registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of them, or the overlay checks in
 `DataMap` and `DataSource`.
 
@@ -33,9 +33,14 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   `afterChange` as usual. Holding it back then would lose the call for good, since the store has nothing
   to replay on commit. The same holds for a pass-through source during a session: `write()` declined its
   writes, so `holdChanges()` must answer `false` for it too, or its `afterChange` is never fired.
-- **The undo journal reads through the overlay.** `writeChange()` in `core.ts` reads old and new values
-  with `getRawAtCellByProp()`, so during a session it journals pending values. That is what makes an undo
-  inside a session update the overlay. Do not route the journal around the overlay.
+- **The undo journal records the layer a write went to.** `writeChange()` and `writeSourceChange()` in
+  `core.ts` journal a write the overlay took with `CellDelta#overlay` (`heldBefore`, `heldAfter`) and the
+  values the cell showed. Any other delta holds source values, also for a write the overlay declined to a
+  cell it holds (a bypass write over a pending value journals committed to server value). A replay acts on
+  that layer: an overlay delta comes back through `restoreCell()`, a source delta through
+  `setSourceDataAtCell(…, 'UndoRedo.undo' | 'UndoRedo.redo')`, which `write()` declines (`REPLAY_SOURCES`)
+  and rebases under a held cell. Offered to the session instead, the undo of a commit, of a summary write or
+  of a write made before the session became a pending change. See "Undo and redo".
 - **`commit()` flushes with the overlay suspended.** Without `_runWithoutValueOverlay()` the flush writes
   go straight back into the store.
 - **`commit()` writes the stored values raw, never through `setSourceDataAtCell()`.** `setDataAtCell()`
@@ -43,9 +48,9 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   it again (a setter that appends stores the suffix twice) and would also run the `sourceDataValidator`,
   which an edit never runs (a value the grid accepted could be refused at commit). `#writeSourceCell()`
   calls `DataSource#setAtCell(…, byProp = true)`, which still runs `modifySourceData`, and journals the
-  write with `recordCellChange()` the way core's `writeSourceChange()` does, so with UndoRedo on the
-  commit is one `commitChanges` step (stage 6 decides how it relates to the session; no stage-1 test
-  enables UndoRedo around a commit). A commit fires `afterChange` once and `afterCommitChanges`; it does not
+  write with `recordCellChange()` the way core's `writeSourceChange()` does, so the flush is in the
+  commit's undo step (see "Undo and redo"). The overlay is suspended then, so the entry has no
+  `CellDelta#overlay`. A commit fires `afterChange` once and `afterCommitChanges`; it does not
   fire `afterSetSourceDataAtCell`.
 - **`commit()` builds `afterChange` from the store, not from the held calls.** One tuple per cell, from
   its committed value to its last pending value, with the visual row and the prop a plain `setDataAtCell()`
@@ -123,8 +128,8 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   `ColumnSummary.reset` write and writes another cell writes a pending change. An earlier draft suspended
   the overlay there, which sent those listener writes to the data source, and a numeric (validated)
   destination landed after the suspension ended and became a pending total anyway.
-- **The commit's `afterChange`, and so the summary refresh, runs after the commit operation**: one more
-  undo step (stage 6).
+- **The commit's `afterChange` and `afterCommitChanges` fire inside the commit operation**, after its
+  render, so the summary refresh joins the commit's undo step (see "Undo and redo").
 - **Known limits.**
   - Two columns sharing one `data` prop, or a `columns` function that creates new accessor functions on
     every call: `#getPhysicalColumns()` resolves a cell's prop with `propToCol()`, which finds the first
@@ -133,7 +138,6 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
     source, but the grid keeps showing the pending value, and `commit()` writes the pending value over it.
     A `'pendingChanges.bypass'` write rebases the cell instead (see "Validation, validations in flight and
     the bypass source").
-  - Undo of a commit (with its re-filter and re-sort) is stage 6.
   - `dataProvider` has no conflict registered yet (stage 8); only the re-apply checks
     `hasExternalDataSource`.
   - `selectCells()` takes no highlight, so the active cell inside a restored multi-cell layer restarts at
@@ -196,7 +200,8 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
     double click on "Save" commits once.
   - **The commit runs through `_runAfterValidatorAnswer()`.** `#checkCommitWait()` runs from
     `postAfterValidate` (and from the end of a revalidation), inside the answer's hold on the edit's
-    operation; a commit started there joined the edit's undo step. Deferred, it is an undo step of its own.
+    operation; a commit started there joined the edit's undo step, and the step read `change`. Deferred, the
+    commit has its own operation, whose step takes the edit's step in (see "Undo and redo").
   - **The deferred commit must never throw into core's answer loop.** A listener that throws
     (`beforeCommitChanges`, `afterChange`, `afterCommitChanges`, a re-filter or re-sort listener) is caught:
     the promise rejects with the error, and the error is logged (`logError`), because nothing else would
@@ -266,9 +271,9 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
     The method is kept off the public `HotInstance` type on purpose; do not add it there and do not cast to
     `any`. ColumnSorting reaches `_getDataAtColumnForRows` the same way.
 - **Known limits.**
-  - Undo after a rebase is stage 6. The journal reads old and new values through the overlay, so a bypass
-    write to a cell that stays pending journals nothing: Ctrl+Z does not undo a server push. What an undo
-    of the user's own edit restores after a rebase is not decided or tested yet.
+  - A bypass write is never an undo step (`UndoRedo#_addUnrecordedSource()`), so Ctrl+Z does not take a
+    server push back. An undo of the user's own edit under it takes the cell out of the session, so the
+    cell shows the server value; a redo holds the user's value over it again.
   - Core's write ledger (`core/writeLedger.ts`) orders the writes to one cell and takes out a write a newer
     one has overtaken. With asynchronous validators, an edit made while a bypass `setDataAtCell()` still
     waits for its validator can overtake it, so the server value may never be written and the cell is not
@@ -418,9 +423,9 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
   vetoed; `getChanges()` afterwards lists what is still marked.
 - **After a commit or a discard with inserted or marked rows, do not call `#markCellsChanged(changeSet)`**:
   its indexes are stale. The reset of the flag maps updates the mapper caches, which marks every cell.
-- **Discard** removes every `INSERTED` row and column with the source `'pendingChanges.discard'`, inside a
-  recorded `discardChanges` operation. The work is one method, `#discardSession()`, so stage 6 can run it
-  unrecorded.
+- **Discard** removes every `INSERTED` row and column with the source `'pendingChanges.discard'`. The work
+  is one method, `#discardSession()`, which `discard()` runs under `operationScope.suppress()`: it records
+  no step, and the session's steps are dropped (see "Undo and redo").
 - **`disablePlugin()` does to the data what a discard does** (it removes the inserted rows and columns)
   and fires no discard hook. It stops observing the flag maps first: its mapper hooks are gone by then, so
   the removals would read as a restart of the mapper. `hot.destroy()` does not call `disablePlugin()`, so
@@ -473,10 +478,131 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
 - `setCellMeta(…, 'readOnly', …)` on a cell while it is marked is overwritten when the mark goes.
 - An inserted row that TrimRows trims when the plugin is disabled stays in the data.
 - The carried-over warnings and the data-replaced warning are logged once per grid.
-- Undo of a commit or a discard shows the right grid, but the restored values are pending again (stage 6).
 - Formulas (stage 7): `setRemovedHfIndexes()` is left behind after a mark, and
   `#validateHeldWritesBeforeAlter` flushes for a removal that does not happen. Both are harmless.
 - The three structure phrases in the 21 non-English language files are machine translations.
+
+## Undo and redo (stage 6)
+
+The plugin keeps undo and redo coherent with the pending layer through three mechanisms in shared code,
+none of which names this plugin: the layer in the journal (`CellDelta#overlay`), change sources UndoRedo
+never records, and step groups. Their rules are in `../undoRedo/AGENTS.md`; this section holds what the
+plugin does with them.
+
+### Inside a session
+
+- **Every action is its own step.** An undo of a pending edit calls `restoreCell()`
+  (`#onOverlayRestore()`): `held: false` takes the cell out of the store, so it shows what the data source
+  holds NOW (after a bypass write, the server's value); `held: true` holds the value over the source's
+  current one. The store entry is deleted first, so the read of the committed value reaches the source. No
+  hook fires and `afterChange` does not fire, because nothing was committed. `afterUndo` / `afterRedo` do.
+- **`#onOverlayRestore()` does nothing with no session open**: the layer the write was made in is gone. It
+  calls `markCellChanged()` for `renderMode: 'onChange'`, and does not note the cell in
+  `#unvalidatedWrites`: UndoRedo validates every visible cell a restore changed. A restored cell with no
+  visual row keeps the `valid` of the value it held before.
+- **`REPLAY_SOURCES` are declined in `#onOverlayWrite()` and rebase a held cell**, as the bypass source
+  does. Undo is not blocked at the session boundary: a source write under a pending value no step records
+  rebases it, and `afterChange` fires at once.
+- **`'pendingChanges.bypass'` never records a step.** The source is added in `enablePlugin()` and removed in
+  `#finishDisabling()`. UndoRedo judges it by the root source: a bypass write made inside another action
+  belongs to that action's step. A bypass insert or removal of rows in the middle of the data drops the undo
+  history, as any unrecorded structural change does.
+
+### The step group
+
+- **The group lives only while something is pending** (`#syncStepGroup()`, `#isSessionClean()`). It opens at
+  the first pending value, inserted row or column, or mark. It closes, with its steps left on the stacks,
+  when nothing is pending anymore: the last pending edit was undone, the committed value was typed back, a
+  bypass write made the only pending value equal. Steps recorded after that (a sort, a resize, a comment)
+  are ordinary steps. Left open, every later step of the grid's life was tagged, and the next discard
+  removed them all from the undo stack.
+- **A carried flag belongs to no group**, so a session that holds nothing but carried marks is clean
+  (`CarriedFlags#covers()`).
+- **The plugin keeps no flag of its own for the group.** UndoRedo ignores `_beginStepGroup()` while a group
+  is open and forgets the group when undo is turned off. A flag here went stale then.
+- **A restore reopens the group its step was recorded in** (`_beginStepGroup(step)`, from
+  `#onAfterStepRestore()`). Edit, undo, redo, commit is one commit step that goes back to before the
+  session. The bookkeeping runs once per restore, not per restored cell: the snapshot can also bring an
+  inserted row or a mark back with no code of the plugin running, and the step is known there. The first
+  pending change a restore makes in a session fires `afterStartChanges` (`#followRestoredSession()`).
+- **Typing the committed value back leaves two edit steps in a closed group.** They stay on the stack.
+  Undoing the second makes the first value pending again and reopens their group; undoing both leaves
+  nothing pending.
+- **Every way a session ends must end the group**: `_mergeStepGroup()` in a commit, `#dropStepGroup()` in
+  `discard()`, in `#endSessionSilently()` (a load, other data, a layout change) and in `#finishDisabling()`.
+  A group left open tags the steps of the next session's lead-in.
+
+### Commit
+
+- **`commit()` leaves one step.** `#commitStoredChanges()` runs the flush, the removals, the re-apply AND
+  the events in one `commitChanges` operation and calls `_mergeStepGroup()` first thing inside it. When the
+  operation's step is recorded it replaces the group's steps. The step carries the committed set as
+  `changeSet` (`OperationScope#describe()`), unless the commit ran inside another operation.
+- **Undoing a commit un-commits**: the data source goes back to before the session's first pending change
+  and NOTHING is pending. Redo commits again. The alternative (undo brings the pending set back) needs the
+  per-edit steps back on the stack, so nested steps in UndoRedo. Do not put the store into `captureState()`:
+  a capture must not walk anything that grows.
+- **The events fire inside the operation, after the render**, so a write a listener makes in reply (the
+  ColumnSummary refresh) joins the commit's step. A `numeric` total waits for its validator past the return
+  of `commit()`; the merge is made when the step is recorded, and undo is unavailable until then. The
+  session closes before the events, so a listener's pending write is in the next session and still in the
+  commit's step.
+- **Hooks on undo and redo of a commit**: `beforeUndo` / `afterUndo`, the row and column hooks of the
+  replay, and one `afterChange`, all with `UndoRedo.undo` / `UndoRedo.redo`, at once. Never
+  `beforeCommitChanges` or `afterCommitChanges`. An application that saves in `afterCommitChanges` must also
+  save in `afterUndo` / `afterRedo` for a step with a `changeSet`.
+- **A commit inside `batch()` is part of the `batch` step**, which has no `changeSet`. A pending edit made
+  earlier in the same batch belongs to the session the commit ends, so UndoRedo leaves it out of the step;
+  one made after the commit is kept.
+- **A commit that changed nothing leaves no step.** When every removal is vetoed and nothing else is
+  pending, the operation records no step and the group's steps are dropped: the marks are carried now.
+
+### Discard
+
+- **`discard()` records nothing and removes the group's steps from both stacks**, so it cannot be undone.
+  UndoRedo then compares the grid with the state before the group's first step: another row or column
+  count (an inserted row the discard could not remove) drops the whole history. So does a group step left
+  under a legacy `done()` action.
+- **`discard()` refuses inside an operation or a suppressed scope**: `batch()`, a listener of another
+  action, an undo or a redo and its listeners, a settings update. It warns and returns `false`. Inside an
+  operation, that operation's step would hold snapshots with the inserted rows and a journal without their
+  removal. With nothing pending it returns `false` without a warning. `disablePlugin()` does not go through
+  `discard()`, so it still removes the inserted rows inside a settings update.
+
+### Rows and columns
+
+- **The merged step starts before the session's first pending change, so the flag maps it puts back are
+  clear.** The restore is adopted through the `beforeUndo` / `afterUndo` flags (`#isRestoringStep`).
+- **A carried flag is in no step** (`carriedFlags.ts`). The carried rows and columns are followed by
+  physical index with core's `createRecordTracker()` on the mapper hooks, which fire for a replay too. After
+  every restore the plugin puts their flags back (`#reapplyCarriedFlags()`). After a restore of a commit
+  step, in either direction, the flags are set to exactly the carried set as it is now: a redo of a commit
+  would otherwise bring back the marks it carried over then, also the ones a discard took off since.
+  `isCommitStep()` reads `step.sources`, so a commit inside a `batch()` counts.
+- **A carried row the next commit removes comes back unmarked** when that commit is undone.
+- **A shift is trusted unless a restore or a load is running** (`#noteShift()` passes `isPlainShift`). The
+  test is the `beforeUndo` / `beforeLoadData` flags, never `operationScope.isSuppressed()`: a settings
+  update that gives `minSpareRows` rows back, an `updateData()` with the same array made shorter and the
+  plugin's own discard all shift with recording suppressed, and taken for a restore they ended the session.
+- **The step of a mark or an insert carries `pending: true`**, and a mark also `markedIndexes` (physical).
+  The step of a mark has an empty journal, so its `amount` is `0`. Only the outermost operation describes
+  its step.
+
+### Known limits
+
+- Every action made while something is pending is in the group: a sort or a resize made then is undone with
+  the commit, and loses its step on discard (its effect stays).
+- A legacy `done()` action ends the group's run. On commit the steps under it are not merged (the commit's
+  own flush still puts every cell back). On discard the history is dropped.
+- A group cut by `maxHistory` merges what is left. Every cell goes back; a row inserted by a cut step stays.
+- An undone pending edit stays on the redo stack when its session is closed with nothing pending
+  (`autoStart` turned off). Redoing it then changes nothing.
+- After a redo of a commit, a mark a commit listener made during the original commit is not restored, while
+  a pending value it wrote is.
+- `afterChange` listeners of a restore run before the carried flags are back.
+- While something is carried, each undo and redo ends with one more render.
+- A replay a `beforeRemoveRow` or `beforeCreateRow` listener vetoes is reverted in the data source; the
+  cells it had already restored in the session are not.
 
 ## Drawing a pending cell (`decoration.ts`)
 
@@ -593,7 +719,7 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
 ## Where to look next
 
 - `../base/AGENTS.md` for the plugin contract.
-- `../undoRedo/AGENTS.md` for the journal (stage 6 merges a session into one step).
+- `../undoRedo/AGENTS.md` for step groups, unrecorded sources and the layer of a cell delta.
 - The design: `.ai/specs/2026-12-08-pending-changes-design.md`.
 - The `handsontable-plugin-dev` skill for the workflow.
 
@@ -609,7 +735,7 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
   commit time, a `setSourceDataAtCell()` value validated, a filtered-out invalid row), the blocked message
   in `announcements`, `validationsInFlight` (`hasPendingValidations()`, `commit()` and `discard()`
   refusing, the pass-through rule, a revalidation a load dropped), `openEditor` (saved on commit,
-  cancelled on discard), `commitAsync` (the wait, the undo step of its own, the shared promise, every
+  cancelled on discard), `commitAsync` (the wait, the one commit step, the shared promise, every
   `false`, a listener that throws), `commitAsyncPagination` (an editor reopened on another page),
   `discardValidity` (the revalidation and its repaint) and `bypassBaseline` (the rebase, the equal value,
   the hooks, the repaint, the validity), plus the `rebase()` cases in `pendingStore`.
@@ -620,6 +746,14 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
   `nestedRowsConflict`, `dataReplaced`, `mapperReinit`, and the disable cases in `lifecycle`. Outside the
   plugin: `translations/__tests__/indexShift.unit.ts`, `columnSorting/__tests__/keepRowsInPlace.unit.js`,
   `columnSummary/__tests__/vetoedRemoval.unit.js`, and the seams in `src/__tests__/core/valueOverlay.unit.js`.
+- Stage 6 unit suites: `undoInSession` (a pending edit, a bypass write, a pass-through write, the rebase),
+  `commitUndo` (one step, un-commit, listener writes, `batch()`, the re-sort and re-filter), `discardUndo`
+  (no step, both stacks, the refusals, silent ends), `structureCommitUndo` (rows and columns, the clear flag
+  maps, carried marks, the step descriptions), `undoAcrossSessions`, `stepGroupLifetime` (the group closes
+  when nothing is pending and reopens on a restore), `carriedFlags`, `suppressedShifts` (a `minSpareRows`
+  update and `updateData()` under a mark). The shared code is pinned without the plugin, with a fake
+  overlay: `src/__tests__/core/valueOverlayJournal.unit.js`, `dataMap/__tests__/stripOverlayChanges.unit.ts`
+  and `undoRedo/__tests__/overlayReplay`, `unrecordedSources`, `stepGroups`.
 - jsdom renders only the first rows and columns of a grid, so a decoration test reads low indexes.
 - A ColumnSummary result in a `numeric` column is validated asynchronously: wait for it.
 - The core seam: `npm run test:unit --prefix handsontable -- --testPathPattern='core/valueOverlay'`
@@ -674,3 +808,9 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
     `THEMES_TAG`.
   - Performance: `performance-tests/scenarios/structure-pending-changes` (row inserts and marks one at a
     time with held edits, then a discard).
+  - `tests/e2e/pending-changes-undo.spec.ts`: Ctrl+Z and Ctrl+Y in a session, after Save (with the
+    ColumnSummary total, text and numeric, the re-sort, the re-filter, rows), after Discard, after a server
+    push, a sort made after the last pending edit was undone, a carried mark, and `discard()` inside
+    another action. It declares `CROSS_BROWSER_TAG`, so it also runs on the engine legs.
+  - Performance: `performance-tests/scenarios/commit-undo-pending-changes` (a commit that merges a session
+    of single-edit steps, and its undo).

@@ -6852,6 +6852,26 @@ export default (): Record<string, unknown> => {
      * showing the user's value, and the written value becomes the value the cell is changed from: a discard
      * goes back to it, and a commit replaces it with the user's value.
      *
+     * Undo and redo work with pending changes:
+     * - While changes are pending, each action is its own undo step. Undoing a pending edit takes the pending
+     *   value back; your data was never written, so `afterChange` does not fire.
+     * - A commit is one undo step, which takes the place of the steps recorded since the first pending
+     *   change (a sort or a resize made while changes were pending included). Undoing it puts your data
+     *   back as it was before that change, with nothing pending: changed cells get their old values, removed
+     *   rows and columns come back, inserted ones go, and the rows are filtered and sorted as before.
+     *   Redoing it writes everything again. Neither fires `beforeCommitChanges` or `afterCommitChanges`:
+     *   `afterChange` fires with the source `UndoRedo.undo` or `UndoRedo.redo`, and `afterUndo` and
+     *   `afterRedo` get the step, whose `changeSet` is the committed change set. To keep a server in step,
+     *   save there too.
+     * - A discard cannot be undone: the steps recorded since the first pending change are removed.
+     * - A write made with the change source `'pendingChanges.bypass'` is never an undo step. Undoing the
+     *   user's edit of a cell your server wrote to afterward shows the server's value.
+     * - A removed row or column that a commit could not remove stays marked for removal when that commit is
+     *   undone or redone.
+     * - Call `discard()` after an action has finished, not inside `batch()` or from a listener that runs
+     *   inside another action, an undo or a redo: there it does nothing, logs a warning and returns `false`.
+     *   A `commit()` inside `batch()` is part of the batch's undo step.
+     *
      * While changes are pending, sorting, filters and column summaries use the committed values, so an edited
      * row keeps its place and stays visible until you commit. This applies to a sort or a filter you apply
      * during a session too: it hides and orders rows by their committed values, and the "filter by value"
