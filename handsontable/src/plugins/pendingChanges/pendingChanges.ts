@@ -2,6 +2,7 @@ import { BasePlugin } from '../base';
 import { registerConflict } from '../base/conflictRegistry';
 import { error as logError, warn, warnOnce } from '../../helpers/console';
 import { stringify } from '../../helpers/mixed';
+import { isPlainObject } from '../../helpers/object';
 import { formatCellValue, type RendererWithValueFormatter } from '../../renderers/renderCell';
 import { announce } from '../../utils/a11yAnnouncer';
 import {
@@ -28,6 +29,7 @@ import {
 } from './decoration';
 import { detachValue, recordCellChange } from '../../dataMap/dataJournal';
 import { PendingStore, type PendingCellEntry } from './pendingStore';
+import { CarriedFlags } from './carriedFlags';
 import {
   EMPTY_STRUCTURE,
   INSERTED,
@@ -186,6 +188,17 @@ interface StepHistory {
   _beginStepGroup(): void;
   _mergeStepGroup(): void;
   _dropStepGroup(): void;
+}
+
+/**
+ * Tells whether an undo step holds a commit: its own `commitChanges` step, or the step of an operation the
+ * commit ran inside (a `batch()`).
+ *
+ * @param {*} step The step UndoRedo hands to its hooks.
+ * @returns {boolean}
+ */
+function isCommitStep(step: unknown): boolean {
+  return isPlainObject(step) && Array.isArray(step.sources) && step.sources.includes(COMMIT_SOURCE);
 }
 
 /**
@@ -366,6 +379,12 @@ export class PendingChanges extends BasePlugin {
    */
   #structure: StructureState | null = null;
   /**
+   * The rows and columns the last session handed over with their flag (`#closeSession(carried)`): no undo
+   * step holds such a flag, so the plugin puts it back after a restore UndoRedo makes. `null` while the
+   * plugin is disabled.
+   */
+  #carried: CarriedFlags | null = null;
+  /**
    * Stops observing the flag maps, or `null` while the plugin is disabled.
    */
   #unobserveStructure: (() => void) | null = null;
@@ -473,6 +492,7 @@ export class PendingChanges extends BasePlugin {
     this.#removedMode = this.getSetting('removed') === 'hide' ? 'hide' : 'strike';
     // Here and never on the first insert or mark: registering an index map drops the undo history.
     this.#structure = new StructureState(this.hot);
+    this.#carried = new CarriedFlags(this.hot);
     // A restore UndoRedo makes writes the maps with no code of this plugin running.
     this.#unobserveStructure = this.#structure.observe(this.#onStructureMapChange);
     this.addHook('afterCreateRow', this.#onAfterCreateRow);
@@ -597,6 +617,7 @@ export class PendingChanges extends BasePlugin {
     this.#dropStepGroup();
     this.#structure?.destroy();
     this.#structure = null;
+    this.#carried = null;
     // `afterRenderer` is gone, so the next paint would take off the class and the description only, and
     // leave the marker in a cell whose renderer keeps its own DOM (a custom renderer that does not empty
     // the cell). The elements go now, and every cell is painted again for `renderMode: 'onChange'`.
@@ -1503,6 +1524,7 @@ export class PendingChanges extends BasePlugin {
       this.#beginStepGroup();
       // No repaint of the plugin's own: the insert paints its rows or columns itself.
       this.#structure.addFlag(axis, physicalIndexes, INSERTED, false);
+      this.#describePendingStep();
       this.#notifyStarted();
     }
   }
@@ -1522,6 +1544,19 @@ export class PendingChanges extends BasePlugin {
     this.#closeEditorOnMarked();
     this.#notifyStarted();
     this.#refreshMarkedMeta(false);
+  }
+
+  /**
+   * Says on the undo step of the running insert or removal that it is pending: the rows or columns are
+   * inserted for the session, or only marked. The step of a mark has an empty journal, so its `amount` is `0`
+   * and its `index` is `null`; `markedIndexes` names what it marked. Only the outermost operation describes
+   * its step, so a mark or an insert made inside another operation (a `batch()`) carries no details.
+   *
+   * @param {number[]} [markedIndexes] The physical indexes a removal marked.
+   */
+  #describePendingStep(markedIndexes?: number[]) {
+    this.hot._getOperationScope().describe(
+      markedIndexes === undefined ? { pending: true } : { pending: true, markedIndexes: markedIndexes.slice() });
   }
 
   /**
@@ -2303,6 +2338,8 @@ export class PendingChanges extends BasePlugin {
     this.#structure?.reset(
       this.#removedMode === 'hide', flags => (carried !== null && hasFlag(flags, carried) ? carried : 0),
     );
+    // What is left is what the session hands over. No step records it.
+    this.#carried?.replace(this.#structure);
 
     // Nothing is marked any more. Not left to the next meta extension: a load or a disable may never run one
     // for these objects, and the listener returns early only while this is empty.
@@ -2332,11 +2369,50 @@ export class PendingChanges extends BasePlugin {
   };
 
   /**
-   * Notes that UndoRedo finished undoing or redoing a step.
+   * Notes that UndoRedo finished undoing or redoing a step, and puts the carried flags back.
+   *
+   * @param {object} step The step.
    */
-  #onAfterStepRestore = () => {
+  #onAfterStepRestore = (step: unknown) => {
     this.#isRestoringStep = false;
+    this.#reapplyCarriedFlags(isCommitStep(step));
   };
+
+  /**
+   * Puts the flags of the carried rows and columns back after a restore UndoRedo made. The restore wrote the
+   * flag maps of the moment its step describes, and no step describes a carried flag: the undo of the commit
+   * that carried a mark over goes back to before the session that made the mark, and an older step that
+   * inserted or removed rows has every map written back.
+   *
+   * After a commit step, in either direction, nothing is pending but what is carried now, so every other
+   * flag goes: a redo of a commit would otherwise bring back the marks that commit carried over then, also
+   * the ones a discard has taken off since.
+   *
+   * @param {boolean} isCommit Whether the restored step holds a commit.
+   */
+  #reapplyCarriedFlags(isCommit: boolean) {
+    const structure = this.#structure;
+    const carried = this.#carried;
+
+    if (structure === null || carried === null || (carried.isEmpty && !(isCommit && this.#hasStructure()))) {
+      return;
+    }
+
+    const hide = this.#removedMode === 'hide';
+    const axes: StructureAxis[] = ['row', 'column'];
+
+    if (isCommit) {
+      structure.reset(hide);
+    }
+
+    axes.forEach((axis) => {
+      [INSERTED, REMOVED].forEach((flag) => {
+        structure.addFlag(axis, carried.indexesWith(axis, flag), flag, hide);
+      });
+    });
+    // The session is open already: a carried row or column kept it open when the session before it ended.
+    this.#refreshMarkedMeta();
+  }
 
   /**
    * Notes that a load began: it restarts the index mappers, and the flags that resets are not put back.
@@ -2523,6 +2599,7 @@ export class PendingChanges extends BasePlugin {
     }
 
     this.#mark('row', physicalRows);
+    this.#describePendingStep(physicalRows);
 
     return false;
   };
@@ -2547,6 +2624,7 @@ export class PendingChanges extends BasePlugin {
     }
 
     this.#mark('column', physicalColumns);
+    this.#describePendingStep(physicalColumns);
 
     return false;
   };

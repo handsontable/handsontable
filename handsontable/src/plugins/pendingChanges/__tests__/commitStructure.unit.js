@@ -498,8 +498,10 @@ describe('PendingChanges commit of inserted and removed rows and columns', () =>
 
     undoRedo.undo();
 
-    // One step takes the removal and the write back. The grid shows it; the restored values are pending again
-    // (what an undo of a commit means for the session is stage 6).
+    // One step takes the removal and the write back, in the data source, and nothing is pending.
+    expect(undoRedo.isUndoAvailable()).toBe(false);
     expect(hot.getData()).toEqual([['a'], ['b'], ['c']]);
+    expect(data).toEqual([['a'], ['b'], ['c']]);
+    expect(hot.getPlugin('pendingChanges').hasChanges()).toBe(false);
   });
 });
