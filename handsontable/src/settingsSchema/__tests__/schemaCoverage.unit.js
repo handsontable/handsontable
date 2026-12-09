@@ -48,11 +48,15 @@ describe('settingsSchema coverage', () => {
     const pluginOptions = Object.keys(settingsSchema.properties)
       .filter(key => Object.prototype.hasOwnProperty.call(defaults, key))
       .filter(key => settingsSchema.properties[key]['x-handsontable'].plugin !== undefined);
-    const rejecting = pluginOptions.filter(key => validateSettings({ [key]: null }).problems.length > 0);
+    // A `columns`-only option (`dependsOn`) is set where it belongs: at the grid level it is a wrong level.
+    const settingsWithNull = key => (settingsSchema.properties[key]['x-handsontable'].levels.includes('grid')
+      ? { [key]: null }
+      : { columns: [{ [key]: null }] });
+    const rejecting = pluginOptions.filter(key => validateSettings(settingsWithNull(key)).problems.length > 0);
 
     // The count is pinned, so an option that loses its `plugin` annotation fails here instead of dropping out of
     // the list silently. Update it when a plugin option is added or removed.
-    expect(pluginOptions.length).toBe(53);
+    expect(pluginOptions.length).toBe(54);
     expect(rejecting).toEqual([]);
   });
 
