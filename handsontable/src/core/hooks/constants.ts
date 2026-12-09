@@ -1755,6 +1755,14 @@ export const REGISTERED_HOOKS = [
    * @since 19.1.0
    * @param {object} changes The pending changes, as {@link PendingChanges#getChanges} returns them.
    * @returns {boolean|undefined} Return `false` to cancel the commit.
+   * @example
+   * ```js
+   * new Handsontable(element, {
+   *   pendingChanges: true,
+   *   // refuse a commit that changes more than 100 cells
+   *   beforeCommitChanges: (changes) => changes.cells.length <= 100,
+   * });
+   * ```
    */
   'beforeCommitChanges',
 
@@ -1776,6 +1784,14 @@ export const REGISTERED_HOOKS = [
    * @since 19.1.0
    * @param {object} changes The pending changes, as {@link PendingChanges#getChanges} returns them.
    * @returns {boolean|undefined} Return `false` to cancel the discard.
+   * @example
+   * ```js
+   * new Handsontable(element, {
+   *   pendingChanges: true,
+   *   // ask before throwing the changes away
+   *   beforeDiscardChanges: () => window.confirm('Discard your changes?'),
+   * });
+   * ```
    */
   'beforeDiscardChanges',
 

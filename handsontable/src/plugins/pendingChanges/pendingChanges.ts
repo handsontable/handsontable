@@ -416,6 +416,31 @@ function toVisualRuns(visualIndexes: number[]): number[][] {
  * but your data changes only when you call `commit()`. `discard()` throws them away. While changes are
  * pending, `afterChange` waits: it fires once, with every change, on commit, and never on discard.
  *
+ * Sessions: a session runs from the first pending change to the next commit or discard. With `autoStart: true`
+ * (the default) every edit is pending, and a new session opens after each commit and discard. With
+ * `autoStart: false`, edits go straight to your data until you call {@link PendingChanges#start}.
+ *
+ * Saving: {@link PendingChanges#commit} writes the pending changes at once. A cell with a validator (every
+ * `numeric` cell) reaches the pending changes when its validator answers, and until then `commit()` and
+ * `discard()` return `false`; {@link PendingChanges#commitAsync} waits for the validators, then commits. With
+ * `blockCommitOnInvalid: true` (the default) a commit is refused while a pending cell is invalid.
+ *
+ * Rows and columns: a row or column inserted during a session is in your data at once, marked as new, and a
+ * discard removes it. A removed one stays in your data, marked for removal and read-only, until the commit
+ * removes it. {@link PendingChanges#restoreRows} and {@link PendingChanges#restoreColumns}, and the "Restore
+ * row" and "Restore column" items of the context menu, take the mark off.
+ *
+ * Writes past the session: a write made with the change source `'pendingChanges.bypass'` (a value your server
+ * pushes) goes to your data at once. On a cell the user changed, it becomes the value the cell is changed
+ * from.
+ *
+ * Events: `afterStartChanges`, `beforeCommitChanges`, `afterCommitChanges`, `beforeDiscardChanges`,
+ * `afterDiscardChanges`, and `afterUpdateChanges`, which fires once per operation that changed what is
+ * pending, with the counts, so you can keep a Save button and an "N unsaved changes" label up to date.
+ *
+ * With the SheetsBar plugin, each sheet keeps its own pending changes while another sheet is shown. The
+ * methods act on the sheet shown; {@link PendingChanges#hasChangesOnAnySheet} answers for every sheet.
+ *
  * @example
  * ```js
  * const hot = new Handsontable(container, { data, pendingChanges: true });
@@ -1124,6 +1149,18 @@ export class PendingChanges extends BasePlugin {
    * listed in `insertedCells`. The cells of a removed row or column are in neither list: they are not
    * committed. A row or column inserted and then removed in the same session is in no list. Every index is
    * the one the row or column has now, before the commit. The result is a detached copy.
+   *
+   * | Key | Type | What it holds |
+   * | --- | --- | --- |
+   * | `cells` | `Array<object>` | One entry per changed cell of a row and column that existed before the session: `physicalRow`, `prop`, `oldValue`, `newValue`, and `valid` |
+   * | `insertedCells` | `Array<object>` | The values entered into the inserted rows and columns, in the same shape: `physicalRow`, `prop`, `oldValue`, `newValue`, and `valid` |
+   * | `insertedRows` | `number[]` | The inserted rows, by physical index before the commit |
+   * | `removedRows` | `number[]` | The rows marked for removal, by physical index before the commit |
+   * | `insertedColumns` | `number[]` | The inserted columns, by physical index before the commit |
+   * | `removedColumns` | `number[]` | The columns marked for removal, by physical index before the commit |
+   *
+   * Building the change set reads every pending cell. To keep a count up to date, listen to
+   * `afterUpdateChanges`, which carries the counts.
    *
    * @since 19.1.0
    * @returns {object} The pending change set: `cells`, `insertedCells`, `insertedRows`, `removedRows`,

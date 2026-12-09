@@ -6829,6 +6829,8 @@ export default (): Record<string, unknown> => {
      *   (`removed: 'strike'`) or hidden (`removed: 'hide'`). A commit removes it, and only then do
      *   `afterRemoveRow` and `afterRemoveCol` fire, with the source `'pendingChanges.commit'`. A discard brings
      *   it back. `beforeRemoveRow` and `beforeRemoveCol` fire when the user removes it and again on commit.
+     *   `restoreRows()` and `restoreColumns()`, and the "Restore row" and "Restore column" items of the context
+     *   menu, take the mark off before the commit.
      * - `getChanges()` and the commit and discard hooks list them as `insertedRows`, `removedRows`,
      *   `insertedColumns` and `removedColumns`, by the physical index each has before the commit. The values
      *   entered into an inserted row or column are in `insertedCells`, not in `cells`, and an invalid one
@@ -6841,7 +6843,8 @@ export default (): Record<string, unknown> => {
      *   and commit again. The same goes for an inserted row a discard cannot remove: it stays, still new. The
      *   edits made to a row before it was removed are never saved, and they are dropped by that commit even
      *   when the row stays. A commit that could save nothing returns `false`.
-     * - The plugin does not work with `nestedRows`: it stays disabled while that option is on.
+     * - The plugin does not work with `nestedRows` or `dataProvider`: it stays disabled, with a warning, while
+     *   either option is set.
      * - `updateData()` or `updateSettings({ data })` with another array drops the pending changes, with a
      *   warning. The same array passed again keeps them.
      * - An insert or a removal made with the change source `'pendingChanges.bypass'` changes your data right
@@ -6900,6 +6903,7 @@ export default (): Record<string, unknown> => {
      *   left unset that way).
      *
      * Read more:
+     * - [Pending changes](@/guides/data-management/pending-changes/pending-changes.md)
      * - [Plugins: `PendingChanges`](@/api/pendingChanges.md)
      *
      * @memberof Options#
