@@ -76,7 +76,8 @@ function isNamedByApplication(element: HTMLElement): boolean {
 /**
  * Returns the name of a form control that edits one cell, without writing it: a translated phrase with `[column]`
  * replaced by the column's label (`getColumnLabel()`) and `[row]` by the row's label (`getRowLabel()`). A surface
- * that names its control through a `label` element (the comment editor) writes it there.
+ * that names its control through a `label` element (the comment editor, the multi-select editor's search field)
+ * writes it there.
  *
  * @param {HotInstance} hot The Handsontable instance.
  * @param {CellInputPhrases} phrases The phrase keys, with `[column]` and `[row]` placeholders.
@@ -94,7 +95,8 @@ export function getCellInputName(hot: HotInstance, phrases: CellInputPhrases, ro
 }
 
 /**
- * Names a form control that edits one cell, so a screen reader says which cell it edits. The name is a translated
+ * Names a form control that edits one cell, or the group that holds one (the multi-select editor's list), so a
+ * screen reader says which cell it edits. The name is a translated
  * phrase with `[column]` replaced by the column's label (`getColumnLabel()`) and `[row]` by the row's label
  * (`getRowLabel()`): the number the default row header shows reads through `phrases.numbered` (`Age, row 3`), the
  * text of a custom row header through `phrases.labelled` (`Age, Q3`). A control the application named itself
@@ -102,7 +104,7 @@ export function getCellInputName(hot: HotInstance, phrases: CellInputPhrases, ro
  * for a header coordinate, the function removes the name it wrote and nothing else.
  *
  * @param {HotInstance} hot The Handsontable instance.
- * @param {HTMLElement} element The form control.
+ * @param {HTMLElement} element The form control, or the group that holds it.
  * @param {CellInputPhrases} phrases The phrase keys, with `[column]` and `[row]` placeholders.
  * @param {number} row Visual row index.
  * @param {number} column Visual column index.

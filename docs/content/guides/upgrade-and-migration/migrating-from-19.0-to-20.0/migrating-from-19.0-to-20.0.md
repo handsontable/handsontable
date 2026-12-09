@@ -588,7 +588,8 @@ from the wrapper with a descendant selector, not a child combinator. Find the se
 that include the cell. In a custom dictionary, add the `[column]` and `[row]` placeholders to the two phrases, and
 translate the new `EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER` and `EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER` phrases
 for a row with a custom row header. A dictionary that keeps the old phrases still works: its names leave out the cell,
-and a row with a custom row header reads the English phrases until you add the new ones.
+and a row with a custom row header reads the English phrases until you add the new ones. Code that reads either
+phrase with `getTranslatedPhrase()` passes the `column` and `row` values, or the placeholders read as empty text.
 
 Before:
 
