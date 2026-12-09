@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Added the PendingChanges plugin, which keeps edits, inserted rows and columns, and removals pending until you commit or discard them.",
+  "type": "added",
+  "issueOrPR": 14619,
+  "breaking": false,
+  "framework": "none"
+}
