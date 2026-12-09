@@ -1,7 +1,8 @@
 # PendingChanges plugin – a pending layer over the data source
 
 Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store), `structure.ts` (the inserted and
-marked rows and columns), `carriedFlags.ts` (the flags a session hands over), `decoration.ts` (how a pending cell, row and column is drawn), the stylesheet `../../styles/components/plugins/_pending-changes.scss`, and the core seam it
+marked rows and columns), `carriedFlags.ts` (the flags a session hands over), `contextMenuItem/restoreItem.ts`
+(the "Restore row" and "Restore column" menu items), `decoration.ts` (how a pending cell, row and column is drawn), the stylesheet `../../styles/components/plugins/_pending-changes.scss`, and the core seam it
 registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of them, or the overlay checks in
 `DataMap` and `DataSource`.
 
@@ -96,8 +97,9 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   compared as physical indexes (`#getPhysicalColumns()`, `#isSortedByAny()`). A vetoed re-sort or
   re-filter (`beforeColumnSort` / `beforeFilter` returning `false`) does not fail the commit.
 - **`reapplyViewOnCommit: false` turns the re-apply off** (Marek's decision 2, default `true`): rows stay
-  where they are, as after a plain edit. A grid whose data provider answers `hasExternalDataSource`
-  re-applies nothing either: the server filters and sorts.
+  where they are, as after a plain edit. A grid whose `hasExternalDataSource` listener answers `true`
+  re-applies nothing either: the application filters and sorts on its server. The DataProvider plugin answers
+  that hook too, but `dataProvider` keeps this plugin off, so the skip serves an application's own listener.
 - **The whole commit renders once, through `suspendRender()` with `resumeRender()` in a `finally`.** Not
   `batch()`: the hooks of the re-filter and the re-sort are host code that runs inside, and `batch()` does
   not resume rendering when one of them throws, which would leave the grid frozen.
@@ -139,8 +141,13 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
     source, but the grid keeps showing the pending value, and `commit()` writes the pending value over it.
     A `'pendingChanges.bypass'` write rebases the cell instead (see "Validation, validations in flight and
     the bypass source").
-  - `dataProvider` has no conflict registered yet (stage 8); only the re-apply checks
-    `hasExternalDataSource`.
+  - `dataProvider` is a hard conflict (`registerConflict()` at the top of `pendingChanges.ts`): the plugin stays
+    off, with a warning, while the setting is truthy, also an object that is not complete yet (the registry
+    reads the setting, it has no predicate). At init the option is rewritten to `false`; a later
+    `updateSettings({ dataProvider })` disables the running plugin and drops the pending changes with the
+    "disabled with pending changes" warning. Why: a data provider saves each change when it is made
+    (`onRowsUpdate` per edit) and ends a session on every `fetchRows` load; provider support is a later PR.
+    `#reapplyCommittedViews()` still skips for a `hasExternalDataSource` listener an application adds itself.
   - `selectCells()` takes no highlight, so the active cell inside a restored multi-cell layer restarts at
     the layer's first corner.
 
@@ -585,7 +592,8 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
     another record.
   - A committed value that was already invalid before a valid edit reads valid after the discard, until it
     is validated again.
-  - No hook reports a server value that conflicts with a pending one (`afterPendingBaselineChange` is a
+  - No hook reports a server value that conflicts with a pending one as a conflict (`afterUpdateChanges`
+    fires for the new baseline, with counts only) (`afterPendingBaselineChange` is a
     later product question); `getChanges()` shows the new `oldValue`.
 
 ## Rows and columns (stage 5)
@@ -681,9 +689,40 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
     the user's own value after an `updateSettings()`, and the cell stayed read-only for good.
 - **A row both inserted and marked** keeps both flags, is in no list of the change set, is drawn as
   marked, and is removed by a commit and by a discard.
-- **Edits made to a row before it was marked stay in the store** (an undo of the mark shows them again),
-  are in no list, are never written, and are dropped when the session closes, also when the mark is
+- **Edits made to a row before it was marked stay in the store** (an undo of the mark or a restore shows them
+  again), are in no list, are never written, and are dropped when the session closes, also when the mark is
   carried over.
+
+### Restore (`restoreRows()`, `restoreColumns()`, the menu items)
+
+- **Physical indexes**, the ones `getChanges().removedRows` / `.removedColumns` report, so
+  `restoreRows(getChanges().removedRows)` restores everything. `true` when at least one index was marked. An
+  index that is not marked, out of range or negative is skipped (`StructureState#removeFlag()` filters on
+  `hasFlag()`; `flagsOf()` answers `0` outside the map).
+- **One operation** (`runOperation('restoreStructure', …)`), so one undo marks them again and a redo restores
+  again: UndoRedo snapshots the flag maps around it. Inside it, `#syncStepGroup()` runs AFTER the flags are
+  off: the step joins the session's group while something stays pending (a commit then merges it, a discard
+  removes it), and closes the group when nothing is left, with the restore as the group's last step
+  (`_closeStepGroup()` keeps the running transaction's step in the group). Calling `#beginStepGroup()` first
+  instead would open a group for a session that holds only carried marks, and leave it closed around one step.
+- **A carried mark it takes off leaves the carried list too** (`CarriedFlags#removeFlag()`). Kept there, the
+  next restore UndoRedo makes put the mark back (`#reapplyCarriedFlags()`).
+- **A row both inserted and marked** loses `REMOVED` and is an inserted row again.
+- `StructureState#removeFlag()` writes in place (no foreign write), counts as `addFlag()` does, shows the index
+  again in the hiding map (`'hide'`), and opens a mapper batch only when none is open (the batch is a switch).
+  No bitwise operators: the flag is subtracted after `hasFlag()`.
+- `#refreshMarkedMeta()` repaints and gives `readOnly` back; the description part and `aria-readonly` leave
+  with the mark. No announcement, as a mark has none.
+- **The menu items** (`contextMenuItem/restoreItem.ts`) are registered through `registerMenuEntries()` with
+  `contextMenu: {}`, in the defaults, as HiddenRows' `hidden_rows_show` is. Not in the dropdown menu: a new
+  dropdown default is a visible change for every `dropdownMenu: true` grid (`../../utils/menu/AGENTS.md`).
+  Each is `hidden()` unless the selection touches a marked index the user can see. The walk goes over the
+  marks (`StructureState#indexesWith(axis, REMOVED)`, every mark, a row inserted and then marked included,
+  which is in no list of the change set), not over the selection, so a whole-column selection costs the
+  number of marks. A hidden index is left out (`mapper.isHidden()`), so in `removed: 'hide'` the items never
+  show, also for a selection around the hidden row: the API is the way there. The name is singular or plural
+  by the number of marks in the selection. The item gets the plugin through a small `RestoreItemSource`
+  closure (`#restoreItemSource`), not the plugin object.
 
 ### Commit, discard, disable
 
@@ -725,7 +764,8 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
   render, and that array holds the session's inserted rows).
 - **Hard conflict with `nestedRows`** (`registerConflict`). NestedRows fires the row hooks by hand, ignores
   a `beforeRemoveRow` veto when it detaches a child, and rewrites its tree without the mapper hooks, so a
-  flag would sit on another record.
+  flag would sit on another record. `dataProvider` is a hard conflict too (see "Sorting, filters and
+  summaries", Known limits).
 
 ### Drawing
 
@@ -769,7 +809,8 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
 - The carried-over warnings and the data-replaced warning are logged once per grid.
 - Formulas (stage 7): `setRemovedHfIndexes()` is left behind after a mark, and
   `#validateHeldWritesBeforeAlter` flushes for a removal that does not happen. Both are harmless.
-- The three structure phrases in the 21 non-English language files are machine translations.
+- The three structure phrases and the two menu phrases in the 21 non-English language files are machine
+  translations.
 
 ## Undo and redo (stage 6)
 
@@ -893,6 +934,48 @@ plugin does with them.
 - A replay a `beforeRemoveRow` or `beforeCreateRow` listener vetoes is reverted in the data source; the
   cells it had already restored in the session are not.
 
+## The change hook: `afterUpdateChanges`
+
+`afterUpdateChanges(summary)` fires once per outermost operation in which what is pending changed, so an app
+can keep a Save button and an "N unsaved changes" count in step without polling in `afterRender` (Marek's
+decision). Name: verb + `Changes`, like `afterStartChanges`, `afterCommitChanges`, `afterDiscardChanges`.
+
+- **It carries counts, not the change set** (`PendingChangesSummary`: `hasChanges`, `total`, and the length of
+  each list of `getChanges()`). Measured on 10,000 pending cells in jsdom: `getChanges()` about 7.7 ms (10.4 ms
+  with a mark), one `setDataAtCell()` about 12 ms. Building the set on every edit would have cost about two
+  thirds of an edit. The counts cost nothing with no inserted or marked row or column (`cells` is the store's
+  size) and one pass over the stored addresses otherwise (about 0.9 ms at 10,000 cells). Nothing is built with
+  no listener (`hot.hasHook()`). `total` counts what a commit's "N changes saved" counts: `cells` plus the
+  inserted and removed rows and columns, not `insertedCells`.
+- **What "changed" means.** `PendingStore` notes what each cell held before its first write since the last
+  check (`#note()`, called by `set()`, `rebase()`, `delete()`, `clear()`), and `takeChanged()` compares only
+  those cells, so a value written and written back inside one operation reports nothing, and the check costs
+  the number of writes. A remap that moves a cell to another physical index (a bypass insert above it) counts
+  as a change (`#moved`). The structure counts when its four lists or its flagged count
+  (`StructureState#flaggedCount`) differ from what was last reported; the count catches a row or column
+  inserted and then marked, which no list names. The snapshot `read()` returns is cached per version, so an
+  unchanged structure is told by identity. Validity is not compared: a value whose validator answer changes
+  alone does not fire it (documented in the hook's JSDoc).
+- **When it is checked** (`#reportChanges()`). On every settle of an operation of the grid
+  (`OperationScope#addSettleListener()`): an edit, a paste, a `batch()`, a commit and an edit that waits for
+  its validator (the hold keeps the transaction open until the value lands, so a 500-cell paste reports once).
+  It returns while `OperationScope#isOpen()` answers `true`, which also covers a suppressed pass (a load, a
+  settings update) that runs inside an open operation: its settle reports. `isOpen()` was added for this;
+  `isActive()` answers `false` while suppressed, and the report then fired in the middle of a `batch()`.
+  Explicit checks where no operation settles: the end of `discard()` (suppressed), the end of
+  `disablePlugin()`, `#onAfterStepRestoreEngine` (last on `afterUndo` / `afterRedo`), `#onAfterLoadData` (not
+  for a sheet switch), `#onAfterUpdateData`, and `#onAfterSheetTabChange` (once per switch, with the arriving
+  session in place). A safety net covers the rest: the store's first change outside any open operation
+  (`#onFirstStoreChange`), and a layout change that ends the session (`#onStructureMapChange`), queue one check
+  at the end of the task (`#queueChangeCheck()`). That is how another grid's change that rewrites the
+  committed formula text of a held cell (`rewrite()` of the held-text holder, inside this grid's
+  `suppress()`) reports. An explicit check that runs first leaves the queued one nothing to report.
+- **Order on commit**: `afterChange`, `afterCommitChanges`, then `afterUpdateChanges` (the commit's
+  operation settles after its events).
+- **Known limits.** A removed sheet that held pending changes, or `hasChangesOnAnySheet()` changing for a
+  sheet that is not shown, does not fire it: it reports the sheet shown. The `hasHook()` skip is a performance
+  guard no test observes.
+
 ## Drawing a pending cell (`decoration.ts`)
 
 - **The decoration runs last: `afterRenderer` at orderIndex 3**, after AutoLink (default order 0) and the
@@ -1000,10 +1083,30 @@ plugin does with them.
   fills the cell, the old value's margin can push it into the cell's padding by that margin (still
   visible). The `<del>`'s margin is at least `0.35em`: `classic`'s 2px gap made a struck `4` before `5`
   read as `45`.
-- **Translations.** The seven phrases in the 21 non-English language files are machine translations and
-  need a native review. Stage 4 added two, `PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE` ("Changes not
+- **Translations.** The nine phrases in the 21 non-English language files are machine translations and
+  need a native review. Stage 8 added the two context menu items,
+  `PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW` (`['Restore row', 'Restore rows']`) and
+  `PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN` (`['Restore column', 'Restore columns']`), with as many forms as
+  each pack's `CONTEXTMENU_ITEMS_SHOW_ROW`. Stage 4 added two, `PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE` ("Changes not
   saved: 1 cell is invalid") and `_MANY` ("Changes not saved: [count] cells are invalid"). The packs that
   cannot pluralize with one form use "label: [count]" for the many phrase, as their saved phrase does.
+
+## Docs and wrappers (stage 8)
+
+- **The guide** is `docs/content/guides/data-management/pending-changes/pending-changes.md` (permalink
+  `/pending-changes`, sidebar after "Saving data"), with four executed examples in
+  `javascript/`, `react/`, `angular/` and `vue/` next to it. Example 1 keeps its buttons and its "N unsaved
+  changes" count from `afterUpdateChanges`. `server-side-data.md` and `saving-data.md` link to it.
+- **The API pages are generated** from JSDoc (`npm run docs:api`, from the transpiled `handsontable/tmp`, so
+  build the package first) and git-ignored. A renamed plugin page needs four registrations: the SEO entry in
+  `docs/scripts/jsdoc-convert/configuration.mjs`, the guide link in `apiGuideLinks.mjs`, and the entries in
+  `docs/content/api/sidebar.js` and `docs/content/api/plugins.md`. The class description must not link the
+  guide (`docs/AGENTS.md` §2.19: the renderer adds that line); the option's "Read more" list does.
+- **The wrappers need no source change**: React and Vue derive props from `GridSettings` and
+  `Handsontable.hooks.getRegistered()`, Angular's `AVAILABLE_HOOKS_SET` from `getRegistered()`, so a new hook
+  in `core/hooks/constants.ts` and `GridSettings` reaches all three. Their behavior is pinned by
+  `wrappers/react-wrapper/test/pendingChanges.spec.tsx`, `wrappers/vue3/test/pendingChanges.spec.ts` and
+  `wrappers/angular-wrapper/projects/hot-table/src/lib/hot-table-pending-changes.spec.ts`.
 
 ## Where to look next
 
@@ -1075,6 +1178,15 @@ plugin does with them.
 - A ColumnSummary result in a `numeric` column is validated asynchronously: wait for it.
 - The core seam: `npm run test:unit --prefix handsontable -- --testPathPattern='core/valueOverlay'`
 - The runner does not take a `|` alternation in the pattern, so run one pattern at a time.
+- Stage 8 unit suites: `dataProviderConflict` (at init, turned on later on a `dataProvider` grid,
+  `dataProvider` set later with pending changes, enabled again once it is gone), `restoreStructure` (the API,
+  physical indexes, `'hide'`, a row inserted and marked, a carried mark, the undo step and the step group, the
+  menu items: hidden, plural, a whole-column selection, `'hide'`, the language), `changesUpdate`
+  (`afterUpdateChanges`: the payload, every trigger, once for a 500-cell paste with and without validators,
+  once per `batch()`, nothing for an unchanged set, the end-of-task checks), and the `isOpen()` case in
+  `core/__tests__/operationScope.unit.js`. Wrappers: `npm run test --prefix wrappers/react-wrapper --
+  pendingChanges`, `npm run test --prefix wrappers/vue3 -- pendingChanges`, and the Angular
+  `hot-table-pending-changes.spec.ts` (`npm run test --prefix wrappers/angular-wrapper`).
 - Types (`__tests__/pendingChanges.types.ts`, `showPrevious` included, plus the option and hooks in
   `src/__tests__/core/settings.types.ts`): `npm run test:types --prefix handsontable`, which builds the
   declarations first.
@@ -1120,7 +1232,7 @@ plugin does with them.
     forced colors colored later screenshots once.
   - `tests/e2e/pending-changes-structure.spec.ts` (page object `PendingChangesStructurePage`, fixture
     `tests/fixtures/demo/pending-changes-structure.html`): inserted and marked rows and columns through the
-    context menu, the strike line in rows of an automatic and an exact height, the headers, the removed
+    context menu, "Restore row" reached with Shift+F10 and the arrow keys, the strike line in rows of an automatic and an exact height, the headers, the removed
     color of the theme, a sort and a filter around an inserted row, forced colors. It declares
     `THEMES_TAG`.
   - Performance: `performance-tests/scenarios/structure-pending-changes` (row inserts and marks one at a

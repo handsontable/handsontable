@@ -45,6 +45,11 @@ warns and keeps the previous one, and `pendingChanges: true` resets every key to
 | `getChanges()` | `PendingChangeSet` | See below. Detached copy. |
 | `isCellChanged(row, column)` | `boolean` | Visual indexes. |
 | `getCommittedDataAtCell(row, column)` | `unknown` | Visual indexes. The value the data source holds, ignoring the pending layer. |
+| `hasChangesOnAnySheet()` | `boolean` | Anything pending on any sheet of the SheetsBar plugin; `hasChanges()` without it. |
+| `restoreRows(rows)` | `boolean` | Takes the removal mark off rows, by physical index (as `getChanges().removedRows` lists them), in one undoable operation. `true` when one of them was marked. The rows' earlier edits are pending again; a row inserted and then marked is an inserted row again. |
+| `restoreColumns(columns)` | `boolean` | The same for columns. |
+
+The context menu has a "Restore row" and a "Restore column" item (keys `pending_changes_restore_row`, `pending_changes_restore_column`), hidden unless the selection touches a marked row or column the user can see; in `removed: 'hide'` only the API restores. Not in the dropdown menu.
 
 After `commit()` or `discard()` with `autoStart: false`, the session closes; with `autoStart: true` a new one opens right away.
 
@@ -76,6 +81,7 @@ A cell whose pending value equals its committed value again (user typed the old 
 | `afterCommitChanges` | `changes` | no |
 | `beforeDiscardChanges` | `changes` | `false` cancels |
 | `afterDiscardChanges` | `changes` | no |
+| `afterUpdateChanges` | `summary` | no. Fires once per outermost operation that changed what is pending (a cell added, dropped or changed, the inserted and marked rows and columns), never while it stays the same. Carries counts, not the change set: `{ hasChanges, total, cells, insertedCells, insertedRows, removedRows, insertedColumns, removedColumns }` (`PendingChangesSummary`). |
 
 While a session is open, `afterChange` is held back. On commit it fires once, with the whole set (source `'pendingChanges.commit'`). On discard it never fires.
 
@@ -245,7 +251,7 @@ Known limits:
 
 ### Interactions
 
-- `dataProvider`: not registered as a conflict yet; planned for stage 8 (plugin throws or warns per the `base` plugin conflict contract). Until then the only guard is the commit's re-apply, which is skipped while `hasExternalDataSource` answers `true`.
+- `dataProvider`: registered as a hard conflict: the plugin stays off, with a warning, while `dataProvider` is set (any truthy value), and a later `updateSettings({ dataProvider })` turns it off and drops the pending changes. The commit's re-apply still skips while a `hasExternalDataSource` listener answers `true`.
 - `loadData`: clears pending changes without events (source data replaced). Under SheetsBar it clears the shown sheet's only.
 - `sheetsBar` (decided 2026-12-09): one session per sheet. A switch keeps the departing sheet's session and restores the arriving one exactly (pending values and committed baselines, inserted and marked rows and columns, carried flags, the session state); it never drops pending changes and is never refused for them. `commit()`, `discard()`, `getChanges()`, `hasChanges()`, `isCellChanged()` and the hooks act on the sheet shown; `hasChangesOnAnySheet()` answers for every sheet. The formula engine holds what each sheet would show, so a formula on another sheet reads a hidden sheet's pending values. The switch's load clears the undo history, so the session's step group goes and the values stay pending. A removed sheet drops its session with a warning, a renamed or moved one keeps it, a duplicate starts with a copy of it, `pendingChanges: false` ends every session, and a sheet whose data the host replaced while it was hidden loses its session with a warning.
 - `updateData` / `updateSettings({ data })`: with another array, clears pending changes without events and without removing a row, and warns once. With the same array (a framework wrapper sends it on every render) the session is kept.
