@@ -30,6 +30,13 @@ import {
 } from './decoration';
 import { detachValue, recordCellChange } from '../../dataMap/dataJournal';
 import { PendingStore, type PendingCellEntry } from './pendingStore';
+import {
+  DependsOnIndex,
+  ImpactBaselines,
+  WalkedSources,
+  isSameImpactValue,
+  type ImpactBudget,
+} from './impact';
 import { CarriedFlags } from './carriedFlags';
 import { restoreItem } from './contextMenuItem/restoreItem';
 import {
@@ -46,7 +53,7 @@ import { toOverlayProp } from '../../dataMap/dataSource';
 import { countLowerIndexes, getFirstInsertedIndex } from '../../translations/indexShift';
 import type { CellValueOverlay, CellProp } from '../../dataMap/valueOverlay';
 import type { CellChange, CellProperties } from '../../settings';
-import type { PendingChangeSet, PendingChangesSummary } from './types';
+import type { PendingAffectedCell, PendingChangeSet, PendingChangesSummary } from './types';
 import type { HotInstance } from '../../core/types';
 
 export const PLUGIN_KEY = 'pendingChanges';
@@ -145,6 +152,13 @@ const REMOVAL_VETO_ORDER = Number.MAX_SAFE_INTEGER - 1;
  * The `orderIndex` of the decorating `afterRenderer` listener: after every listener that rewrites the cell.
  */
 const AFTER_RENDERER_ORDER = 3;
+
+/**
+ * The most committed values of formula cells one grid keeps (`showImpact`), for the sheet shown and the sheets
+ * the sheets bar hides together. Past it the dependents of a change are not collected: one edit of a cell
+ * that many formulas read would otherwise read every one of them.
+ */
+const IMPACT_DEPENDENTS_LIMIT = 50_000;
 
 /**
  * The sorting plugins `commit()` sorts again through. They never run together on one grid
@@ -539,6 +553,28 @@ export class PendingChanges extends BasePlugin {
    */
   #showPrevious = false;
   /**
+   * The `showImpact` value the plugin applied last.
+   */
+  #showImpact = false;
+  /**
+   * Which columns follow which (`dependsOn`), or `null` while it has to be built again. Built only with
+   * `showImpact`, on the first question after a settings update, a load or a column insert or removal.
+   */
+  #dependsOnIndex: DependsOnIndex | null = null;
+  /**
+   * How many committed values of formula cells the grid keeps, shared by the sheet shown and the hidden ones.
+   */
+  #impactBudget: ImpactBudget = { limit: IMPACT_DEPENDENTS_LIMIT, used: 0 };
+  /**
+   * The committed values of the formula cells of the sheet shown that pending changes reached, by physical row
+   * and column, or `null` without `showImpact`.
+   */
+  #baselines: ImpactBaselines | null = null;
+  /**
+   * The source cells of the sheet shown whose formula dependents were collected in the session.
+   */
+  #walkedSources = new WalkedSources();
+  /**
    * The plugin's own validator calls still running: a bypassed cell's pending value validated again
    * (`#revalidatePending()`). Core does not list them, because they hold no change.
    */
@@ -741,6 +777,7 @@ export class PendingChanges extends BasePlugin {
     this.#autoStart = this.getSetting('autoStart') === true;
     this.#isActive = this.#autoStart;
     this.#showPrevious = this.getSetting('showPrevious') === true;
+    this.#applyShowImpact(this.getSetting('showImpact') === true);
     this.#removedMode = this.getSetting('removed') === 'hide' ? 'hide' : 'strike';
     // Here and never on the first insert or mark: registering an index map drops the undo history.
     this.#structure = new StructureState(this.hot);
@@ -804,6 +841,8 @@ export class PendingChanges extends BasePlugin {
     this.addHook('afterRenderer', this.#onAfterRenderer, AFTER_RENDERER_ORDER);
     this.addHook('afterGetRowHeader', this.#onAfterGetRowHeader);
     this.addHook('afterGetColHeader', this.#onAfterGetColHeader);
+    // The `dependsOn` index reads the column meta: a new `columns`, `data` or `dataSchema` can change it.
+    this.addHook('afterUpdateSettings', this.#onAfterUpdateSettings);
     // The context menu only: a new entry in the dropdown menu's defaults would be a visible change for every
     // `dropdownMenu: true` grid (`utils/menu/AGENTS.md`). Hidden unless the selection touches a mark.
     registerMenuEntries(this, () => [
@@ -841,6 +880,13 @@ export class PendingChanges extends BasePlugin {
 
     if (showPrevious !== this.#showPrevious) {
       this.#showPrevious = showPrevious;
+      this.hot.markAllCellsChanged();
+    }
+
+    const showImpact = this.getSetting('showImpact') === true;
+
+    if (showImpact !== this.#showImpact) {
+      this.#applyShowImpact(showImpact);
       this.hot.markAllCellsChanged();
     }
 
@@ -919,6 +965,7 @@ export class PendingChanges extends BasePlugin {
     this.#removeEngineDetachListener = null;
     this.#getHistory()?._removeUnrecordedSource(BYPASS_SOURCE);
     this.#resetSession();
+    this.#applyShowImpact(false);
     this.#dropStepGroup();
     this.#structure?.destroy();
     this.#structure = null;
@@ -1160,13 +1207,19 @@ export class PendingChanges extends BasePlugin {
    * | `removedRows` | `number[]` | The rows marked for removal, by physical index before the commit |
    * | `insertedColumns` | `number[]` | The inserted columns, by physical index before the commit |
    * | `removedColumns` | `number[]` | The columns marked for removal, by physical index before the commit |
+   * | `affected` | `Array<object>` | With `showImpact: true`, the cells of the sheet shown whose value follows from the pending changes and differs from the value they had before them: `physicalRow`, `prop`, `oldValue`, `newValue`. Reported, never written: they recalculate by themselves. `[]` with `showImpact: false` |
    *
    * Building the change set reads every pending cell. To keep a count up to date, listen to
    * `afterUpdateChanges`, which carries the counts.
    *
+   * A cell is `affected` when it is a formula cell that depends, directly or not, on a pending cell, or a cell
+   * of a column whose `dependsOn` option names the column of a pending cell of its row. A cell that is pending
+   * itself is never affected, and neither is a cell of an inserted or marked row or column, or a cell with no
+   * visual row or column (a filter hides it). `hasChanges()` does not count them.
+   *
    * @since 19.1.0
    * @returns {object} The pending change set: `cells`, `insertedCells`, `insertedRows`, `removedRows`,
-   * `insertedColumns`, `removedColumns`.
+   * `insertedColumns`, `removedColumns`, `affected`.
    */
   getChanges(): PendingChangeSet {
     const structure = this.#readStructure();
@@ -1178,7 +1231,7 @@ export class PendingChanges extends BasePlugin {
       removedRows: structure.removedRows.slice(),
       insertedColumns: structure.insertedColumns.slice(),
       removedColumns: structure.removedColumns.slice(),
-      affected: [],
+      affected: this.#collectAffected(),
     };
   }
 
@@ -1314,6 +1367,7 @@ export class PendingChanges extends BasePlugin {
    * TrimRows trims them, or an application vetoed the removal). `null` drops every flag.
    */
   #closeSession(carried: number | null = null) {
+    this.#dropSessionImpact();
     this.#resetSession(carried);
     // A row or column carried over keeps the session open, also with `autoStart` off.
     this.#isActive = this.getSetting('autoStart') === true || this.#hasStructure();
@@ -3165,6 +3219,7 @@ export class PendingChanges extends BasePlugin {
    */
   #endSessionSilently() {
     this.#dropCommitWait();
+    this.#dropSessionImpact();
     this.#resetSession();
     this.#dropStepGroup();
     this.#isActive = this.getSetting('autoStart') === true;
@@ -3204,6 +3259,208 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
+   * Turns the impact tracking on or off. Off, nothing is held, and the per-cell cost is one boolean.
+   *
+   * @param {boolean} showImpact The `showImpact` setting.
+   */
+  #applyShowImpact(showImpact: boolean) {
+    this.#showImpact = showImpact;
+    this.#dependsOnIndex = null;
+    this.#walkedSources.clear();
+    this.#baselines?.clear();
+    this.#baselines = showImpact ? new ImpactBaselines(this.#impactBudget) : null;
+  }
+
+  /**
+   * The sheet the session shown belongs to: the sheets bar's id of the sheet shown, or `-1` without it. A
+   * committed value a session captures is that sheet's, and goes when its session is committed or discarded.
+   *
+   * @returns {number}
+   */
+  #getSessionOwner(): number {
+    const sheets: SheetsView | undefined = this.hot.getPlugin('sheetsBar');
+
+    return sheets?.getSheets().find(({ isActive }) => isActive)?.id ?? -1;
+  }
+
+  /**
+   * Drops what the impact tracking holds for the session shown, as it ends (a commit, a discard, a load): the
+   * committed values it captured, on this sheet and the hidden ones, and the sources it walked. The cells keep
+   * their values on screen after a commit, so they are marked for the next paint first.
+   */
+  #dropSessionImpact() {
+    if (this.#baselines === null) {
+      return;
+    }
+
+    this.#markBaselineCellsChanged();
+    this.#baselines.dropOwner(this.#getSessionOwner());
+    this.#walkedSources.clear();
+  }
+
+  /**
+   * Marks every formula cell of the sheet shown a committed value is held for, so `renderMode: 'onChange'`
+   * takes its decoration off.
+   */
+  #markBaselineCellsChanged() {
+    this.#baselines?.entries().forEach(({ row: physicalRow, column: physicalColumn }) => {
+      const row = this.hot.toVisualRow(physicalRow);
+      const column = this.hot.toVisualColumn(physicalColumn);
+
+      if (row !== null && column !== null) {
+        this.hot.markCellChanged(row, column);
+      }
+    });
+  }
+
+  /**
+   * Returns the `dependsOn` index, built from the column meta when a settings update, a load or a column insert
+   * or removal dropped it. Each column that declares something unusable is reported once per build.
+   *
+   * @returns {DependsOnIndex}
+   */
+  #getDependsOnIndex(): DependsOnIndex {
+    if (this.#dependsOnIndex !== null) {
+      return this.#dependsOnIndex;
+    }
+
+    const columns = Array.from({ length: this.hot.columnIndexMapper.getNumberOfIndexes() }, (_, physicalColumn) => {
+      const visualColumn = this.hot.toVisualColumn(physicalColumn) ?? physicalColumn;
+
+      return {
+        prop: this.hot.colToProp(visualColumn) as CellProp,
+        dependsOn: this.hot.getColumnMeta(visualColumn).dependsOn,
+      };
+    });
+    const { index, problems } = DependsOnIndex.build(columns);
+
+    new Set(problems.map(({ column }) => column)).forEach((column) => {
+      warn(`PendingChanges: the "dependsOn" option of column ${column} names something that is not another ` +
+        'column of the grid. It must be an array of column properties or physical column indexes. ' +
+        'The entry was ignored.');
+    });
+    this.#dependsOnIndex = index;
+
+    return index;
+  }
+
+  /**
+   * Returns the committed value of a cell that follows from the pending changes, wrapped so `undefined` can be a
+   * value, or `null` when the cell is not a dependent: a formula cell a committed value is held for, or a cell
+   * of a `dependsOn` column whose row holds a pending cell in a column it follows. A cell that is pending itself
+   * (a formula the user overwrote, a computed column edited by hand) is never a dependent.
+   *
+   * @param {number} row Visual row index.
+   * @param {number} column Visual column index.
+   * @returns {object|null}
+   */
+  #getImpactBaseline(row: number, column: number): { committed: unknown } | null {
+    const baselines = this.#baselines;
+    const address = baselines === null ? null : this.#toAddress(row, column);
+    const physicalColumn = address === null ? null : this.hot.toPhysicalColumn(column);
+
+    if (address === null || physicalColumn === null || this.#store.has(address.physicalRow, address.prop)) {
+      return null;
+    }
+
+    const baseline = baselines!.get(address.physicalRow, physicalColumn);
+
+    if (baseline !== undefined) {
+      return { committed: baseline.committed };
+    }
+
+    if (this.#store.size === 0) {
+      return null;
+    }
+
+    const precedents = this.#getDependsOnIndex().getPrecedents(physicalColumn);
+
+    if (precedents.some(prop => this.#store.has(address.physicalRow, prop))) {
+      return { committed: this.getCommittedDataAtCell(row, column) };
+    }
+
+    return null;
+  }
+
+  /**
+   * Lists the cells of the sheet shown whose value follows from the pending changes and differs from the
+   * committed one: the formula cells a committed value is held for, and the cells of `dependsOn` columns in
+   * rows that hold a pending cell. Sorted by physical row, then by visual column. A cell with no visual row or
+   * column is left out (its value is read through the visual cell), and so is a cell of an inserted or marked
+   * row or column.
+   *
+   * @returns {object[]}
+   */
+  #collectAffected(): PendingAffectedCell[] {
+    const baselines = this.#baselines;
+
+    if (baselines === null || (this.#store.size === 0 && baselines.size === 0)) {
+      return [];
+    }
+
+    const candidates = new Map<number, Set<number>>();
+    const add = (physicalRow: number, physicalColumn: number) => {
+      const columns = candidates.get(physicalRow) ?? new Set<number>();
+
+      columns.add(physicalColumn);
+      candidates.set(physicalRow, columns);
+    };
+
+    baselines.entries().forEach(({ row, column }) => add(row, column));
+
+    const index = this.#store.size === 0 ? null : this.#getDependsOnIndex();
+
+    if (index !== null && !index.isEmpty) {
+      this.#store.forEachAddress((physicalRow, prop) => {
+        index.getDependents(prop).forEach(physicalColumn => add(physicalRow, physicalColumn));
+      });
+    }
+
+    const affected: Array<PendingAffectedCell & { column: number }> = [];
+
+    candidates.forEach((physicalColumns, physicalRow) => {
+      const row = this.hot.toVisualRow(physicalRow);
+
+      physicalColumns.forEach((physicalColumn) => {
+        const column = row === null ? null : this.hot.toVisualColumn(physicalColumn);
+        const cell = column === null ? null : this.#readAffectedCell(row!, column);
+
+        if (cell !== null) {
+          affected.push({ physicalRow, column: column!, ...cell });
+        }
+      });
+    });
+
+    return affected
+      .sort((a, b) => a.physicalRow - b.physicalRow || a.column - b.column)
+      .map(({ physicalRow, prop, oldValue, newValue }) => ({ physicalRow, prop, oldValue, newValue }));
+  }
+
+  /**
+   * Reads a candidate of `affected`: its property, its committed value and its value now, or `null` when it is
+   * not a dependent, shows its committed value, or belongs to an inserted or marked row or column.
+   *
+   * @param {number} row Visual row index.
+   * @param {number} column Visual column index.
+   * @returns {object|null}
+   */
+  #readAffectedCell(row: number, column: number): Omit<PendingAffectedCell, 'physicalRow'> | null {
+    const baseline = this.#getImpactBaseline(row, column);
+
+    if (baseline === null || (this.#hasStructure() && this.#structureKindOf(row, column) !== null)) {
+      return null;
+    }
+
+    const newValue = this.hot.getDataAtCell(row, column);
+
+    if (isSameImpactValue(baseline.committed, newValue)) {
+      return null;
+    }
+
+    return { prop: this.hot.colToProp(column) as CellProp, oldValue: baseline.committed, newValue };
+  }
+
+  /**
    * What the "Restore row" and "Restore column" context menu entries read and call.
    */
   #restoreItemSource = {
@@ -3212,6 +3469,17 @@ export class PendingChanges extends BasePlugin {
       this.#structure?.hasAny(REMOVED) === true ? this.#structure.indexesWith(axis, REMOVED) : []
     ),
     restore: (axis: StructureAxis, physicalIndexes: number[]): boolean => this.#unmark(axis, physicalIndexes),
+  };
+
+  /**
+   * Drops the `dependsOn` index when the columns may have changed.
+   *
+   * @param {object} settings The settings of the update.
+   */
+  #onAfterUpdateSettings = (settings: Record<string, unknown>) => {
+    if ('columns' in settings || 'data' in settings || 'dataSchema' in settings) {
+      this.#dependsOnIndex = null;
+    }
   };
 
   /**
@@ -3626,6 +3894,7 @@ export class PendingChanges extends BasePlugin {
    */
   #onAfterLoadData = (data: unknown) => {
     this.#isLoadingData = false;
+    this.#dependsOnIndex = null;
     this.#sessionData = data;
 
     // A sheet switch loads the arriving sheet: the departing session is kept for its sheet, the arriving one

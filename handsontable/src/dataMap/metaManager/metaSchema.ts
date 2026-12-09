@@ -2944,7 +2944,7 @@ export default (): Record<string, unknown> => {
      *     // the total follows the quantity and the price of its row
      *     dependsOn: ['quantity', 'price'],
      *     valueGetter(value, row) {
-     *       return this.instance.getDataAtRowProp(row, 'quantity') * this.instance.getDataAtRowProp(row, 'price');
+     *       return this.getDataAtRowProp(row, 'quantity') * this.getDataAtRowProp(row, 'price');
      *     },
      *   },
      * ],
