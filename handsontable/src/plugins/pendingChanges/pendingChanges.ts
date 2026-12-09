@@ -653,12 +653,12 @@ export class PendingChanges extends BasePlugin {
       // session's steps instead, and then runs `#discardSession()` unrecorded.
       this.runOperation('discardChanges', () => this.#discardSession(), undefined, DISCARD_SOURCE);
 
-      if (hadStructure) {
-        this.#refreshMarkedMeta();
-      } else {
+      // As in a commit: with inserted or marked rows or columns the index map update marks every cell.
+      if (!hadStructure) {
         this.#markCellsChanged(changeSet);
-        this.hot.render();
       }
+
+      this.hot.render();
 
       // After the close: the store is empty, so the validator reads the committed value.
       this.#revalidateDiscarded(changeSet);
@@ -804,15 +804,14 @@ export class PendingChanges extends BasePlugin {
         written = this.#commitSession(changeSet);
       }, undefined, COMMIT_SOURCE);
 
-      if (hadStructure) {
-        // Every row below a removal moved, and the cells of the rows and columns that were new or marked change
-        // their look and their meta.
-        this.#refreshMarkedMeta();
-      } else {
-        // The values on screen stay as they were, so `renderMode: 'onChange'` would skip these cells.
+      // The values on screen stay as they were, so `renderMode: 'onChange'` would skip these cells. With
+      // inserted or marked rows or columns the change set's indexes are stale after the removals, and nothing
+      // needs marking: the end of the session rewrote the flag maps, and an index map update marks every cell.
+      if (!hadStructure) {
         this.#markCellsChanged(changeSet);
-        this.hot.render();
       }
+
+      this.hot.render();
     } finally {
       this.hot.resumeRender();
     }

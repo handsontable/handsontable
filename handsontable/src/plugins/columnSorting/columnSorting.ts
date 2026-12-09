@@ -1080,12 +1080,9 @@ export class ColumnSorting extends BasePlugin {
 
     this.hot.rowIndexMapper.setIndexesSequence(this.indexesSequenceCache!.getValues());
 
+    // A cleared sort needs no such step: the unsorted order holds each kept row at the position it has on
+    // screen, because an insert takes that position in it and a sort made since left the row there.
     if (sortConfigs.length === 0) {
-      if (keptRows !== null) {
-        this.hot.rowIndexMapper.setIndexesSequence(
-          keepRowsInPlace(this.hot.rowIndexMapper.getIndexesSequence(), sequenceOnScreen, keptRows));
-      }
-
       return;
     }
 

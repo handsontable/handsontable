@@ -258,6 +258,64 @@ describe('PendingChanges commit of inserted and removed rows and columns', () =>
     warn.mockRestore();
   });
 
+  it('does not write an edit of a marked row whose removal the application vetoes at commit', () => {
+    const data = [['a'], ['b']];
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const hot = createGrid({ data });
+
+    hot.setDataAtCell(0, 0, 'A');
+    hot.alter('remove_row', 0, 1);
+    hot.addHook('beforeRemoveRow', (index, amount, rows, source) => {
+      return source === 'pendingChanges.commit' ? false : undefined;
+    });
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(data).toEqual([['a'], ['b']]);
+    warn.mockRestore();
+  });
+
+  it('keeps the selection on its column across a removed column before it', () => {
+    const hot = createGrid({ data: [['a', 'b', 'c']] });
+
+    hot.alter('remove_col', 0, 1);
+    hot.selectCell(0, 2);
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(hot.getSelectedLast()).toEqual([0, 1, 0, 1]);
+    expect(hot.getDataAtCell(0, 1)).toBe('c');
+  });
+
+  it('sorts an inserted row into place on commit, whichever column was typed into', () => {
+    const hot = createGrid({ data: [[3, 'x'], [1, 'y']], columnSorting: true });
+
+    hot.getPlugin('columnSorting').sort({ column: 0, sortOrder: 'asc' });
+    hot.alter('insert_row_above', 0, 1);
+    hot.setDataAtCell(0, 1, 'new');
+
+    expect(hot.getDataAtCol(1)).toEqual(['new', 'y', 'x']);
+
+    hot.getPlugin('pendingChanges').commit();
+
+    // The empty value of the sorted column goes last.
+    expect(hot.getDataAtCol(1)).toEqual(['y', 'x', 'new']);
+  });
+
+  it('filters an inserted row on commit, whichever column was typed into', () => {
+    const hot = createGrid({ data: [['a', 'x'], ['b', 'y']], filters: true });
+    const filters = hot.getPlugin('filters');
+
+    filters.addCondition(0, 'not_empty', []);
+    filters.filter();
+    hot.alter('insert_row_above', 0, 1);
+    hot.setDataAtCell(0, 1, 'new');
+
+    expect(hot.getDataAtCol(1)).toEqual(['new', 'x', 'y']);
+
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(hot.getDataAtCol(1)).toEqual(['x', 'y']);
+  });
+
   it('re-sorts after a commit that inserted a row', () => {
     const hot = createGrid({ data: [[3], [1], [2]], columnSorting: true });
     const plugin = hot.getPlugin('pendingChanges');

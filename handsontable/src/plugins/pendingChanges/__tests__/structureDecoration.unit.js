@@ -269,6 +269,55 @@ describe('PendingChanges drawing of inserted and marked rows and columns', () =>
     expect(hot.rootElement.querySelectorAll(STRUCTURE_SELECTOR)).toHaveLength(0);
   });
 
+  it('a column header that spans several columns is left plain', () => {
+    const hot = createGrid({ colHeaders: true });
+    const TH = document.createElement('th');
+
+    hot.alter('insert_col_start', 0, 1);
+    TH.colSpan = 2;
+    hot.runHooks('afterGetColHeader', 0, TH, 0);
+
+    expect(TH.classList.contains('htPendingRow')).toBe(false);
+    expect(TH.querySelector('.htPendingMarker')).toBe(null);
+
+    TH.colSpan = 1;
+    hot.runHooks('afterGetColHeader', 0, TH, 0);
+
+    expect(TH.classList.contains('htPendingRow')).toBe(true);
+  });
+
+  it('draws one strike line in a cell whose renderer keeps its own nodes', () => {
+    const hot = createGrid({
+      renderer(instance, TD, row, column, prop, value) {
+        if (!TD.querySelector('b')) {
+          TD.appendChild(document.createElement('b'));
+        }
+
+        TD.querySelector('b').textContent = value;
+      },
+    });
+
+    hot.alter('remove_row', 1, 1);
+    hot.render();
+    hot.render();
+
+    expect(hot.getCell(1, 0).querySelectorAll('.htPendingStrike')).toHaveLength(1);
+
+    hot.getPlugin('pendingChanges').discard();
+
+    expect(hot.getCell(1, 0).querySelector('.htPendingStrike')).toBe(null);
+    expect(hot.getCell(1, 0).querySelector('b').textContent).toBe('c');
+  });
+
+  it('a commit of an inserted row alone takes its decoration off with renderMode onChange', () => {
+    const hot = createGrid({ rowHeaders: true, renderMode: 'onChange' });
+
+    hot.alter('insert_row_above', 0, 1);
+    hot.getPlugin('pendingChanges').commit();
+
+    expect(hot.rootElement.querySelectorAll(STRUCTURE_SELECTOR)).toHaveLength(0);
+  });
+
   it('removed: hide draws no marked row', () => {
     const hot = createGrid({ rowHeaders: true, pendingChanges: { removed: 'hide' } });
 
