@@ -590,34 +590,12 @@ jobs:
           ref: ${{ needs.first-rc-build.outputs.release-branch }}
           fetch-depth: 0
 
-      - name: Use Node.js
-        continue-on-error: true
-        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # https://github.com/actions/setup-node/releases/tag/v6.2.0
-        with:
-          node-version-file: '.nvmrc'
-
-      - name: Check the release branch merges into master
-        id: merge-check
-        continue-on-error: true
-        env:
-          RELEASE_BRANCH: ${{ needs.first-rc-build.outputs.release-branch }}
-        run: |
-          git fetch --quiet origin master || true
-          SECTION=$(node .github/scripts/slack-release-merge-check.mjs origin/master HEAD "$RELEASE_BRANCH")
-          {
-            echo "section<<MERGE_CHECK_EOF"
-            echo "$SECTION"
-            echo "MERGE_CHECK_EOF"
-          } >> "$GITHUB_OUTPUT"
-
       - name: Prepare and send Slack message
         env:
           RC_VERSION: ${{ needs.first-rc-build.outputs.rc-version }}
           RELEASE_BRANCH: ${{ needs.first-rc-build.outputs.release-branch }}
           NPM_RESULT: ${{ needs.first-rc-publish.result }}
           NUGET_RESULT: ${{ needs.first-rc-publish-nuget.result }}
-          MERGE_SECTION: ${{ steps.merge-check.outputs.section }}
-          MERGE_CHECK_OUTCOME: ${{ steps.merge-check.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: |
@@ -630,9 +608,14 @@ jobs:
           BASE_VERSION_DASHES=$(echo "$RC_VERSION" | sed 's/-rc[0-9]*//' | tr '.' '-')
           DOCS_URL="https://rc-${BASE_VERSION_DASHES}.handsontable-docs-staging.pages.dev/docs/javascript-data-grid/"
           CHANGELOG_URL="${REPO_URL}/blob/${RELEASE_BRANCH}/CHANGELOG.md"
-          if [ "$MERGE_CHECK_OUTCOME" != "success" ]; then
-            MERGE_SECTION='*Merge into `master`*'$'\n'':grey_question: Check skipped: the merge check step failed. See the run log.'
-          fi
+          git fetch --quiet origin master || true
+          MERGE_STATUS=0
+          git merge-tree --write-tree --quiet origin/master HEAD || MERGE_STATUS=$?
+          case "$MERGE_STATUS" in
+            0) MERGE_SECTION="" ;;
+            1) MERGE_SECTION="*Merge into \`master\`*"$'\n'":warning: \`${RELEASE_BRANCH}\` has conflicts with \`master\`. Resolve them before the stable release." ;;
+            *) MERGE_SECTION="*Merge into \`master\`*"$'\n'":grey_question: Merge check skipped (git exit ${MERGE_STATUS}). See the run log." ;;
+          esac
 
           jq -n \
             --arg version       "${RC_VERSION}" \
@@ -677,7 +660,7 @@ jobs:
                 ]
               },
               { type: "divider" },
-              (if ($merge_section | gsub("\\s"; "")) != "" then
+              (if $merge_section != "" then
                 { type: "section", text: { type: "mrkdwn", text: $merge_section } },
                 { type: "divider" }
               else empty end),
@@ -1143,28 +1126,12 @@ jobs:
         with:
           node-version-file: '.nvmrc'
 
-      - name: Check the release branch merges into master
-        id: merge-check
-        continue-on-error: true
-        env:
-          RELEASE_BRANCH: ${{ github.ref_name }}
-        run: |
-          git fetch --quiet origin master || true
-          SECTION=$(node .github/scripts/slack-release-merge-check.mjs origin/master HEAD "$RELEASE_BRANCH")
-          {
-            echo "section<<MERGE_CHECK_EOF"
-            echo "$SECTION"
-            echo "MERGE_CHECK_EOF"
-          } >> "$GITHUB_OUTPUT"
-
       - name: Prepare and send Slack message
         env:
           RC_VERSION: ${{ needs.rc-build.outputs.rc-version }}
           CHANGELOG_SYNCED: ${{ needs.rc-build.outputs.changelog-synced }}
           NPM_RESULT: ${{ needs.rc-publish.result }}
           NUGET_RESULT: ${{ needs.rc-publish-nuget.result }}
-          MERGE_SECTION: ${{ steps.merge-check.outputs.section }}
-          MERGE_CHECK_OUTCOME: ${{ steps.merge-check.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: |
@@ -1182,9 +1149,14 @@ jobs:
           DOCS_URL="https://rc-${BASE_VERSION_DASHES}.handsontable-docs-staging.pages.dev/docs/javascript-data-grid/"
           RELEASE_BRANCH="${{ github.ref_name }}"
           CHANGELOG_URL="${REPO_URL}/blob/${RELEASE_BRANCH}/CHANGELOG.md"
-          if [ "$MERGE_CHECK_OUTCOME" != "success" ]; then
-            MERGE_SECTION='*Merge into `master`*'$'\n'':grey_question: Check skipped: the merge check step failed. See the run log.'
-          fi
+          git fetch --quiet origin master || true
+          MERGE_STATUS=0
+          git merge-tree --write-tree --quiet origin/master HEAD || MERGE_STATUS=$?
+          case "$MERGE_STATUS" in
+            0) MERGE_SECTION="" ;;
+            1) MERGE_SECTION="*Merge into \`master\`*"$'\n'":warning: \`${RELEASE_BRANCH}\` has conflicts with \`master\`. Resolve them before the stable release." ;;
+            *) MERGE_SECTION="*Merge into \`master\`*"$'\n'":grey_question: Merge check skipped (git exit ${MERGE_STATUS}). See the run log." ;;
+          esac
 
           git fetch --unshallow 2>/dev/null || true
           git fetch --tags --quiet
@@ -1236,7 +1208,7 @@ jobs:
                 ]
               },
               { type: "divider" },
-              (if ($merge_section | gsub("\\s"; "")) != "" then
+              (if $merge_section != "" then
                 { type: "section", text: { type: "mrkdwn", text: $merge_section } },
                 { type: "divider" }
               else empty end),
