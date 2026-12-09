@@ -224,6 +224,9 @@
  * that holds a `catalog:` spec. `null` for any other part and when no `pnpm-workspace.yaml` lies between the file and
  * the project directory.
  * @property {string} fileSource The text of the whole file. A part of a Vue file shares it with the other blocks.
+ * @property {Array<{source: string, owner: object|null}>} componentTemplates For a `js` part, the templates of the
+ * same file: the `<template>` of a Vue file (`owner` is `null`, the whole script is the component), and each inline
+ * template of an Angular component (`owner` is the class its `@Component` decorates). Empty for every other part.
  * @property {boolean|null} projectUsesHandsontable For an HTML page: `true` when a `package.json` above it declares
  * Handsontable or a wrapper, `false` when the ones the run knows do not, `null` when that is not known (no `package.json`
  * above it in the run, one that cannot be read, a part that is not an HTML page, or a plan with no rule that asks). A rule

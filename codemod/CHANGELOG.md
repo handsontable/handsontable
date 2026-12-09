@@ -231,6 +231,14 @@ How versions are chosen:
 
 ### Fixed
 
+- The rules for column, cell, and `cells()` options read the `columns`, `cell`, or `cells` array that a Vue or Angular
+  component keeps in its script and binds in its template (`:columns="columns"`, `[columns]="columns"`): a `const` or
+  `ref()` of `<script setup>`, a key of `data()` or `setup()`, or a member of the Angular class. Such columns were
+  skipped before, so `19.0.0/col-widths-null`, `20.0.0/type-under-higher-type`, and every other column rule gave no
+  entry where the same column written inline did. The rules now report those columns, and the rules that rewrite edit
+  them when the script gives the name that one value for its whole life. `20.0.0/type-under-higher-type` reads the
+  attributes of the binding `<hot-table>` as the level above. A Vue script block is read when the template uses a
+  wrapper, even when the block never names Handsontable.
 - Two entries of one rule on the same line no longer merge into one when the rule has a twin in another migration, such
   as two `loadManualColumnWidths()` calls in one statement. A spot that the earlier twin rewrote no longer shifts which
   entry of the later twin a reported spot of the same line pairs with.

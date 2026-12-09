@@ -87,6 +87,78 @@ export function templateOptionSites(source, names) {
 }
 
 /**
+ * An attribute name that binds an expression: Vue `:name` and `v-bind:name`, Angular `[name]`, `[(name)]`, and
+ * `bind-name`.
+ */
+const BINDING_ATTRIBUTE = /^(?::|v-bind:|bind-|\[)/;
+
+/**
+ * A binding value that is one plain name of the component (`columns`), not a member, a call, or a literal.
+ */
+const BOUND_NAME = /^\s*([A-Za-z_$][\w$]*)\s*$/;
+
+/**
+ * One attribute of a wrapper tag, as `boundOptionSites()` gives it.
+ *
+ * @typedef {object} TagAttribute
+ * @property {string} attribute The attribute name as written (`:type`, `[settings]`, `type`).
+ * @property {string} option The option it sets, in camel case (`optionOfAttribute()`).
+ * @property {boolean} bound Whether the value is an expression (a binding) and not a plain string.
+ * @property {string|null} value The attribute value without its quotes, or `null` for a bare attribute.
+ */
+
+/**
+ * One option of a `<hot-table>` that the template binds to a name of the component's script.
+ *
+ * @typedef {object} BoundSite
+ * @property {string} option The option (`columns`).
+ * @property {string} name The name of the script the binding reads (`columns`, `gridColumns`).
+ * @property {TagAttribute[]} attributes Every attribute of the tag, for what the tag sets above the bound objects.
+ */
+
+/**
+ * Find the options of `<hot-table>` and `<HotTable>` tags in template text that a binding (`:columns`,
+ * `v-bind:columns`, `[columns]`, `bind-columns`) reads from one plain name of the component. A plain attribute, a
+ * member (`state.columns`), any other expression, `v-bind="object"`, and every other tag give nothing. The text is
+ * never parsed: the match is by regular expression, on wrapper tags only, in one pass.
+ *
+ * @param {string} source Template text.
+ * @param {Iterable<string>} options Option names in camel case.
+ * @returns {BoundSite[]} The sites in source order.
+ */
+export function boundOptionSites(source, options) {
+  const wanted = new Set(options);
+  const sites = [];
+
+  for (const tag of source.matchAll(OPENING_TAG)) {
+    if (tag[1] !== 'hot-table' && tag[1] !== 'HotTable') {
+      continue;
+    }
+
+    const attributes = [...tag[2].matchAll(new RegExp(`(${ATTRIBUTE})`, 'g'))].map(([text]) => {
+      const split = /^([^\s=]+)(?:\s*=\s*(.*))?$/s.exec(text);
+
+      return {
+        attribute: split[1],
+        option: optionOfAttribute(split[1]),
+        bound: BINDING_ATTRIBUTE.test(split[1]),
+        value: split[2] === undefined ? null : split[2].replace(/^(["'])([\s\S]*)\1$/, '$2'),
+      };
+    });
+
+    attributes.forEach(({ option, bound, value }) => {
+      const name = bound && wanted.has(option) ? BOUND_NAME.exec(value ?? '')?.[1] : undefined;
+
+      if (name) {
+        sites.push({ option, name, attributes });
+      }
+    });
+  }
+
+  return sites;
+}
+
+/**
  * One place where code sets an option without writing an options object.
  *
  * @typedef {object} DynamicSite

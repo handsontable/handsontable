@@ -381,6 +381,8 @@ function wantsMarker(entry, owner) {
  * @param {import('./types.mjs').AncestorManifest[]} args.ancestors The `package.json` files above this one.
  * @param {Array<{file: string, text?: string, skipped?: string}>|null} args.browserslistrc The Browserslist files that apply to a `package.json`, or `null`.
  * @param {string} args.fileSource The text of the whole file, which a part of a Vue file shares with its other blocks.
+ * @param {Array<{source: string, owner: object|null}>} [args.componentTemplates] For a `js` part, the templates of
+ * the same file (`ctx.componentTemplates`).
  * @param {boolean|null} args.projectUsesHandsontable Whether the `package.json` files above an HTML page declare
  * Handsontable, or `null` when that is not known.
  * @returns {{ctx: import('./types.mjs').Ctx, marks: Mark[]}} The context, and the markers its `manual` entries ask
@@ -388,7 +390,7 @@ function wantsMarker(entry, owner) {
  */
 function createContext({
   filePath, part, plan, entries, facts, options, catalog, ancestors, browserslistrc, projectUsesHandsontable,
-  fileSource,
+  fileSource, componentTemplates = [],
 }) {
   const merged = new Map();
   const marks = [];
@@ -670,6 +672,7 @@ function createContext({
     browserslistrc,
     projectUsesHandsontable,
     fileSource,
+    componentTemplates: part.fileKind === 'js' ? componentTemplates : [],
     markChanged,
   };
 
@@ -870,6 +873,11 @@ export async function transformFile({
 
   const fullOptions = { aggressive: false, dryRun: false, todo: true, ...options };
 
+  // The template of a Vue file, and each inline template of an Angular component, binds names of the script.
+  // An Angular template whose decorator decorates no class (`owner: null`) has no members to bind.
+  const componentTemplates = handle.parts.filter(part => part.fileKind === 'template' && part.owner !== null)
+    .map(part => ({ source: part.source, owner: part.owner ?? null }));
+
   try {
     for (const part of handle.parts) {
       const { ctx, marks } = createContext({
@@ -884,6 +892,7 @@ export async function transformFile({
         browserslistrc,
         projectUsesHandsontable,
         fileSource: source,
+        componentTemplates,
       });
 
       for (const step of steps) {

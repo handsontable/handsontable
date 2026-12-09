@@ -549,6 +549,25 @@ describe('a js part is walked a fixed number of times, whatever the number of ru
 
     assert.ok(many <= few + 2, `${few} walks for 2 annotated objects, ${many} for 20`);
   });
+
+  it('a template that binds the columns of many grids reads the script once', async() => {
+    const manifests = await loadManifests(VERSIONS_DIR);
+    const plan = buildPlan(manifests, ['19.0.0/col-widths-null']);
+    const sourceOf = count => `<template>\n${
+      Array.from({ length: count }, (_, index) => `  <hot-table :columns="c${index}" />\n`).join('')}</template>\n\n`
+      + `<script setup>\nimport { HotTable } from '@handsontable/vue3';\n\n${
+        Array.from({ length: count }, (_, index) => `const c${index} = [{ width: null }];\n`).join('')}</script>\n`;
+    const walks = count => countTraversals(async() => {
+      const { entries } = await transformFile({ filePath: 'a.vue', source: sourceOf(count), plan });
+
+      // Every bound column must be found, or the count would say nothing about the path that finds it.
+      assert.equal(entries.reduce((total, entry) => total + (entry.lines?.length ?? 1), 0), count);
+    });
+    const few = await walks(2);
+    const many = await walks(20);
+
+    assert.ok(many <= few + 2, `${few} walks for 2 bound grids, ${many} for 20`);
+  });
 });
 
 describe('scanStyles() reads the style elements of a page once', () => {

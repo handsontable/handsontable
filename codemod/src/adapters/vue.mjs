@@ -122,7 +122,9 @@ function blockToPart(block, type, filePath, fileMentions, hotComponent = false) 
       return { part: null, skipped };
     }
 
-    if (!JS_PRECHECK.test(block.content)) {
+    // A script of a Handsontable component is read whatever it names: a wrapper registered for the whole app is
+    // never imported here, and the template binds the columns this block holds.
+    if (!hotComponent && !JS_PRECHECK.test(block.content)) {
       return { part: null, skipped: null };
     }
 

@@ -20,9 +20,11 @@ import {
   memberName,
   propertyName,
   typeArguments,
+  unwrapNode,
   unwrapPath,
 } from './ast.mjs';
 import { receiverOfGrid } from './hot-bindings.mjs';
+import { boundOptionSites } from './option-sites.mjs';
 import { findReferences, invalidateScope, lookup } from './scope.mjs';
 
 /**
@@ -40,6 +42,9 @@ import { findReferences, invalidateScope, lookup } from './scope.mjs';
  * @property {string[]} [keys] For a `heuristic` object: the known option names it sets, in source order.
  * @property {boolean} annotated A type annotation, `as`, or `satisfies` names the object itself as Handsontable's
  * (`GridSettings`, `ColumnSettings`), whichever pass found it first.
+ * @property {Array<import('./option-sites.mjs').TagAttribute[]>} [boundBy] For an object below a `columns`, `cell`,
+ * or `cells` option that a template of the component binds to a name of the script: the attributes of each
+ * `<hot-table>` that binds it, which is the level above the object.
  */
 
 /**
@@ -139,6 +144,16 @@ const HOT_TYPE_ROLES = new Map([
   ['Events', 'hooks'],
 ]);
 const PROPERTY_TYPES = new Set(['ObjectProperty', 'Property', 'ObjectMethod']);
+
+/**
+ * The options of a `<hot-table>` that hold the objects of a lower level, read from a template binding.
+ */
+const BOUND_OPTIONS = ['columns', 'cell', 'cells'];
+
+/**
+ * The functions of `vue` that wrap a value in a reactive holder: `ref([...])` holds the array it is given.
+ */
+const VUE_HOLDERS = new Set(['ref', 'shallowRef', 'reactive', 'shallowReactive']);
 const MAX_RESOLVE_DEPTH = 4;
 
 /**
@@ -470,20 +485,175 @@ function createResolver(j, root, bindings) {
 }
 
 /**
+ * Build the reader of the values a name of a component's script holds, for a template that binds the name
+ * (`:columns="columns"`), each with whether the name holds it for its whole life. The part is walked once, when the
+ * reader is built, whatever the number of bindings.
+ *
+ * - An Angular component (`owner` is its class): every value the class gives the member (`memberValues()`): the
+ *   field initializer and each `this.<name> = ...`. They are certain when the whole history of the name in the file
+ *   is that one value (another class, or an object key of the same name, makes them uncertain).
+ * - A Vue component (`owner` is `null`): a `const`, `let`, or `var` at the top of the script (`<script setup>`), and the
+ *   key of the object that `data()` or `setup()` of the component returns (`export default { ... }`, or the object
+ *   passed to `defineComponent()`). A top-level name and a name `setup()` returns are certain with one value and no
+ *   other write (`valuesOf()`); the array of `ref([...])` (and the other holders of `vue`) also needs no
+ *   `<name>.value = ...` in the part. A `data()` key is certain when no `this.<name> = ...` stands in the part.
+ *
+ * @param {object} j The jscodeshift API.
+ * @param {object} root The parsed Collection.
+ * @param {import('./hot-bindings.mjs').HotBindings} bindings Result of `collectHotBindings`.
+ * @param {(functionPath: object) => object[]} returned What a function returns (`createResolver()`).
+ * @param {(path: object) => Array<{objectPath: object}>} resolveObjects The object literals of an expression.
+ * @returns {(name: string, owner: object|null) => Array<{path: object, certain: boolean}>} The values of a name,
+ * as NodePaths.
+ */
+function createComponentReader(j, root, bindings, returned, resolveObjects) {
+  const certainOf = history => !history.opaque && history.values.length === 1;
+  const holders = new Set();
+  const selfWrites = new Set();
+  const valueWrites = new Set();
+  const topLevel = new Map();
+  const states = [];
+
+  root.find(j.ImportDeclaration, { source: { value: 'vue' } }).forEach((path) => {
+    path.node.specifiers.forEach((specifier) => {
+      if (specifier.type === 'ImportSpecifier' && VUE_HOLDERS.has(specifier.imported.name)) {
+        holders.add(specifier.local.name);
+      }
+    });
+  });
+
+  root.find(j.AssignmentExpression).forEach((path) => {
+    const target = unwrapNode(path.node.left);
+    const object = MEMBER_NODE_TYPES.has(target.type) ? unwrapNode(target.object) : null;
+    const written = object ? memberName(target) : null;
+
+    if (object?.type === 'ThisExpression' && written !== null) {
+      selfWrites.add(written);
+    } else if (object?.type === 'Identifier' && written === 'value') {
+      valueWrites.add(object.name);
+    }
+  });
+
+  root.find(j.VariableDeclarator, { id: { type: 'Identifier' } }).forEach((path) => {
+    const statement = path.parent.parent;
+
+    if (statement.node.type === 'Program'
+      || (statement.node.type === 'ExportNamedDeclaration' && statement.parent.node.type === 'Program')) {
+      topLevel.set(path.node.id.name, [...(topLevel.get(path.node.id.name) ?? []), path.get('id')]);
+    }
+  });
+
+  componentObjects(j, root).forEach((objectPath) => {
+    getProperties(objectPath).forEach(({ name: key, path: propertyPath }) => {
+      const value = getPropertyValue(propertyPath);
+
+      if ((key === 'data' || key === 'setup') && isFunctionNode(value.node)) {
+        returned(value).forEach((item) => {
+          resolveObjects(item).forEach(({ objectPath: state }) => states.push({ key, state }));
+        });
+      }
+    });
+  });
+
+  const valuesOfName = (idPath) => {
+    const history = bindings.valuesOf(idPath);
+
+    if (!history?.variable) {
+      return [];
+    }
+
+    return history.values.map((valuePath) => {
+      const value = unwrapPath(valuePath);
+      const held = value.node.type === 'CallExpression' && value.node.callee.type === 'Identifier'
+        && holders.has(value.node.callee.name) && value.node.arguments.length > 0;
+
+      if (!held) {
+        return { path: value, certain: certainOf(history) };
+      }
+
+      return { path: value.get('arguments', 0), certain: certainOf(history) && !valueWrites.has(idPath.node.name) };
+    });
+  };
+
+  return (name, owner) => {
+    if (owner) {
+      const history = bindings.memberValues(owner, name);
+
+      // The values of the class itself. A write of the name anywhere else (another class, an object key) only makes
+      // them uncertain, as it does for any member (`valuesOf()`).
+      return history ? history.own.map(path => ({ path, certain: certainOf(history) })) : [];
+    }
+
+    const values = (topLevel.get(name) ?? []).flatMap(valuesOfName);
+
+    states.forEach(({ key, state }) => {
+      const property = getProperty(state, name);
+
+      if (!property || property.node.type === 'ObjectMethod') {
+        return;
+      }
+
+      const held = unwrapPath(property.get('value'));
+
+      if (key === 'setup' && held.node.type === 'Identifier') {
+        values.push(...valuesOfName(held));
+      } else {
+        values.push({ path: held, certain: !selfWrites.has(name) });
+      }
+    });
+
+    return values;
+  };
+}
+
+/**
+ * The object of a Vue options component: what `export default` gives, or the first argument of a
+ * `defineComponent()` call.
+ *
+ * @param {object} j The jscodeshift API.
+ * @param {object} root The parsed Collection.
+ * @returns {object[]} NodePaths of the `ObjectExpression`s.
+ */
+function componentObjects(j, root) {
+  const objects = [];
+  const add = (path) => {
+    const target = path ? unwrapPath(path) : null;
+
+    if (target?.node.type === 'ObjectExpression' && !objects.some(other => other.node === target.node)) {
+      objects.push(target);
+    }
+  };
+
+  root.find(j.ExportDefaultDeclaration).forEach(path => add(path.get('declaration')));
+  root.find(j.CallExpression).forEach((path) => {
+    if (calleeName(path.node.callee) === 'defineComponent' && path.node.arguments.length > 0) {
+      add(path.get('arguments', 0));
+    }
+  });
+
+  return objects;
+}
+
+/**
  * Collect every option object in a file, and the object literals that the file hands to the `updateSettings()` or
  * `setCellMetaObject()` of another object.
  *
  * @param {object} j The jscodeshift API.
  * @param {object} root The parsed Collection.
  * @param {import('./hot-bindings.mjs').HotBindings} bindings Result of `collectHotBindings`.
+ * @param {object} [options] What the file shows around the part.
+ * @param {Array<{source: string, owner: object|null}>} [options.componentTemplates] The templates of the component
+ * (`ctx.componentTemplates`): a `columns`, `cell`, or `cells` binding of a `<hot-table>` to a name of the script makes
+ * what the name holds the objects of that level (`componentValues()`).
  * @returns {{objects: OptionObject[], claimed: Set<object>}} The option objects in source order of discovery, each
  * once, at its highest confidence, and the nodes of the objects that a receiver other than the grid takes (a local
  * object, an imported library, a plugin) and that no grid takes too. A claimed object is not Handsontable options, so
  * no rule reports on it, and neither on anything nested in it (see `isClaimed()`).
  */
-export function analyzeOptionObjects(j, root, bindings) {
+export function analyzeOptionObjects(j, root, bindings, { componentTemplates = [] } = {}) {
   const { returned, resolveObjects, resolveArray, resolveFunction } = createResolver(j, root, bindings);
   const found = new Map();
+  let boundBy = null;
 
   /**
    * Role named by a type node: `GridSettings` is `grid`, `ColumnSettings` is `column`, `CellProperties` and
@@ -645,6 +815,10 @@ export function analyzeOptionObjects(j, root, bindings) {
   addObject = (objectPath, role, origin, confidence) => {
     const known = found.get(objectPath.node);
 
+    if (known && boundBy && !known.boundBy?.includes(boundBy)) {
+      known.boundBy = [...(known.boundBy ?? []), boundBy];
+    }
+
     // A type annotation names the object as Handsontable's, whichever pass found it first.
     if (origin === 'annotation' && known) {
       known.annotated = true;
@@ -662,7 +836,14 @@ export function analyzeOptionObjects(j, root, bindings) {
       return;
     }
 
-    found.set(objectPath.node, { path: objectPath, confidence, role, origin, annotated: origin === 'annotation' });
+    found.set(objectPath.node, {
+      path: objectPath,
+      confidence,
+      role,
+      origin,
+      annotated: origin === 'annotation',
+      ...(boundBy ? { boundBy: [boundBy] } : {}),
+    });
     expand(objectPath, role, confidence);
   };
 
@@ -783,6 +964,19 @@ export function analyzeOptionObjects(j, root, bindings) {
         // An attribute of a wrapper component is an option position, like a key of a settings object.
         expandOption(attribute.name.name ?? null, expression, 'high');
       }
+    });
+  });
+
+  const sites = componentTemplates.flatMap(({ source, owner }) => boundOptionSites(source, BOUND_OPTIONS)
+    .map(site => ({ ...site, owner })));
+  const valuesOfBinding = sites.length > 0 ? createComponentReader(j, root, bindings, returned, resolveObjects) : null;
+
+  sites.forEach((site) => {
+    valuesOfBinding(site.name, site.owner).forEach(({ path, certain }) => {
+      // The tag is a wrapper the template names, so the binding is as sure as the value the name holds.
+      boundBy = site.attributes;
+      expandOption(site.option, path, certain ? 'high' : 'medium');
+      boundBy = null;
     });
   });
 

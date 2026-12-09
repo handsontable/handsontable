@@ -310,13 +310,15 @@ function attributeValue(attribute) {
  * @param {object} j The jscodeshift API.
  * @param {object} root The parsed Collection.
  * @param {import('../lib/hot-bindings.mjs').HotBindings} bindings Result of `collectHotBindings`.
+ * @param {Array<{source: string, owner: object|null}>} [componentTemplates] The templates of the component
+ * (`ctx.componentTemplates`).
  * @returns {{targets: Target[], claimed: Set<object>}} The targets in discovery order, and the object literals that
  * another receiver than the grid takes (`analyzeOptionObjects()`), which no rule reports on.
  */
-function collectTargets(j, root, bindings) {
+function collectTargets(j, root, bindings, componentTemplates = []) {
   const objects = new Map();
   const elements = new Map();
-  const { objects: optionObjects, claimed } = analyzeOptionObjects(j, root, bindings);
+  const { objects: optionObjects, claimed } = analyzeOptionObjects(j, root, bindings, { componentTemplates });
 
   for (const item of optionObjects) {
     objects.set(item.path.node, {
@@ -2075,7 +2077,7 @@ function surveyPart(ctx) {
   const { j } = ctx;
   const aggressive = Boolean(ctx.options?.aggressive);
   const bindings = hotBindingsOf(ctx);
-  const { targets, claimed } = collectTargets(j, ctx.root, bindings);
+  const { targets, claimed } = collectTargets(j, ctx.root, bindings, ctx.componentTemplates);
   const handled = new Set(targets.filter(target => target.type === 'object').map(target => target.path.node));
   const resolver = createHop(j, ctx.root);
   const readers = createReaderFinder({ j, root: ctx.root, resolver, optionNodes: new Set(handled) });

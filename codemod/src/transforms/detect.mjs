@@ -677,7 +677,9 @@ function createEnv(ctx) {
   // until an edit is recorded (see `ctx.derived()`).
   const shared = (key, compute) => memo(() => (ctx.derived ? ctx.derived(`detect:${key}`, compute) : compute()));
   const bindings = memo(() => hotBindingsOf(ctx));
-  const analysis = shared('analysis', () => analyzeOptionObjects(ctx.j, ctx.root, bindings()));
+  const analysis = shared('analysis', () => analyzeOptionObjects(ctx.j, ctx.root, bindings(), {
+    componentTemplates: ctx.componentTemplates,
+  }));
   const optionList = memo(() => analysis().objects);
   const optionNodes = shared('optionNodes', () => new Set(optionList().map(item => item.path.node)));
   const optionRoles = shared('optionRoles', () => new Map(optionList().map(item => [item.path.node, item.role])));
@@ -1479,6 +1481,46 @@ function higherLevelValues(env, role, key) {
 }
 
 /**
+ * The objects of the part that a template binds, by node, with the attributes of each `<hot-table>` that binds them
+ * (`boundBy` of `analyzeOptionObjects()`). Read once per part.
+ *
+ * @param {Env} env Part state.
+ * @returns {Map<object, Array<import('../lib/option-sites.mjs').TagAttribute[]>>} The tags by object node.
+ */
+function boundTags(env) {
+  return env.cached('boundTags', () => new Map(env.optionList().filter(item => item.boundBy)
+    .map(item => [item.path.node, item.boundBy])));
+}
+
+/**
+ * The values the attributes of one `<hot-table>` give a key: a plain attribute and a bound string literal are the
+ * string they say, any other bound value is `UNKNOWN_VALUE`, and so is a `settings` or `v-bind` binding that is not an
+ * object literal, or whose object literal sets the key to anything but a string literal.
+ *
+ * @param {import('../lib/option-sites.mjs').TagAttribute[]} attributes The attributes of the tag.
+ * @param {string} key The key.
+ * @returns {Array<object|symbol>} The values, as string literal nodes or `UNKNOWN_VALUE`.
+ */
+function tagValues(attributes, key) {
+  const literal = text => (text === null ? UNKNOWN_VALUE : { type: 'StringLiteral', value: text });
+  const values = [];
+
+  attributes.forEach(({ attribute, option, bound, value }) => {
+    if (option === key) {
+      values.push(literal(bound ? literalOfExpression(value) : value));
+    } else if (option === 'settings' || attribute === 'v-bind') {
+      if (!/^\s*\{/.test(value ?? '')) {
+        values.push(UNKNOWN_VALUE);
+      } else if (valueOfKey(value, key) !== null) {
+        values.push(literal(literalOfExpression(valueOfKey(value, key))));
+      }
+    }
+  });
+
+  return values;
+}
+
+/**
  * The values the level above the object or element of a property gives a key (the `above` modifier).
  *
  * - A holder in sight: its own values (an element also through its `settings`), and, for a cell, those of its
@@ -1495,6 +1537,13 @@ function higherLevelValues(env, role, key) {
  * @returns {Array<object|symbol>} The values.
  */
 function valuesAbove(env, origin, role, key) {
+  const tags = origin.object ? boundTags(env).get(origin.object.node) : undefined;
+
+  // A template binds the array that holds the object: the `<hot-table>` is the level above, not the script.
+  if (tags) {
+    return tags.flatMap(attributes => tagValues(attributes, key));
+  }
+
   const holder = holderAbove(env, origin);
 
   if (holder === null) {
