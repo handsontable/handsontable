@@ -24,8 +24,8 @@ describe('UndoRedo step groups', () => {
    * @param {object} [settings] The grid settings.
    */
   function createGrid(settings = {}) {
-    data = [['a', 'b'], ['c', 'd']];
-    hot = create({ data, ...settings });
+    data = settings.data ?? [['a', 'b'], ['c', 'd']];
+    hot = create({ ...settings, data });
     undoRedo = hot.getPlugin('undoRedo');
   }
 
@@ -306,5 +306,424 @@ describe('UndoRedo step groups', () => {
           container.remove();
         });
       });
+  });
+  describe('_mergeStepGroup()', () => {
+    /**
+     * Stands for the operation that ends a group (a commit): it asks for the merge, then writes.
+     *
+     * @param {Function} [write] The changes the operation makes.
+     */
+    function closeGroup(write = () => {}) {
+      hot._getOperationScope().run('closeGroup', 'test.close', () => {
+        undoRedo._mergeStepGroup();
+        write();
+      });
+    }
+
+    /**
+     * Registers an overlay that takes every write except the ones of the source `past` and of the replays.
+     *
+     * @returns {{ held: Map, restoreCell: Function }}
+     */
+    function registerOverlay() {
+      const held = new Map();
+      const declined = new Set(['past', 'UndoRedo.undo', 'UndoRedo.redo']);
+      const restoreCell = jest.fn();
+
+      hot._setValueOverlay({
+        has: (row, prop) => held.has(`${row}:${prop}`),
+        get: (row, prop) => held.get(`${row}:${prop}`),
+        write(row, prop, value, committed, source) {
+          if (declined.has(source)) {
+            return false;
+          }
+
+          held.set(`${row}:${prop}`, value);
+
+          return true;
+        },
+        restoreCell,
+        holdChanges: () => false,
+        readsCommitted: () => true,
+      });
+
+      return { held, restoreCell };
+    }
+
+    it('replaces the group steps and the closing step with one', () => {
+      createGrid();
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      hot.setDataAtCell(0, 1, 'y');
+      closeGroup(() => hot.setDataAtCell(1, 1, 'z'));
+
+      expect(undoRedo.doneActions).toHaveLength(1);
+      expect(undoRedo.doneActions[0]).toEqual(expect.objectContaining({
+        actionType: 'closeGroup', source: 'test.close',
+      }));
+
+      undoRedo.undo();
+
+      expect(data).toEqual([['a', 'b'], ['c', 'd']]);
+      expect(undoRedo.isUndoAvailable()).toBe(false);
+
+      undoRedo.redo();
+
+      expect(data).toEqual([['x', 'y'], ['c', 'z']]);
+    });
+
+    it('describes the merged step from every change it holds', () => {
+      createGrid();
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      // An edit that ends the group itself, so the merged step is a `change` step.
+      hot.addHookOnce('beforeChange', () => undoRedo._mergeStepGroup());
+      hot.setDataAtCell(1, 1, 'z');
+
+      expect(undoRedo.doneActions).toHaveLength(1);
+      expect(undoRedo.doneActions[0].actionType).toBe('change');
+      expect(undoRedo.doneActions[0].changes).toEqual([[0, 0, 'a', 'x'], [1, 1, 'd', 'z']]);
+    });
+
+    it('goes back to the first value of a cell the group wrote twice', () => {
+      createGrid();
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      hot.setDataAtCell(0, 0, 'y');
+      closeGroup(() => hot.setDataAtCell(0, 0, 'z'));
+      undoRedo.undo();
+
+      expect(data[0][0]).toBe('a');
+
+      undoRedo.redo();
+
+      expect(data[0][0]).toBe('z');
+    });
+
+    it('keeps the steps recorded before the group', () => {
+      createGrid();
+      hot.setDataAtCell(1, 0, 'k');
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      closeGroup(() => hot.setDataAtCell(0, 1, 'y'));
+
+      expect(actionTypes()).toEqual(['change', 'closeGroup']);
+
+      undoRedo.undo();
+
+      expect(data).toEqual([['a', 'b'], ['k', 'd']]);
+      expect(undoRedo.doneActions).toHaveLength(1);
+
+      undoRedo.undo();
+
+      expect(data).toEqual([['a', 'b'], ['c', 'd']]);
+    });
+
+    it('announces the merge as one change of the undo stack', () => {
+      createGrid();
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      hot.setDataAtCell(0, 1, 'y');
+
+      const before = undoRedo.doneActions.slice();
+      const afterUndoStackChange = jest.fn();
+
+      hot.addHook('afterUndoStackChange', afterUndoStackChange);
+      closeGroup(() => hot.setDataAtCell(1, 1, 'z'));
+
+      expect(afterUndoStackChange).toHaveBeenCalledTimes(1);
+      expect(afterUndoStackChange.mock.calls[0][0]).toEqual(before);
+      expect(afterUndoStackChange.mock.calls[0][1]).toEqual(undoRedo.doneActions);
+    });
+
+    it('closes the group: a step recorded after the merge is a step of its own', () => {
+      createGrid();
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      closeGroup(() => hot.setDataAtCell(0, 1, 'y'));
+      hot.setDataAtCell(1, 0, 'k');
+      closeGroup(() => hot.setDataAtCell(1, 1, 'z'));
+
+      expect(actionTypes()).toEqual(['closeGroup', 'change', 'closeGroup']);
+    });
+
+    it('does not tag the merged step with a group opened while it ran', () => {
+      createGrid();
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      closeGroup(() => {
+        undoRedo._beginStepGroup();
+        hot.setDataAtCell(0, 1, 'y');
+      });
+      hot.setDataAtCell(1, 0, 'k');
+      closeGroup(() => hot.setDataAtCell(1, 1, 'z'));
+
+      expect(undoRedo.doneActions).toHaveLength(2);
+
+      undoRedo.undo();
+
+      expect(data).toEqual([['x', 'y'], ['c', 'd']]);
+    });
+
+    it('leaves out the group steps that were undone', () => {
+      createGrid();
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      hot.setDataAtCell(0, 1, 'y');
+      undoRedo.undo();
+      closeGroup(() => hot.setDataAtCell(1, 1, 'z'));
+
+      expect(undoRedo.isRedoAvailable()).toBe(false);
+
+      undoRedo.undo();
+      undoRedo.redo();
+
+      expect(data).toEqual([['x', 'b'], ['c', 'z']]);
+    });
+
+    // Assumption 3 of the stage 6 plan: journals joined in stack order replay as one journal.
+    it('merges an inserted row, an edit of it and a removal into a step that undoes them all', () => {
+      createGrid();
+      undoRedo._beginStepGroup();
+      hot.alter('insert_row_above', 1, 1);
+      hot.setDataAtCell(1, 0, 'n');
+      closeGroup(() => hot.alter('remove_row', 0, 1));
+
+      expect(undoRedo.doneActions).toHaveLength(1);
+      expect(data).toEqual([['n', null], ['c', 'd']]);
+
+      undoRedo.undo();
+
+      expect(data).toEqual([['a', 'b'], ['c', 'd']]);
+
+      undoRedo.redo();
+
+      expect(data).toEqual([['n', null], ['c', 'd']]);
+
+      undoRedo.undo();
+
+      expect(data).toEqual([['a', 'b'], ['c', 'd']]);
+    });
+
+    it('merges a removal, an edit below it and an insert, and reports the restored cells where they are', () => {
+      createGrid({ data: [['a', 'b'], ['c', 'd'], ['e', 'f']] });
+
+      const afterChange = jest.fn();
+
+      undoRedo._beginStepGroup();
+      hot.alter('remove_row', 0, 1);
+      hot.setDataAtCell(1, 0, 'E');
+      closeGroup(() => hot.alter('insert_row_above', 0, 1));
+
+      expect(data).toEqual([[null, null], ['c', 'd'], ['E', 'f']]);
+
+      hot.addHook('afterChange', afterChange);
+      undoRedo.undo();
+
+      expect(data).toEqual([['a', 'b'], ['c', 'd'], ['e', 'f']]);
+      // The edit was recorded on row 1 of the grid after the removal: it is row 2 of the restored grid.
+      expect(afterChange.mock.calls[0][0]).toEqual(expect.arrayContaining([[2, 0, 'E', 'e']]));
+    });
+
+    it('leaves out the changes an overlay took in the group, and keeps the ones the closing step made', () => {
+      createGrid();
+
+      const { restoreCell } = registerOverlay();
+
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      hot.setDataAtCell(0, 1, 's', 'past');
+      closeGroup(() => {
+        hot.setDataAtCell(1, 0, 't', 'past');
+        hot.setDataAtCell(1, 1, 'p');
+      });
+
+      expect(undoRedo.doneActions).toHaveLength(1);
+
+      undoRedo.undo();
+
+      // The write the overlay took in the group is in no step anymore; the one of the closing step is.
+      expect(restoreCell).toHaveBeenCalledTimes(1);
+      expect(restoreCell).toHaveBeenCalledWith(1, 1, false, 'd');
+      expect(data).toEqual([['a', 'b'], ['c', 'd']]);
+    });
+
+    it('does not change the journals of the group steps it reads', () => {
+      createGrid();
+
+      const { restoreCell } = registerOverlay();
+
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+
+      // The step the merge takes off the stack. An application may still hold it (a stack hook handed it out).
+      const [groupStep] = undoRedo.doneActions;
+
+      closeGroup(() => hot.setDataAtCell(0, 1, 's', 'past'));
+      undoRedo.undo();
+
+      expect(restoreCell).not.toHaveBeenCalled();
+      expect(groupStep.changes).toEqual([[0, 0, 'a', 'x']]);
+    });
+
+    it('drops the group steps when the closing operation records no step', () => {
+      createGrid();
+      hot.setDataAtCell(1, 0, 'k');
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      hot.setDataAtCell(0, 1, 'y');
+      undoRedo.undo();
+      closeGroup();
+
+      expect(actionTypes()).toEqual(['change']);
+      expect(undoRedo.isRedoAvailable()).toBe(false);
+      expect(data).toEqual([['x', 'b'], ['k', 'd']]);
+
+      undoRedo.undo();
+
+      expect(data).toEqual([['x', 'b'], ['c', 'd']]);
+    });
+
+    it('drops the group steps when the closing operation is not recorded', () => {
+      createGrid();
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      hot._getOperationScope().run('closeGroup', 'auto', () => {
+        undoRedo._mergeStepGroup();
+        hot.setDataAtCell(0, 1, 'y');
+      });
+
+      expect(undoRedo.doneActions).toHaveLength(0);
+    });
+
+    it('drops the history when the closing operation records no step and the group changed the row count', () => {
+      createGrid();
+      hot.setDataAtCell(1, 0, 'k');
+      undoRedo._beginStepGroup();
+      hot.alter('insert_row_above', 0, 1);
+      closeGroup();
+
+      expect(undoRedo.isUndoAvailable()).toBe(false);
+    });
+
+    it('drops the group steps when it is called outside an operation', () => {
+      createGrid();
+      hot.setDataAtCell(1, 0, 'k');
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      undoRedo._mergeStepGroup();
+
+      expect(undoRedo.doneActions).toHaveLength(1);
+
+      hot.setDataAtCell(0, 1, 'y');
+
+      expect(undoRedo.doneActions).toHaveLength(2);
+    });
+
+    it('does nothing with no group open', () => {
+      createGrid();
+      hot.setDataAtCell(0, 0, 'x');
+      closeGroup(() => hot.setDataAtCell(0, 1, 'y'));
+
+      expect(actionTypes()).toEqual(['change', 'closeGroup']);
+    });
+
+    it('drops the group steps when a stack hook keeps the merged step off the stack', () => {
+      createGrid();
+      hot.setDataAtCell(1, 0, 'k');
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      hot.addHook('beforeUndoStackChange', (doneActions, source) => (source === 'test.close' ? false : undefined));
+      closeGroup(() => hot.setDataAtCell(0, 1, 'y'));
+
+      expect(actionTypes()).toEqual(['change']);
+    });
+
+    it('merges when the closing operation settles after a validator answers', async() => {
+      let answer;
+
+      createGrid({
+        columns: [{
+          validator(value, callback) {
+            answer = callback;
+          },
+        }, {}],
+      });
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 1, 'y');
+      closeGroup(() => hot.setDataAtCell(0, 0, 'x'));
+
+      // Not merged yet: the closing operation has no step before its validator answers.
+      expect(actionTypes()).toEqual(['change']);
+
+      await waitUntil(() => answer !== undefined);
+      answer(true);
+      await waitUntil(() => actionTypes().includes('closeGroup'));
+
+      expect(undoRedo.doneActions).toHaveLength(1);
+
+      undoRedo.undo();
+
+      expect(data[0]).toEqual(['a', 'b']);
+    });
+
+    it('merges into the step of the operation the closing one joined', async() => {
+      let answer;
+
+      createGrid({
+        columns: [{}, {
+          validator(value, callback) {
+            answer = callback;
+          },
+        }],
+      });
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      // A host: it changed the grid, then waits for a validator. What settles meanwhile joins its step.
+      hot.batch(() => {
+        hot.setDataAtCell(1, 0, 'h');
+        hot.setDataAtCell(1, 1, 'v');
+      });
+      closeGroup(() => hot.setCellMeta(0, 0, 'className', 'closed'));
+      await waitUntil(() => answer !== undefined);
+      answer(true);
+      await waitUntil(() => actionTypes().includes('batch'));
+
+      expect(actionTypes()).toEqual(['batch']);
+
+      undoRedo.undo();
+
+      expect(data).toEqual([['a', 'b'], ['c', 'd']]);
+      expect(hot.getCellMeta(0, 0).className).toBeUndefined();
+    });
+
+    // Assumption 4 of the stage 6 plan: a change made outside any step after the merge survives its undo.
+    it('keeps a row hidden through settings after the merge when the merged step is undone', () => {
+      createGrid({ hiddenRows: true });
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      undoRedo.undo();
+      undoRedo.redo();
+      closeGroup(() => hot.setDataAtCell(0, 1, 'y'));
+      hot.updateSettings({ hiddenRows: { rows: [1] } });
+      undoRedo.undo();
+
+      expect(data[0]).toEqual(['a', 'b']);
+      expect(hot.rowIndexMapper.isHidden(1)).toBe(true);
+    });
+
+    it('restores an index map a group step changed when the merged step is undone', () => {
+      createGrid({ hiddenRows: true });
+      undoRedo._beginStepGroup();
+      hot.getPlugin('hiddenRows').hideRow(1);
+      closeGroup(() => hot.setDataAtCell(0, 1, 'y'));
+      undoRedo.undo();
+
+      expect(hot.rowIndexMapper.isHidden(1)).toBe(false);
+
+      undoRedo.redo();
+
+      expect(hot.rowIndexMapper.isHidden(1)).toBe(true);
+    });
   });
 });
