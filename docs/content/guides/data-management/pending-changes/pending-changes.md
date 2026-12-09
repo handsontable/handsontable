@@ -1,0 +1,561 @@
+---
+type: how-to
+title: Pending changes
+metaTitle: Pending changes | Handsontable DataGrid for JavaScript
+description: Hold edits, new rows, and removed rows as pending changes in Handsontable DataGrid, review them, and save or discard them all at once.
+permalink: /pending-changes
+canonicalUrl: /pending-changes
+tags:
+  - pending changes
+  - batch editing
+  - save
+  - discard
+  - unsaved changes
+  - commit
+react:
+  metaTitle: Pending changes | Handsontable DataGrid for React
+angular:
+  metaTitle: Pending changes | Handsontable DataGrid for Angular
+vue:
+  metaTitle: Pending changes | Handsontable DataGrid for Vue
+searchCategory: Guides
+category: Data management
+menuTag: new
+addedIn: "19.1.0"
+---
+
+Hold edits as pending changes, review what changed, and save or discard everything at once.
+
+[[toc]]
+
+## Overview
+
+With the [`PendingChanges`](@/api/pendingChanges.md) plugin, Handsontable DataGrid shows each edit right away, but your data changes only when you commit. Until then, the edits are pending: the user can review them, and you can save them all at once or throw them away. This is what other data grids call batch editing.
+
+While changes are pending:
+
+- The grid shows the new values, and your data array keeps the saved ones.
+- The [`afterChange`](@/api/hooks.md#afterchange) hook waits. It fires once on commit, with every change and the source `'pendingChanges.commit'`, and never on discard.
+- [`beforeChange`](@/api/hooks.md#beforechange) and validators run on every edit, as usual, so you can still reject a single edit.
+- Rows and columns that the user inserts or removes are part of the pending changes too.
+
+The plugin does not support the [`dataProvider`](@/api/options.md#dataprovider) option. To save to a server, call your own API in the [`afterCommitChanges`](@/api/hooks.md#aftercommitchanges) hook instead (see [Server-side data](@/guides/getting-started/server-side-data/server-side-data.md)).
+
+<!--
+TODO (DEV-4370, stage 9): document `showImpact` and `dependsOn` here once they are built. They are not
+part of the plugin yet, so the page says nothing about them.
+-->
+
+## Enable pending changes
+
+Set the [`pendingChanges`](@/api/options.md#pendingchanges) option to `true`:
+
+::: only-for javascript
+
+```js
+const hot = new Handsontable(container, {
+  data,
+  pendingChanges: true,
+});
+```
+
+:::
+
+::: only-for react
+
+```jsx
+<HotTable
+  data={data}
+  pendingChanges={true}
+/>
+```
+
+:::
+
+::: only-for angular
+
+```ts
+gridSettings: GridSettings = {
+  pendingChanges: true,
+};
+```
+
+```html
+<hot-table [data]="data" [settings]="gridSettings"></hot-table>
+```
+
+:::
+
+::: only-for vue
+
+```vue
+<HotTable :data="data" :pendingChanges="true" />
+```
+
+:::
+
+To configure the plugin, pass an object instead. A key you leave out keeps its default.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `autoStart` | `true` | `true`: every edit is pending from the start. `false`: edits are pending only after you call [`start()`](@/api/pendingChanges.md#start). |
+| `showPrevious` | `false` | `true`: a changed cell shows its saved value, crossed out, before the new one. See [Show the previous value](#show-the-previous-value). |
+| `reapplyViewOnCommit` | `true` | `true`: a commit filters and sorts the rows again, where it is needed. `false`: the rows stay where they are. See [Sort and filter with pending changes](#sort-and-filter-with-pending-changes). |
+| `removed` | `'strike'` | How a row or column removed during a session looks until the commit: `'strike'` (struck through) or `'hide'` (hidden). |
+| `blockCommitOnInvalid` | `true` | `true`: a commit is refused while a pending cell is invalid. See [Validate before saving](#validate-before-saving). |
+
+```js
+pendingChanges: {
+  autoStart: false,
+  showPrevious: true,
+  removed: 'hide',
+},
+```
+
+A session is the time between the first pending change and the next commit or discard. With `autoStart: true`, a new session opens right after each commit and discard, so every edit is pending. With `autoStart: false`, edits go straight to your data until you call `start()`, and [`isActive()`](@/api/pendingChanges.md#isactive) tells you whether a session is open.
+
+When you change the option with [`updateSettings()`](@/api/core.md#updatesettings), an object merges into the current settings, and `pendingChanges: true` brings every key back to its default. Only `pendingChanges: false` drops the pending changes.
+
+## Save and discard changes
+
+Get the plugin instance with [`getPlugin('pendingChanges')`](@/api/core.md#getplugin), then:
+
+- Call [`commit()`](@/api/pendingChanges.md#commit) to write every pending change to your data. It returns `true` when the data changed.
+- Call [`discard()`](@/api/pendingChanges.md#discard) to throw every pending change away. It returns `true` when there was something to discard.
+- Call [`hasChanges()`](@/api/pendingChanges.md#haschanges) to check whether anything is pending.
+
+A commit saves an open editor first, as <kbd>Enter</kbd> does. A discard closes it without saving.
+
+Both methods return `false`, and change nothing, while an edit still waits for its validator. For a **Save** button, call [`commitAsync()`](@/api/pendingChanges.md#commitasync) instead, which waits for the validators and then commits. See [Validate before saving](#validate-before-saving).
+
+The plugin fires five hooks:
+
+| Hook | When it fires | Cancel by returning `false` |
+| --- | --- | --- |
+| [`afterStartChanges`](@/api/hooks.md#afterstartchanges) | The first change of a session becomes pending. | No |
+| [`beforeCommitChanges`](@/api/hooks.md#beforecommitchanges) | Before a commit writes your data. | Yes |
+| [`afterCommitChanges`](@/api/hooks.md#aftercommitchanges) | After a commit wrote your data and fired `afterChange`. | No |
+| [`beforeDiscardChanges`](@/api/hooks.md#beforediscardchanges) | Before a discard throws the changes away. | Yes |
+| [`afterDiscardChanges`](@/api/hooks.md#afterdiscardchanges) | After a discard. | No |
+
+Each of the four commit and discard hooks gets the change set that [`getChanges()`](@/api/pendingChanges.md#getchanges) returns. The best place to send the changes to your server is `afterCommitChanges`.
+
+In the following example, edit a few cells, then click **Save** or **Discard**. The buttons are enabled only while something is pending: an [`afterRender`](@/api/hooks.md#afterrender) listener reads `hasChanges()` after every change.
+
+::: only-for javascript
+
+::: example #example1 --html 1 --js 2 --ts 3
+
+@[code](@/content/guides/data-management/pending-changes/javascript/example1.html)
+@[code](@/content/guides/data-management/pending-changes/javascript/example1.js)
+@[code](@/content/guides/data-management/pending-changes/javascript/example1.ts)
+
+:::
+
+:::
+
+::: only-for react
+
+::: example #example1 :react --tsx 1 --jsx 2
+
+@[code](@/content/guides/data-management/pending-changes/react/example1.tsx)
+@[code](@/content/guides/data-management/pending-changes/react/example1.jsx)
+
+:::
+
+The `data` array is declared outside the component. The wrapper passes `data` to the grid on every render, and a different array ends the session: a `data` array built during render would discard the pending changes on each render. Keep it in a constant, `useState`, or `useMemo`.
+
+:::
+
+::: only-for angular
+
+::: example #example1 :angular --ts 1 --html 2
+
+@[code](@/content/guides/data-management/pending-changes/angular/example1.ts)
+@[code](@/content/guides/data-management/pending-changes/angular/example1.html)
+
+:::
+
+The hooks write template-bound state outside an Angular event, so the component calls `markForCheck()` after each write. Keep the array you bind to `[data]` the same: a different array ends the session.
+
+:::
+
+::: only-for vue
+
+::: example #example1 :vue3
+
+@[code](@/content/guides/data-management/pending-changes/vue/example1.vue)
+
+:::
+
+Keep the `data` array in a `ref()` or a constant. A different array ends the session, and an array built in the template is new on every render.
+
+:::
+
+## Read the pending changes
+
+To read what is pending, use these methods:
+
+| Method | Returns |
+| --- | --- |
+| [`hasChanges()`](@/api/pendingChanges.md#haschanges) | `true` when anything is pending. |
+| [`isCellChanged(row, column)`](@/api/pendingChanges.md#iscellchanged) | `true` when the cell holds a pending value. Takes visual indexes. |
+| [`getCommittedDataAtCell(row, column)`](@/api/pendingChanges.md#getcommitteddataatcell) | The saved value of a cell, whatever is pending. Takes visual indexes. |
+| [`getChanges()`](@/api/pendingChanges.md#getchanges) | Every pending change, as an object described below. |
+
+`getChanges()` returns a copy of the pending changes:
+
+| Key | Type | What it holds |
+| --- | --- | --- |
+| `cells` | `object[]` | One entry per changed cell of a row and column that existed before the session: `physicalRow`, `prop`, `oldValue`, `newValue`, and `valid`. |
+| `insertedCells` | `object[]` | The values entered into the rows and columns inserted during the session, in the same shape. |
+| `insertedRows` | `number[]` | The rows inserted during the session. |
+| `removedRows` | `number[]` | The rows removed during the session. |
+| `insertedColumns` | `number[]` | The columns inserted during the session. |
+| `removedColumns` | `number[]` | The columns removed during the session. |
+
+`cells` means "update an existing record", and `insertedRows` with `insertedCells` means "create a record". A cell that the user types back to its saved value drops out of `cells`.
+
+Every row and column index in the change set is a physical index, and it names the row or column as it is before the commit. A sort or a filter doesn't change it. To find where a row is on screen, use [`toVisualRow()`](@/api/core.md#tovisualrow). For more on the two kinds of indexes, see [Row and column indexes](@/guides/getting-started/understanding-data-and-indexes/understanding-data-and-indexes.md).
+
+## Show the previous value
+
+With `showPrevious: true`, a changed cell shows its saved value, crossed out, before the new value. When the cell is too narrow, the saved value is shortened first, and the new value stays whole.
+
+The saved value is shown in cells of the `text`, `numeric`, `date`, `time`, `intl-date`, `intl-time`, and `intl-datetime` types. Other cells, such as checkbox, dropdown, password, and cells with a custom renderer, get the highlight only.
+
+In the following example, two cells are already changed. Edit a few more, then click **Show changes** to list what [`getChanges()`](@/api/pendingChanges.md#getchanges) returns.
+
+::: only-for javascript
+
+::: example #example2 --html 1 --js 2 --ts 3
+
+@[code](@/content/guides/data-management/pending-changes/javascript/example2.html)
+@[code](@/content/guides/data-management/pending-changes/javascript/example2.js)
+@[code](@/content/guides/data-management/pending-changes/javascript/example2.ts)
+
+:::
+
+:::
+
+::: only-for react
+
+::: example #example2 :react --tsx 1 --jsx 2
+
+@[code](@/content/guides/data-management/pending-changes/react/example2.tsx)
+@[code](@/content/guides/data-management/pending-changes/react/example2.jsx)
+
+:::
+
+:::
+
+::: only-for angular
+
+::: example #example2 :angular --ts 1 --html 2
+
+@[code](@/content/guides/data-management/pending-changes/angular/example2.ts)
+@[code](@/content/guides/data-management/pending-changes/angular/example2.html)
+
+:::
+
+:::
+
+::: only-for vue
+
+::: example #example2 :vue3
+
+@[code](@/content/guides/data-management/pending-changes/vue/example2.vue)
+
+:::
+
+:::
+
+## Validate before saving
+
+By default, a commit is refused while any pending cell is invalid: [`commit()`](@/api/pendingChanges.md#commit) returns `false`, nothing changes, and no hook fires. To find the invalid cells, read `valid` in [`getChanges()`](@/api/pendingChanges.md#getchanges)`.cells` and `insertedCells`. To commit invalid values anyway, set `blockCommitOnInvalid: false`.
+
+A cell with a validator, which includes every `numeric` cell, reaches the pending changes when its validator answers, a moment after the edit. Until then:
+
+- [`hasPendingValidations()`](@/api/pendingChanges.md#haspendingvalidations) returns `true`.
+- `commit()` and [`discard()`](@/api/pendingChanges.md#discard) return `false` and change nothing, so that no part of an edit is left behind.
+- [`commitAsync()`](@/api/pendingChanges.md#commitasync) waits for the validators, then commits. The promise resolves to `true` when the changes were saved, and to `false` when the commit was refused.
+
+In the following example, type `0` into a **Unit price** cell, then click **Save**. The commit is refused until you fix the price.
+
+::: only-for javascript
+
+::: example #example3 --html 1 --js 2 --ts 3
+
+@[code](@/content/guides/data-management/pending-changes/javascript/example3.html)
+@[code](@/content/guides/data-management/pending-changes/javascript/example3.js)
+@[code](@/content/guides/data-management/pending-changes/javascript/example3.ts)
+
+:::
+
+:::
+
+::: only-for react
+
+::: example #example3 :react --tsx 1 --jsx 2
+
+@[code](@/content/guides/data-management/pending-changes/react/example3.tsx)
+@[code](@/content/guides/data-management/pending-changes/react/example3.jsx)
+
+:::
+
+:::
+
+::: only-for angular
+
+::: example #example3 :angular --ts 1 --html 2
+
+@[code](@/content/guides/data-management/pending-changes/angular/example3.ts)
+@[code](@/content/guides/data-management/pending-changes/angular/example3.html)
+
+:::
+
+:::
+
+::: only-for vue
+
+::: example #example3 :vue3
+
+@[code](@/content/guides/data-management/pending-changes/vue/example3.vue)
+
+:::
+
+:::
+
+## Apply server updates during a session
+
+A value can arrive from your server while the user is editing. To write it to your data right away, past the pending changes, use the change source `'pendingChanges.bypass'`:
+
+```js
+// a value your server pushed while the user edits
+hot.setDataAtCell(row, column, serverValue, 'pendingChanges.bypass');
+```
+
+The write goes to your data at once and fires `afterChange` at once. When the user has a pending value in that cell:
+
+- The grid keeps showing the user's value.
+- The server value becomes the new saved value: a discard goes back to it, a commit replaces it with the user's value, and `getChanges()` reports it as `oldValue`.
+- When the server value equals the user's value, the cell is no longer pending.
+
+A bypass write is never an undo step. Inserting or removing rows with the `'pendingChanges.bypass'` source changes your data right away too.
+
+## Sort and filter with pending changes
+
+While changes are pending, sorting, filters, the **Filter by value** list, and [column summaries](@/guides/columns/column-summary/column-summary.md) read the saved values. An edited row keeps its place and stays visible until you commit. A row inserted during the session stays where the user put it, as it has no saved values to sort or filter by.
+
+::: tip
+
+A filter or a sort that you apply during a session also works on the saved values. It can hide a row whose new value passes the filter, and keep a row whose new value fails it.
+
+:::
+
+With `reapplyViewOnCommit: true` (the default), a commit filters, then sorts the rows again, once, and only where it's needed:
+
+- It filters again when a committed cell is in a column with an applied filter condition.
+- It sorts again when a committed cell is in a sorted column, or when it filtered again.
+
+The selection stays on the same records, and the viewport and the focus stay where they are. When the selected record is hidden by the filter, the selection is cleared.
+
+With `reapplyViewOnCommit: false`, the rows stay where they are after a commit, as after a plain edit.
+
+## Add and remove rows and columns
+
+Inserting and removing rows and columns, from the context menu or with [`alter()`](@/api/core.md#alter), is part of the session:
+
+- A row or column inserted during a session is in the grid and in your data at once, and is marked as new. A discard removes it again.
+- A row or column removed during a session stays in your data until the commit. It is marked: struck through with `removed: 'strike'`, or hidden with `removed: 'hide'`. Its cells are read-only.
+- A commit removes the marked rows and columns. A discard removes the inserted ones and unmarks the rest.
+
+To take back a single removal before you commit, undo it (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Z</kbd>).
+
+The row and column hooks fire at different times:
+
+| Hooks | When they fire |
+| --- | --- |
+| [`afterCreateRow`](@/api/hooks.md#aftercreaterow), [`afterCreateCol`](@/api/hooks.md#aftercreatecol) | At once, when the row or column is inserted. |
+| [`afterRemoveRow`](@/api/hooks.md#afterremoverow), [`afterRemoveCol`](@/api/hooks.md#afterremovecol) | On commit, when the marked rows and columns are removed. |
+
+A removed row that a filter hides when you commit, or whose removal a [`beforeRemoveRow`](@/api/hooks.md#beforeremoverow) listener refuses then, stays in your data, still marked, and a warning is logged. Clear the filter and commit again.
+
+In the following example, right-click a cell to insert or remove rows and columns. Switch **Removed rows and columns** to see both looks, then click **Save** or **Discard**.
+
+::: only-for javascript
+
+::: example #example4 --html 1 --js 2 --ts 3
+
+@[code](@/content/guides/data-management/pending-changes/javascript/example4.html)
+@[code](@/content/guides/data-management/pending-changes/javascript/example4.js)
+@[code](@/content/guides/data-management/pending-changes/javascript/example4.ts)
+
+:::
+
+:::
+
+::: only-for react
+
+::: example #example4 :react --tsx 1 --jsx 2
+
+@[code](@/content/guides/data-management/pending-changes/react/example4.tsx)
+@[code](@/content/guides/data-management/pending-changes/react/example4.jsx)
+
+:::
+
+:::
+
+::: only-for angular
+
+::: example #example4 :angular --ts 1 --html 2
+
+@[code](@/content/guides/data-management/pending-changes/angular/example4.ts)
+@[code](@/content/guides/data-management/pending-changes/angular/example4.html)
+
+:::
+
+:::
+
+::: only-for vue
+
+::: example #example4 :vue3
+
+@[code](@/content/guides/data-management/pending-changes/vue/example4.vue)
+
+:::
+
+:::
+
+## Undo and redo
+
+With the [`UndoRedo`](@/api/undoRedo.md) plugin, undo and redo work with pending changes:
+
+- Inside a session, each action is its own undo step. Undoing a pending edit takes the pending value back. Your data was never written, so `afterChange` does not fire.
+- After a commit, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Z</kbd> undoes the whole save in one step: your data goes back to what it was before the session, with nothing pending. Changed cells get their saved values back, removed rows and columns come back, and inserted ones go. Redo commits again.
+- A discard cannot be undone. It removes the session's undo steps.
+- A write with the `'pendingChanges.bypass'` source is never an undo step.
+
+Undoing or redoing a commit does not fire `beforeCommitChanges` or `afterCommitChanges`. It fires `afterChange` with the source `'UndoRedo.undo'` or `'UndoRedo.redo'`. If you save to a server in `afterCommitChanges`, save in [`afterUndo`](@/api/hooks.md#afterundo) and [`afterRedo`](@/api/hooks.md#afterredo) too.
+
+Call `discard()` after an action has finished, for example from a button's click handler. Inside [`batch()`](@/api/core.md#batch) or a hook listener, it does nothing, logs a warning, and returns `false`.
+
+## Use formulas
+
+With the [`Formulas`](@/api/formulas.md) plugin, formulas recalculate from the pending values right away, so the user sees the effect of an edit before saving it. A discard puts the formula results back as they were.
+
+Computed values are never pending changes: a formula cell whose result changed is not listed in `getChanges()` unless the user edited the cell itself.
+
+Sorting and filtering read the saved values during a session, with one exception: in a formula column, they use the results calculated from the pending values. See [Formula calculation](@/guides/formulas/formula-calculation/formula-calculation.md).
+
+## Style pending cells
+
+The plugin adds these classes:
+
+| Class | Where |
+| --- | --- |
+| `htPendingCell` | A cell that holds a pending value. |
+| `htPendingRow` | A cell of a row or column inserted during the session. |
+| `htPendingRemoved` | A cell of a row or column marked for removal. |
+| `htPendingMarker` | The bar at the start of a pending cell, or on the header of an inserted row. |
+| `htPendingPrevious` | The crossed-out saved value, with `showPrevious: true`. |
+
+The colors come from four theme tokens. The default colors may change before the feature's final release.
+
+| Token | CSS variable | What it colors |
+| --- | --- | --- |
+| `pendingCellBackgroundColor` | `--ht-pending-cell-background-color` | The background of a pending cell and of an inserted row or column. |
+| `pendingCellForegroundColor` | `--ht-pending-cell-foreground-color` | The text of a pending cell. |
+| `pendingCellMarkerColor` | `--ht-pending-cell-marker-color` | The bar at the start of a pending cell. |
+| `pendingRemovedForegroundColor` | `--ht-pending-removed-foreground-color` | The text of a row or column marked for removal. |
+
+To change a color, set the variable on the element with your theme class:
+
+```css
+.ht-theme-main {
+  --ht-pending-cell-background-color: #e8f1ff;
+  --ht-pending-cell-marker-color: #1a56db;
+}
+```
+
+For more on tokens, see [Theme customization](@/guides/styling/theme-customization/theme-customization.md).
+
+## Accessibility
+
+The plugin does not rely on color alone:
+
+- A changed cell is described as "unsaved change".
+- With `showPrevious: true`, the cell's accessible name ends with "changed from" and the saved value.
+- A cell of an inserted row or column is described as "new row" or "new column".
+- A cell of a removed row or column is described as "marked for removal" and is read-only.
+- A commit announces how many changes were saved, a discard announces "Changes discarded", and a refused commit announces how many cells are invalid. The announcements are polite, and need the [`ariaTags`](@/api/options.md#ariatags) option (on by default).
+- The marker bar and the strike line stay visible in forced colors mode.
+
+The plugin adds no keyboard shortcuts. For more, see [Accessibility](@/guides/accessibility/accessibility/accessibility.md).
+
+## Conflicts
+
+- The plugin does not work with [`nestedRows`](@/api/options.md#nestedrows). It stays disabled, with a warning, while that option is on.
+- The plugin does not support [`dataProvider`](@/api/options.md#dataprovider).
+- Replacing the `data` array ends the session: [`updateData()`](@/api/core.md#updatedata) or `updateSettings({ data })` with a different array drops the pending changes, with a warning, and [`loadData()`](@/api/core.md#loaddata) drops them too. The same array passed again keeps them. If your app keeps its state immutable (for example, with Redux), keep one `data` array for the grid while changes are pending, and write the committed changes to your store in `afterCommitChanges`.
+
+## Known limitations
+
+- There is no built-in bar that counts the unsaved changes. Build one from the hooks and `hasChanges()`, as in the first example.
+- A filter or a sort applied during a session uses the saved values, except in a formula column. See [Sort and filter with pending changes](#sort-and-filter-with-pending-changes).
+- A removed row that a filter hides when you commit stays in your data, marked for removal.
+- When two columns read the same `data` property, a commit may not filter or sort again.
+- [`getDataMapAtColumn()`](@/api/filters.md#getdatamapatcolumn) of the Filters plugin returns the saved values while changes are pending.
+- With [`autoColumnSize`](@/api/options.md#autocolumnsize), the crossed-out saved value does not widen its column.
+- Committing or discarding many scattered inserted or removed rows takes longer than removing them without the plugin. Contiguous rows are fast.
+- [`removeSelectedRows()`](@/api/rowSelection.md#removeselectedrows) returns `true` when the rows were only marked for removal.
+- A `'pendingChanges.bypass'` write cannot be undone, and an undo of the user's edit of that cell shows the server's value.
+
+## Migrate from AG Grid batch editing
+
+If you use batch editing in AG Grid, here is how its API maps to Handsontable's. AG Grid starts a batch with an API call, while Handsontable holds every edit by default (`autoStart: true`). Handsontable also holds inserted and removed rows and columns.
+
+| AG Grid | Handsontable | Notes |
+| --- | --- | --- |
+| `api.startBatchEdit()` | [`start()`](@/api/pendingChanges.md#start) | Needed only with `autoStart: false`. |
+| `api.commitBatchEdit()` | [`commit()`](@/api/pendingChanges.md#commit) or [`commitAsync()`](@/api/pendingChanges.md#commitasync) | Returns `false` when the commit is refused. |
+| `api.cancelBatchEdit()` | [`discard()`](@/api/pendingChanges.md#discard) | |
+| `api.isBatchEditing()` | [`isActive()`](@/api/pendingChanges.md#isactive) | [`hasChanges()`](@/api/pendingChanges.md#haschanges) tells you whether anything is pending. |
+| `batchEditingStarted` event | [`afterStartChanges`](@/api/hooks.md#afterstartchanges) hook | Fires on the first change of a session. |
+| `batchEditingStopped` event | [`afterCommitChanges`](@/api/hooks.md#aftercommitchanges) and [`afterDiscardChanges`](@/api/hooks.md#afterdiscardchanges) hooks | Two hooks, so you know which one happened. |
+| `cellValueChanged` event, deferred until the commit | [`afterChange`](@/api/hooks.md#afterchange) hook, deferred until the commit | Fires once, with every change, and the source `'pendingChanges.commit'`. |
+| `.ag-cell-batch-edit` class | `.htPendingCell` class | |
+| `.ag-row-batch-edit` class | `.htPendingRow` class | Not a 1:1 match: `.htPendingRow` marks the cells of an inserted row or column, not a row with edited cells. |
+| `rowNode.getDataValue(colKey, 'data')` | [`getCommittedDataAtCell()`](@/api/pendingChanges.md#getcommitteddataatcell) | Reads the saved value. |
+| `rowNode.setDataValue(colKey, value, 'data')` | `setDataAtCell(row, column, value, 'pendingChanges.bypass')` | Writes past the pending changes. See [Apply server updates during a session](#apply-server-updates-during-a-session). |
+
+## Related API reference
+
+**Configuration options**
+
+<div class="boxes-list">
+
+- [pendingChanges](@/api/options.md#pendingchanges)
+
+</div>
+
+**Plugins**
+
+<div class="boxes-list">
+
+- [PendingChanges](@/api/pendingChanges.md)
+
+</div>
+
+**Hooks**
+
+<div class="boxes-list">
+
+- [afterChange](@/api/hooks.md#afterchange)
+- [afterCommitChanges](@/api/hooks.md#aftercommitchanges)
+- [afterDiscardChanges](@/api/hooks.md#afterdiscardchanges)
+- [afterStartChanges](@/api/hooks.md#afterstartchanges)
+- [beforeCommitChanges](@/api/hooks.md#beforecommitchanges)
+- [beforeDiscardChanges](@/api/hooks.md#beforediscardchanges)
+
+</div>
