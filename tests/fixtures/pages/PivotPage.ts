@@ -49,6 +49,8 @@ export interface PivotPageOptions {
   contextMenu?: boolean;
   /** The Dialog plugin on the source grid (the drill-through needs it). */
   dialog?: boolean;
+  /** The SheetsBar plugin: sheet tabs in the bottom slot; the grid's data is the first sheet. */
+  sheetsBar?: boolean;
   /** The Notification plugin on the source grid (the wizard's "done" toast goes through it). */
   notification?: boolean;
   /** The `pivot.headerMenu` option; absent keeps the plugin's default. */
@@ -218,7 +220,8 @@ export class PivotPage {
     this.shell = page.getByTestId('shell');
     this.wrapper = page.locator('.ht-root-wrapper').first();
     this.gridArea = this.wrapper.locator('.ht-grid').first();
-    this.pivotView = this.gridArea.locator('.ht-pivot-view');
+    // The view on screen: with sheet tabs each pivot table keeps a view of its own in the grid area.
+    this.pivotView = this.gridArea.locator('.ht-pivot-view:visible');
     this.emptyMessage = this.pivotView.locator('.ht-pivot-view__empty');
     this.sidebar = this.wrapper.locator('.ht-slot-end > aside.ht-pivot-sidebar');
     this.toolbar = this.wrapper.locator('.ht-slot-top > .ht-pivot-toolbar');
@@ -248,7 +251,7 @@ export class PivotPage {
     const params = new URLSearchParams({ theme: this.theme, bundle: this.bundle });
     const flags: (keyof PivotPageOptions)[] = [
       'enabled', 'rtl', 'engine', 'pagination', 'filters', 'dropdownMenu', 'wizard', 'contextMenu', 'dialog',
-      'headerMenu', 'drillThrough', 'notification',
+      'headerMenu', 'drillThrough', 'notification', 'sheetsBar',
     ];
 
     flags.forEach((key) => {

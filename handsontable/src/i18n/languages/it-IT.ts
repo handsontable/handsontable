@@ -386,6 +386,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'Aggiungi riga',
   [C.PIVOT_SOURCE_ROWS]: 'Righe di origine: [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Modifiche salvate nei dati di origine',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'In questo foglio',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'In un nuovo foglio',
+  [C.PIVOT_SHEET_NAME]: 'Pivot [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'Il foglio di origine di questa tabella pivot è stato rimosso',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'Tabella pivot creata nel foglio [name]',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'Tabella pivot visualizzata',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'Righe di origine visualizzate',
   [C.PIVOT_WIZARD_WELCOME_INTRO]:
     'Una tabella pivot raggruppa le righe e somma i numeri – per esempio, i ricavi per regione e anno.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'Bastano 3 brevi passaggi. Non cambia nulla finché non finisci.',

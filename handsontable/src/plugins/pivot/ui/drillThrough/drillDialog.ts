@@ -45,15 +45,12 @@ const SHORTCUT_GROUP = 'pivot.drillThrough.draft';
  * @returns {object}
  */
 function columnFor(ctx: PivotUiContext, field: string): ColumnSettings {
-  const { hot, controller } = ctx;
-  const settings = hot.getSettings() as unknown as Record<string, unknown>;
-  const columns = Array.isArray(settings.columns) ? settings.columns as ColumnSettings[] : [];
-  const index = columns.findIndex(column => column.data === field);
-  const definition = index >= 0 ? columns[index] as ColumnSettings : { data: field };
-  const headers = Array.isArray(settings.colHeaders) ? settings.colHeaders as unknown[] : [];
-  const title = definition.title ?? (index >= 0 ? headers[index] : undefined)
-    ?? fieldLabel(field, controller.getFields());
-  const width = definition.width ?? (index >= 0 ? hot.getColWidth(hot.toVisualColumn(index)) : undefined);
+  const { controller } = ctx;
+  // Through the controller: the source rows may belong to a sheet the grid does not hold now.
+  const column = controller.getSourceColumn(field);
+  const definition = column.definition as ColumnSettings;
+  const title = definition.title ?? column.header ?? fieldLabel(field, controller.getFields());
+  const width = definition.width ?? column.width;
 
   return { ...definition, data: field, title, ...(width === undefined ? {} : { width }) };
 }
@@ -340,12 +337,10 @@ export class DrillDialog {
    * @returns {DraftRow[]}
    */
   #openedRows(): DraftRow[] {
-    const { hot } = this.#ctx;
+    const { controller } = this.#ctx;
     const source = this.#source;
 
-    return createDraft(
-      source, source.physicalRows.map(row => hot.getSourceDataAtRow(row) as Record<string, unknown>)
-    );
+    return createDraft(source, source.physicalRows.map(row => controller.getSourceRow(row)));
   }
 
   /**

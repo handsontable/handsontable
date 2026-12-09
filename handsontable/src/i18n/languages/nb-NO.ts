@@ -387,6 +387,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'Legg til rad',
   [C.PIVOT_SOURCE_ROWS]: 'Kilderader: [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Endringene er lagret i kildedataene',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'I dette arket',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'I et nytt ark',
+  [C.PIVOT_SHEET_NAME]: 'Pivot [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'Kildearket til denne pivottabellen ble fjernet',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'Pivottabell opprettet i arket [name]',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'Pivottabellen vises',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'Kilderadene vises',
   [C.PIVOT_WIZARD_WELCOME_INTRO]:
     'En pivottabell grupperer radene og summerer tallene – for eksempel omsetning etter region og år.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'Det tar 3 korte trinn. Ingenting endres før du er ferdig.',

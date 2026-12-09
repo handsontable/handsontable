@@ -383,6 +383,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'Pievienot rindu',
   [C.PIVOT_SOURCE_ROWS]: 'Avota rindas: [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Izmaiņas saglabātas avota datos',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'Šajā lapā',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'Jaunā lapā',
+  [C.PIVOT_SHEET_NAME]: 'Rakurstabula [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'Šīs rakurstabulas avota lapa ir noņemta',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'Rakurstabula izveidota lapā [name]',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'Rakurstabula ir parādīta',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'Avota rindas ir parādītas',
   [C.PIVOT_WIZARD_WELCOME_INTRO]:
     'Rakurstabula grupē rindas un summē skaitļus – piemēram, ieņēmumus pa reģioniem un gadiem.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'Tas aizņem 3 īsus soļus. Nekas nemainās, kamēr nepabeidzat.',

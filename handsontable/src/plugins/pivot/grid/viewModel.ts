@@ -8,7 +8,7 @@ import { rowSubtotalMode } from '../engine/totals';
  * Why a pivot view has no rows: the layout has neither a row field nor a value (`'layout'`), or the
  * raw filters leave no source row (`'filters'`).
  */
-export type PivotEmptyReason = 'layout' | 'filters';
+export type PivotEmptyReason = 'layout' | 'filters' | 'source';
 
 /**
  * The settings of the pivot view that follow the column layout. A host applies them only when

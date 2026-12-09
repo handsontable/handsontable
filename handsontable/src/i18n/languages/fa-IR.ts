@@ -379,6 +379,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'افزودن ردیف',
   [C.PIVOT_SOURCE_ROWS]: 'ردیف‌های منبع: [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'تغییرات در داده‌های منبع ذخیره شد',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'در این برگه',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'در برگه جدید',
+  [C.PIVOT_SHEET_NAME]: 'جدول محوری [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'برگه منبع این جدول محوری حذف شده است',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'جدول محوری در برگه [name] ایجاد شد',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'جدول محوری نمایش داده شد',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'ردیف‌های منبع نمایش داده شدند',
   [C.PIVOT_WIZARD_WELCOME_INTRO]:
     'جدول محوری ردیف‌ها را گروه‌بندی می‌کند و اعداد را جمع می‌زند – برای مثال درآمد به تفکیک منطقه و سال.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'فقط 3 مرحله کوتاه دارد. تا پایان کار هیچ چیز تغییر نمی‌کند.',

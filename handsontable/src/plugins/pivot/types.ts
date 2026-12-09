@@ -10,6 +10,9 @@ export type {
 } from './controller/controller';
 export type { CellSource } from './controller/cellSource';
 export type { SourceChanges, SourceEdit } from './controller/sourceChanges';
+export type { SourceColumn } from './controller/source';
+export type { PivotDestination } from './ui/contextMenu';
+export type { PivotDescriptor, ShowPivotOptions } from './pivot';
 
 /**
  * The layout seeded once on load when the declared layout is empty.

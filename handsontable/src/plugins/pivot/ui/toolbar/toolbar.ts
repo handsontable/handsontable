@@ -1,3 +1,4 @@
+import { togglePivotView } from '../common/toggleView';
 import { getDeepActiveElement } from '../../../../helpers/dom/element';
 import type { PivotConfig } from '../../engine';
 import { sameConfig } from '../../engine';
@@ -194,7 +195,7 @@ class Toolbar implements FieldsUi {
       swapBlock: swapAxesBlock(config),
       // The start state: an empty layout and the pivot off, until "Start from scratch". With the pivot
       // on (a layout emptied by Reset) the switch stays, to turn it off.
-      start: ctx.wizard && isEmpty && !on && !this.#startedFromScratch,
+      start: ctx.wizard && isEmpty && (!on || ctx.ownTab) && !this.#startedFromScratch,
     }, this.#handlers);
 
     if (focusedId !== undefined) {
@@ -206,15 +207,7 @@ class Toolbar implements FieldsUi {
    * What the controls of the bar call.
    */
   #handlers: ToolbarHandlers = {
-    toggle: () => {
-      const { controller } = this.#ctx;
-
-      if (controller.isPivotOn()) {
-        controller.disablePivot();
-      } else {
-        controller.enablePivot();
-      }
-    },
+    toggle: () => togglePivotView(this.#ctx),
     swap: () => this.#swap(),
     reset: () => {
       resetLayout(this.#ctx.controller);
@@ -566,7 +559,9 @@ class Toolbar implements FieldsUi {
     return root.querySelector<HTMLElement>(focusSelector(id))
       ?? (zone ? root.querySelector<HTMLElement>(focusSelector(`add:${zone}`)) : null)
       ?? root.querySelector<HTMLElement>(focusSelector('switch'))
-      ?? root.querySelector<HTMLElement>(focusSelector('scratch'));
+      ?? root.querySelector<HTMLElement>(focusSelector('scratch'))
+      // A bar without a switch (a pivot in a sheet tab of its own): its first control.
+      ?? root.querySelector<HTMLElement>('[data-focus-id]');
   }
 
   /**

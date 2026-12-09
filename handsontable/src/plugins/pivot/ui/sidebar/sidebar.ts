@@ -1,3 +1,4 @@
+import { togglePivotView } from '../common/toggleView';
 import type { PivotConfig } from '../../engine';
 import { describeChange } from '../common/announceChange';
 import { applyChange, resetLayout } from '../common/applyChange';
@@ -68,7 +69,8 @@ class Sidebar implements FieldsUi {
     this.#pane = createFieldPane(ctx, {
       title: labels.pivotFields,
       startTitle: labels.pivotTable,
-      switch: { onToggle: () => this.#togglePivot() },
+      // A pivot in a sheet tab of its own has no source rows to switch back to.
+      ...(ctx.ownTab ? {} : { switch: { onToggle: () => this.#togglePivot() } }),
       reset: { onReset: () => this.#reset() },
       more: { items: () => this.#moreItems() },
       collapse: { onCollapse: () => this.#toggleCollapsed() },
@@ -111,10 +113,20 @@ class Sidebar implements FieldsUi {
   }
 
   /**
-   * Moves the focus to the Pivot switch, or to the start prompt while it shows alone.
+   * Moves the focus to the Pivot switch, or to the start prompt while it shows alone. A pane without
+   * a switch (a pivot in a sheet tab of its own) gives it to its first control.
    */
   focus(): void {
-    (this.#pane.switch ?? this.#prompt?.scratch)?.focus();
+    (this.#pane.switch ?? this.#prompt?.scratch ?? this.#firstControl())?.focus();
+  }
+
+  /**
+   * Returns the first control of the pane that takes the focus.
+   *
+   * @returns {HTMLElement|null}
+   */
+  #firstControl(): HTMLElement | null {
+    return this.#pane.root.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled])');
   }
 
   /**
@@ -146,9 +158,10 @@ class Sidebar implements FieldsUi {
    * @returns {boolean}
    */
   #isStart(): boolean {
-    const { controller, wizard } = this.#ctx;
+    const { controller, wizard, ownTab } = this.#ctx;
 
-    if (!wizard || this.#builtByHand || controller.isPivotOn()) {
+    // In a sheet tab of its own the view is always on, and there is no switch to keep in reach.
+    if (!wizard || this.#builtByHand || (controller.isPivotOn() && !ownTab)) {
       return false;
     }
 
@@ -186,20 +199,14 @@ class Sidebar implements FieldsUi {
   #startFromScratch(): void {
     this.#builtByHand = true;
     this.#renderHeader();
-    this.#pane.switch?.focus();
+    (this.#pane.switch ?? this.#firstControl())?.focus();
   }
 
   /**
    * The Pivot switch: shows the pivot view or the source rows.
    */
   #togglePivot(): void {
-    const { controller } = this.#ctx;
-
-    if (controller.isPivotOn()) {
-      controller.disablePivot();
-    } else {
-      controller.enablePivot();
-    }
+    togglePivotView(this.#ctx);
   }
 
   /**

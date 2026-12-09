@@ -238,6 +238,14 @@ export interface PivotAnnouncements {
    * The drill-through dialog wrote its changes to the source data.
    */
   sourceSaved(): string;
+  /**
+   * The Pivot switch showed the pivot view.
+   */
+  viewShown(): string;
+  /**
+   * The Pivot switch showed the source rows.
+   */
+  sourceShown(): string;
 }
 
 /**
@@ -359,6 +367,8 @@ function createAnnouncements(translate: Translate): PivotAnnouncements {
     filterCleared: field => translate(C.PIVOT_ANNOUNCE_FILTER_CLEARED, { field }),
     filtersCleared: () => translate(C.PIVOT_ANNOUNCE_FILTERS_CLEARED),
     sourceSaved: () => translate(C.PIVOT_ANNOUNCE_SOURCE_SAVED),
+    viewShown: () => translate(C.PIVOT_ANNOUNCE_VIEW_SHOWN),
+    sourceShown: () => translate(C.PIVOT_ANNOUNCE_SOURCE_SHOWN),
   };
 }
 

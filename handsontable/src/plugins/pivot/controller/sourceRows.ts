@@ -1,5 +1,5 @@
-import type { HotInstance } from '../../../core/types';
 import type { SourceRow } from '../engine';
+import type { PivotSource } from './source';
 
 /**
  * The raw rows that survive filtering and trimming, in visual order, with the physical row index of
@@ -11,10 +11,11 @@ export interface SurvivingSource {
 }
 
 /**
- * Caches the raw grid's source rows for the engine. `all()` reads every source row once, in physical
- * order, with one `getSourceData()` call (a shallow copy of each row; `getSourceDataAtRow` copies each
- * cell through the data map and costs several times more). `surviving()` picks the rows that survive
- * filtering and trimming from that array with a `toPhysicalRow` loop. The engine never mutates rows.
+ * Caches the source rows of a pivot for the engine. `all()` reads every source row once, in physical
+ * order, with one `PivotSource#readRows()` call (for a grid one `getSourceData()`: a shallow copy of
+ * each row; `getSourceDataAtRow` copies each cell through the data map and costs several times more).
+ * `surviving()` picks the rows that survive filtering and trimming from that array, by the physical
+ * rows the source reports. The engine never mutates rows.
  *
  * Invalidation (wired by `Pivot` through the controller): `invalidateData()` on any change to the
  * source data (edits, row inserts and removals, loads); `invalidateOrder()` on any change to which rows
@@ -22,9 +23,9 @@ export interface SurvivingSource {
  */
 export class SourceRowCache {
   /**
-   * The raw grid.
+   * Where the rows come from: the grid, or a sheet that is not loaded.
    */
-  #raw: HotInstance;
+  #source: PivotSource;
   /**
    * Every source row, or `null` until the first read.
    */
@@ -39,12 +40,12 @@ export class SourceRowCache {
   #survivingCount = -1;
 
   /**
-   * Creates the cache for a raw grid.
+   * Creates the cache for a source.
    *
-   * @param {HotInstance} raw The raw grid.
+   * @param {PivotSource} source The source of the pivot.
    */
-  constructor(raw: HotInstance) {
-    this.#raw = raw;
+  constructor(source: PivotSource) {
+    this.#source = source;
   }
 
   /**
@@ -69,7 +70,7 @@ export class SourceRowCache {
    * The rows that survive filtering and trimming, in visual order, with their physical rows.
    */
   surviving(): SurvivingSource {
-    const count = this.#raw.countRows();
+    const count = this.#source.countRows();
 
     // A row count that moved means a change no hook reported: read again rather than serve stale rows.
     if (this.#surviving === null || this.#survivingCount !== count) {
@@ -86,6 +87,7 @@ export class SourceRowCache {
   invalidateData(): void {
     this.#data = null;
     this.#surviving = null;
+    this.#source.invalidate();
   }
 
   /**
@@ -93,13 +95,14 @@ export class SourceRowCache {
    */
   invalidateOrder(): void {
     this.#surviving = null;
+    this.#source.invalidate();
   }
 
   /**
    * Reads every source row once and keeps it until `invalidateData()`.
    */
   #sourceData(): SourceRow[] {
-    this.#data ??= ((this.#raw.getSourceData() ?? []) as SourceRow[]);
+    this.#data ??= this.#source.readRows();
 
     return this.#data;
   }
@@ -109,14 +112,11 @@ export class SourceRowCache {
    */
   #collect(count: number): SurvivingSource {
     const all = this.#sourceData();
+    const physicalRows = this.#source.readPhysicalRows();
     const rows = new Array<SourceRow>(count);
-    const physicalRows = new Array<number>(count);
 
     for (let row = 0; row < count; row += 1) {
-      const physicalRow = this.#raw.toPhysicalRow(row);
-
-      physicalRows[row] = physicalRow;
-      rows[row] = all[physicalRow] as SourceRow;
+      rows[row] = all[physicalRows[row] as number] as SourceRow;
     }
 
     return { rows, physicalRows };

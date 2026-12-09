@@ -388,6 +388,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'Adicionar linha',
   [C.PIVOT_SOURCE_ROWS]: 'Linhas de origem: [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Alterações salvas nos dados de origem',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'Nesta planilha',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'Em uma nova planilha',
+  [C.PIVOT_SHEET_NAME]: 'Tabela dinâmica [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'A planilha de origem desta tabela dinâmica foi removida',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'Tabela dinâmica criada na planilha [name]',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'Tabela dinâmica exibida',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'Linhas de origem exibidas',
   [C.PIVOT_WIZARD_WELCOME_INTRO]:
     'Uma tabela dinâmica agrupa as linhas e soma os números – por exemplo, a receita por região e ano.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'São só 3 passos curtos. Nada muda até você concluir.',

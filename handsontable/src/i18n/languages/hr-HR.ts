@@ -389,6 +389,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'Dodaj redak',
   [C.PIVOT_SOURCE_ROWS]: 'Izvorni reci: [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Promjene su spremljene u izvorne podatke',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'Na ovom listu',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'Na novom listu',
+  [C.PIVOT_SHEET_NAME]: 'Zaokretna tablica [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'Izvorni list ove zaokretne tablice je uklonjen',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'Zaokretna tablica stvorena na listu [name]',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'Prikazana je zaokretna tablica',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'Prikazani su izvorni retci',
   [C.PIVOT_WIZARD_WELCOME_INTRO]:
     'Zaokretna tablica grupira retke i zbraja brojeve – na primjer, prihod po regiji i godini.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'Potrebna su 3 kratka koraka. Ništa se ne mijenja dok ne završite.',

@@ -386,6 +386,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'Rij toevoegen',
   [C.PIVOT_SOURCE_ROWS]: 'Bronrijen: [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Wijzigingen opgeslagen in de brongegevens',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'In dit blad',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'In een nieuw blad',
+  [C.PIVOT_SHEET_NAME]: 'Draaitabel [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'Het bronblad van deze draaitabel is verwijderd',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'Draaitabel gemaakt in blad [name]',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'Draaitabel weergegeven',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'Bronrijen weergegeven',
   [C.PIVOT_WIZARD_WELCOME_INTRO]:
     'Een draaitabel groepeert je rijen en telt getallen op – bijvoorbeeld omzet per regio en jaar.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'Het zijn 3 korte stappen. Er verandert niets totdat je klaar bent.',

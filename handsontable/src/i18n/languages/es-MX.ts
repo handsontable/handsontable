@@ -388,6 +388,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'Agregar fila',
   [C.PIVOT_SOURCE_ROWS]: 'Filas de origen: [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Cambios guardados en los datos de origen',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'En esta hoja',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'En una hoja nueva',
+  [C.PIVOT_SHEET_NAME]: 'Tabla dinámica [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'Se eliminó la hoja de origen de esta tabla dinámica',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'Tabla dinámica creada en la hoja [name]',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'Se muestra la tabla dinámica',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'Se muestran las filas de origen',
   [C.PIVOT_WIZARD_WELCOME_INTRO]:
     'Una tabla dinámica agrupa tus filas y suma los números – por ejemplo, ingresos por región y año.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'Son 3 pasos cortos. No cambia nada hasta que termines.',

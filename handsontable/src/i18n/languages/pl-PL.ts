@@ -383,6 +383,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'Dodaj wiersz',
   [C.PIVOT_SOURCE_ROWS]: 'Wiersze źródłowe: [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Zapisano zmiany w danych źródłowych',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'W tym arkuszu',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'W nowym arkuszu',
+  [C.PIVOT_SHEET_NAME]: 'Tabela przestawna [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'Arkusz źródłowy tej tabeli przestawnej został usunięty',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'Utworzono tabelę przestawną w arkuszu [name]',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'Pokazano tabelę przestawną',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'Pokazano wiersze źródłowe',
   [C.PIVOT_WIZARD_WELCOME_INTRO]:
     'Tabela przestawna grupuje wiersze i sumuje liczby – na przykład przychody według regionu i roku.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'To tylko 3 krótkie kroki. Nic się nie zmieni, dopóki nie skończysz.',

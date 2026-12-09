@@ -1,5 +1,7 @@
 // Pivot
 
+@use "../../utils/mixins";
+
 @mixin output {
   .ht-pivot-view {
     position: relative;
@@ -18,7 +20,9 @@
       padding: calc(var(--ht-gap-size) * 2);
       box-sizing: border-box;
       text-align: center;
-      font-family: var(--ht-font-family);
+      // The theme font may not be loaded: the mixin adds the fallback stack.
+      @include mixins.font-family;
+
       font-size: var(--ht-font-size);
       line-height: var(--ht-line-height);
       color: var(--ht-foreground-secondary-color);

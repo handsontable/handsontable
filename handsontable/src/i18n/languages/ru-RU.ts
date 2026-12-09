@@ -385,6 +385,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'Добавить строку',
   [C.PIVOT_SOURCE_ROWS]: 'Исходные строки: [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Изменения сохранены в исходных данных',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'На этом листе',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'На новом листе',
+  [C.PIVOT_SHEET_NAME]: 'Сводная таблица [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'Исходный лист этой сводной таблицы удален',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'Сводная таблица создана на листе [name]',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'Показана сводная таблица',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'Показаны исходные строки',
   [C.PIVOT_WIZARD_WELCOME_INTRO]:
     'Сводная таблица группирует строки и суммирует числа – например, выручку по регионам и годам.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'Нужно всего 3 коротких шага. Ничего не изменится, пока вы не закончите.',

@@ -13,12 +13,18 @@ export class PivotGridView implements PivotView {
    * The host that shows the view models.
    */
   #host: PivotViewHost;
+  /**
+   * Tells whether the source data of the pivot still exists.
+   */
+  #hasSource: () => boolean;
 
   /**
    * @param {PivotViewHost} host The host that shows the pivot view.
+   * @param {Function} [hasSource] Tells whether the source data still exists. Without it, it always does.
    */
-  constructor(host: PivotViewHost) {
+  constructor(host: PivotViewHost, hasSource: () => boolean = () => true) {
     this.#host = host;
+    this.#hasSource = hasSource;
   }
 
   /**
@@ -28,7 +34,10 @@ export class PivotGridView implements PivotView {
    * @param {PivotConfig} config The config the result was computed from.
    */
   show(result: PivotResult, config: PivotConfig): void {
-    this.#host.update(buildPivotViewModel(result, config));
+    const model = buildPivotViewModel(result, config);
+
+    // A pivot whose source sheet was removed has no rows; the message says why.
+    this.#host.update(this.#hasSource() ? model : { ...model, emptyReason: 'source' });
   }
 
   /**

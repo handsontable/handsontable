@@ -8,7 +8,8 @@ between them: a pure engine, a controller, a view builder, a view host, and the 
 pivot.ts          the plugin: lifecycle, hooks of the source grid, settings, the two core hooks
 types.ts          PivotSettings and the public type re-exports
 engine/           pure computation: no Handsontable, no DOM, no globals
-controller/       PivotController (config, recompute, filters, drill-through), the filters bridge
+controller/       PivotController (config, recompute, filters, drill-through), the filters bridge,
+                  source.ts (PivotSource: where the rows are read and written), sheetFilters.ts
 grid/             viewModel.ts (engine result → { data, settings }), host.ts (the host interface),
                   nestedGridHost.ts (the host of this step), pivotView.ts (controller ↔ host adapter),
                   nestedGrid.ts (createNestedGrid(), applyNestedGridTheme(): shared with the drill dialog)
@@ -42,7 +43,8 @@ ui/               the fields UI; talks to the controller only
 - The hooks `afterPivotConfigChange(config)` and `afterPivotToggle(isShown)`.
 - The pivot view: a nested, read-only Handsontable instance with `nestedRows`, `nestedHeaders`,
   `collapsibleColumns`, and `columnSorting` (indicator only), plus the empty message.
-- The grid replacement it registers with the layout manager under the key `pivot`.
+- The grid replacement it registers with the layout manager under the key `pivot` (with sheet tabs
+  one per pivot table, under `pivot:<sheet id>`).
 - The fields UI (`ui/`): the field pane (`fieldsUi: 'sidebar'`, the default) or the zone bar
   (`fieldsUi: 'toolbar'`), with their menus, the value filter popup, and the drag of fields and pills.
   `#mountFieldsUi()` in `pivot.ts` reads `fieldsUi` and `wizard` in `onGridReady()`. `wizard` (default `true`)
@@ -58,12 +60,15 @@ ui/               the fields UI; talks to the controller only
   column menu, and a column menu on each header of the pivot view that has commands.
 - The "Create pivot table" entry of the source grid's context menu, and the public methods behind it:
   `showPivot(options?)`, `hidePivot()`, `isPivotShown()`. The entry is in the default items
-  (`inDefaults: true`) and hidden while the view is shown. `showPivot()` takes `{ destination }`;
-  only `'current'` exists, and any other value does nothing.
+  (`inDefaults: true`) and hidden while the view is shown. `showPivot()` takes
+  `{ destination, config }`: `'current'` (the default) or `'newSheet'` (needs the SheetsBar plugin;
+  without it the call warns once and does nothing). Any other value does nothing. `getPivots()` lists
+  the pivot tables. See [With the SheetsBar plugin](#with-the-sheetsbar-plugin).
 - The drill-through (`drillThrough`, default `true`): the source rows of a pivot cell as an editable
   draft in a dialog of the source grid's Dialog plugin; Save goes through
   `controller.commitSourceChanges()`.
-- The focus scope `pivot` (`FOCUS_SCOPE_ID` in `grid/nestedGridHost.ts`) around the pivot view.
+- The focus scope `pivot` (`FOCUS_SCOPE_ID` in `grid/nestedGridHost.ts`) around the pivot view (with
+  sheet tabs one per pivot table, with the id of its grid replacement).
 
 ## What this plugin does not own
 
@@ -91,8 +96,9 @@ ui/               the fields UI; talks to the controller only
 
 - **The plugin never touches a grid directly.** It builds a `PivotViewHost` (`grid/host.ts`) in
   `createViewHost()` and a `PivotGridView` that turns each engine result into a `PivotViewModel`
-  (`grid/viewModel.ts`, pure) and calls `host.update(model)`. A second host (a sheet of the SheetsBar
-  plugin) implements the same interface; nothing else changes.
+  (`grid/viewModel.ts`, pure) and calls `host.update(model)`. With sheet tabs every pivot table has a
+  `NestedGridHost` of its own (`createViewHost(key)`), so its collapsed groups, selection, and scroll
+  survive a tab change with no capture and restore.
 - **`NestedGridHost` replaces the table area, not the root.** It builds the nested grid the way core
   builds its own (`new hot.constructor(element, settings)` + `init()`), inside an element it registers
   with `hot.getLayoutManager().registerGridReplacement('pivot', element)`. `showGridReplacement()` puts
@@ -100,7 +106,8 @@ ui/               the fields UI; talks to the controller only
   root wrapper and the four layout slots stay, so there is one root and one set of slots.
 - **The nested grid is not a root instance.** It has no layout manager, Dialog, EmptyDataState,
   Notification, or Loading, and it is never license-checked. The host draws the empty message itself
-  (`.ht-pivot-view__empty`, `role="status"`), with two phrases: `PIVOT_EMPTY_LAYOUT` when the layout has
+  (`.ht-pivot-view__empty`, `role="status"`), with three phrases: `PIVOT_EMPTY_SOURCE_REMOVED` when
+  the source sheet of a pivot tab is gone, `PIVOT_EMPTY_LAYOUT` when the layout has
   no row field and no value, `PIVOT_EMPTY_FILTERS` when the filters leave no row.
 - **What the nested grid follows from the source grid:** the theme (`getCurrentThemeName()`, then
   `afterSetTheme` → `useTheme()`), `layoutDirection`, `language`, `locale`, and the box. The box is the
@@ -111,11 +118,12 @@ ui/               the fields UI; talks to the controller only
 
 ## The fields UI
 
-- **One `PivotUiContext` per enable** (`ui/context.ts`): the source grid, the controller, the plugin's
+- **One `PivotUiContext` per pivot table and options update** (`ui/context.ts`): the source grid, the controller, the plugin's
   event manager, the `utils/ui` context, the labels, `announce()`, `createId()`, `startWizard()`. Every
   UI part takes it, so `ui/` has no module-level mutable state; ids come from `ctx.createId()`.
-- **Mounted in `onGridReady()` through `ui/fieldsUi.ts`**, and destroyed when the plugin releases its
-  controller (`#release()`). The
+- **Mounted in `onGridReady()` through `ui/fieldsUi.ts`** (`#bindFieldsUi()`), and destroyed when the
+  plugin releases its controllers (`#release()`). The grid has one fields UI; with sheet tabs it is
+  mounted again for the pivot table of each tab the user opens. The
   sidebar registers its root once in the `end` slot, the toolbar in the `top` slot, both under the key
   `pivot`, and unregisters with the same side. The root never moves on a source ↔ pivot switch: the
   slots stay while the view replaces the table area. Skip `unregister()` when the grid is destroyed.
@@ -215,7 +223,8 @@ ui/               the fields UI; talks to the controller only
   example on "Show values as" while a calculation is set). The dialog is the Dialog plugin's
   `role="dialog"`, labeled by its `h2` title (the value label and the row and column path); inside it
   a count line, the draft grid, and the buttons Close (icon), Add row, Cancel, Save.
-- Names: `PIVOT_*` constants: "Pivot", "Add to Rows/Columns/Values", "Remove", "Create pivot table",
+- Names: `PIVOT_*` constants: "Pivot", "Add to Rows/Columns/Values", "Remove", "Create pivot table"
+  (with sheet tabs a submenu parent over the `menuitem`s "In this sheet" and "In a new sheet"),
   "Source rows: N", "Add row", "Save", "Cancel", "Close". Field and value labels are data, written as
   text.
 - Keyboard: the menus open with the grid's own keys (Shift+Alt+ArrowDown on a cell of the column,
@@ -229,7 +238,8 @@ ui/               the fields UI; talks to the controller only
   reloaded the view. The pivot view is one focus scope: Tab from above enters on the kept selection or
   the first cell, Tab from below on the last cell, and Tab out of the last cell reaches the field pane.
 - Announcements (polite): a field added or removed from a menu (`describeChange()`), and "Changes
-  saved to the source data" after Save. Cancel and Escape announce nothing.
+  saved to the source data" after Save. With sheet tabs: "Pivot table created in sheet <name>" after
+  a pivot tab was added, and "Pivot table shown" or "Source rows shown" from the Pivot switch. Cancel and Escape announce nothing.
 - Theme: `--ht-*` tokens only; the dialog size is a scoped override on `.ht-dialog.ht-pivot-drill-dialog`.
 - Proof: `tests/e2e/pivot-header-menu.spec.ts`, `tests/e2e/pivot-drill-through.spec.ts`, and the Tab
   cases of `tests/e2e/pivot-fields-ui.spec.ts`. The drag of a pill has a proven alternative in
@@ -274,6 +284,111 @@ ui/               the fields UI; talks to the controller only
   Escape and Cancel with the focus return, RTL). The axe page `pivot-wizard` scans the Numbers step
   (state `pivot-wizard` in `tests/a11y/harness.ts`, reached with the keyboard). The screen reader
   entry `pivot-wizard` of `tests/screenreader/coverage.mjs` is a declared `gap`.
+
+## With the SheetsBar plugin
+
+Without `sheetsBar` nothing changes: one pivot table, shown in place of the rows. With it, each sheet
+tab has its own pivot table, and the user picks where a new one goes.
+
+**The model: a session per tab, an owned empty sheet for a pivot tab.** `pivot.ts` keeps
+`#sessions: Map<sheetId, PivotSession>` (the key is `null` without sheet tabs). A session is one pivot
+table: its `PivotController`, its `NestedGridHost`, its filters port, and its `PivotSource`. There are
+two kinds:
+
+| `destination` | Tab | Source (`controller/source.ts`) | Filters port |
+|---|---|---|---|
+| `'current'` | a normal sheet; the view replaces its rows, the switch gives them back | `GridSource`: the grid, valid while the grid holds that sheet | `FiltersBridge` (the Filters plugin) |
+| `'newSheet'` | a sheet the plugin added with `addSheet(name, [])`; it holds **no rows**, the view always covers it, there is no switch (`ctx.ownTab`) | `SheetSource`: `getSheetData(sourceId)` plus the snapshot | `SheetFilters` (by value only, kept by the pivot) |
+
+A pivot tab is a real sheet of the bar, so tab order, rename, duplicate, remove, and the tab menu are
+the bar's. The pivot view is still the grid replacement: one rendering path, and no `nestedRows` or
+`nestedHeaders` settings on a sheet of the host grid. The price is that the sheet under the view is
+empty (see the limits).
+
+**Storage is a private map, not `sheets[].settings.pivot`.** A write-through with
+`updateSheetSettings()` runs a settings cycle on every layout change, a `PivotConfig` may hold the
+`BLANK` symbol, and the source sheet id is runtime state. `getPivots()` reads the map
+(`sheetId`, `sourceSheetId`, `destination`, `isShown`, `config`); `showPivot({ destination, config })`
+writes it. A layout cannot be declared per sheet yet.
+
+**Which tab has a pivot table.** Every normal tab the user opens gets a `'current'` session that is
+off, so the fields UI stays in its slot with the switch off (no layout jump between tabs). A session
+is a pivot table the user has once it is shown or laid out (`touched`, set by the controller's
+`onConfigChange` and `onToggle`), or when it has its own tab (`#isKept()`). An untouched session is
+destroyed when its tab is left, and `getPivots()` leaves it out.
+
+| Event | What the plugin does |
+|---|---|
+| ready step, first time the bar is on (`#syncSheetsMode()`) | the session of the grid becomes the one of the active sheet; the grid-level layout and `enabled` apply to that sheet only |
+| `beforeSheetTabChange(old)` | while the grid still holds `old`: takes its `SourceSnapshot` (surviving physical rows, row count, locale, date displays, columns) when a pivot tab reads it; a changed set of rows marks those pivots dirty |
+| `afterSheetTabChange` (`#syncActiveSession()`) | hides the other views (`controller.setActive(false)`), drops untouched sessions, mounts the fields UI for the session of the active tab, shows its view when it is on |
+| `afterSheetTabAdd` with `duplicateOfId` | the copy of a tab that has a pivot table gets a copy of it: same layout, same shown state; a pivot tab keeps the same source and its filters; a `'current'` copy reads its own rows. The copy of a source sheet gets no pivot tabs |
+| `afterSheetTabRemove` | the session of the removed tab is destroyed. A pivot tab that read the removed sheet **stays**, with the message `PIVOT_EMPTY_SOURCE_REMOVED` (`PivotEmptyReason` `'source'`) and its layout: removing a tab never removes another tab |
+| rename, move | nothing: sessions are keyed by sheet id |
+| `updateSettings({ pivot })` | applies to the session of the active tab; `fields` or `defaults` rebuild every kept session (`#carry()`, `#restoreSession()`) |
+| a sheet's own `pivot` object (a switch, `updateSheetSettings()`) | only `fieldsUi`, `wizard`, `headerMenu`, `drillThrough` apply (`_getObjectSettingDefaults()`); `updatePlugin()` ignores layout keys and `enabled` while `isDataWorkDeferred()` |
+
+**Freshness.** A session recomputes when it is shown and dirty, never on every tab change (a reload
+drops the collapsed row groups). The data hooks of the grid mark every session whose `sourceId` is the
+loaded sheet (`#sessionsOfLoadedSheet()`), so an edit, an added or removed row, and a sort of the
+source reach its pivot tabs. A filter of the source sheet reaches a pivot tab through the snapshot
+taken when the user leaves the sheet.
+
+**Drill-through from a pivot tab** writes with a round trip (`#writeToSheet()`): the bar has no write
+to a sheet that is not loaded, so the plugin calls `setActiveSheet(sourceId, 'Pivot.drillThrough')`,
+applies the changes through the grid's API (`applySourceChanges()`: validators, hooks, formulas),
+and switches back. The pivot view stays on screen the whole time (`#isWritingToSheet` keeps the
+session bound). A refused first switch writes nothing and warns.
+
+### Limits
+
+- **The sheet under a pivot tab is empty.** `exportFile`, an XLSX export, and a formula that refers to
+  the pivot sheet see no values. Copy works from the pivot view (the nested grid) only.
+- **Undo.** The bar clears the undo stack on every tab change, so a drill-through write from a pivot
+  tab cannot be undone, and it clears the stack of the source sheet. Layout changes were never undo steps.
+- **A drill-through write from a pivot tab fires the sheet hooks twice** (`beforeSheetTabChange`,
+  `afterSheetTabChange`, and the load hooks, with the source `Pivot.drillThrough`), and a listener
+  that cancels the switch cancels the write.
+- **A pivot tab has by-value filters only.** `SheetFilters.openFilter()` opens nothing: the Filters
+  plugin holds the conditions of the loaded sheet. Its filters combine with the source sheet's
+  filters as of the last time the user left that sheet. Rows added to the source after the snapshot
+  are kept.
+- **An in-place change of a hidden sheet's array** (through `getSheetData()`, with no hook) is not
+  seen until something else marks the pivot dirty.
+- **`afterPivotToggle` does not fire on a tab change.** Read `isPivotShown()` in `afterSheetTabChange`.
+- **`getController()` returns the controller of the active tab.** Call it again after a tab change.
+- **A source column removed or renamed after a pivot tab was created** leaves its fields in the
+  pivot tab (they aggregate to blanks). The fields of a pivot tab are read once, at creation.
+- **The bar turned on or off at runtime** is followed at the next ready step or sheet hook
+  (`#syncSheetsMode()`); turning it off keeps only the pivot table of the loaded sheet.
+
+### Traps
+
+- **Pivot is enabled before SheetsBar** (priority 420 against 910). `enablePlugin()` cannot ask the
+  bar anything: it builds the session under the key `null`, and the ready step moves it.
+- **During a switch the bar's active sheet is already the arriving one** while the grid's hooks
+  report the load. `#isSwitchingSheets()` compares it with `#loadedSheetId` (set in
+  `afterSheetTabChange`), and every data hook returns early; a load whose source ends with `.switch`
+  is skipped too. Without it each tab change marked the leaving tab's pivots dirty.
+- **`onGridReady()` runs inside a switch** when a sheet declares `pivot` options. It marks the data
+  ready and returns; `afterSheetTabChange` binds the session.
+- **Never call `addSheet()`, `setActiveSheet()`, or `removeSheet()` from a before-hook**: the bar
+  refuses them there. `#showInNewSheet()` returns while a switch runs.
+- **A hidden view must hide through its controller** (`setActive(false)`), not only through the
+  layout manager: `showGridReplacement()` of another key hides the element, and the host still
+  believes it is shown.
+- **A UI part reads the source through the controller** (`getSourceRow()`, `getSourceColumn()`,
+  `exportFilters()`, `importFilters()`), never through `hot`: under a pivot tab the grid holds the
+  empty sheet. The drill dialog and the wizard draft were moved for that reason.
+- **The Pivot switch announces the view** (`togglePivotView()` in `ui/common/toggleView.ts`), not the
+  controller: a field added while the pivot is off also turns it on, and a second polite message
+  would replace "added to Rows".
+- **A pick of the context menu entry moves the focus to the fields UI** only with sheet tabs
+  (`#showFromMenu()`), in a later task: the menu puts the focus back on the cell when it closes, and
+  under a pivot tab that cell is not on screen.
+- **The context menu entry is a submenu with sheet tabs** (`In this sheet`, `In a new sheet`; keys
+  `pivot_create:current` and `pivot_create:new_sheet`). Do not add `sheetsBar` to `requires` of
+  `feature.json`: the plugin works without it.
 
 ## Traps
 
@@ -475,6 +590,10 @@ ui/               the fields UI; talks to the controller only
   `ui/drag/__tests__/helpers/dragEnv.ts` (rects and reduced motion for jsdom),
   `ui/toolbar/__tests__/helpers/toolbar.ts` (mount, menus, picks). Assert labels through
   `englishLabels()`, and announcements by mocking `utils/a11yAnnouncer`.
+- The sheet tabs: `__tests__/sheets.unit.ts` (destinations, naming, lifecycle, options that stay on
+  their sheet, the write to a source sheet), `__tests__/source.unit.ts`, `__tests__/sheetFilters.unit.ts`,
+  `__tests__/contextMenuEntry.unit.ts`, and `tests/e2e/pivot-sheets.spec.ts` (the fixture takes
+  `sheetsBar=1`).
 - Plugin tests mount through `__tests__/helpers/mount.ts` (the deterministic sales data of
   `engine/__tests__/fixtures`). Tests with identical settings share one grid per `describe`.
 - Assert through the Handsontable API (`getData()`, `countRows()`, the controller), not DOM row counts:

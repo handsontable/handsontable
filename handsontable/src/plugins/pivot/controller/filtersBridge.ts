@@ -22,6 +22,7 @@ interface FiltersApi {
   addCondition(column: number, name: string, args: unknown[], operation?: string): void;
   removeConditions(column: number): void;
   clearConditions(): void;
+  importConditions(conditions: Entry[]): void;
   filter(): void;
 }
 
@@ -299,6 +300,32 @@ export class FiltersBridge implements FiltersPort {
     }
 
     filters.clearConditions();
+    filters.filter();
+  }
+
+  /**
+   * Returns the conditions of the Filters plugin as plain data (`[]` while the plugin is off).
+   *
+   * @returns {unknown[]}
+   */
+  exportConditions(): unknown[] {
+    return this.#entries();
+  }
+
+  /**
+   * Replaces the conditions of the Filters plugin and runs one filter pass. Does nothing while the
+   * plugin is off: a grid being destroyed turns Filters off before the Pivot plugin releases its UI.
+   *
+   * @param {unknown[]} conditions The result of `exportConditions()`.
+   */
+  importConditions(conditions: unknown[]): void {
+    const filters = this.#filters();
+
+    if (!filters) {
+      return;
+    }
+
+    filters.importConditions(conditions as Entry[]);
     filters.filter();
   }
 

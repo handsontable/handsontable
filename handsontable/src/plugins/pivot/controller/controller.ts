@@ -9,9 +9,9 @@ import {
 } from '../engine';
 import { isCurrent, keptValues, rawValuePart, regroupState, type DateFilterState } from './dateFilters';
 import { readCellSource, type CellSource } from './cellSource';
-import { readDateDisplays } from './dateColumns';
 import { Emitter } from './emitter';
-import { applySourceChanges, isEmptyChanges, type SourceChanges } from './sourceChanges';
+import { GridSource, type PivotSource, type SourceColumn } from './source';
+import { isEmptyChanges, type SourceChanges } from './sourceChanges';
 import { SourceRowCache } from './sourceRows';
 
 /**
@@ -125,10 +125,25 @@ export interface FiltersPort {
   openFilter(field: string, anchor: HTMLElement, options?: OpenFilterOptions): void;
   clearFilter(field: string): void;
   clearAllFilters(): void;
+  /**
+   * Returns the filters as plain data, for a snapshot a draft can put back.
+   */
+  exportConditions?(): unknown[];
+  /**
+   * Replaces the filters with a snapshot of `exportConditions()` and runs one filter pass.
+   */
+  importConditions?(conditions: unknown[]): void;
 }
 
 interface Deps {
+  /**
+   * The grid that carries the plugin: the pivot view, the dialogs, and the menus belong to it.
+   */
   raw: HotInstance;
+  /**
+   * Where the source rows are read and written. Defaults to the rows `raw` holds (`GridSource`).
+   */
+  source?: PivotSource;
   fields: FieldDescriptor[];
   view: PivotView;
   filters: FiltersPort;
@@ -222,6 +237,15 @@ export class PivotController {
    * Until then nothing reads the source rows.
    */
   #dataReady = false;
+  /**
+   * Where the source rows are read and written.
+   */
+  readonly #source: PivotSource;
+  /**
+   * Whether the pivot may show and compute: `false` while the sheet tab it belongs to is not the
+   * active one. `#on` keeps what the tab shows when it is active again.
+   */
+  #active = true;
 
   /**
    * Creates the controller and normalizes the initial config against the source fields.
@@ -231,7 +255,8 @@ export class PivotController {
   constructor(deps: Deps) {
     this.#deps = deps;
     this.#fields = deps.fields;
-    this.#rows = new SourceRowCache(deps.raw);
+    this.#source = deps.source ?? new GridSource(deps.raw);
+    this.#rows = new SourceRowCache(this.#source);
     this.#config = normalizeConfig(deps.initialConfig ?? {}, emptyConfig(), this.#fields, undefined, this.#labelKeys());
   }
 
@@ -356,7 +381,7 @@ export class PivotController {
       this.#holdFilterChange = false;
     }
 
-    if (this.#on) {
+    if (this.#shows()) {
       this.#recompute();
     }
 
@@ -384,16 +409,8 @@ export class PivotController {
       return;
     }
 
-    if (this.#dirty) {
-      // Show first without rendering: the reload in `#recompute` renders the visible grid once.
-      this.#deps.view.setVisible(true, false);
-
-      if (this.#recompute()) {
-        this.#deps.onConfigChange?.(this.getConfig());
-        this.#events.emit('configChange', this.getConfig());
-      }
-    } else {
-      this.#deps.view.setVisible(true);
+    if (this.#active) {
+      this.#showView();
     }
 
     this.#on = true;
@@ -410,7 +427,11 @@ export class PivotController {
     }
 
     this.#on = false;
-    this.#deps.view.setVisible(false);
+
+    if (this.#active) {
+      this.#deps.view.setVisible(false);
+    }
+
     this.#deps.onToggle?.(false);
     this.#events.emit('toggle', false);
   }
@@ -422,6 +443,107 @@ export class PivotController {
    */
   isPivotOn(): boolean {
     return this.#on;
+  }
+
+  /**
+   * Tells the controller whether the sheet tab its pivot belongs to is the active one. An inactive
+   * pivot hides its view and computes nothing; it keeps its config and whether it is on. Activating
+   * it shows the view again when the pivot is on, recomputed when the source changed in between.
+   * Neither fires `toggle`: the pivot is as on as it was.
+   *
+   * @param {boolean} active Whether the tab of the pivot is the active one.
+   */
+  setActive(active: boolean): void {
+    if (this.#active === active) {
+      return;
+    }
+
+    this.#active = active;
+
+    if (!this.#on) {
+      return;
+    }
+
+    if (active) {
+      this.#showView();
+    } else {
+      this.#deps.view.setVisible(false);
+    }
+  }
+
+  /**
+   * Tells whether the pivot belongs to the active sheet tab (always, without sheet tabs).
+   *
+   * @returns {boolean}
+   */
+  isActive(): boolean {
+    return this.#active;
+  }
+
+  /**
+   * Returns the source fields as the controller got them, without the fields date grouping adds.
+   *
+   * @returns {FieldDescriptor[]}
+   */
+  getSourceFields(): FieldDescriptor[] {
+    return this.#fields.map(field => ({ ...field }));
+  }
+
+  /**
+   * Returns a copy of one source row, for the draft of a drill-through.
+   *
+   * @param {number} physicalRow The physical row of the source data.
+   * @returns {object}
+   */
+  getSourceRow(physicalRow: number): Record<string, unknown> {
+    return this.#source.readRow(physicalRow);
+  }
+
+  /**
+   * Returns the column of a source field as the drill-through shows it: its column definition in the
+   * source data, its header, and its width.
+   *
+   * @param {string} field The field key.
+   * @returns {SourceColumn}
+   */
+  getSourceColumn(field: string): SourceColumn {
+    return this.#source.getColumn(field);
+  }
+
+  /**
+   * Returns the locale the source data is shown in.
+   *
+   * @returns {string|undefined}
+   */
+  getSourceLocale(): string | undefined {
+    return this.#source.getLocale();
+  }
+
+  /**
+   * Tells whether the source data still exists (`false` once the source sheet was removed).
+   *
+   * @returns {boolean}
+   */
+  hasSource(): boolean {
+    return this.#source.isAvailable();
+  }
+
+  /**
+   * Returns the filters as plain data, for a snapshot `importFilters()` puts back.
+   *
+   * @returns {unknown[]}
+   */
+  exportFilters(): unknown[] {
+    return this.#deps.filters.exportConditions?.() ?? [];
+  }
+
+  /**
+   * Puts a snapshot of `exportFilters()` back and runs one filter pass.
+   *
+   * @param {unknown[]} conditions The snapshot.
+   */
+  importFilters(conditions: unknown[]): void {
+    this.#deps.filters.importConditions?.(conditions);
   }
 
   /**
@@ -640,7 +762,7 @@ export class PivotController {
       return;
     }
 
-    if (this.#on) {
+    if (this.#shows()) {
       const configChanged = this.#recompute();
 
       if (configChanged) {
@@ -682,7 +804,7 @@ export class PivotController {
     const grouped = this.#grouped(fields, normalized);
     const { result } = resolvePivot(this.#rows.surviving().rows, normalized, grouped, totalRows);
 
-    return buildPreview(applyDateDisplays(result, fields, readDateDisplays(this.#deps.raw, fields)), maxRows);
+    return buildPreview(applyDateDisplays(result, fields, this.#source.getDateDisplays(fields)), maxRows);
   }
 
   /**
@@ -728,11 +850,13 @@ export class PivotController {
       return;
     }
 
-    applySourceChanges(this.#deps.raw, changes);
+    if (!this.#source.applyChanges(changes)) {
+      return;
+    }
 
     this.markDirty();
 
-    if (this.#on && this.#recompute()) {
+    if (this.#shows() && this.#recompute()) {
       this.#deps.onConfigChange?.(this.getConfig());
       this.#events.emit('configChange', this.getConfig());
     }
@@ -778,8 +902,7 @@ export class PivotController {
    * blank dates' `<1/3/2022` in the raw grid's locale, from the earliest date over every source row.
    */
   #grouped(fields: FieldDescriptor[] = this.#fields, config: PivotConfig = this.#config): FieldDescriptor[] {
-    const settings = (this.#deps.raw as { getSettings?: () => { locale?: unknown } }).getSettings?.();
-    const locale = typeof settings?.locale === 'string' ? settings.locale : undefined;
+    const locale = this.#source.getLocale();
 
     if (!config.dateGroups) {
       return groupFields(fields, undefined, locale);
@@ -996,6 +1119,32 @@ export class PivotController {
   }
 
   /**
+   * Tells whether the pivot view is on screen: the pivot is on and its sheet tab is the active one.
+   *
+   * @returns {boolean}
+   */
+  #shows(): boolean {
+    return this.#on && this.#active;
+  }
+
+  /**
+   * Shows the pivot view, recomputing first when the result is out of date.
+   */
+  #showView(): void {
+    if (this.#dirty) {
+      // Show first without rendering: the reload in `#recompute` renders the visible grid once.
+      this.#deps.view.setVisible(true, false);
+
+      if (this.#recompute()) {
+        this.#deps.onConfigChange?.(this.getConfig());
+        this.#events.emit('configChange', this.getConfig());
+      }
+    } else {
+      this.#deps.view.setVisible(true);
+    }
+  }
+
+  /**
    * Computes the pivot over the surviving rows and shows it in the pivot grid. Returns whether the
    * config changed on the way (a base item the rows no longer carry).
    */
@@ -1010,7 +1159,7 @@ export class PivotController {
       totalRows,
     );
     // Latest/Earliest cells show their date as the raw grid shows that column; the data stays stored.
-    const result = applyDateDisplays(computed, this.#fields, readDateDisplays(this.#deps.raw, this.#fields));
+    const result = applyDateDisplays(computed, this.#fields, this.#source.getDateDisplays(this.#fields));
     const configChanged = config !== this.#config;
 
     this.#config = config;

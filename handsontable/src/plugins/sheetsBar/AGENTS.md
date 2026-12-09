@@ -1558,6 +1558,7 @@ such state and is missing from this list loses it on every switch.
 | DataProvider | last response, failures | `#serverViews` |
 | Formulas | engine order, formula text | `#engineOrders`, the formula text capture |
 | ImportFile | the imported stylesheet's rules (the classes live in the cell meta) | `#importedStyles`, restored from `#onAfterSheetLoad` |
+| Pivot | per tab: the layout, the shown view, the collapsed groups, the by-value filters of a pivot tab, and the source sheet of a pivot tab | nothing in the bar: the Pivot plugin keeps one session per sheet id (its own controller and nested grid) and follows `beforeSheetTabChange`, `afterSheetTabChange`, `afterSheetTabAdd` (`duplicateOfId`), and `afterSheetTabRemove`. A pivot tab is a sheet added with `addSheet(name, [], undefined, 'Pivot.create')` that holds no rows. A drill-through from it switches to the source sheet and back with the source `Pivot.drillThrough`. See `../pivot/AGENTS.md`, "With the SheetsBar plugin" |
 
 `collapsedColumns`, `columnMembership`, and `checkedRows` are restored after the restore batch: the header tree
 a collapse is laid on is derived through the column index cache, which the batch holds at the order from before

@@ -8022,6 +8022,12 @@ export default (): Record<string, unknown> => {
      * To change the layout at runtime, use the controller returned by
      * [`getController()`](@/api/pivot.md#getcontroller).
      *
+     * With the [`SheetsBar`](@/api/sheetsBar.md) plugin, each sheet tab has its own pivot table. The layout
+     * keys and `enabled` of the grid-level `pivot` object apply to the sheet the grid opens with. A sheet's own
+     * `pivot` object (`sheets[].settings.pivot`) sets only `fieldsUi`, `wizard`, `headerMenu`, and
+     * `drillThrough`. To put a pivot table in a sheet tab of its own, call
+     * [`showPivot({ destination: 'newSheet' })`](@/api/pivot.md#showpivot).
+     *
      * @since 19.0.0
      * @memberof Options#
      * @type {boolean|object}

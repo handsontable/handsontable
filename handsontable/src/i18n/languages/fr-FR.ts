@@ -387,6 +387,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'Ajouter une ligne',
   [C.PIVOT_SOURCE_ROWS]: 'Lignes sources : [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Modifications enregistrées dans les données sources',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'Dans cette feuille',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'Dans une nouvelle feuille',
+  [C.PIVOT_SHEET_NAME]: 'Tableau croisé [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'La feuille source de ce tableau croisé dynamique a été supprimée',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'Tableau croisé dynamique créé dans la feuille [name]',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'Tableau croisé dynamique affiché',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'Lignes sources affichées',
   [C.PIVOT_WIZARD_WELCOME_INTRO]:
     'Un tableau croisé dynamique regroupe vos lignes et additionne les chiffres – par exemple, les ventes par région.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'Il suffit de 3 petites étapes. Rien ne change tant que vous n\'avez pas terminé.',

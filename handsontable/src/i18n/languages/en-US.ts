@@ -377,6 +377,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'Add row',
   [C.PIVOT_SOURCE_ROWS]: 'Source rows: [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Changes saved to the source data',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'In this sheet',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'In a new sheet',
+  [C.PIVOT_SHEET_NAME]: 'Pivot [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'The source sheet of this pivot table was removed',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'Pivot table created in sheet [name]',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'Pivot table shown',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'Source rows shown',
   [C.PIVOT_WIZARD_WELCOME_INTRO]: 'A pivot table groups your rows and adds up the numbers, ' +
     'so you can compare at a glance – for example, revenue by region and year.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'It takes 3 short steps. Nothing changes until you finish.',

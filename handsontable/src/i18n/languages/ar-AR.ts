@@ -379,6 +379,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'إضافة صف',
   [C.PIVOT_SOURCE_ROWS]: 'صفوف المصدر: [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'تم حفظ التغييرات في بيانات المصدر',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'في هذه الورقة',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'في ورقة جديدة',
+  [C.PIVOT_SHEET_NAME]: 'جدول محوري [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'تمت إزالة الورقة المصدر لهذا الجدول المحوري',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'تم إنشاء الجدول المحوري في الورقة [name]',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'الجدول المحوري معروض',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'الصفوف المصدر معروضة',
   [C.PIVOT_WIZARD_WELCOME_INTRO]:
     'يجمّع الجدول المحوري صفوفك ويجمع الأرقام لتتمكن من المقارنة بنظرة واحدة – مثل الإيرادات حسب المنطقة والسنة.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'يستغرق الأمر 3 خطوات قصيرة. لا يتغير شيء حتى تنتهي.',

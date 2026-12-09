@@ -96,6 +96,12 @@ export interface NestedGridHostOptions {
    * Returns the translated message of an empty view.
    */
   emptyMessage(reason: PivotEmptyReason): string;
+  /**
+   * The key the view is registered under as a grid replacement and as a focus scope. Defaults to
+   * `'pivot'`. Each pivot of a workbook of the SheetsBar plugin has a host of its own, so each needs
+   * a key of its own.
+   */
+  key?: string;
 }
 
 /**
@@ -168,6 +174,10 @@ export class NestedGridHost implements PivotViewHost {
    * The reason of the empty message that is shown, or `null`.
    */
   #emptyReason: PivotEmptyReason | null = null;
+  /**
+   * The key of the grid replacement and of the focus scope.
+   */
+  #key: string;
 
   /**
    * @param {HotInstance} hot The source grid (a root instance).
@@ -176,6 +186,7 @@ export class NestedGridHost implements PivotViewHost {
   constructor(hot: HotInstance, options: NestedGridHostOptions) {
     this.#hot = hot;
     this.#options = options;
+    this.#key = options.key ?? GRID_REPLACEMENT_KEY;
   }
 
   /**
@@ -187,7 +198,7 @@ export class NestedGridHost implements PivotViewHost {
     const grid = this.getGrid();
 
     this.#syncSize();
-    this.#hot.getLayoutManager().showGridReplacement(GRID_REPLACEMENT_KEY);
+    this.#hot.getLayoutManager().showGridReplacement(this.#key);
     this.#shown = true;
 
     if (render) {
@@ -229,7 +240,7 @@ export class NestedGridHost implements PivotViewHost {
     }
 
     this.#shown = false;
-    this.#hot.getLayoutManager().hideGridReplacement(GRID_REPLACEMENT_KEY);
+    this.#hot.getLayoutManager().hideGridReplacement(this.#key);
     this.#hot.render();
   }
 
@@ -318,7 +329,7 @@ export class NestedGridHost implements PivotViewHost {
     this.#grid = null;
 
     if (this.#element) {
-      this.#hot.getLayoutManager().unregisterGridReplacement(GRID_REPLACEMENT_KEY);
+      this.#hot.getLayoutManager().unregisterGridReplacement(this.#key);
     }
 
     this.#element = null;
@@ -335,7 +346,7 @@ export class NestedGridHost implements PivotViewHost {
   #registerFocusScope(element: HTMLElement): void {
     const { rootDocument } = this.#hot;
 
-    this.#hot.getFocusScopeManager().registerScope(FOCUS_SCOPE_ID, element, {
+    this.#hot.getFocusScopeManager().registerScope(this.#key, element, {
       runOnlyIf: () => this.#shown && !this.#destroyed && (this.#grid?.countRows() ?? 0) > 0,
       onActivate: this.#onScopeActivate,
       onDeactivate: this.#onScopeDeactivate,
@@ -354,7 +365,7 @@ export class NestedGridHost implements PivotViewHost {
       return;
     }
 
-    this.#hot.getFocusScopeManager().unregisterScope(FOCUS_SCOPE_ID);
+    this.#hot.getFocusScopeManager().unregisterScope(this.#key);
   }
 
   /**
@@ -431,7 +442,7 @@ export class NestedGridHost implements PivotViewHost {
 
     this.#element = element;
     this.#emptyElement = emptyElement;
-    this.#hot.getLayoutManager().registerGridReplacement(GRID_REPLACEMENT_KEY, element);
+    this.#hot.getLayoutManager().registerGridReplacement(this.#key, element);
     this.#registerFocusScope(element);
 
     // The theme, the direction, the language, and the locale come from the source grid, as for every

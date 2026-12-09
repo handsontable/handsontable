@@ -350,26 +350,16 @@ export class WizardDialog {
    * @returns {DraftPort}
    */
   #port(): DraftPort {
-    const { hot, controller } = this.#ui;
-    const filters = (): FiltersApi | undefined => hot.getPlugin('filters') as unknown as FiltersApi | undefined;
+    const { controller } = this.#ui;
 
     return {
       getConfig: () => controller.getConfig(),
       setConfig: config => controller.setConfig(config),
       isPivotOn: () => controller.isPivotOn(),
       enablePivot: () => controller.enablePivot(),
-      exportFilters: () => (filters()?.enabled ? (filters() as FiltersApi).exportConditions() : []),
-      importFilters: (conditions) => {
-        const plugin = filters();
-
-        // A grid being destroyed turns Filters off before the Pivot plugin releases this dialog.
-        if (!plugin?.enabled) {
-          return;
-        }
-
-        plugin.importConditions(conditions);
-        plugin.filter();
-      },
+      // Through the controller: the filters are the Filters plugin's, or the pivot's own in a sheet tab.
+      exportFilters: () => controller.exportFilters(),
+      importFilters: conditions => controller.importFilters(conditions),
     };
   }
 

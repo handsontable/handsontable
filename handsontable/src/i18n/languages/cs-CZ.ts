@@ -383,6 +383,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'Přidat řádek',
   [C.PIVOT_SOURCE_ROWS]: 'Zdrojové řádky: [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Změny byly uloženy do zdrojových dat',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'V tomto listu',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'V novém listu',
+  [C.PIVOT_SHEET_NAME]: 'Kontingenční tabulka [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'Zdrojový list této kontingenční tabulky byl odebrán',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'Kontingenční tabulka vytvořena v listu [name]',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'Zobrazena kontingenční tabulka',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'Zobrazeny zdrojové řádky',
   [C.PIVOT_WIZARD_WELCOME_INTRO]:
     'Kontingenční tabulka seskupí řádky a sečte čísla – například tržby podle regionu a roku.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'Stačí 3 krátké kroky. Dokud nedokončíte, nic se nezmění.',

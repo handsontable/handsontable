@@ -380,6 +380,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'Dodaj red',
   [C.PIVOT_SOURCE_ROWS]: 'Izvorni redovi: [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Promene su sačuvane u izvornim podacima',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'Na ovom listu',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'Na novom listu',
+  [C.PIVOT_SHEET_NAME]: 'Izvedena tabela [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'Izvorni list ove izvedene tabele je uklonjen',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'Izvedena tabela je napravljena na listu [name]',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'Prikazana je izvedena tabela',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'Prikazani su izvorni redovi',
   [C.PIVOT_WIZARD_WELCOME_INTRO]:
     'Izvedena tabela grupiše redove i sabira brojeve – na primer, prihod po regionu i godini.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'Potrebna su 3 kratka koraka. Ništa se ne menja dok ne završite.',

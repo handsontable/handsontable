@@ -44,6 +44,12 @@ export interface PivotUiContext {
    */
   readonly guide: boolean;
   /**
+   * Whether the pivot has a sheet tab of its own (a pivot created "in a new sheet" with the SheetsBar
+   * plugin). Such a pivot has no source rows to switch back to in its tab, so the fields UI shows no
+   * Pivot switch, and an empty layout shows the start prompt although the view is on.
+   */
+  readonly ownTab: boolean;
+  /**
    * Announces a change that happens without a focus move to screen readers (polite).
    *
    * @param {string} message The translated message.
@@ -71,6 +77,7 @@ export interface PivotUiContextOptions {
   eventManager: EventManager;
   wizard: boolean;
   guide: boolean;
+  ownTab?: boolean;
   startWizard: () => void;
 }
 
@@ -81,7 +88,7 @@ export interface PivotUiContextOptions {
  * @returns {PivotUiContext}
  */
 export function createPivotUiContext(options: PivotUiContextOptions): PivotUiContext {
-  const { hot, controller, eventManager, wizard, guide, startWizard } = options;
+  const { hot, controller, eventManager, wizard, guide, ownTab = false, startWizard } = options;
 
   return {
     hot,
@@ -91,6 +98,7 @@ export function createPivotUiContext(options: PivotUiContextOptions): PivotUiCon
     labels: createLabels((phrase, variables) => hot.getTranslatedPhrase(phrase, variables) as string),
     wizard,
     guide,
+    ownTab,
     announce: (message: string) => {
       announce(message, 'polite');
     },

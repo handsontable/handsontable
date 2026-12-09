@@ -75,6 +75,7 @@
       dropdownMenu: htParam('dropdownMenu', ON_OFF, '0'),
       contextMenu: htParam('contextMenu', ON_OFF, '0'),
       dialog: htParam('dialog', ON_OFF, '0'),
+      sheetsBar: htParam('sheetsBar', ON_OFF, '0'),
       notification: htParam('notification', ON_OFF, '0'),
       headerMenu: htParam('headerMenu', { unset: undefined, 0: false, 1: true }, 'unset'),
       drillThrough: htParam('drillThrough', { unset: undefined, 0: false, 1: true }, 'unset'),
@@ -111,6 +112,7 @@
       filters=1  dropdownMenu=1    the Filters plugin and its menu on the source grid
       contextMenu=1  dialog=1      the ContextMenu and Dialog plugins on the source grid
       notification=1               the Notification plugin on the source grid (the wizard's "done" toast)
+      sheetsBar=1                  the SheetsBar plugin (`sheetsBar: true`): the data is the first sheet
       headerMenu=0|1               the `pivot.headerMenu` option (absent: the plugin's default)
       drillThrough=0|1             the `pivot.drillThrough` option (absent: the plugin's default)
       sizing=option|css            a `height` option (default) or a CSS-sized container
@@ -321,6 +323,7 @@
         ...(params.dropdownMenu ? { dropdownMenu: true } : {}),
         ...(params.contextMenu ? { contextMenu: true } : {}),
         ...(params.dialog ? { dialog: true } : {}),
+        ...(params.sheetsBar ? { sheetsBar: true } : {}),
         ...(params.notification ? { notification: true } : {}),
         ...engineSettings,
         pivot: buildPivotSettings(),

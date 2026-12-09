@@ -386,6 +386,13 @@ const dictionary = {
   [C.PIVOT_ADD_ROW]: 'Zeile hinzufügen',
   [C.PIVOT_SOURCE_ROWS]: 'Quellzeilen: [count]',
   [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Änderungen in den Quelldaten gespeichert',
+  [C.PIVOT_CREATE_IN_THIS_SHEET]: 'In diesem Blatt',
+  [C.PIVOT_CREATE_IN_NEW_SHEET]: 'In einem neuen Blatt',
+  [C.PIVOT_SHEET_NAME]: 'Pivot [n]',
+  [C.PIVOT_EMPTY_SOURCE_REMOVED]: 'Das Quellblatt dieser Pivot-Tabelle wurde entfernt',
+  [C.PIVOT_ANNOUNCE_CREATED_IN_SHEET]: 'Pivot-Tabelle im Blatt [name] erstellt',
+  [C.PIVOT_ANNOUNCE_VIEW_SHOWN]: 'Pivot-Tabelle wird angezeigt',
+  [C.PIVOT_ANNOUNCE_SOURCE_SHOWN]: 'Quellzeilen werden angezeigt',
   [C.PIVOT_WIZARD_WELCOME_INTRO]:
     'Eine Pivot-Tabelle gruppiert Zeilen und addiert Zahlen – zum Beispiel Umsatz nach Region und Jahr.',
   [C.PIVOT_WIZARD_WELCOME_STEPS]: 'Es sind 3 kurze Schritte. Bis zum Abschluss ändert sich nichts.',

@@ -376,15 +376,22 @@ export function renderToolbar(
   if (state.start) {
     root.replaceChildren(renderStart(scope));
   } else {
-    const toggle = createPivotSwitch(ctx, {
-      on: state.on, onToggle: () => handlers.toggle(), className: `${BLOCK}__switch`,
-    });
     const zones = div(ctx, `${BLOCK}__zones`);
+    const content: HTMLElement[] = [zones, renderActions(scope)];
 
-    toggle.element.dataset.focusId = 'switch';
-    cleanups.push(() => toggle.destroy());
+    // A pivot in a sheet tab of its own has no source rows to switch back to.
+    if (!ctx.ownTab) {
+      const toggle = createPivotSwitch(ctx, {
+        on: state.on, onToggle: () => handlers.toggle(), className: `${BLOCK}__switch`,
+      });
+
+      toggle.element.dataset.focusId = 'switch';
+      cleanups.push(() => toggle.destroy());
+      content.unshift(toggle.element);
+    }
+
     ZONES.forEach(zone => zones.appendChild(renderZone(scope, zone)));
-    root.replaceChildren(toggle.element, zones, renderActions(scope));
+    root.replaceChildren(...content);
   }
 
   return () => {
