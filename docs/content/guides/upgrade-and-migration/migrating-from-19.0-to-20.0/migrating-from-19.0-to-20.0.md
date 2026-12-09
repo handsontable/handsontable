@@ -45,7 +45,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The multi-select search field and options are shared controls](#the-multi-select-editors-search-field-and-options-are-shared-controls) | CSS, code, or tests that reach a `multiselect` option through its `div` or its `label[for]`, that read the search field's `aria-label`, that find the field by the `textbox` role or by the name "Search options", or that reach it as a child of its wrapper | Select options by `.ht-checkbox__input` and `.ht-checkbox__label`; read the field's accessible name, which now names the cell; find it by the `searchbox` role, with a descendant selector |
 | [The comment textarea sits in a field](#the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label) | CSS, code, or tests that reach the comment textarea through a child combinator from `.htComments`, that use the textarea's `parentNode`, or that read its `aria-label` | Use descendant selectors and `closest('.htComments')`; read the textarea's accessible name |
 | [The toast and license popover close buttons are shared buttons](#the-toast-and-license-popover-close-buttons-are-shared-buttons) | CSS that styles `.ht-notification__close` or `.ht-license-popover__close`, its `::before` or `::after`; visual tests of the trial license popover | Style the toast close through `.handsontable .ht-button.ht-notification__close`; style the license close's `.ht-icon` instead of its pseudo-elements; update the baseline screenshots |
-| [The pagination and sheets bar buttons are shared buttons](#the-pagination-and-sheets-bar-buttons-are-shared-buttons) | CSS that styles `.ht-button`, `.ht-button--ghost`, or `.ht-button__icon` across the grid; CSS that sets the size, focus outline, or font of these buttons through their 19.0 classes; code that counts `.ht-button` elements | Scope rules and queries on the shared classes to the surface they mean; give rules on the 19.0 classes the bars' selector weight, and a focus outline `!important` |
+| [The pagination and sheets bar buttons are shared buttons](#the-pagination-and-sheets-bar-buttons-are-shared-buttons) | CSS that styles `.ht-button` across the grid; a page-wide focus outline on buttons; CSS that sets the font of these buttons through one 19.0 class; code that counts `.ht-button` elements | Scope rules and queries on `.ht-button` to the surface they mean; restore a focus outline with `.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible` and `!important` |
 
 ### 1. The list editors edit in a single-line input
 
@@ -712,8 +712,8 @@ After:
 
 In 19.0, the four page buttons of the pagination bar (first, previous, next, last) and the four icon buttons of the
 sheets bar (add sheet, all sheets, scroll backward, scroll forward) were plain `<button>` elements with classes of their
-own. In 20.0, they are built as the borderless icon button the rest of the grid's UI uses. They look, size, and behave
-as before:
+own. In 20.0, they are built as the borderless icon button the rest of the grid's UI uses. Their look and behavior
+don't change, but more of the grid's button rules now reach them:
 
 - Each button also carries `ht-button`, `ht-button--ghost`, and `ht-button--icon-only`. Its icon also carries
   `ht-button__icon`.
@@ -723,38 +723,34 @@ as before:
   sheets bar buttons.
 - The theme variables `--ht-pagination-button-*` still set their colors and borders. Their size, padding, corner
   radius, and focus border don't change.
-- A rule your stylesheet sets on `.ht-button`, `.ht-button--ghost`, or `.ht-button__icon` now reaches these buttons
-  too, for every property the bars do not set themselves.
-- A rule your stylesheet sets on the 19.0 class names now competes with the shared button's rules:
-  - A width or height (`width`, `height`, `inline-size`, `block-size`) needs a selector at least as specific as
-    `.handsontable.ht-pagination .ht-page-navigation-section__button` or
-    `.handsontable.ht-sheets-bar .ht-sheets-bar__button`, because the bars now set both sizes to `auto`.
-  - A focus outline marked `!important` needs a selector more specific than
-    `.handsontable.ht-pagination .ht-page-navigation-section__button:focus` or
-    `.handsontable.ht-sheets-bar .ht-sheets-bar__button:focus-visible`, because the bars now remove the shared
-    button's focus outline with `!important`.
-  - A font, line height, `box-sizing`, or `transition` set on one class alone loses to the shared button's rules.
+- A rule your stylesheet sets on `.ht-button` (for example `.handsontable .ht-button`, which styled the dialog and
+  empty data state buttons in 19.0) now reaches these buttons too, for every property the bars do not set themselves.
+- A focus outline your stylesheet sets on buttons no longer shows on these buttons, even when it is marked
+  `!important`. The grid removes the outline of every `.ht-button` with `.handsontable .ht-button { outline: none
+  !important; }`, and this rule is more specific than a rule on the element alone, such as
+  `button:focus-visible`. To bring the outline back, set it on a selector more specific than
+  `.handsontable.ht-pagination .ht-page-navigation-section__button:focus` and
+  `.handsontable.ht-sheets-bar .ht-sheets-bar__button:focus-visible`, and mark it `!important`, for example
+  `.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible`.
+- A font, line height, `box-sizing`, or `transition` set on one 19.0 class name alone loses to the shared button's
+  rules. Give such a rule a selector more specific than `.handsontable .ht-button`.
 
-**Affects:** Stylesheets that style `.ht-button`, `.ht-button--ghost`, or `.ht-button__icon` for the whole grid;
-stylesheets that set the size, the focus outline, the font, or the transition of these buttons through their 19.0
-class names; and code that queries `.ht-button` elements inside the grid's root and counts or changes them.
+**Affects:** Stylesheets that style `.ht-button` for the whole grid; stylesheets that set a focus outline on buttons
+for the whole page; stylesheets that set the font or the transition of these buttons through one 19.0 class name;
+and code that queries `.ht-button` elements inside the grid's root and counts or changes them.
 
-**Do:** Scope a rule or query on the shared classes to the surface you mean, for example `.ht-dialog .ht-button`, or
-leave the bars out with `:not(.ht-page-navigation-section__button):not(.ht-sheets-bar__button)`. Give a rule on the
-19.0 class names the selector weight above, and mark a focus outline `!important`.
+**Do:** Scope a rule or query on `.ht-button` to the surface you mean, for example `.ht-dialog .ht-button`, or leave
+the bars out with `:not(.ht-page-navigation-section__button):not(.ht-sheets-bar__button)`. Restore a page-wide focus
+outline on these buttons with the selector above.
 
 Before:
 
 ```css
-.handsontable .ht-button--ghost {
+.handsontable .ht-button {
   box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
 }
 
-.ht-page-next {
-  width: 32px;
-}
-
-.ht-page-next:focus-visible {
+button:focus-visible {
   outline: 2px solid #1a42e8 !important;
 }
 ```
@@ -762,15 +758,12 @@ Before:
 After:
 
 ```css
-.handsontable .ht-button--ghost:not(.ht-page-navigation-section__button):not(.ht-sheets-bar__button) {
+.handsontable .ht-button:not(.ht-page-navigation-section__button):not(.ht-sheets-bar__button) {
   box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
 }
 
-.handsontable.ht-pagination .ht-page-navigation-section__button.ht-page-next {
-  width: 32px;
-}
-
-.handsontable.ht-pagination .ht-page-navigation-section__button.ht-page-next:focus-visible {
+button:focus-visible,
+.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible {
   outline: 2px solid #1a42e8 !important;
 }
 ```

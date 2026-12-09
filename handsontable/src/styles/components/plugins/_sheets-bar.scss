@@ -246,10 +246,6 @@ $all-sheets-visible-items: 8;
         // Same floor as the pagination buttons: the classic theme's 12px icon alone gives 22px.
         min-width: var(--ht-icon-button-hit-area-size);
         min-height: var(--ht-icon-button-hit-area-size);
-        // The button is a ghost icon-only button of the shared UI layer (`ui/_button.scss`), which
-        // fixes it to a square of the hit-area token. This bar sizes it by its icon, padding and border.
-        inline-size: auto;
-        block-size: auto;
         cursor: pointer;
 
         &:disabled,

@@ -14,28 +14,39 @@ const stubSyncIcon = (container, slotClass, name, options) =>
  * A `syncIcon()` bound to a stub theme manager that rewrites an icon's classes the way the real
  * one does (`ThemeManager#applyIcon()`), with an icons revision the test can move.
  *
- * @returns {{ syncIcon: Function, moveRevision: Function }}
+ * @returns {{ syncIcon: Function, moveRevision: Function, iconHost: object, applyIcon: Function }}
  */
 function createThemedSyncIcon() {
   let revision = 1;
+  const writeClasses = (element, name, options = {}) => {
+    element.className = [
+      'ht-icon',
+      getIconClassName(name),
+      options.flipInRtl ? 'ht-icon--flip-rtl' : '',
+      options.className ?? '',
+    ].filter(Boolean).join(' ');
+  };
   const themeManager = {
     getIconsRevision: () => revision,
-    applyIcon(element, name, options = {}) {
-      element.className = [
-        'ht-icon',
-        getIconClassName(name),
-        options.flipInRtl ? 'ht-icon--flip-rtl' : '',
-        options.className ?? '',
-      ].filter(Boolean).join(' ');
+    applyIcon: jest.fn(writeClasses),
+    createIcon: (name, options) => {
+      const element = document.createElement('i');
+
+      writeClasses(element, name, options);
+
+      return element;
     },
   };
+  const iconHost = { rootDocument: document, themeManager };
 
   return {
     syncIcon: (container, slotClass, name, options) =>
-      syncIcon({ rootDocument: document, themeManager }, container, slotClass, name, options),
+      syncIcon(iconHost, container, slotClass, name, options),
     moveRevision: () => {
       revision += 1;
     },
+    iconHost,
+    applyIcon: themeManager.applyIcon,
   };
 }
 
@@ -553,6 +564,37 @@ describe('PaginationUI#updateState() announcements', () => {
     own.refreshIcons();
 
     expect(iconClasses()).toEqual(expected);
+
+    own.destroy();
+  });
+
+  it('should not apply the theme a second time to the button icons it drew on the build', () => {
+    const themed = createThemedSyncIcon();
+    const own = new PaginationUI({
+      rootElement,
+      uiContainer: document.createElement('div'),
+      isRtl: false,
+      themeName: 'ht-theme-main',
+      phraseTranslator: key => String(key),
+      a11yAnnouncer: () => {},
+      syncIcon: themed.syncIcon,
+      uiContext: createTestContext({ iconHost: themed.iconHost }),
+      pageSizeSelectId: 'page-size-themed-once',
+    });
+    const buttonIcons = () => ['first', 'prev', 'next', 'last'].map(name =>
+      own.getContainer().querySelector(`.ht-page-${name} .ht-icon`));
+    const appliedTo = () => themed.applyIcon.mock.calls.map(([element]) => element);
+    const icons = buttonIcons();
+
+    own.refreshIcons();
+
+    expect(appliedTo()).toEqual([]);
+    expect(buttonIcons()).toEqual(icons);
+
+    themed.moveRevision();
+    own.refreshIcons();
+
+    expect(appliedTo()).toEqual(expect.arrayContaining(icons));
 
     own.destroy();
   });

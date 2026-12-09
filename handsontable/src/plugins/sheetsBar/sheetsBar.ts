@@ -1375,8 +1375,8 @@ export class SheetsBar extends BasePlugin {
         ),
         ariaTags: this.hot.getSettings().ariaTags,
         syncIcon: syncIconForHot,
-        // The plugin's event manager is cleared on disable while the bar outlives an `updatePlugin()`,
-        // so the bar wires its buttons with listeners of its own, never with `onActivate()`.
+        // The bar wires its buttons with listeners of its own, which go with the bar: `disablePlugin()`
+        // destroys it right after it clears the event manager's listeners.
         uiContext: createUiContext(this.hot, this.eventManager),
       });
       this.#ui.setControlsVisible(resolveControlsSetting(this.getSetting('controls')));

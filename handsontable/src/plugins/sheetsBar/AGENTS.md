@@ -96,13 +96,13 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   `SheetsBarUI#createButtons` builds them with `createButton()` (the `BUTTONS` table in `ui/bar.ts`) from the
   `uiContext` the plugin passes (`createUiContext()`), into the `controls` and `pagingSection` slots, in the order
   the template had, with the legacy `ht-sheets-bar__button` and `ht-sheets-bar__<name>` classes as `className`.
-  Their click listeners stay raw `addEventListener` calls: the bar UI survives `updatePlugin()`, while the plugin's
-  event manager is cleared on disable. `refreshLabels()` renames them through the handles, and `destroy()` destroys
-  the handles. `.ht-sheets-bar__button` in `_sheets-bar.scss` keeps their look and resets two things the ghost button
-  imposes: `inline-size` and `block-size` back to `auto` (the ghost icon-only box is a fixed square) and
-  `outline: none !important` on `:focus-visible` (the ghost focus outline is `!important`). Drop either and the
-  buttons change size or draw a second focus ring. Pinned by `tests/e2e/bar-icon-buttons-shared-control.spec.ts`
-  and `__tests__/barButtons.unit.js`.
+  Their click listeners stay raw `addEventListener` calls on the buttons, and go with the bar: `disablePlugin()`
+  destroys the bar right after it clears the event manager. `refreshLabels()` renames them through the handles, and
+  `destroy()` destroys the handles. `.ht-sheets-bar__button` in `_sheets-bar.scss` keeps their look: its padding,
+  border and floor size the box (the ghost icon-only rule sets no size), and it resets
+  `outline: none !important` on `:focus-visible` (the ghost focus outline is `!important`). Drop the reset and the
+  buttons draw a second focus ring. Pinned by `tests/e2e/bar-icon-buttons-shared-control.spec.ts` and
+  `__tests__/barButtons.unit.js`.
 
 - **The tab strip hides its scrollbar with `scrollbar-width: none !important`** (DEV-3191). Keep
   the `!important`. The selector compiles to `.handsontable.ht-sheets-bar .ht-sheets-bar__tabs`

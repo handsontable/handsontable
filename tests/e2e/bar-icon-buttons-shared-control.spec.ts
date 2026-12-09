@@ -280,4 +280,53 @@ test.describe('pager and sheets bar icon buttons on the shared button control', 
       await expect(sheetsBar.allButton).toHaveAttribute('aria-expanded', 'true');
     });
   }
+
+  test('a host rule on a 19.0 class name sizes the buttons, and the documented selector restores a focus outline', async({
+    page, theme, bundle,
+  }) => {
+    const pagerPage = new PaginationPagerPage(page, theme, bundle);
+
+    await pagerPage.goto({ dir: 'ltr' });
+    await pagerPage.go('next', 2);
+    await page.addStyleTag({
+      content: `
+        .ht-page-next { width: 32px; height: 32px; }
+        .handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible {
+          outline: 3px solid rgb(255, 0, 0) !important;
+        }
+      `,
+    });
+
+    const next = pagerPage.button('next');
+    const box = await next.boundingBox();
+
+    expect(box?.width, 'a width on the 19.0 class name applies').toBe(32);
+    expect(box?.height, 'a height on the 19.0 class name applies').toBe(32);
+
+    await pagerPage.button('prev').focus();
+    await page.keyboard.press('Tab');
+    await expect(next).toBeFocused();
+    await expect(next).toHaveCSS('outline-style', 'solid');
+    await expect(next).toHaveCSS('outline-color', 'rgb(255, 0, 0)');
+
+    const sheetsBar = new SheetsBarPage(page, theme, bundle);
+
+    await sheetsBar.goto({ rtl: false });
+    await page.addStyleTag({
+      content: `
+        .ht-sheets-bar__add { width: 32px; }
+        .handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible {
+          outline: 3px solid rgb(255, 0, 0) !important;
+        }
+      `,
+    });
+
+    expect((await sheetsBar.addButton.boundingBox())?.width, 'a width on the 19.0 class name applies').toBe(32);
+
+    await sheetsBar.allButton.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(sheetsBar.addButton).toBeFocused();
+    await expect(sheetsBar.addButton).toHaveCSS('outline-style', 'solid');
+    await expect(sheetsBar.addButton).toHaveCSS('outline-color', 'rgb(255, 0, 0)');
+  });
 });

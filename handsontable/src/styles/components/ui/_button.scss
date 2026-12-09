@@ -77,12 +77,11 @@
       }
     }
 
-    // An icon-only ghost button is the pointer target and nothing more: a square of the hit-area
-    // token, with the icon centered by its auto margins and the button's own block centering. It has
-    // no border at all, because forced colors paint a transparent one in the system's button color.
+    // An icon-only ghost button is the pointer target and nothing more: the icon with no padding,
+    // which the icon-only floor above grows to the hit-area token, the icon centered by its auto
+    // margins. It sets no size of its own, so a surface or a host rule on the button sizes it. It
+    // has no border at all, because forced colors paint a transparent one in the system's button color.
     .ht-button--ghost.ht-button--icon-only {
-      inline-size: var(--ht-icon-button-hit-area-size);
-      block-size: var(--ht-icon-button-hit-area-size);
       padding: 0;
       border-style: none;
     }

@@ -303,11 +303,10 @@ icon-only buttons (`NAVIGATION_BUTTONS` in `ui.ts`), with the legacy `ht-page-na
 `ht-page-<name>` classes passed as `className` and the slot class as `iconClassName`. Clicks go through the handle's
 `onActivate()`, which skips a disabled button, so `updateState()` sets the native disabled flag with `setDisabled()`
 and still writes the `--disabled` class and `aria-disabled` itself. The look stays the bar's: the
-`&__button` rules in `_pagination.scss` set the colors, border, padding, and radius, and they reset two things
-the ghost button imposes with no other rule to override it. `inline-size` and `block-size` go back to `auto`
-(the ghost icon-only box is a fixed square of the hit-area token, which dropped the border box to 24 px), and
-`:focus` sets `outline: none !important` (the ghost focus outline is `!important`; the pager marks the focus with
-its border). Drop either reset and the buttons change size or draw a second focus ring. `refreshIcons()` passes
+`&__button` rules in `_pagination.scss` set the colors, border, padding, and radius, which size the box (the ghost
+icon-only rule sets no size of its own), and `:focus` sets `outline: none !important`, the one thing the ghost
+button imposes with no other rule to override it (the ghost focus outline is `!important`; the pager marks the
+focus with its border). Drop the reset and the buttons draw a second focus ring. `refreshIcons()` passes
 `BUTTON_ICON_CLASS` as the icon's `className`, because a re-sync rewrites the icon's classes. Pinned by
 `tests/e2e/bar-icon-buttons-shared-control.spec.ts` and `__tests__/ui.unit.js`.
 

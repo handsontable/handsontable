@@ -443,8 +443,8 @@ export class SheetsBarUI {
    * Builds the add, all-sheets and paging buttons with the shared button control and appends each to its
    * section, in the order they had in the template. The icon buttons have no text, so `createButton()` writes
    * their labels as their names whatever the `ariaTags` setting says; the roles and states are what it switches
-   * off. The listeners stay on the buttons themselves: the bar outlives a settings update that keeps the
-   * workbook, while the plugin's event manager is cleared on every disable.
+   * off. The listeners stay on the buttons themselves and go with the bar, which `disablePlugin()` destroys
+   * right after it clears the plugin's event manager.
    *
    * @param {SheetsBarRefs} refs The refs collected from the template, completed here.
    */
