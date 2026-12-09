@@ -25,7 +25,8 @@ const GRID = [
 const PROJECT = { 'package.json': '{ "dependencies": { "handsontable": "^17.1.0" } }\n', 'src/grid.js': GRID };
 const ARGS = ['--from', '17.1', '--only', '18.0.0/numbro-pattern', '--dry-run'];
 const SUGGESTED = [
-  'numericFormat: {', '  minimumFractionDigits: 2,', '  maximumFractionDigits: 2,', '  useGrouping: false,', '},',
+  'numericFormat: {', '  minimumFractionDigits: 2,', '  maximumFractionDigits: 2,', '  useGrouping: false,',
+  '  roundingMode: \'halfCeil\',', '  signDisplay: \'negative\',', '},',
 ].join('\n');
 
 /**
@@ -82,6 +83,31 @@ describe('a suggestion in the console report', () => {
     const text = renderConsole(sampleReport());
 
     assert.match(text, /Lines: 1-6\.\n {4}Suggested for line 2:\n {6}a\(\)\n {4}Suggested for line 5:\n {6}b\(\)\n/);
+  });
+
+  it('prints the code that several lines of a collapsed entry share once, with every line', () => {
+    const report = new Report();
+    const lines = Array.from({ length: 300 }, (_, index) => index + 1);
+
+    report.add({
+      ruleId: '18.0.0/y',
+      severity: 'manual',
+      file: 'src/a.js',
+      line: 1,
+      lines,
+      message: 'Fix it.',
+      suggestions: [
+        ...lines.filter(line => line !== 7).map(line => ({ line, code: 'a()' })),
+        { line: 7, code: 'b()' },
+      ],
+    });
+    const text = renderConsole(report);
+    const markdown = renderMarkdown(report);
+
+    assert.equal(count(text, 'Suggested'), 2);
+    assert.match(text, /Suggested for lines 1-6, 8-300:\n {6}a\(\)\n {4}Suggested for line 7:\n {6}b\(\)\n/);
+    assert.equal(count(markdown, 'Suggested'), 2);
+    assert.match(markdown, /Suggested for lines 1-6, 8-300:/);
   });
 
   it('is cut with its entry at the limit', () => {
@@ -163,6 +189,12 @@ describe('a suggestion in the JSON document', () => {
     assert.deepEqual(byLine.get('18.0.0/x:3').suggestions, [{ line: 3, code: CODE }]);
     assert.equal('suggestions' in byLine.get('18.0.0/x:8'), false);
     assert.deepEqual(byLine.get('18.0.0/y:1').suggestions, [{ line: 2, code: 'a()' }, { line: 5, code: 'b()' }]);
+  });
+
+  it('writes one kind of line break, as the reports do, for code copied from a CRLF stylesheet', () => {
+    const [entry] = entriesOf(sampleReport('a {\r\n  b: c\r\n    d;\r}'));
+
+    assert.equal(entry.suggestions[0].code, 'a {\n  b: c\n    d;\n}');
   });
 
   it('keeps the schema version, because a new field is not a new version', () => {
@@ -261,6 +293,62 @@ describe('where a suggestion comes from', () => {
     assert.match(codes[0], /currency: 'EUR'/);
   });
 
+  it('gives a one-line NumericFormatOptions object none of its own, and keeps the one of its key', async() => {
+    const source = [
+      'import Handsontable from \'handsontable\';',
+      'import type { NumericFormatOptions } from \'handsontable/cellTypes\';',
+      '',
+      'new Handsontable(document.body, {',
+      '  columns: [{ type: \'numeric\', numericFormat: { pattern: \'$0,0\' } as NumericFormatOptions }],',
+      '});',
+      '',
+    ].join('\n');
+    const suggestions = (await suggestionsIn('a.ts', source, numbro)).flatMap(list => list ?? []);
+
+    assert.equal(suggestions.length, 1);
+    assert.match(suggestions[0].code, /currency: 'USD'/);
+  });
+
+  it('gives none where a spread, a computed key, or a getter may set what the code reads', async() => {
+    const spread = [
+      'import Handsontable from \'handsontable\';',
+      '',
+      'const base = { culture: \'de-DE\' };',
+      'const rest = { locale: \'de-DE\' };',
+      '',
+      'new Handsontable(document.body, {',
+      '  columns: [',
+      '    { type: \'numeric\', numericFormat: { ...base, pattern: \'$0,0\' } },',
+      '    { type: \'numeric\', numericFormat: { [\'culture\']: \'de-DE\', pattern: \'0,0.00\' } },',
+      '    { type: \'numeric\', numericFormat: { get culture() { return \'de-DE\'; }, pattern: \'0,0\' } },',
+      '    { ...rest, type: \'numeric\', numericFormat: { pattern: \'$0,0.00\' } },',
+      '  ],',
+      '});',
+      '',
+    ].join('\n');
+
+    assert.deepEqual(await suggestionsIn('a.js', spread, numbro), [null, null, null, null]);
+
+    const date = [
+      'import Handsontable from \'handsontable\';',
+      '',
+      'const rest = { locale: \'de-DE\' };',
+      '',
+      'new Handsontable(document.body, {',
+      '  columns: [{ type: \'date\', dateFormat: \'DD/MM/YYYY\', ...rest }],',
+      '});',
+      '',
+    ].join('\n');
+
+    assert.deepEqual(await suggestionsIn('a.js', date, ['18.0.0/moment-date-format']), [null]);
+  });
+
+  it('keeps the suggestion of a plain pattern in a column with a spread, which reads nothing of the column', async() => {
+    const source = grid('{ ...base, type: \'numeric\', numericFormat: { pattern: \'0.00\' } }');
+
+    assert.deepEqual(await suggestionsIn('a.js', source, numbro), [[{ line: 4, code: SUGGESTED }]]);
+  });
+
   it('keeps the suggestion of a NumericFormatOptions constant and of an entry of a map of them', async() => {
     const source = [
       'import type { NumericFormatOptions } from \'handsontable/cellTypes\';',
@@ -300,7 +388,8 @@ describe('where a suggestion comes from', () => {
     ].join('\n');
 
     const code = ['numericFormat={{', '  style: \'currency\',', '  currency: \'USD\',', '  minimumFractionDigits: 2,',
-      '  maximumFractionDigits: 2,', '}}'].join('\n');
+      '  maximumFractionDigits: 2,', '  useGrouping: true,', '  roundingMode: \'halfCeil\',',
+      '  signDisplay: \'negative\',', '}}'].join('\n');
 
     assert.deepEqual(await suggestionsIn('a.jsx', element('$0,0.00'), numbro), [[{ line: 3, code }]]);
     // A locale of the element that 17.x ignored, and not en-US: the currency is not known.
@@ -313,11 +402,30 @@ describe('where a suggestion comes from', () => {
     const vue = `<template>\n  <hot-table />\n</template>\n\n<style module>\n${css}</style>\n`;
 
     assert.deepEqual(await suggestionsIn('grid.component.css', css, only), [null]);
+    // CSS Modules rename the class, so `.ht-theme-main` there never matches the wrapper.
+    assert.deepEqual(await suggestionsIn('grid.module.css', css, only), [null]);
+    assert.deepEqual(await suggestionsIn('grid.module.scss', css, only), [null]);
     // Another block of the same file sets the color, so the color that reached the border is not known.
     assert.deepEqual(await suggestionsIn('Grid.vue', `${vue.replace('<style module>', '<style>')}\n<style>\n`
       + '.ht-theme-main {\n  --ht-wrapper-border-color: red;\n}\n</style>\n', only), [null]);
     assert.deepEqual(await suggestionsIn('Grid.vue', vue, only), [null]);
     assert.notEqual((await suggestionsIn('grid.css', css, only))[0], null);
+  });
+
+  it('gives none where a later rule with the same selector sets the width or the color', async() => {
+    const only = ['18.0.0/css-wrapper-border-width'];
+    const first = '.ht-theme-main {\n  --ht-wrapper-border-width: 1px;\n  --ht-wrapper-border-color: red;\n}\n';
+
+    for (const later of ['--ht-wrapper-border-color: blue', '--ht-wrapper-border-width: 2px']) {
+      const [suggestions] = await suggestionsIn('grid.css', `${first}.ht-theme-main {\n  ${later};\n}\n`, only);
+
+      assert.equal(suggestions, null, later);
+    }
+
+    // Another theme in the same stylesheet changes nothing for this one.
+    const other = `${first}.ht-theme-horizon {\n  --ht-wrapper-border-color: blue;\n}\n`;
+
+    assert.notEqual((await suggestionsIn('grid.css', other, only))[0], null);
   });
 
   it('gives none for a theme whose name it cannot read', async() => {
@@ -329,6 +437,16 @@ describe('where a suggestion comes from', () => {
     ].join('\n');
 
     assert.deepEqual(await suggestionsIn('a.js', source, ['18.0.0/theme-token-wrapper-border-width']), [null]);
+  });
+
+  it('gives none for tokens with a computed key, a method, or an accessor, which may set the color', async() => {
+    const only = ['18.0.0/theme-token-wrapper-border-width'];
+    const theme = tokens => ['import { registerTheme } from \'handsontable/themes\';', '',
+      `registerTheme('my-theme', { tokens: { wrapperBorderWidth: '1px', ${tokens} } });`, ''].join('\n');
+
+    assert.deepEqual(await suggestionsIn('a.js', theme('[\'wrapperBorderColor\']: \'#f00\''), only), [null]);
+    assert.deepEqual(await suggestionsIn('a.js', theme('get wrapperBorderColor() { return \'#f00\'; }'), only), [null]);
+    assert.notEqual((await suggestionsIn('a.js', theme('wrapperBorderColor: \'#f00\''), only))[0], null);
   });
 
   it('gives a suggestion of a TODO on a node with no line a line of null', async() => {

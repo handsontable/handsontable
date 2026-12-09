@@ -261,7 +261,8 @@ does not print it.
 
 **Suggested code.** For a few rules, the report also computes the replacement from the value at each spot it found: a
 suggestion. It is printed under the location, labeled `Suggested:` (`Suggested for line N:` in an entry that stands for
-several lines), and the Markdown report writes it as a fenced block inside the list item. A suggestion is never written
+several lines; lines with the same code share one, labeled `Suggested for lines 3, 9-11:`), and the Markdown report
+writes it as a fenced block inside the list item. A suggestion is never written
 into your file, and the TODO comment does not carry it: copy it, check it, and delete the old code yourself. A spot
 gets one only when the tool reads its value with certainty, so a spot without one still needs the manual step. These
 rules suggest code in the 18.0 migration:
@@ -275,10 +276,16 @@ rules suggest code in the 18.0 migration:
   suggests no currency. A culture Numbro did not ship, one whose Numbro currency is not the currency of its region
   (`es-CO`, `fr-CA`, `ko-KR`, `es-SV`), a culture next to a different `locale` (or next to an equal one, which the move
   drops, so the run sees only a `locale` the code had), a culture that is no locale tag (`de_DE`), and a culture the
-  tool cannot read get none. When the culture is still inside `numericFormat`, the suggestion also sets `locale`. Abbreviations (`a`),
-  ordinals (`o`), bytes (`b`), signs, parentheses, and times get none. The digits and the rounding are those of 17.x;
-  the spaces around `%` and the currency sign, the side of the sign, the minus sign, and the grouping of a four-digit
-  number follow the locale, as everywhere in `Intl.NumberFormat`.
+  tool cannot read get none, and so does a `numericFormat` object with a spread, a computed key, or a getter (it may set
+  the culture), or a column with one when the code reads the column (a currency, a culture to move). When the culture is
+  still inside `numericFormat`, the suggestion also sets `locale`. Abbreviations (`a`), ordinals (`o`), bytes (`b`),
+  signs, parentheses, and times get none. The suggestion always sets `useGrouping` (`true` groups a four-digit number,
+  as Numbro did, where some locales do not by default), and a pattern with decimals also sets `roundingMode: 'halfCeil'`
+  and `signDisplay: 'negative'`, because Numbro rounded a negative tie toward zero (-1.005 as `-1.00`) and showed no sign
+  on a number that rounds to zero. Compared with Numbro 2.5.0 on 20,000 random values, a decimal pattern then shows the
+  same digits for each value; a percent pattern differs on a few ties that Numbro read after a floating-point
+  multiplication (-0.3905 as `-39.1%`, where `Intl.NumberFormat` gives `-39.0%`). The spaces around `%` and the currency
+  sign, the side of the sign, and the minus sign follow the locale, as everywhere in `Intl.NumberFormat`.
 - `18.0.0/moment-date-format`: the `dateFormat` options for `Intl.DateTimeFormat`, for a format whose order and separators
   a known locale writes (`DD/MM/YYYY` is `en-GB`, `MM/DD/YYYY` is `en-US`, `DD.MM.YYYY` is `de-DE`, `YYYY-MM-DD` is
   `sv-SE`, plus their short-year and unpadded forms, `MMM D, YYYY`, `MMMM D, YYYY`, `D MMMM YYYY`, and the same with
@@ -287,7 +294,9 @@ rules suggest code in the 18.0 migration:
   separators from the locale and not from the options. `L` and `LL` get none: they follow the global locale of Moment.
 - `18.0.0/moment-time-format`: the `timeFormat` options for `HH:mm`, `HH:mm:ss`, and the 12-hour forms `h:mm`,
   `h:mm:ss`, `hh:mm`, and `hh:mm:ss` with `A` or `a`. The suggestion names no locale, and the locale spells the day
-  period (`AM` in `en-US`, also for `a`). Fractions of a second get none, because their separator follows the locale.
+  period (`PM` in `en-US`, also for `a`, which showed `pm`: the suggestion says so in a comment). A date format in a
+  column with a spread, a computed key, or a getter gets none, because it may set the `locale`. Fractions of a second get
+  none, because their separator follows the locale.
 - `18.0.0/css-wrapper-border-width` and `18.0.0/theme-token-wrapper-border-width`: the `box-shadow` rule that draws the
   border, built from the width and the color the rule or the theme sets (`var(--ht-border-color)`, the 17.x default,
   when no color is set). Only a selector that ends in one theme class gets one (`.ht-theme-main`, also below an
@@ -295,9 +304,12 @@ rules suggest code in the 18.0 migration:
   `0px` on its class, which sat on the root wrapper, so a value set on `:root`, `html`, or another ancestor never drew
   a border, and gets none; so does `.handsontable` and a theme class with another class. A width that is not one length
   (`thin`, `var(--a) var(--b)`, a light and dark pair), a width of zero, a nested rule, a rule inside an at-rule, a rule
-  with no color of its own in a file where another rule (or another `<style>` block) sets the color, a scoped stylesheet (a Vue `<style scoped>` or `module`, an
-  Angular component stylesheet), a `tokens` object with a spread, and a theme whose name is not a string the tool can
-  read get none. The entry of the color rule gets none: the width entry of the same rule carries it.
+  with no color of its own in a file where another rule (or another `<style>` block) sets the color, a rule whose
+  selector another rule repeats with a width or a color of its own (or a `<style>` block of a file whose other blocks set
+  them: the tool does not read their selectors), a scoped stylesheet (a Vue `<style scoped>` or `module`, an Angular
+  component stylesheet), a CSS Modules stylesheet (`*.module.css`, `*.module.scss`, which rename the class), a `tokens`
+  object with a spread, a computed key, or a getter, and a theme whose name is not a string the tool can read get
+  none. The entry of the color rule gets none: the width entry of the same rule carries it.
 
 The code fits the place of the spot: the keys of an object literal (with a trailing comma, so it pastes between other
 keys), the attributes of a JSX element (`locale="de-DE"` and `numericFormat={{ ... }}`), or, for a `NumericFormatOptions`
@@ -370,7 +382,7 @@ is not a new version.
 | `interrupted` | `true` when Ctrl-C stopped the run. The entries then describe a part of the project. |
 | `counts` | `changed`, `manual`, `review`, and `warning`: the number of entries of each severity, as the summary line counts them (a skipped file is a warning). `notes`: the notes for the whole run (`scope: "run"`), each counted once and in none of the other numbers. `marked` and `markedReview`: how many manual entries and how many entries to review have a marker in the code (in a dry run, a marker that the diff shows). `filesChanged`: the number of files the run changed, or would change. |
 | `changedFiles` | The files the run changed, or would change, relative to the project, with forward slashes, sorted. |
-| `entries` | Every report entry, ordered by rule, file, and line. Fields: `ruleId`; `severity` (`changed`, `manual`, `review`, or `warning`); `file` (`null` for a note for the whole run); `line` (`null` when the entry has none); `lines` (every line of an entry that stands for several matches, else `[]`); `message`; `guideUrl` (`null` when the rule has no guide link); `marker` (`true` when the code has, or after this run would have, a `TODO(handsontable-codemod ...)` comment for the entry). `example` (`{ before, after }`, two strings that may hold line breaks, present only when the rule of the entry has an example; `before` is left out when the example shows only the target shape). Every entry of the rule carries the same `example`. `suggestions` (a list of `{ line, code }`, present only when the tool computed code for the spot: `line` is the line of the file the code is for, `code` the suggested code, which may hold line breaks; see "Suggested code"). A note for the whole run has `scope: "run"` and `files`, the files it applies to. Its `severity` is the one its rule gives (`review` for a type rename), and `counts` counts it in `notes` whatever the severity, never in `review`. |
+| `entries` | Every report entry, ordered by rule, file, and line. Fields: `ruleId`; `severity` (`changed`, `manual`, `review`, or `warning`); `file` (`null` for a note for the whole run); `line` (`null` when the entry has none); `lines` (every line of an entry that stands for several matches, else `[]`); `message`; `guideUrl` (`null` when the rule has no guide link); `marker` (`true` when the code has, or after this run would have, a `TODO(handsontable-codemod ...)` comment for the entry). `example` (`{ before, after }`, two strings that may hold line breaks, present only when the rule of the entry has an example; `before` is left out when the example shows only the target shape). Every entry of the rule carries the same `example`. `suggestions` (a list of `{ line, code }`, present only when the tool computed code for the spot: `line` is the line of the file the code is for, `null` for a spot the tool cannot place on a line, and `code` the suggested code, which may hold line breaks, always `\n`; see "Suggested code"). A note for the whole run has `scope: "run"` and `files`, the files it applies to. Its `severity` is the one its rule gives (`review` for a type rename), and `counts` counts it in `notes` whatever the severity, never in `review`. |
 | `notAutomated` | The changes of the guides in the range that no rule covers: `version`, `guide` (the anchor, or `null`), `title` (for a change with no section, else `null`), `guideUrl`, `reason`. |
 | `skipped` | The files the run did not analyze: `file` and `reason`. They are warnings in `entries` too. |
 | `notes` | The notes about the run, the same lines the tool prints on standard error. |

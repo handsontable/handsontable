@@ -3404,6 +3404,28 @@ function stringKeysOf(env, holder) {
 }
 
 /**
+ * Whether an object literal or a JSX element may set a key the tool cannot name: a spread, a computed key, a method,
+ * or a getter or setter. Its keys are then not all known, so a suggestion that reads them (a culture, a locale) could
+ * be wrong.
+ *
+ * @param {object|null|undefined} node An `ObjectExpression` or a `JSXOpeningElement` node.
+ * @returns {boolean} `true` when some key cannot be read.
+ */
+function hasOpaqueKeys(node) {
+  if (node?.type === 'JSXOpeningElement') {
+    return node.attributes.some(item => item.type !== 'JSXAttribute');
+  }
+
+  if (node?.type !== 'ObjectExpression') {
+    return false;
+  }
+
+  return node.properties.some(item => !['ObjectProperty', 'Property'].includes(item.type)
+    || (item.kind !== undefined && item.kind !== 'init') || item.method === true
+    || typeof propertyName(item) !== 'string');
+}
+
+/**
  * The keys of a plain object literal node, for a match that has no path (an annotated object): each string literal
  * as it is written, `null` for any other value.
  *
@@ -3457,6 +3479,7 @@ function suggestionInputOf(env, match) {
       value: null,
       siblings: literalKeysOf(match.object),
       outer: new Map(),
+      opaque: new Set(hasOpaqueKeys(match.object) ? ['siblings'] : []),
       added: new Set(),
       place: 'object',
       holder: { key: null, place: 'object' },
@@ -3491,6 +3514,8 @@ function suggestionInputOf(env, match) {
     value: stringAt(env, valuePathOf(path)),
     siblings: stringKeysOf(env, holder),
     outer: stringKeysOf(env, outer),
+    opaque: new Set([[holder, 'siblings'], [outer, 'outer']]
+      .filter(([at]) => hasOpaqueKeys(at?.node)).map(([, level]) => level)),
     added: addedKeysOf(outer),
     place: path.node.type === 'JSXAttribute' ? 'jsx' : 'property',
     holder: {
@@ -3504,9 +3529,10 @@ function suggestionInputOf(env, match) {
  * The suggestion of each match of a rule that names a suggester (`suggest`), for the matches that get one.
  *
  * A match on a whole object that is the value of a `numericFormat` key whose `pattern` another match reads (an inline
- * `{ pattern } as NumericFormatOptions` in a column) gets none: the key match speaks for the spot, and reads the column. A line whose matches do not all
- * have the same code gets none at all, because the report names a suggestion by its line only (one entry stands for
- * every match of a line, and a collapsed entry labels each suggestion with the line).
+ * `{ pattern } as NumericFormatOptions` in a column) gets none and does not count for its line: the key match speaks
+ * for the spot, and reads the column. A line whose other matches do not all have the same code gets none at all,
+ * because the report names a suggestion by its line only (one entry stands for every match of a line, and a collapsed
+ * entry labels each suggestion with the line).
  *
  * @param {Env} env Part state.
  * @param {import('../types.mjs').Rule} rule The rule.
@@ -3529,7 +3555,11 @@ function suggestionsOf(env, rule, matches) {
   const codesByLine = new Map();
 
   matches.forEach((match) => {
-    const input = match.object && readObjects.has(match.object) ? null : suggestionInputOf(env, match);
+    if (match.object && readObjects.has(match.object)) {
+      return;
+    }
+
+    const input = suggestionInputOf(env, match);
     const code = input ? suggestFor(rule, input) : null;
 
     if (code !== null) {

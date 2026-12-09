@@ -49,9 +49,13 @@ function numeric(...entries) {
   return lines('numericFormat: {', ...entries.map(entry => `  ${entry},`), '},');
 }
 
-const DIGITS_2 = ['minimumFractionDigits: 2', 'maximumFractionDigits: 2'];
-const ALL_DIGITS = ['minimumFractionDigits: 0', 'maximumFractionDigits: 20'];
+const GROUPING = 'useGrouping: true';
 const NO_GROUPING = 'useGrouping: false';
+const ROUNDING = ['roundingMode: \'halfCeil\'', 'signDisplay: \'negative\''];
+const DIGITS_2 = ['minimumFractionDigits: 2', 'maximumFractionDigits: 2', GROUPING, ...ROUNDING];
+const DIGITS_2_PLAIN = ['minimumFractionDigits: 2', 'maximumFractionDigits: 2', NO_GROUPING, ...ROUNDING];
+const ALL_DIGITS = ['minimumFractionDigits: 0', 'maximumFractionDigits: 20', GROUPING];
+const ALL_DIGITS_PLAIN = ['minimumFractionDigits: 0', 'maximumFractionDigits: 20', NO_GROUPING];
 
 /**
  * Whether a piece of code parses in the place it is meant for.
@@ -81,13 +85,13 @@ describe('suggestNumbroPattern()', () => {
     ['0,0.00', {}, {}, numeric(...DIGITS_2)],
     // No decimals: Numbro did not round (1234.5 showed as 1,234.5), so every digit stays.
     ['0,0', {}, {}, numeric(...ALL_DIGITS)],
-    ['0', {}, {}, numeric(...ALL_DIGITS, NO_GROUPING)],
-    ['0.00', {}, {}, numeric(...DIGITS_2, NO_GROUPING)],
-    ['0,0.[00]', {}, {}, numeric('minimumFractionDigits: 0', 'maximumFractionDigits: 2')],
-    ['0,0.000000', {}, {}, numeric('minimumFractionDigits: 6', 'maximumFractionDigits: 6')],
+    ['0', {}, {}, numeric(...ALL_DIGITS_PLAIN)],
+    ['0.00', {}, {}, numeric(...DIGITS_2_PLAIN)],
+    ['0,0.[00]', {}, {}, numeric('minimumFractionDigits: 0', 'maximumFractionDigits: 2', GROUPING, ...ROUNDING)],
+    ['0,0.000000', {}, {}, numeric('minimumFractionDigits: 6', 'maximumFractionDigits: 6', GROUPING, ...ROUNDING)],
     ['0.0%', {}, {}, numeric('style: \'percent\'', 'minimumFractionDigits: 1', 'maximumFractionDigits: 1',
-      NO_GROUPING)],
-    ['0 %', {}, {}, numeric('style: \'percent\'', ...ALL_DIGITS, NO_GROUPING)],
+      NO_GROUPING, ...ROUNDING)],
+    ['0 %', {}, {}, numeric('style: \'percent\'', ...ALL_DIGITS_PLAIN)],
     ['$0,0.00', {}, {}, numeric('style: \'currency\'', 'currency: \'USD\'', ...DIGITS_2)],
     ['$ 0,0', { culture: 'en-US' }, {}, lines('locale: \'en-US\',',
       numeric('style: \'currency\'', 'currency: \'USD\'', ...ALL_DIGITS))],
@@ -107,12 +111,14 @@ describe('suggestNumbroPattern()', () => {
     ['0,0.00', { culture: 'pl-PL' }, { locale: 'pl-PL' }, numeric(...DIGITS_2)],
     // In a JSX attribute: attribute syntax.
     ['0,0.00 $', { culture: 'de-DE' }, {}, lines('locale="de-DE"', 'numericFormat={{', '  style: \'currency\',',
-      '  currency: \'EUR\',', '  minimumFractionDigits: 2,', '  maximumFractionDigits: 2,', '}}'),
+      '  currency: \'EUR\',', '  minimumFractionDigits: 2,', '  maximumFractionDigits: 2,', '  useGrouping: true,',
+      '  roundingMode: \'halfCeil\',', '  signDisplay: \'negative\',', '}}'),
     { holder: { key: 'numericFormat', place: 'jsx' } }],
     // A `NumericFormatOptions` object, or a key of a map of them: the object itself, the locale as a comment.
     ['0,0.00 $', { culture: 'de-DE' }, {}, lines('// Set locale: \'de-DE\' on the column or the grid.', '{',
       '  style: \'currency\',', '  currency: \'EUR\',', '  minimumFractionDigits: 2,', '  maximumFractionDigits: 2,',
-      '}'), { holder: { key: 'eur', place: 'property' } }],
+      '  useGrouping: true,', '  roundingMode: \'halfCeil\',', '  signDisplay: \'negative\',', '}'),
+    { holder: { key: 'eur', place: 'property' } }],
   ];
 
   for (const [pattern, siblings, outer, expected, extra] of cases) {
@@ -126,7 +132,7 @@ describe('suggestNumbroPattern()', () => {
       place: 'object',
       holder: { key: null, place: 'object' },
     })), lines('{', '  style: \'percent\',', '  minimumFractionDigits: 1,', '  maximumFractionDigits: 1,',
-      `  ${NO_GROUPING},`, '}'));
+      `  ${NO_GROUPING},`, ...ROUNDING.map(entry => `  ${entry},`), '}'));
   });
 
   const none = [
@@ -161,6 +167,22 @@ describe('suggestNumbroPattern()', () => {
   it('suggests nothing for a culture that is no locale tag, which Intl would reject as the locale', () => {
     assert.equal(suggestNumbroPattern(input('0,0', { culture: 'de_DE' })), null);
     assert.equal(suggestNumbroPattern(input('0,0', { culture: '' })), null);
+  });
+
+  it('suggests nothing when the numericFormat object may set a key the tool cannot see', () => {
+    const opaque = { opaque: new Set(['siblings']) };
+
+    assert.equal(suggestNumbroPattern(input('$0,0', {}, {}, opaque)), null);
+    assert.equal(suggestNumbroPattern(input('0,0.00', {}, {}, opaque)), null);
+  });
+
+  it('suggests nothing from a column that may set a key the tool cannot see, when the code reads the column', () => {
+    const opaque = { opaque: new Set(['outer']) };
+
+    assert.equal(suggestNumbroPattern(input('$0,0', {}, {}, opaque)), null);
+    assert.equal(suggestNumbroPattern(input('0,0', { culture: 'de-DE' }, {}, opaque)), null);
+    // A plain pattern reads nothing of the column.
+    assert.equal(suggestNumbroPattern(input('0,0.00', {}, {}, opaque)), numeric(...DIGITS_2));
   });
 
   it('suggests nothing without a pattern string', () => {
@@ -204,6 +226,10 @@ describe('suggestMomentDate()', () => {
     assert.equal(suggestMomentDate(input('DD/MM/YYYY', { locale: 'en-GB' })), lines(note, options(...padded)));
   });
 
+  it('suggests nothing when the column may set a locale the tool cannot see (a spread, a computed key)', () => {
+    assert.equal(suggestMomentDate(input('DD/MM/YYYY', {}, {}, { opaque: new Set(['siblings']) })), null);
+  });
+
   it('writes attributes for a JSX element', () => {
     assert.equal(suggestMomentDate(input('DD.MM.YYYY', {}, {}, { place: 'jsx' })), lines(note, 'locale="de-DE"',
       'dateFormat={{', ...padded.map(entry => `  ${entry},`), '}}'));
@@ -235,9 +261,14 @@ describe('suggestMomentTime()', () => {
     ['hh:mm:ss A', ['hour: \'2-digit\'', 'minute: \'2-digit\'', 'second: \'2-digit\'', 'hour12: true']],
   ];
 
+  // The lowercase `a` gets a note: Intl has no option for the letter case of the day period.
+  const dayPeriod = '// The locale spells the day period: en-US shows \'PM\' where the Moment token a showed \'pm\'.';
+
   for (const [format, entries] of cases) {
     it(`suggests options for ${format}`, () => {
-      assert.equal(suggestMomentTime(input(format)), lines(note, options(...entries)));
+      const notes = format.endsWith(' a') ? [dayPeriod, note] : [note];
+
+      assert.equal(suggestMomentTime(input(format)), lines(...notes, options(...entries)));
     });
   }
 
@@ -301,13 +332,17 @@ describe('suggestWrapperBorderCss()', () => {
     ['a scoped stylesheet', '.ht-theme-main', both, { scoped: true }],
     ['a color set in another rule of the sheet', '.ht-theme-main', { '--ht-wrapper-border-width': '1px' },
       { elsewhere: new Set(['--ht-wrapper-border-color']) }],
+    ['a color set by another rule with the same selector', '.ht-theme-main', both,
+      { elsewhere: new Set(['--ht-wrapper-border-color']), sameSelector: new Set(['--ht-wrapper-border-color']) }],
+    ['a width set by another rule with the same selector', '.ht-theme-main', both,
+      { elsewhere: new Set(['--ht-wrapper-border-width']), sameSelector: new Set(['--ht-wrapper-border-width']) }],
   ]) {
     it(`suggests nothing for ${why}`, () => {
       assert.equal(css(selector, declarations, extra), null);
     });
   }
 
-  it('keeps its own color when another rule sets one too', () => {
+  it('keeps its own color when a rule with another selector sets one too', () => {
     assert.equal(css('.ht-theme-main', both, { elsewhere: new Set(['--ht-wrapper-border-color']) }),
       lines('.ht-theme-main.ht-root-wrapper {', '  box-shadow: 0 0 0 1px #a0aec0;', '}'));
   });
@@ -405,9 +440,9 @@ describe('every suggestion', () => {
       const options = objectOf(suggestNumbroPattern(input(pattern)));
       const resolved = new Intl.NumberFormat('en-US', options).resolvedOptions();
 
+      // `useGrouping: true` resolves to `'always'`, which groups four-digit numbers in every locale.
       Object.entries(options).forEach(([key, value]) => {
-        assert.equal(key === 'useGrouping' ? resolved[key] === false : resolved[key], key === 'useGrouping' ? true
-          : value, `${pattern}: ${key}`);
+        assert.equal(resolved[key], key === 'useGrouping' && value === true ? 'always' : value, `${pattern}: ${key}`);
       });
     }
 

@@ -255,7 +255,8 @@ function themeNameOf(call) {
 
 /**
  * The tokens an object literal sets, each as a string, a list of strings (`[light, dark]`), or `null` for a value
- * the tool cannot read. An object with a spread gives `null`: the spread may set any token, before or after.
+ * the tool cannot read. An object with a spread, a computed key, or a method or accessor gives `null`: it may set any
+ * token, before or after.
  *
  * @param {object} tokens An `ObjectExpression` node.
  * @returns {Map<string, string|string[]|null>|null} The tokens.
@@ -264,16 +265,14 @@ function tokenValuesOf(tokens) {
   const values = new Map();
   const properties = tokens.properties ?? [];
 
-  if (properties.some(property => !['ObjectProperty', 'Property'].includes(property.type))) {
+  if (properties.some(property => !['ObjectProperty', 'Property'].includes(property.type)
+    || (property.kind !== undefined && property.kind !== 'init') || property.method === true
+    || typeof propertyName(property) !== 'string')) {
     return null;
   }
 
   properties.forEach((property) => {
     const name = propertyName(property);
-
-    if (typeof name !== 'string' || !['ObjectProperty', 'Property'].includes(property.type)) {
-      return;
-    }
 
     const value = unwrapNode(property.value);
     const items = value?.type === 'ArrayExpression' ? value.elements.map(item => stringValue(unwrapNode(item))) : null;

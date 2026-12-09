@@ -13,6 +13,9 @@ import { suggestWrapperBorderCss, suggestWrapperBorderToken } from './wrapper-bo
  * string value of each, `null` for a key whose value is no string the tool can read. For a match on an object, its
  * own keys.
  * @property {Map<string, string|null>} outer The same for the object one level up (the column of a `numericFormat`).
+ * @property {Set<'siblings'|'outer'>} [opaque] The levels whose object may set a key the tool cannot name (a spread,
+ * a computed key, a getter): a suggester that reads a key of that level gives no suggestion, because the key may be
+ * set there.
  * @property {Set<string>} [added] The keys of `outer` that this run wrote, such as the `locale` that
  * `18.0.0/numeric-format-culture` moved from `numericFormat.culture`. A key the code had before says nothing about
  * what an earlier rule moved.

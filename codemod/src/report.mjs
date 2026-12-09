@@ -446,15 +446,42 @@ function markdownExample(example) {
 }
 
 /**
- * The label of one suggestion of an entry: `Suggested:`, or `Suggested for line N:` when the entry stands for several
- * lines.
+ * The suggestions of an entry, one per distinct code, each with the lines that have it, in the order of the first one.
+ * A collapsed entry of many matches with the same code then prints the code once.
  *
  * @param {import('./types.mjs').ReportEntry} entry The entry.
- * @param {import('./types.mjs').Suggestion} suggestion One of its suggestions.
+ * @returns {Array<{lines: number[], code: string}>} The groups.
+ */
+function suggestionGroups(entry) {
+  const groups = new Map();
+
+  (entry.suggestions ?? []).forEach((suggestion) => {
+    const group = groups.get(suggestion.code) ?? { lines: [], code: suggestion.code };
+
+    if (suggestion.line !== null) {
+      group.lines.push(suggestion.line);
+    }
+
+    groups.set(suggestion.code, group);
+  });
+
+  return [...groups.values()];
+}
+
+/**
+ * The label of one suggestion group of an entry: `Suggested:`, or `Suggested for line N:` (`lines 3, 9-11`) when the
+ * entry stands for several lines.
+ *
+ * @param {import('./types.mjs').ReportEntry} entry The entry.
+ * @param {{lines: number[]}} group One of its suggestion groups.
  * @returns {string} The label.
  */
-function suggestionLabel(entry, suggestion) {
-  return entry.lines?.length > 1 && suggestion.line !== null ? `Suggested for line ${suggestion.line}:` : 'Suggested:';
+function suggestionLabel(entry, group) {
+  if (!(entry.lines?.length > 1) || group.lines.length === 0) {
+    return 'Suggested:';
+  }
+
+  return `Suggested for ${new Set(group.lines).size > 1 ? 'lines' : 'line'} ${formatLines(group.lines)}:`;
 }
 
 /**
@@ -467,9 +494,9 @@ function suggestionLabel(entry, suggestion) {
 function consoleSuggestions(entry, indent) {
   const lines = [];
 
-  (entry.suggestions ?? []).forEach((suggestion) => {
-    lines.push(`${indent}  ${suggestionLabel(entry, suggestion)}`);
-    plainText(suggestion.code).replace(/\r\n?/g, '\n').split('\n')
+  suggestionGroups(entry).forEach((group) => {
+    lines.push(`${indent}  ${suggestionLabel(entry, group)}`);
+    plainText(group.code).replace(/\r\n?/g, '\n').split('\n')
       .forEach(line => lines.push(line === '' ? '' : `${indent}    ${line}`));
   });
 
@@ -486,9 +513,9 @@ function consoleSuggestions(entry, indent) {
 function markdownSuggestions(entry) {
   const lines = [];
 
-  (entry.suggestions ?? []).forEach((suggestion) => {
-    lines.push('', `  ${suggestionLabel(entry, suggestion)}`, '');
-    codeBlock(suggestion.code).split('\n').forEach(line => lines.push(line === '' ? '' : `  ${line}`));
+  suggestionGroups(entry).forEach((group) => {
+    lines.push('', `  ${suggestionLabel(entry, group)}`, '');
+    codeBlock(group.code).split('\n').forEach(line => lines.push(line === '' ? '' : `  ${line}`));
     lines.push('');
   });
 

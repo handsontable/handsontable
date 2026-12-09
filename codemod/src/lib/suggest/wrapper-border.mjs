@@ -149,13 +149,19 @@ function rootSelector(selector) {
  * @param {Set<string>} [input.elsewhere] The custom properties that other rules of the stylesheet set. When one of them
  * is `--ht-wrapper-border-color`, the color that reached the border depends on the cascade, so a rule with no color of
  * its own gets none.
+ * @param {Set<string>} [input.sameSelector] The custom properties that other rules with the same selector set (or
+ * another block of the file, whose selectors the tool does not read). When it is the width or the color, the border
+ * 17.x drew may come from the other rule (a later rule wins), so the rule gets none.
  * @returns {string|null} The suggested rule, or `null`.
  */
-export function suggestWrapperBorderCss({ selector, declarations, scoped = false, elsewhere = new Set() }) {
+export function suggestWrapperBorderCss({
+  selector, declarations, scoped = false, elsewhere = new Set(), sameSelector = new Set(),
+}) {
   const width = declarations.get('--ht-wrapper-border-width');
   const ownColor = declarations.get('--ht-wrapper-border-color');
   const colorElsewhere = ownColor === undefined && elsewhere.has('--ht-wrapper-border-color');
-  const target = scoped || colorElsewhere ? null : rootSelector(selector);
+  const overridden = ['--ht-wrapper-border-width', '--ht-wrapper-border-color'].some(name => sameSelector.has(name));
+  const target = scoped || colorElsewhere || overridden ? null : rootSelector(selector);
 
   if (target === null || !isWidth(width)) {
     return null;

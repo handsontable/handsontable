@@ -91,10 +91,17 @@ const ZERO_VALUE = /^(?:0(?:px)?|none)$/i;
 const ANGULAR_COMPONENT_STYLE = /\.component\.(?:css|scss|sass|less)$/i;
 
 /**
+ * A CSS Modules stylesheet: the bundler renames its classes, so a `.ht-theme-*` rule in it never matches the class
+ * Handsontable puts on the wrapper. It is not scoped for the advice of a rule (`scopedAdvice`), which keeps its text.
+ */
+const CSS_MODULE = /\.module\.(?:css|scss|sass|less)$/i;
+
+/**
  * The suggestion of a rule that names a suggester, for the declaration that defines the removed variable in a rule
  * at the top of a stylesheet. The suggester reads the selector, every custom property that rule sets, and the names
  * of the custom properties that other rules of the stylesheet, or other blocks of its file, set. A use of the variable
- * (`var(--x)`), a declaration in a nested rule or an at-rule, and one in a scoped stylesheet get none.
+ * (`var(--x)`), a declaration in a nested rule or an at-rule, and one in a scoped stylesheet or a CSS Modules
+ * stylesheet get none.
  *
  * @param {import('../types.mjs').Ctx} ctx Context of a `css` part.
  * @param {object} node The declaration or at-rule.
@@ -111,6 +118,8 @@ function suggestionFor(ctx, node, rule) {
 
   const declarations = new Map();
   const elsewhere = new Set();
+  const sameSelector = new Set();
+  const selectorOf = text => text.replace(/\s+/g, ' ').trim();
 
   ctx.root.walkDecls((declaration) => {
     if (!declaration.prop.startsWith('--')) {
@@ -119,13 +128,21 @@ function suggestionFor(ctx, node, rule) {
 
     if (declaration.parent === parent) {
       declarations.set(declaration.prop, declaration.value);
-    } else {
-      elsewhere.add(declaration.prop);
+
+      return;
+    }
+
+    elsewhere.add(declaration.prop);
+
+    const other = declaration.parent;
+
+    if (other?.type === 'rule' && selectorOf(other.selector) === selectorOf(parent.selector)) {
+      sameSelector.add(declaration.prop);
     }
   });
 
   // A `<style>` block of a Vue file is one part: a name that the other blocks (or the rest of the file) set more often
-  // than this block does is set elsewhere too.
+  // than this block does is set elsewhere too, and the tool does not read their selectors, so it may be the same one.
   if (typeof ctx.fileSource === 'string' && ctx.fileSource !== ctx.source) {
     const counts = text => (text.match(/--[\w-]+(?=\s*:)/g) ?? []).reduce((map, name) => map.set(name,
       (map.get(name) ?? 0) + 1), new Map());
@@ -134,6 +151,7 @@ function suggestionFor(ctx, node, rule) {
     counts(ctx.fileSource).forEach((count, name) => {
       if (count > (own.get(name) ?? 0)) {
         elsewhere.add(name);
+        sameSelector.add(name);
       }
     });
   }
@@ -142,7 +160,8 @@ function suggestionFor(ctx, node, rule) {
     selector: parent.selector,
     declarations,
     elsewhere,
-    scoped: ctx.cssScope !== null || ANGULAR_COMPONENT_STYLE.test(ctx.filePath),
+    sameSelector,
+    scoped: ctx.cssScope !== null || ANGULAR_COMPONENT_STYLE.test(ctx.filePath) || CSS_MODULE.test(ctx.filePath),
   });
 }
 

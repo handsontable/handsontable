@@ -130,10 +130,16 @@ function isLocaleTag(tag) {
  *
  * A pattern with decimals gives both fraction digit counts, because `Intl.NumberFormat` has other defaults for each
  * style and the numeric renderer uses `numericFormat` as given. A pattern with no decimals did not round in Numbro
- * (`'0,0'` showed 1234.5 as `1,234.5`), so it gives `maximumFractionDigits: 20`, which shows every digit too. The
+ * (`'0,0'` showed 1234.5 as `1,234.5`), so it gives `maximumFractionDigits: 20`, which shows every digit too.
+ * `useGrouping` is always set: `true` groups four-digit numbers too, as Numbro did, where the default of some locales
+ * (`pl-PL`, `es-ES`) does not. A pattern with decimals also gives `roundingMode: 'halfCeil'`, because Numbro rounded a
+ * negative tie toward zero (-1.005 to `-1.00`), and `signDisplay: 'negative'`, because Numbro showed no sign on a
+ * number that rounds to zero (`0.00`, not `-0.00`). The
  * suggestion names `locale` only while the culture still sits in `numericFormat`, so it never asks for a second one.
  * A culture the tool cannot read, or one that is no locale tag (`de_DE`), gives no suggestion, because the code would
- * drop it or name a `locale` that `Intl` rejects. A currency pattern also needs
+ * drop it or name a `locale` that `Intl` rejects. A spread, a computed key, or a getter in the `numericFormat` object
+ * gives none, because it may set the culture; one in the column does so for a pattern whose code reads the column (a
+ * currency, a culture to move to `locale`). A currency pattern also needs
  * the culture of 17.x (`cultureOf()`): without it the currency would be a guess.
  *
  * The code is the `numericFormat` key with its `locale` sibling when the pattern sits in a `numericFormat` (or the
@@ -157,6 +163,11 @@ export function suggestNumbroPattern(input) {
 
   const [, before, integer, fixed, optional, percent, after] = parts;
   const currency = before !== undefined || after !== undefined;
+  const opaque = input.opaque ?? new Set();
+
+  if (opaque.has('siblings')) {
+    return null;
+  }
 
   if ((before !== undefined && after !== undefined) || (currency && percent !== undefined)) {
     return null;
@@ -165,6 +176,10 @@ export function suggestNumbroPattern(input) {
   const inner = siblings.has('culture') ? siblings.get('culture') : undefined;
 
   if (inner === null || (inner !== undefined && !isLocaleTag(inner))) {
+    return null;
+  }
+
+  if (opaque.has('outer') && (currency || inner !== undefined)) {
     return null;
   }
 
@@ -193,8 +208,10 @@ export function suggestNumbroPattern(input) {
     entries.push(['minimumFractionDigits', optional === undefined ? digits : 0], ['maximumFractionDigits', digits]);
   }
 
-  if (integer === '0') {
-    entries.push(['useGrouping', false]);
+  entries.push(['useGrouping', integer !== '0']);
+
+  if (fixed !== undefined || optional !== undefined) {
+    entries.push(['roundingMode', 'halfCeil'], ['signDisplay', 'negative']);
   }
 
   return printSuggestion(shape, {

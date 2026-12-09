@@ -165,7 +165,14 @@ function entryOf(entry) {
     marker: entry.marked === true,
     ...(entry.example ? { example: exampleOf(entry.example) } : {}),
     ...(entry.suggestions?.length > 0
-      ? { suggestions: entry.suggestions.map(item => ({ line: item.line ?? null, code: item.code })) } : {}),
+      ? {
+        suggestions: entry.suggestions.map(item => ({
+          line: item.line ?? null,
+          // A color copied from a CRLF stylesheet keeps its break: one kind of line break, as the reports print it.
+          code: item.code.replace(/\r\n?/g, '\n'),
+        })),
+      }
+      : {}),
     ...(run ? { scope: 'run', files: [...(entry.files ?? [])].sort().map(spelled) } : {}),
   };
 }

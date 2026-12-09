@@ -61,16 +61,17 @@ const TIME_FORMATS = new Map([
  * Suggest `Intl.DateTimeFormat` options for a Moment `dateFormat`.
  *
  * The suggestion sets the `locale` that shows the old order, unless the object that holds `dateFormat` sets a
- * `locale` already: then it keeps that one and says which locale gives the old order. It reminds that the source
+ * `locale` already: then it keeps that one and says which locale gives the old order. An object with a spread, a
+ * computed key, or a getter gets none, because it may set a `locale` the tool cannot see. It reminds that the source
  * data must be ISO 8601, because 18.0 parses nothing else.
  *
  * @param {import('./index.mjs').DetectInput} input The matched value and the keys around it.
  * @returns {string|null} The suggested code, or `null` for a format outside the table.
  */
-export function suggestMomentDate({ value, siblings, place: shape = 'property' }) {
+export function suggestMomentDate({ value, siblings, opaque, place: shape = 'property' }) {
   const found = typeof value === 'string' ? DATE_FORMATS.get(value) : undefined;
 
-  if (!found) {
+  if (!found || opaque?.has('siblings')) {
     return null;
   }
 
@@ -93,7 +94,8 @@ export function suggestMomentDate({ value, siblings, place: shape = 'property' }
 
 /**
  * Suggest `Intl.DateTimeFormat` options for a Moment `timeFormat`. It reminds that the source data must
- * be 24-hour times, because 18.0 parses nothing else.
+ * be 24-hour times, because 18.0 parses nothing else, and, for the lowercase token `a`, that the locale spells the day
+ * period (`Intl` has no option for its letter case).
  *
  * @param {import('./index.mjs').DetectInput} input The matched value and the keys around it.
  * @returns {string|null} The suggested code, or `null` for a format outside the table.
@@ -105,9 +107,17 @@ export function suggestMomentTime({ value, place: shape = 'property' }) {
     return null;
   }
 
+  const notes = [];
+
+  if (value.endsWith(' a')) {
+    notes.push('The locale spells the day period: en-US shows \'PM\' where the Moment token a showed \'pm\'.');
+  }
+
+  notes.push('The source data must be 24-hour times, such as \'14:30:00\'.');
+
   return printSuggestion(shape, {
     name: 'timeFormat',
     entries,
-    notes: ['The source data must be 24-hour times, such as \'14:30:00\'.'],
+    notes,
   });
 }
