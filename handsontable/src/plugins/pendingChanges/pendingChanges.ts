@@ -3354,8 +3354,15 @@ export class PendingChanges extends BasePlugin {
     }
 
     const renderer = this.#getTextLikeRenderer(cellProperties);
-    const delta = renderer === null ? null : toImpactDelta(baseline.committed, value);
+    let delta = renderer === null ? null : toImpactDelta(baseline.committed, value);
     const deltaText = delta === null ? '' : stringify(formatCellValue(delta.amount, cellProperties, renderer!));
+
+    // A difference the cell's number format rounds to zero ("↑ $0.00") would read as no change: the old value,
+    // crossed out, says what changed instead.
+    if (delta !== null && deltaText === stringify(formatCellValue(0, cellProperties, renderer!))) {
+      delta = null;
+    }
+
     const previousText = renderer === null || delta !== null
       ? null
       : stringify(formatCellValue(baseline.committed, cellProperties, renderer));

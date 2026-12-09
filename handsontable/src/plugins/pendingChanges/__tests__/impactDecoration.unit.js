@@ -185,6 +185,20 @@ describe('PendingChanges impact in the render path', () => {
     expect(hot.getCell(1, 0).querySelector('.htPendingImpactMessage').textContent).toBe(' decreased by $9.00');
   });
 
+  it('draws the old value crossed out for a difference that reads as zero in the cell number format', async() => {
+    createGrid();
+    hot.setDataAtCell(0, PRICE, 10.001);
+    await nextTask();
+
+    const cell = hot.getCell(0, 0);
+
+    // 20 → 20.002: "↑ $0.00" would read as no change.
+    expect(cell.classList.contains('htPendingImpact')).toBe(true);
+    expect(cell.querySelector('.htPendingImpactDelta')).toBeNull();
+    expect(cell.querySelector('del.htPendingPrevious').textContent).toBe('$20.00');
+    expect(cell.querySelector('.htPendingImpactMessage').textContent).toBe(' changed from $20.00');
+  });
+
   it('draws the old value crossed out for a value that is not a number', async() => {
     createGrid();
     hot.setDataAtCell(0, QTY, 5);
