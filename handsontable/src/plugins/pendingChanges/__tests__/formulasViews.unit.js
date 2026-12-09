@@ -184,3 +184,98 @@ describe('PendingChanges with Formulas: the views on commit', () => {
     expect(getCellDependents).not.toHaveBeenCalled();
   });
 });
+
+// Accepted and documented: a formula cell has one value, the engine's, which is calculated from the pending
+// values while a session is open. A plain cell next to it is read by its committed value.
+describe('PendingChanges with Formulas: the views over a formula column during a session', () => {
+  let grid;
+
+  afterEach(() => {
+    grid?.destroy();
+    grid = null;
+  });
+
+  it('sorts a formula column by the values calculated from the pending ones', () => {
+    grid = createFormulasGrid({ data: createRows(), columnSorting: true });
+    grid.hot.setDataAtCell(0, 0, 9);
+
+    grid.hot.getPlugin('columnSorting').sort({ column: 1, sortOrder: 'asc' });
+
+    expect(grid.hot.getDataAtCol(0)).toEqual([2, 3, 9]);
+    expect(grid.hot.getDataAtCol(1)).toEqual([20, 30, 90]);
+  });
+
+  it('sorts a plain column by its committed values next to a formula column', () => {
+    grid = createFormulasGrid({ data: createRows(), columnSorting: true });
+    grid.hot.setDataAtCell(0, 0, 9);
+
+    grid.hot.getPlugin('columnSorting').sort({ column: 0, sortOrder: 'asc' });
+
+    // The record keeps the place of its committed 1.
+    expect(grid.hot.getDataAtCol(0)).toEqual([9, 2, 3]);
+    expect(grid.hot.getDataAtCol(1)).toEqual([90, 20, 30]);
+  });
+
+  it('filters a formula column by the values calculated from the pending ones', () => {
+    grid = createFormulasGrid({ data: createRows(), filters: true });
+    grid.hot.setDataAtCell(0, 0, 9);
+
+    const filters = grid.hot.getPlugin('filters');
+
+    filters.addCondition(1, 'gt', [25]);
+    filters.filter();
+
+    // 90 and 30 pass. With the committed 1 the first record would be hidden.
+    expect(grid.hot.getDataAtCol(0)).toEqual([9, 3]);
+  });
+
+  it('lets a summary of a formula column follow the pending values and return on discard', () => {
+    grid = createFormulasGrid({
+      data: [[1, '=A1*10'], [2, '=A2*10'], [null, null]],
+      columnSummary: [{ sourceColumn: 1, type: 'sum', destinationRow: 2, destinationColumn: 1, ranges: [[0, 1]] }],
+    });
+
+    expect(grid.hot.getDataAtCell(2, 1)).toBe(30);
+
+    grid.hot.setDataAtCell(0, 0, 9);
+
+    expect(grid.hot.getDataAtCell(2, 1)).toBe(110);
+    // The total is committed data, written by the summary: only the edit is pending.
+    expect(grid.pending.getChanges().cells).toHaveLength(1);
+    expect(grid.data[2][1]).toBe(110);
+
+    grid.pending.discard();
+
+    expect(grid.hot.getDataAtCell(2, 1)).toBe(30);
+    expect(grid.data[2][1]).toBe(30);
+  });
+
+  it('keeps a summary of a formula column on the committed result after commit', () => {
+    grid = createFormulasGrid({
+      data: [[1, '=A1*10'], [2, '=A2*10'], [null, null]],
+      columnSummary: [{ sourceColumn: 1, type: 'sum', destinationRow: 2, destinationColumn: 1, ranges: [[0, 1]] }],
+    });
+    grid.hot.setDataAtCell(0, 0, 9);
+
+    grid.pending.commit();
+
+    expect(grid.hot.getDataAtCell(2, 1)).toBe(110);
+    expect(grid.data[2][1]).toBe(110);
+    expect(grid.pending.hasChanges()).toBe(false);
+  });
+
+  it('keeps a summary of a plain column on the committed values', () => {
+    grid = createFormulasGrid({
+      data: [[1, '=A1*10'], [2, '=A2*10'], [null, null]],
+      columnSummary: [{ sourceColumn: 0, type: 'sum', destinationRow: 2, destinationColumn: 0, ranges: [[0, 1]] }],
+    });
+
+    grid.hot.setDataAtCell(0, 0, 9);
+
+    expect(grid.hot.getDataAtCell(2, 0)).toBe(3);
+
+    grid.pending.commit();
+
+    expect(grid.hot.getDataAtCell(2, 0)).toBe(11);
+  });
+});
