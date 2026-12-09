@@ -137,6 +137,19 @@ export class EditorRejectionPage {
   }
 
   /**
+   * Whether the active editor waits for the validator to answer a confirm.
+   */
+  async isEditorWaiting(): Promise<boolean> {
+    return this.page.evaluate(() => {
+      const { hot } = window as unknown as {
+        hot: { getActiveEditor(): { isWaiting(): boolean } | undefined };
+      };
+
+      return hot.getActiveEditor()?.isWaiting() ?? false;
+    });
+  }
+
+  /**
    * The source value of a cell.
    */
   async sourceAt(row: number, col: number): Promise<unknown> {

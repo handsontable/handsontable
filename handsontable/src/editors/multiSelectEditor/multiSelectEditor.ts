@@ -240,9 +240,16 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Delegates to the base finishEditing to complete saving or restoring the cell value.
+   * Delegates to the base finishEditing to complete saving or restoring the cell value. A confirm saves (or
+   * validates) the picks again, and its answer decides the edit, so the answers still to come for the checks saved
+   * before it no longer describe anything: taken after the confirm reopened the editor on a rejection, one marked
+   * and announced the same rejection a second time.
    */
   finishEditing(restoreOriginalValue: boolean, ctrlDown: boolean, callback?: Function): void {
+    if (this.state === EDITOR_STATE.EDITING && !restoreOriginalValue) {
+      this.#latestSaveValidation = null;
+    }
+
     super.finishEditing(restoreOriginalValue, ctrlDown, callback);
   }
 
@@ -1023,9 +1030,9 @@ export class MultiSelectEditor extends BaseEditor {
    * `allowInvalid: false` the cell keeps its stored value, and the picks stay as the user left them, so a
    * validator that needs more than one pick can still be satisfied: a rejected set marks the search input and is
    * announced, an accepted one clears the mark and cancels a rejection not yet announced. Only the answer to the
-   * editor's latest save counts (`#takeLatestSaveAnswer()`), and no answer while a confirm waits for its own. That
-   * holds because this listener is added in `bindEvents()`, before the one a confirm adds, so it runs first and
-   * still sees the editor waiting.
+   * editor's latest save counts (`#takeLatestSaveAnswer()`), none to a check saved before a confirm
+   * (`finishEditing()`), and no answer while a confirm waits for its own. That holds because this listener is added
+   * in `bindEvents()`, before the one a confirm adds, so it runs first and still sees the editor waiting.
    */
   #onPostAfterValidate(isValid: boolean, value: unknown, row: number, col: number | string, source?: string): void {
     if (
@@ -1046,8 +1053,8 @@ export class MultiSelectEditor extends BaseEditor {
   /**
    * Counts an answer to the editor's latest save and tells whether it is the last one outstanding. The answer's
    * value must be the object the validator got for that save (`#saveCurrentSelection()`), so a late answer to an
-   * earlier save, or to a save made before the editor closed or a chip was removed, is ignored. Every answer for
-   * that object is counted, also while a confirm waits, so the count stays right for the answers after it.
+   * earlier save, or to a save made before the editor closed, a chip was removed, or a confirm started, is ignored.
+   * Every answer for that object is counted until then, so the count stays right for the answers after it.
    */
   #takeLatestSaveAnswer(value: unknown, row: number, col: number | string, source?: string): boolean {
     const latest = this.#latestSaveValidation;
