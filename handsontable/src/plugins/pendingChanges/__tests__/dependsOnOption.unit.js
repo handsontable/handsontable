@@ -1,6 +1,7 @@
 import Handsontable from 'handsontable/base';
 import { registerPlugin, PendingChanges } from 'handsontable/plugins';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
+import { DependsOnIndex } from '../impact';
 
 registerPlugin(PendingChanges);
 
@@ -201,4 +202,104 @@ describe('PendingChanges and the dependsOn column option', () => {
       { physicalRow: 0, prop: 'total', oldValue: 20, newValue: 50 },
     ]);
   });
+
+  it('reads a number in dependsOn as a column property, as the AsyncValues dependsOn does', () => {
+    const plugin = createGrid([
+      { data: 2 },
+      { data: 0 },
+      {
+        data: 1,
+        readOnly: true,
+        // `2` is the property of the first column, not the third column
+        dependsOn: [2],
+        valueGetter(value, row) {
+          return this.getDataAtCell(row, 0) * 10;
+        },
+      },
+    ], { showImpact: true }, [[0, null, 3], [0, null, 4]]);
+
+    hot.setDataAtCell(0, 0, 5);
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(plugin.getChanges().affected).toEqual([{ physicalRow: 0, prop: 1, oldValue: 30, newValue: 50 }]);
+  });
+
+  it('warns once about a column it cannot use, however often a wrapper sends the same settings', () => {
+    const columns = () => [{ data: 'qty' }, { data: 'price' }, { ...total, dependsOn: ['qty', 'missing'] }];
+    const data = [{ qty: 2, price: 10, total: null }];
+    const plugin = createGrid(columns(), { showImpact: true }, data);
+
+    hot.setDataAtCell(0, 0, 5);
+    plugin.getChanges();
+
+    for (let render = 0; render < 3; render += 1) {
+      // A wrapper re-sends `data` and a new `columns` array with the same content on every render.
+      hot.updateSettings({ data, columns: columns() });
+      plugin.getChanges();
+    }
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(plugin.getChanges().affected).toHaveLength(1);
+  });
+
+  it('builds the index only when the column layout changed', () => {
+    const columns = () => [{ data: 'qty' }, { data: 'price' }, { ...total }];
+    const data = [{ qty: 2, price: 10, total: null, note: '' }];
+    const plugin = createGrid(columns(), { showImpact: true }, data);
+    const build = jest.spyOn(DependsOnIndex, 'build');
+
+    hot.setDataAtCell(0, 0, 5);
+    plugin.getChanges();
+    hot.updateSettings({ data, columns: columns() });
+    plugin.getChanges();
+
+    expect(build).toHaveBeenCalledTimes(1);
+
+    hot.updateSettings({ data, columns: [...columns(), { data: 'note' }] });
+    plugin.getChanges();
+
+    expect(build).toHaveBeenCalledTimes(2);
+
+    build.mockRestore();
+  });
+
+  it('does not warn again about the same entry when the index is built again', () => {
+    const columns = [{ data: 'qty' }, { data: 'price' }, { ...total, dependsOn: ['qty', 'missing'] }];
+    const data = [{ qty: 2, price: 10, total: null, note: '' }];
+    const plugin = createGrid(columns, { showImpact: true }, data);
+
+    hot.setDataAtCell(0, 0, 5);
+    plugin.getChanges();
+    hot.updateSettings({ data, columns: [...columns, { data: 'note' }] });
+    hot.setDataAtCell(0, 0, 6);
+    plugin.getChanges();
+
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('builds the index again after a column is inserted', () => {
+    hot = new Handsontable(container, {
+      data: [[1, null], [2, null]],
+      pendingChanges: { showImpact: true },
+      licenseKey: TEST_LICENSE_KEY,
+    });
+
+    const meta = hot.getColumnMeta(1);
+
+    meta.dependsOn = [0];
+    meta.valueGetter = (value, row, column, cellMeta) => cellMeta.instance.getDataAtCell(row, 0) * 10;
+
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(0, 0, 5);
+
+    expect(plugin.getChanges().affected).toEqual([{ physicalRow: 0, prop: 1, oldValue: 10, newValue: 50 }]);
+
+    // A pending insert: the computed column is the third one now, and `0` names the new first column.
+    hot.alter('insert_col_start', 0);
+    hot.setDataAtCell(1, 0, 7);
+
+    expect(plugin.getChanges().affected).toEqual([{ physicalRow: 1, prop: 2, oldValue: 0, newValue: 70 }]);
+  });
 });
+

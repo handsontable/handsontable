@@ -166,6 +166,26 @@ const AFTER_RENDERER_ORDER = 3;
 const IMPACT_DEPENDENTS_LIMIT = 50_000;
 
 /**
+ * Tells whether two column layouts declare the same `dependsOn` options: the same properties, in order, and the
+ * same entries.
+ *
+ * @param {object[]} left A layout.
+ * @param {object[]} right Another one.
+ * @returns {boolean}
+ */
+function isSameDependsOnLayout(
+  left: Array<{ prop: CellProp; dependsOn: unknown }>,
+  right: Array<{ prop: CellProp; dependsOn: unknown }>,
+): boolean {
+  const isSameEntries = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) &&
+    a.length === b.length && a.every((entry, index) => Object.is(entry, b[index])));
+
+  return left.length === right.length && left.every((column, index) => (
+    column.prop === right[index].prop && isSameEntries(column.dependsOn, right[index].dependsOn)
+  ));
+}
+
+/**
  * The sorting plugins `commit()` sorts again through. They never run together on one grid
  * (`multiColumnSorting/AGENTS.md`), so at most one of them is sorted.
  */
@@ -594,6 +614,15 @@ export class PendingChanges extends BasePlugin {
    * `showImpact`, on the first question after a settings update, a load or a column insert or removal.
    */
   #dependsOnIndex: DependsOnIndex | null = null;
+  /**
+   * The columns the `dependsOn` index was built from, so a settings update that sends the same layout again (a
+   * wrapper does on every render) keeps the index instead of building it again.
+   */
+  #dependsOnColumns: Array<{ prop: CellProp; dependsOn: unknown }> = [];
+  /**
+   * The index built from `#dependsOnColumns`.
+   */
+  #builtDependsOnIndex: DependsOnIndex | null = null;
   /**
    * How many committed values of formula cells the grid keeps, shared by the sheet shown and the hidden ones.
    */
@@ -3732,13 +3761,22 @@ export class PendingChanges extends BasePlugin {
         dependsOn: this.hot.getColumnMeta(visualColumn).dependsOn,
       };
     });
+
+    if (this.#builtDependsOnIndex !== null && isSameDependsOnLayout(columns, this.#dependsOnColumns)) {
+      this.#dependsOnIndex = this.#builtDependsOnIndex;
+
+      return this.#dependsOnIndex;
+    }
+
     const { index, problems } = DependsOnIndex.build(columns);
 
-    new Set(problems.map(({ column }) => column)).forEach((column) => {
-      warn(`PendingChanges: the "dependsOn" option of column ${column} names something that is not another ` +
-        'column of the grid. It must be an array of column properties or physical column indexes. ' +
-        'The entry was ignored.');
+    problems.forEach(({ column, entry }) => {
+      warnOnce(this.hot, `pendingChanges.dependsOn.${String(columns[column].prop)}.${String(entry)}`,
+        `PendingChanges: the "dependsOn" option of column ${column} names something that is not another ` +
+        'column of the grid. It must be an array of column properties. The entry was ignored.');
     });
+    this.#dependsOnColumns = columns;
+    this.#builtDependsOnIndex = index;
     this.#dependsOnIndex = index;
 
     return index;
@@ -4418,8 +4456,9 @@ export class PendingChanges extends BasePlugin {
     const countBefore = this.hot.columnIndexMapper.getNumberOfIndexes() - insertedIndexes.length;
     const firstColumn = getFirstInsertedIndex(insertedIndexes, mode, countBefore);
 
-    // The committed values are kept by physical column, which every insert moves.
+    // The committed values are kept by physical column, which every insert moves, and so does the index.
     this.#remapImpact('column', column => (column >= firstColumn ? column + insertedIndexes.length : column));
+    this.#dependsOnIndex = null;
 
     if (this.hot.isColumnModificationAllowed()) {
       this.#store.insertColumns(firstColumn, insertedIndexes.length);
@@ -4434,6 +4473,7 @@ export class PendingChanges extends BasePlugin {
   #onColumnIndexesRemoved = (removedIndexes: number[]) => {
     this.#noteShift('column', removedIndexes);
     this.#remapImpact('column', toIndexAfterRemoval(removedIndexes));
+    this.#dependsOnIndex = null;
 
     if (this.hot.isColumnModificationAllowed()) {
       this.#store.removeColumns(removedIndexes);

@@ -176,14 +176,27 @@ describe('DependsOnIndex', () => {
     expect(index.getPrecedents(1)).toEqual([0]);
   });
 
-  it('resolves a physical column index to the property of an object column', () => {
-    const { index } = DependsOnIndex.build([
+  it('reads a number as a column property first, as the AsyncValues dependsOn does', () => {
+    const { index, problems } = DependsOnIndex.build([
+      { prop: 2, dependsOn: undefined },
+      { prop: 0, dependsOn: undefined },
+      { prop: 1, dependsOn: [2] },
+    ]);
+
+    // `2` names the column bound to property 2 (the first one), not the third physical column.
+    expect(problems).toEqual([]);
+    expect(index.getPrecedents(2)).toEqual([2]);
+    expect(index.getDependents(2)).toEqual([2]);
+  });
+
+  it('ignores a number that is no column property', () => {
+    const { index, problems } = DependsOnIndex.build([
       { prop: 'qty', dependsOn: undefined },
       { prop: 'total', dependsOn: [0] },
     ]);
 
-    expect(index.getPrecedents(1)).toEqual(['qty']);
-    expect(index.getDependents('qty')).toEqual([1]);
+    expect(problems).toEqual([{ column: 1, reason: 'unknown-column', entry: 0 }]);
+    expect(index.isEmpty).toBe(true);
   });
 
   it('reports and ignores what it cannot use', () => {

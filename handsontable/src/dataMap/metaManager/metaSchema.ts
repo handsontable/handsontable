@@ -2918,9 +2918,15 @@ export default (): Record<string, unknown> => {
      * [`PendingChanges`](@/api/pendingChanges.md) plugin can show what a pending change does to it (the
      * `showImpact` setting of the [`pendingChanges`](#pendingchanges) option).
      *
-     * Each entry is a column's [`data`](#data) property, or a physical column index. A column that follows
-     * another computed column follows that column's columns too. An entry that names no column, or the column
-     * itself, is ignored with a warning. Without `pendingChanges.showImpact` the option is not read.
+     * Each entry is a column's [`data`](#data) property, a string or a number, as in the `dependsOn` of the
+     * AsyncValues calls. A number names the column whose `data` is that number (`columns: [{ data: 2 }]`); with
+     * array rows and no [`columns`](#columns) option, a column's property is its physical index, so there a
+     * number names the column at that index. A column that follows another computed column follows that
+     * column's columns too. An entry that names no column, or the column itself, is ignored with one warning.
+     * Without `pendingChanges.showImpact` the option is not read.
+     *
+     * Set it per column. Like any column option it cascades, so a `dependsOn` set at the grid level applies to
+     * every column, and every column then follows the columns it names.
      *
      * Read more:
      * - [Pending changes](@/guides/data-management/pending-changes/pending-changes.md)

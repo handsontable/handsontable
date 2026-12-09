@@ -18,23 +18,19 @@ export interface DependsOnProblem {
 }
 
 /**
- * Resolves one `dependsOn` entry to a physical column.
+ * Resolves one `dependsOn` entry to a physical column. A string and a number are both a column's `data`
+ * property, as in the `dependsOn` of the AsyncValues calls: with array rows and no `columns` option, a column's
+ * property is its physical index, so a number names that column there.
  *
- * @param {*} entry The entry: a property, or a physical column index.
- * @param {number} count The number of columns.
+ * @param {*} entry The entry: a column property.
  * @param {Map} columnOfProp Property → physical column.
  * @returns {number|string} The physical column, or the reason the entry is ignored.
  */
 function resolveDependsOnEntry(
   entry: unknown,
-  count: number,
   columnOfProp: Map<CellProp, number>,
 ): number | 'invalid-entry' | 'unknown-column' {
-  if (typeof entry === 'number') {
-    return Number.isInteger(entry) && entry >= 0 && entry < count ? entry : 'unknown-column';
-  }
-
-  if (typeof entry !== 'string') {
+  if (typeof entry !== 'string' && typeof entry !== 'number') {
     return 'invalid-entry';
   }
 
@@ -46,7 +42,6 @@ function resolveDependsOnEntry(
  *
  * @param {number} column The physical column.
  * @param {*} dependsOn Its `dependsOn` option.
- * @param {number} count The number of columns.
  * @param {Map} columnOfProp Property → physical column.
  * @param {object[]} problems Collects what is ignored.
  * @returns {number[]}
@@ -54,7 +49,6 @@ function resolveDependsOnEntry(
 function resolveDependsOn(
   column: number,
   dependsOn: unknown,
-  count: number,
   columnOfProp: Map<CellProp, number>,
   problems: DependsOnProblem[],
 ): number[] {
@@ -71,7 +65,7 @@ function resolveDependsOn(
   const resolved: number[] = [];
 
   dependsOn.forEach((entry) => {
-    const target = resolveDependsOnEntry(entry, count, columnOfProp);
+    const target = resolveDependsOnEntry(entry, columnOfProp);
 
     if (typeof target === 'string') {
       problems.push({ column, reason: target, entry });
@@ -141,7 +135,7 @@ export class DependsOnIndex {
     });
 
     const direct = columns.map(({ dependsOn }, column) => (
-      resolveDependsOn(column, dependsOn, columns.length, columnOfProp, problems)
+      resolveDependsOn(column, dependsOn, columnOfProp, problems)
     ));
     const index = new DependsOnIndex();
 
