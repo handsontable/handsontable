@@ -1284,9 +1284,11 @@ export class Menu {
   }
 
   /**
-   * Checks if a mouse event lands on the focused control of a menu item (a button, an input), or
-   * inside it. The rendering engine does not select the cell for a press there, so the highlighted
-   * item is not the one under the pointer, and a release must not run its command.
+   * Checks if a mouse event lands on the focused control of a menu item that the grid built itself
+   * (a control marked with `data-hot-input`, such as the Filters condition select), or inside it. The
+   * rendering engine does not select the cell for a press there, so the highlighted item is not the
+   * one under the pointer, and a release must not run its command. A control a custom item renders
+   * carries no such mark, so a press on it runs the item's command, as it always did.
    *
    * @param {Event} event The mouse event.
    * @returns {boolean}
@@ -1295,8 +1297,7 @@ export class Menu {
     const target = eventTargetEl(event);
     const focused = target ? getDeepActiveElement(target.ownerDocument) : null;
 
-    return !!target && isHTMLElement(focused) && focused.nodeName !== 'TD' && focused.nodeName !== 'TH' &&
-      focused.contains(target);
+    return !!target && isHTMLElement(focused) && 'hotInput' in focused.dataset && focused.contains(target);
   }
 
   /**

@@ -215,7 +215,7 @@
       "match": {
         "selector": "\\.htUISelectCaption(?:Label)?(?![\\w-])|\\.htUISelectDropdown(?![\\w-])|\\.htMenu\\.htFiltersConditionsMenu(?![\\w-])|\\.htFiltersConditionsMenu\\.htMenu(?![\\w-])|\\.htFiltersConditionsMenu(?![\\w-])[^,{}'\\\"`]*?(?:(?<![\\w.#-])(?:table|tbody|tr|td)(?![\\w-])|\\.(?:htCore|ht_master|wtHolder|htItemWrapper)(?![\\w-]))"
       },
-      "message": "Select the Filter by condition select and its list by the new markup. Handsontable 20.0 renders the select as a button.ht-select whose span.ht-select__value shows the chosen condition, and its list as a ul.ht-listbox with one li.ht-listbox__option per condition inside div.ht-popup.htFiltersConditionsMenu. The .htUISelectCaption, .htUISelectCaptionLabel, and .htUISelectDropdown elements are gone, the list is no menu (.htMenu) and holds no table, so this selector matches nothing. A selector by .htUISelect or .htFiltersConditionsMenu alone still matches. The migration guide has the new markup."
+      "message": "Select the Filter by condition select and its list by the new markup. Handsontable 20.0 renders the select as a button.ht-select whose span.ht-select__value shows the chosen condition, and its list as a ul.ht-listbox with one li.ht-listbox__option per condition inside div.ht-popup.htFiltersConditionsMenu. The .htUISelectCaption, .htUISelectCaptionLabel, and .htUISelectDropdown elements are gone, the list is no menu (.htMenu) and holds no table, so this selector matches nothing. A selector by .htUISelect or .htFiltersConditionsMenu alone still matches, but the .htUISelect wrapper no longer takes the click, the tabindex, or the listbox role: the button inside it does. The migration guide has the new markup."
     }
   ]
 }

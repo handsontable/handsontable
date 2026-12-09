@@ -131,6 +131,9 @@ export class SelectUI extends BaseUI {
       profile: this.#createProfile(),
       options: this.#toOptions(),
       onClose: () => this.runLocalHooks('afterClose'),
+      // Every choice, the chosen condition included: a choice moves the focus to the condition's value
+      // input, as the menu grid of 19.x did.
+      onChoose: key => this.#onChoose(key),
     });
 
     // The menu's focus navigator moves the focus between the panel's controls; no control of the
@@ -138,7 +141,6 @@ export class SelectUI extends BaseUI {
     select.control.tabIndex = -1;
     // Prevents `hot.unlisten()` when the button is pressed (see `BaseUI#build()`).
     select.control.dataset.hotInput = 'true';
-    select.onChange(key => this.#onChange(key));
     // A focus event does not bubble to the wrapper the base class listens on.
     this.eventManager.addEventListener(select.control, 'focus', (event: Event) => {
       this.runLocalHooks('focus', event, this);
@@ -309,11 +311,12 @@ export class SelectUI extends BaseUI {
   }
 
   /**
-   * Takes the option the user chose: the condition becomes the value, and the owner hears about it.
+   * Takes the option the user chose, also the one already chosen: the condition becomes the value,
+   * and the owner hears about it.
    *
    * @param {string} key The key of the chosen condition.
    */
-  #onChange(key: string) {
+  #onChoose(key: string) {
     const item = this.#items.find(candidate => String(candidate.key) === key);
 
     if (item) {

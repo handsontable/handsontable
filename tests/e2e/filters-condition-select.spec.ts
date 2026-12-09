@@ -93,6 +93,29 @@ test.describe('filters: the condition select', { tag: [THEMES_TAG, CROSS_BROWSER
     expect(grid.pageErrors).toEqual([]);
   });
 
+  test('moves the focus to the value input when the chosen condition is chosen again, as 19.x did', async() => {
+    await grid.openMenuWithKeyboard(0);
+    await grid.focusConditionSelectWithKeyboard();
+
+    const select = grid.menu.getByRole('combobox', { name: 'Filter by condition', exact: true });
+
+    await grid.page.keyboard.press('ArrowDown');
+    await grid.page.keyboard.press('b');
+    await grid.page.keyboard.press('Enter');
+    await expect(grid.conditionInputs().first()).toBeFocused();
+
+    // Back to the select, and the same condition again.
+    await select.focus();
+    await grid.page.keyboard.press('Enter');
+    await expect(select).toHaveAttribute('aria-expanded', 'true');
+    await grid.page.keyboard.press('Enter');
+
+    await expect(select).toHaveAttribute('aria-expanded', 'false');
+    await expect(select).toHaveText('Begins with');
+    await expect(grid.conditionInputs().first()).toBeFocused();
+    expect(grid.pageErrors).toEqual([]);
+  });
+
   test('closes its list on Escape and leaves the column menu open; a second Escape closes the menu', async() => {
     await grid.openMenuWithKeyboard(0);
     await grid.focusConditionSelectWithKeyboard();
@@ -160,6 +183,36 @@ test.describe('filters: the condition select', { tag: [THEMES_TAG, CROSS_BROWSER
     await expect(select).toHaveText('Begins with');
     await expect(grid.menu).toBeVisible();
     expect(await grid.page.evaluate(() => JSON.stringify(window.hot.getSourceData()))).toBe(dataBefore);
+    expect(grid.pageErrors).toEqual([]);
+  });
+
+  test('a press on an input a custom item renders runs that item\'s command, as in 19.x', async() => {
+    // The guard above is for the controls the grid built (`data-hot-input`); an input a customer's item
+    // renders keeps the behavior it had: its press runs the item's command and closes the menu.
+    await grid.page.evaluate(() => {
+      (window as unknown as { customItemRuns: number }).customItemRuns = 0;
+      window.hot.updateSettings({
+        dropdownMenu: {
+          items: {
+            custom_input: {
+              name: '<input type="text" data-testid="custom-item-input">',
+              callback() {
+                (window as unknown as { customItemRuns: number }).customItemRuns += 1;
+              },
+            },
+          },
+        },
+      });
+    });
+    await grid.openMenuWithKeyboard(0);
+
+    const input = grid.page.getByTestId('custom-item-input');
+
+    await input.click();
+
+    await expect.poll(() => grid.page.evaluate(() => (window as unknown as { customItemRuns: number }).customItemRuns))
+      .toBe(1);
+    await expect(grid.menu).toBeHidden();
     expect(grid.pageErrors).toEqual([]);
   });
 

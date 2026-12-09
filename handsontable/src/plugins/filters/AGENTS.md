@@ -379,6 +379,9 @@ on its `key`. Rules that each had a defect behind them:
   through `setLabel()`, because the controls outlive a language change.
 - **A condition the list does not offer stays shown.** After `availableConditions` narrowed, the applied
   condition is no option; `update()` writes its name into `.ht-select__value` itself.
+- **Choosing the chosen condition again is a choice.** The adapter listens on the list select's `onChoose`, not
+  `onChange`, so the `select` hook runs and the focus moves to the condition's value input, as with the menu grid
+  of 19.x. `onChange` stays silent for an unchanged value, as a native `select` does.
 - **A separator is no option.** `#toOptions()` turns a `SEPARATOR` item into `separated: true` on the option that
   follows it (`ht-listbox__option--separated`).
 - **Placement is the 19.x one, computed by the menu library's `Positioner(false, true)`**: under the select, at
@@ -391,7 +394,8 @@ on its `key`. Rules that each had a defect behind them:
   on a press in it because the popup records its anchor (`isInsidePopupAnchoredIn()`, `../../utils/ui/AGENTS.md`).
 - **A press on the select must not run the menu's highlighted command.** The button focuses itself on
   `mousedown`, the engine then drops that press, and the menu's selection stays where the keyboard left it
-  (`../../utils/menu/AGENTS.md`, "A release on the focused control of a row runs no command").
+  (`../../utils/menu/AGENTS.md`, "A release on a focused control the grid built runs no command"). The guard
+  reads the button's `data-hot-input`, so keep it: without the mark the press runs the command again.
 - **`uiContainer` in another document:** the select is built by the grid's document and sits in the container's.
   The popup tells its anchor by node type for that reason. Covered by the `ui-container` host of
   `tests/e2e/ui-hosts.spec.ts`.

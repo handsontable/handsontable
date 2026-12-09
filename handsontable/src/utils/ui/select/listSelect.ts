@@ -316,8 +316,8 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
   };
 
   /**
-   * Takes the option the user chose in the list: the list closes, and the listeners hear about a
-   * value that changed.
+   * Takes the option the user chose in the list: the list closes, `onChoose` hears about every
+   * choice, and the listeners about a value that changed.
    *
    * @param {number} index The index of the option.
    */
@@ -329,6 +329,7 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
 
     setChosen(index);
     close();
+    options.onChoose?.(item.value);
 
     if (hasChanged) {
       listeners.forEach(listener => listener(item.value));

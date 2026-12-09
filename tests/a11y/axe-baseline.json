@@ -2,7 +2,7 @@
   "axeCoreVersion": "4.14.0",
   "issues": [
     {"id":"classic-contrast","title":"Text contrast is below 4.5:1 in the classic theme, accepted for this legacy theme"},
-    {"id":"filters-listbox","title":"The Filters condition select uses role=listbox without option children or a name","tracker":"DEV-2970"},
+    {"id":"filters-listbox","title":"The Filters condition menu row is named by a label that does not contain its visible text","tracker":"DEV-2970"},
     {"id":"formula-builder-design-contrast","title":"Formula builder design colors are below 4.5:1 as text","tracker":"DEV-3989"},
     {"id":"grid-roles","title":"The grid is built from divs with ARIA roles, and its treegrid root holds children the role does not allow","tracker":"DEV-2964"},
     {"id":"horizon-contrast","title":"Text contrast is below 4.5:1 in the horizon theme","tracker":"DEV-2946"}

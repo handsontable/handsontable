@@ -71,6 +71,13 @@ export interface ListSelectOptions extends SelectOptions {
    * on the press that chose an option.
    */
   onClose?(): void;
+  /**
+   * Called for every option the user chooses in the list, the chosen one included, after `onClose`
+   * and before `onChange`. `onChange` runs only for a value that changed, as a native `select` fires
+   * `change`; a surface that acts on any choice (the Filters condition select moves the focus to the
+   * value input of the condition chosen again) listens here.
+   */
+  onChoose?(value: string): void;
 }
 
 /**

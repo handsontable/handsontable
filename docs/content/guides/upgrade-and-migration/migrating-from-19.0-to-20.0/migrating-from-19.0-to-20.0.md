@@ -698,7 +698,10 @@ const options = document.querySelectorAll('.htFiltersConditionsMenu .ht-listbox_
 - <kbd>**Enter**</kbd> and <kbd>**Space**</kbd> open the list and choose a condition, and <kbd>**Escape**</kbd>
   closes the list and leaves the menu open, as before. <kbd>**↓**</kbd> and <kbd>**↑**</kbd> on the closed select now
   open the list. In 19.0, they did nothing there.
-- The list opens with the chosen condition highlighted. In 19.0, it opened with no condition highlighted.
+- The list opens with the chosen condition highlighted. In 19.0, it opened with the first condition highlighted.
+- The `div.htUISelect` wrapper is no control any more: a click on it outside the button does not open the list, and it
+  carries no `tabindex` and, with [`ariaTags`](@/api/options.md#ariatags) on, no `role="listbox"`. The button
+  inside it takes the click, `tabindex="-1"`, and the `combobox` role.
 - A typed character moves to the next condition that starts with it.
 - Both lists stay in the document while closed, hidden, and an open list carries the `data-ht-open` attribute. In
   19.0, a closed list held no rows. When both lists were opened, the one opened last comes last in the document.

@@ -291,6 +291,28 @@ describe('createListSelect', () => {
     expect(result).toEqual({ defaultPrevented: true, reachedDocument: false });
   });
 
+  it('calls `onChoose` for every choice, the chosen option included, and `onChange` for a change only', () => {
+    const calls: string[] = [];
+    const { press, onChange } = setup({
+      value: 'eq',
+      onClose: () => calls.push('close'),
+      onChoose: value => calls.push(`choose:${value}`),
+    });
+
+    press('ArrowDown');
+    press('Enter');
+
+    expect(calls).toEqual(['close', 'choose:eq']);
+    expect(onChange).not.toHaveBeenCalled();
+
+    press('ArrowDown');
+    press('ArrowDown');
+    press('Enter');
+
+    expect(calls).toEqual(['close', 'choose:eq', 'close', 'choose:neq']);
+    expect(onChange.mock.calls).toEqual([['neq']]);
+  });
+
   it('keeps the list open and the value on Enter over a disabled option', async() => {
     const { select, button, press, onChange } = setup({ value: 'neq' });
 

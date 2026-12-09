@@ -186,6 +186,20 @@ describe('SelectUI: the Filters condition select over the list select', () => {
     );
   });
 
+  it('tells the owner about a choice of the condition already chosen, as the menu grid of 19.x did', () => {
+    const { select, press } = setup();
+    const onSelect = jest.fn();
+
+    select.addLocalHook('select', onSelect);
+
+    // The list opens on the chosen condition ("None"), and Enter chooses it again.
+    press('ArrowDown');
+    press('Enter');
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ key: 'none' }));
+  });
+
   it('opens and closes the list from code, and tells the owner about a close with no choice', () => {
     const { select, button } = setup();
     const onClose = jest.fn();
