@@ -25,6 +25,11 @@ const MIN_REWAIT_DELAY = 16;
 const MAX_REWAIT_DELAY = 1000;
 
 /**
+ * The value `Promise.race()` settles with when the `ready` it is raced against has not settled yet.
+ */
+const NOT_SETTLED = Symbol('notSettled');
+
+/**
  * The part of `FontFaceSet` the watcher uses. Typed structurally so a document without the CSS Font
  * Loading API, or a test double, can be passed in.
  */
@@ -48,22 +53,27 @@ interface FontFaceSetLike {
  * progress when the watcher starts is waited for the same way, because its `loading` event fired before
  * the listener was added.
  *
- * Each wait that follows a settled `ready` starts on a new task, after a delay that grows from none to
- * `MAX_REWAIT_DELAY`. A browser can hand out a `ready` that is already settled while `status` still says
- * `'loading'` (seen in WebKit on iPadOS). Waiting on it again within the same task would queue microtasks
- * forever, so the page, and the font load itself, would never run again. The growing delay keeps that
- * browser from waking the page every few milliseconds while a font load hangs.
+ * A browser can hand out a `ready` that is already settled while `status` still says `'loading'` (seen in
+ * WebKit on iPadOS). Waiting on it again within the same task would queue microtasks forever, so the
+ * page, and the font load itself, would never run again. So when `status` still says `'loading'`, the
+ * watcher checks whether the new `ready` has settled. A pending one (the new load of a browser that
+ * follows the specification) is waited for at once. A settled one is read again on a new task, after a
+ * delay that grows from none to `MAX_REWAIT_DELAY`, which keeps that browser from waking the page every
+ * few milliseconds while a font load hangs.
  *
  * Returns a function that removes the listener and drops a pending call. When the document has no `fonts`
  * set (the CSS Font Loading API is missing), nothing is watched and the returned function does nothing.
  *
  * @param {Document} rootDocument The document whose font loads are watched.
  * @param {Function} onFontsLoaded The callback.
+ * @param {Function} scheduleTimeout Schedules the delayed read of a settled `ready` and returns its
+ * timer id, which the returned function clears.
  * @returns {Function} The function that stops watching.
  */
 export function watchFontLoads(
   rootDocument: { fonts?: FontFaceSetLike },
   onFontsLoaded: () => void,
+  scheduleTimeout: (callback: () => void, delay: number) => ReturnType<typeof setTimeout>,
 ): () => void {
   const fontFaceSet = rootDocument.fonts;
 
@@ -75,8 +85,6 @@ export function watchFontLoads(
   // Dropped on stop: a `ready` that never settles (a font load that hangs) keeps the pending `then`
   // callback, and through this the grid that is gone, for as long as the document lives.
   let callback: (() => void) | null = onFontsLoaded;
-  // A raw timer, because there is no Handsontable instance here to register it with: the function this
-  // watcher returns clears it, and the instance calls that function when it is destroyed.
   let rewaitTimeout: ReturnType<typeof setTimeout> | null = null;
   let rewaitDelay = 0;
 
@@ -85,29 +93,51 @@ export function watchFontLoads(
     rewaitDelay = 0;
   };
 
-  const waitForReady = () => {
-    fontFaceSet.ready.then(() => {
+  const rewaitLater = () => {
+    rewaitTimeout = scheduleTimeout(() => {
+      rewaitTimeout = null;
+      waitForReady();
+    }, rewaitDelay);
+    rewaitDelay = Math.min(Math.max(rewaitDelay * 2, MIN_REWAIT_DELAY), MAX_REWAIT_DELAY);
+  };
+
+  const onReady = () => {
+    if (callback === null) {
+      return;
+    }
+
+    if (fontFaceSet.status !== 'loading') {
+      // Before the callback, so a load the callback starts is waited for.
+      endWait();
+      callback();
+
+      return;
+    }
+
+    // A load that started after `ready` settled replaced the promise, and its `loading` event was
+    // ignored while this wait was pending, so wait for it too. A settled promise wins the race, because
+    // its reaction is queued before the one of the marker.
+    const nextReady = fontFaceSet.ready;
+
+    Promise.race([nextReady, NOT_SETTLED]).then((value) => {
       if (callback === null) {
         return;
       }
 
-      // A load that started after `ready` settled replaced the promise, and its `loading` event was
-      // ignored while this wait was pending, so wait for it too. The next wait starts on a new task,
-      // because a `ready` that stays settled while the set reports `'loading'` would otherwise loop here
-      // in microtasks and never let the page run.
-      if (fontFaceSet.status === 'loading') {
-        rewaitTimeout = setTimeout(() => {
-          rewaitTimeout = null;
-          waitForReady();
-        }, rewaitDelay);
-        rewaitDelay = Math.min(Math.max(rewaitDelay * 2, MIN_REWAIT_DELAY), MAX_REWAIT_DELAY);
-
-        return;
+      if (value === NOT_SETTLED) {
+        waitOn(nextReady);
+      } else {
+        rewaitLater();
       }
+    }, () => waitOn(nextReady));
+  };
 
-      endWait();
-      callback();
-    }, endWait);
+  const waitOn = (ready: Promise<unknown>) => {
+    ready.then(onReady, endWait);
+  };
+
+  const waitForReady = () => {
+    waitOn(fontFaceSet.ready);
   };
 
   const onLoading = () => {

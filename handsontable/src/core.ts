@@ -3462,7 +3462,11 @@ export default function Core(
     }
 
     if (stopWatchingFontLoads === null) {
-      stopWatchingFontLoads = watchFontLoads(instance.rootDocument, refreshAfterFontsLoad);
+      stopWatchingFontLoads = watchFontLoads(
+        instance.rootDocument,
+        refreshAfterFontsLoad,
+        (callback, delay) => instance._registerTimeout(callback, delay),
+      );
     }
 
     // Run the logic only if it's the table's initialization and the root element is not visible.
