@@ -227,7 +227,10 @@ hide would look like a dismissal, and a `dialog: true` setup would never tear th
 shares this plugin's width sizing — both pin `style.width` on `afterViewRender` to `getOverlayLayerWidth()`
 (`core/layout/overlayWidth.ts`: the table workspace width, or the total width when the window scrolls the
 columns, plus the `start`/`end` side slot widths), or the `.ht-dialog` box spans the whole root wrapper
-instead of the grid block. The box is anchored at the wrapper's inline-start edge, which is where the `start`
+instead of the grid block. While a grid replacement is shown in place of the table (the Pivot view) the
+table measures zero, so the helper reads the grid area (`hot.rootGridElement`) plus the side slots, and the
+plugin also updates the width on `afterRefreshDimensions`: no render runs when the container resizes around
+a replacement (the lock screen keeps `afterViewRender` only). The box is anchored at the wrapper's inline-start edge, which is where the `start`
 slot begins, so a modal covers the side panels too. One exception: when the window scrolls the columns, side
 panels are docked, and the table fits between them (no `ht-grid-width-follows-content` on the wrapper), the
 grid track fills the wrapper and the `end` panel sits at its far edge, so the box takes the wrapper's width.

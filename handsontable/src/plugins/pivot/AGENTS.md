@@ -449,6 +449,14 @@ session bound). A refused first switch writes nothing and warns.
   table on the source grid's `afterRender`, and a hidden table measures zero, so `syncEdgeSlotsWidth`
   (`core.ts`) clears the width under a shown grid replacement and the slots follow the wrapper's
   layout. The layout manager calls it on show and hide (`onGridReplacementChange`).
+- **The overlays of the source grid size against the grid area while the view is shown.** The Dialog
+  and the lock screen take `getOverlayLayerWidth()` and the toasts fit `getGridBoxElement()`
+  (`core/layout/`), which both read `hot.rootGridElement` under a shown grid replacement: the hidden
+  table measures zero. The engine's container observer sits inside the hidden table, so core watches
+  the grid area itself then (`observeReplacedGridArea` in `core.ts`) and calls `refreshDimensions()`;
+  Dialog and Notification listen to `afterRefreshDimensions`. Before, a toast shown over the pivot
+  view covered the field pane, and a dialog kept its width when the container resized. Pinned by the
+  "Overlays of the source grid" cases of `tests/e2e/pivot-layout.spec.ts`.
 - **The nested grid follows the source root's inline size on the source grid's `afterRender`**
   (`NestedGridHost#followSize`). Core writes a new size there when a slot fills, empties, or resizes
   (a toolbar in `top`, a panel beside a grid with a `width`), then renders the hidden source grid; no
@@ -487,6 +495,10 @@ session bound). A refused first switch writes nothing and warns.
   `destroy()`, and skipped when the source grid is already destroyed.
 - **The drill-through needs `dialog: true` on the source grid.** The draft grid is built with
   `createNestedGrid()` and themed with `applyNestedGridTheme()`, as the pivot view is.
+- **The root of a nested grid takes no side margin.** Core writes the `width: '100%'` option inline
+  on the root, so a margin adds to it and the grid ends past its container (the draft grid was 24px
+  wider than the dialog, and its last column was cut). The inset is the padding of a wrapper
+  (`.ht-pivot-drill__body`).
 - **`DrillDialog` removes its content when the dialog hides.** The Dialog plugin keeps the last
   content in its hidden element, and that content holds destroyed buttons and a destroyed grid.
 - **Opening the dialog closes the pivot view's column menu.** Core keeps a menu open on an outside

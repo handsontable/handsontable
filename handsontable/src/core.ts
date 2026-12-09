@@ -943,6 +943,12 @@ export default function Core(
    * manager calls it when a grid replacement is shown or hidden.
    */
   let edgeSlotsWidthSync: (() => void) | null = null;
+  /**
+   * Watches the grid area while a grid replacement is shown in place of the table. The engine's own
+   * observer sits inside the hidden table and reports nothing then, so a container that resizes
+   * around the replacement would leave the overlays layer (a dialog, a toast) at its old box.
+   */
+  let gridAreaResizeObserver: ResizeObserver | null = null;
 
   const mergedUserSettings: GridSettings = {
     ...userSettings.initialState,
@@ -11786,6 +11792,8 @@ export default function Core(
     slotsResizeObserver = null;
     sideSlotsResizeObserver?.disconnect();
     sideSlotsResizeObserver = null;
+    gridAreaResizeObserver?.disconnect();
+    gridAreaResizeObserver = null;
     stopWatchingFontLoads?.();
     stopWatchingFontLoads = null;
     fontRefreshVisibilityObserver?.disconnect();
@@ -12662,6 +12670,26 @@ export default function Core(
     });
   };
 
+  /**
+   * Starts or stops watching the grid area, as a grid replacement is shown or hidden. A delivery
+   * (the first one comes right after the replacement is shown) refreshes the dimensions, so the
+   * listeners of `afterRefreshDimensions` size themselves against the replaced grid area.
+   */
+  const observeReplacedGridArea = () => {
+    gridAreaResizeObserver?.disconnect();
+
+    if (instance.getLayoutManager().getActiveGridReplacement() === null || !instance.rootWindow.ResizeObserver) {
+      return;
+    }
+
+    gridAreaResizeObserver ??= new instance.rootWindow.ResizeObserver(() => {
+      if (instance && !instance.isDestroyed) {
+        instance.refreshDimensions();
+      }
+    });
+    gridAreaResizeObserver.observe(instance.rootGridElement);
+  };
+
   const layoutManager = isRootInstance(this)
     ? new LayoutManager({
       top: instance.rootSlotTopElement,
@@ -12673,6 +12701,7 @@ export default function Core(
       onGridReplacementChange: () => {
         if (!isBeingDestroyed) {
           edgeSlotsWidthSync?.();
+          observeReplacedGridArea();
         }
       },
       onSlotContentChange: (name) => {

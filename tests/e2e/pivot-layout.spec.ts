@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect, THEMES_TAG } from '../fixtures/test';
 import { PivotPage, type PivotBox, type PivotGeometry, type PivotPageOptions } from '../fixtures/pages/PivotPage';
 
@@ -15,6 +16,16 @@ const PANEL_WIDTH = 280;
 const COLLAPSED_PANEL_WIDTH = 40;
 const SHELL_WIDTH = 1000;
 const GRID_HEIGHT = 480;
+
+/**
+ * The slice of the fixture's window the overlay cases call.
+ */
+interface PivotOverlayWindow {
+  hot: {
+    getPlugin(key: 'notification'): { showMessage(options: Record<string, unknown>): string, hideAll(): void },
+    getPlugin(key: 'dialog' | 'loading'): { show(options?: Record<string, unknown>): void, hide(): void },
+  };
+}
 
 /**
  * Asserts two boxes are the same box, within a pixel.
@@ -365,6 +376,123 @@ test.describe('Pivot view in the grid area, with filled layout slots', { tag: TH
       expectSameBox(geometry.replacement, geometry.gridArea, 'the replacement element');
       expectSlotsFrameGridArea(geometry);
     }).toPass();
+  });
+});
+
+/**
+ * The overlays of the source grid (the Notification, Dialog, and Loading plugins) sit in the overlays layer
+ * of the root wrapper and size themselves from the table. The pivot view hides the table, so each case
+ * compares the overlay's box in the pivot view with the grid area and the fields UI around it.
+ */
+test.describe('Overlays of the source grid over the pivot view', { tag: THEMES_TAG }, () => {
+  let pivot: PivotPage;
+
+  /**
+   * Asserts two boxes do not share any area.
+   */
+  function expectApart(first: PivotBox, second: PivotBox, what: string): void {
+    const apart = first.right <= second.left + 1 || second.right <= first.left + 1 ||
+      first.bottom <= second.top + 1 || second.bottom <= first.top + 1;
+
+    expect(apart, `${what}: ${JSON.stringify(first)} against ${JSON.stringify(second)}`).toBe(true);
+  }
+
+  /**
+   * Shows a toast that stays, and returns the boxes of the layer, the toast, the grid area, and the
+   * fields UI. Toasts shown before are closed first.
+   */
+  async function showToast(page: Page): Promise<Record<'host' | 'toast' | 'gridArea' | 'fieldsUi', PivotBox>> {
+    await page.evaluate(() => {
+      const notification = (window as unknown as PivotOverlayWindow).hot.getPlugin('notification');
+
+      notification.hideAll();
+      notification.showMessage({ message: 'Saved', duration: 0 });
+    });
+    await expect(pivot.toasts).toHaveCount(1);
+
+    return {
+      host: await pivot.boxOf(pivot.wrapper.locator('.ht-notification')),
+      toast: await pivot.boxOf(pivot.toasts),
+      gridArea: (await pivot.geometry()).gridArea,
+      fieldsUi: await pivot.boxOf(pivot.fieldsUi),
+    };
+  }
+
+  /**
+   * Asserts the toast layer is the grid area and the toast is clear of the fields UI.
+   */
+  async function expectToastOverGridArea(page: Page): Promise<void> {
+    const { host, toast, gridArea, fieldsUi } = await showToast(page);
+
+    expectSameBox(host, gridArea, 'the toast layer');
+    expectApart(toast, fieldsUi, 'the toast and the fields UI');
+    expect(toast.left).toBeGreaterThanOrEqual(gridArea.left);
+    expect(toast.right).toBeLessThanOrEqual(gridArea.right);
+  }
+
+  test.beforeEach(({ page, theme, bundle }) => {
+    pivot = new PivotPage(page, theme, bundle);
+  });
+
+  ([
+    { fieldsUi: 'sidebar', rtl: false },
+    { fieldsUi: 'sidebar', rtl: true },
+    { fieldsUi: 'toolbar', rtl: false },
+  ] as const).forEach(({ fieldsUi, rtl }) => {
+    test(`a toast stays over the grid area beside the ${fieldsUi}${rtl ? ' (RTL)' : ''}`, async({ page }) => {
+      // The view is shown from the start, so the toast layer was never fitted to the source table.
+      await pivot.goto({ fieldsUi, rtl, enabled: true, notification: true });
+      await expectToastOverGridArea(page);
+
+      // The container resizes while the table is hidden.
+      await pivot.resizeContainer(760);
+      await expect(() => expectToastOverGridArea(page)).toPass();
+
+      await pivot.showSource();
+      await expect(() => expectToastOverGridArea(page)).toPass();
+      await pivot.resizeContainer(1000);
+      await expect(() => expectToastOverGridArea(page)).toPass();
+      await pivot.showPivot();
+      await expect(() => expectToastOverGridArea(page)).toPass();
+    });
+  });
+
+  (['sidebar', 'toolbar'] as const).forEach((fieldsUi) => {
+    test(`a dialog and the loading screen cover the wrapper in both views, with the ${fieldsUi}`, async({ page }) => {
+      await pivot.goto({ fieldsUi, dialog: true });
+      await pivot.updateSettings({ loading: true });
+
+      const dialog = pivot.wrapper.locator('.ht-dialog');
+      /**
+       * Shows a dialog, then the loading screen, and asserts each covers the root wrapper.
+       */
+      const expectOverlaysCoverWrapper = async(view: string) => {
+        await page.evaluate(() => (window as unknown as PivotOverlayWindow).hot.getPlugin('dialog').show({ content: 'Hi' }));
+        await expect(dialog).toBeVisible();
+        await expect(async() => {
+          expectSameBox(await pivot.boxOf(dialog), (await pivot.geometry()).wrapper, `${view}: the dialog`);
+        }).toPass();
+        await page.evaluate(() => (window as unknown as PivotOverlayWindow).hot.getPlugin('dialog').hide());
+        await expect(dialog).toBeHidden();
+
+        await page.evaluate(() => (window as unknown as PivotOverlayWindow).hot.getPlugin('loading').show());
+        await expect(pivot.wrapper.locator('.ht-dialog.ht-loading')).toBeVisible();
+        await expect(async() => {
+          expectSameBox(await pivot.boxOf(dialog), (await pivot.geometry()).wrapper, `${view}: the loading screen`);
+        }).toPass();
+        await page.evaluate(() => (window as unknown as PivotOverlayWindow).hot.getPlugin('loading').hide());
+        await expect(dialog).toBeHidden();
+      };
+
+      await expectOverlaysCoverWrapper('source');
+      await pivot.showPivot();
+      await expectOverlaysCoverWrapper('pivot');
+      // The container resizes while the table is hidden.
+      await pivot.resizeContainer(760);
+      await expectOverlaysCoverWrapper('pivot, narrower');
+      await pivot.showSource();
+      await expectOverlaysCoverWrapper('source, narrower');
+    });
   });
 });
 

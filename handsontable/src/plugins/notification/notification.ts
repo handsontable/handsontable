@@ -14,6 +14,7 @@ import { syncIcon } from '../../themes/engine/icons';
 import { NotificationUI } from './ui';
 import { getSanitizer } from '../../utils/sanitizer';
 import { isRootInstance } from '../../utils/rootInstance';
+import { getGridBoxElement } from '../../core/layout/gridBox';
 import { FOCUS_SOURCES } from '../../focusManager/constants';
 import { GRID_SCOPE } from '../../shortcuts/contexts/constants';
 import {
@@ -516,12 +517,13 @@ export class Notification extends BasePlugin {
 
   /**
    * Keeps the toast layer fitted to the grid root after a render or a dimensions refresh, the latter
-   * covering a grid that moves inside the wrapper without changing size.
+   * covering a grid that moves inside the wrapper without changing size. While a grid replacement is
+   * shown in place of the table, the layer is fitted to the grid area the replacement fills.
    */
   readonly #onAfterViewRender = () => {
     // Read only while a toast is on screen; `#mountToast` fits the layer for the next one.
     if (this.#toasts.size > 0) {
-      this.#ui?.fitToGrid(this.hot.rootElement);
+      this.#ui?.fitToGrid(getGridBoxElement(this.hot));
     }
   };
 
@@ -598,7 +600,7 @@ export class Notification extends BasePlugin {
    * @param {object} normalized Validated toast options including `id` and `position`.
    */
   #mountToast(normalized: NotificationNormalizedOptions): void {
-    this.#ui!.fitToGrid(this.hot.rootElement);
+    this.#ui!.fitToGrid(getGridBoxElement(this.hot));
 
     const closeLabel = this.hot.getTranslatedPhrase(C.NOTIFICATION_BUTTONS_CLOSE);
     const animation = this.getSetting<boolean>('animation');

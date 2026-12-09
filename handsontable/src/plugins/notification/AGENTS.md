@@ -186,6 +186,11 @@ above a pager or any other bottom slot.
   content (`height: 'auto'` in a CSS-sized container) is taller than that, and without the cap a bottom
   toast would sit below the visible area.
 - A hidden root (zero size) leaves the host as it was.
+- While a grid replacement is shown in place of the table (`LayoutManager#showGridReplacement`, the Pivot
+  view), the root is hidden, so the plugin fits the host to `getGridBoxElement(hot)`
+  (`core/layout/gridBox.ts`): the grid area the replacement fills. Without it a first toast kept
+  `inset: 0` and sat over a side panel. Core refreshes the dimensions when the replaced grid area resizes,
+  which reaches the plugin through `afterRefreshDimensions`.
 - The stacks' percentage `max-width` and `max-height` resolve against the host, so a small grid gets
   smaller stacks.
 

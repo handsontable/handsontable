@@ -169,6 +169,45 @@ test.describe('Pivot drill-through', { tag: THEMES_TAG }, () => {
     await expect(pivot.drillCell(0, 0)).toBeFocused();
   });
 
+  [false, true].forEach((rtl) => {
+    test(`the draft grid stays inside the dialog, also after the container changes width${rtl ? ' (RTL)' : ''}`, async() => {
+      await pivot.goto({ fieldsUi: 'sidebar', enabled: true, dialog: true, rtl });
+      await pivot.pivotCell(0, 1).dblclick();
+      await expect(pivot.drillCell(0, 0)).toBeFocused();
+
+      const content = pivot.drillDialog.locator('.ht-dialog__content');
+      const header = pivot.drillDialog.locator('.ht-pivot-drill__header');
+      const holder = pivot.drillGrid.locator('.ht_master .wtHolder');
+      /**
+       * The draft grid and its scrolling holder are inset on both sides by the padding of the header
+       * above them, so the last column is never under the edge of the dialog.
+       */
+      const expectGridInside = async() => {
+        const [dialogBox, contentBox, gridBox, holderBox, wrapperBox] = await Promise.all(
+          [pivot.drillDialog, content, pivot.drillGrid, holder, pivot.wrapper].map(locator => pivot.boxOf(locator)));
+        const inset = await header.evaluate(element => parseFloat(getComputedStyle(element).paddingLeft));
+
+        expect(inset).toBeGreaterThan(0);
+        expect(Math.abs(dialogBox.left - wrapperBox.left), 'dialog: left').toBeLessThanOrEqual(1);
+        expect(Math.abs(dialogBox.right - wrapperBox.right), 'dialog: right').toBeLessThanOrEqual(1);
+        expect(contentBox.left).toBeGreaterThan(dialogBox.left);
+        expect(contentBox.right).toBeLessThan(dialogBox.right);
+        expect(Math.abs(gridBox.left - (contentBox.left + inset)), 'grid: left inset').toBeLessThanOrEqual(1);
+        expect(Math.abs(gridBox.right - (contentBox.right - inset)), 'grid: right inset').toBeLessThanOrEqual(1);
+        expect(Math.abs(holderBox.left - gridBox.left), 'holder: left').toBeLessThanOrEqual(1);
+        expect(Math.abs(holderBox.right - gridBox.right), 'holder: right').toBeLessThanOrEqual(1);
+      };
+
+      await expectGridInside();
+
+      // The dialog is open while the container gets narrower, then wider.
+      await pivot.resizeContainer(720);
+      await expect(expectGridInside).toPass();
+      await pivot.resizeContainer(1000);
+      await expect(expectGridInside).toPass();
+    });
+  });
+
   test('`drillThrough: false` and a grid without the Dialog plugin open nothing', async({ page }) => {
     await pivot.goto({ fieldsUi: 'toolbar', enabled: true, dialog: true, drillThrough: false });
     await pivot.pivotCell(0, 1).dblclick();

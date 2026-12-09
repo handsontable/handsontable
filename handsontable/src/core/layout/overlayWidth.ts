@@ -1,6 +1,7 @@
 import { hasClass } from '../../helpers/dom/element';
 import { getSideSlotsWidth } from '../rootSize';
 import type { HotInstance } from '../types';
+import { isGridReplaced } from './gridBox';
 
 /**
  * Returns the width an overlays-layer element (the dialog, the license lock screen) must take to
@@ -12,12 +13,19 @@ import type { HotInstance } from '../types';
  * wrapper has no `ht-grid-width-follows-content`), the grid track fills the wrapper and the `end`
  * panel sits at its far edge, so the element takes the wrapper's width.
  *
+ * While a grid replacement is shown in place of the table, the table measures nothing, so the grid
+ * area the replacement fills stands in for it.
+ *
  * @param {HotInstance} hot The Handsontable instance.
  * @returns {number} The width in pixels.
  */
 export function getOverlayLayerWidth(hot: HotInstance): number {
   const { view, rootWrapperElement } = hot;
   const sideSlotsWidth = getSideSlotsWidth(hot);
+
+  if (isGridReplaced(hot)) {
+    return hot.rootGridElement.offsetWidth + sideSlotsWidth;
+  }
 
   if (!view.isHorizontallyScrollableByWindow()) {
     return view.getWorkspaceWidth() + sideSlotsWidth;

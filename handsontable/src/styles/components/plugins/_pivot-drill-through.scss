@@ -71,12 +71,21 @@
       line-height: var(--ht-line-height-small);
     }
 
+    // The body holds the side inset of the draft grid. The root of the grid is `width: 100%` (the
+    // `width` option, written inline by core), so a margin on it would make it wider than the dialog.
+    &__body {
+      display: flex;
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: calc(var(--ht-line-height) * 6);
+      padding: 0 calc(var(--ht-gap-size) * 3);
+    }
+
     // The draft grid fills the body and scrolls on its own.
     &__grid {
       position: relative;
       flex: 1 1 auto;
-      min-height: calc(var(--ht-line-height) * 6);
-      margin: 0 calc(var(--ht-gap-size) * 3);
+      min-width: 0;
       overflow: hidden;
 
       // The Tab stop of the grid while the focus is outside it.

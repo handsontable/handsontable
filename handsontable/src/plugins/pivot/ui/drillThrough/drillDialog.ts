@@ -201,6 +201,7 @@ export class DrillDialog {
     const titleId = ctx.createId('drill-title');
     const header = this.#element('div', 'header');
     const title = this.#element('h2', 'title', source.title);
+    const body = this.#element('div', 'body');
     const footer = this.#element('div', 'footer');
     const close = createIconButton(ctx, { icon: 'chipClose', label: labels.close, className: `${BLOCK}__close` });
     const cancel = createButton({
@@ -227,7 +228,10 @@ export class DrillDialog {
 
     header.append(title, close.element);
     footer.append(this.#addRow.element, cancel.element, this.#save.element);
-    this.#content.append(header, this.#count, this.#gridHost, footer);
+    // Core writes `width: 100%` on the root of the draft grid, so the side inset is the padding of a
+    // wrapper: a margin on the root itself would add to that width and push the grid out of the dialog.
+    body.append(this.#gridHost);
+    this.#content.append(header, this.#count, body, footer);
 
     close.onActivate(() => this.close());
     cancel.onActivate(() => this.close());

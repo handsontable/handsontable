@@ -29,9 +29,17 @@ describe('getOverlayLayerWidth', () => {
    * @param {number} options.startWidth The start slot width.
    * @param {number} options.endWidth The end slot width.
    * @param {boolean} options.followsContent Whether the wrapper carries `ht-grid-width-follows-content`.
+   * @param {number|null} options.replacedGridAreaWidth The width of the grid area while a grid replacement
+   * is shown, or `null` while the table is shown.
    * @returns {object}
    */
-  function stubInstance({ byWindow = false, startWidth = 0, endWidth = 0, followsContent = false } = {}) {
+  function stubInstance({
+    byWindow = false, startWidth = 0, endWidth = 0, followsContent = false, replacedGridAreaWidth = null,
+  } = {}) {
+    const rootGridElement = document.createElement('div');
+
+    Object.defineProperty(rootGridElement, 'offsetWidth', { value: replacedGridAreaWidth ?? 0, configurable: true });
+
     const rootWrapperElement = document.createElement('div');
 
     Object.defineProperty(rootWrapperElement, 'clientWidth', { value: 1200, configurable: true });
@@ -47,6 +55,10 @@ describe('getOverlayLayerWidth', () => {
         getTotalTableWidth: () => 2000,
       },
       rootWrapperElement,
+      rootGridElement,
+      getLayoutManager: () => ({
+        getActiveGridReplacement: () => (replacedGridAreaWidth === null ? null : 'view'),
+      }),
       rootSlotStartElement: createSlot(startWidth),
       rootSlotEndElement: createSlot(endWidth),
     };
@@ -78,5 +90,14 @@ describe('getOverlayLayerWidth', () => {
 
   it('takes the wrapper width when the window scrolls a table that fits between the side slots', () => {
     expect(getOverlayLayerWidth(stubInstance({ byWindow: true, startWidth: 160, endWidth: 120 }))).toBe(1200);
+  });
+
+  it('returns the width of the grid area plus the side slots while a grid replacement is shown', () => {
+    // The hidden table measures nothing: the stubbed view widths (500, 2000) must not be read.
+    expect(getOverlayLayerWidth(stubInstance({ replacedGridAreaWidth: 700 }))).toBe(700);
+    expect(getOverlayLayerWidth(stubInstance({ replacedGridAreaWidth: 700, startWidth: 100, endWidth: 320 })))
+      .toBe(1120);
+    expect(getOverlayLayerWidth(stubInstance({ replacedGridAreaWidth: 700, endWidth: 320, byWindow: true })))
+      .toBe(1020);
   });
 });

@@ -628,6 +628,22 @@ describe('Pivot drill-through – dialog', () => {
     raw.destroy();
   });
 
+  it('the root of the draft grid fills a body element that holds the side inset', () => {
+    const { raw, pivot } = mountFresh();
+
+    dblclick(pivot.getCell(1, 1));
+
+    const grid = part('grid');
+
+    // Core writes `width: 100%` on the root, so the root itself must carry no side margin: the inset
+    // is the padding of the body around it.
+    expect(grid.style.width).toBe('100%');
+    expect(grid.parentElement).toBe(part('body'));
+    expect(part('body').parentElement).toBe(content());
+    expect(draftGrid(raw).rootElement).toBe(grid);
+    raw.destroy();
+  });
+
   it('Cancel, the close button, and Escape in the draft grid discard the draft', async() => {
     const { raw, pivot, controller } = mount();
     const commit = jest.spyOn(controller, 'commitSourceChanges');

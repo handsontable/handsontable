@@ -364,6 +364,7 @@ export class Dialog extends BasePlugin {
     // so there is nothing to register with the layout manager.
 
     this.addHook('afterViewRender', () => this.#onAfterViewRender());
+    this.addHook('afterRefreshDimensions', this.#onAfterRefreshDimensions);
     this.addHook('afterLanguageChange', this.#onAfterLanguageChange);
 
     super.enablePlugin();
@@ -1230,6 +1231,14 @@ export class Dialog extends BasePlugin {
   #onAfterViewRender() {
     this.#ui!.updateWidth(getOverlayLayerWidth(this.hot));
   }
+
+  /**
+   * Called after the dimensions of the grid were refreshed. While a grid replacement is shown in
+   * place of the table, a resize of the container renders nothing, so the width is updated here.
+   */
+  #onAfterRefreshDimensions = () => {
+    this.#ui?.updateWidth(getOverlayLayerWidth(this.hot));
+  };
 
   /**
    * Destroy dialog and reset plugin state.
