@@ -61,7 +61,7 @@ export const SR_PAGE_COVERAGE = {
   'handsontable-editor': { scenarios: ['handsontable-editor'] },
   'multiselect-editor': { scenarios: ['multiselect-editor'] },
   'multiselect-editor-limit': { scenarios: ['multiselect-editor-limit'] },
-  'multiselect-editor-no-results': { gap: 'the multiselect scenario does not type a search that matches nothing yet, so no reader has read the "No results found" text' },
+  'multiselect-editor-no-results': { scenarios: ['multiselect-editor-no-results'] },
   'select-editor': { scenarios: ['select-editor'] },
   'date-editor': { scenarios: ['date-editor'] },
   'datetime-editor': { scenarios: ['datetime-editor'] },
@@ -154,7 +154,7 @@ export const SR_FEATURE_COVERAGE = {
   intlDateEditor: { scenarios: ['intl-date-editor'] },
   intlDatetimeEditor: { scenarios: ['datetime-editor'] },
   intlTimeEditor: { scenarios: ['intl-time-editor'] },
-  multiSelectEditor: { scenarios: ['multiselect-editor', 'multiselect-editor-limit'] },
+  multiSelectEditor: { scenarios: ['multiselect-editor', 'multiselect-editor-limit', 'multiselect-editor-no-results'] },
   numericEditor: { none: 'draws the text editor\'s textarea, which grid-core reads' },
   passwordEditor: { scenarios: ['password-editor'] },
   selectEditor: { scenarios: ['select-editor'] },
@@ -166,4 +166,4 @@ export const SR_FEATURE_COVERAGE = {
  * The number of `gap` entries in both maps. It only goes down: closing a gap lowers it in the same
  * change, and a new gap fails the coverage test until another gap is closed.
  */
-export const SR_GAP_LIMIT = 3;
+export const SR_GAP_LIMIT = 2;

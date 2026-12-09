@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "id": "multiselect-editor-no-results",
+  "surface": "The multiselect editor's search when it matches nothing: the polite \"No results found\" message, the options coming back when the search is cleared, and Escape closing the editor.",
+  "group": "editors",
+  "page": "multiselect-editor-no-results",
+  "state": "editor-no-match",
+  "criteria": ["2.1.1", "4.1.2", "4.1.3"],
+  "setup": [{"selectCell": [0, 0]}],
+  "steps": [
+    {
+      "id": "open-editor",
+      "action": {"press": "Enter"},
+      "expect": [["search options"], ["edit"]],
+      "note": "Enter opens the editor on the cell holding the chip `Alpha` and focuses its search field, named `Search options`. Required: the field's name and role (NVDA `edit`, VoiceOver `edit text`)."
+    },
+    {
+      "id": "type-no-match",
+      "action": {"type": "zzz"},
+      "expect": [["no results found"]],
+      "note": "No option holds `z`, so the first key empties the list: the editor shows `No results found` in place of the options and the polite live region says it once (4.1.3). The next two keys leave the list as it is and announce nothing. A reader's echo of the typed keys may come before the message."
+    },
+    {
+      "id": "backspace-one",
+      "action": {"press": "Backspace"},
+      "expect": [],
+      "note": "The search still matches nothing, so the editor announces nothing. The step asserts nothing; the golden pins what each reader echoes."
+    },
+    {
+      "id": "backspace-two",
+      "action": {"press": "Backspace"},
+      "expect": [],
+      "note": "The same as the step before."
+    },
+    {
+      "id": "backspace-empty",
+      "action": {"press": "Backspace"},
+      "expect": [["3 choices available"]],
+      "note": "The search is empty again, so the three options come back and the polite live region says how many and the first one, `3 choices available. First: Alpha`."
+    },
+    {
+      "id": "arrow-down-first",
+      "action": {"press": "ArrowDown"},
+      "expect": [["alpha"], ["checked"]],
+      "note": "ArrowDown from the search field focuses the first option, Alpha, checked because it is the cell's value."
+    },
+    {
+      "id": "close-with-escape",
+      "action": {"press": "Escape"},
+      "expect": [["alpha"]],
+      "note": "Escape closes the editor without a change and the focus returns to the cell, which still holds the chip `Alpha`."
+    }
+  ]
+}
