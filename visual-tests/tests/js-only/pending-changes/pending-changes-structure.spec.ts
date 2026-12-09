@@ -9,9 +9,7 @@ import { helpers } from '../../../src/helpers';
  * announcements, `getChanges()`, the header geometry and forced colors are asserted on every theme in
  * `tests/e2e/pending-changes-structure.spec.ts`; what only pixels show is how the background, the bars, the
  * struck text and the line compose with the headers and the grid lines. It renders on every js variant
- * because the pending and removed colors are theme tokens, and the themes differ in them: on `horizon` the
- * text of a marked row keeps the plain color today, which that spec parks as a FIXME, so its fix updates
- * this golden on purpose. Owned by DEV-4370.
+ * because the pending and removed colors are theme tokens, and the themes differ in them. Owned by DEV-4370.
  */
 visualTest(__filename, {
   themes: JS_VARIANTS,
