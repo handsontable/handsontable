@@ -2998,6 +2998,35 @@ export class PendingChanges extends BasePlugin {
       if (cell !== null) {
         this.hot.markCellChanged(cell.row, cell.column);
       }
+
+      this.#markDeclaredDependents(physicalRow, prop);
+    });
+  }
+
+  /**
+   * Marks the cells of `dependsOn` columns that follow a cell for the next paint: their value changes with no
+   * write of their own, which `renderMode: 'onChange'` cannot see.
+   *
+   * @param {number} physicalRow The physical row of the written cell.
+   * @param {string|number|Function} prop Its column property.
+   */
+  #markDeclaredDependents(physicalRow: number, prop: CellProp) {
+    if (!this.#showImpact) {
+      return;
+    }
+
+    const row = this.hot.toVisualRow(physicalRow);
+
+    if (row === null) {
+      return;
+    }
+
+    this.#getDependsOnIndex().getDependents(prop).forEach((physicalColumn) => {
+      const column = this.hot.toVisualColumn(physicalColumn);
+
+      if (column !== null) {
+        this.hot.markCellChanged(row, column);
+      }
     });
   }
 
@@ -3059,6 +3088,9 @@ export class PendingChanges extends BasePlugin {
     if (cell !== null) {
       this.hot.markCellChanged(cell.row, cell.column);
     }
+
+    // The committed value of the cells that follow it changed too, so their difference did.
+    this.#markDeclaredDependents(physicalRow, prop);
 
     this.#revalidateIfValidated(physicalRow, prop);
   }
@@ -4375,6 +4407,7 @@ export class PendingChanges extends BasePlugin {
     this.#store.set(physicalRow, prop, committed, value);
     // After the write: typing the committed value back leaves nothing pending.
     this.#syncStepGroup();
+    this.#markDeclaredDependents(physicalRow, prop);
     this.#unvalidatedWrites.push({ physicalRow, prop });
 
     return true;
@@ -4414,6 +4447,8 @@ export class PendingChanges extends BasePlugin {
     if (cell !== null) {
       this.hot.markCellChanged(cell.row, cell.column);
     }
+
+    this.#markDeclaredDependents(physicalRow, prop);
   }
 
   /**
