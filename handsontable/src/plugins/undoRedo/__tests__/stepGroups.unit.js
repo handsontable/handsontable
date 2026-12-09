@@ -697,6 +697,79 @@ describe('UndoRedo step groups', () => {
       expect(hot.getCellMeta(0, 0).className).toBeUndefined();
     });
 
+    // A step that lands on the stack between the merge request and the closing operation's own step would
+    // sit on top of the group's steps, and they would be left behind as steps of their own.
+    it('takes in an action that settles while the closing operation waits, before it changed anything', async() => {
+      let answer;
+
+      createGrid({
+        columns: [{
+          validator(value, callback) {
+            answer = callback;
+          },
+        }, {}],
+      });
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 1, 'y');
+      // Held with an empty journal: its only write waits for the validator.
+      closeGroup(() => hot.setDataAtCell(0, 0, 'x'));
+      hot.setDataAtCell(1, 1, 'z');
+
+      expect(actionTypes()).toEqual(['change']);
+      // Undoing now would take a step out from under the merge.
+      expect(undoRedo.isUndoAvailable()).toBe(false);
+
+      await waitUntil(() => answer !== undefined);
+      answer(true);
+      await waitUntil(() => actionTypes().includes('closeGroup'));
+
+      expect(actionTypes()).toEqual(['closeGroup']);
+
+      undoRedo.undo();
+
+      expect(data).toEqual([['a', 'b'], ['c', 'd']]);
+
+      undoRedo.redo();
+
+      expect(data).toEqual([['x', 'y'], ['c', 'z']]);
+    });
+
+    it('keeps the first group when two closing operations join one waiting operation', async() => {
+      let answer;
+
+      createGrid({
+        columns: [{}, {
+          validator(value, callback) {
+            answer = callback;
+          },
+        }],
+      });
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(0, 0, 'x');
+      // A host: it changed the grid, then waits for a validator. What settles meanwhile joins its step.
+      hot.batch(() => {
+        hot.setCellMeta(0, 0, 'className', 'host');
+        hot.setDataAtCell(1, 1, 'v');
+      });
+      closeGroup(() => hot.setCellMeta(0, 1, 'className', 'first'));
+      // The second group records nothing on the stack: everything joins the host while it waits.
+      undoRedo._beginStepGroup();
+      hot.setDataAtCell(1, 0, 'k');
+      closeGroup(() => hot.setCellMeta(1, 0, 'className', 'second'));
+      await waitUntil(() => answer !== undefined);
+      answer(true);
+      await waitUntil(() => actionTypes().includes('batch'));
+
+      expect(actionTypes()).toEqual(['batch']);
+
+      undoRedo.undo();
+
+      expect(data).toEqual([['a', 'b'], ['c', 'd']]);
+      expect(hot.getCellMeta(0, 1).className).toBeUndefined();
+      expect(hot.getCellMeta(1, 0).className).toBeUndefined();
+      expect(undoRedo.isUndoAvailable()).toBe(false);
+    });
+
     // Assumption 4 of the stage 6 plan: a change made outside any step after the merge survives its undo.
     it('keeps a row hidden through settings after the merge when the merged step is undone', () => {
       createGrid({ hiddenRows: true });

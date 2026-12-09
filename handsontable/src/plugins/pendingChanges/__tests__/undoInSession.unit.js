@@ -180,22 +180,35 @@ describe('PendingChanges undo and redo inside a session', () => {
   });
 
   it('skips the replay of a pending edit once its session is closed', () => {
-    const plugin = createGrid();
+    let writes = 0;
+    const plugin = createGrid({
+      afterCommitChanges() {
+        writes += 1;
+
+        if (writes === 1) {
+          // A pending edit of the next session, recorded in the commit's step.
+          this.setDataAtCell(1, 0, 'next');
+        }
+      },
+    });
 
     hot.setDataAtCell(0, 0, 'x');
+    plugin.commit();
     undoRedo.undo();
+
+    expect(plugin.hasChanges()).toBe(false);
+
     // Nothing is pending, so turning `autoStart` off closes the session.
     hot.updateSettings({ pendingChanges: { autoStart: false } });
 
     expect(plugin.isActive()).toBe(false);
-    expect(undoRedo.isRedoAvailable()).toBe(true);
 
     undoRedo.redo();
 
-    // The layer the edit was made in is gone: the value must reach neither the session nor the data source.
+    // The layer the edit was made in is gone: the value reaches neither a session nor the data source.
+    expect(data).toEqual([['x', 'b'], ['c', 'd']]);
     expect(plugin.hasChanges()).toBe(false);
-    expect(hot.getDataAtCell(0, 0)).toBe('a');
-    expect(data[0][0]).toBe('a');
+    expect(hot.getDataAtCell(1, 0)).toBe('c');
   });
 
   it('reads the committed value of a restored cell past the pending layer, for an object row too', () => {

@@ -103,7 +103,7 @@ describe('PendingChanges commitAsync()', () => {
     expect(order).toEqual(['postAfterValidate', 'commit']);
   });
 
-  it('commits as an undo step of its own, not inside the step of the edit it waited for', async() => {
+  it('commits as one undo step, which takes in the step of the edit it waited for', async() => {
     const plugin = createGrid({ undoRedo: true });
 
     hot.setDataAtCell(0, 0, 5);
@@ -113,8 +113,17 @@ describe('PendingChanges commitAsync()', () => {
     await answerAll();
     await expect(result).resolves.toBe(true);
 
-    // The edit's step, then the commit's: a commit started inside the validator answer joined the edit's.
-    expect(hot.getPlugin('undoRedo').doneActions).toHaveLength(2);
+    const { doneActions } = hot.getPlugin('undoRedo');
+
+    // One step: the edit's step is merged into the commit's. A commit started inside the validator answer
+    // would have joined the edit's transaction, and the step would read `change`.
+    expect(doneActions).toHaveLength(1);
+    expect(doneActions[0].actionType).toBe('commitChanges');
+
+    hot.getPlugin('undoRedo').undo();
+
+    expect(data[0][0]).toBe(1);
+    expect(plugin.hasChanges()).toBe(false);
   });
 
   it('returns the same promise to a call made while it waits', () => {

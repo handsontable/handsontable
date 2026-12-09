@@ -1245,12 +1245,26 @@ export class UndoRedo extends BasePlugin {
    */
   #findHost(): OperationTransaction | undefined {
     for (const transaction of this.#pending) {
-      if (transaction.holds > 0 && transaction.journal.length > 0 && !this.#isUnrecorded(transaction)) {
+      if (transaction.holds > 0 && this.#hasOpenStep(transaction) && !this.#isUnrecorded(transaction)) {
         return transaction;
       }
     }
 
     return undefined;
+  }
+
+  /**
+   * Tells whether a transaction that is still running already has a part of its step that nothing else may
+   * come between: a change it journaled, or a step group it ends (`_mergeStepGroup()`). The group's steps
+   * sit at the top of the undo stack until the transaction's own step takes them in, so a step recorded
+   * meanwhile would land on top of them and leave them behind as steps of their own, and an undo would take
+   * one of them out from under the merge.
+   *
+   * @param {OperationTransaction} transaction The transaction.
+   * @returns {boolean}
+   */
+  #hasOpenStep(transaction: OperationTransaction): boolean {
+    return transaction.journal.length > 0 || this.#mergingGroups.has(transaction);
   }
 
   /**
@@ -1263,7 +1277,7 @@ export class UndoRedo extends BasePlugin {
    */
   #hasHeldChange(): boolean {
     for (const transaction of this.#pending) {
-      if (transaction.holds > 0 && transaction.journal.length > 0) {
+      if (transaction.holds > 0 && this.#hasOpenStep(transaction)) {
         return true;
       }
     }
@@ -1827,8 +1841,10 @@ export class UndoRedo extends BasePlugin {
         return;
       }
 
-      // The host's step is the one this transaction's changes end up in, so it ends the group.
-      if (mergedGroup !== undefined) {
+      // The host's step is the one this transaction's changes end up in, so it ends the group. A host
+      // that ends a group already keeps it: a group opened after that one closed recorded nothing on the
+      // stack, because every step made while the host waits joins the host.
+      if (mergedGroup !== undefined && !this.#mergingGroups.has(host)) {
         this.#mergingGroups.set(host, mergedGroup);
       }
 

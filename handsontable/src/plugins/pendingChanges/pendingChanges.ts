@@ -183,6 +183,9 @@ interface FilteringView {
 interface StepHistory {
   _addUnrecordedSource(source: string): void;
   _removeUnrecordedSource(source: string): void;
+  _beginStepGroup(): void;
+  _mergeStepGroup(): void;
+  _dropStepGroup(): void;
 }
 
 /**
@@ -524,6 +527,9 @@ export class PendingChanges extends BasePlugin {
 
     } else if (this.#autoStart && !this.hasChanges()) {
       this.#isActive = false;
+      // Nothing is pending, but the session may have recorded steps (an edit that was undone): they
+      // belong to a session that is closed now.
+      this.#dropStepGroup();
     }
 
     this.#autoStart = autoStart;
@@ -882,6 +888,10 @@ export class PendingChanges extends BasePlugin {
 
   /**
    * Commits the session: the gate, `beforeCommitChanges`, the flush, the removals, the re-apply, the events.
+   * The flush and the events run in one `commitChanges` operation, so with UndoRedo the commit is one undo
+   * step, which takes in every step the session recorded (`UndoRedo#_mergeStepGroup()`). The step carries
+   * the committed change set as `changeSet`, unless the commit ran inside another operation (a `batch()`),
+   * whose step it is then part of.
    *
    * @returns {boolean} `false` when nothing is pending, a pending cell is invalid, or `beforeCommitChanges`
    * returned `false`.
@@ -909,6 +919,24 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
+    // One operation around the flush, the re-apply AND the events: a write a listener makes in reply (the
+    // ColumnSummary refresh on `afterChange`) joins the commit's step, as it joins a plain edit's.
+    return this.runOperation('commitChanges', () => {
+      // Before anything changes: the session's steps become this operation's step when it is recorded.
+      this.#getHistory()?._mergeStepGroup();
+
+      return this.#fireCommitEvents(changeSet, this.#writeCommit(changeSet));
+    }, { changeSet }, COMMIT_SOURCE);
+  }
+
+  /**
+   * Writes a commit to the grid with one render: the flush, the removals, the end of the session, the
+   * re-filter and the re-sort.
+   *
+   * @param {object} changeSet The change set being committed.
+   * @returns {object[]} The cells written to the data source.
+   */
+  #writeCommit(changeSet: PendingChangeSet): PendingCellEntry[] {
     // Read before the commit ends the session.
     const hadStructure = this.#hasStructure();
     let written: PendingCellEntry[] = [];
@@ -920,9 +948,7 @@ export class PendingChanges extends BasePlugin {
     this.hot.suspendRender();
 
     try {
-      this.runOperation('commitChanges', () => {
-        written = this.#commitSession(changeSet);
-      }, undefined, COMMIT_SOURCE);
+      written = this.#commitSession(changeSet);
 
       // The values on screen stay as they were, so `renderMode: 'onChange'` would skip these cells. With
       // inserted or marked rows or columns the change set's indexes are stale after the removals, and nothing
@@ -938,6 +964,18 @@ export class PendingChanges extends BasePlugin {
 
     this.#warnCarriedOver(REMOVED);
 
+    return written;
+  }
+
+  /**
+   * Announces a commit and fires its events, inside the commit's operation and after its render: `afterChange`
+   * with the visual rows of the grid as it is now, then `afterCommitChanges`.
+   *
+   * @param {object} changeSet The committed change set.
+   * @param {object[]} written The cells written to the data source.
+   * @returns {boolean} `true` when the commit changed the data.
+   */
+  #fireCommitEvents(changeSet: PendingChangeSet, written: PendingCellEntry[]): boolean {
     // After the removals and the re-apply: `afterChange` carries the visual rows of the grid as it is now.
     const changes = this.#toAfterChangeTuples(written);
     // What reached the data: the cells, the inserted rows and columns, and the removals that went ahead. A
@@ -1439,6 +1477,7 @@ export class PendingChanges extends BasePlugin {
     }
 
     if (physicalIndexes.length > 0) {
+      this.#beginStepGroup();
       // No repaint of the plugin's own: the insert paints its rows or columns itself.
       this.#structure.addFlag(axis, physicalIndexes, INSERTED, false);
       this.#notifyStarted();
@@ -1454,6 +1493,7 @@ export class PendingChanges extends BasePlugin {
    * @param {number[]} physicalIndexes The physical indexes.
    */
   #mark(axis: StructureAxis, physicalIndexes: number[]) {
+    this.#beginStepGroup();
     this.#structure?.addFlag(axis, physicalIndexes, REMOVED, this.#removedMode === 'hide');
     this.#syncCellMetaListener();
     this.#closeEditorOnMarked();
@@ -1650,6 +1690,26 @@ export class PendingChanges extends BasePlugin {
    */
   #syncRemovedView() {
     this.#structure?.syncHiding(this.#removedMode === 'hide');
+  }
+
+  /**
+   * Opens the session's step group, called at every pending change (a pending value, an inserted row or
+   * column, a mark): UndoRedo opens a group at the first one and ignores the rest, so every step recorded
+   * from then on is in it until `commit()` merges the group into one step, or the session ends another way
+   * and the group is dropped. Not when the session starts: with `autoStart` a session is always open, and
+   * what is done before the first pending change must stay a step of its own. The plugin keeps no flag of
+   * its own: UndoRedo forgets the group when it is turned off.
+   */
+  #beginStepGroup() {
+    this.#getHistory()?._beginStepGroup();
+  }
+
+  /**
+   * Ends the session's step group with its steps removed from both undo stacks: the session ended without a
+   * commit, so no step may bring its pending changes back.
+   */
+  #dropStepGroup() {
+    this.#getHistory()?._dropStepGroup();
   }
 
   /**
@@ -2675,6 +2735,7 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
+    this.#beginStepGroup();
     this.#store.set(physicalRow, prop, committed, value);
     this.#unvalidatedWrites.push({ physicalRow, prop });
 
