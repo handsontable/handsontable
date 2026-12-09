@@ -132,6 +132,24 @@
         "selector": "(?<![\\w.#:\\[-])div(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.ht-sheets-bar__tab(?:--[\\w-]+)?(?![\\w-])|\\[role\\s*=\\s*[\"']?button[\"']?\\s*\\](?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.ht-sheets-bar__tab(?:--[\\w-]+)?(?![\\w-])|\\.ht-sheets-bar__tab(?:--[\\w-]+)?(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\[role\\s*=\\s*[\"']?button[\"']?\\s*\\]"
       },
       "message": "Select the sheet tab by its class alone. Handsontable 20.0 renders a tab as a button element with no role attribute, so div.ht-sheets-bar__tab and [role=\"button\"].ht-sheets-bar__tab match nothing. While a tab is renamed, it is a div that holds the name field. Find the tab again after a rename starts or ends. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/filters-condition-select-list",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["css", "js", "template"],
+      "requires": "none",
+      "precheck": "htUISelectCaption|htUISelectDropdown|htFiltersConditionsMenu",
+      "guide": "the-filter-by-condition-select-is-a-button-with-a-list",
+      "example": {
+        "before": "document.querySelectorAll('.htFiltersConditionsMenu tbody td');",
+        "after": "document.querySelectorAll('.htFiltersConditionsMenu .ht-listbox__option');"
+      },
+      "match": {
+        "selector": "\\.htUISelectCaption(?:Label)?(?![\\w-])|\\.htUISelectDropdown(?![\\w-])|\\.htMenu\\.htFiltersConditionsMenu(?![\\w-])|\\.htFiltersConditionsMenu\\.htMenu(?![\\w-])|\\.htFiltersConditionsMenu(?![\\w-])[^,{}'\\\"`]*?(?:(?<![\\w.#-])(?:table|tbody|tr|td)(?![\\w-])|\\.(?:htCore|ht_master|wtHolder|htItemWrapper)(?![\\w-]))"
+      },
+      "message": "Select the Filter by condition select and its list by the new markup. Handsontable 20.0 renders the select as a button.ht-select whose span.ht-select__value shows the chosen condition, and its list as a ul.ht-listbox with one li.ht-listbox__option per condition inside div.ht-popup.htFiltersConditionsMenu. The .htUISelectCaption, .htUISelectCaptionLabel, and .htUISelectDropdown elements are gone, the list is no menu (.htMenu) and holds no table, so this selector matches nothing. A selector by .htUISelect or .htFiltersConditionsMenu alone still matches. The migration guide has the new markup."
     }
   ]
 }

@@ -297,6 +297,7 @@ describe('a draft manifest with no guide yet', () => {
       '20.0.0/editor-shortcut-context',
       '20.0.0/page-size-select-field',
       '20.0.0/sheets-bar-tab-button',
+      '20.0.0/filters-condition-select-list',
     ]);
     assert.ok(manifest.rules.every(item => item.kind === 'detect'));
     // Every change of the guide that no rule covers is listed (the map test below checks it against the snapshot).
@@ -355,8 +356,9 @@ describe('a draft manifest with no guide yet', () => {
     assert.match(listed.out, /^20\.0\.0\/editor-shortcut-context +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/page-size-select-field +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/sheets-bar-tab-button +detect +report$/m);
+    assert.match(listed.out, /^20\.0\.0\/filters-condition-select-list +detect +report$/m);
     assert.ok(listed.out.endsWith(
-      'Changes with no rule, to read in the guide: 7 in 20.0.0.\n\n6 rules: 0 rewrite, 6 report.\n'), listed.out);
+      'Changes with no rule, to read in the guide: 7 in 20.0.0.\n\n7 rules: 0 rewrite, 7 report.\n'), listed.out);
     assert.doesNotMatch(listed.err, /has no rules yet/);
   });
 

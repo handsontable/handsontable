@@ -953,6 +953,12 @@ stylesheet needs no `unmarked` (`CSS_PRECHECK` counts an `ht-` name as a mark of
   because they still match (the aria-label branch reads no quote, comma, brace, or semicolon between the section and
   the `select`, so it never joins two strings of an inline script). A read of `getAttribute('aria-label')` has no
   pattern of its own, so the rule covers selectors only.
+- `20.0.0/filters-condition-select-list` (the guide section on the Filter by condition select) reports the
+  `.htUISelectCaption`, `.htUISelectCaptionLabel`, and `.htUISelectDropdown` classes, `.htMenu` in the compound of
+  `.htFiltersConditionsMenu`, and a `table`, `tbody`, `tr`, `td`, `.htCore`, `.ht_master`, `.wtHolder`, or `.htItemWrapper`
+  below `.htFiltersConditionsMenu` in the same selector. `requires: "none"` with a `precheck` of the three class roots.
+  `.htUISelect` and `.htFiltersConditionsMenu` alone stay silent (both survive), and so does a selector list whose `td`
+  belongs to another item (the branch reads no comma, brace, or quote between the class and the element).
 - `20.0.0/sheets-bar-tab-button` (guide section 11) reports `div.ht-sheets-bar__tab` (a `div` compound with the class,
   also with attributes or other classes between), `[role="button"]` in the compound of `.ht-sheets-bar__tab` on either
   side, the quoted, unquoted, and single-quoted `role` forms, and the same with a state modifier of the class
@@ -963,8 +969,8 @@ Match only the forms the guide says break, and add the new form to the fixtures 
 case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,
 because a sixth collapses the entries into one (`COLLAPSE_AFTER`).
 
-`--list --from 19.0 --to 20 --include-draft` prints the six rules, the line "Changes with no rule, to read in the guide: 7 in
-20.0.0." and `6 rules: 0 rewrite, 6 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
+`--list --from 19.0 --to 20 --include-draft` prints the seven rules, the line "Changes with no rule, to read in the guide: 7 in
+20.0.0." and `7 rules: 0 rewrite, 7 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
 newest manifest that has rules, so from 19.0 the run goes to 20.0.0, and without `--include-draft` it is "Nothing to
 migrate" that lists `20.0.0 (draft)`. Without the flag, `--to 20` leaves it out and says so ("20 is a draft migration
 (20.0.0) and was skipped. The run stops at 19.0.0."), and `--only 20.0.0/editor-shortcut-context` is the usage error
