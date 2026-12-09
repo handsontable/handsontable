@@ -796,9 +796,10 @@ export class PendingChanges extends BasePlugin {
 
     this.hot._setValueOverlay(this.#overlay);
     // `afterUpdateChanges` fires once per operation: when the outermost one settles, after an asynchronous
-    // validator it waited for. A change made outside any operation is checked where it ends (a discard, a
-    // restore, a load) or, failing that, at the end of the task.
-    this.hot._getOperationScope().addSettleListener(this.#onOperationSettle);
+    // validator it waited for, and after every settle listener (UndoRedo records the step there), so a listener
+    // that writes or commits records its step after the operation's. A change made outside any operation is
+    // checked where it ends (a discard, a restore, a load) or, failing that, at the end of the task.
+    this.hot._getOperationScope().addAfterSettleListener(this.#onOperationSettle);
     this.#store.setFirstChangeListener(this.#onFirstStoreChange);
     this.#reportedStructure = EMPTY_STRUCTURE;
     this.#reportedFlagged = 0;
@@ -996,7 +997,29 @@ export class PendingChanges extends BasePlugin {
     this.#writeCellsToFormulaEngine(engineChanges);
     this.#endHiddenSheetSessions();
     this.#sheetSwitch = null;
-    this.#reportChanges();
+    this.#reportWhenSettled();
+  }
+
+  /**
+   * Checks for `afterUpdateChanges` now, or, inside an open operation (a `batch()`), once that operation
+   * settled: the plugin's own after-settle listener is gone while it is disabled, so a disable made inside an
+   * operation would otherwise never report the changes it dropped.
+   */
+  #reportWhenSettled() {
+    const scope = this.hot._getOperationScope();
+
+    if (!scope.isOpen()) {
+      this.#reportChanges();
+
+      return;
+    }
+
+    const reportOnce = () => {
+      scope.removeAfterSettleListener(reportOnce);
+      this.#reportChanges();
+    };
+
+    scope.addAfterSettleListener(reportOnce);
   }
 
   /**
@@ -1004,7 +1027,7 @@ export class PendingChanges extends BasePlugin {
    */
   #finishDisabling() {
     this.#structureRemovals = [];
-    this.hot._getOperationScope().removeSettleListener(this.#onOperationSettle);
+    this.hot._getOperationScope().removeAfterSettleListener(this.#onOperationSettle);
     this.hot._setValueOverlay(null);
     this.#getFormulasPlugin()?._setHeldFormulaTexts(null);
     this.#removeEngineDetachListener?.();
@@ -1032,7 +1055,7 @@ export class PendingChanges extends BasePlugin {
   destroy() {
     this.#dropCommitWait();
     this.#store.setFirstChangeListener(null);
-    this.hot._getOperationScope().removeSettleListener(this.#onOperationSettle);
+    this.hot._getOperationScope().removeAfterSettleListener(this.#onOperationSettle);
     this.#sheetSessions.clear();
     this.#sheetSwitch = null;
     super.destroy();
