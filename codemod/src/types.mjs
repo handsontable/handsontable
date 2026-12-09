@@ -41,6 +41,16 @@
  * @property {string[]} [files] Files a `run` entry applies to. Set by the `Report`.
  * @property {RuleExample} [example] The before and after example of the rule that made the entry, when it has one. The
  * runner fills it from the rule, like `guideUrl`.
+ * @property {Suggestion[]} [suggestions] The code the rule's suggester (`suggest`) computed from the value at the spot,
+ * one per line of the entry that has one. Absent when there is none. Never written into a file.
+ */
+
+/**
+ * A replacement the tool computed for one spot it could not rewrite: the report shows it, the file never gets it.
+ *
+ * @typedef {object} Suggestion
+ * @property {number|null} line One-based line in the file of the spot it is for.
+ * @property {string} code The suggested code, which may hold line breaks.
  */
 
 /**
@@ -71,6 +81,8 @@
  * @property {number} [markColumn] The zero-based column of the spot, for a js part: where several JSX elements share
  * `line`, the marker goes in front of the element that holds the spot. Without it, the first element of the line.
  * @property {Array<number|undefined>} [markColumns] The columns of a collapsed group, in the order of `lines`.
+ * @property {Suggestion[]} [suggestions] Suggested code per spot, with lines inside the part's own source; the runner
+ * adds the line offset, as for `line`.
  * @property {'run'} [scope] `run` for a note that is the same in every file (a rule's `note`), so the report shows
  * it once with the list of files.
  * @property {string} [mergeKey] A later entry of the same part with the same key replaces this one instead of adding
@@ -106,6 +118,8 @@
  * marker and the entry (see `createContext()` in `runner.mjs`).
  * @property {RuleExample} [example] A before and after example that the report shows once per rule, next to the guide
  * link (see `exampleProblems()` in `manifest.mjs`).
+ * @property {string} [suggest] The suggester (`SUGGESTERS` in `lib/suggest/index.mjs`) that computes a replacement for
+ * each spot from the value there. Only on a rule that does not rewrite.
  * @property {string} [modulePath] Absolute path of the module of a `custom` rule.
  */
 
@@ -170,12 +184,14 @@
  * @property {object} root The parsed form of this part, edited in place. `js`: a jscodeshift Collection.
  * `css`: a postcss Root. `json`: the parsed JSON value. Other kinds: whatever the adapter documents.
  * @property {(entry: ReportInput) => void} report Add a report entry. Identical entries collapse.
- * @property {(target: object, ruleId: string, text: string, comment?: string) => boolean} todo Leave a
+ * @property {(target: object, ruleId: string, text: string, comment?: string,
+ * extra?: {suggestions?: Suggestion[]}) => boolean} todo Leave a
  * `TODO(handsontable-codemod <ruleId>): <first sentence of text> See <guide link>` comment before `target` (a js
  * AST node or path, or a postcss node) unless that exact comment is already there, and add a `manual` report
  * entry that carries the whole `text`. `comment` replaces `text` as the source of the comment when the caller
  * has a better short form. The link is added only for a rule that has a `guide` anchor. Returns whether a comment
- * was inserted. Files that cannot hold comments (`json`) get the report entry only.
+ * was inserted. Files that cannot hold comments (`json`) get the report entry only. `extra.suggestions` goes on the
+ * entry, never into the comment.
  * @property {(target: object, ruleId: string, text: string) => boolean} comment The comment half of `todo`: leave
  * the TODO comment, with `text` as its source, and add no report entry. A transform whose own entry already carries
  * the advice (a removal) uses it, so the report says it once. Returns whether a comment was inserted.

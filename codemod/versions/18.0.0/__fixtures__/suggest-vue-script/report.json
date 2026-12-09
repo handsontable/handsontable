@@ -1,0 +1,16 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "18.0.0/moment-date-format",
+      "severity": "manual",
+      "line": 12,
+      "suggestions": [
+        {
+          "line": 12,
+          "code": "// The source data must be ISO 8601 dates, such as '2024-09-22'.\nlocale: 'de-DE',\ndateFormat: {\n  year: 'numeric',\n  month: 'numeric',\n  day: 'numeric',\n},"
+        }
+      ]
+    }
+  ]
+}

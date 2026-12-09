@@ -1,0 +1,66 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "18.0.0/moment-date-format",
+      "severity": "manual",
+      "line": 8,
+      "suggestions": [
+        {
+          "line": 8,
+          "code": "// The source data must be ISO 8601 dates, such as '2024-09-22'.\nlocale: 'en-US',\ndateFormat: {\n  year: 'numeric',\n  month: '2-digit',\n  day: '2-digit',\n},"
+        }
+      ]
+    },
+    {
+      "ruleId": "18.0.0/moment-date-format",
+      "severity": "manual",
+      "line": 9,
+      "suggestions": [
+        {
+          "line": 9,
+          "code": "// The locale option sets the order and the separators: en-GB shows DD/MM/YYYY.\n// The source data must be ISO 8601 dates, such as '2024-09-22'.\ndateFormat: {\n  year: 'numeric',\n  month: '2-digit',\n  day: '2-digit',\n},"
+        }
+      ]
+    },
+    {
+      "ruleId": "18.0.0/moment-date-format",
+      "severity": "manual",
+      "line": 10,
+      "suggestions": []
+    },
+    {
+      "ruleId": "18.0.0/moment-time-format",
+      "severity": "manual",
+      "line": 11,
+      "suggestions": [
+        {
+          "line": 11,
+          "code": "// The source data must be 24-hour times, such as '14:30:00'.\ntimeFormat: {\n  hour: '2-digit',\n  minute: '2-digit',\n  second: '2-digit',\n  hour12: false,\n},"
+        }
+      ]
+    },
+    {
+      "ruleId": "18.0.0/moment-date-format",
+      "severity": "manual",
+      "line": 17,
+      "suggestions": [
+        {
+          "line": 17,
+          "code": "// The source data must be ISO 8601 dates, such as '2024-09-22'.\nlocale=\"de-DE\"\ndateFormat={{\n  year: 'numeric',\n  month: '2-digit',\n  day: '2-digit',\n}}"
+        }
+      ]
+    },
+    {
+      "ruleId": "18.0.0/moment-date-format",
+      "severity": "manual",
+      "line": 18,
+      "suggestions": [
+        {
+          "line": 18,
+          "code": "// The source data must be ISO 8601 dates, such as '2024-09-22'.\ndateFormat={{\n  year: 'numeric',\n  month: '2-digit',\n  day: '2-digit',\n}}"
+        }
+      ]
+    }
+  ]
+}

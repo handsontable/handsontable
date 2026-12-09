@@ -1,0 +1,37 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "18.0.0/numeric-format-culture",
+      "severity": "changed",
+      "line": 9
+    },
+    {
+      "ruleId": "18.0.0/numeric-format-culture",
+      "severity": "manual",
+      "line": 15
+    },
+    {
+      "ruleId": "18.0.0/numbro-pattern",
+      "severity": "manual",
+      "line": 8,
+      "suggestions": [
+        {
+          "line": 8,
+          "code": "numericFormat: {\n  style: 'currency',\n  currency: 'EUR',\n  minimumFractionDigits: 2,\n  maximumFractionDigits: 2,\n  useGrouping: true,\n  roundingMode: 'halfCeil',\n  signDisplay: 'negative',\n},"
+        }
+      ]
+    },
+    {
+      "ruleId": "18.0.0/numbro-pattern",
+      "severity": "manual",
+      "line": 14,
+      "suggestions": [
+        {
+          "line": 14,
+          "code": "locale: 'ja-JP',\nnumericFormat: {\n  style: 'currency',\n  currency: 'JPY',\n  minimumFractionDigits: 0,\n  maximumFractionDigits: 20,\n  useGrouping: true,\n},"
+        }
+      ]
+    }
+  ]
+}

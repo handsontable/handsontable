@@ -3,6 +3,7 @@ import { reportInstead, rewrites } from '../lib/safety.mjs';
 import { removalAdvice } from '../lib/rename-key.mjs';
 import { templateRaw } from '../lib/literals.mjs';
 import { replaceStringLiteral } from '../lib/string-literal.mjs';
+import { suggestFor } from '../lib/suggest/index.mjs';
 import { assertRenameOrRemoval, problemsOf } from '../lib/validate.mjs';
 
 /**
@@ -72,8 +73,11 @@ function buildEntries(rules, source) {
  * @returns {void}
  */
 function leaveTodo(ctx, node, rule) {
+  const code = suggestionFor(ctx, node, rule);
+
   // A comment that an earlier run left is found by `addCssTodo()`, which looks through the run of comments before the node.
-  ctx.todo(node, rule.id, cssRemovalAdvice(ctx, node, rule));
+  ctx.todo(node, rule.id, cssRemovalAdvice(ctx, node, rule), undefined,
+    code === null ? {} : { suggestions: [{ code }] });
 }
 
 /**
@@ -85,6 +89,92 @@ const ZERO_VALUE = /^(?:0(?:px)?|none)$/i;
  * The stylesheet of an Angular component: its rules are scoped to the component by default.
  */
 const ANGULAR_COMPONENT_STYLE = /\.component\.(?:css|scss|sass|less)$/i;
+
+/**
+ * A CSS Modules stylesheet: the bundler renames its classes, so a `.ht-theme-*` rule in it never matches the class
+ * Handsontable puts on the wrapper. It is not scoped for the advice of a rule (`scopedAdvice`), which keeps its text.
+ */
+const CSS_MODULE = /\.module\.(?:css|scss|sass|less)$/i;
+
+/**
+ * The suggestion of a rule that names a suggester, for the declaration that defines the removed variable in a rule
+ * at the top of a stylesheet. The suggester reads the selector, every custom property that rule sets, and the names
+ * of the custom properties that other rules of the stylesheet, or other blocks of its file, set (and which of them a
+ * rule that shares a member of the selector list sets). A use of the variable
+ * (`var(--x)`), a declaration in a nested rule or an at-rule, and one in a scoped stylesheet or a CSS Modules
+ * stylesheet get none.
+ *
+ * @param {import('../types.mjs').Ctx} ctx Context of a `css` part.
+ * @param {object} node The declaration or at-rule.
+ * @param {import('../types.mjs').Rule} rule A removal rule.
+ * @returns {string|null} The suggested code.
+ */
+function suggestionFor(ctx, node, rule) {
+  const parent = node.parent;
+
+  if (typeof rule.suggest !== 'string' || node.type !== 'decl' || node.prop !== rule.from || parent?.type !== 'rule'
+    || parent.parent?.type !== 'root') {
+    return null;
+  }
+
+  const declarations = new Map();
+  const elsewhere = new Set();
+  const sameSelector = new Set();
+  const shared = [];
+  // A selector list is compared member by member: `.a, .b` shares `.b` with a later `.b` rule, in any order.
+  const membersOf = item => item.selectors.map(text => text.replace(/\s+/g, ' ').trim());
+  const members = new Set(membersOf(parent));
+
+  ctx.root.walkDecls((declaration) => {
+    if (!declaration.prop.startsWith('--')) {
+      return;
+    }
+
+    if (declaration.parent === parent) {
+      declarations.set(declaration.prop, declaration.value);
+
+      return;
+    }
+
+    elsewhere.add(declaration.prop);
+
+    const other = declaration.parent;
+
+    if (other?.type === 'rule' && membersOf(other).some(member => members.has(member))) {
+      shared.push(declaration);
+    }
+  });
+
+  // A rule that shares a selector and sets the same value as this one (a media query that repeats it) changes nothing.
+  const valueOf = text => text.replace(/\s+/g, ' ').trim();
+
+  shared.filter(declaration => declarations.get(declaration.prop) === undefined
+    || valueOf(declarations.get(declaration.prop)) !== valueOf(declaration.value))
+    .forEach(declaration => sameSelector.add(declaration.prop));
+
+  // A `<style>` block of a Vue file is one part: a name that the other blocks (or the rest of the file) set more often
+  // than this block does is set elsewhere too, and the tool does not read their selectors, so it may be the same one.
+  if (typeof ctx.fileSource === 'string' && ctx.fileSource !== ctx.source) {
+    const counts = text => (text.match(/--[\w-]+(?=\s*:)/g) ?? []).reduce((map, name) => map.set(name,
+      (map.get(name) ?? 0) + 1), new Map());
+    const own = counts(ctx.source);
+
+    counts(ctx.fileSource).forEach((count, name) => {
+      if (count > (own.get(name) ?? 0)) {
+        elsewhere.add(name);
+        sameSelector.add(name);
+      }
+    });
+  }
+
+  return suggestFor(rule, {
+    selector: parent.selector,
+    declarations,
+    elsewhere,
+    sameSelector,
+    scoped: ctx.cssScope !== null || ANGULAR_COMPONENT_STYLE.test(ctx.filePath) || CSS_MODULE.test(ctx.filePath),
+  });
+}
 
 /**
  * The advice for a removed variable found in a stylesheet. A declaration that sets the variable to zero or `none`

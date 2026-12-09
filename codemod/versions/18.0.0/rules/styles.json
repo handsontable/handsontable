@@ -11,6 +11,7 @@
     {
       "id": "18.0.0/css-wrapper-border-width",
       "kind": "cssVariable",
+      "suggest": "wrapper-border-css",
       "safe": false,
       "guide": "update-theme-wrapper-border-variables",
       "example": {
@@ -48,6 +49,7 @@
     {
       "id": "18.0.0/theme-token-wrapper-border-width",
       "kind": "themeToken",
+      "suggest": "wrapper-border-token",
       "safe": false,
       "guide": "update-theme-wrapper-border-variables",
       "example": {

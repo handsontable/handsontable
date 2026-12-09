@@ -16,6 +16,12 @@ How versions are chosen:
 
 ### Added
 
+- The report suggests the replacement code for a spot it cannot rewrite, computed from the value at the spot, and never
+  writes it into the file. In the 18.0 migration: `Intl.NumberFormat` options for a common Numbro.js pattern (with the
+  currency of its culture), `Intl.DateTimeFormat` options for a Moment.js date or time format whose order a known locale
+  writes, and the `box-shadow` rule for a removed wrapper border width, built from the width and color the stylesheet or
+  the theme sets. The console prints it under the location, the Markdown report as a fenced block, and `--json` as
+  `suggestions` (`{ line, code }`) on the entry. A rule names its suggester in the new `suggest` field.
 - The `property` matcher of `detect` reads the grid level (`in: "grid"`) and the cell level (`in: "cell"`), and
   `above: "<key>"` keeps a column or cell match only when a level above sets the same key to another value.
 - The 16.x to 17.0 migration (`versions/17.0.0/`, from 16.1): 55 rules, 2 that rewrite and 53 that report. It raises the
