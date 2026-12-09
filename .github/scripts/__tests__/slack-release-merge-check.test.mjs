@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildMergeCheckSection, checkMerge, MAX_SECTION_TEXT } from '../slack-release-merge-check.mjs';
+import { buildMergeCheckSection, checkMerge } from '../slack-release-merge-check.mjs';
 import { job, steps } from '../lib/workflow-text.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -58,39 +58,16 @@ function createRepo() {
 
 test('says the branch merges cleanly', () => {
   assert.equal(
-    buildMergeCheckSection({ status: 'clean', branch: 'release/19.1.0', files: [] }),
+    buildMergeCheckSection({ status: 'clean', branch: 'release/19.1.0' }),
     `${HEADING}:white_check_mark: \`release/19.1.0\` merges into \`master\` with no conflicts.`,
   );
 });
 
-test('lists the conflicted files', () => {
+test('says there are conflicts without listing them', () => {
   assert.equal(
-    buildMergeCheckSection({ status: 'conflicts', branch: 'release/19.1.0', files: ['CHANGELOG.md', 'a<b>.js'] }),
-    [
-      `${HEADING}:warning: \`release/19.1.0\` conflicts with \`master\` in 2 files.`
-        + ' Resolve them before the stable release.',
-      '• `CHANGELOG.md`',
-      '• `a&lt;b&gt;.js`',
-    ].join('\n'),
+    buildMergeCheckSection({ status: 'conflicts', branch: 'release/19.1.0' }),
+    `${HEADING}:warning: \`release/19.1.0\` has conflicts with \`master\`. Resolve them before the stable release.`,
   );
-});
-
-test('says "1 file" for one conflict', () => {
-  assert.match(
-    buildMergeCheckSection({ status: 'conflicts', branch: 'release/19.1.0', files: ['CHANGELOG.md'] }),
-    /in 1 file\. /,
-  );
-});
-
-test('caps a long conflict list under the Slack limit', () => {
-  const files = Array.from({ length: 300 }, (_, i) => `handsontable/src/plugins/plugin${i}/plugin${i}.ts`);
-  const text = buildMergeCheckSection({ status: 'conflicts', branch: 'release/19.1.0', files });
-  const shown = text.split('\n').filter(line => line.startsWith('• ')).length;
-
-  assert.ok(text.length <= MAX_SECTION_TEXT, `section is ${text.length} characters`);
-  assert.ok(shown > 0);
-  assert.ok(text.endsWith(`\n…and ${300 - shown} more`));
-  assert.match(text, /in 300 files\./);
 });
 
 test('says the check was skipped instead of claiming a clean merge', () => {
@@ -107,10 +84,10 @@ test('finds a clean merge', () => {
   git(cwd, 'checkout', '--quiet', 'master');
   commitFile(cwd, 'README.md', 'hotfix\n');
 
-  assert.deepEqual(checkMerge('master', 'release/19.1.0', { cwd }), { status: 'clean', files: [] });
+  assert.deepEqual(checkMerge('master', 'release/19.1.0', { cwd }), { status: 'clean' });
 });
 
-test('finds the conflicted files and leaves both branches untouched', () => {
+test('finds the conflicts and leaves both branches untouched', () => {
   const cwd = createRepo();
 
   commitFile(cwd, 'CHANGELOG.md', 'release\n');
@@ -122,10 +99,7 @@ test('finds the conflicted files and leaves both branches untouched', () => {
   commitFile(cwd, 'package.json', '{ "version": "19.0.1" }\n');
   const masterSha = git(cwd, 'rev-parse', 'HEAD');
 
-  assert.deepEqual(checkMerge('master', 'release/19.1.0', { cwd }), {
-    status: 'conflicts',
-    files: ['CHANGELOG.md', 'package.json'],
-  });
+  assert.deepEqual(checkMerge('master', 'release/19.1.0', { cwd }), { status: 'conflicts' });
   assert.equal(git(cwd, 'rev-parse', 'master'), masterSha);
   assert.equal(git(cwd, 'rev-parse', 'release/19.1.0'), releaseSha);
   assert.equal(git(cwd, 'status', '--porcelain'), '');
@@ -136,7 +110,6 @@ test('skips when the base ref is missing', () => {
 
   assert.deepEqual(checkMerge('origin/master', 'HEAD', { cwd }), {
     status: 'skipped',
-    files: [],
     reason: '`origin/master` not found',
   });
 });
