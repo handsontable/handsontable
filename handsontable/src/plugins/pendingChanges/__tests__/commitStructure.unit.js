@@ -79,6 +79,7 @@ describe('PendingChanges commit of inserted and removed rows and columns', () =>
         removedRows: [0],
         insertedColumns: [],
         removedColumns: [],
+        affected: [],
       }],
     ]);
     expect(plugin.hasChanges()).toBe(false);
@@ -112,7 +113,13 @@ describe('PendingChanges commit of inserted and removed rows and columns', () =>
     expect(plugin.commit()).toBe(true);
     expect(data).toEqual([['a']]);
     expect(afterCommitChanges.mock.calls[0][0]).toEqual({
-      cells: [], insertedCells: [], insertedRows: [], removedRows: [], insertedColumns: [], removedColumns: [],
+      cells: [],
+      insertedCells: [],
+      insertedRows: [],
+      removedRows: [],
+      insertedColumns: [],
+      removedColumns: [],
+      affected: [],
     });
     expect(plugin.hasChanges()).toBe(false);
   });

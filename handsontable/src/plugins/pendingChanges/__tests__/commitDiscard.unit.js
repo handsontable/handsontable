@@ -207,6 +207,7 @@ describe('PendingChanges commit and discard', () => {
       removedRows: [],
       insertedColumns: [],
       removedColumns: [],
+      affected: [],
     });
 
     hot.destroy();
@@ -362,6 +363,7 @@ describe('PendingChanges commit and discard', () => {
       removedRows: [],
       insertedColumns: [],
       removedColumns: [],
+      affected: [],
     });
 
     hot.destroy();

@@ -30,7 +30,13 @@ describe('PendingChanges inserted rows and columns', () => {
     const plugin = createGrid().getPlugin('pendingChanges');
 
     expect(plugin.getChanges()).toEqual({
-      cells: [], insertedCells: [], insertedRows: [], removedRows: [], insertedColumns: [], removedColumns: [],
+      cells: [],
+      insertedCells: [],
+      insertedRows: [],
+      removedRows: [],
+      insertedColumns: [],
+      removedColumns: [],
+      affected: [],
     });
     expect(plugin.hasChanges()).toBe(false);
   });
@@ -51,6 +57,7 @@ describe('PendingChanges inserted rows and columns', () => {
       removedRows: [],
       insertedColumns: [],
       removedColumns: [],
+      affected: [],
     });
     expect(plugin.isCellChanged(1, 0)).toBe(false);
     expect(plugin.isCellChanged(0, 0)).toBe(true);

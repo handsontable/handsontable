@@ -483,6 +483,7 @@ export class PendingChanges extends BasePlugin {
       blockCommitOnInvalid: true,
       showPrevious: false,
       reapplyViewOnCommit: true,
+      showImpact: false,
     };
   }
 
@@ -498,6 +499,7 @@ export class PendingChanges extends BasePlugin {
       blockCommitOnInvalid: (value: unknown) => value === undefined || typeof value === 'boolean',
       showPrevious: (value: unknown) => value === undefined || typeof value === 'boolean',
       reapplyViewOnCommit: (value: unknown) => value === undefined || typeof value === 'boolean',
+      showImpact: (value: unknown) => value === undefined || typeof value === 'boolean',
     };
   }
 
@@ -1176,6 +1178,7 @@ export class PendingChanges extends BasePlugin {
       removedRows: structure.removedRows.slice(),
       insertedColumns: structure.insertedColumns.slice(),
       removedColumns: structure.removedColumns.slice(),
+      affected: [],
     };
   }
 

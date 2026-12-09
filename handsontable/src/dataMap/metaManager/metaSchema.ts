@@ -2913,6 +2913,47 @@ export default (): Record<string, unknown> => {
 
     /**
      * @description
+     * The `dependsOn` option lists the columns a column's values are computed from, in the same row. Set it
+     * on a column whose values come from a [`valueGetter`](#valuegetter) or a renderer, so the
+     * [`PendingChanges`](@/api/pendingChanges.md) plugin can show what a pending change does to it (the
+     * `showImpact` setting of the [`pendingChanges`](#pendingchanges) option).
+     *
+     * Each entry is a column's [`data`](#data) property, or a physical column index. A column that follows
+     * another computed column follows that column's columns too. An entry that names no column, or the column
+     * itself, is ignored with a warning. Without `pendingChanges.showImpact` the option is not read.
+     *
+     * Read more:
+     * - [Pending changes](@/guides/data-management/pending-changes/pending-changes.md)
+     *
+     * @memberof Options#
+     * @type {Array<string|number>}
+     * @default undefined
+     * @since 19.1.0
+     * @category PendingChanges
+     * @configScope columns
+     *
+     * @example
+     * ```js
+     * columns: [
+     *   { data: 'quantity', type: 'numeric' },
+     *   { data: 'price', type: 'numeric' },
+     *   {
+     *     data: 'total',
+     *     type: 'numeric',
+     *     readOnly: true,
+     *     // the total follows the quantity and the price of its row
+     *     dependsOn: ['quantity', 'price'],
+     *     valueGetter(value, row) {
+     *       return this.instance.getDataAtRowProp(row, 'quantity') * this.instance.getDataAtRowProp(row, 'price');
+     *     },
+     *   },
+     * ],
+     * ```
+     */
+    dependsOn: undefined,
+
+    /**
+     * @description
      * The `disableVisualSelection` option configures how
      * [selection](@/guides/cell-features/selection/selection.md) is shown.
      *
@@ -6808,10 +6849,19 @@ export default (): Record<string, unknown> => {
      * | `blockCommitOnInvalid` | `true` (default) or `false`         | Refuses a commit while a pending cell is invalid (see below)                |
      * | `showPrevious`         | `false` (default) or `true`         | Shows a changed cell's committed value, crossed out, before its new value, in text-like cells only (see below) |
      * | `reapplyViewOnCommit`  | `true` (default) or `false`         | Filters and sorts the rows again on commit, by the committed values (see below) |
+     * | `showImpact`           | `false` (default) or `true`         | Shows what the pending changes do to formula cells and to columns that declare [`dependsOn`](#dependson) (see below) |
      *
      * `showPrevious` applies to cells drawn by the `text`, `numeric`, `date`, `time`, `intl-date`, `intl-time`
      * and `intl-datetime` renderers. Every other cell (a checkbox, a dropdown, a password, an `html` cell, a
      * custom renderer) gets the highlight and the description only, without the old value.
+     *
+     * `showImpact` marks every cell whose value follows from a pending change: a formula cell that depends,
+     * directly or not, on a changed cell, and a cell of a column that lists a changed cell's column in its
+     * [`dependsOn`](#dependson) option. A number in a text-like cell shows the difference next to its new value
+     * (`↑ 40,122`, in the cell's own number format); any other value in a text-like cell shows its committed
+     * value crossed out. `getChanges().affected` lists those cells. They are reported, never written: they
+     * recalculate by themselves. A formula cell is tracked from the first change that reaches it after
+     * `showImpact` is on.
      *
      * With `blockCommitOnInvalid: true`, `commit()` returns `false` and changes nothing while a pending cell
      * is invalid, and the session stays open: fix the cell, then commit again. `beforeCommitChanges` does not
@@ -6933,6 +6983,11 @@ export default (): Record<string, unknown> => {
      * // keep the rows where they are after a commit
      * pendingChanges: {
      *   reapplyViewOnCommit: false,
+     * },
+     *
+     * // show the difference in every cell that follows from a pending change
+     * pendingChanges: {
+     *   showImpact: true,
      * },
      * ```
      */

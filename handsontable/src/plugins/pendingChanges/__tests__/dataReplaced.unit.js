@@ -51,7 +51,13 @@ describe('PendingChanges when the data is replaced', () => {
       replace(hot, other);
 
       expect(plugin.getChanges()).toEqual({
-        cells: [], insertedCells: [], insertedRows: [], removedRows: [], insertedColumns: [], removedColumns: [],
+        cells: [],
+        insertedCells: [],
+        insertedRows: [],
+        removedRows: [],
+        insertedColumns: [],
+        removedColumns: [],
+        affected: [],
       });
       expect(plugin.hasChanges()).toBe(false);
       expect(plugin.isActive()).toBe(true);

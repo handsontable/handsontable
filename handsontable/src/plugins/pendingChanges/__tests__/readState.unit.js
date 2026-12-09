@@ -80,6 +80,7 @@ describe('PendingChanges read state', () => {
       removedRows: [],
       insertedColumns: [],
       removedColumns: [],
+      affected: [],
     });
 
     changes.cells.length = 0;

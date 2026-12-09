@@ -54,7 +54,13 @@ describe('PendingChanges discard of inserted and removed rows and columns', () =
     expect(hot.getData()).toEqual([['a', 'b'], ['c', 'd']]);
     expect(plugin.hasChanges()).toBe(false);
     expect(plugin.getChanges()).toEqual({
-      cells: [], insertedCells: [], insertedRows: [], removedRows: [], insertedColumns: [], removedColumns: [],
+      cells: [],
+      insertedCells: [],
+      insertedRows: [],
+      removedRows: [],
+      insertedColumns: [],
+      removedColumns: [],
+      affected: [],
     });
     expect(afterChange).not.toHaveBeenCalled();
     expect(removals).toEqual([

@@ -129,6 +129,7 @@ const allSettings: Required<Handsontable.GridSettings> = {
       Intl.DateTimeFormatOptions
   ),
   defaultDate: 'foo',
+  dependsOn: ['quantity', 0],
   timeFormat: oneOf({ hour: 'numeric', minute: '2-digit' } as Intl.DateTimeFormatOptions),
   tabNavigation: oneOf(false),
   disableVisualSelection: oneOf(
@@ -245,7 +246,9 @@ const allSettings: Required<Handsontable.GridSettings> = {
   preserveNumericLiteral: true,
   observeDOMVisibility: true,
   outsideClickDeselects: oneOf(true, (target: HTMLElement) => false),
-  pendingChanges: oneOf(true, { autoStart: false, removed: 'hide' as const, blockCommitOnInvalid: false }),
+  pendingChanges: oneOf(true, {
+    autoStart: false, removed: 'hide' as const, blockCommitOnInvalid: false, showImpact: true,
+  }),
   pagination: oneOf(true, {
     pageSize: 10,
     pageSizeList: [5, 10, 20, 50, 100],

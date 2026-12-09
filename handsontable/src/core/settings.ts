@@ -373,6 +373,11 @@ export interface GridSettings {
   nestedRows?: boolean;
   pagination?: boolean | object;
   pendingChanges?: boolean | PendingChangesSettings;
+  /**
+   * The columns of the same row a column's values are computed from, by `data` property or physical column
+   * index. Read by `pendingChanges.showImpact`.
+   */
+  dependsOn?: Array<string | number>;
   rowSelection?: boolean | RowSelectionSettings;
   search?: boolean | object;
   importFile?: boolean | ImportFileSettings;

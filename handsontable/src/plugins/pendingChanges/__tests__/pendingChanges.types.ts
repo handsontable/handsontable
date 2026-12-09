@@ -1,6 +1,7 @@
 import Handsontable from 'handsontable';
 import type { PendingChanges } from 'handsontable/plugins';
 import type {
+  PendingAffectedCell,
   PendingCellChange,
   PendingChangeSet,
   PendingChangesSettings,
@@ -62,6 +63,20 @@ new Handsontable(document.createElement('div'), {
 
 // @ts-expect-error `reapplyViewOnCommit` is a boolean, not a string
 const badReapply: PendingChangesSettings = { reapplyViewOnCommit: 'yes' };
+
+// `showImpact` is a boolean, and `dependsOn` a column option.
+new Handsontable(document.createElement('div'), {
+  pendingChanges: { showImpact: true },
+  columns: [{ data: 'quantity' }, { data: 'total', dependsOn: ['quantity', 0] }],
+});
+
+// @ts-expect-error `showImpact` is a boolean, not a string
+const badShowImpact: PendingChangesSettings = { showImpact: 'yes' };
+
+new Handsontable(document.createElement('div'), {
+  // @ts-expect-error `dependsOn` lists properties or indexes
+  columns: [{ data: 'total', dependsOn: [true] }],
+});
 
 new Handsontable(document.createElement('div'), {
   // @ts-expect-error the option is a boolean or the object form
@@ -193,7 +208,12 @@ plugin.isCellChanged(0);
 // @ts-expect-error restoreRows() takes an array of physical row indexes
 plugin.restoreRows(1);
 
+// `affected` is always in the change set.
+const affectedCells: PendingAffectedCell[] = plugin.getChanges().affected;
+const firstAffected: { physicalRow: number, oldValue: unknown, newValue: unknown } | undefined = affectedCells[0];
+
 [
+  affectedCells, firstAffected, badShowImpact,
   active, committed, discarded, hasChanges, hasChangesOnAnySheet, changed, committedValue, physicalRow, valid,
   oldValue, newValue,
   insertedRows, removedRows, insertedColumns, removedColumns, badRemoved, badAutoStart, notAChangeSet,

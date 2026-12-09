@@ -28,6 +28,13 @@ export interface PendingChangesSettings {
    * again. `false`: the rows stay where they are.
    */
   reapplyViewOnCommit?: boolean;
+  /**
+   * Shows what the pending changes do to the cells that follow from them: a formula cell that depends on a
+   * changed cell, and a cell of a column that lists a changed cell's column in its `dependsOn` option. A
+   * number shows the difference with an arrow, any other value its committed value crossed out. Only cells
+   * drawn by a text-like renderer show either; every such cell is described as affected.
+   */
+  showImpact?: boolean;
 }
 
 /**
@@ -40,6 +47,17 @@ export interface PendingCellChange {
   oldValue: unknown;
   newValue: unknown;
   valid: boolean;
+}
+
+/**
+ * A cell whose value follows from a pending change: its physical row, its column property, the value it had
+ * before the changes, and the value it shows now. It is reported, never written.
+ */
+export interface PendingAffectedCell {
+  physicalRow: number;
+  prop: CellProp;
+  oldValue: unknown;
+  newValue: unknown;
 }
 
 /**
@@ -60,6 +78,11 @@ export interface PendingChangeSet {
   removedRows: number[];
   insertedColumns: number[];
   removedColumns: number[];
+  /**
+   * The cells of the sheet shown whose value follows from the pending changes and differs from the committed
+   * one (`showImpact`). Always present: `[]` with `showImpact` off. Reported, never written.
+   */
+  affected: PendingAffectedCell[];
 }
 
 /**
