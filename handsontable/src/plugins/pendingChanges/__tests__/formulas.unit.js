@@ -183,4 +183,89 @@ describe('PendingChanges with Formulas', () => {
       expect(grid.hot.getDataAtCell(0, 0)).toBe(1);
     });
   });
+
+  describe('a session that ends without discard()', () => {
+    it('puts the engine back when the plugin is turned off in the settings with pending changes', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 0, 5);
+
+      grid.hot.updateSettings({ pendingChanges: false });
+
+      expect(grid.hot.getDataAtCell(0, 0)).toBe(1);
+      expect(grid.hot.getDataAtCell(0, 2)).toBe(3);
+      expectEngineToMatchGrid(grid);
+    });
+
+    it('puts the engine back when disablePlugin() is called with pending changes', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 0, 5);
+      grid.hot.setDataAtCell(0, 2, '=A1*10');
+
+      grid.pending.disablePlugin();
+
+      expect(grid.engineSheet()).toEqual([[1, 2, '=A1+B1'], [10, 20, '=SUM(A1:A2)'], [100, 200, '=A3*2']]);
+      expect(grid.hot.getDataAtCell(1, 2)).toBe(11);
+      expectEngineToMatchGrid(grid);
+    });
+
+    it('holds the loaded data after loadData()', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 0, 5);
+
+      grid.hot.loadData([[7, 8, '=A1+B1']]);
+
+      expect(grid.hot.getDataAtCell(0, 2)).toBe(15);
+      expect(grid.pending.hasChanges()).toBe(false);
+      expectEngineToMatchGrid(grid);
+    });
+
+    it('holds the new data after updateData() with another array', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 0, 5);
+
+      grid.hot.updateData([[7, 8, '=A1+B1'], [1, 1, '=A2+B2'], [2, 2, '=A3+B3']]);
+
+      expect(grid.hot.getDataAtCol(2)).toEqual([15, 2, 4]);
+      expect(grid.pending.hasChanges()).toBe(false);
+      expectEngineToMatchGrid(grid);
+    });
+
+    it('holds the new data after updateSettings() with another array', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 0, 5);
+
+      grid.hot.updateSettings({ data: [[7, 8, '=A1+B1'], [1, 1, '=A2+B2'], [2, 2, '=A3+B3']] });
+
+      expect(grid.hot.getDataAtCol(2)).toEqual([15, 2, 4]);
+      expectEngineToMatchGrid(grid);
+    });
+
+    it('keeps the pending values in the engine through a settings update that keeps the session', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 0, 5);
+
+      grid.hot.updateSettings({});
+
+      expect(grid.pending.hasChanges()).toBe(true);
+      expect(grid.hot.getDataAtCell(0, 2)).toBe(7);
+      expectEngineToMatchGrid(grid);
+    });
+
+    it('holds the committed values when a column layout change ends a session with an inserted column', () => {
+      grid = createFormulasGrid({
+        data: [{ a: 1, b: 2, c: '=A1+B1' }],
+        columns: [{ data: 'a' }, { data: 'b' }, { data: 'c' }],
+      });
+      grid.hot.setDataAtCell(0, 0, 5);
+      grid.hot.alter('insert_row_below', 0);
+
+      // Another number of columns restarts the index mapper, and the rows flagged as inserted stay; a session
+      // that cannot keep its flags ends. Either way the engine must hold what the grid shows.
+      grid.hot.updateSettings({ columns: [{ data: 'a' }, { data: 'c' }] });
+
+      const a1 = grid.hot.getDataAtCell(0, 0);
+
+      expect(grid.engineValue(0, 0)).toBe(a1);
+    });
+  });
 });

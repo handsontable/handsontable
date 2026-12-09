@@ -526,8 +526,12 @@ export class PendingChanges extends BasePlugin {
     this.addHook('afterUndo', this.#onAfterStepRestore);
     this.addHook('afterRedo', this.#onAfterStepRestore);
     this.addHook('beforeLoadData', this.#onBeforeLoadData);
-    this.addHook('afterLoadData', this.#onAfterLoadData);
-    this.addHook('afterUpdateData', this.#onAfterUpdateData);
+    // First: the pending values described the data that is gone, and a listener that reads the new data (the
+    // Formulas plugin fills its engine from these hooks, ahead of the default order) would read them over it.
+    this.addHook('afterLoadData', this.#onAfterLoadData, Number.MIN_SAFE_INTEGER);
+    this.addHook('afterUpdateData', this.#onAfterUpdateData, Number.MIN_SAFE_INTEGER);
+    // Last: an application's listener may cancel the switch first.
+    this.addHook('beforeSheetTabChange', this.#onBeforeSheetTabChange, Number.MAX_SAFE_INTEGER);
     this.addHook('afterSetSourceDataAtCell', this.#onAfterSetSourceDataAtCell);
     // Last (ColumnSorting does the same), so the commit is queued after any callback an editor's own listener
     // queues, such as its reopen on the Pagination page a rejected record moved to. Not load-bearing today: an
@@ -607,6 +611,13 @@ export class PendingChanges extends BasePlugin {
     this.#unobserveStructure?.();
     this.#unobserveStructure = null;
 
+    let engineChanges: EngineCellChange[] = [];
+
+    // The store's own mapper hooks are gone, and the cells it holds must still follow the removals below: the
+    // formula engine is told about them by their physical rows afterwards.
+    this.hot.rowIndexMapper.addLocalHook('indexesRemoved', this.#onDisablingRowsRemoved);
+    this.hot.columnIndexMapper.addLocalHook('indexesRemoved', this.#onDisablingColumnsRemoved);
+
     try {
       // What a discard does to the data: the rows and columns the session inserted go, or they would stay
       // behind as blank records. No discard hook fires. Destroying the grid does not come here (it disables
@@ -614,9 +625,17 @@ export class PendingChanges extends BasePlugin {
       if (this.#hasFlagged(INSERTED)) {
         this.#removeFlagged(INSERTED, DISCARD_SOURCE);
       }
+
+      // Before the store is dropped. The formula engine still holds the pending values.
+      engineChanges = this.#toCommittedEngineChanges();
     } finally {
+      this.hot.rowIndexMapper.removeLocalHook('indexesRemoved', this.#onDisablingRowsRemoved);
+      this.hot.columnIndexMapper.removeLocalHook('indexesRemoved', this.#onDisablingColumnsRemoved);
       this.#finishDisabling();
     }
+
+    // After the pending layer is gone, as in a discard: the engine holds what the grid shows now.
+    this.#writeCellsToFormulaEngine(engineChanges);
   }
 
   /**
@@ -1143,6 +1162,26 @@ export class PendingChanges extends BasePlugin {
    * @returns {Array[]} The cells as `[physicalRow, prop, pendingValue, committedValue]`.
    */
   #toCommittedEngineChanges(): EngineCellChange[] {
+    return this.#toEngineChanges(({ oldValue, newValue }) => [newValue, oldValue]);
+  }
+
+  /**
+   * The store's cells as the formula engine must read them while the session is open: the pending values.
+   *
+   * @returns {Array[]} The cells as `[physicalRow, prop, committedValue, pendingValue]`.
+   */
+  #toPendingEngineChanges(): EngineCellChange[] {
+    return this.#toEngineChanges(({ oldValue, newValue }) => [oldValue, newValue]);
+  }
+
+  /**
+   * Lists the store's cells for the formula engine. A cell whose column is an accessor function is left out:
+   * no engine cell is addressed by one.
+   *
+   * @param {Function} toValues Returns `[valueBefore, valueNow]` for a stored cell.
+   * @returns {Array[]} The cells as `[physicalRow, prop, valueBefore, valueNow]`.
+   */
+  #toEngineChanges(toValues: (entry: PendingCellEntry) => [unknown, unknown]): EngineCellChange[] {
     const changes: EngineCellChange[] = [];
 
     // Nothing to build without an engine: a discard of thousands of cells then costs nothing here.
@@ -1150,9 +1189,9 @@ export class PendingChanges extends BasePlugin {
       return changes;
     }
 
-    this.#store.entries().forEach(({ physicalRow, prop, oldValue, newValue }) => {
-      if (typeof prop !== 'function') {
-        changes.push([physicalRow, prop, newValue, oldValue]);
+    this.#store.entries().forEach((entry) => {
+      if (typeof entry.prop !== 'function') {
+        changes.push([entry.physicalRow, entry.prop, ...toValues(entry)]);
       }
     });
 
@@ -2471,6 +2510,53 @@ export class PendingChanges extends BasePlugin {
     this.#hasStarted = false;
     this.#isActive = false;
   }
+
+  /**
+   * Keeps the stored cells on their records while `disablePlugin()` removes the inserted rows.
+   *
+   * @param {number[]} removedIndexes The physical indexes the row index mapper removed.
+   */
+  #onDisablingRowsRemoved = (removedIndexes: number[]) => {
+    this.#store.removeRows(removedIndexes);
+  };
+
+  /**
+   * Keeps the stored cells on their records while `disablePlugin()` removes the inserted columns.
+   *
+   * @param {number[]} removedIndexes The physical indexes the column index mapper removed.
+   */
+  #onDisablingColumnsRemoved = (removedIndexes: number[]) => {
+    if (this.hot.isColumnModificationAllowed()) {
+      this.#store.removeColumns(removedIndexes);
+    }
+  };
+
+  /**
+   * A sheet switch of the sheets bar loads another sheet's data, which ends the session silently
+   * (`afterLoadData`). The formula engine keeps every sheet of the workbook, so the pending values of the sheet
+   * being left would stay in it, and the other sheets would keep reading them. The engine gets the committed
+   * values back here, while the Formulas plugin is still bound to that sheet. The session itself is left to
+   * the load: the bar can still refuse the switch after its listeners ran (a change waits for its validator),
+   * and then the store still holds its cells in the next microtask, and the engine gets their pending values
+   * back.
+   *
+   * @param {number|null|boolean} oldSheetId The sheet being left, or `false` when a listener before this one
+   * cancelled the switch.
+   */
+  #onBeforeSheetTabChange = (oldSheetId: unknown) => {
+    if (oldSheetId === false || this.#store.size === 0 || this.#getFormulaEngine() === null) {
+      return;
+    }
+
+    this.#writeCellsToFormulaEngine(this.#toCommittedEngineChanges());
+    this.hot._registerMicrotask(() => {
+      // After a switch the load emptied the store, so this writes nothing. Whatever the store holds then is
+      // what the grid shows.
+      if (this.enabled) {
+        this.#writeCellsToFormulaEngine(this.#toPendingEngineChanges());
+      }
+    });
+  };
 
   /**
    * Notes that UndoRedo starts to undo or redo a step. The microtask ends the note for a step a `beforeUndo` or
