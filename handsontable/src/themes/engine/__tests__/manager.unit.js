@@ -930,6 +930,19 @@ describe('ThemeManager', () => {
         expect(el.textContent).toBe('check');
       });
 
+      it('creates the element with the document passed in the options and hands it to the renderer', () => {
+        const otherDocument = document.implementation.createHTMLDocument('menu');
+        const renderer = jest.fn();
+        const manager = createThemeManager({
+          hot: hot(),
+          themeObject: createTheme(createValidThemeConfig({ icons: { check: renderer } })),
+        });
+        const el = manager.createIcon('check', { document: otherDocument });
+
+        expect(el.ownerDocument === otherDocument).toBe(true);
+        expect(renderer).toHaveBeenCalledWith(el, 'check');
+      });
+
       it('re-resolves icons when the theme config changes', () => {
         const theme = createTheme(createValidThemeConfig());
         const manager = createThemeManager({ hot: hot(), themeObject: theme });

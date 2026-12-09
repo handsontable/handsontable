@@ -11,6 +11,29 @@ import handsontableStyles from '../styles/handsontableStyles';
 const CORE_STYLES_ID = 'handsontable-core-styles';
 
 /**
+ * Injects the core Handsontable stylesheet into the head of a document, unless a `style` element
+ * with the core styles' id is there already. A grid injects it into its own document; a popup that
+ * renders into another document (a `uiContainer` in the parent page of an iframe) injects it there.
+ *
+ * The element is recognized by its local name, not with `instanceof`: an element of another
+ * document is no instance of this window's `HTMLStyleElement`, and the styles would be injected
+ * again on every call. The local name is lowercase in an HTML and in an XHTML document alike.
+ *
+ * @param {Document} targetDocument The document to inject the styles into.
+ */
+export function injectCoreStyles(targetDocument: Document): void {
+  if (!targetDocument.head || targetDocument.getElementById(CORE_STYLES_ID)?.localName === 'style') {
+    return;
+  }
+
+  const baseStyles = targetDocument.createElement('style');
+
+  baseStyles.id = CORE_STYLES_ID;
+  baseStyles.textContent = handsontableStyles;
+  targetDocument.head.appendChild(baseStyles);
+}
+
+/**
  * Checks whether a value has the format of a theme class name (`ht-theme-<theme-name>`), the only
  * format `StylesHandler#useTheme()` accepts.
  *
@@ -336,21 +359,11 @@ export class StylesHandler {
    * Injects the core Handsontable stylesheet into the document head, skipping injection if it is already present.
    */
   #injectCoreStyles() {
-    if (!this.#hot || !this.#rootDocument || !this.#rootDocument.head) {
+    if (!this.#hot || !this.#rootDocument) {
       return;
     }
 
-    const existing = this.#rootDocument.getElementById(CORE_STYLES_ID);
-
-    if (existing && existing instanceof HTMLStyleElement) {
-      return;
-    }
-
-    const baseStyles = this.#rootDocument.createElement('style');
-
-    baseStyles.id = CORE_STYLES_ID;
-    baseStyles.textContent = handsontableStyles;
-    this.#rootDocument.head.appendChild(baseStyles);
+    injectCoreStyles(this.#rootDocument);
   }
 
   /**

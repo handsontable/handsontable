@@ -55,6 +55,49 @@ describe('createListbox', () => {
     document.body.replaceChildren();
   });
 
+  describe('a chosen option apart from the current one', () => {
+    it('marks the chosen option as selected and does not move the mark with the current option', () => {
+      let chosen = 0;
+      const { listbox } = listboxOf([option('Red'), option('Green'), option('Blue')], {
+        isSelected: (item, index) => index === chosen,
+      });
+      const items = () => Array.from(listbox.element.children);
+      const read = () => items().map(li => [
+        li.getAttribute('aria-selected'), li.hasAttribute('data-ht-selected'), li.hasAttribute('data-ht-active'),
+      ]);
+
+      listbox.model.setActive(2);
+
+      expect(read()).toEqual([['true', true, false], ['false', false, false], ['false', false, true]]);
+
+      // The owner chose another option: a render marks it.
+      chosen = 1;
+      listbox.render();
+
+      expect(read()).toEqual([['false', false, false], ['true', true, false], ['false', false, true]]);
+    });
+
+    it('writes no chosen mark, and keeps `aria-selected` on the current option, without `isSelected`', () => {
+      const { listbox } = listboxOf([option('Red'), option('Green')]);
+
+      listbox.model.setActive(1);
+
+      expect(Array.from(listbox.element.children).map(li => [
+        li.getAttribute('aria-selected'), li.hasAttribute('data-ht-selected'),
+      ])).toEqual([['false', false], ['true', false]]);
+    });
+
+    it('writes the chosen mark and no `aria-selected` with ariaTags off', () => {
+      const { listbox } = listboxOf([option('Red'), option('Green')], {
+        ariaTags: false, isSelected: (item, index) => index === 1,
+      });
+
+      expect(Array.from(listbox.element.children).map(li => [
+        li.hasAttribute('aria-selected'), li.hasAttribute('data-ht-selected'),
+      ])).toEqual([[false, false], [false, true]]);
+    });
+  });
+
   describe('markup', () => {
     it('draws a named listbox of options with ids', () => {
       const { listbox } = listboxOf([option('Red'), option('Green')]);

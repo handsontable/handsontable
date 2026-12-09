@@ -1,0 +1,18 @@
+// The popup of the shared UI layer (`utils/ui/popup/popup.ts`): the element that opens over the
+// grid. Its position comes from its placement profile, written inline, as the menus' is; its look (a border, a
+// shadow, a padding) is the surface's own.
+
+@mixin output {
+  .handsontable.ht-popup {
+    // No inset here: a profile writes `top` and one inline side, and an inset on the other side
+    // would stretch the popup between the two.
+    // Above a modal of the host page, as the menus are (#1569).
+    z-index: 1060;
+
+    // Closed until the layer marks it open. A state attribute, not a class or an inline style, so a
+    // surface's own `display` for the open popup needs no override.
+    &:not([data-ht-open]) {
+      display: none;
+    }
+  }
+}

@@ -8007,13 +8007,14 @@ export default (): Record<string, unknown> => {
      *
      * | Option        | Possible settings                                  | Description                                                                                 |
      * | ------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-     * | `sheets`      | An array of `{ name, data, settings }` objects, or `null` | Defines the workbook. When omitted, the grid's own data becomes a single `Sheet1`. When omitted and the [`formulas`](#formulas) option's `engine` is a HyperFormula instance that holds sheets, the bar shows one tab per engine sheet instead, plus one tab for the grid's `data` when it is set. Like the [`data`](#data) option, the plugin writes into the array: renames, added and duplicated sheets, and removals. Tab order and [`updateSheetSettings()`](@/api/sheetsBar.md#updatesheetsettings) changes aren't written. Keep the array, its entries, and their `data` mutable and stable: the same array passed again keeps the workbook, while an array that describes other sheets rebuilds it. On a frozen array or entry, those changes are refused with a console warning |
+     * | `sheets`      | An array of `{ name, data, settings, tabMenu }` objects, or `null` | Defines the workbook. When omitted, the grid's own data becomes a single `Sheet1`. When omitted and the [`formulas`](#formulas) option's `engine` is a HyperFormula instance that holds sheets, the bar shows one tab per engine sheet instead, plus one tab for the grid's `data` when it is set. Like the [`data`](#data) option, the plugin writes into the array: renames, added and duplicated sheets, and removals. Tab order and [`updateSheetSettings()`](@/api/sheetsBar.md#updatesheetsettings) changes aren't written. Keep the array, its entries, and their `data` mutable and stable: the same array passed again keeps the workbook, while an array that describes other sheets rebuilds it. On a frozen array or entry, those changes are refused with a console warning |
      * | `activeSheet` | A number (default: `0`)                              | The position, within `sheets` (not in the tab order), of the sheet to activate on initialization. To switch sheets later, call [`setActiveSheet()`](@/api/sheetsBar.md#setactivesheet). With `sheetsBar: true`, which declares no `sheets`, it counts in the tab order |
-     * | `controls`    | Boolean (default: `true`)                            | Controls visibility of the add-sheet and all-sheets menu controls                             |
+     * | `controls`    | Boolean, or an object of booleans (default: `true`) | Shows or hides the bar's buttons. `false` hides both the **+** (add sheet) button and the all-sheets menu button. An object hides single buttons: `addSheet` (the **+** button) and `allSheets` (the all-sheets menu button). A key you leave out or set to `undefined` stays shown. A hidden button is also left out of the <kbd>**Tab**</kbd> order. The API methods, such as [`addSheet()`](@/api/sheetsBar.md#addsheet), still work. An invalid value is ignored with a console warning, and the previous value stays in force |
+     * | `tabMenu`     | Boolean (default: `true`)                            | Controls the sheet menu on each tab (Rename, Duplicate, Delete, Move left, Move right) and the gestures that do the same: rename on double-click and reorder by drag. `false` removes the menu chevron and turns off the menu, the double-click rename, and the drag, so the tabs only switch sheets. To set it for one sheet, add `tabMenu` to that sheet's entry in `sheets`: the entry's value wins over this one. A copy of a sheet keeps its `tabMenu`. The [`readOnly`](#readonly) option doesn't change it. The API methods, such as [`renameSheet()`](@/api/sheetsBar.md#renamesheet), still work |
      * | `paging`      | Boolean (default: `true`)                            | Controls visibility of the tab-scrolling controls, shown when tabs overflow the bar's width    |
      * | `position`    | `'top'` \| `'bottom'` (default: `'bottom'`)          | The edge of the grid the bar renders on                                                        |
      * | `uiContainer` | An HTML element (default: `null`)                    | An element of your page to render the bar in, instead of the grid's edge. `position` and the [`layout`](#layout) option then don't apply to the bar. If not provided, the bar renders on the edge of the grid that `position` names |
-     * | `animation`   | Boolean, or an object of booleans (default: `true`) | Turns the tab animations on or off. `false` makes every tab change instant. An object turns single animations off: `switch` (the active tab marker's slide), `add` (a new or duplicated tab's entrance), `remove` (a removed tab's exit and the tabs closing the gap), and `move` (the tabs sliding to new places after a move, and the tabs a drag pushes aside). A key you leave out stays on. Reduced motion and a theme with `--ht-table-transition: 0s` make every tab change instant whatever this option says. The hover color fade is CSS only and is not affected. An invalid value is ignored with a console warning, and the previous value stays in force |
+     * | `animation`   | Boolean, or an object of booleans (default: `true`) | Turns the tab animations on or off. `false` makes every tab change instant. An object turns single animations off: `switch` (the active tab marker's slide), `add` (a new or duplicated tab's entrance), `remove` (a removed tab's exit and the tabs closing the gap), and `move` (the tabs sliding to new places after a move, and the tabs a drag pushes aside). A key you leave out or set to `undefined` stays on. Reduced motion and a theme with `--ht-table-transition: 0s` make every tab change instant whatever this option says. The hover color fade is CSS only and is not affected. An invalid value is ignored with a console warning, and the previous value stays in force |
      *
      * Read more:
      * - [Plugins: `SheetsBar`](@/api/sheetsBar.md)
@@ -8042,6 +8043,11 @@ export default (): Record<string, unknown> => {
      *   activeSheet: 0,
      * },
      *
+     * // hide the add-sheet button, keep the all-sheets menu button
+     * sheetsBar: {
+     *   controls: { addSheet: false },
+     * },
+     *
      * // animate every tab change (the default)
      * sheetsBar: {
      *   animation: true,
@@ -8050,6 +8056,20 @@ export default (): Record<string, unknown> => {
      * // make every tab change instant
      * sheetsBar: {
      *   animation: false,
+     * },
+     *
+     * // a read-only workbook: tabs switch sheets, with no menu, rename, or reorder
+     * sheetsBar: {
+     *   controls: false,
+     *   tabMenu: false,
+     * },
+     *
+     * // lock one sheet's tab only
+     * sheetsBar: {
+     *   sheets: [
+     *     { name: 'Summary', data: summaryData, tabMenu: false },
+     *     { name: 'Draft', data: draftData },
+     *   ],
      * },
      *
      * // keep the tab animations, except the slide after a move
@@ -9140,6 +9160,15 @@ export default (): Record<string, unknown> => {
      * A grid-level `type` changed with `updateSettings()` applies the new type's editor, renderer,
      * and validator. A grid-level `editor`, `renderer`, or `validator` set earlier, or in the same call,
      * keeps winning over the type.
+     *
+     * A `type` set on a column or a cell replaces the type set at a higher level. The options the higher-level
+     * type supplies and the new type doesn't declare (for example, the `valueFormatter` and `validator` of a
+     * `date` column) don't reach the column or the cell. For example, a `text` cell in a `date` column renders
+     * its value as text. An option set next to the higher-level `type` (for example, a column's own
+     * `valueFormatter`) still applies. A custom cell type that declares no `editor` or `renderer` keeps the ones
+     * it inherits. An option set next to the higher-level `type` to the same value that type declares (the same
+     * function, for example) counts as supplied by the type, so it doesn't reach the column or the cell either.
+     * To keep such an option, set it next to the lower-level `type`.
      *
      * Read more:
      * - [Cell type](@/guides/cell-types/cell-type/cell-type.md)

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable custom BaseEditor shortcuts e2e fixture</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme and bundle come from the ?theme=/?bundle= query params set by the
+    // Playwright projects, mapped through fixed allowlists to LITERALS so a
+    // crafted param can never be reflected into the document — no XSS. An
+    // ABSENT param keeps the default (main / plain UMD) so the fixture stays
+    // browsable by hand; an unknown value THROWS instead of falling back — a
+    // typo in the project config must be one red leg, never a silently
+    // mislabeled green one (nothing else asserts which file actually loaded).
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    // Written into <head> so the themed stylesheet is present before first render.
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    // 1:1 with the Puppeteer legs (umd = handsontable.js, full-min =
+    // handsontable.full.min.js, the exact file `test:production` loads).
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+    // `imeFastEdit` puts the grid in the `mixed` focus mode. Same fail-loud allowlist.
+    window.htImeFastEdit = ({ off: false, on: true })[htParams.get('imeFastEdit') ?? 'off'];
+    if (window.htImeFastEdit === undefined) {
+      throw new Error('Unknown ?imeFastEdit= value: ' + JSON.stringify(htParams.get('imeFastEdit')));
+    }
+  </script>
+  <style> body { font-family: sans-serif; margin: 1rem; } </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    E2E fixture for custom editors built on BaseEditor the way the cell editor guide builds them: their
+    open() shows a field and never touches the shortcut manager. Cells are stamped with
+    data-testid="cell-<row>-<col>".
+      0 Task      text
+      1 Priority  the guide's SelectEditor: a <select>, ArrowUp/ArrowDown cycle the options through beforeKeyDown
+      2 Owner     an <input> editor
+      3 Status    a toggle editor: a <button> that holds the focus and flips Open/Done on a click
+  -->
+  <div id="grid" data-testid="grid"></div>
+
+  <script>
+    // closing tag is split so the HTML parser does not end THIS script block.
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    const container = document.querySelector('[data-testid="grid"]');
+
+    container.className = `ht-theme-${window.htTheme}`;
+
+    /**
+     * The cell editor guide's SelectEditor (docs/content/guides/cell-functions/cell-editor/javascript/example2.js).
+     */
+    class SelectEditor extends Handsontable.editors.BaseEditor {
+      init() {
+        this.select = this.hot.rootDocument.createElement('SELECT');
+        this.select.setAttribute('data-hot-input', 'true');
+        this.select.setAttribute('data-testid', 'custom-select');
+        this.select.classList.add('htSelectEditor');
+        this.select.style.display = 'none';
+        this.hot.rootElement.appendChild(this.select);
+      }
+
+      prepare(row, col, prop, td, originalValue, cellProperties) {
+        super.prepare(row, col, prop, td, originalValue, cellProperties);
+        this.select.setAttribute('aria-label', String(this.hot.getColHeader(col)));
+        this.select.innerText = '';
+        (this.cellProperties.selectOptions ?? []).forEach((value) => {
+          const option = this.hot.rootDocument.createElement('OPTION');
+
+          option.value = value;
+          option.innerText = value;
+          this.select.appendChild(option);
+        });
+      }
+
+      getValue() {
+        return this.select.value;
+      }
+
+      setValue(value) {
+        this.select.value = value;
+      }
+
+      open() {
+        const { top, start, width, height } = this.getEditedCellRect();
+        const s = this.select.style;
+
+        s.position = 'absolute';
+        s.height = `${height}px`;
+        s.minWidth = `${width}px`;
+        s.top = `${top}px`;
+        s.left = `${start}px`;
+        s.margin = '0px';
+        s.display = '';
+
+        this.addHook('beforeKeyDown', (event) => {
+          const { selectedIndex, length } = this.select;
+
+          if (event.keyCode === 38 && selectedIndex > 0) {
+            this.select[selectedIndex - 1].selected = true;
+            event.preventDefault();
+
+            return false;
+          }
+
+          if (event.keyCode === 40 && selectedIndex < length - 1) {
+            this.select[selectedIndex + 1].selected = true;
+            event.preventDefault();
+
+            return false;
+          }
+        });
+      }
+
+      close() {
+        this.select.style.display = 'none';
+        this.clearHooks();
+      }
+
+      focus() {
+        this.select.focus();
+      }
+    }
+
+    /**
+     * A plain input editor built on BaseEditor.
+     */
+    class InputEditor extends Handsontable.editors.BaseEditor {
+      init() {
+        this.input = this.hot.rootDocument.createElement('input');
+        this.input.setAttribute('data-hot-input', 'true');
+        this.input.setAttribute('data-testid', 'custom-input');
+        this.input.setAttribute('aria-label', 'Owner');
+        this.input.style.position = 'absolute';
+        this.input.style.display = 'none';
+        this.hot.rootElement.appendChild(this.input);
+      }
+
+      getValue() {
+        return this.input.value;
+      }
+
+      setValue(value) {
+        this.input.value = value === null || value === undefined ? '' : String(value);
+      }
+
+      open() {
+        const rect = this.getEditedCellRect();
+
+        this.input.style.top = `${rect.top}px`;
+        this.input.style.left = `${rect.start}px`;
+        this.input.style.width = `${rect.width}px`;
+        this.input.style.display = 'block';
+      }
+
+      close() {
+        this.input.style.display = 'none';
+      }
+
+      focus() {
+        this.input.focus({ preventScroll: true });
+      }
+    }
+
+    /**
+     * A toggle editor whose focus sits on a <button>, not on a form field.
+     */
+    class ToggleEditor extends Handsontable.editors.BaseEditor {
+      init() {
+        this.button = this.hot.rootDocument.createElement('button');
+        this.button.type = 'button';
+        this.button.setAttribute('data-testid', 'custom-toggle');
+        this.button.style.position = 'absolute';
+        this.button.style.display = 'none';
+        this.button.addEventListener('click', () => {
+          this.setValue(this.value === 'Done' ? 'Open' : 'Done');
+        });
+        this.hot.rootElement.appendChild(this.button);
+      }
+
+      getValue() {
+        return this.value;
+      }
+
+      setValue(value) {
+        this.value = value;
+        this.button.textContent = `Status: ${value}`;
+      }
+
+      open() {
+        const rect = this.getEditedCellRect();
+
+        this.button.style.top = `${rect.top}px`;
+        this.button.style.left = `${rect.start}px`;
+        this.button.style.width = `${rect.width}px`;
+        this.button.style.display = 'block';
+      }
+
+      close() {
+        this.button.style.display = 'none';
+      }
+
+      focus() {
+        this.button.focus({ preventScroll: true });
+      }
+    }
+
+    try {
+      window.hot = new Handsontable(container, {
+        data: [
+          ['Update API docs', 'Medium', 'Ana Garcia', 'Open'],
+          ['Deploy hotfix', 'High', 'James Okafor', 'Done'],
+          ['Fix login bug', 'Low', 'Li Wei', 'Open'],
+        ],
+        colHeaders: ['Task', 'Priority', 'Owner', 'Status'],
+        imeFastEdit: window.htImeFastEdit,
+        rowHeaders: true,
+        columns: [
+          {},
+          { editor: SelectEditor, selectOptions: ['Low', 'Medium', 'High', 'Critical'] },
+          { editor: InputEditor },
+          { editor: ToggleEditor },
+        ],
+        afterRenderer(td, row, col) {
+          td.setAttribute('data-testid', `cell-${row}-${col}`);
+        },
+        licenseKey: window.htTestLicenseKey,
+      });
+    } catch (error) {
+      window.htBuildError = String(error && error.stack || error);
+    }
+  </script>
+</body>
+</html>

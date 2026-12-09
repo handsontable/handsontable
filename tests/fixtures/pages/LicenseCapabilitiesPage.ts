@@ -22,7 +22,7 @@ export class LicenseCapabilitiesPage extends LicenseFixturePage {
     this.salesLink = this.missingFeatures.getByRole('link', { name: 'sales@handsontable.com' });
     this.columnMenuButtons = page.locator('.ht_clone_top button.changeType');
     this.openColumnMenu = page.locator('.htDropdownMenu:not([class*="htDropdownMenuSub_"]):visible');
-    this.valueList = this.openColumnMenu.locator('.htUIMultipleSelectHot');
+    this.valueList = this.openColumnMenu.locator('.ht-filters-value-list');
   }
 
   /**

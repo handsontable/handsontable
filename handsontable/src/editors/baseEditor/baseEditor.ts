@@ -523,6 +523,10 @@ export class BaseEditor {
    * In full edit mode, a string `newInitialValue` is passed to `setValue()` unchanged. Any other
    * value, including `undefined`, passes the cell value after the value getter.
    *
+   * Activates the `editor` shortcut context before it calls `open()`, so the editor's keyboard shortcuts
+   * (Enter saves, Escape cancels) run while the editor is open. An `open()` that activates another context
+   * keeps that context. The `grid` context comes back when editing finishes.
+   *
    * @param {*} newInitialValue The initial editor value.
    * @param {Event} event The keyboard event object.
    */
@@ -567,6 +571,10 @@ export class BaseEditor {
       this.setValue(openedFromCell ? originalValue : newInitialValue);
     }
 
+    // Enter, Escape and the caret keys go to the editor while it is open, also for a custom editor whose
+    // `open()` does not switch the context. Switched before `open()`, so an `open()` that activates a context
+    // of its own keeps it.
+    hotInstance.getShortcutManager().setActiveContextName('editor');
     this.open(event);
     this._opened = true;
     this.focus();

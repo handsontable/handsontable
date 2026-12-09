@@ -107,8 +107,11 @@ const configurationOptions = {
     // activate on initialization. To switch sheets later, call
     // `setActiveSheet()`
     activeSheet: 0,
-    // Show or hide the add-sheet and all-sheets menu controls
+    // Show or hide the add-sheet and all-sheets menu buttons
+    // (see Hide the bar buttons)
     controls: true,
+    // Offer the tab menu, rename on double-click, and reorder by drag
+    tabMenu: true,
     // Show or hide the tab-scrolling arrows that appear when tabs
     // overflow the bar's width
     paging: true,
@@ -233,6 +236,39 @@ Right-click a tab, or click the chevron on the active tab, to open its menu: **R
 - Click the **+** button (Add sheet) to append a sheet.
 - Click the list button (All sheets) to pick a sheet from a list.
 
+### Read-only workbook
+
+To let users switch sheets without changing the workbook, set `tabMenu` to `false`. The tabs then show no chevron and open no menu, and double-click and drag do nothing. To also hide the **+** and list buttons, set `controls` to `false`.
+
+The [`readOnly`](@/api/options.md#readonly) option applies to cells only and doesn't lock the tabs. For a read-only viewer, set both:
+
+```js
+readOnly: true,
+sheetsBar: {
+  sheets: [
+    { name: 'Q1', data: q1Data },
+    { name: 'Q2', data: q2Data },
+  ],
+  controls: false,
+  tabMenu: false,
+},
+```
+
+To lock one sheet's tab only, set `tabMenu` in that sheet's entry. The entry's value wins over the `sheetsBar` value, and a sheet without its own value follows the `sheetsBar` value (`true` by default).
+
+```js
+sheetsBar: {
+  sheets: [
+    { name: 'Summary', data: summaryData, tabMenu: false },
+    { name: 'Draft', data: draftData },
+  ],
+},
+```
+
+Users can still drag other tabs past a locked tab. A copy of a sheet, made with [`duplicateSheet()`](@/api/sheetsBar.md#duplicatesheet), keeps the sheet's `tabMenu`.
+
+The sheets bar API, such as [`renameSheet()`](@/api/sheetsBar.md#renamesheet), still changes sheets.
+
 A sheet you add with the **+** button uses the grid-level settings. To keep an option such as [`nestedRows`](@/api/options.md#nestedrows) or [`columns`](@/api/options.md#columns) to one sheet, set it in that sheet's own `settings`.
 
 ## Per-sheet view state
@@ -257,6 +293,31 @@ To capture and restore a view without the sheets bar, see [Save and restore the 
 
 To run your code when a sheet's state is saved or restored, use the [`afterSheetTabStateCapture`](@/api/hooks.md#aftersheettabstatecapture) and [`afterSheetTabStateRestore`](@/api/hooks.md#aftersheettabstaterestore) hooks.
 
+## Hide the bar buttons
+
+The bar shows two buttons in front of the tabs: **+** adds a sheet, and the list button opens a menu of all sheets. Set `controls` to `false` to hide both:
+
+```javascript
+sheetsBar: {
+  controls: false,
+},
+```
+
+To hide only one button, pass an object. A key you leave out or set to `undefined` stays shown:
+
+- `addSheet`: the **+** button.
+- `allSheets`: the all-sheets menu button.
+
+For example, a read-only workbook can keep the list of sheets and hide **+**:
+
+```javascript
+sheetsBar: {
+  controls: { addSheet: false },
+},
+```
+
+A hidden button is also left out of the <kbd>**Tab**</kbd> order. The API methods, such as [`addSheet()`](@/api/sheetsBar.md#addsheet), still work. You can change `controls` later with [`updateSettings()`](@/api/core.md#updatesettings).
+
 ## Tab animations
 
 Tab changes animate. The grid itself switches at once.
@@ -273,7 +334,7 @@ sheetsBar: {
 },
 ```
 
-To turn off only some animations, pass an object. Each key controls one animation, and a key you leave out stays on:
+To turn off only some animations, pass an object. Each key controls one animation, and a key you leave out or set to `undefined` stays on:
 
 - `switch`: the active tab marker's slide.
 - `add`: the entrance of a new or duplicated tab.
@@ -412,6 +473,14 @@ If you declare `sheets`, give each sheet the same engine and use its tab name as
 
 An import with the [`ImportFile`](@/api/importFile.md) plugin changes the active sheet only: its data, layout, and cell styles. The imported layout becomes part of that sheet's settings, so change it with [`updateSheetSettings()`](@/api/sheetsBar.md#updatesheetsettings).
 
+To import a whole workbook, call [`importWorkbook()`](@/api/importFile.md#importworkbook). It reads the file once, replaces the tabs with one tab per sheet, and imports each sheet into its own tab:
+
+```js
+await hot.getPlugin('importFile').importWorkbook('xlsx', file);
+```
+
+See [Import into a sheets bar workbook](@/guides/accessories-and-menus/import-from-excel/import-from-excel.md#import-into-a-sheets-bar-workbook).
+
 The [`ExportFile`](@/api/exportFile.md) plugin exports the active sheet only, as a worksheet named `Sheet1`. To use the tab's name instead, pass the grid in the `sheets` option:
 
 ```js
@@ -448,7 +517,7 @@ Screen readers name the grid after the active sheet. To give the grid a name of 
 
 | Windows | macOS | Action |
 | --- | --- | --- |
-| <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | Switch to the focused tab's sheet. On the active tab, open the tab's menu |
+| <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | <kbd>**Enter**</kbd> / <kbd>**Space**</kbd> | Switch to the focused tab's sheet. On the active tab, open the tab's menu (unless `tabMenu` is `false`) |
 | <kbd>**←**</kbd> / <kbd>**→**</kbd> | <kbd>**←**</kbd> / <kbd>**→**</kbd> | Move the focus along the tab strip |
 | <kbd>**Home**</kbd> / <kbd>**End**</kbd> | <kbd>**Home**</kbd> / <kbd>**End**</kbd> | Move the focus to the first or last tab |
 | <kbd>**Escape**</kbd> | <kbd>**Escape**</kbd> | Close the open menu, cancel an inline rename, or cancel a drag in progress |

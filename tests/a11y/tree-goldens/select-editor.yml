@@ -26,7 +26,8 @@
     - MenuListPopup
       - option "Option A"
       - option "Option B"
-- text: "Page size:"
+- LabelText
+  - text: "Page size"
 - combobox "Page size" [expanded=false]: "Auto"
   - MenuListPopup
     - option "Auto" [selected]

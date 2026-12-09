@@ -1,0 +1,6 @@
+{
+  "exact": true,
+  "entries": [
+    { "ruleId": "19.0.0/update-settings-data-schema", "severity": "review", "line": 5 }
+  ]
+}

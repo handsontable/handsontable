@@ -33,7 +33,8 @@
   - button "Orders" [expanded=false]
   - button "Notes"
   - button "Customers"
-- text: "Page size:"
+- LabelText
+  - text: "Page size"
 - combobox "Page size" [expanded=false]: "5"
   - MenuListPopup
     - option "Auto"

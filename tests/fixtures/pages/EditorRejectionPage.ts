@@ -1,5 +1,6 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 import { awaitBundle, awaitFixtureBuilt, type Bundle } from '../bundle';
+import './windowTypes';
 
 /**
  * Columns of the editor-rejection fixture. Every one keeps its editor open on a value its validator
@@ -178,5 +179,144 @@ export class EditorRejectionPage {
     await this.page.evaluate((i) => {
       (window as unknown as { releaseHeldAnswer(index: number): void }).releaseHeldAnswer(i);
     }, index);
+  }
+
+  /**
+   * The last selection range as `[row, col, row2, col2]`.
+   */
+  async selectedLast(): Promise<number[] | undefined> {
+    return this.page.evaluate(() => window.hot.getSelectedLast());
+  }
+
+  /**
+   * Whether the browser focus is on `body`, and which focus scope is active (`null` for none).
+   */
+  async focusState(): Promise<{ focusOnBody: boolean, activeScope: string | null }> {
+    return this.page.evaluate(() => ({
+      focusOnBody: document.activeElement === document.body,
+      activeScope: window.hot.getFocusScopeManager().getActiveScopeId(),
+    }));
+  }
+
+  /**
+   * The name of the active shortcuts context.
+   */
+  async shortcutsContext(): Promise<string> {
+    return this.page.evaluate(() => window.hot.getShortcutManager().getActiveContextName());
+  }
+
+  /**
+   * Turns on the Comments and Dialog plugins.
+   */
+  async enableCommentsAndDialog(): Promise<void> {
+    await this.page.evaluate(() => window.hot.updateSettings({ comments: true, dialog: true }));
+  }
+
+  /**
+   * Turns on the Comments plugin with `navigableHeaders` and no row or column headers, which disables the
+   * grid's focus scope.
+   */
+  async enableCommentsWithoutHeaders(): Promise<void> {
+    await this.page.evaluate(() => window.hot.updateSettings({
+      comments: true,
+      navigableHeaders: true,
+      colHeaders: false,
+      rowHeaders: false,
+    }));
+  }
+
+  /**
+   * Puts a comment on a cell.
+   */
+  async setComment(row: number, col: number, value: string): Promise<void> {
+    await this.page.evaluate(([r, c, v]) => {
+      window.hot.getPlugin('comments').setCommentAtCell(r, c, v);
+    }, [row, col, value] as const);
+  }
+
+  /**
+   * The comment of a cell, `undefined` for none.
+   */
+  async commentAt(row: number, col: number): Promise<string | undefined> {
+    return this.page.evaluate(([r, c]) => window.hot.getPlugin('comments').getCommentAtCell(r, c), [row, col]);
+  }
+
+  /**
+   * Whether the grid listens to the keyboard.
+   */
+  async isListening(): Promise<boolean> {
+    return this.page.evaluate(() => window.hot.isListening());
+  }
+
+  /**
+   * Waits until the browser focus has fallen to `body`, after a hidden field gave it up.
+   */
+  async waitForFocusOnBody(): Promise<void> {
+    await expect.poll(() => this.page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  }
+
+  /**
+   * Registers an application's focus scope around the grid, with a field of its own next to it. With a
+   * context name, the scope switches to that context, which counts the Enter presses it gets.
+   *
+   * @param contextName The scope's shortcuts context, or none to keep the default `grid` one.
+   */
+  async addAppScopeAroundGrid(contextName?: string): Promise<Locator> {
+    await this.page.evaluate((name) => {
+      const { hot } = window;
+      const toolbar = document.createElement('div');
+      const field = document.createElement('input');
+      const gridElement = document.querySelector('[data-testid="grid"]') as HTMLElement;
+
+      field.type = 'text';
+      field.setAttribute('aria-label', 'Search');
+      field.setAttribute('data-testid', 'app-field');
+      toolbar.appendChild(field);
+      document.body.appendChild(toolbar);
+      (window as any).appEnterCount = 0;
+
+      if (name) {
+        hot.getShortcutManager().addContext(name).addShortcut({
+          keys: [['Enter']],
+          group: 'app',
+          callback: () => {
+            (window as any).appEnterCount += 1;
+          },
+        });
+      }
+
+      hot.getFocusScopeManager().registerScope('app', toolbar, {
+        ...(name ? { shortcutsContextName: name } : {}),
+        contains: (target: HTMLElement) => toolbar.contains(target) || gridElement.contains(target),
+      });
+    }, contextName);
+
+    return this.page.getByTestId('app-field');
+  }
+
+  /**
+   * Keeps the selection when a click lands outside the grid.
+   */
+  async keepSelectionOnOutsideClick(): Promise<void> {
+    await this.page.evaluate(() => window.hot.updateSettings({ outsideClickDeselects: false }));
+  }
+
+  /**
+   * How many Enter presses the application scope's context got.
+   */
+  async appEnterCount(): Promise<number> {
+    return this.page.evaluate(() => (window as any).appEnterCount);
+  }
+
+  /**
+   * Shows the dialog and hides it in one task, which deactivates its focus scope explicitly.
+   */
+  async showAndHideDialog(): Promise<void> {
+    await this.page.evaluate(() => {
+      const dialog = window.hot.getPlugin('dialog');
+
+      dialog.show({ content: 'Hello', closable: true });
+      dialog.hide();
+    });
   }
 }

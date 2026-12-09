@@ -67,6 +67,21 @@ function declare(target: object, name: string, value: number) {
 }
 
 /**
+ * A box as `getBoundingClientRect()` returns it. jsdom has no `DOMRect`.
+ *
+ * @param {number} left The left edge in viewport coordinates.
+ * @param {number} top The top edge in viewport coordinates.
+ * @param {number} width The width.
+ * @param {number} height The height.
+ * @returns {DOMRect}
+ */
+function viewportBox(left: number, top: number, width: number, height: number): DOMRect {
+  return {
+    left, top, width, height, x: left, y: top, right: left + width, bottom: top + height, toJSON: () => ({}),
+  };
+}
+
+/**
  * Builds a parent menu container with the two elements the positioner reads the insets from.
  *
  * @returns {HTMLElement}
@@ -106,6 +121,12 @@ function placeWithPositioner(c: Case, parentMenu: HTMLElement) {
   const positioner = new Positioner(c.keepInViewport, c.keepVertically);
 
   document.body.appendChild(container);
+  container.getBoundingClientRect = () => viewportBox(
+    Number.parseFloat(container.style.left) - window.scrollX,
+    Number.parseFloat(container.style.top) - window.scrollY,
+    c.width,
+    c.height,
+  );
   container.dir = c.containerDirection;
   document.documentElement.style.direction = c.documentDirection;
   declare(container, 'offsetWidth', c.width);
@@ -132,8 +153,8 @@ function placeWithPositioner(c: Case, parentMenu: HTMLElement) {
 
     declare(target, 'clientWidth', c.anchor.width);
     declare(target, 'clientHeight', c.anchor.height);
-    declare(event, 'pageX', c.left + c.scroll.x);
-    declare(event, 'pageY', c.top + c.scroll.y);
+    declare(event, 'clientX', c.left);
+    declare(event, 'clientY', c.top);
     Object.defineProperty(event, 'target', { value: target });
     positioner.updatePosition(event);
   } else {
@@ -156,9 +177,7 @@ function placeWithPositioner(c: Case, parentMenu: HTMLElement) {
 function toInput(c: Case): MenuPlacementInput {
   return {
     mode: c.mode,
-    cursor: c.asEvent ?
-      { top: c.top + c.scroll.y, left: c.left + c.scroll.x, ...c.anchor, coordinates: 'page' } :
-      { top: c.top, left: c.left, ...c.anchor },
+    cursor: { top: c.top, left: c.left, ...c.anchor },
     offsets: c.offsets,
     popup: { width: c.width, height: c.height, scrollHeight: c.height - 2 },
     viewport: {

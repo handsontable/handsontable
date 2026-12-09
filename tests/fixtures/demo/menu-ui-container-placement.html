@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture - menus in a uiContainer away from the grid's frame</title>
+  <!--
+    The grid lives in a same-origin iframe, built with this page's Handsontable, and its context menu
+    and column menu render in `[data-testid="ui-container"]`, an element of this page. `?layout=` picks
+    what lies between the two:
+
+    - `nested`: the grid's iframe sits inside a second iframe; the uiContainer is in the top page.
+    - `bordered`: one iframe with a 2px border.
+    - `relative`: one iframe; the frame and the uiContainer sit in a `position: relative` box moved by
+      `left` and `top`, so the box is the menus' containing block.
+    - `transformed`: one iframe; the frame and the uiContainer sit in a box with a `translate()`
+      transform that scrolls its own content, so the scrolled box is the menus' containing block.
+
+    `window.buildGrid({ layoutDirection })` builds the grid; the page builds none on load. Every offset
+    is a whole number of pixels, so a pointer aimed at a whole pixel of this page is a whole pixel in
+    the grid's frame too.
+  -->
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+    window.htLayout = ({
+      nested: 'nested',
+      bordered: 'bordered',
+      relative: 'relative',
+      transformed: 'transformed',
+    })[htParams.get('layout') ?? 'nested'];
+    if (!window.htLayout) {
+      throw new Error('Unknown ?layout= value: ' + JSON.stringify(htParams.get('layout')));
+    }
+  </script>
+  <style>
+    body { font-family: sans-serif; margin: 0; }
+    iframe { display: block; border: 0; }
+    [data-testid="outer-frame"] { width: 760px; height: 460px; margin: 40px 0 0 60px; }
+    [data-testid="grid-frame"] { width: 640px; height: 360px; margin: 30px 0 0 50px; }
+    [data-testid="grid-frame"].bordered { border: 2px solid #888; }
+    [data-testid="offset-box"] { position: relative; left: 37px; top: 23px; margin: 15px; padding: 9px; border: 3px solid #888; }
+    [data-testid="scroll-box"] {
+      transform: translate(31px, 17px);
+      overflow: auto;
+      width: 760px;
+      height: 480px;
+      border: 4px solid #888;
+    }
+    [data-testid="scroll-content"] { padding: 140px 0 600px; }
+  </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <div data-testid="layout-mount"></div>
+  <script>
+    (function() {
+      const mount = document.querySelector('[data-testid="layout-mount"]');
+      const uiContainer = document.createElement('div');
+
+      /**
+       * Creates the grid's iframe with the document it goes into, as a page that frames the grid does.
+       *
+       * @param {Document} doc The document that owns the frame.
+       * @returns {HTMLIFrameElement}
+       */
+      function createGridFrame(doc) {
+        const gridFrame = doc.createElement('iframe');
+
+        gridFrame.setAttribute('data-testid', 'grid-frame');
+        gridFrame.title = 'Grid frame';
+
+        return gridFrame;
+      }
+
+      let frame;
+
+      uiContainer.setAttribute('data-testid', 'ui-container');
+
+      if (window.htLayout === 'nested') {
+        const outer = document.createElement('iframe');
+
+        outer.setAttribute('data-testid', 'outer-frame');
+        outer.title = 'Outer frame';
+        mount.appendChild(outer);
+        mount.appendChild(uiContainer);
+
+        const outerDoc = outer.contentDocument;
+
+        outerDoc.open();
+        outerDoc.write('<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body></body></html>');
+        outerDoc.close();
+        outerDoc.body.style.margin = '0';
+        frame = createGridFrame(outerDoc);
+        frame.style.cssText = 'display: block; border: 0; width: 640px; height: 360px; margin: 30px 0 0 50px;';
+        outerDoc.body.appendChild(frame);
+      } else if (window.htLayout === 'bordered') {
+        frame = createGridFrame(document);
+        frame.className = 'bordered';
+        mount.appendChild(frame);
+        mount.appendChild(uiContainer);
+      } else if (window.htLayout === 'relative') {
+        const box = document.createElement('div');
+
+        frame = createGridFrame(document);
+        box.setAttribute('data-testid', 'offset-box');
+        box.appendChild(frame);
+        box.appendChild(uiContainer);
+        mount.appendChild(box);
+      } else {
+        const box = document.createElement('div');
+        const content = document.createElement('div');
+
+        frame = createGridFrame(document);
+        box.setAttribute('data-testid', 'scroll-box');
+        content.setAttribute('data-testid', 'scroll-content');
+        content.appendChild(frame);
+        content.appendChild(uiContainer);
+        box.appendChild(content);
+        mount.appendChild(box);
+        box.scrollTop = 90;
+      }
+
+      window.htGridFrame = frame;
+    }());
+
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    (function() {
+      const STYLESHEETS = [
+        '/handsontable/styles/handsontable.min.css',
+        `/handsontable/styles/ht-theme-${window.htTheme}.min.css`,
+      ];
+
+      /**
+       * Loads one stylesheet into a document and resolves when it applied.
+       *
+       * @param {Document} doc The document to style.
+       * @param {string} href The stylesheet URL.
+       * @returns {Promise<void>}
+       */
+      function loadStyle(doc, href) {
+        return new Promise((resolve, reject) => {
+          const link = doc.createElement('link');
+
+          link.rel = 'stylesheet';
+          link.href = href;
+          link.addEventListener('load', () => resolve());
+          link.addEventListener('error', () => reject(new Error(`failed to load ${href}`)));
+          doc.head.appendChild(link);
+        });
+      }
+
+      window.buildGrid = async function({ layoutDirection }) {
+        if (window.hot) {
+          window.hot.destroy();
+          window.hot = undefined;
+        }
+
+        delete window.htBuildError;
+
+        const doc = window.htGridFrame.contentDocument;
+
+        doc.open();
+        doc.write('<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body></body></html>');
+        doc.close();
+        doc.body.style.margin = '0';
+        await Promise.all(STYLESHEETS.map(href => loadStyle(doc, href)));
+
+        const container = doc.createElement('div');
+        const uiContainer = document.querySelector('[data-testid="ui-container"]');
+
+        container.setAttribute('data-testid', 'grid');
+        container.className = `ht-theme-${window.htTheme}`;
+        doc.body.appendChild(container);
+
+        try {
+          window.hot = new Handsontable(container, {
+            data: [
+              ['A1', 'B1', 'C1', 'D1'],
+              ['A2', 'B2', 'C2', 'D2'],
+              ['A3', 'B3', 'C3', 'D3'],
+              ['A4', 'B4', 'C4', 'D4'],
+            ],
+            colHeaders: true,
+            rowHeaders: true,
+            colWidths: 110,
+            layoutDirection,
+            contextMenu: { items: ['row_above', 'row_below', 'remove_row'], uiContainer },
+            dropdownMenu: { items: ['col_left', 'col_right', 'remove_col'], uiContainer },
+            licenseKey: window.htTestLicenseKey,
+            afterRenderer(td, row, col) {
+              td.setAttribute('data-testid', `cell-${row}-${col}`);
+            },
+            afterGetColHeader(col, th) {
+              th.setAttribute('data-testid', `header-${col}`);
+            },
+          });
+        } catch (error) {
+          window.htBuildError = String((error && error.stack) || error);
+          throw error;
+        }
+      };
+    }());
+  </script>
+</body>
+</html>

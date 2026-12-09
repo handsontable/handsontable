@@ -47,8 +47,16 @@ function isMotion(key: string): key is SheetsBarMotion {
 }
 
 /**
+ * Tells whether an object value can stand for a flag: a boolean, or `undefined`, which reads as a key
+ * left out.
+ */
+export function isFlag(value: unknown): boolean {
+  return value === undefined || typeof value === 'boolean';
+}
+
+/**
  * Tells whether a value is a valid `animation` setting: a boolean, or a plain object whose own
- * keys name motions and hold booleans.
+ * keys name motions and hold booleans or `undefined`.
  */
 export function isValidAnimationSetting(value: unknown): boolean {
   if (typeof value === 'boolean') {
@@ -59,7 +67,7 @@ export function isValidAnimationSetting(value: unknown): boolean {
     return false;
   }
 
-  return Object.keys(value).every(key => isMotion(key) && typeof value[key] === 'boolean');
+  return Object.keys(value).every(key => isMotion(key) && isFlag(value[key]));
 }
 
 /**

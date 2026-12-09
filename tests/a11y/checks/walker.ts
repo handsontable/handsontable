@@ -1,5 +1,6 @@
 import { expect, type CDPSession, type Page } from '@playwright/test';
 import { PORTAL_MARK } from '../harness';
+import { COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_CELL, COMBOBOX_OPTION_CELLS } from '../../fixtures/pages/ComboboxPage';
 import { isProductStop, stopKey } from '../../lib/keyboard-walker.mjs';
 
 /**
@@ -344,7 +345,7 @@ export async function tabWalk(page: Page, cdp: CDPSession, root: string, directi
  * @returns The snapshot.
  */
 export async function snapshot(page: Page, root: string): Promise<GridSnapshot> {
-  return page.evaluate(async([selector, portalMark]) => {
+  return page.evaluate(async([selector, portalMark, optionRows, highlightedCell, optionCells]) => {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
     const container = document.querySelector(selector);
@@ -371,6 +372,18 @@ export async function snapshot(page: Page, root: string): Promise<GridSnapshot> 
     const highlighted = menus.at(-1)?.querySelector('.ht_master .htCore tbody td.current');
     const editor = hot?.getActiveEditor();
     const editorOpen = !!editor?.isOpened();
+    // The open list's highlighted option: its label and the column of its highlighted cell, which a scroll of
+    // the list does not change. A list editor's holder holds the list; any other editor's does not.
+    const listHolder = editorOpen ? editor.TEXTAREA?.closest('.handsontableInputHolder') : null;
+    const listRows = listHolder?.querySelector(optionRows) ? [...listHolder.querySelectorAll(optionRows)] : null;
+    const highlightedRow = listRows?.find(row => row.querySelector(highlightedCell)) ?? null;
+    // The label rule is `ComboboxPage.#readOptions()`: the trimmed texts of the cells, joined with a tab.
+    const listHighlight = highlightedRow
+      ? [
+        [...highlightedRow.querySelectorAll(optionCells)].map(cell => (cell.textContent ?? '').trim()).join('\t'),
+        [...highlightedRow.querySelectorAll(optionCells)].indexOf(highlightedRow.querySelector(highlightedCell)!),
+      ]
+      : null;
     let editorText: string | null = null;
     let caret: [number, number] | null = null;
 
@@ -460,7 +473,7 @@ export async function snapshot(page: Page, root: string): Promise<GridSnapshot> 
     const win = window as unknown as { __a11yClipboard?: number; __a11yLinks?: number };
     const settings = hot?.getSettings() ?? {};
     const rowSelection = plugin('rowSelection');
-    // The Filter by value list of the open column menu: a grid of its own inside the menu, read through the plugin.
+    // The Filter by value list of the open column menu, read through the plugin.
     // Opening the menu restores it from the filter's conditions, so every probe starts from the same list.
     const valueList = menus.some(node => node.classList.contains('htDropdownMenu'))
       ? filters?.components?.get?.('filter_by_value')?.getMultipleSelectElement?.() ?? null
@@ -497,13 +510,13 @@ export async function snapshot(page: Page, root: string): Promise<GridSnapshot> 
         hot?.columnIndexMapper?.getNotHiddenIndexesLength?.() ?? null,
       ]),
       filtered: JSON.stringify(filters?.exportConditions?.() ?? null),
-      listSelection: editorOpen && editor.htEditor ? JSON.stringify(editor.htEditor.getSelected() ?? null) : null,
+      listSelection: editorOpen && listRows ? JSON.stringify(listHighlight) : null,
       rowSelection: rowSelection ? JSON.stringify(rowSelection.getSelectedRows?.() ?? rowSelection.getSelected?.() ?? null) : null,
-      filterList: valueList ? JSON.stringify(valueList.getItemsBox?.()?.getSelected?.() ?? null) : null,
+      filterList: valueList ? JSON.stringify(valueList.getListElement?.()?.querySelector('[data-ht-active]')?.textContent ?? null) : null,
       filterChecked: valueList ? JSON.stringify(valueList.getValue?.() ?? null) : null,
       active: { region, key },
     };
-  }, [root, PORTAL_MARK] as const);
+  }, [root, PORTAL_MARK, COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_CELL, COMBOBOX_OPTION_CELLS] as const);
 }
 
 /**

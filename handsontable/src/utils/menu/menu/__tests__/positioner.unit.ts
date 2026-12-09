@@ -1,6 +1,21 @@
 import { Positioner } from '../positioner';
 
 /**
+ * A box as `getBoundingClientRect()` returns it. jsdom has no `DOMRect`.
+ *
+ * @param {number} left The left edge in viewport coordinates.
+ * @param {number} top The top edge in viewport coordinates.
+ * @param {number} width The width.
+ * @param {number} height The height.
+ * @returns {DOMRect}
+ */
+function viewportBox(left: number, top: number, width: number, height: number): DOMRect {
+  return {
+    left, top, width, height, x: left, y: top, right: left + width, bottom: top + height, toJSON: () => ({}),
+  };
+}
+
+/**
  * `Positioner` places a menu from the room around a point. jsdom lays nothing out, so the menu's width
  * and the viewport's are declared here; the placement arithmetic is what is under test.
  */
@@ -76,9 +91,26 @@ describe('Positioner', () => {
     return Number.parseFloat(container.style.top);
   }
 
+  /**
+   * Lays the container out the way a browser lays out an absolutely positioned element whose
+   * containing block's padding box starts at `origin` in page coordinates: its viewport box is its
+   * inline `left` and `top` plus that origin, less the window's scroll.
+   *
+   * @param {{ x: number, y: number }} origin The containing block's padding box in page coordinates.
+   */
+  function placeContainingBlockAt(origin: { x: number, y: number }) {
+    container.getBoundingClientRect = () => viewportBox(
+      Number.parseFloat(container.style.left) + origin.x - window.scrollX,
+      Number.parseFloat(container.style.top) + origin.y - window.scrollY,
+      container.offsetWidth,
+      container.offsetHeight,
+    );
+  }
+
   beforeEach(() => {
     container = document.createElement('div');
     document.body.appendChild(container);
+    placeContainingBlockAt({ x: 0, y: 0 });
   });
 
   afterEach(() => {
@@ -330,6 +362,109 @@ describe('Positioner', () => {
       positioner.setPositionBelowCursor();
 
       expect(Number.parseFloat(container.style.top)).toBe(1000 + 100 + 1);
+    });
+  });
+
+  describe('writing the position from the containing block', () => {
+    it('should write the page position less the origin of a containing block moved and scrolled', () => {
+      layOutVertically(100, 40);
+      layOut(200, 10);
+      placeContainingBlockAt({ x: 37, y: 230 });
+
+      new Positioner(false).setElement(container).updatePosition({ top: 100, left: 50 });
+
+      expect(Number.parseFloat(container.style.top)).toBe(40 + 100 + 1 - 230);
+      expect(Number.parseFloat(container.style.left)).toBe(10 + 50 - 37);
+      expect(container.getBoundingClientRect().top).toBe(100 + 1);
+      expect(container.getBoundingClientRect().left).toBe(50);
+    });
+
+    it('should leave out the container\'s own margins from the origin', () => {
+      layOutVertically(100);
+      layOut(200);
+      container.style.margin = '6px 0 0 4px';
+      container.getBoundingClientRect = () => viewportBox(
+        Number.parseFloat(container.style.left) + 4,
+        Number.parseFloat(container.style.top) + 6,
+        200,
+        100,
+      );
+
+      new Positioner(false).setElement(container).updatePosition({ top: 100, left: 50 });
+
+      expect(Number.parseFloat(container.style.top)).toBe(100 + 1);
+      expect(Number.parseFloat(container.style.left)).toBe(50);
+    });
+
+    it('should keep the origin of the placement for a side set afterwards', () => {
+      layOutVertically(100);
+      layOut(200);
+      placeContainingBlockAt({ x: 20, y: 300 });
+
+      const positioner = new Positioner(true).setElement(container);
+
+      positioner.updatePosition({ top: 100, left: 10 });
+      positioner.setPositionBelowCursor();
+      positioner.setPositionOnRightOfCursor();
+
+      expect(Number.parseFloat(container.style.top)).toBe(100 + 1 - 300);
+      expect(Number.parseFloat(container.style.left)).toBe(10 - 20);
+    });
+
+    it('should read the origin of a placed menu from its position, without moving it to 0, 0', () => {
+      layOutVertically(100);
+      layOut(200);
+      placeContainingBlockAt({ x: 20, y: 300 });
+
+      const positioner = new Positioner(false).setElement(container);
+
+      positioner.updatePosition({ top: 100, left: 10 });
+
+      const observer = new MutationObserver(() => {});
+
+      observer.observe(container, { attributes: true, attributeFilter: ['style'], attributeOldValue: true });
+      positioner.updatePosition({ top: 150, left: 60 });
+
+      const states = observer.takeRecords().map(record => record.oldValue ?? '');
+
+      observer.disconnect();
+
+      expect(states.slice(1).filter(state => /left: 0px|top: 0px/.test(state))).toEqual([]);
+      expect(Number.parseFloat(container.style.top)).toBe(150 + 1 - 300);
+      expect(Number.parseFloat(container.style.left)).toBe(60 - 20);
+    });
+  });
+
+  describe('reading the point of an event', () => {
+    /**
+     * Opens a menu at an event dispatched on an element of the page, and reads where the positioner put it.
+     *
+     * @param {Event} event The event, not yet dispatched.
+     * @returns {{ top: number, left: number }} The menu's `style.top` and `style.left`.
+     */
+    function placeAtEvent(event: Event) {
+      const target = document.createElement('span');
+
+      document.body.appendChild(target);
+      target.dispatchEvent(event);
+      new Positioner(false).setElement(container).updatePosition(event);
+      target.remove();
+
+      return {
+        top: Number.parseFloat(container.style.top),
+        left: Number.parseFloat(container.style.left),
+      };
+    }
+
+    it('should place a menu at the page point of an event that carries no viewport point', () => {
+      layOutVertically(100, 40);
+      layOut(200, 15);
+
+      const pagePoint = Object.assign(new Event('contextmenu'), { pageX: 75, pageY: 120 });
+      const clientPoint = new MouseEvent('contextmenu', { clientX: 75 - 15, clientY: 120 - 40 });
+
+      expect(placeAtEvent(pagePoint)).toEqual(placeAtEvent(clientPoint));
+      expect(placeAtEvent(pagePoint).left).toBe(75);
     });
   });
 });

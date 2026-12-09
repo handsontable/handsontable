@@ -1,6 +1,6 @@
 import type { HotInstance } from '../../core/types';
 import type { CellProperties } from '../../settings';
-import { BaseEditor } from '../baseEditor';
+import { BaseEditor, EDITOR_STATE } from '../baseEditor';
 import EventManager from '../../eventManager';
 import { DropdownController, type DropdownEntry } from './controllers/dropdownController';
 import { SelectedItemsController } from './controllers/selectedItemsController';
@@ -8,6 +8,7 @@ import {
   addClass,
   getDeepActiveElement,
   getFixedContainingBlockRect,
+  isHTMLElement,
   setAttribute,
 } from '../../helpers/dom/element';
 import { isPrintableChar } from '../../helpers/unicode';
@@ -120,6 +121,15 @@ export class MultiSelectEditor extends BaseEditor {
   #follower: PopupFollower | null = null;
 
   /**
+   * Set while the list is hidden because the edited cell left the rendered range, with the edit still alive,
+   * and `null` otherwise. It holds what the hide drops and the return puts back: the element in the list that
+   * had the browser focus (hiding drops the focus to the document's body) and the list's scroll offset
+   * (an engine may reset it on `display: none`). The grid's scroll back shows the list again. `open()` and `close()` clear
+   * it, so a list never returns for an edit that ended while it was hidden.
+   */
+  #scrollHide: { focus: HTMLElement | null; listScrollTop: number } | null = null;
+
+  /**
    * Returns the unique editor type identifier for the multiselect editor.
    */
   static get EDITOR_TYPE() {
@@ -172,9 +182,30 @@ export class MultiSelectEditor extends BaseEditor {
     value: unknown,
     cellProperties: CellProperties
   ): void {
-    // Prepared again while open (a rejected value reselects its cell, or the cell moved while the validator
-    // ran): the picks the user made stay, like the text the other editors hold.
-    const heldValues = this.isOpened() ? this.#selectedItems.getItemsArray() : null;
+    // Prepared again while the editor settles a validator's answer (`FINISHED`: a rejected value reselects
+    // its cell, or the cell moved while the validator ran): the edit goes on, so a list hidden for a scroll
+    // stays hidden and comes back with its cell.
+    const isAnswerReopen = this.state === EDITOR_STATE.FINISHED;
+
+    // Prepared while the list is hidden for a scroll for any other reason: the grid treats the hidden editor
+    // as closed (a data write, or a printable key, prepares it again), so the hidden edit ends here, with the
+    // teardown a close does and the grid's shortcuts back. Without it the shortcuts and the search listener
+    // stayed registered for a VIRGIN editor, the next open registered them again, the picks of the ended edit
+    // were carried into the next cell, and Enter on the next cell ran the editor's shortcut. The keyboard
+    // goes back to the grid only from the editor's context: a surface that took it meanwhile (a menu, a
+    // dialog) keeps it.
+    if (this.#scrollHide && !isAnswerReopen) {
+      const shortcutManager = this.hot.getShortcutManager();
+
+      this.close();
+
+      if (shortcutManager.getActiveContextName() === 'editor') {
+        shortcutManager.setActiveContextName('grid');
+      }
+    }
+
+    // Prepared again during the edit: the picks the user made stay, like the text the other editors hold.
+    const heldValues = this.isOpened() || this.#scrollHide ? this.#selectedItems.getItemsArray() : null;
 
     super.prepare(row, col, prop, td, value, cellProperties);
 
@@ -268,6 +299,13 @@ export class MultiSelectEditor extends BaseEditor {
       },
       onScroll: followIfOpened,
       onResize: followIfOpened,
+      // A reflow moves the cell without a scroll or a resize event: it moves the grid's root, which is the box
+      // to watch (a cell has no stable element: the grid redraws them).
+      onAnchorMove: {
+        // Read by the `open()` that arms it, before `beginEditing()` has set `_opened`: the list shown is the gate.
+        anchor: () => (this.#editorContainer?.style.display === '' ? this.hot.rootElement : null),
+        onMove: followIfOpened,
+      },
       scrollInsideGrid: 'skip',
       frames: 'own',
     });
@@ -296,6 +334,7 @@ export class MultiSelectEditor extends BaseEditor {
       this.enableFullEditMode();
     }
 
+    this.#scrollHide = null;
     this.#showEditableElement();
     this.dropdownController!.updateDimensions(this.#getAvailableSpace());
     this.refreshDimensions();
@@ -313,9 +352,13 @@ export class MultiSelectEditor extends BaseEditor {
    */
   close(): void {
     const focusManager = this.hot.getFocusManager();
-    const hadFocus = this.#editorContainer!.contains(getDeepActiveElement(this.hot.rootDocument));
+    // A list hidden for a scroll has dropped the focus to the body already; it counts as held when the
+    // list had it as it hid and nothing took it since.
+    const hadFocus = this.#editorContainer!.contains(getDeepActiveElement(this.hot.rootDocument)) ||
+      (!!this.#scrollHide?.focus && this.#isFocusUnclaimed());
 
     this._opened = false;
+    this.#scrollHide = null;
     this.#latestSaveValidation = null;
     this._clearRejection();
     cancelAnnouncement(this.#searchAnnouncement);
@@ -347,7 +390,9 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Repositions the dropdown next to the edited cell; closes the editor if the cell is no longer rendered.
+   * Repositions the dropdown next to the edited cell. When the cell is no longer rendered (scrolled out of the
+   * rendered range), an open list hides without ending the edit, and the grid's scroll back shows it again;
+   * a closed editor is closed, as before.
    *
    * When the list is wider than the remaining inline-end space, the wrapper shifts toward the
    * inline start so the list stays fully usable (DEV-1198).
@@ -362,7 +407,13 @@ export class MultiSelectEditor extends BaseEditor {
     const cellRect = this.getEditedCellRect();
 
     if (!cellRect) {
-      this.close();
+      // `close()` here used to end the list for good while the edit stayed alive, so a scroll back found
+      // a cell in edit mode with no list. A list hidden for a scroll stays hidden until its cell returns.
+      if (this.isOpened()) {
+        this.#hideForScroll();
+      } else if (!this.#scrollHide) {
+        this.close();
+      }
 
       return;
     }
@@ -447,6 +498,7 @@ export class MultiSelectEditor extends BaseEditor {
    */
   destroy(): void {
     this.close();
+    this.#follower?.stop();
     this.dropdownController!.reset();
     // The editor's own DOM listeners - the document `scroll` follow this editor registers on
     // `open()`. Nothing used this event manager before that listener existed, which is why
@@ -488,11 +540,21 @@ export class MultiSelectEditor extends BaseEditor {
     editorContext!.addShortcuts([{
       keys: [['ArrowUp']],
       callback: () => {
+        // A list hidden for a scroll moves nothing the user cannot see; the focus comes back to the option
+        // it left.
+        if (this.#scrollHide) {
+          return;
+        }
+
         this.dropdownController!.focusPreviousItem();
       },
     }, {
       keys: [['ArrowDown']],
       callback: () => {
+        if (this.#scrollHide) {
+          return;
+        }
+
         if (getDeepActiveElement(this.hot.rootDocument) === this.getInputElement()) {
           this.dropdownController!.focusFirstItem();
         } else {
@@ -553,10 +615,12 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Hides the outer editor container by setting its `display` style to `'none'`.
+   * Hides the outer editor container by setting its `display` style to `'none'`, and releases the observer
+   * that watches the grid for a reflow: its anchor is the list shown, so there is nothing to follow.
    */
   #hideEditableElement(): void {
     this.#editorContainer!.style.display = 'none';
+    this.#follower?.watchAnchor();
   }
 
   /**
@@ -639,8 +703,8 @@ export class MultiSelectEditor extends BaseEditor {
 
     this.refreshDimensions(noResultsAppeared);
 
-    // A cell that is no longer rendered closes the editor above, and its result describes a closed list.
-    // The character that opens the editor is filtered before the editor counts as open, so only a close
+    // A cell that is no longer rendered hides the list above, and its result describes a list nobody sees.
+    // The character that opens the editor is filtered before the editor counts as open, so only a hide
     // made here silences the announcement.
     if (wasOpened && !this.isOpened()) {
       return;
@@ -706,6 +770,22 @@ export class MultiSelectEditor extends BaseEditor {
    * nothing can reach its lower entries.
    */
   #followCell(): void {
+    // A list hidden for a scroll comes back once its cell is rendered again, shown before the clamp: a
+    // hidden list measures nothing.
+    const hidden = this.#scrollHide;
+    // Also while a confirm waits for its validator: the list was shown then, and a rejection reopens the edit.
+    const returns = hidden !== null &&
+      (this.state === EDITOR_STATE.EDITING || this.state === EDITOR_STATE.WAITING) && !!this.getEditedCell();
+
+    if (returns) {
+      this._opened = true;
+      this.#scrollHide = null;
+      this.#showEditableElement();
+      // The list is back: watch the grid for a reflow again, as `open()` does (the hide released the observer).
+      this.#follower?.watchAnchor();
+      this.dropdownContainerElement!.scrollTop = hidden.listScrollTop;
+    }
+
     // A closed editor has nothing to clamp, and a row scrolled out of the rendered range leaves
     // no cell to measure - `refreshDimensions()` hides the list for that one.
     if (this.isOpened() && this.getEditedCell()) {
@@ -721,15 +801,67 @@ export class MultiSelectEditor extends BaseEditor {
     }
 
     this.refreshDimensions();
+
+    if (returns) {
+      this.#restoreFocusAfterScrollHide(hidden.focus);
+    }
   }
 
   /**
-   * Starts following the page's or an ancestor's scroll and a resize, which move the cell without the
-   * grid's own scroll reporting it. Started on the first open, for the editor's life; the listeners are
+   * Hides the list because the edited cell left the rendered range, and keeps the edit: the shortcuts, the
+   * search input's listener, the picks and a rejection mark stay, so the list returns as it was. `_opened` goes
+   * to `false` while the list is hidden, as in `HandsontableEditor#hideForScroll()`, and comes back with it.
+   */
+  #hideForScroll(): void {
+    const activeElement = getDeepActiveElement(this.hot.rootDocument);
+
+    this.#scrollHide = {
+      focus: isHTMLElement(activeElement) && this.#editorContainer!.contains(activeElement) ? activeElement : null,
+      listScrollTop: this.dropdownContainerElement!.scrollTop,
+    };
+    this._opened = false;
+    this.#hideEditableElement();
+  }
+
+  /**
+   * Puts the browser focus back on the element of the list that had it when the list hid for a scroll. Only
+   * while nothing else took the focus meanwhile: the hide left it on the body, and a focus the user moved
+   * elsewhere stays where it is.
+   *
+   * @param {HTMLElement|null} element The element that had the focus, or `null` when it was outside the list.
+   */
+  #restoreFocusAfterScrollHide(element: HTMLElement | null): void {
+    if (element && element.isConnected && this.#isFocusUnclaimed()) {
+      element.focus({ preventScroll: true });
+    }
+  }
+
+  /**
+   * Tells whether nothing holds the browser focus: it sits on the document's body, where hiding the list
+   * dropped it. A focus the user moved elsewhere since is claimed.
+   *
+   * @returns {boolean}
+   */
+  #isFocusUnclaimed(): boolean {
+    const activeElement = getDeepActiveElement(this.hot.rootDocument);
+
+    return activeElement === null || activeElement === this.hot.rootDocument.body;
+  }
+
+  /**
+   * Starts following the page's or an ancestor's scroll, a resize and a move of the cell itself, which
+   * move the cell without the grid's own scroll reporting it. Started on the first open, for the editor's life; the listeners are
    * gated on the editor being open, and the event manager releases them with the editor.
    */
   #bindScrollFollow(): void {
-    this.#follower!.start();
+    const follower = this.#follower!;
+
+    // Started once, for the editor's life; each open arms the root observer again, at the box the root has now.
+    if (follower.isStarted()) {
+      follower.watchAnchor();
+    } else {
+      follower.start();
+    }
   }
 
   /**
@@ -908,7 +1040,8 @@ export class MultiSelectEditor extends BaseEditor {
 
     if (
       this.hot.isDestroyed ||
-      !this.isOpened() ||
+      // A list hidden for a scroll still edits: the answer marks it, and the mark is there when it returns.
+      (!this.isOpened() && !this.#scrollHide) ||
       latest === null ||
       latest.pending === 0 ||
       value !== latest.value ||

@@ -133,7 +133,8 @@
       - gridcell "★★★★★"
       - gridcell "37-1531629"
       - gridcell "China"
-- text: "Page size:"
+- LabelText
+  - text: "Page size"
 - combobox "Page size" [expanded=false]: "10"
   - MenuListPopup
     - option "Auto"

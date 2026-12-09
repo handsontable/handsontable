@@ -274,6 +274,33 @@ Escape is handled in two places, and both are needed (DEV-4008).
 
 Pinned by `tests/e2e/comments-escape-focus.spec.ts` and `__tests__/commentsEscapeHover.unit.js`.
 
+## The editor gives the keyboard to the grid scope before it takes it
+
+`#onEditorFocus` sets `plugin:comments` on the field's `focus` event, which fires before its `focusin`. With
+`ariaTags: false` a cell selected through the API leaves the focus on `body`, so no focus scope is active, and
+that `focusin` is the grid scope's first activation: it switches the context to `grid` and records
+`plugin:comments` as the context to restore. Two flows show it. Ctrl+Alt+M sets the context again right
+after, which hid the switch, but the recorded name stayed, and a later explicit deactivation (a dialog
+closing) put `plugin:comments` back with the editor closed, so the arrow keys stopped moving the selection.
+A click into the field of a comment a hover showed sets nothing after the `focusin`, so the editor ran on
+the grid's keys at once: typed text stayed, but the arrow keys moved the grid's selection.
+An application's own focus scope around the grid gives the same result by another route: the `focusin`
+activates the grid scope, which switches the context to `grid` at once. `#giveKeyboardToGridScope()`
+therefore activates the grid scope first whenever another scope (or none) holds the keyboard, so the
+`focusin` finds it active and changes nothing. A disabled grid scope (`isFocusScopeEnabled()` in
+`focusManager/scopeManager.ts`; with `navigableHeaders` and no row or column headers the scope is always
+disabled) is not activated: `activateScope()` does not ask `runOnlyIf`, and the `focusin` that finds no
+enabled scope holding the field deactivates the active one and unlistens the grid, so Escape and Ctrl+Enter
+did nothing and the note was lost. **Known limit:** with the grid scope disabled and an application's own
+scope active, that `focusin` still unlistens the grid when the application scope does not contain the
+field (the editor lives in `rootPortalElement`), so the editor gets no keys. Deactivating the application
+scope first is not a fix: a scope that does contain the field (one on `document.body`) is then activated
+again by the `focusin`, as a first activation that takes the context from the editor, where it used to be
+a re-activation that changed nothing.
+A cell editor gets the same protection in the scope manager
+instead (`isOpenEditorContextIn()` in `focusManager/scopeManager.ts`), because it sets its context and then
+focuses its field, in that order, from many editors. Pinned by `tests/e2e/editor-shortcuts-aria-tags-off.spec.ts`.
+
 ## What survives a disable, and what has to be registered again
 
 `disablePlugin()` removes every hook registered through the tracked `this.addHook()`, but the objects the
@@ -311,7 +338,47 @@ The shortcut context is a third case: `ShortcutManager` can create a context but
   the merged block's height before `getSize()`, the shrink's `setSize()` before `observeSize()` (above). A rule
   of where the editor opens changes in the engine, and its fixture replay
   (`placement/__tests__/commentEditorReplay.unit.ts`) and hand-worked cases (`commentEditor.unit.ts`) with it.
-- **The editor hides on the grid's own scroll, and follows nothing else.** The `afterScroll` hook comes from the popup follower (`../../utils/ui/popup/follower.ts`), created in `enablePlugin()` with `gridScroll` only and registered through the plugin's `addHook()`, so a disable removes it. A page scroll carries the editor along, because it is placed in page coordinates; a resize does not move it. Pinned by `__tests__/commentsScrollHide.unit.js`.
+- **The editor hides on the grid's own scroll, and follows an ancestor's scroll and a resize.** One popup
+  follower (`../../utils/ui/popup/follower.ts`), created in `enablePlugin()`, carries four sources.
+  - `gridScroll` hides the editor on `afterScroll`, registered through the plugin's `addHook()`, so a disable
+    removes it. A focused editor follows its cell there instead (`#followCell()`): a grid without a height
+    scrolls with the element around it, and that scroll reaches the grid as its own `afterScroll`, right after
+    the follower's capture listener placed the editor, so hiding there would undo the follow while the user types.
+  - `onScroll` and `onResize` are DOM listeners that run only between `show()` (which calls `start()`) and
+    `hide()` (`stop()`). Both place the editor again through `#followCell()`.
+  - `afterRefreshDimensions` places the editor again too (the grid refreshes its size a frame after a resize and
+    moves a cell of a stretched grid again), but never hides it for a cell outside the window
+    (`#onAfterRefreshDimensions`): a page scroll leaves the editor there, and a refresh with no scroll or resize
+    must not hide it then.
+  - The scroll listener acts only on a target that contains the grid root, directly or through a shadow host
+    (`getShadowHostChain()`), in `#onScrollOutsideGrid`, and only for an element (`isHTMLElement()`). A window
+    scroll's target is the document, so the listener ignores it: the page-absolute editor goes along with the
+    page, shown or focused, and nothing places or hides it, as on develop. The editor's own textarea, another popup's list and an unrelated
+    element move no cell.
+  - `onAnchorMove` finds a reflow: content inserted above the grid, an image that loads, a sibling that grows
+    moves the cell and fires no `scroll` or `resize`. The follower observes the grid root's own box
+    (`IntersectionObserver`; a cell has no stable element, the grid redraws them) while the editor is shown, and
+    each move runs `#followCell()`. A window scroll is not a move: the follower compares the grid root's page
+    position (rect plus `scrollX` and `scrollY`) and stays quiet when it did not change, so a shown comment
+    editor, focused or not, is left where a page scroll puts it, as on develop. A scroll the browser anchors
+    (it shifts `scrollY` so the root's rect stays) does move the page position, and runs `#followCell()` like
+    a reflow. The observer sees what moves inside the grid's own document; a reflow of a parent page moves the
+    frame and not the cell, so the editor needs no follow for it.
+  - A follow hides the editor when its cell left the window, or when the scrolled ancestor no longer shows any of
+    it; otherwise the viewport clamp would pin it to the window's edge, away from its cell. A focused editor (or
+    one `#preventEditorHiding` holds) is placed and never hidden, so a resize while the user types does not end
+    the edit.
+  - `#placeEditor()` returns `null` when the anchor row is no longer rendered (`wt.getCell()` answers a negative
+    code), before it resets the editor's position to (0, 0), so the editor stays where it was. Every caller hides
+    then, a focused editor too: `show()` (which returns `false`, where it used to throw), a follow, and the refresh.
+  - `#followCell()` runs the same `#placeEditor()` as `refreshEditor()`, so the shrink to the viewport still runs
+    before `observeSize()` and a follow never writes the shrunk size into `META_STYLE` (a resize to a small window
+    and back restores the saved size).
+  - **Limits.** Only the ancestor that scrolled is checked for clipping, not every clipping ancestor. A scroller
+    inside the same shadow root as the grid is not followed: `scroll` is not composed, so it never reaches the
+    follower's document listener (that belongs to `follower.ts`).
+  - Pinned by `__tests__/commentsScrollHide.unit.js`, `__tests__/commentsFollowCell.unit.js` and
+    `tests/e2e/comments-editor-follow.spec.ts`.
 - **Reset the editor position to (0, 0) before measuring**, or the previous position influences the
   opening-direction calculation.
 - The editor flips left/right when it would leave the browser viewport.
@@ -344,11 +411,26 @@ The shortcut context is a third case: `ShortcutManager` can create a context but
 - **The RTL flip compares against the viewport, not the document extent.** The branch is keyed on the
   grid's direction (`hot.isRtl()`), not the page's, so `scrollX` can be zero, negative (RTL page), or
   positive (RTL grid on an LTR page). The viewport's left edge in document coordinates is
-  `rootWindow.scrollX` in all three. The document's leftmost x (`-(scrollWidth - clientWidth)`) matches
+  `rootWindow.scrollX` in all three **on a page nothing moves**; under a transformed root element it is
+  `visible.left - box.originX`, where `visible` is `getVisibleRangeX()` (`popup/placement/geometry.ts`), because
+  the transform moves page x = 0 away from where the scroll offset puts it (an RTL editor that fit 10px inside
+  the viewport flipped under `translateX(20px)`, and one 10px outside it did not under `translateX(-20px)`). The flip, the
+  clamp and the LTR right-edge test all read that range, never `box.left` and `box.right` of a transformed root,
+  which move with the transform. A scrollbar drawn on the left of a transformed page is not told apart from the
+  shift and reads as 0. The document's leftmost x (`-(scrollWidth - clientWidth)`) matches
   it only for an RTL page scrolled all the way to its inline end, so other scroll states missed the flip
   and `clampPositionToViewport` put the editor on the cell. Never reduce the check to a sign-based or
-  document-based one. Chrome and Firefox put an RTL page's vertical scrollbar on the left, which neither
-  the flip nor the clamp accounts for yet.
+  document-based one. Where an RTL page's vertical scrollbar sits is not settled: headless Chromium draws it on
+  the right (measured with and without `--force-ui-direction=rtl`), and Firefox's `layout.scrollbar.side` and
+  desktop Chrome on an RTL system were not measured (headless Firefox did not start in the environment that
+  measured this). The flip and the clamp do not guess a side: they read the viewport box
+  (`getViewportBox()`, `../../utils/ui/AGENTS.md`), which is where a scrollbar or a reserved
+  `scrollbar-gutter` of either side shows up.
+- **The editor's page origin comes from `box.originX`, which a transformed root element does not skew.**
+  `refreshEditor()` passes `getViewportBox().originX` to `computeCommentEditorPosition()` as `viewport.originX`
+  (where page x = 0 sits in the viewport). Computing it as `box.left - scrollX` counted the window scroll twice
+  under `html { transform: translateX(20px) }`: the editor sat 50px off at `scrollX` 50, where develop was a
+  constant 20px off. `popup-viewport-gutter.spec.ts` and `popup-viewport-gutter-hidden-scrollbars.spec.ts` pin it.
 - **The default height follows a merged range that spans more than one row.** The box is a fixed `88px`
   textarea (`_comments.scss`), so on a merged range it stuck out below a short one and ended short of a tall
   one. With no saved `style`, `refreshEditor()` sizes it to the merged block through
@@ -466,6 +548,8 @@ another cell, and the save wrote one cell's comment over another's. Pinned by `t
   ranges)
 - `npm run test:e2e --prefix tests -- comments-escape-focus` (Playwright — the focus after a keyboard close,
   and Escape on a hover comment)
+- `npm run test:e2e --prefix tests -- comments-editor-follow` (Playwright — the editor follows an ancestor
+  scroll and a resize, and keeps its saved size)
 
 ## `renderMode: 'onChange'`
 

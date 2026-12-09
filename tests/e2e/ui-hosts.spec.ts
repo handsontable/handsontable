@@ -1,5 +1,6 @@
 import { test, expect, BUNDLES_TAG } from '../fixtures/test';
 import { UI_HOSTS, UiHostPage, type UiHostWindow } from '../fixtures/pages/UiHostPage';
+import { type ComboboxGeometry, readActiveEditorReferences } from '../fixtures/pages/ComboboxPage';
 
 const FRUITS = ['Apple', 'Banana', 'Cherry'];
 const CODES = ['Alpha', 'Alfa', 'Alto'];
@@ -15,13 +16,6 @@ const SETTINGS = {
   columns: [{}, {}, { type: 'autocomplete', source: CODES, strict: false }],
 };
 
-/**
- * Why the tests that click a menu item are parked in the `ui-container` host: a pointer press on an
- * item of a menu rendered in another document highlights and runs nothing. The keyboard test below
- * runs there.
- */
-const POINTER_PRESS_DEFECT = 'A pointer press on a menu item rendered in another document runs nothing.';
-
 for (const host of UI_HOSTS) {
   test.describe(`menus and lists in the ${host} host`, { tag: BUNDLES_TAG }, () => {
     let grid: UiHostPage;
@@ -36,8 +30,6 @@ for (const host of UI_HOSTS) {
     });
 
     test('the context menu lists its items and inserts a row', async() => {
-      // eslint-disable-next-line no-restricted-syntax -- DEV-4281: pointer press on a menu item in another document
-      test.fixme(host === 'ui-container', POINTER_PRESS_DEFECT);
       await grid.buildGrid({ ...SETTINGS, contextMenu: true });
 
       const menu = await grid.openContextMenu(0, 0);
@@ -82,8 +74,6 @@ for (const host of UI_HOSTS) {
     });
 
     test('the Filters panel sets a condition in its own select after the other list was open', async({ page }) => {
-      // eslint-disable-next-line no-restricted-syntax -- DEV-4281: pointer press on a menu item in another document
-      test.fixme(host === 'ui-container', POINTER_PRESS_DEFECT);
       await grid.buildGrid({ ...SETTINGS, dropdownMenu: true, filters: true });
       await grid.openColumnMenu(0);
 
@@ -159,6 +149,7 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     const menu = await grid.openContextMenu(0, 0);
 
     expect(await menu.separatorCount()).toBeGreaterThan(0);
+    expect(await menu.elementsFromAnotherRealm()).toBe(0);
     expect(await menu.itemState('Read only')).toEqual({
       role: 'menuitemcheckbox',
       disabled: false,
@@ -268,12 +259,14 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     const list = grid.combobox();
 
     await list.expectOpen();
-    // The list is drawn by a query the editor defers: a key pressed before it ran highlights nothing.
-    await expect.poll(() => list.optionLabels()).toHaveLength(3);
+    // The list is drawn by a query the editor defers: a key pressed before it ran is lost, so the key
+    // waits for the drawn options, and each read after it is polled.
+    await expect.poll(() => list.optionLabels()).toEqual(['Alpha', 'Alfa', 'Alto']);
     await page.keyboard.press('ArrowDown');
     await expect.poll(() => list.highlightedOption()).toBe('Alpha');
+    expect(await list.highlightedOptions()).toEqual(['Alpha']);
+    expect(await list.renderedHighlightedOption()).toBe('Alpha');
 
-    // The list is drawn by a query the editor defers, so each read is polled.
     await expect.poll(() => list.references()).toEqual({
       controls: { role: 'listbox', isList: true },
       activeDescendant: { role: 'option', selected: 'true', label: 'Alpha', inList: true },
@@ -288,6 +281,126 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
       posInSet: `${index + 1}`,
     })));
     expect(new Set((await list.optionAria()).map(option => option.id)).size).toBe(3);
+
+    // The same references, read from the active editor's own field instead of a shown holder.
+    await expect.poll(() => readActiveEditorReferences(page)).toMatchObject({
+      controls: { role: 'listbox', isList: true },
+      activeDescendant: { role: 'option', selected: 'true', label: 'Alpha', inList: true },
+      activeIsHighlighted: true,
+    });
+  });
+
+  test('the list is read by what it draws, exposes, marks and measures', async({ page }) => {
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'autocomplete', source: CODES, visibleRows: 2 }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await page.keyboard.type('Al');
+    await expect.poll(() => list.markedOptions()).toEqual([
+      { label: 'Alpha', marks: ['Al'] },
+      { label: 'Alfa', marks: ['Al'] },
+      { label: 'Alto', marks: ['Al'] },
+    ]);
+
+    expect(await list.isDisplayed()).toBe(true);
+    expect(await list.displayedListCount()).toBe(1);
+    expect(await list.renderedOptionLabels()).toEqual(CODES);
+    expect(await list.highlightedOptions()).toEqual([]);
+    expect(await list.renderedHighlightedOption()).toBeNull();
+    expect(await list.hasFocus()).toBe(false);
+    expect(Object.keys(await list.ariaAttributeNames())).toEqual(['input', 'list', 'options']);
+    expect(await list.exposedNonOptionCount()).toBe(0);
+    expect(await list.focusableElements()).toEqual([]);
+
+    await list.expectOptionVisible('Alpha');
+    await list.expectOptionHidden('Missing');
+    await list.hoverOption('Alfa');
+    await list.hoverList();
+    expect((await list.optionScreenshot('Alfa')).length).toBeGreaterThan(0);
+
+    expect((await list.listBox())?.height).toBeGreaterThan(0);
+    expect((await list.firstOptionBox())?.height).toBeGreaterThan(0);
+    expect(await list.listHeight()).toBeGreaterThan(0);
+    await expect.poll(async() => ((await list.isScrollable()) ? 'scrolls' : 'fits')).toBe('scrolls');
+    expect(await list.optionVisibleHeight('Alpha')).toBeGreaterThan(0);
+
+    // A step that leaves the list alone counts no redraw. The typed character below is the positive
+    // control: it narrows the list to one option, which redraws it, and a second read keeps the count.
+    await list.watchRedraws();
+    expect(await list.redrawCount()).toBe(0);
+
+    await page.keyboard.type('p');
+    await expect.poll(() => list.optionLabels()).toEqual(['Alpha']);
+
+    const redraws = await list.redrawCount();
+
+    expect(redraws).toBeGreaterThan(0);
+    expect(await list.redrawCount()).toBeGreaterThanOrEqual(redraws);
+  });
+
+  test.describe('on a touch screen', () => {
+    test.use({ hasTouch: true });
+
+    test('a tap on an option picks it', async() => {
+      await grid.buildGrid({
+        data: [['']],
+        columns: [{ type: 'autocomplete', source: CODES }],
+      });
+      await grid.openEditor(0, 0);
+
+      const list = grid.combobox();
+
+      await list.expectOpen();
+      await list.tapOption('Alfa');
+
+      await expect.poll(() => grid.cellText(0, 0)).toBe('Alfa');
+    });
+  });
+
+  // leg-declarations: ignore geometry-helper -- the fixture fixes `visibleRows`, so the whole-option count is 3 on every theme
+  test('a list longer than its box reports how it fits and scrolls with the wheel', async() => {
+    const choices = Array.from({ length: 12 }, (_, index) => `Choice ${index + 1}`);
+
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'dropdown', source: choices, visibleRows: 3 }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await expect.poll(() => list.listFit()).toEqual({
+      wholeOptions: 3,
+      slack: 0,
+      scrollsVertically: true,
+      scrollsHorizontally: false,
+    });
+
+    expect(await list.listContentWidth()).toBeGreaterThan(0);
+    // The value depends on the launch (a headless one draws no scrollbar), so only the read is checked.
+    expect(await list.listScrollbarWidth()).toBeGreaterThanOrEqual(0);
+
+    await list.scrollListBy(80);
+    expect((await list.optionLabels())[0]).not.toBe('Choice 1');
+  });
+
+  test('a list option written as markup reads as its elements', async() => {
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'dropdown', source: ['<b>one <span>two</span></b>', 'three'], allowHtml: true }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await expect.poll(() => list.optionElementTags()).toEqual([['b', 'span'], []]);
   });
 
   test('picking an option whose label matches two rows fails', async() => {
@@ -301,5 +414,82 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
 
     await list.expectOpen();
     await expect(list.pickOption('Same')).rejects.toThrow('found 2');
+  });
+
+  test('the list reads its hover, its marked phrase and whether it scrolls', async({ page }) => {
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'autocomplete', source: ['Alpha', 'Alfa', 'Alto'], visibleRows: 2 }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await page.keyboard.type('al');
+    await expect.poll(() => list.matchHighlights()).toEqual([['Al'], ['Al'], ['Al']]);
+    await expect.poll(async() => ((await list.isScrollable()) ? 'scrolls' : 'fits')).toBe('scrolls');
+
+    // The pointer rests off the list, so no option is hovered until `hoverOption()` moves it over one. A
+    // hover paints the option and moves no highlight, which belongs to the keys.
+    expect(await list.hoveredOption()).toBeNull();
+    await list.hoverOption('Alfa');
+    await expect.poll(() => list.hoveredOption()).toBe('Alfa');
+    expect(await list.highlightedOption()).toBeNull();
+  });
+
+  test('the list reads its box, its first option and the options it shows whole', async() => {
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'autocomplete', source: ['Alpha', 'Alfa', 'Alto', 'Alder'], visibleRows: 2 }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+
+    let geometry!: ComboboxGeometry;
+
+    await expect.poll(async() => {
+      geometry = await list.geometry();
+
+      return geometry.visibleOptions;
+    }).toEqual(['Alpha', 'Alfa']);
+
+    // The options shown whole are the first drawn ones, and the box is as wide as the option it holds.
+    expect((await list.optionLabels()).slice(0, geometry.visibleOptions.length)).toEqual(geometry.visibleOptions);
+    expect(geometry.firstOptionWidth).toBeGreaterThan(0);
+    expect(geometry.box.width).toBeGreaterThanOrEqual(geometry.firstOptionWidth);
+    expect(geometry.overflowsHorizontally ? 'overflows' : 'fits').toBe('fits');
+  });
+
+  test('the grid reads its cell meta, and waits for the first cell a hidden first row leaves', async() => {
+    await grid.buildGrid({
+      ...SETTINGS,
+      hiddenRows: { rows: [0] },
+      columns: [{ readOnly: true }, {}, {}],
+    }, { row: 1, col: 0 });
+
+    expect(await grid.cellMeta(0, 0, 'readOnly')).toBe(true);
+    expect(await grid.cellMeta(0, 1, 'readOnly')).toBeFalsy();
+    await expect(grid.cell(1, 0)).toBeVisible();
+  });
+
+  test('a cell selected without handing the grid the keyboard is highlighted and ignores the arrow keys', async({ page }) => {
+    await grid.buildGrid(SETTINGS);
+    await grid.selectCellWithoutListening(0, 1);
+
+    await expect(grid.cell(0, 1)).toHaveClass(/current/);
+
+    // The grid does not listen, so the key moves nothing. Positive control: the same selection through
+    // `selectCell()` hands the grid the keyboard, and the same key moves the highlight.
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.cell(0, 1)).toHaveClass(/current/);
+
+    await grid.selectCell(0, 1);
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.cell(1, 1)).toHaveClass(/current/);
+    await expect(grid.cell(0, 1)).not.toHaveClass(/current/);
   });
 });

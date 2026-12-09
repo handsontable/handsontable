@@ -68,9 +68,8 @@ export function createSearchInput(options: Omit<TextInputOptions, 'type'>): Text
     className: joinClassNames('ht-input--search', options.className),
   });
 
-  handle.element.insertBefore(
-    createControlIcon(options, 'search', { className: 'ht-field__icon' }), handle.control
-  );
+  // Inside the control's box, so the icon is centered on the input whatever stands around it.
+  handle.control.before(createControlIcon(options, 'search', { className: 'ht-field__icon' }));
 
   return handle;
 }

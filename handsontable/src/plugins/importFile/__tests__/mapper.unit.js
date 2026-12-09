@@ -1,5 +1,5 @@
 import Handsontable from 'handsontable';
-import { mapWorkbook, registerStyleRule, resolveImportOptions, selectSheet } from '../mapper';
+import { mapWorkbook, registerStyleRule, resolveImportOptions, selectSheet, selectWorkbookSheets } from '../mapper';
 import { DroppedFeatures } from '../../../utils/xlsxEngine/capabilities';
 import { isLimitError, MAX_TRANSLATED_FORMULA_CHARS } from '../../../utils/xlsxEngine/limits';
 import { createCellSnapshot, createSheetSnapshot, createWorkbookSnapshot } from '../../../utils/xlsxEngine/model';
@@ -60,6 +60,65 @@ describe('resolveImportOptions', () => {
   });
 });
 
+describe('selectWorkbookSheets', () => {
+  /**
+   * Returns a workbook of a visible, a hidden, a very hidden sheet, and the export's hidden helper sheet.
+   *
+   * @returns {object}
+   */
+  function mixedWorkbook() {
+    const hidden = createSheetSnapshot('Hidden');
+    const secret = createSheetSnapshot('Secret');
+    const helper = createSheetSnapshot('_HotValidation');
+
+    hidden.state = 'hidden';
+    secret.state = 'veryHidden';
+    helper.state = 'hidden';
+
+    return workbook(createSheetSnapshot('Data'), hidden, secret, helper);
+  }
+
+  it('should take the visible sheets for \'visible\'', () => {
+    expect(selectWorkbookSheets(mixedWorkbook(), 'visible').map(sheet => sheet.name)).toEqual(['Data']);
+  });
+
+  it('should take every sheet but the export\'s hidden helper sheet for \'all\'', () => {
+    expect(selectWorkbookSheets(mixedWorkbook(), 'all').map(sheet => sheet.name))
+      .toEqual(['Data', 'Hidden', 'Secret']);
+  });
+
+  it('should leave out a very hidden helper sheet for \'all\', the way older exports wrote it', () => {
+    const helper = createSheetSnapshot('_HotValidation2');
+
+    helper.state = 'veryHidden';
+
+    expect(selectWorkbookSheets(workbook(createSheetSnapshot('Data'), helper), 'all').map(sheet => sheet.name))
+      .toEqual(['Data']);
+  });
+
+  it('should take a listed sheet once, in the order of the list, by name or by index', () => {
+    expect(selectWorkbookSheets(mixedWorkbook(), ['Secret', 1, 'Hidden', 0]).map(sheet => sheet.name))
+      .toEqual(['Secret', 'Hidden', 'Data']);
+  });
+
+  it('should refuse a listed sheet the workbook does not have, the way the sheet option does', () => {
+    expect(() => selectWorkbookSheets(mixedWorkbook(), ['Missing'])).toThrow(/Missing.*Data/);
+  });
+
+  it('should refuse a workbook with no visible sheet for \'visible\', naming each sheet and its state', () => {
+    const hidden = createSheetSnapshot('Hidden');
+
+    hidden.state = 'hidden';
+
+    expect(() => selectWorkbookSheets(workbook(hidden), 'visible'))
+      .toThrow('The workbook has no visible sheet to import. Sheets: Hidden (hidden).');
+  });
+
+  it('should refuse a workbook with no worksheet', () => {
+    expect(() => selectWorkbookSheets(workbook(), 'all')).toThrow('The workbook has no worksheets.');
+  });
+});
+
 describe('selectSheet', () => {
   it('should pick by index among sheets that are not very hidden, and by name among all', () => {
     const helper = createSheetSnapshot('_HotValidation');
@@ -78,6 +137,29 @@ describe('selectSheet', () => {
 
     expect(() => selectSheet(wb, 'Missing')).toThrow(/Missing.*Data/);
     expect(() => selectSheet(wb, 3)).toThrow(/Data/);
+  });
+
+  it('should leave a very hidden sheet out of the indexes an out-of-range index lists', () => {
+    const secret = createSheetSnapshot('Secret');
+
+    secret.state = 'veryHidden';
+
+    const wb = workbook(secret, createSheetSnapshot('Data'));
+
+    expect(() => selectSheet(wb, 1))
+      .toThrow('Sheet index 1 does not select a sheet in the workbook. Sheet indexes: 0 (Data).');
+  });
+
+  it('should say to select by name when no sheet can be selected by index', () => {
+    const secret = createSheetSnapshot('Secret');
+
+    secret.state = 'veryHidden';
+
+    expect(() => selectSheet(workbook(secret), 0)).toThrow(
+      'Sheet index 0 does not select a sheet in the workbook. '
+      + 'No sheet can be selected by index; select one by name.'
+    );
+    expect(selectSheet(workbook(secret), 'Secret').name).toBe('Secret');
   });
 
   it('should say the workbook has no worksheets instead of listing none', () => {

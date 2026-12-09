@@ -1,0 +1,1160 @@
+{
+  "generatedBy": "codemod/tools/derive-type-map.mjs (typescript 6.0.3)",
+  "old": {
+    "name": "handsontable",
+    "version": "16.2.0",
+    "entryPointCount": 116
+  },
+  "new": {
+    "name": "handsontable",
+    "version": "17.0.0",
+    "entryPointCount": 140
+  },
+  "rules": [],
+  "entryPoints": {
+    "removed": [
+      {
+        "specifier": "handsontable/plugins/persistentState",
+        "exports": [
+          {
+            "name": "PersistentState",
+            "kind": "class",
+            "space": "both"
+          },
+          {
+            "name": "Settings",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "ValueHolder",
+            "kind": "interface",
+            "space": "type"
+          }
+        ]
+      }
+    ],
+    "added": [
+      {
+        "specifier": "handsontable/cellTypes/intlDateType",
+        "exports": [
+          {
+            "name": "CELL_TYPE",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "IntlDateCellType",
+            "kind": "interface",
+            "space": "both"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/cellTypes/intlTimeType",
+        "exports": [
+          {
+            "name": "CELL_TYPE",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "IntlTimeCellType",
+            "kind": "interface",
+            "space": "both"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/editors/factory",
+        "exports": [
+          {
+            "name": "ExtendedEditor",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "Shortcut",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "editorFactory",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/editors/intlDateEditor",
+        "exports": [
+          {
+            "name": "EDITOR_TYPE",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "IntlDateEditor",
+            "kind": "class",
+            "space": "both"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/editors/intlTimeEditor",
+        "exports": [
+          {
+            "name": "EDITOR_TYPE",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "IntlTimeEditor",
+            "kind": "class",
+            "space": "both"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/renderers/factory",
+        "exports": [
+          {
+            "name": "rendererFactory",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/renderers/intlDateRenderer",
+        "exports": [
+          {
+            "name": "RENDERER_TYPE",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "intlDateRenderer",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "valueFormatter",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/renderers/intlTimeRenderer",
+        "exports": [
+          {
+            "name": "RENDERER_TYPE",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "intlTimeRenderer",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "valueFormatter",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/themes",
+        "exports": [
+          {
+            "name": "BaseTheme",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "DensitySizeKey",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "DensitySizeValues",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "DensityType",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "IconKey",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "SizingKey",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "ThemeBuilder",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "ThemeColorScheme",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "ThemeColorsConfig",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "ThemeConfig",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "ThemeDensityConfig",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "ThemeDensitySizes",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "ThemeIconsConfig",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "ThemeLightDarkValue",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "ThemeParams",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "ThemeSizingConfig",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "ThemeTokenValue",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "ThemeTokensConfig",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "TokenKey",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "classicTheme",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "getTheme",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "getThemeNames",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "getThemes",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "hasTheme",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "horizonTheme",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "mainTheme",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "registerTheme",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "reinitTheme",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/themes/static/variables/colors/ant",
+        "exports": [
+          {
+            "name": "default",
+            "kind": "const",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/themes/static/variables/colors/classic",
+        "exports": [
+          {
+            "name": "default",
+            "kind": "const",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/themes/static/variables/colors/horizon",
+        "exports": [
+          {
+            "name": "default",
+            "kind": "const",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/themes/static/variables/colors/main",
+        "exports": [
+          {
+            "name": "default",
+            "kind": "const",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/themes/static/variables/colors/material",
+        "exports": [
+          {
+            "name": "default",
+            "kind": "const",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/themes/static/variables/colors/shadcn",
+        "exports": [
+          {
+            "name": "default",
+            "kind": "const",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/themes/static/variables/density",
+        "exports": [
+          {
+            "name": "default",
+            "kind": "namespace",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/themes/static/variables/helpers/iconsMap",
+        "exports": [
+          {
+            "name": "iconsMap",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/themes/static/variables/icons/horizon",
+        "exports": [
+          {
+            "name": "default",
+            "kind": "namespace",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/themes/static/variables/icons/main",
+        "exports": [
+          {
+            "name": "default",
+            "kind": "namespace",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/themes/static/variables/sizing",
+        "exports": [
+          {
+            "name": "default",
+            "kind": "namespace",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/themes/static/variables/tokens/classic",
+        "exports": [
+          {
+            "name": "default",
+            "kind": "namespace",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/themes/static/variables/tokens/horizon",
+        "exports": [
+          {
+            "name": "default",
+            "kind": "namespace",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/themes/static/variables/tokens/main",
+        "exports": [
+          {
+            "name": "default",
+            "kind": "namespace",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/validators/intlDateValidator",
+        "exports": [
+          {
+            "name": "VALIDATOR_TYPE",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "intlDateValidator",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "sourceDataValidator",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/validators/intlTimeValidator",
+        "exports": [
+          {
+            "name": "VALIDATOR_TYPE",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "intlTimeValidator",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "sourceDataValidator",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      }
+    ],
+    "changed": {
+      "handsontable": {
+        "removed": [],
+        "added": [
+          {
+            "name": "classicTheme",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "getTheme",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "getThemeNames",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "getThemes",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "hasTheme",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "horizonTheme",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "mainTheme",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "registerTheme",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "reinitTheme",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      },
+      "handsontable/base": {
+        "removed": [],
+        "added": [
+          {
+            "name": "classicTheme",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "getTheme",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "getThemeNames",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "getThemes",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "hasTheme",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "horizonTheme",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "mainTheme",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "registerTheme",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "reinitTheme",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      },
+      "handsontable/cellTypes": {
+        "removed": [],
+        "added": [
+          {
+            "name": "INTL_DATE_TYPE",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "INTL_TIME_TYPE",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "IntlDateCellType",
+            "kind": "interface",
+            "space": "both"
+          },
+          {
+            "name": "IntlTimeCellType",
+            "kind": "interface",
+            "space": "both"
+          }
+        ]
+      },
+      "handsontable/common": {
+        "removed": [],
+        "added": [
+          {
+            "name": "NumbroFormatOptions",
+            "kind": "interface",
+            "space": "type"
+          }
+        ]
+      },
+      "handsontable/editors": {
+        "removed": [],
+        "added": [
+          {
+            "name": "INTL_DATE_EDITOR",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "INTL_TIME_EDITOR",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "IntlDateEditor",
+            "kind": "class",
+            "space": "both"
+          },
+          {
+            "name": "IntlTimeEditor",
+            "kind": "class",
+            "space": "both"
+          },
+          {
+            "name": "editorFactory",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      },
+      "handsontable/plugins": {
+        "removed": [
+          {
+            "name": "PersistentState",
+            "kind": "class",
+            "space": "both"
+          }
+        ],
+        "added": []
+      },
+      "handsontable/renderers": {
+        "removed": [],
+        "added": [
+          {
+            "name": "INTL_DATE_RENDERER",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "INTL_TIME_RENDERER",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "intlDateRenderer",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "intlTimeRenderer",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "rendererFactory",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      },
+      "handsontable/renderers/numericRenderer": {
+        "removed": [],
+        "added": [
+          {
+            "name": "valueFormatter",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      },
+      "handsontable/validators": {
+        "removed": [],
+        "added": [
+          {
+            "name": "INTL_DATE_VALIDATOR",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "INTL_TIME_VALIDATOR",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "intlDateValidator",
+            "kind": "function",
+            "space": "value"
+          },
+          {
+            "name": "intlTimeValidator",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      }
+    }
+  },
+  "namespace": {
+    "removed": [
+      {
+        "path": "Handsontable.plugins.PersistentState",
+        "kind": "class",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.plugins.PersistentState.Settings",
+        "kind": "type",
+        "space": "type"
+      }
+    ],
+    "added": [
+      {
+        "path": "Handsontable.BaseTheme",
+        "kind": "type",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.ThemeBuilder",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.ThemeColorScheme",
+        "kind": "type",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.ThemeColorsConfig",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.ThemeConfig",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.ThemeDensityConfig",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.ThemeDensitySizes",
+        "kind": "type",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.ThemeIconsConfig",
+        "kind": "type",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.ThemeLightDarkValue",
+        "kind": "type",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.ThemeParams",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.ThemeSizingConfig",
+        "kind": "type",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.ThemeTokenValue",
+        "kind": "type",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.ThemeTokensConfig",
+        "kind": "type",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.cellTypes.intlDate",
+        "kind": "interface",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.cellTypes.intlDate.cellType",
+        "kind": "interface",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.cellTypes.intlDate.editor",
+        "kind": "class",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.cellTypes.intlDate.renderer",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.cellTypes.intlDate.sourceDataValidator",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.cellTypes.intlDate.validator",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.cellTypes.intlDate.valueFormatter",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.cellTypes.intlTime",
+        "kind": "interface",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.cellTypes.intlTime.cellType",
+        "kind": "interface",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.cellTypes.intlTime.editor",
+        "kind": "class",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.cellTypes.intlTime.renderer",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.cellTypes.intlTime.sourceDataValidator",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.cellTypes.intlTime.validator",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.cellTypes.intlTime.valueFormatter",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.cellTypes.numeric.valueFormatter",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.classicTheme",
+        "kind": "const",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.editors.IntlDateEditor",
+        "kind": "class",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.editors.IntlTimeEditor",
+        "kind": "class",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.editors.editorFactory",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.getTheme",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.getThemeNames",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.getThemes",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.hasTheme",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.helper.isValidDate",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.helper.isValidTime",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.helper.parseToLocalDate",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.helper.parseToLocalTime",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.helper.throwWithCause",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.horizonTheme",
+        "kind": "const",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.mainTheme",
+        "kind": "const",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.registerTheme",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.reinitTheme",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.renderers.IntlDateRenderer",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.renderers.IntlTimeRenderer",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.renderers.rendererFactory",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.themes",
+        "kind": "namespace",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.themes.getTheme",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.themes.getThemeNames",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.themes.getThemes",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.themes.hasTheme",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.themes.registerTheme",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.themes.reinitTheme",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.validators.IntlDateValidator",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.validators.IntlTimeValidator",
+        "kind": "function",
+        "space": "value"
+      }
+    ],
+    "spaceChanged": []
+  },
+  "candidates": [
+    {
+      "source": "namespace",
+      "path": "Handsontable.plugins.PersistentState.Settings",
+      "kind": "type",
+      "matches": [],
+      "sameNameInNamespace": [
+        "Handsontable.plugins.AutoColumnSize.Settings",
+        "Handsontable.plugins.Autofill.Settings",
+        "Handsontable.plugins.AutoRowSize.Settings",
+        "Handsontable.plugins.BindRowsWithHeaders.Settings",
+        "Handsontable.plugins.CollapsibleColumns.Settings",
+        "Handsontable.plugins.ColumnSorting.Settings",
+        "Handsontable.plugins.ColumnSummary.Settings",
+        "Handsontable.plugins.Comments.Settings"
+      ]
+    }
+  ],
+  "wrappers": {
+    "@handsontable/react-wrapper": {
+      "old": {
+        "name": "@handsontable/react-wrapper",
+        "version": "16.2.0",
+        "entryPointCount": 1
+      },
+      "new": {
+        "name": "@handsontable/react-wrapper",
+        "version": "17.0.0",
+        "entryPointCount": 1
+      },
+      "entryPoints": {
+        "removed": [],
+        "added": [],
+        "changed": {
+          "@handsontable/react-wrapper": {
+            "removed": [],
+            "added": [
+              {
+                "name": "EditorComponent",
+                "kind": "function",
+                "space": "value"
+              },
+              {
+                "name": "EditorContext",
+                "kind": "const",
+                "space": "value"
+              }
+            ]
+          }
+        }
+      },
+      "candidates": []
+    },
+    "@handsontable/angular-wrapper": {
+      "old": {
+        "name": "@handsontable/angular-wrapper",
+        "version": "16.2.0",
+        "entryPointCount": 1
+      },
+      "new": {
+        "name": "@handsontable/angular-wrapper",
+        "version": "17.0.0",
+        "entryPointCount": 1
+      },
+      "entryPoints": {
+        "removed": [],
+        "added": [],
+        "changed": {
+          "@handsontable/angular-wrapper": {
+            "removed": [],
+            "added": [
+              {
+                "name": "HotCellEditorAdvancedComponent",
+                "kind": "class",
+                "space": "both"
+              },
+              {
+                "name": "HotCellRendererAdvancedComponent",
+                "kind": "class",
+                "space": "both"
+              },
+              {
+                "name": "INVALID_ADVANCED_RENDERER_WARNING",
+                "kind": "const",
+                "space": "value"
+              },
+              {
+                "name": "KeyboardShortcutConfig",
+                "kind": "interface",
+                "space": "type"
+              },
+              {
+                "name": "isAdvancedHotCellRendererComponent",
+                "kind": "function",
+                "space": "value"
+              }
+            ]
+          }
+        }
+      },
+      "candidates": []
+    },
+    "@handsontable/vue3": {
+      "old": {
+        "name": "@handsontable/vue3",
+        "version": "16.2.0",
+        "entryPointCount": 1
+      },
+      "new": {
+        "name": "@handsontable/vue3",
+        "version": "17.0.0",
+        "entryPointCount": 1
+      },
+      "entryPoints": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      },
+      "candidates": []
+    }
+  }
+}

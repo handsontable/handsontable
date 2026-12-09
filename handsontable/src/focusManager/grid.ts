@@ -11,6 +11,7 @@ import {
 } from '../helpers/dom/element';
 import { debounce } from '../helpers/function';
 import { getExposedCopy, isHiddenByAriaTree } from '../3rdparty/walkontable/src/overlay/ariaCells';
+import { isSafari } from '../helpers/browser';
 import { isRootInstance } from '../utils/rootInstance';
 
 /**
@@ -468,6 +469,11 @@ export class FocusGridManager {
    * reference the editor holds to it. Their cells are still recorded, so a checkbox in a menu list that is
    * toggled is read again.
    *
+   * Safari gets no rebuild either. WebKit drops the accessibility object of an element whose `role` is removed
+   * at once and attaches the new one in a later task, so a `focus()` in the same task lands on an object
+   * VoiceOver does not know yet, and Safari 27 says nothing on every cell move (DEV-4345). Without the rebuild
+   * it reads the move on its own.
+   *
    * @param {HTMLElement} elementToBeFocused The element that is about to take the focus.
    * @param {HTMLElement | null} cell The highlighted cell or header, which the `modifyFocusedElement` hook may have
    * replaced.
@@ -493,7 +499,7 @@ export class FocusGridManager {
       return;
     }
 
-    if (isDataCell && isRootInstance(this.#hot)) {
+    if (isDataCell && isRootInstance(this.#hot) && !isSafari()) {
       rebuildAccessibilityObject(elementToBeFocused);
     }
 

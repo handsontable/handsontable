@@ -1,0 +1,8 @@
+{
+  "name": "grid-app",
+  "dependencies": {
+    "@handsontable/react-wrapper": "^17.0.0",
+    "handsontable": "^17.0.0",
+    "core-js": "^3.37.0"
+  }
+}

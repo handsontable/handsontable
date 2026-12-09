@@ -14,7 +14,6 @@ export interface GridShape {
   mode?: 'element' | 'window';
   gutter?: 'classic' | 'none';
   host?: 'none' | 'holder';
-  menu?: 'none' | 'filters';
 }
 
 /**
@@ -201,7 +200,7 @@ export class ScrollbarProxiesPage {
       });
       const shown = (element: Element | null): element is HTMLElement =>
         element !== null && getComputedStyle(element).display !== 'none' && element.getClientRects().length > 0;
-      const holder = root.querySelector<HTMLElement>('.ht_master > .wtHolder')!;
+      const holder = root.querySelector<HTMLElement>('.ht_master .wtHolder')!;
       const holderRect = holder.getBoundingClientRect();
       const client = toBox({
         left: holderRect.left + holder.clientLeft,
@@ -271,7 +270,7 @@ export class ScrollbarProxiesPage {
    */
   async scrollRanges(): Promise<ScrollRanges> {
     return this.grid.evaluate((root, proxy) => {
-      const holder = root.querySelector<HTMLElement>('.ht_master > .wtHolder')!;
+      const holder = root.querySelector<HTMLElement>('.ht_master .wtHolder')!;
       const vertical = root.querySelector<HTMLElement>(`${proxy}-vertical`);
       const horizontal = root.querySelector<HTMLElement>(`${proxy}-horizontal`);
 
@@ -292,7 +291,7 @@ export class ScrollbarProxiesPage {
   async scrollState(): Promise<ScrollState> {
     return this.grid.evaluate((root, proxy) => {
       const { hot } = window as unknown as ProxiesWindow;
-      const holder = root.querySelector<HTMLElement>('.ht_master > .wtHolder')!;
+      const holder = root.querySelector<HTMLElement>('.ht_master .wtHolder')!;
       const vertical = root.querySelector<HTMLElement>(`${proxy}-vertical`);
       const horizontal = root.querySelector<HTMLElement>(`${proxy}-horizontal`);
 
@@ -316,7 +315,7 @@ export class ScrollbarProxiesPage {
    */
   async settledScrollTop(): Promise<{ holderTop: number, settled: boolean }> {
     return this.grid.evaluate(async(root, proxy) => {
-      const holder = root.querySelector<HTMLElement>('.ht_master > .wtHolder')!;
+      const holder = root.querySelector<HTMLElement>('.ht_master .wtHolder')!;
       const vertical = root.querySelector<HTMLElement>(`${proxy}-vertical`);
       const read = () => [holder.scrollTop, vertical ? vertical.scrollTop : 0];
       const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
@@ -341,7 +340,7 @@ export class ScrollbarProxiesPage {
     const before = await this.scrollState();
 
     await this.grid.evaluate((root, { top, left }) => {
-      const holder = root.querySelector<HTMLElement>('.ht_master > .wtHolder')!;
+      const holder = root.querySelector<HTMLElement>('.ht_master .wtHolder')!;
 
       if (top !== undefined) {
         holder.scrollTop = top;
@@ -537,7 +536,7 @@ export class ScrollbarProxiesPage {
         return null;
       }
 
-      const holder = root.querySelector<HTMLElement>('.ht_master > .wtHolder')!;
+      const holder = root.querySelector<HTMLElement>('.ht_master .wtHolder')!;
       const w = holder.offsetWidth;
       const h = holder.offsetHeight;
       const vb = holder.clientHeight;
@@ -568,7 +567,7 @@ export class ScrollbarProxiesPage {
    */
   async verticalBarWidths(): Promise<{ gutter: number, proxyBar: number }> {
     return this.grid.evaluate((root, proxy) => {
-      const holder = root.querySelector<HTMLElement>('.ht_master > .wtHolder')!;
+      const holder = root.querySelector<HTMLElement>('.ht_master .wtHolder')!;
       const vertical = root.querySelector<HTMLElement>(`${proxy}-vertical`)!;
 
       return {
@@ -585,7 +584,7 @@ export class ScrollbarProxiesPage {
    */
   async scrollbarColors(): Promise<{ holder: string, proxies: string[] }> {
     return this.grid.evaluate((root, proxy) => ({
-      holder: getComputedStyle(root.querySelector<HTMLElement>('.ht_master > .wtHolder')!)
+      holder: getComputedStyle(root.querySelector<HTMLElement>('.ht_master .wtHolder')!)
         .getPropertyValue('scrollbar-color'),
       proxies: Array.from(root.querySelectorAll<HTMLElement>(proxy))
         .map(element => getComputedStyle(element).getPropertyValue('scrollbar-color')),
@@ -641,40 +640,6 @@ export class ScrollbarProxiesPage {
   }
 
   /**
-   * Opens the column menu of the first column through its header button and waits for the Filters
-   * "Filter by value" list, a nested grid.
-   */
-  async openFirstColumnMenu(): Promise<void> {
-    await this.grid.locator('.ht_clone_top .changeType').first().click();
-    await expect(this.page.locator('.htDropdownMenu .htUIMultipleSelect .ht_master > .wtHolder').first())
-      .toBeVisible();
-  }
-
-  /**
-   * The frame shadow of the "Filter by value" list, next to the main grid's, with the list holder's
-   * vertical gutter. `null` for a frame that is not there.
-   *
-   * @returns {Promise<{ listGutter: number, listFrameShadow: string | null, gridFrameShadow: string | null }>}
-   */
-  async frameShadows(): Promise<{ listGutter: number, listFrameShadow: string | null, gridFrameShadow: string | null }> {
-    return this.page.evaluate((selector) => {
-      const shadowOf = (root: Element | null) => {
-        const frame = root?.querySelector<HTMLElement>(`:scope > .ht_master > ${selector}`);
-
-        return frame && getComputedStyle(frame).display !== 'none' ? getComputedStyle(frame).boxShadow : null;
-      };
-      const list = document.querySelector('.htDropdownMenu .htUIMultipleSelect .handsontable');
-      const listHolder = list?.querySelector<HTMLElement>('.ht_master > .wtHolder');
-
-      return {
-        listGutter: listHolder ? listHolder.offsetWidth - listHolder.clientWidth : 0,
-        listFrameShadow: shadowOf(list),
-        gridFrameShadow: shadowOf(document.querySelector('[data-testid="grid"] .handsontable')),
-      };
-    }, FRAME);
-  }
-
-  /**
    * The square that covers the gutter corner, next to the corner the holder's gutters leave, and the
    * corner radii of that square, of the strip beside the column headers, and of the holder.
    *
@@ -708,7 +673,7 @@ export class ScrollbarProxiesPage {
       };
       const shown = (element: Element | null | undefined): element is HTMLElement =>
         !!element && getComputedStyle(element).display !== 'none';
-      const holder = root.querySelector<HTMLElement>('.ht_master > .wtHolder')!;
+      const holder = root.querySelector<HTMLElement>('.ht_master .wtHolder')!;
       const h = holder.getBoundingClientRect();
       const verticalGutter = holder.offsetWidth - holder.clientWidth;
       const corner = root.querySelector(selectors.corner);
@@ -771,7 +736,7 @@ export class ScrollbarProxiesPage {
     pageScrolls: boolean,
   }> {
     return this.grid.evaluate((root) => {
-      const holder = root.querySelector<HTMLElement>('.ht_master > .wtHolder')!;
+      const holder = root.querySelector<HTMLElement>('.ht_master .wtHolder')!;
 
       return {
         gutters: {

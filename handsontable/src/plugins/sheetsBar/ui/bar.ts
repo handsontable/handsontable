@@ -10,6 +10,7 @@ import { DISABLED_CLASS } from './overflow';
 import type { IconKey } from '../../../themes/types';
 import type { AnnouncementPoliteness } from '../../../utils/a11yAnnouncer';
 import type { IconOptions, IconSlotSync } from '../../../themes/engine/icons';
+import type { ResolvedSheetsBarControls } from './controlsSettings';
 
 /**
  * The `syncIcon()` slot class of the one icon inside each of the bar's buttons.
@@ -239,10 +240,18 @@ export class SheetsBarUI {
   }
 
   /**
-   * Toggles the `+` / `≡` controls section.
+   * Shows or hides the `+` and `≡` buttons one by one. A hidden button is out of the Tab order and
+   * out of `getFocusableElements()`, and the section is hidden with no button left in it, so it
+   * keeps no padding or divider.
+   *
+   * @param {ResolvedSheetsBarControls} controls One flag per button.
    */
-  setControlsVisible(visible: boolean): void {
-    (this.#refs as SheetsBarRefs).controls.hidden = !visible;
+  setControlsVisible(controls: ResolvedSheetsBarControls): void {
+    const { controls: section, addButton, allButton } = this.#refs as SheetsBarRefs;
+
+    addButton.hidden = !controls.addSheet;
+    allButton.hidden = !controls.allSheets;
+    section.hidden = !controls.addSheet && !controls.allSheets;
   }
 
   /**

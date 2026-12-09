@@ -1,0 +1,15 @@
+.ht-sheets-bar__tab {
+  color: blue;
+}
+
+button.ht-sheets-bar__tab:hover {
+  color: blue;
+}
+
+.ht-sheets-bar__tabs > .ht-sheets-bar__tab--active {
+  color: blue;
+}
+
+.ht-sheets-bar [role="button"] {
+  color: blue;
+}

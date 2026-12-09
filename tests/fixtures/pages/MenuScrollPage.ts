@@ -110,14 +110,14 @@ export class MenuScrollPage {
 
   /** Scroll the grid's own viewport horizontally (the customer-reported case). */
   async scrollGridHorizontallyBy(px: number): Promise<void> {
-    await this.grid.locator('.ht_master > .wtHolder').evaluate((el, delta) => {
+    await this.grid.locator('.ht_master .wtHolder').evaluate((el, delta) => {
       el.scrollLeft += delta;
     }, px);
   }
 
   /** Scroll the grid's own viewport vertically. */
   async scrollGridVerticallyBy(px: number): Promise<void> {
-    await this.grid.locator('.ht_master > .wtHolder').evaluate((el, delta) => {
+    await this.grid.locator('.ht_master .wtHolder').evaluate((el, delta) => {
       el.scrollTop += delta;
     }, px);
   }
@@ -125,48 +125,38 @@ export class MenuScrollPage {
   /** Scroll the "filter by value" list INSIDE the open dropdown menu. */
   async scrollFilterValueListBy(px: number): Promise<void> {
     await this.dropdownMenu
-      .locator('.htUIMultipleSelectHot > .ht_master > .wtHolder')
+      .locator('.ht-filters-value-list')
       .evaluate((el, delta) => {
         el.scrollTop += delta;
       }, px);
   }
 
   /**
-   * Measures the "filter by value" list: how many items it holds, how tall its rendered
-   * rows are, and the scroll range its holder reports.
+   * Measures the "filter by value" list: how many values it holds, how tall a drawn row is, and the
+   * scroll range the list reports.
    *
-   * The list is a nested Handsontable built while the dropdown is still hidden, and its
-   * row height is derived from the theme variables rather than from the DOM, so the two
-   * can disagree — a list whose cells override `padding` directly ends up with a scroll
-   * range computed from a row height it does not have (DEV-2515).
+   * The list draws a window of its rows and stands in for the rest with space, sized from the height
+   * of a drawn row. A row height that differs from the one the rows render at gives a scroll range
+   * that ends before or after the last value (DEV-2515).
    */
-  async readFilterValueListMetrics(): Promise<{
-    itemCount: number, rowHeight: number, derivedRowHeight: number | null, scrollRange: number,
-  }> {
+  async readFilterValueListMetrics(): Promise<{ itemCount: number, rowHeight: number, scrollRange: number }> {
     return this.page.evaluate(() => {
       const hot = (window as unknown as {
         hot: { getPlugin(name: string): {
-          components: Map<string, { getMultipleSelectElement(): { getItemsBox(): {
-            countRows(): number,
-            rootElement: HTMLElement,
-            view: { _wt: { wtSettings: { getSetting(name: string): {
-              getDefaultRowHeight(): number | null,
-            } } } },
-          } } }>,
+          components: Map<string, { getMultipleSelectElement(): {
+            getItems(): unknown[],
+            getListElement(): HTMLElement | null,
+          } }>,
         } },
       }).hot;
-      const list = hot.getPlugin('filters').components.get('filter_by_value')!
-        .getMultipleSelectElement().getItemsBox();
-      const holder = list.rootElement.querySelector(':scope > .ht_master > .wtHolder') as HTMLElement;
-      // The second row, not the first: a table's first `tr` carries an extra border-top.
-      const rows = list.rootElement.querySelectorAll(':scope > .ht_master > .wtHolder tbody tr');
-      const sampleRow = rows[1] ?? rows[0];
+      const select = hot.getPlugin('filters').components.get('filter_by_value')!.getMultipleSelectElement();
+      const list = select.getListElement();
+      const row = list?.querySelector(':scope > li');
 
       return {
-        itemCount: list.countRows(),
-        rowHeight: sampleRow ? Math.round(sampleRow.getBoundingClientRect().height) : 0,
-        derivedRowHeight: list.view._wt.wtSettings.getSetting('stylesHandler').getDefaultRowHeight(),
-        scrollRange: holder.scrollHeight,
+        itemCount: select.getItems().length,
+        rowHeight: row ? row.getBoundingClientRect().height : 0,
+        scrollRange: list ? list.scrollHeight : 0,
       };
     });
   }

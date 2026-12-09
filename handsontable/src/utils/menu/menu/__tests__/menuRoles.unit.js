@@ -192,25 +192,20 @@ describe('Menu: roles and names', () => {
     rows.forEach(row => expect(row.getAttribute('role')).toBe('presentation'));
   });
 
-  it('should leave the roles of a grid nested in a menu cell (the Filters value list) untouched', () => {
+  it('should write no role into a list held in a menu cell (the Filters value list)', () => {
     createGrid({ filters: true });
 
     const menu = openMenu('dropdownMenu');
-    const valueList = menu.container.querySelector('.htUIMultipleSelectHot');
-    const nestedTables = Array.from(valueList.querySelectorAll(':scope > .ht_master table'));
-    const nestedRows = Array.from(valueList.querySelectorAll(':scope > .ht_master tbody tr'));
+    const valueList = menu.container.querySelector('.ht-filters-value-list');
+    const values = Array.from(valueList.children);
 
-    expect(nestedTables.length).toBeGreaterThan(0);
-    expect(nestedRows.length).toBeGreaterThan(0);
-
-    // The value list is built with `ariaTags: false` and writes no role below its tables, so a role on
-    // its body, rows or cells could only come from the menu's own pass reaching into it.
-    nestedTables.forEach(table => expect(table.tBodies[0].hasAttribute('role')).toBe(false));
-    nestedRows.forEach((row) => {
-      expect(row.hasAttribute('role')).toBe(false);
-      expect(row.cells[0].hasAttribute('role')).toBe(false);
-    });
-    expect(valueList.querySelector(':scope > .ht_master > .wtHolder').getAttribute('tabindex')).toBe('-1');
+    // The value list is a `ul` of native checkboxes, not a grid: it holds no table, and a role on it or
+    // on a value could only come from the menu's own pass reaching into its cell.
+    expect(valueList.tagName).toBe('UL');
+    expect(valueList.querySelector('table')).toBe(null);
+    expect(values.length).toBeGreaterThan(0);
+    expect(valueList.hasAttribute('role')).toBe(false);
+    values.forEach(value => expect(value.hasAttribute('role')).toBe(false));
 
     // The menu's own tables are still presentational around it.
     getOwnTables(menu).forEach(wtTable => expect(wtTable.TABLE.getAttribute('role')).toBe('presentation'));

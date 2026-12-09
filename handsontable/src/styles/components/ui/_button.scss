@@ -1,0 +1,73 @@
+@use "../../utils/mixins";
+
+// What the button of the shared UI layer (`utils/ui/controls/button.ts`) adds to the `ht-button`
+// classes (`form-elements/_button.scss`): an icon beside the text, an icon alone, and the disabled
+// state of a button that stays focusable.
+
+@mixin output {
+  .handsontable {
+    // The icon is shorter than a line of the label. Aligned to the top and padded to the line's
+    // height by its margins, it is centered on the label and does not make the button taller than
+    // a button without an icon.
+    .ht-button__label,
+    .ht-button__icon {
+      vertical-align: top;
+    }
+
+    .ht-button__icon {
+      margin-block: calc((var(--ht-line-height) - var(--ht-icon-size)) / 2);
+    }
+
+    // The icon stands before the label, or after it.
+    .ht-button__icon + .ht-button__label,
+    .ht-button__label + .ht-button__icon {
+      margin-inline-start: var(--ht-gap-size);
+    }
+
+    // The icon, the padding, and the border can add up to less than a pointer target needs (18px
+    // with the classic theme's 12px icon), so the hit-area token sets the floor, as it does for
+    // the buttons of the pagination bar. A block icon with auto margins centers itself; the button
+    // is not a flex box, because with forced colors on Chromium keeps painting the disabled border
+    // on a flex button after it is enabled again (`plugins/pagination/AGENTS.md`).
+    .ht-button--icon-only {
+      min-inline-size: var(--ht-icon-button-hit-area-size);
+      min-block-size: var(--ht-icon-button-hit-area-size);
+      padding: var(--ht-button-vertical-padding);
+
+      .ht-button__icon {
+        display: block;
+        margin-block: 0;
+        margin-inline: auto;
+      }
+    }
+
+    // A disabled button that stays in the Tab order has no `disabled` attribute, so `:disabled`
+    // does not match it. Its state is `data-ht-disabled`. These rules come after the hover and the
+    // focus rules of the same weight, so a disabled button does not answer the pointer.
+    .ht-button[data-ht-disabled] {
+      cursor: default;
+    }
+
+    .ht-button--primary[data-ht-disabled] {
+      @include mixins.control-state-colors(primary-button, disabled, border-color background-color color);
+    }
+
+    .ht-button--secondary[data-ht-disabled] {
+      @include mixins.control-state-colors(secondary-button, disabled, border-color background-color color);
+    }
+
+    // Forced colors replace the token colors above with the system's button colors, and only a
+    // native `:disabled` button gets the gray text by itself (`core/_icon.scss` does the same for
+    // its icon). A disabled button that stays focusable has to ask for it.
+    @media (forced-colors: active) {
+      .ht-button[data-ht-disabled] {
+        color: GrayText;
+        border-color: GrayText;
+      }
+
+      .ht-button[data-ht-disabled] .ht-icon:not(.ht-icon--external) {
+        color: GrayText !important;
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+@import '~handsontable/dist/handsontable.full.min.css';
+@import url(../node_modules/handsontable/dist/handsontable.min.css);
+
+.ht-theme-main {
+  --ht-row-height: 30px;
+}

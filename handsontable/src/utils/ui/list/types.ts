@@ -284,3 +284,99 @@ export interface Windowing {
    */
   destroy(): void;
 }
+
+/**
+ * Options of a windowed view: a list view that draws only the rows near the visible part of a long
+ * list and keeps the scroll height of the whole list.
+ */
+export interface WindowedViewOptions<T extends ListItem> extends UiContext {
+  /**
+   * The role of the list element, as in `ListViewOptions#role`.
+   */
+  role?: 'menu' | 'listbox';
+  /**
+   * Extra class names for the list element.
+   */
+  className?: string;
+  /**
+   * Returns the whole list. Read on every `render()`.
+   */
+  getItems(): T[];
+  /**
+   * The number of items above which the list is windowed. A shorter list, and a list with this left
+   * out, draws every item.
+   */
+  windowAbove?: number;
+  /**
+   * Returns the height of the visible part, in pixels, for a list that is not shown yet and measures
+   * 0. Defaults to `windowAbove` rows.
+   */
+  getHiddenViewportHeight?(): number;
+  /**
+   * Returns the index of an item that stays drawn also outside the visible range, or `-1`. It is the
+   * item that holds the focus, or that an owner's `aria-activedescendant` names: a wheel moves the
+   * range without telling the owner, and that element must not leave the document.
+   */
+  getPinned?(): number;
+  /**
+   * Fills the element of an item. It runs for a new element and again when the item object changed,
+   * and it updates the content in place (see `ListViewOptions#renderItem`).
+   */
+  renderItem(element: HTMLLIElement, item: T): void;
+  /**
+   * Runs for every drawn item after each draw, with the item's index in the whole list. An item
+   * keeps its element while its index changes, so what depends on the index (an id, the current
+   * state) is written here, not in `renderItem`.
+   */
+  afterDraw?(element: HTMLLIElement, index: number): void;
+  /**
+   * Runs once the row height is measured, and again when it changes.
+   */
+  onRowHeight?(rowHeight: number): void;
+  /**
+   * Runs for a click on an item, with the item's index in the whole list.
+   */
+  onActivate?(index: number, event: Event): void;
+}
+
+/**
+ * The handle of a windowed view.
+ */
+export interface WindowedView {
+  /**
+   * The list element, which is also the scroller.
+   */
+  element: HTMLUListElement;
+  /**
+   * Reads the items again and draws them.
+   */
+  render(): void;
+  /**
+   * Draws the same items again, after the pinned item changed.
+   */
+  redraw(): void;
+  /**
+   * Scrolls an item into view and draws it before it returns.
+   */
+  reveal(index: number): void;
+  /**
+   * Returns the element of an item of the whole list, or `null` when it is not drawn.
+   */
+  getItemElement(index: number): HTMLLIElement | null;
+  /**
+   * Returns the index, in the whole list, of the item an element belongs to, or `-1`.
+   */
+  getIndexOf(element: Element): number;
+  /**
+   * Returns the number of items of the whole list, as of the last `render()`.
+   */
+  getCount(): number;
+  /**
+   * Returns the measured row height, or `0` before the first measurement.
+   */
+  getRowHeight(): number;
+  /**
+   * Removes the listeners and the element.
+   */
+  destroy(): void;
+}

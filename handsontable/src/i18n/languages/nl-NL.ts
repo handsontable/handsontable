@@ -118,6 +118,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Zoeken',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Waarde',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Tweede waarde',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '[shown] van [total] waarden weergegeven',
 
   [C.PAGINATION_SECTION]: 'Paginering',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Aantal rijen',

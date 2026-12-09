@@ -25,6 +25,8 @@ export interface SheetsBarUiConfig {
   tabNames?: string[];
   columnCounts?: number[];
   fixedHeight?: boolean;
+  tabMenu?: boolean;
+  sheetTabMenus?: (boolean | undefined)[];
 }
 
 /**
@@ -217,6 +219,66 @@ export class SheetsBarUiPage {
     await this.page.mouse.move(box.x + box.width - inset, box.y + (box.height / 2));
     await this.page.mouse.down();
     await this.page.mouse.up();
+  }
+
+  /**
+   * Presses on one tab, passes the drag threshold, and releases over another tab: the gesture that reorders
+   * the strip when the tabs offer their menu.
+   *
+   * @param {number} from The position of the pressed tab.
+   * @param {number} to The position of the tab the pointer is released over.
+   */
+  async dragTab(from: number, to: number): Promise<void> {
+    const source = await this.tab(from).boundingBox();
+    const target = await this.tab(to).boundingBox();
+
+    if (!source || !target) {
+      throw new Error(`Tab ${from} or ${to} is not rendered.`);
+    }
+
+    const direction = to > from ? 1 : -1;
+    const y = source.y + (source.height / 2);
+
+    await this.page.mouse.move(source.x + (source.width / 2), y);
+    await this.page.mouse.down();
+    await this.page.mouse.move(source.x + (source.width / 2) + (direction * 10), y);
+    await this.page.mouse.move(target.x + (target.width / 2) + (direction * 5), target.y + (target.height / 2));
+    await this.page.mouse.up();
+  }
+
+  /**
+   * Raises the `contextmenu` event Shift+F10 or the Menu key raises on the focused element: no button held,
+   * no pointer behind it. Playwright's key press does not make the browser raise it, so it is dispatched.
+   */
+  async raiseKeyboardContextMenu(): Promise<void> {
+    await this.page.evaluate(() => {
+      document.activeElement?.dispatchEvent(new MouseEvent('contextmenu', {
+        bubbles: true, cancelable: true, button: 0, buttons: 0,
+      }));
+    });
+  }
+
+  /**
+   * Starts recording every `contextmenu` event the page gets, in the capture phase, so its
+   * `defaultPrevented` can be read after the handlers ran.
+   */
+  async recordContextMenus(): Promise<void> {
+    await this.page.evaluate(() => {
+      const events: Event[] = [];
+
+      (window as any).htContextMenus = events;
+      window.addEventListener('contextmenu', event => events.push(event), true);
+    });
+  }
+
+  /**
+   * Whether each `contextmenu` event `recordContextMenus()` recorded had its default action (the
+   * browser's own menu) prevented.
+   *
+   * @returns {Promise<boolean[]>} One entry per event, in order.
+   */
+  contextMenusPrevented(): Promise<boolean[]> {
+    return this.page.evaluate(() => (window as any).htContextMenus.map((event: Event) => event.defaultPrevented));
   }
 
   /**

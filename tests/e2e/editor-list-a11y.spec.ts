@@ -30,22 +30,15 @@ for (const cellType of CELL_TYPES) {
       await expect(grid.combobox('A, row 1')).toBeFocused();
       await expect(listbox).toBeVisible();
       await expect(listbox.getByRole('option')).toHaveText(['Alpha', 'Alfa', 'Alto']);
-      await expect(listbox.locator('[role="row"], [role="rowgroup"], table:not([role="presentation"])'))
-        .toHaveCount(0);
-      // The nested grid's own wrappers (overlay, holder, hider, spreader, of the master table and of every
-      // clone) sit between the listbox and its options. Chromium hands an exposed wrapper to VoiceOver as a
-      // group, which then reads a list of 1 item. The selection borders are hidden: an option exposes its
-      // highlight itself.
-      const exposedWrappers = listbox
-        .locator('div:not([role="presentation"], [aria-hidden="true"], [aria-hidden="true"] *)');
-
-      await expect(exposedWrappers).toHaveCount(0);
+      // Table markup and the list's own wrappers (overlay, holder, hider, spreader, and the selection
+      // borders a highlight draws) must stay out of the accessibility tree: Chromium hands an exposed
+      // wrapper to VoiceOver as a group, which then reads a list of 1 item.
+      expect(await grid.list.exposedNonOptionCount()).toBe(0);
 
       // A highlight draws the borders of the list, which the list creates on that draw.
       await grid.page.keyboard.press('ArrowDown');
       await expect.poll(() => grid.referencedElements()).toMatchObject({ activeDescendant: { role: 'option' } });
-      await expect(listbox.locator('.htBorders').first()).toHaveAttribute('aria-hidden', 'true');
-      await expect(exposedWrappers).toHaveCount(0);
+      expect(await grid.list.exposedNonOptionCount()).toBe(0);
     });
 
     test('gives each option its place among the choices the list shows', async() => {
@@ -90,8 +83,7 @@ for (const cellType of CELL_TYPES) {
           .toMatchObject({ activeDescendant: { role: 'option', text: 'Alpha' } });
       }
 
-      await expect(listbox.locator('[role="row"], [role="rowgroup"], table:not([role="presentation"])'))
-        .toHaveCount(0);
+      expect(await grid.list.exposedNonOptionCount()).toBe(0);
     });
 
     test('names the list only while it is shown', async() => {
@@ -150,8 +142,7 @@ for (const cellType of CELL_TYPES) {
         controls: { role: 'listbox', isListRoot: true },
         activeDescendant: { role: 'option', selected: 'true', text: 'Al 030', inList: true },
       });
-      await expect(listbox.locator('[role="row"], [role="rowgroup"], table:not([role="presentation"])'))
-        .toHaveCount(0);
+      expect(await grid.list.exposedNonOptionCount()).toBe(0);
     });
 
     test('keeps every element of the list out of the tab order, also after it scrolls', async() => {
@@ -163,7 +154,7 @@ for (const cellType of CELL_TYPES) {
       await expect(listbox.getByRole('option').first()).toHaveText('Al 001');
       // A focusable scroll holder under the presentational table markup is a child the listbox role does
       // not allow, and a stop the keyboard could reach inside a popup that keeps the focus in its field.
-      expect(await grid.focusableListElements()).toEqual([]);
+      expect(await grid.list.focusableElements()).toEqual([]);
 
       for (let i = 0; i < 30; i++) {
         await grid.page.keyboard.press('ArrowDown');
@@ -171,7 +162,7 @@ for (const cellType of CELL_TYPES) {
 
       await expect.poll(() => grid.referencedElements())
         .toMatchObject({ activeDescendant: { text: 'Al 030' } });
-      expect(await grid.focusableListElements()).toEqual([]);
+      expect(await grid.list.focusableElements()).toEqual([]);
     });
 
     // Known trade-off: without `tabindex` the list's scrolling holder is a Tab stop to Chromium and Firefox, but no Tab
@@ -218,24 +209,24 @@ for (const cellType of CELL_TYPES) {
     });
 
     test('writes no role with ariaTags: false', async() => {
-      await grid.goto({ ariaTags: false });
+      // A strict list highlights the choice the typed text completes to, on both editors.
+      await grid.goto({ ariaTags: false, strict: true });
       await grid.openEditorAt(0, 0);
-      await expect.poll(() => grid.listCellCount()).toBe(3);
+      await expect.poll(() => grid.list.optionLabels()).toEqual(['Alpha', 'Alfa', 'Alto']);
 
-      const roles = await grid.listRoles();
-
-      expect(roles.input).toBeNull();
-      expect(roles.listRoot).toBeNull();
-      expect(roles.cells.every(role => role === null)).toBe(true);
+      expect(await grid.editorInput.getAttribute('role')).toBeNull();
+      expect((await grid.list.listAria()).role).toBeNull();
+      expect((await grid.list.optionAria()).every(option => option.role === null)).toBe(true);
       await expect(grid.editorInput).not.toHaveAttribute('aria-controls');
 
-      // A highlight writes nothing either: no reference on the field, no state or name on the list. (The list is
-      // highlighted through its API: with `ariaTags: false` ArrowDown closes the editor, as on 18.1.)
-      await grid.selectListRow(0);
-      await expect.poll(() => grid.listSelection()).toEqual([0, 0]);
+      // A highlight writes nothing either: no reference on the field, no state or name on the list.
+      await grid.page.keyboard.press('ArrowDown');
+      await expect.poll(() => grid.list.highlightedOption()).toBe('Alpha');
+      expect(await grid.isEditorOpened()).toBe(true);
       // `aria-selected` on the highlighted cell is the core selection's own: every grid writes it whatever its
       // `ariaTags` (`Selection`'s `cellAttributes`), the root grid's cells too. The editor adds nothing.
-      expect(await grid.ariaAttributeNames()).toEqual({ input: [], listRoot: [], cells: ['aria-selected'] });
+      expect(await grid.list.ariaAttributeNames())
+        .toEqual({ input: [], list: [], options: ['aria-selected'] });
     });
 
     test('names no option once ArrowUp leaves the list above its first option', async() => {
@@ -246,11 +237,13 @@ for (const cellType of CELL_TYPES) {
       await expect.poll(() => grid.fieldReferences()).toMatchObject({ activeText: 'Alpha' });
 
       // The dropdown highlights a choice on open too, so walk up until the list highlights nothing.
-      for (let i = 0; i < 4 && await grid.listSelection() !== null; i++) {
+      for (let i = 0; i < 4 && await grid.list.highlightedOption() !== null; i++) {
         await grid.page.keyboard.press('ArrowUp');
       }
 
-      expect(await grid.listSelection()).toBeNull();
+      // The list is still open: an ArrowUp that closed it would also read as nothing highlighted.
+      await grid.list.expectOpen();
+      expect(await grid.list.highlightedOption()).toBeNull();
       await expect.poll(() => grid.fieldReferences()).toMatchObject({ activeDescendant: null });
     });
 
@@ -278,7 +271,11 @@ for (const cellType of CELL_TYPES) {
 
         return activeDescendant === null || activeText === 'Al 003';
       }).toBe(true);
-      expect(await grid.listSelection()).toEqual([2, 0]);
+
+      // The list still highlights the option: it is named again once the wheel brings it back.
+      await grid.wheelOverList(-2000);
+      await expect.poll(() => grid.list.highlightedOption()).toBe('Al 003');
+      await expect.poll(() => grid.fieldReferences()).toMatchObject({ activeText: 'Al 003' });
     });
 
     test('names nothing while a grid scroll hides the list, also after a key, and names it again on re-show', async() => {
@@ -293,9 +290,8 @@ for (const cellType of CELL_TYPES) {
       expect(await grid.fieldReferences())
         .toEqual({ expanded: 'false', controls: null, activeDescendant: null, activeText: null });
 
-      // The list keeps taking keys while hidden.
+      // The list keeps taking keys while hidden: the next option is the one named on re-show.
       await grid.page.keyboard.press('ArrowDown');
-      await expect.poll(() => grid.listSelection()).toEqual([1, 0]);
       expect(await grid.fieldReferences())
         .toEqual({ expanded: 'false', controls: null, activeDescendant: null, activeText: null });
 
@@ -317,9 +313,14 @@ for (const cellType of CELL_TYPES) {
       expect(await grid.fieldReferences())
         .toEqual({ expanded: 'false', controls: null, activeDescendant: null, activeText: null });
 
-      // The closed list keeps its highlight; a render of it must not point the field at it again.
-      expect(await grid.listSelection()).toEqual([0, 0]);
-      await grid.renderList();
+      // The closed list keeps its highlight; a render of it, which narrowing the window causes, must not
+      // point the field at it again.
+      expect(await grid.list.renderedHighlightedOption()).toBe('Alpha');
+      await grid.list.watchRedraws();
+      await grid.narrowViewport();
+      // The positive control: the closed list was drawn again.
+      await expect.poll(() => grid.list.redrawCount()).toBeGreaterThan(0);
+      expect(await grid.list.renderedHighlightedOption()).toBe('Alpha');
       expect(await grid.fieldReferences())
         .toEqual({ expanded: 'false', controls: null, activeDescendant: null, activeText: null });
     });
@@ -533,12 +534,12 @@ test.describe('narrowed list announcement', { tag: [THEMES_TAG, CROSS_BROWSER_TA
     await page.clock.install();
     await grid.openEditorAt(0, 0);
     await page.clock.runFor(1000);
-    await expect.poll(() => grid.listCellCount()).toBe(3);
+    await expect.poll(() => grid.list.optionLabels()).toHaveLength(3);
 
     await page.keyboard.type('f');
     await page.clock.runFor(1000);
 
-    await expect.poll(() => grid.listCellCount()).toBe(1);
+    await expect.poll(() => grid.list.optionLabels()).toHaveLength(1);
     expect(await grid.announcements()).toEqual([]);
   });
 });
@@ -576,7 +577,7 @@ for (const cellType of COMMIT_CELL_TYPES) {
       await grid.openEditorAt(0, 0);
 
       if (hasList) {
-        await expect(grid.page.locator('.handsontableEditor .ht_master td').first()).toBeVisible();
+        await expect.poll(() => grid.list.optionLabels()).not.toEqual([]);
         await grid.page.keyboard.press('ArrowDown');
       }
 
@@ -601,7 +602,7 @@ for (const cellType of COMMIT_CELL_TYPES) {
       await grid.openEditorAt(0, 0);
 
       if (hasList) {
-        await expect(grid.page.locator('.handsontableEditor .ht_master td').first()).toBeVisible();
+        await expect.poll(() => grid.list.optionLabels()).not.toEqual([]);
         await grid.page.keyboard.press('ArrowDown');
       }
 
@@ -617,7 +618,7 @@ for (const cellType of COMMIT_CELL_TYPES) {
       await grid.openEditorAt(0, 0);
 
       if (hasList) {
-        await expect(grid.page.locator('.handsontableEditor .ht_master td').first()).toBeVisible();
+        await expect.poll(() => grid.list.optionLabels()).not.toEqual([]);
         await grid.page.keyboard.press('ArrowDown');
       }
 
@@ -653,10 +654,8 @@ for (const cellType of COMMIT_CELL_TYPES) {
         await grid.goto();
         await grid.openEditorAt(0, 0);
 
-        const option = grid.page.locator('.handsontableEditor .ht_master td').nth(1);
-
-        await expect(option).toHaveText('Alfa');
-        await option.click();
+        await expect.poll(() => grid.list.optionLabels()).toContain('Alfa');
+        await grid.list.pickOption('Alfa');
         await expect.poll(() => grid.isEditorOpened()).toBe(false);
 
         expect(await grid.selectedCell()).toEqual([0, 0]);
