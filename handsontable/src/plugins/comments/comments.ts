@@ -1449,7 +1449,7 @@ export class Comments extends BasePlugin {
    * around the grid), it switches the context to `grid` at once, and the arrow keys move the selection.
    *
    * A disabled grid scope (`navigableHeaders` with no row or column headers) is left alone: the `focusin`
-   * would deactivate it at once and unlisten the grid, and the editor would lose its keys.
+   * would deactivate it at once. The scope manager keeps the grid listening for a field in that scope's area.
    */
   #giveKeyboardToGridScope(): void {
     if (!isRootInstance(this.hot) || !isFocusScopeEnabled(this.hot, GRID_SCOPE)) {

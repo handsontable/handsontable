@@ -445,7 +445,7 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
       return true;
     }
 
-    const gridScope = SCOPES.getItem(GRID_SCOPE) as ReturnType<typeof createFocusScope> | undefined;
+    const gridScope = getGridScope();
 
     return gridScope !== undefined && scopeContains(gridScope, focused);
   }
@@ -675,6 +675,33 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
   }
 
   /**
+   * Returns the grid's own focus scope, or `undefined` before it is registered.
+   *
+   * @returns {object|undefined}
+   */
+  function getGridScope(): ReturnType<typeof createFocusScope> | undefined {
+    return SCOPES.getItem(GRID_SCOPE) as ReturnType<typeof createFocusScope> | undefined;
+  }
+
+  /**
+   * Checks whether the target is inside the grid's own area while the grid's focus scope is disabled.
+   *
+   * The grid's scope is disabled with `navigableHeaders` and no row or column headers, and while no cell is
+   * drawn (only the corner, or nothing). No enabled scope then holds a cell or the comment editor's field in
+   * the portal, yet a focus or click there stays in the grid. The grid scope's own containment decides, so a
+   * menu or a popup with a focus layer in the portal still counts as outside the grid. The caller reaches this
+   * only when no enabled scope holds the target; the `runOnlyIf()` check keeps the answer true on its own.
+   *
+   * @param {HTMLElement} target The element the focus or click event is judged by.
+   * @returns {boolean}
+   */
+  function isInDisabledGridScope(target: HTMLElement): boolean {
+    const gridScope = getGridScope();
+
+    return gridScope !== undefined && !gridScope.runOnlyIf() && scopeContains(gridScope, target);
+  }
+
+  /**
    * Activates or deactivates the appropriate scope based on the target element that was
    * triggered by the focus or click event.
    *
@@ -703,8 +730,19 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
     });
 
     if (!hasActiveScope && activeScope) {
-      deactivateScope(activeScope, false);
-      hotInstance.unlisten();
+      const scopeLeft = activeScope;
+
+      deactivateScope(scopeLeft, false);
+
+      if (isInDisabledGridScope(target)) {
+        // The focus moved into the grid, which has no enabled scope to take the keyboard: the grid keeps
+        // listening, and gets back the shortcuts context the scope displaced. A context that moved on (the
+        // comment editor set its own before this `focusin`) is left alone by the rollback.
+        restoreDisplacedShortcutsContext(scopeLeft);
+
+      } else {
+        hotInstance.unlisten();
+      }
 
     } else if (!hasActiveScope) {
       // No scope held the focus to begin with (a menu took it, then closed), so no deactivation will refresh
