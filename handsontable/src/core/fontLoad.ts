@@ -13,6 +13,18 @@ export const FONT_REMEASURE_ORDER_INDEX = 10;
 export const FONT_REMEASURE_ROWS_ORDER_INDEX = FONT_REMEASURE_ORDER_INDEX + 1;
 
 /**
+ * The delay, in milliseconds, of the second wait in a row that finds the fonts still loading. Each later
+ * one doubles it, up to `MAX_REWAIT_DELAY`. The first re-wait has no delay.
+ */
+const MIN_REWAIT_DELAY = 16;
+
+/**
+ * The longest delay, in milliseconds, between two waits that find the fonts still loading. It bounds the
+ * polling a browser causes when its `ready` stays settled while `status` says `'loading'`.
+ */
+const MAX_REWAIT_DELAY = 1000;
+
+/**
  * The part of `FontFaceSet` the watcher uses. Typed structurally so a document without the CSS Font
  * Loading API, or a test double, can be passed in.
  */
@@ -36,10 +48,11 @@ interface FontFaceSetLike {
  * progress when the watcher starts is waited for the same way, because its `loading` event fired before
  * the listener was added.
  *
- * Each wait that follows a settled `ready` starts on a new task. A browser can hand out a `ready` that is
- * already settled while `status` still says `'loading'` (seen in WebKit on iPadOS), and waiting on it again
- * within the same task would queue microtasks forever: the page, and the font load itself, would never run
- * again.
+ * Each wait that follows a settled `ready` starts on a new task, after a delay that grows from none to
+ * `MAX_REWAIT_DELAY`. A browser can hand out a `ready` that is already settled while `status` still says
+ * `'loading'` (seen in WebKit on iPadOS). Waiting on it again within the same task would queue microtasks
+ * forever, so the page, and the font load itself, would never run again. The growing delay keeps that
+ * browser from waking the page every few milliseconds while a font load hangs.
  *
  * Returns a function that removes the listener and drops a pending call. When the document has no `fonts`
  * set (the CSS Font Loading API is missing), nothing is watched and the returned function does nothing.
@@ -62,7 +75,15 @@ export function watchFontLoads(
   // Dropped on stop: a `ready` that never settles (a font load that hangs) keeps the pending `then`
   // callback, and through this the grid that is gone, for as long as the document lives.
   let callback: (() => void) | null = onFontsLoaded;
+  // A raw timer, because there is no Handsontable instance here to register it with: the function this
+  // watcher returns clears it, and the instance calls that function when it is destroyed.
   let rewaitTimeout: ReturnType<typeof setTimeout> | null = null;
+  let rewaitDelay = 0;
+
+  const endWait = () => {
+    isWaiting = false;
+    rewaitDelay = 0;
+  };
 
   const waitForReady = () => {
     fontFaceSet.ready.then(() => {
@@ -77,20 +98,16 @@ export function watchFontLoads(
       if (fontFaceSet.status === 'loading') {
         rewaitTimeout = setTimeout(() => {
           rewaitTimeout = null;
-
-          if (callback !== null) {
-            waitForReady();
-          }
-        }, 0);
+          waitForReady();
+        }, rewaitDelay);
+        rewaitDelay = Math.min(Math.max(rewaitDelay * 2, MIN_REWAIT_DELAY), MAX_REWAIT_DELAY);
 
         return;
       }
 
-      isWaiting = false;
+      endWait();
       callback();
-    }, () => {
-      isWaiting = false;
-    });
+    }, endWait);
   };
 
   const onLoading = () => {
