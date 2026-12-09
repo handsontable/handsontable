@@ -10,13 +10,20 @@ import {
   PENDING_CHANGES_ANNOUNCE_SAVED_MANY,
   PENDING_CHANGES_ANNOUNCE_SAVED_ONE,
   PENDING_CHANGES_CELL_CHANGED_FROM,
+  PENDING_CHANGES_CELL_NEW_COLUMN,
+  PENDING_CHANGES_CELL_NEW_ROW,
+  PENDING_CHANGES_CELL_REMOVED,
   PENDING_CHANGES_CELL_UNSAVED,
 } from '../../i18n/constants';
 import {
   decoratePendingCell,
+  decorateStructureCell,
+  decorateStructureHeader,
   undecoratePendingCell,
   DECORATED_CELL_SELECTOR,
+  DECORATED_HEADER_SELECTOR,
   TEXT_LIKE_RENDERER_TYPES,
+  type StructureKind,
 } from './decoration';
 import { detachValue, recordCellChange } from '../../dataMap/dataJournal';
 import { PendingStore, type PendingCellEntry } from './pendingStore';
@@ -156,6 +163,15 @@ interface FilteringView {
   _getAppliedConditionColumns(): number[];
   _reapplyAppliedConditions(): void;
 }
+
+/**
+ * The description phrase of a cell of an inserted or marked row or column, by what the cell belongs to.
+ */
+const STRUCTURE_PHRASES: Readonly<Record<StructureKind, string>> = {
+  removed: PENDING_CHANGES_CELL_REMOVED,
+  newRow: PENDING_CHANGES_CELL_NEW_ROW,
+  newColumn: PENDING_CHANGES_CELL_NEW_COLUMN,
+};
 
 /**
  * What `commit()` re-applies after its flush: the Filters plugin when the rows are filtered again, and the
@@ -407,6 +423,8 @@ export class PendingChanges extends BasePlugin {
     // hidden message, and a later rewrite emptied the decoration. The description part still lands, because
     // the cell painter composes the parts after the last listener.
     this.addHook('afterRenderer', this.#onAfterRenderer, AFTER_RENDERER_ORDER);
+    this.addHook('afterGetRowHeader', this.#onAfterGetRowHeader);
+    this.addHook('afterGetColHeader', this.#onAfterGetColHeader);
     // The decoration and its description part are plugin state, which `renderMode: 'onChange'` cannot
     // see (`utils/cellDescription/AGENTS.md`).
     this.hot.markAllCellsChanged();
@@ -478,6 +496,8 @@ export class PendingChanges extends BasePlugin {
     // the cell). The elements go now, and every cell is painted again for `renderMode: 'onChange'`.
     this.hot.rootElement.querySelectorAll<HTMLTableCellElement>(DECORATED_CELL_SELECTOR)
       .forEach(TD => undecoratePendingCell(TD));
+    this.hot.rootElement.querySelectorAll<HTMLTableCellElement>(DECORATED_HEADER_SELECTOR)
+      .forEach(TH => decorateStructureHeader(TH, null));
     this.hot.markAllCellsChanged();
   }
 
@@ -1096,6 +1116,57 @@ export class PendingChanges extends BasePlugin {
 
     return structure.flagsOf('row', physicalRow) !== 0 ||
       (typeof prop === 'number' && this.hot.isColumnModificationAllowed() && structure.flagsOf('column', prop) !== 0);
+  }
+
+  /**
+   * Tells what a visual cell or header belongs to: a row or column marked for removal (`'removed'`; drawn only
+   * in `'strike'`, because `'hide'` paints no such cell), an inserted row (`'newRow'`), an inserted column
+   * (`'newColumn'`), or nothing (`null`). A mark wins over an insert, and a row over a column. A negative index
+   * (a header) names no row or column.
+   *
+   * @param {number} row Visual row index.
+   * @param {number} column Visual column index.
+   * @returns {string|null}
+   */
+  #structureKindOf(row: number, column: number): StructureKind | null {
+    const structure = this.#structure;
+
+    if (structure === null || structure.read().isEmpty) {
+      return null;
+    }
+
+    const physicalRow = row >= 0 ? this.hot.toPhysicalRow(row) : null;
+    const physicalColumn = column >= 0 ? this.hot.toPhysicalColumn(column) : null;
+    const rowFlags = physicalRow === null ? 0 : structure.flagsOf('row', physicalRow);
+    const columnFlags = physicalColumn === null ? 0 : structure.flagsOf('column', physicalColumn);
+
+    if (hasFlag(rowFlags, REMOVED) || hasFlag(columnFlags, REMOVED)) {
+      return 'removed';
+    }
+
+    if (hasFlag(rowFlags, INSERTED)) {
+      return 'newRow';
+    }
+
+    return hasFlag(columnFlags, INSERTED) ? 'newColumn' : null;
+  }
+
+  /**
+   * Checks whether a cell carries the marker of its inserted row or column: there is no header to carry it,
+   * and the cell is the first one rendered in that row or column.
+   *
+   * @param {string} kind What the cell belongs to.
+   * @param {number} row Visual row index.
+   * @param {number} column Visual column index.
+   * @returns {boolean}
+   */
+  #carriesStructureMarker(kind: StructureKind, row: number, column: number): boolean {
+    if (kind === 'newRow') {
+      return !this.hot.hasRowHeaders() && this.hot.columnIndexMapper.getRenderableFromVisualIndex(column) === 0;
+    }
+
+    return kind === 'newColumn' && !this.hot.hasColHeaders() &&
+      this.hot.rowIndexMapper.getRenderableFromVisualIndex(row) === 0;
   }
 
   /**
@@ -2139,9 +2210,11 @@ export class PendingChanges extends BasePlugin {
   };
 
   /**
-   * Decorates a cell that holds a pending value, and takes the decoration off a recycled cell element.
-   * Runs for every painted cell, so with nothing pending it costs one attribute check and one size check,
-   * and with pending values one index translation (`isCellChanged()`) and two map lookups.
+   * Decorates a cell of an inserted or marked row or column, or a cell that holds a pending value, and takes
+   * the decoration off a recycled cell element. Runs for every painted cell, so with nothing pending it costs
+   * one attribute check, one size check and one read of the cached structure; with inserted or marked rows or
+   * columns two index translations and two map reads more; and with pending values one index translation
+   * (`isCellChanged()`) and two map lookups.
    *
    * @param {HTMLTableCellElement} TD The rendered cell element.
    * @param {number} row Visual row index.
@@ -2155,6 +2228,25 @@ export class PendingChanges extends BasePlugin {
     cellProperties: CellProperties,
   ) => {
     undecoratePendingCell(TD);
+
+    const hasStructure = !this.#readStructure().isEmpty;
+
+    if (this.#store.size === 0 && !hasStructure) {
+      return;
+    }
+
+    const kind = hasStructure ? this.#structureKindOf(row, column) : null;
+
+    if (kind !== null) {
+      decorateStructureCell(TD, {
+        kind,
+        description: this.hot.getTranslatedPhrase(STRUCTURE_PHRASES[kind]) ?? '',
+        withMarker: this.#carriesStructureMarker(kind, row, column),
+        ariaTags: !!cellProperties.ariaTags,
+      });
+
+      return;
+    }
 
     if (this.#store.size === 0 || !this.isCellChanged(row, column)) {
       return;
@@ -2170,6 +2262,27 @@ export class PendingChanges extends BasePlugin {
         : '',
       ariaTags: !!cellProperties.ariaTags,
     });
+  };
+
+  /**
+   * Draws an inserted or marked row on its header.
+   *
+   * @param {number} row Visual row index.
+   * @param {HTMLTableCellElement} TH The header element.
+   */
+  #onAfterGetRowHeader = (row: number, TH: HTMLTableCellElement) => {
+    decorateStructureHeader(TH, row >= 0 ? this.#structureKindOf(row, -1) : null);
+  };
+
+  /**
+   * Draws an inserted or marked column on its header. A header that spans several columns (a nested header
+   * above them) names none of them, so it is left plain.
+   *
+   * @param {number} column Visual column index.
+   * @param {HTMLTableCellElement} TH The header element.
+   */
+  #onAfterGetColHeader = (column: number, TH: HTMLTableCellElement) => {
+    decorateStructureHeader(TH, column >= 0 && TH.colSpan <= 1 ? this.#structureKindOf(-1, column) : null);
   };
 
   /**

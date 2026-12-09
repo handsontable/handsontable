@@ -13,11 +13,43 @@
       color: var(--ht-pending-cell-foreground-color, var(--ht-foreground-color));
     }
 
+    // A row or column inserted during the session: the background of a changed cell on every cell and on the
+    // header. Its text keeps the cell's own color, because the row is new, not changed.
+    tbody tr > td.htPendingRow,
+    th.htPendingRow {
+      position: relative;
+      background-color: var(--ht-pending-cell-background-color, #fbe95233);
+    }
+
+    // A row or column marked for removal: the text is struck and drawn in the reserved color. The line
+    // (`.htPendingStrike`) repeats the cue for an empty cell and for forced-colors mode.
+    tbody tr > td.htPendingRemoved {
+      position: relative;
+      color: var(--ht-pending-removed-foreground-color, var(--ht-foreground-secondary-color));
+      text-decoration: line-through;
+    }
+
+    th.htPendingRemoved {
+      color: var(--ht-pending-removed-foreground-color, var(--ht-foreground-secondary-color));
+      text-decoration: line-through;
+    }
+
+    // A border, not a background, so forced-colors mode keeps it.
+    .htPendingStrike {
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline: 0;
+      height: 0;
+      border-block-start: 1px solid var(--ht-pending-removed-foreground-color, var(--ht-foreground-secondary-color));
+      pointer-events: none;
+    }
+
     // On a row with an exact height the engine moves the marker into the `.htCellClip` wrapper, which is
     // then its containing block and clips it. The wrapper is inset by the cell padding, so the bar landed
     // inside the padding, over the first letter. The wrapper reaches the cell's inline-start edge here and
     // carries that padding itself: the content stays where it was, the bar goes to the cell edge.
-    tr.htExactRow > td.htPendingCell > .htCellClip {
+    tr.htExactRow > td.htPendingCell > .htCellClip,
+    tr.htExactRow > td.htPendingRow > .htCellClip {
       inset-inline-start: 0;
       padding-inline-start: var(--ht-cell-horizontal-padding);
     }
@@ -31,6 +63,17 @@
       width: 0;
       border-inline-start: 3px solid var(--ht-pending-cell-marker-color, var(--ht-accent-color));
       pointer-events: none;
+    }
+
+    // The marker of an inserted column: a bar along the block start of its header, or of its first cell
+    // when the grid has no column headers.
+    .htPendingMarker.htPendingMarkerColumn {
+      inset-block: 0 auto;
+      inset-inline: 0;
+      width: auto;
+      height: 0;
+      border-inline-start: 0;
+      border-block-start: 3px solid var(--ht-pending-cell-marker-color, var(--ht-accent-color));
     }
 
     // The old value and the new one sit side by side in one flex box, so the line never breaks

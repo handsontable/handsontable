@@ -1,4 +1,11 @@
-import { addClass, getCellContentRoot, hasClass, isHTMLElement, removeAttribute } from '../../helpers/dom/element';
+import {
+  addClass,
+  getCellContentRoot,
+  hasClass,
+  isHTMLElement,
+  removeAttribute,
+  removeClass,
+} from '../../helpers/dom/element';
 import { LINE_CLAMP_WRAPPER_CLASS_NAME } from '../../renderers/baseRenderer/textTruncation';
 import { addCellDescriptionPart, CELL_DESCRIPTION_RANK } from '../../utils/cellDescription/cellDescription';
 
@@ -12,6 +19,27 @@ export const PENDING_CELL_CLASS_NAME = 'htPendingCell';
  * forced-colors mode.
  */
 export const MARKER_CLASS_NAME = 'htPendingMarker';
+
+/**
+ * The class of every cell of a row or column inserted during the session, and of its header.
+ */
+export const PENDING_ROW_CLASS_NAME = 'htPendingRow';
+
+/**
+ * The class of every cell of a row or column marked for removal (`removed: 'strike'`), and of its header.
+ */
+export const PENDING_REMOVED_CLASS_NAME = 'htPendingRemoved';
+
+/**
+ * The class of the line drawn through a marked cell: a border, so forced-colors mode keeps it and an empty
+ * cell shows it too.
+ */
+export const STRIKE_CLASS_NAME = 'htPendingStrike';
+
+/**
+ * The modifier of the marker of an inserted column: a bar along the block start, not the inline start.
+ */
+export const COLUMN_MARKER_CLASS_NAME = 'htPendingMarkerColumn';
 
 /**
  * The class of the `<del>` that shows the committed value, crossed out, before the new one.
@@ -56,11 +84,16 @@ const DECORATION_ATTRIBUTE = 'data-ht-pending';
 export const DECORATED_CELL_SELECTOR = `td[${DECORATION_ATTRIBUTE}]`;
 
 /**
+ * Selects every header the plugin decorated: the header of an inserted or marked row or column.
+ */
+export const DECORATED_HEADER_SELECTOR = `th[${DECORATION_ATTRIBUTE}]`;
+
+/**
  * Selects every element the decoration adds. A descendant selector, not the cell's children: a row with an
  * exact height moves every child of the cell into its clip wrapper after the paint, and the `<del>` sits in
  * the content root or the line clamp wrapper from the start.
  */
-const ELEMENTS_SELECTOR = [MARKER_CLASS_NAME, PREVIOUS_CLASS_NAME, PREVIOUS_MESSAGE_CLASS_NAME]
+const ELEMENTS_SELECTOR = [MARKER_CLASS_NAME, STRIKE_CLASS_NAME, PREVIOUS_CLASS_NAME, PREVIOUS_MESSAGE_CLASS_NAME]
   .map(className => `.${className}`)
   .join(', ');
 
@@ -105,6 +138,23 @@ function createElement(rootDocument: Document, tagName: string, className: strin
   }
 
   return element;
+}
+
+/**
+ * Creates the marker: an empty element drawn as a bar, hidden from assistive technology.
+ *
+ * @param {Document} rootDocument The cell's document.
+ * @param {boolean} isColumn `true` for the marker of an inserted column, a bar along the block start.
+ * @returns {HTMLElement}
+ */
+function createMarker(rootDocument: Document, isColumn: boolean): HTMLElement {
+  const marker = createElement(
+    rootDocument, 'span', isColumn ? `${MARKER_CLASS_NAME} ${COLUMN_MARKER_CLASS_NAME}` : MARKER_CLASS_NAME, '',
+  );
+
+  marker.setAttribute('aria-hidden', 'true');
+
+  return marker;
 }
 
 /**
@@ -169,7 +219,6 @@ function showPrevious(host: HTMLElement, previousText: string): void {
  */
 export function decoratePendingCell(TD: HTMLTableCellElement, decoration: PendingCellDecoration): void {
   const rootDocument = TD.ownerDocument;
-  const marker = createElement(rootDocument, 'span', MARKER_CLASS_NAME, '');
 
   // Before the marker goes in: the clip wrapper counts as the content root only while it is the cell's one
   // child, and the renderer's nodes are the host's children at this point.
@@ -177,10 +226,9 @@ export function decoratePendingCell(TD: HTMLTableCellElement, decoration: Pendin
     showPrevious(findValueHost(TD), decoration.previousText);
   }
 
-  marker.setAttribute('aria-hidden', 'true');
   addClass(TD, PENDING_CELL_CLASS_NAME);
   TD.setAttribute(DECORATION_ATTRIBUTE, '');
-  TD.appendChild(marker);
+  TD.appendChild(createMarker(rootDocument, false));
 
   if (decoration.previousText) {
     // The leading space keeps the message apart from the value: a screen reader that reads the cell as one
@@ -216,4 +264,90 @@ export function undecoratePendingCell(TD: HTMLTableCellElement): void {
 
     value.replaceWith(...Array.from(newValue?.childNodes ?? []));
   });
+}
+
+/**
+ * What a cell or a header belongs to: a row or column marked for removal, an inserted row, or an inserted column.
+ */
+export type StructureKind = 'removed' | 'newRow' | 'newColumn';
+
+/**
+ * What to draw on a cell of an inserted or marked row or column.
+ */
+export interface StructureCellDecoration {
+  /**
+   * What the cell belongs to.
+   */
+  kind: StructureKind;
+  /**
+   * The translated "new row", "new column" or "marked for removal" phrase, for the cell's description.
+   */
+  description: string;
+  /**
+   * Whether this cell carries the marker: the row or column has no header, and this is its first rendered cell.
+   */
+  withMarker: boolean;
+  /**
+   * Whether the grid writes ARIA attributes (`ariaTags`).
+   */
+  ariaTags: boolean;
+}
+
+/**
+ * Draws an inserted or marked row or column on one of its cells: the class, the strike line of a marked cell,
+ * the marker where the row or column has no header to carry it, and the description part. The cell's own
+ * content is left as the renderer wrote it.
+ *
+ * @param {HTMLTableCellElement} TD The cell element.
+ * @param {object} decoration What to draw.
+ */
+export function decorateStructureCell(TD: HTMLTableCellElement, decoration: StructureCellDecoration): void {
+  const rootDocument = TD.ownerDocument;
+  const isRemoved = decoration.kind === 'removed';
+
+  TD.setAttribute(DECORATION_ATTRIBUTE, '');
+  addClass(TD, isRemoved ? PENDING_REMOVED_CLASS_NAME : PENDING_ROW_CLASS_NAME);
+
+  if (isRemoved) {
+    const strike = createElement(rootDocument, 'span', STRIKE_CLASS_NAME, '');
+
+    strike.setAttribute('aria-hidden', 'true');
+    TD.appendChild(strike);
+  }
+
+  if (decoration.withMarker) {
+    TD.appendChild(createMarker(rootDocument, decoration.kind === 'newColumn'));
+  }
+
+  if (decoration.ariaTags) {
+    addCellDescriptionPart(TD, CELL_DESCRIPTION_RANK.PENDING_CHANGE, decoration.description);
+  }
+}
+
+/**
+ * Draws an inserted or marked row or column on its header: the class, and the marker of an inserted one. An
+ * earlier decoration is taken off first, because a header element is reused for another row or column.
+ *
+ * @param {HTMLTableCellElement} TH The header element.
+ * @param {string|null} kind What the header belongs to, or `null` for nothing.
+ */
+export function decorateStructureHeader(TH: HTMLTableCellElement, kind: StructureKind | null): void {
+  // The attribute, not the classes: the engine resets a header's classes before each paint and keeps the rest.
+  // A header that was never decorated costs one attribute check.
+  if (TH.hasAttribute(DECORATION_ATTRIBUTE)) {
+    removeAttribute(TH, [DECORATION_ATTRIBUTE]);
+    removeClass(TH, [PENDING_ROW_CLASS_NAME, PENDING_REMOVED_CLASS_NAME]);
+    TH.querySelectorAll(`.${MARKER_CLASS_NAME}`).forEach(marker => marker.remove());
+  }
+
+  if (kind === null) {
+    return;
+  }
+
+  TH.setAttribute(DECORATION_ATTRIBUTE, '');
+  addClass(TH, kind === 'removed' ? PENDING_REMOVED_CLASS_NAME : PENDING_ROW_CLASS_NAME);
+
+  if (kind !== 'removed') {
+    TH.appendChild(createMarker(TH.ownerDocument, kind === 'newColumn'));
+  }
 }
