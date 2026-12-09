@@ -162,3 +162,85 @@ export function hasCellChangedSinceAnnounced(cell: HTMLElement, row: number, col
   return previous !== null &&
     (previous.row !== row || previous.column !== column || previous.signature !== signature);
 }
+
+const [OWNS] = A11Y_OWNS('');
+
+/**
+ * The cells and headers that own a field through `aria-owns`, with the id each lists: the cell an open editor
+ * edits owns the editor's field, which lies outside every row of the grid (`core/ownedFields.ts`). The
+ * renderers ask before they clear a recycled element's accessibility attributes (`isFieldOwner()`), so the
+ * reference is not removed and written again on every paint of the cell. The elements are held weakly.
+ */
+const fieldOwners = new WeakMap<Element, string>();
+
+/**
+ * Reads the ids an element's `aria-owns` lists.
+ *
+ * @param {Element} element The element.
+ * @returns {string[]}
+ */
+function readOwnedIds(element: Element): string[] {
+  return (element.getAttribute(OWNS) ?? '').split(/\s+/).filter(id => id !== '');
+}
+
+/**
+ * Checks whether the given cell or header owns a field `giveOwnedField()` gave it.
+ *
+ * @param {Element} element The cell or header.
+ * @returns {boolean}
+ */
+export function isFieldOwner(element: Element): boolean {
+  return fieldOwners.has(element);
+}
+
+/**
+ * Makes a cell or header the owner of a field in the accessibility tree: adds the field's id to the element's
+ * `aria-owns`, after any id the attribute already lists. An element that lists the id already is not written.
+ * A field the element owned before is given up first.
+ *
+ * @param {HTMLElement} owner The cell or header.
+ * @param {string} fieldId The id of the field.
+ */
+export function giveOwnedField(owner: HTMLElement, fieldId: string): void {
+  if (fieldOwners.get(owner) !== fieldId) {
+    takeOwnedField(owner);
+    fieldOwners.set(owner, fieldId);
+  }
+
+  const ids = readOwnedIds(owner);
+
+  if (!ids.includes(fieldId)) {
+    ids.push(fieldId);
+    owner.setAttribute(OWNS, ids.join(' '));
+  }
+}
+
+/**
+ * Takes back the field `giveOwnedField()` gave to a cell or header: removes its id from the element's
+ * `aria-owns` and keeps every other id there. The attribute is removed when no id is left. An element that
+ * was given no field is left alone.
+ *
+ * @param {HTMLElement} owner The cell or header.
+ */
+export function takeOwnedField(owner: HTMLElement): void {
+  const fieldId = fieldOwners.get(owner);
+
+  if (fieldId === undefined) {
+    return;
+  }
+
+  fieldOwners.delete(owner);
+
+  const ids = readOwnedIds(owner);
+  const kept = ids.filter(id => id !== fieldId);
+
+  if (kept.length === ids.length) {
+    return;
+  }
+
+  if (kept.length === 0) {
+    owner.removeAttribute(OWNS);
+  } else {
+    owner.setAttribute(OWNS, kept.join(' '));
+  }
+}

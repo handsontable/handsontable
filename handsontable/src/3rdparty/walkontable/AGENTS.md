@@ -2414,7 +2414,10 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     renderers painted. Do not move the hiding into the cell renderers: under `renderMode: 'onChange'` a cell
     keeps its paint while its owner changes (a row added under frozen bottom rows, a column frozen later).
   - **The renderers keep what the pass wrote.** They clear every `aria-*` on a painted element, so
-    `isKeptForAriaTree` (`render/ariaAttributes.ts`) spares the pass's `aria-hidden`, and the column header
+    `isKeptForAriaTree` (`render/ariaAttributes.ts`) spares the pass's `aria-hidden`, the `aria-owns` of a
+    cell or header that owns an editor's field (`isFieldOwner()` in `helpers/a11y.ts`; the host's
+    `core/ownedFields.ts` gives and takes it after every draw, so a recycled element never keeps it past the
+    draw that recycled it), and the column header
     renderer spares an id the pass gave (`hasAriaTreeId`); without that each paint would remove and the pass
     write again, on every draw. The pass records what it wrote in `WeakSet`/`WeakMap`s and writes only on a
     change or for a row a renderer attached again (next bullet), so a redraw and a scroll step that keeps

@@ -30,6 +30,7 @@ import {
 import EventManager from './eventManager';
 import { CellPainter } from './core/incrementalRender/cellPainter';
 import { isAutoRowSizeOn } from './core/rowHeightSetting';
+import { OwnedFields } from './core/ownedFields';
 import { RenderSizeProbe } from './renderSizeProbe';
 import GhostTable from './utils/ghostTable';
 import { getRenderedRowHeight } from './core/viewportScroll/scrollStrategies/singleScroll';
@@ -323,6 +324,13 @@ class TableView {
    */
   renderSizeProbe = new RenderSizeProbe();
   /**
+   * The fields of the open editors, each owned in the accessibility tree by the cell it edits. Brought up to
+   * date after every draw that rendered cells (see {@link OwnedFields}).
+   *
+   * @type {OwnedFields}
+   */
+  declare ownedFields: OwnedFields;
+  /**
    * Whether the sizes measured from theme values cached against unresolved styles still have to be
    * dropped. Set by the first render that finds the styles resolvable again, and kept until a render
    * has actually reached the cells and re-measured them (see `#discardSizesMeasuredWithoutStyles`).
@@ -505,6 +513,7 @@ class TableView {
    */
   constructor(hotInstance: HotInstance) {
     this.hot = hotInstance;
+    this.ownedFields = new OwnedFields(this.hot);
     this.eventManager = new EventManager(this.hot);
     this.settings = this.hot.getSettings();
     this.#cellPainter = new CellPainter(
@@ -3370,6 +3379,9 @@ class TableView {
    * pending theme-measurement drop: the sizes it invalidated have just been taken again against the
    * resolved styles (see `#discardSizesMeasuredWithoutStyles`).
    *
+   * Such a draw can give the element of the cell an open editor edits to another cell, so the editor
+   * field's owner is brought up to date here, on a scroll draw as on a full one.
+   *
    * @private
    * @param {boolean} force If `true` rendering was triggered by a change of settings or data or `false` if
    *                        rendering was triggered by scrolling or moving selection.
@@ -3377,6 +3389,7 @@ class TableView {
   afterRender(force: boolean) {
     this.#sizesMeasuredWithoutStylesPending = false;
     this.#drawRenderedCells = true;
+    this.ownedFields.sync();
 
     if (force) {
       // Measure the rendered grid while the DOM is final, before external `afterViewRender` listeners
@@ -4324,6 +4337,7 @@ class TableView {
       this.#contentSettledFrame = null;
     }
 
+    this.ownedFields.destroy();
     this._wt.destroy();
     this.eventManager.destroy();
   }

@@ -3,6 +3,7 @@ import type { GridSettings } from './core/settings';
 import type { CellProperties } from './settings';
 import type { default as SelectionManager } from './selection/selection';
 import type { IndexesChangeSource } from './translations/indexMapper';
+import type { OwnedField } from './core/ownedFields';
 import { isFunctionKey, isCtrlMetaKey } from './helpers/unicode';
 import { isImmediatePropagationStopped } from './helpers/dom/event';
 import { getEditorInstance } from './editors/registry';
@@ -196,6 +197,37 @@ class EditorManager {
     this.#placeEditorWhenReady();
   };
   /**
+   * Answers for the open cell editor in the accessibility tree: the cell it edits, as drawn now, and the
+   * field that holds the value (`BaseEditor#getInvalidStateElement()`). The cell owns that field while the
+   * editor is open (`core/ownedFields.ts`). A closed editor answers `null`, also with `imeFastEdit`, which
+   * keeps the focus on the hidden field of a closed editor: an owned hidden field would add an empty text
+   * field to every selected cell. An editor in the `EDITING` state counts as open: the text editor closes its
+   * field while the edited cell is scrolled out of the drawn rows and shows it again, with `isOpened()` still
+   * `false`, when the cell is back.
+   *
+   * @returns {OwnedField|null}
+   */
+  #readOwnedField = (): OwnedField | null => {
+    const editor = this.activeEditor;
+
+    if (this.destroyed || !editor || (!editor.isOpened() && editor.state !== EDITOR_STATE.EDITING)) {
+      return null;
+    }
+
+    return { cell: editor.getEditedCell(), field: editor.getInvalidStateElement() };
+  };
+  /**
+   * Brings the owner of the editor's field up to date after the editor opened (`afterBeginEditing`), finished
+   * an edit (`BaseEditor#_addFinishListener()`), or came back after a scroll (`afterScroll`: an editor hidden
+   * while its cell is scrolled out opens again from its own scroll hooks, which run after the draw and before
+   * `afterScroll`). `TableView` does the same after every draw.
+   */
+  #syncOwnedField = (): void => {
+    if (!this.destroyed) {
+      this.hot.view.ownedFields.sync();
+    }
+  };
+  /**
    * Whether a placement is already queued behind a hook, so several resizes before that hook fires
    * queue one callback.
    *
@@ -329,6 +361,9 @@ class EditorManager {
     this.hot.addHook('afterRowSequenceCacheUpdate', this.#onRowSequenceCacheUpdate);
     this.hot.addHook('afterColumnSequenceCacheUpdate', this.#onColumnSequenceCacheUpdate);
     this.hot.addHook('afterRefreshDimensions', this.#onAfterRefreshDimensions);
+    this.hot.view.ownedFields.add(this.#readOwnedField);
+    this.hot.addHook('afterBeginEditing', this.#syncOwnedField);
+    this.hot.addHook('afterScroll', this.#syncOwnedField);
     this.hot.view._wt.update(
       'onCellDblClick', (event: MouseEvent, coords: { isCell: () => boolean }, _elem: HTMLElement) =>
         this.#onCellDblClick(event, coords)
@@ -445,6 +480,7 @@ class EditorManager {
         this.hot.getSourceDataAtCell(this.hot.toPhysicalRow(visualRowToCheck), visualColumnToCheck);
 
       this.activeEditor = getEditorInstance(editorClass, this.hot) as BaseEditor;
+      this.activeEditor._addFinishListener(this.#syncOwnedField);
       // Using not modified coordinates, as we need to get the table element using selection coordinates.
       // There is an extra translation in the editor for saving value.
       this.activeEditor.prepare(row, col, prop, td, originalValue, cellProperties);

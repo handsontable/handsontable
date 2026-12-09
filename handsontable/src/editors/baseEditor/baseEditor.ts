@@ -396,6 +396,12 @@ export class BaseEditor {
    * application set (`"true"`, `"grammar"`, `"spelling"`) is left alone, and nothing is written when the
    * `ariaTags` option is `false`.
    *
+   * While the editor is open, the edited cell also owns this element in the accessibility tree: the cell
+   * lists the element's id in `aria-owns` (the element gets an id when it has none), so a screen reader
+   * finds the field inside the cell and not outside the rows of the grid. This applies to an element inside
+   * the grid's root element only. An element in another place, such as the portal, is not owned, and neither
+   * is anything when the method returns `null`.
+   *
    * @since 20.0.0
    * @returns {HTMLElement|null}
    */
