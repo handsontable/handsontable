@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-09T04:18:09.328Z",
+  "generatedAt": "2026-12-09T06:49:36.621Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 498,
     "needsTicket": 8,
     "quarantined": 1,
-    "entries": 2470
+    "entries": 2471
   },
   "rows": [
     {
@@ -20,11 +20,11 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 493,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
-      "count7": 9,
-      "count30": 18,
-      "countAll": 18,
-      "runs30": 13,
-      "flakyRuns30": 13,
+      "count7": 10,
+      "count30": 19,
+      "countAll": 19,
+      "runs30": 14,
+      "flakyRuns30": 14,
       "branches30": 12,
       "nightlyRuns30": 0,
       "openBranches30": 12,
@@ -37,9 +37,9 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-08T12:26:30Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48051313898",
-        "branch": "feature/DEV-4260_SD-A07-Filters-value-list",
+        "seenAt": "2026-12-09T06:48:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48241959261",
+        "branch": "develop",
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
