@@ -45,13 +45,15 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
   `resolveLimit()`: top-aligned with the cell at its inline end, flipped to the other side when it leaves the limit,
   then kept 12px inside the limit, with `max-width` and `max-height` capped to the room. The limit is the grid root's
   box cut to the viewport. The popup is `position: fixed`, in viewport coordinates.
-- **Stacking**: the Comments editor follows the same `ErrorPopup` placement (`../comments/AGENTS.md`). When the
-  cell's comment box is shown (Comments' `range` names the cell and the box is `display: block`), the popup goes under it on the same inline-start edge, `--ht-gap-size` apart (read with
+- **Stacking: the popup leads.** It always takes the cell position, as with no comment, and reports itself through
+  `setLeadCellPopup()` (`utils/ui/popup/leadCellPopup.ts`) after each placement and on close. The Comments editor
+  of the same cell stacks under it on the same inline-start edge, `--ht-gap-size` apart (read with
   `stylesHandler.getResolvedLength()`: 4px in main, 6px in horizon, 2px in classic; 0 when the theme declares
   none), or above it when there is no room below. The two never overlap while the viewport has room: with no room
-  under or over the box inside the grid's box (a grid of a few rows), the same is tried inside the viewport, then
-  beside the box (inline end, then inline start, top-aligned), and only then is the popup clamped to the viewport.
-  `ErrorPopup` never stacks, so that order is ours. The comment box is not moved.
+  under or over the popup inside the grid's box (a grid of a few rows), the same is tried inside the viewport, then
+  beside it (inline end, then inline start, top-aligned), and only then is the comment box clamped to the viewport
+  (`computeStackedErrorPopupPosition()`, `../comments/AGENTS.md`). `ErrorPopup` never stacks, so that order is ours.
+  When the popup closes the comment box goes back to the cell position; when the comment box closes the popup stays.
 - **A popup larger than the grid's box** takes the viewport as its limit, so it is not clamped over the column
   headers of a small grid while the page has room. `ErrorPopup` keeps to the grid's box there.
 - **Rejected edit** (`allowInvalid: false`): the popup anchors to the edited cell while the editor stays open, ignores
@@ -89,7 +91,8 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
 ## Shortcuts (proof of concept)
 
 - Comments has no show or hide hook, so the plugin watches the comment box's `style` (and its field's) with a
-  `MutationObserver`, and reads `range` and `getEditorInputElement()` of the Comments plugin.
+  `MutationObserver`, and reads `range` and `getEditorInputElement()` of the Comments plugin. The box is watched for
+  the pointer crossing between it and the popup; the popup's place no longer depends on it.
 - The editor's own `EDITOR_VALUE_REJECTED` announcement is left as it is; the message is not appended to it.
 - The title phrase is English ("Error") in every language file; translations are missing.
 - **The look is `ErrorPopup`'s, so a user cannot tell the two apart**: "Error" in the error color and the grid's font
@@ -108,5 +111,6 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
   cell without opening anything. That part was removed to follow `ErrorPopup`; a reader that ignores
   `aria-errormessage` now gets only `aria-invalid`.
 
-Pinned by `__tests__/validationMessages.unit.js`, `__tests__/validationMessagesStyles.unit.js`, and
+Pinned by `__tests__/validationMessages.unit.js`, `__tests__/stackOrder.unit.js` (the demo page's boxes),
+`__tests__/validationMessagesStyles.unit.js`, `utils/ui/popup/__tests__/leadCellPopup.unit.ts`, and
 `utils/ui/popup/placement/__tests__/errorPopup.unit.ts`.

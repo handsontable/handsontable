@@ -27,7 +27,15 @@ import {
   type CommentMeta,
 } from './constants';
 import { getViewportBox } from '../../utils/ui/popup/placement/geometry';
-import { computeErrorPopupPosition } from '../../utils/ui/popup/placement/errorPopup';
+import {
+  computeErrorPopupPosition,
+  computeStackedErrorPopupPosition,
+} from '../../utils/ui/popup/placement/errorPopup';
+import {
+  STACKED_POPUP_GAP_EXPRESSION,
+  getLeadCellPopup,
+  onLeadCellPopupChange,
+} from '../../utils/ui/popup/leadCellPopup';
 import {
   POPUP_HOVER_SHOW_DELAY,
   followScrollInFrames,
@@ -317,6 +325,11 @@ export class Comments extends BasePlugin {
    */
   #sources = new PopupCellSources();
   /**
+   * Removes the listener that places the shown editor again when the lead popup of a cell (the ValidationMessages
+   * popup) opens, moves, or closes.
+   */
+  #removeLeadListener: (() => void) | null = null;
+  /**
    * The scroll listeners, which place the shown editor again once per animation frame.
    */
   #scrollFollow: { cancel: () => void } | null = null;
@@ -425,6 +438,7 @@ export class Comments extends BasePlugin {
     // The grid refreshes its size a frame after a window resize, which moves a cell of a stretched grid again.
     this.addHook('afterRefreshDimensions', this.#onAfterRefreshDimensions);
     this.addHook('afterSelection', this.#onAfterSelection);
+    this.#removeLeadListener = onLeadCellPopupChange(this.hot, this.#onLeadPopupChange);
     this.#scrollFollow = followScrollInFrames({
       hot: this.hot,
       eventManager: this.eventManager,
@@ -465,6 +479,8 @@ export class Comments extends BasePlugin {
     this.hide();
     this.#scrollFollow?.cancel();
     this.#scrollFollow = null;
+    this.#removeLeadListener?.();
+    this.#removeLeadListener = null;
     this.#sources.reset();
 
     // The hold flag outlives a disable, because it is an instance field and `enablePlugin()` never
@@ -999,12 +1015,23 @@ export class Comments extends BasePlugin {
       height: editorHeight,
     } = this.#editor.getSize();
     const { rootDocument } = this.hot;
-    const position = computeErrorPopupPosition({
+    const viewport = { width: rootWindow.innerWidth, height: rootWindow.innerHeight };
+    const bounds = this.hot.rootElement.getBoundingClientRect();
+    const direction = this.hot.isRtl() ? 'rtl' : 'ltr';
+    const lead = getLeadCellPopup(this.hot, { row: visualRow, col: visualColumn });
+    const position = lead ? computeStackedErrorPopupPosition({
+      base: lead.element.getBoundingClientRect(),
+      popup: { width: editorWidth, height: editorHeight },
+      gap: this.hot.stylesHandler.getResolvedLength(STACKED_POPUP_GAP_EXPRESSION) ?? 0,
+      viewport,
+      bounds,
+      direction,
+    }) : computeErrorPopupPosition({
       cell: { left, top: top + lastRowHeight, width: cellWidth, height: blockHeight ?? cellHeight },
       popup: { width: editorWidth, height: editorHeight },
-      viewport: { width: rootWindow.innerWidth, height: rootWindow.innerHeight },
-      bounds: this.hot.rootElement.getBoundingClientRect(),
-      direction: this.hot.isRtl() ? 'rtl' : 'ltr',
+      viewport,
+      bounds,
+      direction,
     });
     const width = position.maxWidth ?? editorWidth;
     const height = position.maxHeight ?? editorHeight;
@@ -1611,6 +1638,19 @@ export class Comments extends BasePlugin {
     if (this.#editor?.isFocused()) {
       stopImmediatePropagation(event);
     }
+  };
+
+  /**
+   * The lead popup of a cell (the ValidationMessages popup) opened, moved, or closed: a shown comment of that
+   * cell stacks under it, or goes back to the cell position. A comment being edited stays where it is, so the
+   * box does not move under the user's typing.
+   */
+  #onLeadPopupChange = () => {
+    if (!this.#editor?.isVisible() || this.#editor.isFocused() || !this.range.from) {
+      return;
+    }
+
+    this.#placeEditor();
   };
 
   /**

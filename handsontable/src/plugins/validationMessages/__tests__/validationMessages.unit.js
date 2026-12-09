@@ -782,65 +782,24 @@ describe('ValidationMessages', () => {
         }
       });
 
-      it('goes under the comment box of the same cell, a theme gap apart, and back to the cell when it hides', async() => {
+      it('keeps the cell position while the comment box of the same cell is shown, which stacks under it', async() => {
         await buildInvalid({
           comments: true,
           cell: [{ row: 0, col: 0, comment: { value: 'A note' } }],
         });
-        jest.spyOn(hot.stylesHandler, 'getResolvedLength')
-          .mockImplementation(expression => (expression === 'var(--ht-gap-size)' ? 4 : null));
         setCellRect(0, 0, { top: 100, left: 100, width: 50, height: 23 });
         commentRect = { top: 100, left: 150, width: 200, height: 90 };
 
         fire(hot.getCell(0, 0), 'mouseover');
-
-        expect(getPopupPosition()).toEqual({ left: 150, top: 100 });
-
         hot.getPlugin('comments').showAtCell(0, 0);
         await flush();
 
-        expect(getPopupPosition()).toEqual({ left: 150, top: 194 });
+        expect(getPopupPosition()).toEqual({ left: 150, top: 100 });
 
         hot.getPlugin('comments').hide();
         await flush();
 
         expect(getPopupPosition()).toEqual({ left: 150, top: 100 });
-      });
-
-      it('opens with the comment box of a focused cell, stacked under it a theme gap apart', async() => {
-        await buildInvalid({
-          comments: true,
-          cell: [{ row: 0, col: 0, comment: { value: 'A note' } }],
-        });
-        jest.spyOn(hot.stylesHandler, 'getResolvedLength')
-          .mockImplementation(expression => (expression === 'var(--ht-gap-size)' ? 4 : null));
-        setCellRect(0, 0, { top: 100, left: 100, width: 50, height: 23 });
-        commentRect = { top: 100, left: 150, width: 200, height: 90 };
-
-        hot.listen();
-        hot.selectCell(0, 0);
-        await flush();
-
-        expect(document.activeElement).toBe(hot.getCell(0, 0));
-        expect(document.querySelector('.htComments').style.display).toBe('block');
-        expect(getPopup().hidden).toBe(false);
-        expect(getPopupPosition()).toEqual({ left: 150, top: 194 });
-      });
-
-      it('goes above the comment box, a theme gap apart, when there is no room below it', async() => {
-        await buildInvalid({
-          comments: true,
-          cell: [{ row: 0, col: 0, comment: { value: 'A note' } }],
-        });
-        jest.spyOn(hot.stylesHandler, 'getResolvedLength')
-          .mockImplementation(expression => (expression === 'var(--ht-gap-size)' ? 4 : null));
-        setCellRect(0, 0, { top: 600, left: 100, width: 50, height: 23 });
-        commentRect = { top: 600, left: 150, width: 200, height: 150 };
-
-        hot.getPlugin('comments').showAtCell(0, 0);
-        fire(hot.getCell(0, 0), 'mouseover');
-
-        expect(getPopupPosition()).toEqual({ left: 150, top: 600 - 4 - POPUP_SIZE.height });
       });
 
       it('does not stack under the comment box of another cell', async() => {

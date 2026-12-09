@@ -8,9 +8,9 @@ import {
   isPopupEscape,
 } from '../../utils/ui/popup/hoverPopup';
 import { PopupCellSources, isSamePopupCell } from '../../utils/ui/popup/cellSources';
+import { setLeadCellPopup } from '../../utils/ui/popup/leadCellPopup';
 import {
   computeErrorPopupPosition,
-  computeStackedErrorPopupPosition,
 } from '../../utils/ui/popup/placement/errorPopup';
 import type { ErrorPopupPosition } from '../../utils/ui/popup/placement/errorPopup';
 import { VALIDATION_MESSAGES_TITLE } from '../../i18n/constants';
@@ -30,7 +30,6 @@ const ERROR_MESSAGE_ATTRIBUTE = 'aria-errormessage';
  * The theme variable the gap between the popup and a comment box it stacks on is read from. It is the one
  * `_formula-builder.scss` maps `--hfe-gap` to.
  */
-const STACK_GAP_EXPRESSION = 'var(--ht-gap-size)';
 
 /**
  * A cell, by its visual coordinates.
@@ -690,9 +689,9 @@ export class ValidationMessages extends BasePlugin {
   }
 
   /**
-   * Places the shown popup at its cell, or under the comment box of the cell. The arithmetic is the
-   * placement engine's port of the Formula Builder error popup's strategy, inside the grid's box cut to the
-   * viewport.
+   * Places the shown popup at its cell, also when the cell's comment box is shown: the popup leads, and the
+   * Comments editor stacks under it (`utils/ui/popup/leadCellPopup.ts`). The arithmetic is the placement
+   * engine's port of the Formula Builder error popup's strategy, inside the grid's box cut to the viewport.
    *
    * @returns {boolean} `false` when the cell has no box to place the popup at (a hidden row or column, or a
    * cell the grid does not render).
@@ -714,34 +713,21 @@ export class ValidationMessages extends BasePlugin {
     const viewport = { width: rootWindow.innerWidth, height: rootWindow.innerHeight };
     const bounds = this.hot.rootElement.getBoundingClientRect();
     const direction = this.hot.isRtl() ? 'rtl' : 'ltr';
-    const commentBox = this.#getCommentBoxOf(cell!);
-    let position: ErrorPopupPosition;
+    const { left, top, width: cellWidth, height: cellHeight } = TD.getBoundingClientRect();
+    const position: ErrorPopupPosition = computeErrorPopupPosition({
+      cell: { left, top, width: cellWidth, height: cellHeight },
+      popup: { width, height },
+      viewport,
+      bounds,
+      direction,
+    });
 
-    if (commentBox) {
-      position = computeStackedErrorPopupPosition({
-        base: commentBox.getBoundingClientRect(),
-        popup: { width, height },
-        gap: this.hot.stylesHandler.getResolvedLength(STACK_GAP_EXPRESSION) ?? 0,
-        viewport,
-        bounds,
-        direction,
-      });
-    } else {
-      const { left, top, width: cellWidth, height: cellHeight } = TD.getBoundingClientRect();
-
-      position = computeErrorPopupPosition({
-        cell: { left, top, width: cellWidth, height: cellHeight },
-        popup: { width, height },
-        viewport,
-        bounds,
-        direction,
-      });
-    }
-
+    this.#getCommentBoxOf(cell!);
     popup.style.left = `${position.left}px`;
     popup.style.top = `${position.top}px`;
     popup.style.maxHeight = position.maxHeight === undefined ? '' : `${position.maxHeight}px`;
     popup.style.maxWidth = position.maxWidth === undefined ? '' : `${position.maxWidth}px`;
+    setLeadCellPopup(this.hot, { element: popup, cell: { row: cell!.row, col: cell!.col } });
 
     return true;
   }
@@ -787,12 +773,15 @@ export class ValidationMessages extends BasePlugin {
     if (this.#popup && !this.#popup.hidden) {
       this.#popup.hidden = true;
     }
+
+    setLeadCellPopup(this.hot, null);
   }
 
   /**
    * Returns the Comments editor's box when it is shown for the cell, or `null`. It reads the Comments plugin's
    * public API: its `range` and its editor's field (`getEditorInputElement()`). The plugin has no public answer
-   * to "is the editor shown", so the box's own `display` tells. The box is watched from here on.
+   * to "is the editor shown", so the box's own `display` tells. The box is watched from here on: the pointer
+   * crossing between it and the popup keeps both open.
    *
    * @param {CellPoint} cell The cell.
    * @returns {HTMLElement|null}

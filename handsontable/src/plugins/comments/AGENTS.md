@@ -47,9 +47,16 @@ this section wins.
   grid or on nothing. A comment opened for editing has the focus and keeps the `plugin:comments` Escape, which now
   suppresses the cell too: the focus returns to the cell, which would open the comment again. A comment the API
   opened stays.
-- **Stacking**: the comment box takes the position above, and the ValidationMessages popup of the same cell goes under
-  it, `--ht-gap-size` apart, inside the same limit. That plugin still watches the box with a `MutationObserver`:
-  Comments has no show, hide or move hook to tell it.
+- **Stacking**: the ValidationMessages popup of the same cell leads: it keeps the cell position, and the comment box
+  stacks under it, `--ht-gap-size` apart on the same inline-start edge, or above it, through
+  `computeStackedErrorPopupPosition()` with the popup as the base (grid limit, then viewport, then beside, then the
+  clamp). Comments learns where that popup is from `utils/ui/popup/leadCellPopup.ts` (`getLeadCellPopup()`, and
+  `onLeadCellPopupChange()`, which places the shown box again when the popup opens, moves or closes), not from a
+  plugin import or a DOM query. A comment alone keeps the cell position, and goes back to it when the popup closes.
+  A comment being edited (the field focused) is not moved by a change of the popup; the next placement (a scroll, a
+  resize) uses the rule again. The size of the box (a saved size, a merged block's height) is kept; the stack may
+  cap it to the room. The ValidationMessages plugin still watches the box with a `MutationObserver`, for the
+  pointer crossing between the two.
 - **Shortcut (changes shipped behavior):** no opt-in option and no breaking-change handling. A real version needs an
   opt-in or a major release. The changes users can see: the box no longer reaches the selection border, no longer
   flips up, stays inside the grid's box (a small grid caps it), follows the grid's own scroll instead of hiding,
