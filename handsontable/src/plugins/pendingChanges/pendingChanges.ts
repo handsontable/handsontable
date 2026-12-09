@@ -607,8 +607,9 @@ export class PendingChanges extends BasePlugin {
     this.addHook('afterRemoveRow', this.#onAfterRemoveRow);
     this.addHook('afterRemoveCol', this.#onAfterRemoveCol);
     this.#sessionData = this.hot.getSettings().data ?? null;
-    this.addHook('beforeUndo', this.#onBeforeStepRestore);
-    this.addHook('beforeRedo', this.#onBeforeStepRestore);
+    // Last: a listener before it that vetoes hands it `false`, and nothing is restored then.
+    this.addHook('beforeUndo', this.#onBeforeStepRestore, Number.MAX_SAFE_INTEGER);
+    this.addHook('beforeRedo', this.#onBeforeStepRestore, Number.MAX_SAFE_INTEGER);
     this.addHook('afterUndo', this.#onAfterStepRestore);
     this.addHook('afterRedo', this.#onAfterStepRestore);
     // Last, after the Formulas plugin brought its engine in line with the data source's side of the restored
@@ -2956,10 +2957,18 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Notes that UndoRedo starts to undo or redo a step. The microtask ends the note for a step a `beforeUndo` or
-   * `beforeRedo` listener refused, which fires no `after` hook.
+   * Notes that UndoRedo starts to undo or redo a step. A listener that vetoed it ran before this one and handed
+   * it `false`: nothing is restored, so nothing is noted, and a bypass write in the same task syncs the engine.
+   * The microtask ends the note for a step whose replay a row or column hook vetoed, which fires no `after`
+   * hook either.
+   *
+   * @param {*} step The step, or `false` when a listener before this one vetoed it.
    */
-  #onBeforeStepRestore = () => {
+  #onBeforeStepRestore = (step: unknown) => {
+    if (step === false) {
+      return;
+    }
+
     this.#isRestoringStep = true;
     this.hot._registerMicrotask(() => {
       this.#isRestoringStep = false;
@@ -3346,7 +3355,7 @@ export class PendingChanges extends BasePlugin {
    */
   #onAfterBypassChange = (changes: CellChange[] | null, source?: string) => {
     // Inside an undo or a redo the engine is brought in line once, when the restore is through.
-    if (source === BYPASS_SOURCE && !this.#isRestoringStep) {
+    if (source !== undefined && PASS_THROUGH_SOURCES.has(source) && !this.#isRestoringStep) {
       this.#syncFormulaEngine();
     }
   };
@@ -3358,7 +3367,7 @@ export class PendingChanges extends BasePlugin {
    * @param {string} [source] The change source.
    */
   #onAfterBypassSourceWrite = (changes: CellChange[], source?: string) => {
-    if (source === BYPASS_SOURCE && !this.#isRestoringStep) {
+    if (source !== undefined && PASS_THROUGH_SOURCES.has(source) && !this.#isRestoringStep) {
       this.#syncFormulaEngine();
     }
   };
@@ -3482,6 +3491,10 @@ export class PendingChanges extends BasePlugin {
       // over it. A replay does that when it undoes a write made before the session.
       if ((isReplay || source === BYPASS_SOURCE) && this.#store.has(physicalRow, prop)) {
         this.#rebaseCell(physicalRow, prop, value);
+      } else if (this.#store.has(physicalRow, prop)) {
+        // A summary result under a pending value is no new baseline, but the Formulas plugin hands it to the
+        // engine, while the grid keeps showing the pending value.
+        this.#noteEngineStaleCell(physicalRow, prop);
       }
 
       return false;

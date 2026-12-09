@@ -1,5 +1,9 @@
+import { registerPlugin, ColumnSummary, UndoRedo } from 'handsontable/plugins';
 import { createFormulasGrid, expectEngineToMatchGrid } from './formulasGrid';
 import { waitUntil } from '../../../../test/helpers/common';
+
+registerPlugin(ColumnSummary);
+registerPlugin(UndoRedo);
 
 // With the Formulas plugin, the engine holds what the grid shows: formulas are calculated from the pending
 // values while a session is open, and from the committed ones once it is discarded.
@@ -538,5 +542,55 @@ describe('PendingChanges with Formulas', () => {
       expect(typed.querySelector('del.htPendingPrevious').textContent).toBe('7');
       expect(typed.querySelector('.htPendingNew').textContent).toBe('16');
     });
+  });
+});
+
+// A write that skips the session reaches the data source under a cell that keeps its pending value, and the
+// Formulas plugin hands the written value to the engine: the engine must get the pending value back.
+describe('PendingChanges with Formulas: a pass-through write under a pending value', () => {
+  let grid;
+
+  afterEach(() => {
+    grid?.destroy();
+    grid = null;
+  });
+
+  it('keeps the engine on the pending value when a ColumnSummary result is written under it', () => {
+    grid = createFormulasGrid({
+      data: [[1, null, null], [2, null, null], [null, null, '=A3*2']],
+      columnSummary: [{
+        sourceColumn: 0, type: 'sum', destinationRow: 2, destinationColumn: 0, ranges: [[0, 1]], readOnly: false,
+      }],
+    });
+
+    expect(grid.hot.getDataAtCell(2, 2)).toBe(6);
+
+    // A pending value in the summary's cell. Written past the editor: an edit of the cell makes the summary write
+    // its result there in the same call, before the edit is applied (see the Formulas (stage 7) known limits).
+    grid.hot.setSourceDataAtCell(2, 0, 99);
+
+    expect(grid.hot.getDataAtCell(2, 2)).toBe(198);
+
+    // A server push into the summed column: the summary writes its new result under the pending 99.
+    grid.hot.setDataAtCell(0, 0, 10, 'pendingChanges.bypass');
+
+    expect(grid.data[2][0]).toBe(12);
+    expect(grid.hot.getDataAtCell(2, 0)).toBe(99);
+    expect(grid.hot.getDataAtCell(2, 2)).toBe(198);
+    expectEngineToMatchGrid(grid);
+  });
+
+  it('keeps the engine on the pending value after a bypass write in the task of a vetoed undo', () => {
+    grid = createFormulasGrid({ undoRedo: true });
+    grid.hot.setDataAtCell(0, 0, 5);
+    grid.hot.addHook('beforeUndo', () => false);
+
+    grid.hot.getPlugin('undoRedo').undo();
+    grid.hot.setDataAtCell(0, 0, 50, 'pendingChanges.bypass');
+
+    expect(grid.data[0][0]).toBe(50);
+    expect(grid.hot.getDataAtCell(0, 0)).toBe(5);
+    expect(grid.hot.getDataAtCell(0, 2)).toBe(7);
+    expectEngineToMatchGrid(grid);
   });
 });
