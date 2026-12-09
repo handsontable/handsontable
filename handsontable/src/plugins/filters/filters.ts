@@ -788,6 +788,12 @@ export class Filters extends BasePlugin {
       trimmedRowsState[physicalRow] = false;
     });
 
+    // The rows a cell value layer keeps in place (the rows inserted during a PendingChanges session, which
+    // have no committed values to test yet) are never trimmed.
+    this.hot._getRowsKeptInPlace('filter')?.forEach((physicalRow) => {
+      trimmedRowsState[physicalRow] = false;
+    });
+
     this.hot.batchExecution(() => {
       this.filtersRowsMap?.setValues(trimmedRowsState);
     }, true);

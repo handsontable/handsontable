@@ -35,6 +35,7 @@ import {
   wasHeaderClickedProperly,
   warnAboutPluginsConflict,
   warnAboutPerColumnSortFixedRows,
+  keepRowsInPlace,
 } from './utils';
 import {
   HEADER_ACTION_CLASS,
@@ -1072,9 +1073,19 @@ export class ColumnSorting extends BasePlugin {
    * @private
    */
   sortByPresetSortStates(sortConfigs: SortConfig[]) {
+    // Read before the reset below: the rows a cell value layer keeps in place (the rows inserted during a
+    // PendingChanges session, which have no committed values to sort by) stay where they are on screen.
+    const keptRows = this.hot._getRowsKeptInPlace('sort');
+    const sequenceOnScreen = keptRows === null ? [] : this.hot.rowIndexMapper.getIndexesSequence();
+
     this.hot.rowIndexMapper.setIndexesSequence(this.indexesSequenceCache!.getValues());
 
     if (sortConfigs.length === 0) {
+      if (keptRows !== null) {
+        this.hot.rowIndexMapper.setIndexesSequence(
+          keepRowsInPlace(this.hot.rowIndexMapper.getIndexesSequence(), sequenceOnScreen, keptRows));
+      }
+
       return;
     }
 
@@ -1135,7 +1146,9 @@ export class ColumnSorting extends BasePlugin {
 
     // A plain `number[]`, never the typed array - `IndexesSequence.setValues()` stores whatever
     // array type it is handed.
-    this.hot.rowIndexMapper.setIndexesSequence(newIndexesSequence);
+    this.hot.rowIndexMapper.setIndexesSequence(keptRows === null
+      ? newIndexesSequence
+      : keepRowsInPlace(newIndexesSequence, sequenceOnScreen, keptRows));
   }
 
   /**

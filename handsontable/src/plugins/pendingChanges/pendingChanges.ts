@@ -348,6 +348,9 @@ export class PendingChanges extends BasePlugin {
     // a summary result is written past the store, so it never becomes a pending change. `true` with an
     // empty store too: the reads are the same then, and the sort gather keeps its fast path.
     readsCommitted: () => true,
+    // The rows inserted during the session have no committed values, so a sort would drop them to the end and
+    // a filter would hide them. Both leave them where the user put them; the commit sorts and filters them.
+    rowsKeptInPlace: () => (this.#isActive ? this.#readStructure().keptRows : null),
   };
 
   /**

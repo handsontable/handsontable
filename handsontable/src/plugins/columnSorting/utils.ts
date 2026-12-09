@@ -264,3 +264,37 @@ export function warnAboutPerColumnSortFixedRows(scope: object, pluginKey: string
     option, because \`fixedRowsTop\` and \`fixedRowsBottom\` pin rows for the whole table. Move it to\x20
     the grid-level \`${pluginKey}\` settings.`);
 }
+
+/**
+ * Puts the kept rows back at the positions they hold on screen, with the other rows in sorted order around
+ * them. A sort or a sort clear never moves a row a value overlay keeps in place (the rows inserted during a
+ * PendingChanges session, `Core#_getRowsKeptInPlace()`). One splice per kept row: fine for the handful of rows
+ * a user inserts.
+ *
+ * @param {number[]} sorted The new row sequence, kept rows included somewhere.
+ * @param {number[]} onScreen The sequence before this sort.
+ * @param {Set<number>} kept The physical rows to keep.
+ * @returns {number[]} A new sequence, or `sorted` itself when no kept row is on screen.
+ */
+export function keepRowsInPlace(sorted: number[], onScreen: number[], kept: ReadonlySet<number>): number[] {
+  const slots: Array<[number, number]> = [];
+
+  onScreen.forEach((physicalRow, position) => {
+    if (kept.has(physicalRow)) {
+      slots.push([position, physicalRow]);
+    }
+  });
+
+  if (slots.length === 0) {
+    return sorted;
+  }
+
+  const result = sorted.filter(physicalRow => !kept.has(physicalRow));
+
+  // Ascending positions, so each splice lands where the row was.
+  slots.forEach(([position, physicalRow]) => {
+    result.splice(position, 0, physicalRow);
+  });
+
+  return result;
+}
