@@ -84,7 +84,12 @@
     },
     {
       "level": 3,
-      "markdown": "16. The Filter by condition select is a button with a list",
+      "markdown": "16. The toast and license popover close buttons are shared buttons",
+      "id": "the-toast-and-license-popover-close-buttons-are-shared-buttons"
+    },
+    {
+      "level": 3,
+      "markdown": "17. The Filter by condition select is a button with a list",
       "id": "the-filter-by-condition-select-is-a-button-with-a-list"
     },
     {
