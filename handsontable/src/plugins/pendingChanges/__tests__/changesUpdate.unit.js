@@ -600,4 +600,29 @@ describe('PendingChanges afterUpdateChanges', () => {
       expect(lastSummary().cells).toBe(1);
     });
   });
+
+  describe('a listener added during a session', () => {
+    it('gets a first report with the whole session, and none for an operation that changed nothing', () => {
+      const grid = new Handsontable(container, {
+        data: [['a1', 'b1'], ['a2', 'b2']],
+        pendingChanges: true,
+        licenseKey: TEST_LICENSE_KEY,
+      });
+      const listener = jest.fn();
+
+      grid.setDataAtCell(0, 0, 'edit');
+      grid.addHook('afterUpdateChanges', listener);
+      grid.setDataAtCell(0, 0, 'edit');
+
+      expect(listener).not.toHaveBeenCalled();
+
+      grid.setDataAtCell(1, 1, 'second');
+
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener.mock.calls[0][0]).toMatchObject({ hasChanges: true, total: 2, cells: 2 });
+
+      grid.destroy();
+    });
+  });
 });
+

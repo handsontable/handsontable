@@ -836,6 +836,8 @@ export class PendingChanges extends BasePlugin {
     // checked where it ends (a discard, a restore, a load) or, failing that, at the end of the task.
     this.hot._getOperationScope().addAfterSettleListener(this.#onOperationSettle);
     this.#store.setFirstChangeListener(this.#onFirstStoreChange);
+    // With no `afterUpdateChanges` listener a write notes nothing for the change check.
+    this.#store.setTracking(() => this.hot.hasHook(CHANGES_UPDATE_HOOK));
     this.#reportedStructure = EMPTY_STRUCTURE;
     this.#reportedFlagged = 0;
     // On the plugin instance, whether it is enabled or not: it reads the text only while it rewrites formulas.

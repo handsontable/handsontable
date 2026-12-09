@@ -88,6 +88,66 @@ describe('PendingStore', () => {
     expect(store.getCommitted(0, 'a')).toBeUndefined();
   });
 
+  describe('the change check (takeChanged())', () => {
+    it('reads a value written and written back as unchanged', () => {
+      const store = new PendingStore();
+
+      store.set(0, 0, 'a', 'b');
+      store.takeChanged();
+      store.set(0, 0, 'a', 'c');
+      store.set(0, 0, 'a', 'b');
+
+      expect(store.takeChanged()).toBe(false);
+    });
+
+    it('clears without visiting the cells, and reads the clear as a change', () => {
+      const store = new PendingStore();
+
+      store.set(0, 0, 'a', 'b');
+      store.set(1, 0, 'c', 'd');
+      store.takeChanged();
+
+      const forEachAddress = jest.spyOn(store, 'forEachAddress');
+      const onFirstChange = jest.fn();
+
+      store.setFirstChangeListener(onFirstChange);
+      store.clear();
+
+      expect(forEachAddress).not.toHaveBeenCalled();
+      expect(onFirstChange).toHaveBeenCalledTimes(1);
+      expect(store.size).toBe(0);
+      expect(store.takeChanged()).toBe(true);
+
+      store.clear();
+
+      expect(store.takeChanged()).toBe(false);
+    });
+
+    it('notes no write while nobody reads the check, and then reads the round as changed', () => {
+      const store = new PendingStore();
+      let isTracked = false;
+      const onFirstChange = jest.fn();
+
+      store.set(0, 0, 'a', 'b');
+      store.takeChanged();
+      store.setTracking(() => isTracked);
+      store.setFirstChangeListener(onFirstChange);
+      store.set(0, 0, 'a', 'c');
+      store.set(0, 0, 'a', 'b');
+
+      // Written and written back, but not noted, so the round cannot be told unchanged.
+      expect(onFirstChange).toHaveBeenCalledTimes(1);
+      expect(store.takeChanged()).toBe(true);
+      expect(store.takeChanged()).toBe(false);
+
+      isTracked = true;
+      store.set(0, 0, 'a', 'c');
+      store.set(0, 0, 'a', 'b');
+
+      expect(store.takeChanged()).toBe(false);
+    });
+  });
+
   describe('rebase()', () => {
     it('replaces the committed value of a held cell and keeps its pending value', () => {
       const store = new PendingStore();

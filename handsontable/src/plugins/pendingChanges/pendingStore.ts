@@ -61,6 +61,15 @@ export class PendingStore {
    * Called on the first write after a `takeChanged()`.
    */
   #onFirstChange: (() => void) | null = null;
+  /**
+   * Tells whether anybody reads `takeChanged()`; with nobody, a write notes nothing.
+   */
+  #isTracked: () => boolean = () => true;
+  /**
+   * Whether a write was made since the last `takeChanged()` that noted nothing: the round then reads as
+   * changed, since what the cell held before it is unknown.
+   */
+  #untracked = false;
 
   /**
    * The number of cells held.
@@ -81,6 +90,16 @@ export class PendingStore {
   }
 
   /**
+   * Sets the function that tells whether anybody reads `takeChanged()` (the plugin: an `afterUpdateChanges`
+   * listener exists). While it answers `false`, a write notes nothing, and the round reads as changed.
+   *
+   * @param {Function} isTracked The function.
+   */
+  setTracking(isTracked: () => boolean): void {
+    this.#isTracked = isTracked;
+  }
+
+  /**
    * Tells whether the cells written since the last call hold anything else now than they did before: a cell
    * added or dropped, another pending or committed value, or a cell moved to another physical index. A value
    * written and written back reads as unchanged. Starts the next round.
@@ -89,10 +108,11 @@ export class PendingStore {
    */
   takeChanged(): boolean {
     const baseline = this.#baseline;
-    const moved = this.#moved;
+    const moved = this.#moved || this.#untracked;
 
     this.#baseline = null;
     this.#moved = false;
+    this.#untracked = false;
 
     if (moved) {
       return true;
@@ -240,10 +260,14 @@ export class PendingStore {
   }
 
   /**
-   * Drops every cell.
+   * Drops every cell. O(1) for the change check: a clear of a store that held anything reads as a change, the
+   * way a remap does, without noting each cell.
    */
   clear(): void {
-    this.forEachAddress((physicalRow, prop) => this.#note(physicalRow, prop));
+    if (this.#size > 0) {
+      this.#noteMoved();
+    }
+
     this.#rows.clear();
     this.#size = 0;
   }
@@ -319,11 +343,23 @@ export class PendingStore {
    * @param {string|number|Function} prop The column property.
    */
   #note(physicalRow: number, prop: CellProp) {
-    if (this.#moved) {
+    if (this.#moved || this.#untracked) {
       return;
     }
 
     const isFirst = this.#baseline === null;
+
+    if (!this.#isTracked()) {
+      this.#untracked = true;
+      this.#baseline = null;
+
+      if (isFirst) {
+        this.#onFirstChange?.();
+      }
+
+      return;
+    }
+
     const baseline = this.#baseline ?? new Map<number, Map<CellProp, CellRecord | null>>();
     const cells = baseline.get(physicalRow) ?? new Map<CellProp, CellRecord | null>();
 
@@ -345,7 +381,7 @@ export class PendingStore {
    * Notes that a remap moved a cell to another key.
    */
   #noteMoved() {
-    const isFirst = this.#baseline === null && !this.#moved;
+    const isFirst = this.#baseline === null && !this.#moved && !this.#untracked;
 
     this.#moved = true;
     this.#baseline = null;
