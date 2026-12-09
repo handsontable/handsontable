@@ -6,7 +6,7 @@ import {
   DropdownCellType,
   NumericCellType,
 } from 'handsontable/cellTypes';
-import { getThemeNameFromURL } from '../../utils';
+import { getFromURL, getThemeNameFromURL } from '../../utils';
 import { TEST_LICENSE_KEY } from '../../test-license-key';
 
 registerPlugin(PendingChanges);
@@ -42,6 +42,12 @@ const products = [
  *   (`showPrevious` covers text-like renderers only).
  */
 export function init() {
+  if (getFromURL('structure', '0') === '1') {
+    initStructure();
+
+    return;
+  }
+
   const root = document.getElementById('root');
   const example = document.createElement('div');
 
@@ -82,6 +88,48 @@ export function init() {
     [EXACT_ROW, 'price', 260],
     [5, 'category', 'Home'],
   ]);
+
+  window.hot = hot;
+}
+
+/**
+ * Visual regression demo of the rows and columns of a PendingChanges session (`?structure=1`), with
+ * `removed: 'strike'`. Array rows and no `columns` option, so a column can be inserted too. Every change is
+ * made from code at load, so the page always opens in the same state:
+ * - row 1 is inserted and holds a typed value: the pending background on every cell and on its header, and
+ *   the bar at the inline start of the header;
+ * - column 2 is inserted: the same background down the column, and the bar along the top of its header;
+ * - row 4 (`Bookshelf`) is marked for removal: its text struck through in the removed color, the line
+ *   through every cell, the empty one of the new column included;
+ * - row 6 (`Monitor arm`) has a pending edit of its own, a changed cell beside the new and the marked rows.
+ */
+function initStructure() {
+  const root = document.getElementById('root');
+  const example = document.createElement('div');
+
+  root.appendChild(example);
+
+  const hot = new Handsontable(example, {
+    data: products.map(({ sku, product, qty, category }) => [sku, product, qty, category]),
+    colHeaders: true,
+    colWidths: [80, 220, 110, 80, 110],
+    rowHeaders: true,
+    height: 'auto',
+    themeName: getThemeNameFromURL(),
+    pendingChanges: { removed: 'strike' },
+    licenseKey: TEST_LICENSE_KEY,
+  });
+
+  // `autoStart` (on by default) opened a session at init, so the inserts are flagged, the removal is a mark
+  // and the values are pending. No column has a validator, so every change is in place when `init()` returns.
+  hot.alter('insert_row_below', 0, 1);
+  hot.setDataAtCell([
+    [1, 0, 'H-800'],
+    [1, 1, 'Filing cabinet'],
+  ]);
+  hot.alter('insert_col_end', 1, 1);
+  hot.alter('remove_row', 4, 1);
+  hot.setDataAtCell(6, 1, 'Dual monitor arm');
 
   window.hot = hot;
 }

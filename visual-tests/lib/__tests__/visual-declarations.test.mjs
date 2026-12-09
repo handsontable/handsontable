@@ -55,7 +55,7 @@ const LIVE_GOLDENS = JSON.parse(
 // decoration spec (DEV-4370) one more, so 57.
 // Adding or deleting a spec moves this number, and moves a number in LIVE_GOLDENS too – the pair is
 // the review a description cannot give, so update both in the pull request that adds the spec.
-const LIVE_SPEC_COUNT = 57;
+const LIVE_SPEC_COUNT = 58;
 
 /**
  * Every `.spec.ts` under `tests/`, as paths relative to `tests/`, sorted.
