@@ -726,12 +726,11 @@ don't change, but more of the grid's button rules now reach them:
 - A rule your stylesheet sets on `.ht-button` (for example `.handsontable .ht-button`, which styled the dialog and
   empty data state buttons in 19.0) now reaches these buttons too, for every property the bars do not set themselves.
 - A focus outline your stylesheet sets on buttons no longer shows on these buttons, even when it is marked
-  `!important`. The grid removes the outline of every `.ht-button` with `.handsontable .ht-button { outline: none
-  !important; }`, and this rule is more specific than a rule on the element alone, such as
-  `button:focus-visible`. To bring the outline back, set it on a selector more specific than
+  `!important`. The bars mark the focus with a border and take every outline off with `outline: none !important`, in
   `.handsontable.ht-pagination .ht-page-navigation-section__button:focus` and
-  `.handsontable.ht-sheets-bar .ht-sheets-bar__button:focus-visible`, and mark it `!important`, for example
-  `.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible`.
+  `.handsontable.ht-sheets-bar .ht-sheets-bar__button:focus-visible`. Both rules are more specific than a rule on the
+  element alone, such as `button:focus-visible`. To bring the outline back, set it on a more specific selector and
+  mark it `!important`, for example `.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible`.
 - A font, line height, `box-sizing`, or `transition` set on one 19.0 class name alone loses to the shared button's
   rules. Give such a rule a selector more specific than `.handsontable .ht-button`.
 

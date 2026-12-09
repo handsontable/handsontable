@@ -162,9 +162,13 @@
     }
 
     // The close button is a ghost icon-only button of the shared UI layer (`createButton()` in
-    // `NotificationUI#createToastElement`, styled by `ui/_button.scss`): its size, colors, hover tint,
-    // and focus outline come from there. Only its place in the toast's row is set here.
+    // `NotificationUI#createToastElement`, styled by `ui/_button.scss`): its colors, hover tint, and
+    // focus outline come from there. The ghost rule sets no size, so the toast sizes its close here:
+    // without it a host rule on a bare `button` (`width: 100%`) stretched the close and squeezed the
+    // toast's body to nothing.
     &__close {
+      inline-size: var(--ht-icon-button-hit-area-size);
+      block-size: var(--ht-icon-button-hit-area-size);
       flex: 0 0 auto;
       align-self: flex-start;
       margin-inline-start: 4px;

@@ -157,6 +157,32 @@ test.describe('overlay surface buttons', { tag: THEMES_TAG }, () => {
   }
 
   for (const dir of ['ltr', 'rtl'] as const) {
+    test(`a host rule on a bare button sizes neither the toast's close nor its body (${dir})`, async({
+      page, theme, bundle,
+    }) => {
+      const grid = new NotificationStatesPage(page, theme, bundle);
+
+      await showUndoToast(grid, dir);
+
+      const close = grid.toast.getByRole('button', { name: dir === 'rtl' ? 'إغلاق' : 'Close', exact: true });
+
+      await expect(close).toBeVisible();
+
+      const body = grid.toast.locator('.ht-notification__body');
+      const bodyWidth = await body.evaluate(el => el.getBoundingClientRect().width);
+
+      // A host rule on a bare `button` reaches every button that sets no size of its own. The close must
+      // keep its 24px square, or it stretches across the toast and squeezes the body to nothing.
+      await page.addStyleTag({ content: 'button { width: 100%; height: 60px; }' });
+
+      await expect.poll(() => close.evaluate((el) => {
+        const { width, height } = el.getBoundingClientRect();
+
+        return { width, height };
+      })).toEqual({ width: 24, height: 24 });
+      expect(await body.evaluate(el => el.getBoundingClientRect().width)).toBe(bodyWidth);
+    });
+
     test(`a letter typed on a toast's action stays out of the selected cell (${dir})`, async({
       page, theme, bundle,
     }) => {
