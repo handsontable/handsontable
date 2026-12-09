@@ -1191,11 +1191,14 @@ export class PendingChanges extends BasePlugin {
     // store's physical keys are still valid.
     this.hot._runWithoutValueOverlay(() => {
       toWrite.forEach(({ physicalRow, prop, newValue }) => this.#writeSourceCell(physicalRow, prop, newValue));
-    });
 
-    if (removes) {
-      this.#removeFlagged(REMOVED, COMMIT_SOURCE);
-    }
+      // Still past the pending layer: the formula text the engine rewrites for the removal must reach the data
+      // source. The store holds the flushed cells until the session closes, so with the layer in force such a
+      // cell would take the rewritten text as a pending value and lose it at the close.
+      if (removes) {
+        this.#removeFlagged(REMOVED, COMMIT_SOURCE);
+      }
+    });
 
     // Before the re-apply, so a write a listener of the re-filter or the re-sort makes lands in the next
     // session (as a write from an `afterChange` listener does), not in the store this clears. A mark no

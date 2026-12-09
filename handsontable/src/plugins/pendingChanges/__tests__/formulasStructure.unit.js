@@ -173,3 +173,142 @@ describe('PendingChanges with Formulas: rewritten formula text', () => {
     expect(grid.pending.isCellChanged(0, 2)).toBe(true);
   });
 });
+
+// A marked row or column stays in the data, and in the engine, until commit. The commit removes it from both,
+// and a discard leaves both as they were.
+describe('PendingChanges with Formulas: rows and columns marked for removal', () => {
+  let grid;
+
+  afterEach(() => {
+    grid?.destroy();
+    grid = null;
+  });
+
+  it('keeps a marked row in the formulas until commit', () => {
+    grid = createFormulasGrid();
+
+    grid.hot.alter('remove_row', 0);
+
+    expect(grid.pending.getChanges().removedRows).toEqual([0]);
+    // `=SUM(A1:A2)` still counts the marked row.
+    expect(grid.hot.getDataAtCell(1, 2)).toBe(11);
+    expect(grid.data).toEqual(COMMITTED_DATA);
+    expectEngineToMatchGrid(grid);
+  });
+
+  it('recalculates from an edit made to a row before it was marked', () => {
+    grid = createFormulasGrid();
+    grid.hot.setDataAtCell(0, 0, 5);
+    grid.hot.alter('remove_row', 0);
+
+    expect(grid.hot.getDataAtCell(1, 2)).toBe(15);
+    expectEngineToMatchGrid(grid);
+  });
+
+  it('removes a marked row from the engine and the data source on commit, which agree afterwards', () => {
+    grid = createFormulasGrid();
+    grid.hot.alter('remove_row', 0);
+
+    expect(grid.pending.commit()).toBe(true);
+
+    // `=SUM(A1:A2)` lost its first row; `=A3*2` moved up.
+    expect(grid.data).toEqual([[10, 20, '=SUM(A1:A1)'], [100, 200, '=A2*2']]);
+    expect(grid.hot.getData()).toEqual([[10, 20, 10], [100, 200, 200]]);
+    expect(grid.pending.hasChanges()).toBe(false);
+    expectEngineToMatchGrid(grid);
+  });
+
+  it('writes a pending formula the commit removal shifted to the data source', () => {
+    grid = createFormulasGrid();
+    grid.hot.setDataAtCell(2, 1, '=A3+1');
+    grid.hot.alter('remove_row', 0);
+
+    grid.pending.commit();
+
+    expect(grid.data[1]).toEqual([100, '=A2+1', '=A2*2']);
+    expect(grid.hot.getDataAtRow(1)).toEqual([100, 101, 200]);
+    expect(grid.pending.hasChanges()).toBe(false);
+    expectEngineToMatchGrid(grid);
+  });
+
+  it('writes a pending value and the references around it when the commit removes a column', () => {
+    grid = createFormulasGrid();
+    grid.hot.setDataAtCell(0, 1, 7);
+    grid.hot.alter('remove_col', 0);
+
+    grid.pending.commit();
+
+    // Column A is gone: `=A1+B1` lost one reference, and B1 is A1 now.
+    expect(grid.data[0][0]).toBe(7);
+    expect(grid.data[0][1]).toBe(grid.engineSheet()[0][1]);
+    expect(grid.pending.hasChanges()).toBe(false);
+    expectEngineToMatchGrid(grid);
+  });
+
+  it('reports the committed cell at its row after the removal, with no formula cell in the list', () => {
+    const afterChange = jest.fn();
+
+    grid = createFormulasGrid({ afterChange });
+    afterChange.mockClear();
+    grid.hot.setDataAtCell(2, 0, 7);
+    grid.hot.alter('remove_row', 0);
+
+    grid.pending.commit();
+
+    expect(afterChange).toHaveBeenCalledTimes(1);
+    expect(afterChange).toHaveBeenCalledWith([[1, 0, 100, 7]], 'pendingChanges.commit');
+  });
+
+  it('brings a marked row back with its committed values on discard', () => {
+    grid = createFormulasGrid();
+    grid.hot.setDataAtCell(0, 0, 5);
+    grid.hot.alter('remove_row', 0);
+
+    grid.pending.discard();
+
+    expect(grid.data).toEqual(COMMITTED_DATA);
+    expect(grid.hot.getData()).toEqual(COMMITTED_VALUES);
+    expectEngineToMatchGrid(grid);
+  });
+
+  it('does not make the next real removal remove the marked row from the engine', () => {
+    grid = createFormulasGrid();
+    // The mark is a vetoed removal: the Formulas plugin had already noted the row to remove.
+    grid.hot.alter('remove_row', 0);
+    grid.pending.discard();
+
+    grid.hot.alter('remove_row', 2, 1, 'pendingChanges.bypass');
+
+    expect(grid.engineSheet()).toEqual([[1, 2, '=A1+B1'], [10, 20, '=SUM(A1:A2)']]);
+    expect(grid.data).toEqual([[1, 2, '=A1+B1'], [10, 20, '=SUM(A1:A2)']]);
+  });
+
+  it('feeds a discarded edit below a discarded inserted row at its row after the removal', () => {
+    grid = createFormulasGrid();
+    grid.hot.alter('insert_row_above', 0);
+    grid.hot.setDataAtCell(1, 0, 5);
+    grid.hot.setDataAtCell(3, 1, 999);
+
+    grid.pending.discard();
+
+    expect(grid.data).toEqual(COMMITTED_DATA);
+    expect(grid.hot.getData()).toEqual(COMMITTED_VALUES);
+    expectEngineToMatchGrid(grid);
+  });
+
+  it('commits an inserted row, an edit and a mark in one go, with the engine and the data in step', () => {
+    grid = createFormulasGrid();
+    grid.hot.alter('insert_row_below', 2);
+    grid.hot.setDataAtCell(3, 0, 1000);
+    grid.hot.setDataAtCell(3, 2, '=SUM(A1:A3)');
+    grid.hot.setDataAtCell(1, 0, 11);
+    grid.hot.alter('remove_row', 0);
+
+    grid.pending.commit();
+
+    expect(grid.data.map(row => row[0])).toEqual([11, 100, 1000]);
+    expect(grid.hot.getDataAtCol(2)).toEqual([11, 200, 111]);
+    expect(grid.pending.hasChanges()).toBe(false);
+    expectEngineToMatchGrid(grid);
+  });
+});
