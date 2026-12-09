@@ -50,7 +50,8 @@ export interface StrikeGeometry {
  * Page Object for the PendingChanges structure fixture: array rows `[name, qty]` (Alpha 3, Bravo 1,
  * Charlie 2) with no `columns` option, row and column headers, the context menu, the column menu,
  * ColumnSorting, Filters, UndoRedo and the resize handles, a session open from init. `cell()`,
- * `typeIntoCell()`, `commit()` and `discard()` come from {@link PendingChangesPage}.
+ * `typeIntoCell()`, `commit()`, `discard()`, the undo and redo shortcuts and `recordWarnings()` come from
+ * {@link PendingChangesPage}.
  */
 export class PendingChangesStructurePage extends PendingChangesPage {
   /**
@@ -353,17 +354,18 @@ export class PendingChangesStructurePage extends PendingChangesPage {
   }
 
   /**
-   * Collects the text of the console warnings the page logs from now on.
+   * Makes the application refuse the removal a `commit()` makes of the row whose first column holds `name`,
+   * from `beforeRemoveRow`: the commit then leaves that row in the data, still marked for removal.
    */
-  recordWarnings(): string[] {
-    const warnings: string[] = [];
+  async vetoCommitRemovalOf(name: string): Promise<void> {
+    await this.page.evaluate((kept) => {
+      const hot = (window as any).hot;
 
-    this.page.on('console', (message) => {
-      if (message.type() === 'warning') {
-        warnings.push(message.text());
-      }
-    });
-
-    return warnings;
+      hot.addHook('beforeRemoveRow', (index: number, amount: number, physicalRows: number[], source: string) => (
+        source === 'pendingChanges.commit' && physicalRows.some(row => hot.getSourceDataAtCell(row, 0) === kept)
+          ? false
+          : undefined
+      ));
+    }, name);
   }
 }

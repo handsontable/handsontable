@@ -155,6 +155,74 @@ export class PendingChangesPage {
   }
 
   /**
+   * Undoes with the platform's keyboard shortcut (Ctrl+Z, or Cmd+Z on macOS). The grid takes the key while
+   * it listens: after a real click on a cell or a typed edit.
+   */
+  async undoWithKeyboard(): Promise<void> {
+    await this.page.keyboard.press('ControlOrMeta+z');
+  }
+
+  /**
+   * Redoes with the platform's keyboard shortcut (Ctrl+Y, or Cmd+Y on macOS).
+   */
+  async redoWithKeyboard(): Promise<void> {
+    await this.page.keyboard.press('ControlOrMeta+y');
+  }
+
+  /**
+   * The number of steps Ctrl+Z can take back.
+   */
+  async undoStackSize(): Promise<number> {
+    return this.page.evaluate(() => (window as any).hot.getPlugin('undoRedo').doneActions.length);
+  }
+
+  /**
+   * The number of steps Ctrl+Y can put back.
+   */
+  async redoStackSize(): Promise<number> {
+    return this.page.evaluate(() => (window as any).hot.getPlugin('undoRedo').undoneActions.length);
+  }
+
+  /**
+   * A copy of the application's own data array, whole.
+   */
+  async appRecords(): Promise<unknown[]> {
+    return this.page.evaluate(() => JSON.parse(JSON.stringify((window as any).appData)));
+  }
+
+  /**
+   * Calls `discard()` inside a `batch()`, the way an application does that discards in the middle of another
+   * action, and returns what `discard()` answered.
+   */
+  async discardInsideBatch(): Promise<boolean> {
+    return this.page.evaluate(() => {
+      const hot = (window as any).hot;
+      let result = true;
+
+      hot.batch(() => {
+        result = hot.getPlugin('pendingChanges').discard();
+      });
+
+      return result;
+    });
+  }
+
+  /**
+   * Collects the text of the console warnings the page logs from now on.
+   */
+  recordWarnings(): string[] {
+    const warnings: string[] = [];
+
+    this.page.on('console', (message) => {
+      if (message.type() === 'warning') {
+        warnings.push(message.text());
+      }
+    });
+
+    return warnings;
+  }
+
+  /**
    * Starts recording the sources of `afterSetSourceDataAtCell` calls, which a `setSourceDataAtCell()` write
    * fires instead of `afterChange`.
    */
