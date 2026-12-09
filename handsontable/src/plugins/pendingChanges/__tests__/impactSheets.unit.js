@@ -162,6 +162,30 @@ describe('PendingChanges impact with SheetsBar', () => {
     expect(affected()).toEqual([]);
   });
 
+  it.each([
+    ['a formula sheet', 'Data'],
+    ['a sheet without formulas', 'Plain'],
+  ])('does not hand the values kept for a removed sheet to a sheet that takes its engine sheet id (%s shown)', (
+    kind, shownSheet,
+  ) => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    hot.setDataAtCell(0, 0, 5);
+    sheetsBar().setActiveSheet(shownSheet);
+
+    const summaryEngineId = engine.getSheetId('Summary');
+
+    sheetsBar().removeSheet(sheetsBar().getSheets().find(sheet => sheet.name === 'Summary').id);
+    sheetsBar().addSheet('Other', [['=Data!A1+100', 7]], { formulas: { engine, sheetName: 'Other' } });
+
+    // The engine reuses the freed sheet id.
+    expect(engine.getSheetId('Other')).toBe(summaryEngineId);
+
+    sheetsBar().setActiveSheet('Other');
+
+    expect(hot.getDataAtCell(0, 0)).toBe(105);
+    expect(affected()).toEqual([]);
+  });
+
   it('holds nothing for any sheet once showImpact is turned off', () => {
     hot.setDataAtCell(0, 0, 5);
     hot.updateSettings({ pendingChanges: { showImpact: false } });

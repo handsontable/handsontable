@@ -639,6 +639,11 @@ export class PendingChanges extends BasePlugin {
    */
   #hiddenBaselines = new Map<number, ImpactBaselines>();
   /**
+   * The formula engine `#hiddenBaselines` names sheets of, kept for a removal made while the sheet shown has no
+   * Formulas plugin on.
+   */
+  #hiddenBaselinesEngine: { getSheetName(sheetId: number): string | undefined } | null = null;
+  /**
    * Whether a sheet switch brought another sheet: its committed values, kept by engine address, are taken over on
    * the next read (`#getShownBaselines()`).
    */
@@ -3486,6 +3491,7 @@ export class PendingChanges extends BasePlugin {
     this.#baselines?.clear();
     this.#hiddenBaselines.forEach(baselines => baselines.clear());
     this.#hiddenBaselines.clear();
+    this.#hiddenBaselinesEngine = null;
     this.#baselines = showImpact ? new ImpactBaselines(this.#impactBudget) : null;
   }
 
@@ -3700,6 +3706,28 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
+   * Drops the committed values kept for an engine sheet the engine no longer has (the sheets bar removed the
+   * sheet before `afterSheetTabRemove`): the engine gives a freed sheet id to the next sheet added, and that
+   * sheet would show them as its own.
+   */
+  #dropRemovedEngineSheets() {
+    const engine = this.#hiddenBaselines.size === 0
+      ? null
+      : (this.hot.getPlugin('formulas')?.engine ?? this.#hiddenBaselinesEngine);
+
+    if (!engine) {
+      return;
+    }
+
+    this.#hiddenBaselines.forEach((baselines, engineSheetId) => {
+      if (engine.getSheetName(engineSheetId) === undefined) {
+        baselines.clear();
+        this.#hiddenBaselines.delete(engineSheetId);
+      }
+    });
+  }
+
+  /**
    * Returns the committed values kept for a sheet the grid does not show, created on first use.
    *
    * @param {number} sheetId The engine sheet id.
@@ -3711,6 +3739,7 @@ export class PendingChanges extends BasePlugin {
     if (baselines === undefined) {
       baselines = new ImpactBaselines(this.#impactBudget);
       this.#hiddenBaselines.set(sheetId, baselines);
+      this.#hiddenBaselinesEngine = this.hot.getPlugin('formulas')?.engine ?? this.#hiddenBaselinesEngine;
     }
 
     return baselines;
@@ -4076,6 +4105,8 @@ export class PendingChanges extends BasePlugin {
       this.#getShownBaselines()?.dropOwner(sheetId);
       this.#hiddenBaselines.forEach(baselines => baselines.dropOwner(sheetId));
     }
+
+    this.#dropRemovedEngineSheets();
 
     if (session === undefined) {
       return;
