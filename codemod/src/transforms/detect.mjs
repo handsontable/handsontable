@@ -1451,18 +1451,21 @@ function gridValues(env, grid, role, key) {
  * @param {Env} env Part state.
  * @param {string} role `column` or `cell`.
  * @param {string} key The key.
+ * @param {boolean} [bound] For an object a component template binds: leave out the settings other tags bind.
  * @returns {object[]} The value nodes of a grid (or, for a cell, a grid or a column) of the part.
  */
-function higherLevelValues(env, role, key) {
-  return env.cached(`higherLevelValues:${role}:${key}`, () => {
+function higherLevelValues(env, role, key, bound = false) {
+  return env.cached(`higherLevelValues:${role}:${key}:${bound}`, () => {
     const higher = role === 'cell' ? ['grid', 'column'] : ['grid'];
     const components = role === 'cell' ? ['HotTable', 'HotColumn'] : ['HotTable'];
     const values = [];
 
     // An object the finder only guesses to be a grid (`medium`) is not a level above: a column preset built with
     // `Object.assign({ type, dateFormat }, overrides)` has the keys of a grid.
-    for (const { path, role: level, confidence } of env.optionList()) {
-      if (confidence === 'high' && higher.includes(level) && path.node.type === 'ObjectExpression') {
+    // The settings a template binds belong to their own tag: an object below another tag never reads them.
+    for (const { path, role: level, confidence, origin } of env.optionList()) {
+      if (confidence === 'high' && higher.includes(level) && path.node.type === 'ObjectExpression'
+        && !(bound && origin === 'settings-binding')) {
         values.push(...path.node.properties.filter(item => propertyName(item) === key)
           .map(item => valueOfProperty(item) ?? UNKNOWN_VALUE));
       }
@@ -1481,11 +1484,11 @@ function higherLevelValues(env, role, key) {
 }
 
 /**
- * The objects of the part that a template binds, by node, with the attributes of each `<hot-table>` that binds them
- * (`boundBy` of `analyzeOptionObjects()`). Read once per part.
+ * The objects of the part that a template binds, by node, with each `<hot-table>` that binds them (`boundBy` of
+ * `analyzeOptionObjects()`). Read once per part.
  *
  * @param {Env} env Part state.
- * @returns {Map<object, Array<import('../lib/option-sites.mjs').TagAttribute[]>>} The tags by object node.
+ * @returns {Map<object, import('../lib/option-objects.mjs').BoundTag[]>} The tags by object node.
  */
 function boundTags(env) {
   return env.cached('boundTags', () => new Map(env.optionList().filter(item => item.boundBy)
@@ -1493,21 +1496,27 @@ function boundTags(env) {
 }
 
 /**
- * The values the attributes of one `<hot-table>` give a key: a plain attribute and a bound string literal are the
- * string they say, any other bound value is `UNKNOWN_VALUE`, and so is a `settings` or `v-bind` binding that is not an
- * object literal, or whose object literal sets the key to anything but a string literal.
+ * The values one `<hot-table>` gives a key: a plain attribute and a bound string literal are the string they say, any
+ * other bound value is `UNKNOWN_VALUE`. A `settings` binding gives the values of the objects it holds when it binds a
+ * name the finder follows (`tag.settings`), the value of the key in an object literal written in the attribute, and
+ * `UNKNOWN_VALUE` for anything else, as does `v-bind`. For a cell, the columns the same tag binds, and the columns of
+ * its settings objects, are a level above too.
  *
- * @param {import('../lib/option-sites.mjs').TagAttribute[]} attributes The attributes of the tag.
+ * @param {Env} env Part state.
+ * @param {import('../lib/option-objects.mjs').BoundTag} tag The tag.
+ * @param {string} role `column` or `cell`.
  * @param {string} key The key.
- * @returns {Array<object|symbol>} The values, as string literal nodes or `UNKNOWN_VALUE`.
+ * @returns {Array<object|symbol>} The values, as value nodes or `UNKNOWN_VALUE`.
  */
-function tagValues(attributes, key) {
+function tagValues(env, tag, role, key) {
   const literal = text => (text === null ? UNKNOWN_VALUE : { type: 'StringLiteral', value: text });
   const values = [];
 
-  attributes.forEach(({ attribute, option, bound, value }) => {
+  tag.attributes.forEach(({ attribute, option, bound, value }) => {
     if (option === key) {
       values.push(literal(bound ? literalOfExpression(value) : value));
+    } else if (option === 'settings' && tag.settings.length > 0) {
+      tag.settings.forEach(objectPath => values.push(...objectValues(env, objectPath, key)));
     } else if (option === 'settings' || attribute === 'v-bind') {
       if (!/^\s*\{/.test(value ?? '')) {
         values.push(UNKNOWN_VALUE);
@@ -1516,6 +1525,12 @@ function tagValues(attributes, key) {
       }
     }
   });
+
+  if (role === 'cell') {
+    env.optionList().filter(item => item.role === 'column' && item.boundBy?.includes(tag))
+      .forEach(item => values.push(...objectValues(env, item.path, key)));
+    tag.settings.forEach(objectPath => values.push(...columnValues(env, { object: objectPath, element: null }, key)));
+  }
 
   return values;
 }
@@ -1529,6 +1544,8 @@ function tagValues(attributes, key) {
  * - An `updateSettings()` object of a grid the tool knows: the values of that grid.
  * - No holder in sight, or an `updateSettings()` object of a receiver the tool cannot follow: the values of every
  *   higher level of the part (`higherLevelValues()`).
+ * - An object a component template binds (`boundBy`): also the values of each `<hot-table>` that binds it
+ *   (`tagValues()`).
  *
  * @param {Env} env Part state.
  * @param {{object: object|null, element: object|null}} origin The object or element a property belongs to.
@@ -1537,17 +1554,29 @@ function tagValues(attributes, key) {
  * @returns {Array<object|symbol>} The values.
  */
 function valuesAbove(env, origin, role, key) {
-  const tags = origin.object ? boundTags(env).get(origin.object.node) : undefined;
+  // A template binds the array that holds the object: the `<hot-table>` is a level above it too, beside what the
+  // script shows.
+  const tags = origin.object ? boundTags(env).get(origin.object.node) ?? [] : [];
+  const bound = tags.flatMap(tag => tagValues(env, tag, role, key));
 
-  // A template binds the array that holds the object: the `<hot-table>` is the level above, not the script.
-  if (tags) {
-    return tags.flatMap(attributes => tagValues(attributes, key));
-  }
+  return [...bound, ...scriptValuesAbove(env, origin, role, key, tags.length > 0)];
+}
 
+/**
+ * The values the script gives a key above the object or element of a property (`valuesAbove()` without the template).
+ *
+ * @param {Env} env Part state.
+ * @param {{object: object|null, element: object|null}} origin The object or element a property belongs to.
+ * @param {string} role `column` or `cell`.
+ * @param {string} key The key.
+ * @param {boolean} bound Whether a component template binds the object.
+ * @returns {Array<object|symbol>} The values.
+ */
+function scriptValuesAbove(env, origin, role, key, bound) {
   const holder = holderAbove(env, origin);
 
   if (holder === null) {
-    return higherLevelValues(env, role, key);
+    return higherLevelValues(env, role, key, bound);
   }
 
   if (holder.object) {
@@ -1558,7 +1587,7 @@ function valuesAbove(env, origin, role, key) {
     }
 
     if (isUpdateSettingsArgument(env, holder.object)) {
-      return higherLevelValues(env, role, key);
+      return higherLevelValues(env, role, key, bound);
     }
   }
 

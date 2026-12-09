@@ -749,19 +749,24 @@ describe('analyzeOptionObjects: the columns a template binds', () => {
    * @param {object} [options] Options.
    * @param {string} [options.template] The template.
    * @param {boolean} [options.angular] Whether the template belongs to the first class of the script.
-   * @returns {string[]} One `confidence keys` line per column object.
+   * @param {boolean} [options.scriptSetup] Whether the Vue file has a `<script setup>` (default: not Angular).
+   * @param {string} [options.role] The level of the objects to describe.
+   * @returns {string[]} One `confidence keys` line per object of that level.
    */
-  const columnsOf = (source, { template = '<hot-table :columns="columns" />', angular = false } = {}) => {
+  const objectsOf = (source, {
+    template = '<hot-table :columns="columns" />', angular = false, scriptSetup = !angular, role = 'column',
+  } = {}) => {
     const { j, root } = parse(source, 'ts');
     const owner = angular ? root.find(j.ClassDeclaration).nodes()[0] : null;
     const { objects } = analyzeOptionObjects(j, root, collectHotBindings(j, root), {
-      componentTemplates: [{ source: template, owner }],
+      componentTemplates: [{ source: template, owner, scriptSetup }],
     });
 
-    return objects.filter(item => item.role === 'column').map(({ path, confidence }) => (
+    return objects.filter(item => item.role === role).map(({ path, confidence }) => (
       `${confidence} ${path.node.properties.map(node => node.key.name).join(',')}`
     ));
   };
+  const columnsOf = (source, options) => objectsOf(source, options);
 
   it('takes the columns of a script setup name, sure only while the name holds them for its whole life', () => {
     assert.deepEqual(columnsOf('const columns = [{ type: \'text\' }];'), ['high type']);
@@ -794,6 +799,94 @@ describe('analyzeOptionObjects: the columns a template binds', () => {
       ['medium type']);
     assert.deepEqual(columnsOf('class Grid {\n  columns;\n  init() { this.columns = [{ type: \'text\' }]; }\n}\n',
       { angular: true }), ['high type']);
+  });
+
+  it('reads a top-level name only for a file with a script setup block', () => {
+    const source = 'const columns = [{ type: \'text\' }];\nexport default { props: [\'columns\'] };';
+
+    // A plain `<script>` exposes what the component returns, never its own top-level names.
+    assert.deepEqual(columnsOf(source, { scriptSetup: false }), []);
+    assert.deepEqual(columnsOf('const columns = [{ type: \'text\' }];\n'
+      + 'export default { data() { return { columns }; } };', { scriptSetup: false }), ['high type']);
+  });
+
+  it('takes a function declaration and the holder a setup() return wraps', () => {
+    assert.deepEqual(objectsOf('function cells(row, col) { return { type: \'text\' }; }',
+      { template: '<hot-table :cells="cells" />', role: 'cell' }), ['high type']);
+    assert.deepEqual(columnsOf('import { ref } from \'vue\';\n'
+      + 'export default { setup() { return { columns: ref([{ type: \'text\' }]) }; } };', { scriptSetup: false }),
+    ['high type']);
+  });
+
+  it('reads the Vue shorthand binding with no value', () => {
+    assert.deepEqual(columnsOf('const columns = [{ type: \'text\' }];', { template: '<hot-table :columns />' }),
+      ['high type']);
+  });
+
+  it('reads no tag in an HTML comment and no name the template declares for itself', () => {
+    const source = 'const columns = [{ type: \'text\' }];';
+
+    assert.deepEqual(columnsOf(source, { template: '<!-- <hot-table :columns="columns" /> -->' }), []);
+    assert.deepEqual(columnsOf(source, {
+      template: '<Provider v-slot="{ columns }"><hot-table :columns="columns" /></Provider>',
+    }), []);
+    assert.deepEqual(columnsOf(source, {
+      template: '<div v-for="columns in sets"><hot-table :columns="columns" /></div>',
+    }), []);
+    assert.deepEqual(columnsOf('class Grid {\n  columns = [{ type: \'text\' }];\n}\n', {
+      angular: true, template: '<ng-template let-columns><hot-table [columns]="columns"></hot-table></ng-template>',
+    }), []);
+  });
+
+  it('is unsure of a name the template writes', () => {
+    const source = 'const columns = [{ type: \'text\' }];';
+
+    assert.deepEqual(columnsOf(source, {
+      template: '<hot-table :columns="columns" /><button @click="columns = []">Reset</button>',
+    }), ['medium type']);
+    assert.deepEqual(columnsOf('class Grid {\n  columns = [{ type: \'text\' }];\n}\n', {
+      angular: true, template: '<hot-table [columns]="columns"></hot-table><b (click)="columns = []">x</b>',
+    }), ['medium type']);
+    assert.deepEqual(columnsOf(source, {
+      template: '<hot-table :columns="columns" /><button @click="columns == other">Compare</button>',
+    }), ['high type']);
+  });
+
+  it('is unsure of a data() key that any member write, $set(), or Object.assign(this) can change', () => {
+    const component = method => 'const Comp = defineComponent({\n'
+      + '  data() { return { columns: [{ type: \'text\' }] }; },\n'
+      + `  methods: { reset() { ${method} } },\n});\nexport default Comp;`;
+
+    assert.deepEqual(columnsOf(component('const vm = this; vm.columns = [];'), { scriptSetup: false }),
+      ['medium type']);
+    assert.deepEqual(columnsOf(component('this.$set(this, \'columns\', []);'), { scriptSetup: false }),
+      ['medium type']);
+    assert.deepEqual(columnsOf(component('Object.assign(this, { columns: [] });'), { scriptSetup: false }),
+      ['medium type']);
+    assert.deepEqual(columnsOf(component('this.$data.columns = [];'), { scriptSetup: false }), ['medium type']);
+    assert.deepEqual(columnsOf(component('this.rows = [];'), { scriptSetup: false }), ['high type']);
+  });
+
+  it('reads only the exported component, not a child the script defines', () => {
+    assert.deepEqual(columnsOf('const Child = defineComponent({\n'
+      + '  template: \'<div />\',\n  data() { return { columns: [{ type: \'text\' }] }; },\n});\n'
+      + 'export default defineComponent({ components: { Child } });', { scriptSetup: false }), []);
+  });
+
+  it('is unsure of an Angular @Input() the parent can set', () => {
+    assert.deepEqual(columnsOf('class Grid {\n  @Input() columns = [{ type: \'text\' }];\n}\n', { angular: true }),
+      ['medium type']);
+  });
+
+  it('takes a settings binding as the grid object', () => {
+    const settings = 'const settings = { columns: [{ type: \'text\' }] };';
+
+    assert.deepEqual(objectsOf(settings, { template: '<hot-table :settings="settings" />', role: 'grid' }),
+      ['high columns']);
+    assert.deepEqual(columnsOf(settings, { template: '<hot-table :settings="settings" />' }), ['high type']);
+    assert.deepEqual(objectsOf('class Grid {\n  settings = { colHeaders: true };\n}\n', {
+      angular: true, template: '<hot-table [settings]="settings"></hot-table>', role: 'grid',
+    }), ['high colHeaders']);
   });
 
   it('takes nothing for a name the template does not bind on a wrapper tag', () => {

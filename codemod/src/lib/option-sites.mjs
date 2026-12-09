@@ -118,7 +118,9 @@ const BOUND_NAME = /^\s*([A-Za-z_$][\w$]*)\s*$/;
 
 /**
  * Find the options of `<hot-table>` and `<HotTable>` tags in template text that a binding (`:columns`,
- * `v-bind:columns`, `[columns]`, `bind-columns`) reads from one plain name of the component. A plain attribute, a
+ * `v-bind:columns`, `[columns]`, `bind-columns`, and the Vue shorthand `:columns` with no value) reads from one plain
+ * name of the component. Pass the text through `blankHtmlComments()` first, so a tag in a comment is not read. A plain
+ * attribute, a
  * member (`state.columns`), any other expression, `v-bind="object"`, and every other tag give nothing. The text is
  * never parsed: the match is by regular expression, on wrapper tags only, in one pass.
  *
@@ -146,8 +148,10 @@ export function boundOptionSites(source, options) {
       };
     });
 
-    attributes.forEach(({ option, bound, value }) => {
-      const name = bound && wanted.has(option) ? BOUND_NAME.exec(value ?? '')?.[1] : undefined;
+    attributes.forEach(({ attribute, option, bound, value }) => {
+      // Vue 3.4 reads `:columns` with no value as `:columns="columns"`.
+      const shorthand = value === null && /^(?::|v-bind:)/.test(attribute) ? option : undefined;
+      const name = bound && wanted.has(option) ? shorthand ?? BOUND_NAME.exec(value ?? '')?.[1] : undefined;
 
       if (name) {
         sites.push({ option, name, attributes });
@@ -156,6 +160,69 @@ export function boundOptionSites(source, options) {
   }
 
   return sites;
+}
+
+/**
+ * A name of an identifier, in a template expression.
+ */
+const NAME = '[A-Za-z_$][\\w$]*';
+
+/**
+ * The names a template declares for its own use, which hide a name of the script below them: the left side of a Vue
+ * `v-for`, the names in a `v-slot`, `#slot`, or `slot-scope` value, an Angular `let-name` attribute, `let name` (in
+ * `*ngFor`, `@let`), `as name`, and the item of an `@for`. The scan is by regular expression and takes every name it
+ * finds in those places, so it may take too many, which only makes the caller read less.
+ *
+ * @param {string} source Template text.
+ * @returns {Set<string>} The names.
+ */
+export function templateDeclaredNames(source) {
+  const names = new Set();
+  const addAll = text => (text.match(new RegExp(NAME, 'g')) ?? []).forEach(name => names.add(name));
+  const patterns = [
+    [/v-for\s*=\s*(["'])([\s\S]*?)\s(?:in|of)\s[\s\S]*?\1/g, 2],
+    [/(?:v-slot(?::[\w-]+)?|#[\w-]+|slot-scope)\s*=\s*(["'])([\s\S]*?)\1/g, 2],
+    [new RegExp(`\\blet-(${NAME})`, 'g'), 1],
+    [new RegExp(`\\blet\\s+(${NAME})`, 'g'), 1],
+    [new RegExp(`\\bas\\s+(${NAME})`, 'g'), 1],
+    [new RegExp(`@for\\s*\\(\\s*(${NAME})`, 'g'), 1],
+  ];
+
+  patterns.forEach(([pattern, group]) => {
+    for (const match of source.matchAll(pattern)) {
+      addAll(match[group]);
+    }
+  });
+
+  return names;
+}
+
+/**
+ * The names a template writes: an assignment, an update, or a compound assignment in the value of an event binding
+ * (Vue `@click`, `v-on:click`, Angular `(click)`, `on-click`), and the name of a Vue `v-model` or an Angular `[(x)]`
+ * binding. A name the template writes may hold another value than the one the script gives it.
+ *
+ * @param {string} source Template text.
+ * @returns {Set<string>} The names.
+ */
+export function templateWrittenNames(source) {
+  const names = new Set();
+  const event = /\s(?:@[\w.:-]+|v-on:[\w.:-]+|\([\w.:-]+\)|on-[\w.:-]+)\s*=\s*(["'])([\s\S]*?)\1/g;
+  const operator = '=(?![=>])|\\+\\+|--|(?:\\*\\*|\\?\\?|&&|\\|\\||[-+*/%&|^]|<<|>>>?)=';
+  const write = new RegExp(`(?<![\\w$.])(${NAME})\\s*(?:${operator})`, 'g');
+  const model = new RegExp(`(?:v-model(?::[\\w-]+)?|\\[\\([\\w.-]+\\)\\])\\s*=\\s*(["'])\\s*(${NAME})\\s*\\1`, 'g');
+
+  for (const match of source.matchAll(event)) {
+    for (const assignment of match[2].matchAll(write)) {
+      names.add(assignment[1]);
+    }
+  }
+
+  for (const match of source.matchAll(model)) {
+    names.add(match[2]);
+  }
+
+  return names;
 }
 
 /**

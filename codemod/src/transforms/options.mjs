@@ -310,7 +310,7 @@ function attributeValue(attribute) {
  * @param {object} j The jscodeshift API.
  * @param {object} root The parsed Collection.
  * @param {import('../lib/hot-bindings.mjs').HotBindings} bindings Result of `collectHotBindings`.
- * @param {Array<{source: string, owner: object|null}>} [componentTemplates] The templates of the component
+ * @param {import('../types.mjs').ComponentTemplate[]} [componentTemplates] The templates of the component
  * (`ctx.componentTemplates`).
  * @returns {{targets: Target[], claimed: Set<object>}} The targets in discovery order, and the object literals that
  * another receiver than the grid takes (`analyzeOptionObjects()`), which no rule reports on.
