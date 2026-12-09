@@ -31,7 +31,7 @@ The data grid itself is out of scope. Nothing here renders cells.
 
 ## Building a surface on the layer
 
-The order of work for a surface that leaves its nested grid or its hand-built markup. The Filter by condition select (`plugins/filters/ui/select.ts`, the `SelectUI` adapter over `createListSelect()`) went through every step and is the reference to read next to this list: `.ai/WORKED-EXAMPLE.md` walks it step by step, with the files each step changed and the defects each one found.
+The order of work for a surface that leaves its nested grid or its hand-built markup. The Filter by condition select (`plugins/filters/ui/select.ts`, the `SelectUI` adapter over `createListSelect()`) went through every step and is the reference to read next to this list: `.ai/WORKED-EXAMPLE.md` walks it step by step, with the files each step changed and the defects each one found. `.ai/SURFACE-CHECKLIST.md` holds the plan to copy into the pull request and the checklist to tick before it is ready.
 
 1. **Write the accessibility plan first** (the `handsontable-a11y` skill): the pattern, the name of every control and its phrase, the keys, where the focus lands and returns, what is announced. Pick the module from the plan, not the other way round: a value picked from a short fixed list is the list select, a field the user types in over a list is the combobox wiring, a group of options is checkboxes or a radio group.
 2. **Keep the container the surface has today** (`PopupOptions#container`). The portal, `rootElement`, and a `uiContainer` differ in stacking, in DOM order, and in the grid scope's answer; moving the surface between them is a change of its own.
