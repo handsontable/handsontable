@@ -189,6 +189,14 @@ export class NotificationStatesPage {
   }
 
   /**
+   * The class lists of the icons inside the newest toast's close button. One entry is one icon.
+   */
+  async closeIconClasses(): Promise<string[][]> {
+    return this.toast.last().locator('.ht-notification__close .ht-icon')
+      .evaluateAll(icons => icons.map(icon => [...icon.classList].sort()));
+  }
+
+  /**
    * Whether the cell editor is open, the text it holds while open, and the value of cell (0, 0), read in one
    * evaluation.
    *

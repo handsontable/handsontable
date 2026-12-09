@@ -2,7 +2,7 @@ import { fastInnerHTML } from '../../helpers/dom/element';
 import { stripTags } from '../../helpers/string';
 import { resolveButtonType } from '../../helpers/uiButton';
 import type { SanitizerFn } from '../../utils/sanitizer';
-import { createButton } from '../../utils/ui/controls/button';
+import { BUTTON_ICON_CLASS, createButton } from '../../utils/ui/controls/button';
 import type { UiContext } from '../../utils/ui/types';
 import type { IconSlotSync } from '../../themes/engine/icons';
 import { NOTIFICATION_CLASS_NAME, NOTIFICATION_POSITIONS } from './constants';
@@ -259,7 +259,8 @@ export class NotificationUI {
     }
 
     this.#host.querySelectorAll<HTMLElement>(`.${NOTIFICATION_CLASS_NAME}__close`).forEach((closeBtn) => {
-      this.#syncIcon(closeBtn, CLOSE_ICON_SLOT_CLASS, 'chipClose');
+      // A rebuilt icon carries only the classes passed here, so the button's own icon class goes too.
+      this.#syncIcon(closeBtn, CLOSE_ICON_SLOT_CLASS, 'chipClose', { className: BUTTON_ICON_CLASS });
     });
   }
 
@@ -352,12 +353,18 @@ export class NotificationUI {
     inner.appendChild(body);
 
     if (options.closable) {
-      const closeBtn = doc.createElement('button');
+      // No `onActivate()` here either: the toast's own click listener closes it.
+      const { element: closeBtn } = createButton({
+        ...this.#uiContext,
+        rootDocument: doc,
+        label: closeLabel,
+        variant: 'ghost',
+        icon: 'chipClose',
+        iconOnly: true,
+        className: `${NOTIFICATION_CLASS_NAME}__close`,
+        iconClassName: CLOSE_ICON_SLOT_CLASS,
+      });
 
-      closeBtn.type = 'button';
-      closeBtn.className = `${NOTIFICATION_CLASS_NAME}__close`;
-      closeBtn.setAttribute('aria-label', closeLabel);
-      this.#syncIcon(closeBtn, CLOSE_ICON_SLOT_CLASS, 'chipClose');
       inner.appendChild(closeBtn);
     }
 
