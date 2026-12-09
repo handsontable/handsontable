@@ -64,10 +64,26 @@ export interface CellValueOverlay {
    * the deferred write after an asynchronous validator), or `undefined` for a write made through another
    * path. An overlay can decline a write by its source (PendingChanges lets `ColumnSummary.set`,
    * `ColumnSummary.reset` and `pendingChanges.bypass` through), so a new raw write path in core that has a
-   * change source must pass it on, or that source's writes are taken into the overlay.
+   * change source must pass it on, or that source's writes are taken into the overlay. An undo or a redo
+   * replays a write that reached the data source under `UndoRedo.undo` / `UndoRedo.redo`: an overlay that
+   * implements `restoreCell()` declines those, or the replay of a source write lands in the layer.
    * @returns {boolean} `true` when the overlay took the write, so the data source must not be written.
    */
   write(physicalRow: number, prop: CellProp, value: unknown, committed: unknown, source?: string): boolean;
+  /**
+   * Puts a cell of the layer back as a recorded write left it, when an undo or a redo replays a write the
+   * overlay took (`CellDelta#overlay`). `held: false` takes the cell out of the layer, so it shows what the
+   * data source holds now; `held: true` holds `value` over it. Fires no hook. Once the overlay is not
+   * registered anymore those replays are lost: the layer they describe is gone. An overlay that leaves the
+   * method out gets them as writes under the `UndoRedo.undo` / `UndoRedo.redo` sources instead, and decides
+   * in `write()`.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   * @param {boolean} held Whether the overlay holds the cell after the replay.
+   * @param {*} value The value it holds then.
+   */
+  restoreCell?(physicalRow: number, prop: CellProp, held: boolean, value: unknown): void;
   /**
    * Offers the `afterChange` call of an applied change set.
    *

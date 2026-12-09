@@ -1,6 +1,7 @@
 import type { HotInstance } from '../../core/types';
 import type { CellChange, ColumnDataGetterSetterFunction } from '../../settings';
 import type {
+  CellDelta,
   JournalOp,
   MetaRowsJournalOp,
   RemoveColumnsJournalOp,
@@ -19,6 +20,30 @@ export interface RestoredCell {
   prop: string | number | ColumnDataGetterSetterFunction;
   oldValue: unknown;
   newValue: unknown;
+  /**
+   * Set for a cell the restore put back in the cell value overlay (or skipped, with the overlay gone), not
+   * in the data source.
+   */
+  inOverlay?: true;
+}
+
+/**
+ * Tells whether a recorded cell change is replayed in the cell value overlay, not in the data source: the
+ * overlay took the write, and it is either gone (the replay is skipped) or puts its own cells back
+ * (`CellValueOverlay#restoreCell()`). An overlay without that method gets the replay as a source write.
+ *
+ * @param {HotInstance} hot The Handsontable instance.
+ * @param {CellDelta} delta The recorded change.
+ * @returns {boolean}
+ */
+export function replaysInOverlay(hot: HotInstance, delta: CellDelta): boolean {
+  if (delta.overlay === undefined) {
+    return false;
+  }
+
+  const overlay = hot._getValueOverlay();
+
+  return overlay === null || overlay.restoreCell !== undefined;
 }
 
 /**
@@ -356,14 +381,16 @@ export function collectRestoredCells(
     if (op.type === 'cells') {
       const deltas = direction === 'undo' ? op.changes.slice().reverse() : op.changes;
 
-      deltas.forEach(({ physicalRow: recordedRow, prop: recordedProp, oldValue, newValue }) => {
-        const physicalRow = toFinalIndex(journal, opIndex, recordedRow, 'row', direction);
-        const prop = toFinalProp(journal, opIndex, recordedProp, direction);
+      deltas.forEach((delta) => {
+        const physicalRow = toFinalIndex(journal, opIndex, delta.physicalRow, 'row', direction);
+        const prop = toFinalProp(journal, opIndex, delta.prop, direction);
 
         if (physicalRow !== null && prop !== null) {
-          cells.push(direction === 'undo' ?
-            { physicalRow, prop, oldValue: newValue, newValue: oldValue } :
-            { physicalRow, prop, oldValue, newValue });
+          const [oldValue, newValue] = direction === 'undo' ?
+            [delta.newValue, delta.oldValue] : [delta.oldValue, delta.newValue];
+
+          cells.push(replaysInOverlay(hot, delta) ?
+            { physicalRow, prop, oldValue, newValue, inOverlay: true } : { physicalRow, prop, oldValue, newValue });
         }
       });
 
@@ -393,7 +420,8 @@ function toVisualRow(hot: HotInstance, physicalRow: number): number | null {
 
 /**
  * Returns restored cells in the `afterChange` format – `[visualRow, prop, oldValue, newValue]`. A cell
- * with no visual row (trimmed) is left out, as it is for any write that bypasses the visual grid.
+ * with no visual row (trimmed) is left out, as it is for any write that bypasses the visual grid. So is a
+ * cell restored in the cell value overlay: `afterChange` reports the data source, which it did not change.
  *
  * @param {HotInstance} hot The Handsontable instance.
  * @param {RestoredCell[]} cells The restored cells.
@@ -402,10 +430,10 @@ function toVisualRow(hot: HotInstance, physicalRow: number): number | null {
 export function toCellChanges(hot: HotInstance, cells: RestoredCell[]): CellChange[] {
   const changes: CellChange[] = [];
 
-  cells.forEach(({ physicalRow, prop, oldValue, newValue }) => {
+  cells.forEach(({ physicalRow, prop, oldValue, newValue, inOverlay }) => {
     const visualRow = toVisualRow(hot, physicalRow);
 
-    if (visualRow !== null) {
+    if (visualRow !== null && inOverlay !== true) {
       changes.push([visualRow, prop, oldValue, newValue]);
     }
   });
@@ -414,7 +442,8 @@ export function toCellChanges(hot: HotInstance, cells: RestoredCell[]): CellChan
 }
 
 /**
- * Returns the visual coordinates of the restored cells that are visible, each cell once.
+ * Returns the visual coordinates of the restored cells that are visible, each cell once. The cells restored
+ * in the cell value overlay are among them: what they show changed, so their validation must run again.
  *
  * @param {HotInstance} hot The Handsontable instance.
  * @param {RestoredCell[]} cells The restored cells.

@@ -569,6 +569,20 @@ class DataSource {
   }
 
   /**
+   * Hands a replayed write of the overlay's own layer to the overlay (`CellValueOverlay#restoreCell()`),
+   * under the address every other overlay call uses. Does nothing with no overlay registered.
+   *
+   * @param {number} row Physical row index.
+   * @param {number|string|Function} prop Property, physical column index, or a `columns[].data`
+   *   accessor function.
+   * @param {boolean} held Whether the overlay holds the cell after the replay.
+   * @param {*} value The value it holds then.
+   */
+  restoreOverlayCell(row: number, prop: number | string | DataAccessorFn, held: boolean, value: unknown) {
+    this.hot!._getValueOverlay()?.restoreCell?.(row, toOverlayProp(prop, this.modifyRowData(row)), held, value);
+  }
+
+  /**
    * Reads one value from a data row, honoring `dataDotNotation` for a prop name and calling an
    * accessor function for a `columns[].data` accessor.
    *
