@@ -17,6 +17,23 @@ describe('keepRowsInPlace()', () => {
     expect(keepRowsInPlace(sorted, [0, 1, 2], new Set([7]))).toBe(sorted);
   });
 
+  it('keeps the kept rows at the start, at the end and next to each other', () => {
+    expect(keepRowsInPlace([1, 2, 3, 7, 8, 9], [7, 3, 8, 9, 2, 1], new Set([7, 8, 9]))).toEqual([7, 1, 8, 9, 2, 3]);
+    expect(keepRowsInPlace([9, 1, 2], [1, 2, 9], new Set([9]))).toEqual([1, 2, 9]);
+  });
+
+  it('leaves a kept row that is not on screen where the sort put it', () => {
+    expect(keepRowsInPlace([5, 9, 1], [1, 9], new Set([9, 5]))).toEqual([5, 9, 1]);
+  });
+
+  it('returns a plain array with no hole, as long as the sorted sequence', () => {
+    const result = keepRowsInPlace([0, 1, 2, 3], [3, 2, 1, 0], new Set([0, 3]));
+
+    expect(result).toEqual([3, 1, 2, 0]);
+    expect(Object.keys(result)).toHaveLength(4);
+    expect(Array.isArray(result)).toBe(true);
+  });
+
   it('leaves the arrays it is handed as they are', () => {
     const sorted = [0, 1, 9];
     const onScreen = [9, 1, 0];

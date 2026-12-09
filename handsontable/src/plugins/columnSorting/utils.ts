@@ -267,9 +267,8 @@ export function warnAboutPerColumnSortFixedRows(scope: object, pluginKey: string
 
 /**
  * Puts the kept rows back at the positions they hold on screen, with the other rows in sorted order around
- * them. A sort or a sort clear never moves a row a value overlay keeps in place (the rows inserted during a
- * PendingChanges session, `Core#_getRowsKeptInPlace()`). One splice per kept row: fine for the handful of rows
- * a user inserts.
+ * them. A sort never moves a row a value overlay keeps in place (the rows inserted during a PendingChanges
+ * session, `Core#_getRowsKeptInPlace()`). One pass over each sequence, whatever the number of kept rows.
  *
  * @param {number[]} sorted The new row sequence, kept rows included somewhere.
  * @param {number[]} onScreen The sequence before this sort.
@@ -277,24 +276,38 @@ export function warnAboutPerColumnSortFixedRows(scope: object, pluginKey: string
  * @returns {number[]} A new sequence, or `sorted` itself when no kept row is on screen.
  */
 export function keepRowsInPlace(sorted: number[], onScreen: number[], kept: ReadonlySet<number>): number[] {
-  const slots: Array<[number, number]> = [];
+  const result: number[] = [];
+  const placed = new Set<number>();
 
-  onScreen.forEach((physicalRow, position) => {
+  // The kept rows take their slots first.
+  for (let position = 0; position < onScreen.length && position < sorted.length; position++) {
+    const physicalRow = onScreen[position];
+
     if (kept.has(physicalRow)) {
-      slots.push([position, physicalRow]);
+      result[position] = physicalRow;
+      placed.add(physicalRow);
     }
-  });
+  }
 
-  if (slots.length === 0) {
+  if (placed.size === 0) {
     return sorted;
   }
 
-  const result = sorted.filter(physicalRow => !kept.has(physicalRow));
+  let position = 0;
 
-  // Ascending positions, so each splice lands where the row was.
-  slots.forEach(([position, physicalRow]) => {
-    result.splice(position, 0, physicalRow);
-  });
+  // The other rows fill the free slots in sorted order.
+  for (let i = 0; i < sorted.length; i++) {
+    const physicalRow = sorted[i];
+
+    if (!placed.has(physicalRow)) {
+      while (result[position] !== undefined) {
+        position += 1;
+      }
+
+      result[position] = physicalRow;
+      position += 1;
+    }
+  }
 
   return result;
 }

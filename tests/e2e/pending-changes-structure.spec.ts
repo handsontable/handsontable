@@ -147,13 +147,10 @@ test.describe('pending changes: rows and columns', { tag: THEMES_TAG }, () => {
     });
 
     // In a row with an exact height the engine moves the cell's nodes into the absolutely positioned
-    // `.htCellClip` wrapper. The cell's `text-decoration` does not reach an absolutely positioned descendant,
-    // so the text is no longer struck; the strike line is centered in the wrapper while the text stays at
-    // its top, so the line runs 6px (main) and 7.5px (classic) below the middle of the text and reads as an
-    // underline; and the wrapper is inset by the cell padding, so the line stops short of the cell's edges
-    // and a row's line is cut at every cell border.
-    // eslint-disable-next-line no-restricted-syntax -- DEV-4370: the strike line of an exact-height row misses the text
-    test.fixme('FIXME(DEV-4370): in an exact-height row (rowHeights: 40) the strike line runs through the text ' +
+    // `.htCellClip` wrapper, which a decoration set on the cell does not reach and which is inset by the cell
+    // padding. The stylesheet strikes the wrapper's text, stretches the wrapper to the cell's inline edges
+    // and puts the line on the middle of the text line.
+    test('in an exact-height row (rowHeights: 40) the strike line runs through the text ' +
       'and spans the cell', async() => {
       await grid.gotoStructure({ removed: 'strike', rows: 'exact' });
       await grid.contextMenuOnCell(1, 0, 'Remove row');
@@ -175,8 +172,7 @@ test.describe('pending changes: rows and columns', { tag: THEMES_TAG }, () => {
 
       const { cell, strike } = await grid.strikeGeometry(1, 0);
 
-      // What holds today: the line is laid out, inside the cell's box on both axes, so the clip wrapper does
-      // not cut it. Where it sits against the text is the FIXME above.
+      // The line is laid out inside the cell's box on both axes, so the clip wrapper does not cut it.
       expect(strike.width).toBeGreaterThan(cell.width / 2);
       expect(strike.x).toBeGreaterThanOrEqual(cell.x);
       expect(strike.x + strike.width).toBeLessThanOrEqual(cell.x + cell.width);
@@ -184,11 +180,9 @@ test.describe('pending changes: rows and columns', { tag: THEMES_TAG }, () => {
       expect(strike.y).toBeLessThan(cell.y + cell.height);
     });
 
-    // The header's `text-decoration: line-through` is set on the `th`, and the number is drawn by
-    // `span.rowHeader`, an inline-block (and, in an exact-height row, inside an absolutely positioned
-    // wrapper). A decoration reaches neither, so the number of a marked row is gray and not struck.
-    // eslint-disable-next-line no-restricted-syntax -- DEV-4370: the row header of a marked row is not struck
-    test.fixme('FIXME(DEV-4370): the row header of a marked row is struck through', async() => {
+    // The number is drawn by `span.rowHeader`, an inline-block, which a decoration set on the `th` does not
+    // reach: the stylesheet sets it on the span too.
+    test('the row header of a marked row is struck through', async() => {
       await grid.gotoStructure({ removed: 'strike' });
       await grid.contextMenuOnCell(1, 0, 'Remove row');
       await expect(grid.rowHeader(1)).toHaveClass(/\bhtPendingRemoved\b/);
@@ -196,12 +190,9 @@ test.describe('pending changes: rows and columns', { tag: THEMES_TAG }, () => {
       expect(await grid.textDecorationOfText(grid.rowHeader(1))).toBe('line-through');
     });
 
-    // A marked cell is read-only, and `.handsontable .htDimmed { color: var(--ht-read-only-color) !important }`
-    // wins over `td.htPendingRemoved`. The marked text therefore never takes
-    // `--ht-pending-removed-foreground-color`: on main and classic the two colors happen to be equal, on
-    // horizon the read-only color is the plain foreground, so a marked row's text is not dimmed there.
-    // eslint-disable-next-line no-restricted-syntax -- DEV-4370: the removed color loses to the read-only color
-    test.fixme('FIXME(DEV-4370): the text of a marked cell is drawn in the removed color of the theme', async() => {
+    // A marked cell is read-only, and `.handsontable .htDimmed` sets the read-only color with `!important`.
+    // The removed color must still win: on horizon the read-only color is the plain foreground.
+    test('the text of a marked cell is drawn in the removed color of the theme', async() => {
       await grid.gotoStructure({ removed: 'strike' });
       await grid.contextMenuOnCell(1, 0, 'Remove row');
       await expect(grid.cell(1, 0)).toHaveClass(/\bhtPendingRemoved\b/);
@@ -210,8 +201,10 @@ test.describe('pending changes: rows and columns', { tag: THEMES_TAG }, () => {
 
       expect(color).toBe(removedVariable);
       // A second value for the token, so equal defaults cannot pass for the token being read.
-      await grid.page.evaluate(() => {
-        document.querySelector<HTMLElement>('[data-testid="grid"]')!
+      // On the element that carries the theme class nearest to the cell: the theme declares the token there, so
+      // an override further out would lose to it.
+      await grid.cell(1, 0).evaluate((td) => {
+        td.closest<HTMLElement>('[class*="ht-theme-"]')!
           .style.setProperty('--ht-pending-removed-foreground-color', 'rgb(1, 2, 3)');
       });
       await expect(grid.cell(1, 0)).toHaveCSS('color', 'rgb(1, 2, 3)');

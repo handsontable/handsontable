@@ -6836,8 +6836,14 @@ export default (): Record<string, unknown> => {
      *   and not checked.
      * - A sort or a filter applied during a session leaves an inserted row where it is. A commit then filters
      *   and sorts the rows again (with `reapplyViewOnCommit: true`).
-     * - A removed row that a filter hides when you commit stays in your data, still marked for removal, and a
-     *   warning is logged: clear the filter and commit again.
+     * - A removed row that a filter hides when you commit, or whose removal a `beforeRemoveRow` listener
+     *   refuses then, stays in your data, still marked for removal, and a warning is logged: clear the filter
+     *   and commit again. The same goes for an inserted row a discard cannot remove: it stays, still new. The
+     *   edits made to a row before it was removed are never saved, and they are dropped by that commit even
+     *   when the row stays. A commit that could save nothing returns `false`.
+     * - The plugin does not work with `nestedRows`: it stays disabled while that option is on.
+     * - `updateData()` or `updateSettings({ data })` with another array drops the pending changes, with a
+     *   warning. The same array passed again keeps them.
      * - An insert or a removal made with the change source `'pendingChanges.bypass'` changes your data right
      *   away.
      *

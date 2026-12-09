@@ -22,26 +22,47 @@
     }
 
     // A row or column marked for removal: the text is struck and drawn in the reserved color. The line
-    // (`.htPendingStrike`) repeats the cue for an empty cell and for forced-colors mode.
+    // (`.htPendingStrike`) repeats the cue for an empty cell and for forced-colors mode. `!important` on the
+    // color: a marked cell is read-only, and `.htDimmed` sets the read-only color with `!important`.
     tbody tr > td.htPendingRemoved {
       position: relative;
+      color: var(--ht-pending-removed-foreground-color, var(--ht-foreground-secondary-color)) !important;
+      text-decoration: line-through;
+    }
+
+    // On a row with an exact height the text sits in the absolutely positioned `.htCellClip`, which a
+    // decoration set on the cell does not reach, and which is inset by the cell padding and clips: the line
+    // then stopped short of the cell's edges. The wrapper reaches both inline edges here and carries that
+    // padding itself, so the text stays where it was.
+    tr.htExactRow > td.htPendingRemoved > .htCellClip {
+      inset-inline: 0;
+      padding-inline: var(--ht-cell-horizontal-padding);
+      text-decoration: line-through;
+    }
+
+    // The number or the label of a header is drawn by an inline-block (`.rowHeader`, `.colHeader`), which a
+    // decoration set on the header does not reach either.
+    th.htPendingRemoved,
+    th.htPendingRemoved .rowHeader,
+    th.htPendingRemoved .colHeader {
       color: var(--ht-pending-removed-foreground-color, var(--ht-foreground-secondary-color));
       text-decoration: line-through;
     }
 
-    th.htPendingRemoved {
-      color: var(--ht-pending-removed-foreground-color, var(--ht-foreground-secondary-color));
-      text-decoration: line-through;
-    }
-
-    // A border, not a background, so forced-colors mode keeps it.
+    // A border, not a background, so forced-colors mode keeps it. It sits on the middle of the first text
+    // line, where the text's own strike is, in a row of any height.
     .htPendingStrike {
       position: absolute;
-      inset-block-start: 50%;
+      inset-block-start: calc(var(--ht-cell-vertical-padding) + var(--ht-line-height) / 2);
       inset-inline: 0;
       height: 0;
       border-block-start: 1px solid var(--ht-pending-removed-foreground-color, var(--ht-foreground-secondary-color));
       pointer-events: none;
+    }
+
+    // Inside the clip wrapper the block start is already below the cell's padding.
+    tr.htExactRow > td > .htCellClip > .htPendingStrike {
+      inset-block-start: calc(var(--ht-line-height) / 2);
     }
 
     // On a row with an exact height the engine moves the marker into the `.htCellClip` wrapper, which is

@@ -359,6 +359,16 @@ export class PendingChanges extends BasePlugin {
    */
   #sessionData: unknown = null;
   /**
+   * Whether the `afterGetCellMeta` listener is registered. It is only while a row or column is marked or a cell
+   * meta is still forced read-only: a listener on that hook makes every transient meta read run the hook, and
+   * AutoColumnSize reads the meta of every row it samples after a structural change.
+   */
+  #listensToCellMeta = false;
+  /**
+   * Whether the plugin's own commit or discard is removing rows or columns right now.
+   */
+  #isRemovingStructure = false;
+  /**
    * Whether the grid is being destroyed: a disable made then leaves the data as it is.
    */
   #isDestroying = false;
@@ -446,7 +456,6 @@ export class PendingChanges extends BasePlugin {
     // order before the listeners that prepare for a removal that does happen (`REMOVAL_VETO_ORDER`).
     this.addHook('beforeRemoveRow', this.#onBeforeRemoveRow, REMOVAL_VETO_ORDER);
     this.addHook('beforeRemoveCol', this.#onBeforeRemoveCol, REMOVAL_VETO_ORDER);
-    this.addHook('afterGetCellMeta', this.#onAfterGetCellMeta);
     this.hot._getMetaManager().addLocalHook('beforeCellMetaSnapshot', this.#onBeforeCellMetaSnapshot);
     this.addHook('afterCellMetaReset', this.#onAfterCellMetaReset);
     this.addHook('afterRemoveRow', this.#onAfterRemoveRow);
@@ -1093,7 +1102,13 @@ export class PendingChanges extends BasePlugin {
         .sort((a, b) => a - b);
 
       if (visualIndexes.length > 0) {
-        this.hot.alter(axis === 'row' ? 'remove_row' : 'remove_col', toVisualRuns(visualIndexes), 1, source);
+        this.#isRemovingStructure = true;
+
+        try {
+          this.hot.alter(axis === 'row' ? 'remove_row' : 'remove_col', toVisualRuns(visualIndexes), 1, source);
+        } finally {
+          this.#isRemovingStructure = false;
+        }
       }
     });
   }
@@ -1411,6 +1426,7 @@ export class PendingChanges extends BasePlugin {
    */
   #mark(axis: StructureAxis, physicalIndexes: number[]) {
     this.#structure?.addFlag(axis, physicalIndexes, REMOVED, this.#removedMode === 'hide');
+    this.#syncCellMetaListener();
     this.#closeEditorOnMarked();
     this.#notifyStarted();
     this.#refreshMarkedMeta(false);
@@ -1474,8 +1490,29 @@ export class PendingChanges extends BasePlugin {
       structure.noteRemoved(axis, removedIndexes);
     }
 
-    if (hadStructure) {
+    // The plugin's own commit or discard removes many rows and paints once when it is done.
+    if (hadStructure && !this.#isRemovingStructure) {
       this.#refreshMarkedMeta(this.hot.isRenderSuspended());
+    }
+  }
+
+  /**
+   * Registers the `afterGetCellMeta` listener while it has work (a marked row or column, or a cell meta still
+   * forced read-only), and takes it off otherwise.
+   */
+  #syncCellMetaListener() {
+    const isNeeded = this.enabled && (this.#structure?.hasAny(REMOVED) === true || this.#forcedRefs.size > 0);
+
+    if (isNeeded === this.#listensToCellMeta) {
+      return;
+    }
+
+    this.#listensToCellMeta = isNeeded;
+
+    if (isNeeded) {
+      this.hot.addHook('afterGetCellMeta', this.#onAfterGetCellMeta);
+    } else {
+      this.hot.removeHook('afterGetCellMeta', this.#onAfterGetCellMeta);
     }
   }
 
@@ -1495,6 +1532,7 @@ export class PendingChanges extends BasePlugin {
       this.#restoreForcedReadOnly();
     }
 
+    this.#syncCellMetaListener();
     this.hot._getMetaManager().invalidateMetaExtensions();
     this.hot.markAllCellsChanged();
 
@@ -1520,6 +1558,7 @@ export class PendingChanges extends BasePlugin {
     });
     this.#forcedRefs.clear();
     this.#forcedRefsPruneSize = FORCED_REFS_PRUNE_SIZE;
+    this.#syncCellMetaListener();
   }
 
   /**
@@ -2148,6 +2187,8 @@ export class PendingChanges extends BasePlugin {
     if (!this.#hasStructure()) {
       this.#restoreForcedReadOnly();
     }
+
+    this.#syncCellMetaListener();
     this.#unvalidatedWrites = [];
     // A load or a disable drops the cells those calls were for; a commit or a discard never gets here with
     // one running, because both refuse while it is above zero. Their answers are then ignored.
@@ -2373,18 +2414,23 @@ export class PendingChanges extends BasePlugin {
    *
    * @param {number} row Visual row index.
    * @param {number} column Visual column index.
-   * @param {object} cellProperties The cell meta.
+   * @param {object} cellProperties The cell meta, stamped with its physical row and column.
    */
   #onAfterGetCellMeta = (row: number, column: number, cellProperties: CellProperties) => {
-    const isEmpty = !this.#hasStructure();
+    const structure = this.#structure;
+    // Only marks matter here. A session that only inserted rows leaves this at two checks: a structural change
+    // makes AutoColumnSize read the meta of every row it samples, which is every row of a large grid.
+    const hasMarks = structure !== null && structure.hasAny(REMOVED);
 
-    if (isEmpty && this.#forcedRefs.size === 0) {
+    if (!hasMarks && this.#forcedRefs.size === 0) {
       return;
     }
 
     const original = this.#forcedReadOnly.get(cellProperties);
 
-    if (!isEmpty && this.#isMarkedVisual(row, column)) {
+    // The meta is stamped with its physical row and column, so no index is translated.
+    if (hasMarks && (hasFlag(structure.flagsOf('row', cellProperties.row), REMOVED) ||
+        hasFlag(structure.flagsOf('column', cellProperties.col), REMOVED))) {
       // Only a stored meta is remembered: a transient one is thrown away after the read, with the forced value.
       if (original === undefined && this.#isStoredMeta(cellProperties)) {
         this.#trackForcedReadOnly(cellProperties);

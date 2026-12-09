@@ -265,10 +265,17 @@ export class StructureState {
   addFlag(axis: StructureAxis, physicalIndexes: number[], flag: number, hide: boolean) {
     const mapper = axis === 'row' ? this.#hot.rowIndexMapper : this.#hot.columnIndexMapper;
 
+    // The mapper's batch is a switch, not a counter: resuming here would end the batch of the insert or the
+    // removal this runs in, and every map write after it would rebuild the caches on its own.
+    const opensBatch = !mapper.isBatched;
+
     this.reconcile();
+
     // The axis's own mapper, not `batchExecution()`: one cache update for the flags and the hiding map, with
     // no execution hooks and no render of its own (the insert, or the plugin after a mark, paints).
-    mapper.suspendOperations();
+    if (opensBatch) {
+      mapper.suspendOperations();
+    }
 
     try {
       physicalIndexes.forEach((physicalIndex) => {
@@ -286,7 +293,10 @@ export class StructureState {
       });
     } finally {
       this.#version += 1;
-      mapper.resumeOperations();
+
+      if (opensBatch) {
+        mapper.resumeOperations();
+      }
     }
   }
 
