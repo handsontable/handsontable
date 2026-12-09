@@ -19,6 +19,7 @@ import {
   isFunctionNode,
   memberName,
   propertyName,
+  stringValue,
   typeArguments,
   unwrapNode,
   unwrapPath,
@@ -536,8 +537,19 @@ function createComponentReader(j, root, bindings, returned, resolveObjects) {
     });
   });
 
-  root.find(j.AssignmentExpression).forEach((path) => {
-    const target = unwrapNode(path.node.left);
+  const isData = node => MEMBER_NODE_TYPES.has(node?.type) && memberName(node) === '$data';
+  const noteWrite = (node) => {
+    const target = unwrapNode(node);
+
+    if (['ObjectPattern', 'ArrayPattern', 'AssignmentPattern', 'RestElement', 'Property', 'ObjectProperty']
+      .includes(target.type)) {
+      // A destructuring writes every member it names.
+      (target.properties ?? target.elements ?? [target.left ?? target.argument ?? target.value])
+        .filter(Boolean).forEach(noteWrite);
+
+      return;
+    }
+
     const object = MEMBER_NODE_TYPES.has(target.type) ? unwrapNode(target.object) : null;
     const written = object ? memberName(target) : null;
 
@@ -549,18 +561,25 @@ function createComponentReader(j, root, bindings, returned, resolveObjects) {
       valueWrites.add(object.name);
     }
 
-    if (MEMBER_NODE_TYPES.has(object?.type) && memberName(object) === '$data') {
+    // `this[key] = ...`, `this.$data = ...`, and `vm.$data.x = ...` write a key of the state the tool cannot name.
+    if ((object?.type === 'ThisExpression' && written === null) || written === '$data' || isData(object)) {
       stateOpaque = true;
     }
-  });
+  };
 
-  // `this.$set(this, 'columns', ...)`, `Object.assign(this, { ... })`, and `vm.$data` write a key of the state the
-  // tool cannot name.
+  root.find(j.AssignmentExpression).forEach(path => noteWrite(path.node.left));
+  root.find(j.UpdateExpression).forEach(path => noteWrite(path.node.argument));
+  root.find(j.Node).filter(path => ['ForOfStatement', 'ForInStatement'].includes(path.node.type))
+    .forEach(path => noteWrite(path.node.left));
+
+  // `this.$set(this, 'columns', ...)`, `Vue.set(this, ...)`, `Object.assign(this, { ... })`, and
+  // `Object.defineProperty(this, ...)` write a key of the state the tool cannot name.
   root.find(j.CallExpression).forEach((path) => {
     const name = calleeName(path.node.callee);
     const first = path.node.arguments[0] ? unwrapNode(path.node.arguments[0]) : null;
+    const onState = first?.type === 'ThisExpression' || isData(first);
 
-    if (name === '$set' || (name === 'assign' && first?.type === 'ThisExpression')) {
+    if (name === '$set' || (['set', 'assign', 'defineProperty', 'defineProperties'].includes(name) && onState)) {
       stateOpaque = true;
     }
   });
@@ -642,9 +661,24 @@ function createComponentReader(j, root, bindings, returned, resolveObjects) {
    * @param {string} name The member.
    * @returns {boolean} `true` for an input.
    */
-  const isInput = (owner, name) => owner.body.body.some(member => propertyName(member) === name
-    && (member.decorators ?? []).some(decorator => calleeName(decorator.expression.callee ?? decorator.expression)
-      === 'Input'));
+  const isInput = (owner, name) => {
+    const decorated = owner.body.body.some(member => propertyName(member) === name
+      && (member.decorators ?? []).some(decorator => calleeName(decorator.expression.callee ?? decorator.expression)
+        === 'Input'));
+    // `@Component({ inputs: ['columns', 'settings: gridSettings'] })` declares inputs too.
+    const listed = (owner.decorators ?? []).some((decorator) => {
+      const call = unwrapNode(decorator.expression);
+      const config = call.type === 'CallExpression' && call.arguments[0] ? unwrapNode(call.arguments[0]) : null;
+      const inputs = config?.type === 'ObjectExpression'
+        ? config.properties.find(property => propertyName(property) === 'inputs') : null;
+      const list = inputs?.value ? unwrapNode(inputs.value) : null;
+
+      return list?.type === 'ArrayExpression' && list.elements.some(element => element
+        && stringValue(element) !== null && stringValue(element).split(':')[0].trim() === name);
+    });
+
+    return decorated || listed;
+  };
 
   return (name, owner, scriptSetup) => {
     if (owner) {
@@ -1065,9 +1099,12 @@ export function analyzeOptionObjects(j, root, bindings, { componentTemplates = [
 
     const tag = tags.get(site.attributes);
 
+    // A bare `v-bind="object"` on the tag may give the option another value after the binding.
+    const spread = site.attributes.some(({ attribute }) => attribute === 'v-bind');
+
     valuesOfBinding(site.name, site.owner, site.scriptSetup).forEach(({ path, certain }) => {
       // The tag is a wrapper the template names, so the binding is as sure as the value the name holds.
-      const confidence = certain && !site.written ? 'high' : 'medium';
+      const confidence = certain && !site.written && !spread ? 'high' : 'medium';
 
       if (site.option === 'settings') {
         resolveObjects(path).forEach(({ objectPath }) => {

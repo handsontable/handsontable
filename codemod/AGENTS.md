@@ -2023,24 +2023,34 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
     top-level names are not read.
   - **When it is `high`.** `options.mjs` rewrites in a `high` object only, so an object is `high` only when the name
     holds that one value for its whole life: the history of `valuesOf()` and `memberValues()`, no `<name>.value = ...`
-    for a holder, and for a `data()` key no member write of that name anywhere in the part, no `$set()`, no write
-    through `$data`, and no `Object.assign(this, ...)`. An Angular `@Input()` is `medium` (the parent sets it). A name
-    the template writes (`templateWrittenNames()`: an assignment in an event binding, `v-model`, `[(x)]`) is `medium`,
-    and a name the template declares (`templateDeclaredNames()`: `v-for`, a slot, `let-`, `let`, `as`, `@for`) hides the
-    script name and is not read. `correct-format-vue-bound-columns` and its `-reassigned`, `-template-write`,
+    for a holder, and for a key of `data()` or `setup()` (a member of the instance) no member write of that name
+    anywhere in the part (an assignment, a destructuring, an update, a `for` head), and nothing that writes a key the
+    tool cannot name (`this[key] =`, `$set()`, `Vue.set(this)`, `$data`, `Object.assign(this)`,
+    `Object.defineProperty(this)`). An Angular input is `medium` (the parent sets it: `@Input()` or the `inputs` list of
+    `@Component`), and so is a binding on a tag that also has a bare `v-bind="object"`, which may override it. A name
+    the template writes (`templateWrittenNames()`: an assignment or a destructuring in an event binding, `v-model` with
+    any argument or modifier, `[(x)]`, a Vue 2 `.sync`) is `medium`, and a name the template declares
+    (`templateDeclaredNames()`: `v-for`, a slot, `let-`, `let`, `as`, `@for`, an Angular `#ref`) hides the script name
+    and is not read. `correct-format-vue-bound-columns` and its `-reassigned`, `-template-write`,
     `-plain-script-top-level`, and `-commented-tag` neighbors pin the line.
   - **The level above.** Each bound object of a lower level carries `boundBy`, the tags that bind it (`BoundTag`: the
     attributes, and the objects of a `settings` binding the reader resolved). The `above` modifier reads those tags
     (`tagValues()` in `detect.mjs`: a plain value or a bound string literal is the string, the resolved `settings`
     objects give their values, an object literal in the attribute its key, any other `settings` or `v-bind` value is
     unknown; for a cell, the columns of the same tag too) and adds what the script shows (`scriptValuesAbove()`, so an
-    `updateSettings()` of the instance still counts), leaving out the `settings` objects other tags bind.
+    `updateSettings()` of the instance still counts), leaving out the objects of other grids (the `settings` other tags
+    bind, `new Handsontable()`, JSX wrappers).
   - A script block of a Vue file with a Handsontable component (`hotComponent`) is parsed even when it never says
     Handsontable (a wrapper registered for the whole app), as its style blocks are; such a block that does not parse is
     skipped quietly, as before.
   - Not read: a `templateUrl` template (another file, and the tool reads one file at a time), a member or an expression
     as the bound value (`state.columns`), `v-bind="object"`, a name a `computed()` or getter returns, and a `props` value.
     In a file with two Angular components, a member of the same name in the other class makes both `medium`.
+  - Known gaps that can still give a wrong `high` (each needs more than one part or an alias analysis): a write from
+    the other script block of a file with both `<script>` and `<script setup>` (each block is its own part), a
+    `.value =` write through an alias of a `ref()` or a function parameter, a reassigned `export default` name, and a
+    spread after `data()` in the component object. A wrong `high` there is still a column of the grid, so the harm is a
+    rewrite of an object the grid may not keep.
 - **An inline Angular template is a `template` part.** `adapters/js.mjs` (`inlineTemplateParts()`) adds one read-only
   part for the `template` property of the object passed to `Component(...)` (a decorator or a call), when the file
   names `@angular/core`, as a string or a template literal (an expression `${}` becomes a space plus the line breaks it spans, so the lines

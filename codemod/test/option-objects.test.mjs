@@ -881,6 +881,56 @@ describe('analyzeOptionObjects: the columns a template binds', () => {
       { scriptSetup: false }), ['medium type']);
   });
 
+  it('is unsure of a name the template writes through two-way and destructuring forms', () => {
+    const source = 'const columns = [{ type: \'text\' }];';
+    const bound = '<hot-table :columns="columns" />';
+
+    [
+      '<Editor v-model.custom="columns" />',
+      '<Child :cfg.sync="columns" />',
+      '<b @click="[columns] = lists">x</b>',
+      '<b @click="({ columns } = layout)">x</b>',
+      '<b v-on="{ click: () => columns = [] }">x</b>',
+    ].forEach((writer) => {
+      assert.deepEqual(columnsOf(source, { template: `${bound}${writer}` }), ['medium type'], writer);
+    });
+  });
+
+  it('is unsure of a binding that a later v-bind object on the tag may override', () => {
+    assert.deepEqual(columnsOf('const columns = [{ type: \'text\' }];', {
+      template: '<hot-table :columns="columns" v-bind="rest" />',
+    }), ['medium type']);
+  });
+
+  it('is unsure of a data() key that any write form can change', () => {
+    const component = method => 'export default defineComponent({\n'
+      + '  data() { return { columns: [{ type: \'text\' }] }; },\n'
+      + `  methods: { reset(o, k) { ${method} } },\n});`;
+
+    [
+      'this[k] = o;',
+      '({ columns: this.columns } = o);',
+      '[this.columns] = o;',
+      'for (this.columns of o) {}',
+      'Object.assign(this.$data, o);',
+      'Vue.set(this, \'columns\', o);',
+      'this.$data = o;',
+      'Object.defineProperty(this, \'columns\', o);',
+    ].forEach((method) => {
+      assert.deepEqual(columnsOf(component(method), { scriptSetup: false }), ['medium type'], method);
+    });
+  });
+
+  it('reads the Angular inputs list and a template reference', () => {
+    const decorated = '@Component({ inputs: [\'other\', \'columns: gridColumns\'] })\n'
+      + 'class Grid {\n  columns = [{ type: \'text\' }];\n}\n';
+
+    assert.deepEqual(columnsOf(decorated, { angular: true }), ['medium type']);
+    assert.deepEqual(columnsOf('class Grid {\n  columns = [{ type: \'text\' }];\n}\n', {
+      angular: true, template: '<hot-table #columns [columns]="columns"></hot-table>',
+    }), []);
+  });
+
   it('reads only the exported component, not a child the script defines', () => {
     assert.deepEqual(columnsOf('const Child = defineComponent({\n'
       + '  template: \'<div />\',\n  data() { return { columns: [{ type: \'text\' }] }; },\n});\n'

@@ -170,7 +170,8 @@ const NAME = '[A-Za-z_$][\\w$]*';
 /**
  * The names a template declares for its own use, which hide a name of the script below them: the left side of a Vue
  * `v-for`, the names in a `v-slot`, `#slot`, or `slot-scope` value, an Angular `let-name` attribute, `let name` (in
- * `*ngFor`, `@let`), `as name`, and the item of an `@for`. The scan is by regular expression and takes every name it
+ * `*ngFor`, `@let`), `as name`, the item of an `@for`, and an Angular template reference (`#name`, `ref-name`; a Vue
+ * slot name with no value is taken too). The scan is by regular expression and takes every name it
  * finds in those places, so it may take too many, which only makes the caller read less.
  *
  * @param {string} source Template text.
@@ -189,6 +190,8 @@ export function templateDeclaredNames(source) {
     new RegExp(`\\blet\\s+(${NAME})`, 'g'),
     new RegExp(`\\bas\\s+(${NAME})`, 'g'),
     new RegExp(`@for\\s*\\(\\s*(${NAME})`, 'g'),
+    // An Angular template reference (`#grid`, `ref-grid`) wins over a member of the same name.
+    new RegExp(`(?:^|\\s)(?:#|ref-)(${NAME})(?=[\\s/>=]|$)`, 'g'),
   ];
 
   for (const match of source.matchAll(vFor)) {
@@ -211,27 +214,44 @@ export function templateDeclaredNames(source) {
 
 /**
  * The names a template writes: an assignment, an update, or a compound assignment in the value of an event binding
- * (Vue `@click`, `v-on:click`, Angular `(click)`, `on-click`), and the name of a Vue `v-model` or an Angular `[(x)]`
- * binding. A name the template writes may hold another value than the one the script gives it.
+ * (Vue `@click`, `v-on:click`, a bare `v-on="{ ... }"`, Angular `(click)`, `on-click`), the names a destructuring
+ * assignment there writes (`[a, b] = list`, `({ a } = o)`, one level deep), the name of a Vue `v-model` (with an
+ * argument or modifiers) or an Angular `[(x)]` binding, and the name of a Vue 2 `.sync` binding. A name the template
+ * writes may hold another value than the one the script gives it.
  *
  * @param {string} source Template text.
  * @returns {Set<string>} The names.
  */
 export function templateWrittenNames(source) {
   const names = new Set();
-  const event = /\s(?:@[\w.:-]+|v-on:[\w.:-]+|\([\w.:-]+\)|on-[\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+  const quoted = '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')';
+  const event = new RegExp(`\\s(?:@[\\w.:-]+|v-on(?::[\\w.:-]+)?|\\([\\w.:-]+\\)|on-[\\w.:-]+)${quoted}`, 'g');
   const operator = '=(?![=>])|\\+\\+|--|(?:\\*\\*|\\?\\?|&&|\\|\\||[-+*/%&|^]|<<|>>>?)=';
   const write = new RegExp(`(?<![\\w$.])(${NAME})\\s*(?:${operator})`, 'g');
-  const model = new RegExp(`(?:v-model(?::[\\w-]+)?|\\[\\([\\w.-]+\\)\\])\\s*=\\s*(["'])\\s*(${NAME})\\s*\\1`, 'g');
+  // The class leaves out every bracket and `=`, so a scan from one bracket stops at the next one.
+  const destructuring = /[[{]([^=[\]{}]*)[\]}]\s*=(?![=>])/g;
+  const twoWay = '(?:v-model(?::[\\w-]+)?(?:\\.[\\w-]+)*|\\[\\([\\w.-]+\\)\\]|:[\\w-]+\\.sync)';
+  const model = new RegExp(`${twoWay}${quoted}`, 'g');
 
   for (const match of source.matchAll(event)) {
-    for (const assignment of (match[1] ?? match[2]).matchAll(write)) {
+    const value = match[1] ?? match[2];
+
+    for (const assignment of value.matchAll(write)) {
       names.add(assignment[1]);
+    }
+
+    for (const pattern of value.matchAll(destructuring)) {
+      // `{ a: b }` writes `b`, so every name of the pattern counts: too many only makes the caller read less.
+      (pattern[1].match(new RegExp(NAME, 'g')) ?? []).forEach(name => names.add(name));
     }
   }
 
   for (const match of source.matchAll(model)) {
-    names.add(match[2]);
+    const name = new RegExp(`^\\s*(${NAME})\\s*$`).exec(match[1] ?? match[2]);
+
+    if (name) {
+      names.add(name[1]);
+    }
   }
 
   return names;

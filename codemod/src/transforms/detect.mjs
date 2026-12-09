@@ -1451,7 +1451,7 @@ function gridValues(env, grid, role, key) {
  * @param {Env} env Part state.
  * @param {string} role `column` or `cell`.
  * @param {string} key The key.
- * @param {boolean} [bound] For an object a component template binds: leave out the settings other tags bind.
+ * @param {boolean} [bound] For an object a component template binds: leave out the objects of other grids.
  * @returns {object[]} The value nodes of a grid (or, for a cell, a grid or a column) of the part.
  */
 function higherLevelValues(env, role, key, bound = false) {
@@ -1462,17 +1462,21 @@ function higherLevelValues(env, role, key, bound = false) {
 
     // An object the finder only guesses to be a grid (`medium`) is not a level above: a column preset built with
     // `Object.assign({ type, dateFormat }, overrides)` has the keys of a grid.
-    // The settings a template binds belong to their own tag: an object below another tag never reads them.
+    // An object a template binds has its grid in sight: the `<hot-table>`. The settings another tag binds, the
+    // settings of `new Handsontable()`, and a JSX wrapper are other grids, so only what may reach that grid counts
+    // (an `updateSettings()` the tool cannot tie to a grid, an annotated object).
+    const otherGrid = origin => bound && ['settings-binding', 'new', 'jsx-settings'].includes(origin.split(':')[0]);
+
     for (const { path, role: level, confidence, origin } of env.optionList()) {
       if (confidence === 'high' && higher.includes(level) && path.node.type === 'ObjectExpression'
-        && !(bound && origin === 'settings-binding')) {
+        && !otherGrid(origin)) {
         values.push(...path.node.properties.filter(item => propertyName(item) === key)
           .map(item => valueOfProperty(item) ?? UNKNOWN_VALUE));
       }
     }
 
     env.find(env.j.JSXOpeningElement).forEach((path) => {
-      if (components.includes(env.bindings().getComponent(path))) {
+      if (!bound && components.includes(env.bindings().getComponent(path))) {
         values.push(...path.node.attributes
           .filter(attribute => attribute.type === 'JSXAttribute' && attributeName(attribute) === key)
           .map(attribute => valueOfProperty(attribute) ?? UNKNOWN_VALUE));
