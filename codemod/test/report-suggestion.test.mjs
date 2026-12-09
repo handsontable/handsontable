@@ -343,6 +343,40 @@ describe('where a suggestion comes from', () => {
     assert.deepEqual(await suggestionsIn('a.js', date, ['18.0.0/moment-date-format']), [null]);
   });
 
+  it('gives none where the file writes a key the code reads through the name that holds the object', async() => {
+    const file = (declaration, write) => ['import Handsontable from \'handsontable\';', '', declaration, write, '',
+      'new Handsontable(document.body, settings);', ''].join('\n');
+    const numbroColumn = 'const settings = { columns: [{ type: \'numeric\', numericFormat: { pattern: \'$0,0\' } }] };';
+    const dateColumn = 'const settings = { columns: [{ type: \'date\', dateFormat: \'DD/MM/YYYY\' }] };';
+    const date = ['18.0.0/moment-date-format'];
+
+    for (const write of [
+      'settings.columns[0].numericFormat.culture = \'de-DE\';',
+      'settings.columns[0].locale = \'de-DE\';',
+      'settings.columns[i].numericFormat[key] = value;',
+      'Object.assign(settings.columns[0].numericFormat, { culture: \'de-DE\' });',
+      'settings.columns[0].numericFormat = other;',
+      'settings.columns = other;',
+    ]) {
+      assert.deepEqual(await suggestionsIn('a.js', file(numbroColumn, write), numbro), [null], write);
+    }
+
+    for (const write of ['settings.columns[0].locale = \'fr-FR\';', 'delete settings.columns[0].locale;',
+      'Object.defineProperty(settings.columns[0], \'locale\', { value: \'fr-FR\' });']) {
+      assert.deepEqual(await suggestionsIn('a.js', file(dateColumn, write), date), [null], write);
+    }
+
+    // A write elsewhere in the same variable leaves the object alone.
+    for (const write of ['settings.data = rows;', 'settings.columns[1].locale = \'fr-FR\';']) {
+      assert.notEqual((await suggestionsIn('a.js', file(dateColumn, write), date))[0], null, write);
+    }
+
+    const annotated = ['import type { NumericFormatOptions } from \'handsontable/cellTypes\';', '',
+      'const eur: NumericFormatOptions = { pattern: \'0,0.00 $\' };', 'eur.culture = \'de-DE\';', ''].join('\n');
+
+    assert.deepEqual(await suggestionsIn('a.ts', annotated, numbro), [null]);
+  });
+
   it('keeps the suggestion of a plain pattern in a column with a spread, which reads nothing of the column', async() => {
     const source = grid('{ ...base, type: \'numeric\', numericFormat: { pattern: \'0.00\' } }');
 
@@ -421,6 +455,23 @@ describe('where a suggestion comes from', () => {
 
       assert.equal(suggestions, null, later);
     }
+
+    // A selector list shares a member with the later rule, in any order.
+    const list = '.ht-theme-main, .ht-theme-main-dark {\n  --ht-wrapper-border-width: 1px;\n'
+      + '  --ht-wrapper-border-color: red;\n}\n';
+
+    for (const later of ['.ht-theme-main-dark', '.ht-theme-main-dark, .ht-theme-main', '.ht-theme-main-dark,\n.x']) {
+      const [suggestions] = await suggestionsIn('grid.css',
+        `${list}${later} {\n  --ht-wrapper-border-color: blue;\n}\n`, only);
+
+      assert.equal(suggestions, null, later);
+    }
+
+    // A rule that repeats the same values (a media query) changes nothing.
+    const repeated = `${list}@media (prefers-color-scheme: dark) {\n  .ht-theme-main {\n`
+      + '    --ht-wrapper-border-width: 1px;\n  }\n}\n';
+
+    assert.notEqual((await suggestionsIn('grid.css', repeated, only))[0], null);
 
     // Another theme in the same stylesheet changes nothing for this one.
     const other = `${first}.ht-theme-horizon {\n  --ht-wrapper-border-color: blue;\n}\n`;

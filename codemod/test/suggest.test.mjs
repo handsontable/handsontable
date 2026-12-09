@@ -199,14 +199,18 @@ describe('suggestMomentDate()', () => {
     ['DD/MM/YYYY', 'en-GB', padded],
     ['DD/MM/YY', 'en-GB', ['year: \'2-digit\'', 'month: \'2-digit\'', 'day: \'2-digit\'']],
     ['MM/DD/YYYY', 'en-US', padded],
+    ['MM/DD/YY', 'en-US', ['year: \'2-digit\'', 'month: \'2-digit\'', 'day: \'2-digit\'']],
     ['M/D/YYYY', 'en-US', ['year: \'numeric\'', 'month: \'numeric\'', 'day: \'numeric\'']],
     ['M/D/YY', 'en-US', ['year: \'2-digit\'', 'month: \'numeric\'', 'day: \'numeric\'']],
     ['DD.MM.YYYY', 'de-DE', padded],
+    ['DD.MM.YY', 'de-DE', ['year: \'2-digit\'', 'month: \'2-digit\'', 'day: \'2-digit\'']],
     ['D.M.YYYY', 'de-DE', ['year: \'numeric\'', 'month: \'numeric\'', 'day: \'numeric\'']],
     ['YYYY-MM-DD', 'sv-SE', padded],
     ['MMM D, YYYY', 'en-US', ['year: \'numeric\'', 'month: \'short\'', 'day: \'numeric\'']],
     ['MMMM D, YYYY', 'en-US', ['year: \'numeric\'', 'month: \'long\'', 'day: \'numeric\'']],
     ['D MMMM YYYY', 'en-GB', ['year: \'numeric\'', 'month: \'long\'', 'day: \'numeric\'']],
+    ['ddd, MMM D, YYYY', 'en-US',
+      ['weekday: \'short\'', 'year: \'numeric\'', 'month: \'short\'', 'day: \'numeric\'']],
     ['dddd, MMMM D, YYYY', 'en-US',
       ['weekday: \'long\'', 'year: \'numeric\'', 'month: \'long\'', 'day: \'numeric\'']],
   ];
@@ -256,9 +260,12 @@ describe('suggestMomentTime()', () => {
     ['HH:mm:ss', ['hour: \'2-digit\'', 'minute: \'2-digit\'', 'second: \'2-digit\'', 'hour12: false']],
     ['h:mm A', ['hour: \'numeric\'', 'minute: \'2-digit\'', 'hour12: true']],
     ['h:mm a', ['hour: \'numeric\'', 'minute: \'2-digit\'', 'hour12: true']],
+    ['h:mm:ss A', ['hour: \'numeric\'', 'minute: \'2-digit\'', 'second: \'2-digit\'', 'hour12: true']],
     ['h:mm:ss a', ['hour: \'numeric\'', 'minute: \'2-digit\'', 'second: \'2-digit\'', 'hour12: true']],
     ['hh:mm A', ['hour: \'2-digit\'', 'minute: \'2-digit\'', 'hour12: true']],
+    ['hh:mm a', ['hour: \'2-digit\'', 'minute: \'2-digit\'', 'hour12: true']],
     ['hh:mm:ss A', ['hour: \'2-digit\'', 'minute: \'2-digit\'', 'second: \'2-digit\'', 'hour12: true']],
+    ['hh:mm:ss a', ['hour: \'2-digit\'', 'minute: \'2-digit\'', 'second: \'2-digit\'', 'hour12: true']],
   ];
 
   // The lowercase `a` gets a note: Intl has no option for the letter case of the day period.

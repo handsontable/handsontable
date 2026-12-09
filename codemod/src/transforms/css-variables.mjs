@@ -99,7 +99,8 @@ const CSS_MODULE = /\.module\.(?:css|scss|sass|less)$/i;
 /**
  * The suggestion of a rule that names a suggester, for the declaration that defines the removed variable in a rule
  * at the top of a stylesheet. The suggester reads the selector, every custom property that rule sets, and the names
- * of the custom properties that other rules of the stylesheet, or other blocks of its file, set. A use of the variable
+ * of the custom properties that other rules of the stylesheet, or other blocks of its file, set (and which of them a
+ * rule that shares a member of the selector list sets). A use of the variable
  * (`var(--x)`), a declaration in a nested rule or an at-rule, and one in a scoped stylesheet or a CSS Modules
  * stylesheet get none.
  *
@@ -119,7 +120,10 @@ function suggestionFor(ctx, node, rule) {
   const declarations = new Map();
   const elsewhere = new Set();
   const sameSelector = new Set();
-  const selectorOf = text => text.replace(/\s+/g, ' ').trim();
+  const shared = [];
+  // A selector list is compared member by member: `.a, .b` shares `.b` with a later `.b` rule, in any order.
+  const membersOf = item => item.selectors.map(text => text.replace(/\s+/g, ' ').trim());
+  const members = new Set(membersOf(parent));
 
   ctx.root.walkDecls((declaration) => {
     if (!declaration.prop.startsWith('--')) {
@@ -136,10 +140,17 @@ function suggestionFor(ctx, node, rule) {
 
     const other = declaration.parent;
 
-    if (other?.type === 'rule' && selectorOf(other.selector) === selectorOf(parent.selector)) {
-      sameSelector.add(declaration.prop);
+    if (other?.type === 'rule' && membersOf(other).some(member => members.has(member))) {
+      shared.push(declaration);
     }
   });
+
+  // A rule that shares a selector and sets the same value as this one (a media query that repeats it) changes nothing.
+  const valueOf = text => text.replace(/\s+/g, ' ').trim();
+
+  shared.filter(declaration => declarations.get(declaration.prop) === undefined
+    || valueOf(declarations.get(declaration.prop)) !== valueOf(declaration.value))
+    .forEach(declaration => sameSelector.add(declaration.prop));
 
   // A `<style>` block of a Vue file is one part: a name that the other blocks (or the rest of the file) set more often
   // than this block does is set elsewhere too, and the tool does not read their selectors, so it may be the same one.

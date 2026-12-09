@@ -4,6 +4,7 @@ import {
   attributeName,
   calleeName,
   findOf,
+  isPatternTarget,
   lineOfNode,
   memberName,
   propertyName,
@@ -28,7 +29,7 @@ import { dynamicOptionSites, optionOfAttribute, templateOptionSites } from '../l
 import { printTree } from '../lib/print.mjs';
 import { createHop, isReference } from '../lib/resolve.mjs';
 import { suggestFor } from '../lib/suggest/index.mjs';
-import { findReferences, lookup, referenceSpace } from '../lib/scope.mjs';
+import { findReferences, identifierIndex, lookup, referenceSpace } from '../lib/scope.mjs';
 import { blankCodeComments, blankHtmlComments, blankToolComments } from '../lib/tool-comments.mjs';
 import { CSS_PRECHECK } from '../adapters/css.mjs';
 import { TEMPLATE_PRECHECK } from '../adapters/template.mjs';
@@ -700,6 +701,7 @@ function createEnv(ctx) {
     optionRoles,
     claimedNodes,
     resolver,
+    identifiers: shared('identifiers', () => identifierIndex(ctx.j, ctx.root)),
     cached: (key, compute) => {
       if (!cache.has(key)) {
         cache.set(key, compute());
@@ -3426,6 +3428,179 @@ function hasOpaqueKeys(node) {
 }
 
 /**
+ * The calls that write keys on the object of their first argument.
+ */
+const KEY_WRITERS = new Set(['Object.assign', 'Object.defineProperty', 'Object.defineProperties', 'Reflect.set',
+  'Reflect.defineProperty', 'Reflect.deleteProperty']);
+const CALLS = new Set(['CallExpression', 'OptionalCallExpression']);
+
+/**
+ * The dotted name of a callee whose object is a plain name (`Object.assign`), else `null`.
+ *
+ * @param {object} callee The callee node.
+ * @returns {string|null} The name.
+ */
+function dottedCallee(callee) {
+  const node = unwrapNode(callee);
+
+  return MEMBERS.has(node.type) && node.object.type === 'Identifier' && memberName(node) !== null
+    ? `${node.object.name}.${memberName(node)}` : null;
+}
+
+/**
+ * Where an object literal sits under the `const` or `let` that holds it: the binding and the keys from the binding down
+ * to the object (`const c = { numericFormat: { ... } }` gives `['numericFormat']` for the inner object; an array
+ * element gives its index as text). `null` for an object no variable holds as a literal (an argument, a JSX attribute,
+ * a return value): no name then reaches it to write a key later.
+ *
+ * @param {object|null} objectPath NodePath of an `ObjectExpression`.
+ * @returns {{binding: object, keys: string[]}|null} The place.
+ */
+function heldPlaceOf(objectPath) {
+  const keys = [];
+  let current = objectPath;
+
+  while (current?.parent) {
+    const parent = current.parent;
+    const { type } = parent.node;
+
+    if (WRAPPERS.has(type)) {
+      current = parent;
+    } else if (['ObjectProperty', 'Property'].includes(type) && parent.node.value === current.node
+      && parent.parent?.node.type === 'ObjectExpression') {
+      const name = propertyName(parent.node);
+
+      if (typeof name !== 'string') {
+        return null;
+      }
+
+      keys.unshift(name);
+      current = parent.parent;
+    } else if (type === 'ArrayExpression') {
+      keys.unshift(String(parent.node.elements.indexOf(current.node)));
+      current = parent;
+    } else if (type === 'VariableDeclarator' && parent.node.init === current.node
+      && parent.node.id.type === 'Identifier') {
+      const binding = lookup(current, parent.node.id.name);
+
+      return binding ? { binding, keys } : null;
+    } else {
+      return null;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * The member writes through a binding: each says which object it writes a key on (`target`, the keys from the binding
+ * down, `*` for a computed key) and which key (`*` for one the tool cannot name). An assignment, an update, a
+ * `delete`, a destructuring target, and `Object.assign()` (or another call of `KEY_WRITERS`) on a member chain count.
+ * A write through another name (an alias, a loop variable, a parameter) is not seen.
+ *
+ * @param {Env} env Part state.
+ * @param {object} binding The binding.
+ * @returns {Array<{target: string[], key: string}>} The writes.
+ */
+function keyWritesOf(env, binding) {
+  return env.cached(binding.idNode, () => findReferences(env.j, env.root, binding, env.identifiers())
+    .flatMap((reference) => {
+      const keys = [];
+      let top = reference;
+
+      for (;;) {
+        const parent = top.parent;
+
+        if (WRAPPERS.has(parent?.node.type)) {
+          top = parent;
+        } else if (MEMBERS.has(parent?.node.type) && parent.node.object === top.node) {
+          keys.push(memberKey(parent.node));
+          top = parent;
+        } else {
+          break;
+        }
+      }
+
+      const holder = top.parent?.node;
+
+      if (holder && CALLS.has(holder.type) && holder.arguments[0] === top.node
+        && KEY_WRITERS.has(dottedCallee(holder.callee))) {
+        return [{ target: keys, key: '*' }];
+      }
+
+      const written = (holder?.type === 'AssignmentExpression' && holder.left === top.node)
+        || holder?.type === 'UpdateExpression'
+        || (holder?.type === 'UnaryExpression' && holder.operator === 'delete')
+        || isPatternTarget(top);
+
+      return written && keys.length > 0 ? [{ target: keys.slice(0, -1), key: keys.at(-1) }] : [];
+    }));
+}
+
+/**
+ * The key a member read names: the name, or the text of a string or number literal in brackets, else `*`.
+ *
+ * @param {object} member A `MemberExpression` node.
+ * @returns {string} The key.
+ */
+function memberKey(member) {
+  const property = unwrapNode(member.property);
+
+  if (member.computed && (typeof property.value === 'string' || typeof property.value === 'number')) {
+    return String(property.value);
+  }
+
+  const name = memberName(member);
+
+  return name === null ? '*' : String(name);
+}
+
+/**
+ * Whether two key paths may name the same object: equal length, and each key equal or `*` on either side.
+ *
+ * @param {string[]} left Keys.
+ * @param {string[]} right Keys.
+ * @returns {boolean} `true` when they may.
+ */
+function samePlace(left, right) {
+  return left.length === right.length && left.every((key, index) => key === '*' || right[index] === '*'
+    || key === right[index]);
+}
+
+/**
+ * Whether the file may change the keys of an object literal after it is written: a write through the variable that
+ * holds it sets a key on it (`col.locale = 'fr-FR'`, `c.numericFormat.culture = 'de-DE'`) or replaces it or an object
+ * above it. A write elsewhere in the same variable (`settings.data = rows`) does not count.
+ *
+ * @param {Env} env Part state.
+ * @param {object|null} objectPath NodePath of an `ObjectExpression`.
+ * @returns {boolean} `true` when a key may differ from the literal.
+ */
+function writtenLater(env, objectPath) {
+  const place = objectPath?.node.type === 'ObjectExpression' ? heldPlaceOf(objectPath) : null;
+
+  if (!place) {
+    return false;
+  }
+
+  return keyWritesOf(env, place.binding).some(({ target, key }) => samePlace(target, place.keys)
+    || (target.length < place.keys.length && samePlace([...target, key], place.keys.slice(0, target.length + 1))));
+}
+
+/**
+ * The NodePath of an object literal node, for a match that keeps the node only (an annotated object).
+ *
+ * @param {Env} env Part state.
+ * @param {object} node An `ObjectExpression` node.
+ * @returns {object|null} Its NodePath.
+ */
+function pathOfObject(env, node) {
+  const found = env.root.find(env.j.ObjectExpression).filter(path => path.node === node);
+
+  return found.length > 0 ? found.paths()[0] : null;
+}
+
+/**
  * The keys of a plain object literal node, for a match that has no path (an annotated object): each string literal
  * as it is written, `null` for any other value.
  *
@@ -3479,7 +3654,8 @@ function suggestionInputOf(env, match) {
       value: null,
       siblings: literalKeysOf(match.object),
       outer: new Map(),
-      opaque: new Set(hasOpaqueKeys(match.object) ? ['siblings'] : []),
+      opaque: new Set(hasOpaqueKeys(match.object) || writtenLater(env, pathOfObject(env, match.object))
+        ? ['siblings'] : []),
       added: new Set(),
       place: 'object',
       holder: { key: null, place: 'object' },
@@ -3515,7 +3691,7 @@ function suggestionInputOf(env, match) {
     siblings: stringKeysOf(env, holder),
     outer: stringKeysOf(env, outer),
     opaque: new Set([[holder, 'siblings'], [outer, 'outer']]
-      .filter(([at]) => hasOpaqueKeys(at?.node)).map(([, level]) => level)),
+      .filter(([at]) => hasOpaqueKeys(at?.node) || writtenLater(env, at)).map(([, level]) => level)),
     added: addedKeysOf(outer),
     place: path.node.type === 'JSXAttribute' ? 'jsx' : 'property',
     holder: {

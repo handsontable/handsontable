@@ -305,11 +305,12 @@ rules suggest code in the 18.0 migration:
   a border, and gets none; so does `.handsontable` and a theme class with another class. A width that is not one length
   (`thin`, `var(--a) var(--b)`, a light and dark pair), a width of zero, a nested rule, a rule inside an at-rule, a rule
   with no color of its own in a file where another rule (or another `<style>` block) sets the color, a rule whose
-  selector another rule repeats with a width or a color of its own (or a `<style>` block of a file whose other blocks set
-  them: the tool does not read their selectors), a scoped stylesheet (a Vue `<style scoped>` or `module`, an Angular
-  component stylesheet), a CSS Modules stylesheet (`*.module.css`, `*.module.scss`, which rename the class), a `tokens`
-  object with a spread, a computed key, or a getter, and a theme whose name is not a string the tool can read get
-  none. The entry of the color rule gets none: the width entry of the same rule carries it.
+  selector, or one selector of its list, another rule repeats with another width or color (or a `<style>` block of a
+  file whose other blocks set them: the tool does not read their selectors), a scoped stylesheet (a Vue
+  `<style scoped>` or `module`, an Angular component stylesheet), a CSS Modules stylesheet (`*.module.css`,
+  `*.module.scss`, which rename the class), a `tokens` object with a spread, a computed key, or a getter, and a theme
+  whose name is not a string the tool can read get none. The entry of the color rule gets none: the width entry of the
+  same rule carries it.
 
 The code fits the place of the spot: the keys of an object literal (with a trailing comma, so it pastes between other
 keys), the attributes of a JSX element (`locale="de-DE"` and `numericFormat={{ ... }}`), or, for a `NumericFormatOptions`
@@ -774,7 +775,10 @@ the tool reads the version from `package.json`, which the run raised, and answer
 - A suggestion (see "Suggested code") needs a value the tool reads in the file: a string literal, or a `const` one hop
   away. A value in a Vue or Angular template attribute, a value set by an assignment (`column.numericFormat = ...`) or
   by `setCellMeta()`, and a value from any other variable get none, and neither does a culture or a theme name that
-  comes from one.
+  comes from one. An object the file writes a key on after the literal, through the variable that holds it
+  (`col.locale = 'fr-FR'`, `Object.assign(col.numericFormat, { culture })`), gets none. A write through another name
+  (a loop variable, an alias, a function that receives the object) is not seen, so check the suggestion where code
+  like that sets a `culture` or a `locale`.
 - The check that another consumer holds an object stops at a function: a `cells` function that a shared settings object
   holds, or the object a function returns, is not followed to the other users of the function. The nested object that
   another consumer receives through a member read (`legacy.use(cfg.columns)`) is not followed either.

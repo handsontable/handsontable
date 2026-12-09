@@ -1025,32 +1025,37 @@ removed variable), a rule that only reports can compute it per spot. Name a sugg
 (`SUGGESTERS` in `src/lib/suggest/index.mjs`, mirrored in the `enum` of `manifest.schema.json`). `validateRule()` rejects
 an unknown name, a suggester that does not serve the rule's kind, and a rule that rewrites.
 
-- **A suggester is a table, not a parser.** It takes plain values and returns the code, or `null` for anything outside
-  a finite table it can prove: `numbro.mjs` accepts one restricted grammar, `moment.mjs` only exact formats whose order
+- **A suggester is a table, not a parser.** It takes plain values and returns the code, or `null` for anything outside a
+  finite table it can prove: `numbro.mjs` accepts one restricted grammar, `moment.mjs` only exact formats whose order
   and separators a known locale writes (checked with the ICU of Node 22), and the currency of a culture comes from the
   language files of Numbro 2.5, keyed by its full tag, minus the four cultures whose Numbro currency is not the one of
   their region. Return `null` rather than a guess, because a reader copies the code. `test/suggest.test.mjs` pins the
   exact output of every grammar branch and every date and time format, a sample of the culture currency table, and the
   out-of-table inputs with `null`; a new grammar branch or format adds its row there. Check a new row against the old
-  library itself, the versions 17.1.0 shipped (numbro 2.5.0 and moment 2.30.1, which no lockfile of the repository holds:
-  install them from npm in a scratch directory): the digits must be equal for random values, ties and negative values
-  included, and only what the locale decides (spaces, the side of a sign) may differ. The comparison is a one-off script,
-  not a test, because the suite does not install either library.
-- **What it reads.** `detect` (`suggestionInputOf()` in `transforms/detect.mjs`): `value` (the string at the matched key,
-  a literal or a `const` one hop away), `siblings` (the string keys of the object or JSX element that holds it), and
-  `outer` (the keys one level up, the column of a `numericFormat`), `opaque` (the levels whose object has a spread, a
-  computed key, a method, or an accessor, so a key may be set where the tool cannot see it: the numbro and date
-  suggesters then give none where they read that level), `added` (the keys of `outer` this run wrote: a node
-  with no `loc`, as `optionMove` builds), `place` (`property` or `jsx`), and `holder` (the key that holds the object of
-  the match, and its place), so the code is printed for the spot by `printSuggestion()` in `format.mjs`. An
-  `annotatedObject` match passes its object's literal keys and the place `object`. A template part and a dynamic site (an assignment, `setCellMeta()`) have no path, so they get no suggestion.
-  `cssVariable` (`suggestionFor()` in `css-variables.mjs`): the selector and the custom properties of a rule at the top of
-  the stylesheet, the names of the custom properties other rules set (`elsewhere`), the names other rules with the same
-  selector set (`sameSelector`; another `<style>` block of a Vue file counts as one, because the tool does not read its
-  selectors), and `scoped` for a Vue `<style scoped>` or `module`, an Angular component stylesheet, and a CSS Modules
-  stylesheet (`*.module.css`; only for the suggestion, the `scopedAdvice` of the rule does not change). `themeToken` (`handle()` in `theme-tokens.mjs`): the
-  theme name of `registerTheme()` and the values of the `tokens` object (`null`, so no suggestion, for one with a spread,
-  a computed key, a method, or an accessor).
+  library itself, the versions 17.1.0 shipped (numbro 2.5.0, which the root `pnpm-lock.yaml` also holds, and moment
+  2.30.1, where the lockfile holds 2.31.0: install both from npm in a scratch directory): the digits must be equal for
+  random values, ties and negative values included, and only what the locale decides (spaces, the side of a sign) may
+  differ. The comparison is a one-off script, not a test, because the suite does not install either library.
+- **What it reads.** `detect` (`suggestionInputOf()` in `transforms/detect.mjs`): `value` (the string at the matched
+  key, a literal or a `const` one hop away), `siblings` (the string keys of the object or JSX element that holds it),
+  and `outer` (the keys one level up, the column of a `numericFormat`), `opaque` (the levels whose object has a spread,
+  a computed key, a method, or an accessor, or that a write through the variable holding it may change
+  (`writtenLater()`: `col.locale = 'fr-FR'`, `Object.assign(col.numericFormat, ...)`, or a replacement of the object or
+  one above it; a write elsewhere in the variable, `settings.data = rows`, does not count, and a write through another
+  name is not seen), so a key may be set where the tool cannot see it: the numbro and date suggesters then give none
+  where they read that level), `added` (the keys of `outer` this run wrote: a node with no `loc`, as `optionMove`
+  builds), `place` (`property` or `jsx`), and `holder` (the key that holds the object of the match, and its place), so
+  the code is printed for the spot by `printSuggestion()` in `format.mjs`. An `annotatedObject` match passes its
+  object's literal keys and the place `object`. A template part and a dynamic site (an assignment, `setCellMeta()`) have
+  no path, so they get no suggestion. `cssVariable` (`suggestionFor()` in `css-variables.mjs`): the selector and the
+  custom properties of a rule at the top of the stylesheet, the names of the custom properties other rules set
+  (`elsewhere`), the names other rules with the same selector set to another value (`sameSelector`; another `<style>`
+  block of a Vue file counts as one, because the tool does not read its selectors; a selector list counts when it shares
+  one member with this rule's list, in any order), and `scoped` for a Vue `<style scoped>` or `module`, an Angular
+  component stylesheet, and a CSS Modules stylesheet (`*.module.css`; only for the suggestion, the `scopedAdvice` of the
+  rule does not change). `themeToken` (`handle()` in `theme-tokens.mjs`): the theme name of `registerTheme()` and the
+  values of the `tokens` object (`null`, so no suggestion, for one with a spread, a computed key, a method, or an
+  accessor).
 - **Order matters.** `optionMove` runs before `detect` (`KIND_ORDER`), so in a default run `18.0.0/numeric-format-culture`
   has already moved `culture` to the column's `locale` when `18.0.0/numbro-pattern` reads it. The suggester reads both,
   and trusts the outer `locale` for the currency of `$` only when this run wrote it (`added`) or it is `en-US`: Numbro
