@@ -46,6 +46,7 @@ vue:
 |[NestedHeaders](@/api/nestedHeaders.md) | Create a nested, hierarchical structure of column headers to put your data into groups.|
 |[NestedRows](@/api/nestedRows.md) | Enable editable views of data sources with nested (tree/parent-child) structures.|
 |[Pagination](@/api/pagination.md)| Display data in pages and navigate through them using pagination controls.|
+|[Pivot](@/api/pivot.md) | Summarize the rows of the data grid in a pivot table with row groups, column groups, aggregated values, subtotals, and grand totals.|
 |[Search](@/api/search.md) | Search for specific values in the displayed data across the table.|
 |[SheetsBar](@/api/sheetsBar.md) | Show several sheets in one data grid, and switch, add, rename, duplicate, move, and remove them from a tab bar.|
 |[TrimRows](@/api/trimRows.md) | Exclude the specific rows from being rendered and calculated by the data grid. This feature is mainly used internally, for example, in the filter plugin.|

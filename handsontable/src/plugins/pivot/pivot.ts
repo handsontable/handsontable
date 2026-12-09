@@ -279,6 +279,7 @@ function fieldsFromColumns(hot: HotInstance): FieldDescriptor[] {
 /**
  * @plugin Pivot
  * @class Pivot
+ * @since 20.0.0
  *
  * @description
  * The plugin summarizes the rows of the grid in a pivot table: row fields become row groups, column

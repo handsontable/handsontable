@@ -41,6 +41,15 @@ tablerTheme.params({
     search: 'ti ti-search',
     plus: 'ti ti-plus',
     menuList: 'ti ti-list',
+    grip: 'ti ti-grip-vertical',
+    edit: 'ti ti-pencil',
+    delete: 'ti ti-trash',
+    swap: 'ti ti-arrows-exchange',
+    more: 'ti ti-dots',
+    pivotFilters: 'ti ti-filter',
+    pivotColumns: 'ti ti-layout-columns',
+    pivotRows: 'ti ti-layout-rows',
+    pivotValues: 'ti ti-sum',
   },
 });
 

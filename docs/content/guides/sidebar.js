@@ -53,6 +53,7 @@ const dataManagementItems = [
   { path: 'guides/getting-started/understanding-data-and-indexes/understanding-data-and-indexes' },
   { path: 'guides/cell-features/clipboard/clipboard' },
   { path: 'guides/data-management/collaboration/collaboration' },
+  { path: 'guides/data-management/pivot-table/pivot-table' },
 ];
 
 const importAndExportItems = [

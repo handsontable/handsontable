@@ -177,6 +177,15 @@ Tabler glyphs paint with `currentColor`, so every state color the theme defines 
 | `search` | Multi-select editor search | `ti ti-search` |
 | `plus` | Sheets bar add sheet | `ti ti-plus` |
 | `menuList` | Sheets bar all sheets | `ti ti-list` |
+| `grip` | Pivot field pills, field list rows, and drag ghost | `ti ti-grip-vertical` |
+| `edit` | Not rendered by a built-in surface | `ti ti-pencil` |
+| `delete` | Not rendered by a built-in surface | `ti ti-trash` |
+| `swap` | Pivot swap rows and columns button | `ti ti-arrows-exchange` |
+| `more` | Pivot more options button | `ti ti-dots` |
+| `pivotFilters` | Pivot Filters zone | `ti ti-filter` |
+| `pivotColumns` | Pivot Columns zone and start prompt | `ti ti-layout-columns` |
+| `pivotRows` | Pivot Rows zone | `ti ti-layout-rows` |
+| `pivotValues` | Pivot Values zone | `ti ti-sum` |
 
 Pagination arrows, the submenu arrow, and the sheets bar arrows mirror in a right-to-left layout on their own, so the left and right slots take the physical left and right glyphs.
 

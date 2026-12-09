@@ -141,8 +141,14 @@ const RUNTIME_OBJECT_TYPES = new Map([
   ['Set', 'Set'],
   // A class instance. Its `#private` fields would otherwise land in the schema as properties.
   ['ThemeBuilder', 'object'],
+]);
+
+/**
+ * Plain object types the schema does not look into: the node says only `type: 'object'`.
+ */
+const OPAQUE_OBJECT_TYPES = new Set([
   // A pivot value. Its `showAs` union alone would take half of the `pivot` node's size budget.
-  ['ValueSpec', 'object'],
+  'ValueSpec',
 ]);
 
 /**
@@ -696,6 +702,10 @@ class TypeConverter {
 
     if (RUNTIME_OBJECT_TYPES.has(name)) {
       return { runtimeTypes: [RUNTIME_OBJECT_TYPES.get(name)] };
+    }
+
+    if (OPAQUE_OBJECT_TYPES.has(name)) {
+      return { type: 'object' };
     }
 
     if (type.getCallSignatures().length > 0 || type.getConstructSignatures().length > 0) {

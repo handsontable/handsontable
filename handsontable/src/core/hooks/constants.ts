@@ -4035,7 +4035,7 @@ export const REGISTERED_HOOKS = [
    * aggregation, the sort, the totals, or the date grouping changed. This hook is fired when
    * {@link Options#pivot} option is enabled.
    *
-   * @since 19.0.0
+   * @since 20.0.0
    * @event Hooks#afterPivotConfigChange
    * @param {object} config The new pivot layout: `rows`, `columns`, `values`, `sort`, `totals`, and `dateGroups`.
    */
@@ -4045,7 +4045,7 @@ export const REGISTERED_HOOKS = [
    * Fired by {@link Pivot} plugin after the pivot table was shown in place of the source rows, or the source
    * rows were shown again. This hook is fired when {@link Options#pivot} option is enabled.
    *
-   * @since 19.0.0
+   * @since 20.0.0
    * @event Hooks#afterPivotToggle
    * @param {boolean} isShown `true` when the pivot table is shown, `false` when the source rows are shown.
    */

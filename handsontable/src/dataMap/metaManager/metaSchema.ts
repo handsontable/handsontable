@@ -8007,10 +8007,10 @@ export default (): Record<string, unknown> => {
      * | -------------- | ----------------- | ----------- |
      * | `rows`         | An array of field keys (default: `[]`) | The fields grouped in rows, outermost first |
      * | `columns`      | An array of field keys (default: `[]`) | The fields grouped in columns, outermost first |
-     * | `values`       | An array of `{ field, aggregation }` objects (default: `[]`) | The summarized values. `aggregation` is one of `'sum'`, `'count'`, `'distinctCount'`, `'avg'`, `'median'`, `'min'`, `'max'`, `'product'`, `'countNumbers'`, `'stdDev'`, `'stdDevP'`, `'var'`, `'varP'` |
+     * | `values`       | An array of `{ field, aggregation, showAs }` objects (default: `[]`) | The summarized values. `showAs` is optional: a "show values as" calculation, such as `{ type: 'percentOfGrandTotal' }`. `aggregation` is one of `'sum'`, `'count'`, `'distinctCount'`, `'avg'`, `'median'`, `'min'`, `'max'`, `'product'`, `'countNumbers'`, `'stdDev'`, `'stdDevP'`, `'var'`, `'varP'` |
      * | `sort`         | `{ by: 'label', order }`, `{ by: 'value', column, order }`, or `null` (default: `null`) | The sort of the pivot table. `null` sorts the rows by label, A to Z |
-     * | `totals`       | An object | Where grand totals and subtotals show |
-     * | `dateGroups`   | An object of date field keys to arrays of `'year'`, `'quarter'`, `'month'`, `'day'` | The date grouping of each date field, coarse to fine |
+     * | `totals`       | An object with `grandRow` (`'off'`, `'top'`, `'bottom'`), `grandColumn` (`'off'`, `'start'`, `'end'`), `subtotals` (`'off'`, `'top'`, `'bottom'`), `includeFiltered` (boolean), and `fieldSubtotals` (an object of field keys to `'auto'`, `'none'`, or an array of aggregations) | Where grand totals and subtotals show. Default: the grand total row at the bottom, the grand total column at the end, subtotals on top of each group |
+     * | `dateGroups`   | An object of date field keys to arrays of `'years'`, `'quarters'`, `'months'`, `'days'` | The date grouping of each date field, coarse to fine |
      * | `defaults`     | An object with `rows`, `columns`, `values`, `dateGroups`, or `false` | The layout seeded once on load when the declared layout is empty. `false` seeds nothing. When left out, the plugin guesses a layout from the data |
      * | `fields`       | An array of `{ key, label, kind }` objects | The source fields. When left out, they come from the [`columns`](#columns) option |
      * | `enabled`      | Boolean (default: `false`) | Shows the pivot table from the start |
@@ -8028,7 +8028,15 @@ export default (): Record<string, unknown> => {
      * `drillThrough`. To put a pivot table in a sheet tab of its own, call
      * [`showPivot({ destination: 'newSheet' })`](@/api/pivot.md#showpivot).
      *
-     * @since 19.0.0
+     * The wizard and the editing of source rows need the [`Dialog`](@/api/dialog.md) plugin
+     * ([`dialog: true`](#dialog)). Without it, the fields UI offers no wizard and a cell of the pivot table
+     * opens no source rows.
+     *
+     * Read more:
+     * - [Pivot table](@/guides/data-management/pivot-table/pivot-table.md)
+     * - [Plugins: `Pivot`](@/api/pivot.md)
+     *
+     * @since 20.0.0
      * @memberof Options#
      * @type {boolean|object}
      * @default undefined
@@ -8043,6 +8051,26 @@ export default (): Record<string, unknown> => {
      *   columns: ['year'],
      *   values: [{ field: 'revenue', aggregation: 'sum' }],
      *   enabled: true,
+     * },
+     *
+     * // enable the `Pivot` plugin with the zone bar above the grid, and without the wizard
+     * pivot: {
+     *   fieldsUi: 'toolbar',
+     *   wizard: false,
+     * },
+     *
+     * // group a date field by years and quarters, and put the grand total row on top
+     * pivot: {
+     *   rows: ['orderDate'],
+     *   values: [{ field: 'revenue', aggregation: 'avg' }],
+     *   dateGroups: { orderDate: ['years', 'quarters'] },
+     *   totals: {
+     *     grandRow: 'top',
+     *     grandColumn: 'end',
+     *     subtotals: 'top',
+     *     includeFiltered: false,
+     *     fieldSubtotals: {},
+     *   },
      * },
      * ```
      */
