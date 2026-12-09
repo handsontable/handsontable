@@ -305,6 +305,42 @@ test.describe('pending changes: undo and redo', { tag: CROSS_BROWSER_TAG }, () =
       expect(await grid.pendingCells()).toEqual([]);
     });
 
+    // A session's steps are grouped only while something is pending. The sort is made after the only pending
+    // edit was taken back, so it is no part of the session that is discarded later.
+    test('a sort made after Ctrl+Z took the last pending edit back survives a later Discard', async() => {
+      await grid.goto({ totalType: 'text' });
+
+      // Charlie: 20 → 100, and back. Not the cell the next edit clicks: two clicks on one cell within the
+      // browser's double-click interval open the editor with the cell's value.
+      await grid.typeIntoCell(2, 1, '100');
+      await grid.expectPendingQty(2, 100);
+      await grid.undoWithKeyboard();
+      await expect(grid.cell(2, 1)).toHaveText('20');
+      expect(await grid.pendingCells()).toEqual([]);
+
+      await grid.clickSortLabel(1, 'ascending');
+      expect(await grid.names()).toEqual(['Bravo', 'Charlie', 'Alpha']);
+      await expect.poll(() => grid.undoStackSize()).toBe(1);
+
+      // Bravo, on visual row 0: 10 → 40, then Discard.
+      await grid.typeIntoCell(0, 1, '40');
+      await grid.expectPendingQty(1, 40);
+      expect(await grid.discard()).toBe(true);
+
+      await expect(grid.cell(0, 1)).toHaveText('10');
+      expect(await grid.pendingCells()).toEqual([]);
+      // The discarded edit's step is gone; the sort's step is still there.
+      await expect.poll(() => grid.undoStackSize()).toBe(1);
+      await expect(grid.sortLabel(1)).toHaveClass(/\bascending\b/);
+
+      await grid.cell(0, 0).click();
+      await grid.undoWithKeyboard();
+
+      await expect(grid.sortLabel(1)).not.toHaveClass(/\bascending\b/);
+      expect(await grid.names()).toEqual(['Alpha', 'Bravo', 'Charlie']);
+      await expect.poll(() => grid.undoStackSize()).toBe(0);
+    });
+
     test('Ctrl+Z after Save brings back the row the save filtered out', async() => {
       await grid.goto({ totalType: 'text' });
       await grid.filterQtyGreaterThan(15);
