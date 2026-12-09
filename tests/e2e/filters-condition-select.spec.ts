@@ -57,26 +57,31 @@ test.describe('filters: the condition select', { tag: [THEMES_TAG, CROSS_BROWSER
 
     const select = grid.menu.getByRole('combobox', { name: 'Filter by condition', exact: true });
     const list = grid.page.getByRole('listbox', { name: 'Filter by condition', exact: true });
-    const current = async() => grid.page.locator(`[id="${await select.getAttribute('aria-activedescendant')}"]`);
+    // The button names the current option a moment after the list opened, so the read is polled.
+    const expectCurrent = (label: string) => expect.poll(async() => {
+      const id = await select.getAttribute('aria-activedescendant');
+
+      return id === null ? null : grid.page.locator(`[id="${id}"]`).innerText();
+    }).toBe(label);
 
     await grid.page.keyboard.press('ArrowDown');
 
     await expect(list).toBeVisible();
     await expect(select).toBeFocused();
-    await expect(await current()).toHaveText('None');
+    await expectCurrent('None');
 
     await grid.page.keyboard.press('ArrowDown');
 
-    await expect(await current()).toHaveText('Is empty');
+    await expectCurrent('Is empty');
 
     await grid.page.keyboard.press('End');
 
-    await expect(await current()).toHaveText('Does not contain');
+    await expectCurrent('Does not contain');
 
     // A typed character moves to the next condition that starts with it.
     await grid.page.keyboard.press('b');
 
-    await expect(await current()).toHaveText('Begins with');
+    await expectCurrent('Begins with');
 
     await grid.page.keyboard.press('Enter');
 

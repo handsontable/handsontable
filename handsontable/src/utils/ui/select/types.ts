@@ -130,4 +130,11 @@ export interface ListSelectHandle extends SelectHandle<HTMLButtonElement> {
    * while the list is open closes the list in its own `onClose`.
    */
   close(): void;
+  /**
+   * Renames the select: the text of its `label`, and the name of its list. For a surface whose
+   * language can change while it keeps its controls.
+   *
+   * @param {string} label The new name, translated.
+   */
+  setLabel(label: string): void;
 }

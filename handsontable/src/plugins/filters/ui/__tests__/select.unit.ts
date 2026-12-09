@@ -1,6 +1,7 @@
 import Handsontable from '../../../../index';
 import type { HotInstance } from '../../../../core/types';
 import * as C from '../../../../i18n/constants';
+import plPL from '../../../../i18n/languages/pl-PL';
 import { SEPARATOR } from '../../../../utils/menu/predefinedItems';
 import { TEST_LICENSE_KEY } from '../../../../../test/helpers/licenseKey';
 import { SelectUI } from '../select';
@@ -123,6 +124,48 @@ describe('SelectUI: the Filters condition select over the list select', () => {
     press('ArrowDown');
 
     expect(listOptions().map(option => option.textContent)).not.toContain('Is between');
+  });
+
+  it('writes a condition the list does not offer once, and not again on every read', () => {
+    const { select, button, shown, press } = setup();
+
+    select.setValue({ key: 'between', name: 'Is between', inputsCount: 2 });
+    press('ArrowDown');
+
+    const writes = new MutationObserver(() => {});
+
+    writes.observe(button, { childList: true, characterData: true, subtree: true });
+    writes.observe(document.querySelector('.htFiltersConditionsMenu')!, {
+      childList: true, characterData: true, attributes: true, subtree: true,
+    });
+
+    // A menu render reads the element, which runs `update()`: nothing is written again, on the
+    // button or in the open list.
+    expect(select.element).not.toBe(null);
+    expect(select.element).not.toBe(null);
+
+    // The count, not the records: a failed comparison of DOM records is too large to print.
+    expect(writes.takeRecords().length).toBe(0);
+    expect(shown()).toBe('Is between');
+
+    writes.disconnect();
+  });
+
+  it('follows the grid\'s language with its name, on the button and on the list', () => {
+    const { select, button } = setup();
+    const label = document.querySelector(`label[for="${button.id}"]`)!;
+    const list = document.querySelector('.htFiltersConditionsMenu [aria-label]')!;
+
+    expect(label.textContent).toBe('Filter by condition');
+
+    Handsontable.languages.registerLanguageDictionary(plPL);
+    hot.updateSettings({ language: 'pl-PL' });
+    // The next read of the element, as the menu makes when it opens.
+    expect(select.element).not.toBe(null);
+
+    expect(label.textContent).not.toBe('Filter by condition');
+    expect(label.textContent).toBe(hot.getTranslatedPhrase(C.FILTERS_DIVS_FILTER_BY_CONDITION));
+    expect(list.getAttribute('aria-label')).toBe(label.textContent);
   });
 
   it('takes the option the user chose as the value and tells the owner, after the list closed', () => {

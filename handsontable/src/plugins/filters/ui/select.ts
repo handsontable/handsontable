@@ -65,6 +65,14 @@ export class SelectUI extends BaseUI {
    * as the plugin's condition lists hold it.
    */
   #items: SelectMenuItem[] = [];
+  /**
+   * The key last written to the list select, or `null` when the next update has to write. The
+   * list select reports `''` for a key none of its options holds, so its own value cannot tell
+   * whether such a key was written already.
+   *
+   * @type {string|null}
+   */
+  #writtenKey: string | null = null;
 
   /**
    * Initializes the select UI component.
@@ -81,6 +89,8 @@ export class SelectUI extends BaseUI {
   setItems(items: SelectMenuItem[]) {
     this.#items = this.translateNames(items);
     this.#select?.setOptions(this.#toOptions());
+    // New options can drop or move the value: the next update writes it again.
+    this.#writtenKey = null;
   }
 
   /**
@@ -114,7 +124,7 @@ export class SelectUI extends BaseUI {
       ...createUiContext(hot, this.eventManager),
       hot,
       id: createControlId(hot, 'filters-condition'),
-      label: String(this.translateIfPossible(this.options.label ?? C.FILTERS_DIVS_FILTER_BY_CONDITION)),
+      label: this.#getLabel(),
       hideLabel: true,
       popupClassName: POPUP_LEGACY_CLASS_NAME,
       container: this.options.menuContainer as HTMLElement | undefined,
@@ -153,20 +163,29 @@ export class SelectUI extends BaseUI {
     const key = String((value ? value.key : this.#items[0]?.key) ?? '');
 
     // The base class runs `update()` on every read of `element`, which a menu render does: an
-    // unchanged value is not written again, as that draws the open list anew.
-    if (this.#select.getValue() !== key) {
+    // unchanged value is not written again, as that draws the open list anew. The key written
+    // last is kept here, because the list select reports `''` for a key it does not offer.
+    if (this.#writtenKey !== key) {
       this.#select.setValue(key);
+      this.#writtenKey = key;
+
+      // A condition the list no longer offers (the column's `availableConditions` changed after
+      // it was applied) stays the value, and stays shown, as it was before the list became a list
+      // select: the list select itself shows nothing for a value none of its options holds.
+      if (value && this.#select.getValue() !== key) {
+        const shown = this.#select.control.querySelector('.ht-select__value');
+
+        if (shown) {
+          shown.textContent = String(value.name ?? '');
+        }
+      }
     }
 
-    // A condition the list no longer offers (the column's `availableConditions` changed after it
-    // was applied) stays the value, and stays shown, as it was before the list became a list
-    // select: the list select itself shows nothing for a value none of its options holds.
-    if (value && this.#select.getValue() !== key) {
-      const shown = this.#select.control.querySelector('.ht-select__value');
+    // The name follows the grid's language, which can change while the plugin keeps its controls.
+    const label = this.#getLabel();
 
-      if (shown) {
-        shown.textContent = String(value.name ?? '');
-      }
+    if (this.#select.label.textContent !== label) {
+      this.#select.setLabel(label);
     }
 
     super.update();
@@ -207,6 +226,15 @@ export class SelectUI extends BaseUI {
     this.#select = null;
 
     super.destroy();
+  }
+
+  /**
+   * Returns the name of the select in the grid's language.
+   *
+   * @returns {string}
+   */
+  #getLabel(): string {
+    return String(this.translateIfPossible(this.options.label ?? C.FILTERS_DIVS_FILTER_BY_CONDITION));
   }
 
   /**

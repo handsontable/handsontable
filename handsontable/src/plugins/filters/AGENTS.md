@@ -373,7 +373,10 @@ on its `key`. Rules that each had a defect behind them:
 - **The button is no Tab stop** (`tabIndex = -1`) and carries `data-hot-input`: the menu's focus navigator moves
   the focus between the panel's controls, and the flag keeps the grid listening on a press.
 - **`update()` writes the value only when it changed.** `BaseUI#element` runs `update()` on every read, which a
-  menu render does, and `setValue()` draws the open list again.
+  menu render does, and `setValue()` draws the open list again. The adapter keeps the key it wrote last
+  (`#writtenKey`, reset by `setItems()`): the list select reports `''` for a key it does not offer, so comparing
+  with its value wrote a stale condition again on every render. `update()` also re-applies the translated name
+  through `setLabel()`, because the controls outlive a language change.
 - **A condition the list does not offer stays shown.** After `availableConditions` narrowed, the applied
   condition is no option; `update()` writes its name into `.ht-select__value` itself.
 - **A separator is no option.** `#toOptions()` turns a `SEPARATOR` item into `separated: true` on the option that

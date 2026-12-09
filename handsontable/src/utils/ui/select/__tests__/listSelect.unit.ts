@@ -71,6 +71,7 @@ function setup(extra: Partial<ListSelectOptions> = {}) {
 }
 
 afterEach(() => {
+  jest.useRealTimers();
   document.body.replaceChildren();
 });
 
@@ -175,12 +176,20 @@ describe('createListSelect', () => {
   });
 
   it.each(['Enter', ' ', 'ArrowDown', 'ArrowUp', 'Home', 'End'])('opens on %p with the chosen option current', async(key) => {
+    jest.useFakeTimers();
+
     const { button, press, optionAt } = setup({ value: 'neq' });
     const result = press(key);
 
     expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(button.getAttribute('aria-activedescendant')).toBe('cond-list-option-2');
     expect(optionAt(2).hasAttribute('data-ht-active')).toBe(true);
+    // The button names the current option a moment after it reported the list as open: a screen
+    // reader that gets both at once (VoiceOver) reads neither.
+    expect(button.hasAttribute('aria-activedescendant')).toBe(false);
+
+    jest.advanceTimersByTime(50);
+
+    expect(button.getAttribute('aria-activedescendant')).toBe('cond-list-option-2');
     // The key is the select's: no click from Enter, no page scroll, no grid shortcut.
     expect(result).toEqual({ defaultPrevented: true, reachedDocument: false });
   });
@@ -188,10 +197,43 @@ describe('createListSelect', () => {
   it('opens with the first enabled option current when the select has no value', async() => {
     const { select, button, press } = setup();
 
+    jest.useFakeTimers();
     select.setValue('missing');
     press('ArrowDown');
+    jest.advanceTimersByTime(50);
 
     expect(button.getAttribute('aria-activedescendant')).toBe('cond-list-option-0');
+  });
+
+  it('names the option of a key pressed before the delay ends at once, and no option after a close', async() => {
+    jest.useFakeTimers();
+
+    const { button, press } = setup({ value: 'eq' });
+
+    press('ArrowDown');
+    press('ArrowDown');
+
+    // The arrow does not wait for the open's delay.
+    expect(button.getAttribute('aria-activedescendant')).toBe('cond-list-option-2');
+
+    press('Escape');
+    jest.advanceTimersByTime(50);
+
+    // The delayed write finds the list closed and names nothing.
+    expect(button.hasAttribute('aria-activedescendant')).toBe(false);
+  });
+
+  it('does not scroll the list back to the current option when the delayed name arrives', async() => {
+    jest.useFakeTimers();
+
+    const { list, press } = setup({ value: 'eq' });
+
+    press('ArrowDown');
+    // The user scrolls the list with the wheel before the delay ends.
+    list().scrollTop = 40;
+    jest.advanceTimersByTime(50);
+
+    expect(list().scrollTop).toBe(40);
   });
 
   it('moves the current option with the arrows, Home, and End, and does not wrap', async() => {
@@ -741,7 +783,9 @@ describe('createListSelect', () => {
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(button.querySelector('.ht-select__value')!.textContent).toBe('Equal');
 
+    jest.useFakeTimers();
     press('ArrowDown');
+    jest.advanceTimersByTime(50);
 
     expect(Array.from(list().children).map(item => item.textContent)).toEqual(['Alpha', 'Equal']);
     expect(button.getAttribute('aria-activedescendant')).toBe('cond-list-option-1');

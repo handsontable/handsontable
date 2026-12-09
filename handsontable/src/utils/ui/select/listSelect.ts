@@ -9,6 +9,9 @@ import type { ListSelectHandle, ListSelectOptions, SelectOption } from './types'
 
 const BLOCK = 'ht-select';
 const OPEN_ATTRIBUTE = 'data-ht-open';
+// How long after the list opened the button names the current option, in milliseconds: long enough
+// for the expanded state to reach the accessibility tree first, short enough to go unnoticed.
+const ACTIVE_OPTION_DELAY = 50;
 // The keys that only change what another key means. They travel on: the grid tracks them.
 const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'];
 
@@ -207,6 +210,31 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
   };
 
   /**
+   * Shows the current option at once and names it on the button a moment after the list opened.
+   * VoiceOver reads a change of `aria-activedescendant` on an expanded combobox, and reads nothing
+   * when the reference arrives together with `aria-expanded`: the list then opened in silence, and
+   * the first option was heard only after an arrow key. A key pressed before the delay ends names
+   * its own option at once; the delayed write then repeats that value.
+   */
+  const announceActiveAfterOpen = () => {
+    const active = listbox.model.getActive();
+
+    if (active !== -1) {
+      listbox.reveal(active);
+    }
+
+    // The reference only, with no second `reveal()`: the user may have scrolled the list with the
+    // wheel meanwhile, and the listbox keeps the current option drawn wherever the list stands.
+    hot._registerTimeout(() => {
+      const current = listbox.model.getActive();
+
+      if (isOpen && current !== -1) {
+        setAria('aria-activedescendant', listbox.getOptionId(current));
+      }
+    }, ACTIVE_OPTION_DELAY);
+  };
+
+  /**
    * Moves the current option and follows it.
    *
    * @param {function(): unknown} move The move on the listbox's model.
@@ -272,7 +300,7 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
     listbox.model.setActive(chosen === -1 ? firstEnabled() : chosen);
     popup.updatePosition();
     rememberOffset();
-    syncActive();
+    announceActiveAfterOpen();
     follower.start();
 
     let frame: Window | null = hot.rootWindow;
@@ -502,6 +530,11 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
       setControlDisabled(button, state, disabledModel);
     },
     focus: () => button.focus(),
+    setLabel: (next) => {
+      field.label.textContent = next;
+      // The list carries the name as its own `aria-label`: it sits in a popup, away from the label.
+      listbox.element.setAttribute('aria-label', next);
+    },
     getValue: () => (chosen === -1 ? '' : items[chosen].value),
     setValue: (next) => {
       setChosen(items.findIndex(item => item.value === next));
