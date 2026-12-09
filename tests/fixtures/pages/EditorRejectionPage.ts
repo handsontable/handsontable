@@ -332,6 +332,37 @@ export class EditorRejectionPage {
   }
 
   /**
+   * Adds a field to the page outside every focus scope.
+   */
+  async addPageField(): Promise<Locator> {
+    await this.page.evaluate(() => {
+      const field = document.createElement('input');
+
+      field.type = 'text';
+      field.setAttribute('aria-label', 'Notes');
+      field.setAttribute('data-testid', 'page-field');
+      document.body.appendChild(field);
+    });
+
+    return this.page.getByTestId('page-field');
+  }
+
+  /**
+   * Loads an empty data set. With no cells drawn and `navigableHeaders` off, the grid's focus scope is
+   * disabled while the column headers stay on screen.
+   */
+  async loadNoRows(): Promise<void> {
+    await this.page.evaluate(() => window.hot.updateSettings({ data: [] }));
+  }
+
+  /**
+   * A column header of the master's top overlay, by its text.
+   */
+  columnHeader(name: string): Locator {
+    return this.page.locator('.ht_clone_top').getByRole('columnheader', { name, exact: true });
+  }
+
+  /**
    * The id of the focus scope that holds the keyboard, or `null`.
    */
   async activeScopeId(): Promise<string | null> {

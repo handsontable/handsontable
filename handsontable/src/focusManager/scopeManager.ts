@@ -79,7 +79,8 @@ const scopeEnabledCheckers: WeakMap<object, (scopeId: string) => boolean> = new 
 /**
  * Checks whether a focus scope of an instance is registered and enabled (its `runOnlyIf` answers `true`).
  * `activateScope()` does not ask it, and a scope activated while disabled is deactivated by the next
- * `focusin` inside it, which also unlistens the grid.
+ * `focusin` inside it. That `focusin` also unlistens the grid, unless it lands in the grid's own area while the
+ * grid's scope is the disabled one (a cell, a header, or the comment editor's field).
  *
  * @param {Handsontable} hot The Handsontable instance.
  * @param {string} scopeId The ID of the scope.
@@ -687,8 +688,9 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
    * Checks whether the target is inside the grid's own area while the grid's focus scope is disabled.
    *
    * The grid's scope is disabled with `navigableHeaders` and no row or column headers, and while no cell is
-   * drawn (only the corner, or nothing). No enabled scope then holds a cell or the comment editor's field in
-   * the portal, yet a focus or click there stays in the grid. The grid scope's own containment decides, so a
+   * drawn (an empty data set, or only the corner while the empty data state shows). No enabled scope then
+   * holds a cell, a header, or the comment editor's field in the portal, yet a focus or click there stays in
+   * the grid. The grid scope's own containment decides, so a
    * menu or a popup with a focus layer in the portal still counts as outside the grid. The caller reaches this
    * only when no enabled scope holds the target; the `runOnlyIf()` check keeps the answer true on its own.
    *
@@ -699,6 +701,24 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
     const gridScope = getGridScope();
 
     return gridScope !== undefined && !gridScope.runOnlyIf() && scopeContains(gridScope, target);
+  }
+
+  /**
+   * Checks whether a focus left the grid's own area while the grid's focus scope is disabled. With no scope
+   * active, nothing else unlistens the grid then: a click on a cell under an application's scope leaves no
+   * scope active, and a later focus on a page field would type into the grid. A click is left out, because
+   * the grid's own outside-click handling judges it, and keeps the grid listening when the click's handler
+   * selected a cell.
+   *
+   * @param {HTMLElement} target The element the focus event is judged by.
+   * @param {string} focusSource The source of the focus event.
+   * @returns {boolean}
+   */
+  function isFocusOutOfDisabledGridScope(target: HTMLElement, focusSource: string): boolean {
+    const gridScope = getGridScope();
+
+    return focusSource !== FOCUS_SOURCES.CLICK && gridScope !== undefined && !gridScope.runOnlyIf() &&
+      !scopeContains(gridScope, target);
   }
 
   /**
@@ -745,6 +765,10 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
       }
 
     } else if (!hasActiveScope) {
+      if (isFocusOutOfDisabledGridScope(target, focusSource)) {
+        hotInstance.unlisten();
+      }
+
       // No scope held the focus to begin with (a menu took it, then closed), so no deactivation will refresh
       // the catchers. Without this, a focus that ends outside every scope leaves them in the state the menu
       // put them in, and a Tab from the browser UI, which sends no keydown to the page, skips the grid.

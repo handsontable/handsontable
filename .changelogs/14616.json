@@ -1,6 +1,6 @@
 {
   "issuesOrigin": "private",
-  "title": "Fixed the comment editor ignoring Escape and Ctrl+Enter, and a cell click leaving the grid without keyboard shortcuts, when `navigableHeaders` was on with no headers and an application's own focus scope held the keyboard.",
+  "title": "Fixed the comment editor ignoring Escape and Ctrl+Enter, and a click on a cell or header leaving the grid without keyboard shortcuts, when an application's own focus scope held the keyboard and the grid had no focus scope of its own (`navigableHeaders` with no headers, or no rows to show).",
   "type": "fixed",
   "issueOrPR": 14616,
   "breaking": false,

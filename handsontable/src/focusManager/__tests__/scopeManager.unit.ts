@@ -927,4 +927,49 @@ describe('FocusScopeManager with the grid scope disabled and an application scop
     expect(made.hot.isListening()).toBe(true);
     expect(made.getActiveContextName()).toBe('plugin:comments');
   });
+
+  it('should unlisten when the focus moves to a page field after a cell click left no scope active', () => {
+    const cell = document.createElement('td');
+
+    activateAppScope();
+    made.container.appendChild(cell);
+    cell.click();
+    expect(made.manager.getActiveScopeId()).toBeNull();
+
+    focusIn(document.createElement('input'), document.body);
+
+    expect(made.hot.unlisten).toHaveBeenCalled();
+    expect(made.hot.isListening()).toBe(false);
+  });
+
+  it('should unlisten when the focus leaves the grid that no scope ever held', () => {
+    made.hot.listen();
+    focusIn(document.createElement('input'), document.body);
+
+    expect(made.hot.unlisten).toHaveBeenCalled();
+    expect(made.hot.isListening()).toBe(false);
+  });
+
+  it('should keep the grid listening when the focus moves to a cell with no scope active', () => {
+    made.hot.listen();
+    focusIn(document.createElement('td'), made.container);
+
+    expect(made.hot.unlisten).not.toHaveBeenCalled();
+    expect(made.hot.isListening()).toBe(true);
+  });
+
+  it('should leave a click on a page element to the grid\'s outside-click handling', () => {
+    const cell = document.createElement('td');
+    const button = document.createElement('button');
+
+    activateAppScope();
+    made.container.appendChild(cell);
+    cell.click();
+    document.body.appendChild(button);
+    // A click whose handler selects a cell keeps the grid listening; `TableView` decides that.
+    button.click();
+
+    expect(made.hot.unlisten).not.toHaveBeenCalled();
+    expect(made.hot.isListening()).toBe(true);
+  });
 });

@@ -376,6 +376,10 @@ test.describe('An application focus scope around the grid', { tag: CROSS_BROWSER
         await expect.poll(() => grid.commentAt(0, COLUMN.date)).toBe('Due!');
         expect(await grid.isEditorOpened()).toBe(false);
         expect(await grid.sourceAt(0, COLUMN.text)).toBe('ab');
+
+        await expect(grid.cell(0, COLUMN.text)).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        expect(await grid.selectedLast()).toEqual([1, COLUMN.text, 1, COLUMN.text]);
       });
 
       test('closes the comment editor on Escape without saving', async({ page }) => {
@@ -386,7 +390,37 @@ test.describe('An application focus scope around the grid', { tag: CROSS_BROWSER
         await expect.poll(() => grid.commentAt(0, COLUMN.date)).toBe('Due');
         expect(await grid.isEditorOpened()).toBe(false);
         expect(await grid.sourceAt(0, COLUMN.text)).toBe('ab');
+
+        await expect(grid.cell(0, COLUMN.text)).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        expect(await grid.selectedLast()).toEqual([1, COLUMN.text, 1, COLUMN.text]);
       });
+
+      test('opens the comment on Ctrl+Alt+M from the application field and saves it on Ctrl+Enter',
+        async({ page }) => {
+          const field = page.locator('.htCommentTextArea');
+
+          await grid.setComment(0, COLUMN.date, 'Due');
+          await grid.selectCell(0, COLUMN.date);
+          await appField.click();
+          expect(await grid.activeScopeId()).toBe('app');
+
+          await page.keyboard.press('Control+Alt+m');
+          await expect(field).toBeFocused();
+          await page.keyboard.press('End');
+          await page.keyboard.type('!');
+
+          expect(await grid.isListening()).toBe(true);
+          expect(await grid.shortcutsContext()).toBe('plugin:comments');
+
+          await page.keyboard.press('ControlOrMeta+Enter');
+
+          await expect(field).toBeHidden();
+          await expect.poll(() => grid.commentAt(0, COLUMN.date)).toBe('Due!');
+          await expect(grid.cell(0, COLUMN.date)).toBeFocused();
+          await page.keyboard.press('ArrowDown');
+          expect(await grid.selectedLast()).toEqual([1, COLUMN.date, 1, COLUMN.date]);
+        });
     });
   }
 
@@ -406,4 +440,35 @@ test.describe('An application focus scope around the grid', { tag: CROSS_BROWSER
       expect(await grid.shortcutsContext()).toBe('grid');
       expect(await grid.selectedLast()).toEqual([2, COLUMN.text, 2, COLUMN.text]);
     });
+
+  test('stops the grid keys once the focus moves to a page field after a cell click', async({ page }) => {
+    await grid.enableCommentsWithoutHeaders();
+    const appField = await grid.addAppScope('toolbar');
+    const pageField = await grid.addPageField();
+
+    await appField.click();
+    await grid.cell(0, COLUMN.text).click();
+    expect(await grid.isListening()).toBe(true);
+
+    await pageField.focus();
+    await page.keyboard.press('Backspace');
+
+    expect(await grid.isListening()).toBe(false);
+    expect(await grid.sourceAt(0, COLUMN.text)).toBe('ab');
+  });
+
+  test('keeps the grid listening when a header of a grid with no rows is clicked', async() => {
+    // With no cells drawn the grid's focus scope is disabled, as with `navigableHeaders` and no headers.
+    await grid.loadNoRows();
+    const appField = await grid.addAppScope('toolbar', 'app');
+
+    await appField.click();
+    expect(await grid.activeScopeId()).toBe('app');
+
+    await grid.columnHeader('Code').click();
+
+    expect(await grid.activeScopeId()).toBeNull();
+    expect(await grid.isListening()).toBe(true);
+    expect(await grid.shortcutsContext()).toBe('grid');
+  });
 });
