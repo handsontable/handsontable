@@ -242,6 +242,10 @@ changed goes into `#pendingPeerRewrites` (first `before`, last `after` per key).
   any are pending. `restoreState()` reads them from `context.other` on undo and from `state` on redo,
   and writes a text back only when the current text is still the one the step left - a formula
   edited since keeps its new text, and one `warnOnce` says so. A named expression keeps its options.
+- **Also outside a recording step, inside `_runSyncingPeers()`** (a value overlay's unrecorded discard and
+  disable removals): the candidates are listed and the peers' data is written, and nothing goes into
+  `#pendingPeerRewrites`, which the next step's capture would take. Every other unrecorded change keeps the
+  rule above.
 - **The peer grid's source data follows.** `#syncPeerSources()` finds the other grid through
   `getRegisteredHotInstances()`, checks `peer instanceof Formulas` (a grid from a second bundle is
   another class, and the `#` access would throw), and writes the engine's formulas into its source
@@ -2133,6 +2137,27 @@ in this plugin names the overlay's owner. The owner calls two `@private` methods
   dependency graph (`#collectDependentKeys()` with its per-cell callback). Formulas on other sheets and in a
   column the grid does not show are left out. The overlay's commit uses it to decide whether a sort or a
   filter on a formula column is stale.
+- **`_setHeldFormulaTexts(holder)`** registers the formula text the overlay holds outside the engine (the
+  committed text under a pending value) on the plugin instance, enabled or not. After each own `after*` row
+  or column listener, `#rewriteHeldFormulaTexts()` asks this grid's holder and every other grid's on the
+  engine (`getRegisteredHotInstanceList()`, `instanceof Formulas`), places each text on a throwaway engine
+  (same class, `{ ...getConfig(), undoLimit: 0 }`, the same sheet names) at the engine address it had BEFORE
+  the change (`toIndexBeforeChange()`; another sheet's cells did not move), replays the change there, and
+  hands the cells whose text changed to `holder.rewrite()` (another grid's inside its `suppress()`). The
+  shared engine sees nothing: no event, no undo entry, no recalculation. It runs only when a holder lists a
+  cell, and skips a grid out of the physical order with one warning (`formulas.heldFormulaTextNotRewritten`).
+  A host without an overlay pays one registry walk per row or column change.
+- **`_isWritingPeerRewrites()`** answers `true` while `#syncPeerSources()` writes another grid's rewritten
+  formulas into this grid's source (`#peerRewriteWriteDepth`): such a write is structural, as this grid's own
+  write-back is, and the overlay sends it to the data source.
+- **`_runSyncingPeers(fn)`** makes the row and column changes inside `fn` list the other sheets' candidate
+  formulas and write the peers' source data even when no step records (`#unrecordedPeerSyncDepth`), and
+  records nothing then. The overlay wraps its discard and disable removals, which run unrecorded. Without it
+  the engine took a peer's `=Data!A2*3` back while the peer's data kept it.
+- **An engine-detach listener can still write** (`#isNotifyingEngineDetach`, which `_writeCellsToEngine()`
+  accepts): the overlay gives the engine the committed values back when this plugin is turned off first.
+  `disablePlugin()` drops a resync the settings update owes BEFORE it calls the listeners, because their
+  repaint drained it and wrote the grid's data (through the overlay) over what the listener wrote.
 
 Two rules for changes made here:
 
