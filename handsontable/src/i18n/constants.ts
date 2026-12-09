@@ -302,6 +302,11 @@ export const PIVOT_ANNOUNCE_AXES_SWAPPED = `${PIVOT_NAMESPACE}announcement.axesS
 export const PIVOT_ANNOUNCE_LAYOUT_RESET = `${PIVOT_NAMESPACE}announcement.layoutReset`;
 export const PIVOT_ANNOUNCE_FILTER_CLEARED = `${PIVOT_NAMESPACE}announcement.filterCleared`;
 export const PIVOT_ANNOUNCE_FILTERS_CLEARED = `${PIVOT_NAMESPACE}announcement.filtersCleared`;
+export const PIVOT_CREATE_PIVOT_TABLE = `${PIVOT_NAMESPACE}items.createPivotTable`;
+export const PIVOT_SAVE = `${PIVOT_NAMESPACE}buttons.save`;
+export const PIVOT_ADD_ROW = `${PIVOT_NAMESPACE}buttons.addRow`;
+export const PIVOT_SOURCE_ROWS = `${PIVOT_NAMESPACE}drillThrough.sourceRows`;
+export const PIVOT_ANNOUNCE_SOURCE_SAVED = `${PIVOT_NAMESPACE}announcement.sourceSaved`;
 
 export const ROW_SELECTION_NAMESPACE = 'RowSelection:';
 export const ROW_SELECTION_SELECT_ROW = `${ROW_SELECTION_NAMESPACE}selectRow`;

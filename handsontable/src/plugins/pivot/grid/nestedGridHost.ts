@@ -1,8 +1,10 @@
 import type { HotInstance } from '../../../core/types';
+import EventManager from '../../../eventManager';
+import { getDeepActiveElement } from '../../../helpers/dom/element';
 import { hasOwnProperty } from '../../../helpers/object';
-import { applyUiContainerTheme } from '../../../utils/uiContainerTheme';
 import type { ColumnKey, PivotRow, SortOrder } from '../engine';
 import type { PivotViewHost } from './host';
+import { applyNestedGridTheme, createNestedGrid } from './nestedGrid';
 import { showsRowValues } from './rowTotals';
 import type { PivotEmptyReason, PivotViewModel } from './viewModel';
 
@@ -11,6 +13,10 @@ import type { PivotEmptyReason, PivotViewModel } from './viewModel';
  * (`LayoutManager#registerGridReplacement`).
  */
 export const GRID_REPLACEMENT_KEY = 'pivot';
+/**
+ * The id of the focus scope of the pivot view in the focus scope manager of the source grid.
+ */
+export const FOCUS_SCOPE_ID = 'pivot';
 
 const VIEW_CLASS = 'ht-pivot-view';
 const VIEW_EMPTY_CLASS = `${VIEW_CLASS}--empty`;
@@ -78,11 +84,6 @@ interface ColumnSortingApi {
 }
 
 /**
- * The constructor of the source grid's class, as core uses it to build a nested grid.
- */
-type HotConstructor = new (element: HTMLElement, settings: object) => HotInstance;
-
-/**
  * What the host asks the plugin for.
  */
 export interface NestedGridHostOptions {
@@ -132,6 +133,10 @@ export class NestedGridHost implements PivotViewHost {
    * The pivot view is on screen.
    */
   #shown = false;
+  /**
+   * The DOM listeners of the host.
+   */
+  #eventManager = new EventManager(this);
   /**
    * Set once `destroy()` started. Handsontable still runs `cells` while it tears the nested grid down
    * (after its data source is gone), so every callback bails out then.
@@ -265,8 +270,7 @@ export class NestedGridHost implements PivotViewHost {
       return;
     }
 
-    applyUiContainerTheme(grid.rootElement, themeName ?? undefined, this.#hot.themeManager?.scopeClassName);
-    grid.useTheme(themeName ?? null);
+    applyNestedGridTheme(this.#hot, grid, themeName);
   }
 
   /**
@@ -308,6 +312,8 @@ export class NestedGridHost implements PivotViewHost {
     this.#destroyed = true;
     this.#shown = false;
     this.#hot.removeHook('afterRender', this.#followSize);
+    this.#eventManager.destroy();
+    this.#unregisterFocusScope();
     this.#grid?.destroy();
     this.#grid = null;
 
@@ -318,6 +324,91 @@ export class NestedGridHost implements PivotViewHost {
     this.#element = null;
     this.#emptyElement = null;
   }
+
+  /**
+   * Registers the view as a focus scope of the source grid, so Tab reaches the nested grid. The
+   * nested grid is not a root instance and has no focus catchers of its own, and the catchers of
+   * the source grid are hidden with its table.
+   *
+   * @param {HTMLElement} element The view element.
+   */
+  #registerFocusScope(element: HTMLElement): void {
+    const { rootDocument } = this.#hot;
+
+    this.#hot.getFocusScopeManager().registerScope(FOCUS_SCOPE_ID, element, {
+      runOnlyIf: () => this.#shown && !this.#destroyed && (this.#grid?.countRows() ?? 0) > 0,
+      onActivate: this.#onScopeActivate,
+      onDeactivate: this.#onScopeDeactivate,
+    });
+    // After the click listener of the focus scope manager (same element, added when the source grid
+    // was built). That one makes the source grid listen on every click inside a scope, which takes
+    // the keyboard from the nested grid.
+    this.#eventManager.addEventListener(rootDocument.documentElement, 'click', this.#onDocumentClick);
+  }
+
+  /**
+   * Unregisters the focus scope of the view.
+   */
+  #unregisterFocusScope(): void {
+    if (!this.#element || this.#hot.isDestroyed) {
+      return;
+    }
+
+    this.#hot.getFocusScopeManager().unregisterScope(FOCUS_SCOPE_ID);
+  }
+
+  /**
+   * Enters the nested grid when the focus came in with Tab or Shift+Tab: the first or the last cell
+   * is selected, and the nested grid takes the keyboard.
+   *
+   * @param {string} source The source of the focus.
+   */
+  #onScopeActivate = (source: string): void => {
+    const grid = this.#grid;
+
+    if (!grid || (source !== 'tab_from_above' && source !== 'tab_from_below')) {
+      return;
+    }
+
+    const selected = grid.getSelectedRangeActive()?.highlight;
+
+    if (selected && selected.row !== null && selected.col !== null) {
+      grid.selectCell(selected.row, selected.col);
+    } else if (source === 'tab_from_above') {
+      grid.selectCell(0, 0);
+    } else {
+      grid.selectCell(grid.countRows() - 1, grid.countCols() - 1);
+    }
+
+    grid.listen();
+  };
+
+  /**
+   * Gives the keyboard back when the focus left the view. A menu of the nested grid (in the portal
+   * of the source grid) keeps it.
+   */
+  #onScopeDeactivate = (): void => {
+    const active = getDeepActiveElement(this.#hot.rootDocument);
+
+    if (active && this.#hot.rootPortalElement.contains(active)) {
+      return;
+    }
+
+    this.#grid?.unlisten();
+  };
+
+  /**
+   * Makes the nested grid listen again after a click that left the focus inside the view: a click
+   * on the view itself, or on a control that handed the focus to a cell of the view (the Save button
+   * of the drill-through dialog).
+   */
+  #onDocumentClick = (): void => {
+    const active = getDeepActiveElement(this.#hot.rootDocument);
+
+    if (this.#shown && this.#grid && active && this.#element?.contains(active) && this.#hot.isListening()) {
+      this.#grid.listen();
+    }
+  };
 
   /**
    * Builds the view element, registers it as the replacement of the grid area, and builds the
@@ -341,16 +432,11 @@ export class NestedGridHost implements PivotViewHost {
     this.#element = element;
     this.#emptyElement = emptyElement;
     this.#hot.getLayoutManager().registerGridReplacement(GRID_REPLACEMENT_KEY, element);
+    this.#registerFocusScope(element);
 
-    const settings = this.#hot.getSettings() as unknown as Record<string, unknown>;
-    const grid = new (this.#hot.constructor as unknown as HotConstructor)(gridElement, {
-      // The theme, the direction, the language, and the size come from the source grid, as for every
-      // nested grid core builds; the theme's color scheme and density are CSS variables of the root
-      // wrapper the view sits in.
-      themeName: this.#hot.getCurrentThemeName(),
-      layoutDirection: this.#hot.isRtl() ? 'rtl' : 'ltr',
-      language: settings.language,
-      locale: settings.locale,
+    // The theme, the direction, the language, and the locale come from the source grid, as for every
+    // nested grid core builds (`createNestedGrid()`).
+    const grid = createNestedGrid(this.#hot, gridElement, {
       ...this.#readSize(),
       data: [],
       columns: [{ data: 'label', type: 'text' }],
@@ -374,7 +460,6 @@ export class NestedGridHost implements PivotViewHost {
       },
     });
 
-    grid.init();
     this.#hot.addHook('afterRender', this.#followSize);
 
     return grid;

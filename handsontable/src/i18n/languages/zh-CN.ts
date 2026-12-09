@@ -368,6 +368,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: '数据透视表布局已重置',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: '筛选已清除：[field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: '所有筛选已清除',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: '创建数据透视表',
+  [C.PIVOT_SAVE]: '保存',
+  [C.PIVOT_ADD_ROW]: '添加行',
+  [C.PIVOT_SOURCE_ROWS]: '源数据行：[count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: '更改已保存到源数据',
 };
 
 export default dictionary;

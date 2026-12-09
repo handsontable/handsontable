@@ -372,6 +372,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: 'Pivot layout reset',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: 'Filter cleared: [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: 'All filters cleared',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: 'Create pivot table',
+  [C.PIVOT_SAVE]: 'Save',
+  [C.PIVOT_ADD_ROW]: 'Add row',
+  [C.PIVOT_SOURCE_ROWS]: 'Source rows: [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Changes saved to the source data',
 };
 
 export default dictionary;

@@ -383,6 +383,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: 'Diseño de la tabla dinámica restablecido',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: 'Filtro borrado: [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: 'Todos los filtros borrados',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: 'Crear tabla dinámica',
+  [C.PIVOT_SAVE]: 'Guardar',
+  [C.PIVOT_ADD_ROW]: 'Agregar fila',
+  [C.PIVOT_SOURCE_ROWS]: 'Filas de origen: [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Cambios guardados en los datos de origen',
 };
 
 export default dictionary;

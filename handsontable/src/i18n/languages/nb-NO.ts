@@ -382,6 +382,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: 'Pivotoppsettet er tilbakestilt',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: 'Filter fjernet: [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: 'Alle filtre er fjernet',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: 'Opprett pivottabell',
+  [C.PIVOT_SAVE]: 'Lagre',
+  [C.PIVOT_ADD_ROW]: 'Legg til rad',
+  [C.PIVOT_SOURCE_ROWS]: 'Kilderader: [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Endringene er lagret i kildedataene',
 };
 
 export default dictionary;

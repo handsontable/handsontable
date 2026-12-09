@@ -381,6 +381,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: 'Draaitabelindeling opnieuw ingesteld',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: 'Filter gewist: [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: 'Alle filters gewist',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: 'Draaitabel maken',
+  [C.PIVOT_SAVE]: 'Opslaan',
+  [C.PIVOT_ADD_ROW]: 'Rij toevoegen',
+  [C.PIVOT_SOURCE_ROWS]: 'Bronrijen: [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Wijzigingen opgeslagen in de brongegevens',
 };
 
 export default dictionary;

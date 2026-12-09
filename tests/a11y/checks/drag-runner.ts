@@ -3,7 +3,7 @@ import { PORTAL_MARK } from '../harness';
 
 /**
  * Runs the steps of `drag-operations.mjs` with a real pointer and keyboard, and reads what a drag
- * changes: sizes, order, data, frozen counts, the selection, the sheets, the comment editor's size, and
+ * changes: sizes, order, data, frozen counts, the selection, the sheets, the pivot layout, the comment editor's size, and
  * the open editor's text.
  */
 
@@ -39,6 +39,7 @@ export interface DragState {
   frozen: string;
   selected: number[][];
   sheets: string[];
+  pivot: string;
   comment: number[];
   editorText: string | null;
 }
@@ -198,8 +199,9 @@ export async function runSteps(page: Page, root: string, steps: Step[]): Promise
     } else if ('pressUntilHighlighted' in step) {
       const { key, text } = step.pressUntilHighlighted;
       const highlighted = () => page.evaluate(() => {
-        const current = [...document.querySelectorAll('.htContextMenu td.current, .htSheetsBarMenu td.current, [role="menu"] [role="menuitem"]:focus')]
-          .find(node => node.getBoundingClientRect().width > 0);
+        // The last one drawn: an open submenu comes after its parent menu, which keeps its own highlight.
+        const current = [...document.querySelectorAll('.htContextMenu td.current, .htSheetsBarMenu td.current, .htPivotMenu td.current, [role="menu"] [role="menuitem"]:focus')]
+          .filter(node => node.getBoundingClientRect().width > 0).at(-1);
 
         return (current?.textContent ?? '').trim();
       });
@@ -286,6 +288,22 @@ export async function dragState(page: Page, root: string): Promise<DragState> {
         return [];
       }
     })();
+    // The fields of each zone of the pivot layout, in order: what a pill dropped on a zone changes.
+    const pivot = (() => {
+      try {
+        const plugin = hot.getPlugin('pivot');
+
+        if (!plugin?.isEnabled?.()) {
+          return '';
+        }
+
+        const { rows, columns, values } = plugin.getController().getConfig();
+
+        return JSON.stringify({ rows, columns, values: values.map((value: { field: string; aggregation: string }) => `${value.aggregation}:${value.field}`) });
+      } catch {
+        return '';
+      }
+    })();
     const textarea = [...document.querySelectorAll('.htCommentTextArea')].find(node => node.getBoundingClientRect().width > 0);
     const box = textarea?.getBoundingClientRect();
     // The open editor's text, read the way the keyboard walker reads it (`snapshot()` in `walker.ts`): a
@@ -313,6 +331,7 @@ export async function dragState(page: Page, root: string): Promise<DragState> {
       frozen: `${settings.fixedRowsTop ?? 0},${settings.fixedColumnsStart ?? 0},${settings.fixedRowsBottom ?? 0},${settings.fixedColumnsEnd ?? 0}`,
       selected: hot.getSelected() ?? [],
       sheets,
+      pivot,
       comment: box ? [Math.round(box.width), Math.round(box.height)] : [],
       editorText,
     };
@@ -347,6 +366,9 @@ export function dragEffects(before: DragState, after: DragState): string[] {
   }
   if (differs('sheets')) {
     effects.add('sheet-order-changes');
+  }
+  if (differs('pivot')) {
+    effects.add('pivot-layout-changes');
   }
   // The text of an editor that stayed open; an editor that opened or closed is its own effect, so a commit
   // never reads as text the drag inserted.

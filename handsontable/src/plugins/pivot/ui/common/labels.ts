@@ -162,6 +162,15 @@ const TEXT_KEYS = {
   ok: C.PIVOT_OK,
   cancel: C.PIVOT_CANCEL,
   close: C.PIVOT_CLOSE,
+  /**
+   * The context menu entry that shows the pivot view.
+   */
+  createPivotTable: C.PIVOT_CREATE_PIVOT_TABLE,
+  /**
+   * The buttons of the drill-through dialog.
+   */
+  save: C.PIVOT_SAVE,
+  addRow: C.PIVOT_ADD_ROW,
 } as const;
 
 /**
@@ -225,6 +234,10 @@ export interface PivotAnnouncements {
    * Every filter was cleared.
    */
   filtersCleared(): string;
+  /**
+   * The drill-through dialog wrote its changes to the source data.
+   */
+  sourceSaved(): string;
 }
 
 /**
@@ -290,6 +303,10 @@ export interface PivotLabels extends TextLabels<keyof typeof TEXT_KEYS> {
    */
   moreValues(count: number): string;
   /**
+   * The row count of the drill-through dialog.
+   */
+  sourceRows(count: number): string;
+  /**
    * The disabled "Subtotals" item of the innermost row or column field, which has no groups.
    */
   onlyOuterFields(label: string): string;
@@ -341,6 +358,7 @@ function createAnnouncements(translate: Translate): PivotAnnouncements {
     reset: () => translate(C.PIVOT_ANNOUNCE_LAYOUT_RESET),
     filterCleared: field => translate(C.PIVOT_ANNOUNCE_FILTER_CLEARED, { field }),
     filtersCleared: () => translate(C.PIVOT_ANNOUNCE_FILTERS_CLEARED),
+    sourceSaved: () => translate(C.PIVOT_ANNOUNCE_SOURCE_SAVED),
   };
 }
 
@@ -371,6 +389,7 @@ export function createLabels(translate: Translate): PivotLabels {
     showAs: type => translate(SHOW_AS_KEYS[type]),
     needsBaseField: name => translate(C.PIVOT_SHOW_AS_NEEDS_BASE_FIELD, { name }),
     moreValues: count => translate(C.PIVOT_SHOW_AS_MORE_VALUES, { count }),
+    sourceRows: count => translate(C.PIVOT_SOURCE_ROWS, { count }),
     onlyOuterFields: name => translate(C.PIVOT_SUBTOTALS_ONLY_OUTER_FIELDS, { name }),
     dateUnit: unit => translate(DATE_UNIT_KEYS[unit]),
     kindBadge: (kind) => {

@@ -378,6 +378,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: 'Rakursa izkārtojums atiestatīts',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: 'Filtrs notīrīts: [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: 'Visi filtri notīrīti',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: 'Izveidot rakurstabulu',
+  [C.PIVOT_SAVE]: 'Saglabāt',
+  [C.PIVOT_ADD_ROW]: 'Pievienot rindu',
+  [C.PIVOT_SOURCE_ROWS]: 'Avota rindas: [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Izmaiņas saglabātas avota datos',
 };
 
 export default dictionary;

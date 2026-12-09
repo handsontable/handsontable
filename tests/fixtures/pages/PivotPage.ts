@@ -45,6 +45,14 @@ export interface PivotPageOptions {
   filters?: boolean;
   /** The column menu on the source grid. */
   dropdownMenu?: boolean;
+  /** The context menu on the source grid. */
+  contextMenu?: boolean;
+  /** The Dialog plugin on the source grid (the drill-through needs it). */
+  dialog?: boolean;
+  /** The `pivot.headerMenu` option; absent keeps the plugin's default. */
+  headerMenu?: boolean;
+  /** The `pivot.drillThrough` option; absent keeps the plugin's default. */
+  drillThrough?: boolean;
   /** `option`: a `height` option of 480; `css`: a CSS-sized container and `100%` options. */
   sizing?: PivotSizing;
 }
@@ -126,7 +134,11 @@ interface PivotHotApi {
   rootSlotBottomElement: HTMLElement;
   rootSlotStartElement: HTMLElement;
   rootSlotEndElement: HTMLElement;
-  getPlugin(name: 'pivot'): { getController(): PivotControllerApi };
+  getPlugin(name: 'pivot'): { getController(): PivotControllerApi, isPivotShown(): boolean };
+  getSourceData(): unknown[];
+  getSelected(): number[][] | undefined;
+  selectCell(row: number, col: number): boolean;
+  isListening(): boolean;
   getLayoutManager(): { unregister(key: string, side: SlotSide): void };
   getData(): unknown[][];
   getCell(row: number, col: number): HTMLElement | null;
@@ -183,6 +195,12 @@ export class PivotPage {
   readonly dropLine: Locator;
   /** The announcer's polite live region. */
   readonly politeRegion: Locator;
+  /** The drill-through dialog (the Dialog plugin of the source grid, with the pivot class). */
+  readonly drillDialog: Locator;
+  /** The element the draft grid of the drill-through dialog is built in. */
+  readonly drillGrid: Locator;
+  /** The row count of the drill-through dialog. */
+  readonly drillCount: Locator;
 
   constructor(page: Page, theme = 'main', bundle: Bundle = 'umd') {
     this.page = page;
@@ -205,6 +223,9 @@ export class PivotPage {
     this.dragGhost = page.locator('.ht-portal .ht-pivot-drag-ghost');
     this.dropLine = page.locator('.ht-pivot-drop-line');
     this.politeRegion = page.locator('.ht-portal [role="status"][aria-live="polite"]');
+    this.drillDialog = this.wrapper.locator('.ht-dialog.ht-pivot-drill-dialog');
+    this.drillGrid = this.drillDialog.locator('.ht-pivot-drill__grid');
+    this.drillCount = this.drillDialog.locator('.ht-pivot-drill__count');
   }
 
   /**
@@ -215,7 +236,8 @@ export class PivotPage {
 
     const params = new URLSearchParams({ theme: this.theme, bundle: this.bundle });
     const flags: (keyof PivotPageOptions)[] = [
-      'enabled', 'rtl', 'engine', 'pagination', 'filters', 'dropdownMenu', 'wizard',
+      'enabled', 'rtl', 'engine', 'pagination', 'filters', 'dropdownMenu', 'wizard', 'contextMenu', 'dialog',
+      'headerMenu', 'drillThrough',
     ];
 
     flags.forEach((key) => {
@@ -605,6 +627,85 @@ export class PivotPage {
 
       return { role, name: labelled.trim() };
     });
+  }
+
+  /**
+   * A cell of the nested pivot grid, by its rendered row and its column (0 is the row label). Use it
+   * for the first rows only: they are drawn in every theme.
+   */
+  pivotCell(row: number, column: number): Locator {
+    return this.pivotView.locator('.ht_master tbody tr').nth(row).locator('td').nth(column);
+  }
+
+  /**
+   * The menu button of a bottom-level header of the nested pivot grid, by the header's text.
+   */
+  pivotHeaderButton(label: string): Locator {
+    return this.pivotView.locator('.ht_clone_top thead tr:last-child th')
+      .filter({ has: this.page.locator('.colHeader', { hasText: label }) }).first().locator('button.changeType');
+  }
+
+  /**
+   * A cell of the draft grid of the drill-through dialog, by its rendered row and its column.
+   */
+  drillCell(row: number, column: number): Locator {
+    return this.drillGrid.locator('.ht_master tbody tr').nth(row).locator('td').nth(column);
+  }
+
+  /**
+   * Selects a cell of the nested pivot grid through the API and hands it the keyboard, as a click does.
+   */
+  async selectPivotCell(row: number, column: number): Promise<void> {
+    await this.page.evaluate(([visualRow, visualColumn]) => {
+      (window as unknown as PivotFixtureWindow).hot.getPlugin('pivot').getController().getGrids().pivot
+        .selectCell(visualRow, visualColumn);
+    }, [row, column]);
+  }
+
+  /**
+   * Returns the selection of the nested pivot grid.
+   */
+  async getPivotSelection(): Promise<number[][] | undefined> {
+    return this.page.evaluate(() => (window as unknown as PivotFixtureWindow).hot.getPlugin('pivot')
+      .getController().getGrids().pivot.getSelected());
+  }
+
+  /**
+   * Returns the selection of the source grid.
+   */
+  async getSourceSelection(): Promise<number[][] | undefined> {
+    return this.page.evaluate(() => (window as unknown as PivotFixtureWindow).hot.getSelected());
+  }
+
+  /**
+   * Selects a cell of the source grid through the API and hands it the keyboard.
+   */
+  async selectSourceCell(row: number, column: number): Promise<void> {
+    await this.page.evaluate(([visualRow, visualColumn]) => {
+      (window as unknown as PivotFixtureWindow).hot.selectCell(visualRow, visualColumn);
+    }, [row, column]);
+  }
+
+  /**
+   * Returns the values of one field of every source row (`getSourceData()`).
+   */
+  async getSourceField(field: string): Promise<unknown[]> {
+    return this.page.evaluate(key => ((window as unknown as PivotFixtureWindow).hot.getSourceData() as Record<string, unknown>[])
+      .map(row => row[key]), field);
+  }
+
+  /**
+   * Tells whether the plugin reports the pivot view as shown (`isPivotShown()`).
+   */
+  async isPivotShown(): Promise<boolean> {
+    return this.page.evaluate(() => (window as unknown as PivotFixtureWindow).hot.getPlugin('pivot').isPivotShown());
+  }
+
+  /**
+   * Tells whether the focused element is inside the given element.
+   */
+  async isFocusInside(locator: Locator): Promise<boolean> {
+    return locator.evaluate(element => element.contains(document.activeElement));
   }
 
   /**

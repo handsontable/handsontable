@@ -384,6 +384,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: 'Izgled zaokretne tablice poništen',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: 'Filtar očišćen: [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: 'Svi filtri očišćeni',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: 'Stvori zaokretnu tablicu',
+  [C.PIVOT_SAVE]: 'Spremi',
+  [C.PIVOT_ADD_ROW]: 'Dodaj redak',
+  [C.PIVOT_SOURCE_ROWS]: 'Izvorni reci: [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Promjene su spremljene u izvorne podatke',
 };
 
 export default dictionary;

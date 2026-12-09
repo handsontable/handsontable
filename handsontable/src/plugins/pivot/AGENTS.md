@@ -10,7 +10,8 @@ types.ts          PivotSettings and the public type re-exports
 engine/           pure computation: no Handsontable, no DOM, no globals
 controller/       PivotController (config, recompute, filters, drill-through), the filters bridge
 grid/             viewModel.ts (engine result → { data, settings }), host.ts (the host interface),
-                  nestedGridHost.ts (the host of this step), pivotView.ts (controller ↔ host adapter)
+                  nestedGridHost.ts (the host of this step), pivotView.ts (controller ↔ host adapter),
+                  nestedGrid.ts (createNestedGrid(), applyNestedGridTheme(): shared with the drill dialog)
 ui/               the fields UI; talks to the controller only
   context.ts      PivotUiContext: what every UI part gets from the plugin
   fieldsUi.ts     mountFieldsUi(): mounts the sidebar or the toolbar by the `fieldsUi` option
@@ -20,6 +21,11 @@ ui/               the fields UI; talks to the controller only
   fieldList/      the field list editor (fields, zones, pills, its drag) and the field pane around it
   sidebar/        the field pane in the `end` layout slot
   toolbar/        the zone bar in the `top` layout slot, its chip drag
+  contextMenu.ts  the "Create pivot table" entry of the source grid's context menu
+  headerMenu/     items.ts (pure item builders per header role), headerMenu.ts (the "Pivot" entry of the
+                  source column menu, and the column menu of the pivot view)
+  drillThrough/   draft.ts (pure: the draft rows and their diff), drillDialog.ts (the dialog content and
+                  the draft grid), drillThrough.ts (double-click and Enter on the pivot view)
 ```
 
 ## What this plugin owns
@@ -36,14 +42,28 @@ ui/               the fields UI; talks to the controller only
   `#mountFieldsUi()` in `pivot.ts` reads `fieldsUi` and `wizard` in `onGridReady()`. `wizard` (default `true`)
   makes an empty layout show the start prompt in place of the empty zones.
 - The styles `styles/components/plugins/_pivot*.scss`: `_pivot.scss` (the view), `_pivot-controls.scss`,
-  `_pivot-drag.scss`, `_pivot-field-list.scss`, `_pivot-field-pane.scss`, `_pivot-toolbar.scss`.
+  `_pivot-drag.scss`, `_pivot-field-list.scss`, `_pivot-field-pane.scss`, `_pivot-toolbar.scss`,
+  `_pivot-drill-through.scss`.
+- The header menu (`headerMenu`, default `true`): a "Pivot" submenu at the end of the source grid's
+  column menu, and a column menu on each header of the pivot view that has commands.
+- The "Create pivot table" entry of the source grid's context menu, and the public methods behind it:
+  `showPivot(options?)`, `hidePivot()`, `isPivotShown()`. The entry is in the default items
+  (`inDefaults: true`) and hidden while the view is shown. `showPivot()` takes `{ destination }`;
+  only `'current'` exists, and any other value does nothing.
+- The drill-through (`drillThrough`, default `true`): the source rows of a pivot cell as an editable
+  draft in a dialog of the source grid's Dialog plugin; Save goes through
+  `controller.commitSourceChanges()`.
+- The focus scope `pivot` (`FOCUS_SCOPE_ID` in `grid/nestedGridHost.ts`) around the pivot view.
 
 ## What this plugin does not own
 
-- **No wizard dialog, header menu, or drill-through dialog yet.** `_startWizard()` is a no-op stub, and
-  `GUIDE_AVAILABLE` (`ui/common/startPrompt.ts`) keeps the "Guide me" button hidden until the wizard
-  exists; "Start from scratch" is the only way out of the start prompt. The option keys `headerMenu`
-  and `drillThrough` are typed, validated, and defaulted, and nothing reads them.
+- **No wizard dialog yet.** `_startWizard()` is a no-op stub, and `GUIDE_AVAILABLE`
+  (`ui/common/startPrompt.ts`) keeps the "Guide me" button hidden until the wizard exists; "Start from
+  scratch" is the only way out of the start prompt.
+- **No dialog of its own.** The drill-through uses the Dialog plugin of the source grid
+  (`getPlugin('dialog')`). With `dialog` off it warns once and opens nothing.
+- **No menu plugin of its own.** The source entries go through `registerMenuEntries()`; the pivot view
+  uses the DropdownMenu plugin of the nested grid.
 - **No header drag.** Dragging a source column header onto a zone is dropped, not postponed. Do not add
   hooks for it.
 - **No filtering of its own.** Filters are the Filters plugin of the source grid; `controller/filtersBridge.ts`
@@ -88,6 +108,12 @@ ui/               the fields UI; talks to the controller only
   slots stay while the view replaces the table area. Skip `unregister()` when the grid is destroyed.
 - **`FieldsUiState` survives `updateSettings({ pivot })`.** That call builds a new controller, a new
   context, and a new UI; the plugin keeps one state object (the collapsed pane) for its whole life.
+- **`updateSettings({ pivot })` keeps the layout and the shown view** unless the payload names them.
+  `updatePlugin()` builds a new controller only when the payload holds a controller key
+  (`CONTROLLER_KEYS` in `pivot.ts`), and then carries the config and the shown state to it; otherwise
+  it keeps the controller and mounts the UI parts again. Layout keys in the payload replace those
+  parts of the layout, and `enabled` decides the view. So `{ pivot: { fieldsUi: 'toolbar' } }` only
+  swaps the UI.
 - **The UI talks to the controller only**: `getConfig()`, `getFields()`, its events (`configChange`,
   `toggle`, `filterChange`), and `applyChange()` (`ui/common/applyChange.ts`), which turns the pivot on
   with the first change. Import engine things from the `engine` barrel or `types` only, never from the
@@ -163,8 +189,39 @@ ui/               the fields UI; talks to the controller only
 - Theme: `--ht-*` tokens only; the pill reuses the `--ht-chip-*` tokens; icon buttons keep the 24px
   target (`--ht-icon-button-hit-area-size`).
 - Proof: `tests/e2e/pivot-fields-ui.spec.ts` (keyboard path with accessible names). The `pivot` entry
-  of `tests/a11y/coverage.mjs` is still a `gap`: no page of `tests/a11y/pages.mjs` turns the plugin on,
-  so the axe scan does not cover the fields UI yet.
+  of `tests/a11y/coverage.mjs` names the axe pages `pivot-sidebar` and `pivot-toolbar`.
+
+## Accessibility plan of the header menu, the context menu entry, and the drill-through
+
+- Surface: menus of the menu library in `rootPortalElement` (the source column menu, the context menu,
+  and the nested grid's column menu, which takes `uiContainer: hot.rootPortalElement`); the drill
+  dialog in the overlays layer of the source grid (the Dialog plugin).
+- Pattern: `menu` with `menuitem` and `menuitemcheckbox`. An aggregation or a calculation is a
+  `menuitemcheckbox` with `aria-checked`. A submenu parent is a plain `menuitem`: `toMenuEntries()`
+  drops `checked` from a parent, and the renderer still draws the check mark as decoration (for
+  example on "Show values as" while a calculation is set). The dialog is the Dialog plugin's
+  `role="dialog"`, labeled by its `h2` title (the value label and the row and column path); inside it
+  a count line, the draft grid, and the buttons Close (icon), Add row, Cancel, Save.
+- Names: `PIVOT_*` constants: "Pivot", "Add to Rows/Columns/Values", "Remove", "Create pivot table",
+  "Source rows: N", "Add row", "Save", "Cancel", "Close". Field and value labels are data, written as
+  text.
+- Keyboard: the menus open with the grid's own keys (Shift+Alt+ArrowDown on a cell of the column,
+  Shift+F10 for the context menu) and use the menu library's keys. Enter or a double-click on a value
+  or row label cell of the pivot view opens the dialog. In the dialog Tab cycles the draft grid and
+  the enabled buttons (the Dialog plugin's containment); Escape closes an open cell editor first, then
+  the dialog (a shortcut in the draft grid's `grid` context plus the Dialog plugin's own). The draft
+  grid's context menu holds Insert row above/below and Remove row.
+- Focus: a menu returns the focus to the cell it opened from. The dialog puts the focus in the draft
+  grid's first cell; on close the focus and the keyboard go back to the pivot cell, also after Save
+  reloaded the view. The pivot view is one focus scope: Tab from above enters on the kept selection or
+  the first cell, Tab from below on the last cell, and Tab out of the last cell reaches the field pane.
+- Announcements (polite): a field added or removed from a menu (`describeChange()`), and "Changes
+  saved to the source data" after Save. Cancel and Escape announce nothing.
+- Theme: `--ht-*` tokens only; the dialog size is a scoped override on `.ht-dialog.ht-pivot-drill-dialog`.
+- Proof: `tests/e2e/pivot-header-menu.spec.ts`, `tests/e2e/pivot-drill-through.spec.ts`, and the Tab
+  cases of `tests/e2e/pivot-fields-ui.spec.ts`. The drag of a pill has a proven alternative in
+  `tests/a11y/checks/drag-operations.mjs` (`pivot-field-move`). The screen reader coverage entries
+  (`tests/screenreader/coverage.mjs`) are a declared `gap`.
 
 ## Traps
 
@@ -240,6 +297,39 @@ ui/               the fields UI; talks to the controller only
 - **Engine labels and the controller's filter summaries are English.** Only the two empty messages and
   "Grand total" of `getCellSource()` go through `src/i18n`.
 
+### Traps of the header menu, the context menu entry, and the drill-through
+
+- **`registerMenuEntries()` appends after a separator at the end of the default items**, so "Pivot"
+  is the last item of the source column menu (the POC put it first). It shows only with the default
+  item pattern or when the key is listed in a custom `dropdownMenu` array.
+- **The source entry finds its field by the data prop of the column** (`colToProp`), then
+  `fieldColumn()`. A grouped date keeps its key and its entry; do not filter on `descriptor.group`.
+- **The nested grid's column menu is filled in `afterDropdownMenuDefaultOptions`**, which replaces the
+  items per open. A header without items loses its menu button in `afterGetColHeader` (the plugin
+  draws the button on every header; there is no per-column option). A new header role adds its items
+  in `ui/headerMenu/items.ts`, or its button goes away.
+- **A menu of a nested grid needs `uiContainer: hot.rootPortalElement`**, or it renders inside the
+  replaced grid area and is clipped.
+- **Item keys are `parent:child` paths** (`toMenuEntries()`); submenus nest to any depth. A submenu
+  parent never carries `checked` or `radio`.
+- **A press inside a focus scope makes the ROOT grid `listen()`** (the scope manager's click listener),
+  which takes the keyboard from the nested grid. `NestedGridHost` re-listens the nested grid on scope
+  activation and in a document `click` listener that checks the deep active element, not the click
+  target (the Save button of the drill dialog is outside the view, and the focus returns inside it).
+- **The focus scope runs only while the view is shown and has rows.** It is unregistered in
+  `destroy()`, and skipped when the source grid is already destroyed.
+- **The drill-through needs `dialog: true` on the source grid.** The draft grid is built with
+  `createNestedGrid()` and themed with `applyNestedGridTheme()`, as the pivot view is.
+- **`DrillDialog` removes its content when the dialog hides.** The Dialog plugin keeps the last
+  content in its hidden element, and that content holds destroyed buttons and a destroyed grid.
+- **Opening the dialog closes the pivot view's column menu.** Core keeps a menu open on an outside
+  press after Escape closed its submenu, and it would stay over the dialog.
+- **Row label cells open the drill-through too** (the row path over all columns), as in the POC.
+  Headers and collapse buttons do not.
+- **`dialog.hide()` is synchronous in jsdom** (no `getAnimations()`); in a browser with `animation` on
+  it is not. Unit tests of the drill-through reach the handle through a `jest.mock` of
+  `mountDrillThrough`.
+
 ### Traps of the fields UI
 
 - **The UMD bundle injects its own copy of the core CSS.** An SCSS change shows in the Playwright
@@ -298,7 +388,8 @@ ui/               the fields UI; talks to the controller only
 - `npm run test:unit --prefix handsontable -- --testPathPattern='plugins/pivot'` runs the engine tests
   (`engine/__tests__/`), the plugin tests (`__tests__/`), and the fields UI tests
   (`ui/common/__tests__/`, `ui/drag/__tests__/`, `ui/fieldList/__tests__/`, `ui/sidebar/__tests__/`,
-  `ui/toolbar/__tests__/`). Tests never sit beside the source.
+  `ui/toolbar/__tests__/`), the header menu and drill-through tests (`ui/headerMenu/__tests__/`,
+  `ui/drillThrough/__tests__/`), and `grid/__tests__/`. Tests never sit beside the source.
 - UI test helpers: `ui/common/__tests__/testContext.ts` (`createTestPivotContext()`, a context without
   a mounted plugin), `ui/common/__tests__/helpers/labels.ts` (`englishLabels()`),
   `ui/drag/__tests__/helpers/dragEnv.ts` (rects and reduced motion for jsdom),
@@ -314,4 +405,6 @@ ui/               the fields UI; talks to the controller only
   density) is in `tests/e2e/pivot-layout.spec.ts`, over `tests/fixtures/demo/pivot.html` and
   `tests/fixtures/pages/PivotPage.ts`. The fields UI in a browser (both UIs, the keyboard path with
   accessible names) is in `tests/e2e/pivot-fields-ui.spec.ts`, over the same fixture (`fieldsUi=sidebar|toolbar`, `wizard`,
-  `layout`, `rtl`, `theme`, `colorScheme`).
+  `layout`, `rtl`, `theme`, `colorScheme`, `contextMenu`, `dialog`, `headerMenu`, `drillThrough`). The menus are in
+  `tests/e2e/pivot-header-menu.spec.ts` (read through `MenuPage`), the dialog in
+  `tests/e2e/pivot-drill-through.spec.ts`.

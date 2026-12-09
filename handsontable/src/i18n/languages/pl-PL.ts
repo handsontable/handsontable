@@ -378,6 +378,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: 'Zresetowano układ tabeli przestawnej',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: 'Wyczyszczono filtr: [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: 'Wyczyszczono wszystkie filtry',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: 'Utwórz tabelę przestawną',
+  [C.PIVOT_SAVE]: 'Zapisz',
+  [C.PIVOT_ADD_ROW]: 'Dodaj wiersz',
+  [C.PIVOT_SOURCE_ROWS]: 'Wiersze źródłowe: [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Zapisano zmiany w danych źródłowych',
 };
 
 export default dictionary;

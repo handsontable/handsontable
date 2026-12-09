@@ -368,6 +368,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: '피벗 레이아웃이 초기화되었습니다',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: '필터가 지워졌습니다: [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: '모든 필터가 지워졌습니다',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: '피벗 테이블 만들기',
+  [C.PIVOT_SAVE]: '저장',
+  [C.PIVOT_ADD_ROW]: '행 추가',
+  [C.PIVOT_SOURCE_ROWS]: '원본 행: [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: '변경 내용을 원본 데이터에 저장했습니다',
 };
 
 export default dictionary;

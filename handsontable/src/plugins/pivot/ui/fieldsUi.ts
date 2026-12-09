@@ -10,6 +10,10 @@ import { createToolbar } from './toolbar/toolbar';
  */
 export interface FieldsUi {
   /**
+   * Opens the UI when it is closed: the field pane expands from its strip. The zone bar is always open.
+   */
+  open(): void;
+  /**
    * Takes the UI out of its layout slot and removes its listeners and controller subscriptions.
    */
   destroy(): void;
@@ -49,6 +53,9 @@ export function mountFieldsUi(ctx: PivotUiContext, kind: PivotFieldsUi, state: F
   const ui = kind === 'toolbar' ? createToolbar(ctx, state) : createSidebar(ctx, state);
 
   return {
+    open() {
+      ui.open();
+    },
     destroy() {
       closeValueFilter(ctx);
       destroyPivotMenu(ctx);

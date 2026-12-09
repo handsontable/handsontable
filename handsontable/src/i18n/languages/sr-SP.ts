@@ -383,6 +383,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: 'Raspored izvedene tabele resetovan',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: 'Filter obrisan: [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: 'Svi filteri obrisani',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: 'Napravi izvedenu tabelu',
+  [C.PIVOT_SAVE]: 'Sačuvaj',
+  [C.PIVOT_ADD_ROW]: 'Dodaj red',
+  [C.PIVOT_SOURCE_ROWS]: 'Izvorni redovi: [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Promene su sačuvane u izvornim podacima',
 };
 
 export default dictionary;

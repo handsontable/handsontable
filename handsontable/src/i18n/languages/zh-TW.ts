@@ -368,6 +368,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: '樞紐分析表版面配置已重設',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: '篩選已清除：[field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: '所有篩選已清除',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: '建立樞紐分析表',
+  [C.PIVOT_SAVE]: '儲存',
+  [C.PIVOT_ADD_ROW]: '新增列',
+  [C.PIVOT_SOURCE_ROWS]: '來源資料列：[count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: '變更已儲存至來源資料',
 };
 
 export default dictionary;

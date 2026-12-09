@@ -117,6 +117,13 @@ class Toolbar implements FieldsUi {
   }
 
   /**
+   * The bar has no closed state: every zone is always in view.
+   */
+  open(): void {
+    // Intentionally empty.
+  }
+
+  /**
    * Takes the bar out of its layout slot and removes its listeners and controller subscriptions.
    */
   destroy(): void {

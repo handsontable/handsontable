@@ -382,6 +382,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: 'Disposition du tableau croisé dynamique réinitialisée',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: 'Filtre effacé : [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: 'Tous les filtres effacés',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: 'Créer un tableau croisé dynamique',
+  [C.PIVOT_SAVE]: 'Enregistrer',
+  [C.PIVOT_ADD_ROW]: 'Ajouter une ligne',
+  [C.PIVOT_SOURCE_ROWS]: 'Lignes sources : [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Modifications enregistrées dans les données sources',
 };
 
 export default dictionary;

@@ -378,6 +378,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: 'Rozložení kontingenční tabulky obnoveno',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: 'Filtr vymazán: [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: 'Všechny filtry vymazány',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: 'Vytvořit kontingenční tabulku',
+  [C.PIVOT_SAVE]: 'Uložit',
+  [C.PIVOT_ADD_ROW]: 'Přidat řádek',
+  [C.PIVOT_SOURCE_ROWS]: 'Zdrojové řádky: [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Změny byly uloženy do zdrojových dat',
 };
 
 export default dictionary;

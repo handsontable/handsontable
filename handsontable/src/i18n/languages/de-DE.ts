@@ -380,6 +380,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: 'Pivot-Layout zurückgesetzt',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: 'Filter gelöscht: [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: 'Alle Filter gelöscht',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: 'Pivot-Tabelle erstellen',
+  [C.PIVOT_SAVE]: 'Speichern',
+  [C.PIVOT_ADD_ROW]: 'Zeile hinzufügen',
+  [C.PIVOT_SOURCE_ROWS]: 'Quellzeilen: [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Änderungen in den Quelldaten gespeichert',
 };
 
 export default dictionary;

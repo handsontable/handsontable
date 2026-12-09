@@ -102,6 +102,15 @@ class Sidebar implements FieldsUi {
   }
 
   /**
+   * Expands the pane when it is collapsed to its strip.
+   */
+  open(): void {
+    if (this.#state.collapsed) {
+      this.#toggleCollapsed();
+    }
+  }
+
+  /**
    * Takes the pane out of its layout slot and removes its listeners and controller subscriptions.
    */
   destroy(): void {

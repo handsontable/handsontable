@@ -166,6 +166,62 @@ function prepareItems(
 }
 
 /**
+ * An entry of a menu the grid owns: a builder item with the key path the menu runs it by.
+ */
+export type MenuEntry = PivotMenuItem & { key: string };
+
+/**
+ * Makes one key of a builder item safe as a segment of a key path: the menu splits a command key at
+ * every separator, and a key built from a field key may hold one.
+ *
+ * @param {string} key The key of a builder item.
+ * @returns {string}
+ */
+function toKeySegment(key: string): string {
+  return key.split(MENU_KEY_SEPARATOR).join('_');
+}
+
+/**
+ * Turns builder items into entries of a menu the grid owns (the column menu of the source grid and of
+ * the pivot view), for `registerMenuEntries()` or the default options hook of the menu. Each entry is
+ * a new object with the key path the menu runs it by, its name as text, and its own `callback`, at any
+ * submenu depth. `checked` stays on a command, so the menu announces it as `menuitemcheckbox`; the
+ * parent of a submenu draws its mark itself, as in `openPivotMenu()`.
+ *
+ * @param {HotInstance} hot The source grid (the icons of the marks come from its theme).
+ * @param {PivotMenuItem[]} items The builder items of one level.
+ * @param {string} [parentKey] The key path of the entry that owns this level.
+ * @returns {MenuEntry[]}
+ */
+export function toMenuEntries(hot: HotInstance, items: PivotMenuItem[], parentKey?: string): MenuEntry[] {
+  return items.map((item, index) => {
+    const ownKey = toKeySegment(item.key ?? `item_${index}`);
+    const key = parentKey === undefined ? ownKey : `${parentKey}${MENU_KEY_SEPARATOR}${ownKey}`;
+
+    if (isSeparator(item)) {
+      return { key, name: item.name };
+    }
+
+    const { callback, submenu, ...rest } = item;
+    const entry: MenuEntry = {
+      ...rest,
+      key,
+      renderer: (_menuHot: unknown, wrapper: HTMLElement) => renderItem(hot, wrapper, item),
+    };
+
+    if (submenu) {
+      delete entry.checked;
+      delete entry.radio;
+      entry.submenu = { items: toMenuEntries(hot, submenu.items, key) };
+    } else if (callback) {
+      entry.callback = () => callback();
+    }
+
+    return entry;
+  });
+}
+
+/**
  * Hands the focus back to the element the menu was opened from, unless something else took it: a pick
  * can move the focus on purpose (a filter popup), and that wins.
  *

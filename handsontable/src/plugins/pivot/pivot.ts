@@ -1,22 +1,29 @@
 import { BasePlugin } from '../base';
 import { throwWithCause } from '../../helpers/errors';
-import { isPlainObject } from '../../helpers/object';
+import { hasOwnProperty, isPlainObject } from '../../helpers/object';
+import { registerMenuEntries } from '../../utils/menu/menuEntries';
 import { isRootInstance } from '../../utils/rootInstance';
 import * as C from '../../i18n/constants';
 import type { HotInstance } from '../../core/types';
 import { PivotController } from './controller/controller';
 import type { FiltersPort } from './controller/controller';
 import { FiltersBridge } from './controller/filtersBridge';
-import type { ColumnKey, FieldDescriptor, FieldKind, RowSort, SortOrder } from './engine';
+import type { ColumnKey, FieldDescriptor, FieldKind, PivotConfig, RowSort, SortOrder } from './engine';
 import { LICENSE, PLUGIN_DEPS } from './feature.generated';
 import type { PivotViewHost } from './grid/host';
 import { NestedGridHost } from './grid/nestedGridHost';
 import { PivotGridView } from './grid/pivotView';
 import type { PivotEmptyReason } from './grid/viewModel';
 import type { PivotSettings } from './types';
+import { createPivotEntry } from './ui/contextMenu';
 import { createPivotUiContext } from './ui/context';
+import type { PivotUiContext } from './ui/context';
+import { mountDrillThrough } from './ui/drillThrough/drillThrough';
+import type { DrillThrough } from './ui/drillThrough/drillThrough';
 import { createFieldsUiState, mountFieldsUi } from './ui/fieldsUi';
 import type { FieldsUi, FieldsUiState } from './ui/fieldsUi';
+import { mountHeaderMenu, sourceHeaderEntries } from './ui/headerMenu/headerMenu';
+import type { HeaderMenu } from './ui/headerMenu/headerMenu';
 
 export const PLUGIN_KEY = 'pivot';
 export const PLUGIN_PRIORITY = 420;
@@ -27,6 +34,79 @@ export const PLUGIN_PRIORITY = 420;
 const OPTION_KEYS: readonly (keyof PivotSettings)[] = [
   'defaults', 'fields', 'enabled', 'fieldsUi', 'wizard', 'headerMenu', 'drillThrough',
 ];
+
+/**
+ * The keys of the `pivot` object that are the pivot layout.
+ */
+const LAYOUT_KEYS: readonly (keyof PivotConfig & keyof PivotSettings)[] = [
+  'rows', 'columns', 'values', 'sort', 'totals', 'dateGroups',
+];
+
+/**
+ * The keys of the `pivot` object the controller is built from. An update that names one builds a new
+ * controller; any other update keeps the controller, and with it the layout and the shown view.
+ */
+const CONTROLLER_KEYS: readonly (keyof PivotSettings)[] = ['fields', 'defaults'];
+
+/**
+ * Where the pivot view is shown. A later step adds a sheet tab of the SheetsBar plugin.
+ */
+export type PivotDestination = 'current';
+
+/**
+ * The options of {@link Pivot#showPivot}.
+ */
+export interface ShowPivotOptions {
+  /**
+   * Where the pivot view is shown. Defaults to `'current'`: the view takes the place of the source rows.
+   */
+  destination?: PivotDestination;
+}
+
+/**
+ * What the ready step applies after an enable or an update.
+ */
+interface StartState {
+  /**
+   * Whether an empty layout is filled with the default one.
+   */
+  seed: boolean;
+  /**
+   * The layout keys an update named.
+   */
+  layout: Partial<PivotConfig>;
+  /**
+   * Whether the pivot view is shown.
+   */
+  shown: boolean;
+}
+
+/**
+ * The state a new controller takes over from the one an update replaced.
+ */
+interface CarriedState {
+  config: Partial<PivotConfig>;
+  shown: boolean;
+  keepsDefaults: boolean;
+}
+
+/**
+ * Returns the layout keys a `pivot` payload names.
+ *
+ * @param {PivotSettings} payload The `pivot` object of an `updateSettings()` call.
+ * @returns {Partial<PivotConfig>}
+ */
+function layoutOf(payload: PivotSettings): Partial<PivotConfig> {
+  const layout: Record<string, unknown> = {};
+
+  LAYOUT_KEYS.forEach((key) => {
+    if (hasOwnProperty(payload, key) && payload[key] !== undefined) {
+      layout[key] = payload[key];
+    }
+  });
+
+  return layout as Partial<PivotConfig>;
+}
 
 /**
  * Maps the cell type of a source column to the kind of its field.
@@ -200,6 +280,36 @@ export class Pivot extends BasePlugin {
    * @type {FieldsUiState}
    */
   #fieldsUiState: FieldsUiState = createFieldsUiState();
+  /**
+   * The context of the mounted UI parts, or `null` before the ready step.
+   *
+   * @type {PivotUiContext | null}
+   */
+  #uiContext: PivotUiContext | null = null;
+  /**
+   * The header menu of the pivot view (the `headerMenu` option).
+   *
+   * @type {HeaderMenu | null}
+   */
+  #headerMenu: HeaderMenu | null = null;
+  /**
+   * The drill-through of the pivot view (the `drillThrough` option).
+   *
+   * @type {DrillThrough | null}
+   */
+  #drillThrough: DrillThrough | null = null;
+  /**
+   * What the next ready step applies, or `null` when it only mounts the UI.
+   *
+   * @type {StartState | null}
+   */
+  #startState: StartState | null = null;
+  /**
+   * The state the next enable takes over from the controller an update replaced.
+   *
+   * @type {CarriedState | null}
+   */
+  #carried: CarriedState | null = null;
 
   /**
    * Checks if the plugin is enabled in the handsontable settings. This method is executed in {@link Hooks#beforeInit}
@@ -223,9 +333,14 @@ export class Pivot extends BasePlugin {
     }
 
     const settings = this.#readSettings();
-    const initialConfig: Record<string, unknown> = { ...settings };
+    const carried = this.#carried;
+    const initialConfig: Record<string, unknown> = carried ? { ...carried.config } : { ...settings };
+    // A layout the user emptied stays empty when an update builds a new controller.
+    const defaults = carried && !carried.keepsDefaults ? false : settings.defaults;
 
+    this.#carried = null;
     OPTION_KEYS.forEach(key => delete initialConfig[key]);
+    this.#startState = { seed: true, layout: {}, shown: carried ? carried.shown : settings.enabled === true };
 
     this.#filters = this.createFiltersPort();
     this.#host = this.createViewHost();
@@ -236,7 +351,7 @@ export class Pivot extends BasePlugin {
       filters: this.#filters,
       grandTotalLabel: this.#getGrandTotalLabel,
       initialConfig,
-      defaults: settings.defaults,
+      defaults,
       onConfigChange: this.#runConfigChangeHook,
       onToggle: this.#runToggleHook,
     });
@@ -259,6 +374,9 @@ export class Pivot extends BasePlugin {
     this.addHook('afterDropdownMenuHide', this.#onAfterDropdownMenuHide);
     // In the capture phase: the grid's own outside-click handler drops the selection on `mousedown`.
     this.eventManager.addEventListener(this.hot.rootDocument, 'pointerdown', this.#onDocumentPointerDown, true);
+    // The entries read the options when a menu is built, so an update needs no new registration.
+    registerMenuEntries(this, this.#createContextMenuEntries, { contextMenu: { inDefaults: true } });
+    registerMenuEntries(this, this.#createDropdownMenuEntries, { dropdownMenu: { inDefaults: true } });
 
     super.enablePlugin();
   }
@@ -276,16 +394,18 @@ export class Pivot extends BasePlugin {
       return;
     }
 
+    const start = this.#startState;
+
+    this.#startState = null;
     controller.markDataReady();
     // The nested grid is built here, where the DOM of the source grid exists.
     this.#host?.getGrid();
-    controller.seedDefaults();
 
-    if (this.getSetting('enabled') === true) {
-      controller.enablePivot();
+    if (start) {
+      this.#applyStartState(controller, start);
     }
 
-    this.#mountFieldsUi(controller);
+    this.#mountUi(controller);
   }
 
   /**
@@ -294,10 +414,38 @@ export class Pivot extends BasePlugin {
    * This method is executed when [`updateSettings()`](@/api/core.md#updatesettings) is invoked with any of the
    * following configuration options:
    *  - [`pivot`](@/api/options.md#pivot)
+   *
+   * The pivot layout and the shown view are state the user builds at runtime, so an update keeps them:
+   * only a layout key or the `enabled` key the update names changes them. An update that names `fields`
+   * or `defaults` builds a new controller, which takes the layout and the shown view over.
+   *
+   * @param {object} [newSettings] The settings the `updateSettings()` call carried.
    */
-  updatePlugin(): void {
-    this.disablePlugin();
-    this.enablePlugin();
+  updatePlugin(newSettings?: Record<string, unknown>): void {
+    const controller = this.#controller;
+    const payload = (isPlainObject(newSettings?.[PLUGIN_KEY]) ? newSettings?.[PLUGIN_KEY] : {}) as PivotSettings;
+
+    if (!controller) {
+      this.disablePlugin();
+      this.enablePlugin();
+
+    } else {
+      const layout = layoutOf(payload);
+      const shown = hasOwnProperty(payload, 'enabled') ? payload.enabled === true : controller.isPivotOn();
+
+      if (CONTROLLER_KEYS.some(key => hasOwnProperty(payload, key))) {
+        const config = { ...controller.getConfig(), ...layout };
+
+        this.disablePlugin();
+        this.#carried = { config, shown, keepsDefaults: hasOwnProperty(payload, 'defaults') };
+        this.enablePlugin();
+
+      } else {
+        // The UI parts follow the options; the ready step mounts them again.
+        this.#unmountUi();
+        this.#startState = { seed: false, layout, shown };
+      }
+    }
 
     super.updatePlugin();
   }
@@ -324,6 +472,44 @@ export class Pivot extends BasePlugin {
     }
 
     return this.#controller as PivotController;
+  }
+
+  /**
+   * Shows the pivot view in place of the source rows, with the fields UI open, as the Pivot switch of
+   * the fields UI does. Does nothing while the plugin is disabled or the view is already shown.
+   *
+   * @param {object} [options] Where the view is shown.
+   * @param {string} [options.destination='current'] `'current'`: the view takes the place of the source rows.
+   * @fires Hooks#afterPivotToggle
+   */
+  showPivot(options: ShowPivotOptions = {}): void {
+    const controller = this.#controller;
+
+    // One destination exists for now; the option is read so that a new one needs no new method.
+    if (!controller || (options.destination ?? 'current') !== 'current') {
+      return;
+    }
+
+    this.#fieldsUi?.open();
+    controller.enablePivot();
+  }
+
+  /**
+   * Shows the source rows again. Does nothing while the plugin is disabled or the view is hidden.
+   *
+   * @fires Hooks#afterPivotToggle
+   */
+  hidePivot(): void {
+    this.#controller?.disablePivot();
+  }
+
+  /**
+   * Tells whether the pivot view is shown.
+   *
+   * @returns {boolean}
+   */
+  isPivotShown(): boolean {
+    return this.#controller?.isPivotOn() === true;
   }
 
   /**
@@ -381,12 +567,36 @@ export class Pivot extends BasePlugin {
   }
 
   /**
-   * Mounts the fields UI the `fieldsUi` option names, once per enable.
+   * Applies what an enable or an update left for the ready step: the default layout, the layout keys
+   * an update named, and the shown view.
+   *
+   * @param {PivotController} controller The controller.
+   * @param {StartState} start The state to apply.
+   */
+  #applyStartState(controller: PivotController, start: StartState): void {
+    if (start.seed) {
+      controller.seedDefaults();
+    }
+
+    if (Object.keys(start.layout).length > 0) {
+      controller.setConfig(start.layout);
+    }
+
+    if (start.shown) {
+      controller.enablePivot();
+    } else {
+      controller.disablePivot();
+    }
+  }
+
+  /**
+   * Mounts the UI parts the options name, once per enable or update: the fields UI (`fieldsUi`), the
+   * header menu of the pivot view (`headerMenu`), and the drill-through (`drillThrough`).
    *
    * @param {PivotController} controller The controller the UI talks to.
    */
-  #mountFieldsUi(controller: PivotController): void {
-    if (this.#fieldsUi) {
+  #mountUi(controller: PivotController): void {
+    if (this.#uiContext) {
       return;
     }
 
@@ -398,17 +608,39 @@ export class Pivot extends BasePlugin {
       startWizard: () => this._startWizard(),
     });
 
+    this.#uiContext = context;
     this.#fieldsUi = mountFieldsUi(
       context, this.getSetting('fieldsUi') === 'toolbar' ? 'toolbar' : 'sidebar', this.#fieldsUiState
     );
+
+    if (this.getSetting('headerMenu') !== false) {
+      this.#headerMenu = mountHeaderMenu(context);
+    }
+
+    if (this.getSetting('drillThrough') !== false) {
+      this.#drillThrough = mountDrillThrough(context);
+    }
   }
 
   /**
-   * Destroys the fields UI, the controller, the view host, and the filters port.
+   * Destroys the mounted UI parts.
    */
-  #release(): void {
+  #unmountUi(): void {
+    this.#drillThrough?.destroy();
+    this.#drillThrough = null;
+    this.#headerMenu?.destroy();
+    this.#headerMenu = null;
     this.#fieldsUi?.destroy();
     this.#fieldsUi = null;
+    this.#uiContext = null;
+  }
+
+  /**
+   * Destroys the UI parts, the controller, the view host, and the filters port.
+   */
+  #release(): void {
+    this.#unmountUi();
+    this.#startState = null;
     this.#controller?.destroy();
     this.#host?.destroy();
     this.#controller = null;
@@ -424,6 +656,28 @@ export class Pivot extends BasePlugin {
   #getFiltersBridge(): FiltersBridge | null {
     return this.#filters instanceof FiltersBridge ? this.#filters : null;
   }
+
+  /**
+   * Returns the "Create pivot table" entry of the context menu.
+   *
+   * @returns {object[]}
+   */
+  #createContextMenuEntries = (): { key: string }[] => {
+    const context = this.#uiContext;
+
+    return context ? [createPivotEntry(context, () => this.showPivot())] : [];
+  };
+
+  /**
+   * Returns the "Pivot" entry of the column menu of the source grid (the `headerMenu` option).
+   *
+   * @returns {object[]}
+   */
+  #createDropdownMenuEntries = (): { key: string }[] => {
+    const context = this.#uiContext;
+
+    return context && this.#headerMenu ? sourceHeaderEntries(context) : [];
+  };
 
   /**
    * Fires the `afterPivotConfigChange` hook.

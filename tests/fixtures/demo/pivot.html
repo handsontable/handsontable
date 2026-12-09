@@ -73,6 +73,10 @@
       pagination: htParam('pagination', ON_OFF, '0'),
       filters: htParam('filters', ON_OFF, '0'),
       dropdownMenu: htParam('dropdownMenu', ON_OFF, '0'),
+      contextMenu: htParam('contextMenu', ON_OFF, '0'),
+      dialog: htParam('dialog', ON_OFF, '0'),
+      headerMenu: htParam('headerMenu', { unset: undefined, 0: false, 1: true }, 'unset'),
+      drillThrough: htParam('drillThrough', { unset: undefined, 0: false, 1: true }, 'unset'),
       // `option`: a CSS-wide container and a `height` option. `css`: a container sized in CSS both
       // ways and `width: '100%'`, `height: '100%'`.
       sizing: htParam('sizing', { option: 'option', css: 'css' }, 'option'),
@@ -104,6 +108,9 @@
       density=default|compact|comfortable   the `density` option (needs engine=1)
       pagination=1                 a bottom-slot bar
       filters=1  dropdownMenu=1    the Filters plugin and its menu on the source grid
+      contextMenu=1  dialog=1      the ContextMenu and Dialog plugins on the source grid
+      headerMenu=0|1               the `pivot.headerMenu` option (absent: the plugin's default)
+      drillThrough=0|1             the `pivot.drillThrough` option (absent: the plugin's default)
       sizing=option|css            a `height` option (default) or a CSS-sized container
 
     The grid has a fixed height (480px) and follows the width of `#shell` (1000px), which a spec
@@ -236,7 +243,7 @@
      * @returns {object}
      */
     const buildPivotSettings = () => {
-      const { fieldsUi, enabled, wizard, layout } = window.htPivotParams;
+      const { fieldsUi, enabled, wizard, layout, headerMenu, drillThrough } = window.htPivotParams;
       const pivot = { enabled };
 
       if (fieldsUi !== undefined) {
@@ -249,6 +256,14 @@
 
       if (layout === 'empty') {
         pivot.defaults = false;
+      }
+
+      if (headerMenu !== undefined) {
+        pivot.headerMenu = headerMenu;
+      }
+
+      if (drillThrough !== undefined) {
+        pivot.drillThrough = drillThrough;
       }
 
       return pivot;
@@ -302,6 +317,8 @@
         ...(params.pagination ? { pagination: { pageSize: 50 } } : {}),
         ...(params.filters ? { filters: true } : {}),
         ...(params.dropdownMenu ? { dropdownMenu: true } : {}),
+        ...(params.contextMenu ? { contextMenu: true } : {}),
+        ...(params.dialog ? { dialog: true } : {}),
         ...engineSettings,
         pivot: buildPivotSettings(),
         licenseKey: window.htTestLicenseKey,

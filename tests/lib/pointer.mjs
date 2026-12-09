@@ -16,7 +16,7 @@ export const GESTURES = ['drag', 'path', 'multipoint'];
 export const INPUTS = ['single-pointer', 'keyboard', 'pointer-modifier'];
 // The fields of `dragState()` in `a11y/checks/drag-runner.ts`, which an entry's `compare` names. A name
 // that is not one reads `undefined` after the drag and after the alternative alike, and passes.
-export const DRAG_FIELDS = ['widths', 'heights', 'columnOrder', 'rowOrder', 'data', 'frozen', 'selected', 'sheets', 'comment', 'editorText'];
+export const DRAG_FIELDS = ['widths', 'heights', 'columnOrder', 'rowOrder', 'data', 'frozen', 'selected', 'sheets', 'pivot', 'comment', 'editorText'];
 // A drag finding points at its entry in the inventory: that entry, or the product, is what a person fixes.
 export const DRAG_INVENTORY_FILE = 'tests/a11y/checks/drag-operations.mjs';
 

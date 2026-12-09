@@ -374,6 +374,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: 'چیدمان جدول محوری بازنشانی شد',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: 'فیلتر پاک شد: [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: 'همه فیلترها پاک شدند',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: 'ایجاد جدول محوری',
+  [C.PIVOT_SAVE]: 'ذخیره',
+  [C.PIVOT_ADD_ROW]: 'افزودن ردیف',
+  [C.PIVOT_SOURCE_ROWS]: 'ردیف‌های منبع: [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'تغییرات در داده‌های منبع ذخیره شد',
 };
 
 export default dictionary;

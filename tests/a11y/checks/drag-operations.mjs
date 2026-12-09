@@ -133,6 +133,19 @@ export const DRAG_OPERATIONS = [
     ],
   },
   {
+    id: 'pivot-field-move', plugin: 'pivot', gesture: 'drag', operation: 'Move a pivot field to another zone by dragging its pill',
+    page: 'pivot-toolbar', expect: 'pivot-layout-changes', compare: 'pivot',
+    drag: [{ drag: { from: { selector: '[data-zone="rows"] [data-focus-id="chip:rows:region"]' }, to: { selector: '[data-zone="columns"]' } } }],
+    alternatives: [
+      { input: 'single-pointer', covers: 'full', how: 'A click on the pill opens its menu, and Move, then Move to Columns, moves the field to that zone',
+        steps: [{ click: { selector: '[data-zone="rows"] [data-focus-id="chip:rows:region"]' } }, { click: { text: 'Move', within: '.htPivotMenu' } },
+          { visible: '.htPivotMenu td:has-text("Move to Columns")' }, { click: { text: 'Move to Columns', within: '.htPivotMenu' } }] },
+      { input: 'keyboard', covers: 'full', how: 'Enter on the pill opens its menu, and Move, then Move to Columns, moves the field to that zone',
+        steps: [{ focus: '[data-zone="rows"] [data-focus-id="chip:rows:region"]' }, { press: 'Enter' }, { pressUntilHighlighted: { key: 'ArrowDown', text: 'Move' } },
+          { press: 'ArrowRight' }, { pressUntilHighlighted: { key: 'ArrowDown', text: 'Move to Columns' } }, { press: 'Enter' }] },
+    ],
+  },
+  {
     id: 'range-selection', plugin: 'core', gesture: 'drag', operation: 'Select a range of cells by dragging across them',
     page: 'shared-demo', expect: 'selection-changes', compare: 'selected',
     drag: [{ drag: { from: { cell: [1, 1] }, to: { cell: [3, 3] } } }],

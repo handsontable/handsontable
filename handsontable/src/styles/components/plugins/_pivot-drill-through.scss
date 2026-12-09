@@ -1,0 +1,98 @@
+// Pivot drill-through: the dialog that shows the source rows of a pivot cell in an editable grid.
+// The Dialog plugin of the source grid draws the dialog; the rules below stretch its content over
+// the grid area and lay out the header, the row count, the draft grid, and the footer.
+
+@mixin output {
+  // The Dialog plugin centers a content box of at most 480px. The draft grid needs the whole area,
+  // so the wrapper stretches and the content box fills it.
+  .ht-dialog.ht-pivot-drill-dialog {
+    .ht-dialog__content-wrapper {
+      align-items: stretch;
+      height: 100%;
+      padding: calc(var(--ht-gap-size) * 2);
+    }
+
+    .ht-dialog__content {
+      display: flex;
+      width: 100%;
+      max-width: none;
+      min-height: 0;
+      padding: 0;
+    }
+  }
+
+  .ht-pivot-drill {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    color: var(--ht-foreground-color);
+    font-size: var(--ht-font-size);
+    line-height: var(--ht-line-height);
+
+    &__header,
+    &__footer {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: calc(var(--ht-gap-size) * 2);
+      padding: calc(var(--ht-gap-size) * 2) calc(var(--ht-gap-size) * 3);
+    }
+
+    &__header {
+      justify-content: space-between;
+    }
+
+    &__footer {
+      border-top: 1px solid var(--ht-border-color);
+    }
+
+    &__title {
+      margin: 0;
+      overflow: hidden;
+      font-size: var(--ht-font-size);
+      font-weight: var(--ht-header-font-weight);
+      line-height: var(--ht-line-height);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &__close {
+      flex-shrink: 0;
+    }
+
+    &__count {
+      flex: 0 0 auto;
+      margin: 0;
+      padding: 0 calc(var(--ht-gap-size) * 3) calc(var(--ht-gap-size) * 2);
+      color: var(--ht-foreground-secondary-color);
+      font-size: var(--ht-font-size-small);
+      line-height: var(--ht-line-height-small);
+    }
+
+    // The draft grid fills the body and scrolls on its own.
+    &__grid {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: calc(var(--ht-line-height) * 6);
+      margin: 0 calc(var(--ht-gap-size) * 3);
+      overflow: hidden;
+
+      // The Tab stop of the grid while the focus is outside it.
+      &:focus-visible {
+        outline: 2px solid var(--ht-accent-color);
+        outline-offset: -2px;
+      }
+    }
+
+    // Add row shows for an empty draft only and sits at the start; Cancel and Save stay at the end.
+    &__add-row[hidden] {
+      display: none;
+    }
+
+    &__cancel {
+      margin-inline-start: auto;
+    }
+  }
+}

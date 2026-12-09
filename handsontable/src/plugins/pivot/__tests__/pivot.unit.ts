@@ -457,15 +457,195 @@ describe('Pivot plugin', () => {
     raw.destroy();
   });
 
-  it('reports the pivot turning off when pivot settings are replaced while the view is on', () => {
-    const { raw, controller } = mountPivot();
+  it('shows the view again when new `fields` replace the controller while the view is on', () => {
+    const { raw, plugin, controller } = mountPivot();
     const toggles: boolean[] = [];
 
     raw.addHook('afterPivotToggle', (on: boolean) => toggles.push(on));
     controller.enablePivot();
     raw.updateSettings({ pivot: { fields: controller.getFields() } } as never);
-    expect(toggles).toEqual([true, false]);
+    expect(toggles).toEqual([true, false, true]);
+    expect(plugin.getController()).not.toBe(controller);
+    expect(plugin.getController().isPivotOn()).toBe(true);
     raw.destroy();
+  });
+
+  describe('updateSettings({ pivot }) keeps the runtime state', () => {
+    it('keeps the controller, the layout, and the shown view when only a UI option changes', () => {
+      const { raw, plugin, controller } = mountPivot();
+      const toggles: boolean[] = [];
+
+      controller.setConfig({ rows: ['category'], columns: ['region'] });
+      controller.enablePivot();
+      raw.addHook('afterPivotToggle', (on: boolean) => toggles.push(on));
+      raw.updateSettings({ pivot: { fieldsUi: 'toolbar' } } as never);
+
+      expect(plugin.getController()).toBe(controller);
+      expect(controller.isPivotOn()).toBe(true);
+      expect(controller.getConfig().rows).toEqual(['category']);
+      expect(controller.getConfig().columns).toEqual(['region']);
+      expect(toggles).toEqual([]);
+      expect(raw.rootWrapperElement.querySelector('.ht-pivot-toolbar')).not.toBeNull();
+      expect(raw.rootWrapperElement.querySelector('.ht-pivot-sidebar')).toBeNull();
+      raw.destroy();
+    });
+
+    it('keeps a hidden view hidden when the update does not name `enabled`', () => {
+      const { raw, controller } = mountPivot();
+
+      raw.updateSettings({ pivot: { wizard: false } } as never);
+      expect(controller.isPivotOn()).toBe(false);
+      raw.destroy();
+    });
+
+    it('changes only the layout keys the update names', () => {
+      const { raw, controller } = mountPivot();
+      const values = controller.getConfig().values;
+
+      controller.setConfig({ rows: ['category'] });
+      raw.updateSettings({ pivot: { columns: ['region'] } } as never);
+
+      expect(controller.getConfig().rows).toEqual(['category']);
+      expect(controller.getConfig().columns).toEqual(['region']);
+      expect(controller.getConfig().values).toEqual(values);
+      raw.destroy();
+    });
+
+    it('shows and hides the view by the `enabled` key of the update', () => {
+      const { raw, controller } = mountPivot();
+
+      raw.updateSettings({ pivot: { enabled: true } } as never);
+      expect(controller.isPivotOn()).toBe(true);
+      raw.updateSettings({ pivot: { enabled: false } } as never);
+      expect(controller.isPivotOn()).toBe(false);
+      raw.destroy();
+    });
+
+    it('keeps the layout and the view when an update of another option reaches the plugin', () => {
+      const { raw, plugin, controller } = mountPivot();
+
+      controller.setConfig({ rows: ['category'] });
+      controller.enablePivot();
+      raw.updateSettings({ pivot: { headerMenu: false, drillThrough: false } } as never);
+
+      expect(plugin.getController()).toBe(controller);
+      expect(controller.isPivotOn()).toBe(true);
+      expect(controller.getConfig().rows).toEqual(['category']);
+      raw.destroy();
+    });
+
+    it('carries the layout into the controller that new `fields` build', () => {
+      const { raw, plugin, controller } = mountPivot();
+
+      controller.setConfig({ rows: ['category'], columns: ['region'] });
+      raw.updateSettings({ pivot: { fields: controller.getFields(), values: [] } } as never);
+
+      const next = plugin.getController().getConfig();
+
+      expect(next.rows).toEqual(['category']);
+      expect(next.columns).toEqual(['region']);
+      expect(next.values).toEqual([]);
+      expect(plugin.getController().isPivotOn()).toBe(false);
+      raw.destroy();
+    });
+
+    it('keeps a layout the user emptied empty when new `fields` build a controller', () => {
+      const { raw, plugin, controller } = mountPivot();
+
+      controller.setConfig({ rows: [], columns: [], values: [] });
+      raw.updateSettings({ pivot: { fields: controller.getFields() } } as never);
+
+      const next = plugin.getController().getConfig();
+
+      expect([next.rows, next.columns, next.values]).toEqual([[], [], []]);
+      raw.destroy();
+    });
+  });
+
+  describe('showPivot() and hidePivot()', () => {
+    it('shows the view with the field pane open, and hides it', () => {
+      const { raw, plugin, controller } = mountPivot();
+      const pane = raw.rootWrapperElement.querySelector('.ht-pivot-field-pane') as HTMLElement;
+
+      (pane.querySelector('.ht-pivot-field-pane__collapse') as HTMLElement).click();
+      expect(pane.hasAttribute('data-ht-collapsed')).toBe(true);
+      plugin.showPivot();
+      expect(controller.isPivotOn()).toBe(true);
+      expect(plugin.isPivotShown()).toBe(true);
+      expect(pane.hasAttribute('data-ht-collapsed')).toBe(false);
+      plugin.hidePivot();
+      expect(plugin.isPivotShown()).toBe(false);
+      raw.destroy();
+    });
+
+    it('ignores a destination that does not exist yet', () => {
+      const { raw, plugin } = mountPivot();
+
+      plugin.showPivot({ destination: 'sheet' as never });
+      expect(plugin.isPivotShown()).toBe(false);
+      raw.destroy();
+    });
+  });
+
+  describe('the focus scope of the pivot view', () => {
+    it('enters the nested grid on a Tab from above or below, and only while the view is shown', () => {
+      const { raw, controller } = mountPivot();
+      const scopes = raw.getFocusScopeManager();
+      const nested = controller.getGrids().pivot;
+
+      controller.enablePivot();
+      scopes.activateScope('pivot', 'tab_from_above');
+      expect(nested.getSelected()).toEqual([[0, 0, 0, 0]]);
+      expect(nested.isListening()).toBe(true);
+
+      nested.deselectCell();
+      scopes.deactivateScope('pivot');
+      expect(nested.isListening()).toBe(false);
+      scopes.activateScope('pivot', 'tab_from_below');
+      expect(nested.getSelected()).toEqual([[nested.countRows() - 1, nested.countCols() - 1,
+        nested.countRows() - 1, nested.countCols() - 1]]);
+
+      // A click activates the scope and selects nothing: the nested grid selects the pressed cell.
+      nested.deselectCell();
+      scopes.deactivateScope('pivot');
+      scopes.activateScope('pivot', 'click');
+      expect(nested.getSelected()).toBeUndefined();
+      raw.destroy();
+    });
+
+    it('is unregistered with the plugin', () => {
+      const { raw } = mountPivot();
+
+      raw.updateSettings({ pivot: false });
+      expect(() => raw.getFocusScopeManager().activateScope('pivot')).toThrow();
+      raw.destroy();
+    });
+  });
+
+  describe('the "Create pivot table" entry of the context menu', () => {
+    it('is in the default items, shows the view, and is hidden while the view is shown', () => {
+      const { raw, plugin } = mountPivot({ contextMenu: true });
+      const contextMenu = raw.getPlugin('contextMenu') as unknown as {
+        menu: { menuItems: { key: string; name: unknown; hidden?: () => boolean }[] };
+        executeCommand(name: string): void;
+        open(position: { top: number; left: number }): void;
+        close(): void;
+      };
+
+      raw.selectCell(0, 0);
+      contextMenu.open({ top: 0, left: 0 });
+
+      const entry = contextMenu.menu.menuItems.find(item => item.key === 'pivot_create');
+
+      expect(entry).toBeDefined();
+      expect((entry?.name as () => string)()).toBe('Create pivot table');
+      expect(entry?.hidden?.()).toBe(false);
+      contextMenu.close();
+      contextMenu.executeCommand('pivot_create');
+      expect(plugin.isPivotShown()).toBe(true);
+      expect(entry?.hidden?.()).toBe(true);
+      raw.destroy();
+    });
   });
 
   it.each([

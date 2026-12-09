@@ -1332,6 +1332,32 @@ hot.updateSettings({ beforeInit: () => {} });
 const columnEmptyValue: Handsontable.ColumnSettings['emptyValue'] = null;
 const cellEmptyValue: Handsontable.CellMeta['emptyValue'] = null;
 
+// Regression: the pivot option, its plugin methods, and its hooks must type-check.
+hot.updateSettings({ pivot: true });
+hot.updateSettings({
+  pivot: {
+    rows: ['region'],
+    columns: ['year'],
+    values: [{ field: 'amount', aggregation: 'sum' }],
+    sort: null,
+    defaults: false,
+    enabled: true,
+    fieldsUi: 'toolbar',
+    wizard: false,
+    headerMenu: false,
+    drillThrough: false,
+  },
+});
+hot.updateSettings({ pivot: { fieldsUi: 'sidebar', defaults: { rows: ['region'] } } });
+
+const pivotPlugin = hot.getPlugin('pivot');
+const pivotShown: boolean = pivotPlugin.isPivotShown();
+
+pivotPlugin.showPivot();
+pivotPlugin.showPivot({ destination: 'current' });
+pivotPlugin.hidePivot();
+pivotPlugin.getController().setConfig({ rows: ['region'] });
+
 // Regression: sheetsBar settings and hooks must be accepted by updateSettings.
 hot.updateSettings({ sheetsBar: true });
 hot.updateSettings({

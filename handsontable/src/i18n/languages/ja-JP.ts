@@ -371,6 +371,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: 'ピボットのレイアウトをリセットしました',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: 'フィルターをクリアしました: [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: 'すべてのフィルターをクリアしました',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: 'ピボットテーブルを作成',
+  [C.PIVOT_SAVE]: '保存',
+  [C.PIVOT_ADD_ROW]: '行を追加',
+  [C.PIVOT_SOURCE_ROWS]: '元の行: [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: '変更を元データに保存しました',
 };
 
 export default dictionary;

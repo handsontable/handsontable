@@ -380,6 +380,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: 'Макет сводной таблицы сброшен',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: 'Фильтр очищен: [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: 'Все фильтры очищены',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: 'Создать сводную таблицу',
+  [C.PIVOT_SAVE]: 'Сохранить',
+  [C.PIVOT_ADD_ROW]: 'Добавить строку',
+  [C.PIVOT_SOURCE_ROWS]: 'Исходные строки: [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'Изменения сохранены в исходных данных',
 };
 
 export default dictionary;

@@ -374,6 +374,11 @@ const dictionary = {
   [C.PIVOT_ANNOUNCE_LAYOUT_RESET]: 'تمت إعادة تعيين تخطيط الجدول المحوري',
   [C.PIVOT_ANNOUNCE_FILTER_CLEARED]: 'تم مسح عامل التصفية: [field]',
   [C.PIVOT_ANNOUNCE_FILTERS_CLEARED]: 'تم مسح كل عوامل التصفية',
+  [C.PIVOT_CREATE_PIVOT_TABLE]: 'إنشاء جدول محوري',
+  [C.PIVOT_SAVE]: 'حفظ',
+  [C.PIVOT_ADD_ROW]: 'إضافة صف',
+  [C.PIVOT_SOURCE_ROWS]: 'صفوف المصدر: [count]',
+  [C.PIVOT_ANNOUNCE_SOURCE_SAVED]: 'تم حفظ التغييرات في بيانات المصدر',
 };
 
 export default dictionary;

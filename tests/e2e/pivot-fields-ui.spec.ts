@@ -290,7 +290,11 @@ test.describe('Pivot fields UI: the sidebar', { tag: THEMES_TAG }, () => {
 
     const { keyboard } = pivot.page;
 
-    // From the page into the pane: the header controls first.
+    // From the page: the pivot grid comes first (its row of two cells), then the pane's header controls.
+    await keyboard.press('Tab');
+    await expect(pivot.pivotCell(0, 0)).toBeFocused();
+    await keyboard.press('Tab');
+    await expect(pivot.pivotCell(0, 1)).toBeFocused();
     await keyboard.press('Tab');
     await expect(pivot.pivotSwitch).toBeFocused();
     expect(await pivot.focused()).toEqual({ role: 'switch', name: 'Pivot' });
@@ -800,7 +804,8 @@ test.describe('Pivot fields UI: the `fieldsUi` option and the start prompt', { t
     await expect(pivot.sidebar).toBeVisible();
     await expect(pivot.toolbar).toHaveCount(0);
 
-    await pivot.updateSettings({ pivot: { fieldsUi: 'toolbar', enabled: true } });
+    // `fieldsUi` alone: the shown view and the layout stay.
+    await pivot.updateSettings({ pivot: { fieldsUi: 'toolbar' } });
 
     await expect(pivot.toolbar).toBeVisible();
     await expect(pivot.sidebar).toHaveCount(0);
@@ -854,5 +859,96 @@ test.describe('Pivot fields UI: the `fieldsUi` option and the start prompt', { t
       await expect(pivot.fieldsUi).not.toHaveAttribute('data-ht-start');
       await expect(pivot.fieldsUi.locator('[data-zone]:visible')).toHaveCount(4);
     });
+  });
+});
+
+test.describe('Pivot fields UI: settings updates, the Tab order, and the focus after a menu', { tag: THEMES_TAG }, () => {
+  let pivot: PivotPage;
+
+  test.beforeEach(async({ page, theme, bundle }) => {
+    pivot = new PivotPage(page, theme, bundle);
+  });
+
+  for (const [from, to] of [['sidebar', 'toolbar'], ['toolbar', 'sidebar']] as [PivotFieldsUi, PivotFieldsUi][]) {
+    test(`\`updateSettings({ pivot: { fieldsUi: '${to}' } })\` keeps the layout and the shown view (from ${from})`, async() => {
+      await pivot.goto({ fieldsUi: from, enabled: true });
+      await pivot.setConfig({ rows: ['country'], columns: ['category'], values: [{ field: 'units', aggregation: 'count' }] });
+
+      const config = await pivot.getConfig();
+      const data = await pivot.getPivotData();
+
+      await pivot.updateSettings({ pivot: { fieldsUi: to } });
+
+      await expect(to === 'toolbar' ? pivot.toolbar : pivot.sidebar).toBeVisible();
+      await expect(pivot.fieldsUi).toHaveCount(1);
+      await expect(pivot.pivotView).toBeVisible();
+      expect(await pivot.isPivotOn()).toBe(true);
+      expect(await pivot.getConfig()).toEqual(config);
+      expect(await pivot.getPivotData()).toEqual(data);
+      expect(await pivot.pillTexts('rows')).toEqual(['Country']);
+    });
+  }
+
+  test('a hidden view stays hidden when only `fieldsUi` changes', async() => {
+    await pivot.goto({ fieldsUi: 'sidebar' });
+    await pivot.setConfig({ rows: ['country'] });
+    await pivot.showSource();
+    await pivot.updateSettings({ pivot: { fieldsUi: 'toolbar' } });
+
+    await expect(pivot.toolbar).toBeVisible();
+    expect(await pivot.isPivotOn()).toBe(false);
+    expect(await pivot.getConfig()).toMatchObject({ rows: ['country'] });
+  });
+
+  test('Tab reaches the pivot grid before the field pane, and Shift+Tab goes back to it', async({ page }) => {
+    await pivot.goto({ fieldsUi: 'sidebar', enabled: true });
+
+    // From the start of the page: the first stop is the pivot grid, which takes the keyboard.
+    await page.keyboard.press('Tab');
+    await expect(pivot.pivotCell(0, 0)).toBeFocused();
+    expect(await pivot.getPivotSelection()).toEqual([[0, 0, 0, 0]]);
+    await page.keyboard.press('ArrowDown');
+    expect(await pivot.getPivotSelection()).toEqual([[1, 0, 1, 0]]);
+
+    // Tab walks the row, then leaves the grid for the pane.
+    await page.keyboard.press('Tab');
+    expect(await pivot.getPivotSelection()).toEqual([[1, 1, 1, 1]]);
+    await page.keyboard.press('Tab');
+    expect(await pivot.isFocusInside(pivot.sidebar)).toBe(true);
+    expect(await pivot.focused()).toEqual({ role: 'switch', name: 'Pivot' });
+
+    // The grid dropped its selection on the way out, as the source grid does, and keys pressed in the
+    // pane do not reach it.
+    await page.keyboard.press('ArrowDown');
+    expect(await pivot.getPivotSelection()).toBeUndefined();
+
+    // Shift+Tab comes back in from below: the last cell (the grand total of the last column).
+    await page.keyboard.press('Shift+Tab');
+    expect(await pivot.isFocusInside(pivot.pivotView)).toBe(true);
+    expect(await pivot.getPivotSelection()).toEqual([[3, 1, 3, 1]]);
+    await page.keyboard.press('ArrowUp');
+    expect(await pivot.getPivotSelection()).toEqual([[2, 1, 2, 1]]);
+  });
+
+  test('a click on a pivot cell keeps the keyboard in the pivot grid', async({ page }) => {
+    await pivot.goto({ fieldsUi: 'sidebar', enabled: true });
+    await pivot.pivotCell(0, 1).click();
+    await pivot.pivotCell(1, 1).click();
+    await page.keyboard.press('ArrowDown');
+    expect(await pivot.getPivotSelection()).toEqual([[2, 1, 2, 1]]);
+  });
+
+  test('a press on a cell while a pill menu is open leaves the focus on that cell', async({ page }) => {
+    await pivot.goto({ fieldsUi: 'toolbar' });
+    await pivot.pillLabel('rows', 'region').click();
+    await expect(pivot.menus).toHaveCount(1);
+
+    // The press closes the menu; the menu must not hand the focus back to the pill.
+    await pivot.grid.locator('.ht_master tbody tr').nth(2).locator('td').nth(1).click();
+    await expect(pivot.menus).toHaveCount(0);
+    expect(await pivot.getSourceSelection()).toEqual([[2, 1, 2, 1]]);
+    expect(await pivot.isFocusInside(pivot.toolbar)).toBe(false);
+    await page.keyboard.press('ArrowDown');
+    expect(await pivot.getSourceSelection()).toEqual([[3, 1, 3, 1]]);
   });
 });
