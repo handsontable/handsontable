@@ -24,6 +24,12 @@
       min-height: 0;
       padding: 10px;
 
+      // A stack without toasts keeps its padding, so it would take the presses meant for what lies
+      // under its corner of the grid.
+      &:empty {
+        pointer-events: none;
+      }
+
       @include mixins.scrollbar-styles;
 
       &--top-start {

@@ -1,0 +1,553 @@
+// Pivot wizard: the "Create a pivot table" dialog. The Dialog plugin of the source grid draws the
+// dialog; the rules below size its content box and lay out the header, the progress, the choices, the
+// aside (the sketch or the small preview), and the footer. The buttons, the checkboxes, the radio
+// groups, and the search box are the shared UI layer's.
+
+@mixin output {
+  // The Dialog plugin centers a content box of at most 480px. The wizard needs room for the choices
+  // and the aside: as wide and tall as it needs up to a cap, never larger than the grid area.
+  .ht-dialog.ht-pivot-wizard-dialog {
+    .ht-dialog__content-wrapper {
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      padding: calc(var(--ht-gap-size) * 2);
+    }
+
+    .ht-dialog__content {
+      display: flex;
+      width: 100%;
+      max-width: calc(var(--ht-sizing-size-10) * 20);
+      height: 100%;
+      max-height: calc(var(--ht-sizing-size-10) * 13);
+      min-height: 0;
+      padding: 0;
+    }
+  }
+
+  .ht-pivot-wizard {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    color: var(--ht-foreground-color);
+    font-size: var(--ht-font-size);
+    line-height: var(--ht-line-height);
+    text-align: start;
+
+    [hidden] {
+      display: none;
+    }
+
+    &__header,
+    &__footer {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: calc(var(--ht-gap-size) * 2);
+      padding: calc(var(--ht-gap-size) * 2) calc(var(--ht-gap-size) * 3);
+    }
+
+    &__header {
+      justify-content: space-between;
+      border-bottom: 1px solid var(--ht-border-color);
+    }
+
+    &__footer {
+      justify-content: flex-end;
+      border-top: 1px solid var(--ht-border-color);
+    }
+
+    // Cancel sits at the start, apart from Back, Next, and Finish at the end.
+    &__cancel {
+      margin-inline-end: auto;
+    }
+
+    &__title {
+      margin: 0;
+      font-size: var(--ht-font-size);
+      font-weight: var(--ht-header-font-weight);
+      line-height: var(--ht-line-height);
+    }
+
+    &__close {
+      flex-shrink: 0;
+    }
+
+    &__progress {
+      display: flex;
+      flex: 0 0 auto;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: calc(var(--ht-gap-size) * 2);
+      padding: calc(var(--ht-gap-size) * 2) calc(var(--ht-gap-size) * 3) 0;
+      color: var(--ht-foreground-secondary-color);
+      font-size: var(--ht-font-size-small);
+      line-height: var(--ht-line-height-small);
+    }
+
+    &__dots {
+      display: flex;
+      align-items: center;
+      gap: var(--ht-sizing-size-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    // The optional step sits a little apart from the three main ones.
+    &__dot-item--optional {
+      margin-inline-start: var(--ht-sizing-size-2);
+
+      .ht-pivot-wizard__dot {
+        border-style: dashed;
+      }
+    }
+
+    &__dot {
+      display: block;
+      position: relative;
+      box-sizing: border-box;
+      width: var(--ht-sizing-size-4);
+      height: var(--ht-sizing-size-4);
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--ht-foreground-secondary-color);
+      border-radius: 50%;
+      background-color: transparent;
+
+      // A finished step: filled with the accent and a check (the theme's check icon as a mask).
+      &--done {
+        border-color: var(--ht-accent-color);
+        background-color: var(--ht-accent-color);
+
+        &::after {
+          content: "";
+          position: absolute;
+          inset: -1px;
+          background-color: var(--ht-background-color);
+          mask-image: var(--ht-icon-check);
+          mask-position: center;
+          mask-repeat: no-repeat;
+          mask-size: contain;
+        }
+      }
+
+      // The current step: an accent ring around the filled dot, so it reads apart from the done ones.
+      &[aria-current="step"] {
+        border-color: var(--ht-accent-color);
+        background-color: var(--ht-accent-color);
+        box-shadow:
+          0 0 0 var(--ht-sizing-size-0-5) var(--ht-background-color),
+          0 0 0 var(--ht-sizing-size-1) var(--ht-accent-color);
+      }
+    }
+
+    button.ht-pivot-wizard__dot {
+      cursor: pointer;
+
+      &:hover {
+        border-color: var(--ht-accent-color);
+      }
+    }
+
+    // The choices and, beside them, the sketch or the small preview; one column on a narrow grid.
+    &__body {
+      display: grid;
+      flex: 1 1 auto;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--ht-sizing-size-10) * 7)), 1fr));
+      align-items: start;
+      gap: calc(var(--ht-gap-size) * 4);
+      min-height: 0;
+      padding: calc(var(--ht-gap-size) * 2) calc(var(--ht-gap-size) * 3);
+      overflow: auto;
+    }
+
+    &[data-screen="welcome"] &__body {
+      grid-template-columns: minmax(0, calc(var(--ht-sizing-size-10) * 14));
+      justify-content: center;
+      align-content: center;
+    }
+
+    &__main {
+      display: flex;
+      flex-direction: column;
+      gap: calc(var(--ht-gap-size) * 2);
+      min-width: 0;
+    }
+
+    &__question {
+      margin: 0;
+      font-size: calc(var(--ht-font-size) * 1.25);
+      font-weight: var(--ht-header-font-weight);
+      line-height: var(--ht-line-height);
+      outline: none;
+    }
+
+    // The pivot term, small, so the user can map the step to the fields UI later.
+    &__term {
+      margin: calc(var(--ht-gap-size) * -2) 0 0;
+      color: var(--ht-foreground-secondary-color);
+      font-size: var(--ht-font-size-small);
+      line-height: var(--ht-line-height-small);
+    }
+
+    &__section > &__term {
+      margin-top: 0;
+    }
+
+    &__welcome-text {
+      margin: 0 0 calc(var(--ht-gap-size) * 2);
+      font-size: calc(var(--ht-font-size) * 1.1);
+    }
+
+    &__choices,
+    &__level,
+    &__cards,
+    &__section {
+      display: flex;
+      flex-direction: column;
+      gap: calc(var(--ht-gap-size) * 2);
+      min-width: 0;
+    }
+
+    &__choices {
+      gap: calc(var(--ht-gap-size) * 3);
+    }
+
+    &__level + &__level,
+    &__section + &__section {
+      padding-top: calc(var(--ht-gap-size) * 3);
+      border-top: 1px solid var(--ht-border-color);
+    }
+
+    &__level-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: calc(var(--ht-gap-size) * 2);
+      font-weight: var(--ht-header-font-weight);
+    }
+
+    &__section-title {
+      margin: 0;
+      font-size: calc(var(--ht-font-size) * 1.1);
+      font-weight: var(--ht-header-font-weight);
+      line-height: var(--ht-line-height);
+    }
+
+    &__section-intro,
+    &__hint {
+      margin: 0;
+    }
+
+    &__hint {
+      color: var(--ht-foreground-secondary-color);
+    }
+
+    &__card-group {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--ht-sizing-size-10) * 4.5)), 1fr));
+      gap: calc(var(--ht-gap-size) * 2);
+    }
+
+    // A choice card: a large toggle button with the field name and a line of its values.
+    &__card {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--ht-sizing-size-1);
+      box-sizing: border-box;
+      min-width: 0;
+      margin: 0;
+      padding: var(--ht-sizing-size-2) var(--ht-sizing-size-3);
+      border: 1px solid var(--ht-border-color);
+      border-radius: var(--ht-border-radius);
+      background-color: var(--ht-background-color);
+      color: var(--ht-foreground-color);
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+
+      &:hover {
+        border-color: var(--ht-accent-color);
+      }
+
+      // Picked: an accent ring (two borders thick); the background stays, so the text keeps its contrast.
+      &[aria-pressed="true"] {
+        border-color: var(--ht-accent-color);
+        box-shadow: inset 0 0 0 1px var(--ht-accent-color);
+      }
+    }
+
+    &__card:focus-visible,
+    &__dot:focus-visible {
+      outline: var(--ht-sizing-size-0-5) solid var(--ht-accent-color);
+      outline-offset: 1px;
+    }
+
+    &__card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--ht-sizing-size-2);
+    }
+
+    &__card-name {
+      min-width: 0;
+      overflow: hidden;
+      font-weight: var(--ht-header-font-weight);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    // The check of a picked card and of a pressed date unit: the theme's check icon, not a character,
+    // so it stays out of the accessible name.
+    &__card[aria-pressed="true"] &__card-name::before,
+    &__date-unit[aria-pressed="true"]::before {
+      content: "";
+      display: inline-block;
+      width: var(--ht-icon-size);
+      height: var(--ht-icon-size);
+      margin-inline-end: var(--ht-sizing-size-1);
+      vertical-align: middle;
+      background-color: var(--ht-accent-color);
+      mask-image: var(--ht-icon-check);
+      mask-position: center;
+      mask-repeat: no-repeat;
+      mask-size: contain;
+    }
+
+    &__card-detail {
+      overflow: hidden;
+      color: var(--ht-foreground-secondary-color);
+      font-size: var(--ht-font-size-small);
+      line-height: var(--ht-line-height-small);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &__badge {
+      flex-shrink: 0;
+      padding: 0 var(--ht-sizing-size-1-5);
+      border: 1px solid var(--ht-accent-color);
+      border-radius: var(--ht-border-radius);
+      color: var(--ht-accent-color);
+      font-size: var(--ht-font-size-small);
+      font-weight: var(--ht-font-weight);
+      line-height: var(--ht-line-height-small);
+    }
+
+    // More fields and the links ("+ Split it further", "Remove") keep their place at the line start.
+    &__more,
+    // A text-like button (the shared ghost button) in the link color, so it does not read as disabled.
+    &__link#{&}__link {
+      align-self: flex-start;
+      color: var(--ht-link-color);
+
+      &:hover {
+        color: var(--ht-link-hover-color);
+      }
+    }
+
+    &__level-head &__link,
+    &__condition &__link {
+      align-self: auto;
+      flex-shrink: 0;
+    }
+
+    &__more::after {
+      content: "";
+      display: inline-block;
+      width: var(--ht-icon-size);
+      height: var(--ht-icon-size);
+      background-color: currentColor;
+      mask-image: var(--ht-icon-select-arrow);
+      mask-position: center;
+      mask-repeat: no-repeat;
+      mask-size: contain;
+    }
+
+    &__more[aria-expanded="true"]::after {
+      transform: rotate(180deg);
+    }
+
+    &__actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: calc(var(--ht-gap-size) * 2) calc(var(--ht-gap-size) * 4);
+    }
+
+    // "How should we add it up?" and "Show it as": the shared radio group, its choices in a row.
+    &__how,
+    &__show {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--ht-sizing-size-1) calc(var(--ht-gap-size) * 2);
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+
+      // The choices wrap, so every line starts at the edge of the group, as the first one does.
+      .ht-radio {
+        padding-inline-start: 0;
+      }
+
+      legend {
+        width: 100%;
+        margin-bottom: var(--ht-sizing-size-1);
+        padding: 0;
+        color: var(--ht-foreground-secondary-color);
+      }
+    }
+
+    // Narrow down: a condition as a sentence, the checklist, and its search.
+    &__condition {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: calc(var(--ht-gap-size) * 2);
+      padding: var(--ht-sizing-size-2) var(--ht-sizing-size-3);
+      border: 1px solid var(--ht-border-color);
+      border-radius: var(--ht-border-radius);
+    }
+
+    &__checklist {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--ht-sizing-size-10) * 4)), 1fr));
+      gap: var(--ht-sizing-size-1) calc(var(--ht-gap-size) * 3);
+      max-height: calc(var(--ht-sizing-size-10) * 4);
+      // Room for the focus ring of a checkbox at the edge of the scroll box.
+      padding: var(--ht-sizing-size-0-5);
+      overflow-y: auto;
+    }
+
+    &__totals {
+      display: flex;
+      flex-direction: column;
+      gap: var(--ht-sizing-size-1);
+    }
+
+    // The aside: the sketch (steps 1 and 2) or the small preview (steps 3 and 4). It sticks to the top
+    // of the scrolling body, so it stays in view while the user works down a long list of choices.
+    &__aside {
+      position: sticky;
+      top: 0;
+      display: flex;
+      flex-direction: column;
+      gap: calc(var(--ht-gap-size) * 2);
+      min-width: 0;
+      padding: calc(var(--ht-gap-size) * 3) calc(var(--ht-gap-size) * 2);
+      border-radius: var(--ht-border-radius);
+      background-color: var(--ht-header-row-background-color);
+    }
+
+    &__aside-body {
+      display: flex;
+      flex-direction: column;
+      gap: calc(var(--ht-gap-size) * 2);
+      min-width: 0;
+    }
+
+    // "Swap the side and the top": an icon button at the aside's top end, over the corner where the
+    // side labels meet the top labels. It overlaps the aside's gap so the sketch does not move down.
+    &__swap {
+      align-self: flex-end;
+      margin-bottom: calc(var(--ht-gap-size) * -1);
+    }
+
+    // Why Finish is off (across the top alone, no number): next to the buttons it explains.
+    &__footer-hint {
+      min-width: 0;
+      margin: 0;
+      color: var(--ht-foreground-secondary-color);
+      font-size: var(--ht-font-size-small);
+      line-height: var(--ht-line-height-small);
+      text-align: end;
+    }
+
+    // The aside's table, one look for the sketch and the small preview, so step 3 only fills the
+    // sketch's empty cells. The value headers wrap between words; body cells stay on one line. When
+    // even wrapped headers do not fit, the table scrolls inside the aside.
+    &__table-scroll {
+      max-width: 100%;
+      overflow: auto;
+    }
+
+    &__table {
+      border-collapse: collapse;
+      border: 1px solid var(--ht-border-color);
+      background-color: var(--ht-background-color);
+      color: var(--ht-foreground-color);
+
+      th,
+      td {
+        padding: var(--ht-cell-vertical-padding) var(--ht-cell-horizontal-padding);
+        border-inline-end: 1px solid var(--ht-cell-vertical-border-color);
+        border-bottom: 1px solid var(--ht-cell-horizontal-border-color);
+        font-weight: var(--ht-font-weight);
+        white-space: nowrap;
+      }
+
+      td {
+        min-width: var(--ht-sizing-size-10);
+        text-align: end;
+      }
+
+      thead th,
+      thead td {
+        background-color: var(--ht-header-background-color);
+        color: var(--ht-header-foreground-color);
+        font-weight: var(--ht-header-font-weight);
+        text-align: center;
+      }
+
+      thead th {
+        white-space: normal;
+        vertical-align: bottom;
+      }
+
+      tbody th {
+        padding-inline-start:
+          calc(var(--ht-cell-horizontal-padding) + var(--ht-pivot-wizard-level, 0) * var(--ht-sizing-size-4));
+        text-align: start;
+      }
+    }
+
+    &__table-more td {
+      color: var(--ht-foreground-secondary-color);
+      text-align: center;
+    }
+
+    // "Show dates by: Year · Quarter · Month · Day" under a picked date card.
+    &__date-units {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--ht-sizing-size-1);
+      margin-top: calc(var(--ht-gap-size) * 2);
+    }
+
+    &__date-units-label {
+      margin-inline-end: var(--ht-sizing-size-1);
+      white-space: nowrap;
+    }
+
+    // The toggles stay together: the list wraps below the label as a whole when the line is short.
+    &__date-unit-list {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: var(--ht-sizing-size-1);
+    }
+
+    &__date-unit[aria-pressed="true"] {
+      border-color: var(--ht-accent-color);
+      box-shadow: inset 0 0 0 1px var(--ht-accent-color);
+    }
+  }
+}

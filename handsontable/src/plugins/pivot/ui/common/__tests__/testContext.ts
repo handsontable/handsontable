@@ -27,6 +27,7 @@ export function createTestPivotContext(overrides: Partial<PivotUiContext> = {}):
       (key, variables = {}) => substitute((enUS as unknown as Record<string, string>)[key], variables)
     ),
     wizard: true,
+    guide: true,
     announce: () => {},
     createId: (prefix: string) => {
       ids += 1;

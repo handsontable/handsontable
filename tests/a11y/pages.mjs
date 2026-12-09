@@ -67,6 +67,8 @@ export const A11Y_PAGES = [
     surface: 'the pivot view with the sidebar fields UI: the nested pivot grid, the field pane with its switch, search, field list, zones and pills' },
   { id: 'pivot-toolbar', fixture: 'pivot.html', query: 'fieldsUi=toolbar&enabled=1&filters=1&dropdownMenu=1', state: 'none',
     surface: 'the pivot view with the toolbar fields UI: the nested pivot grid, the zone columns with their add buttons and pills' },
+  { id: 'pivot-wizard', fixture: 'pivot.html', query: 'fieldsUi=sidebar&layout=empty&dialog=1&notification=1&filters=1', state: 'pivot-wizard',
+    surface: 'the pivot wizard dialog on its Numbers step: the title and close button, the step dots, the question, the field cards, the two radio groups, the preview table, and the footer buttons; behind it the start prompt of the field pane' },
   { id: 'dialog', fixture: 'dialog-states.html', query: 'template=confirm', state: 'none',
     surface: 'a modal dialog over the grid, with its Cancel and OK buttons' },
   { id: 'notification', fixture: 'notification-states.html', state: 'none',
@@ -208,6 +210,7 @@ export function stateSteps(page) {
     'formula-function-help': `${select}, press Enter, select the editor's text (Ctrl/Cmd+A), then type "=SUM("`,
     'formula-error-range': `${select}, then press Shift+ArrowUp and Shift+ArrowLeft`,
     'formula-named-suggestion': `${select}, press Enter, select the editor's text (Ctrl/Cmd+A), then type "=SUMM"`,
+    'pivot-wizard': 'focus "Guide me" in the field pane and press Enter, press Enter on Start, Tab to the Region card and press Space, press Next twice, then Tab to the Revenue card and press Space',
     'header-editor': `select the column header of column ${col} (hot.selectCell(${row}, ${col}), with navigableHeaders on), then press F2`,
   }[page.state];
 

@@ -14,7 +14,8 @@ export type A11yState =
   | 'formula-function-help'
   | 'formula-error-range'
   | 'formula-named-suggestion'
-  | 'header-editor';
+  | 'header-editor'
+  | 'pivot-wizard';
 
 
 export interface A11yPage {

@@ -20,10 +20,13 @@ import { createPivotUiContext } from './ui/context';
 import type { PivotUiContext } from './ui/context';
 import { mountDrillThrough } from './ui/drillThrough/drillThrough';
 import type { DrillThrough } from './ui/drillThrough/drillThrough';
+import { requireDialogPlugin } from './ui/common/dialog';
 import { createFieldsUiState, mountFieldsUi } from './ui/fieldsUi';
 import type { FieldsUi, FieldsUiState } from './ui/fieldsUi';
 import { mountHeaderMenu, sourceHeaderEntries } from './ui/headerMenu/headerMenu';
 import type { HeaderMenu } from './ui/headerMenu/headerMenu';
+import { mountWizard } from './ui/wizard/wizard';
+import type { Wizard } from './ui/wizard/wizard';
 
 export const PLUGIN_KEY = 'pivot';
 export const PLUGIN_PRIORITY = 420;
@@ -299,6 +302,12 @@ export class Pivot extends BasePlugin {
    */
   #drillThrough: DrillThrough | null = null;
   /**
+   * The guided wizard (the `wizard` option), while the Dialog plugin is on.
+   *
+   * @type {Wizard | null}
+   */
+  #wizard: Wizard | null = null;
+  /**
    * What the next ready step applies, or `null` when it only mounts the UI.
    *
    * @type {StartState | null}
@@ -556,14 +565,14 @@ export class Pivot extends BasePlugin {
   }
 
   /**
-   * Starts the guided wizard an empty layout offers (the `wizard` option). The wizard is not part of
-   * the plugin yet, so the method does nothing; the fields UI keeps its "Guide me" button hidden until
-   * it does.
+   * Starts the guided wizard an empty layout offers (the `wizard` option): the "Create a pivot table"
+   * dialog. It does nothing while the option is off, while the Dialog plugin is off, or while a dialog
+   * is shown on the grid.
    *
    * @private
    */
   _startWizard(): void {
-    // Intentionally empty: the wizard dialog arrives in a later step.
+    this.#wizard?.open();
   }
 
   /**
@@ -600,15 +609,23 @@ export class Pivot extends BasePlugin {
       return;
     }
 
+    const wizard = this.getSetting('wizard') !== false;
     const context = createPivotUiContext({
       hot: this.hot,
       controller,
       eventManager: this.eventManager,
-      wizard: this.getSetting('wizard') !== false,
+      wizard,
+      // The wizard is a dialog of the Dialog plugin: with `dialog` off the guide is not offered.
+      guide: wizard && requireDialogPlugin(this.hot, 'wizard') !== null,
       startWizard: () => this._startWizard(),
     });
 
     this.#uiContext = context;
+
+    if (context.guide) {
+      this.#wizard = mountWizard(context, { focusFieldsUi: () => this.#fieldsUi?.focus() });
+    }
+
     this.#fieldsUi = mountFieldsUi(
       context, this.getSetting('fieldsUi') === 'toolbar' ? 'toolbar' : 'sidebar', this.#fieldsUiState
     );
@@ -626,6 +643,8 @@ export class Pivot extends BasePlugin {
    * Destroys the mounted UI parts.
    */
   #unmountUi(): void {
+    this.#wizard?.destroy();
+    this.#wizard = null;
     this.#drillThrough?.destroy();
     this.#drillThrough = null;
     this.#headerMenu?.destroy();

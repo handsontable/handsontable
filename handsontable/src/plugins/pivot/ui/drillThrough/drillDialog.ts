@@ -5,20 +5,12 @@ import type { ButtonHandle } from '../../../../utils/ui/controls/types';
 import { applyNestedGridTheme, createNestedGrid } from '../../grid/nestedGrid';
 import type { CellSource } from '../../types';
 import { createIconButton } from '../common/controls';
+import { hidePivotDialog, showPivotDialog } from '../common/dialog';
+import type { DialogApi } from '../common/dialog';
 import { fieldLabel } from '../common/labels';
 import type { PivotUiContext } from '../context';
 import { DirtyTracker, createDraft, diff, prefill } from './draft';
 import type { DraftRow } from './draft';
-
-/**
- * The part of the Dialog plugin of the source grid the drill-through uses.
- */
-export interface DialogApi {
-  enabled: boolean;
-  show(options: Record<string, unknown>): void;
-  hide(): void;
-  isVisible(): boolean;
-}
 
 /**
  * A column definition of the source grid.
@@ -254,14 +246,7 @@ export class DrillDialog {
     hot.addHook('afterDialogHide', this.#onHide);
 
     // Shown first, so the draft grid measures a laid-out container.
-    dialog.show({
-      content: this.#content,
-      closable: true,
-      customClassName: DIALOG_CLASS,
-      background: 'semi-transparent',
-      contentBackground: true,
-      a11y: { role: 'dialog', ariaLabel: source.title, ariaLabelledby: titleId, ariaDescribedby: '' },
-    });
+    showPivotDialog(dialog, { content: this.#content, className: DIALOG_CLASS, title: source.title, titleId });
 
     // The draft grid edits the only copy of the source rows; the opened values are read again from
     // the source grid on Save (it cannot change while the dialog is open).
@@ -592,10 +577,7 @@ export class DrillDialog {
    * Hides the dialog.
    */
   #hide(): void {
-    if (this.#dialog.enabled && this.#dialog.isVisible()) {
-      this.#dialog.hide();
-    }
-
+    hidePivotDialog(this.#dialog);
     // A dialog another caller replaced, or a plugin that is going away, sends no hide for this one.
     this.#onHide();
   }

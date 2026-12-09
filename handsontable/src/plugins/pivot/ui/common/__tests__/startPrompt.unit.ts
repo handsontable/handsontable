@@ -1,4 +1,4 @@
-import { GUIDE_AVAILABLE, createStartPrompt } from '../startPrompt';
+import { createStartPrompt } from '../startPrompt';
 import { countListeners, createTestPivotContext } from './testContext';
 
 describe('createStartPrompt', () => {
@@ -83,13 +83,12 @@ describe('createStartPrompt', () => {
     expect(a.root.getAttribute('aria-labelledby')).not.toBe(b.root.getAttribute('aria-labelledby'));
   });
 
-  it('keeps Guide me hidden and out of the Tab order while the wizard is a stub', async() => {
+  it('keeps Guide me hidden and out of the Tab order while the context offers no guide', async() => {
     const onGuide = jest.fn();
-    const { root, guide, scratch } = createStartPrompt(createTestPivotContext(), {
+    const { root, guide, scratch } = createStartPrompt(createTestPivotContext({ guide: false }), {
       layout: 'block', onGuide, onScratch: () => {},
     });
 
-    expect(GUIDE_AVAILABLE).toBe(false);
     expect(root.contains(guide)).toBe(true);
     expect(guide.hidden).toBe(true);
     expect(guide.tabIndex).toBe(-1);
@@ -103,6 +102,15 @@ describe('createStartPrompt', () => {
 
     expect(guide.hidden).toBe(true);
     expect(guide.tabIndex).toBe(-1);
+  });
+
+  it('shows Guide me when the context offers the guide', async() => {
+    const { guide } = createStartPrompt(createTestPivotContext(), {
+      layout: 'block', onGuide: () => {}, onScratch: () => {},
+    });
+
+    expect(guide.hidden).toBe(false);
+    expect(guide.tabIndex).toBe(0);
   });
 
   it('writes no role and no ARIA relation with ariaTags off', async() => {

@@ -7,7 +7,7 @@ import type { MountedPivot } from '../../../__tests__/helpers/mount';
 import { englishLabels } from '../../common/__tests__/helpers/labels';
 import type { PivotUiContext } from '../../context';
 import { DIALOG_CLASS } from '../drillDialog';
-import type { DialogApi } from '../drillDialog';
+import type { DialogApi } from '../../common/dialog';
 import { mountDrillThrough } from '../drillThrough';
 import type { DrillThrough } from '../drillThrough';
 
@@ -386,8 +386,11 @@ describe('Pivot drill-through – trigger', () => {
     expect(drillOf(raw).open(1, 1)).toBe(false);
     expect(content()).toBeNull();
     expect(drillOf(raw).getDialog()).toBeNull();
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0]?.[0]).toContain('needs the Dialog plugin');
+    // The `wizard` option warns for itself when the UI mounts.
+    const drillWarnings = warn.mock.calls.filter(call => String(call[0]).includes('`drillThrough`'));
+
+    expect(drillWarnings).toHaveLength(1);
+    expect(drillWarnings[0][0]).toContain('needs the Dialog plugin');
     warn.mockRestore();
   });
 

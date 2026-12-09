@@ -16,7 +16,8 @@ ui/               the fields UI; talks to the controller only
   context.ts      PivotUiContext: what every UI part gets from the plugin
   fieldsUi.ts     mountFieldsUi(): mounts the sidebar or the toolbar by the `fieldsUi` option
   common/         labels, config actions, menu builders, the menu glue over core Menu, controls, the pill,
-                  the switch, the start prompt, the value filter popup, describeChange() for announcements
+                  the switch, the start prompt, the value filter popup, describeChange() for announcements,
+                  dialog.ts (the Dialog plugin of the source grid: shared by the drill-through and the wizard)
   drag/           the pointer gesture over core's DragController, the drop slot, FLIP, the drag feedback
   fieldList/      the field list editor (fields, zones, pills, its drag) and the field pane around it
   sidebar/        the field pane in the `end` layout slot
@@ -26,6 +27,11 @@ ui/               the fields UI; talks to the controller only
                   source column menu, and the column menu of the pivot view)
   drillThrough/   draft.ts (pure: the draft rows and their diff), drillDialog.ts (the dialog content and
                   the draft grid), drillThrough.ts (double-click and Enter on the pivot view)
+  wizard/         the "Create a pivot table" dialog: wizard.ts (mountWizard(): open, the done toast, the
+                  focus after close), wizardDialog.ts (the dialog content: render, focus, announcements),
+                  model.ts (pure: the steps and the draft config), suggest.ts (pure: suggested fields),
+                  draft.ts (DraftSession: apply or cancel, the filters snapshot), words.ts (the phrases),
+                  sketch.ts, smallPreview.ts, asideTable.ts (the plain tables of the aside), screens/
 ```
 
 ## What this plugin owns
@@ -41,9 +47,13 @@ ui/               the fields UI; talks to the controller only
   (`fieldsUi: 'toolbar'`), with their menus, the value filter popup, and the drag of fields and pills.
   `#mountFieldsUi()` in `pivot.ts` reads `fieldsUi` and `wizard` in `onGridReady()`. `wizard` (default `true`)
   makes an empty layout show the start prompt in place of the empty zones.
+- The wizard (`ui/wizard/`, option `wizard`, default `true`): "Guide me" of the start prompt opens the
+  "Create a pivot table" dialog in the source grid's Dialog plugin. Finish applies the draft through the
+  controller, shows the view, and shows a "done" toast through the Notification plugin when it is
+  enabled. `wizard: false` removes the start prompt and the wizard.
 - The styles `styles/components/plugins/_pivot*.scss`: `_pivot.scss` (the view), `_pivot-controls.scss`,
   `_pivot-drag.scss`, `_pivot-field-list.scss`, `_pivot-field-pane.scss`, `_pivot-toolbar.scss`,
-  `_pivot-drill-through.scss`.
+  `_pivot-drill-through.scss`, `_pivot-wizard.scss`.
 - The header menu (`headerMenu`, default `true`): a "Pivot" submenu at the end of the source grid's
   column menu, and a column menu on each header of the pivot view that has commands.
 - The "Create pivot table" entry of the source grid's context menu, and the public methods behind it:
@@ -57,11 +67,14 @@ ui/               the fields UI; talks to the controller only
 
 ## What this plugin does not own
 
-- **No wizard dialog yet.** `_startWizard()` is a no-op stub, and `GUIDE_AVAILABLE`
-  (`ui/common/startPrompt.ts`) keeps the "Guide me" button hidden until the wizard exists; "Start from
-  scratch" is the only way out of the start prompt.
-- **No dialog of its own.** The drill-through uses the Dialog plugin of the source grid
-  (`getPlugin('dialog')`). With `dialog` off it warns once and opens nothing.
+- **No dialog of its own.** The drill-through and the wizard use the Dialog plugin of the source grid
+  through `ui/common/dialog.ts` (`requireDialogPlugin()`, `showPivotDialog()`, `hidePivotDialog()`).
+  With `dialog` off each warns once: the drill-through opens nothing, and the start prompt hides "Guide
+  me" (`ctx.guide` is false) and keeps "Start from scratch".
+- **No notification of its own.** The wizard's "done" toast is `getPlugin('notification').showMessage()`;
+  with `notification` off there is no toast.
+- **The wizard opens only from "Guide me"** (and the private `_startWizard()`). The context menu entry
+  and `showPivot()` show the view without it. There is no bar with Create, Edit, and Delete buttons.
 - **No menu plugin of its own.** The source entries go through `registerMenuEntries()`; the pivot view
   uses the DropdownMenu plugin of the nested grid.
 - **No header drag.** Dragging a source column header onto a zone is dropped, not postponed. Do not add
@@ -223,6 +236,45 @@ ui/               the fields UI; talks to the controller only
   `tests/a11y/checks/drag-operations.mjs` (`pivot-field-move`). The screen reader coverage entries
   (`tests/screenreader/coverage.mjs`) are a declared `gap`.
 
+## Accessibility plan of the wizard
+
+- Surface: one dialog of the source grid's Dialog plugin, in the overlays layer. The "done" toast is
+  the Notification plugin's (its own region and announcement).
+- Pattern: the Dialog plugin's `role="dialog"`, named by its `h2` title ("Create a pivot table"). The
+  steps are not tabs: one step shows at a time, with a progress line ("Step 1 of 3 · Down the side")
+  and an `ol` of step dots. On a first run the dots are decoration (`aria-hidden`); when the wizard
+  edits a layout each dot is a `button` named by its step ("Numbers, done"), and the current one has
+  `aria-current="step"`. Each step has an `h3` question. Field choices are `button`s with
+  `aria-pressed` in a named `role="group"`; "More fields" is a disclosure button (`aria-expanded`,
+  `aria-controls`). "How should we add it up?" and "Show it as" are the shared radio group (a
+  `fieldset` of native radios). Date units are toggle buttons (`aria-pressed`) in a named group. The
+  filter checklists and the Totals boxes are the shared checkbox; the checklist search is the shared
+  search field. The sketch and the preview are a plain `table` (`th scope`) in a `section` named
+  "Sketch" or "Preview".
+- Names: `PIVOT_WIZARD_*` constants, plus the shared ones (Cancel, Close, Remove, "Remove <name>", the
+  zone names as the pivot terms). Field labels and values are data, written as text.
+- Keyboard: Tab order follows the DOM (close, the choices, the swap button, Cancel, Back, Next,
+  Finish). The Dialog plugin keeps Tab inside the dialog and closes on Escape. Escape in a filled
+  checklist search clears the search first. Enter or Space activates every control; the arrows move
+  inside a radio group (native). The wizard has no drag.
+- Focus: on open the focus goes to Start (Welcome) or to the question (`tabindex="-1"`). A step change
+  moves the focus to the new question. A pick re-renders the step and keeps the focus on the control
+  with the same `data-focus` key; when that control is gone (Split it further, Add another number, a
+  Remove), the focus goes to the first card of the new level, the new checklist, or the question, never
+  to `body`. On Finish the focus goes to the fields UI's switch; on Cancel, Close, or Escape back to
+  "Guide me".
+- Announcements (polite): the progress line on each step change (the focus move reads only the
+  question), and "Pick a number to show, or put something down the side." when Finish becomes
+  blocked (one message with the progress line when a step change blocks it: a second polite message
+  would replace the first). The hint is visible text beside the buttons and the `aria-describedby` of
+  the blocked Next and Finish, which are natively `disabled` and so out of the Tab order.
+- Theme: `--ht-*` tokens only (`_pivot-wizard.scss`); the dialog size is a scoped rule on
+  `.ht-dialog.ht-pivot-wizard-dialog` in the same file.
+- Proof: `tests/e2e/pivot-wizard.spec.ts` (a mouse run, a keyboard-only run with accessible names,
+  Escape and Cancel with the focus return, RTL). The axe page `pivot-wizard` scans the Numbers step
+  (state `pivot-wizard` in `tests/a11y/harness.ts`, reached with the keyboard). The screen reader
+  entry `pivot-wizard` of `tests/screenreader/coverage.mjs` is a declared `gap`.
+
 ## Traps
 
 - **Reload with `loadData(tree)`, never `updateData()`.** The positional collapse replay of `nestedRows`
@@ -330,6 +382,32 @@ ui/               the fields UI; talks to the controller only
   it is not. Unit tests of the drill-through reach the handle through a `jest.mock` of
   `mountDrillThrough`.
 
+### Traps of the wizard
+
+- **Every pick renders the whole step again.** `#render` builds new nodes, so it puts the focus back on
+  the control with the same `data-focus` key, and `#focusAfter` picks a target when that control is
+  gone (the first card of a new level, the new checklist, or the question). Without it the focus falls
+  to `body` and the Dialog plugin's Escape and Tab stop working. Give every new control a `data-focus`.
+- **Escape and the Tab containment are the Dialog plugin's.** The wizard listens for Escape only in a
+  filled checklist search (it clears the search and stops the event). Do not add a key trap.
+- **`afterDialogHide` is the one exit.** Cancel, Close, Escape, Finish, and a `dialog.hide()` from
+  outside all end in `#onHide`, which removes the content, then applies or cancels the draft. The hide
+  animates in a browser; `#hide()` runs `#onHide` right away, so Finish does not wait for the fade.
+- **`open()` does nothing while the Dialog plugin shows another dialog** (the drill-through). One
+  dialog per grid.
+- **The draft changes the filters at once** (the preview needs them); Cancel puts the snapshot of the
+  conditions back through `DraftSession`. `structuredClone` is fine there (filter conditions, not a
+  `PivotConfig`); jsdom has none, so the tests set a stand-in.
+- **The small preview is computed in a later task** (`hot._registerTimeout(fn, 0)`), once per burst of
+  changes, and never after the dialog closed. A unit test awaits one timer tick before it reads it.
+- **The sketch and the preview are plain tables**, not grids: `grid/nestedGrid.ts` is not used.
+- **The done toast shows only when the wizard created the layout** (rows, columns, and values were
+  empty at open). Opening the wizard hides a toast that still shows: it would cover the footer.
+- **A pivot grid without `dialog` logs one wizard warning at UI mount** unless `wizard: false`.
+- **"Next →", "← Back", and "Start →" carry their arrows in the phrase**, also in RTL languages.
+- **`compactNumber()` formats with `en-US`** (the POC's short numbers, "20.7K"); it does not follow
+  the grid's locale yet.
+
 ### Traps of the fields UI
 
 - **The UMD bundle injects its own copy of the core CSS.** An SCSS change shows in the Playwright
@@ -389,7 +467,9 @@ ui/               the fields UI; talks to the controller only
   (`engine/__tests__/`), the plugin tests (`__tests__/`), and the fields UI tests
   (`ui/common/__tests__/`, `ui/drag/__tests__/`, `ui/fieldList/__tests__/`, `ui/sidebar/__tests__/`,
   `ui/toolbar/__tests__/`), the header menu and drill-through tests (`ui/headerMenu/__tests__/`,
-  `ui/drillThrough/__tests__/`), and `grid/__tests__/`. Tests never sit beside the source.
+  `ui/drillThrough/__tests__/`), the wizard tests (`ui/wizard/__tests__/`: the pure parts, and
+  `wizard.unit.ts` over a mounted grid; `helpers/words.ts` gives the English phrases), and
+  `grid/__tests__/`. Tests never sit beside the source.
 - UI test helpers: `ui/common/__tests__/testContext.ts` (`createTestPivotContext()`, a context without
   a mounted plugin), `ui/common/__tests__/helpers/labels.ts` (`englishLabels()`),
   `ui/drag/__tests__/helpers/dragEnv.ts` (rects and reduced motion for jsdom),
@@ -407,4 +487,5 @@ ui/               the fields UI; talks to the controller only
   accessible names) is in `tests/e2e/pivot-fields-ui.spec.ts`, over the same fixture (`fieldsUi=sidebar|toolbar`, `wizard`,
   `layout`, `rtl`, `theme`, `colorScheme`, `contextMenu`, `dialog`, `headerMenu`, `drillThrough`). The menus are in
   `tests/e2e/pivot-header-menu.spec.ts` (read through `MenuPage`), the dialog in
-  `tests/e2e/pivot-drill-through.spec.ts`.
+  `tests/e2e/pivot-drill-through.spec.ts`, the wizard in `tests/e2e/pivot-wizard.spec.ts` (the fixture
+  takes `notification=1` for the done toast).

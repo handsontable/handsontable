@@ -124,6 +124,13 @@ class Toolbar implements FieldsUi {
   }
 
   /**
+   * Moves the focus to the Pivot switch, or to the start prompt while it shows.
+   */
+  focus(): void {
+    this.#focus('switch');
+  }
+
+  /**
    * Takes the bar out of its layout slot and removes its listeners and controller subscriptions.
    */
   destroy(): void {

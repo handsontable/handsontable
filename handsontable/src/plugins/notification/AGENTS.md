@@ -192,3 +192,10 @@ above a pager or any other bottom slot.
 The Playwright spec pins the inline axis in both directions, the block axis in LTR and RTL above a pager and
 below a top slot, a grid resize with a toast open, a scaled page, a grid revealed after a toast showed, and
 the content-following grid.
+
+## An empty stack takes no pointer events
+
+A stack stays in the overlays layer after its last toast is gone, with its 10px padding: a 20px square
+in its corner of the grid. `_notification.scss` sets `pointer-events: none` on `.ht-notification__stack:empty`,
+or that square takes the presses meant for the grid under it. Pinned by
+`tests/e2e/notification-empty-stack.spec.ts`.

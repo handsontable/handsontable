@@ -14,6 +14,10 @@ export interface FieldsUi {
    */
   open(): void;
   /**
+   * Moves the focus to the UI: to its Pivot switch.
+   */
+  focus(): void;
+  /**
    * Takes the UI out of its layout slot and removes its listeners and controller subscriptions.
    */
   destroy(): void;
@@ -55,6 +59,9 @@ export function mountFieldsUi(ctx: PivotUiContext, kind: PivotFieldsUi, state: F
   return {
     open() {
       ui.open();
+    },
+    focus() {
+      ui.focus();
     },
     destroy() {
       closeValueFilter(ctx);

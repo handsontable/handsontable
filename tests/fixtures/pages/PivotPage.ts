@@ -49,6 +49,8 @@ export interface PivotPageOptions {
   contextMenu?: boolean;
   /** The Dialog plugin on the source grid (the drill-through needs it). */
   dialog?: boolean;
+  /** The Notification plugin on the source grid (the wizard's "done" toast goes through it). */
+  notification?: boolean;
   /** The `pivot.headerMenu` option; absent keeps the plugin's default. */
   headerMenu?: boolean;
   /** The `pivot.drillThrough` option; absent keeps the plugin's default. */
@@ -201,6 +203,12 @@ export class PivotPage {
   readonly drillGrid: Locator;
   /** The row count of the drill-through dialog. */
   readonly drillCount: Locator;
+  /** The wizard dialog (the Dialog plugin of the source grid, with the wizard class). */
+  readonly wizardDialog: Locator;
+  /** The content of the wizard dialog; `data-screen` names the step shown. */
+  readonly wizard: Locator;
+  /** The toasts of the source grid's Notification plugin. */
+  readonly toasts: Locator;
 
   constructor(page: Page, theme = 'main', bundle: Bundle = 'umd') {
     this.page = page;
@@ -226,6 +234,9 @@ export class PivotPage {
     this.drillDialog = this.wrapper.locator('.ht-dialog.ht-pivot-drill-dialog');
     this.drillGrid = this.drillDialog.locator('.ht-pivot-drill__grid');
     this.drillCount = this.drillDialog.locator('.ht-pivot-drill__count');
+    this.wizardDialog = this.wrapper.locator('.ht-dialog.ht-pivot-wizard-dialog');
+    this.wizard = this.wizardDialog.locator('.ht-pivot-wizard');
+    this.toasts = this.wrapper.locator('.ht-notification__toast');
   }
 
   /**
@@ -237,7 +248,7 @@ export class PivotPage {
     const params = new URLSearchParams({ theme: this.theme, bundle: this.bundle });
     const flags: (keyof PivotPageOptions)[] = [
       'enabled', 'rtl', 'engine', 'pagination', 'filters', 'dropdownMenu', 'wizard', 'contextMenu', 'dialog',
-      'headerMenu', 'drillThrough',
+      'headerMenu', 'drillThrough', 'notification',
     ];
 
     flags.forEach((key) => {
@@ -496,6 +507,43 @@ export class PivotPage {
     return this.fieldsUi.getByRole('button', { name, exact: true });
   }
 
+  /** The "Guide me" button of the start prompt. */
+  get guideButton(): Locator {
+    return this.startPrompt.getByRole('button', { name: 'Guide me', exact: true });
+  }
+
+  /** The "Start from scratch" button of the start prompt. */
+  get scratchButton(): Locator {
+    return this.startPrompt.getByRole('button', { name: 'Start from scratch', exact: true });
+  }
+
+  /** A button of the wizard, by its accessible name. */
+  wizardButton(name: string): Locator {
+    return this.wizard.getByRole('button', { name, exact: true });
+  }
+
+  /** A field card of the wizard, by the field key; `scope` narrows it to a level, a number, or a section. */
+  wizardCard(field: string, scope = ''): Locator {
+    return this.wizard.locator(`${scope} .ht-pivot-wizard__card[data-field="${field}"]`.trim());
+  }
+
+  /** The question heading of the wizard step shown. */
+  get wizardQuestion(): Locator {
+    return this.wizard.locator('.ht-pivot-wizard__question');
+  }
+
+  /** The sketch or preview table of the wizard. */
+  get wizardTable(): Locator {
+    return this.wizard.locator('.ht-pivot-wizard__table');
+  }
+
+  /**
+   * Waits until the wizard shows the given step.
+   */
+  async expectWizardScreen(screen: string): Promise<void> {
+    await expect(this.wizard).toHaveAttribute('data-screen', screen);
+  }
+
   /** The row of a field in the sidebar's field list. */
   fieldRow(key: string): Locator {
     return this.sidebar.locator(`li.ht-pivot-field-list__field[data-field="${key}"]`);
@@ -617,8 +665,12 @@ export class PivotPage {
     return this.page.evaluate(() => {
       const element = document.activeElement as HTMLElement;
       const input = element as HTMLInputElement;
-      const implied: Record<string, string> = { BUTTON: 'button', BODY: 'document', TD: 'gridcell', TH: 'columnheader' };
-      const inputRoles: Record<string, string> = { checkbox: 'checkbox', search: 'searchbox', text: 'textbox' };
+      const implied: Record<string, string> = {
+        BUTTON: 'button', BODY: 'document', TD: 'gridcell', TH: 'columnheader', H3: 'heading',
+      };
+      const inputRoles: Record<string, string> = {
+        checkbox: 'checkbox', radio: 'radio', search: 'searchbox', text: 'textbox',
+      };
       const role = element.getAttribute('role') ??
         (element.tagName === 'INPUT' ? inputRoles[input.type] : implied[element.tagName]) ?? element.tagName;
       const labelled = element.getAttribute('aria-label') ??

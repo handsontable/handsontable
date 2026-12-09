@@ -1,9 +1,8 @@
 import type { HotInstance } from '../../../../core/types';
-import { warnOnce } from '../../../../helpers/console';
 import { EDITOR_EDIT_GROUP, GRID_SCOPE } from '../../../../shortcuts/contexts/constants';
 import type { PivotUiContext } from '../context';
+import { requireDialogPlugin } from '../common/dialog';
 import { DrillDialog } from './drillDialog';
-import type { DialogApi } from './drillDialog';
 
 /**
  * The group of the Enter shortcut on the pivot view.
@@ -112,16 +111,9 @@ class PivotDrillThrough implements DrillThrough {
       return false;
     }
 
-    const dialog = hot.getPlugin('dialog') as unknown as DialogApi | undefined;
+    const dialog = requireDialogPlugin(hot, 'drillThrough');
 
-    if (!dialog?.enabled) {
-      warnOnce(hot, 'pivot.drillThrough.dialog',
-        'The `drillThrough` option of the Pivot plugin needs the Dialog plugin. Set `dialog: true`.');
-
-      return false;
-    }
-
-    if (dialog.isVisible()) {
+    if (!dialog || dialog.isVisible()) {
       return false;
     }
 

@@ -404,6 +404,34 @@ export const STATES: Record<A11yState, (page: Page, entry: A11yPage, root: strin
     await page.keyboard.press('F2');
     await expect(page.getByRole('textbox', { name: 'Header name' })).toBeFocused();
   },
+  // The pivot wizard on its Numbers step, reached with the keyboard only: "Guide me" opens the dialog on
+  // Welcome with the focus on Start; a step change puts the focus on the question, and Tab walks the choices.
+  'pivot-wizard': async(page, _entry, root) => {
+    const wizard = page.locator(`${root} .ht-pivot-wizard`);
+    const tabTo = async(selector: string) => {
+      await expect(async() => {
+        await page.keyboard.press('Tab');
+        await expect(wizard.locator(selector)).toBeFocused({ timeout: 250 });
+      }, `Tab reaches ${selector}`).toPass({ intervals: [0], timeout: 15_000 });
+    };
+
+    await page.locator(`${root} .ht-pivot-start__guide`).focus();
+    await page.keyboard.press('Enter');
+    await expect(wizard.locator('.ht-pivot-wizard__start')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(wizard).toHaveAttribute('data-screen', 'rows');
+    await tabTo('[data-level="0"] .ht-pivot-wizard__card[data-field="region"]');
+    await page.keyboard.press('Space');
+    await tabTo('.ht-pivot-wizard__next');
+    await page.keyboard.press('Enter');
+    await expect(wizard).toHaveAttribute('data-screen', 'columns');
+    await tabTo('.ht-pivot-wizard__next');
+    await page.keyboard.press('Enter');
+    await expect(wizard).toHaveAttribute('data-screen', 'values');
+    await tabTo('[data-slot="0"] .ht-pivot-wizard__card[data-field="revenue"]');
+    await page.keyboard.press('Space');
+    await expect(wizard.locator('.ht-pivot-wizard__small-preview tbody td').first()).toBeVisible();
+  },
   // The fixture fills the cell from a promise it never settles, so the cell stays pending: the
   // indicator, the pending message and `aria-busy` are what the scan sees.
   'async-pending': async(page, _entry, root, [row, col]) => {

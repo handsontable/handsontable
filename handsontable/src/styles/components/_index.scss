@@ -39,6 +39,7 @@
 @use "./plugins/pivot-field-pane";
 @use "./plugins/pivot-toolbar";
 @use "./plugins/pivot-drill-through";
+@use "./plugins/pivot-wizard";
 @use "./plugins/sheets-bar";
 @use "./plugins/loading";
 @use "./plugins/async-values";
@@ -129,6 +130,7 @@
   @include pivot-field-pane.output();
   @include pivot-toolbar.output();
   @include pivot-drill-through.output();
+  @include pivot-wizard.output();
   @include sheets-bar.output();
   @include loading.output();
   @include async-values.output();

@@ -111,6 +111,13 @@ class Sidebar implements FieldsUi {
   }
 
   /**
+   * Moves the focus to the Pivot switch, or to the start prompt while it shows alone.
+   */
+  focus(): void {
+    (this.#pane.switch ?? this.#prompt?.scratch)?.focus();
+  }
+
+  /**
    * Takes the pane out of its layout slot and removes its listeners and controller subscriptions.
    */
   destroy(): void {

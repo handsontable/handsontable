@@ -6,13 +6,6 @@ import { createIcon } from './controls';
 const BLOCK = 'ht-pivot-start';
 
 /**
- * Whether the guided wizard exists. While it is a stub (`PivotUiContext#startWizard()` does
- * nothing), the "Guide me" button is built and kept hidden. The step that ports the wizard sets
- * this to `true`; the button then shows whenever the `wizard` option is on.
- */
-export const GUIDE_AVAILABLE = false;
-
-/**
  * Options of `createStartPrompt`.
  */
 export interface StartPromptOptions {
@@ -30,8 +23,8 @@ export interface StartPromptOptions {
    */
   onScratch(): void;
   /**
-   * Whether the "Guide me" button can be used. Defaults to `GUIDE_AVAILABLE`; the button also
-   * needs the `wizard` option (`ctx.wizard`). A button that cannot be used is hidden and out of
+   * Whether the "Guide me" button can be used. Defaults to `ctx.guide` (the `wizard`
+   * option with the Dialog plugin on). A button that cannot be used is hidden and out of
    * the Tab order.
    */
   guideAvailable?: boolean;
@@ -69,7 +62,7 @@ export interface StartPrompt {
  * @returns {StartPrompt}
  */
 export function createStartPrompt(ctx: PivotUiContext, options: StartPromptOptions): StartPrompt {
-  const { layout, onGuide, onScratch, guideAvailable = GUIDE_AVAILABLE } = options;
+  const { layout, onGuide, onScratch, guideAvailable = ctx.guide } = options;
   const { labels } = ctx;
   const { rootDocument, ariaTags } = ctx.ui;
   const root = rootDocument.createElement('div');

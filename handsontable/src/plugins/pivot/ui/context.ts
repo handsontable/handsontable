@@ -39,6 +39,11 @@ export interface PivotUiContext {
    */
   readonly wizard: boolean;
   /**
+   * Whether the start prompt offers "Guide me": the `wizard` option is on and the Dialog plugin of
+   * the source grid, which shows the wizard, is enabled.
+   */
+  readonly guide: boolean;
+  /**
    * Announces a change that happens without a focus move to screen readers (polite).
    *
    * @param {string} message The translated message.
@@ -52,7 +57,7 @@ export interface PivotUiContext {
    */
   createId(prefix: string): string;
   /**
-   * Starts the guided wizard. A stub until the wizard is ported.
+   * Starts the guided wizard (`ui/wizard/`).
    */
   startWizard(): void;
 }
@@ -65,6 +70,7 @@ export interface PivotUiContextOptions {
   controller: PivotController;
   eventManager: EventManager;
   wizard: boolean;
+  guide: boolean;
   startWizard: () => void;
 }
 
@@ -75,7 +81,7 @@ export interface PivotUiContextOptions {
  * @returns {PivotUiContext}
  */
 export function createPivotUiContext(options: PivotUiContextOptions): PivotUiContext {
-  const { hot, controller, eventManager, wizard, startWizard } = options;
+  const { hot, controller, eventManager, wizard, guide, startWizard } = options;
 
   return {
     hot,
@@ -84,6 +90,7 @@ export function createPivotUiContext(options: PivotUiContextOptions): PivotUiCon
     ui: createUiContext(hot, eventManager),
     labels: createLabels((phrase, variables) => hot.getTranslatedPhrase(phrase, variables) as string),
     wizard,
+    guide,
     announce: (message: string) => {
       announce(message, 'polite');
     },
