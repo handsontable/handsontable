@@ -344,18 +344,20 @@ export class PendingChanges extends BasePlugin {
    */
   #sessionData: unknown = null;
   /**
+   * Whether the grid is being destroyed: a disable made then leaves the data as it is.
+   */
+  #isDestroying = false;
+  /**
+   * How many rows and columns the running commit removed that the change set lists as removed (a row inserted
+   * and then marked is in no list). Counted in the plugin's own `beforeRemoveRow` / `beforeRemoveCol` listener,
+   * which runs after every listener that can veto.
+   */
+  #committedRemovals = 0;
+  /**
    * The physical indexes each removal of the running commit or discard took, in call order, so the selection
    * and the `afterChange` rows can be renumbered through them. Empty outside a commit or a discard.
    */
   #structureRemovals: Array<{ axis: StructureAxis, physicalIndexes: number[] }> = [];
-  /**
-   * The structure the plugin has already accounted for (`#structureSignature()`): what its own last write
-   * left, or what its last repaint showed. The observer of the flag maps repaints only when the maps hold
-   * something else, which is a restore UndoRedo made or a shift of the flagged indexes. Compared by content,
-   * because inside a batch the observer is told after the batch, long after the write. Outside a batch it is
-   * told during the write, before this is updated, and then only asks for a repaint the caller makes anyway.
-   */
-  #accountedStructure = '';
   /**
    * The `readOnly` a stored cell meta had before the plugin forced it on a marked cell: whether it was the
    * object's own property, and its value. A meta is given it back by the next meta extension after its mark
@@ -499,9 +501,25 @@ export class PendingChanges extends BasePlugin {
         'The PendingChanges plugin was disabled with pending changes. They were discarded.');
     }
 
+    try {
+      // What a discard does to the data: the rows and columns the session inserted go, or they would stay
+      // behind as blank records. No discard hook fires. Not while the grid is being destroyed: its data is
+      // left as it is then.
+      if (!this.#isDestroying && this.#hasFlagged(INSERTED)) {
+        this.#removeFlagged(INSERTED, DISCARD_SOURCE);
+      }
+    } finally {
+      this.#finishDisabling();
+    }
+  }
+
+  /**
+   * Drops everything the plugin holds and takes its drawing off the grid.
+   */
+  #finishDisabling() {
+    this.#structureRemovals = [];
     this.hot._setValueOverlay(null);
     this.#resetSession();
-    this.#accountedStructure = '';
     this.#unobserveStructure?.();
     this.#unobserveStructure = null;
     this.#structure?.destroy();
@@ -520,6 +538,7 @@ export class PendingChanges extends BasePlugin {
    * Destroys the plugin instance. A waiting `commitAsync()` resolves to `false`: nothing would settle it later.
    */
   destroy() {
+    this.#isDestroying = true;
     this.#dropCommitWait();
     super.destroy();
   }
@@ -656,7 +675,7 @@ export class PendingChanges extends BasePlugin {
     this.#cancelOpenEditor();
 
     // Read before the discard ends the session.
-    const hadStructure = !this.#readStructure().isEmpty;
+    const hadStructure = this.#hasStructure();
 
     this.#structureRemovals = [];
     // One render for the removed rows and columns, the unmarked ones and the values.
@@ -682,6 +701,7 @@ export class PendingChanges extends BasePlugin {
       this.#structureRemovals = [];
     }
 
+    this.#warnCarriedOver(INSERTED);
     this.#announce(this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_DISCARDED));
     this.hot.runHooks('afterDiscardChanges', changeSet);
 
@@ -720,7 +740,7 @@ export class PendingChanges extends BasePlugin {
    * @returns {boolean} `true` when anything is pending.
    */
   hasChanges(): boolean {
-    return this.#store.size > 0 || !this.#readStructure().isEmpty;
+    return this.#store.size > 0 || this.#hasStructure();
   }
 
   /**
@@ -775,13 +795,14 @@ export class PendingChanges extends BasePlugin {
   /**
    * Ends the session: drops the store and the flags, and opens a new session when `autoStart` is on.
    *
-   * @param {boolean} [keepRemoved] `true` keeps the marks of the rows and columns that are still in the data: a
-   * commit could not remove them (a filter trims them, or an application vetoed the removal).
+   * @param {number|null} [carried] The flag the rows and columns still in the data keep, into the next session:
+   * `REMOVED` after a commit that could not remove them, `INSERTED` after a discard that could not (a filter or
+   * TrimRows trims them, or an application vetoed the removal). `null` drops every flag.
    */
-  #closeSession(keepRemoved = false) {
-    this.#resetSession(keepRemoved);
-    // A mark the commit could not carry out keeps the session open, also with `autoStart` off.
-    this.#isActive = this.getSetting('autoStart') === true || !this.#readStructure().isEmpty;
+  #closeSession(carried: number | null = null) {
+    this.#resetSession(carried);
+    // A row or column carried over keeps the session open, also with `autoStart` off.
+    this.#isActive = this.getSetting('autoStart') === true || this.#hasStructure();
   }
 
   /**
@@ -791,7 +812,15 @@ export class PendingChanges extends BasePlugin {
    * returned `false`.
    */
   #commitStoredChanges(): boolean {
+    // Nothing pending, or nothing this commit can carry out: the only things left are rows or columns marked
+    // for removal that a filter or TrimRows trims (an earlier commit carried them over). No hook fires.
     if (!this.hasChanges()) {
+      return false;
+    }
+
+    if (!this.#hasCommittableChanges()) {
+      this.#warnCarriedOver(REMOVED);
+
       return false;
     }
 
@@ -806,10 +835,11 @@ export class PendingChanges extends BasePlugin {
     }
 
     // Read before the commit ends the session.
-    const hadStructure = !this.#readStructure().isEmpty;
+    const hadStructure = this.#hasStructure();
     let written: PendingCellEntry[] = [];
 
     this.#structureRemovals = [];
+    this.#committedRemovals = 0;
     // One render for the flush, the removals, the re-filter and the re-sort. Not `batch()`: listeners of the
     // removal, filter and sort hooks run inside, and `batch()` does not resume rendering when one of them throws.
     this.hot.suspendRender();
@@ -831,21 +861,30 @@ export class PendingChanges extends BasePlugin {
       this.hot.resumeRender();
     }
 
-    this.#warnCarriedOverMarks();
+    this.#warnCarriedOver(REMOVED);
 
     // After the removals and the re-apply: `afterChange` carries the visual rows of the grid as it is now.
     const changes = this.#toAfterChangeTuples(written);
+    // What reached the data: the cells, the inserted rows and columns, and the removals that went ahead. A
+    // marked row or column that is still there (an application vetoed its removal) is not counted.
+    const committedCount = changeSet.cells.length + changeSet.insertedRows.length +
+      changeSet.insertedColumns.length + this.#committedRemovals;
+
+    // A row inserted and then marked is in no list of the change set, but its removal changed the data.
+    const changedData = committedCount > 0 || this.#structureRemovals.length > 0;
 
     this.#structureRemovals = [];
-    this.#announceSaved(changeSet);
+    this.#announceSaved(committedCount);
 
     if (changes.length > 0) {
       this.hot.runHooks('afterChange', changes, COMMIT_SOURCE);
     }
 
+    // Fired also when nothing was committed: `beforeCommitChanges` fired, and a listener that started
+    // something there (a spinner) ends it here.
     this.hot.runHooks('afterCommitChanges', changeSet);
 
-    return true;
+    return changedData;
   }
 
   /**
@@ -862,7 +901,9 @@ export class PendingChanges extends BasePlugin {
       this.#removeFlagged(INSERTED, DISCARD_SOURCE);
     }
 
-    this.#closeSession();
+    // An inserted row or column no removal reached (a filter or TrimRows trims it, or an application vetoed the
+    // removal) stays flagged, so the next discard can still remove it. Its mark, if it had one, goes.
+    this.#closeSession(INSERTED);
 
     if (selection !== null) {
       this.#restoreSelection(selection);
@@ -896,7 +937,7 @@ export class PendingChanges extends BasePlugin {
     // Before the re-apply, so a write a listener of the re-filter or the re-sort makes lands in the next
     // session (as a write from an `afterChange` listener does), not in the store this clears. A mark no
     // removal reached stays.
-    this.#closeSession(true);
+    this.#closeSession(REMOVED);
     // Inside the operation, so with UndoRedo the re-filter and the re-sort join the commit step.
     this.#runReapply(plan);
 
@@ -908,18 +949,20 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Announces how many changes a commit saved: the changed cells and the inserted and removed rows and columns.
-   * The values of an inserted row or column are part of it, not changes of their own.
+   * Announces how many changes a commit saved: the changed cells, the inserted rows and columns, and the rows
+   * and columns it removed. The values of an inserted row or column are part of it, not changes of their own.
+   * A commit that saved nothing announces nothing.
    *
    * Before `afterChange`, so a listener that announces its own result (an app's toast) comes later and takes
    * the live region: `announce()` writes 100 ms after the call and a newer polite call within that time cancels
    * the pending write, so "N changes saved" is then REPLACED, never read before it.
    *
-   * @param {object} changeSet The committed change set.
+   * @param {number} count The number of changes that reached the data.
    */
-  #announceSaved(changeSet: PendingChangeSet) {
-    const count = changeSet.cells.length + changeSet.insertedRows.length + changeSet.removedRows.length +
-      changeSet.insertedColumns.length + changeSet.removedColumns.length;
+  #announceSaved(count: number) {
+    if (count === 0) {
+      return;
+    }
 
     this.#announce(count === 1
       ? this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_SAVED_ONE)
@@ -927,17 +970,59 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Warns once per grid when a commit left marked rows or columns in the data: a filter or TrimRows trims them,
-   * so `alter()` could not reach them, or an application vetoed their removal. They stay marked.
+   * Checks whether a commit would change anything: a stored cell to write, an inserted row or column to keep,
+   * or a marked row or column `alter()` can reach (one with a visual index).
+   *
+   * @returns {boolean}
    */
-  #warnCarriedOverMarks() {
-    const { removedRows, removedColumns } = this.#readStructure();
-    const count = removedRows.length + removedColumns.length;
+  #hasCommittableChanges(): boolean {
+    const structure = this.#structure;
 
-    if (count > 0) {
+    if (this.#store.size > 0 || structure === null || structure.hasAny(INSERTED)) {
+      return true;
+    }
+
+    return structure.indexesWith('row', REMOVED).some(physicalRow => this.hot.toVisualRow(physicalRow) !== null) ||
+      structure.indexesWith('column', REMOVED)
+        .some(physicalColumn => this.hot.toVisualColumn(physicalColumn) !== null);
+  }
+
+  /**
+   * Warns once per grid when a commit left marked rows or columns in the data, or a discard left inserted ones:
+   * a filter or TrimRows trims them, so `alter()` could not reach them, or an application vetoed their removal.
+   * They keep their flag in the next session.
+   *
+   * @param {number} flag `REMOVED` after a commit, `INSERTED` after a discard.
+   */
+  #warnCarriedOver(flag: number) {
+    if (!this.#hasFlagged(flag)) {
+      return;
+    }
+
+    if (flag === REMOVED) {
       warnOnce(this.hot, 'pendingChanges.carriedOverMarks',
-        `PendingChanges: ${count} rows or columns marked for removal were not removed (filtered out, trimmed, ` +
-        'or kept by a beforeRemoveRow or beforeRemoveCol listener). They stay marked: show them and commit again.');
+        'PendingChanges: some rows or columns marked for removal were not removed (filtered out, trimmed, or ' +
+        'kept by a beforeRemoveRow or beforeRemoveCol listener). They stay marked: show them and commit again.');
+    } else {
+      warnOnce(this.hot, 'pendingChanges.carriedOverInserts',
+        'PendingChanges: some inserted rows or columns were not removed by the discard (filtered out, trimmed, ' +
+        'or kept by a beforeRemoveRow or beforeRemoveCol listener). They stay new: show them and discard again.');
+    }
+  }
+
+  /**
+   * Counts the rows or columns a removal of the running commit is about to take that the change set lists as
+   * removed: the ones marked and not inserted in the session.
+   *
+   * @param {string} axis `'row'` or `'column'`.
+   * @param {number[]} physicalIndexes The physical indexes about to be removed.
+   */
+  #countCommittedRemovals(axis: StructureAxis, physicalIndexes: number[]) {
+    const structure = this.#structure;
+
+    if (structure !== null) {
+      this.#committedRemovals += physicalIndexes
+        .filter(physicalIndex => structure.flagsOf(axis, physicalIndex) === REMOVED).length;
     }
   }
 
@@ -948,10 +1033,7 @@ export class PendingChanges extends BasePlugin {
    * @returns {boolean}
    */
   #hasFlagged(flag: number): boolean {
-    const structure = this.#structure;
-
-    return structure !== null && !structure.read().isEmpty &&
-      (structure.indexesWith('row', flag).length > 0 || structure.indexesWith('column', flag).length > 0);
+    return this.#structure?.hasAny(flag) === true;
   }
 
   /**
@@ -1104,6 +1186,15 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
+   * Checks whether any row or column is inserted or marked. Costs nothing, so the per-cell paths ask it.
+   *
+   * @returns {boolean}
+   */
+  #hasStructure(): boolean {
+    return this.#structure !== null && !this.#structure.isEmpty;
+  }
+
+  /**
    * Returns the structure of the session, or an empty one while the plugin is disabled.
    *
    * @returns {object}
@@ -1124,7 +1215,7 @@ export class PendingChanges extends BasePlugin {
   #isStructureCell(physicalRow: number, prop: CellProp): boolean {
     const structure = this.#structure;
 
-    if (structure === null || structure.read().isEmpty) {
+    if (structure === null || structure.isEmpty) {
       return false;
     }
 
@@ -1145,7 +1236,7 @@ export class PendingChanges extends BasePlugin {
   #structureKindOf(row: number, column: number): StructureKind | null {
     const structure = this.#structure;
 
-    if (structure === null || structure.read().isEmpty) {
+    if (structure === null || structure.isEmpty) {
       return null;
     }
 
@@ -1193,7 +1284,7 @@ export class PendingChanges extends BasePlugin {
   #isMarkedCell(physicalRow: number, prop: CellProp): boolean {
     const structure = this.#structure;
 
-    if (structure === null || structure.read().isEmpty) {
+    if (structure === null || structure.isEmpty) {
       return false;
     }
 
@@ -1268,7 +1359,7 @@ export class PendingChanges extends BasePlugin {
 
     if (physicalIndexes.length > 0) {
       // No repaint of the plugin's own: the insert paints its rows or columns itself.
-      this.#writeStructure(structure => structure.addFlag(axis, physicalIndexes, INSERTED, false));
+      this.#structure.addFlag(axis, physicalIndexes, INSERTED, false);
       this.#notifyStarted();
     }
   }
@@ -1282,7 +1373,7 @@ export class PendingChanges extends BasePlugin {
    * @param {number[]} physicalIndexes The physical indexes.
    */
   #mark(axis: StructureAxis, physicalIndexes: number[]) {
-    this.#writeStructure(structure => structure.addFlag(axis, physicalIndexes, REMOVED, this.#removedMode === 'hide'));
+    this.#structure?.addFlag(axis, physicalIndexes, REMOVED, this.#removedMode === 'hide');
     this.#closeEditorOnMarked();
     this.#notifyStarted();
     this.#refreshMarkedMeta(false);
@@ -1323,31 +1414,32 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Writes the flag maps and notes what they hold then, so the map observer does not repaint for it: the
-   * caller paints once, or not at all when the action it runs in paints anyway.
+   * Tells the structure state that the mapper is inserting or removing indexes, and asks for a repaint when
+   * flagged rows or columns move with it. With rendering on, the change runs inside an insert or a removal,
+   * which makes a full render when it is done; one from here would paint state that call has not finished
+   * writing.
    *
-   * @param {Function} write The write, handed the structure state.
+   * @param {string} axis `'row'` or `'column'`.
+   * @param {number[]|null} removedIndexes The physical indexes being removed, or `null` for an insert.
    */
-  #writeStructure(write: (structure: StructureState) => void) {
-    if (this.#structure !== null) {
-      write(this.#structure);
-      this.#accountedStructure = this.#structureSignature();
+  #noteShift(axis: StructureAxis, removedIndexes: number[] | null) {
+    const structure = this.#structure;
+
+    if (structure === null) {
+      return;
     }
-  }
 
-  /**
-   * Returns a text that names the flagged rows and columns, empty with none: two equal texts mean the same
-   * structure.
-   *
-   * @returns {string}
-   */
-  #structureSignature(): string {
-    const structure = this.#readStructure();
+    const hadStructure = !structure.isEmpty;
 
-    return structure.isEmpty ? '' : JSON.stringify([
-      structure.insertedRows, structure.removedRows, structure.insertedColumns, structure.removedColumns,
-      Array.from(structure.keptRows),
-    ]);
+    if (removedIndexes === null) {
+      structure.noteInserted(axis);
+    } else {
+      structure.noteRemoved(axis, removedIndexes);
+    }
+
+    if (hadStructure) {
+      this.#refreshMarkedMeta(this.hot.isRenderSuspended());
+    }
   }
 
   /**
@@ -1362,11 +1454,10 @@ export class PendingChanges extends BasePlugin {
    * call has not finished writing.
    */
   #refreshMarkedMeta(render = true) {
-    if (this.#readStructure().isEmpty) {
+    if (!this.#hasStructure()) {
       this.#restoreForcedReadOnly();
     }
 
-    this.#accountedStructure = this.#structureSignature();
     this.hot._getMetaManager().invalidateMetaExtensions();
     this.hot.markAllCellsChanged();
 
@@ -1419,7 +1510,7 @@ export class PendingChanges extends BasePlugin {
    * update or from a restore UndoRedo makes, and neither is recorded.
    */
   #syncRemovedView() {
-    this.#writeStructure(structure => structure.syncHiding(this.#removedMode === 'hide'));
+    this.#structure?.syncHiding(this.#removedMode === 'hide');
   }
 
   /**
@@ -1973,15 +2064,17 @@ export class PendingChanges extends BasePlugin {
   /**
    * Drops the session state without firing anything.
    *
-   * @param {boolean} [keepRemoved] `true` keeps the marks of the rows and columns still in the data.
+   * @param {number|null} [carried] The flag the rows and columns still in the data keep, or `null` for none.
    */
-  #resetSession(keepRemoved = false) {
+  #resetSession(carried: number | null = null) {
     this.#store.clear();
-    this.#writeStructure(structure => structure.reset(keepRemoved, this.#removedMode === 'hide'));
+    this.#structure?.reset(
+      this.#removedMode === 'hide', flags => (carried !== null && hasFlag(flags, carried) ? carried : 0),
+    );
 
     // Nothing is marked any more. Not left to the next meta extension: a load or a disable may never run one
     // for these objects, and the listener returns early only while this is empty.
-    if (this.#readStructure().isEmpty) {
+    if (!this.#hasStructure()) {
       this.#restoreForcedReadOnly();
     }
     this.#unvalidatedWrites = [];
@@ -2035,7 +2128,7 @@ export class PendingChanges extends BasePlugin {
    * @param {'start'|'end'} [mode] Where the rows go.
    */
   #onRowIndexesInserted = (insertedIndexes: number[], mode: 'start' | 'end' = 'start') => {
-    this.#structure?.invalidate();
+    this.#noteShift('row', null);
 
     if (insertedIndexes.length === 0) {
       return;
@@ -2052,7 +2145,7 @@ export class PendingChanges extends BasePlugin {
    * @param {number[]} removedIndexes The physical rows the row index mapper removed.
    */
   #onRowIndexesRemoved = (removedIndexes: number[]) => {
-    this.#structure?.invalidate();
+    this.#noteShift('row', removedIndexes);
     this.#store.removeRows(removedIndexes);
   };
 
@@ -2064,7 +2157,7 @@ export class PendingChanges extends BasePlugin {
    * @param {'start'|'end'} [mode] Where the columns go.
    */
   #onColumnIndexesInserted = (insertedIndexes: number[], mode: 'start' | 'end' = 'start') => {
-    this.#structure?.invalidate();
+    this.#noteShift('column', null);
 
     if (insertedIndexes.length === 0 || !this.hot.isColumnModificationAllowed()) {
       return;
@@ -2081,7 +2174,7 @@ export class PendingChanges extends BasePlugin {
    * @param {number[]} removedIndexes The physical columns the column index mapper removed.
    */
   #onColumnIndexesRemoved = (removedIndexes: number[]) => {
-    this.#structure?.invalidate();
+    this.#noteShift('column', removedIndexes);
 
     if (this.hot.isColumnModificationAllowed()) {
       this.#store.removeColumns(removedIndexes);
@@ -2089,22 +2182,18 @@ export class PendingChanges extends BasePlugin {
   };
 
   /**
-   * Drops the cached structure after a flag map changed.
+   * Repaints after a flag map was written by someone else than the plugin.
    */
   #onStructureMapChange = () => {
-    this.#structure?.invalidate();
-
-    // The plugin's own write (it painted, or the insert it ran in paints), or a shift of maps with no flag set.
-    if (this.#structureSignature() === this.#accountedStructure) {
+    // The plugin's own writes and the shifts the mapper makes are known to the structure state. Anything else
+    // is a restore UndoRedo made: it put the marks of another moment back, and the hiding maps of that moment
+    // with them, which may be the ones of the other `removed` mode.
+    if (this.#structure?.takeForeignWrite() !== true) {
       return;
     }
 
-    // A restore UndoRedo made put the marks of another moment back, and the hiding maps of that moment with
-    // them, which may be the ones of the other `removed` mode.
     this.#syncRemovedView();
-    // A restore runs with rendering suspended, so the render asked for here is made once, at its end. With
-    // rendering on, the maps changed inside an insert or a removal (the flagged indexes moved), which makes a
-    // full render when it is done: one from here would paint state that call has not finished writing.
+    // A restore runs with rendering suspended, so the render asked for here is made once, at its end.
     this.#refreshMarkedMeta(this.hot.isRenderSuspended());
   };
 
@@ -2145,6 +2234,10 @@ export class PendingChanges extends BasePlugin {
    * @returns {boolean|undefined} `false` when the rows were marked.
    */
   #onBeforeRemoveRow = (index: number | boolean, amount: number, physicalRows: number[], source?: string) => {
+    if (index !== false && source === COMMIT_SOURCE) {
+      this.#countCommittedRemovals('row', physicalRows);
+    }
+
     if (index === false || !this.#holdsStructure(source) ||
         physicalRows.every(physicalRow => this.hot._isTrailingFillerRow(physicalRow))) {
       return undefined;
@@ -2165,6 +2258,10 @@ export class PendingChanges extends BasePlugin {
    * @returns {boolean|undefined} `false` when the columns were marked.
    */
   #onBeforeRemoveCol = (index: number | boolean, amount: number, physicalColumns: number[], source?: string) => {
+    if (index !== false && source === COMMIT_SOURCE) {
+      this.#countCommittedRemovals('column', physicalColumns);
+    }
+
     if (index === false || !this.#holdsStructure(source) ||
         physicalColumns.every(physicalColumn => this.hot._isTrailingFillerColumn(physicalColumn))) {
       return undefined;
@@ -2185,7 +2282,7 @@ export class PendingChanges extends BasePlugin {
    * @param {object} cellProperties The cell meta.
    */
   #onAfterGetCellMeta = (row: number, column: number, cellProperties: CellProperties) => {
-    const isEmpty = this.#readStructure().isEmpty;
+    const isEmpty = !this.#hasStructure();
 
     if (isEmpty && this.#forcedReadOnly.size === 0) {
       return;
@@ -2282,7 +2379,7 @@ export class PendingChanges extends BasePlugin {
   ) => {
     undecoratePendingCell(TD);
 
-    const hasStructure = !this.#readStructure().isEmpty;
+    const hasStructure = this.#hasStructure();
 
     if (this.#store.size === 0 && !hasStructure) {
       return;

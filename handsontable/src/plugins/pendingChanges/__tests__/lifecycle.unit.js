@@ -91,4 +91,54 @@ describe('PendingChanges lifecycle', () => {
 
     hot.destroy();
   });
+
+  describe('disabled with inserted and marked rows and columns', () => {
+    function createStructureGrid(data, settings = {}) {
+      const element = document.createElement('div');
+
+      document.body.appendChild(element);
+
+      return new Handsontable(element, { data, pendingChanges: true, licenseKey: TEST_LICENSE_KEY, ...settings });
+    }
+
+    it('removes the inserted rows and columns, unmarks the rest, fires no discard hook, and warns once', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const data = [['a', 'b'], ['c', 'd']];
+      const discardHooks = jest.fn();
+      const hot = createStructureGrid(data, {
+        beforeDiscardChanges: discardHooks,
+        afterDiscardChanges: discardHooks,
+      });
+
+      hot.alter('insert_row_above', 1, 1);
+      hot.setDataAtCell(1, 0, 'typed');
+      hot.alter('insert_col_start', 0, 1);
+      hot.alter('remove_row', 0, 1);
+      hot.setDataAtCell(2, 1, 'C');
+      hot.updateSettings({ pendingChanges: false });
+
+      expect(data).toEqual([['a', 'b'], ['c', 'd']]);
+      expect(hot.getData()).toEqual([['a', 'b'], ['c', 'd']]);
+      expect(hot.getCellMeta(0, 0).readOnly).toBe(false);
+      expect(discardHooks).not.toHaveBeenCalled();
+      expect(warn.mock.calls.filter(args => /disabled with pending changes/.test(args.join(' ')))).toHaveLength(1);
+
+      // A removal after it is a real one.
+      hot.alter('remove_row', 0, 1);
+
+      expect(data).toEqual([['c', 'd']]);
+      warn.mockRestore();
+      hot.destroy();
+    });
+
+    it('leaves the data as it is when the grid is destroyed', () => {
+      const data = [['a'], ['b']];
+      const hot = createStructureGrid(data);
+
+      hot.alter('insert_row_above', 0, 1);
+
+      expect(() => hot.destroy()).not.toThrow();
+      expect(data).toEqual([[null], ['a'], ['b']]);
+    });
+  });
 });

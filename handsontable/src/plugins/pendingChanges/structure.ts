@@ -75,9 +75,23 @@ export const EMPTY_STRUCTURE: Readonly<StructureSnapshot> = Object.freeze({
 });
 
 /**
+ * How many physical indexes of an axis carry each flag.
+ */
+interface FlagCounts {
+  flagged: number;
+  inserted: number;
+  removed: number;
+}
+
+/**
  * The structure of a session, held in registered index maps so the index mapper shifts it on every insert and
  * removal and UndoRedo snapshots it: a `physicalIndexToValue` map of flags and a `HidingMap` per axis. The
  * hiding map is the `removed: 'hide'` view of the `REMOVED` flags and stays all `false` in `'strike'`.
+ *
+ * The counts of flagged indexes are kept incrementally, so "is anything flagged" costs nothing per cell and
+ * nothing per insert or removal. They are counted again (one pass over the axis) only after a write this class
+ * did not make: a restore UndoRedo makes, or a load. Such a write replaces the map's value array, which is how
+ * it is told from the class's own writes (in place) and from a shift the mapper made (announced by its hooks).
  */
 export class StructureState {
   /**
@@ -93,9 +107,34 @@ export class StructureState {
    */
   #hiding: Record<StructureAxis, HidingMap>;
   /**
-   * What `read()` answered last, or `null` after a change.
+   * The flagged indexes of each axis, counted.
    */
-  #snapshot: StructureSnapshot | null = null;
+  #counts: Record<StructureAxis, FlagCounts> = {
+    row: { flagged: 0, inserted: 0, removed: 0 },
+    column: { flagged: 0, inserted: 0, removed: 0 },
+  };
+  /**
+   * The value array of each flag map the counts describe. A map holding another array was written by someone
+   * else since.
+   */
+  #countedValues: Record<StructureAxis, unknown[] | null> = { row: null, column: null };
+  /**
+   * Whether the mapper inserted or removed indexes of an axis since its counts were last checked, with the
+   * counts already adjusted for it: the map's new value array is then no foreign write.
+   */
+  #shifted: Record<StructureAxis, boolean> = { row: false, column: false };
+  /**
+   * Whether `reconcile()` found a foreign write that `takeForeignWrite()` has not reported yet.
+   */
+  #foundForeignWrite = false;
+  /**
+   * Raised on every change of the flags or of the indexes they sit on. `read()` caches by it.
+   */
+  #version = 0;
+  /**
+   * What `read()` answered last, and the version it was built for.
+   */
+  #snapshot: { version: number, value: StructureSnapshot } | null = null;
 
   /**
    * Registers the four maps. Registering a map drops the undo history, so the plugin builds this in
@@ -113,6 +152,18 @@ export class StructureState {
       row: hot.rowIndexMapper.createAndRegisterIndexMap(HIDING_MAP_NAME, 'hiding', false),
       column: hot.columnIndexMapper.createAndRegisterIndexMap(HIDING_MAP_NAME, 'hiding', false),
     };
+    AXES.forEach(axis => this.#recount(axis));
+  }
+
+  /**
+   * Whether no row and no column carries a flag. Costs two reference checks.
+   *
+   * @returns {boolean}
+   */
+  get isEmpty(): boolean {
+    this.reconcile();
+
+    return this.#counts.row.flagged === 0 && this.#counts.column.flagged === 0;
   }
 
   /**
@@ -127,11 +178,69 @@ export class StructureState {
   }
 
   /**
-   * Drops the cached snapshot. Called after every map change this class makes and from the mapper hooks; the
-   * map observers (`observe()`) cover a restore UndoRedo makes.
+   * Checks whether a flag map was written by someone else since its counts were taken, and counts it again
+   * if so. Every read of the counts calls it.
    */
-  invalidate() {
-    this.#snapshot = null;
+  reconcile() {
+    AXES.forEach((axis) => {
+      if (this.#states[axis].getValues() === this.#countedValues[axis]) {
+        return;
+      }
+
+      if (this.#shifted[axis]) {
+        // The mapper's own insert or removal: `noteInserted()` and `noteRemoved()` kept the counts right.
+        this.#countedValues[axis] = this.#states[axis].getValues();
+        this.#shifted[axis] = false;
+
+      } else {
+        this.#recount(axis);
+        this.#foundForeignWrite = true;
+      }
+    });
+  }
+
+  /**
+   * Tells, once, whether a flag map was written by someone else since the last call: the flags may then be
+   * those of another moment, and what was drawn from them is stale.
+   *
+   * @returns {boolean}
+   */
+  takeForeignWrite(): boolean {
+    this.reconcile();
+
+    const found = this.#foundForeignWrite;
+
+    this.#foundForeignWrite = false;
+
+    return found;
+  }
+
+  /**
+   * Notes that the mapper is about to insert indexes on an axis: the flagged indexes after them move. Inside a
+   * restore UndoRedo makes, the maps are written back as well, so the counts are taken again.
+   *
+   * @param {string} axis `'row'` or `'column'`.
+   */
+  noteInserted(axis: StructureAxis) {
+    this.reconcile();
+    this.#noteShift(axis);
+  }
+
+  /**
+   * Notes that the mapper is about to remove indexes of an axis: their flags leave the counts, and the
+   * flagged indexes after them move. Called before the maps lose the indexes.
+   *
+   * @param {string} axis `'row'` or `'column'`.
+   * @param {number[]} physicalIndexes The physical indexes being removed.
+   */
+  noteRemoved(axis: StructureAxis, physicalIndexes: number[]) {
+    this.reconcile();
+
+    if (this.#counts[axis].flagged > 0) {
+      physicalIndexes.forEach(physicalIndex => this.#count(axis, this.flagsOf(axis, physicalIndex), -1));
+    }
+
+    this.#noteShift(axis);
   }
 
   /**
@@ -156,6 +265,7 @@ export class StructureState {
   addFlag(axis: StructureAxis, physicalIndexes: number[], flag: number, hide: boolean) {
     const mapper = axis === 'row' ? this.#hot.rowIndexMapper : this.#hot.columnIndexMapper;
 
+    this.reconcile();
     // The axis's own mapper, not `batchExecution()`: one cache update for the flags and the hiding map, with
     // no execution hooks and no render of its own (the insert, or the plugin after a mark, paints).
     mapper.suspendOperations();
@@ -164,8 +274,10 @@ export class StructureState {
       physicalIndexes.forEach((physicalIndex) => {
         const flags = this.flagsOf(axis, physicalIndex);
 
-        if (!hasFlag(flags, flag)) {
-          this.#states[axis].setValueAtIndex(physicalIndex, flags + flag);
+        // In place, so the map keeps its value array and the write is told from a foreign one.
+        if (!hasFlag(flags, flag) && this.#states[axis].setValueAtIndex(physicalIndex, flags + flag)) {
+          this.#count(axis, flags, -1);
+          this.#count(axis, flags + flag, 1);
         }
 
         if (flag === REMOVED && hide) {
@@ -173,34 +285,32 @@ export class StructureState {
         }
       });
     } finally {
+      this.#version += 1;
       mapper.resumeOperations();
     }
-    this.invalidate();
   }
 
   /**
-   * Clears every flag, or every flag but `REMOVED` (a mark the commit could not carry out), and shows every
-   * hidden index whose mark is gone. Writes nothing when no flag is set.
+   * Clears the flags of every row and column, or of every one but those in `keep`, and shows every hidden
+   * index whose mark is gone. Writes nothing when no flag is set.
    *
-   * @param {boolean} keepRemoved Whether `REMOVED` flags stay.
    * @param {boolean} hide Whether `removed: 'hide'` is in force.
+   * @param {Function} [keep] Maps the flags of an index to the flags it keeps. With none, every flag goes.
    */
-  reset(keepRemoved: boolean, hide: boolean) {
-    this.invalidate();
-
-    if (this.read().isEmpty) {
+  reset(hide: boolean, keep: (flags: number) => number = () => 0) {
+    if (this.isEmpty) {
       return;
     }
 
     this.#hot.batchExecution(() => {
       AXES.forEach((axis) => {
-        const marked = this.#flags(axis).map(flags => keepRemoved && hasFlag(flags, REMOVED));
+        const flags = this.#flags(axis).map(keep);
 
-        this.#states[axis].setValues(marked.map(isMarked => (isMarked ? REMOVED : 0)));
-        this.#hiding[axis].setValues(marked.map(isMarked => hide && isMarked));
+        this.#states[axis].setValues(flags);
+        this.#hiding[axis].setValues(flags.map(value => hide && hasFlag(value, REMOVED)));
+        this.#recount(axis);
       });
     }, true);
-    this.invalidate();
   }
 
   /**
@@ -210,9 +320,11 @@ export class StructureState {
    * @param {boolean} hide Whether `removed: 'hide'` is in force.
    */
   syncHiding(hide: boolean) {
+    this.reconcile();
+
     const stale = AXES.filter((axis) => {
       // Nothing marked and nothing hidden: the usual state, answered without building an array per axis.
-      if (this.#hiding[axis].isAllDefault() && (!hide || this.read().isEmpty)) {
+      if (this.#hiding[axis].isAllDefault() && (!hide || this.#counts[axis].removed === 0)) {
         return false;
       }
 
@@ -235,6 +347,20 @@ export class StructureState {
   }
 
   /**
+   * Checks whether any index of either axis carries a flag, whatever other flag it carries. Costs nothing.
+   *
+   * @param {number} flag `INSERTED` or `REMOVED`.
+   * @returns {boolean}
+   */
+  hasAny(flag: number): boolean {
+    this.reconcile();
+
+    const key = flag === INSERTED ? 'inserted' : 'removed';
+
+    return this.#counts.row[key] > 0 || this.#counts.column[key] > 0;
+  }
+
+  /**
    * Returns the physical indexes that carry a flag, ascending, whatever other flag they carry.
    *
    * @param {string} axis `'row'` or `'column'`.
@@ -243,6 +369,12 @@ export class StructureState {
    */
   indexesWith(axis: StructureAxis, flag: number): number[] {
     const result: number[] = [];
+
+    this.reconcile();
+
+    if (this.#counts[axis][flag === INSERTED ? 'inserted' : 'removed'] === 0) {
+      return result;
+    }
 
     this.#states[axis].getValues().forEach((flags, physicalIndex) => {
       if (typeof flags === 'number' && hasFlag(flags, flag)) {
@@ -254,30 +386,38 @@ export class StructureState {
   }
 
   /**
-   * Returns the structure of the session, cached until the next change.
+   * Returns the rows and columns of the session as lists. One pass over each axis that has a flag, cached until
+   * the flags or the indexes they sit on change. Not for a per-cell path: use `isEmpty` and `flagsOf()` there.
    *
    * @returns {object}
    */
   read(): StructureSnapshot {
-    if (this.#snapshot === null) {
+    if (this.isEmpty) {
+      return EMPTY_STRUCTURE;
+    }
+
+    if (this.#snapshot === null || this.#snapshot.version !== this.#version) {
       const rows = this.#scan('row');
       const columns = this.#scan('column');
 
       this.#snapshot = {
-        insertedRows: rows.inserted,
-        removedRows: rows.removed,
-        insertedColumns: columns.inserted,
-        removedColumns: columns.removed,
-        keptRows: new Set(rows.everyInserted),
-        isEmpty: rows.flagged === 0 && columns.flagged === 0,
+        version: this.#version,
+        value: {
+          insertedRows: rows.inserted,
+          removedRows: rows.removed,
+          insertedColumns: columns.inserted,
+          removedColumns: columns.removed,
+          keptRows: new Set(rows.everyInserted),
+          isEmpty: false,
+        },
       };
     }
 
-    return this.#snapshot;
+    return this.#snapshot.value;
   }
 
   /**
-   * Observes the flag maps, so a restore UndoRedo makes drops the cached snapshot.
+   * Observes the flag maps, so the plugin learns of a restore UndoRedo makes.
    *
    * @param {Function} onChange Called after a change.
    * @returns {Function} The function that stops observing.
@@ -292,6 +432,56 @@ export class StructureState {
   }
 
   /**
+   * Adds the flags of one index to the counts of its axis, or takes them out.
+   *
+   * @param {string} axis `'row'` or `'column'`.
+   * @param {number} flags The flags of the index.
+   * @param {number} delta `1` or `-1`.
+   */
+  #count(axis: StructureAxis, flags: number, delta: number) {
+    if (flags === 0) {
+      return;
+    }
+
+    const counts = this.#counts[axis];
+
+    counts.flagged += delta;
+    counts.inserted += hasFlag(flags, INSERTED) ? delta : 0;
+    counts.removed += hasFlag(flags, REMOVED) ? delta : 0;
+  }
+
+  /**
+   * Counts the flagged indexes of an axis from its map: one pass.
+   *
+   * @param {string} axis `'row'` or `'column'`.
+   */
+  #recount(axis: StructureAxis) {
+    const values = this.#states[axis].getValues();
+
+    this.#counts[axis] = { flagged: 0, inserted: 0, removed: 0 };
+    values.forEach((flags) => {
+      if (typeof flags === 'number') {
+        this.#count(axis, flags, 1);
+      }
+    });
+    this.#countedValues[axis] = values;
+    this.#shifted[axis] = false;
+    this.#version += 1;
+  }
+
+  /**
+   * Notes a shift the mapper is about to make on an axis. A shift made inside an unrecorded pass (a restore
+   * UndoRedo makes) comes with the maps written back, so the counts are not trusted then: the map's new value
+   * array reads as a foreign write and is counted again.
+   *
+   * @param {string} axis `'row'` or `'column'`.
+   */
+  #noteShift(axis: StructureAxis) {
+    this.#shifted[axis] = !this.#hot._getOperationScope().isSuppressed();
+    this.#version += 1;
+  }
+
+  /**
    * Returns the flags of every physical index of an axis.
    *
    * @param {string} axis `'row'` or `'column'`.
@@ -303,23 +493,24 @@ export class StructureState {
 
   /**
    * Sorts the flagged physical indexes of an axis in one pass, ascending: the ones only inserted, the ones only
-   * marked, every inserted one (marked or not), and how many carry any flag.
+   * marked, and every inserted one (marked or not).
    *
    * @param {string} axis `'row'` or `'column'`.
    * @returns {object}
    */
-  #scan(axis: StructureAxis): { inserted: number[], removed: number[], everyInserted: number[], flagged: number } {
+  #scan(axis: StructureAxis): { inserted: number[], removed: number[], everyInserted: number[] } {
     const inserted: number[] = [];
     const removed: number[] = [];
     const everyInserted: number[] = [];
-    let flagged = 0;
+
+    if (this.#counts[axis].flagged === 0) {
+      return { inserted, removed, everyInserted };
+    }
 
     this.#states[axis].getValues().forEach((flags, physicalIndex) => {
       if (typeof flags !== 'number' || flags === 0) {
         return;
       }
-
-      flagged += 1;
 
       if (hasFlag(flags, INSERTED)) {
         everyInserted.push(physicalIndex);
@@ -333,6 +524,6 @@ export class StructureState {
       }
     });
 
-    return { inserted, removed, everyInserted, flagged };
+    return { inserted, removed, everyInserted };
   }
 }

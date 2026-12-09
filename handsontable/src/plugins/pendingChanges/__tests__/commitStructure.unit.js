@@ -251,10 +251,78 @@ describe('PendingChanges commit of inserted and removed rows and columns', () =>
       return source === 'pendingChanges.commit' ? false : undefined;
     });
 
-    expect(plugin.commit()).toBe(true);
+    // Nothing was committed.
+    expect(plugin.commit()).toBe(false);
     expect(data).toEqual([['a'], ['b']]);
     expect(plugin.getChanges().removedRows).toEqual([0]);
     expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it('a commit whose only removal is vetoed announces nothing, and still ends what beforeCommitChanges began', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const calls = [];
+    const hot = createGrid({
+      ariaTags: true,
+      beforeCommitChanges: () => { calls.push('before'); },
+      afterCommitChanges: () => { calls.push('after'); },
+      afterChange: (changes, source) => { calls.push(source); },
+      beforeRemoveRow: (index, amount, rows, source) => (source === 'pendingChanges.commit' ? false : undefined),
+    });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.alter('remove_row', 0, 1);
+    announce.mockClear();
+    calls.length = 0;
+
+    expect(plugin.commit()).toBe(false);
+    expect(announce).not.toHaveBeenCalled();
+    expect(calls).toEqual(['before', 'after']);
+    warn.mockRestore();
+  });
+
+  it('counts only the removals that went ahead in the saved announcement', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const hot = createGrid({
+      ariaTags: true,
+      beforeRemoveRow: (index, amount, rows, source) => {
+        return source === 'pendingChanges.commit' && rows.includes(0) ? false : undefined;
+      },
+    });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.alter('remove_row', 0, 1);
+    hot.alter('remove_row', 2, 1);
+    hot.setDataAtCell(1, 0, 'C');
+    announce.mockClear();
+
+    expect(plugin.commit()).toBe(true);
+    expect(announce).toHaveBeenCalledWith('2 changes saved', 'polite');
+    expect(hot.countRows()).toBe(2);
+    warn.mockRestore();
+  });
+
+  it('a commit with nothing but a filtered-out mark returns false, fires no hook and announces nothing', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const beforeCommitChanges = jest.fn();
+    const afterCommitChanges = jest.fn();
+    const hot = createGrid({ filters: true, ariaTags: true, beforeCommitChanges, afterCommitChanges });
+    const plugin = hot.getPlugin('pendingChanges');
+    const filters = hot.getPlugin('filters');
+
+    hot.alter('remove_row', 1, 1);
+    filters.addCondition(0, 'neq', ['c']);
+    filters.filter();
+    announce.mockClear();
+
+    expect(plugin.commit()).toBe(false);
+    expect(plugin.commit()).toBe(false);
+    expect(beforeCommitChanges).not.toHaveBeenCalled();
+    expect(afterCommitChanges).not.toHaveBeenCalled();
+    expect(announce).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(plugin.getChanges().removedRows).toEqual([1]);
+    expect(plugin.hasChanges()).toBe(true);
     warn.mockRestore();
   });
 

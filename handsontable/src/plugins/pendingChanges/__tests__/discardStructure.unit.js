@@ -159,6 +159,56 @@ describe('PendingChanges discard of inserted and removed rows and columns', () =
     expect(hot.getCellMeta(0, 0).valid).not.toBe(false);
   });
 
+  it('an inserted row the application keeps at discard stays in the data, still new, with one warning', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const data = [['a'], ['b']];
+    const hot = createGrid({ data, pendingChanges: { autoStart: false } });
+    const plugin = hot.getPlugin('pendingChanges');
+    let veto = true;
+
+    plugin.start();
+    hot.alter('insert_row_above', 0, 1);
+    hot.setDataAtCell(0, 0, 'typed');
+    hot.setDataAtCell(1, 0, 'A');
+    hot.addHook('beforeRemoveRow', (index, amount, rows, source) => {
+      return veto && source === 'pendingChanges.discard' ? false : undefined;
+    });
+
+    expect(plugin.discard()).toBe(true);
+    expect(data).toEqual([[null], ['a'], ['b']]);
+    expect(hot.getData()).toEqual([[null], ['a'], ['b']]);
+    expect(plugin.getChanges().insertedRows).toEqual([0]);
+    expect(plugin.getChanges().cells).toEqual([]);
+    expect(plugin.isActive()).toBe(true);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0].join(' ')).toContain('were not removed by the discard');
+
+    veto = false;
+
+    expect(plugin.discard()).toBe(true);
+    expect(data).toEqual([['a'], ['b']]);
+    expect(plugin.hasChanges()).toBe(false);
+    expect(plugin.isActive()).toBe(false);
+    warn.mockRestore();
+  });
+
+  it('a kept inserted row that was also marked is unmarked by the discard', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const hot = createGrid();
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.alter('insert_row_above', 0, 1);
+    hot.alter('remove_row', 0, 1);
+    hot.addHook('beforeRemoveRow', (index, amount, rows, source) => {
+      return source === 'pendingChanges.discard' ? false : undefined;
+    });
+    plugin.discard();
+
+    expect(plugin.getChanges().insertedRows).toEqual([0]);
+    expect(hot.getCellMeta(0, 0).readOnly).toBe(false);
+    warn.mockRestore();
+  });
+
   it('renders once', () => {
     const afterRender = jest.fn();
     const hot = createGrid({ afterRender });

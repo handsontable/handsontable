@@ -115,7 +115,9 @@ describe('PendingChanges inserted and marked rows and columns with other feature
 
       hot.alter('remove_row', 1, 1);
       hot.getPlugin('trimRows').trimRow(1);
-      plugin.commit();
+
+      // Nothing this commit can carry out.
+      expect(plugin.commit()).toBe(false);
 
       expect(data).toEqual([['a'], ['b'], ['c']]);
       expect(plugin.getChanges().removedRows).toEqual([1]);
