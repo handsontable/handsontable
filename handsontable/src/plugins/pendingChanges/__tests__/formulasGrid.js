@@ -71,11 +71,37 @@ export function createFormulasGrid(settings = {}, engine = createEngine()) {
 }
 
 /**
- * The invariant of stage 7: the engine holds what the grid shows, cell for cell. Only for grids without
- * spare rows or trailing empty cells, which the engine leaves out of its serialized sheet.
+ * Drops what the engine leaves out of a serialized sheet: the empty cells a row ends with, and the empty rows
+ * the sheet ends with.
+ *
+ * @param {Array[]} rows The rows.
+ * @returns {Array[]}
+ */
+function trimEmptyTail(rows) {
+  const isEmpty = value => value === null || value === undefined || value === '';
+  const trimmed = rows.map((row) => {
+    let length = row.length;
+
+    while (length > 0 && isEmpty(row[length - 1])) {
+      length -= 1;
+    }
+
+    return row.slice(0, length).map(value => (isEmpty(value) ? null : value));
+  });
+
+  while (trimmed.length > 0 && trimmed[trimmed.length - 1].length === 0) {
+    trimmed.pop();
+  }
+
+  return trimmed;
+}
+
+/**
+ * The invariant of stage 7: the engine holds what the grid shows, cell for cell (raw values, a formula as its
+ * text). The data is read through the pending layer.
  *
  * @param {object} grid A grid from `createFormulasGrid()`.
  */
 export function expectEngineToMatchGrid(grid) {
-  expect(grid.engineSheet()).toEqual(grid.hot.getSourceDataArray());
+  expect(trimEmptyTail(grid.engineSheet())).toEqual(trimEmptyTail(grid.hot.getSourceDataArray()));
 }

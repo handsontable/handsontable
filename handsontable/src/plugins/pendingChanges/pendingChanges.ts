@@ -114,6 +114,16 @@ const STRUCTURE_PASS_THROUGH_SOURCES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The source the Formulas plugin writes formula text back with, after the engine rewrote references.
+ */
+const FORMULA_WRITE_BACK_SOURCE = 'Formulas.syncSourceData';
+
+/**
+ * The hooks that follow a physical change of the rows or columns.
+ */
+const STRUCTURE_AFTER_HOOKS = ['afterCreateRow', 'afterCreateCol', 'afterRemoveRow', 'afterRemoveCol'] as const;
+
+/**
  * The `orderIndex` of the `beforeRemoveRow` / `beforeRemoveCol` listeners that turn a removal into a mark: after
  * every listener that can veto or widen the removal, and before the last order, where ColumnSummary prepares its
  * endpoints for a removal that goes ahead and must not run for one this plugin vetoes.
@@ -447,6 +457,12 @@ export class PendingChanges extends BasePlugin {
    * Whether the plugin's own commit or discard is removing rows or columns right now.
    */
   #isRemovingStructure = false;
+
+  /**
+   * `true` while the listeners of a hook that follows a physical row or column change run
+   * (`STRUCTURE_AFTER_HOOKS`). Formula text written back then was rewritten for that change.
+   */
+  #structureWriteBack = false;
   /**
    * How many rows and columns the running commit removed that the change set lists as removed (a row inserted
    * and then marked is in no list). Counted in the plugin's own `beforeRemoveRow` / `beforeRemoveCol` listener,
@@ -529,6 +545,12 @@ export class PendingChanges extends BasePlugin {
     this.#carried = new CarriedFlags(this.hot);
     // A restore UndoRedo makes writes the maps with no code of this plugin running.
     this.#unobserveStructure = this.#structure.observe(this.#onStructureMapChange);
+    // Around every listener of the hooks that follow a physical row or column change: the Formulas plugin
+    // writes the formula text the engine rewrote for the change back from its own listener of the hook.
+    STRUCTURE_AFTER_HOOKS.forEach((hookName) => {
+      this.addHook(hookName, this.#onStructureListenersStart, Number.MIN_SAFE_INTEGER);
+      this.addHook(hookName, this.#onStructureListenersEnd, Number.MAX_SAFE_INTEGER);
+    });
     this.addHook('afterCreateRow', this.#onAfterCreateRow);
     this.addHook('afterCreateCol', this.#onAfterCreateCol);
     // After every listener that changes the list or can veto, and one
@@ -1259,6 +1281,17 @@ export class PendingChanges extends BasePlugin {
   #holdsPendingFormula(physicalRow: number, prop: CellProp): boolean {
     return this.#store.has(physicalRow, prop) && this.#getFormulaEngine() !== null &&
       isFormulaText(this.#store.get(physicalRow, prop));
+  }
+
+  /**
+   * Tells whether formula text written back now was rewritten for a physical change of the rows or columns:
+   * the listeners of such a change run, or the plugin itself removes rows or columns (its hooks are gone while
+   * `disablePlugin()` does). A cell move rewrites references too, and those stay pending with the moved values.
+   *
+   * @returns {boolean}
+   */
+  #isStructureWriteBack(): boolean {
+    return this.#structureWriteBack || this.#isRemovingStructure;
   }
 
   /**
@@ -2602,6 +2635,8 @@ export class PendingChanges extends BasePlugin {
     this.#syncCellMetaListener();
     this.#unvalidatedWrites = [];
     this.#engineStaleCells = [];
+    // A listener that throws between the two leaves it set.
+    this.#structureWriteBack = false;
     // A load or a disable drops the cells those calls were for; a commit or a discard never gets here with
     // one running, because both refuse while it is above zero. Their answers are then ignored.
     this.#revalidations = 0;
@@ -2609,6 +2644,20 @@ export class PendingChanges extends BasePlugin {
     this.#hasStarted = false;
     this.#isActive = false;
   }
+
+  /**
+   * The listeners of a hook that follows a physical row or column change start to run.
+   */
+  #onStructureListenersStart = () => {
+    this.#structureWriteBack = true;
+  };
+
+  /**
+   * The listeners of a hook that follows a physical row or column change have run.
+   */
+  #onStructureListenersEnd = () => {
+    this.#structureWriteBack = false;
+  };
 
   /**
    * Keeps the stored cells on their records while `disablePlugin()` removes the inserted rows.
@@ -3165,6 +3214,14 @@ export class PendingChanges extends BasePlugin {
     physicalRow: number, prop: CellProp, value: unknown, committed: unknown, source?: string,
   ): boolean {
     if (!this.#isActive) {
+      return false;
+    }
+
+    // The rows or columns moved in the data source, so the formula text the engine rewrote for them belongs
+    // there too: held as pending, every formula below an inserted row became a changed cell, and a discard
+    // left the data source with text for another layout. A cell that holds a pending value keeps the rewrite
+    // as its pending value, below: that is the text the engine rewrote.
+    if (source === FORMULA_WRITE_BACK_SOURCE && this.#isStructureWriteBack() && !this.#store.has(physicalRow, prop)) {
       return false;
     }
 
