@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-09T09:08:56.705Z",
+  "generatedAt": "2026-12-09T09:22:36.345Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 498,
+    "tests": 503,
     "needsTicket": 8,
     "quarantined": 1,
-    "entries": 2472
+    "entries": 2477
   },
   "rows": [
     {
@@ -1350,6 +1350,181 @@
         "leg": "UMD (theme: horizon)",
         "status": "failed",
         "error": "Expected 'rgb(231, 231, 233) 0px 0px 0px 1px inset' not to be 'rgb(231, 231, 233) 0px 0px 0px 1px inset'.",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js|Filters UI cooperation with DropdownMenu should display proper width of value box after change of another elements width to lower (bug: once rendered `MultipleSelectUI` has elbowed the table created by AutoColumnSize plugin)",
+      "tier": "jasmine",
+      "file": "handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js",
+      "line": null,
+      "title": "Filters UI cooperation with DropdownMenu should display proper width of value box after change of another elements width to lower (bug: once rendered `MultipleSelectUI` has elbowed the table created by AutoColumnSize plugin)",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "UMD (theme: main)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "fails alone (5 failed)"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-09T09:21:42Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48261151473",
+        "branch": "feature/DEV-3652_One-grid-tree-expose-each-cell-once",
+        "leg": "UMD (theme: main)",
+        "status": "failed",
+        "error": "Expected null to be less than 0.",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js|Filters UI cooperation with DropdownMenu should scale a condition select (pixel perfect)",
+      "tier": "jasmine",
+      "file": "handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js",
+      "line": null,
+      "title": "Filters UI cooperation with DropdownMenu should scale a condition select (pixel perfect)",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "UMD (theme: main)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "fails alone (5 failed)"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-09T09:21:42Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48261151473",
+        "branch": "feature/DEV-3652_One-grid-tree-expose-each-cell-once",
+        "leg": "UMD (theme: main)",
+        "status": "failed",
+        "error": "Expected 407 to be around -40 (between -41",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js|Filters UI cooperation with DropdownMenu should scale search input of the value box (pixel perfect)",
+      "tier": "jasmine",
+      "file": "handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js",
+      "line": null,
+      "title": "Filters UI cooperation with DropdownMenu should scale search input of the value box (pixel perfect)",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "UMD (theme: main)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "fails alone (5 failed)"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-09T09:21:42Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48261151473",
+        "branch": "feature/DEV-3652_One-grid-tree-expose-each-cell-once",
+        "leg": "UMD (theme: main)",
+        "status": "failed",
+        "error": "Expected 381 to be around -66 (between -67",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js|Filters UI cooperation with DropdownMenu should scale text input showed after condition selection (pixel perfect)",
+      "tier": "jasmine",
+      "file": "handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js",
+      "line": null,
+      "title": "Filters UI cooperation with DropdownMenu should scale text input showed after condition selection (pixel perfect)",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "UMD (theme: main)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "fails alone (5 failed)"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-09T09:21:42Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48261151473",
+        "branch": "feature/DEV-3652_One-grid-tree-expose-each-cell-once",
+        "leg": "UMD (theme: main)",
+        "status": "failed",
+        "error": "Expected 381 to be around -66 (between -67",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js|Filters UI cooperation with DropdownMenu should scale the value box element (pixel perfect)",
+      "tier": "jasmine",
+      "file": "handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js",
+      "line": null,
+      "title": "Filters UI cooperation with DropdownMenu should scale the value box element (pixel perfect)",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "UMD (theme: main)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "fails alone (5 failed)"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-09T09:21:42Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48261151473",
+        "branch": "feature/DEV-3652_One-grid-tree-expose-each-cell-once",
+        "leg": "UMD (theme: main)",
+        "status": "failed",
+        "error": "Expected 447 to equal 0.",
         "source": "ci"
       },
       "needsTicket": false
