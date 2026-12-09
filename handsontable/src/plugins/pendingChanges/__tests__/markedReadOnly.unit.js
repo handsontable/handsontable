@@ -160,6 +160,83 @@ describe('PendingChanges read-only cells of marked rows and columns', () => {
     expect(hot.getCellMeta(0, 0).readOnly).toBe(false);
   });
 
+  it('a settings update while a row is marked does not make its forced readOnly the cell\'s own', () => {
+    const data = [['a', 'b'], ['c', 'd'], ['e', 'f']];
+    const hot = createGrid({ data, columns: [{ readOnly: true }, {}] });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    // The application opens one cell of a read-only column, and locks one of an editable column.
+    hot.setCellMeta(1, 0, 'readOnly', false);
+    hot.setCellMeta(0, 1, 'readOnly', true);
+    hot.alter('remove_row', 1, 1);
+
+    expect(hot.getCellMeta(1, 0).readOnly).toBe(true);
+
+    // What a framework wrapper sends on a render: the same data, and the columns again. It clears the cell
+    // meta and replays what the user set on the cells.
+    hot.updateSettings({ data, columns: [{ readOnly: true }, {}] });
+
+    expect(plugin.getChanges().removedRows).toEqual([1]);
+    // Still marked, so still read-only.
+    expect(hot.getCellMeta(1, 0).readOnly).toBe(true);
+    expect(hot.getCellMeta(1, 1).readOnly).toBe(true);
+
+    plugin.discard();
+
+    expect(hot.getCellMeta(1, 0).readOnly).toBe(false);
+    expect(hot.getCellMeta(1, 1).readOnly).toBe(false);
+    expect(hot.getCellMeta(0, 1).readOnly).toBe(true);
+    expect(hot.getCellMeta(0, 0).readOnly).toBe(true);
+  });
+
+  it('a readOnly from the cell option survives a settings update made while its row is marked', () => {
+    const data = [['a', 'b'], ['c', 'd'], ['e', 'f']];
+    const hot = createGrid({ data, cell: [{ row: 1, col: 0, readOnly: false }], readOnly: true, columns: [{}, {}] });
+
+    hot.alter('remove_row', 1, 1);
+    hot.updateSettings({ data, columns: [{}, {}] });
+
+    expect(hot.getCellMeta(1, 0).readOnly).toBe(true);
+
+    hot.getPlugin('pendingChanges').discard();
+
+    expect(hot.getCellMeta(1, 0).readOnly).toBe(false);
+    expect(hot.getCellMeta(1, 1).readOnly).toBe(true);
+  });
+
+  it('tracks no cell meta once nothing is marked', () => {
+    const hot = createGrid({ undo: true });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    expect(plugin._countForcedCellMetas()).toBe(0);
+
+    hot.alter('remove_col', 0, 1);
+
+    // The painted cells of the marked column.
+    expect(plugin._countForcedCellMetas()).toBeGreaterThan(0);
+
+    // A transient read stores nothing and is not tracked.
+    const tracked = plugin._countForcedCellMetas();
+
+    hot.getCellMetaTransient(0, 0);
+
+    expect(plugin._countForcedCellMetas()).toBe(tracked);
+
+    hot.getPlugin('undoRedo').undo();
+
+    expect(plugin._countForcedCellMetas()).toBe(0);
+
+    hot.alter('remove_row', 0, 1);
+    plugin.discard();
+
+    expect(plugin._countForcedCellMetas()).toBe(0);
+
+    hot.alter('remove_row', 0, 1);
+    hot.loadData([['a', 'b']]);
+
+    expect(plugin._countForcedCellMetas()).toBe(0);
+  });
+
   it('a column mark makes its cells read-only, in every row', () => {
     const hot = createGrid();
 

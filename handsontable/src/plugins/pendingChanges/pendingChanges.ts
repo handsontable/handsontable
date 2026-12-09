@@ -181,6 +181,21 @@ const STRUCTURE_PHRASES: Readonly<Record<StructureKind, string>> = {
 };
 
 /**
+ * What a cell meta held as `readOnly` before the plugin forced it: whether it was the object's own property,
+ * its value, and the weak reference the plugin lists the meta under.
+ */
+interface ForcedReadOnly {
+  own: boolean;
+  value: CellProperties['readOnly'];
+  ref: WeakRef<CellProperties>;
+}
+
+/**
+ * How many forced cell metas the plugin lists before it first drops the references to collected ones.
+ */
+const FORCED_REFS_PRUNE_SIZE = 1024;
+
+/**
  * What `commit()` re-applies after its flush: the Filters plugin when the rows are filtered again, and the
  * sorting plugin when they are sorted again.
  */
@@ -361,10 +376,19 @@ export class PendingChanges extends BasePlugin {
   /**
    * The `readOnly` a stored cell meta had before the plugin forced it on a marked cell: whether it was the
    * object's own property, and its value. A meta is given it back by the next meta extension after its mark
-   * is gone, and all of them are once nothing is marked or the plugin is disabled. Empty while nothing is
-   * marked, so the listener can return early.
+   * is gone. Weak, so a meta the grid evicted (a cell scrolled out of view) is not kept alive.
    */
-  #forcedReadOnly = new Map<CellProperties, { own: boolean, value: CellProperties['readOnly'] }>();
+  #forcedReadOnly = new WeakMap<CellProperties, ForcedReadOnly>();
+  /**
+   * Weak references to the metas in `#forcedReadOnly`, so all of them can be given their `readOnly` back at
+   * once: when nothing is marked any more, before core snapshots the user's cell meta, and when the plugin is
+   * disabled. Empty while nothing is marked, so the listener can return early.
+   */
+  #forcedRefs = new Set<WeakRef<CellProperties>>();
+  /**
+   * The size of `#forcedRefs` at which the references to collected metas are dropped from it.
+   */
+  #forcedRefsPruneSize = FORCED_REFS_PRUNE_SIZE;
   /**
    * The overlay registered with core.
    */
@@ -423,6 +447,8 @@ export class PendingChanges extends BasePlugin {
     this.addHook('beforeRemoveRow', this.#onBeforeRemoveRow, REMOVAL_VETO_ORDER);
     this.addHook('beforeRemoveCol', this.#onBeforeRemoveCol, REMOVAL_VETO_ORDER);
     this.addHook('afterGetCellMeta', this.#onAfterGetCellMeta);
+    this.hot._getMetaManager().addLocalHook('beforeCellMetaSnapshot', this.#onBeforeCellMetaSnapshot);
+    this.addHook('afterCellMetaReset', this.#onAfterCellMetaReset);
     this.addHook('afterRemoveRow', this.#onAfterRemoveRow);
     this.addHook('afterRemoveCol', this.#onAfterRemoveCol);
     this.#sessionData = this.hot.getSettings().data ?? null;
@@ -494,6 +520,7 @@ export class PendingChanges extends BasePlugin {
     this.hot.rowIndexMapper.removeLocalHook('indexesRemoved', this.#onRowIndexesRemoved);
     this.hot.columnIndexMapper.removeLocalHook('indexesInserted', this.#onColumnIndexesInserted);
     this.hot.columnIndexMapper.removeLocalHook('indexesRemoved', this.#onColumnIndexesRemoved);
+    this.hot._getMetaManager().removeLocalHook('beforeCellMetaSnapshot', this.#onBeforeCellMetaSnapshot);
     this.#dropCommitWait();
 
     if (this.hasChanges()) {
@@ -778,6 +805,16 @@ export class PendingChanges extends BasePlugin {
 
     return address !== null && this.#store.has(address.physicalRow, address.prop) &&
       !this.#isStructureCell(address.physicalRow, address.prop);
+  }
+
+  /**
+   * Returns how many cell metas the plugin lists as forced read-only. For the plugin's own tests.
+   *
+   * @private
+   * @returns {number}
+   */
+  _countForcedCellMetas(): number {
+    return this.#forcedRefs.size;
   }
 
   /**
@@ -1472,10 +1509,44 @@ export class PendingChanges extends BasePlugin {
    * Gives every cell meta the plugin forced `readOnly` on its own value back.
    */
   #restoreForcedReadOnly() {
-    this.#forcedReadOnly.forEach((original, cellProperties) => {
-      this.#restoreReadOnly(cellProperties, original);
+    this.#forcedRefs.forEach((ref) => {
+      const cellProperties = ref.deref();
+      const original = cellProperties === undefined ? undefined : this.#forcedReadOnly.get(cellProperties);
+
+      if (cellProperties !== undefined && original !== undefined) {
+        this.#restoreReadOnly(cellProperties, original);
+        this.#forcedReadOnly.delete(cellProperties);
+      }
     });
-    this.#forcedReadOnly.clear();
+    this.#forcedRefs.clear();
+    this.#forcedRefsPruneSize = FORCED_REFS_PRUNE_SIZE;
+  }
+
+  /**
+   * Remembers the `readOnly` a stored cell meta holds, before the plugin forces it.
+   *
+   * @param {object} cellProperties The cell meta.
+   */
+  #trackForcedReadOnly(cellProperties: CellProperties) {
+    const ref = new WeakRef(cellProperties);
+
+    this.#forcedReadOnly.set(cellProperties, {
+      own: Object.prototype.hasOwnProperty.call(cellProperties, 'readOnly'),
+      value: cellProperties.readOnly,
+      ref,
+    });
+    this.#forcedRefs.add(ref);
+
+    // A long scroll through a marked column lists a reference per painted cell, and the grid drops the metas
+    // of the cells that leave the viewport: their references go here, so the list stays near the live ones.
+    if (this.#forcedRefs.size >= this.#forcedRefsPruneSize) {
+      this.#forcedRefs.forEach((listed) => {
+        if (listed.deref() === undefined) {
+          this.#forcedRefs.delete(listed);
+        }
+      });
+      this.#forcedRefsPruneSize = Math.max(FORCED_REFS_PRUNE_SIZE, this.#forcedRefs.size * 2);
+    }
   }
 
   /**
@@ -1485,7 +1556,7 @@ export class PendingChanges extends BasePlugin {
    * @param {object} cellProperties The cell meta.
    * @param {object} original Whether `readOnly` was the meta's own property, and its value.
    */
-  #restoreReadOnly(cellProperties: CellProperties, original: { own: boolean, value: CellProperties['readOnly'] }) {
+  #restoreReadOnly(cellProperties: CellProperties, original: ForcedReadOnly) {
     if (original.own) {
       cellProperties.readOnly = original.value;
     } else {
@@ -2273,6 +2344,29 @@ export class PendingChanges extends BasePlugin {
   };
 
   /**
+   * Gives every cell meta its own `readOnly` back before core snapshots what the user set on the cells (a
+   * settings update clears the cell meta and replays that snapshot). Left forced, the plugin's `true` was read
+   * as the user's own value and replayed, so the cell stayed read-only after its mark was gone. The metas are
+   * extended again on the next read, which forces the marked ones again.
+   */
+  #onBeforeCellMetaSnapshot = () => {
+    if (this.#forcedRefs.size > 0) {
+      this.#restoreForcedReadOnly();
+      this.hot._getMetaManager().invalidateMetaExtensions();
+    }
+  };
+
+  /**
+   * Makes the cell metas a settings update rebuilt run their extension again, so the marked ones are read-only
+   * from the next read on, not from the next full render.
+   */
+  #onAfterCellMetaReset = () => {
+    if (this.#hasStructure()) {
+      this.hot._getMetaManager().invalidateMetaExtensions();
+    }
+  };
+
+  /**
    * Makes a cell of a marked row or column read-only, and gives a cell whose mark is gone its own `readOnly`
    * back. Through meta, so the editor, Delete, paste, Autofill and the checkbox toggle all refuse the cell and
    * it carries `aria-readonly`. With nothing marked and nothing forced it costs two checks.
@@ -2284,7 +2378,7 @@ export class PendingChanges extends BasePlugin {
   #onAfterGetCellMeta = (row: number, column: number, cellProperties: CellProperties) => {
     const isEmpty = !this.#hasStructure();
 
-    if (isEmpty && this.#forcedReadOnly.size === 0) {
+    if (isEmpty && this.#forcedRefs.size === 0) {
       return;
     }
 
@@ -2293,10 +2387,7 @@ export class PendingChanges extends BasePlugin {
     if (!isEmpty && this.#isMarkedVisual(row, column)) {
       // Only a stored meta is remembered: a transient one is thrown away after the read, with the forced value.
       if (original === undefined && this.#isStoredMeta(cellProperties)) {
-        this.#forcedReadOnly.set(cellProperties, {
-          own: Object.prototype.hasOwnProperty.call(cellProperties, 'readOnly'),
-          value: cellProperties.readOnly,
-        });
+        this.#trackForcedReadOnly(cellProperties);
       }
 
       if (cellProperties.readOnly !== true) {
@@ -2306,6 +2397,7 @@ export class PendingChanges extends BasePlugin {
     } else if (original !== undefined) {
       this.#restoreReadOnly(cellProperties, original);
       this.#forcedReadOnly.delete(cellProperties);
+      this.#forcedRefs.delete(original.ref);
     }
   };
 
