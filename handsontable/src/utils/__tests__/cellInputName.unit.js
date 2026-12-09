@@ -1,4 +1,9 @@
-import { CELL_EDITOR_PHRASES, COMMENT_EDITOR_PHRASES, setCellInputName } from '../cellInputName';
+import {
+  CELL_EDITOR_PHRASES,
+  COMMENT_EDITOR_PHRASES,
+  getCellInputName,
+  setCellInputName,
+} from '../cellInputName';
 import { getColumnLabel, getRowLabel } from '../headerLabel';
 import { getTranslatedPhrase, registerLanguageDictionary } from '../../i18n/registry';
 import enUS from '../../i18n/languages/en-US';
@@ -161,6 +166,16 @@ describe('getRowLabel', () => {
 
   it('numbers a row whose custom header is empty', () => {
     expect(getRowLabel(createHot({ rowHeaders: ['', ''] }), 1)).toBe(2);
+  });
+});
+
+describe('getCellInputName', () => {
+  it('returns the name with `ariaTags` off, which names the comment editor through its label, and reads a custom row header', () => {
+    const hot = createHot({ renderedHeaders: ['Name'], ariaTags: false });
+
+    expect(getCellInputName(hot, COMMENT_EDITOR_PHRASES, 0, 0)).toBe('Comment for Name, row 1');
+    expect(getCellInputName(createHot({ renderedHeaders: ['Name'], rowHeaders: ['Q1'] }), COMMENT_EDITOR_PHRASES, 0, 0))
+      .toBe('Comment for Name, Q1');
   });
 });
 

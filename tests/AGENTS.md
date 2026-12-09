@@ -3707,7 +3707,7 @@ screen readers (`docs/AGENTS.md` 2.20).
   check all header (the `editors` group filled the NVDA run step's 40 minutes), `structure` for nested and collapsible headers, merged cells and the freeze bars,
   `status` for the status messages and the bars around the grid: pagination, the sheets bar, a dialog, a
   notification, the loading and empty data overlays, and a value that resolves later, `formulas` for the
-  formula bar, its suggestions and function help, and a cell that shows a formula's result), each group is a
+  formula bar, its suggestions and function help, the formula builder, and a cell that shows a formula's result; the formula builder moved there from `editors` when that group outgrew the run step), each group is a
   matrix entry of both jobs in `.github/workflows/screenreader.yml` with its own job, `HOT_SR_GROUP`,
   artifacts (`screenreader-transcripts-<project>-<group>`, `screenreader-goldens-<project>-<group>`) and
   check run (`Screen reader / <project> <group> report`), and a run without `HOT_SR_GROUP` (a local one)

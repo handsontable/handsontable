@@ -204,6 +204,16 @@ export interface TextInputOptions extends TextareaOptions {
 export interface TextControlHandle<C extends HTMLInputElement | HTMLTextAreaElement>
   extends ControlHandle<HTMLDivElement, C> {
   /**
+   * The `label` element of the control. A surface that renames the control on every open (a hidden
+   * label that names the edited cell or header) rewrites its text.
+   */
+  label: HTMLLabelElement;
+  /**
+   * The element around the control (`ht-field__control`), where an icon drawn over the control
+   * sits.
+   */
+  controlBox: HTMLDivElement;
+  /**
    * Returns the current value.
    */
   getValue(): string;
@@ -250,6 +260,12 @@ export type CheckboxOptions = ControlOptions & CheckboxName & {
    * The initial state.
    */
   checked?: CheckedState;
+  /**
+   * Keep the checkbox in the Tab and arrow path while it is disabled. The native `disabled`
+   * attribute is not used then: the state is kept in `data-ht-disabled`, and `aria-disabled`
+   * mirrors it while `ariaTags` is on.
+   */
+  keepFocusable?: boolean;
 };
 
 /**

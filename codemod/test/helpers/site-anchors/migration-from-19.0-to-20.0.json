@@ -64,7 +64,27 @@
     },
     {
       "level": 3,
-      "markdown": "14. The Filter by condition select is a button with a list",
+      "markdown": "12. The Filter by value list is a list of checkboxes",
+      "id": "the-filter-by-value-list-is-a-list-of-checkboxes"
+    },
+    {
+      "level": 3,
+      "markdown": "13. Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows",
+      "id": "popups-stay-inside-a-reserved-scrollbar-gutter-and-follow-their-anchor-when-the-page-reflows"
+    },
+    {
+      "level": 3,
+      "markdown": "14. The multi-select editor's search field and options are shared controls",
+      "id": "the-multi-select-editors-search-field-and-options-are-shared-controls"
+    },
+    {
+      "level": 3,
+      "markdown": "15. The comment editor's textarea sits in a field named by a hidden label",
+      "id": "the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label"
+    },
+    {
+      "level": 3,
+      "markdown": "16. The Filter by condition select is a button with a list",
       "id": "the-filter-by-condition-select-is-a-button-with-a-list"
     },
     {

@@ -134,6 +134,72 @@
       "message": "Select the sheet tab by its class alone. Handsontable 20.0 renders a tab as a button element with no role attribute, so div.ht-sheets-bar__tab and [role=\"button\"].ht-sheets-bar__tab match nothing. While a tab is renamed, it is a div that holds the name field. Find the tab again after a rename starts or ends. The migration guide has the new markup."
     },
     {
+      "id": "20.0.0/filters-value-list-checkboxes",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "htUI",
+      "guide": "the-filter-by-value-list-is-a-list-of-checkboxes",
+      "example": {
+        "before": ".htUISelectAll a { text-decoration: underline; }",
+        "after": ".handsontable .htUISelectAll button { text-decoration: underline; }"
+      },
+      "match": {
+        "selector": "\\.htUIMultipleSelectHot(?![\\w-])|\\.htUI(?:SelectAll|ClearAll)(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*(?:\\s+|\\s*>\\s*)a(?![\\w-])|\\.htUIMultipleSelect(?![\\w-])[^'\"`,{};]*?(?:\\.htCheckboxRenderer(?:Label|Input)(?![\\w-])|(?:\\s|>)(?:table|tbody|tr|td)(?![\\w-]))"
+      },
+      "message": "Update this selector for the new markup of the Filter by value list. Handsontable 20.0 draws the list as a ul.ht-filters-value-list of li.ht-filters-value-list__item elements, each with a native checkbox in a label, so .htUIMultipleSelectHot, the table cells of the list, and the .htCheckboxRendererLabel and .htCheckboxRendererInput classes inside it match nothing. Select all and Select none are button elements, so .htUISelectAll a and .htUIClearAll a match nothing either. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/multi-select-editor-shared-controls",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "ht-multi-select-editor",
+      "guide": "the-multi-select-editors-search-field-and-options-are-shared-controls",
+      "example": {
+        "before": ".ht-multi-select-editor li div input { accent-color: #1a42e8; }",
+        "after": ".ht-multi-select-editor li .ht-checkbox__input { accent-color: #1a42e8; }"
+      },
+      "match": {
+        "selector": "\\.ht-multi-select-editor(?![\\w-])[^,{}'\\\"`;]*?(?<=[\\s>])li(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\s*(?:>\\s*)?(?:div(?![\\w-])|label(?![\\w-]|\\.ht-checkbox(?![\\w-])))|\\.ht-multi-select-editor-search-input(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\[aria-label(?![\\w-])|\\[aria-label(?![\\w-])[^\\]]*\\](?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.ht-multi-select-editor-search-input(?![\\w-])|\\.ht-multi-select-editor-search-input-wrapper(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\s*>\\s*(?:input|i|\\.ht-multi-select-editor-search-input|\\.ht-multi-select-editor-search-icon|\\.ht-icon)(?![\\w-])|\\.ht-multi-select-editor-search-input(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\[type\\s*=\\s*[\"']?text(?![\\w-])|\\[type\\s*=\\s*[\"']?text[\"']?\\](?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.ht-multi-select-editor-search-input(?![\\w-])"
+      },
+      "message": "Update this selector for the new markup of the multi-select editor. Handsontable 20.0 wraps the checkbox and the text of each option in a label.ht-checkbox, with no div, so a selector through a div of the option matches nothing, and a selector on the label of the option now matches the whole option. Select the checkbox by .ht-checkbox__input and the text by .ht-checkbox__label. The search field no longer has an aria-label attribute, because a hidden label names it, so a selector on [aria-label] matches nothing. Read the accessible name of the field instead. The search field is a type=\"search\" input inside a div.ht-field, so a selector on [type=\"text\"] or a child combinator from .ht-multi-select-editor-search-input-wrapper to the input or the icon matches nothing. Use a descendant selector. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/comment-textarea-field",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "htComment",
+      "guide": "the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label",
+      "example": {
+        "before": ".htComments > .htCommentTextArea { font-family: Georgia, serif; }",
+        "after": ".htComments .htCommentTextArea { font-family: Georgia, serif; }"
+      },
+      "match": {
+        "selector": "\\.htComments(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\s*>\\s*(?:textarea(?![\\w-])|(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.htCommentTextArea(?![\\w-]))|\\.htCommentTextArea(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\[aria-label(?![\\w-])|\\[aria-label(?![\\w-])[^\\]]*\\](?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.htCommentTextArea(?![\\w-])"
+      },
+      "message": "Update this selector for the new markup of the comment editor. Handsontable 20.0 puts the textarea of the comment editor inside a div.ht-field, so a child combinator from .htComments to the textarea matches nothing. Use a descendant selector instead. The textarea no longer has an aria-label attribute, because a hidden label names it, so a selector on [aria-label] matches nothing either. Read the accessible name of the textarea instead. The migration guide has the new markup."
+    },
+    {
       "id": "20.0.0/filters-condition-select-list",
       "kind": "detect",
       "safe": false,

@@ -152,7 +152,8 @@ export class IconElementsCheckboxPage extends IconElementsPage {
   async multiSelectLabelGap(dropdown: Locator): Promise<{ gap: number; distance: number; textAfterBox: boolean }> {
     return dropdown.locator('li').first().evaluate((li) => {
       const input = li.querySelector('input[type="checkbox"]')!;
-      const label = li.querySelector('label')!;
+      // The text of the option, not the `label` that wraps the box and the text.
+      const label = li.querySelector('.ht-checkbox__label')!;
       const range = document.createRange();
 
       range.selectNodeContents(label);

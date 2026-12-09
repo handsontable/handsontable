@@ -19,6 +19,7 @@
     span:where(.ht-checkbox__label),
     input:where(.ht-checkbox__input),
     span:where(.ht_nestingLevel_empty),
+    input:where(.ht-input),
     :where(.htUIInput) > input:where([type="text"], [type="date"], [type="datetime-local"], [type="time"], [type="button"]),
     :where(.htUIRadio) > input:where([type="radio"]),
     :where(.htItemWrapper) > span:where(.selected, .htMixed) {

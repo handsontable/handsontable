@@ -329,6 +329,23 @@ The shortcut context is a third case: `ShortcutManager` can create a context but
   the plugin while its editor had the focus otherwise leaves the emptied plugin context active, and the
   grid ignores the keyboard until the next click.
 
+## The textarea is a field of the UI layer, named by a hidden label
+
+`CommentEditor` builds the textarea with `createTextarea()` (`utils/ui/controls/`):
+`div.htCommentsContainer > div.htComments > div.ht-field > label.ht-field__label--hidden + div.ht-field__control >
+textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
+
+- **The name is the label's text, rewritten on every `show()`** from `getCellInputName()` (`utils/cellInputName.ts`,
+  "Comment for <column>, row <n>"). It holds with `ariaTags: false`, and no `aria-label` is written. An `aria-label` the
+  application set on the textarea still wins over the label, as ARIA does.
+- **The container has no `handsontable` class, on purpose.** `.handsontable` sets `position: relative` and the grid's
+  font (`base/_base.scss`), which would move the containing block of the absolute `.htComments`. So none of the layer's
+  rules, all scoped under `.handsontable`, reaches the portal: `_comments.scss` hides the label (`visually-hidden`) and
+  lays out `.ht-field` and `.ht-field__control` as plain blocks, and the textarea keeps the look it had.
+- **The textarea's `parentNode` is the control box, not `.htComments`.** Code that walks up from the textarea uses
+  `closest('.htComments')`; a child combinator `.htComments > .htCommentTextArea` matches nothing. The inline width and
+  height and the native resize grip stay on the textarea (`commentResize` reads them there).
+
 ## Editor positioning
 
 - **The arithmetic is the placement engine's; `refreshEditor()` reads, calls, and writes.** It reads the cell's
