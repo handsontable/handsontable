@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-09T11:55:22.660Z",
+  "generatedAt": "2026-12-09T12:09:44.576Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 503,
     "needsTicket": 8,
     "quarantined": 1,
-    "entries": 2479
+    "entries": 2480
   },
   "rows": [
     {
@@ -48,6 +48,40 @@
       "needsTicket": true
     },
     {
+      "key": "playwright|e2e/date-editor-incomplete-input.spec.ts|the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
+      "tier": "playwright",
+      "file": "e2e/date-editor-incomplete-input.spec.ts",
+      "line": 505,
+      "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
+      "count7": 9,
+      "count30": 9,
+      "countAll": 9,
+      "runs30": 6,
+      "flakyRuns30": 6,
+      "branches30": 5,
+      "nightlyRuns30": 0,
+      "openBranches30": 5,
+      "legs": [
+        "e2e-classic",
+        "e2e-main"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-09T12:08:46Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48286919958/attempts/2",
+        "branch": "feature/DEV-4322_Borderless-icon-button-variant",
+        "leg": "e2e-main",
+        "status": "flaky",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
       "key": "playwright|e2e/filters-value-list-semantics.spec.ts|filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
       "tier": "playwright",
       "file": "e2e/filters-value-list-semantics.spec.ts",
@@ -77,40 +111,6 @@
         "leg": "e2e-firefox",
         "status": "flaky",
         "error": "Error: expect(locator).toBeFocused() failed",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "playwright|e2e/date-editor-incomplete-input.spec.ts|the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "tier": "playwright",
-      "file": "e2e/date-editor-incomplete-input.spec.ts",
-      "line": 505,
-      "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 8,
-      "count30": 8,
-      "countAll": 8,
-      "runs30": 6,
-      "flakyRuns30": 6,
-      "branches30": 5,
-      "nightlyRuns30": 0,
-      "openBranches30": 5,
-      "legs": [
-        "e2e-classic",
-        "e2e-main"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-09T11:54:23Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48286919958",
-        "branch": "feature/DEV-4322_Borderless-icon-button-variant",
-        "leg": "e2e-main",
-        "status": "flaky",
-        "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
       },
       "needsTicket": true
