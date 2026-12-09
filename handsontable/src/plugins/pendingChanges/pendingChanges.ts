@@ -2134,7 +2134,9 @@ export class PendingChanges extends BasePlugin {
   /**
    * Turns a row removal during the session into a mark: the rows stay in the data until `commit()`. Runs
    * after every other listener that can veto, so the list is final and an earlier veto shows as a
-   * `false` first argument. Returning `false` makes core remove and journal nothing.
+   * `false` first argument. Returning `false` makes core remove and journal nothing. A removal of nothing but
+   * the filler rows `minRows` / `minSpareRows` appended goes ahead, as their insert was never flagged: core gives
+   * them back that way when the option is lowered, and they are still trailing fillers when this runs.
    *
    * @param {number|boolean} index The visual index, or `false` after an earlier veto.
    * @param {number} amount The number of rows.
@@ -2143,7 +2145,8 @@ export class PendingChanges extends BasePlugin {
    * @returns {boolean|undefined} `false` when the rows were marked.
    */
   #onBeforeRemoveRow = (index: number | boolean, amount: number, physicalRows: number[], source?: string) => {
-    if (index === false || !this.#holdsStructure(source)) {
+    if (index === false || !this.#holdsStructure(source) ||
+        physicalRows.every(physicalRow => this.hot._isTrailingFillerRow(physicalRow))) {
       return undefined;
     }
 
@@ -2162,7 +2165,8 @@ export class PendingChanges extends BasePlugin {
    * @returns {boolean|undefined} `false` when the columns were marked.
    */
   #onBeforeRemoveCol = (index: number | boolean, amount: number, physicalColumns: number[], source?: string) => {
-    if (index === false || !this.#holdsStructure(source)) {
+    if (index === false || !this.#holdsStructure(source) ||
+        physicalColumns.every(physicalColumn => this.hot._isTrailingFillerColumn(physicalColumn))) {
       return undefined;
     }
 

@@ -193,6 +193,56 @@ describe('PendingChanges removal marks', () => {
     expect(hot.countCols()).toBe(1);
   });
 
+  it('lowering minSpareRows gives the filler rows back at once, marking nothing', () => {
+    const hot = createGrid({ minSpareRows: 3 });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    expect(hot.countRows()).toBe(6);
+
+    hot.updateSettings({ minSpareRows: 1 });
+
+    expect(hot.countRows()).toBe(4);
+    expect(plugin.getChanges().removedRows).toEqual([]);
+    expect(plugin.hasChanges()).toBe(false);
+  });
+
+  it('lowering minRows gives the filler rows back at once', () => {
+    const hot = createGrid({ minRows: 6 });
+
+    hot.updateSettings({ minRows: 3 });
+
+    expect(hot.countRows()).toBe(3);
+    expect(hot.getPlugin('pendingChanges').hasChanges()).toBe(false);
+  });
+
+  it('lowering minSpareCols and minCols gives the filler columns back at once, marking nothing', () => {
+    const hot = createGrid({ minSpareCols: 2 });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    expect(hot.countCols()).toBe(4);
+
+    hot.updateSettings({ minSpareCols: 0 });
+
+    expect(hot.countCols()).toBe(2);
+    expect(plugin.getChanges().removedColumns).toEqual([]);
+
+    hot.updateSettings({ minCols: 5 });
+    hot.updateSettings({ minCols: 2 });
+
+    expect(hot.countCols()).toBe(2);
+    expect(plugin.hasChanges()).toBe(false);
+  });
+
+  it('a removal that takes a data row with the filler rows is still a mark', () => {
+    const hot = createGrid({ minSpareRows: 1 });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.alter('remove_row', 2, 2);
+
+    expect(hot.countRows()).toBe(4);
+    expect(plugin.getChanges().removedRows).toEqual([2, 3]);
+  });
+
   it('with no session a removal is a removal', () => {
     const hot = createGrid({ pendingChanges: { autoStart: false } });
 
