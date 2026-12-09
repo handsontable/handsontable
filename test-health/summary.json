@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-09T14:02:32.622Z",
+  "generatedAt": "2026-12-09T14:13:17.515Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 503,
     "needsTicket": 8,
     "quarantined": 1,
-    "entries": 2480
+    "entries": 2481
   },
   "rows": [
     {
@@ -287,14 +287,14 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 24,
-      "count30": 50,
-      "countAll": 50,
-      "runs30": 42,
-      "flakyRuns30": 42,
-      "branches30": 30,
+      "count7": 25,
+      "count30": 51,
+      "countAll": 51,
+      "runs30": 43,
+      "flakyRuns30": 43,
+      "branches30": 31,
       "nightlyRuns30": 0,
-      "openBranches30": 30,
+      "openBranches30": 31,
       "legs": [
         "e2e-webkit"
       ],
@@ -304,9 +304,9 @@
       "isolation": [],
       "quarantine": "DEV-4110 until 2026-12-18 — read before the scroll settles",
       "lastSeen": {
-        "seenAt": "2026-12-09T08:49:55Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48256187613",
-        "branch": "feature/DEV-4272_SD-C05-Controls-in-editors-and-headers",
+        "seenAt": "2026-12-09T14:12:31Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48310263197",
+        "branch": "feature/DEV-4366_Bar-Icon-Buttons-On-Shared-Button",
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
