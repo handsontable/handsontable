@@ -63,6 +63,10 @@
           // the classic theme's 12px icon), so the hit-area token sets the floor.
           min-width: var(--ht-icon-button-hit-area-size);
           min-height: var(--ht-icon-button-hit-area-size);
+          // The button is a ghost icon-only button of the shared UI layer (`ui/_button.scss`), which
+          // fixes it to a square of the hit-area token. This bar sizes it by its icon, padding and border.
+          inline-size: auto;
+          block-size: auto;
           cursor: pointer;
 
           // A block icon makes the button's content box exactly the icon's box - the size the
@@ -89,7 +93,9 @@
           }
 
           &:focus {
-            outline: none;
+            // The ghost button draws a focus outline with `!important`; this bar marks the focus with
+            // its border instead.
+            outline: none !important;
 
             @include mixins.control-state-colors(pagination-button, focus);
           }

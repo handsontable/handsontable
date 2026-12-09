@@ -91,6 +91,7 @@ import type { FormulasEngineSheetOrder } from '../formulas/formulas';
 import type { HyperFormulaEngine } from '../formulas/engine/types';
 import { listEngineElements } from '../formulas/indexSyncer/engineElements';
 import { LICENSE } from './feature.generated';
+import { createUiContext } from '../../utils/ui/context';
 
 export const PLUGIN_KEY = 'sheetsBar';
 export const PLUGIN_PRIORITY = 910;
@@ -1374,6 +1375,9 @@ export class SheetsBar extends BasePlugin {
         ),
         ariaTags: this.hot.getSettings().ariaTags,
         syncIcon: syncIconForHot,
+        // The plugin's event manager is cleared on disable while the bar outlives an `updatePlugin()`,
+        // so the bar wires its buttons with listeners of its own, never with `onActivate()`.
+        uiContext: createUiContext(this.hot, this.eventManager),
       });
       this.#ui.setControlsVisible(resolveControlsSetting(this.getSetting('controls')));
       this.#ui

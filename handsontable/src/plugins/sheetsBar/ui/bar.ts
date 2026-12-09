@@ -7,6 +7,9 @@ import { applyUiContainerTheme } from '../../../utils/uiContainerTheme';
 import { A11Y_GROUP, A11Y_LABEL } from '../../../helpers/a11y';
 import { isKeyboardActivation } from './activation';
 import { DISABLED_CLASS } from './overflow';
+import { BUTTON_ICON_CLASS, createButton } from '../../../utils/ui/controls/button';
+import type { ButtonHandle } from '../../../utils/ui/controls/types';
+import type { UiContext } from '../../../utils/ui/types';
 import type { IconKey } from '../../../themes/types';
 import type { AnnouncementPoliteness } from '../../../utils/a11yAnnouncer';
 import type { IconOptions, IconSlotSync } from '../../../themes/engine/icons';
@@ -18,6 +21,61 @@ import type { ResolvedSheetsBarControls } from './controlsSettings';
  * @type {string}
  */
 const BUTTON_ICON_SLOT_CLASS = 'ht-sheets-bar__button-icon';
+
+/**
+ * The class every one of the bar's icon buttons carries, beside the shared button classes.
+ *
+ * @type {string}
+ */
+const BUTTON_CLASS_NAME = 'ht-sheets-bar__button';
+
+type ButtonRef = 'addButton' | 'allButton' | 'pagePrev' | 'pageNext';
+
+/**
+ * The bar's icon buttons, in DOM order within their sections. Each is built with the shared button control
+ * and keeps the class names it had before.
+ */
+const BUTTONS: ReadonlyArray<{
+  ref: ButtonRef;
+  section: 'controls' | 'pagingSection';
+  className: string;
+  icon: IconKey;
+  flipInRtl: boolean;
+  phrase: string;
+}> = [
+  {
+    ref: 'addButton',
+    section: 'controls',
+    className: 'ht-sheets-bar__add',
+    icon: 'plus',
+    flipInRtl: false,
+    phrase: C.SHEETS_BAR_ADD_SHEET,
+  },
+  {
+    ref: 'allButton',
+    section: 'controls',
+    className: 'ht-sheets-bar__all',
+    icon: 'menuList',
+    flipInRtl: false,
+    phrase: C.SHEETS_BAR_ALL_SHEETS,
+  },
+  {
+    ref: 'pagePrev',
+    section: 'pagingSection',
+    className: 'ht-sheets-bar__page-prev',
+    icon: 'arrowLeft',
+    flipInRtl: true,
+    phrase: C.SHEETS_BAR_PAGE_PREV,
+  },
+  {
+    ref: 'pageNext',
+    section: 'pagingSection',
+    className: 'ht-sheets-bar__page-next',
+    icon: 'arrowRight',
+    flipInRtl: true,
+    phrase: C.SHEETS_BAR_PAGE_NEXT,
+  },
+];
 
 const TEMPLATE: TemplateSpec = {
   tag: 'div',
@@ -31,20 +89,6 @@ const TEMPLATE: TemplateSpec = {
         tag: 'div',
         ref: 'controls',
         className: 'ht-sheets-bar__controls',
-        children: [
-          {
-            tag: 'button',
-            ref: 'addButton',
-            className: 'ht-sheets-bar__button ht-sheets-bar__add',
-            attrs: { type: 'button' },
-          },
-          {
-            tag: 'button',
-            ref: 'allButton',
-            className: 'ht-sheets-bar__button ht-sheets-bar__all',
-            attrs: { type: 'button' },
-          },
-        ],
       },
       { tag: 'div', ref: 'tabStrip', className: 'ht-sheets-bar__tabs' },
       { tag: 'div', ref: 'tabsSizer', className: 'ht-sheets-bar__tabs-sizer', attrs: { 'aria-hidden': 'true' } },
@@ -53,20 +97,6 @@ const TEMPLATE: TemplateSpec = {
         ref: 'pagingSection',
         className: 'ht-sheets-bar__paging',
         attrs: { hidden: '' },
-        children: [
-          {
-            tag: 'button',
-            ref: 'pagePrev',
-            className: 'ht-sheets-bar__button ht-sheets-bar__page-prev',
-            attrs: { type: 'button' },
-          },
-          {
-            tag: 'button',
-            ref: 'pageNext',
-            className: 'ht-sheets-bar__button ht-sheets-bar__page-next',
-            attrs: { type: 'button' },
-          },
-        ],
       },
     ],
   }],
@@ -147,6 +177,18 @@ export class SheetsBarUI {
    * @type {Function}
    */
   readonly #syncIcon: IconSlotSync;
+  /**
+   * The context the icon buttons are built with (`createButton()`).
+   *
+   * @type {UiContext}
+   */
+  readonly #uiContext: UiContext;
+  /**
+   * The handles of the icon buttons, by ref.
+   *
+   * @type {Map<string, ButtonHandle>}
+   */
+  readonly #buttons: Map<ButtonRef, ButtonHandle> = new Map();
 
   /**
    * Creates the UI and installs it (into `uiContainer` when provided; otherwise the
@@ -154,7 +196,7 @@ export class SheetsBarUI {
    */
   constructor({
     rootDocument, uiContainer, isRtl, themeName, themeScopeClassName,
-    phraseTranslator, a11yAnnouncer, ariaTags, syncIcon,
+    phraseTranslator, a11yAnnouncer, ariaTags, syncIcon, uiContext,
   }: Record<string, unknown>) {
     this.#rootDocument = rootDocument as Document;
     this.#uiContainer = uiContainer as HTMLElement | null;
@@ -165,6 +207,7 @@ export class SheetsBarUI {
     this.#phraseTranslator = phraseTranslator as (...args: unknown[]) => string;
     this.#a11yAnnouncer = a11yAnnouncer as (message: unknown, politeness?: AnnouncementPoliteness) => void;
     this.#syncIcon = syncIcon as IconSlotSync;
+    this.#uiContext = uiContext as UiContext;
 
     this.#install();
   }
@@ -227,12 +270,11 @@ export class SheetsBarUI {
    * bar was built.
    */
   refreshLabels(): void {
-    const { addButton, allButton, tabStrip, pagePrev, pageNext } = this.#refs as SheetsBarRefs;
+    const { tabStrip } = this.#refs as SheetsBarRefs;
 
-    setAttribute(addButton, [A11Y_LABEL(this.translate(C.SHEETS_BAR_ADD_SHEET))]);
-    setAttribute(allButton, [A11Y_LABEL(this.translate(C.SHEETS_BAR_ALL_SHEETS))]);
-    setAttribute(pagePrev, [A11Y_LABEL(this.translate(C.SHEETS_BAR_PAGE_PREV))]);
-    setAttribute(pageNext, [A11Y_LABEL(this.translate(C.SHEETS_BAR_PAGE_NEXT))]);
+    BUTTONS.forEach(({ ref, phrase }) => {
+      this.#buttons.get(ref)?.setLabel(this.translate(phrase));
+    });
 
     if (this.#ariaTags) {
       setAttribute(tabStrip, [A11Y_LABEL(this.translate(C.SHEETS_BAR_SECTION))]);
@@ -357,6 +399,8 @@ export class SheetsBarUI {
     }
 
     this.clearLocalHooks();
+    this.#buttons.forEach(handle => handle.destroy());
+    this.#buttons.clear();
     this.getContainer().remove();
     this.#refs = null;
   }
@@ -371,17 +415,11 @@ export class SheetsBarUI {
     const elements = buildTemplate(TEMPLATE, this.#rootDocument);
 
     this.#refs = elements.refs as unknown as SheetsBarRefs;
+    this.#createButtons(this.#refs);
 
-    const { container, addButton, allButton, tabStrip, pagePrev, pageNext } = this.#refs;
+    const { container, addButton, allButton, tabStrip } = this.#refs;
 
     container.setAttribute('dir', this.#isRtl ? 'rtl' : 'ltr');
-
-    // The icon buttons have no text, so their labels are their names and stay whatever the
-    // `ariaTags` setting says; the roles and states are what it switches off.
-    setAttribute(addButton, [A11Y_LABEL(this.translate(C.SHEETS_BAR_ADD_SHEET))]);
-    setAttribute(allButton, [A11Y_LABEL(this.translate(C.SHEETS_BAR_ALL_SHEETS))]);
-    setAttribute(pagePrev, [A11Y_LABEL(this.translate(C.SHEETS_BAR_PAGE_PREV))]);
-    setAttribute(pageNext, [A11Y_LABEL(this.translate(C.SHEETS_BAR_PAGE_NEXT))]);
 
     if (this.#ariaTags) {
       setAttribute(allButton, [['aria-haspopup', 'menu'], ['aria-expanded', 'false']]);
@@ -402,21 +440,49 @@ export class SheetsBarUI {
   }
 
   /**
+   * Builds the add, all-sheets and paging buttons with the shared button control and appends each to its
+   * section, in the order they had in the template. The icon buttons have no text, so `createButton()` writes
+   * their labels as their names whatever the `ariaTags` setting says; the roles and states are what it switches
+   * off. The listeners stay on the buttons themselves: the bar outlives a settings update that keeps the
+   * workbook, while the plugin's event manager is cleared on every disable.
+   *
+   * @param {SheetsBarRefs} refs The refs collected from the template, completed here.
+   */
+  #createButtons(refs: SheetsBarRefs): void {
+    BUTTONS.forEach(({ ref, section, className, icon, flipInRtl, phrase }) => {
+      const handle = createButton({
+        ...this.#uiContext,
+        label: this.translate(phrase),
+        variant: 'ghost',
+        icon,
+        iconOnly: true,
+        flipInRtl,
+        className: `${BUTTON_CLASS_NAME} ${className}`,
+        iconClassName: BUTTON_ICON_SLOT_CLASS,
+      });
+
+      refs[section].appendChild(handle.element);
+      refs[ref] = handle.element as HTMLButtonElement;
+      this.#buttons.set(ref, handle);
+    });
+  }
+
+  /**
    * Installs the icon elements into the add, all-sheets and paging buttons, or re-applies the
    * theme's mapping to the ones already there. Safe to call repeatedly: `syncIcon()` keeps
    * exactly one icon per button.
    */
   #installIcons(): void {
-    const { addButton, allButton, pagePrev, pageNext } = this.#refs as SheetsBarRefs;
-    const map: Array<[HTMLElement, IconKey, IconOptions?]> = [
-      [addButton, 'plus'],
-      [allButton, 'menuList'],
-      [pagePrev, 'arrowLeft', { flipInRtl: true }],
-      [pageNext, 'arrowRight', { flipInRtl: true }],
-    ];
+    const refs = this.#refs as SheetsBarRefs;
 
-    map.forEach(([button, name, options]) => {
-      this.#syncIcon(button, BUTTON_ICON_SLOT_CLASS, name, options);
+    BUTTONS.forEach(({ ref, icon, flipInRtl }) => {
+      const options: IconOptions = { className: BUTTON_ICON_CLASS };
+
+      if (flipInRtl) {
+        options.flipInRtl = true;
+      }
+
+      this.#syncIcon(refs[ref], BUTTON_ICON_SLOT_CLASS, icon, options);
     });
   }
 }
