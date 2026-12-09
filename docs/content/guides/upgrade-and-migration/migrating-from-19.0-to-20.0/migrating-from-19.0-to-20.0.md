@@ -653,8 +653,10 @@ const commentBox = document.querySelector('.htCommentTextArea').closest('.htComm
 
 In 19.0, a notification toast (`button.ht-notification__close`) and the trial license popover
 (`button.ht-license-popover__close`) each styled their close button with rules of their own. In 20.0, both close
-buttons are the borderless icon button the rest of the grid's UI uses, so they take their colors and sizes from the
-same theme variables (`--ht-icon-button-*`):
+buttons are the borderless icon button the rest of the grid's UI uses. The toast's close button takes its colors and
+sizes from the theme variables (`--ht-icon-button-*`). The license popover's close button takes only its size and
+corner radius from them, and follows the popover's text color, so a change to `--ht-icon-button-icon-color` does not
+reach it:
 
 - Each close button also carries `ht-button`, `ht-button--ghost`, and `ht-button--icon-only`. Its icon also carries
   `ht-button__icon`, and `ht-notification__close-icon` or `ht-license-popover__close-icon`.
