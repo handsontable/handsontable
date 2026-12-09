@@ -31,7 +31,7 @@ The data grid itself is out of scope. Nothing here renders cells.
 
 ## Building a surface on the layer
 
-The order of work for a surface that leaves its nested grid or its hand-built markup. The Filter by condition select (`plugins/filters/ui/select.ts`, the `SelectUI` adapter over `createListSelect()`) went through every step and is the reference to read next to this list.
+The order of work for a surface that leaves its nested grid or its hand-built markup. The Filter by condition select (`plugins/filters/ui/select.ts`, the `SelectUI` adapter over `createListSelect()`) went through every step and is the reference to read next to this list: `.ai/WORKED-EXAMPLE.md` walks it step by step, with the files each step changed and the defects each one found.
 
 1. **Write the accessibility plan first** (the `handsontable-a11y` skill): the pattern, the name of every control and its phrase, the keys, where the focus lands and returns, what is announced. Pick the module from the plan, not the other way round: a value picked from a short fixed list is the list select, a field the user types in over a list is the combobox wiring, a group of options is checkboxes or a radio group.
 2. **Keep the container the surface has today** (`PopupOptions#container`). The portal, `rootElement`, and a `uiContainer` differ in stacking, in DOM order, and in the grid scope's answer; moving the surface between them is a change of its own.
@@ -57,7 +57,7 @@ The Filters value list and the Filter by condition select were the pilots of the
 - **An attribute written after the open is polled, never read once.** The current option's reference is the case today.
 - **An adapter over a factory writes only what changed.** The Filters `BaseUI` runs `update()` on every read of `element`, which a menu render does, and `setValue()` draws the open list again. The Filters select keeps the key it wrote last (`#writtenKey` in `plugins/filters/ui/select.ts`) and writes nothing for an unchanged one; comparing with the select's own value did not work, because the list select reports `''` for a key it does not offer.
 - **The migration step number is the last thing to set** (step 7 above): the value list was renumbered three times and the condition select twice before they merged.
-- **The codemod's `detect` collapses more than five matches of one file into one entry** (`COLLAPSE_AFTER` in `codemod/src/transforms/detect.mjs`), so a fixture that should prove each selector holds at most five, and a new rule also updates `test/draft-manifest.test.mjs` (the list and the counts) and the guide anchors (`test/guide-anchors.test.mjs`).
+- **The codemod's `detect` collapses more than five matches of one file into one entry** (`COLLAPSE_AFTER` in `codemod/src/transforms/detect.mjs`), so a fixture that should prove each selector holds at most five, and a new rule also updates `test/draft-manifest.test.mjs` (the list and the counts) and the guide anchors (`test/helpers/site-anchors/`, read by `test/guide-anchors.test.mjs`).
 
 ## Rules for every module
 

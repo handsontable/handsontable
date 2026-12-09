@@ -45,6 +45,7 @@ Route to the lowest correct scope. `AGENTS.md` answers "what must I never get wr
 | `.ai/` (root) | Monorepo — stack, structure, build, testing overview, MCP tooling, CI and release traps |
 | `handsontable/.ai/` | Core — architecture, conventions, concerns, structure, integrations, testing detail |
 | `handsontable/src/3rdparty/walkontable/.ai/` | Rendering engine — architecture, concerns |
+| `handsontable/src/utils/ui/.ai/` | Shared UI layer — a surface moved onto the layer, step by step |
 
 In every directory, `CLAUDE.md` is a symlink to its sibling `AGENTS.md`. Edit `AGENTS.md` — the symlink keeps Claude Code and Cursor reading the same single source.
 
