@@ -285,6 +285,18 @@ export class UndoRedo extends BasePlugin {
   #unrecordedSources = new Set<string>();
 
   /**
+   * The open step group, or `null`. A plain object used as an identity: every step recorded while it is open
+   * is tagged with it, and the tagged steps are the top run of the undo stack (and, once undone, the bottom
+   * run of the redo stack), so they can be replaced by one step or removed without leaving a hole.
+   */
+  #stepGroup: object | null = null;
+
+  /**
+   * The group each tagged step belongs to. A step keeps its tag when it moves between the stacks.
+   */
+  #stepGroups = new WeakMap<object, object>();
+
+  /**
    * The flag that determines if new actions should be ignored.
    *
    * @private
@@ -780,6 +792,124 @@ export class UndoRedo extends BasePlugin {
   }
 
   /**
+   * Opens a step group: every step recorded from now on belongs to it, until it is dropped. Does nothing
+   * while a group is open, or while the plugin is disabled. A history reset does not close it: what is
+   * recorded after the reset still belongs to it.
+   *
+   * @private
+   */
+  _beginStepGroup(): void {
+    if (this.enabled && this.#stepGroup === null) {
+      this.#stepGroup = {};
+    }
+  }
+
+  /**
+   * Closes the open step group and removes its steps from both stacks, without undoing them: the caller put
+   * the grid back itself, and what it left of the group's changes becomes a change made outside any step.
+   * The stack hooks announce it, and cannot veto it. When the grid then has another row or column count, or
+   * other index maps, than before the group's first step, the older steps no longer describe it and the
+   * whole history is dropped. Does nothing with no group open.
+   *
+   * @private
+   * @fires Hooks#beforeUndoStackChange
+   * @fires Hooks#afterUndoStackChange
+   * @fires Hooks#beforeRedoStackChange
+   * @fires Hooks#afterRedoStackChange
+   */
+  _dropStepGroup(): void {
+    const group = this.#stepGroup;
+
+    this.#stepGroup = null;
+
+    if (group !== null) {
+      this.#dropGroupSteps(group);
+    }
+  }
+
+  /**
+   * Counts the steps of a group at one end of a stack: the top of the undo stack, the bottom of the redo
+   * stack. A legacy `done()` action is never tagged, so it ends the run.
+   *
+   * @param {Array} stack The stack.
+   * @param {object} group The group.
+   * @param {boolean} fromTop `true` to count down from the top.
+   * @returns {number}
+   */
+  #countGroupRun(stack: unknown[], group: object, fromTop: boolean): number {
+    let count = 0;
+
+    while (count < stack.length) {
+      const step = stack[fromTop ? stack.length - 1 - count : count];
+
+      if (!isRecord(step) || this.#stepGroups.get(step) !== group) {
+        break;
+      }
+
+      count += 1;
+    }
+
+    return count;
+  }
+
+  /**
+   * Removes a group's steps from both stacks and makes the current grid state the one the next step starts
+   * from, or drops the history when the grid no longer has the shape the older steps were recorded on.
+   *
+   * @param {object} group The group.
+   */
+  #dropGroupSteps(group: object) {
+    const undoCount = this.#countGroupRun(this.doneActions, group, true);
+    const redoCount = this.#countGroupRun(this.undoneActions, group, false);
+    const firstIndex = this.doneActions.length - undoCount;
+    const firstStep = this.doneActions[firstIndex];
+    const baseline = isRecord(firstStep) ? this.#records.get(firstStep)?.before : undefined;
+
+    this.#dropFromStack(this.doneActions, undoCount, 'beforeUndoStackChange', 'afterUndoStackChange', firstIndex);
+
+    // A stack-change listener can destroy the grid, which clears `this.hot` and the stacks.
+    if (!this.hot) {
+      return;
+    }
+
+    this.#dropFromStack(this.undoneActions, redoCount, 'beforeRedoStackChange', 'afterRedoStackChange');
+
+    if (!this.hot) {
+      return;
+    }
+
+    // `#columnProps` needs no reset here: every settings update drops it while both stacks are empty
+    // (`#dropSteps()` from `updatePlugin()`), before anything compares it.
+    this.#followDroppedGroup(baseline);
+  }
+
+  /**
+   * After a group's steps were removed: what stays of them in the grid is a change made outside any step.
+   * It is judged against the state before the group's first step, the one the older steps lead up to, and
+   * the next step then starts from the grid as it is. While a transaction is pending the base state stays:
+   * it is where that transaction's step starts.
+   *
+   * @param {GridStateSnapshot} [baseline] The state before the group's first step, when it had one on the
+   *   undo stack.
+   */
+  #followDroppedGroup(baseline: GridStateSnapshot | undefined) {
+    const current = this.#tracker?.capture() ?? null;
+
+    if (current === null) {
+      return;
+    }
+
+    if (baseline !== undefined) {
+      this.#detectStructureChange(current, baseline);
+    }
+
+    // A history reset above cleared the pending transactions too, and the next one captures the state anyway.
+    if (this.#pending.size === 0) {
+      this.#lastState = current;
+    }
+  }
+
+  /**
    * Tells whether a change source never records a step: one of `BLOCKED_SOURCES`, or one another plugin
    * added.
    *
@@ -876,7 +1006,8 @@ export class UndoRedo extends BasePlugin {
 
   /**
    * Puts a step on the undo stack and clears the redo stack, announcing both changes. A
-   * `beforeUndoStackChange` listener returning `false` keeps the step off the stack.
+   * `beforeUndoStackChange` listener returning `false` keeps the step off the stack. A recorded step pushed
+   * while a step group is open is tagged with it.
    *
    * @param {*} step The step.
    * @param {string} [source] The source of the change the step records.
@@ -897,6 +1028,12 @@ export class UndoRedo extends BasePlugin {
     const undoneActionsCopy = this.undoneActions.slice();
 
     this.doneActions.push(step);
+
+    // A legacy `done()` action has no record, so it is never part of a group.
+    if (this.#stepGroup !== null && isRecord(step) && this.#records.has(step)) {
+      this.#stepGroups.set(step, this.#stepGroup);
+    }
+
     // A step of the legacy `done()` opens no transaction, so the rows are copied here.
     this.#ensureDatasetRows();
     this.#trimUndoStack();
@@ -984,18 +1121,20 @@ export class UndoRedo extends BasePlugin {
   }
 
   /**
-   * Drops the first `count` steps of a stack, announcing the change through the stack's two hooks.
+   * Drops `count` steps of a stack from `start`, announcing the change through the stack's two hooks.
    *
    * @param {Array} stack The stack.
    * @param {number} count How many steps to drop.
    * @param {string} beforeHook The hook fired before the change.
    * @param {string} afterHook The hook fired after the change.
+   * @param {number} [start=0] The index of the first step to drop.
    */
   #dropFromStack(
     stack: unknown[],
     count: number,
     beforeHook: 'beforeUndoStackChange' | 'beforeRedoStackChange',
     afterHook: 'afterUndoStackChange' | 'afterRedoStackChange',
+    start = 0,
   ) {
     if (count <= 0 || stack.length === 0) {
       return;
@@ -1004,7 +1143,7 @@ export class UndoRedo extends BasePlugin {
     const stackCopy = this.#copyForStackHooks(stack, beforeHook, afterHook);
 
     if (stackCopy === null) {
-      stack.splice(0, count);
+      stack.splice(start, count);
 
       return;
     }
@@ -1015,7 +1154,7 @@ export class UndoRedo extends BasePlugin {
       return;
     }
 
-    stack.splice(0, count);
+    stack.splice(start, count);
     this.hot.runHooks(afterHook, stackCopy, stack.slice());
   }
 
@@ -1125,9 +1264,10 @@ export class UndoRedo extends BasePlugin {
    * settings update disables and enables again keeps its map names, so it drops nothing.
    *
    * @param {GridStateSnapshot} [current] The grid state now, when the caller captured it already.
+   * @param {GridStateSnapshot|null} [lastState] The state to compare with, when it is not the last recorded
+   *   one.
    */
-  #detectStructureChange(current = this.#tracker?.capture() ?? null) {
-    const lastState = this.#lastState;
+  #detectStructureChange(current = this.#tracker?.capture() ?? null, lastState = this.#lastState) {
 
     if (current === null || lastState === null) {
       return;
@@ -1468,6 +1608,7 @@ export class UndoRedo extends BasePlugin {
     this.#tracker?.destroy();
     this.#tracker = null;
     this.#lastState = null;
+    this.#stepGroup = null;
     this.#datasetRows = null;
     this.#datasetArray = null;
     this.#pending.clear();
