@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-09T09:22:36.345Z",
+  "generatedAt": "2026-12-09T09:41:01.635Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 503,
     "needsTicket": 8,
     "quarantined": 1,
-    "entries": 2477
+    "entries": 2478
   },
   "rows": [
     {
@@ -20,11 +20,11 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 493,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
-      "count7": 10,
-      "count30": 19,
-      "countAll": 19,
-      "runs30": 14,
-      "flakyRuns30": 14,
+      "count7": 11,
+      "count30": 20,
+      "countAll": 20,
+      "runs30": 15,
+      "flakyRuns30": 15,
       "branches30": 12,
       "nightlyRuns30": 0,
       "openBranches30": 12,
@@ -37,8 +37,8 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-09T06:48:37Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48241959261",
+        "seenAt": "2026-12-09T09:40:03Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48264715011",
         "branch": "develop",
         "leg": "e2e-webkit",
         "status": "flaky",
@@ -122,13 +122,13 @@
       "line": 701,
       "title": "formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page when the holder scrolls only the columns",
       "count7": 0,
-      "count30": 7,
+      "count30": 6,
       "countAll": 12,
-      "runs30": 4,
-      "flakyRuns30": 4,
-      "branches30": 4,
+      "runs30": 3,
+      "flakyRuns30": 3,
+      "branches30": 3,
       "nightlyRuns30": 0,
-      "openBranches30": 4,
+      "openBranches30": 3,
       "legs": [
         "e2e-firefox"
       ],

@@ -1,8 +1,29 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-09T09:22:36.345Z",
+  "updatedAt": "2026-12-09T09:41:01.635Z",
   "retentionDays": 90,
   "entries": [
+    {
+      "tier": "playwright",
+      "leg": "e2e-webkit",
+      "file": "e2e/side-layout-slots.spec.ts",
+      "line": 493,
+      "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
+      "status": "flaky",
+      "attempts": 2,
+      "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
+      "isolation": null,
+      "quarantine": null,
+      "source": "ci",
+      "runId": "48264715011",
+      "runAttempt": 1,
+      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48264715011",
+      "workflow": "Develop",
+      "branch": "develop",
+      "headSha": "816e5d93cab83aa8cbc680105a6fcd123c726a64",
+      "event": "push",
+      "seenAt": "2026-12-09T09:40:03Z"
+    },
     {
       "tier": "jasmine",
       "leg": "UMD (theme: main)",
