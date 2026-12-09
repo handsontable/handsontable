@@ -88,16 +88,16 @@ pnpm add handsontable @handsontable/angular-wrapper
 
 ## Install Skills for Claude Code
 
-Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. We recommend installing them alongside Handsontable.
+Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. Install them in your project alongside Handsontable.
 
-In Claude Code, run:
+From your project's root, run these commands in a terminal, then commit `.claude/settings.json`:
 
 ```bash
-/plugin marketplace add handsontable/handsontable-skills
-/plugin install handsontable-skills@handsontable-skills
+claude plugin marketplace add handsontable/handsontable-skills --scope project
+claude plugin install handsontable-skills@handsontable-skills --scope project
 ```
 
-For more details, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md).
+To install them for your user instead, or for Codex and other agents, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
 
 ## Configure `app.config.ts`
 
@@ -259,16 +259,16 @@ To install Handsontable locally using a package manager, run one of these comman
 
 ### Install Skills for Claude Code
 
-Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. We recommend installing them alongside Handsontable.
+Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. Install them in your project alongside Handsontable.
 
-In Claude Code, run:
+From your project's root, run these commands in a terminal, then commit `.claude/settings.json`:
 
 ```bash
-/plugin marketplace add handsontable/handsontable-skills
-/plugin install handsontable-skills@handsontable-skills
+claude plugin marketplace add handsontable/handsontable-skills --scope project
+claude plugin install handsontable-skills@handsontable-skills --scope project
 ```
 
-For more details, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md).
+To install them for your user instead, or for Codex and other agents, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
 
 ### Using a CDN
 
@@ -395,16 +395,16 @@ To install Handsontable locally using a package manager, run one of these comman
 
 ## Install Skills for Claude Code
 
-Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. We recommend installing them alongside Handsontable.
+Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. Install them in your project alongside Handsontable.
 
-In Claude Code, run:
+From your project's root, run these commands in a terminal, then commit `.claude/settings.json`:
 
 ```bash
-/plugin marketplace add handsontable/handsontable-skills
-/plugin install handsontable-skills@handsontable-skills
+claude plugin marketplace add handsontable/handsontable-skills --scope project
+claude plugin install handsontable-skills@handsontable-skills --scope project
 ```
 
-For more details, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md).
+To install them for your user instead, or for Codex and other agents, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
 
 ## Register Handsontable's modules
 
@@ -512,16 +512,16 @@ To install Handsontable locally using a package manager, run one of these comman
 
 ## Install Skills for Claude Code
 
-Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. We recommend installing them alongside Handsontable.
+Skills for Claude Code give Claude AI deep knowledge of Handsontable's APIs, so it can build, configure, and debug your grid accurately. Install them in your project alongside Handsontable.
 
-In Claude Code, run:
+From your project's root, run these commands in a terminal, then commit `.claude/settings.json`:
 
 ```bash
-/plugin marketplace add handsontable/handsontable-skills
-/plugin install handsontable-skills@handsontable-skills
+claude plugin marketplace add handsontable/handsontable-skills --scope project
+claude plugin install handsontable-skills@handsontable-skills --scope project
 ```
 
-For more details, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md).
+To install them for your user instead, or for Codex and other agents, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
 
 ## Register Handsontable's modules
 
