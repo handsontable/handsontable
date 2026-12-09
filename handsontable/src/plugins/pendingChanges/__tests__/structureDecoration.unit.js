@@ -41,6 +41,23 @@ describe('PendingChanges drawing of inserted and marked rows and columns', () =>
       .join(', ');
   }
 
+  it.each([false, true])('paints with only rows inserted or marked without asking isCellChanged() (showImpact: %s)',
+    (showImpact) => {
+      const hot = createGrid({ pendingChanges: { showImpact } });
+      const plugin = hot.getPlugin('pendingChanges');
+
+      hot.alter('remove_row', 0, 1);
+
+      const isCellChanged = jest.spyOn(plugin, 'isCellChanged');
+
+      hot.render();
+
+      expect(isCellChanged).not.toHaveBeenCalled();
+      expect(hot.getCell(0, 0).classList.contains('htPendingRemoved')).toBe(true);
+      isCellChanged.mockRestore();
+      hot.destroy();
+    });
+
   it('a marked row: class, strike line, header class, description, aria-readonly', () => {
     const hot = createGrid({ rowHeaders: true, colHeaders: true });
 

@@ -4794,9 +4794,10 @@ export class PendingChanges extends BasePlugin {
   /**
    * Decorates a cell of an inserted or marked row or column, or a cell that holds a pending value, and takes
    * the decoration off a recycled cell element. Runs for every painted cell, so with nothing pending it costs
-   * one attribute check, one size check and one read of the cached structure; with inserted or marked rows or
-   * columns two index translations and two map reads more; and with pending values one index translation
-   * (`isCellChanged()`) and two map lookups.
+   * one attribute check, one size check, one read of the cached structure and one impact check; with inserted
+   * or marked rows or columns two index translations and two map reads more, and no `isCellChanged()` while no
+   * cell holds a pending value; with pending values one index translation (`isCellChanged()`) and two map
+   * lookups; and with `showImpact` on, a cell that holds no pending value one committed-value lookup more.
    *
    * @param {HTMLTableCellElement} TD The rendered cell element.
    * @param {number} row Visual row index.
@@ -4826,6 +4827,16 @@ export class PendingChanges extends BasePlugin {
         withMarker: this.#carriesStructureMarker(kind, row, column),
         ariaTags: !!cellProperties.ariaTags,
       });
+
+      return;
+    }
+
+    // Only rows or columns pending: no cell holds a value of its own, so `isCellChanged()` is not asked; a formula
+    // dependent of a cell the session no longer holds can still keep a committed value.
+    if (this.#store.size === 0) {
+      if (this.#holdsImpact()) {
+        this.#decorateImpact(TD, row, column, value, cellProperties);
+      }
 
       return;
     }
