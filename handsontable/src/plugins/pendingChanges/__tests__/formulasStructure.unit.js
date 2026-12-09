@@ -132,6 +132,22 @@ describe('PendingChanges with Formulas: rewritten formula text', () => {
     expectEngineToMatchGrid(grid);
   });
 
+  it('puts the engine back when the plugin is disabled with an inserted column before the pending cells', () => {
+    grid = createFormulasGrid();
+    grid.hot.alter('insert_col_start', 0);
+    grid.hot.setDataAtCell(0, 1, 5);
+    grid.hot.setDataAtCell(1, 2, 7);
+
+    expect(grid.hot.getDataAtCell(0, 3)).toBe(7);
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    grid.pending.disablePlugin();
+
+    expect(grid.data).toEqual(COMMITTED_DATA);
+    expect(grid.hot.getData()).toEqual(COMMITTED_VALUES);
+    expectEngineToMatchGrid(grid);
+  });
+
   it('keeps the references a cell move rewrote pending, and restores them on discard', () => {
     grid = createFormulasGrid({ data: [[1, null, '=A1*2'], [null, null, null]], moveCells: true });
 
