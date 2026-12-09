@@ -18,21 +18,21 @@
     {
       "id": "tab-to-condition",
       "action": {"press": "Tab"},
-      "expect": [["none"]],
-      "note": "The first Tab moves from the menu to the Filter by condition select, a listbox showing its current option, `None`. It has no accessible name of its own in the tree golden, so only the option is required. Finding: the condition select is read as `list` (NVDA, both browsers) or `list box` (VoiceOver with Chromium), with neither its name nor its current option; only VoiceOver with WebKit reads the option."
+      "expect": [["none"], ["filter by condition"]],
+      "note": "The first Tab moves from the menu to the Filter by condition select: a button with the combobox role, named by its own visually hidden label, showing its current option, `None`. Both the name and the option are required."
     },
     {
       "id": "open-conditions",
       "action": {"press": "Enter"},
-      "after": {"visible": ".htFiltersConditionsMenu .ht_master .htCore tbody td"},
+      "after": {"visible": ".htFiltersConditionsMenu[data-ht-open] .ht-listbox__option"},
       "expect": [["none"]],
-      "note": "Enter opens the select's own option list (a menu of its own) with the first option highlighted. The Price column's list is None, Is empty, Is not empty, Is equal to, Is not equal to, Greater than, Greater than or equal to, Less than, Less than or equal to, Is between (the grid-level rule drops Is not between; separators between groups)."
+      "note": "Enter opens the select's listbox with the chosen option, `None`, as the current one. The focus stays on the button, which names the current option through `aria-activedescendant`. The Price column's list is None, Is empty, Is not empty, Is equal to, Is not equal to, Greater than, Greater than or equal to, Less than, Less than or equal to, Is between (the grid-level rule drops Is not between; separators between groups)."
     },
     {
       "id": "arrow-down-is-empty",
       "action": {"press": "ArrowDown"},
       "expect": [["is empty"]],
-      "note": "The separator after None is skipped."
+      "note": "The line after None is drawn on the option, so no separator is in the way."
     },
     {
       "id": "arrow-down-is-not-empty",
@@ -43,12 +43,12 @@
       "id": "arrow-down-is-equal-to",
       "action": {"press": "ArrowDown"},
       "expect": [["is equal to"]],
-      "note": "The separator after Is not empty is skipped."
+      "note": "The line after Is not empty is drawn on the option."
     },
     {
       "id": "choose-condition",
       "action": {"press": "Enter"},
-      "after": {"hidden": ".htFiltersConditionsMenu .ht_master .htCore tbody td"},
+      "after": {"hidden": ".htFiltersConditionsMenu[data-ht-open]"},
       "expect": [["value"], ["edit", "edit text", "text field", "text entry", "textbox"]],
       "note": "Enter chooses Is equal to, closes the option list and, on a 10 ms timer, moves the focus to the value input, whose name is its `Value` placeholder. Every reader reads the value input (the recording), so the capture outlasts the timer. VoiceOver with WebKit reads the field's name without its role."
     },
