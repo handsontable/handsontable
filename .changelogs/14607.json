@@ -1,6 +1,6 @@
 {
   "issuesOrigin": "private",
-  "title": "Fixed the multiselect editor closing or reopening on an earlier check's validator answer, and announcing a rejection twice, when a confirm waited for an asynchronous validator under `allowInvalid: false`.",
+  "title": "Fixed a cell editor closing or reopening on the validator answer to an earlier save, instead of its own, when a confirm waited for an asynchronous validator under `allowInvalid: false`. The multiselect editor hit this.",
   "type": "fixed",
   "issueOrPR": 14607,
   "breaking": false,
