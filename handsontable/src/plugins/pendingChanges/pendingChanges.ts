@@ -566,6 +566,11 @@ export class PendingChanges extends BasePlugin {
     this.addHook('beforeRedo', this.#onBeforeStepRestore);
     this.addHook('afterUndo', this.#onAfterStepRestore);
     this.addHook('afterRedo', this.#onAfterStepRestore);
+    // Last, after the Formulas plugin brought its engine in line with the data source's side of the restored
+    // writes. It does that before these hooks for a recorded step; only the writes of a legacy `done()` action
+    // are written in its own listener of them, so the order is a safeguard for that case.
+    this.addHook('afterUndo', this.#onAfterStepRestoreEngine, Number.MAX_SAFE_INTEGER);
+    this.addHook('afterRedo', this.#onAfterStepRestoreEngine, Number.MAX_SAFE_INTEGER);
     this.addHook('beforeLoadData', this.#onBeforeLoadData);
     // First: the pending values described the data that is gone, and a listener that reads the new data (the
     // Formulas plugin fills its engine from these hooks, ahead of the default order) would read them over it.
@@ -2696,6 +2701,15 @@ export class PendingChanges extends BasePlugin {
   };
 
   /**
+   * An undo or a redo is through. It restored pending values with no hook (`#onOverlayRestore()`), and wrote
+   * the data source under cells that keep their pending value (`#rebaseCell()`), which the Formulas plugin
+   * handed to its engine: the engine gets what the grid shows for those cells.
+   */
+  #onAfterStepRestoreEngine = () => {
+    this.#syncFormulaEngine();
+  };
+
+  /**
    * Keeps the stored cells on their records while `disablePlugin()` removes the inserted rows.
    *
    * @param {number[]} removedIndexes The physical indexes the row index mapper removed.
@@ -3132,7 +3146,8 @@ export class PendingChanges extends BasePlugin {
    * @param {string} [source] The change source.
    */
   #onAfterBypassChange = (changes: CellChange[] | null, source?: string) => {
-    if (source === BYPASS_SOURCE) {
+    // Inside an undo or a redo the engine is brought in line once, when the restore is through.
+    if (source === BYPASS_SOURCE && !this.#isRestoringStep) {
       this.#syncFormulaEngine();
     }
   };
@@ -3144,7 +3159,7 @@ export class PendingChanges extends BasePlugin {
    * @param {string} [source] The change source.
    */
   #onAfterBypassSourceWrite = (changes: CellChange[], source?: string) => {
-    if (source === BYPASS_SOURCE) {
+    if (source === BYPASS_SOURCE && !this.#isRestoringStep) {
       this.#syncFormulaEngine();
     }
   };
@@ -3305,6 +3320,9 @@ export class PendingChanges extends BasePlugin {
     if (held) {
       this.#store.set(physicalRow, prop, this.hot._getDataSource().getRawAtCellByProp(physicalRow, prop), value);
     }
+
+    // No hook fires for a restored pending value, so the Formulas plugin does not hear of it.
+    this.#noteEngineStaleCell(physicalRow, prop);
 
     const cell = this.#toVisualCell(physicalRow, prop);
 
