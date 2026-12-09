@@ -92,6 +92,12 @@ const PASS_THROUGH_SOURCES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The sources of UndoRedo's replays. A replay of a write that reached the data source is offered under them
+ * and must reach it again; a write the session took comes back through `restoreCell()` instead.
+ */
+const REPLAY_SOURCES: ReadonlySet<string> = new Set(['UndoRedo.undo', 'UndoRedo.redo']);
+
+/**
  * The change source of the rows and columns `discard()` removes.
  */
 const DISCARD_SOURCE = 'pendingChanges.discard';
@@ -169,6 +175,14 @@ interface FilteringView {
   enabled: boolean;
   _getAppliedConditionColumns(): number[];
   _reapplyAppliedConditions(): void;
+}
+
+/**
+ * The part of the UndoRedo plugin this plugin calls. Structural, so this file imports nothing from it.
+ */
+interface StepHistory {
+  _addUnrecordedSource(source: string): void;
+  _removeUnrecordedSource(source: string): void;
 }
 
 /**
@@ -413,6 +427,7 @@ export class PendingChanges extends BasePlugin {
     write: (physicalRow, prop, value, committed, source) => (
       this.#onOverlayWrite(physicalRow, prop, value, committed, source)
     ),
+    restoreCell: (physicalRow, prop, held, value) => this.#onOverlayRestore(physicalRow, prop, held, value),
     holdChanges: (changes, source) => this.#onOverlayHoldChanges(changes, source),
     // Sorting, filters and ColumnSummary use the committed values until commit (AG Grid parity), and
     // a summary result is written past the store, so it never becomes a pending change. `true` with an
@@ -441,6 +456,8 @@ export class PendingChanges extends BasePlugin {
     }
 
     this.hot._setValueOverlay(this.#overlay);
+    // A server push is not a user action, so it is never an undo step.
+    this.#getHistory()?._addUnrecordedSource(BYPASS_SOURCE);
     // The mapper hooks, not `afterCreateRow` / `afterRemoveRow`: they fire for every physical insert and
     // removal (a bypass, an UndoRedo replay, a data fit) and carry physical indexes.
     this.hot.rowIndexMapper.addLocalHook('indexesInserted', this.#onRowIndexesInserted);
@@ -569,6 +586,7 @@ export class PendingChanges extends BasePlugin {
   #finishDisabling() {
     this.#structureRemovals = [];
     this.hot._setValueOverlay(null);
+    this.#getHistory()?._removeUnrecordedSource(BYPASS_SOURCE);
     this.#resetSession();
     this.#structure?.destroy();
     this.#structure = null;
@@ -1635,6 +1653,15 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
+   * Returns the UndoRedo plugin (also while it is disabled), or `undefined` in a build without it.
+   *
+   * @returns {object|undefined}
+   */
+  #getHistory(): StepHistory | undefined {
+    return this.hot.getPlugin('undoRedo');
+  }
+
+  /**
    * Resolves a store address to its visual cell, or `null` when the record has no visual row or the property
    * names no visible column.
    *
@@ -2636,8 +2663,12 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
-    if (source !== undefined && PASS_THROUGH_SOURCES.has(source)) {
-      if (source === BYPASS_SOURCE && this.#store.has(physicalRow, prop)) {
+    const isReplay = source !== undefined && REPLAY_SOURCES.has(source);
+
+    if (isReplay || (source !== undefined && PASS_THROUGH_SOURCES.has(source))) {
+      // The data source gets a new value under a cell the session holds: the user's value stays pending
+      // over it. A replay does that when it undoes a write made before the session.
+      if ((isReplay || source === BYPASS_SOURCE) && this.#store.has(physicalRow, prop)) {
         this.#rebaseCell(physicalRow, prop, value);
       }
 
@@ -2648,6 +2679,38 @@ export class PendingChanges extends BasePlugin {
     this.#unvalidatedWrites.push({ physicalRow, prop });
 
     return true;
+  }
+
+  /**
+   * Puts a cell of the session back as a recorded write left it (an undo or a redo of a pending edit). The
+   * committed value is read now, not taken from the record: a bypass write may have changed it since, and a
+   * cell that is not held shows it. Nothing happens with no session open: the layer the write was made in
+   * is gone. Fires no hook, as a restore must not. UndoRedo validates every visible cell a restore changed,
+   * so the cell is not noted in `#unvalidatedWrites`.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   * @param {boolean} held Whether the session holds the cell after the replay.
+   * @param {*} value The value it holds then.
+   */
+  #onOverlayRestore(physicalRow: number, prop: CellProp, held: boolean, value: unknown) {
+    if (!this.#isActive) {
+      return;
+    }
+
+    // First, so the read below reaches the data source: the store no longer holds the cell.
+    this.#store.delete(physicalRow, prop);
+
+    if (held) {
+      this.#store.set(physicalRow, prop, this.hot._getDataSource().getRawAtCellByProp(physicalRow, prop), value);
+    }
+
+    const cell = this.#toVisualCell(physicalRow, prop);
+
+    // The decoration is plugin state, which `renderMode: 'onChange'` cannot see.
+    if (cell !== null) {
+      this.hot.markCellChanged(cell.row, cell.column);
+    }
   }
 
   /**
