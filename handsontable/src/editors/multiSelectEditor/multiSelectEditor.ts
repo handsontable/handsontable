@@ -1039,8 +1039,8 @@ export class MultiSelectEditor extends BaseEditor {
   /**
    * Counts an answer to the editor's latest save and tells whether it is the last one outstanding. The answer's
    * value must be the object the validator got for that save (`#saveCurrentSelection()`), so a late answer to an
-   * earlier save, or to a save made before the editor closed or a chip was removed, is ignored. Every answer for
-   * that object is counted, also while a confirm waits, so the count stays right for the answers after it.
+   * earlier save, or to a save made before the editor closed, a chip was removed, or a confirm started, is ignored.
+   * Every answer for that object is counted until then, so the count stays right for the answers after it.
    */
   #takeLatestSaveAnswer(value: unknown, row: number, col: number | string, source?: string): boolean {
     const latest = this.#latestSaveValidation;
