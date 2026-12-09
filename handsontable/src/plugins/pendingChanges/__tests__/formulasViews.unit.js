@@ -51,6 +51,57 @@ describe('PendingChanges with Formulas: the views on commit', () => {
     expect(grid.hot.getDataAtCol(1)).toEqual([20, 30, 90]);
   });
 
+  // A filter, not a sort: a sort hands the engine the rows in another order, and a running total across rows then
+  // reads other rows (the Formulas sort limitation, DEV-917). The re-apply is the same for both.
+  it('filters again on a commit that only removes a row a filtered running total reads', () => {
+    grid = createFormulasGrid({
+      data: [[5, '=SUM($A$1:A1)'], [-10, '=SUM($A$1:A2)'], [1, '=SUM($A$1:A3)'], [2, '=SUM($A$1:A4)']],
+      filters: true,
+    });
+
+    const filters = grid.hot.getPlugin('filters');
+
+    filters.addCondition(1, 'lt', [0]);
+    filters.filter();
+
+    expect(grid.hot.getDataAtCol(1)).toEqual([-5, -4, -2]);
+
+    // The row of -10: the removal is a mark until commit.
+    grid.hot.alter('remove_row', 0);
+    grid.pending.commit();
+
+    expect(grid.data).toEqual([[5, '=SUM($A$1:A1)'], [1, '=SUM($A$1:A2)'], [2, '=SUM($A$1:A3)']]);
+    // Every total is positive now, so the condition hides every row.
+    expect(grid.hot.countRows()).toBe(0);
+    expect(grid.hot.countSourceRows()).toBe(3);
+  });
+
+  it('sorts again on a commit that only removes a row a sorted formula column reads', () => {
+    grid = createFormulasGrid({
+      data: [
+        [1, '=A1*SUM($C$1:$C$4)', -0.5],
+        [2, '=A2*SUM($C$1:$C$4)', 0],
+        [3, '=A3*SUM($C$1:$C$4)', 0],
+        [null, null, 1],
+      ],
+      columnSorting: { initialConfig: { column: 1, sortOrder: 'asc' } },
+    });
+
+    expect(grid.hot.getDataAtCol(1)).toEqual([0.5, 1, 1.5, null]);
+
+    // The row whose 1 makes the factor positive: without it the factor is -0.5, so the order flips.
+    grid.hot.alter('remove_row', 3);
+    grid.pending.commit();
+
+    expect(grid.data).toEqual([
+      [1, '=A1*SUM($C$1:$C$3)', -0.5],
+      [2, '=A2*SUM($C$1:$C$3)', 0],
+      [3, '=A3*SUM($C$1:$C$3)', 0],
+    ]);
+    expect(grid.hot.getDataAtCol(0)).toEqual([3, 2, 1]);
+    expect(grid.hot.getDataAtCol(1)).toEqual([-1.5, -1, -0.5]);
+  });
+
   it('sorts again when the sorted formula column reads the committed cell through another formula', () => {
     grid = createFormulasGrid({
       data: [[1, '=A1*10', '=B1+1'], [2, '=A2*10', '=B2+1'], [3, '=A3*10', '=B3+1']],

@@ -2289,9 +2289,11 @@ export class PendingChanges extends BasePlugin {
       .map((key): SortingView | undefined => this.hot.getPlugin(key))
       .find(plugin => plugin?.isSorted() === true);
 
-    // Only when a view could use them, and not when an inserted row re-applies every view anyway.
+    // Only when a view could use them, and not when an inserted row re-applies every view anyway. The cells of
+    // the removed rows and columns count too: their removal changes every formula that reads them (a range
+    // shrinks, a reference becomes `#REF!`), so a commit that only removes rows can make a formula column stale.
     if (!insertsRows && (sorting !== undefined || appliedColumns.length > 0)) {
-      this.#addFormulaDependentColumns(writtenCells, committedColumns);
+      this.#addFormulaDependentColumns([...writtenCells, ...this.#listRemovedCells(changeSet)], committedColumns);
     }
 
     const refilters = filters !== undefined &&
@@ -2307,14 +2309,59 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
+   * Lists the cells of the rows and columns a commit removes, for the formula dependents walk: every column of a
+   * removed row, every row of a removed column. Built only while a sort or a filter is applied, and only with the
+   * Formulas plugin on.
+   *
+   * @param {object} changeSet The change set being committed.
+   * @returns {object[]} The cells, as `{ physicalRow, prop }`.
+   */
+  #listRemovedCells(changeSet: PendingChangeSet): Array<Pick<PendingCellEntry, 'physicalRow' | 'prop'>> {
+    const cells: Array<Pick<PendingCellEntry, 'physicalRow' | 'prop'>> = [];
+
+    if (this.#getFormulaEngine() === null) {
+      return cells;
+    }
+
+    const columnCount = this.hot.countCols();
+    const rowCount = this.hot.countSourceRows();
+
+    changeSet.removedRows.forEach((physicalRow) => {
+      for (let column = 0; column < columnCount; column += 1) {
+        const prop = this.hot.colToProp(column);
+
+        if (prop !== null) {
+          cells.push({ physicalRow, prop });
+        }
+      }
+    });
+    changeSet.removedColumns.forEach((physicalColumn) => {
+      const column = this.hot.toVisualColumn(physicalColumn);
+      const prop = column === null ? null : this.hot.colToProp(column);
+
+      if (prop === null) {
+        return;
+      }
+
+      for (let physicalRow = 0; physicalRow < rowCount; physicalRow += 1) {
+        cells.push({ physicalRow, prop });
+      }
+    });
+
+    return cells;
+  }
+
+  /**
    * Adds the columns of the formulas that read a committed cell, directly or through other formulas: their
    * values change with it, so a sort or a filter on one of them is as stale as on the cell's own column.
    * Without the Formulas plugin it adds nothing.
    *
-   * @param {object[]} cells The cells the commit writes.
+   * @param {object[]} cells The cells the commit writes or removes.
    * @param {Set<number>} columns The physical columns to add to.
    */
-  #addFormulaDependentColumns(cells: PendingCellEntry[], columns: Set<number>) {
+  #addFormulaDependentColumns(
+    cells: Array<Pick<PendingCellEntry, 'physicalRow' | 'prop'>>, columns: Set<number>,
+  ) {
     const formulas = this.#getFormulaEngine();
 
     if (formulas === null) {
