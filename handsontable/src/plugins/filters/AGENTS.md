@@ -425,3 +425,9 @@ ignore a class-list or renderer mapping. `ui/multipleSelect.ts` calls `linkIconS
 checkbox; `createIcon()`/`syncIcon()` then draw its icons with the root's manager, read on every call so a
 later theme switch is followed. Do not assign the root's `themeManager` to the nested instance instead: the
 nested grid's own `updateSettings()`/`useTheme()` paths destroy the manager they find.
+
+## Rows a cell value layer keeps in place
+
+The trimming pass writes `false` (not trimmed) for the rows `Core#_getRowsKeptInPlace('filter')` names, next
+to the pinned fixed rows. PendingChanges names the rows inserted during a session, which have no committed
+values to test yet; its commit applies the conditions again. The plugin never names PendingChanges.

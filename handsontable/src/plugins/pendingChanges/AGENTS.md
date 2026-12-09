@@ -1,7 +1,7 @@
 # PendingChanges plugin – a pending layer over the data source
 
-Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store), `decoration.ts` (how a pending cell
-is drawn), the stylesheet `../../styles/components/plugins/_pending-changes.scss`, and the core seam it
+Covers `pendingChanges.ts` (the plugin), `pendingStore.ts` (the store), `structure.ts` (the inserted and
+marked rows and columns), `decoration.ts` (how a pending cell, row and column is drawn), the stylesheet `../../styles/components/plugins/_pending-changes.scss`, and the core seam it
 registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of them, or the overlay checks in
 `DataMap` and `DataSource`.
 
@@ -294,6 +294,190 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   - No hook reports a server value that conflicts with a pending one (`afterPendingBaselineChange` is a
     later product question); `getChanges()` shows the new `oldValue`.
 
+## Rows and columns (stage 5)
+
+Inserting and removing rows and columns joins the session. An inserted row or column is inserted physically
+and flagged; a removed one stays in the data, marked, until `commit()`.
+
+### Where the state lives (`structure.ts`)
+
+- **The flags are in registered index maps**: one `physicalIndexToValue` map per axis
+  (`pendingChanges.structure`, flags `INSERTED` = 1 and `REMOVED` = 2) and one hiding map per axis
+  (`pendingChanges.removed`). The index mapper shifts them on every insert and removal, and UndoRedo
+  snapshots them, so an undo of a mark or an insert needs no code here.
+- **All four maps are registered in `enablePlugin()`, never lazily.** Registering a map drops the undo
+  history, so a map registered on the first mark would wipe the user's history mid-session.
+- **The flags are the truth, the hiding map is a view of them** (`removed: 'hide'`). `syncHiding()`
+  re-derives it after a switch of the option and after a restore UndoRedo makes: a mark made in `'strike'`
+  and undone in `'hide'` (or the reverse) otherwise left a row hidden with no mark.
+- **No bitwise operators** (ESLint `no-bitwise`): use `hasFlag()`.
+- **`StructureState` counts the flagged indexes incrementally.** `isEmpty`, `hasAny(flag)` and
+  `flagsOf()` cost nothing and are what the per-cell paths use. `read()` builds the lists (one pass per
+  flagged axis, cached by a version counter) and is for `getChanges()`, the commit and the sort only.
+- **It tells three kinds of write apart.** Its own writes are in place, so the map keeps its value array.
+  A shift the mapper makes is announced by `noteInserted()` / `noteRemoved()`, called from the mapper's
+  `indexesInserted` / `indexesRemoved` local hooks, which fire BEFORE the maps change (so a removed
+  index's flags can still be read). Anything else replaces the value array: `reconcile()` counts again
+  and `takeForeignWrite()` reports it once.
+- **A foreign write is either a restore or a restart of the index mapper, and they need opposite
+  answers.** A restore UndoRedo makes (`beforeUndo` / `beforeRedo` to `afterUndo` / `afterRedo`,
+  `#isRestoringStep`) and a `loadData()` (`#isLoadingData`) are adopted. Any other one is a settings
+  update that restarted the mappers with the data kept (`updateSettings({ columns })` with no `data`, a
+  `dataSchema` or a `{ data, columns }` with another column layout): `restoreReplacedFlags()` writes the
+  flags back. When a flagged axis has another length now, they cannot be written back and the session
+  ends silently with one warning. Do not read "is this a restore" from
+  `operationScope.isSuppressed()`: a settings update runs suppressed too.
+- **The index mapper's batch is a switch, not a counter.** `addFlag()` opens a mapper batch only when
+  none is open: resuming one it did not open ended the insert's own batch, and every later map write
+  rebuilt the caches.
+- **The store follows the mapper's local hooks, not `afterCreateRow`** (`PendingStore#insertRows()`,
+  `removeRows()`, `insertColumns()`, `removeColumns()`): they fire for every physical insert and removal
+  (a bypass, an UndoRedo replay, a data fit) and carry physical indexes. A numeric prop moves only where a
+  column can be inserted at all (`isColumnModificationAllowed()`). The shared rule for the first inserted
+  index is `translations/indexShift.ts`.
+
+### Inserts
+
+- The plugin flags the new rows in `afterCreateRow` / `afterCreateCol`, inside the insert's operation, so
+  the flag is part of the insert's undo step. **`afterCreateRow` and `afterCreateCol` fire at once**, not
+  on commit: twelve plugins keep their state in step with the physical rows through them.
+- **The filler rows and columns of `minRows` / `minSpareRows` / `minCols` / `minSpareCols` are never
+  "new"** (`Core#_isTrailingFillerRow()` / `_isTrailingFillerColumn()`). Do not key that on the `'auto'`
+  source: a paste past the last row creates its rows with it too, and those are new rows. Core gives the
+  fillers back through `datamap.removeRow(…, 'auto')` when an option is lowered, so a removal of nothing
+  but trailing fillers passes through `beforeRemoveRow` unmarked.
+- **`STRUCTURE_PASS_THROUGH_SOURCES`**: `'pendingChanges.commit'`, `'pendingChanges.discard'`,
+  `'UndoRedo.undo'`, `'UndoRedo.redo'`, `'pendingChanges.bypass'`. Their inserts are not flagged and their
+  removals are real.
+- **The values typed into an inserted row or column are part of it.** They go through the store like any
+  edit, are listed in `getChanges().insertedCells` (not in `cells`), are checked by `blockCommitOnInvalid`,
+  and `isCellChanged()` answers `false` for them. `cells` therefore means "update an existing record" and
+  `insertedRows` plus `insertedCells` means "create one".
+- **A sort or a filter applied during the session leaves an inserted row where it is**: it has no
+  committed values to sort or filter by. The overlay answers `rowsKeptInPlace()`, asked through
+  `Core#_getRowsKeptInPlace()`, which reads the registered overlay even inside
+  `_runWithoutValueOverlay()`. ColumnSorting and Filters never name this plugin.
+
+### Marks
+
+- **A removal during a session is a vetoed removal.** `#onBeforeRemoveRow` / `#onBeforeRemoveCol` set
+  `REMOVED` on the hook's physical list and return `false`, so core removes and journals nothing, and the
+  selection and the frozen counts stay.
+- **The listener order is load-bearing**: application listeners (default order, they can still veto and
+  then the hook hands `false` as the index), this plugin at `REMOVAL_VETO_ORDER`
+  (`Number.MAX_SAFE_INTEGER - 1`), ColumnSummary at `Number.MAX_SAFE_INTEGER`. A listener that prepares for
+  a removal that goes ahead must run after the mark and skip `index === false`: ColumnSummary emptied its
+  function endpoints on every mark before it did.
+- **Never call `render()` from inside `beforeRemoveRow`.** `alter()` makes a full render at its end, and a
+  render from one of its hooks paints state the call has not finished writing. `#mark()` sets
+  `forceFullRender`, marks every cell changed and drops the memo of the meta extensions
+  (`invalidateMetaExtensions()`), because a `getCellMeta()` before that render would be stale.
+- **Marked cells are read-only through the cell meta** (`afterGetCellMeta`), so the editor, Delete, paste,
+  Autofill and the checkbox toggle refuse them and they carry `aria-readonly`.
+  - The listener is registered only while a mark or a forced meta exists (`#syncCellMetaListener()`). A
+    listener on that hook makes every transient meta read run the hook, and AutoColumnSize reads the meta
+    of every row it samples after a structural change: always registered, an insert on 100,000 rows took
+    235 ms where it takes 125 ms now (87 ms with the plugin off).
+  - The original `readOnly` of each stored meta is kept in a `WeakMap`, with a `Set` of `WeakRef`s for
+    enumeration, so no meta the grid evicted is kept alive. `_countForcedCellMetas()` is a seam for the
+    plugin's own tests.
+  - It is given back lazily (the next extension after the mark is gone) and eagerly: when nothing is
+    marked, when the plugin is disabled, and before core snapshots the user's cell meta
+    (`beforeCellMetaSnapshot` on the MetaManager). Without the last one the forced `true` was replayed as
+    the user's own value after an `updateSettings()`, and the cell stayed read-only for good.
+- **A row both inserted and marked** keeps both flags, is in no list of the change set, is drawn as
+  marked, and is removed by a commit and by a discard.
+- **Edits made to a row before it was marked stay in the store** (an undo of the mark shows them again),
+  are in no list, are never written, and are dropped when the session closes, also when the mark is
+  carried over.
+
+### Commit, discard, disable
+
+- **Commit order, inside the `commitChanges` operation:** plan the re-apply (before the removals: a column
+  removal renumbers the props the plan reads), capture the selection, flush every stored cell that is not
+  in a marked row or column, remove the marked rows then columns (one `alter()` call per axis with every
+  visual run), `#closeSession(REMOVED)`, re-apply, restore the selection.
+- **`afterChange` and the selection are renumbered through `#structureRemovals`**, which the plugin's own
+  `afterRemoveRow` / `afterRemoveCol` listener fills, because an application can veto a removal at commit.
+  The tuples are built after the removals and the re-apply.
+- **A commit that inserts a row re-filters on any applied condition and re-sorts on any active sort**,
+  whichever column was typed into: the row took its place by hand.
+- **Carry-over is one mechanism with a flag.** A marked row a commit cannot remove (a filter or TrimRows
+  trims it, so it has no visual index, or an application vetoed the removal) keeps `REMOVED`
+  (`#closeSession(REMOVED)`); an inserted row a discard cannot remove keeps `INSERTED`
+  (`#closeSession(INSERTED)`). The session stays open, also with `autoStart: false`, and one warning is
+  logged per grid.
+- **`commit()` returns `true` only when it changed the data.** With nothing it can carry out (only
+  carried-over marks with no visual index) it returns `false` before `beforeCommitChanges` and fires no
+  hook. When every removal is vetoed at commit and nothing else is pending it returns `false` and
+  announces nothing, but `afterCommitChanges` still fires, because `beforeCommitChanges` did. "N changes
+  saved" counts `cells`, the inserted rows and columns, and the removals that went ahead
+  (`#committedRemovals`, counted in the plugin's `beforeRemoveRow` listener, after every veto).
+- **`getChanges()` and the commit and discard hooks name every row and column by its physical index
+  before the commit.** `afterCommitChanges` gets that same object, including rows whose removal was
+  vetoed; `getChanges()` afterwards lists what is still marked.
+- **After a commit or a discard with inserted or marked rows, do not call `#markCellsChanged(changeSet)`**:
+  its indexes are stale. The reset of the flag maps updates the mapper caches, which marks every cell.
+- **Discard** removes every `INSERTED` row and column with the source `'pendingChanges.discard'`, inside a
+  recorded `discardChanges` operation. The work is one method, `#discardSession()`, so stage 6 can run it
+  unrecorded.
+- **`disablePlugin()` does to the data what a discard does** (it removes the inserted rows and columns)
+  and fires no discard hook. It stops observing the flag maps first: its mapper hooks are gone by then, so
+  the removals would read as a restart of the mapper. `hot.destroy()` does not call `disablePlugin()`, so
+  a destroyed grid leaves the inserted rows in the data array.
+- **The session is tied to the data array** (`#sessionData`). `updateData()` or `updateSettings({ data })`
+  with another array ends it silently with one warning, with no row removed: the flags and the store's
+  keys would sit on other records. The same array sent again keeps it (a wrapper sends `data` on every
+  render, and that array holds the session's inserted rows).
+- **Hard conflict with `nestedRows`** (`registerConflict`). NestedRows fires the row hooks by hand, ignores
+  a `beforeRemoveRow` veto when it detaches a child, and rewrites its tree without the mapper hooks, so a
+  flag would sit on another record.
+
+### Drawing
+
+- A cell is drawn as marked (`htPendingRemoved`, with an `aria-hidden` `span.htPendingStrike`), then as a
+  new row, then as a new column (both `htPendingRow`), and never also as changed. The description phrase
+  ("marked for removal", "new row", "new column") goes through `cellDescription` at rank
+  `PENDING_CHANGE`; a marked cell reads "marked for removal, read only".
+- The marker of an inserted row is on its row header, of an inserted column on its column header
+  (`htPendingMarkerColumn`), or on the first rendered cell when there is no header. A header keeps its own
+  background. A column header that spans several columns is left plain.
+- **Decorated headers are tracked by the `data-ht-pending` attribute**: the engine resets a header's
+  classes between paints and keeps the rest, so the markers piled up when the classes were the test.
+- **The stylesheet's three traps.** The removed color needs `!important`, because a marked cell is
+  read-only and `.htDimmed` sets its color with `!important`. In a row with an exact height the text sits
+  in the absolutely positioned `.htCellClip`, which a decoration set on the cell does not reach and which
+  is inset by the cell padding, so the wrapper is struck itself and stretched to the cell's inline edges.
+  The number of a header is drawn by an inline-block (`.rowHeader`, `.colHeader`), which needs the
+  decoration too. The strike line sits on the middle of the first text line.
+- An E2E test that overrides a theme token must write it on the element that carries the `ht-theme-*`
+  class nearest to the cell: the theme declares the token there.
+
+### Known limits
+
+- **Committing or discarding many scattered rows is slower than removing them without the plugin.** On
+  100,000 rows, 1,000 scattered inserted rows discard in about 4.0 s and 1,000 scattered marks commit in
+  about 3.9 s, where one `alter()` with the same 1,000 groups takes about 2.8 s with the plugin off
+  (contiguous rows take milliseconds). The time is in core's by-record removal, which rebuilds the mapper
+  caches once per run; the plugin's two maps per axis add about 1.2 ms per run. Three routes were
+  rejected: `batchExecution()` around the call (core reads `toVisualRow()` between runs, from stale
+  caches), widening one removal's physical list in `beforeRemoveRow` (`afterRemoveRow` listeners that
+  shift by visual index and amount would be wrong for scattered rows), and regrouping the rows in the
+  sequence first (the same). It needs a bulk removal in core.
+- An insert costs about 1.5 ms more than without the plugin at 100,000 rows (the two extra maps per axis),
+  and the stage 1 overlay turns off the bulk read paths the size samplers use.
+- A sort with 1,000 inserted rows costs about 25 ms more than with none (one pass that puts them back).
+- An application that builds a new data array on every render loses its pending changes on each render.
+- With `navigableHeaders`, a focused header of a marked or new row or column announces nothing.
+- `RowSelection#removeSelectedRows()` returns `true` when the rows were only marked.
+- `setCellMeta(…, 'readOnly', …)` on a cell while it is marked is overwritten when the mark goes.
+- An inserted row that TrimRows trims when the plugin is disabled stays in the data.
+- The carried-over warnings and the data-replaced warning are logged once per grid.
+- Undo of a commit or a discard shows the right grid, but the restored values are pending again (stage 6).
+- Formulas (stage 7): `setRemovedHfIndexes()` is left behind after a mark, and
+  `#validateHeldWritesBeforeAlter` flushes for a removal that does not happen. Both are harmless.
+- The three structure phrases in the 21 non-English language files are machine translations.
+
 ## Drawing a pending cell (`decoration.ts`)
 
 - **The decoration runs last: `afterRenderer` at orderIndex 3**, after AutoLink (default order 0) and the
@@ -381,8 +565,10 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 - **The visual test** (plan Task 11): done, owned by DEV-4370. Route `/pending-changes-demo`
   (`examples/next/visual-tests/js/demo/src/demos/pendingChanges/`), spec
   `visual-tests/tests/js-only/pending-changes/pending-changes-show-previous.spec.ts`, on every js variant.
-  Its goldens come from the develop seed after the merge, and the pull request raises
-  `visual-tests/visual-budget.json` by five, so its description needs `[visual budget: N – reason]`.
+  A second spec, `pending-changes-structure.spec.ts`, photographs an inserted row and column and a marked
+  row (`?structure=1`). The goldens come from the develop seed after the merge, and the pull request
+  raises `visual-tests/visual-budget.json`, so its description needs
+  `[visual budget: 259 – pending rows and columns]`.
   The colors it photographs are the provisional ones above: a color decision updates the goldens.
 - **The new value has priority and never breaks inside a word or a number** (Marek, 2026-12-08). The old
   value gives way first: the `<del>` shrinks down to its ellipsis and disappears when there is no room
@@ -427,6 +613,15 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   `false`, a listener that throws), `commitAsyncPagination` (an editor reopened on another page),
   `discardValidity` (the revalidation and its repaint) and `bypassBaseline` (the rebase, the equal value,
   the hooks, the repaint, the validity), plus the `rebase()` cases in `pendingStore`.
+- Stage 5 unit suites: `pendingStore` (the remap), `storeFollowsStructure`, `structureState` (inserts),
+  `removalMarks`, `markedReadOnly` (the meta, the replay, the tracking list), `commitStructure`,
+  `discardStructure`, `keptInPlace`, `structureUndo`, `structureDecoration`, `structureInteractions`
+  (MergeCells, the hiding plugins, TrimRows, ManualRowMove, `minSpareRows`, `dataSchema`, ColumnSummary),
+  `nestedRowsConflict`, `dataReplaced`, `mapperReinit`, and the disable cases in `lifecycle`. Outside the
+  plugin: `translations/__tests__/indexShift.unit.ts`, `columnSorting/__tests__/keepRowsInPlace.unit.js`,
+  `columnSummary/__tests__/vetoedRemoval.unit.js`, and the seams in `src/__tests__/core/valueOverlay.unit.js`.
+- jsdom renders only the first rows and columns of a grid, so a decoration test reads low indexes.
+- A ColumnSummary result in a `numeric` column is validated asynchronously: wait for it.
 - The core seam: `npm run test:unit --prefix handsontable -- --testPathPattern='core/valueOverlay'`
 - The runner does not take a `|` alternation in the pattern, so run one pattern at a time.
 - Types (`__tests__/pendingChanges.types.ts`, `showPrevious` included, plus the option and hooks in
@@ -472,3 +667,10 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
     `getChanges()` or wait on the cell's class, never read it right after typing.
   - The forced-colors test resets the emulation (`forcedColors: null`) in its `finally`: a browser left in
     forced colors colored later screenshots once.
+  - `tests/e2e/pending-changes-structure.spec.ts` (page object `PendingChangesStructurePage`, fixture
+    `tests/fixtures/demo/pending-changes-structure.html`): inserted and marked rows and columns through the
+    context menu, the strike line in rows of an automatic and an exact height, the headers, the removed
+    color of the theme, a sort and a filter around an inserted row, forced colors. It declares
+    `THEMES_TAG`.
+  - Performance: `performance-tests/scenarios/structure-pending-changes` (row inserts and marks one at a
+    time with held edits, then a discard).

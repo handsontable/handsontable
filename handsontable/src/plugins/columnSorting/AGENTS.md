@@ -807,3 +807,12 @@ properties the previous one set (`ColumnStatesManager#updateAllColumnsProperties
 default of each one: `indicator`, `headerAction`, `sortEmptyCells` and `compareFunctionFactory`. A new key of the
 object form must be added there, or a sheet that leaves it out keeps the previous sheet's value. MultiColumnSorting
 inherits the override.
+
+## Rows a cell value layer keeps in place
+
+`sortByPresetSortStates()` asks `Core#_getRowsKeptInPlace('sort')` before it resets the sequence, and puts
+the rows it names back at the positions they held on screen (`keepRowsInPlace()` in `utils.ts`, one linear
+merge). PendingChanges names the rows inserted during a session: they have no committed values, so a sort
+would drop them to the end. The plugin never names PendingChanges, and with no layer the call is one `null`
+check. A cleared sort needs no such step: the unsorted order holds each kept row at its on-screen position,
+because an insert takes that position in it.

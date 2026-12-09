@@ -556,3 +556,12 @@ While core's `_applySettingsAndData()` applies settings ahead of their data (`is
 refresh is skipped: run against the rows the grid still held, the endpoints were checked against the wrong
 size and their results were written into those rows. `onDataReady()` parses and computes the pending
 endpoints, or recalculates the ones already parsed, because the load replaced the rows they read.
+
+## A vetoed removal
+
+The `beforeRemoveRow` / `beforeRemoveCol` listeners run at the last order (`Number.MAX_SAFE_INTEGER`) and
+skip a removal an earlier listener vetoed (the hook then hands `false` as the index). The reset they do
+empties the function endpoints and records an offset that only the `after` hook puts right, and a vetoed
+removal fires no `after` hook: run at the default order, a function endpoint stayed empty after any veto.
+PendingChanges vetoes every removal of a session, one order before this
+(`__tests__/vetoedRemoval.unit.js`).

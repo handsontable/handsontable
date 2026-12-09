@@ -51,12 +51,19 @@ After `commit()` or `discard()` with `autoStart: false`, the session closes; wit
 ```ts
 interface PendingChangeSet {
   cells: Array<{ physicalRow: number; prop: string | number; oldValue: unknown; newValue: unknown; valid: boolean }>;
+  insertedCells: Array<{ physicalRow: number; prop: string | number; oldValue: unknown; newValue: unknown; valid: boolean }>;
   insertedRows: number[];     // physical indexes
   removedRows: number[];      // physical indexes
   insertedColumns: number[];  // physical indexes
   removedColumns: number[];   // physical indexes
 }
 ```
+
+- `cells` holds the changes of cells that existed before the session: an application updates existing records from it.
+- `insertedCells` holds the values entered into the inserted rows and columns (`oldValue` is what the insert put there: `null`, or the `dataSchema` default). With `insertedRows` it is what an application creates records from. An invalid one blocks a commit like any pending cell.
+- The cells of a removed row or column are in neither list: they are not committed and not checked.
+- A row or column inserted and then removed in the same session is in no list.
+- Every index is the physical index the row or column has before the commit, in `getChanges()` and in all four commit and discard hooks. `afterChange` is different: its rows are the visual rows of the grid after the commit.
 
 A cell whose pending value equals its committed value again (user typed the old value back) drops out of `cells`.
 
@@ -70,7 +77,17 @@ A cell whose pending value equals its committed value again (user typed the old 
 | `beforeDiscardChanges` | `changes` | `false` cancels |
 | `afterDiscardChanges` | `changes` | no |
 
-While a session is open, `afterChange`, `afterCreateRow`, `afterRemoveRow`, `afterCreateCol` and `afterRemoveCol` are held back. On commit they fire once, with the whole set (`afterChange` source `'pendingChanges.commit'`). On discard they never fire. `beforeChange`, `beforeCreateRow` etc. and validators run on every action as today, so an app can still reject or rewrite single edits.
+While a session is open, `afterChange` is held back. On commit it fires once, with the whole set (source `'pendingChanges.commit'`). On discard it never fires.
+
+The structure hooks are not held back the same way:
+
+| Hook | When it fires |
+|---|---|
+| `afterCreateRow`, `afterCreateCol` | At once, when the row or column is inserted, as without the plugin. Other plugins keep their state in step with the physical rows through them. A commit does not fire them again, so an application saves new rows from `afterCommitChanges`. |
+| `beforeRemoveRow`, `beforeRemoveCol` | When the user removes the row or column (the plugin answers `false` there, after every other listener, so nothing is removed), and again on commit with the source `'pendingChanges.commit'`. An application can veto at either. |
+| `afterRemoveRow`, `afterRemoveCol` | Only when rows or columns really go: on commit (`'pendingChanges.commit'`), and on discard for the inserted ones it removes (`'pendingChanges.discard'`). |
+
+`beforeChange`, `beforeCreateRow` etc. and validators run on every action as today, so an app can still reject or rewrite single edits.
 
 ### CSS
 
@@ -154,9 +171,13 @@ The overlay cannot live in `DataMap` alone: the undo journal reads old and new v
 
 ### Rows and columns
 
-- Inserted: inserted physically through the existing `alter` path and recorded in the store. Sorting and filters keep them at their position (left out of the sort). Discard removes them physically.
-- Removed: stay in the data source. `removed: 'strike'` marks them `htPendingRemoved` and makes their cells read-only through meta. `removed: 'hide'` hides them through a new `HidingMap` `pendingChanges.removed`. Discard clears the mark or the map; commit removes them for real.
-- A cell edit inside an inserted row is part of that row, not a separate `cells` entry. Removing a row drops its pending cell edits.
+- Inserted: inserted physically through the existing `alter` path and flagged in a registered index map (`pendingChanges.structure`, one per axis). The filler rows and columns of `minRows` / `minSpareRows` / `minCols` / `minSpareCols` are not flagged. A sort or a filter applied during the session leaves an inserted row where it is; the commit filters and sorts it. Discard removes it physically.
+- Removed: stays in the data source, flagged in the same map. Its cells are read-only through meta. `removed: 'strike'` draws it struck through (`htPendingRemoved`); `removed: 'hide'` hides it through a hiding map `pendingChanges.removed`. Discard clears the mark; commit removes the row or column for real. Lowering a `min*` option still gives its filler rows and columns back at once.
+- A value entered into an inserted row or column is part of it (`insertedCells`), not a `cells` entry.
+- Edits made to a row before it was removed stay in the store while it is marked (an undo of the removal shows them again), are never saved, and are dropped by the commit or the discard, also when the row stays.
+- A row or column inserted and then removed in the same session is removed by a commit and by a discard.
+- Changes made with the source `'pendingChanges.bypass'` insert and remove at once.
+- The plugin does not run with `nestedRows` (a hard conflict): NestedRows rewrites its tree without the index mapper hooks the flags follow.
 
 ### Commit
 
@@ -175,6 +196,15 @@ The overlay cannot live in `DataMap` alone: the undo journal reads old and new v
 6. Mark the committed cells changed (`renderMode: 'onChange'`), render, and resume rendering.
 7. Announce the save, then fire `afterChange` once, built from the store (one tuple per pending cell, source `'pendingChanges.commit'`), then the structure hooks for stage 5 (`afterCreateRow` / `afterRemoveRow` / `afterCreateCol` / `afterRemoveCol`), then `afterCommitChanges(changes)`. Core's own `afterChange` calls during the session are dropped, not queued. ColumnSummary recalculates on this `afterChange`; it runs after the operation, so the refresh is one more undo step until stage 6.
 
+Stage 5 additions to these steps:
+
+- Step 1 checks `cells` and `insertedCells`. The cells of removed rows and columns are not checked.
+- Step 4 writes every stored cell except those of removed rows and columns, then removes the removed rows, then the removed columns. An application can veto a removal there (`beforeRemoveRow` with the source `'pendingChanges.commit'`).
+- A removed row or column the commit cannot remove (a filter or TrimRows trims it, or an application vetoed it) stays in the data, still marked, in the next session, which stays open also with `autoStart: false`. One warning is logged per grid.
+- Step 5 also runs when a row was inserted: the filter on any applied condition, the sort on any active sort.
+- Step 7 announces only what reached the data: the cells, the inserted rows and columns, and the removals that went ahead. `afterChange` is built after the removals and the re-apply, so its rows are those of the grid as it is then. The structure hooks do not fire again (see "Hooks").
+- Return value: `true` only when the commit changed the data. With nothing it can carry out (only removed rows that have no visual index) it returns `false` before `beforeCommitChanges`, and no hook fires. When every removal is vetoed and nothing else is pending it returns `false` and announces nothing; `afterCommitChanges` still fires, because `beforeCommitChanges` did.
+
 Discard re-applies nothing: the committed data never changed.
 
 ### Discard
@@ -182,7 +212,7 @@ Discard re-applies nothing: the committed data never changed.
 0. While a change waits for its validator (`hasPendingValidations()`) → return `false`, nothing changes: the late value would land after the discard and come back as pending. No `discardAsync()`.
 1. `beforeDiscardChanges(changes)`: `false` → return `false`.
 2. Close an open editor without saving it. After step 1, so a vetoed discard, or one with nothing pending, keeps what the user is typing.
-3. Clear the overlay, remove inserted rows and columns, restore removed ones, restore HyperFormula, clear decorations (the last four: stages 5 and 7).
+3. Remove the inserted rows and columns (source `'pendingChanges.discard'`), clear the overlay, unmark the removed ones, restore HyperFormula (stage 7), clear decorations. The selection stays on its records. An inserted row or column the discard cannot remove (a filter or TrimRows trims it, or an application vetoed it) stays, still new, in the next session, with one warning per grid. With UndoRedo the discard is one recorded step until stage 6.
 4. Validate again the restored value of each cell whose pending value was invalid (source `'pendingChanges.revalidate'`): the validator wrote `valid` for the pending value. No render per answer: core's answer repaints the cell. This revalidation is not counted in `hasPendingValidations()`.
 5. Render, announce "Changes discarded", then `afterDiscardChanges(changes)`. No change events.
 
@@ -195,9 +225,12 @@ Discard re-applies nothing: the committed data never changed.
 ### Interactions
 
 - `dataProvider`: not registered as a conflict yet; planned for stage 8 (plugin throws or warns per the `base` plugin conflict contract). Until then the only guard is the commit's re-apply, which is skipped while `hasExternalDataSource` answers `true`.
-- `loadData` / `updateData` / `updateSettings({ data })`: clears pending changes without events (source data replaced).
-- `disablePlugin()` with pending changes: discards them (no events) and warns once.
-- `nestedRows`, `mergeCells`, `trimRows`, `hiddenRows`, `manualRowMove`: covered in tests; the store keys by physical index, so moves and hides do not break it.
+- `loadData`: clears pending changes without events (source data replaced).
+- `updateData` / `updateSettings({ data })`: with another array, clears pending changes without events and without removing a row, and warns once. With the same array (a framework wrapper sends it on every render) the session is kept.
+- A settings update that restarts the index mappers with the data kept (`columns` with no `data`, a `dataSchema` or `{ data, columns }` with another column layout): the inserted and removed rows and columns are kept. When a flagged axis has another length afterwards, the session ends without events and warns once.
+- `disablePlugin()` with pending changes: discards them (no events), which removes the inserted rows and columns, and warns once. Destroying the grid leaves the data as it is.
+- `nestedRows`: a hard conflict, the plugin stays disabled while it is on.
+- `mergeCells`, `trimRows`, `hiddenRows`, `hiddenColumns`, `manualRowMove`, `columnSummary`: covered in tests; the store and the flags key by physical index, so moves and hides do not break them. ColumnSummary's totals count an inserted row once committed and a removed row until it is removed.
 
 ## Showing what a change does (beyond AG Grid)
 
@@ -228,6 +261,14 @@ Reference: the 1771 Technologies LyteNyte Grid "Order Manager" demo. An edited c
 - A commit the gate refuses fires no hook and announces the refusal. A commit or a discard refused because a change waits for its validator fires no hook and announces nothing; `commit()` may have saved an open editor before it refused (the value is pending, not lost).
 - `commitAsync()` never throws: an error of a listener rejects its promise (after a wait it is also logged). It resolves `false` for everything `commit()` refuses, when an editor is open once the validations are done, when `loadData()`, disabling the plugin or destroying the grid ends the wait, and at once while the plugin is disabled. A validator that never answers keeps the promise pending until one of those three; `commit()` returns `false` and `hasPendingValidations()` returns `true` meanwhile.
 - `getSourceDataAtCell()` reads through the pending layer; the committed value is `getCommittedDataAtCell()` or the data array itself.
+- Known limits of stage 5:
+  - Committing or discarding many scattered rows is slower than removing them without the plugin (about 4 s against 2.8 s for 1,000 scattered rows of 100,000): core removes them run by run. It needs a bulk removal in core.
+  - An application that builds a new data array on every render loses its pending changes on each render.
+  - With `navigableHeaders`, a focused header of a removed or new row or column announces nothing.
+  - `RowSelection#removeSelectedRows()` returns `true` when the rows were only marked.
+  - `setCellMeta(…, 'readOnly', …)` on a cell of a removed row is overwritten when the mark goes.
+  - `afterCommitChanges` gets the change set from before the commit, including rows whose removal was vetoed; `getChanges()` afterwards lists what is still marked.
+  - Undo of a commit or a discard belongs to stage 6.
 - Known limits of stage 4:
   - A second `commitAsync()` made between the moment the wait schedules its commit and the commit running commits at once; the first promise then resolves `false` although its changes were committed.
   - Core's write ledger can let an edit overtake a bypass `setDataAtCell()` that still waits for an asynchronous validator, so the server value may never be written.
