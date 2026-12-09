@@ -951,17 +951,26 @@ decision). Name: verb + `Changes`, like `afterStartChanges`, `afterCommitChanges
   no listener (`hot.hasHook()`). `total` counts what a commit's "N changes saved" counts: `cells` plus the
   inserted and removed rows and columns, not `insertedCells`.
 - **What "changed" means.** `PendingStore` notes what each cell held before its first write since the last
-  check (`#note()`, called by `set()`, `rebase()`, `delete()`, `clear()`), and `takeChanged()` compares only
+  check (`#note()`, called by `set()`, `rebase()`, `delete()`), and `takeChanged()` compares only
   those cells, so a value written and written back inside one operation reports nothing, and the check costs
   the number of writes. A remap that moves a cell to another physical index (a bypass insert above it) counts
-  as a change (`#moved`). The structure counts when its four lists or its flagged count
+  as a change (`#moved`), and so does a `clear()` of a store that held anything (O(1), no note per cell). With
+  no `afterUpdateChanges` listener (`setTracking()`, asked through `hot.hasHook()` on each write) a write notes
+  nothing and the round reads as changed (`#untracked`); nobody reads it then. A listener added between two
+  operations gets an exact first report (the next operation's writes are noted); one added inside an operation
+  gets a report for that operation even when it wrote everything back. The structure counts when its four lists or its flagged count
   (`StructureState#flaggedCount`) differ from what was last reported; the count catches a row or column
   inserted and then marked, which no list names. The snapshot `read()` returns is cached per version, so an
   unchanged structure is told by identity. Validity is not compared: a value whose validator answer changes
   alone does not fire it (documented in the hook's JSDoc).
-- **When it is checked** (`#reportChanges()`). On every settle of an operation of the grid
-  (`OperationScope#addSettleListener()`): an edit, a paste, a `batch()`, a commit and an edit that waits for
-  its validator (the hold keeps the transaction open until the value lands, so a 500-cell paste reports once).
+- **When it is checked** (`#reportChanges()`). On every settle of an operation of the grid, in the AFTER-settle
+  phase (`OperationScope#addAfterSettleListener()`, `src/core/operationScope.ts`): after every settle listener,
+  UndoRedo's recording of the step included, so a listener that edits or commits records its own step after
+  the operation's, whichever plugin was enabled first. An after-settle listener runs with the transaction
+  already off the stack (a write opens a new transaction), synchronously, and one that throws does not skip the
+  others (the first error is thrown after all ran; the step stays recorded). The edit, a paste, a `batch()`, a
+  commit and an edit that waits for its validator (the hold keeps the transaction open until the value lands,
+  so a 500-cell paste reports once).
   It returns while `OperationScope#isOpen()` answers `true`, which also covers a suppressed pass (a load, a
   settings update) that runs inside an open operation: its settle reports. `isOpen()` was added for this;
   `isActive()` answers `false` while suppressed, and the report then fired in the middle of a `batch()`.
@@ -975,6 +984,9 @@ decision). Name: verb + `Changes`, like `afterStartChanges`, `afterCommitChanges
   `suppress()`) reports. An explicit check that runs first leaves the queued one nothing to report.
 - **Order on commit**: `afterChange`, `afterCommitChanges`, then `afterUpdateChanges` (the commit's
   operation settles after its events).
+- **Disabled inside an operation** (`batch()`): the plugin's own after-settle listener is removed with it, so
+  `#reportWhenSettled()` registers a one-shot after-settle listener that reports the dropped changes when the
+  operation settles (`changesUpdateTiming.unit.js`).
 - **Known limits.** A removed sheet that held pending changes, or `hasChangesOnAnySheet()` changing for a
   sheet that is not shown, does not fire it: it reports the sheet shown. The `hasHook()` skip is a performance
   guard no test observes.
@@ -1055,12 +1067,22 @@ With `showImpact: true` a cell whose value follows from a pending change shows w
 
 The rules:
 
-- **`Formulas#_getDependentCells(cells, limit)` is the only thing this plugin asks the engine about
+- **`Formulas#_getDependentCells(cells, limit, isKnown)` is the only thing this plugin asks the engine about
   dependents.** Do not call `getCellDependents()` from here: it speaks HF indexes. Formulas walks its graph
   (`#walkDependents()`, which `#collectDependentKeys()` now wraps), translates a cell of the grid's sheet to its
   physical row and column and the value the grid shows (`#toGridValue()`, the tail of `modifyData`: an error as
   its text, a date cell's date), and hands a cell of another sheet back by engine address with the engine's raw
   value. `_toEngineAddresses()` and `_fromEngineCells()` move kept values between the two forms on a sheet switch.
+  A trimmed dependent (a filter) reads its meta by physical indexes without stamping a visual index on it.
+- **The walk comes before the read** (M4). `getCellDependents()` answers while a `batchEvaluation` hold
+  suspends the engine; `getCellValue()` does not. So `_getDependentCells()` walks first, leaves out what
+  `isKnown` names (a value kept already, a cell the store holds), and flushes the hold only when something is
+  left to read. A change whose dependents are all kept (a `SUM` over the edited column) keeps the hold. A new
+  dependent still needs its value before the pending write reaches the engine, and a held engine has none to
+  give, so each such change flushes the writes held so far: `batch()` of 1,000 edits that each reach a new
+  formula costs what it costs without `batchEvaluation` (jsdom, 1,000 rows: 39 ms off, 147 ms on; a shared
+  dependent only: 134 ms before, 33 ms after; no dependent: 35 / 33 ms). Reading the engine's stale values
+  while suspended would need HyperFormula internals (`dependencyGraph`), which nothing here uses.
 - **A source is walked once per session** (`WalkedSources`, by physical row and prop). A dependent a source
   gains later can only come through a formula edited later, and that edit is a source of its own, walked then.
   A remap, a sheet switch and a session end forget the walked set: a source walked twice costs one walk, a
@@ -1070,6 +1092,12 @@ The rules:
   types the original formula back, it is not affected, because its committed result is unknown. The derived
   check also skips any cell the store holds, so a cell is changed or affected, never both, and a cell of an
   inserted or marked row or column is never affected.
+- **Kept values end with what they measured** (H2). Once nothing is pending (`#syncStepGroup()` closes the
+  step group: an undo, or the committed value typed back), every kept value and walked source goes
+  (`#dropSessionImpact()`): kept on, it would turn a later server write into an impact no commit or discard
+  takes off. A bypass write to a cell (or a replay) drops the kept values of its formula dependents on every
+  sheet (`#dropDependentBaselines()`, a walk that reads no value); they are not captured again in the session,
+  because the engine holds the pending values.
 - **The affected set is derived, never stored.** A painted cell (`#decorateImpact()`) and `#collectAffected()`
   compare the value now with the committed one (`isSameImpactValue()`: two finite numbers through
   `toImpactDelta()`, so float noise is no change; anything else `Object.is`). A pending cell typed back drops
@@ -1079,7 +1107,10 @@ The rules:
   column insert or removal moves the physical columns whether or not the store's props move). Each kept value
   records the sheets bar id of the session that reached it first (`-1` without the bar): a commit or a discard
   drops that owner's values on every sheet (`#dropSessionImpact()`), a load drops the shown sheet's whole set,
-  disabling or turning `showImpact` off drops everything, a removed sheet drops its owner's values.
+  disabling or turning `showImpact` off drops everything, a removed sheet drops its owner's values, and the
+  values kept for an engine sheet the engine no longer has (`#dropRemovedEngineSheets()`, after
+  `afterSheetTabRemove`; the engine gives the freed id to the next sheet added). The engine is remembered from
+  the capture (`#hiddenBaselinesEngine`), for a removal made while the shown sheet has no Formulas plugin.
 - **Per sheet (stage 7's stash).** The departing sheet's values go by engine address
   (`#exportShownImpact()`, read in `#onAfterSheetTabStateCapture` while Formulas is still bound) into
   `#hiddenBaselines` (by engine sheet id); a dependent another sheet's change reaches is kept there too, `raw`.
@@ -1089,11 +1120,16 @@ The rules:
   (`#holdsImpact()` keeps the paint path going then).
 - **The limit is one budget for all sheets** (`IMPACT_DEPENDENTS_LIMIT`, 50,000 kept values,
   `ImpactBudget`). Past it the walk stops and one `warnOnce` says so (`pendingChanges.impactLimit`).
-- **`dependsOn`** is a column option (`columns[n].dependsOn`, `@configScope columns`), read with
-  `getColumnMeta()` and only with `showImpact` on. `DependsOnIndex.build()` resolves each entry (a prop, or a
-  physical column index), closes it transitively (a cycle ends the walk) and reports what it ignores, one
-  `warn()` per bad column per build. The index is dropped on `afterUpdateSettings` with `columns`, `data` or
-  `dataSchema`, a load and a sheet switch. Same row only; a formula is the way to reach another row.
+- **`dependsOn`** is a column option (`columns[n].dependsOn`, `@configScope columns`), read from the physical
+  column's meta and only with `showImpact` on. `DependsOnIndex.build()` resolves each entry as a column
+  property, a string or a number, as AsyncValues' `dependsOn` does: `columns: [{ data: 2 }]` is named by `2`,
+  and with array rows and no `columns` a property is the physical index, so a number names that column there.
+  It closes the set transitively (a cycle ends the walk) and reports what it ignores through `warnOnce`, keyed
+  by the column's property and the entry, so a wrapper that re-sends the settings on every render warns once.
+  The index is dropped on `afterUpdateSettings` with `columns`, `data` or `dataSchema`, a load, a sheet switch
+  and a column insert or removal (`#onColumnIndexesInserted`, `#onColumnIndexesRemoved`), and rebuilt only when the layout really changed
+  (`isSameDependsOnLayout()`: the same props in order and the same entries). Set at the grid level it cascades
+  to every column, as any column option does. Same row only; a formula is the way to reach another row.
 - **`renderMode: 'onChange'`.** A declared dependent's value changes with no write of its own:
   `#markDeclaredDependents()` marks it from `#onOverlayWrite()`, `#rebaseCell()`, `#onOverlayRestore()` and
   `#markCellsChanged()` (commit, discard). A formula dependent is repainted by Formulas, which marks every cell
@@ -1104,11 +1140,14 @@ The rules:
   would read every kept value and every declared dependent on each operation (about 70 ms for 50,000), and an
   impact changes only as a consequence of a pending change, which fires the hook already. A listener calls
   `getChanges()` for `affected` (example 5 of the guide does).
+- **`affected` order**: by physical row, then by visual column (`#collectAffected()`), whatever order the
+  values were kept in.
 - **Drawing** (`decorateImpactCell()`): `htPendingImpact`, the marker with `htPendingMarkerImpact` (a dotted
   border, kept in forced colors), no background. A text-like renderer gets the difference after the value
   (`span.htPendingImpactDelta`, `htPendingImpactUp` / `htPendingImpactDown`, `aria-hidden`, formatted by the
   cell's own formatter through `formatCellValue()`) or, for anything that is not two finite numbers, the
-  committed value crossed out (the `showPrevious` box). The per-cell text is on the name channel
+  committed value crossed out (the `showPrevious` box), which a difference that the cell's format rounds to
+  zero ("↑ $0.00") falls back to as well. The per-cell text is on the name channel
   (`span.htPendingImpactMessage`: "increased by", "decreased by", "changed from"); the description is the fixed
   "affected by unsaved changes" at rank `PENDING_CHANGE` (a cell is changed or affected, never both). The
   difference gives way before the value, as the old value of a changed cell does. One color for a rise and a fall
@@ -1124,10 +1163,13 @@ The rules:
   - 10,000 pending cells, each read by a formula, plus a `SUM` of them: the paste 330 / 346 ms, `getChanges()`
     3 / 16 ms, a later edit 24 / 23 ms, `discard()` 782 / 789 ms.
   - With `showImpact` off the per-cell cost is one `null` check in the paint path, the `beforeChange` listener
-    returns at its first check, and nothing is allocated.
+    returns at its first check, and nothing is allocated. With only rows or columns pending, the paint path asks
+    no `isCellChanged()` (`structureDecoration.unit.js`).
 - **Known limits.**
   - Formula impact is tracked from the first change after `showImpact` is on.
-  - A bypass write to a precedent of a tracked formula cell keeps the baseline captured first.
+  - A bypass write to a precedent of a tracked formula cell drops its kept value, and the session does not
+    capture it again (the engine holds the pending values), so that cell shows no impact until the session
+    ends. A `dependsOn` dependent is read on demand and keeps showing it.
   - A dependent with no visual row is not painted and not in `affected` (it is captured, by physical index).
   - Two sheets' sessions that reach one formula: the first owner's commit or discard drops the value, so the
     other's impact on that cell is no longer shown.

@@ -143,6 +143,8 @@ Each of the four commit and discard hooks gets the change set that [`getChanges(
 
 `afterUpdateChanges` fires once for every action that changed what is pending: an edit, a value typed back to its saved value, an undo or a redo, an inserted, removed, or restored row or column, a server update, a commit, a discard, and a session that ends because the data was replaced or the plugin was turned off. A paste of many cells, or the edits of one [`batch()`](@/api/core.md#batch), fire it once. It never fires while the pending changes stay the same, so use it to keep a **Save** button and an "N unsaved changes" label up to date.
 
+The hook fires synchronously, at the end of the action, after the action is recorded for undo. A listener that edits a cell or calls `commit()` adds an undo step of its own, after the action's step.
+
 The hook gets counts, not the changes, because building the change set on every edit is slow on a large session:
 
 | Key | What it holds |
@@ -289,7 +291,7 @@ In the following example, two cells are already changed. Edit a few more, then c
 
 With `showImpact: true`, a cell whose value follows from a pending change shows what the change does to it, before the user saves:
 
-- A number shows the difference next to its new value, with an arrow: `↑ $200.00` or `↓ $60.00`, in the cell's own number format.
+- A number shows the difference next to its new value, with an arrow: `↑ $200.00` or `↓ $60.00`, in the cell's own number format. A difference that the format rounds to zero shows the saved value, crossed out, instead.
 - Any other value shows its saved value, crossed out, before the new one.
 - Every such cell gets the class `htPendingImpact` and a dotted bar at its start, with no background, so it reads differently from a cell the user changed.
 
@@ -315,9 +317,11 @@ columns: [
 ],
 ```
 
-Each `dependsOn` entry is a column's `data` property, or a physical column index, of the same row. An entry that names no column, or the column itself, is ignored with a warning.
+Each `dependsOn` entry is a column's `data` property, of the same row: a string, or a number. A number names the column whose `data` is that number, such as `{ data: 2 }`. With rows as arrays and no `columns` option, a column's `data` property is its index, so a number names the column at that index. An entry that names no column, or the column itself, is ignored with one warning.
 
-[`getChanges()`](@/api/pendingChanges.md#getchanges)`.affected` lists those cells, with the value each had before the changes and the value it shows now. They are reported, never written: a commit writes the values the user changed, and the affected cells recalculate by themselves. The commit and discard hooks get `affected` with the rest of the change set.
+Set `dependsOn` on the columns that need it. Like any column option, a `dependsOn` set for the whole grid applies to every column.
+
+[`getChanges()`](@/api/pendingChanges.md#getchanges)`.affected` lists those cells, by physical row and then by column, with the value each had before the changes and the value it shows now. They are reported, never written: a commit writes the values the user changed, and the affected cells recalculate by themselves. The commit and discard hooks get `affected` with the rest of the change set.
 
 In the following example, the quantity of the first order is already changed. Its order value, the total, and its status show the impact. Change a quantity or a unit price, then save or discard.
 
@@ -652,7 +656,7 @@ The plugin adds no keyboard shortcuts. For more, see [Accessibility](@/guides/ac
 - With `showImpact: true`, a column summary shows no impact: it is calculated from the saved values. For a total that follows pending changes, use a formula such as `=SUM(D1:D10)`.
 - With `showImpact: true`, a commit does not sort or filter again because an affected cell is in a sorted or filtered column.
 - With `showImpact: true`, a row marked for removal changes no formula until the commit, so it shows no impact.
-- With `showImpact: true`, at most 50,000 formula cells are tracked; past that, a warning is logged and the rest show no impact. A `'pendingChanges.bypass'` write keeps the impact measured from the value the cell had before the first change.
+- With `showImpact: true`, at most 50,000 formula cells are tracked; past that, a warning is logged and the rest show no impact. A `'pendingChanges.bypass'` write to a cell that a formula reads stops that formula's impact until the session ends: its saved value changed, and the new one cannot be read while the pending changes are in the formula engine. A column with `dependsOn` keeps showing the impact. Once nothing is pending (for example, after an undo), no cell shows an impact.
 - With `showImpact: true`, a cell with a renderer other than `text`, `numeric`, `date`, `time`, `intl-date`, `intl-time`, or `intl-datetime` gets the class, the bar, and the description, without the difference. With [`autoColumnSize`](@/api/options.md#autocolumnsize), the difference does not widen its column.
 - With `showImpact: true` and the sheets bar, a duplicated sheet shows no impact for the pending changes it copied.
 

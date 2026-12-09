@@ -99,7 +99,11 @@ Read this before touching anything in this directory, `core/operationScope.ts`,
    and ran the `valueSetter` and validator again on an array-form undo), and passes the fourth
    argument to its hooks and validator, as it always did.
 7. **`batchExecution()` is an operation like `batch()`** - everything inside it is one `'batch'` step.
-8. **On settle** (`#onTransactionSettle`) the tracker captures the "after" state. "Before" is the state
+8. **On settle** (`#onTransactionSettle`, a settle listener) the tracker captures the "after" state. Settle
+   listeners run in insertion order, so a listener that must see the step recorded (PendingChanges'
+   `afterUpdateChanges`, whose listener may edit or commit) registers with
+   `OperationScope#addAfterSettleListener()` instead: that phase runs after every settle listener, with the
+   transaction off the stack, and one listener that throws does not skip the others. "Before" is the state
    the previous step ended in, read at settle time - so a step that committed while this one waited for
    a validator is not undone together with it, unless it joined this one (step 3). A transaction with an empty journal and an unchanged
    snapshot is not recorded. `BLOCKED_SOURCES` (`UndoRedo.undo`, `UndoRedo.redo`, `auto`) are judged
