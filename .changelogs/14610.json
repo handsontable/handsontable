@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Added a borderless icon-only button to the shared UI layer. The notification close and the trial license popover close now use it, and the license close shows the theme's close icon in a 24px box.",
+  "type": "changed",
+  "issueOrPR": 14610,
+  "breaking": false,
+  "framework": "none"
+}
