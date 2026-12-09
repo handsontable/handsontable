@@ -804,6 +804,18 @@ test.describe('Announcements of a rejected value, counted', () => {
     expect(await grid.isEditorOpened()).toBe(true);
     expect(await grid.isEditorWaiting()).toBe(false);
     expect(await grid.sourceAt(0, COLUMN.multiselectHeld)).toEqual(['Green']);
+
+    // The answers left to the empty set and to Green and Blue describe saves the confirm already answered for:
+    // the rejection stays announced once, and the editor stays open and marked.
+    const answersBefore = await grid.validatedCount();
+
+    await grid.releaseHeldAnswer(0);
+    await grid.releaseHeldAnswer(2);
+    await expect.poll(() => grid.validatedCount()).toBe(answersBefore + 2);
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([REJECTED]);
+    expect(await grid.isEditorOpened()).toBe(true);
+    await expect(grid.multiselectSearch()).toHaveAttribute('aria-invalid', 'true');
   });
 });
 

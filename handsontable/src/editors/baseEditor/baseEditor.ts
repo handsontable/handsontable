@@ -47,8 +47,9 @@ interface ValidationWait {
   /**
    * The ids of the validator calls (`Core#_getValidationCallId()`) the save made for the edited cell. The wait
    * ends only on the answer to one of them, so a late answer to an earlier save of the same cell (a multiselect
-   * check, saved before the confirm) cannot end it. Empty when no call was recorded: the wait then matches by cell
-   * and source alone.
+   * check, saved before the confirm) cannot end it. Every `beforeValidate` that `Core#validateCell()` fires has an
+   * id, so this is empty only when code outside it fired the hook by hand during the save; the wait then matches by
+   * cell and source alone, as a defensive fallback, rather than never ending.
    */
   callIds: Set<number>;
   /**

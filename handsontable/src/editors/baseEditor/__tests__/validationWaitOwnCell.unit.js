@@ -718,6 +718,59 @@ describe('BaseEditor validation wait', () => {
     expect(core.getDataAtCol(0)).toEqual([18, 18, 7, 18]);
   });
 
+  /**
+   * Saves `earlierValue` into (2, 0) with the editor's source, then, while that save still waits for its answer,
+   * confirms `newValue` on (1, 0), which a `beforeChange` listener moves to (2, 0) too. The earlier answer arrives
+   * 300 ms before the confirm's own.
+   *
+   * @param {number} earlierValue The value of the earlier save.
+   * @param {string} newValue The value the editor confirms.
+   */
+  async function confirmMovedEditAfterEarlierSave(earlierValue, newValue) {
+    core = createHot(container, {
+      data: createData(4),
+      columns: [{ type: 'numeric', validator: asyncNonNegative, allowInvalid: false }],
+      beforeChange: moveEditBelow,
+    });
+
+    core.setDataAtCell(2, 0, earlierValue, 'edit');
+    await flush();
+    jest.advanceTimersByTime(300);
+    core.selectCell(1, 0);
+    core.getActiveEditor().beginEditing();
+    core.getActiveEditor().setValue(newValue);
+    core.getActiveEditor().finishEditing();
+    await flush();
+    jest.advanceTimersByTime(300); // the earlier save's answer
+    await flush();
+  }
+
+  it('reopens on the moved write\'s rejection, not closed by an earlier save\'s acceptance of that cell', async() => {
+    await confirmMovedEditAfterEarlierSave(5, '-5');
+
+    expect(core.getActiveEditor().state).toBe('STATE_WAITING');
+    expect(core.getDataAtCell(2, 0)).toBe(5);
+
+    jest.advanceTimersByTime(300); // the moved write's `false`
+    await flush();
+
+    expect(core.getActiveEditor().state).toBe('STATE_EDITING');
+    expect(core.getActiveEditor().getValue()).toBe('-5');
+    expect(core.getDataAtCol(0)).toEqual([18, 18, 5, 18]);
+  });
+
+  it('closes on the moved write\'s acceptance, not reopened by an earlier save\'s rejection of that cell', async() => {
+    await confirmMovedEditAfterEarlierSave(-5, '7');
+
+    expect(core.getActiveEditor().state).toBe('STATE_WAITING');
+
+    jest.advanceTimersByTime(300); // the moved write's `true`
+    await flush();
+
+    expect(core.getActiveEditor().isOpened()).toBe(false);
+    expect(core.getDataAtCol(0)).toEqual([18, 18, 7, 18]);
+  });
+
   it('keeps waiting on a foreign answer when the save moved its write to another cell', async() => {
     await confirmEdit('-5', {
       beforeChange: moveEditBelow,
