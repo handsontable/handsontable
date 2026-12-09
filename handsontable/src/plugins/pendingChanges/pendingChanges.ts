@@ -180,6 +180,21 @@ interface FilteringView {
 }
 
 /**
+ * A cell as the formula engine is told about it: `[physicalRow, prop, valueBefore, valueNow]`, raw values. The
+ * format of `afterSetSourceDataAtCell`, without an accessor function as the prop (no engine cell has one).
+ */
+type EngineCellChange = [number, string | number, unknown, unknown];
+
+/**
+ * The part of the Formulas plugin the session calls: the engine is told about cells whose shown value changed
+ * without a data write. Structural, so this file imports nothing from it.
+ */
+interface FormulaEngineView {
+  enabled: boolean;
+  _writeCellsToEngine(changes: EngineCellChange[]): void;
+}
+
+/**
  * The part of the UndoRedo plugin this plugin calls. Structural, so this file imports nothing from it.
  */
 interface StepHistory {
@@ -1067,9 +1082,16 @@ export class PendingChanges extends BasePlugin {
       this.#removeFlagged(INSERTED, DISCARD_SOURCE);
     }
 
+    // After the removals, so the physical rows are the ones the grid has now, and before the close empties the
+    // store. The formula engine holds the pending values (Formulas wrote each edit), and nothing but this
+    // tells it they are gone.
+    const engineChanges = this.#toCommittedEngineChanges();
+
     // An inserted row or column no removal reached (a filter or TrimRows trims it, or an application vetoed the
     // removal) stays flagged, so the next discard can still remove it. Its mark, if it had one, goes.
     this.#closeSession(INSERTED);
+    // After the close, so the dependents the engine write validates, and any listener, read committed values.
+    this.#writeCellsToFormulaEngine(engineChanges);
 
     if (selection !== null) {
       this.#restoreSelection(selection);
@@ -1112,6 +1134,54 @@ export class PendingChanges extends BasePlugin {
     }
 
     return toWrite;
+  }
+
+  /**
+   * The store's cells as the formula engine must read them once the session is gone: from the pending value
+   * back to the committed one, the raw value the data source holds (a formula as its text).
+   *
+   * @returns {Array[]} The cells as `[physicalRow, prop, pendingValue, committedValue]`.
+   */
+  #toCommittedEngineChanges(): EngineCellChange[] {
+    const changes: EngineCellChange[] = [];
+
+    // Nothing to build without an engine: a discard of thousands of cells then costs nothing here.
+    if (this.#getFormulaEngine() === null) {
+      return changes;
+    }
+
+    this.#store.entries().forEach(({ physicalRow, prop, oldValue, newValue }) => {
+      if (typeof prop !== 'function') {
+        changes.push([physicalRow, prop, newValue, oldValue]);
+      }
+    });
+
+    return changes;
+  }
+
+  /**
+   * Tells the formula engine what the grid shows now for cells whose value changed without a data write: the
+   * cells of a session that ended go back to their committed values. One call, so the engine recalculates
+   * once. Without the Formulas plugin it does nothing.
+   *
+   * @param {Array[]} changes The cells as `[physicalRow, prop, valueBefore, valueNow]`, raw values.
+   */
+  #writeCellsToFormulaEngine(changes: EngineCellChange[]) {
+    if (changes.length > 0) {
+      this.#getFormulaEngine()?._writeCellsToEngine(changes);
+    }
+  }
+
+  /**
+   * Returns the Formulas plugin while it calculates this grid's cells. `enabled`, not `isEnabled()`: a license
+   * key can leave the setting on and the plugin off.
+   *
+   * @returns {object|null}
+   */
+  #getFormulaEngine(): FormulaEngineView | null {
+    const formulas: FormulaEngineView | undefined = this.hot.getPlugin('formulas');
+
+    return formulas?.enabled === true ? formulas : null;
   }
 
   /**
