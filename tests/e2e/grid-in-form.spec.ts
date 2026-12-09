@@ -106,8 +106,8 @@ test.describe('multi-select editor names and ids', () => {
     await grid.build({ data: [[[]]], columns });
     await grid.openMultiSelect(0, 0);
 
-    await expect(page.getByRole('group', { name: 'Select options', exact: true })).toBeVisible();
-    await expect(page.getByRole('searchbox', { name: 'Search options', exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Select options for A, row 1', exact: true })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Search options for A, row 1', exact: true })).toBeVisible();
     await expect(grid.multiSelectSearch()).toHaveAttribute('placeholder', 'Search...');
   });
 
@@ -115,23 +115,23 @@ test.describe('multi-select editor names and ids', () => {
     await grid.build({ data: [[[]]], columns, language: 'pl-PL' });
     await grid.openMultiSelect(0, 0);
 
-    await expect(page.getByRole('group', { name: 'Wybierz opcje', exact: true })).toBeVisible();
-    await expect(page.getByRole('searchbox', { name: 'Szukaj opcji', exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Wybierz opcje dla A, wiersz 1', exact: true })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Szukaj opcji dla A, wiersz 1', exact: true })).toBeVisible();
     await expect(grid.multiSelectSearch()).toHaveAttribute('placeholder', 'Szukaj...');
   });
 
   test('follows a language changed after the editor was built', async({ page }) => {
     await grid.build({ data: [[[]], [[]]], columns });
     await grid.openMultiSelect(0, 0);
-    await expect(page.getByRole('group', { name: 'Select options', exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Select options for A, row 1', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(grid.multiSelect()).toBeHidden();
 
     await grid.updateSettings({ language: 'pl-PL' });
     await grid.openMultiSelect(1, 0);
 
-    await expect(page.getByRole('group', { name: 'Wybierz opcje', exact: true })).toBeVisible();
-    await expect(page.getByRole('searchbox', { name: 'Szukaj opcji', exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Wybierz opcje dla A, wiersz 2', exact: true })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Szukaj opcji dla A, wiersz 2', exact: true })).toBeVisible();
     await expect(grid.multiSelectSearch()).toHaveAttribute('placeholder', 'Szukaj...');
   });
 
@@ -141,12 +141,12 @@ test.describe('multi-select editor names and ids', () => {
 
     // The grid with ariaTags on is the positive control of the empty group query.
     await grid.openMultiSelect(0, 0, 'grid-2');
-    await expect(grid.grid('grid-2').getByRole('group', { name: 'Select options', exact: true })).toBeVisible();
+    await expect(grid.grid('grid-2').getByRole('group', { name: 'Select options for A, row 1', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(grid.multiSelect('grid-2')).toBeHidden();
 
     await grid.openMultiSelect(0, 0);
-    await expect(page.getByRole('searchbox', { name: 'Search options', exact: true })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Search options for A, row 1', exact: true })).toBeVisible();
     await expect(grid.grid().getByRole('group')).toHaveCount(0);
   });
 

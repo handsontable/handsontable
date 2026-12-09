@@ -42,8 +42,9 @@ These changes apply only if you use the feature, option, or API the change names
 | [A sheet tab is a `<button>`](#a-sheet-tab-is-a-button-element) | CSS, code, or tests that select sheet tabs by `div.ht-sheets-bar__tab` or `[role="button"]` | Select tabs by the `.ht-sheets-bar__tab` class alone |
 | [The **Filter by value** list is a list of checkboxes](#the-filter-by-value-list-is-a-list-of-checkboxes) | CSS, code, or tests that reach into the list of the column menu: `.htUIMultipleSelectHot`, its table cells, or the `<a>` of **Select all** and **Select none** | Target `.ht-filters-value-list`, its `li` items, and the two `button` elements |
 | [Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows](#popups-stay-inside-a-reserved-scrollbar-gutter-and-follow-their-anchor-when-the-page-reflows) | Pages with `scrollbar-gutter: stable both-edges` or a forced vertical scrollbar; code that moves the comment editor, a menu, or an editor list by hand after the page reflows; tests that assert where the `autocomplete`, `dropdown`, and `handsontable` lists flip; custom editors that override `getDropdownHeight()` | Remove the offsets and reposition code you added to work around it; override `getWantedDropdownHeight()` instead |
-| [The multi-select search field and options are shared controls](#the-multi-select-editors-search-field-and-options-are-shared-controls) | CSS, code, or tests that reach a `multiselect` option through its `div` or its `label[for]`, that read the search field's `aria-label`, that find the field by the `textbox` role, or that reach it as a child of its wrapper | Select options by `.ht-checkbox__input` and `.ht-checkbox__label`; read the field's accessible name; find it by the `searchbox` role, with a descendant selector |
+| [The multi-select search field and options are shared controls](#the-multi-select-editors-search-field-and-options-are-shared-controls) | CSS, code, or tests that reach a `multiselect` option through its `div` or its `label[for]`, that read the search field's `aria-label`, that find the field by the `textbox` role or by the name "Search options", or that reach it as a child of its wrapper | Select options by `.ht-checkbox__input` and `.ht-checkbox__label`; read the field's accessible name, which now names the cell; find it by the `searchbox` role, with a descendant selector |
 | [The comment textarea sits in a field](#the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label) | CSS, code, or tests that reach the comment textarea through a child combinator from `.htComments`, that use the textarea's `parentNode`, or that read its `aria-label` | Use descendant selectors and `closest('.htComments')`; read the textarea's accessible name |
+| [The toast and license popover close buttons are shared buttons](#the-toast-and-license-popover-close-buttons-are-shared-buttons) | CSS that styles `.ht-notification__close` or `.ht-license-popover__close`, its `::before` or `::after`; visual tests of the trial license popover | Style the toast close through `.handsontable .ht-button.ht-notification__close`; style the license close's `.ht-icon` instead of its pseudo-elements; update the baseline screenshots |
 | [The **Filter by condition** select is a button with a list](#the-filter-by-condition-select-is-a-button-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the button, its value, and the list's `li` options by the new markup |
 
 ### 1. The list editors edit in a single-line input
@@ -554,8 +555,11 @@ The search field:
   `ht-multi-select-editor-search-input` class and its `id`, and also carries `ht-input` and `ht-input--search`.
 - The input sits in a new `div.ht-field`, inside a `div.ht-field__control` box. The field is inside the
   `.ht-multi-select-editor-search-input-wrapper` element, which stays.
-- A visually hidden `<label>` names the input, instead of an `aria-label` attribute. A screen reader reads the same
-  name, and the name now holds with `ariaTags: false` too.
+- A visually hidden `<label>` names the input, instead of an `aria-label` attribute. The name now holds with
+  `ariaTags: false` too.
+- The search field and the list are named after the edited cell, as every other editor is: "Search options for
+  Colors, row 2" and "Select options for Colors, row 2", instead of "Search options" and "Select options". A cell in a
+  row with a custom row header reads that header, for example "Select options for Colors, Q2".
 - The search icon keeps its `ht-multi-select-editor-search-icon` class and also carries `ht-field__icon`.
 - <kbd>**Escape**</kbd> closes the editor, as before. The browser does not clear the field first.
 
@@ -574,12 +578,16 @@ editor's ARIA was already off with that setting.
 
 **Affects:** Stylesheets, scripts, and tests that reach an option through `li > div > input` or
 `.ht-multi-select-editor li label`, that follow the label's `for` attribute, that read the search field's
-`aria-label`, or that find the search field by the `textbox` role, by `[type="text"]`, or as a child of
-`.ht-multi-select-editor-search-input-wrapper` (`wrapper > input`, `wrapper > .ht-multi-select-editor-search-icon`).
+`aria-label`, that find the search field by the `textbox` role, by `[type="text"]`, or as a child of
+`.ht-multi-select-editor-search-input-wrapper` (`wrapper > input`, `wrapper > .ht-multi-select-editor-search-icon`),
+or that find the search field or the list by the names "Search options" or "Select options".
 
 **Do:** Select an option's checkbox by `.ht-checkbox__input` and its text by `.ht-checkbox__label`. Read the search
 field's accessible name, not its attribute, and find it by the `searchbox` role. Reach the search field and its icon
-from the wrapper with a descendant selector, not a child combinator.
+from the wrapper with a descendant selector, not a child combinator. Find the search field and the list by the names
+that include the cell. The four phrases of these names are new in 20.0 (`EDITOR_MULTISELECT_LIST_LABEL`,
+`EDITOR_MULTISELECT_SEARCH_LABEL`, and their `_ROW_HEADER` forms for a row with a custom row header). A custom
+language dictionary reads them in English until it translates them, with the `[column]` and `[row]` placeholders.
 
 Before:
 
@@ -648,7 +656,58 @@ After:
 const commentBox = document.querySelector('.htCommentTextArea').closest('.htComments');
 ```
 
-### 16. The Filter by condition select is a button with a list
+### 16. The toast and license popover close buttons are shared buttons
+
+In 19.0, a notification toast (`button.ht-notification__close`) and the trial license popover
+(`button.ht-license-popover__close`) each styled their close button with rules of their own. In 20.0, both close
+buttons are the borderless icon button the rest of the grid's UI uses. The toast's close button takes its colors and
+sizes from the theme variables (`--ht-icon-button-*`). The license popover's close button takes only its size and
+corner radius from them, and follows the popover's text color, so a change to `--ht-icon-button-icon-color` does not
+reach it:
+
+- Each close button also carries `ht-button`, `ht-button--ghost`, and `ht-button--icon-only`. Its icon also carries
+  `ht-button__icon`, and `ht-notification__close-icon` or `ht-license-popover__close-icon`.
+- The toast's close button looks and sizes as before. The rules of `.handsontable .ht-button--ghost` now set its
+  color, hover fill, corner radius, and focus outline. They are more specific than a rule on `.ht-notification__close`
+  alone.
+- The license popover's close button is now 24 by 24 px. In 19.0 it was 20 px, with a larger invisible pointer target
+  around it. Its glyph is an `<i class="ht-icon ht-icon-chip-close">` element, not a "✕" character in its `::before`:
+  the theme's close icon, or a close icon of the popover's own when you load a stylesheet without icons
+  (`-no-icons`). A light fill shows under the pointer. Its center doesn't move.
+
+**Affects:** Stylesheets that style `.ht-notification__close` with a selector of one class, stylesheets that style
+`.ht-license-popover__close::before` or `::after`, and visual tests of the trial license popover.
+
+**Do:** Style the toast's close button through `.handsontable .ht-button.ht-notification__close`. Style the license
+close button's icon through its `.ht-icon` element, with a selector more specific than the Handsontable stylesheet's.
+Update the baseline screenshots of the license popover.
+
+Before:
+
+```css
+.ht-notification__close {
+  color: #1a42e8;
+}
+
+.ht-license-popover__close::before {
+  font-size: 16px;
+}
+```
+
+After:
+
+```css
+.handsontable .ht-button.ht-notification__close {
+  color: #1a42e8;
+}
+
+.ht-license-badge-wrapper .ht-license-popover .ht-license-popover__close .ht-icon:not(.ht-icon--external) {
+  inline-size: 20px;
+  block-size: 20px;
+}
+```
+
+### 17. The Filter by condition select is a button with a list
 
 In 19.0, the **Filter by condition** select of the [column filter](@/guides/columns/column-filter/column-filter.md)
 menu was a `div.htUISelect` with a caption (`.htUISelectCaption`), and its list of conditions was a Handsontable

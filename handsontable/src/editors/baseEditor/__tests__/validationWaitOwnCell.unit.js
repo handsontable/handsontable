@@ -178,6 +178,90 @@ describe('BaseEditor validation wait', () => {
     expect(core.getDataAtCell(1, 0)).toBe(18);
   });
 
+  it('closes on its own acceptance, not reopened by an earlier save\'s rejection of the same cell', async() => {
+    core = createHot(container, {
+      data: createData(5),
+      columns: [{ type: 'numeric', validator: asyncNonNegative, allowInvalid: false }],
+    });
+
+    // An earlier save of the edited cell, with the editor's own source, still waits for its answer (a `false`).
+    core.setDataAtCell(1, 0, -5, 'edit');
+    await flush();
+    jest.advanceTimersByTime(300);
+    core.selectCell(1, 0);
+    core.getActiveEditor().beginEditing();
+    core.getActiveEditor().setValue('7');
+    core.getActiveEditor().finishEditing();
+    await flush();
+    jest.advanceTimersByTime(300); // the earlier save's `false`
+    await flush();
+
+    expect(core.getActiveEditor().state).toBe('STATE_WAITING');
+    expect(core.getActiveEditor().isOpened()).toBe(true);
+
+    jest.advanceTimersByTime(300); // the own `true`
+    await flush();
+
+    expect(core.getActiveEditor().isOpened()).toBe(false);
+    expect(core.getDataAtCell(1, 0)).toBe(7);
+  });
+
+  it('reopens on its own rejection, not closed by an earlier save\'s acceptance of the same cell', async() => {
+    core = createHot(container, {
+      data: createData(5),
+      columns: [{ type: 'numeric', validator: asyncNonNegative, allowInvalid: false }],
+    });
+
+    // An earlier save of the edited cell, with the editor's own source, still waits for its answer (a `true`).
+    core.setDataAtCell(1, 0, 5, 'edit');
+    await flush();
+    jest.advanceTimersByTime(300);
+    core.selectCell(1, 0);
+    core.getActiveEditor().beginEditing();
+    core.getActiveEditor().setValue('-5');
+    core.getActiveEditor().finishEditing();
+    await flush();
+    jest.advanceTimersByTime(300); // the earlier save's `true`
+    await flush();
+
+    expect(core.getActiveEditor().state).toBe('STATE_WAITING');
+
+    jest.advanceTimersByTime(300); // the own `false`
+    await flush();
+
+    // Reopened, not closed. Its content is the stored value again: the earlier save changed the cell, which
+    // reloads the text editor (`TextEditor#refreshValue()`).
+    expect(core.getActiveEditor().isOpened()).toBe(true);
+    expect(core.getActiveEditor().state).not.toBe('STATE_WAITING');
+    expect(core.getDataAtCell(1, 0)).toBe(5);
+  });
+
+  it('closes an unchanged edit on its own answer, not on an earlier save\'s answer', async() => {
+    core = createHot(container, {
+      data: createData(5),
+      columns: [{ type: 'numeric', validator: asyncNonNegative, allowInvalid: false }],
+    });
+
+    core.setDataAtCell(1, 0, -5, 'edit'); // the earlier save's `false` arrives first
+    await flush();
+    jest.advanceTimersByTime(300);
+    core.selectCell(1, 0);
+    core.getActiveEditor().beginEditing();
+    core.getActiveEditor().setValue('18');
+    core.getActiveEditor().finishEditing(); // the value it opened with: the stored 18 is validated again
+    await flush();
+    jest.advanceTimersByTime(300);
+    await flush();
+
+    expect(core.getActiveEditor().state).toBe('STATE_WAITING');
+
+    jest.advanceTimersByTime(300); // the own `true`
+    await flush();
+
+    expect(core.getActiveEditor().isOpened()).toBe(false);
+    expect(core.getDataAtCell(1, 0)).toBe(18);
+  });
+
   it('closes on the edited cell\'s answer during a Ctrl+Enter fill', async() => {
     const sources = [];
 
@@ -628,6 +712,59 @@ describe('BaseEditor validation wait', () => {
     expect(core.getActiveEditor().state).toBe('STATE_WAITING');
 
     jest.advanceTimersByTime(600);
+    await flush();
+
+    expect(core.getActiveEditor().isOpened()).toBe(false);
+    expect(core.getDataAtCol(0)).toEqual([18, 18, 7, 18]);
+  });
+
+  /**
+   * Saves `earlierValue` into (2, 0) with the editor's source, then, while that save still waits for its answer,
+   * confirms `newValue` on (1, 0), which a `beforeChange` listener moves to (2, 0) too. The earlier answer arrives
+   * 300 ms before the confirm's own.
+   *
+   * @param {number} earlierValue The value of the earlier save.
+   * @param {string} newValue The value the editor confirms.
+   */
+  async function confirmMovedEditAfterEarlierSave(earlierValue, newValue) {
+    core = createHot(container, {
+      data: createData(4),
+      columns: [{ type: 'numeric', validator: asyncNonNegative, allowInvalid: false }],
+      beforeChange: moveEditBelow,
+    });
+
+    core.setDataAtCell(2, 0, earlierValue, 'edit');
+    await flush();
+    jest.advanceTimersByTime(300);
+    core.selectCell(1, 0);
+    core.getActiveEditor().beginEditing();
+    core.getActiveEditor().setValue(newValue);
+    core.getActiveEditor().finishEditing();
+    await flush();
+    jest.advanceTimersByTime(300); // the earlier save's answer
+    await flush();
+  }
+
+  it('reopens on the moved write\'s rejection, not closed by an earlier save\'s acceptance of that cell', async() => {
+    await confirmMovedEditAfterEarlierSave(5, '-5');
+
+    expect(core.getActiveEditor().state).toBe('STATE_WAITING');
+    expect(core.getDataAtCell(2, 0)).toBe(5);
+
+    jest.advanceTimersByTime(300); // the moved write's `false`
+    await flush();
+
+    expect(core.getActiveEditor().state).toBe('STATE_EDITING');
+    expect(core.getActiveEditor().getValue()).toBe('-5');
+    expect(core.getDataAtCol(0)).toEqual([18, 18, 5, 18]);
+  });
+
+  it('closes on the moved write\'s acceptance, not reopened by an earlier save\'s rejection of that cell', async() => {
+    await confirmMovedEditAfterEarlierSave(-5, '7');
+
+    expect(core.getActiveEditor().state).toBe('STATE_WAITING');
+
+    jest.advanceTimersByTime(300); // the moved write's `true`
     await flush();
 
     expect(core.getActiveEditor().isOpened()).toBe(false);

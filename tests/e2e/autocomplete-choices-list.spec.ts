@@ -154,8 +154,8 @@ test.describe('autocomplete choices list', { tag: [THEMES_TAG, BUNDLES_TAG] }, (
   });
 
   test.describe('HTML entries (allowHtml)', () => {
-    // With `allowHtml` the list narrows to the entries whose visible text holds what was typed, and the
-    // choice the user picks is written to the cell as the markup it is.
+    // With `allowHtml` the list draws the entries as markup and narrows to the entries whose visible text
+    // holds what was typed. The choice the user picks is written to the cell as the markup it is.
     test('lists, narrows and commits HTML entries', async() => {
       await grid.initGrid({
         columns: [
@@ -169,6 +169,11 @@ test.describe('autocomplete choices list', { tag: [THEMES_TAG, BUNDLES_TAG] }, (
       expect(await grid.dataAt(0, 0)).toBeNull();
       await grid.openEditor(0, 0);
 
+      // The labels read the text the entries render. The tags read their markup, so a list that wrote
+      // the entries as stripped text passes the labels and fails the tags.
+      await expect.poll(listedChoices).toEqual(['foo zip', 'bar', 'baz']);
+      await expect.poll(() => grid.list.optionElementTags()).toEqual([['b', 'span'], ['i'], ['strong']]);
+
       await grid.type('b');
 
       await expect.poll(async() => {
@@ -176,6 +181,7 @@ test.describe('autocomplete choices list', { tag: [THEMES_TAG, BUNDLES_TAG] }, (
 
         return { query, labels };
       }).toEqual({ query: 'b', labels: ['bar', 'baz'] });
+      await expect.poll(() => grid.list.optionElementTags()).toEqual([['i'], ['strong']]);
 
       await grid.type('ar');
 
@@ -184,6 +190,7 @@ test.describe('autocomplete choices list', { tag: [THEMES_TAG, BUNDLES_TAG] }, (
 
         return { query, labels };
       }).toEqual({ query: 'bar', labels: ['bar'] });
+      await expect.poll(() => grid.list.optionElementTags()).toEqual([['i']]);
 
       await grid.pickFirstWithKeyboard();
 

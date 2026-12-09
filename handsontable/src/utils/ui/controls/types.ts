@@ -56,13 +56,21 @@ export interface ButtonOptions extends ControlOptions {
    */
   label: string;
   /**
-   * The visual weight. Any other value falls back to `secondary`.
+   * The visual weight. Any other value falls back to `secondary`. `ghost` draws no border and no
+   * fill and takes its colors from the icon button tokens (`--ht-icon-button-*`), for a borderless
+   * icon such as a close button. It belongs to the control only: it is not a `ButtonType`, so a
+   * settings value never resolves to it.
    */
-  variant?: ButtonType;
+  variant?: ButtonType | 'ghost';
   /**
    * An icon from the theme's icon set.
    */
   icon?: IconKey;
+  /**
+   * Extra class names for the icon, kept on an icon set later through `setIcon()`. For a surface
+   * that keeps the icon in step with the theme through `syncIcon()`, which finds it by one of them.
+   */
+  iconClassName?: string;
   /**
    * Where the icon sits next to the text, in logical terms. Defaults to `start`.
    */

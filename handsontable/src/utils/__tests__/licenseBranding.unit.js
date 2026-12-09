@@ -675,6 +675,61 @@ describe('licenseBranding', () => {
       roamPointerOver(hotInstance.rootElement);
       expect(wrapper.classList.contains('is-dismissed')).toBe(false);
     });
+
+    it('should build the close as a ghost icon-only button of the shared UI layer', () => {
+      setLifecycle('trial_soft_stop');
+      const hotInstance = createMockHotInstance();
+
+      initLicenseBranding(hotInstance);
+
+      const closeButton = hotInstance.rootOverlaysElement.querySelector('.ht-license-popover__close');
+      const icons = closeButton.querySelectorAll('.ht-icon');
+
+      expect(closeButton.tagName).toBe('BUTTON');
+      expect(closeButton.getAttribute('type')).toBe('button');
+      expect(closeButton.getAttribute('aria-label')).toBe('Close');
+      expect([...closeButton.classList].sort())
+        .toEqual(['ht-button', 'ht-button--ghost', 'ht-button--icon-only', 'ht-license-popover__close']);
+      expect(icons.length).toBe(1);
+      expect([...icons[0].classList].sort())
+        .toEqual(['ht-button__icon', 'ht-icon', 'ht-icon-chip-close', 'ht-license-popover__close-icon']);
+    });
+
+    it('should stop answering the close button once the grid is destroyed', () => {
+      setLifecycle('trial_soft_stop');
+      const hotInstance = createMockHotInstance();
+
+      initLicenseBranding(hotInstance);
+
+      const popover = hotInstance.rootOverlaysElement.querySelector('.ht-license-popover');
+
+      hotInstance.hooks.addHook.afterDestroy();
+      popover.querySelector('.ht-license-popover__close').click();
+
+      expect(popover.classList.contains('is-open')).toBe(true);
+    });
+
+    it('should keep one close icon with the button\'s classes when a theme change rebuilds it', () => {
+      setLifecycle('trial_soft_stop');
+      const hotInstance = createMockHotInstance();
+
+      initLicenseBranding(hotInstance);
+
+      const closeButton = hotInstance.rootOverlaysElement.querySelector('.ht-license-popover__close');
+      const builtIcon = closeButton.querySelector('.ht-icon');
+
+      // An icon built from a theme's icon mapping carries the revision stamp; with no theme manager left,
+      // the re-sync rebuilds it as the plain glyph.
+      builtIcon.dataset.htIconsRevision = '1';
+      hotInstance.hooks.addHook.afterSetTheme();
+
+      const icons = closeButton.querySelectorAll('.ht-icon');
+
+      expect(icons.length).toBe(1);
+      expect(icons[0]).not.toBe(builtIcon);
+      expect([...icons[0].classList].sort())
+        .toEqual(['ht-button__icon', 'ht-icon', 'ht-icon-chip-close', 'ht-license-popover__close-icon']);
+    });
   });
 
   describe('corner hover detection', () => {

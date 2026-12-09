@@ -214,10 +214,10 @@ export class EditorListA11yPage {
   }
 
   /**
-   * The multi-select editor's search field, by its accessible name.
+   * The multi-select editor's search field of cell (0, 0), by its accessible name, which names the cell.
    */
   multiSelectSearch(): Locator {
-    return this.page.getByRole('searchbox', { name: 'Search options', exact: true });
+    return this.page.getByRole('searchbox', { name: 'Search options for A, row 1', exact: true });
   }
 
   /**

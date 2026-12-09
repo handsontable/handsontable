@@ -210,19 +210,41 @@ test.describe('entitlement license key branding', { tag: THEMES_TAG }, () => {
       const box = await license.popoverClose.boundingBox();
 
       expect(box).not.toBeNull();
+      // The button itself is the target (WCAG 2.5.8): a press near its inline-start edge closes the
+      // popover. Not near a corner: a theme can round the button, and the hit test follows the radius.
+      expect(box!.width).toBeGreaterThanOrEqual(24);
+      expect(box!.height).toBeGreaterThanOrEqual(24);
 
-      // The visible button is smaller than 24 px, so a press just outside it, still within a 24 px
-      // square centered on it, must reach the button (WCAG 2.5.8).
-      const centerY = box!.y + (box!.height / 2);
-      // One pixel outside the visible box and one pixel inside the 24 px square, so a box placed on a
-      // fractional pixel still lands on the invisible ring.
-      const outsideStart = box!.x - ((24 - box!.width) / 2) + 1;
-
-      expect(outsideStart).toBeLessThan(box!.x);
-
-      await page.mouse.click(outsideStart, centerY);
+      await page.mouse.click(box!.x + 2, box!.y + (box!.height / 2));
 
       await expect(license.popover).not.toHaveClass(/is-open/);
+    });
+
+    test('names the close button and draws its glyph with the theme icons', async () => {
+      await license.goto(INSTANT.trialSoftStop);
+
+      await expect(license.popover.getByRole('button', { name: 'Close' })).toBeVisible();
+      await expect(license.popoverClose).toHaveClass(/ht-button--ghost/);
+
+      const glyph = await license.closeGlyph();
+
+      expect(glyph.icons).toBe(1);
+      expect(glyph.maskImage).toContain('url(');
+      expect(glyph.paint).toBe(glyph.color);
+    });
+
+    test('keeps a visible close glyph when the theme ships no icons', async () => {
+      await license.goto(INSTANT.trialSoftStop, { noIcons: true });
+
+      await expect(license.popover).toBeVisible();
+
+      const glyph = await license.closeGlyph();
+
+      expect(glyph.icons).toBe(1);
+      expect(glyph.maskImage).toContain('url(');
+      expect(glyph.paint).toBe(glyph.color);
+      expect(glyph.width).toBeGreaterThan(0);
+      expect(glyph.height).toBeGreaterThan(0);
     });
 
     test('keeps the corner select-all click working underneath the badge', async () => {

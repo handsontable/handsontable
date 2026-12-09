@@ -188,6 +188,39 @@ describe('NotificationUI icon rendering', () => {
     expect(closeBtn.querySelector('.ht-icon').classList.contains('ht-icon-chip-close')).toBe(true);
   });
 
+  it('should keep the button\'s icon class on a close icon that refreshIcons() rebuilds', () => {
+    ui = createUI();
+    ui.install();
+
+    const { element } = ui.createToastElement({
+      id: 'htn-1',
+      variant: 'info',
+      message: 'Saved.',
+      duration: 0,
+      position: 'bottom-end',
+      closable: true,
+      actions: [],
+    }, 'Close', false);
+
+    ui.getStack('bottom-end').appendChild(element);
+
+    const closeBtn = element.querySelector(`.${NOTIFICATION_CLASS_NAME}__close`);
+    const icon = closeBtn.querySelector('.ht-icon');
+
+    // An icon a theme manager built carries its revision stamp. With no manager left (the grid moved to a
+    // class-name theme), `syncIcon()` rebuilds it, and the new element carries only the classes it is given.
+    icon.dataset.htIconsRevision = '1';
+    ui.refreshIcons();
+
+    const rebuilt = closeBtn.querySelectorAll('.ht-icon');
+
+    expect(rebuilt.length).toBe(1);
+    expect(rebuilt[0]).not.toBe(icon);
+    expect(Array.from(rebuilt[0].classList).sort()).toEqual([
+      'ht-button__icon', 'ht-icon', 'ht-icon-chip-close', `${NOTIFICATION_CLASS_NAME}__close-icon`,
+    ]);
+  });
+
   it('should do nothing when refreshIcons() runs before install()', () => {
     ui = createUI();
 

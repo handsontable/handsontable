@@ -130,13 +130,17 @@ export function refreshSearchIcon(
 
 /**
  * Writes the search field's name (its hidden label) and placeholder, in the grid's current language.
- * The name is the label's text, so it holds with `ariaTags: false` too.
+ * The name is the label's text, so it holds with `ariaTags: false` too. An unchanged name is not
+ * written again: VoiceOver reads a focused field again on any change to its name, even to the same text.
  */
 export function applySearchInputTexts(
   field: Pick<TextInputHandle, 'label' | 'control'>,
   { label, placeholder }: { label: string; placeholder: string }
 ): void {
-  field.label.textContent = label;
+  if (field.label.textContent !== label) {
+    field.label.textContent = label;
+  }
+
   field.control.placeholder = placeholder;
 }
 

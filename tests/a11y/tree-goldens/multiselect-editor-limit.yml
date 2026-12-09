@@ -25,9 +25,9 @@
   - rowgroup:
     - row:
       - gridcell
-  - group "Select options":
-    - textbox "Search options":
-      - /placeholder: Search...
+  - group "Select options for A, row 1":
+    - text: Search options for A, row 1
+    - searchbox "Search options for A, row 1"
     - list:
       - listitem:
         - checkbox "Alpha" [checked]

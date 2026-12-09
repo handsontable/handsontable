@@ -468,6 +468,12 @@ function createContext({
       ...(entry.scope === 'run' ? { scope: 'run' } : {}),
       ...(Array.isArray(entry.quoted) ? { quoted: entry.quoted } : {}),
       ...(Array.isArray(entry.lines) ? { lines: entry.lines.map(line => line + part.lineOffset) } : {}),
+      ...(Array.isArray(entry.suggestions) && entry.suggestions.length > 0 ? {
+        suggestions: entry.suggestions.map(item => ({
+          line: Number.isInteger(item.line) ? item.line + part.lineOffset : null,
+          code: item.code,
+        })),
+      } : {}),
     };
 
     if (typeof key === 'string' && merged.has(key)) {
@@ -593,7 +599,7 @@ function createContext({
 
   const comment = (target, ruleId, text) => commentInto(target, ruleId, text, null);
 
-  const todo = (target, ruleId, text, shortText) => {
+  const todo = (target, ruleId, text, shortText, extra = {}) => {
     const owner = plan.rulesById.get(ruleId);
     const twinKey = twinKeyOf(owner, lineOf(target) ?? undefined, { claim: false });
 
@@ -608,8 +614,14 @@ function createContext({
 
     const sink = [];
     const inserted = commentInto(target, ruleId, shortText ?? text, sink);
-    const stored = store({ ruleId, severity: 'manual', line: lineOf(target) ?? undefined, message: text },
-      { mark: false });
+    const stored = store({
+      ruleId,
+      severity: 'manual',
+      line: lineOf(target) ?? undefined,
+      message: text,
+      // A suggestion is for the spot of the entry.
+      ...(extra.suggestions ? { suggestions: extra.suggestions.map(item => ({ ...item, line: lineOf(target) })) } : {}),
+    }, { mark: false });
 
     if (sink.length > 0) {
       written.set(stored, { ruleId, guideUrl: owner?.guide ? owner.guideUrl : null, comments: sink });
