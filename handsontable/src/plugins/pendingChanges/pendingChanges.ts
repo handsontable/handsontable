@@ -92,6 +92,13 @@ const STRUCTURE_PASS_THROUGH_SOURCES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The `orderIndex` of the `beforeRemoveRow` / `beforeRemoveCol` listeners that turn a removal into a mark: after
+ * every listener that can veto or widen the removal, and before the last order, where ColumnSummary prepares its
+ * endpoints for a removal that goes ahead and must not run for one this plugin vetoes.
+ */
+const REMOVAL_VETO_ORDER = Number.MAX_SAFE_INTEGER - 1;
+
+/**
  * The `orderIndex` of the decorating `afterRenderer` listener: after every listener that rewrites the cell.
  */
 const AFTER_RENDERER_ORDER = 3;
@@ -341,9 +348,10 @@ export class PendingChanges extends BasePlugin {
     this.#unobserveStructure = this.#structure.observe(this.#onStructureMapChange);
     this.addHook('afterCreateRow', this.#onAfterCreateRow);
     this.addHook('afterCreateCol', this.#onAfterCreateCol);
-    // Last, so NestedRows has widened the list and every other listener could veto first.
-    this.addHook('beforeRemoveRow', this.#onBeforeRemoveRow, Number.MAX_SAFE_INTEGER);
-    this.addHook('beforeRemoveCol', this.#onBeforeRemoveCol, Number.MAX_SAFE_INTEGER);
+    // After every listener that changes the list or can veto (NestedRows has widened it by then), and one
+    // order before the listeners that prepare for a removal that does happen (`REMOVAL_VETO_ORDER`).
+    this.addHook('beforeRemoveRow', this.#onBeforeRemoveRow, REMOVAL_VETO_ORDER);
+    this.addHook('beforeRemoveCol', this.#onBeforeRemoveCol, REMOVAL_VETO_ORDER);
     this.addHook('afterGetCellMeta', this.#onAfterGetCellMeta);
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('afterSetSourceDataAtCell', this.#onAfterSetSourceDataAtCell);

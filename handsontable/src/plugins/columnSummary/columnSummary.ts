@@ -254,12 +254,20 @@ export class ColumnSummary extends BasePlugin {
     this.addHook('beforeCreateCol', (index: number, amount: number) => {
       this.endpoints!.resetSetupBeforeStructureAlteration('insert_col', index, amount);
     });
-    this.addHook('beforeRemoveRow', (index: number, amount: number) => {
-      this.endpoints!.resetSetupBeforeStructureAlteration('remove_row', index, amount);
-    });
-    this.addHook('beforeRemoveCol', (index: number, amount: number) => {
-      this.endpoints!.resetSetupBeforeStructureAlteration('remove_col', index, amount);
-    });
+    // Last, and not at all after a veto (the hook then hands `false` as the index). The reset empties the
+    // endpoint cells and records an offset that only the `after` hook puts right, and a vetoed removal fires no
+    // `after` hook: run earlier, a function endpoint stayed empty and moved on the next structural change. The
+    // PendingChanges plugin vetoes every removal of a session, one order before this.
+    this.addHook('beforeRemoveRow', (index: number | false, amount: number) => {
+      if (index !== false) {
+        this.endpoints!.resetSetupBeforeStructureAlteration('remove_row', index, amount);
+      }
+    }, Number.MAX_SAFE_INTEGER);
+    this.addHook('beforeRemoveCol', (index: number | false, amount: number) => {
+      if (index !== false) {
+        this.endpoints!.resetSetupBeforeStructureAlteration('remove_col', index, amount);
+      }
+    }, Number.MAX_SAFE_INTEGER);
 
     this.addHook('afterCreateRow', (index: number, amount: number, source: string) => {
       this.endpoints!.resetSetupAfterStructureAlteration('insert_row', index, amount, null, source);
