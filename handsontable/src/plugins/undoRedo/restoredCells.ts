@@ -21,8 +21,7 @@ export interface RestoredCell {
   oldValue: unknown;
   newValue: unknown;
   /**
-   * Set for a cell the restore put back in the cell value overlay (or skipped, with the overlay gone), not
-   * in the data source.
+   * Set for a cell the restore put back in the cell value overlay, not in the data source.
    */
   inOverlay?: true;
 }
@@ -44,6 +43,18 @@ export function replaysInOverlay(hot: HotInstance, delta: CellDelta): boolean {
   const overlay = hot._getValueOverlay();
 
   return overlay === null || overlay.restoreCell !== undefined;
+}
+
+/**
+ * Tells whether the replay of a recorded cell change is skipped: the cell value overlay took the write, and
+ * no overlay is registered anymore, so the layer the change describes is gone.
+ *
+ * @param {HotInstance} hot The Handsontable instance.
+ * @param {CellDelta} delta The recorded change.
+ * @returns {boolean}
+ */
+function isSkippedReplay(hot: HotInstance, delta: CellDelta): boolean {
+  return delta.overlay !== undefined && hot._getValueOverlay() === null;
 }
 
 /**
@@ -385,7 +396,9 @@ export function collectRestoredCells(
         const physicalRow = toFinalIndex(journal, opIndex, delta.physicalRow, 'row', direction);
         const prop = toFinalProp(journal, opIndex, delta.prop, direction);
 
-        if (physicalRow !== null && prop !== null) {
+        // A change of an overlay that is gone was skipped: nothing was written, so nothing is reported and
+        // nothing is validated again.
+        if (physicalRow !== null && prop !== null && !isSkippedReplay(hot, delta)) {
           const [oldValue, newValue] = direction === 'undo' ?
             [delta.newValue, delta.oldValue] : [delta.oldValue, delta.newValue];
 

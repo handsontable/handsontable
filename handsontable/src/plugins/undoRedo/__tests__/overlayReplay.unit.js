@@ -214,6 +214,25 @@ describe('UndoRedo replay over a cell value overlay', () => {
     expect(data[0][0]).toBe('a');
   });
 
+  it('validates no cell whose overlay entry was skipped, with the overlay gone', async() => {
+    const validator = jest.fn((value, callback) => callback(true));
+
+    createGrid({ columns: [{ validator }, { validator }] });
+    hot.batch(() => {
+      hot.setDataAtCell(0, 0, 'x');
+      hot.setDataAtCell(0, 1, 's', 'past');
+    });
+    await waitUntil(() => undoRedo.isUndoAvailable());
+    hot._setValueOverlay(null);
+    validator.mockClear();
+    undoRedo.undo();
+    // The cell the restore did write is validated, which also tells that the validations ran.
+    await waitUntil(() => validator.mock.calls.length > 0);
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(validator.mock.calls.map(([value]) => value)).toEqual(['b']);
+  });
+
   it('offers the replay as a write to an overlay that has no restoreCell()', () => {
     createGrid({}, false);
     hot.setDataAtCell(0, 0, 'x');
