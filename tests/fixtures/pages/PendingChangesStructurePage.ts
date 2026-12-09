@@ -208,6 +208,13 @@ export class PendingChangesStructurePage extends PendingChangesPage {
   }
 
   /**
+   * Runs the applied filter conditions again, through the Filters API.
+   */
+  async filterAgain(): Promise<void> {
+    await this.page.evaluate(() => (window as any).hot.getPlugin('filters').filter());
+  }
+
+  /**
    * Whether a cell's meta is read-only, read through the grid.
    */
   async isReadOnly(row: number, col: number): Promise<boolean> {

@@ -341,16 +341,23 @@ test.describe('pending changes: rows and columns', { tag: THEMES_TAG }, () => {
     test('an inserted row stays where it was put under an active sort until commit()', async() => {
       await grid.gotoStructure();
       await grid.clickSortLabel(0, 'ascending');
-      await grid.clickSortLabel(0, 'descending');
-      expect(await grid.names()).toEqual(['Charlie', 'Bravo', 'Alpha']);
+      expect(await grid.names()).toEqual(['Alpha', 'Bravo', 'Charlie']);
 
       await grid.contextMenuOnCell(0, 1, 'Insert row below');
-      // `Aaa` sorts last in a descending order, and `Zzz` would sort first: neither moves.
       await grid.typeIntoCell(1, 0, 'Aaa');
 
       await expect(grid.cell(1, 0)).toHaveText('Aaa');
       await expect(grid.cell(1, 0)).toHaveClass(/\bhtPendingRow\b/);
+      expect(await grid.names()).toEqual(['Alpha', 'Aaa', 'Bravo', 'Charlie']);
+
+      // The user sorts the other way: the committed rows turn around, and the new row keeps row 1. Sorted
+      // with the rest, `Aaa` would be last.
+      await grid.clickSortLabel(0, 'descending');
+
       expect(await grid.names()).toEqual(['Charlie', 'Aaa', 'Bravo', 'Alpha']);
+      await expect(grid.cell(1, 0)).toHaveText('Aaa');
+      await expect(grid.cell(1, 0)).toHaveClass(/\bhtPendingRow\b/);
+      await expect(grid.markerIn(grid.rowHeader(1))).toHaveCount(1);
 
       const passesBefore = (await grid.viewPasses()).length;
 
@@ -361,20 +368,19 @@ test.describe('pending changes: rows and columns', { tag: THEMES_TAG }, () => {
       expect((await grid.viewPasses()).slice(passesBefore)).toContain('sort');
       await expect(grid.cell(3, 0)).toHaveText('Aaa');
       await expect(grid.cell(1, 0)).not.toHaveClass(/\bhtPendingRow\b/);
-      expect((await grid.appRows())).toContainEqual(['Aaa', null]);
+      expect(await grid.appRows()).toContainEqual(['Aaa', null]);
     });
 
-    test('a sort made after the insert leaves the new row in place', async() => {
+    test('a first sort made after the insert leaves the new row in place', async() => {
       await grid.gotoStructure();
       await grid.contextMenuOnCell(0, 1, 'Insert row below');
       await grid.typeIntoCell(1, 0, 'Zzz');
       await expect(grid.cell(1, 0)).toHaveText('Zzz');
 
       await grid.clickSortLabel(0, 'ascending');
-      await grid.clickSortLabel(0, 'descending');
 
-      // The other rows are sorted around it: descending puts `Charlie` first, and `Zzz` keeps row 1.
-      expect(await grid.names()).toEqual(['Charlie', 'Zzz', 'Bravo', 'Alpha']);
+      // The other rows are sorted around it: sorted with them, `Zzz` would be last.
+      expect(await grid.names()).toEqual(['Alpha', 'Zzz', 'Bravo', 'Charlie']);
       await expect(grid.cell(1, 0)).toHaveClass(/\bhtPendingRow\b/);
       await expect(grid.markerIn(grid.rowHeader(1))).toHaveCount(1);
     });
@@ -391,6 +397,16 @@ test.describe('pending changes: rows and columns', { tag: THEMES_TAG }, () => {
       await expect(grid.cell(1, 0)).toHaveText('Delta');
       await expect(grid.cell(1, 0)).toHaveClass(/\bhtPendingRow\b/);
       expect(await grid.names()).toEqual(['Alpha', 'Delta', 'Charlie']);
+
+      // The rows are filtered again while the row is pending: it stays, though its `qty` fails the condition.
+      const passesBeforeRefilter = (await grid.viewPasses()).length;
+
+      await grid.filterAgain();
+
+      expect((await grid.viewPasses()).slice(passesBeforeRefilter)).toEqual(['filter']);
+      expect(await grid.names()).toEqual(['Alpha', 'Delta', 'Charlie']);
+      await expect(grid.cell(1, 0)).toHaveText('Delta');
+      await expect(grid.cell(1, 0)).toHaveClass(/\bhtPendingRow\b/);
 
       const passesBefore = (await grid.viewPasses()).length;
 
