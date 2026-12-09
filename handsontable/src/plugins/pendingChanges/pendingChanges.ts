@@ -556,6 +556,11 @@ export class PendingChanges extends BasePlugin {
    * Whether the plugin's own commit or discard is removing rows or columns right now.
    */
   #isRemovingStructure = false;
+  /**
+   * Whether a commit has flushed the store into the data source and removes the marked rows and columns: the
+   * stored cells hold no committed text of their own then.
+   */
+  #isFlushed = false;
 
   /**
    * `true` while the listeners of a hook that follows a physical row or column change run
@@ -1339,12 +1344,19 @@ export class PendingChanges extends BasePlugin {
     // store's physical keys are still valid.
     this.hot._runWithoutValueOverlay(() => {
       toWrite.forEach(({ physicalRow, prop, newValue }) => this.#writeSourceCell(physicalRow, prop, newValue));
+      // The flushed cells hold their pending value in the data source now: their committed text is no longer
+      // held outside the engine, so the removal below must not rewrite it over the flushed value.
+      this.#isFlushed = true;
 
       // Still past the pending layer: the formula text the engine rewrites for the removal must reach the data
       // source. The store holds the flushed cells until the session closes, so with the layer in force such a
       // cell would take the rewritten text as a pending value and lose it at the close.
-      if (removes) {
-        this.#removeFlagged(REMOVED, COMMIT_SOURCE);
+      try {
+        if (removes) {
+          this.#removeFlagged(REMOVED, COMMIT_SOURCE);
+        }
+      } finally {
+        this.#isFlushed = false;
       }
     });
 
@@ -1451,7 +1463,7 @@ export class PendingChanges extends BasePlugin {
   #listCommittedFormulas(): HeldFormulaText[] {
     const cells: HeldFormulaText[] = [];
 
-    if (!this.#isActive) {
+    if (!this.#isActive || this.#isFlushed) {
       return cells;
     }
 

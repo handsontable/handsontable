@@ -157,6 +157,19 @@ describe('PendingChanges with Formulas: the committed formula text of a held cel
     expectEngineToMatchGrid(grid);
   });
 
+  it('commits a pending formula over a committed one, rewritten for a marked row the commit removes', () => {
+    grid = createFormulasGrid();
+    grid.hot.setDataAtCell(2, 2, '=SUM(A1:A3)+1');
+    grid.hot.alter('remove_row', 0);
+
+    expect(grid.pending.commit()).toBe(true);
+
+    // The committed text of the flushed cell is not the one written back for the removal: the pending one is.
+    expect(grid.data).toEqual([[10, 20, '=SUM(A1:A1)'], [100, 200, '=SUM(A1:A2)+1']]);
+    expect(grid.hot.getDataAtCell(1, 2)).toBe(111);
+    expectEngineToMatchGrid(grid);
+  });
+
   it('feeds an error formula back on discard', () => {
     grid = createFormulasGrid({ data: [[1, 0, '=A1/B1'], [2, null, '=A2*3']] });
     grid.hot.setDataAtCell(0, 2, '=A1+B1');
