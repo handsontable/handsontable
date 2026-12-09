@@ -1578,9 +1578,13 @@ class DataMap {
    *   function, or `null` when the caller's column index named no column (see `colToProp()`).
    * @param {string} value The value to set.
    * @param {string} [source] The change source, handed to the value overlay.
+   * @returns {boolean} `true` when the registered value overlay took the write, so the data source did not
+   *   change.
    */
-  set(row: number, prop: string | number | DataAccessorFn | null, value: unknown, source?: string) {
-    this.setAtPhysicalRow(this.hot!.toPhysicalRow(row), prop, value, row, source);
+  set(
+    row: number, prop: string | number | DataAccessorFn | null, value: unknown, source?: string,
+  ): boolean {
+    return this.setAtPhysicalRow(this.hot!.toPhysicalRow(row), prop, value, row, source);
   }
 
   /**
@@ -1595,14 +1599,16 @@ class DataMap {
    * @param {number|null} row The visual row index the `modifyData` hook receives (`null` for a row the visual
    *   space does not hold).
    * @param {string} [source] The change source, handed to the value overlay.
+   * @returns {boolean} `true` when the registered value overlay took the write, so the data source did not
+   *   change.
    */
   setAtPhysicalRow(
     physicalRow: number, prop: string | number | DataAccessorFn | null, value: unknown, row: number | null,
     source?: string,
-  ) {
+  ): boolean {
     // No column, nothing to write. Falling through would add a literal `"null"` key to the row.
     if (this.#namesNoColumn(prop)) {
-      return;
+      return false;
     }
 
     let newValue = value;
@@ -1624,7 +1630,7 @@ class DataMap {
     }
 
     if (prop !== null && this.#writeToValueOverlay(physicalRow, prop, dataRow, newValue, source)) {
-      return;
+      return true;
     }
 
     const { dataDotNotation } = this.hot!.getSettings();
@@ -1643,7 +1649,7 @@ class DataMap {
       for (i = 0, ilen = sliced.length - 1; i < ilen; i++) {
         if (sliced[i] === '__proto__' || sliced[i] === 'constructor' || sliced[i] === 'prototype') {
           // Security: prototype-polluting is not allowed
-          return;
+          return false;
         }
 
         if (typeof out[sliced[i]] === 'undefined' || out[sliced[i]] === null) {
@@ -1664,12 +1670,14 @@ class DataMap {
     } else {
       if (prop === '__proto__' || prop === 'constructor' || prop === 'prototype') {
         // Security: prototype-polluting is not allowed
-        return;
+        return false;
       }
 
       // An unbound column (`{ data: null }`) stores its value under a `"null"` key.
       dataRow[prop as string | number] = newValue;
     }
+
+    return false;
   }
 
   /**

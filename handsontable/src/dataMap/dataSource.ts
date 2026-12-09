@@ -292,10 +292,12 @@ class DataSource {
    * @param {boolean} [byProp=false] `true` to write a numeric `column` as the property it names even past
    *   the keys of the first row – the way `DataMap` wrote it and the undo journal recorded it.
    * @param {string} [source] The change source, handed to the value overlay.
+   * @returns {boolean} `true` when the registered value overlay took the write, so the data source did not
+   *   change.
    */
   setAtCell(
     row: number | string, column: string | number | DataAccessorFn, value: unknown, byProp = false, source?: string,
-  ) {
+  ): boolean {
     // Normalize row: accept string numeric indices (e.g. '0', '1') passed by setSourceDataAtCell,
     // but reject prototype-pollution keys like '__proto__', 'constructor', 'prototype'.
     let normalizedRow: number;
@@ -304,11 +306,11 @@ class DataSource {
       const parsed = Number(row);
 
       if (Number.isNaN(parsed) || !Number.isInteger(parsed) || parsed < 0) {
-        return;
+        return false;
       }
       normalizedRow = parsed;
     } else if (typeof row !== 'number' || !Number.isInteger(row) || row < 0) {
-      return;
+      return false;
     } else {
       normalizedRow = row;
     }
@@ -318,7 +320,7 @@ class DataSource {
       (!byProp && typeof column === 'number' && column >= this.countFirstRowKeys())
     ) {
       // Not enough rows and/or columns.
-      return;
+      return false;
     }
 
     if (this.hot!.hasHook('modifySourceData')) {
@@ -334,7 +336,7 @@ class DataSource {
     const dataRow = this.modifyRowData(normalizedRow);
 
     if (this.#writeToValueOverlay(normalizedRow, column, dataRow, value, source)) {
-      return;
+      return true;
     }
 
     if (typeof column === 'function') {
@@ -343,7 +345,7 @@ class DataSource {
         column(dataRow, value);
       }
 
-      return;
+      return false;
     }
 
     if (!Number.isInteger(column)) {
@@ -365,6 +367,8 @@ class DataSource {
     } else if (isObject(dataRow)) {
       setProperty(dataRow as Record<string, unknown>, String(column), value);
     }
+
+    return false;
   }
 
   /**
@@ -548,6 +552,20 @@ class DataSource {
     }
 
     return this.#readFromRow(prop, dataRow);
+  }
+
+  /**
+   * Tells whether the registered value overlay holds a value for a cell.
+   *
+   * @param {number} row Physical row index.
+   * @param {number|string|Function} prop Property, physical column index, or a `columns[].data`
+   *   accessor function.
+   * @returns {boolean}
+   */
+  isHeldByOverlay(row: number, prop: number | string | DataAccessorFn): boolean {
+    const overlay = this.hot!._getValueOverlay();
+
+    return overlay !== null && overlay.has(row, toOverlayProp(prop, this.modifyRowData(row)));
   }
 
   /**

@@ -125,9 +125,11 @@ import { normalizeFixedColumnsAlias, withCallerFixedColumnsName } from './core/f
 import { watchFontLoads } from './core/fontLoad';
 import {
   detachValue,
+  getOverlayCellState,
   recordCellChange,
   recordMetaRowsShift,
   UNJOURNALED_META_KEYS,
+  type CellDelta,
   type ReversedCellRun,
 } from './dataMap/dataJournal';
 import DataMap from './dataMap/dataMap';
@@ -312,6 +314,32 @@ const ALTER_OPERATION_NAMES: Readonly<Record<string, string>> = Object.freeze({
   remove_row: 'remove_row',
   remove_col: 'remove_col',
 });
+
+/**
+ * A cell as it was before a write that is to be journaled.
+ */
+interface CellBeforeWrite {
+  /**
+   * Whether the value overlay held a value for the cell.
+   */
+  held: boolean;
+  /**
+   * The raw value the cell showed, by reference.
+   */
+  rawShown: unknown;
+  /**
+   * A detached copy of the value the cell showed.
+   */
+  shown: unknown;
+  /**
+   * The raw value the data source held, by reference. The shown value, unless the overlay held the cell.
+   */
+  rawCommitted: unknown;
+  /**
+   * A detached copy of the value the data source held.
+   */
+  committed: unknown;
+}
 
 /**
  * The external data source a settings update starts from, read before the payload merges.
@@ -4242,21 +4270,93 @@ export default function Core(
       return;
     }
 
-    // The journal keeps what the SOURCE held before and after the write, read raw – see
-    // `CellDelta` for why neither the change tuple nor a hooked read would do.
-    const oldValue = detachValue(dataSource.getRawAtCellByProp(physicalRow, prop));
-
-    writeValue(visualRow, prop, value, recordRow, source);
+    // The journal keeps the raw values around the write – see `CellDelta` for why neither the change
+    // tuple nor a hooked read would do – on the layer the write went to.
+    const before = readCellBeforeWrite(physicalRow, prop);
+    const takenByOverlay = writeValue(visualRow, prop, value, recordRow, source);
 
     // `writeChangesToData()` writes its changes from the last one to the first. A write of the value
     // the cell already held is journaled too: an edit is a step even when it changed nothing, as it
     // always was (`UndoRedo.spec.js`).
-    recordCellChange(operationScope, {
-      physicalRow,
-      prop,
-      oldValue,
-      newValue: detachValue(dataSource.getRawAtCellByProp(physicalRow, prop)),
-    }, run);
+    recordCellChange(operationScope, buildCellDelta(physicalRow, prop, takenByOverlay, before).delta, run);
+  }
+
+  /**
+   * Reads what the data source holds for a cell, past the value overlay.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   * @returns {*}
+   */
+  function readCommittedRaw(physicalRow: number, prop: string | number | ColumnDataGetterSetterFunction): unknown {
+    return instance._runWithoutValueOverlay(() => dataSource.getRawAtCellByProp(physicalRow, prop));
+  }
+
+  /**
+   * Reads a cell before a write that is to be journaled: whether the value overlay holds it, the raw value
+   * it shows, and the raw value the data source holds. The two values differ only under a held cell, so the
+   * second read is made only there. Each value comes with a detached copy, taken now: the write can change
+   * an object value in place.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   * @returns {object}
+   */
+  function readCellBeforeWrite(
+    physicalRow: number, prop: string | number | ColumnDataGetterSetterFunction,
+  ): CellBeforeWrite {
+    const held = dataSource.isHeldByOverlay(physicalRow, prop);
+    const rawShown = dataSource.getRawAtCellByProp(physicalRow, prop);
+    const shown = detachValue(rawShown);
+
+    if (!held) {
+      return { held, rawShown, shown, rawCommitted: rawShown, committed: shown };
+    }
+
+    const rawCommitted = readCommittedRaw(physicalRow, prop);
+
+    return { held, rawShown, shown, rawCommitted, committed: detachValue(rawCommitted) };
+  }
+
+  /**
+   * Builds the journal entry of one cell write, on the layer the write went to. A write the value overlay
+   * took is described by what the cell showed around it and by whether the overlay held the cell. Any other
+   * write is described by what the data source held, also under a cell the overlay holds: the cell goes on
+   * showing the overlay's value, and reading it would journal a change that says nothing.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   * @param {boolean} takenByOverlay Whether the value overlay took the write.
+   * @param {object} before The cell before the write (`readCellBeforeWrite()`).
+   * @returns {{delta: object, changed: boolean}} The entry, and whether the write changed the raw value of
+   *   its layer.
+   */
+  function buildCellDelta(
+    physicalRow: number, prop: string | number | ColumnDataGetterSetterFunction, takenByOverlay: boolean,
+    before: CellBeforeWrite,
+  ): { delta: CellDelta, changed: boolean } {
+    if (takenByOverlay) {
+      const shownAfter = dataSource.getRawAtCellByProp(physicalRow, prop);
+
+      return {
+        changed: shownAfter !== before.rawShown,
+        delta: {
+          physicalRow,
+          prop,
+          oldValue: before.shown,
+          newValue: detachValue(shownAfter),
+          overlay: getOverlayCellState(before.held, dataSource.isHeldByOverlay(physicalRow, prop)),
+        },
+      };
+    }
+
+    const committedAfter = before.held ?
+      readCommittedRaw(physicalRow, prop) : dataSource.getRawAtCellByProp(physicalRow, prop);
+
+    return {
+      changed: committedAfter !== before.rawCommitted,
+      delta: { physicalRow, prop, oldValue: before.committed, newValue: detachValue(committedAfter) },
+    };
   }
 
   /**
@@ -4268,16 +4368,16 @@ export default function Core(
    * @param {*} value The value to write.
    * @param {number} [recordRow] The physical row of the record, for a change that waited for its validator.
    * @param {string} [source] The change source, handed to the value overlay.
+   * @returns {boolean} `true` when the value overlay took the write.
    */
   function writeValue(
     visualRow: number, prop: string | number, value: unknown, recordRow?: number, source?: string,
-  ) {
+  ): boolean {
     if (recordRow === undefined) {
-      datamap.set(visualRow, prop, value, source);
-
-    } else {
-      datamap.setAtPhysicalRow(recordRow, prop, value, visualRow, source);
+      return datamap.set(visualRow, prop, value, source);
     }
+
+    return datamap.setAtPhysicalRow(recordRow, prop, value, visualRow, source);
   }
 
   /**
@@ -9792,26 +9892,16 @@ export default function Core(
       return;
     }
 
-    const rawOldValue = dataSource.getRawAtCellByProp(physicalRow, prop);
-    const oldValue = detachValue(rawOldValue);
+    const before = readCellBeforeWrite(physicalRow, prop);
+    const takenByOverlay = dataSource.setAtCell(row, prop, value, byProp, source);
+    const { delta, changed } = buildCellDelta(physicalRow, prop, takenByOverlay, before);
 
-    dataSource.setAtCell(row, prop, value, byProp, source);
-
-    const rawNewValue = dataSource.getRawAtCellByProp(physicalRow, prop);
-
-    // Nothing is journaled for a write that left the source as it was – the value the cell held, or
+    // Nothing is journaled for a write that left its layer as it was – the value the cell held, or
     // a row past the end, which `setAtCell()` never reaches. These writes were never recorded before
     // the journal, so a no-op must not become a step that empties the redo stack.
-    if (rawNewValue === rawOldValue) {
-      return;
+    if (changed) {
+      recordCellChange(operationScope, delta);
     }
-
-    recordCellChange(operationScope, {
-      physicalRow,
-      prop,
-      oldValue,
-      newValue: detachValue(rawNewValue),
-    });
   }
 
   /**
