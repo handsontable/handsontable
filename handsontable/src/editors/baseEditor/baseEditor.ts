@@ -786,6 +786,11 @@ export class BaseEditor {
     };
     const validatedCells: ValidatedCell[] = [];
     const onBeforeValidate = (cellValue: unknown, row: number, col: number | string, source?: string) => {
+      // An earlier listener destroyed the grid: the call ends here, and the instance answers nothing more.
+      if (this.hot.isDestroyed) {
+        return;
+      }
+
       validatedCells.push({ row, col, source, callId: this.hot._getValidationCallId() });
 
       if (this.#isEditedCell(row, col)) {
@@ -889,7 +894,7 @@ export class BaseEditor {
     });
 
     const onBeforeValidate = (cellValue: unknown, row: number, col: number | string) => {
-      if (this.#isEditedCell(row, col)) {
+      if (!this.hot.isDestroyed && this.#isEditedCell(row, col)) {
         this.#recordWaitedValidationCall();
       }
     };
