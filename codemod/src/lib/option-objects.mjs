@@ -507,9 +507,9 @@ function createResolver(j, root, bindings) {
  *   only when the file has a `<script setup>` (`scriptSetup`); and the key of what `data()` or `setup()` of the exported
  *   component returns (`export default { ... }`, `export default defineComponent({ ... })`, or a name of the script that
  *   holds one of them). A name is certain with one value and no other write (`valuesOf()`), and the array of a
- *   `ref([...])` (and the other holders of `vue`) also needs no `<name>.value = ...` in the part. A `data()` key is
- *   certain when nothing in the part writes a member of that name, and no `$set()`, `$data`, or `Object.assign(this,
- *   ...)` can write any.
+ *   `ref([...])` (and the other holders of `vue`) also needs no `<name>.value = ...` in the part. A key that `data()` or
+ *   `setup()` returns is a member of the instance, so it is certain only when nothing in the part writes a member of
+ *   that name, and no `$set()`, `$data`, or `Object.assign(this, ...)` can write any.
  *
  * @param {object} j The jscodeshift API.
  * @param {object} root The parsed Collection.
@@ -666,16 +666,15 @@ function createComponentReader(j, root, bindings, returned, resolveObjects) {
       }
 
       const held = unwrapPath(property.get('value'));
+      // Any key the component returns is a member of the instance: `this.<name> = ...` in a method replaces it.
+      const unwritten = !memberWrites.has(name) && !stateOpaque;
 
       if (key === 'setup' && held.node.type === 'Identifier') {
-        values.push(...valuesOfName(held));
+        values.push(...valuesOfName(held).map(value => ({ ...value, certain: value.certain && unwritten })));
       } else {
         const { path, held: inHolder } = unwrapHolder(held);
-        const certain = key === 'setup'
-          ? !(inHolder && valueWrites.has(name))
-          : !memberWrites.has(name) && !stateOpaque;
 
-        values.push({ path, certain });
+        values.push({ path, certain: unwritten && !(inHolder && valueWrites.has(name)) });
       }
     });
 

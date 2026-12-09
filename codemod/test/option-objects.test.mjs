@@ -867,6 +867,20 @@ describe('analyzeOptionObjects: the columns a template binds', () => {
     assert.deepEqual(columnsOf(component('this.rows = [];'), { scriptSetup: false }), ['high type']);
   });
 
+  it('is unsure of a setup() key that a member write can replace', () => {
+    const component = (returned, method) => 'export default defineComponent({\n'
+      + `  setup() { const columns = [{ type: 'text' }]; return ${returned}; },\n`
+      + `  methods: { reset() { ${method} } },\n});`;
+
+    assert.deepEqual(columnsOf(component('{ columns }', 'this.rows = [];'), { scriptSetup: false }), ['high type']);
+    assert.deepEqual(columnsOf(component('{ columns }', 'this.columns = [];'), { scriptSetup: false }),
+      ['medium type']);
+    assert.deepEqual(columnsOf(component('{ columns }', 'const vm = this; vm.columns = [];'), { scriptSetup: false }),
+      ['medium type']);
+    assert.deepEqual(columnsOf(component('{ columns: [{ type: \'text\' }] }', 'this.columns = [];'),
+      { scriptSetup: false }), ['medium type']);
+  });
+
   it('reads only the exported component, not a child the script defines', () => {
     assert.deepEqual(columnsOf('const Child = defineComponent({\n'
       + '  template: \'<div />\',\n  data() { return { columns: [{ type: \'text\' }] }; },\n});\n'

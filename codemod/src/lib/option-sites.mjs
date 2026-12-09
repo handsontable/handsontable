@@ -179,18 +179,30 @@ const NAME = '[A-Za-z_$][\\w$]*';
 export function templateDeclaredNames(source) {
   const names = new Set();
   const addAll = text => (text.match(new RegExp(NAME, 'g')) ?? []).forEach(name => names.add(name));
-  const patterns = [
-    [/v-for\s*=\s*(["'])([\s\S]*?)\s(?:in|of)\s[\s\S]*?\1/g, 2],
-    [/(?:v-slot(?::[\w-]+)?|#[\w-]+|slot-scope)\s*=\s*(["'])([\s\S]*?)\1/g, 2],
-    [new RegExp(`\\blet-(${NAME})`, 'g'), 1],
-    [new RegExp(`\\blet\\s+(${NAME})`, 'g'), 1],
-    [new RegExp(`\\bas\\s+(${NAME})`, 'g'), 1],
-    [new RegExp(`@for\\s*\\(\\s*(${NAME})`, 'g'), 1],
+  // A quoted value is read up to its own closing quote, so a value never runs into the next attribute, and no
+  // pattern backtracks over the text.
+  const quoted = '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')';
+  const vFor = new RegExp(`v-for${quoted}`, 'g');
+  const slot = new RegExp(`(?:v-slot(?::[\\w-]+)?|#[\\w-]+|slot-scope)${quoted}`, 'g');
+  const single = [
+    new RegExp(`\\blet-(${NAME})`, 'g'),
+    new RegExp(`\\blet\\s+(${NAME})`, 'g'),
+    new RegExp(`\\bas\\s+(${NAME})`, 'g'),
+    new RegExp(`@for\\s*\\(\\s*(${NAME})`, 'g'),
   ];
 
-  patterns.forEach(([pattern, group]) => {
+  for (const match of source.matchAll(vFor)) {
+    // `(item, index) in list`: the names stand before the first ` in ` or ` of `.
+    addAll((match[1] ?? match[2]).split(/\s(?:in|of)\s/)[0]);
+  }
+
+  for (const match of source.matchAll(slot)) {
+    addAll(match[1] ?? match[2]);
+  }
+
+  single.forEach((pattern) => {
     for (const match of source.matchAll(pattern)) {
-      addAll(match[group]);
+      names.add(match[1]);
     }
   });
 
@@ -207,13 +219,13 @@ export function templateDeclaredNames(source) {
  */
 export function templateWrittenNames(source) {
   const names = new Set();
-  const event = /\s(?:@[\w.:-]+|v-on:[\w.:-]+|\([\w.:-]+\)|on-[\w.:-]+)\s*=\s*(["'])([\s\S]*?)\1/g;
+  const event = /\s(?:@[\w.:-]+|v-on:[\w.:-]+|\([\w.:-]+\)|on-[\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
   const operator = '=(?![=>])|\\+\\+|--|(?:\\*\\*|\\?\\?|&&|\\|\\||[-+*/%&|^]|<<|>>>?)=';
   const write = new RegExp(`(?<![\\w$.])(${NAME})\\s*(?:${operator})`, 'g');
   const model = new RegExp(`(?:v-model(?::[\\w-]+)?|\\[\\([\\w.-]+\\)\\])\\s*=\\s*(["'])\\s*(${NAME})\\s*\\1`, 'g');
 
   for (const match of source.matchAll(event)) {
-    for (const assignment of match[2].matchAll(write)) {
+    for (const assignment of (match[1] ?? match[2]).matchAll(write)) {
       names.add(assignment[1]);
     }
   }
