@@ -180,6 +180,15 @@ interface FilteringView {
 }
 
 /**
+ * Tells whether a raw cell value is a formula, the way the formula engine reads one: text that starts with
+ * `=`. An escaped formula (`'=text`) starts with the apostrophe, so it is not one.
+ *
+ * @param {*} value The raw value.
+ * @returns {boolean}
+ */
+const isFormulaText = (value: unknown): boolean => typeof value === 'string' && value.startsWith('=');
+
+/**
  * A cell as the formula engine is told about it: `[physicalRow, prop, valueBefore, valueNow]`, raw values. The
  * format of `afterSetSourceDataAtCell`, without an accessor function as the prop (no engine cell has one).
  */
@@ -965,12 +974,23 @@ export class PendingChanges extends BasePlugin {
   /**
    * Returns the value the data source holds for a cell, ignoring its pending value.
    *
+   * With the Formulas plugin, formulas are calculated from the pending values, so:
+   * - for a cell whose pending value is a formula, this returns the raw committed value (a committed formula as
+   *   its text, not its result),
+   * - for an unchanged formula cell, this returns the value calculated from the pending values.
+   *
    * @since 19.1.0
    * @param {number} row Visual row index.
    * @param {number} column Visual column index.
    * @returns {*} The committed value.
    */
   getCommittedDataAtCell(row: number, column: number): unknown {
+    const address = this.#store.size === 0 ? null : this.#toAddress(row, column);
+
+    if (address !== null && this.#holdsPendingFormula(address.physicalRow, address.prop)) {
+      return this.#store.getCommitted(address.physicalRow, address.prop);
+    }
+
     return this.hot._runWithoutValueOverlay(() => this.hot.getDataAtCell(row, column));
   }
 
@@ -1223,6 +1243,22 @@ export class PendingChanges extends BasePlugin {
     if (changes.length > 0) {
       this.#getFormulaEngine()?._writeCellsToEngine(changes);
     }
+  }
+
+  /**
+   * Tells whether the pending value of a cell is a formula, with the Formulas plugin on. A read of such a cell,
+   * even past the pending layer, ends in the formula engine, which holds the pending formula and answers with
+   * its result, so the committed value has to come from the store: the raw value the data source holds. A
+   * pending plain value needs none of this, also over a committed formula: the engine holds a value there, and
+   * the Formulas plugin then hands the read to the data source.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   * @returns {boolean}
+   */
+  #holdsPendingFormula(physicalRow: number, prop: CellProp): boolean {
+    return this.#store.has(physicalRow, prop) && this.#getFormulaEngine() !== null &&
+      isFormulaText(this.#store.get(physicalRow, prop));
   }
 
   /**

@@ -9,6 +9,7 @@ describe('PendingChanges with Formulas', () => {
   afterEach(() => {
     grid?.destroy();
     grid = null;
+    jest.restoreAllMocks();
   });
 
   describe('a pending edit', () => {
@@ -189,8 +190,12 @@ describe('PendingChanges with Formulas', () => {
       grid = createFormulasGrid();
       grid.hot.setDataAtCell(0, 0, 5);
 
+      // One warning tells that the pending changes were dropped.
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
       grid.hot.updateSettings({ pendingChanges: false });
 
+      expect(warn).toHaveBeenCalledTimes(1);
       expect(grid.hot.getDataAtCell(0, 0)).toBe(1);
       expect(grid.hot.getDataAtCell(0, 2)).toBe(3);
       expectEngineToMatchGrid(grid);
@@ -201,8 +206,12 @@ describe('PendingChanges with Formulas', () => {
       grid.hot.setDataAtCell(0, 0, 5);
       grid.hot.setDataAtCell(0, 2, '=A1*10');
 
+      // One warning tells that the pending changes were dropped.
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
       grid.pending.disablePlugin();
 
+      expect(warn).toHaveBeenCalledTimes(1);
       expect(grid.engineSheet()).toEqual([[1, 2, '=A1+B1'], [10, 20, '=SUM(A1:A2)'], [100, 200, '=A3*2']]);
       expect(grid.hot.getDataAtCell(1, 2)).toBe(11);
       expectEngineToMatchGrid(grid);
@@ -223,6 +232,8 @@ describe('PendingChanges with Formulas', () => {
       grid = createFormulasGrid();
       grid.hot.setDataAtCell(0, 0, 5);
 
+      // One warning tells that the pending changes were dropped.
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
       grid.hot.updateData([[7, 8, '=A1+B1'], [1, 1, '=A2+B2'], [2, 2, '=A3+B3']]);
 
       expect(grid.hot.getDataAtCol(2)).toEqual([15, 2, 4]);
@@ -234,6 +245,8 @@ describe('PendingChanges with Formulas', () => {
       grid = createFormulasGrid();
       grid.hot.setDataAtCell(0, 0, 5);
 
+      // One warning tells that the pending changes were dropped.
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
       grid.hot.updateSettings({ data: [[7, 8, '=A1+B1'], [1, 1, '=A2+B2'], [2, 2, '=A3+B3']] });
 
       expect(grid.hot.getDataAtCol(2)).toEqual([15, 2, 4]);
@@ -354,14 +367,28 @@ describe('PendingChanges with Formulas', () => {
     });
 
     it('keeps the engine on the pending value after a bypass write that waited for a validator', async() => {
+      const answers = [];
+
       grid = createFormulasGrid({
-        columns: [{ validator: (value, callback) => setTimeout(() => callback(true), 5) }, {}, {}],
+        // The validator answers when the test says so.
+        columns: [{ validator: (value, callback) => answers.push(() => callback(true)) }, {}, {}],
       });
       grid.hot.setDataAtCell(0, 0, 5);
+      await waitUntil(() => answers.length === 1);
+      answers.shift()();
       await waitUntil(() => grid.pending.getChanges().cells.length === 1);
 
       grid.hot.setDataAtCell(0, 0, 50, 'pendingChanges.bypass');
+      await waitUntil(() => answers.length === 1);
+
+      // The server value waits for its answer: nothing reached the data source or the engine yet.
+      expect(grid.data[0][0]).toBe(1);
+
+      answers.shift()();
       await waitUntil(() => grid.data[0][0] === 50);
+      // The pending value is validated again after the bypass write.
+      await waitUntil(() => answers.length === 1);
+      answers.shift()();
       await waitUntil(() => !grid.pending.hasPendingValidations());
 
       expect(grid.hot.getDataAtCell(0, 0)).toBe(5);
@@ -430,6 +457,86 @@ describe('PendingChanges with Formulas', () => {
       expect(grid.hot.getDataAtCell(0, 1)).toBe(20);
       expect(grid.hot.getDataAtCell(0, 2)).toBe(21);
       expectEngineToMatchGrid(grid);
+    });
+  });
+
+  describe('getCommittedDataAtCell()', () => {
+    it('returns the plain value a typed formula replaced', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 1, '=A1*20');
+
+      expect(grid.pending.getCommittedDataAtCell(0, 1)).toBe(2);
+    });
+
+    it('returns the formula text an edited formula cell held', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 2, '=A1*10');
+
+      expect(grid.pending.getCommittedDataAtCell(0, 2)).toBe('=A1+B1');
+    });
+
+    it('returns the formula text a plain value replaced', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 2, 42);
+
+      expect(grid.pending.getCommittedDataAtCell(0, 2)).toBe('=A1+B1');
+    });
+
+    it('returns the formula text of the record when the rows are reordered', () => {
+      grid = createFormulasGrid({ data: [[1, '=A1*10'], [2, '=A2*20']] });
+      grid.hot.setDataAtCell(1, 1, 42);
+      grid.hot.rowIndexMapper.setIndexesSequence([1, 0]);
+
+      expect(grid.pending.getCommittedDataAtCell(0, 1)).toBe('=A2*20');
+    });
+
+    it('reads a plain cell with a plain pending value as before', () => {
+      grid = createFormulasGrid({ columns: [{ valueGetter: value => `<${value}>` }, {}, {}] });
+      grid.hot.setDataAtCell(0, 0, 5);
+
+      // Through the column's value getter, as any read of the cell.
+      expect(grid.pending.getCommittedDataAtCell(0, 0)).toBe('<1>');
+    });
+
+    it('treats an escaped formula as a plain value, and a lone equals sign as a formula', () => {
+      grid = createFormulasGrid({ columns: [{ valueGetter: value => `<${value}>` }, {}, {}] });
+      // The engine reads `=` as a formula (an invalid one), and `'=A1` as the text `=A1`.
+      grid.hot.setDataAtCell(0, 0, '=');
+      grid.hot.setDataAtCell(1, 0, '\'=A1');
+
+      expect(grid.pending.getCommittedDataAtCell(0, 0)).toBe(1);
+      expect(grid.pending.getCommittedDataAtCell(1, 0)).toBe('<10>');
+    });
+
+    it('reads the cell as before while the Formulas plugin is off', () => {
+      grid = createFormulasGrid({ formulas: false, columns: [{ valueGetter: value => `<${value}>` }, {}, {}] });
+      grid.hot.setDataAtCell(0, 0, '=B1*2');
+
+      expect(grid.pending.getCommittedDataAtCell(0, 0)).toBe('<1>');
+    });
+
+    it('returns the value calculated from the pending inputs for an unchanged formula cell', () => {
+      grid = createFormulasGrid();
+      grid.hot.setDataAtCell(0, 0, 5);
+
+      // Documented: the engine holds one state, so a dependent has no committed result until stage 9.
+      expect(grid.pending.getCommittedDataAtCell(0, 2)).toBe(7);
+    });
+
+    it('crosses out the old formula text and shows the new result with showPrevious', async() => {
+      // jsdom renders the first columns only, so the formulas are in column A.
+      grid = createFormulasGrid({ data: [['=B1*2', 4], [7, 8]], pendingChanges: { showPrevious: true } });
+      grid.hot.setDataAtCell(0, 0, '=B1*10');
+      grid.hot.setDataAtCell(1, 0, '=B2*2');
+      await waitUntil(() => grid.hot.getCell(1, 0)?.querySelector('del.htPendingPrevious'));
+
+      const edited = grid.hot.getCell(0, 0);
+      const typed = grid.hot.getCell(1, 0);
+
+      expect(edited.querySelector('del.htPendingPrevious').textContent).toBe('=B1*2');
+      expect(edited.querySelector('.htPendingNew').textContent).toBe('40');
+      expect(typed.querySelector('del.htPendingPrevious').textContent).toBe('7');
+      expect(typed.querySelector('.htPendingNew').textContent).toBe('16');
     });
   });
 });
