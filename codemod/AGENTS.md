@@ -251,7 +251,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/manifest.mjs`, `src/manifest.schema.json` | Manifest loading and validation, `RULE_KINDS`. `loadManifests()` also fails for a directory of the versions directory that is not named for a full semver version (a dot-directory is ignored) and for a `twins` id that is no rule of any manifest. |
 | `src/types.mjs` | JSDoc typedefs for the contracts below. No runtime code. |
 | `src/transforms/index.mjs` | The registry: `KIND_ORDER`, `PHASE_TWO_KINDS`, the module list. |
-| `src/adapters/*.mjs` | File type to parts and back (`css.mjs` also exports `CSS_PRECHECK` and `COMMON_NAME_PRECHECK`). `js.mjs` also gives a read-only `template` part to each inline Angular template (see Traps). `template.mjs` gives an `.html` or `.htm` file one read-only `template` part. `vue.mjs` splits a `.vue` file (see Traps). |
+| `src/adapters/*.mjs` | File type to parts and back (`css.mjs` also exports `CSS_PRECHECK` and `COMMON_NAME_PRECHECK`). `js.mjs` also gives a read-only `template` part to each inline Angular template (see Traps). `template.mjs` gives an `.html` or `.htm` file one read-only `template` part. `vue.mjs` splits a `.vue` file (see Traps; a script block of a Handsontable component, `hotComponent`, is always parsed and marked `setup` for `<script setup>`, see "A template binds the columns of the script"). |
 | `src/transforms/detect.mjs` | The `detect` kind: report-only matchers (vocabulary in Traps). `validateDetectRule()` checks a rule. |
 | `versions/18.1.0/custom/sanitizer-source.mjs` | Two `custom` rules for the `sanitizer` option, picked by the rule's `mode` (see Traps). |
 | `src/transforms/css-variables.mjs`, `theme-tokens.mjs` | `cssVariable` (css, js strings, template report) and `themeToken` kinds. |
@@ -487,6 +487,7 @@ of its earliest kind in `KIND_ORDER`.
 | `json` | For a `json` part, the `JsonDocument` that edits the text by offset: `setString(section, name, value)` and `addMember(section, name, value)` return `false` and change nothing when the scan of the text and the parsed file disagree, and the transform then reports `manual`. `null` for every other kind. A transform never prints a `package.json` with `JSON.stringify`. |
 | `css` | For a `css` part (a stylesheet or a Vue `<style>` block), the `CssDocument` that edits the text by offset and keeps `root` in step. A transform reads the postcss `root` and edits only through `replaceInDeclaration(declaration, pattern, replacement)`, `replaceInAtRule()`, and `todo()`/`comment()`. Each replace returns `null` (no match), `true`, or `false` (the text at the node's offsets is not what the model says, or the value holds a comment): on `false` the transform reports `manual` and edits nothing. A transform never assigns `decl.prop`, `decl.value`, or `params` itself and never stringifies `root`. `null` for every other kind. |
 | `fileSource` | The text of the whole file. A part of a Vue file shares its names with the other blocks and the template, and a rule that adds a name reads them here. |
+| `componentTemplates` | For a `js` part, the templates of the same file as `{ source, owner, scriptSetup }` (`ComponentTemplate` in `types.mjs`): the `<template>` of a Vue file (`owner: null`, the whole script is the component; `scriptSetup` says whether the file has a `<script setup>`) and each inline template of an Angular component (`owner` is the class its `@Component` decorates; a template whose decorator decorates no class is left out). Empty for every other part. `analyzeOptionObjects()` reads it (see Traps, "A template binds the columns of the script"). |
 | `hotComponent` | `true` for every part of a Vue file whose `<template>` uses a wrapper element or whose `<script>` names `handsontable`, else `false`: every `<style>` block of such a file is a Handsontable stylesheet for a rule with `unmarked`. |
 | `projectUsesHandsontable` | For an HTML page, in phase 1 of a plan with a rule that has `unmarked`: `true` when a `package.json` in the page's directory or above it (among the ones the run found) declares `handsontable` or `@handsontable/*`, `false` when they all do not, `null` when none is known or one cannot be read. A page with no mark of its own gets the `unmarked` report only when it is not `false`. |
 | `cssScope`, `lineOffset`, `fromText` | `'scoped'`, `'module'`, or `null` for the Vue `<style>` block of a `css` part; the part's zero-based line offset (add it by hand when a line is stored outside `report()`); the run's `--from` as text. |
@@ -2014,6 +2015,54 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   exact-words check: a spot added later under a statement that already carries a comment of the rule gets none, and stays
   in the report. The 18.0 rule says nothing
   about 19.0 where the 19.0 twin says it (`helper-sanitize`).
+- **A template binds the columns of the script.** A Vue or Angular component keeps `columns` or `settings` in its
+  script and binds it in the template (`:columns="columns"`, `[settings]="settings"`), and the js part never reads the
+  template. So the runner hands every `js` part the templates of its file (`ctx.componentTemplates`: the Vue
+  `<template>`, and each inline Angular template with `owner`, the class its `@Component` decorates), and
+  `analyzeOptionObjects()` reads them: the template goes through `blankHtmlComments()` (a tag in a comment binds
+  nothing), `boundOptionSites()` (`option-sites.mjs`) lists the `settings`, `columns`, `cell`, and `cells` bindings of a
+  `<hot-table>` or `<HotTable>` to one plain name (also the Vue shorthand `:columns` with no value), and
+  `createComponentReader()` (`option-objects.mjs`, built once per part, so a template of many grids costs no extra walk:
+  `scan-complexity.test.mjs` counts it) finds what the name holds. A `settings` binding makes the objects grid objects
+  (origin `settings-binding`); the others make them objects of their level.
+  - **What a name is.** An Angular template reads the members of its own class (`memberValues()` of
+    `hot-bindings.mjs`, `own` values only). A Vue template reads the key of what `data()` or `setup()` of the exported
+    component returns (`export default { ... }`, `export default defineComponent({ ... })`, or a name of the script that
+    holds one of them; an inline child component is not the one), and, only when the file has a `<script setup>`
+    (`scriptSetup`, from the `setup` flag the Vue adapter sets on the part), a `const`, `let`, `var`, or function
+    declaration at the top of the script (also inside `ref()`, `shallowRef()`, `reactive()`, or `shallowReactive()` of
+    `vue`, at the top or in a `setup()` return). A plain `<script>` alone exposes only what the component returns, so its
+    top-level names are not read.
+  - **When it is `high`.** `options.mjs` rewrites in a `high` object only, so an object is `high` only when the name
+    holds that one value for its whole life: the history of `valuesOf()` and `memberValues()`, no `<name>.value = ...`
+    for a holder, and for a key of `data()` or `setup()` (a member of the instance) no member write of that name
+    anywhere in the part (an assignment, a destructuring, an update, a `for` head), and nothing that writes a key the
+    tool cannot name (`this[key] =`, `$set()`, `Vue.set(this)`, `$data`, `Object.assign(this)`,
+    `Object.defineProperty(this)`). An Angular input is `medium` (the parent sets it: `@Input()` or the `inputs` list of
+    `@Component`), and so is a binding on a tag that also has a bare `v-bind="object"`, which may override it. A name
+    the template writes (`templateWrittenNames()`: an assignment or a destructuring in an event binding, `v-model` with
+    any argument or modifier, `[(x)]`, a Vue 2 `.sync`) is `medium`, and a name the template declares
+    (`templateDeclaredNames()`: `v-for`, a slot, `let-`, `let`, `as`, `@for`, an Angular `#ref`) hides the script name
+    and is not read. `correct-format-vue-bound-columns` and its `-reassigned`, `-template-write`,
+    `-plain-script-top-level`, and `-commented-tag` neighbors pin the line.
+  - **The level above.** Each bound object of a lower level carries `boundBy`, the tags that bind it (`BoundTag`: the
+    attributes, and the objects of a `settings` binding the reader resolved). The `above` modifier reads those tags
+    (`tagValues()` in `detect.mjs`: a plain value or a bound string literal is the string, the resolved `settings`
+    objects give their values, an object literal in the attribute its key, any other `settings` or `v-bind` value is
+    unknown; for a cell, the columns of the same tag too) and adds what the script shows (`scriptValuesAbove()`, so an
+    `updateSettings()` of the instance still counts), leaving out the objects of other grids (the `settings` other tags
+    bind, `new Handsontable()`, JSX wrappers).
+  - A script block of a Vue file with a Handsontable component (`hotComponent`) is parsed even when it never says
+    Handsontable (a wrapper registered for the whole app), as its style blocks are; such a block that does not parse is
+    skipped quietly, as before.
+  - Not read: a `templateUrl` template (another file, and the tool reads one file at a time), a member or an expression
+    as the bound value (`state.columns`), `v-bind="object"`, a name a `computed()` or getter returns, and a `props` value.
+    In a file with two Angular components, a member of the same name in the other class makes both `medium`.
+  - Known gaps that can still give a wrong `high` (each needs more than one part or an alias analysis): a write from
+    the other script block of a file with both `<script>` and `<script setup>` (each block is its own part), a
+    `.value =` write through an alias of a `ref()` or a function parameter, a reassigned `export default` name, and a
+    spread after `data()` in the component object. A wrong `high` there is still a column of the grid, so the harm is a
+    rewrite of an object the grid may not keep.
 - **An inline Angular template is a `template` part.** `adapters/js.mjs` (`inlineTemplateParts()`) adds one read-only
   part for the `template` property of the object passed to `Component(...)` (a decorator or a call), when the file
   names `@angular/core`, as a string or a template literal (an expression `${}` becomes a space plus the line breaks it spans, so the lines

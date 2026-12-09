@@ -122,13 +122,26 @@ function blockToPart(block, type, filePath, fileMentions, hotComponent = false) 
       return { part: null, skipped };
     }
 
-    if (!JS_PRECHECK.test(block.content)) {
+    const named = JS_PRECHECK.test(block.content);
+
+    // A script of a Handsontable component is read whatever it names: a wrapper registered for the whole app is
+    // never imported here, and the template binds the columns this block holds.
+    if (!hotComponent && !named) {
       return { part: null, skipped: null };
     }
 
     try {
-      return found(createJsPart(block.content, SCRIPT_PARSERS.get(lang), lineOffset));
+      // `setup` marks a `<script setup>` block, whose top-level names the template reads.
+      const part = createJsPart(block.content, SCRIPT_PARSERS.get(lang), lineOffset);
+
+      return found({ ...part, setup: Boolean(block.setup) });
     } catch (error) {
+      // A block that names nothing of Handsontable was read only for the template: one the parser cannot read is
+      // skipped as it was before, not reported as a parse error.
+      if (!named) {
+        return { part: null, skipped: null };
+      }
+
       throw inFileCoordinates(error, block);
     }
   }

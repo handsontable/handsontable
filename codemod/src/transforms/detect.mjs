@@ -677,7 +677,9 @@ function createEnv(ctx) {
   // until an edit is recorded (see `ctx.derived()`).
   const shared = (key, compute) => memo(() => (ctx.derived ? ctx.derived(`detect:${key}`, compute) : compute()));
   const bindings = memo(() => hotBindingsOf(ctx));
-  const analysis = shared('analysis', () => analyzeOptionObjects(ctx.j, ctx.root, bindings()));
+  const analysis = shared('analysis', () => analyzeOptionObjects(ctx.j, ctx.root, bindings(), {
+    componentTemplates: ctx.componentTemplates,
+  }));
   const optionList = memo(() => analysis().objects);
   const optionNodes = shared('optionNodes', () => new Set(optionList().map(item => item.path.node)));
   const optionRoles = shared('optionRoles', () => new Map(optionList().map(item => [item.path.node, item.role])));
@@ -702,6 +704,8 @@ function createEnv(ctx) {
     claimedNodes,
     resolver,
     identifiers: shared('identifiers', () => identifierIndex(ctx.j, ctx.root)),
+    objectPaths: shared('objectPaths', () => new Map(ctx.root.find(ctx.j.ObjectExpression).paths()
+      .map(path => [path.node, path]))),
     cached: (key, compute) => {
       if (!cache.has(key)) {
         cache.set(key, compute());
@@ -1447,25 +1451,32 @@ function gridValues(env, grid, role, key) {
  * @param {Env} env Part state.
  * @param {string} role `column` or `cell`.
  * @param {string} key The key.
+ * @param {boolean} [bound] For an object a component template binds: leave out the objects of other grids.
  * @returns {object[]} The value nodes of a grid (or, for a cell, a grid or a column) of the part.
  */
-function higherLevelValues(env, role, key) {
-  return env.cached(`higherLevelValues:${role}:${key}`, () => {
+function higherLevelValues(env, role, key, bound = false) {
+  return env.cached(`higherLevelValues:${role}:${key}:${bound}`, () => {
     const higher = role === 'cell' ? ['grid', 'column'] : ['grid'];
     const components = role === 'cell' ? ['HotTable', 'HotColumn'] : ['HotTable'];
     const values = [];
 
     // An object the finder only guesses to be a grid (`medium`) is not a level above: a column preset built with
     // `Object.assign({ type, dateFormat }, overrides)` has the keys of a grid.
-    for (const { path, role: level, confidence } of env.optionList()) {
-      if (confidence === 'high' && higher.includes(level) && path.node.type === 'ObjectExpression') {
+    // An object a template binds has its grid in sight: the `<hot-table>`. The settings another tag binds, the
+    // settings of `new Handsontable()`, and a JSX wrapper are other grids, so only what may reach that grid counts
+    // (an `updateSettings()` the tool cannot tie to a grid, an annotated object).
+    const otherGrid = origin => bound && ['settings-binding', 'new', 'jsx-settings'].includes(origin.split(':')[0]);
+
+    for (const { path, role: level, confidence, origin } of env.optionList()) {
+      if (confidence === 'high' && higher.includes(level) && path.node.type === 'ObjectExpression'
+        && !otherGrid(origin)) {
         values.push(...path.node.properties.filter(item => propertyName(item) === key)
           .map(item => valueOfProperty(item) ?? UNKNOWN_VALUE));
       }
     }
 
     env.find(env.j.JSXOpeningElement).forEach((path) => {
-      if (components.includes(env.bindings().getComponent(path))) {
+      if (!bound && components.includes(env.bindings().getComponent(path))) {
         values.push(...path.node.attributes
           .filter(attribute => attribute.type === 'JSXAttribute' && attributeName(attribute) === key)
           .map(attribute => valueOfProperty(attribute) ?? UNKNOWN_VALUE));
@@ -1477,6 +1488,58 @@ function higherLevelValues(env, role, key) {
 }
 
 /**
+ * The objects of the part that a template binds, by node, with each `<hot-table>` that binds them (`boundBy` of
+ * `analyzeOptionObjects()`). Read once per part.
+ *
+ * @param {Env} env Part state.
+ * @returns {Map<object, import('../lib/option-objects.mjs').BoundTag[]>} The tags by object node.
+ */
+function boundTags(env) {
+  return env.cached('boundTags', () => new Map(env.optionList().filter(item => item.boundBy)
+    .map(item => [item.path.node, item.boundBy])));
+}
+
+/**
+ * The values one `<hot-table>` gives a key: a plain attribute and a bound string literal are the string they say, any
+ * other bound value is `UNKNOWN_VALUE`. A `settings` binding gives the values of the objects it holds when it binds a
+ * name the finder follows (`tag.settings`), the value of the key in an object literal written in the attribute, and
+ * `UNKNOWN_VALUE` for anything else, as does `v-bind`. For a cell, the columns the same tag binds, and the columns of
+ * its settings objects, are a level above too.
+ *
+ * @param {Env} env Part state.
+ * @param {import('../lib/option-objects.mjs').BoundTag} tag The tag.
+ * @param {string} role `column` or `cell`.
+ * @param {string} key The key.
+ * @returns {Array<object|symbol>} The values, as value nodes or `UNKNOWN_VALUE`.
+ */
+function tagValues(env, tag, role, key) {
+  const literal = text => (text === null ? UNKNOWN_VALUE : { type: 'StringLiteral', value: text });
+  const values = [];
+
+  tag.attributes.forEach(({ attribute, option, bound, value }) => {
+    if (option === key) {
+      values.push(literal(bound ? literalOfExpression(value) : value));
+    } else if (option === 'settings' && tag.settings.length > 0) {
+      tag.settings.forEach(objectPath => values.push(...objectValues(env, objectPath, key)));
+    } else if (option === 'settings' || attribute === 'v-bind') {
+      if (!/^\s*\{/.test(value ?? '')) {
+        values.push(UNKNOWN_VALUE);
+      } else if (valueOfKey(value, key) !== null) {
+        values.push(literal(literalOfExpression(valueOfKey(value, key))));
+      }
+    }
+  });
+
+  if (role === 'cell') {
+    env.optionList().filter(item => item.role === 'column' && item.boundBy?.includes(tag))
+      .forEach(item => values.push(...objectValues(env, item.path, key)));
+    tag.settings.forEach(objectPath => values.push(...columnValues(env, { object: objectPath, element: null }, key)));
+  }
+
+  return values;
+}
+
+/**
  * The values the level above the object or element of a property gives a key (the `above` modifier).
  *
  * - A holder in sight: its own values (an element also through its `settings`), and, for a cell, those of its
@@ -1485,6 +1548,8 @@ function higherLevelValues(env, role, key) {
  * - An `updateSettings()` object of a grid the tool knows: the values of that grid.
  * - No holder in sight, or an `updateSettings()` object of a receiver the tool cannot follow: the values of every
  *   higher level of the part (`higherLevelValues()`).
+ * - An object a component template binds (`boundBy`): also the values of each `<hot-table>` that binds it
+ *   (`tagValues()`).
  *
  * @param {Env} env Part state.
  * @param {{object: object|null, element: object|null}} origin The object or element a property belongs to.
@@ -1493,10 +1558,29 @@ function higherLevelValues(env, role, key) {
  * @returns {Array<object|symbol>} The values.
  */
 function valuesAbove(env, origin, role, key) {
+  // A template binds the array that holds the object: the `<hot-table>` is a level above it too, beside what the
+  // script shows.
+  const tags = origin.object ? boundTags(env).get(origin.object.node) ?? [] : [];
+  const bound = tags.flatMap(tag => tagValues(env, tag, role, key));
+
+  return [...bound, ...scriptValuesAbove(env, origin, role, key, tags.length > 0)];
+}
+
+/**
+ * The values the script gives a key above the object or element of a property (`valuesAbove()` without the template).
+ *
+ * @param {Env} env Part state.
+ * @param {{object: object|null, element: object|null}} origin The object or element a property belongs to.
+ * @param {string} role `column` or `cell`.
+ * @param {string} key The key.
+ * @param {boolean} bound Whether a component template binds the object.
+ * @returns {Array<object|symbol>} The values.
+ */
+function scriptValuesAbove(env, origin, role, key, bound) {
   const holder = holderAbove(env, origin);
 
   if (holder === null) {
-    return higherLevelValues(env, role, key);
+    return higherLevelValues(env, role, key, bound);
   }
 
   if (holder.object) {
@@ -1507,7 +1591,7 @@ function valuesAbove(env, origin, role, key) {
     }
 
     if (isUpdateSettingsArgument(env, holder.object)) {
-      return higherLevelValues(env, role, key);
+      return higherLevelValues(env, role, key, bound);
     }
   }
 
@@ -3588,16 +3672,15 @@ function writtenLater(env, objectPath) {
 }
 
 /**
- * The NodePath of an object literal node, for a match that keeps the node only (an annotated object).
+ * The NodePath of an object literal node, for a match that keeps the node only (an annotated object). The map of
+ * every object of the part is built once, so many matches cost one walk.
  *
  * @param {Env} env Part state.
  * @param {object} node An `ObjectExpression` node.
  * @returns {object|null} Its NodePath.
  */
 function pathOfObject(env, node) {
-  const found = env.root.find(env.j.ObjectExpression).filter(path => path.node === node);
-
-  return found.length > 0 ? found.paths()[0] : null;
+  return env.objectPaths().get(node) ?? null;
 }
 
 /**
