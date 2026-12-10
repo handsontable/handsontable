@@ -137,6 +137,11 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
 
       expect(await grid.isCellInWindow(0, COLUMN.code)).toBe(false);
       await expect(grid.popup()).toBeVisible();
+      await expect.poll(async() => {
+        const tops = await grid.popupAndCellTops(0, COLUMN.code);
+
+        return Math.abs(tops.popup - tops.cell);
+      }).toBeLessThanOrEqual(TOUCH);
 
       await expect.poll(async() => {
         await page.clock.runFor(HOVER_DELAY_MS + 10);

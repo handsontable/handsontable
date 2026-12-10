@@ -277,6 +277,18 @@ export class ValidationMessagesPage {
   }
 
   /**
+   * Reads the viewport top of the popup and of a cell in one evaluation, also for a cell outside the window.
+   */
+  async popupAndCellTops(row: number, col: number): Promise<{ popup: number; cell: number }> {
+    return this.page.evaluate(([r, c]) => {
+      const popup = document.querySelector('.htValidationMessage') as HTMLElement;
+      const cell = document.querySelector(`[data-testid="grid"] .ht_master [data-testid="cell-${r}-${c}"]`) as HTMLElement;
+
+      return { popup: popup.getBoundingClientRect().top, cell: cell.getBoundingClientRect().top };
+    }, [row, col]);
+  }
+
+  /**
    * Tells whether any part of the cell lies inside the window's viewport.
    */
   async isCellInWindow(row: number, col: number): Promise<boolean> {

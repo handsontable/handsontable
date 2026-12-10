@@ -124,7 +124,7 @@ function fitsInLimit(popup: { width: number; height: number }, limit: CellPopupB
  *
  * The limit is the grid's box cut to the viewport. A popup larger than that box (a grid of a few rows) takes the
  * viewport as its limit instead, so it is not capped and clamped over the column headers while the page has room
- * for it.
+ * for it. A cell wholly above or below the window keeps the popup at its own top, with no block-axis clamp.
  *
  * @param {object} input What the placement reads.
  * @param {{ left: number, top: number, width: number, height: number }} input.cell The cell's box.
@@ -161,5 +161,24 @@ export function computeCellPopupPosition(input: {
     }
   }
 
-  return clampIntoLimit({ left, top: cell.top }, size, popup, limit);
+  const position = clampIntoLimit({ left, top: cell.top }, size, popup, limit);
+
+  if (isOutsideWindowBlockAxis(cell, input.viewport)) {
+    position.top = cell.top;
+  }
+
+  return position;
+}
+
+/**
+ * Checks whether the cell lies wholly above or below the window. A popup of such a cell (one the pointer opened and
+ * the page scrolled away) stays at its cell and leaves the window with it, as a comment does, instead of being held
+ * at the window's edge over other rows.
+ *
+ * @param {{ top: number, height: number }} cell The cell's box.
+ * @param {{ height: number }} viewport The viewport's size.
+ * @returns {boolean}
+ */
+function isOutsideWindowBlockAxis(cell: { top: number; height: number }, viewport: { height: number }): boolean {
+  return cell.top + cell.height <= 0 || cell.top >= viewport.height;
 }

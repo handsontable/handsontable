@@ -44,6 +44,26 @@ describe('cellPopup placement', () => {
       })).toEqual({ left: 200, top: 100 });
     });
 
+    it('stays at its cell, with no block-axis clamp, when the cell is above the window', () => {
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: -40, width: 50, height: 23 },
+        popup,
+        viewport,
+        bounds: { left: 100, top: -100, right: 700, bottom: 350 },
+        direction: 'ltr',
+      })).toEqual({ left: 250, top: -40 });
+    });
+
+    it('stays at its cell, with no block-axis clamp, when the cell is below the window', () => {
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: 820, width: 50, height: 23 },
+        popup,
+        viewport,
+        bounds: { left: 100, top: 500, right: 700, bottom: 950 },
+        direction: 'ltr',
+      })).toEqual({ left: 250, top: 820 });
+    });
+
     it('keeps the padding from the bottom and the top of the limit', () => {
       expect(computeCellPopupPosition({
         cell: { left: 200, top: 490, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr',
