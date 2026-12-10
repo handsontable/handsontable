@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture, popups and a scroller inside the grid's shadow root</title>
+  <script>
+    // Every option comes from a query param mapped through a fixed allowlist to a literal, so a crafted
+    // param is never reflected into the document. An unknown value throws: a typo in a spec must be one
+    // red leg, never a silently mislabeled green one.
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+    // ?nesting= decides where the scroller and the grid live: `none` both in the document (the light DOM
+    // control), `one` both in one shadow root, `two` the scroller in an outer shadow root and the grid in a
+    // shadow root inside it, `slotted` the scroller in a component's shadow root and the grid in the document,
+    // shown in the component's slot, `frame` the scroller in a shadow root and the grid in an iframe inside it,
+    // built with this page's Handsontable, with its menus in a `uiContainer` of this page.
+    window.htNesting = ({ none: 'none', one: 'one', two: 'two', slotted: 'slotted', frame: 'frame' })[
+      htParams.get('nesting') ?? 'one'
+    ];
+    if (!window.htNesting) {
+      throw new Error('Unknown ?nesting= value: ' + JSON.stringify(htParams.get('nesting')));
+    }
+  </script>
+  <style> body { margin: 0; font-family: sans-serif; } </style>
+  <!--
+    The comment editor and the menus render in the portal on `document.body`, outside any shadow root, so
+    the document needs the stylesheets too.
+  -->
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+  </script>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    A scrolling box 300px tall holds a 200px spacer, the grid, and a long tail. The grid is 500px tall and
+    scrolls its own rows, so it is taller than the box: at the start position the box shows its top part
+    only, and a scroll of the box by less than 200px keeps the box filled with the grid. The part of the grid
+    the box shows then keeps its size and place, so only a `scroll` event tells a popup that its anchor moved.
+  -->
+  <div id="host" data-testid="host"></div>
+  <div data-testid="ui-container"></div>
+
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    // Resolves once every stylesheet has loaded, so the grid measures styled rows.
+    const linkStyles = (root) => Promise.all(
+      ['handsontable.min.css', `ht-theme-${window.htTheme}.min.css`].map(file => new Promise((resolve, reject) => {
+        const link = (root.ownerDocument ?? root).createElement('link');
+
+        link.rel = 'stylesheet';
+        link.href = `/handsontable/styles/${file}`;
+        link.addEventListener('load', resolve);
+        link.addEventListener('error', () => reject(new Error(`failed to load ${file}`)));
+        (root.head ?? root).appendChild(link);
+      }))
+    );
+    /**
+     * Puts the scroller and the grid's container where `?nesting=` says, and resolves once the styles have
+     * loaded, with the container and, for the `frame` nesting, the element the menus render into.
+     *
+     * @returns {Promise<{ container: HTMLElement, uiContainer?: HTMLElement }>}
+     */
+    async function mountGrid() {
+      const host = document.getElementById('host');
+      const scroller = document.createElement('div');
+      const spacer = document.createElement('div');
+      const tail = document.createElement('div');
+
+      scroller.setAttribute('data-testid', 'scroller');
+      scroller.style.cssText = 'height: 300px; width: 640px; overflow: auto;';
+      spacer.style.height = '200px';
+      tail.style.height = '800px';
+      window.htScroller = scroller;
+
+      if (window.htNesting === 'none') {
+        host.appendChild(scroller);
+        scroller.append(spacer, tail);
+
+        return { container: scroller.insertBefore(document.createElement('div'), tail) };
+      }
+
+      const outer = host.attachShadow({ mode: 'open' });
+
+      await linkStyles(outer);
+      outer.appendChild(scroller);
+      scroller.append(spacer, tail);
+
+      if (window.htNesting === 'one') {
+        return { container: scroller.insertBefore(document.createElement('div'), tail) };
+      }
+
+      if (window.htNesting === 'slotted') {
+        // The grid stays in the document, styled by the document's stylesheets, and the component shows it
+        // in the slot between its own spacer and tail.
+        scroller.insertBefore(document.createElement('slot'), tail);
+
+        return { container: host.appendChild(document.createElement('div')) };
+      }
+
+      if (window.htNesting === 'two') {
+        const innerHost = scroller.insertBefore(document.createElement('div'), tail);
+        const inner = innerHost.attachShadow({ mode: 'open' });
+
+        await linkStyles(inner);
+
+        return { container: inner.appendChild(document.createElement('div')) };
+      }
+
+      // The frame is as tall as the grid, so the scroller shows part of the frame as it shows part of the grid.
+      const frame = scroller.insertBefore(document.createElement('iframe'), tail);
+
+      frame.setAttribute('data-testid', 'grid-frame');
+      frame.style.cssText = 'display: block; border: 0; width: 620px; height: 500px;';
+
+      const doc = frame.contentDocument;
+
+      doc.open();
+      doc.write('<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body></body></html>');
+      doc.close();
+      doc.body.style.margin = '0';
+      await linkStyles(doc);
+
+      return {
+        container: doc.body.appendChild(doc.createElement('div')),
+        uiContainer: document.querySelector('[data-testid="ui-container"]'),
+      };
+    }
+
+    const choices = Array.from({ length: 6 }, (_, index) => `Option number ${index}`);
+
+    mountGrid().then(({ container, uiContainer }) => {
+      container.className = `ht-theme-${window.htTheme}`;
+      container.setAttribute('data-testid', 'grid');
+
+      window.hot = new Handsontable(container, {
+        data: Array.from({ length: 40 }, () => ['a', 'b', '', '']),
+        colHeaders: true,
+        colWidths: 140,
+        width: 600,
+        height: 500,
+        contextMenu: uiContainer ? { uiContainer } : true,
+        dropdownMenu: uiContainer ? { uiContainer } : true,
+        comments: true,
+        columns: [
+          { type: 'text' },
+          { type: 'text' },
+          { type: 'multiselect', source: choices },
+          { type: 'handsontable', handsontable: { data: choices.map(choice => [choice]), colHeaders: false } },
+        ],
+        cell: [
+          { row: 2, col: 1, comment: { value: 'A comment.' } },
+        ],
+        afterRenderer: (td, row, col) => {
+          td.setAttribute('data-testid', `cell-${row}-${col}`);
+        },
+        licenseKey: window.htTestLicenseKey,
+      });
+      window.htReady = true;
+    }).catch((error) => {
+      window.htBuildError = String(error);
+    });
+  </script>
+</body>
+</html>

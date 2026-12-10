@@ -1,4 +1,5 @@
-import { getParentWindow, isHTMLElement } from '../../../helpers/dom/element';
+import { getFrameElement, getParentWindow, isHTMLElement, isShadowRoot } from '../../../helpers/dom/element';
+import { getFlatTreeParent } from './flatTree';
 import type EventManager from '../../../eventManager';
 import { getObserverRootBox } from './placement/geometry';
 
@@ -53,7 +54,9 @@ export interface PopupFollowerOptions {
   };
   /**
    * Runs for a `scroll` of the page or of an element, between `start()` and `stop()`. The listener
-   * sits on a document in the capture phase, because `scroll` does not bubble.
+   * sits on a document in the capture phase, because `scroll` does not bubble, and on each shadow root
+   * around the grid's root element, its slots included, because `scroll` does not leave a shadow root
+   * either. The roots are read at `start()`.
    */
   onScroll?: (event: Event) => void;
   /**
@@ -67,7 +70,8 @@ export interface PopupFollowerOptions {
   /**
    * The documents that get the `scroll` listener: the grid's own (`own`), or that one and the
    * document of every parent frame the page can reach (`ancestors`), for a popup that a scroll of
-   * the page around a frame moves. `own` by default.
+   * the page around a frame moves. With `ancestors`, each shadow root around a frame's `<iframe>`
+   * element in its parent's document gets the listener too. `own` by default.
    */
   frames?: 'own' | 'ancestors';
   /**
@@ -518,19 +522,39 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
       started = true;
 
       if (onScroll || onAnchorMove) {
-        const listen = (target: Document) => {
+        const listen = (target: Document | ShadowRoot) => {
           detachers.push(eventManager.addEventListener(target, 'scroll', handleScroll, {
             capture: true,
             passive: true,
           }));
         };
+        // A `scroll` event is not composed: one dispatched inside a shadow root stops at that root. So every
+        // shadow root a scroller around the node can sit in gets a listener too, up to its document, which
+        // `listen()` covers apart. The walk follows the flat tree: a node slotted into a component goes on from
+        // its slot, which sits in the component's shadow root, where the component's own scroller is.
+        const listenShadowRoots = (node: Node | null) => {
+          let current: Node | null = node;
+
+          while (current) {
+            if (isShadowRoot(current)) {
+              listen(current);
+            }
+
+            current = getFlatTreeParent(current);
+          }
+        };
 
         listen(hot.rootDocument);
+        listenShadowRoots(hot.rootElement);
 
-        let frame = frames === 'ancestors' ? getParentWindow(hot.rootWindow) : null;
+        let child = hot.rootWindow;
+        let frame = frames === 'ancestors' ? getParentWindow(child) : null;
 
         while (frame) {
           listen(frame.document);
+          // The `<iframe>` element sits in the parent's document, and can sit in a shadow root there.
+          listenShadowRoots(getFrameElement(child));
+          child = frame;
           frame = getParentWindow(frame);
         }
       }
