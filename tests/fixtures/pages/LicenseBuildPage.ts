@@ -20,11 +20,34 @@ export interface BundledPluginLicense {
 export class LicenseBuildPage extends LicenseFixturePage {
   readonly baseURL: string;
   readonly poweredBy: Locator;
+  readonly bottomSlot: Locator;
 
   constructor(page: Page, baseURL: string, theme = 'main', bundle: Bundle = 'umd') {
     super(page, theme, bundle);
     this.baseURL = baseURL;
     this.poweredBy = page.locator('.ht-license-powered-by');
+    // The fixture builds one grid, so the page holds one bottom slot.
+    this.bottomSlot = page.locator('.ht-slot-bottom');
+  }
+
+  /**
+   * The items of the bottom slot, in the order the slot shows them: `warning` for the license warning bar,
+   * `powered-by` for the "Powered by" bar, and the class name of any other item.
+   *
+   * @returns {Promise<string[]>}
+   */
+  async bottomSlotItems(): Promise<string[]> {
+    return this.bottomSlot.evaluate(slot => Array.from(slot.children).map((item) => {
+      if (item.classList.contains('hot-display-license-info')) {
+        return 'warning';
+      }
+
+      if (item.classList.contains('ht-license-powered-by')) {
+        return 'powered-by';
+      }
+
+      return item.className;
+    }));
   }
 
   /**

@@ -400,6 +400,29 @@ describe('licenseBranding', () => {
       expect(getPoweredByBar(hotInstance)).toBeNull();
     });
 
+    // The mirror of the loop above: the bar follows the flag, whatever state the license is in. That
+    // includes a perpetual key on a build past its maintenance date (`release_expired`) and a subscription
+    // past its grace period (`usage_hard_stop`), which renders nothing else. The legacy, `invalid` and
+    // `missing` states are left out, because `_getLicenseState` never gives their keys the flag.
+    it.each([
+      'usage_valid', 'usage_notice', 'usage_soft_stop', 'usage_hard_stop', 'release_valid', 'release_expired',
+    ].flatMap(state => [
+      [state, 'both channels open', { console: true, ui: true }],
+      [state, '`no-ui-warns`', { console: true, ui: false }],
+    ]))('should mount the bar for the "%s" state of a key with the `attribution-bar` flag and %s', (
+      state, _label, channels,
+    ) => {
+      setLifecycle(state, { licensedUntil: '2027-11-04' }, channels, true);
+      const hotInstance = createMockHotInstanceWithBottomSlot();
+
+      initLicenseBranding(hotInstance);
+
+      expect(getPoweredByBar(hotInstance)).not.toBeNull();
+      // The bar is all these states show: no lock and no corner badge.
+      expect(hotInstance.rootOverlaysElement.children).toHaveLength(0);
+      expect(hotInstance.rootElement.classList.contains('ht-license-badge-on')).toBe(false);
+    });
+
     it('should render one link to handsontable.com, named by its visible text, with a decorative logomark', () => {
       setLifecycle('trial_valid', { daysRemaining: 5 }, { console: true, ui: true }, true);
       const hotInstance = createMockHotInstanceWithBottomSlot();
