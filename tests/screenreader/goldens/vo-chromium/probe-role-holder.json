@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "scenario": "probe-role-holder",
+  "project": "vo-chromium",
+  "recorded": {
+    "screenReader": "VoiceOver (macOS 26.7.3)",
+    "browser": "chromium 151.0.7922.34",
+    "platform": "darwin 25.6.0",
+    "at": "2026-12-09T14:32:32.915Z"
+  },
+  "steps": {
+    "open-editor": "",
+    "select-all": "",
+    "type-value": "",
+    "commit": ""
+  }
+}

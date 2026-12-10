@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "id": "probe-role-holder",
+  "surface": "Probe, not for merge: what a reader says when a cell editor opens, variant probe-role-holder.",
+  "group": "keyboard",
+  "page": "grid",
+  "query": "probeOwnHolder=1",
+  "start": "page",
+  "criteria": [
+    "4.1.2"
+  ],
+  "setup": [
+    {
+      "selectCell": [
+        1,
+        1
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-editor",
+      "action": {
+        "press": "Enter"
+      },
+      "expect": []
+    },
+    {
+      "id": "select-all",
+      "action": {
+        "press": "ControlOrMeta+a"
+      },
+      "expect": []
+    },
+    {
+      "id": "type-value",
+      "action": {
+        "type": "57"
+      },
+      "expect": []
+    },
+    {
+      "id": "commit",
+      "action": {
+        "press": "Enter"
+      },
+      "expect": []
+    }
+  ]
+}

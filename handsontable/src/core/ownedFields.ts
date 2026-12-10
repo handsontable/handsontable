@@ -99,7 +99,15 @@ export class OwnedFields {
       }
 
       if (owner !== null && field !== null) {
-        giveOwnedField(owner, this.#getFieldId(field));
+        const probe = (globalThis as { htProbe?: Record<string, boolean> }).htProbe;
+        const owned = probe?.ownHolder && field.parentElement ? field.parentElement : field;
+
+        if (probe?.fieldRole) {
+          field.setAttribute('role', 'textbox');
+        }
+        if (!probe?.noOwn) {
+          giveOwnedField(owner, this.#getFieldId(owned));
+        }
       }
 
       this.#owners.set(source, owner);
