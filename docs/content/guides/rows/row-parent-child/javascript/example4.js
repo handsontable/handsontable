@@ -7,9 +7,15 @@ registerAllModules();
 const data = [
   {
     task: 'Plan the release',
+    owner: null,
+    dueDate: null,
+    status: null,
     __children: [
       {
         task: 'Scope',
+        owner: null,
+        dueDate: null,
+        status: null,
         __children: [
           { task: 'Collect feature requests', owner: 'Ana García', dueDate: '2027-01-15', status: 'Done' },
           { task: 'Prioritize the backlog', owner: 'James Okafor', dueDate: '2027-01-22', status: 'Done' },
@@ -17,6 +23,9 @@ const data = [
       },
       {
         task: 'Design',
+        owner: null,
+        dueDate: null,
+        status: null,
         __children: [
           { task: 'Draft the API changes', owner: 'Li Wei', dueDate: '2027-02-05', status: 'In progress' },
           { task: 'Review the API changes', owner: 'Ana García', dueDate: '2027-02-12', status: 'Not started' },
@@ -26,6 +35,9 @@ const data = [
   },
   {
     task: 'Build',
+    owner: null,
+    dueDate: null,
+    status: null,
     __children: [
       { task: 'Implement the API', owner: 'Li Wei', dueDate: '2027-03-05', status: 'Not started' },
       { task: 'Update API docs', owner: 'James Okafor', dueDate: '2027-03-12', status: 'Blocked' },
