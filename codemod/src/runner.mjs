@@ -3,6 +3,7 @@ import { access, lstat, open, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, parse, posix, relative, resolve, sep } from 'node:path';
 import { adapterFor, isCandidate } from './adapters/index.mjs';
 import { unifiedDiff } from './diff.mjs';
+import { createLineMap } from './lib/line-map.mjs';
 import { UsageError } from './errors.mjs';
 import { discover, firstLinkOn, resolvesInside } from './discover.mjs';
 import { plainName } from './lib/markdown.mjs';
@@ -217,6 +218,35 @@ async function skippedMessage(cwd, item, files) {
 function withoutApplied(entries) {
   return entries.filter(entry => entry.severity !== 'changed' && entry.scope !== 'run')
     .map(entry => (entry.marked ? { ...entry, marked: false } : entry));
+}
+
+/**
+ * The entries of a file the run changed, or would change, with the lines they name in the text it wrote
+ * (`lineAfter`, `linesAfter`): `line` and `lines` stay lines of the text the run read. An entry about another file
+ * (the Browserslist file of a `package.json`) or with no line is left as it is.
+ *
+ * @param {import('./types.mjs').ReportEntry[]} entries The entries of the file.
+ * @param {string} file The project-relative file.
+ * @param {string} before The text the run read.
+ * @param {string} after The text the run wrote, or would write.
+ * @returns {import('./types.mjs').ReportEntry[]} The entries.
+ */
+function withLinesAfter(entries, file, before, after) {
+  let lineAfter = null;
+
+  return entries.map((entry) => {
+    if (entry.file !== file || (!Number.isInteger(entry.line) && !(entry.lines?.length > 0))) {
+      return entry;
+    }
+
+    lineAfter ??= createLineMap(before, after);
+
+    return {
+      ...entry,
+      ...(Number.isInteger(entry.line) ? { lineAfter: lineAfter(entry.line) } : {}),
+      ...(Array.isArray(entry.lines) ? { linesAfter: entry.lines.map(line => lineAfter(line)) } : {}),
+    };
+  });
 }
 
 /**
@@ -1889,7 +1919,7 @@ export async function run({
       }
     }
 
-    report.addAll(outcome.entries);
+    report.addAll(withLinesAfter(outcome.entries, file, source, outcome.output));
     result.changedFiles.push(file);
 
     // The diff is only for a preview, and it costs time in the size of the change, so a run that writes does not build it.

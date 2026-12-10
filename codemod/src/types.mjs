@@ -31,7 +31,10 @@
  * working, throws, is removed, or is deprecated), `review` for a spot where the behavior changed and the code may
  * already be right, `warning` for a tool problem or a doubtful spot.
  * @property {string} file Project-relative path with forward slashes.
- * @property {number|null} line One-based line in the file, or `null`.
+ * @property {number|null} line One-based line in the file as the run read it, or `null`.
+ * @property {number} [lineAfter] `line` in the text the run wrote, or would write. Set by `run()` for a file it
+ * changed (`createLineMap()`); absent elsewhere, where it equals `line`.
+ * @property {number[]} [linesAfter] `lines` in the text the run wrote, or would write, the same way.
  * @property {string} message What happened or what to do.
  * @property {string|null} guideUrl Link to the migration guide section, or `null`.
  * @property {number[]} [lines] For an entry that stands for several matches in one part: every matching line.

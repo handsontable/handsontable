@@ -161,6 +161,9 @@ function entryOf(entry) {
     file: run ? null : spelled(entry.file),
     line: entry.line ?? null,
     lines: entry.lines ?? [],
+    // The same spots in the text the run wrote, or would write: equal to `line` and `lines` in a file it left alone.
+    lineAfter: entry.lineAfter ?? entry.line ?? null,
+    linesAfter: entry.linesAfter ?? entry.lines ?? [],
     message: entry.message,
     guideUrl: entry.guideUrl ?? null,
     marker: entry.marked === true,

@@ -156,6 +156,54 @@ describe('--json on a run', () => {
     });
   });
 
+  it('gives the line of each entry in the file the run wrote as lineAfter, the same in a dry run', async() => {
+    const files = {
+      'package.json': '{ "dependencies": { "handsontable": "^17.1.0" } }\n',
+      'src/grid.js': [
+        'import Handsontable from \'handsontable\';',
+        '',
+        'const hot = new Handsontable(el, { data: [], correctFormat: true, numericFormat: { pattern: \'0,0.00\' } });',
+        '',
+        'hot.undo();',
+        'const settings = {',
+        '  type: \'date\',',
+        '  dateFormat: \'DD/MM/YYYY\',',
+        '};',
+        'new Handsontable(el2, settings);',
+        '',
+      ].join('\n'),
+    };
+
+    await inPlainProject(files, async(dir) => {
+      const preview = documentOf((await migrate(dir, [...RANGE, '--dry-run', '--json'])).stdout);
+      const applied = documentOf((await migrate(dir, [...RANGE, '--json'])).stdout);
+      const written = (await readFile(join(dir, 'src/grid.js'), 'utf8')).split('\n');
+      const entry = (document, ruleId) => document.entries.find(item => item.ruleId === ruleId);
+      const undo = entry(applied, '18.0.0/core-undo-methods');
+      const date = entry(applied, '18.0.0/moment-date-format');
+
+      assert.equal(undo.line, 5);
+      assert.equal(written[undo.lineAfter - 1], 'hot.getPlugin(\'undoRedo\').undo();');
+      assert.equal(date.line, 8);
+      assert.equal(written[date.lineAfter - 1], '  dateFormat: \'DD/MM/YYYY\',');
+      assert.ok(date.lineAfter > date.line, 'a TODO comment stands above it now');
+
+      assert.equal(applied.entries.length, preview.entries.length);
+      applied.entries.forEach((item, index) => {
+        const { line, lineAfter, linesAfter } = preview.entries[index];
+
+        assert.deepEqual([item.line, item.lineAfter, item.linesAfter], [line, lineAfter, linesAfter], item.ruleId);
+
+        if (item.file === 'src/grid.js') {
+          assert.doesNotMatch(written[item.lineAfter - 1], /TODO\(handsontable-codemod|^\s*$/, item.ruleId);
+        }
+      });
+
+      // The range bump names no line, so it has none after the run either.
+      assert.equal(applied.entries.find(item => item.file === 'package.json').lineAfter, null);
+    });
+  });
+
   it('marks the changed entry of a deleted option, whose TODO comment the run writes, and not with --no-todo', async() => {
     const files = {
       'package.json': '{ "dependencies": { "handsontable": "^17.1.0" } }\n',
