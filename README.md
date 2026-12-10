@@ -315,7 +315,7 @@ Where to get a key:
 - **For a non-commercial project:** apply through the [sponsorship program](https://handsontable.com/sponsorship/). The review takes about two business days.
 - **For commercial use:** buy a license at [handsontable.com/pricing](https://handsontable.com/pricing).
 
-Since Handsontable 19.0, `'non-commercial-and-evaluation'` is not a valid key: it locks the grid, as any invalid key does.
+Since Handsontable 19.0, `'non-commercial-and-evaluation'` is not a valid key: it locks the grid, as any invalid key does. If you used it for a non-commercial project, apply for a free sponsored key through the [sponsorship program](https://handsontable.com/sponsorship/).
 
 During a trial, the grid shows the Handsontable badge, plus a "Powered by Handsontable DataGrid" bar below the table when the key's terms ask for it, and the console warns how many days remain. After the trial expires, the grid shows an expiration message and the console reports an error. When the grace period stored in the key also passes, a blocking screen replaces the grid. See [Trial keys](https://handsontable.com/docs/license-key/#trial-keys) and the [License key guide](https://handsontable.com/docs/license-key/) for details.
 
