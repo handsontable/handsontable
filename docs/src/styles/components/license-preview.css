@@ -1,0 +1,56 @@
+/* -------------------------------------------------------------------------
+ * License key guide: live license notices (src/scripts/license-preview.ts) and the boxes that hold
+ * each license message, labeled by where it appears (a blocking modal, below the grid, the console).
+ * ------------------------------------------------------------------------- */
+.hot-license-preview {
+  margin-block: 1.5rem;
+}
+
+.sl-markdown-content .hot-license-message,
+.hot-license-preview .hot-license-message {
+  margin-block: 0.75rem;
+  border: 1px solid var(--sl-color-gray-5);
+  background: var(--sl-color-gray-7);
+  font-size: var(--sl-text-sm);
+  line-height: 1.5;
+}
+
+.sl-markdown-content .hot-license-message + .hot-license-message {
+  margin-top: 0.5rem;
+}
+
+.hot-license-message .hot-license-message__label {
+  margin: 0;
+  padding: 0.375rem 0.75rem;
+  border-bottom: 1px solid var(--sl-color-gray-5);
+  color: var(--sl-color-gray-3);
+  font-family: var(--sl-font);
+  font-size: var(--sl-text-xs);
+  font-weight: 600;
+}
+
+/* Wraps at 320 px: a long message must not widen the page (docs/AGENTS.md 2.28). */
+.hot-license-message > :not(.hot-license-message__label) {
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  color: var(--sl-color-white);
+  overflow-wrap: anywhere;
+}
+
+/* The console box reads like the browser console: monospace text on its own line. */
+.hot-license-message--console > :not(.hot-license-message__label) {
+  font-family: var(--__sl-font-mono);
+  font-size: var(--sl-text-xs);
+  white-space: pre-wrap;
+}
+
+/* A message the console prints as an error (the live preview knows the level). */
+.hot-license-message--error > :not(.hot-license-message__label) {
+  border-inline-start: 3px solid #d93025;
+  background: color-mix(in srgb, #d93025 8%, transparent);
+}
+
+.hot-license-message--warn > :not(.hot-license-message__label) {
+  border-inline-start: 3px solid #e5a000;
+  background: color-mix(in srgb, #e5a000 10%, transparent);
+}

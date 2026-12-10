@@ -45,7 +45,7 @@ export function isExecutedExampleId(id) {
  * preview build writes the key into them as it does into the examples: the 404 page's minesweeper grid
  * showed the lock screen on every preview, and a scan of that page measured the lock.
  */
-export const KEYED_SITE_SCRIPTS = ['src/scripts/minesweeper-404.ts'];
+export const KEYED_SITE_SCRIPTS = ['src/scripts/minesweeper-404.ts', 'src/scripts/license-preview.ts'];
 
 /**
  * Returns `true` when a Vite module id is one of the site scripts in `KEYED_SITE_SCRIPTS`.
