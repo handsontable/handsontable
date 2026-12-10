@@ -97,36 +97,44 @@ function toCssValue(value: unknown, options: FlattenOptions = {}): string {
   }
 
   if (Array.isArray(value)) {
-    if (value.length >= 2) {
-      const [light, dark]: [unknown, unknown] = value as [unknown, unknown];
-
-      if (typeof light === 'string' && typeof dark === 'string') {
-        if (options.resolveScheme === 'light') {
-          return toCssValue(light, options);
-        }
-
-        if (options.resolveScheme === 'dark') {
-          return toCssValue(dark, options);
-        }
-
-        return `light-dark(${toCssValue(light, options)}, ${toCssValue(dark, options)})`;
-      }
-
-      if (typeof light === 'string') {
-        return toCssValue(light, options);
-      }
-
-      if (typeof dark === 'string') {
-        return toCssValue(dark, options);
-      }
-
-      return '';
-    }
-
-    return toCssValue(value[0], options);
+    return value.length >= 2 ? toLightDarkCssValue(value, options) : toCssValue(value[0], options);
   }
 
   return String(value);
+}
+
+/**
+ * Converts a `[light, dark]` value list to a CSS value: `light-dark()`, or one branch when
+ * a scheme is resolved or only one branch is a string.
+ *
+ * @param {Array} value - The value list.
+ * @param {object} options - The flattening options.
+ * @returns {string} - The CSS value.
+ */
+function toLightDarkCssValue(value: unknown[], options: FlattenOptions): string {
+  const [light, dark] = value;
+
+  if (typeof light === 'string' && typeof dark === 'string') {
+    if (options.resolveScheme === 'light') {
+      return toCssValue(light, options);
+    }
+
+    if (options.resolveScheme === 'dark') {
+      return toCssValue(dark, options);
+    }
+
+    return `light-dark(${toCssValue(light, options)}, ${toCssValue(dark, options)})`;
+  }
+
+  if (typeof light === 'string') {
+    return toCssValue(light, options);
+  }
+
+  if (typeof dark === 'string') {
+    return toCssValue(dark, options);
+  }
+
+  return '';
 }
 
 /**
