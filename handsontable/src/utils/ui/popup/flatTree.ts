@@ -2,7 +2,9 @@ import { isShadowRoot } from '../../../helpers/dom/element';
 
 /**
  * Gets the parent of a node in the flat tree, the tree the browser lays out: a node shown in a slot goes on
- * to its slot, a shadow root goes on to its host, and any other node to its parent.
+ * to its slot, a shadow root goes on to its host, and any other node to its parent. Only a slot of an open
+ * shadow root is found: `assignedSlot` is `null` for a slot in a closed one, so a node shown there goes on
+ * to its parent, as `Node#contains()` would.
  *
  * @param {Node} node The node to read the parent of.
  * @returns {Node|null} The parent, or `null` past the document.

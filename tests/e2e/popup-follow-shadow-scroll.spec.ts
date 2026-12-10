@@ -15,8 +15,10 @@ import {
  *
  * Every case runs with the scroller and the grid in the document (the control), in one shadow root, and with
  * the scroller in an outer shadow root and the grid in a shadow root inside it, and with the grid in the document
- * shown in the slot of a component whose own scroller is in its shadow root. The last block puts the grid in
- * an iframe inside the scroller and its menus in the page around the frame.
+ * shown in the slot of a component whose own scroller is in its shadow root. A second scroller beside the
+ * first, in the same root, holds nothing a popup is placed against, and its scroll must leave every popup in
+ * place. The last block puts the grid in an iframe inside the scroller and its menus in the page around the
+ * frame: the comment editor and the editor lists render inside the frame and move with it.
  */
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -60,40 +62,71 @@ for (const { nesting, title } of NESTINGS) {
       await grid.expectKeepsOffset(popup, anchor, offset!);
     };
 
-    test('the comment editor moves with its cell', async() => {
-      await grid.showComment(2, 1);
-      await expectFollowsBothWays('comment', { cell: [2, 1] });
-    });
+    const POPUP_CASES: Array<{
+      popup: PopupName,
+      title: string,
+      open: () => Promise<void>,
+      anchor: PopupAnchor,
+    }> = [
+      {
+        popup: 'comment', title: 'the comment editor', open: () => grid.showComment(2, 1), anchor: { cell: [2, 1] },
+      },
+      {
+        popup: 'multiSelectList',
+        title: 'a multi-select list',
+        open: () => grid.openEditor(2, 2, 'multiSelectList'),
+        anchor: { cell: [2, 2] },
+      },
+      {
+        popup: 'editorList',
+        title: 'a handsontable editor list',
+        open: () => grid.openEditor(2, 3, 'editorList'),
+        anchor: { cell: [2, 3] },
+      },
+      {
+        popup: 'contextMenu',
+        title: 'the context menu',
+        open: () => grid.openContextMenuOnCell(2, 1),
+        anchor: { cell: [2, 1] },
+      },
+      {
+        popup: 'columnMenu', title: 'the column menu', open: () => grid.openColumnMenu(1), anchor: { headerButton: 1 },
+      },
+    ];
 
-    test('a multi-select list moves with its cell', async() => {
-      await grid.openEditor(2, 2, 'multiSelectList');
-      await expectFollowsBothWays('multiSelectList', { cell: [2, 2] });
-    });
+    for (const { popup, title: popupTitle, open, anchor } of POPUP_CASES) {
+      test(`${popupTitle} moves with its anchor`, async() => {
+        await open();
+        await expectFollowsBothWays(popup, anchor);
+      });
 
-    test('a handsontable editor list moves with its cell', async() => {
-      await grid.openEditor(2, 3, 'editorList');
-      await expectFollowsBothWays('editorList', { cell: [2, 3] });
-    });
+      test(`${popupTitle} stays in place when a scroller beside the grid scrolls`, async() => {
+        await open();
 
-    test('the context menu moves with the cell it opened on', async() => {
-      await grid.openContextMenuOnCell(2, 1);
-      await expectFollowsBothWays('contextMenu', { cell: [2, 1] });
-    });
+        const offset = await grid.offsetFromAnchor(popup, anchor);
 
-    test('the column menu moves with its header button', async() => {
-      await grid.openColumnMenu(1);
-      await expectFollowsBothWays('columnMenu', { headerButton: 1 });
-    });
+        expect(offset).not.toBeNull();
 
-    test('a context menu opened at a point closes when the grid scrolls its own rows', async() => {
-      // A menu with no anchor cannot follow the grid's content, so it closes on a scroll inside the grid. The
-      // grid's own holder sits in the same root as the grid, so this is the scroll a listener on the document
-      // alone never heard in a shadow root.
-      await grid.openContextMenuAt(300, 120);
-      await grid.scrollGridBy(100);
+        await grid.waitFrames();
 
-      await expect.poll(() => grid.isShown('contextMenu')).toBe(false);
-    });
+        expect(await grid.scrollOtherScrollerBy(SCROLL_DISTANCE)).toBe(SCROLL_DISTANCE);
+        await grid.expectKeepsOffset(popup, anchor, offset!);
+      });
+    }
+
+    // In `slotted` the grid sits in the document, as in `none`, so a listener on the document heard its own
+    // scroll before this change too: the case would prove nothing there.
+    if (nesting !== 'slotted') {
+      test('a context menu opened at a point closes when the grid scrolls its own rows', async() => {
+        // A menu with no anchor cannot follow the grid's content, so it closes on a scroll inside the grid. The
+        // grid's own holder sits in the same root as the grid, so this is the scroll a listener on the document
+        // alone never heard in a shadow root.
+        await grid.openContextMenuAt(300, 120);
+        await grid.scrollGridBy(100);
+
+        await expect.poll(() => grid.isShown('contextMenu')).toBe(false);
+      });
+    }
   });
 }
 

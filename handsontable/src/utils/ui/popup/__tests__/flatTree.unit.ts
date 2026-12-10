@@ -35,6 +35,17 @@ describe('flat tree', () => {
       expect(getFlatTreeParent(shadowRoot)).toBe(component);
     });
 
+    it('goes to the parent node for a node shown in a slot of a closed shadow root', () => {
+      const component = document.createElement('div');
+      const node = document.createElement('div');
+
+      document.body.appendChild(component);
+      component.attachShadow({ mode: 'closed' }).appendChild(document.createElement('slot'));
+      component.appendChild(node);
+
+      expect(getFlatTreeParent(node)).toBe(component);
+    });
+
     it('goes to the parent node for a node no slot shows, and ends past the document', () => {
       const parent = document.createElement('div');
       const child = document.createElement('div');

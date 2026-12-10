@@ -397,6 +397,41 @@ describe('createPopupFollower', () => {
       expect(targets).toEqual([scroller]);
     });
 
+    it('runs the callback once for a scroll that reaches the document and a shadow root', () => {
+      const { targets, onScroll } = recordTargets();
+      const component = document.createElement('div');
+      const shadowRoot = component.attachShadow({ mode: 'open' });
+      const slotted = document.createElement('div');
+
+      document.body.appendChild(component);
+      shadowRoot.appendChild(document.createElement('div')).appendChild(document.createElement('slot'));
+      // A scroller in the document, shown in the component's slot, holds the grid: its scroll passes the
+      // slot's shadow root on the way to the document, and both have a listener.
+      component.appendChild(slotted);
+      slotted.appendChild(grid.rootElement!);
+
+      follow({ onScroll }).start();
+      scroll(slotted);
+
+      expect(targets).toEqual([slotted]);
+    });
+
+    it('hears a scroll in a closed shadow root that holds the grid', () => {
+      const { targets, onScroll } = recordTargets();
+      const host = document.createElement('div');
+      const shadowRoot = host.attachShadow({ mode: 'closed' });
+      const scroller = document.createElement('div');
+
+      document.body.appendChild(host);
+      shadowRoot.appendChild(scroller);
+      scroller.appendChild(grid.rootElement!);
+
+      follow({ onScroll }).start();
+      scroll(scroller);
+
+      expect(targets).toEqual([scroller]);
+    });
+
     it('still skips a scroll inside the grid, with `skip`', () => {
       const onScroll = jest.fn();
 
@@ -413,10 +448,11 @@ describe('createPopupFollower', () => {
       const follower = follow({ onScroll });
 
       follower.start();
+      scroll(scroller);
       follower.stop();
       scroll(scroller);
 
-      expect(onScroll).not.toHaveBeenCalled();
+      expect(onScroll).toHaveBeenCalledTimes(1);
       expect(eventManager.context!.eventListeners).toHaveLength(0);
     });
 
@@ -457,6 +493,53 @@ describe('createPopupFollower', () => {
 
       expect(onScrollOwn).not.toHaveBeenCalled();
       expect(ancestors.targets).toEqual([scroller]);
+    });
+
+    it('hears a scroll in a shadow root around each frame of a grid two frames down, with `ancestors`', () => {
+      /**
+       * Puts an `<iframe>` element under a scroller in a shadow root of the given document.
+       *
+       * @param {Document} doc The document the frame sits in.
+       * @returns {object} The frame element and the scroller.
+       */
+      const frameInShadowRoot = (doc: Document) => {
+        const host = doc.createElement('div');
+        const scroller = doc.createElement('div');
+        const iframe = doc.createElement('iframe');
+
+        doc.body.appendChild(host);
+        host.attachShadow({ mode: 'open' }).appendChild(scroller);
+        scroller.appendChild(iframe);
+
+        return { iframe, scroller };
+      };
+      // jsdom loads no frame inside a shadow root, so both frame windows are stand-ins that name their
+      // parent window and their `<iframe>` element, as loaded frames do.
+      const middleDocument = document.implementation.createHTMLDocument();
+      const gridDocument = document.implementation.createHTMLDocument();
+      const top = frameInShadowRoot(document);
+      const middle = frameInShadowRoot(middleDocument);
+      const middleWindow = { document: middleDocument, frameElement: top.iframe, parent: window };
+      const gridWindow = { document: gridDocument, frameElement: middle.iframe, parent: middleWindow };
+      const rootElement = gridDocument.body.appendChild(gridDocument.createElement('div'));
+      const { targets, onScroll } = recordTargets();
+
+      createPopupFollower({
+        hot: {
+          rootWindow: gridWindow as unknown as Window,
+          rootDocument: gridDocument,
+          rootElement,
+          isDestroyed: false,
+        },
+        eventManager,
+        frames: 'ancestors',
+        scrollInsideGrid: 'report',
+        onScroll,
+      }).start();
+      scroll(middle.scroller);
+      scroll(top.scroller);
+
+      expect(targets).toEqual([middle.scroller, top.scroller]);
     });
   });
 

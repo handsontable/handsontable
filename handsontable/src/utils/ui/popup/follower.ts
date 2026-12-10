@@ -55,8 +55,10 @@ export interface PopupFollowerOptions {
   /**
    * Runs for a `scroll` of the page or of an element, between `start()` and `stop()`. The listener
    * sits on a document in the capture phase, because `scroll` does not bubble, and on each shadow root
-   * around the grid's root element, its slots included, because `scroll` does not leave a shadow root
-   * either. The roots are read at `start()`.
+   * around the grid's root element, because `scroll` does not leave a shadow root either. The walk goes
+   * through the slots of open shadow roots only: a slot in a closed one is not readable, so a grid shown in
+   * it is not followed. The roots are read at `start()`. Each event runs the callback once, also when it
+   * reaches more than one of the listeners (a scroll of a node shown in a slot).
    */
   onScroll?: (event: Event) => void;
   /**
@@ -222,6 +224,7 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
   } = options;
   const detachers: Array<() => void> = [];
   let started = false;
+  let lastScrollEvent: Event | null = null;
   let observer: IntersectionObserver | null = null;
   let resizeObserver: ResizeObserver | null = null;
   let resizeWatched: Element | null = null;
@@ -493,9 +496,13 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
   };
 
   const handleScroll = (event: Event): void => {
-    if (!isAlive()) {
+    // A scroll of a node shown in a slot passes the slot's shadow root on its way to the document, so it
+    // reaches two of the listeners (three with nested slots). Only the first one acts on it.
+    if (event === lastScrollEvent || !isAlive()) {
       return;
     }
+
+    lastScrollEvent = event;
 
     // A scroll of the window can move the anchor on the page without moving it in the viewport (scroll
     // anchoring), which the observer cannot see; the page position can.
@@ -573,6 +580,7 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
       started = false;
       unobserve();
       baseline = null;
+      lastScrollEvent = null;
     },
     isStarted() {
       return started;

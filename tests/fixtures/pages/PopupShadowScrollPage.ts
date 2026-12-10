@@ -47,6 +47,7 @@ type FixtureWindow = Window & {
     };
   };
   htScroller: HTMLElement;
+  htOtherScroller: HTMLElement;
   htReady?: boolean;
   htBuildError?: string;
 };
@@ -131,6 +132,24 @@ export class PopupShadowScrollPage {
     const top = await this.page.evaluate(() => (window as FixtureWindow).htScroller.scrollTop);
 
     await this.scrollScrollerTo(top + dy);
+  }
+
+  /**
+   * Scrolls the scroller beside the one around the grid, which holds neither the grid nor its frame, by a
+   * distance, and waits two frames.
+   *
+   * @param {number} dy The distance in pixels, negative scrolls up.
+   * @returns {Promise<number>} The scroller's `scrollTop` after the scroll, which proves it moved.
+   */
+  async scrollOtherScrollerBy(dy: number): Promise<number> {
+    return this.page.evaluate(async(distance) => {
+      const scroller = (window as FixtureWindow).htOtherScroller;
+
+      scroller.scrollTop += distance;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+      return scroller.scrollTop;
+    }, dy);
   }
 
   /**

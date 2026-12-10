@@ -84,8 +84,17 @@
       tail.style.height = '800px';
       window.htScroller = scroller;
 
+      // A second scroller beside the first one, in the same root, holds neither the grid nor its frame: its
+      // scroll moves no anchor, so it must move no popup.
+      const otherScroller = document.createElement('div');
+
+      otherScroller.setAttribute('data-testid', 'other-scroller');
+      otherScroller.style.cssText = 'height: 100px; width: 640px; overflow: auto;';
+      otherScroller.appendChild(document.createElement('div')).style.height = '400px';
+      window.htOtherScroller = otherScroller;
+
       if (window.htNesting === 'none') {
-        host.appendChild(scroller);
+        host.append(scroller, otherScroller);
         scroller.append(spacer, tail);
 
         return { container: scroller.insertBefore(document.createElement('div'), tail) };
@@ -94,7 +103,7 @@
       const outer = host.attachShadow({ mode: 'open' });
 
       await linkStyles(outer);
-      outer.appendChild(scroller);
+      outer.append(scroller, otherScroller);
       scroller.append(spacer, tail);
 
       if (window.htNesting === 'one') {
